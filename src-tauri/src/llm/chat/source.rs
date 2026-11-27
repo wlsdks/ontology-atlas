@@ -59,21 +59,7 @@ fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<
     let headers = vec![("content-type".into(), "application/json".into())];
     let config = super::super::curl::curl_config_for(&url, &headers, body);
     let started = Instant::now();
-    let mut command = Command::new("curl");
-    crate::child_process::no_console::hide_console(&mut command);
-    command
-        .args(curl_argv_with_timeout("15"))
-        .args(["--noproxy", "*"]);
-    for key in [
-        "http_proxy",
-        "HTTP_PROXY",
-        "https_proxy",
-        "HTTPS_PROXY",
-        "all_proxy",
-        "ALL_PROXY",
-    ] {
-        command.env_remove(key);
-    }
+    let command = curl_command(curl_argv_with_timeout("15"), &url);
     let echo = http_output::capture(command, config.as_bytes())
         .map_err(|_| "model-unavailable".to_string())
         .and_then(|output| {
@@ -106,9 +92,13 @@ fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<
 }
 fn capacity(audit: &Path, base_url: &str, model: &str) -> Result<SourceModelCapacity, String> {
     validate_model_id(model, model_placement(LOCAL_PROVIDER))?;
+    refuse_cloud_name(model)?;
     let base = endpoint(base_url)?;
     let request = json!({"model":model}).to_string();
     let show = metadata(audit, &base, "show", Some(&request))?;
+    if has_remote_marker(&show, 0) {
+        return Err(CLOUD_MODEL_REFUSED.into());
+    }
     let supported = show
         .get("model_info")
         .and_then(Value::as_object)

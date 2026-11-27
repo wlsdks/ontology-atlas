@@ -302,7 +302,7 @@ pub fn jev_judge(vault_path: String, payload: String) -> Result<JevJudgment, Str
         return Err(coded("secret-has-newline", ""));
     }
     judge_with(&vault, &payload, &secret, |config| {
-        run_curl(curl_argv_with_timeout("30"), config)
+        run_curl(curl_argv_with_timeout("30"), URL, config)
     })
 }
 

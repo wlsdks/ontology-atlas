@@ -16,50 +16,146 @@ fn construction_uses_a_longer_bound_without_changing_the_local_audit_timeout() {
 }
 
 #[test]
-fn construction_transport_refuses_remote_https_and_large_payloads() {
+fn construction_refuses_remote_https_and_large_payloads() {
     let remote = ChatRequest {
         url: "https://example.com/v1/chat/completions".into(),
         headers: vec![],
         body: "marker".into(),
     };
-    assert!(construction_transport_policy(&mut Command::new("curl"), &remote).is_err());
+    assert!(construction_request_policy(&remote).is_err());
     let oversized = ChatRequest {
         url: "http://127.0.0.1:11434/v1/chat/completions".into(),
         headers: vec![],
         body: "x".repeat(64 * 1024 + 1),
     };
-    assert!(construction_transport_policy(&mut Command::new("curl"), &oversized).is_err());
+    assert!(construction_request_policy(&oversized).is_err());
+}
+
+fn no_scope() -> AuditScopeInput {
+    AuditScopeInput {
+        nodes: vec![],
+        prompt_chars: 0,
+        vault_chars: 0,
+        tools: vec![],
+    }
 }
 
 #[test]
-fn construction_transport_removes_every_inherited_proxy_override() {
-    let request = ChatRequest {
-        url: "http://127.0.0.1:11434/v1/chat/completions".into(),
-        headers: vec![],
-        body: "HARMLESS_SOURCE_MARKER".into(),
-    };
-    let mut command = Command::new("curl");
-    for key in [
-        "http_proxy",
-        "HTTP_PROXY",
-        "https_proxy",
-        "HTTPS_PROXY",
-        "all_proxy",
-        "ALL_PROXY",
-        "no_proxy",
-        "NO_PROXY",
+fn a_loopback_chat_refuses_a_cloud_model_name_before_anything_is_recorded_or_sent() {
+    for model in [
+        "gpt-oss:120b-cloud",
+        "deepseek-v3.1:671b-cloud",
+        "qwen3-coder:cloud",
     ] {
-        command.env(key, "untrusted-proxy-value");
+        let vault = temp_vault("chat-cloud-name");
+        let sent = Cell::new(false);
+        let result = chat_with(
+            LOCAL_PROVIDER,
+            &vault,
+            model,
+            Some("question"),
+            &Target::Address {
+                base_url: "http://localhost:11434",
+            },
+            "{}",
+            no_scope(),
+            |_| {
+                sent.set(true);
+                Ok(ChatEcho {
+                    status: 200,
+                    body: "{}".into(),
+                })
+            },
+        );
+        assert_eq!(result.unwrap_err(), CLOUD_MODEL_REFUSED, "{model}");
+        assert!(!sent.get(), "{model} was sent");
+        assert!(!llm_audit::audit_log_path(&vault).exists());
+        fs::remove_dir_all(&vault).ok();
     }
-    construction_transport_policy(&mut command, &request).unwrap();
-    assert!(command.get_envs().all(|(_, value)| value.is_none()));
-    assert_eq!(
-        command
-            .get_args()
-            .map(|arg| arg.to_string_lossy().into_owned())
-            .collect::<Vec<_>>(),
-        ["--noproxy", "*"]
+}
+
+#[test]
+fn a_loopback_chat_refuses_a_model_ollama_marks_as_remote() {
+    let asked = Cell::new(None::<(String, String)>);
+    let result = refuse_remote_local_model(
+        "http://127.0.0.1:11434/v1",
+        "team-model",
+        |url, body| {
+            asked.set(Some((url.to_string(), body.to_string())));
+            Ok((
+            200,
+            r#"{"details":{"family":"gptoss"},"remote_host":"https://ollama.com:443","remote_model":"gpt-oss:120b"}"#
+                .into(),
+        ))
+        },
     );
+    assert_eq!(result.unwrap_err(), CLOUD_MODEL_REFUSED);
+    let (url, body) = asked.take().expect("Ollama was asked about the model");
+    assert_eq!(url, "http://127.0.0.1:11434/api/show");
+    assert_eq!(body, r#"{"model":"team-model"}"#);
+}
+
+#[test]
+fn a_loopback_chat_goes_ahead_for_a_model_on_this_computer_or_a_runner_that_is_not_ollama() {
+    let local = r#"{"details":{"family":"qwen3"},"model_info":{"general.architecture":"qwen3"}}"#;
+    assert!(
+        refuse_remote_local_model("http://localhost:11434", "qwen3:8b", |_, _| {
+            Ok((200, local.into()))
+        })
+        .is_ok()
+    );
+    for status in [404, 405] {
+        assert!(
+            refuse_remote_local_model("http://localhost:1234/v1", "qwen3-8b", |_, _| {
+                Ok((status, String::new()))
+            })
+            .is_ok()
+        );
+    }
+    let unanswered = refuse_remote_local_model("http://localhost:11434", "qwen3:8b", |_, _| {
+        Ok((500, "".into()))
+    });
+    assert_eq!(unanswered.unwrap_err(), "cloud-model-unconfirmed: 500");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_remote_address_keeps_every_model_and_is_not_asked() {
+    let asked = Cell::new(false);
+    assert!(refuse_remote_local_model(
+        "https://box.example.com:8080",
+        "gpt-oss:120b-cloud",
+        |_, _| {
+            asked.set(true);
+            Ok((200, r#"{"remote_host":"https://ollama.com:443"}"#.into()))
+        }
+    )
+    .is_ok());
+    assert!(!asked.get());
+
+    let vault = temp_vault("chat-remote-cloud");
+    let sent = Cell::new(false);
+    chat_with(
+        LOCAL_PROVIDER,
+        &vault,
+        "gpt-oss:120b-cloud",
+        Some("question"),
+        &Target::Address {
+            base_url: "https://box.example.com:8080",
+        },
+        "{}",
+        no_scope(),
+        |_| {
+            sent.set(true);
+            Ok(ChatEcho {
+                status: 200,
+                body: "{}".into(),
+            })
+        },
+    )
+    .unwrap();
+    assert!(sent.get());
+    fs::remove_dir_all(&vault).ok();
 }
 
 #[test]

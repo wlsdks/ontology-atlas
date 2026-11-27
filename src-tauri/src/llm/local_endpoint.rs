@@ -1,4 +1,5 @@
 use crate::coded_error::coded;
+use std::process::Command;
 
 /// Keyless connect-by-address: any OpenAI-compatible runner (Ollama, LM Studio,
 /// vLLM) without naming vendors. No keychain and no auth header on this branch.
@@ -53,6 +54,35 @@ pub(super) fn is_loopback_authority(authority: &str) -> bool {
         || host
             .parse::<std::net::IpAddr>()
             .is_ok_and(|address| address.is_loopback())
+}
+
+/// Whether a full URL's host is this computer, read as `normalize_base_url` reads one.
+pub(super) fn is_loopback_url(url: &str) -> bool {
+    url.split_once("://")
+        .map(|(_, rest)| rest.split(['/', '?', '#']).next().unwrap_or(""))
+        .is_some_and(is_loopback_authority)
+}
+
+/// Every variable curl reads a proxy or a proxy exception from.
+const PROXY_VARIABLES: [&str; 8] = [
+    "http_proxy",
+    "HTTP_PROXY",
+    "https_proxy",
+    "HTTPS_PROXY",
+    "all_proxy",
+    "ALL_PROXY",
+    "no_proxy",
+    "NO_PROXY",
+];
+
+/// A GUI app inherits the session's proxy variables, and curl sends even a
+/// `localhost` request through them; the screen promises a loopback request
+/// stays on this computer, so it goes direct whatever the environment says.
+pub(super) fn keep_on_this_computer(command: &mut Command) {
+    command.args(["--noproxy", "*"]);
+    for key in PROXY_VARIABLES {
+        command.env_remove(key);
+    }
 }
 
 /// Accepts both Ollama's bare address and LM Studio's `/v1` as pasted.

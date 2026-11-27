@@ -4,6 +4,7 @@
 // caller refuses any 3xx.
 
 use super::super::curl::{curl_argv_with_timeout, curl_config_for, run_curl_until};
+use super::super::local_endpoint::{is_loopback_url, keep_on_this_computer};
 use super::EmbedError;
 use std::io::{BufRead, BufReader, Read};
 use std::process::{Child, Command, Stdio};
@@ -107,6 +108,7 @@ impl Transport for CurlTransport {
         }
         run_curl_until(
             curl_argv_with_timeout(request.timeout),
+            request.url,
             &curl_config(request),
             None,
             request.deadline,
@@ -124,6 +126,7 @@ impl Transport for CurlTransport {
         }
         run_curl_until(
             curl_argv_with_timeout(request.timeout),
+            request.url,
             &curl_config(request),
             Some(cancel),
             request.deadline,
@@ -144,18 +147,22 @@ impl Transport for CurlTransport {
         config.push_str(&format!("speed-time = {}\n", limits.idle.as_secs().max(1)));
         config.push_str(&format!("max-time = {}\n", limits.total.as_secs().max(1)));
         config.push_str(&format!("connect-timeout = {}\n", request.timeout));
+        let mut command = Command::new("curl");
+        crate::child_process::no_console::hide_console(&mut command).args([
+            "--disable",
+            "--silent",
+            "--show-error",
+            "--no-buffer",
+            "--write-out",
+            "\n%{http_code}",
+            "--config",
+            "-",
+        ]);
+        if is_loopback_url(request.url) {
+            keep_on_this_computer(&mut command);
+        }
         let mut child = KillOnDrop(
-            crate::child_process::no_console::hide_console(&mut Command::new("curl"))
-                .args([
-                    "--disable",
-                    "--silent",
-                    "--show-error",
-                    "--no-buffer",
-                    "--write-out",
-                    "\n%{http_code}",
-                    "--config",
-                    "-",
-                ])
+            command
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())

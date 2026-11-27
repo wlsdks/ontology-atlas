@@ -2,6 +2,7 @@
 // a model is a cloud model, and a pull of an allow-listed model. None carries folder
 // content; the pull still writes `model-download` lines because it starts a download.
 
+use super::super::cloud_model::{has_remote_marker, is_cloud_name};
 use super::audit::{self, Download, RunEnd};
 use super::transport::Request;
 use super::{EmbedError, LocalRunner, PULLABLE_MODELS};
@@ -63,32 +64,6 @@ pub(super) fn embedding_models(runner: &LocalRunner) -> Result<Vec<String>, Embe
     names.sort_by_key(|name| (family(name) != "bge-m3", name.clone()));
     names.dedup();
     Ok(names)
-}
-
-/// Ollama names its cloud models `…:cloud` or `…-cloud`.
-pub(super) fn is_cloud_name(name: &str) -> bool {
-    name.to_ascii_lowercase()
-        .split([':', '-', '/'])
-        .any(|part| part == "cloud")
-}
-
-/// Any non-empty `remote…` field, at the top or one level down, marks a model the
-/// runner would forward to another host.
-fn has_remote_marker(value: &Value, depth: u8) -> bool {
-    let Some(object) = value.as_object() else {
-        return false;
-    };
-    object.iter().any(|(key, field)| {
-        let marked = key.to_ascii_lowercase().starts_with("remote")
-            && match field {
-                Value::Null | Value::Bool(false) => false,
-                Value::String(text) => !text.trim().is_empty(),
-                Value::Array(items) => !items.is_empty(),
-                Value::Object(map) => !map.is_empty(),
-                _ => true,
-            };
-        marked || (depth < 1 && has_remote_marker(field, depth + 1))
-    })
 }
 
 /// `/api/show` for the configured model. A runner that is not Ollama answers 404

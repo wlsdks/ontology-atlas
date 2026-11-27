@@ -1,6 +1,8 @@
+use super::cloud_model::drop_cloud_models;
 use super::curl::{curl_argv, curl_config_for, run_curl};
 use super::local_endpoint::{
-    local_endpoint, normalize_base_url, LOCAL_DEFAULT_BASE_URL, LOCAL_MODELS_PATH, LOCAL_PROVIDER,
+    is_loopback_url, local_endpoint, normalize_base_url, LOCAL_DEFAULT_BASE_URL, LOCAL_MODELS_PATH,
+    LOCAL_PROVIDER,
 };
 use super::{host_of, AUDIT_BLOCKED_PREFIX};
 use crate::coded_error::coded;
@@ -138,7 +140,7 @@ fn curl_config(request: &VerifyRequest) -> String {
 }
 
 fn send_via_curl(request: &VerifyRequest) -> Result<HttpEcho, String> {
-    let (status, body) = run_curl(curl_argv(), &curl_config(request))?;
+    let (status, body) = run_curl(curl_argv(), &request.url, &curl_config(request))?;
     Ok(HttpEcho {
         status,
         body_chars: body.chars().count(),
@@ -148,6 +150,16 @@ fn send_via_curl(request: &VerifyRequest) -> Result<HttpEcho, String> {
             None
         },
     })
+}
+
+/// The picker for a loopback address sits under "never leaves this computer", so it
+/// never offers a model Ollama would forward to its servers; another address shows all.
+fn picker_list(url: &str, list: String) -> String {
+    if is_loopback_url(url) {
+        drop_cloud_models(&list)
+    } else {
+        list
+    }
 }
 
 /// Sender injected for tests. Order is the contract: reserve, send only on success, finalize.
@@ -208,7 +220,7 @@ where
             };
             // Only successful bodies reach the UI; a failure body could be misread as a list.
             let body = if ok && request.returns_body {
-                body
+                body.map(|list| picker_list(&request.url, list))
             } else {
                 None
             };
