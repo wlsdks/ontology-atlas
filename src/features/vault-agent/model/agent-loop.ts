@@ -50,6 +50,8 @@ export interface AgentLoopDeps {
     rateLimited: string;
     rejected: string;
     auditBlocked: string;
+    cloudModel: string;
+    cloudModelUnconfirmed: string;
     providerRefused: string;
     failed: string;
   };
@@ -89,6 +91,10 @@ export function startTurn(input: StartTurnInput): AgentTurn {
  */
 export const AUDIT_BLOCKED_PREFIX = 'audit-blocked:';
 export const TIMED_OUT_PREFIX = 'timed-out:';
+/** A loopback model that would forward to Ollama's servers; nothing was sent. */
+export const CLOUD_MODEL_REFUSED = 'cloud-model-refused';
+/** The runner did not confirm the model runs on this computer; nothing was sent. */
+export const CLOUD_MODEL_UNCONFIRMED = 'cloud-model-unconfirmed';
 
 function noticeFor(deps: AgentLoopDeps, status: number | null, message: string): AgentEvent {
   if (status === 429) return { kind: 'notice', code: 'rate-limited', text: deps.notices.rateLimited };
@@ -99,6 +105,12 @@ function noticeFor(deps: AgentLoopDeps, status: number | null, message: string):
   // tests/contract/agent-chat/agent-notice-codes.contract.test.ts holds both sides.
   if (message.includes(AUDIT_BLOCKED_PREFIX)) {
     return { kind: 'notice', code: 'audit-blocked', text: deps.notices.auditBlocked };
+  }
+  if (message.includes(CLOUD_MODEL_REFUSED)) {
+    return { kind: 'notice', code: 'cloud-model', text: deps.notices.cloudModel };
+  }
+  if (message.includes(CLOUD_MODEL_UNCONFIRMED)) {
+    return { kind: 'notice', code: 'cloud-model-unconfirmed', text: deps.notices.cloudModelUnconfirmed };
   }
   if (message.includes(TIMED_OUT_PREFIX) || /timed?\s*out/i.test(message)) {
     return { kind: 'notice', code: 'timed-out', text: deps.notices.timedOut };

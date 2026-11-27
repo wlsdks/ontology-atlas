@@ -62,6 +62,8 @@ function args(): UseVaultAgentArgs {
       rateLimited: 'rate limited',
       rejected: 'rejected',
       auditBlocked: 'audit blocked',
+      cloudModel: 'cloud model',
+      cloudModelUnconfirmed: 'cloud model unconfirmed',
       providerRefused: 'provider refused',
       failed: 'The request could not be completed.',
     },

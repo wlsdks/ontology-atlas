@@ -44,6 +44,8 @@ const BLOCKING_NOTICES: ReadonlySet<string> = new Set([
   'rate-limited',
   'rejected',
   'audit-blocked',
+  'cloud-model',
+  'cloud-model-unconfirmed',
   'provider-refused',
   'failed',
 ]);

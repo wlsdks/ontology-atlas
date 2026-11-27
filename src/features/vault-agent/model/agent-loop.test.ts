@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { LlmChatEcho } from '@/shared/lib/llm-connection/tauri-llm';
 
-import { runTurn, startTurn, type AgentLoopDeps, AUDIT_BLOCKED_PREFIX, TIMED_OUT_PREFIX } from './agent-loop';
+import { runTurn, startTurn, type AgentLoopDeps, AUDIT_BLOCKED_PREFIX, CLOUD_MODEL_REFUSED, CLOUD_MODEL_UNCONFIRMED, TIMED_OUT_PREFIX } from './agent-loop';
 import { anthropicAdapter } from './providers/anthropic';
 import { localAdapter } from './providers/local';
 import { PROVIDER_ADAPTERS } from './providers';
@@ -20,6 +20,8 @@ const NOTICES: AgentLoopDeps['notices'] = {
   rateLimited: '지금은 호출 한도예요',
   rejected: '키가 거부됐어요',
   auditBlocked: '기록을 남길 수 없어 보내지 않았어요',
+  cloudModel: 'Ollama 서버에서 도는 모델이라 보내지 않았어요',
+  cloudModelUnconfirmed: '이 컴퓨터에서 도는 모델인지 확인하지 못해 보내지 않았어요',
   providerRefused: '이 요청은 거절됐어요',
   failed: '실패했어요',
 };
@@ -405,6 +407,21 @@ describe('runTurn', () => {
       { signal: new AbortController().signal },
     );
     expect(result.turn.events.at(-1)).toMatchObject({ code: 'audit-blocked' });
+  });
+
+  it.each([
+    [CLOUD_MODEL_REFUSED, 'cloud-model'],
+    [`${CLOUD_MODEL_UNCONFIRMED}: 500`, 'cloud-model-unconfirmed'],
+  ])('reports a refused cloud model as such, not as a connection failure (%s)', async (error, code) => {
+    const send = vi.fn<Send>(async () => {
+      throw error;
+    });
+    const result = await runTurn(
+      deps({ send }),
+      startTurn({ text: 'x', screenContext: EMPTY_SCREEN_CONTEXT }),
+      { signal: new AbortController().signal },
+    );
+    expect(result.turn.events.at(-1)).toMatchObject({ code });
   });
 
   it('does not report a generation timeout as a connection failure', async () => {

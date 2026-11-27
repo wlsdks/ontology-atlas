@@ -52,6 +52,8 @@ const NOTICES = {
   rateLimited: 'Too many requests.',
   rejected: 'The runner refused.',
   auditBlocked: 'The audit log could not be written.',
+  cloudModel: 'The model runs on Ollama servers.',
+  cloudModelUnconfirmed: 'The runner did not confirm the model is local.',
   providerRefused: 'The runner refused.',
   failed: 'It failed.',
 };

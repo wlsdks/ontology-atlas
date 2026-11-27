@@ -77,6 +77,8 @@
     "rateLimited": "You have hit the rate limit for now. Try again shortly.",
     "rejected": "The key was rejected. Check it in Agents → Models.",
     "auditBlocked": "Nothing was sent, because the record could not be written.",
+    "cloudModel": "Nothing was sent: this model runs on Ollama's servers, not on this computer. Choose a model installed here in Agents → Models.",
+    "cloudModelUnconfirmed": "Nothing was sent: the runner did not confirm that this model runs on this computer. Try again, or choose another model.",
     "providerRefused": "This request was declined.",
     "failed": "Something went wrong.",
     "noToolCall": "The agent stopped at attempt {round} of {cap} without reading this folder even once. Try asking again."

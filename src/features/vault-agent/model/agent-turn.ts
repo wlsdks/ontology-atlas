@@ -108,6 +108,8 @@ type NoticeCode =
   | 'no-tool-call'
   | 'aborted'
   | 'audit-blocked'
+  | 'cloud-model'
+  | 'cloud-model-unconfirmed'
   | 'provider-refused'
   | 'no-key'
   | 'failed';

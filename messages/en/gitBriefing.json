@@ -35,6 +35,7 @@
   "previewPacket": "Preview what will be sent",
   "modelUnavailable": "No text model is connected. Check Models in Settings, or keep reading the commits and PRs.",
   "modelLimit": "This model cannot take this much text. Narrow the dates or choose another connected model.",
+  "modelCloud": "This model runs on Ollama's servers, not on this computer, so nothing was sent. Choose a model installed on this computer.",
   "analyzing": "Creating a summary…",
   "stop": "Stop",
   "cancelled": "Stopped. Your dates are kept. Text already sent to the model cannot be recalled.",

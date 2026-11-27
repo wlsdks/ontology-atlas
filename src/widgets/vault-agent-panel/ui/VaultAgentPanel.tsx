@@ -130,6 +130,8 @@ export function VaultAgentPanel({
       rateLimited: t('notice.rateLimited'),
       rejected: t('notice.rejected'),
       auditBlocked: t('notice.auditBlocked'),
+      cloudModel: t('notice.cloudModel'),
+      cloudModelUnconfirmed: t('notice.cloudModelUnconfirmed'),
       providerRefused: t('notice.providerRefused'),
       failed: t('notice.failed'),
     },

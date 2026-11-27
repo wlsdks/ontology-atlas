@@ -356,6 +356,8 @@ const COMPILE_NOTICES = {
   rateLimited: "The runner refused another request just now.",
   rejected: "The runner rejected the request.",
   auditBlocked: "The audit log could not be written, so nothing was sent.",
+  cloudModel: "This model runs on Ollama's servers, so nothing was sent.",
+  cloudModelUnconfirmed: "The runner did not confirm the model runs on this computer, so nothing was sent.",
   providerRefused: "The runner refused to answer.",
   failed: "The turn failed.",
 };

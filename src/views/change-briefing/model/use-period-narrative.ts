@@ -21,7 +21,7 @@ export interface StoredPeriodRun {
 interface Preview { key: string; connection: LocalEndpointSettings; plan: PeriodPlan; capacity: SourceModelCapacity }
 function failureFrom(error: unknown): PeriodFailure {
   const detail = String(error);
-  return { detail, code: (detail.includes('audit-blocked:') || detail.includes('audit-log-')) ? 'auditFailed' : detail.includes('model-limit') ? 'modelLimit' : detail.includes('model-unavailable') ? 'modelUnavailable' : detail.includes('stale') || detail.includes('ungranted') ? 'stale' : 'analysisFailed' };
+  return { detail, code: (detail.includes('audit-blocked:') || detail.includes('audit-log-')) ? 'auditFailed' : detail.includes('cloud-model-refused') ? 'modelCloud' : detail.includes('model-limit') ? 'modelLimit' : detail.includes('model-unavailable') ? 'modelUnavailable' : detail.includes('stale') || detail.includes('ungranted') ? 'stale' : 'analysisFailed' };
 }
 
 export function usePeriodNarrative({ data, period, sources, lookup, identity, connection, locale, commitOnly = false }: {
