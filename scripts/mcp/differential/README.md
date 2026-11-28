@@ -132,6 +132,13 @@ Strings in a request may hold `$VAULT`, `$PARENT`; a whole value may be `$MTIME(
 time of a file the server has not written) or `$ANSWER(<request id>, <path>)` (a value out of an
 earlier answer, path from the response root, so a client sends back what the server reported).
 
+## Where it runs
+
+`pnpm checks:changed` names, and the MCP lane of `checks.yml` runs, the build, the planted-difference
+test and the comparison when the Rust program (a crate under `src-tauri/crates`, `src-tauri/Cargo.toml` or
+`Cargo.lock`), the harness, its corpus, its vaults or its goldens change, and every push to `main`
+runs them in full (`scripts/lib/check-rules/mcp.mjs`).
+
 ## The planted-difference test
 
 `pnpm test:mcp:differential` runs the real harness on one corpus case against its golden, with the Rust

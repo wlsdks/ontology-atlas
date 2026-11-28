@@ -216,6 +216,32 @@ test('MCP is skipped when untouched and focused on the launcher tests when the l
   assert.ok(goldens.lanes.mcp.commands.some((command) => command.endsWith('pnpm mcp:differential')));
 });
 
+/** The workspace crates `crate` links, read from each `[dependencies]` table, itself included. */
+function linkedCrates(crate, seen = new Set()) {
+  if (seen.has(crate)) return seen;
+  seen.add(crate);
+  const manifest = readFileSync(`src-tauri/crates/${crate}/Cargo.toml`, 'utf8');
+  const table = /^\[dependencies\]\n([\s\S]*?)(?=^\[|(?![\s\S]))/m.exec(manifest)?.[1] ?? '';
+  for (const match of table.matchAll(/path\s*=\s*"\.\.\/([^"]+)"/g)) linkedCrates(match[1], seen);
+  return seen;
+}
+
+test('the goldens comparison runs before merge when the Rust MCP program or what it links changes', () => {
+  const crates = [...linkedCrates('mcp-server')];
+  assert.ok(crates.length > 10, `mcp-server links only ${crates.join(', ')}; the manifest reader is stale`);
+  const files = [
+    ...crates.map((crate) => `src-tauri/crates/${crate}/src/lib.rs`),
+    'src-tauri/crates/mcp-server/src/main.rs',
+    'src-tauri/crates/mcp-server/surface/instructions.txt',
+    'src-tauri/crates/vault-document/Cargo.toml',
+    'src-tauri/Cargo.toml',
+    'src-tauri/Cargo.lock',
+  ];
+  const unplanned = files.filter((file) =>
+    !buildImpactPlan({ files: [file] }).lanes.mcp.commands.some((command) => command.endsWith('pnpm mcp:differential')));
+  assert.deepEqual(unplanned, [], 'a change to the program the goldens judge must run the comparison in the MCP lane');
+});
+
 test('a focused MCP wrapper is dropped only when another planned script runs its whole file', () => {
   const scripts = {
     'test:mcp:dogfood': 'node --test scripts/dogfood/dogfood-mcp-walk.test.mjs',
