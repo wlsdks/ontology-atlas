@@ -53,6 +53,7 @@ mod source_outline;
 mod source_scan_error;
 mod source_stamp;
 mod source_walk;
+mod tsconfig_aliases;
 mod workspace_packages;
 
 pub use evidence_texts::{

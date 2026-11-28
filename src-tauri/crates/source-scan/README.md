@@ -37,6 +37,7 @@ one thing it asks of the vault is a `VaultFacts` the caller builds.
 | `src/path_facts.rs` | Questions about paths below the root, asked through `confined-files` |
 | `src/workspace_packages.rs` | Package roots a repository declares |
 | `src/script_resolution.rs` | A script specifier to a file: relative, `tsconfig` aliases, workspace packages |
+| `src/tsconfig_aliases.rs` | The `paths` each file is resolved with: the root config's `extends` chain, or the referenced project that covers the file |
 | `src/python_resolution.rs` | A Python module to a file or package |
 | `src/rust_resolution.rs` | A Rust module path to a file, `crate`, `self` and `super` |
 | `src/jvm_resolution.rs` | A JVM type to the file that declares it |
