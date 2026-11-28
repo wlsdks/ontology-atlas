@@ -42,6 +42,7 @@ on:
     paths:
       - ".github/workflows/release-macos.yml"
       - ".github/workflows/windows-beta-check.yml"
+      - ".gitattributes"
       - "mcp/**"
       - "!mcp/**/*.test.mjs"
       - "!mcp/**/*.md"
@@ -67,6 +68,7 @@ on:
     paths:
       - ".github/workflows/release-macos.yml"
       - ".github/workflows/windows-beta-check.yml"
+      - ".gitattributes"
       - "mcp/**"
       - "!mcp/**/*.test.mjs"
       - "!mcp/**/*.md"

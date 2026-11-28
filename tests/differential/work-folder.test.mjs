@@ -5,7 +5,7 @@
 // file system that keeps names apart which macOS folded.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -22,6 +22,7 @@ import {
   replaceWorkFolder,
   workFolderLiterals,
 } from '../../scripts/mcp/differential/work-folder.mjs';
+import { setFileTimes, windowsFileTimeTicks } from './support/vault-fixtures.mjs';
 
 const scratch = mkdtempSync(path.join(os.tmpdir(), 'oatlas-work-folder-'));
 test.after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -156,4 +157,24 @@ test('the probe finds the traits of the folder the run uses', () => {
     assert.ok(!traits.has('normalization-sensitive') && !traits.has('255-byte-names'), [...traits].join(', '));
   }
   assert.deepEqual(readdirSync(scratch).filter((name) => name.includes('-probe-')), [], 'the probe leaves nothing behind');
+});
+
+test('a planted time is a whole number of Windows ticks, counted past what a double holds', () => {
+  // 1601 to 2023 is about 1.33e17 ticks; a double there holds every sixteenth one.
+  assert.equal(windowsFileTimeTicks(1_700_000_001_000.3125), 133_444_736_010_003_125n);
+  assert.equal(windowsFileTimeTicks(1_700_000_002_000.5), 133_444_736_020_005_000n);
+  assert.equal(windowsFileTimeTicks(1_700_000_000_000), 133_444_736_000_000_000n);
+  assert.equal(windowsFileTimeTicks(1_700_000_000_000 + 2 ** -12), null, 'no tick holds 244.140625 ns');
+});
+
+test('a planted time lands exactly, and a file that already has it is left alone', () => {
+  const file = path.join(scratch, 'planted-time.md');
+  writeFileSync(file, '');
+  for (const ms of [1_700_000_001_000.3125, 1_700_000_002_000.5, 1_700_000_500_000.5]) {
+    setFileTimes([[file, ms]]);
+    assert.equal(statSync(file).mtimeMs, ms);
+  }
+  const before = statSync(file).atimeMs;
+  setFileTimes([[file, 1_700_000_500_000.5]]);
+  assert.equal(statSync(file).atimeMs, before);
 });

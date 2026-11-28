@@ -9,13 +9,16 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
@@ -900,17 +903,92 @@ function listFiles(dir, base = dir, found = []) {
 /** Gives every regular file outside `.git` a planted time; returns the plan so a restore repeats it. */
 export function plantMtimes(dir) {
   const plan = {};
-  listFiles(dir).forEach((relative, index) => {
+  const times = listFiles(dir).map((relative, index) => {
     const ms = PLANTED_BASE_MS + index * 1000 + PLANTED_FRACTIONS[index % PLANTED_FRACTIONS.length];
-    utimesSync(path.join(dir, relative), ms / 1000, ms / 1000);
     plan[relative] = ms;
+    return [path.join(dir, relative), ms];
   });
+  setFileTimes(times);
   return plan;
 }
 
 export function replantMtimes(dir, plan) {
-  for (const [relative, ms] of Object.entries(plan)) {
-    const target = path.join(dir, relative);
-    if (existsSync(target)) utimesSync(target, ms / 1000, ms / 1000);
+  setFileTimes(
+    Object.entries(plan)
+      .map(([relative, ms]) => [path.join(dir, relative), ms])
+      .filter(([target]) => existsSync(target)),
+  );
+}
+
+/** The seconds from 1601 to 1970 in the 100 ns ticks a Windows file time counts. */
+const WINDOWS_EPOCH_TICKS = 116_444_736_000_000_000n;
+
+/**
+ * A time in milliseconds as the Windows file time that holds it exactly, or `null` when no 100 ns
+ * tick does. The whole milliseconds and the fraction are counted apart, since the full count of
+ * ticks is past what a double holds exactly.
+ */
+export function windowsFileTimeTicks(ms) {
+  const whole = Math.floor(ms);
+  const fractionTicks = (ms - whole) * 10_000;
+  if (!Number.isInteger(fractionTicks)) return null;
+  return BigInt(whole) * 10_000n + BigInt(fractionTicks) + WINDOWS_EPOCH_TICKS;
+}
+
+/**
+ * Gives each `[file, ms]` that modification time exactly, or throws. A file that already has it is
+ * left alone, so a copy that kept its times costs nothing.
+ *
+ * `utimesSync` hands libuv a double of seconds, and libuv on Windows adds the 1601 epoch in a double
+ * before truncating to ticks. A double that large holds every sixteenth tick only, so
+ * `1_700_000_001_000.3125` lands at `1_700_000_001_000.312` although NTFS keeps the exact tick. On
+ * Windows a time `utimesSync` misses is set again from its tick count through .NET.
+ */
+export function setFileTimes(times) {
+  const missed = [];
+  for (const [file, ms] of times) {
+    if (statSync(file).mtimeMs === ms) continue;
+    utimesSync(file, ms / 1000, ms / 1000);
+    if (statSync(file).mtimeMs !== ms) missed.push([file, ms]);
+  }
+  if (missed.length === 0) return;
+  if (process.platform === 'win32') setWindowsFileTimes(missed);
+  const wrong = missed.find(([file, ms]) => statSync(file).mtimeMs !== ms);
+  if (wrong) {
+    throw new Error(`${wrong[0]} cannot be given the time ${wrong[1]}: it reads ${statSync(wrong[0]).mtimeMs}`);
+  }
+}
+
+/** Sets each file's write and access time from its tick count in one PowerShell run. */
+function setWindowsFileTimes(times) {
+  const scratch = mkdtempSync(path.join(tmpdir(), 'atlas-file-times-'));
+  try {
+    // A tick count and the file's UTF-8 path in base64 on each line, so no name needs quoting.
+    const list = path.join(scratch, 'times.txt');
+    const lines = times.map(([file, ms]) => {
+      const ticks = windowsFileTimeTicks(ms);
+      if (ticks === null) throw new Error(`no Windows file time holds ${ms} exactly (${file})`);
+      return `${ticks}\t${Buffer.from(file, 'utf8').toString('base64')}`;
+    });
+    writeFileSync(list, `${lines.join('\n')}\n`, 'ascii');
+    const script = [
+      "$ErrorActionPreference = 'Stop'",
+      `$list = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(list, 'utf8').toString('base64')}'))`,
+      'foreach ($line in [IO.File]::ReadAllLines($list)) {',
+      '  if (-not $line) { continue }',
+      '  $ticks, $name = $line.Split("`t")',
+      '  $file = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($name))',
+      '  $time = [DateTime]::FromFileTimeUtc([long]$ticks)',
+      '  [IO.File]::SetLastWriteTimeUtc($file, $time)',
+      '  [IO.File]::SetLastAccessTimeUtc($file, $time)',
+      '}',
+    ].join('\n');
+    execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
+      { stdio: ['ignore', 'ignore', 'pipe'] },
+    );
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
   }
 }

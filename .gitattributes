@@ -15,3 +15,17 @@ src/app/app-route-tree.gen.ts text eol=lf
 # Rust and Cargo read TOML with either line end, but tests compare the shared clippy files byte for
 # byte with the copies each crate carries, and Git for Windows would check them out as CRLF.
 *.toml text eol=lf
+
+# A file Rust takes in with `include_str!` or `include_bytes!` becomes bytes of the program, so a CRLF
+# checkout changes what it says: the MCP server's instructions arrived with `\r\n` on Windows. Every
+# such file is pinned to LF (`rust-embedded-text-line-endings.contract.test.ts` lists them).
+src-tauri/**/*.rs text eol=lf
+src-tauri/**/*.js text eol=lf
+src-tauri/**/*.json text eol=lf
+src-tauri/**/*.sql text eol=lf
+src-tauri/crates/mcp-server/surface/** text eol=lf
+src-tauri/crates/mcp-server/src/analysis_records/fixtures/** text eol=lf
+tests/fixtures/*.json text eol=lf
+tests/fixtures/*.jsonl text eol=lf
+cli/src/lib/vault-files/atomic-write.mjs text eol=lf
+src/entities/analysis-record/model/analysis-record.mts text eol=lf

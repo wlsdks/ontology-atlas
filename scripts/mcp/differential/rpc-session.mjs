@@ -2,12 +2,12 @@
 // step answered before the next is sent, so a request can name a file time the previous one wrote.
 import { execFileSync, spawn } from 'node:child_process';
 import {
-  chmodSync, mkdirSync, readdirSync, rmSync, statSync, symlinkSync, truncateSync, utimesSync, writeFileSync,
+  chmodSync, mkdirSync, readdirSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
 
 import { nodeAtPath, parseOrdered } from './ordered-json.mjs';
-import { GIT_ENV, HARDENED_GIT_ARGS, PLANTED_BASE_MS } from '../../../tests/differential/support/vault-fixtures.mjs';
+import { GIT_ENV, HARDENED_GIT_ARGS, PLANTED_BASE_MS, setFileTimes } from '../../../tests/differential/support/vault-fixtures.mjs';
 
 const DEFAULT_STEP_TIMEOUT_MS = 90_000;
 const EXIT_GRACE_MS = 8_000;
@@ -256,9 +256,7 @@ export async function runSession({ server, steps, env, cwd, vaultPath, handshake
       continue;
     }
     if (step.$ === 'touch') {
-      const target = path.join(vaultPath, step.path);
-      const seconds = step.mtimeMs / 1000;
-      utimesSync(target, seconds, seconds);
+      setFileTimes([[path.join(vaultPath, step.path), step.mtimeMs]]);
       continue;
     }
     if (step.$ === 'write-file') {
