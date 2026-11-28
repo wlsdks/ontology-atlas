@@ -805,7 +805,8 @@ if (
 if (
   // The hub is the map: both `/` and `/ontology` converge on this empty state.
   // Measure the destination, not the formatting.
-  /['"]\/docs\/['"]/.test(topologyEmptyState) &&
+  // A typed `to` names the route below the language (`/$locale/docs/`).
+  /['"](?:\/\$locale)?\/docs\/['"]/.test(topologyEmptyState) &&
   !topologyEmptyState.includes("/download")
 ) {
   pass("the topology empty state sends folder work to /docs/ and never offers the app's own download");
@@ -1590,8 +1591,8 @@ if (
   docsVaultPage.includes("OntologyStarterCta") &&
   docsVaultPage.includes("handleScaffoldOntologyStarter") &&
   docsVaultPage.includes("scopedDocs.length === 0") &&
-  docsVaultPage.includes("return `/docs/${suffix ?") &&
-  docsVaultPage.includes("router.push(generalDocsHref('README'))") &&
+  docsVaultPage.includes("to: '/$locale/docs/', search: { ...rest, slug }") &&
+  docsVaultPage.includes("navigate(generalDocsAddress('README'))") &&
   docsVaultPage.includes("dialog.ontologyStarterDone")
 ) {
   pass("desktop zero-ontology workspace surfaces the ontology starter and opens the exact README in Document context after creation");

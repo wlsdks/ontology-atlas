@@ -713,8 +713,8 @@ test("desktop readiness guard covers strict ontology emptiness and the exact REA
   assert.ok(docsVaultPage.length > 0, "DocsVaultPage must remain a nonempty gate subject");
   for (const marker of [
     "scopedDocs.length === 0",
-    "return `/docs/${suffix ?",
-    "router.push(generalDocsHref('README'))",
+    "to: '/$locale/docs/', search: { ...rest, slug }",
+    "navigate(generalDocsAddress('README'))",
   ]) {
     assert.ok(checker.includes(marker), `desktop readiness must require ${marker}`);
     assert.ok(docsVaultPage.includes(marker), `DocsVaultPage must supply ${marker}`);
