@@ -88,7 +88,7 @@ describe('audit count and tail reader', () => {
     const raw = Array.from({ length: 50000 }, (_, n) => row(n)).join('\n');
     const pending = readLlmAuditSummary(handle(streamed(raw, new TextEncoder().encode(raw).byteLength)), { signal: controller.signal });
     const channel = new MessageChannel();
-    channel.port1.onmessage = () => { controller.abort(); channel.port1.close(); channel.port2.close(); };
+    channel.port1.on('message', () => { controller.abort(); channel.port1.close(); channel.port2.close(); });
     channel.port2.postMessage(null);
     expect(await pending).toEqual({ total: 0, entries: [] });
   });
