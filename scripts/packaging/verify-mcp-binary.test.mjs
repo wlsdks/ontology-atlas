@@ -5,84 +5,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-import {
-  assessMcpExactCaseAnalysis,
-  compareMcpContracts,
-  countExactReadmeAddresses,
-} from './verify-mcp-binary.mjs';
+import { assessMcpExactCaseSurvey } from './verify-mcp-binary.mjs';
 
-const MCP_VERSION = JSON.parse(fs.readFileSync(new URL('../../mcp/package.json', import.meta.url), 'utf8')).version;
-
-const contractFixture = () => ({
-  initialize: { serverInfo: { version: MCP_VERSION } },
-  tools: [
-    {
-      name: 'connection_info',
-      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-      outputSchema: { type: 'object', properties: { toolCount: { type: 'number' } } },
-    },
-  ],
-  callResults: {
-    3: { structuredContent: { toolCount: 35 } },
-    4: { structuredContent: { kinds: [] } },
-    5: { structuredContent: { errors: 0 } },
-  },
-});
-
-test('source/bundled parity accepts exact first-contact contracts', () => {
-  const source = contractFixture();
-  const bundled = structuredClone(source);
-
-  assert.deepEqual(compareMcpContracts(source, bundled), { ok: true, mismatches: [] });
-});
-
-test('source/bundled parity rejects schema drift instead of trusting tool count', () => {
-  const source = contractFixture();
-  const bundled = structuredClone(source);
-  bundled.tools[0].inputSchema.additionalProperties = true;
-
-  assert.deepEqual(compareMcpContracts(source, bundled), {
-    ok: false,
-    mismatches: ['tools/list schemas'],
-  });
-});
-
-test('exact-case verifier rejects an uppercase or missing semantic source address', () => {
-  const exact = {
-    project: { evidence: ['readme.md'] },
-    domains: [{ evidence: { source: 'readme.md' } }],
-  };
-  assert.deepEqual(countExactReadmeAddresses(exact), { lowercase: 2, uppercase: 0 });
-  assert.deepEqual(assessMcpExactCaseAnalysis(exact), {
+test('exact-case verifier rejects a breadth map that spells the README another way', () => {
+  assert.deepEqual(assessMcpExactCaseSurvey('Breadth map of /r: 1 product units.\nreadme.md: Purpose.\n'), {
     ok: true,
-    lowercaseAddresses: 2,
+    lowercaseAddresses: 1,
     uppercaseAddresses: 0,
-    projectEvidence: ['readme.md'],
   });
-  assert.deepEqual(
-    assessMcpExactCaseAnalysis({
-      project: { evidence: ['README.md'] },
-    }),
-    {
-      ok: false,
-      lowercaseAddresses: 0,
-      uppercaseAddresses: 1,
-      projectEvidence: ['README.md'],
-    },
-  );
-  assert.deepEqual(
-    assessMcpExactCaseAnalysis({
-      project: { evidence: ['readme.md'] },
-      domains: [{ evidence: { source: 'README.md' } }],
-    }),
-    {
-      ok: false,
-      lowercaseAddresses: 1,
-      uppercaseAddresses: 1,
-      projectEvidence: ['readme.md'],
-    },
-  );
-  assert.equal(assessMcpExactCaseAnalysis({ project: { evidence: [] } }).ok, false);
+  assert.equal(assessMcpExactCaseSurvey('README.md: Purpose.\n').ok, false);
+  assert.equal(assessMcpExactCaseSurvey('readme.md: a\nREADME.md: b\n').ok, false);
+  assert.equal(assessMcpExactCaseSurvey('no readme line').ok, false);
 });
 
 test('parses inline binary and vault flags used by the Windows workflows', () => {

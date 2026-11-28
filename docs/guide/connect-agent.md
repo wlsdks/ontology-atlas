@@ -63,12 +63,12 @@ next. To get the app,
 ## Connect from a source checkout
 
 Without the app, for example on Linux or an Intel Mac, run the server from a clone of the
-repository. You need Git, Node.js 24 and pnpm:
+repository. You need Git, Node.js 24, pnpm and a Rust toolchain; `pnpm mcp:build-binary` builds the server program:
 
 ```bash
 git clone https://github.com/wlsdks/ontology-atlas ~/tools/ontology-atlas
 cd ~/tools/ontology-atlas && pnpm install
-pnpm --dir mcp install --frozen-lockfile
+pnpm mcp:build-binary
 ```
 
 Then register the server with your agent. Claude Code reads it from `.mcp.json`

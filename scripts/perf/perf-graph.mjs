@@ -1,10 +1,9 @@
 #!/usr/bin/env node
-// Graph-engine scale audit for compile_ontology + query_ontology hot paths.
+// Graph scale audit for compile_ontology + query_ontology hot paths.
 //
-// This is intentionally in-process: it measures the compiler and graph query
-// engine without Codex/Claude process startup, MCP JSON-RPC transport, or file
-// system noise. Use it before deciding whether a native helper (for example Go)
-// is justified.
+// Each figure is one `tools/call` to the server over stdio, as an agent sees it: the request
+// written to the answer line read, on a server that has already loaded the generated vault. The
+// process start is not counted. Every run opens a fresh server.
 //
 // Usage:
 //   node scripts/perf/perf-graph.mjs
@@ -15,9 +14,15 @@
 
 import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { compileOntology } from "../../mcp/src/ontology-compiler.mjs";
-import { queryCompiledOntology } from "../../mcp/src/ontology-engine.mjs";
+import { buildNodeMarkdown } from "../lib/vault/node-markdown.mjs";
+import { openTimedToolSession } from "./lib/timed-tool-session.mjs";
+
+const SERVER_ENTRY = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "mcp", "src", "index.js");
 
 const args = process.argv.slice(2).filter((arg) => arg !== "--");
 const json = args.includes("--json");
@@ -77,16 +82,18 @@ function parseSize(value, flag) {
  * The compiler requires an immutable `uid` per node; the bench mints uids the way a real vault
  * does (`randomUUID`), or it dies at the compile step before measuring query performance.
  */
-function doc(slug, frontmatter, mtime = 1) {
-  // Benchmark fixtures are ephemeral but still exercise the v2 identity
-  // contract. Mint once when the fixture is created; repeated measurements
-  // compile the same document objects and therefore the same identities.
-  return {
-    slug,
-    frontmatter: { uid: randomUUID(), slug, ...frontmatter },
-    body: "",
-    mtime,
-  };
+function doc(slug, frontmatter) {
+  return { slug, frontmatter: { uid: randomUUID(), slug, ...frontmatter } };
+}
+
+function writeVault(docs) {
+  const root = mkdtempSync(join(tmpdir(), "perf-graph-"));
+  for (const { slug, frontmatter } of docs) {
+    const target = join(root, `${slug}.md`);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, buildNodeMarkdown({ frontmatter }), "utf8");
+  }
+  return root;
 }
 
 function generateDocs(n) {
@@ -142,21 +149,35 @@ function generateDocs(n) {
   return docs.slice(0, n);
 }
 
-function measure(label, callback) {
-  const start = performance.now();
-  const value = callback();
-  return { label, ms: performance.now() - start, value };
+async function measureCall(session, label, name, args) {
+  const { ms, value } = await session.call(name, args);
+  return { label, ms, value };
 }
 
 function round(ms) {
   return Number(ms.toFixed(2));
 }
 
-function runScaleOnce(docs) {
-  const compileFull = measure("compile_full", () => compileOntology(docs));
-  const compileIndexes = measure("compile_indexes", () => compileOntology(docs, { includeIndexes: true }));
-  const compileSummary = measure("compile_summary", () => compileOntology(docs, { summary: true }));
-  const artifact = compileIndexes.value;
+async function runScaleOnce(vaultRoot) {
+  const session = await openTimedToolSession({ command: process.execPath, args: [SERVER_ENTRY], vaultRoot });
+  try {
+    return await measureWith(session);
+  } finally {
+    session.close();
+  }
+}
+
+async function measureWith(session) {
+  await session.call("list_concepts", { limit: 1 });
+  const compileFull = await measureCall(session, "compile_full", "compile_ontology", { full: true });
+  const compileIndexes = await measureCall(session, "compile_indexes", "compile_ontology", { includeIndexes: true });
+  const compileSummary = await measureCall(session, "compile_summary", "compile_ontology", { summary: true });
+  const artifact = {
+    nodeCount: compileSummary.value.nodeCount,
+    edgeCount: compileSummary.value.edgeCount,
+    resolvedEdgeCount: compileSummary.value.resolvedEdgeCount,
+    graphHash: compileSummary.value.graphHash,
+  };
   const center = "capabilities/cap-10";
   const peer = "capabilities/cap-20";
   const project = "project/perf-workbench";
@@ -165,61 +186,13 @@ function runScaleOnce(docs) {
       operation: "query_plan",
       targetOperation: "match_nodes",
       kind: "capability",
-      minDegree: 2,
       sort: "degree",
       limit: 10,
     },
     {
       operation: "match_nodes",
       kind: "capability",
-      minDegree: 2,
       sort: "degree",
-      limit: 10,
-    },
-    {
-      operation: "query_plan",
-      targetOperation: "match_edges",
-      types: ["depends_on"],
-      limit: 20,
-    },
-    {
-      operation: "match_edges",
-      types: ["depends_on"],
-      limit: 20,
-    },
-    {
-      operation: "domain_matrix",
-      types: ["depends_on", "relates"],
-      limit: 6,
-    },
-    {
-      operation: "query_plan",
-      targetOperation: "centrality",
-      types: ["depends_on", "relates"],
-      limit: 10,
-    },
-    {
-      operation: "centrality",
-      types: ["depends_on", "relates"],
-      limit: 10,
-    },
-    {
-      operation: "query_plan",
-      targetOperation: "all_paths",
-      from: center,
-      to: peer,
-      maxHops: 3,
-      types: ["depends_on", "relates"],
-      searchBudget: 1000,
-      limit: 10,
-    },
-    {
-      operation: "all_paths",
-      from: center,
-      to: peer,
-      maxHops: 3,
-      types: ["depends_on", "relates"],
-      searchBudget: 1000,
       limit: 10,
     },
     {
@@ -242,52 +215,17 @@ function runScaleOnce(docs) {
       query: { operation: "query_plan", targetOperation: "blast_radius", slug: center, depth: 2 },
     },
     {
-      label: "query_plan_all_paths",
-      query: {
-        operation: "query_plan",
-        targetOperation: "all_paths",
-        from: center,
-        to: peer,
-        maxHops: 3,
-        types: ["depends_on", "relates"],
-        searchBudget: 1000,
-        limit: 10,
-      },
-    },
-    {
       label: "query_plan_match_nodes",
       query: {
         operation: "query_plan",
         targetOperation: "match_nodes",
         kind: "capability",
-        minDegree: 2,
         sort: "degree",
         limit: 10,
       },
     },
-    {
-      label: "query_plan_match_edges",
-      query: {
-        operation: "query_plan",
-        targetOperation: "match_edges",
-        types: ["depends_on"],
-        limit: 20,
-      },
-    },
     { label: "node_profile", query: { operation: "node_profile", slug: center, depth: 2, limit: 12 } },
     { label: "path", query: { operation: "path", from: center, to: project, maxHops: 5 } },
-    {
-      label: "all_paths",
-      query: {
-        operation: "all_paths",
-        from: center,
-        to: peer,
-        maxHops: 3,
-        types: ["depends_on", "relates"],
-        searchBudget: 1000,
-        limit: 10,
-      },
-    },
     {
       label: "pattern_walk",
       query: {
@@ -304,22 +242,27 @@ function runScaleOnce(docs) {
       query: { operation: "relation_check", from: center, to: project, type: "depends_on" },
     },
     { label: "blast_radius", query: { operation: "blast_radius", slug: center, depth: 2 } },
-    { label: "domain_matrix", query: { operation: "domain_matrix" } },
-    { label: "centrality", query: { operation: "centrality", limit: 10, iterations: 12 } },
     {
       label: "match_nodes",
-      query: { operation: "match_nodes", kind: "capability", minDegree: 2, sort: "degree", limit: 10 },
+      query: { operation: "match_nodes", kind: "capability", sort: "degree", limit: 10 },
     },
-    { label: "match_edges", query: { operation: "match_edges", types: ["depends_on"], limit: 20 } },
     {
       label: "graph_db_pack",
       query: null,
-      run: () => graphDbPackQueries.map((query) => queryCompiledOntology(artifact, query)),
     },
     { label: "project_map", query: { operation: "project_map", project, itemLimit: 20 } },
-  ].map(({ label, query, run }) =>
-    measure(label, () => (run ? run() : queryCompiledOntology(artifact, query))),
-  );
+  ];
+  const queryResults = [];
+  for (const { label, query } of queryInputs) {
+    if (query) {
+      queryResults.push(await measureCall(session, label, "query_ontology", query));
+      continue;
+    }
+    const start = performance.now();
+    const values = [];
+    for (const packQuery of graphDbPackQueries) values.push((await session.call("query_ontology", packQuery)).value);
+    queryResults.push({ label, ms: performance.now() - start, value: values });
+  }
 
   return {
     graph: {
@@ -333,20 +276,13 @@ function runScaleOnce(docs) {
       indexesMs: round(compileIndexes.ms),
       summaryMs: round(compileSummary.ms),
     },
-    queries: Object.fromEntries(queryInputs.map((row) => [row.label, round(row.ms)])),
+    queries: Object.fromEntries(queryResults.map((row) => [row.label, round(row.ms)])),
     queryDiagnostics: {
-      query_plan_all_paths: queryPlanDiagnostics(
-        queryInputs.find((row) => row.label === "query_plan_all_paths")?.value,
-      ),
       query_plan_match_nodes: queryPlanDiagnostics(
-        queryInputs.find((row) => row.label === "query_plan_match_nodes")?.value,
+        queryResults.find((row) => row.label === "query_plan_match_nodes")?.value,
       ),
-      query_plan_match_edges: queryPlanDiagnostics(
-        queryInputs.find((row) => row.label === "query_plan_match_edges")?.value,
-      ),
-      all_paths: allPathsDiagnostics(queryInputs.find((row) => row.label === "all_paths")?.value),
       graph_db_pack: graphDbPackDiagnostics(
-        queryInputs.find((row) => row.label === "graph_db_pack")?.value,
+        queryResults.find((row) => row.label === "graph_db_pack")?.value,
       ),
     },
   };
@@ -365,21 +301,6 @@ function queryPlanDiagnostics(value) {
   };
 }
 
-function allPathsDiagnostics(value) {
-  return {
-    searchBudget: value?.searchBudget ?? null,
-    expandedStates: value?.expandedStates ?? null,
-    exhaustive: value?.exhaustive ?? null,
-    truncatedByBudget: value?.truncatedByBudget ?? null,
-    totalPaths: value?.totalPaths ?? null,
-    totalPathsExact: value?.totalPathsExact ?? null,
-    limited: value?.limited ?? null,
-    evidenceStatus: value?.evidence?.status ?? null,
-    evidenceReason: value?.evidence?.reason ?? null,
-    pathsComplete: value?.evidence?.pathsComplete ?? null,
-  };
-}
-
 function graphDbPackDiagnostics(value) {
   const rows = Array.isArray(value) ? value : [];
   return {
@@ -388,7 +309,6 @@ function graphDbPackDiagnostics(value) {
     totalMatches: rows
       .filter((row) => Number.isInteger(row?.totalMatches))
       .map((row) => row.totalMatches),
-    allPathsEvidenceStatus: rows.find((row) => row?.operation === "all_paths")?.evidence?.status ?? null,
     explainRelationHasShortestPath: Boolean(
       rows.find((row) => row?.operation === "explain_relation")?.shortestPath,
     ),
@@ -411,9 +331,14 @@ function aggregateMetric(rows, section, metric) {
   return summarize(rows.map((row) => row[section][metric]));
 }
 
-function runScale(n) {
-  const docs = generateDocs(n);
-  const rows = Array.from({ length: runs }, () => runScaleOnce(docs));
+async function runScale(n) {
+  const vaultRoot = writeVault(generateDocs(n));
+  const rows = [];
+  try {
+    for (let run = 0; run < runs; run += 1) rows.push(await runScaleOnce(vaultRoot));
+  } finally {
+    rmSync(vaultRoot, { recursive: true, force: true });
+  }
   const first = rows[0];
   const compileStats = Object.fromEntries(
     Object.keys(first.compile).map((metric) => [metric, aggregateMetric(rows, "compile", metric)]),
@@ -436,20 +361,21 @@ function runScale(n) {
   };
 }
 
-const results = sizes.map(runScale);
+const results = [];
+for (const n of sizes) results.push(await runScale(n));
 const failures = check ? collectBudgetFailures(results, budgets) : [];
 
 if (json) {
   console.log(JSON.stringify({ check, budgets, failures, results }, null, 2));
 } else {
-  console.log("[perf-graph] compile_ontology + query_ontology in-process scale audit");
+  console.log("[perf-graph] compile_ontology + query_ontology scale audit over stdio");
   console.log(`[perf-graph] runs per size: ${runs} (reported values are medians)`);
   if (check) {
     console.log(
       `[perf-graph] budgets: compile <= ${budgets.compileMs}ms, each query <= ${budgets.queryMs}ms`,
     );
   }
-  console.log("   N   edges  compile  indexes  summary  agent  workspace  health  plan  pathplan nodeplan edgeplan  profile   path allpaths pattern schema  relchk  blast  matrix  centrality matchnodes matchedges graphpack  project_map");
+  console.log("   N   edges  compile  indexes  summary  agent  workspace  health  plan nodeplan  profile   path pattern schema  relchk  blast matchnodes graphpack  project_map");
   for (const result of results) {
     const row = [
       String(result.n).padStart(4),
@@ -461,43 +387,25 @@ if (json) {
       result.queries.workspace_brief.toFixed(2).padStart(9),
       result.queries.health.toFixed(2).padStart(7),
       result.queries.query_plan_blast_radius.toFixed(2).padStart(6),
-      result.queries.query_plan_all_paths.toFixed(2).padStart(8),
       result.queries.query_plan_match_nodes.toFixed(2).padStart(8),
-      result.queries.query_plan_match_edges.toFixed(2).padStart(8),
       result.queries.node_profile.toFixed(2).padStart(8),
       result.queries.path.toFixed(2).padStart(6),
-      result.queries.all_paths.toFixed(2).padStart(8),
       result.queries.pattern_walk.toFixed(2).padStart(7),
       result.queries.schema.toFixed(2).padStart(6),
       result.queries.relation_check.toFixed(2).padStart(7),
       result.queries.blast_radius.toFixed(2).padStart(7),
-      result.queries.domain_matrix.toFixed(2).padStart(7),
-      result.queries.centrality.toFixed(2).padStart(10),
       result.queries.match_nodes.toFixed(2).padStart(10),
-      result.queries.match_edges.toFixed(2).padStart(10),
       result.queries.graph_db_pack.toFixed(2).padStart(9),
       result.queries.project_map.toFixed(2).padStart(11),
     ];
     console.log(row.join(" "));
-    const allPathsPlan = result.queryDiagnostics.query_plan_all_paths;
-    console.log(
-      `[perf-graph] ${result.n} nodes query_plan(all_paths): ${allPathsPlan.strategy}/${allPathsPlan.costClass}, nextStep: ${allPathsPlan.nextStep}, shouldRun: ${allPathsPlan.shouldRun}, suggested: ${allPathsPlan.suggestedOperation}, safer: ${allPathsPlan.saferOperation ?? "none"}`,
-    );
-    const allPaths = result.queryDiagnostics.all_paths;
-    console.log(
-      `[perf-graph] ${result.n} nodes all_paths budget: ${allPaths.searchBudget}, expanded: ${allPaths.expandedStates}, exhaustive: ${allPaths.exhaustive}, totalPathsExact: ${allPaths.totalPathsExact}, evidence: ${allPaths.evidenceStatus}/${allPaths.evidenceReason}, pathsComplete: ${allPaths.pathsComplete}`,
-    );
     const matchNodesPlan = result.queryDiagnostics.query_plan_match_nodes;
-    const matchEdgesPlan = result.queryDiagnostics.query_plan_match_edges;
     console.log(
       `[perf-graph] ${result.n} nodes query_plan(match_nodes): ${matchNodesPlan.strategy}/${matchNodesPlan.costClass}, totalMatches: ${matchNodesPlan.totalMatches}, nextStep: ${matchNodesPlan.nextStep}, shouldRun: ${matchNodesPlan.shouldRun}`,
     );
-    console.log(
-      `[perf-graph] ${result.n} nodes query_plan(match_edges): ${matchEdgesPlan.strategy}/${matchEdgesPlan.costClass}, totalMatches: ${matchEdgesPlan.totalMatches}, nextStep: ${matchEdgesPlan.nextStep}, shouldRun: ${matchEdgesPlan.shouldRun}`,
-    );
     const graphDbPack = result.queryDiagnostics.graph_db_pack;
     console.log(
-      `[perf-graph] ${result.n} nodes graph_db_pack: ${graphDbPack.calls} calls, operations: ${graphDbPack.operations.join(" -> ")}, all_paths evidence: ${graphDbPack.allPathsEvidenceStatus}, explain shortestPath: ${graphDbPack.explainRelationHasShortestPath}`,
+      `[perf-graph] ${result.n} nodes graph_db_pack: ${graphDbPack.calls} calls, operations: ${graphDbPack.operations.join(" -> ")}, explain shortestPath: ${graphDbPack.explainRelationHasShortestPath}`,
     );
   }
 }

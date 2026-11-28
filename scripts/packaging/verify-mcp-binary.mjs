@@ -4,51 +4,19 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isDeepStrictEqual } from 'node:util';
+import { pathToFileURL } from 'node:url';
+import { EXPECTED_TOOLS } from '../lib/dogfood-walk/server-contract/tools-list/inventory.mjs';
 
 function request(id, method, params = {}) {
   return `${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`;
 }
 
-export function countExactReadmeAddresses(value) {
-  const counts = { lowercase: 0, uppercase: 0 };
-  const visit = (entry) => {
-    if (entry === 'readme.md') counts.lowercase += 1;
-    else if (entry === 'README.md') counts.uppercase += 1;
-    else if (Array.isArray(entry)) entry.forEach(visit);
-    else if (entry && typeof entry === 'object') Object.values(entry).forEach(visit);
-  };
-  visit(value);
-  return counts;
-}
-
-export function assessMcpExactCaseAnalysis(analysis) {
-  const counts = countExactReadmeAddresses(analysis);
-  const projectEvidence = analysis?.project?.evidence;
-  return {
-    ok:
-      counts.lowercase > 0 &&
-      counts.uppercase === 0 &&
-      Array.isArray(projectEvidence) &&
-      projectEvidence.includes('readme.md'),
-    lowercaseAddresses: counts.lowercase,
-    uppercaseAddresses: counts.uppercase,
-    projectEvidence: Array.isArray(projectEvidence) ? projectEvidence : null,
-  };
-}
-
-function structuredToolResult(result) {
-  if (result?.structuredContent && typeof result.structuredContent === 'object') {
-    return result.structuredContent;
-  }
-  const text = result?.content?.[0]?.text;
-  if (typeof text !== 'string') return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
+/** The breadth map names the README by the file's own name; a program that folds case would print the other spelling. */
+export function assessMcpExactCaseSurvey(text) {
+  const lines = String(text).split('\n');
+  const lowercaseAddresses = lines.filter((line) => line.startsWith('readme.md:')).length;
+  const uppercaseAddresses = lines.filter((line) => line.startsWith('README.md:')).length;
+  return { ok: lowercaseAddresses > 0 && uppercaseAddresses === 0, lowercaseAddresses, uppercaseAddresses };
 }
 
 export async function verifyMcpExactCase({ binaryPath, timeoutMs = 25_000 }) {
@@ -129,19 +97,17 @@ export async function verifyMcpExactCase({ binaryPath, timeoutMs = 25_000 }) {
           );
           return;
         }
-        const analysis = structuredToolResult(response.result);
-        if (!analysis) {
-          finish(new Error('compiled MCP exact-case probe returned no structured analysis'));
+        const survey = response.result?.content?.[0]?.text;
+        if (typeof survey !== 'string') {
+          finish(new Error('compiled MCP exact-case probe returned no breadth map'));
           return;
         }
-        const assessment = assessMcpExactCaseAnalysis(analysis);
+        const assessment = assessMcpExactCaseSurvey(survey);
         if (!assessment.ok) {
           finish(
             new Error(
               'compiled MCP changed the exact lowercase readme.md source address ' +
-                `(lowercase=${assessment.lowercaseAddresses}, ` +
-                `uppercase=${assessment.uppercaseAddresses}, ` +
-                `project=${JSON.stringify(assessment.projectEvidence)})`,
+                `(lowercase=${assessment.lowercaseAddresses}, uppercase=${assessment.uppercaseAddresses})`,
             ),
           );
           return;
@@ -149,7 +115,6 @@ export async function verifyMcpExactCase({ binaryPath, timeoutMs = 25_000 }) {
         finish(null, {
           lowercaseAddresses: assessment.lowercaseAddresses,
           uppercaseAddresses: assessment.uppercaseAddresses,
-          projectEvidence: assessment.projectEvidence,
         });
       };
 
@@ -180,7 +145,7 @@ export async function verifyMcpExactCase({ binaryPath, timeoutMs = 25_000 }) {
           clientInfo: { name: 'verify-mcp-exact-case', version: '1' },
         }),
       );
-      child.stdin.write(request(2, 'tools/call', { name: 'analyze_repo_structure', arguments: { view: 'analysis' } }));
+      child.stdin.write(request(2, 'tools/call', { name: 'analyze_repo_structure', arguments: {} }));
 
       deadline = setTimeout(() => {
         finish(
@@ -205,7 +170,7 @@ function removeFixtureRoot(fixtureRoot) {
   }
 }
 
-export async function verifyMcpBinary({ binaryPath, vaultPath, expectedMinTools = 32, timeoutMs = 25_000 }) {
+export async function verifyMcpBinary({ binaryPath, vaultPath, expectedMinTools = EXPECTED_TOOLS.length, timeoutMs = 25_000 }) {
   const binary = path.resolve(binaryPath);
   const vault = path.resolve(vaultPath);
   if (!fs.statSync(binary, { throwIfNoEntry: false })?.isFile()) {
@@ -292,165 +257,6 @@ export async function verifyMcpBinary({ binaryPath, vaultPath, expectedMinTools 
   });
 }
 
-function jsonRpcRequest(id, method, params = {}) {
-  return `${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`;
-}
-
-function canonicalize(value) {
-  if (Array.isArray(value)) return value.map(canonicalize);
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value)
-        .sort(([left], [right]) => left.localeCompare(right))
-        .map(([key, entry]) => [key, canonicalize(entry)]),
-    );
-  }
-  return value;
-}
-
-/**
- * Probe the narrow first-contact contract that must be identical in source and
- * in the app sidecar. The binary is generated from the same entrypoint, but a
- * bundler can still drop or rewrite JSON schemas; comparing the live payloads
- * catches that release-only failure.
- */
-async function probeMcpEndpoint({ command, args, vaultPath, cwd, timeoutMs }) {
-  return await new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
-      cwd,
-      env: { ...process.env, OATLAS_VAULT: vaultPath, OATLAS_REPO_ROOT: cwd },
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-    let stdout = '';
-    let stderr = '';
-    let settled = false;
-    let deadline;
-
-    const finish = (error, result) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(deadline);
-      child.kill();
-      if (error) reject(error);
-      else resolve(result);
-    };
-
-    const inspect = () => {
-      const messages = stdout
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => {
-          try {
-            return JSON.parse(line);
-          } catch {
-            return null;
-          }
-        })
-        .filter(Boolean);
-      const byId = new Map(messages.map((message) => [message.id, message]));
-      if (![1, 2, 3, 4, 5].every((id) => byId.has(id))) return;
-      const initialize = byId.get(1).result;
-      const tools = byId.get(2).result?.tools;
-      if (!initialize || !Array.isArray(tools)) {
-        finish(new Error('MCP endpoint did not return initialize/tools/list results'));
-        return;
-      }
-      const callResults = Object.fromEntries(
-        [3, 4, 5].map((id) => [id, byId.get(id).result]),
-      );
-      if (Object.values(callResults).some((result) => !result)) {
-        finish(new Error('MCP endpoint returned an empty first-contact result'));
-        return;
-      }
-      finish(null, { initialize, tools, callResults });
-    };
-
-    child.on('error', (error) => finish(new Error(`could not spawn MCP endpoint: ${error.message}`)));
-    child.stdout.on('data', (chunk) => {
-      stdout += chunk;
-      inspect();
-    });
-    child.stderr.on('data', (chunk) => {
-      stderr += chunk;
-    });
-
-    child.stdin.write(
-      jsonRpcRequest(1, 'initialize', {
-        protocolVersion: '2024-11-05',
-        capabilities: {},
-        clientInfo: { name: 'verify-mcp-parity', version: '1' },
-      }),
-    );
-    child.stdin.write(jsonRpcRequest(2, 'tools/list'));
-    child.stdin.write(jsonRpcRequest(3, 'tools/call', { name: 'connection_info', arguments: {} }));
-    child.stdin.write(jsonRpcRequest(4, 'tools/call', { name: 'list_concepts', arguments: { limit: 1 } }));
-    child.stdin.write(jsonRpcRequest(5, 'tools/call', { name: 'validate_vault', arguments: {} }));
-
-    deadline = setTimeout(() => {
-      finish(
-        new Error(
-          `MCP endpoint parity probe timed out after ${timeoutMs}ms; stderr: ${stderr.slice(0, 600)}`,
-        ),
-      );
-    }, timeoutMs);
-  });
-}
-
-export function compareMcpContracts(source, bundled) {
-  const mismatches = [];
-  if (!isDeepStrictEqual(canonicalize(source.tools), canonicalize(bundled.tools))) {
-    mismatches.push('tools/list schemas');
-  }
-  const resultContract = (result) => ({
-    isError: Boolean(result?.isError),
-    structuredContent: result?.structuredContent,
-  });
-  for (const [id, label] of [
-    [3, 'connection_info'],
-    [4, 'list_concepts'],
-    [5, 'validate_vault'],
-  ]) {
-    if (
-      !isDeepStrictEqual(
-        canonicalize(resultContract(source.callResults[id])),
-        canonicalize(resultContract(bundled.callResults[id])),
-      )
-    ) {
-      mismatches.push(`tools/call ${label} result`);
-    }
-  }
-  return { ok: mismatches.length === 0, mismatches };
-}
-
-export async function verifyMcpParity({ binaryPath, vaultPath, timeoutMs = 25_000 }) {
-  const binary = path.resolve(binaryPath);
-  const vault = path.resolve(vaultPath);
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-  const source = await probeMcpEndpoint({
-    command: process.execPath,
-    args: [path.join(root, 'mcp', 'src', 'index.js')],
-    vaultPath: vault,
-    cwd: root,
-    timeoutMs,
-  });
-  const bundled = await probeMcpEndpoint({
-    command: binary,
-    args: [],
-    vaultPath: vault,
-    cwd: root,
-    timeoutMs,
-  });
-  const comparison = compareMcpContracts(source, bundled);
-  if (!comparison.ok) {
-    throw new Error(`source/bundled MCP parity failed: ${comparison.mismatches.join(', ')}`);
-  }
-  return {
-    toolCount: bundled.tools.length,
-    sourceVersion: source.initialize.serverInfo?.version ?? 'unknown',
-    bundledVersion: bundled.initialize.serverInfo?.version ?? 'unknown',
-  };
-}
-
 function flagValue(argv, name) {
   const prefix = `--${name}=`;
   const inline = argv.find((arg) => arg.startsWith(prefix));
@@ -468,10 +274,6 @@ async function main() {
   try {
     const result = await verifyMcpBinary({ binaryPath, vaultPath });
     console.log(`✔ MCP binary spawn check — version ${result.version}, ${result.toolCount} tools`);
-    const parity = await verifyMcpParity({ binaryPath, vaultPath });
-    console.log(
-      `✔ source/bundled MCP parity — ${parity.toolCount} tools, ${parity.sourceVersion} / ${parity.bundledVersion}`,
-    );
     const exactCase = await verifyMcpExactCase({ binaryPath });
     console.log(
       `✔ exact-case source address — readme.md ${exactCase.lowercaseAddresses}, ` +

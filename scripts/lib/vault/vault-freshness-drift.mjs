@@ -1,6 +1,5 @@
 // Pure drift computation for the PR vault freshness check: nodes whose `path:`/`elements:`
-// reference a changed file but whose own `.md` was not touched. Mirrors `mcp/src/drift/detect-drift.mjs`;
-// check both if matching changes.
+// reference a changed file but whose own `.md` was not touched.
 
 const ONTOLOGY_SLUG_PREFIXES = ["capabilities/", "domains/", "elements/", "documents/"];
 

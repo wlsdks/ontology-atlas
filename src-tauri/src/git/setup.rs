@@ -3,7 +3,7 @@ use serde::Serialize;
 use super::changes::get_porcelain_status;
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::repo::{find_repo_root, get_current_branch, vault_pathspec};
-use super::runner::{hardened_base_command, run_git, validate_vault_dir};
+use super::runner::{git_version_command, run_git, validate_vault_dir};
 use crate::coded_error::coded;
 
 #[cfg(test)]
@@ -86,7 +86,7 @@ fn host_platform() -> &'static str {
 #[tauri::command(async)]
 pub fn git_probe() -> GitProbe {
     let platform = host_platform().to_string();
-    match hardened_base_command().arg("--version").output() {
+    match git_version_command().output() {
         Ok(out) if out.status.success() => {
             let version = String::from_utf8_lossy(&out.stdout).trim().to_string();
             GitProbe {

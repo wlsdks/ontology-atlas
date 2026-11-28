@@ -111,8 +111,8 @@ both.
 ## 7. Validate, connect, finalize
 
 `validate_vault`, then `connect_project_source`, then
-`finalize_project_meaning` with the project's `## Competency answers`
-(`connection_info({guide:"competency"})` has the layout). Finalize refuses
+`finalize_project_meaning` with `answers`, one row per fixed question
+(the `answers` item schema in `tools/list` is the layout). Finalize refuses
 `abilities` answered while a surveyed ability is unplaced, `evidence` answered
 when more than a third of capabilities' entry files were never read in this
 session or any capability states a rule without citing read lines that hold
@@ -121,7 +121,7 @@ capabilities or one ability-to-ability edge per three.
 Each refusal names its next call: make it and finalize again; mark the row
 `partial` with its `Gap` only when the map cannot be repaired. Answer a
 warning by the repair it names (`relation-note-on-unread` names the read and
-the `replace_relation` call; `rule-without-read-lines` names the read and the
+the `remove_relation` call with `replaceWith`; `rule-without-read-lines` names the read and the
 patch), or say why not. Tell the person what the folder holds and
 what is still unopened.
 

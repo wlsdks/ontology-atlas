@@ -72,12 +72,11 @@ function collectRustCrates({ manifestPath }) {
 }
 
 /**
- * The three shipped dependency trees. `rust` is null when `cargo` is not installed outside
+ * The two shipped dependency trees. `rust` is null when `cargo` is not installed outside
  * CI, so a machine without Rust still checks the npm trees; in CI a missing `cargo` fails.
  */
 export function collectInventories({ root, env = process.env }) {
   const web = collectNpmPackages({ cwd: root, scope: 'web' });
-  const mcp = collectNpmPackages({ cwd: path.join(root, 'mcp'), scope: 'mcp' });
   let rust = null;
   try {
     rust = collectRustCrates({ manifestPath: path.join(root, 'src-tauri', 'Cargo.toml') });
@@ -85,9 +84,9 @@ export function collectInventories({ root, env = process.env }) {
     if (error?.code !== 'ENOENT') throw error;
     if (env.CI) throw new Error('cargo is not installed, so the Rust crates cannot be judged; CI must provide it');
   }
-  const floors = [['web export npm', web], ['MCP sidecar npm', mcp], ...(rust ? [['Rust', rust]] : [])];
+  const floors = [['web export npm', web], ...(rust ? [['Rust', rust]] : [])];
   for (const [label, packages] of floors) {
     if (packages.length === 0) throw new Error(`the ${label} inventory is empty; install dependencies first`);
   }
-  return { web, mcp, rust };
+  return { web, rust };
 }

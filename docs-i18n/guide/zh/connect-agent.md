@@ -35,12 +35,12 @@
 
 ## 从源码克隆连接
 
-不用应用时（例如在 Linux 或 Intel Mac 上），可以从仓库的本地克隆运行服务器。你需要 Git、Node.js 24 和 pnpm：
+不用应用时（例如在 Linux 或 Intel Mac 上），可以从仓库的本地克隆运行服务器。你需要 Git、Node.js 24、pnpm 和 Rust 工具链；`pnpm mcp:build-binary` 会构建服务器程序：
 
 ```bash
 git clone https://github.com/wlsdks/ontology-atlas ~/tools/ontology-atlas
 cd ~/tools/ontology-atlas && pnpm install
-pnpm --dir mcp install --frozen-lockfile
+pnpm mcp:build-binary
 ```
 
 然后把服务器注册到你的智能体。Claude Code 从你仓库根目录下的 `.mcp.json` 读取它；其他任何通过 stdio 使用 MCP 的客户端，也都可以用同样的三个字段注册该服务器：

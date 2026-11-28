@@ -15,7 +15,7 @@ export const DESKTOP_PERFORMANCE_BUDGETS = {
 
 const STATIC_ASSET_EXTENSIONS = new Set([".js", ".css"]);
 export const DESKTOP_PERFORMANCE_EVIDENCE_BOUNDARY =
-  "This check measures static artifact sizes only; runtime startup is verified by desktop:verify-app and MCP startup by dogfood:verify.";
+  "This check measures static artifact sizes only; runtime startup is verified by desktop:verify-app and MCP startup by dogfood:walk.";
 
 function formatMiB(bytes) {
   if (bytes === null) return "not measured";
