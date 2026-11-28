@@ -38,6 +38,8 @@ describe("CI builds the MCP program the contract tests start", () => {
       expect(buildAt, `${lane} lost its MCP program build`).toBeGreaterThan(-1);
       expect(runAt, `${lane} lost its executor`).toBeGreaterThan(buildAt);
     }
+    const launcherPackage = JSON.parse(read("mcp/package.json")) as Record<string, unknown>;
+    expect(launcherPackage.dependencies ?? launcherPackage.devDependencies, "the launcher has no dependencies to install").toBeUndefined();
     expect(workflow, "the launcher has no dependencies to install").not.toContain("pnpm --dir mcp install");
     expect(jobBlock(workflow, "unit")).toContain("NEED_MCP:");
   });

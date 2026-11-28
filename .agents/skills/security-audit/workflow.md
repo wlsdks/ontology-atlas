@@ -11,7 +11,6 @@ them. It never reads credentials or scans anything outside this repository.
     pnpm test:security
     pnpm desktop:check
     pnpm audit --prod --audit-level=high
-    pnpm --dir mcp audit --prod --audit-level=high
     cargo audit --file src-tauri/Cargo.lock    # when installed; the release workflow also runs it
 
 A red line is the first finding. A green floor proves only what those gates

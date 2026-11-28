@@ -91,18 +91,18 @@ if ! JSON=$(node "$CALL_TOOL" "$VAULT" query_ontology '{"operation":"overview"}'
   )
   [ -z "$REASON" ] && exit 0
 
-  # Missing packages can occur even when mcp/node_modules already exists.
-  # Install the locked dependencies before asking health to read the vault.
+  # A checkout that has not built the MCP program, or built it before the last pull, cannot
+  # answer; build it before asking health to read the vault.
   FIX="$HEALTH_COMMAND"
   HEADLINE="Vault will not compile — no ontology context this session."
   case "$REASON" in
-    *ERR_MODULE_NOT_FOUND*|*"Cannot find module"*|*package_json_reader*|*"Source-checkout MCP dependencies are missing"*)
+    *"has not built it"*|*"older than this checkout"*)
       if [ -f "$(pwd)/mcp/package.json" ]; then
-        FIX="pnpm --dir mcp install --frozen-lockfile && $HEALTH_COMMAND"
+        FIX="pnpm mcp:build-binary && $HEALTH_COMMAND"
       fi
       # The vault was never read, so saying it will not compile blames it for
-      # a missing install (observed 2026-09-26 on a vault that compiles).
-      HEADLINE="Ontology tools cannot start: MCP dependencies are missing — no ontology context this session."
+      # a missing build (observed 2026-09-26 on a vault that compiles).
+      HEADLINE="Ontology tools cannot start: the MCP program is not built — no ontology context this session."
       ;;
   esac
 

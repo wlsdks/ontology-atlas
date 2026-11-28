@@ -864,8 +864,8 @@ describe('inject-ontology-summary executable recovery', () => {
             console.log(JSON.stringify({ byKind: { capability: 1 }, graph: { nodes: 1, unresolvedEdges: 1 } }));
           } else {
             console.error(process.env.SCENARIO === 'missing-current'
-              ? 'Source-checkout MCP dependencies are missing (@modelcontextprotocol/core).'
-              : process.env.SCENARIO === 'missing-legacy' ? 'ERR_MODULE_NOT_FOUND' : 'missing-uid');
+              ? '[ontology-atlas-mcp] The MCP server is now a compiled program, and this checkout has not built it.'
+              : process.env.SCENARIO === 'missing-legacy' ? '[ontology-atlas-mcp] The built MCP server is older than this checkout, so it was not started.' : 'missing-uid');
             process.exit(1);
           }
         `);
@@ -887,7 +887,7 @@ describe('inject-ontology-summary executable recovery', () => {
           assert.deepEqual(JSON.parse(repair.stdout), [vault, 'query_ontology', '{"operation":"health"}']);
           if (scenario.startsWith('missing')) {
             assert.deepEqual(JSON.parse(await readFile(installLog, 'utf8')),
-              ['--dir', 'mcp', 'install', '--frozen-lockfile']);
+              ['mcp:build-binary']);
           } else {
             await assert.rejects(access(installLog));
           }
