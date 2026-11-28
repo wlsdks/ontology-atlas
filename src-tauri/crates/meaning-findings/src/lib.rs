@@ -7,6 +7,7 @@ mod module_specifiers;
 mod note_paths;
 mod remedies;
 mod repository_path;
+mod rust_reach;
 mod starter_example;
 
 pub use dependency_witness::{

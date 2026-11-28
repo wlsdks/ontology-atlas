@@ -3,13 +3,16 @@
 //! witness and does not ask for removal.
 //!
 //! The witness is the citing node's own file, or any repository file the edge's `relation_notes`
-//! names (an edge across a boundary is witnessed by the bridge, not by either end). Only two
-//! spellings count: the target's path verbatim, or its extensionless name as one word of an import
-//! specifier. Silent whenever an input would be a guess: no `path:` on either end, a path outside
-//! the repository, a source that cannot be read.
+//! names (an edge across a boundary is witnessed by the bridge, not by either end). Three
+//! spellings count: the target's path verbatim; its extensionless name as one word of an import
+//! specifier; and, from a Rust file, a literal `include_str!`/`#[path]` that resolves to the target
+//! or, to a Rust target, a path into the target's crate that walks to its module or names an item
+//! it makes public (`rust_reach.rs`), because a Rust caller imports what a crate re-exports and
+//! never writes the file's name. Silent whenever an input would be a
+//! guess: no `path:` on either end, a path outside the repository, a source that cannot be read.
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use answer_format::whitespace::{is_whitespace, trim};
 use confined_files::{EntryKind, Refusal, SourceFiles, SourceReadError};
@@ -19,7 +22,8 @@ use vault_document::LoadedDocument;
 use crate::finding::Finding;
 use crate::module_specifiers::module_specifiers;
 use crate::note_paths::path_tokens_in;
-use crate::repository_path::inside_repository;
+use crate::repository_path::{inside_repository, RepositoryPath};
+use crate::rust_reach::{includes, reaches, RustReachCache};
 
 const DEPENDENCY_KEYS: [&str; 2] = ["dependencies", "depends_on"];
 const MODULE_ROOT_NAMES: [&str; 3] = ["mod", "index", "__init__"];
@@ -75,14 +79,23 @@ fn tail_of(slug: &str) -> &str {
     slug.rsplit('/').next().unwrap_or_default()
 }
 
-/// The names each read file brings in, kept while one validation runs so a file cited by many
-/// nodes is read once.
+/// The names each read file brings in, and what is known of Rust crates, kept while one
+/// validation runs so a file cited by many nodes is read once.
 #[derive(Default)]
-pub struct ImportedNames(HashMap<String, HashSet<String>>);
+pub struct ImportedNames {
+    by_file: HashMap<String, HashSet<String>>,
+    rust: RustReachCache,
+}
 
 enum WitnessRead {
-    Text { path: String, text: String },
-    TooLarge { path: String },
+    Text {
+        path: String,
+        below_root: PathBuf,
+        text: String,
+    },
+    TooLarge {
+        path: String,
+    },
 }
 
 impl WitnessRead {
@@ -93,13 +106,16 @@ impl WitnessRead {
     }
 }
 
-fn read_witness(source: &dyn SourceFiles, place: &Path, path: &str) -> Option<WitnessRead> {
-    if source.kind(place).ok()? != Some(EntryKind::File) {
+fn read_witness(source: &dyn SourceFiles, place: &RepositoryPath) -> Option<WitnessRead> {
+    let absolute = source.root().join(&place.below_root);
+    if source.kind(&absolute).ok()? != Some(EntryKind::File) {
         return None;
     }
-    match source.read_text(place) {
+    let path = place.written.as_str();
+    match source.read_text(&absolute) {
         Ok(text) => Some(WitnessRead::Text {
             path: path.to_string(),
+            below_root: place.below_root.clone(),
             text: text.into_owned(),
         }),
         Err(SourceReadError::Refused(Refusal::FileOverSizeLimit)) => Some(WitnessRead::TooLarge {
@@ -226,29 +242,48 @@ fn strip_extension(word: &str) -> &str {
     }
 }
 
+fn is_rust(path: &Path) -> bool {
+    path.extension().is_some_and(|extension| extension == "rs")
+}
+
 fn witnesses(
+    source: &dyn SourceFiles,
     read: &WitnessRead,
-    target_path: &str,
+    target: &RepositoryPath,
     names: &[String],
     cache: &mut ImportedNames,
 ) -> bool {
-    let WitnessRead::Text { path, text } = read else {
+    let WitnessRead::Text {
+        path,
+        below_root,
+        text,
+    } = read
+    else {
         return false;
     };
-    if text.contains(target_path) {
+    if text.contains(&target.written) {
         return true;
     }
     let names: Vec<&String> = names.iter().filter(|name| !name.is_empty()).collect();
-    if names.is_empty() {
-        return false;
-    }
-    let imported = cache.0.entry(path.clone()).or_insert_with(|| {
+    let imported = cache.by_file.entry(path.clone()).or_insert_with(|| {
         module_specifiers(text)
             .iter()
             .flat_map(|specifier| words_of_specifier(specifier))
             .collect()
     });
-    names.iter().any(|name| imported.contains(name.as_str()))
+    if names.iter().any(|name| imported.contains(name.as_str())) {
+        return true;
+    }
+    is_rust(below_root)
+        && (includes(below_root, text, &target.below_root)
+            || is_rust(&target.below_root)
+                && reaches(
+                    source,
+                    below_root,
+                    text,
+                    &target.below_root,
+                    &mut cache.rust,
+                ))
 }
 
 fn unjudged_message(slug: &str, target: &str, unread: &[String]) -> String {
@@ -287,11 +322,7 @@ pub fn dependency_witness_findings(
     if targets.is_empty() {
         return Vec::new();
     }
-    let Some(own) = read_witness(
-        source,
-        &source.root().join(&cites.below_root),
-        &cites.written,
-    ) else {
+    let Some(own) = read_witness(source, &cites) else {
         return Vec::new();
     };
     let mut candidates: HashMap<String, Option<usize>> = HashMap::new();
@@ -324,11 +355,7 @@ pub fn dependency_witness_findings(
                     let Some(place) = inside_repository(&joined) else {
                         continue;
                     };
-                    if let Some(read) = read_witness(
-                        source,
-                        &source.root().join(&place.below_root),
-                        &place.written,
-                    ) {
+                    if let Some(read) = read_witness(source, &place) {
                         opened.push(read);
                         return Some(opened.len() - 1);
                     }
@@ -340,7 +367,7 @@ pub fn dependency_witness_findings(
         let witnessed = reads.iter().any(|at| {
             opened
                 .get(*at)
-                .is_some_and(|read| witnesses(read, &target_path.written, &names, imported))
+                .is_some_and(|read| witnesses(source, read, &target_path, &names, imported))
         });
         if witnessed {
             continue;
