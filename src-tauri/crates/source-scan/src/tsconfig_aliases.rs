@@ -8,7 +8,8 @@
 //! names the folder of the config the chain started from. The reading is bounded: an `extends`
 //! chain or a `references` nesting stops at [`MAX_CONFIG_DEPTH`], a scan looks at no more than
 //! [`MAX_CONFIG_STEPS`] configs, a cycle ends where it closes, and nothing outside the root is
-//! looked at.
+//! looked at. A census answers for configs named `tsconfig*.json` or `jsconfig*.json` only, and
+//! for no `node_modules` package.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -31,6 +32,13 @@ pub const MAX_CONFIG_STEPS: usize = 256;
 const CONFIG_DIR: &str = "${configDir}";
 /// What TypeScript leaves out when a config names no `exclude`.
 const DEFAULT_EXCLUDE: [&str; 3] = ["node_modules", "bower_components", "jspm_packages"];
+
+/// Whether a file name is a TypeScript or JavaScript config: `tsconfig*.json` or
+/// `jsconfig*.json`. A census carries the text of these, and of no other config name, so a scan
+/// from a census reads only these.
+pub fn is_script_config_name(name: &str) -> bool {
+    (name.starts_with("tsconfig") || name.starts_with("jsconfig")) && name.ends_with(".json")
+}
 
 /// One `compilerOptions.paths` entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -394,15 +402,18 @@ impl<'facts, 'files> ConfigReader<'facts, 'files> {
         self.facts.files().answers_from_census()
     }
 
-    /// Whether `path` may be looked at: below the root, and from a census only a `tsconfig.json`
-    /// in a folder the census shows, the one config name whose text a census carries (any other
-    /// read the census cannot answer fails the whole run).
+    /// Whether `path` may be looked at: below the root, and from a census only a config named as
+    /// [`is_script_config_name`] says, in a folder the census shows (a read the census cannot
+    /// answer fails the whole run).
     fn may_look_at(&self, path: &Path) -> bool {
         let Some(below) = self.facts.relative(path) else {
             return false;
         };
         !self.census()
-            || (path.file_name().is_some_and(|name| name == "tsconfig.json")
+            || (path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(is_script_config_name)
                 && below
                     .split('/')
                     .all(|part| !is_hidden_name(part) && !is_credential_name(part)))

@@ -107,6 +107,7 @@ pub use source_walk::{
     is_module_extension, list_source_files, walk_sorted, Entry, Flow, IgnoredNames, WalkLimits,
     WalkReport, DEFAULT_IGNORE,
 };
+pub use tsconfig_aliases::is_script_config_name;
 pub use workspace_packages::{
     declared_workspace_members, discover_declared_workspace, DeclaredMember, WorkspaceDiscovery,
     WorkspacePackage,
