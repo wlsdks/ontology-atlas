@@ -75,17 +75,6 @@ impl ConfinedPath {
         self.path.display()
     }
 
-    /// The file's text, as Node's `readFileSync(path, 'utf8')` decodes it: invalid bytes become
-    /// U+FFFD and a byte-order mark stays.
-    pub fn read_text(&self) -> io::Result<String> {
-        let bytes = std::fs::read(&self.path)?;
-        Ok(String::from_utf8_lossy(&bytes).into_owned())
-    }
-
-    pub fn read_bytes(&self) -> io::Result<Vec<u8>> {
-        std::fs::read(&self.path)
-    }
-
     /// The file as one snapshot: its bytes and the stamp of the version they belong to, read
     /// without blocking. `None` when nothing is there or what is there is not a regular file (a
     /// pipe, a folder). An error is the operating system's refusal, or a file that would not hold

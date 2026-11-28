@@ -280,6 +280,20 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
     }
 }
 
+/// The text of a page, read as one snapshot that never blocks: a page replaced by a pipe or a
+/// folder after the walk listed it is a failure that names it, not a read that waits forever.
+fn page_text(slug: &str, file: &confined_files::ConfinedPath) -> Result<String, ToolError> {
+    match file.read_snapshot() {
+        Ok(Some(snapshot)) => Ok(String::from_utf8_lossy(&snapshot.bytes).into_owned()),
+        Ok(None) => Err(ToolError::failed(format!(
+            "Could not read the file of \"{slug}\": it is no longer a regular file."
+        ))),
+        Err(error) => Err(ToolError::failed(format!(
+            "Could not read the file of \"{slug}\": {error}"
+        ))),
+    }
+}
+
 /// The pages of the folder, or the named `paths`, judged against the whole folder.
 fn judge_pages(
     context: &CallContext<'_>,
@@ -295,9 +309,7 @@ fn judge_pages(
     }));
     let wiki_prefix = format!("{WIKI_DIR}/");
     let read_page = |slug: &str, file: &confined_files::ConfinedPath| -> Result<PageCheck, ToolError> {
-        let raw = file.read_text().map_err(|error| {
-            ToolError::failed(format!("Could not read the file of \"{slug}\": {error}"))
-        })?;
+        let raw = page_text(slug, file)?;
         Ok(check_page(&raw, Some(&known_sources), Some(&concepts)))
     };
 
@@ -561,4 +573,38 @@ fn slice_of(window: &[&Verdict], count: usize) -> Vec<ShownPage> {
         .take(count)
         .map(|page| shown_page(page, PROBLEMS_PER_PAGE))
         .collect()
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    use confined_files::VaultRoot;
+
+    use super::page_text;
+
+    /// A pipe in place of a page, as after a swap behind the walk's back: the old read opened it
+    /// and waited for a writer that never comes, so the whole call hung.
+    #[test]
+    fn a_pipe_in_place_of_a_wiki_page_is_a_failure_and_not_a_hang() {
+        let base = tempfile::tempdir().expect("temp dir");
+        let vault = base.path().canonicalize().expect("real");
+        std::fs::create_dir_all(vault.join("wiki")).expect("wiki folder");
+        let made = std::process::Command::new("mkfifo")
+            .arg(vault.join("wiki/page.md"))
+            .status()
+            .expect("run mkfifo");
+        assert!(made.success(), "mkfifo failed");
+        let root = VaultRoot::open(&vault).expect("vault");
+        let file = root.read_path("wiki/page").expect("a confined path");
+        let (sent, answered) = mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = sent.send(page_text("wiki/page", &file).is_err());
+        });
+        let failed = answered
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the read answers instead of waiting on the pipe");
+        assert!(failed, "a pipe is no page text");
+    }
 }

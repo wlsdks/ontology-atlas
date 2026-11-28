@@ -38,7 +38,11 @@ fn every_file_of_the_repository_ontology_round_trips() {
     );
     let mut rewritten = 0;
     for file in files {
-        let bytes = file.read_bytes().expect("readable");
+        let bytes = file
+            .read_snapshot()
+            .expect("readable")
+            .expect("a regular file")
+            .bytes;
         assert_round_trip(&bytes);
         rewritten += support::assert_a_write_changes_only_its_key(&String::from_utf8_lossy(&bytes));
     }
