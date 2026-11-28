@@ -87,7 +87,7 @@ formats.
 ## Format and ownership
 
 The shared, framework-free validator and codec are
-`mcp/src/analysis-history/analysis-record.mts`; the app reads them through
+`src-tauri/crates/mcp-server/src/analysis_records/analysis_record.rs`; the app reads them through
 `src/entities/analysis-record/model/analysis-record.mts`. App code and the
 Node 24 MCP reader both consume that contract. A filename is an exact UTC
 timestamp followed by a writer-minted UUIDv4, for example:

@@ -15,8 +15,6 @@ import { repoStructureToolSchemaFailure } from './repo-structure-tool.mjs';
 import { vaultQueryToolsSchemaFailure } from './vault-query-tools.mjs';
 import { writeGuardsSchemaFailure } from './write-guards.mjs';
 
-export const TOOLS_LIST_SCHEMA_CONTRACT_SUMMARY = 'strict arguments + annotations + graph-query enums + graph kind enums/descriptions + write relation enums + health tuning + post-write maintenance schema';
-
 function inputArrayMaxItemsFailure(tools) {
   for (const tool of tools) {
     const stack = [{ schema: tool?.inputSchema, path: `${tool?.name || '(unknown)'}.inputSchema` }];

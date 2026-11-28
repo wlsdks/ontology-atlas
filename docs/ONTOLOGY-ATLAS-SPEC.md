@@ -24,7 +24,7 @@ contract_version: 2.1-rc
 
 ## Korean summary
 
-This document **elevates to a public specification** the vault markdown frontmatter schema that the `ontology-atlas` repository has already implemented and enforced. v2 is the first breaking revision requiring an immutable UUIDv4 `uid` for all `kind:` nodes — it documents exactly what `mcp/src/schema.mjs` (canonical) ·
+This document **elevates to a public specification** the vault markdown frontmatter schema that the `ontology-atlas` repository has already implemented and enforced. v2 is the first breaking revision requiring an immutable UUIDv4 `uid` for all `kind:` nodes — it documents exactly what `src-tauri/crates/vault-document/src/schema.rs` (canonical) ·
 `src/shared/lib/vault-document/validate-vault-document.ts` (validator) actually do.
 
 Key points:
@@ -105,13 +105,13 @@ both Level 2.
 
 This section is the **normative semantic contract** for deciding what becomes
 an Atlas concept, which kind it receives, and what the relation vocabulary does
-and does not mean. `mcp/src/schema.mjs` remains the mechanical frontmatter
+and does not mean. `src-tauri/crates/vault-document/src/schema.rs` remains the mechanical frontmatter
 source; schema starters, agent prompts, and construction skills point here
 instead of maintaining another kind test.
 
 Every authored ontology node is a single `.md` file whose YAML frontmatter
 includes a `kind` key. A writer accepts exactly the five values defined by
-`VAULT_KINDS` in `mcp/src/schema.mjs`:
+`KNOWN_KINDS` in `src-tauri/crates/vault-document/src/schema.rs`:
 
 ```js
 export const VAULT_KINDS = ['project', 'domain', 'capability', 'element', 'document'];
@@ -220,8 +220,8 @@ invisible to kind-aware queries until corrected.
 
 ## 3. Per-kind frontmatter shape
 
-This section is a literal transcription of `VAULT_KIND_SCHEMA` in
-`mcp/src/schema.mjs` — the canonical source, pinned by
+This section is a literal transcription of the kind schema in
+`src-tauri/crates/vault-document/src/schema.rs` — the canonical source, pinned by
 `tests/contract/vault-format/vault-schema.contract.test.ts`.
 
 Every node, regardless of kind, MUST have:
@@ -302,7 +302,7 @@ tooling.
 
 Elements have no `arrayDefaults` — no array key is auto-emitted on creation.
 
-**Element slug — one writer pattern** (from `mcp/src/construction/construction-rules.mjs`):
+**Element slug — one writer pattern** (from `src-tauri/crates/mcp-server/surface/guides.json`):
 
 | pattern | example | when to use |
 |---|---|---|
@@ -369,8 +369,8 @@ it as a `warnings` array entry) and a validator SHOULD flag it (§6,
   backlinks while preserving UID.
 - **Slug vs. filename**: by convention a node's file path mirrors its slug
   under a per-kind folder (`domains/`, `capabilities/`, `elements/`; `project`
-  and `document` are root-level, no folder prefix — see `folderForKind` in
-  `mcp/src/schema.mjs`), but the frontmatter `slug:` value, not the filename,
+  and `document` are root-level, no folder prefix — see `folder_for_kind` in
+  `src-tauri/crates/vault-document/src/schema.rs`), but the frontmatter `slug:` value, not the filename,
   is the current address a Level 1 reader MUST trust for slug-based relations.
 - **Aliases**: a reference to a node MAY use its full slug, a unique
   "tail" fragment (e.g. `mcp-server` resolving to `capabilities/mcp-server`
@@ -476,7 +476,7 @@ argument that the surfaces are already unified.
 
 All array-valued relation keys are stored as **canonical sets**: trimmed,
 deduplicated, and sorted (`localeCompare`, `'en'` locale) by
-`normalizeGraphArray` in `mcp/src/schema.mjs`. A reader MUST NOT infer meaning
+the relation-list writer in `src-tauri/crates/vault-edit/src/serialized_frontmatter.rs`. A reader MUST NOT infer meaning
 from array order.
 
 ### 5.1 World and inference boundary
@@ -523,7 +523,7 @@ means "this file is a graph node with a quality issue," so that a partially
 malformed vault degrades gracefully rather than refusing to load.
 
 Reference implementation: `src/shared/lib/vault-document/validate-vault-document.ts`
-(runtime + UI surface) and `mcp/src/validate.mjs` (AI-agent / MCP surface),
+(runtime + UI surface) and `src-tauri/crates/vault-document/src/validation.rs` (AI-agent / MCP surface),
 kept in lock-step by
 `tests/contract/vault-format/validate-vault-document.contract.test.ts`.
 
@@ -561,7 +561,7 @@ conformant v2 vault until the §8 migration runs. A conformant validator MUST
 treat a report as `ok: true` whenever its error count is zero, even with any
 number of warnings.
 
-`dangling-graph-reference` is listed in `mcp/src/validate.mjs`'s
+`dangling-graph-reference` is listed in `src-tauri/crates/vault-document/src/vault_issues.rs`'s
 whole-vault validator (`validate_vault`) but is **not**
 detectable by the fast per-document validator in
 `src/shared/lib/vault-document/validate-vault-document.ts` (7 codes) — this is a scope
@@ -573,7 +573,7 @@ and does not claim to catch it.
 The last eight are advisories about a node's body, its address, and the code it
 stands on rather than about frontmatter shape, so **body scope** above means
 they read the Markdown after the frontmatter. The judgement lives in one place,
-`mcp/src/meaning/meaning-findings.mjs`, and reaches a reader through three channels: the
+the `src-tauri/crates/meaning-findings` crate, and reaches a reader through three channels: the
 `add_concepts` / `patch_concept` response, `query_ontology({operation:"maintenance_plan"})`,
 and `validate_vault`. `src/shared/lib/vault-document/meaning-findings.ts`
 is the browser port of the same rules, checked against the canonical module by
@@ -647,7 +647,7 @@ write (construction rules, step 5); a conformant implementation MAY omit them an
 MUST NOT turn them into errors.
 
 `swallowed-relation-note` and `orphaned-relation-note` live in
-`mcp/src/validate.mjs` (cases in `mcp/src/validate.test.mjs`) and are not implemented by
+`src-tauri/crates/vault-document/src/validation.rs` (cases in its unit tests) and are not implemented by
 the per-document fast path either; that path does not read `relation_notes`.
 
 ## 7. The untrusted-content principle
@@ -733,20 +733,19 @@ repository's existing contract-test layer, because the spec is a
 transcription of already-tested behavior:
 
 - **`tests/contract/vault-format/vault-schema.contract.test.ts`** — verifies
-  `mcp/src/schema.mjs` against one fixture matrix for its
-  `buildFrontmatter` output, `missingExpectedFields` decisions, and
-  `folderForKind` mappings
+  the recorded `buildFrontmatter` output, `missingExpectedFields` decisions and
+  `folderForKind` mappings of `src-tauri/crates/vault-document/src/schema.rs` against one fixture matrix
   (`tests/fixtures/vault-schema-cases.mjs`), and additionally cross-checks
   that the UI's `KIND_EXPECTED_EXTRAS` dictionary agrees with the schema's
   `requiredExtras` for every kind. This is the direct test of §3 and §4
   (uniqueness/`requiredExtras` behavior) of this spec.
 - **`tests/contract/vault-format/validate-vault-document.contract.test.ts`** — runs the
   same 8-fixture matrix through both `src/shared/lib/vault-document/validate-vault-document.ts`
-  and `mcp/src/validate.mjs`, asserting they agree on issue *codes* and
+  and the MCP `validate_vault` answer, asserting they agree on issue *codes* and
   *structure* (exact message phrasing is allowed to differ). This is the
   direct test of §6 of this spec.
 - **`tests/contract/vault-format/parse-frontmatter.contract.test.ts`** — a 3-way parser
-  contract (`src/shared/lib`, `mcp/src/parser.mjs`, `scripts/lib`) covering
+  contract (`src/shared/lib`, `src-tauri/crates/vault-document/src/frontmatter/`, `scripts/lib`) covering
   the underlying YAML-frontmatter-in-Markdown parsing this spec assumes in
   §2–§5.
 - **`pnpm vault:validate`** — the command a human or CI pipeline
@@ -882,7 +881,7 @@ something a reader can check.
 
 ### 11.4 Validation
 
-`validateWikiPage` (`mcp/src/library/wiki-schema.mjs`, mirrored in
+`validateWikiPage` (`src-tauri/crates/wiki-pages/src/page_check.rs`, mirrored in
 `src/shared/lib/library/wiki-page-schema.ts`, run by `ontology-atlas wiki-validate`)
 returns these codes. Wording MAY differ between implementations; **codes MUST
 NOT**.
@@ -908,7 +907,7 @@ caller that passes none skips it, and `validate_wiki`, `wiki-validate` and the
 app's page-write judge always pass them.
 
 Three more codes come from the folder, not the page. `validateWikiFolder`
-(`mcp/src/library/wiki-folder.mjs`, mirrored in `src/shared/lib/library/wiki-folder.ts`)
+(`src-tauri/crates/wiki-pages/src/folder_judgement.rs`, mirrored in `src/shared/lib/library/wiki-folder.ts`)
 judges every page under `wiki/` together, and `wiki-validate` and
 `validate_wiki` append its findings to the page they concern. A page link is
 `[[wiki/<slug>]]`, `[[<slug>]]`, optionally with `|text` or `#anchor`; a citation

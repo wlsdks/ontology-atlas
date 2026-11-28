@@ -122,66 +122,6 @@
       "witness": "pkill"
     },
     {
-      "key": "mcp:runtime:exports:src/construction/construction-rules.mjs:CHAT_RULES_DELTA_EN",
-      "reason": "The construction-rules contract test reads the chat delta directly; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "tests/contract/mcp/construction-rules.contract.test.ts",
-      "witness": "CHAT_RULES_DELTA_EN"
-    },
-    {
-      "key": "mcp:runtime:exports:src/meaning/meaning-assessment.mjs:normalizeMeaningStructureStatus",
-      "reason": "The web meaning-assessment test exercises the shared normalizer; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "src/shared/lib/project-source/meaning-assessment.test.ts",
-      "witness": "normalizeMeaningStructureStatus"
-    },
-    {
-      "key": "mcp:runtime:exports:src/project-source/project-source-receipt.mjs:serializeProjectSourceState",
-      "reason": "The web project-source store serializes through the MCP receipt format; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "src/shared/lib/project-source/project-source-store.ts",
-      "witness": "serializeProjectSourceState"
-    },
-    {
-      "key": "mcp:runtime:exports:src/schema.mjs:CREATED_BY_AGENT_PREFIX",
-      "reason": "The dogfood provenance contract reads the agent prefix from the MCP schema; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "tests/contract/vault-data/dogfood-slug-provenance.contract.test.ts",
-      "witness": "CREATED_BY_AGENT_PREFIX"
-    },
-    {
-      "key": "mcp:runtime:exports:src/validate.mjs:KNOWN_VAULT_KINDS",
-      "reason": "The vault validation script reads the known kinds; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "scripts/vault/validate-vault.mjs",
-      "witness": "KNOWN_VAULT_KINDS"
-    },
-    {
-      "key": "mcp:runtime:exports:src/library/wiki-schema.mjs:WIKI_CITATION_PATTERN",
-      "reason": "The web wiki page schema mirrors the MCP wiki schema from one source; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "src/shared/lib/library/wiki-page-schema.ts",
-      "witness": "WIKI_CITATION_PATTERN"
-    },
-    {
-      "key": "mcp:runtime:exports:src/library/wiki-schema.mjs:WIKI_FIELDS",
-      "reason": "The web wiki page schema mirrors the MCP wiki schema from one source; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "src/shared/lib/library/wiki-page-schema.ts",
-      "witness": "WIKI_FIELDS"
-    },
-    {
-      "key": "mcp:runtime:exports:src/library/wiki-schema.mjs:WIKI_PAGE_TEMPLATE",
-      "reason": "The web wiki page schema mirrors the MCP wiki schema from one source; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "src/shared/lib/library/wiki-page-schema.ts",
-      "witness": "WIKI_PAGE_TEMPLATE"
-    },
-    {
-      "key": "mcp:runtime:exports:src/library/wiki-schema.mjs:WIKI_REQUIRED_FIELDS",
-      "reason": "The web wiki page schema mirrors the MCP wiki schema from one source; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "src/shared/lib/library/wiki-page-schema.ts",
-      "witness": "WIKI_REQUIRED_FIELDS"
-    },
-    {
-      "key": "mcp:runtime:exports:src/library/wiki-schema.mjs:WIKI_SECTION_ORDER",
-      "reason": "The web wiki page schema mirrors the MCP wiki schema from one source; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "src/shared/lib/library/wiki-page-schema.ts",
-      "witness": "WIKI_SECTION_ORDER"
-    },
-    {
       "key": "scripts:runtime:binaries:scripts/benchmark/benchmark-change-flow.mjs:codex",
       "reason": "Change-flow benchmark invokes the external Codex executable intentionally.",
       "consumer": "scripts/benchmark/benchmark-change-flow.mjs",
@@ -484,6 +424,18 @@
       "reason": "The program-size gate reads each tree-sitter archive's section sizes with the system `size` tool and reports the figure as not measured where the tool is missing.",
       "consumer": "scripts/mcp/program-size/check-program-size.mjs",
       "witness": "size"
+    },
+    {
+      "key": "scripts:runtime:files:scripts/mcp/server-build/rebuild-after-pull.mjs:scripts/mcp/server-build/rebuild-after-pull.mjs",
+      "reason": "Git's post-merge and post-checkout hooks run it with node, so no module imports it.",
+      "consumer": ".githooks/post-merge",
+      "witness": "scripts/mcp/server-build/rebuild-after-pull.mjs"
+    },
+    {
+      "key": "scripts:runtime:files:scripts/mcp/server-build/run-server-build.mjs:scripts/mcp/server-build/run-server-build.mjs",
+      "reason": "The pull hook's script starts it as a detached child by path, so no module imports it.",
+      "consumer": "scripts/mcp/server-build/rebuild-after-pull.mjs",
+      "witness": "scripts/mcp/server-build/run-server-build.mjs"
     }
   ]
 }

@@ -21,7 +21,7 @@ function splitCommand(text) {
 }
 
 /** How to build the program the `rust` server names. */
-export const RUST_BUILD_COMMAND = 'cargo build --release -p mcp-server --features differential-inputs --manifest-path src-tauri/Cargo.toml';
+const RUST_BUILD_COMMAND = 'cargo build --release -p mcp-server --features differential-inputs --manifest-path src-tauri/Cargo.toml';
 
 /**
  * `rust` the Rust program built with the `differential-inputs` feature, which reads the pinned

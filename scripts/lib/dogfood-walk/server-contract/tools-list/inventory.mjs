@@ -14,7 +14,7 @@ export const EXPECTED_READ_TOOLS = [
   'infer_imports',
 ];
 
-export const EXPECTED_WRITE_TOOLS = [
+const EXPECTED_WRITE_TOOLS = [
   'add_concepts',
   'add_relations',
   'remove_relation',
@@ -42,7 +42,7 @@ export const EXPECTED_IDEMPOTENT_TOOLS = [
   'remove_relation',
 ];
 
-export function toolsListAnnotationSummary(tools) {
+function toolsListAnnotationSummary(tools) {
   if (!Array.isArray(tools)) return 'missing tools/list';
   const titleCount = tools.filter((tool) => tool?.annotations?.title === expectedToolTitle(tool?.name)).length;
   const readCount = tools.filter((tool) => tool?.annotations?.readOnlyHint === true).length;

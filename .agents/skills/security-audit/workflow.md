@@ -28,7 +28,7 @@ builds its inventory with commands, never from memory.
   path outside the granted root (`..`, a symlink, an absolute path), a process
   or shell string, a write without approval or an `expected_mtime` guard, the
   network. Inventory: every path-typed tool argument, and every `spawn`,
-  `exec`, `fetch`, `realpath` and `resolve` call under `mcp/src` and `cli/src`.
+  `exec`, `fetch`, `realpath` and `resolve` call under `src-tauri/crates/mcp-server/src` and `cli/src`.
 - **Tauri desktop.** Input: anything the WebView can send to a command, deep
   links, the update feed. Reach: a command acting past the vault, a capability
   grant, the CSP, a secret leaving Rust, an unsigned update. Inventory: every

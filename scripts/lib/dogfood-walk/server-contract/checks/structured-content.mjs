@@ -12,12 +12,12 @@ export function structuredContentFailure(response, parsed, label) {
   return null;
 }
 
-export function structuredContentParityStatus(parsed, structured) {
+function structuredContentParityStatus(parsed, structured) {
   if (structured == null) return 'missing';
   return isDeepStrictEqual(structured, parsed) ? 'pass' : 'mismatch';
 }
 
-export function structuredContentMismatchSummary(parsed, structured) {
+function structuredContentMismatchSummary(parsed, structured) {
   const mismatch = firstMismatch(parsed, structured);
   if (!mismatch) return 'values differ';
   return `${mismatch.path}: parsed ${previewValue(mismatch.expected)}, structuredContent ${previewValue(mismatch.actual)}`;
@@ -62,26 +62,4 @@ function previewValue(value) {
   const preview = JSON.stringify(value);
   if (preview == null) return String(value);
   return preview.length > 96 ? `${preview.slice(0, 93)}...` : preview;
-}
-
-export function structuredContentVerifySummary({
-  hasNode = false,
-  hasProject = false,
-  hasGetConcept = false,
-  hasFindBacklinks = false,
-  hasLimitedQueryConcepts = false,
-  hasCompileIndexes = false,
-  hasMaintenanceResume = false,
-  hasMaintenanceResumeSkipped = false,
-  destructiveDryRunCount = 0,
-} = {}) {
-  const direct = 10
-    + (hasGetConcept ? 1 : 0)
-    + (hasFindBacklinks ? 1 : 0)
-    + (hasLimitedQueryConcepts ? 1 : 0);
-  const write = 2 + destructiveDryRunCount;
-  const maintenance = 2 + (hasMaintenanceResume ? 1 : 0);
-  const maintenanceSuffix = hasMaintenanceResumeSkipped ? ' (resume skipped: no actions)' : '';
-  const graph = 8 + (hasNode ? 2 : 0) + (hasProject ? 1 : 0) + (hasCompileIndexes ? 1 : 0);
-  return `direct ${direct}/${direct}, write ${write}/${write} (batch row-isolation 2/2, batch no-write metadata 2/2, destructive dry-run ${destructiveDryRunCount}/${destructiveDryRunCount}), maintenance ${maintenance}/${maintenance}${maintenanceSuffix}, graph ${graph}/${graph}`;
 }

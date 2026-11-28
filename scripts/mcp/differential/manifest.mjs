@@ -8,7 +8,7 @@ import path from 'node:path';
 
 import { entryKey } from './declared-entries.mjs';
 
-export const DIFFERENTIAL_DIRECTORY = ['tests', 'differential'];
+const DIFFERENTIAL_DIRECTORY = ['tests', 'differential'];
 export const DEFAULT_BASE_REF = 'origin/main';
 const DECLARED_CHANGES = 'declared-changes.json';
 
