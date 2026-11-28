@@ -28,7 +28,7 @@ use crate::os_error::OsErrorCode;
 use crate::plain_file;
 use crate::plain_parts::PlainParts;
 use crate::private_names::{folded_name, is_credential_name, is_hidden_name};
-use crate::real_paths::real_path;
+use crate::real_paths::{real_path, segments_below};
 use crate::stable_read::FileStamp;
 
 /// Why a confined read gave no bytes.
@@ -67,13 +67,10 @@ fn real_spelling(root: &Path, file: &Path, parts: &[String]) -> RealSpelling {
     let (Ok(real_root), Ok(real_file)) = (real_path(root), real_path(file)) else {
         return RealSpelling::Elsewhere;
     };
-    let Ok(below) = real_file.strip_prefix(&real_root) else {
+    // A real path that kept its `\\?\` prefix on Windows (a long one) is still below the root.
+    let Some(real_parts) = segments_below(&real_root, &real_file) else {
         return RealSpelling::Elsewhere;
     };
-    let real_parts: Vec<String> = below
-        .components()
-        .map(|part| part.as_os_str().to_string_lossy().into_owned())
-        .collect();
     if real_parts
         .iter()
         .any(|part| is_hidden_name(part) || is_credential_name(part))
