@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import enMessages from '../../../messages/en.json';
+import enMessages from '../../../messages/en.json' with { type: 'json' };
 
 import { seedFirstRunSeen } from '../first-run-seed';
 import { openFolderFromFirstRun } from '../open-folder';

@@ -5,7 +5,6 @@ import { Link } from '@/shared/ui/routing/link';
 import { buildProjectRuntimeDetailUrl, topologyProjectNodeAddress, type Project } from "@/entities/project";
 import { ProjectQuickEditPanel } from "@/features/project-quick-edit";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
-import { BASE_PATH } from "@/shared/lib/public-pages/base-path";
 import { Button, Dialog, DialogBody, DialogFooter, buttonVariants, controlClass, useToast } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -72,7 +71,7 @@ export function ProjectActions({
     let copied = false;
     try {
       copied = await linkCopy.copy(
-        buildProjectRuntimeDetailUrl(window.location.origin, project.slug, { locale, basePath: BASE_PATH }),
+        buildProjectRuntimeDetailUrl(window.location.origin, project.slug, { locale }),
       );
     } catch {
       // An address that cannot be built is a copy that failed.

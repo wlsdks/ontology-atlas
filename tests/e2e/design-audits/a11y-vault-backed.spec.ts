@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { FIXTURE_VAULT, FIXTURE_VAULT_NODE_COUNT } from "../fixture-vault";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { waitForPageSettled } from "../settle";
+import { AXE_PATH } from "../axe-source-path";
+import { judgeText } from "../../../scripts/lib/design/contrast.mjs";
 
 // The shared fixture's cross-domain links are relates, not declared dependencies.
 const ANALYSIS_VAULT = {
@@ -10,9 +12,6 @@ const ANALYSIS_VAULT = {
   "capabilities/cart-pricing.md": FIXTURE_VAULT["capabilities/cart-pricing.md"].replace("relates:\n", "dependencies: [capabilities/payout-ledger]\nrelates:\n"),
 };
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports -- Playwright specs load as CJS; using `import.meta` stops the file loading at all.
-const { judgeText } = require("../../../scripts/lib/design/contrast.mjs");
-const AXE_PATH = require.resolve("axe-core/axe.min.js");
 
 /**
  * Accessibility and contrast ratchet with a vault attached: states that exist only with data must be

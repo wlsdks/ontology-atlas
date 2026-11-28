@@ -144,6 +144,11 @@ jobs:
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
         run: pnpm --dir mcp install --frozen-lockfile
 
+      # `cli/` has its own lockfile like `mcp/`; its tests and the dogfood smokes run it from the checkout.
+      - name: Install CLI dependencies
+        if: env.ACTIVE == 'true'
+        run: pnpm --dir cli install --frozen-lockfile
+
       # `licenses:check` and `notice:check` run `cargo metadata` side by side; without this step both
       # auto-install the `rust-toolchain.toml` channel at once and one fails renaming the other's download.
       - name: Install the pinned Rust toolchain
@@ -252,6 +257,11 @@ jobs:
       - name: Install MCP dependencies
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
         run: pnpm --dir mcp install --frozen-lockfile
+
+      # `cli/` has its own lockfile like `mcp/`; its tests and the dogfood smokes run it from the checkout.
+      - name: Install CLI dependencies
+        if: env.ACTIVE == 'true'
+        run: pnpm --dir cli install --frozen-lockfile
 
       - name: Run affected unit and contract evidence (shard ${{ matrix.shard }}/3)
         if: env.ACTIVE == 'true'
@@ -478,6 +488,11 @@ jobs:
       - name: Install MCP dependencies
         if: env.ACTIVE == 'true'
         run: pnpm --dir mcp install --frozen-lockfile
+
+      # `cli/` has its own lockfile like `mcp/`; its tests and the dogfood smokes run it from the checkout.
+      - name: Install CLI dependencies
+        if: env.ACTIVE == 'true'
+        run: pnpm --dir cli install --frozen-lockfile
 
       - name: Run affected MCP and CLI boundary evidence
         if: env.ACTIVE == 'true'

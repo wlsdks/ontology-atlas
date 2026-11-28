@@ -1,5 +1,4 @@
 import { useTranslations } from 'use-intl';
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { cn } from '@/shared/lib/cn';
 import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-frame';
 import { GatewayNav, GatewayReadingLinks } from '@/widgets/gateway-chrome';
@@ -22,7 +21,7 @@ import { OpenSourceSection } from './OpenSourceSection';
 import { ScreensSection } from './ScreensSection';
 import { StartSection } from './StartSection';
 
-const THIRD_PARTY_LICENSES_HREF = withBasePath('/third-party-licenses.txt');
+const THIRD_PARTY_LICENSES_HREF = '/third-party-licenses.txt';
 
 /**
  * Serves /download: a hero on its own clock, then sections whose scroll entrances

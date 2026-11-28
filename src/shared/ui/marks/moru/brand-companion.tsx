@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
 import { RowButton } from '../../controls/controls';
@@ -59,7 +58,7 @@ export function BrandCompanion({ labels, context = 'folder', stilled = false }: 
     const options = { duration: motion.duration, iterations: Infinity };
     const animations = reducedMotion || typeof image.animate !== 'function' || typeof IntersectionObserver === 'undefined' ? []
       : [image.animate(motion.sprite, options), body.animate(motion.movement, options), face.animate(motion.facing, options), bubble.animate(motion.emote, options)];
-    const player = companionPlayer({ image, reactionImage, reactionSrc: withBasePath(`/brand/moru-reactions.png?v=${reactions.digest}`), body, bubble, bounds, animations, context, variation: variation.current, reducedMotion, intent: () => intent.current });
+    const player = companionPlayer({ image, reactionImage, reactionSrc: `/brand/moru-reactions.png?v=${reactions.digest}`, body, bubble, bounds, animations, context, variation: variation.current, reducedMotion, intent: () => intent.current });
     playback.current = player;
     return () => {
       playback.current = null;
@@ -91,7 +90,7 @@ export function BrandCompanion({ labels, context = 'folder', stilled = false }: 
       <span ref={facing} className="pointer-events-none absolute inset-0 overflow-hidden">
       {/* Preserve native 128px cells, including jump headroom, instead of enlarging
           the lossy 64px runtime export. */}
-      <img ref={ref} src={withBasePath(`/brand/moru-companion.png?v=${timeline.digest}`)} alt="" aria-hidden="true" draggable={false}
+      <img ref={ref} src={`/brand/moru-companion.png?v=${timeline.digest}`} alt="" aria-hidden="true" draggable={false}
         width={timeline.cell * timeline.columns} height={timeline.cell * timeline.rows}
         className="pointer-events-none absolute top-0 left-0 max-w-none"
         style={{ width: timeline.cell * timeline.columns, height: timeline.cell * timeline.rows, imageRendering: 'pixelated' }} />
@@ -105,7 +104,7 @@ export function BrandCompanion({ labels, context = 'folder', stilled = false }: 
       <span ref={emote} className={styles.bubble} data-moru-emote="" aria-hidden="true">
         {(['heart', 'note', 'spark'] as const).map(glyph => (
           // These wordless pixel drawings are decoration, never controls or status.
-          <img key={glyph} data-glyph={glyph} src={withBasePath(`/brand/moru-emote-${glyph}.svg`)} width={24} height={24} alt="" draggable={false} fetchPriority="low" />
+          <img key={glyph} data-glyph={glyph} src={`/brand/moru-emote-${glyph}.svg`} width={24} height={24} alt="" draggable={false} fetchPriority="low" />
         ))}
       </span>
     </button>

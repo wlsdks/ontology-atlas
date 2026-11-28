@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
 import { ASK_ROW_FRAMES, type AskMotion } from '@/shared/ui/marks/moru/moru-rows';
@@ -17,7 +16,7 @@ export function AskMoru({ motion }: { motion: AskMotion }) {
 
   useEffect(() => {
     // A row first loads when its clip first plays; warm them so a swap never fades in a blank.
-    for (const row of Object.keys(ASK_ROW_FRAMES)) new Image().src = withBasePath(`/brand/mascot-${row}-row-128.png`);
+    for (const row of Object.keys(ASK_ROW_FRAMES)) new Image().src = `/brand/mascot-${row}-row-128.png`;
   }, []);
 
   return (

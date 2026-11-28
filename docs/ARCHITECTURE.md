@@ -367,8 +367,9 @@ addresses and any URL that writes or executes remain out, and
 **One page policy for both.** A static host sends no headers, so the production build
 carries its Content-Security-Policy as a meta tag in `index.html`
 (`src/shared/config/site/web-content-security-policy.ts`): no remote image, connection,
-plugin, `<base>` or form target, and scripts from the page's own origin (inline ones
-included until the build's inline scripts are hashed). The app loads the same HTML
+plugin, `<base>` or form target, and scripts from the page's own origin plus the
+build's two inline scripts (the boot script, and the root's redirect), each allowed by
+the hash the build computes from its text. The app loads the same HTML
 under its own policy (`tauri.conf.json`), and both apply there, so the page policy allows
 everything the app's does, IPC included; `tests/contract/security/web-csp-parity.contract.test.ts`
 holds the two together. `pnpm dev` gets no meta, because refresh needs `eval`.

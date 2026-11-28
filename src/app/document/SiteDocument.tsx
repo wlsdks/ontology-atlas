@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { LOCALE_META, type AppLocale } from '@/i18n/locales';
 import { siteEntityGraph } from '@/shared/config/site/site-entity';
-import { WEB_CONTENT_SECURITY_POLICY } from '@/shared/config/site/web-content-security-policy';
+import { webContentSecurityPolicy } from '@/shared/config/site/web-content-security-policy';
 import { JsonLd, serializeJsonForHtml } from '@/shared/ui/document/json-ld';
 
 import { workbenchFaceClass } from '../providers/app-address-face-class';
@@ -26,6 +26,8 @@ export interface SiteDocumentPage {
   locale: AppLocale;
   assets: SiteAssets;
   bootScript: string;
+  /** The policy sources (`sha256-…`) of every inline script the page runs, found when the page is written (`write-site.tsx`). */
+  inlineScriptHashes: readonly string[];
   /**
    * A page that runs in the browser carries the entry script and the record of what the build knew. It
    * hydrates only at the address it was written for: a 404 page is served at any address, so it does not.
@@ -47,7 +49,7 @@ export interface SiteDocumentProps {
 /** The id of the script that carries a page's `SiteDocumentPage`. */
 export const EMBEDDED_PAGE_ID = 'atlas-page';
 
-/** The icons `app/` holds beside its routes; each page names them in `<head>`. */
+/** The icons `public/` serves at the site's root; each page names them in `<head>`. */
 const SITE_ICONS = [
   { rel: 'icon', href: '/favicon.ico', sizes: '256x256', type: 'image/x-icon' },
   { rel: 'icon', href: '/icon.png', sizes: '512x512', type: 'image/png' },
@@ -66,7 +68,7 @@ export function SiteDocument({ page, head, inlineScript, loadingPicture, childre
     <html lang={LOCALE_META[locale].htmlLang} className="h-full overflow-x-hidden">
       <head>
         <meta charSet="utf-8" />
-        <meta httpEquiv="Content-Security-Policy" content={WEB_CONTENT_SECURITY_POLICY} />
+        <meta httpEquiv="Content-Security-Policy" content={webContentSecurityPolicy(page.inlineScriptHashes)} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#0b0b0a" />
         <meta name="color-scheme" content="dark" />

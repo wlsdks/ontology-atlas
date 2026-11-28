@@ -31,9 +31,6 @@ export function buildMcpDeeplinkConfig(
  * UTF-8-safe base64 for non-latin1 vault paths; `btoa` alone is latin1-only.
  */
 export function utf8ToBase64(input: string): string {
-  if (typeof Buffer !== "undefined") {
-    return Buffer.from(input, "utf-8").toString("base64");
-  }
   const bytes = new TextEncoder().encode(input);
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);

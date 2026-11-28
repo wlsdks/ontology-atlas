@@ -1,5 +1,4 @@
 import { useTranslations } from 'use-intl';
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { controlClass } from '@/shared/ui/control-class';
 
 /**
@@ -40,13 +39,13 @@ export function GatewayEntryFallback({ locale }: { locale: string }) {
         {/* `link/lg` matches the parent text and adds `min-h-6`, the WCAG 2.5.8 floor. */}
         <a
           className={controlClass({ shape: 'link', size: 'lg', tone: 'accent', className: 'touch-hit-expand' })}
-          href={withBasePath(`/${locale}/download/`)}
+          href={`/${locale}/download/`}
         >
           {t('downloadSectionLabel')}
         </a>
         <a
           className={controlClass({ shape: 'link', size: 'lg', className: 'touch-hit-expand' })}
-          href={withBasePath(`/${locale}/sample/`)}
+          href={`/${locale}/sample/`}
         >
           {t('sampleCta')}
         </a>

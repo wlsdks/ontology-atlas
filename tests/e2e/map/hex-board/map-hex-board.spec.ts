@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime, type DesktopRuntimeOptions } from "../../desktop-rail-arrival-harness";
 import { dogfoodEvidenceVault, syntheticVault } from "../../hex-board-vaults";
-import topology from "../../../../messages/ko/topology.json";
+import topology from "../../../../messages/ko/topology.json" with { type: 'json' };
 
 /**
  * Opens the dogfood vault (`docs/ontology`) through the installed-app runtime, with the Git

@@ -3,7 +3,8 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { WEB_CONTENT_SECURITY_POLICY } from '@/shared/config/site/web-content-security-policy';
+import { webContentSecurityPolicy } from '@/shared/config/site/web-content-security-policy';
+import { inlineScriptHash } from '../../../scripts/vite/inline-script-hash';
 
 const FETCH_DIRECTIVES = new Set([
   'child-src', 'connect-src', 'font-src', 'frame-src', 'img-src', 'manifest-src', 'media-src',
@@ -23,7 +24,7 @@ function allowed(policy: Map<string, string[]>, directive: string): string[] | n
   return policy.get(directive) ?? (FETCH_DIRECTIVES.has(directive) ? (policy.get('default-src') ?? null) : null);
 }
 
-const web = parse(WEB_CONTENT_SECURITY_POLICY);
+const web = parse(webContentSecurityPolicy([]));
 const app = JSON.parse(readFileSync(join(process.cwd(), 'src-tauri/tauri.conf.json'), 'utf8')).app.security.csp as Record<
   string,
   string
@@ -48,5 +49,13 @@ describe('the web policy beside the app policy', () => {
     expect(web.get('base-uri')).toEqual(["'self'"]);
     expect(web.get('form-action')).toEqual(["'none'"]);
     expect(web.get('script-src')).not.toContain("'unsafe-eval'");
+  });
+});
+
+describe('the inline scripts of a built document', () => {
+  it('run by hash only, never by a blanket allowance', () => {
+    const script = parse(webContentSecurityPolicy([inlineScriptHash('var a=1;')])).get('script-src');
+    expect(script).toEqual(["'self'", "'sha256-gaaMFNHZyRta8zB2VHkWLMP4tMxJ+d8v3dTW7nw2r6M='"]);
+    expect(web.get('script-src')).toEqual(["'self'"]);
   });
 });

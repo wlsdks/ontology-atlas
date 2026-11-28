@@ -11,15 +11,10 @@ describe("static-export-safe project routes", () => {
     expect(projectDetailAddress("a/b")).toEqual({ to: "/$locale/project/fallback/", search: { slug: "a/b" } });
   });
 
-  it("includes locale and basePath in the runtime detail URL", () => {
+  it("includes the locale in the runtime detail URL", () => {
     expect(
-      buildProjectRuntimeDetailUrl("https://example.com/", "foo", {
-        locale: "ko",
-        basePath: "/ontology-atlas/",
-      }),
-    ).toBe(
-      "https://example.com/ontology-atlas/ko/project/fallback/?slug=foo",
-    );
+      buildProjectRuntimeDetailUrl("https://example.com/", "foo", { locale: "ko" }),
+    ).toBe("https://example.com/ko/project/fallback/?slug=foo");
   });
 
   it("keeps slug, return path and save notice in the full-edit fallback", () => {

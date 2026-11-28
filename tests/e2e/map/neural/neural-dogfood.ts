@@ -11,7 +11,7 @@ import { waitForDomeEntered } from "../../settle";
  * by a fixed clock, and the map probe Neural's specs read.
  */
 
-const REPO = path.resolve(__dirname, "../../../..");
+const REPO = path.resolve(import.meta.dirname, "../../../..");
 const VAULT = path.join(REPO, "docs/ontology");
 
 interface VaultDocFacts {

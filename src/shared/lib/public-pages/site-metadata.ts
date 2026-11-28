@@ -1,7 +1,6 @@
 import { SITE_URL } from '@/shared/config';
 import { SITE_NAME } from '@/shared/config/site/site-entity';
 
-import { withBasePath } from './base-path';
 import type { PageMetadata } from './page-metadata';
 
 const SITE_TAGLINE_FALLBACK =
@@ -17,13 +16,12 @@ export function siteMetadata(): PageMetadata {
     description: SITE_TAGLINE_FALLBACK,
     keywords: ['Ontology Atlas', 'ontology-atlas', 'codebase ontology', 'ontology', 'knowledge graph', 'markdown', 'frontmatter', 'AI agent', 'MCP', 'topology'],
     authors: [{ name: SITE_NAME, url: `${SITE_URL}/` }],
-    // Metadata fields are not auto-prefixed by an optional base path.
-    manifest: withBasePath('/manifest.webmanifest'),
+    manifest: '/manifest.webmanifest',
     // Not hardcoded: a fork shipping this site's verification code would block its own Console registration.
     // Unset, the tag is not emitted.
     verification: {
-      ...(process.env.ATLAS_PUBLIC_GOOGLE_SITE_VERIFICATION ? { google: process.env.ATLAS_PUBLIC_GOOGLE_SITE_VERIFICATION } : {}),
-      ...(process.env.ATLAS_PUBLIC_BING_SITE_VERIFICATION ? { other: { 'msvalidate.01': process.env.ATLAS_PUBLIC_BING_SITE_VERIFICATION } } : {}),
+      ...(import.meta.env.ATLAS_PUBLIC_GOOGLE_SITE_VERIFICATION ? { google: import.meta.env.ATLAS_PUBLIC_GOOGLE_SITE_VERIFICATION } : {}),
+      ...(import.meta.env.ATLAS_PUBLIC_BING_SITE_VERIFICATION ? { other: { 'msvalidate.01': import.meta.env.ATLAS_PUBLIC_BING_SITE_VERIFICATION } } : {}),
     },
     openGraph: {
       type: 'website',

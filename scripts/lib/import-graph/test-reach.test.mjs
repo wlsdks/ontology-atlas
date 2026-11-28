@@ -14,7 +14,7 @@ const write = (file, text = '') => {
   writeFileSync(path.join(repo, file), text);
 };
 
-write('tsconfig.json', JSON.stringify({ compilerOptions: { paths: { '@/*': ['./*'], '@/shared/*': ['./src/shared/*'] } } }));
+write('tsconfig.base.json', JSON.stringify({ compilerOptions: { paths: { '@/*': ['./*'], '@/shared/*': ['./src/shared/*'] } } }));
 write('mcp/src/engine.mjs', "import { helper } from './engine/helpers.mjs';\n");
 write('mcp/src/engine/helpers.mjs');
 write('mcp/src/index.mjs');

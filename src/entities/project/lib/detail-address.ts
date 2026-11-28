@@ -35,20 +35,17 @@ export function projectDetailAddress(slug: string): AppAddress {
   return { to: "/$locale/project/fallback/", search: projectFallbackSearch(slug) };
 }
 
-/** The address a copied link carries: absolute, with the language and the site's base path. */
+/** The address a copied link carries: absolute, with the language. */
 export function buildProjectRuntimeDetailUrl(
   origin: string,
   slug: string,
-  options: { locale?: string; basePath?: string } = {},
+  options: { locale?: string } = {},
 ): string {
-  const basePath = options.basePath
-    ? `/${options.basePath.replace(/^\/+|\/+$/g, "")}`
-    : "";
   const locale = options.locale
     ? `/${encodeURIComponent(options.locale.replace(/^\/+|\/+$/g, ""))}`
     : "";
   const query = new URLSearchParams(projectFallbackSearch(slug)).toString();
-  return new URL(`${basePath}${locale}${PROJECT_FALLBACK_PATH}?${query}`, origin).toString();
+  return new URL(`${locale}${PROJECT_FALLBACK_PATH}?${query}`, origin).toString();
 }
 
 export function projectEditAddress(

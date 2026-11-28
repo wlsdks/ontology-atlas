@@ -105,7 +105,7 @@ lane() {
 
 echo "[pre-push] Selecting parallel lanes from $n_changed files changed on this branch."
 
-TS='\.tsx?$|\.mjs$|tsconfig.*\.json$|next\.config\.ts$'
+TS='\.tsx?$|\.mjs$|tsconfig.*\.json$'
 APP='^src/|^app/'
 DOCS='^docs/|^[A-Z0-9_-]+\.md$|^\.claude/|^\.agents/'
 
@@ -114,7 +114,7 @@ if touched '^docs/|^samples/storefront/|^scripts/(docs-vault/build-docs-vault|li
   pnpm docs-vault:build || exit 1
 fi
 
-touched "$TS" "$APP" && lane typecheck 'pnpm exec tsc --noEmit'
+touched "$TS" "$APP" && lane typecheck 'pnpm exec tsc -b'
 # ESLint is per-file, so linting the whole tree to judge one changed file costs
 # 84.9 s to learn what a few seconds can say (measured 2026-09-12). A configuration
 # change is the exception — it can move every file's verdict — and still lints

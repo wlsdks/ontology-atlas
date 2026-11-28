@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEve
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useMotionPaused } from '@/shared/motion/motion-pause';
 import { Button } from '@/shared/ui/controls/button';
@@ -17,10 +16,10 @@ import { BUG_ROWS, FLOOR_BAND, GOLD_ROWS, HEART_ROWS, STAR_ROWS, pixelCells, pix
 import { createGame, type GameHandle, type Phase, type Result } from '../../lib/moru-play/moru-play-loop';
 
 const SHEETS = {
-  companion: { ...companionSheet, src: withBasePath(`/brand/moru-companion.png?v=${companionSheet.digest}`) },
-  reactions: { ...reactionSheet, src: withBasePath(`/brand/moru-reactions.png?v=${reactionSheet.digest}`) },
+  companion: { ...companionSheet, src: `/brand/moru-companion.png?v=${companionSheet.digest}` },
+  reactions: { ...reactionSheet, src: `/brand/moru-reactions.png?v=${reactionSheet.digest}` },
 } as const;
-const emoteSrc = (glyph: 'note' | 'heart' | 'spark') => withBasePath(`/brand/moru-emote-${glyph}.svg`);
+const emoteSrc = (glyph: 'note' | 'heart' | 'spark') => `/brand/moru-emote-${glyph}.svg`;
 const FISH = { frame: 408, x: 73, y: 8, width: 31, height: 19 };
 const ROOMY = { width: 560, height: 380 };
 const fits = (node: HTMLElement) => (node.clientWidth >= ROOMY.width && node.clientHeight >= ROOMY.height ? 2 : 1);

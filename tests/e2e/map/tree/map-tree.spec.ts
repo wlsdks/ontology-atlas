@@ -16,7 +16,7 @@ import { waitForTreeStill } from "../../settle";
  */
 
 const CAPTURE_DIR = process.env.TREE_CAPTURE_DIR ?? null;
-const REPO = path.resolve(__dirname, "../../../..");
+const REPO = path.resolve(import.meta.dirname, "../../../..");
 const VIEWPORT = { width: 1512, height: 982 };
 const DRAG_STEPS = 40;
 const DRAG_STEP_PX = 6;

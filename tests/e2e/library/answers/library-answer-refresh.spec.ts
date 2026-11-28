@@ -5,7 +5,7 @@ import { parseFrontmatter } from '../../../../src/shared/lib/vault-document/pars
 import { installLibraryWorkHarness, type LibraryWorkHarness } from '../../library-work-harness';
 import { seedFirstRunSeen } from '../../first-run-seed';
 import { waitFrames } from '../../settle';
-import enMessages from '../../../../messages/en.json';
+import enMessages from '../../../../messages/en.json' with { type: 'json' };
 
 const SOURCE = 'sources/storage.md';
 const AUDIT = 'sources/audit.md';

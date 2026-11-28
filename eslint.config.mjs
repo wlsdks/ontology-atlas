@@ -1,6 +1,5 @@
 import { defineConfig, globalIgnores } from 'eslint/config';
 import boundaries from 'eslint-plugin-boundaries';
-import importPlugin from 'eslint-plugin-import';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -593,21 +592,20 @@ const eslintConfig = defineConfig([
   {
     name: 'react',
     files: ['**/*.{js,jsx,mjs,ts,tsx,mts,cts}'],
-    plugins: { react, 'react-hooks': reactHooks, import: importPlugin, 'jsx-a11y': jsxA11y },
+    plugins: { react, 'react-hooks': reactHooks, 'jsx-a11y': jsxA11y },
     languageOptions: {
       sourceType: 'module',
       parserOptions: { ecmaFeatures: { jsx: true } },
-      globals: { ...globals.browser, ...globals.node },
     },
     settings: {
       react: { version: 'detect' },
-      'import/parsers': { '@typescript-eslint/parser': ['.ts', '.mts', '.cts', '.tsx', '.d.ts'] },
-      'import/resolver': { typescript: { alwaysTryTypes: true } },
+      // `eslint-plugin-boundaries` resolves each import through this setting to learn which layer it reaches; without
+      // it the `@/` aliases resolve to nothing and the layer rules below pass on every file.
+      'import/resolver': { typescript: { alwaysTryTypes: true, project: './tsconfig.app.json' } },
     },
     rules: {
       ...react.configs.recommended.rules,
       ...reactHooks.configs.recommended.rules,
-      'import/no-anonymous-default-export': 'warn',
       'react/no-unknown-property': 'off',
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off',
@@ -619,6 +617,22 @@ const eslintConfig = defineConfig([
       'jsx-a11y/role-supports-aria-props': 'warn',
       'react/jsx-no-target-blank': 'off',
     },
+  },
+  // `src/` runs in a WebView: browser globals. Configs and scripts run in Node. A test of `src/` reads files and renders, so it holds both.
+  {
+    name: 'browser-source',
+    files: ['src/**/*.{js,jsx,mjs,ts,tsx,mts,cts}'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
+    name: 'node-tooling',
+    files: ['*.{js,mjs,cjs,ts,mts,cts}', 'scripts/**/*.{js,mjs,cjs,ts,mts,cts,tsx}', 'mcp/**/*.{js,mjs,cjs,ts,mts}', 'cli/**/*.{js,mjs,cjs,ts,mts}'],
+    languageOptions: { globals: globals.node },
+  },
+  {
+    name: 'tests',
+    files: ['tests/**/*.{js,mjs,ts,tsx,mts}', 'src/**/*.{test,spec}.{ts,tsx}'],
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
   },
   ...tseslint.configs.recommended,
   {

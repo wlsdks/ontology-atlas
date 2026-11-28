@@ -1,4 +1,4 @@
-import { routing } from "./routing";
+import { routing } from "./routing.ts";
 
 export type AppLocale = (typeof routing.locales)[number];
 

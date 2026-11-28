@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-frame';
 import { isMotionPaused, subscribeMotionPause } from '@/shared/motion/motion-pause';
 
@@ -384,7 +383,7 @@ export function HarnessFilm() {
                   ref={(node) => {
                     shots.current[i] = node;
                   }}
-                  src={withBasePath(stillSrc(phoneStillName(act), locale))}
+                  src={stillSrc(phoneStillName(act), locale)}
                   width={PHONE_STILL.w}
                   height={PHONE_STILL.h}
                   loading="lazy"
@@ -442,7 +441,7 @@ export function HarnessFilm() {
               <div className={cn(PAGE_COLUMN, 'mt-6')}>
                 <img
                   data-harness-film-still={mode}
-                  src={withBasePath(stillSrc(mode === 'detail' ? phoneStillName(3) : 'harness-film', locale))}
+                  src={stillSrc(mode === 'detail' ? phoneStillName(3) : 'harness-film', locale)}
                   width={mode === 'detail' ? PHONE_STILL.w : STILL.w}
                   height={mode === 'detail' ? PHONE_STILL.h : STILL.h}
                   loading="lazy"
