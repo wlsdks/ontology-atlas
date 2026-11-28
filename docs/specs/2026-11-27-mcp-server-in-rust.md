@@ -518,7 +518,8 @@ data prepared at build time. So there is no WebAssembly build and no browser cop
 
 None in `messages/` — no on-screen string changes. `messages/en/agentConnect.json:54-57` name a
 source checkout for the browser's manual panel, which the workbench removal owns. The launcher at
-`mcp/src/index.js` prints to stderr and exits 1, when the program is not built:
+`mcp/src/index.js` prints to stderr and exits 1 in four cases, each line starting with
+`[ontology-atlas-mcp] `. When the program is not built:
 
 ```
 [ontology-atlas-mcp] The MCP server is now a compiled program, and this checkout has not built it.
@@ -531,6 +532,30 @@ When the built program is older than the checkout:
 ```
 [ontology-atlas-mcp] The built MCP server is older than this checkout, so it was not started.
 [ontology-atlas-mcp] Run `pnpm mcp:build-binary` in the checkout, then restart your agent.
+```
+
+When either of those holds while the build the `post-merge` or `post-checkout` hook started is still
+running, the launcher says that build is under way instead (with its log when it has one):
+
+```
+[ontology-atlas-mcp] The MCP server is being built after a pull, so it was not started.
+[ontology-atlas-mcp] Restart your agent when the build finishes (log: {log}).
+```
+
+When the program is current but cannot start (`{program}` is its path, `{reason}` the
+operating system's message):
+
+```
+[ontology-atlas-mcp] Could not start {program}: {reason}
+[ontology-atlas-mcp] Run `pnpm mcp:build-binary` in the checkout, then restart your agent.
+```
+
+The hook itself prints one line to the terminal of the Git command that started a build, and one when
+it could not start it:
+
+```
+[mcp] The MCP server's sources changed; building it in the background (log: {log}).
+[mcp] Could not start the MCP server build after this Git command: {reason}
 ```
 
 `pnpm mcp:build-binary` prints, when the toolchain is not the pinned one:
@@ -1325,3 +1350,21 @@ None — the owner delegated the open points and the lead decided them on 2026-1
   check as two that differ by letter case do, so macOS's one file is one in a plan (no row: the script
   server has no such plan). Rows 135 to 137 are this slice's; 138 and 139 are free.
 - 2026-11-28 (slice `fix/mcp-rust-meaning-assessment`; each step questioned, choice and why): `health` and `workspace_brief` carry the `meaning_assessment` check and action, equal to the script server's in the graph, evidence, git, safety and meaning families, so 358 of row 37's declared entries go and the row names what is left: the same check inside `agent_brief`, and `nextReads`. The check is judged by the code `finalize_project_meaning` ends with (`project_meaning_context.rs` is now the one place that reads a project's scope, source view and witness inventory; `meaning_inventory` builds the inventory for a stored and for a just measured receipt alike), not by a second judge, and the structure is assumed ready, as the script server does, because `health` is the check that judges structure. `project_scope` takes the compiled graph the caller holds instead of reading the vault again for each project. Six whole-`health` entries of the storefront cases were declared under row 37 but hid only the wording of validation findings, so they are now the leaf entries of row 66, and six `remedy` entries that carried row 37 name row 66. The refusal of a vault that cannot compile answers `tool_error` (row 23, already declared: the script server chose `invalid_arguments` by finding "must be" in the sentence); the corpus of that row now also asks `health`, `workspace_brief` and `agent_brief`, which it covered by its words but never asked.
+- 2026-11-29: slice 14 landed: the JavaScript server is deleted. `mcp/` keeps only the launcher, the
+  stdio clients that call the server (`call-tool`, `json-rpc-lines`) and their tests (`mcp/scripts/verify`
+  went too: `dogfood:walk` was already the live gate, and its server-contract checks moved to
+  `scripts/lib/dogfood-walk/server-contract/`); the server is the crate `src-tauri/crates/mcp-server`, and its `surface/` folder is the
+  authored tool surface, edited by hand, with no generator. Dropped with the script server: its tests
+  and package lock, the integration and verify package scripts, the check rules and advisor cases for
+  its modules, the source-dependency guard, Bun and `.bun-version`, the LGPL notice section for the
+  server, the Node-heap memory check and the Rust-against-Bun baseline (`perf:mcp:memory`,
+  `perf:mcp:baseline`), and the harness's Node, Bun and coverage modes. Kept: the launcher and its
+  refusals (Copy), `pnpm mcp:build-binary`, the after-pull build hook, the stdio clients, the
+  corpus, and the footprint gate of `perf:mcp:scale`. Changed: the differential harness compares the
+  Rust program with the goldens in `tests/differential/goldens/`, the answers the JavaScript server
+  gave, and has no live Node side; the program-size gate holds the program to a 20 MiB ceiling (17.8
+  MiB when measured) instead of comparing it with a Bun build made in the same run. The Copy section
+  now lists the launcher's four refusals and the hook's two lines as the code prints them. Docs
+  rewritten: `mcp/README.md`, `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT-CHECKS.md`,
+  `docs/FEATURES.md`, the harness README and the setup line of `README.md`. Comments, other documents and
+  `AGENTS.md` now name the Rust files; the dogfood ontology's paths wait for `/ontology-sync`.

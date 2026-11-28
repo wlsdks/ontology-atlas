@@ -54,8 +54,7 @@ when the vault and codebase are separate folders.
 MCP meaning checks distinguish a parseable project document changed since
 finalization from malformed input. Source and inventory prerequisites remain in
 force; the recovery asks for review and explicit finalization without accepting
-incomplete answers. MCP bundles also retain nested modules declared as package
-directories.
+incomplete answers.
 
 The full Flat map is a force graph lit by attention: each domain is a soft pool
 of light around a disc with a large horizontal name and a count
