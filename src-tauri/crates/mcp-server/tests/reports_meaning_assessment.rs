@@ -14,7 +14,7 @@ mod support;
 use std::path::Path;
 
 use serde_json::Value;
-use support::{call, run_to_end, Program};
+use support::{call, run_to_end};
 
 const PROJECT: &str = "---\nuid: 11111111-1111-4111-8111-111111111111\nslug: projects/shop\nkind: project\ntitle: Shop\ndomains: [domains/orders]\n---\n\nA shop.\n";
 const DOMAIN: &str = "---\nuid: 22222222-2222-4222-8222-222222222222\nslug: domains/orders\nkind: domain\ntitle: Orders\n---\n\nOrders.\n";
@@ -43,7 +43,6 @@ fn answers_of(files: &[(&str, &str)], operations: &[&str]) -> Vec<Value> {
         })
         .collect();
     let run = run_to_end(
-        Program::Rust,
         &[("OATLAS_VAULT", &vault.to_string_lossy())],
         input.as_bytes(),
     );
