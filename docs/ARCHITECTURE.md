@@ -973,8 +973,8 @@ A screen declares the query it reads as the route's `validateSearch`
 screen under `src/app`) and receives the typed value as its `search` prop; the
 router parses and writes it as text (`src/shared/lib/navigation/atlas-search.ts`).
 The whole message catalog arrives as one chunk per locale
-(`src/i18n/workbench-catalog.ts`) through `WorkbenchMessagesProvider`: every
-workbench route waits for it. The retired addresses answer from `beforeLoad`
+(`src/i18n/workbench-catalog.ts`), loaded by the app layout route's `beforeLoad`
+before any workbench screen renders, as the site layout loads its pages' words. The retired addresses answer from `beforeLoad`
 (`src/app/routes/-redirects/`).
 
 > Removed in earlier rounds: `/admin/*`, `/review/*`, `/diagnostics/*`,
