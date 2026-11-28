@@ -31,6 +31,7 @@ import { runGoldens } from './goldens.mjs';
 import { DEFAULT_BASE_REF, checkManifest, exceptRulesByFamily } from './manifest.mjs';
 import { runPairs } from './run-pairs.mjs';
 import { LOCALES, resolveServer } from './servers.mjs';
+import { reachThroughLink } from './work-folder.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -90,7 +91,8 @@ async function comparePair(common, values, flags) {
 
 async function main() {
   const { flags, values } = parseArguments(process.argv.slice(2));
-  const workRoot = values['work-dir'] ?? mkdtempSync(path.join(os.tmpdir(), 'oatlas-differential-'));
+  // Every run reaches its folders through a link, as the goldens' macOS temporary folder was (`work-folder.mjs`).
+  const workRoot = reachThroughLink(values['work-dir'] ?? mkdtempSync(path.join(os.tmpdir(), 'oatlas-differential-')));
   const cases = loadCorpus(repoRoot, { family: values.family, caseName: values.case, directory: values['corpus-dir'] });
   if (cases.length === 0) {
     console.error('no corpus cases selected');

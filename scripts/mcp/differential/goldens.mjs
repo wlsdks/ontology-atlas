@@ -17,7 +17,7 @@
 //   - a file's hash is the hash of its text as stored, so a file that names the folder hashes alike.
 // Each worker has its own folder, so goldens are written and checked in parallel.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
@@ -28,18 +28,18 @@ import { judgeResults, printVerdict } from './declared-entries.mjs';
 import { snapshotFolder } from './folder-snapshot.mjs';
 import { exceptRulesByFamily, loadDeclaredChanges } from './manifest.mjs';
 import { LOCALES, resolveServer } from './servers.mjs';
+import { absoluteSpellings, isCaseSensitive, replaceWorkFolder, withoutRecordingLink, workFolderLiterals } from './work-folder.mjs';
 
 const GOLDEN_DIRECTORY = ['tests', 'differential', 'goldens'];
 const ROOT_KINDS = ['git', 'folder'];
 
 /** `sha256:<hex>` of a source root as the server computes it, to a place-independent token. */
-function rootDigests(workDirs, folder) {
+function rootDigests(workDir, folder) {
   const digests = new Map();
   const roots = new Set(['case']);
   for (const [key, entry] of folder) if (entry.kind === 'dir' && !key.includes(':')) roots.add(`case/${key.split(path.sep).join('/')}`);
-  for (const workDir of workDirs) {
-    for (const root of roots) {
-      const absolute = path.join(workDir, ...root.split('/'));
+  for (const root of roots) {
+    for (const absolute of absoluteSpellings(workDir, root)) {
       for (const kind of ROOT_KINDS) {
         const hash = createHash('sha256');
         for (const part of [kind, absolute]) {
@@ -58,11 +58,11 @@ function rootDigests(workDirs, folder) {
 // A case whose header says `revisionsDependOnPlace` stores those values as a token instead.
 const REVISION_VALUE = /((?:sourceRevision|sourceFingerprint|fingerprint|revision)\\*":\s*\\*"sha256:)[0-9a-f]{64}/g;
 
-function placeIndependent(text, { workDirs, digests, ownTimes, maskRevisions }) {
+function placeIndependent(text, { literals, digests, ownTimes, maskRevisions }) {
   if (typeof text !== 'string') return text;
   let result = text;
   for (const [digest, token] of digests) result = result.replaceAll(digest, token);
-  for (const workDir of workDirs) result = result.replaceAll(workDir, '$WORK');
+  result = replaceWorkFolder(result, literals);
   if (maskRevisions) result = result.replace(REVISION_VALUE, '$1<place-dependent>');
   return maskOwnTimesInText(result, ownTimes, OWN_TIME_NUMBER);
 }
@@ -81,8 +81,7 @@ function withoutOwnTimes(value, ownTimes) {
 }
 
 function toGolden(run, workDir, { maskRevisions = false, fixtureHashes = new Map() } = {}) {
-  const workDirs = [...new Set([workDir, existsSync(workDir) ? realpathSync(workDir) : workDir])];
-  const context = { workDirs, digests: rootDigests(workDirs, run.folder), ownTimes: run.ownTimes, maskRevisions };
+  const context = { literals: workFolderLiterals(workDir), digests: rootDigests(workDir, run.folder), ownTimes: run.ownTimes, maskRevisions };
   const portable = (text) => placeIndependent(text, context);
   return {
     answers: run.answers.map((answer) => ({
@@ -114,8 +113,30 @@ function toGolden(run, workDir, { maskRevisions = false, fixtureHashes = new Map
   };
 }
 
-function fromGolden(golden) {
-  return { ...golden, folder: new Map(golden.folder), ownTimes: new Set(), problems: [] };
+/** The sha and size of a folder entry's text as stored, the way `toGolden` computes them. */
+function withTextHash(entry, text) {
+  return { ...entry, text, size: text.length, sha: createHash('sha256').update(text, 'latin1').digest('hex') };
+}
+
+/**
+ * A stored golden as a run to compare. Its `/private$WORK` (the real path of the macOS folder it
+ * was recorded in) reads as `$WORK`, as a fresh run's does, and a file text that held it is hashed again.
+ */
+export function fromGolden(golden) {
+  const portable = withoutRecordingLink;
+  return {
+    ...golden,
+    answers: golden.answers.map((answer) => ({ ...answer, response: portable(answer.response), responseBytes: portable(answer.responseBytes) })),
+    serverMessages: golden.serverMessages.map((message) => ({ ...message, raw: portable(message.raw), bytes: portable(message.bytes) })),
+    stderr: portable(golden.stderr),
+    folder: new Map(golden.folder.map(([name, entry]) => {
+      if (entry.text === undefined || !entry.text.includes('/private$WORK')) return [name, entry];
+      return [name, withTextHash(entry, portable(entry.text))];
+    })),
+    git: golden.git === null ? null : { ...golden.git, status: portable(golden.git.status) },
+    ownTimes: new Set(),
+    problems: [],
+  };
 }
 
 function goldenFile(directory, caseDef) {
@@ -177,7 +198,7 @@ export async function runGoldens({ repoRoot, workRoot, cases, values, flags, con
     console.log(`wrote ${results.length} goldens under ${path.relative(repoRoot, directory) || directory} from ${server.label}`);
     return 0;
   }
-  const verdict = judgeResults(results, loadDeclaredChanges(repoRoot), cases);
+  const verdict = judgeResults(results, loadDeclaredChanges(repoRoot, { caseSensitive: isCaseSensitive(workRoot) }), cases);
   printVerdict(verdict, { reason: 'differs as the specification declares (declared-changes.json)' });
   const missing = results.filter((result) => result.missing).length;
   console.log(

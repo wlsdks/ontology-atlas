@@ -1,5 +1,5 @@
 {
-  "about": "The differences between the goldens (the answers the JavaScript server recorded before its deletion) and the Rust server that the specification declares, one entry per request or path, each naming its row of the table in docs/specs/2026-11-27-mcp-server-in-rust.md. A run fails when an entry no longer differs; an entry without a row and a reason is refused.",
+  "about": "The differences between the goldens (the answers the JavaScript server recorded before its deletion) and the Rust server that the specification declares, one entry per request or path, each naming its row of the table in docs/specs/2026-11-27-mcp-server-in-rust.md. An entry with \"fileSystem\": \"case-sensitive\" is no change of the server: it names what a case-sensitive file system does with a name the goldens recording folded, carries a reason and no row, and is looked for only where the run folder tells case apart. A run fails when an entry no longer differs; an entry without a row and a reason is refused.",
   "differences": [
     {
       "case": "evidence/agent-brief-storefront",
@@ -26450,6 +26450,623 @@
       "path": "result.structuredContent.health.validation.problems[1].issues[3].message",
       "change": 66,
       "reason": "A finding names its node and its files only. What to do about a code is said once in summary.byCode for that code, as remedy, because the same repair sentence made up 47 percent of the message characters of a page. A page holds more rows for the characters it spends, so its row count, its hint and its next offset follow."
+    },
+    {
+      "case": "evidence/read-source-office-and-tables",
+      "where": "answer",
+      "id": 11,
+      "path": "result.content[0].text",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `sources/PLAN.DOCX` opens `sources/plan.docx`. On a case-sensitive one (Linux) no such file exists, so the read is refused as not in the folder, as the script server would refuse it there."
+    },
+    {
+      "case": "evidence/read-source-office-and-tables",
+      "where": "answer",
+      "id": 11,
+      "path": "result.isError",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `sources/PLAN.DOCX` opens `sources/plan.docx`. On a case-sensitive one (Linux) no such file exists, so the read is refused as not in the folder, as the script server would refuse it there."
+    },
+    {
+      "case": "evidence/read-source-office-and-tables",
+      "where": "answer",
+      "id": 11,
+      "path": "result.structuredContent.error",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `sources/PLAN.DOCX` opens `sources/plan.docx`. On a case-sensitive one (Linux) no such file exists, so the read is refused as not in the folder, as the script server would refuse it there."
+    },
+    {
+      "case": "evidence/read-source-office-and-tables",
+      "where": "answer",
+      "id": 11,
+      "path": "result.structuredContent.errorCode",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `sources/PLAN.DOCX` opens `sources/plan.docx`. On a case-sensitive one (Linux) no such file exists, so the read is refused as not in the folder, as the script server would refuse it there."
+    },
+    {
+      "case": "evidence/read-source-office-and-tables",
+      "where": "answer",
+      "id": 11,
+      "path": "result.structuredContent.format",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `sources/PLAN.DOCX` opens `sources/plan.docx`. On a case-sensitive one (Linux) no such file exists, so the read is refused as not in the folder, as the script server would refuse it there."
+    },
+    {
+      "case": "evidence/read-source-office-and-tables",
+      "where": "answer",
+      "id": 11,
+      "path": "result.structuredContent.from",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `sources/PLAN.DOCX` opens `sources/plan.docx`. On a case-sensitive one (Linux) no such file exists, so the read is refused as not in the folder, as the script server would refuse it there."
+    },
+    {
+      "case": "evidence/read-source-office-and-tables",
+      "where": "answer",
+      "id": 11,
+      "path": "result.structuredContent.next",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `sources/PLAN.DOCX` opens `sources/plan.docx`. On a case-sensitive one (Linux) no such file exists, so the read is refused as not in the folder, as the script server would refuse it there."
+    },
+    {
+      "case": "evidence/read-source-office-and-tables",
+      "where": "answer",
+      "id": 11,
+      "path": "result.structuredContent.note",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `sources/PLAN.DOCX` opens `sources/plan.docx`. On a case-sensitive one (Linux) no such file exists, so the read is refused as not in the folder, as the script server would refuse it there."
+    },
+    {
+      "case": "evidence/read-source-office-and-tables",
+      "where": "answer",
+      "id": 11,
+      "path": "result.structuredContent.ok",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `sources/PLAN.DOCX` opens `sources/plan.docx`. On a case-sensitive one (Linux) no such file exists, so the read is refused as not in the folder, as the script server would refuse it there."
+    },
+    {
+      "case": "evidence/read-source-office-and-tables",
+      "where": "answer",
+      "id": 11,
+      "path": "result.structuredContent.path",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `sources/PLAN.DOCX` opens `sources/plan.docx`. On a case-sensitive one (Linux) no such file exists, so the read is refused as not in the folder, as the script server would refuse it there."
+    },
+    {
+      "case": "evidence/read-source-office-and-tables",
+      "where": "answer",
+      "id": 11,
+      "path": "result.structuredContent.sha256",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `sources/PLAN.DOCX` opens `sources/plan.docx`. On a case-sensitive one (Linux) no such file exists, so the read is refused as not in the folder, as the script server would refuse it there."
+    },
+    {
+      "case": "evidence/read-source-office-and-tables",
+      "where": "answer",
+      "id": 11,
+      "path": "result.structuredContent.truncated",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `sources/PLAN.DOCX` opens `sources/plan.docx`. On a case-sensitive one (Linux) no such file exists, so the read is refused as not in the folder, as the script server would refuse it there."
+    },
+    {
+      "case": "evidence/read-source-office-and-tables",
+      "where": "answer",
+      "id": 11,
+      "path": "result.structuredContent.unitCount",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `sources/PLAN.DOCX` opens `sources/plan.docx`. On a case-sensitive one (Linux) no such file exists, so the read is refused as not in the folder, as the script server would refuse it there."
+    },
+    {
+      "case": "evidence/read-source-office-and-tables",
+      "where": "answer",
+      "id": 11,
+      "path": "result.structuredContent.units",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `sources/PLAN.DOCX` opens `sources/plan.docx`. On a case-sensitive one (Linux) no such file exists, so the read is refused as not in the folder, as the script server would refuse it there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.content[0].text",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.isError",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.blockedReasons",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.canConfirm",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.captured",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.changed",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.dryRun",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.error",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.errorCode",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.filePath",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.missingSlug",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.missingSubject",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.ok",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.postWriteMaintenance",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.previewReady",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.recoveryTools",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.similarSlugs",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.slug",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.uid",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 115,
+      "path": "result.structuredContent.wouldChange",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 33,
+      "path": "result.content[0].text#/concepts/0",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 33,
+      "path": "result.content[0].text#/findings",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 33,
+      "path": "result.structuredContent.concepts[0]",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 33,
+      "path": "result.structuredContent.findings",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 74,
+      "path": "result.content[0].text",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 74,
+      "path": "result.isError",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 74,
+      "path": "result.structuredContent.changed",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 74,
+      "path": "result.structuredContent.error",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 74,
+      "path": "result.structuredContent.errorCode",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 74,
+      "path": "result.structuredContent.findings",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 74,
+      "path": "result.structuredContent.mtime",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 74,
+      "path": "result.structuredContent.ok",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 74,
+      "path": "result.structuredContent.slug",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "folder",
+      "path": "vault/CAPABILITIES",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/concepts/12",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where the slug `capital` opens `Capital.md`. On a case-sensitive one (Linux) it opens nothing, so `capital` is not found and `Capital` is, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/concepts/13",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where the slug `capital` opens `Capital.md`. On a case-sensitive one (Linux) it opens nothing, so `capital` is not found and `Capital` is, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.concepts[12]",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where the slug `capital` opens `Capital.md`. On a case-sensitive one (Linux) it opens nothing, so `capital` is not found and `Capital` is, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.concepts[13]",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where the slug `capital` opens `Capital.md`. On a case-sensitive one (Linux) it opens nothing, so `capital` is not found and `Capital` is, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile-late-clock",
+      "where": "answer",
+      "id": 14,
+      "path": "result.content[0].text#/concepts/0",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where the slug `capital` opens `Capital.md`. On a case-sensitive one (Linux) it opens nothing, so `capital` is not found and `Capital` is, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile-late-clock",
+      "where": "answer",
+      "id": 14,
+      "path": "result.structuredContent.concepts[0]",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where the slug `capital` opens `Capital.md`. On a case-sensitive one (Linux) it opens nothing, so `capital` is not found and `Capital` is, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile-late-clock",
+      "where": "answer",
+      "id": 15,
+      "path": "result.content[0].text#/concepts/0",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where the slug `capital` opens `Capital.md`. On a case-sensitive one (Linux) it opens nothing, so `capital` is not found and `Capital` is, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile-late-clock",
+      "where": "answer",
+      "id": 15,
+      "path": "result.structuredContent.concepts[0]",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where the slug `capital` opens `Capital.md`. On a case-sensitive one (Linux) it opens nothing, so `capital` is not found and `Capital` is, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/concepts/12",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where the slug `capital` opens `Capital.md`. On a case-sensitive one (Linux) it opens nothing, so `capital` is not found and `Capital` is, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/concepts/13",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where the slug `capital` opens `Capital.md`. On a case-sensitive one (Linux) it opens nothing, so `capital` is not found and `Capital` is, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.concepts[12]",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where the slug `capital` opens `Capital.md`. On a case-sensitive one (Linux) it opens nothing, so `capital` is not found and `Capital` is, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.concepts[13]",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where the slug `capital` opens `Capital.md`. On a case-sensitive one (Linux) it opens nothing, so `capital` is not found and `Capital` is, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile",
+      "where": "answer",
+      "id": 14,
+      "path": "result.content[0].text#/concepts/0",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where the slug `capital` opens `Capital.md`. On a case-sensitive one (Linux) it opens nothing, so `capital` is not found and `Capital` is, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile",
+      "where": "answer",
+      "id": 14,
+      "path": "result.structuredContent.concepts[0]",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where the slug `capital` opens `Capital.md`. On a case-sensitive one (Linux) it opens nothing, so `capital` is not found and `Capital` is, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile",
+      "where": "answer",
+      "id": 15,
+      "path": "result.content[0].text#/concepts/0",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where the slug `capital` opens `Capital.md`. On a case-sensitive one (Linux) it opens nothing, so `capital` is not found and `Capital` is, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile",
+      "where": "answer",
+      "id": 15,
+      "path": "result.structuredContent.concepts[0]",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where the slug `capital` opens `Capital.md`. On a case-sensitive one (Linux) it opens nothing, so `capital` is not found and `Capital` is, as the script server answered there."
+    },
+    {
+      "case": "writes/add-concepts-existing-uid-and-deep-slug-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/concepts/0",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `capabilities/Cart.md` is the file of `capabilities/cart` and the add is a conflict. On a case-sensitive one (Linux) it is another file, so the add writes it and logs it, as the script server did there."
+    },
+    {
+      "case": "writes/add-concepts-existing-uid-and-deep-slug-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/findings",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `capabilities/Cart.md` is the file of `capabilities/cart` and the add is a conflict. On a case-sensitive one (Linux) it is another file, so the add writes it and logs it, as the script server did there."
+    },
+    {
+      "case": "writes/add-concepts-existing-uid-and-deep-slug-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.concepts[0]",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `capabilities/Cart.md` is the file of `capabilities/cart` and the add is a conflict. On a case-sensitive one (Linux) it is another file, so the add writes it and logs it, as the script server did there."
+    },
+    {
+      "case": "writes/add-concepts-existing-uid-and-deep-slug-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.findings",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `capabilities/Cart.md` is the file of `capabilities/cart` and the add is a conflict. On a case-sensitive one (Linux) it is another file, so the add writes it and logs it, as the script server did there."
+    },
+    {
+      "case": "writes/add-concepts-existing-uid-and-deep-slug-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/activity.jsonl",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `capabilities/Cart.md` is the file of `capabilities/cart` and the add is a conflict. On a case-sensitive one (Linux) it is another file, so the add writes it and logs it, as the script server did there."
+    },
+    {
+      "case": "writes/add-concepts-existing-uid-and-deep-slug-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/map-analysis.jsonl",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `capabilities/Cart.md` is the file of `capabilities/cart` and the add is a conflict. On a case-sensitive one (Linux) it is another file, so the add writes it and logs it, as the script server did there."
+    },
+    {
+      "case": "writes/add-concepts-existing-uid-and-deep-slug-late-clock",
+      "where": "folder",
+      "path": "vault/capabilities/Cart.md",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `capabilities/Cart.md` is the file of `capabilities/cart` and the add is a conflict. On a case-sensitive one (Linux) it is another file, so the add writes it and logs it, as the script server did there."
+    },
+    {
+      "case": "writes/add-concepts-existing-uid-and-deep-slug",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/concepts/0",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `capabilities/Cart.md` is the file of `capabilities/cart` and the add is a conflict. On a case-sensitive one (Linux) it is another file, so the add writes it and logs it, as the script server did there."
+    },
+    {
+      "case": "writes/add-concepts-existing-uid-and-deep-slug",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/findings",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `capabilities/Cart.md` is the file of `capabilities/cart` and the add is a conflict. On a case-sensitive one (Linux) it is another file, so the add writes it and logs it, as the script server did there."
+    },
+    {
+      "case": "writes/add-concepts-existing-uid-and-deep-slug",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.concepts[0]",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `capabilities/Cart.md` is the file of `capabilities/cart` and the add is a conflict. On a case-sensitive one (Linux) it is another file, so the add writes it and logs it, as the script server did there."
+    },
+    {
+      "case": "writes/add-concepts-existing-uid-and-deep-slug",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.findings",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `capabilities/Cart.md` is the file of `capabilities/cart` and the add is a conflict. On a case-sensitive one (Linux) it is another file, so the add writes it and logs it, as the script server did there."
+    },
+    {
+      "case": "writes/add-concepts-existing-uid-and-deep-slug",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/activity.jsonl",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `capabilities/Cart.md` is the file of `capabilities/cart` and the add is a conflict. On a case-sensitive one (Linux) it is another file, so the add writes it and logs it, as the script server did there."
+    },
+    {
+      "case": "writes/add-concepts-existing-uid-and-deep-slug",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/map-analysis.jsonl",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `capabilities/Cart.md` is the file of `capabilities/cart` and the add is a conflict. On a case-sensitive one (Linux) it is another file, so the add writes it and logs it, as the script server did there."
+    },
+    {
+      "case": "writes/add-concepts-existing-uid-and-deep-slug",
+      "where": "folder",
+      "path": "vault/capabilities/Cart.md",
+      "fileSystem": "case-sensitive",
+      "reason": "The goldens were recorded on a file system that does not tell case apart, where `capabilities/Cart.md` is the file of `capabilities/cart` and the add is a conflict. On a case-sensitive one (Linux) it is another file, so the add writes it and logs it, as the script server did there."
     }
   ]
 }
