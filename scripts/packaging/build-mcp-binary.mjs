@@ -11,15 +11,17 @@
  * `tools/list` and `get_concepts` round trip, so a program that cannot boot is caught here.
  */
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
+import { replacePlacedProgram } from './replace-placed-program.mjs';
 import { verifyMcpBinary, verifyMcpExactCase } from './verify-mcp-binary.mjs';
 import {
   CARGO_PACKAGE,
   PROGRAM_TARGET_TRIPLES,
   cargoProgramPath,
   hostProgramTriple,
+  programRunsOnHost,
   pinnedToolchain,
   reportedToolchain,
   sidecarPath,
@@ -101,16 +103,9 @@ const staging = `${placed}.new`;
 copyFileSync(compiled, staging);
 chmodSync(staging, 0o755);
 try {
-  rmSync(placed, { force: true });
-} catch {
-  // Windows refuses to delete a program an agent is running but allows renaming it.
-  renameSync(placed, `${placed}.replaced`);
-}
-renameSync(staging, placed);
-try {
-  rmSync(`${placed}.replaced`, { force: true });
-} catch {
-  // Still running: a later build replaces it.
+  replacePlacedProgram(placed, staging);
+} catch (error) {
+  fail(`could not place ${path.relative(root, placed)}: ${error instanceof Error ? error.message : String(error)}`);
 }
 
 const sizeMb = (statSync(placed).size / (1024 * 1024)).toFixed(1);
@@ -118,7 +113,7 @@ console.log(`✔ ${path.relative(root, placed)} — ${sizeMb} MB (rustc ${report
 
 if (argv.includes('--skip-verify')) process.exit(0);
 
-if (triple !== hostTriple) {
+if (!programRunsOnHost(triple, hostTriple)) {
   console.log('ℹ cross-built program — skipping the spawn check (cannot run it here).');
   process.exit(0);
 }

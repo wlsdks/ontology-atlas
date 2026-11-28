@@ -1,7 +1,7 @@
 {
   "name": "ontology-atlas-mcp",
   "version": "2.7.15",
-  "description": "Starts the ontology-atlas MCP server (24 tools (13 read + 11 write): the Rust program `pnpm mcp:build-binary` builds) from a source checkout, and the stdio client that calls it.",
+  "description": "Gives your AI agent 24 tools (13 read + 11 write) to read and update your codebase's ontology: what the code builds, why it is structured that way, and what a change affects. It is kept as Markdown on your computer; nothing is uploaded.",
   "keywords": [
     "mcp",
     "model-context-protocol",

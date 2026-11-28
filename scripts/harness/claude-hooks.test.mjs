@@ -836,8 +836,8 @@ describe('inject-ontology-summary server resolution', () => {
 });
 
 describe('inject-ontology-summary executable recovery', () => {
-  for (const scenario of ['broken', 'drift', 'missing-current', 'missing-legacy']) {
-    it(`runs the suggested recovery for ${scenario} in a source checkout`, async () => {
+  for (const scenario of ['broken', 'drift', 'missing-current', 'missing-legacy', 'missing-start-failed', 'building', 'unsupported']) {
+    it(`runs the suggested recovery (or names none) for ${scenario} in a source checkout`, async () => {
       const root = await mkdtemp(join(tmpdir(), 'atlas-hook-recovery-'));
       const checkout = join(root, "checkout with 'quote $dollar;");
       const vault = join(checkout, 'vault with spaces');
@@ -863,9 +863,14 @@ describe('inject-ontology-summary executable recovery', () => {
           } else if (process.env.SCENARIO === 'drift') {
             console.log(JSON.stringify({ byKind: { capability: 1 }, graph: { nodes: 1, unresolvedEdges: 1 } }));
           } else {
-            console.error(process.env.SCENARIO === 'missing-current'
-              ? '[ontology-atlas-mcp] The MCP server is now a compiled program, and this checkout has not built it.'
-              : process.env.SCENARIO === 'missing-legacy' ? '[ontology-atlas-mcp] The built MCP server is older than this checkout, so it was not started.' : 'missing-uid');
+            const reasons = {
+              'missing-current': '[ontology-atlas-mcp] The MCP server is now a compiled program, and this checkout has not built it.',
+              'missing-legacy': '[ontology-atlas-mcp] The built MCP server is older than this checkout, so it was not started.',
+              'missing-start-failed': '[ontology-atlas-mcp] Could not start /x/ontology-atlas-mcp-rust: spawn EACCES',
+              building: '[ontology-atlas-mcp] The MCP server is being built after a pull, so it was not started.',
+              unsupported: '[ontology-atlas-mcp] The MCP server does not support win32 arm64 yet.',
+            };
+            console.error(reasons[process.env.SCENARIO] ?? 'missing-uid');
             process.exit(1);
           }
         `);
@@ -878,6 +883,12 @@ describe('inject-ontology-summary executable recovery', () => {
             cwd: checkout, env, encoding: 'utf8',
           });
           assert.equal(result.status, 0, result.stderr);
+          if (scenario === 'unsupported') {
+            assert.match(result.stdout, /not supported on this platform yet/u);
+            assert.doesNotMatch(result.stdout, /`|Vault will not compile|mcp:build-binary/u);
+            await assert.rejects(access(installLog));
+            continue;
+          }
           const command = result.stdout.match(/`([^`]+)`/u)?.[1];
           assert.ok(command, `${hook}: no recovery command: ${result.stdout}`);
           const repair = spawnSync(join(bin, 'bash'), ['-c', command], {
@@ -885,6 +896,10 @@ describe('inject-ontology-summary executable recovery', () => {
           });
           assert.equal(repair.status, 0, `${hook}: ${repair.stderr}`);
           assert.deepEqual(JSON.parse(repair.stdout), [vault, 'query_ontology', '{"operation":"health"}']);
+          if (scenario === 'building') {
+            assert.match(result.stdout, /Wait for the build to finish/u);
+            assert.doesNotMatch(result.stdout, /Vault will not compile|pnpm mcp:build-binary/u);
+          }
           if (scenario.startsWith('missing')) {
             assert.deepEqual(JSON.parse(await readFile(installLog, 'utf8')),
               ['mcp:build-binary']);

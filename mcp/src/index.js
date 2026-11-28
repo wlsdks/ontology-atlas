@@ -133,6 +133,14 @@ function refuseNotBuilt() {
   process.exit(1);
 }
 
+function refuseUnsupported() {
+  say(
+    `The MCP server does not support ${process.platform} ${process.arch} yet.`,
+    'It runs on macOS (Apple silicon and Intel), Windows (x64) and Linux (x64 and arm64).',
+  );
+  process.exit(1);
+}
+
 function refuseStale() {
   say('The built MCP server is older than this checkout, so it was not started.', BUILD_ADVICE);
   process.exit(1);
@@ -140,7 +148,8 @@ function refuseStale() {
 
 function launch(checkout) {
   const program = programPath(checkout);
-  const builtMs = program && existsSync(program) ? statSync(program).mtimeMs : null;
+  if (program === null) refuseUnsupported();
+  const builtMs = existsSync(program) ? statSync(program).mtimeMs : null;
   const inputs = serverBuildInputs(checkout);
   const newestMs = inputs.length === 0 ? null : Math.max(...inputs.map((file) => statSync(file).mtimeMs));
   const current = builtMs !== null && (newestMs === null || builtMs >= newestMs);

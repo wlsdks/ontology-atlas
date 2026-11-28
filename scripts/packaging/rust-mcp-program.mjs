@@ -31,6 +31,15 @@ export function hostProgramTriple(platform = process.platform, arch = process.ar
   return TRIPLE_BY_HOST[`${platform} ${arch}`] ?? null;
 }
 
+/**
+ * Whether a program built for `triple` starts on a machine whose own target is `hostTriple`: its own
+ * target, or the static musl build of the same Linux architecture, which a glibc Linux runs too.
+ */
+export function programRunsOnHost(triple, hostTriple = hostProgramTriple()) {
+  if (!hostTriple) return false;
+  return triple === hostTriple || triple === hostTriple.replace(/-gnu$/, '-musl');
+}
+
 const executableSuffix = (triple) => (triple.includes('-windows-') ? '.exe' : '');
 
 /** Cargo's output: `target/release` for the host, `target/<triple>/release` for another target. */

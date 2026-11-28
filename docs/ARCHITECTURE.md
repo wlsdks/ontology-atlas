@@ -110,7 +110,10 @@ and the standard streams through, and refuses with the reason when the program i
 missing, older than the checkout, or still being built. The `post-merge` and
 `post-checkout` Git hooks start that build in the background when a pull or a
 branch switch changed one of its inputs (`scripts/mcp/server-build/`), so `mcp/`
-and `cli/` keep running from source without anyone remembering to build.
+and `cli/` keep running from source without anyone remembering to build. `pre-push`
+waits, up to ten minutes, for such a build to end before it runs its checks, and
+never starts a second one. A platform with no build target is told it is not
+supported yet.
 
 The public surface, every tool name, description, schema and annotation, is the
 crate's `surface/` folder: `tools.json`, `registry.json` (the tools each mode

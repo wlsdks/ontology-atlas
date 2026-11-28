@@ -1345,7 +1345,8 @@ The server is a Rust program; this folder holds only what starts it and what
 talks to it. The first build after a pull happens on its own: the `post-merge`
 and `post-checkout` Git hooks rebuild the program in the background when a pull
 or a branch switch changed a file it is built from (`OATLAS_MCP_AUTO_BUILD=0`
-turns that off).
+turns that off). `pre-push` waits, up to ten minutes, for a running build before
+its checks, so a push right after a merge is not refused by the launcher.
 
 | Where | What lives there |
 |---|---|

@@ -6,6 +6,7 @@ import test from 'node:test';
 import {
   cargoProgramPath,
   pinnedToolchain,
+  programRunsOnHost,
   reportedToolchain,
   sidecarPath,
   toolchainNotice,
@@ -52,4 +53,13 @@ test('the launcher looks for the same file name the build places', () => {
   assert.ok(launcher.includes('`${PROGRAM}-${triple}${'), 'the file name is the program name, a dash and the target');
   assert.ok(launcher.includes("'.exe'"), 'a Windows program carries .exe');
   assert.equal(path.basename(sidecarPath(root, 'aarch64-apple-darwin')), 'ontology-atlas-mcp-aarch64-apple-darwin');
+});
+
+test('a program is spawn-checked on its own target and on the static musl build of the same architecture', () => {
+  assert.equal(programRunsOnHost('aarch64-apple-darwin', 'aarch64-apple-darwin'), true);
+  assert.equal(programRunsOnHost('aarch64-unknown-linux-musl', 'aarch64-unknown-linux-gnu'), true);
+  assert.equal(programRunsOnHost('x86_64-unknown-linux-musl', 'x86_64-unknown-linux-gnu'), true);
+  assert.equal(programRunsOnHost('x86_64-unknown-linux-musl', 'aarch64-unknown-linux-gnu'), false);
+  assert.equal(programRunsOnHost('x86_64-apple-darwin', 'aarch64-apple-darwin'), false);
+  assert.equal(programRunsOnHost('x86_64-unknown-linux-musl', null), false);
 });
