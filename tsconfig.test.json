@@ -10,7 +10,6 @@
     "vitest.setup.ts",
     "src/**/*.d.ts",
     "src/app/route-tree.gen.ts",
-    // Declares the app's router to TanStack Router (`Register`), so a typed address read here is checked as in the app.
     "src/app/router/create-atlas-router.ts",
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
