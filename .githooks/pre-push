@@ -74,6 +74,12 @@ TMP=$(mktemp -d)
 # shellcheck disable=SC2064
 trap "rm -rf '$TMP'" EXIT INT TERM
 
+# A merge that changed the MCP program's sources started a background build; checks that ask the
+# program a question while it is still being built are refused by its launcher.
+if [ -f scripts/mcp/server-build/wait-for-server-build.mjs ]; then
+  node scripts/mcp/server-build/wait-for-server-build.mjs || true
+fi
+
 MERGE_BASE=$(git merge-base "$BASE_REF" HEAD)
 node scripts/lib/prepush/fast-checks.mjs "--base=$MERGE_BASE" "--output=$TMP"
 UNIT_COMMAND=$(node scripts/ci/prepush-unit-plan.mjs "--base=$MERGE_BASE")
