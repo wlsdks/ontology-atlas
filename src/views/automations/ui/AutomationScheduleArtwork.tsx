@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarClock } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { EXIT_TRANSITION, MOTION, STAGGER } from '@/shared/motion';
 import type { FeatureStageMotion } from '@/shared/ui';
 import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
@@ -120,7 +119,7 @@ export function AutomationScheduleArtwork({ engaged, reduced, name, cadence }: F
 
   useEffect(() => {
     if (reduced) return;
-    for (const clip of SCENE_CLIPS) new Image().src = withBasePath(`/brand/mascot-${clip}-row-128.png`);
+    for (const clip of SCENE_CLIPS) new Image().src = `/brand/mascot-${clip}-row-128.png`;
   }, [reduced]);
 
   useEffect(() => {

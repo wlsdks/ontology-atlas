@@ -1,26 +1,30 @@
 import { render, screen } from "@testing-library/react";
 import { useMemo, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
+import { textOfAddress } from "@/shared/lib/navigation/app-address";
 import {
   NavRailShellProvider,
-  useNavRailContextHrefs,
+  useNavRailContextAddresses,
   useNavRailShellValue,
 } from "./shell-slot-context";
 
-/** Callers must stabilise `hrefs` with useMemo; a fresh literal every render loops the effect. */
-function Registrar({ docsHref }: { docsHref?: string }) {
-  const hrefs = useMemo(() => (docsHref ? { docs: docsHref } : null), [docsHref]);
-  useNavRailContextHrefs(hrefs);
+/** Callers must stabilise the addresses with useMemo; a fresh literal every render loops the effect. */
+function Registrar({ docsSlug }: { docsSlug?: string }) {
+  const addresses = useMemo(
+    () => (docsSlug ? { docs: { to: "/$locale/docs/" as const, search: { slug: docsSlug } } } : null),
+    [docsSlug],
+  );
+  useNavRailContextAddresses(addresses);
   return null;
 }
 
 function RailValueProbe() {
-  const { contextHrefs } = useNavRailShellValue();
-  return <span data-testid="probe">{contextHrefs?.docs ?? "none"}</span>;
+  const { contextAddresses } = useNavRailShellValue();
+  return <span data-testid="probe">{contextAddresses?.docs ? textOfAddress(contextAddresses.docs) : "none"}</span>;
 }
 
-describe("NavRailShellProvider contextHrefs", () => {
-  it("starts with no contextHrefs registered", () => {
+describe("NavRailShellProvider contextAddresses", () => {
+  it("starts with no contextAddresses registered", () => {
     render(
       <NavRailShellProvider>
         <RailValueProbe />
@@ -29,25 +33,25 @@ describe("NavRailShellProvider contextHrefs", () => {
     expect(screen.getByTestId("probe")).toHaveTextContent("none");
   });
 
-  it("exposes the registered docs href to the rail", () => {
+  it("exposes the registered docs address to the rail", () => {
     render(
       <NavRailShellProvider>
-        <Registrar docsHref="/docs/?slug=capabilities/mcp-server" />
+        <Registrar docsSlug="capabilities/mcp-server" />
         <RailValueProbe />
       </NavRailShellProvider>,
     );
     expect(screen.getByTestId("probe")).toHaveTextContent(
-      "/docs/?slug=capabilities/mcp-server",
+      "/docs/?slug=capabilities%2Fmcp-server",
     );
   });
 
-  it("clears the contextHrefs when the registering page unmounts, without unmounting the rail itself", () => {
+  it("clears the contextAddresses when the registering page unmounts, without unmounting the rail itself", () => {
     // The rail lives in the layout and only the page unmounts on a route change.
     function Tree({ showRegistrar }: { showRegistrar: boolean }): ReactNode {
       return (
         <NavRailShellProvider>
           {showRegistrar ? (
-            <Registrar docsHref="/docs/?slug=capabilities/mcp-server" />
+            <Registrar docsSlug="capabilities/mcp-server" />
           ) : null}
           <RailValueProbe />
         </NavRailShellProvider>
@@ -56,7 +60,7 @@ describe("NavRailShellProvider contextHrefs", () => {
 
     const { rerender } = render(<Tree showRegistrar />);
     expect(screen.getByTestId("probe")).toHaveTextContent(
-      "/docs/?slug=capabilities/mcp-server",
+      "/docs/?slug=capabilities%2Fmcp-server",
     );
 
     rerender(<Tree showRegistrar={false} />);

@@ -1,9 +1,10 @@
 import {
-  buildTopologyMeaningCreateHref,
-  buildTopologyMeaningEditorNodeHref,
+  topologyMeaningCreateAddress,
+  topologyMeaningEditorNodeAddress,
   ONTOLOGY_DEEPLINK_ASK_KEY,
   translateOntologyDeeplinkToTopologyParam,
 } from '@/entities/knowledge-graph';
+import { addressSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { firstSearchText, type SearchText } from '@/shared/lib/navigation/search-text';
 
 /** A query as the router reads it; the retired addresses take whatever keys old links carried. */
@@ -22,32 +23,39 @@ function pairsOf(search: RetiredAddressSearch): [string, string][] {
   );
 }
 
-/**
- * Keeps every `/ontology/?node=X` link (`buildOntologyNodeHref`) resolving by translating it to the
- * /topology form. An unknown node is diagnosed only by the map, the one "not found" surface.
- */
-export function ontologyTarget(search: RetiredAddressSearch): string {
-  const params = new URLSearchParams();
-  params.set('index', 'expanded');
-  const node = text(search, 'node');
-  if (node) params.set('p', translateOntologyDeeplinkToTopologyParam(node));
-  // Only the request kind, never a message sent on the person's behalf; the map validates it.
-  const ask = text(search, ONTOLOGY_DEEPLINK_ASK_KEY);
-  if (ask) params.set(ONTOLOGY_DEEPLINK_ASK_KEY, ask);
-  return `/topology/?${params.toString()}`;
+/** A query built in arrival order, a repeated key as a list, as the router's own parser reads one. */
+function queryOf(pairs: Iterable<[string, string]>): Record<string, string | string[]> {
+  const query: Record<string, string | string[]> = {};
+  for (const [key, value] of pairs) {
+    const earlier = query[key];
+    query[key] = earlier === undefined ? value : [...(Array.isArray(earlier) ? earlier : [earlier]), value];
+  }
+  return query;
 }
 
-export function ontologyEditTarget(search: RetiredAddressSearch): string {
+/**
+ * Keeps every `/ontology/?node=X` link (`ontologyNodeAddress`) resolving by translating it to the
+ * /topology form. An unknown node is diagnosed only by the map, the one "not found" surface.
+ */
+export function ontologyTarget(search: RetiredAddressSearch): AppAddress {
+  const query: Record<string, string> = { index: 'expanded' };
+  const node = text(search, 'node');
+  if (node) query.p = translateOntologyDeeplinkToTopologyParam(node);
+  // Only the request kind, never a message sent on the person's behalf; the map validates it.
+  const ask = text(search, ONTOLOGY_DEEPLINK_ASK_KEY);
+  if (ask) query[ONTOLOGY_DEEPLINK_ASK_KEY] = ask;
+  return { to: '/$locale/topology/', search: query };
+}
+
+export function ontologyEditTarget(search: RetiredAddressSearch): AppAddress {
   if (text(search, 'mode') === 'create' || text(search, 'workbench') === 'create') {
-    return buildTopologyMeaningCreateHref();
+    return topologyMeaningCreateAddress();
   }
   const node = text(search, 'node') ?? text(search, 'p');
-  if (!node) return '/topology/';
-  const base = buildTopologyMeaningEditorNodeHref(node);
-  const query = new URLSearchParams(base.slice(base.indexOf('?') + 1));
+  if (!node) return { to: '/$locale/topology/' };
+  const base = topologyMeaningEditorNodeAddress(node);
   const edit = text(search, 'edit');
-  if (edit) query.set('edit', edit);
-  return `/topology/?${query.toString()}`;
+  return edit ? { ...base, search: { ...addressSearch(base), edit } } : base;
 }
 
 const ANALYSIS_REVIEW_PREFIX = 'analysis:';
@@ -59,32 +67,28 @@ function namedConcept(search: RetiredAddressSearch): string | null {
   return canonical || null;
 }
 
-export function insightsTarget(search: RetiredAddressSearch): string {
+export function insightsTarget(search: RetiredAddressSearch): AppAddress {
   const tab = text(search, 'tab');
   if (tab === 'harness') {
-    const query = new URLSearchParams(pairsOf(search));
-    query.delete('tab');
-    query.set('view', 'overview');
-    return `/architecture/?${query.toString()}`;
+    const query = queryOf(pairsOf(search).filter(([key]) => key !== 'tab' && key !== 'view'));
+    return { to: '/$locale/architecture/', search: { ...query, view: 'overview' } };
   }
-  if (tab === 'library') return '/library/?tab=wiki';
+  if (tab === 'library') return { to: '/$locale/library/', search: { tab: 'wiki' } };
   const concept = namedConcept(search);
-  if (concept) return `/topology/?${new URLSearchParams({ p: concept }).toString()}`;
-  return '/topology/';
+  if (concept) return { to: '/$locale/topology/', search: { p: concept } };
+  return { to: '/$locale/topology/' };
 }
 
 /**
  * Other parameters travel unchanged, or the app's public deep link (`ontology-atlas://mcp?install=…`)
  * no longer reaches the connectors dialog.
  */
-export function mcpTarget(search: RetiredAddressSearch): string {
-  const query = new URLSearchParams();
-  query.set('tab', 'mcp');
+export function mcpTarget(search: RetiredAddressSearch): AppAddress {
   const section = text(search, 'tab');
-  if (section && section !== 'share') query.set('mcp', section);
-  for (const [key, value] of pairsOf(search)) {
-    if (key === 'tab' || key === 'mcp') continue;
-    query.append(key, value);
-  }
-  return `/agents/?${query.toString()}`;
+  const query = queryOf([
+    ['tab', 'mcp'],
+    ...(section && section !== 'share' ? [['mcp', section] as [string, string]] : []),
+    ...pairsOf(search).filter(([key]) => key !== 'tab' && key !== 'mcp'),
+  ]);
+  return { to: '/$locale/agents/', search: query };
 }

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { badgeClass } from "@/shared/ui/badge-class";
-import { Link, useRouter } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
+import { useNavigate } from '@tanstack/react-router';
 import { useLocale, useTranslations } from 'use-intl';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BookOpen, Search } from 'lucide-react';
@@ -28,7 +29,7 @@ import {
   type ProjectMatchSource,
 } from '@/entities/project';
 import { useTaxonomy } from '@/features/taxonomy';
-import { buildDocsVaultHref, type VaultDoc } from '@/entities/docs-vault';
+import { docsVaultAddress, type VaultDoc } from '@/entities/docs-vault';
 import { useOpenFolderManifest } from '@/entities/vault-session';
 import { fieldClass } from '@/shared/ui/control-class';
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
@@ -169,7 +170,7 @@ function SearchPaletteDialog({
 }: DialogProps) {
   const t = useTranslations('searchWidgets.projectSearch');
   const locale = useLocale();
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [layerFilter, setLayerFilter] = useState<LayerFilter>('all');
@@ -284,7 +285,7 @@ function SearchPaletteDialog({
       if (e.key === 'Enter') {
         e.preventDefault();
         if (activeRow?.kind === 'doc') {
-          router.push(buildDocsVaultHref({ slug: activeRow.doc.slug }));
+          void navigate(docsVaultAddress({ slug: activeRow.doc.slug }));
           onClose();
           return;
         }
@@ -297,7 +298,7 @@ function SearchPaletteDialog({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [activeRow, rows.length, onClose, onSelect, router]);
+  }, [activeRow, rows.length, onClose, onSelect, navigate]);
 
   const handleQueryChange = (next: string) => {
     setQuery(next);
@@ -506,7 +507,7 @@ function SearchPaletteDialog({
                         role="option"
                         aria-selected={isActive}
                         data-index={index}
-                        href={buildDocsVaultHref({ slug: d.slug })}
+                        {...docsVaultAddress({ slug: d.slug })}
                         onClick={onClose}
                         onMouseEnter={() => setActiveIndex(index)}
                         className={controlClass({

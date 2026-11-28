@@ -7,7 +7,7 @@ import type { useTopologyRouteControls } from "../../model/route-state/use-topol
 
 const MountedGlobalSearch = lazy(() => import("@/widgets/global-search").then((m) => ({ default: m.MountedGlobalSearch })));
 
-import { buildDocsVaultHref } from "@/entities/docs-vault";
+import { docsVaultAddress } from "@/entities/docs-vault";
 import { focusMapCanvasWhenReady } from "@/shared/lib/map-canvas/focus-map-canvas";
 const ShortcutSheet = lazy(() => import("@/widgets/shortcut-sheet").then((m) => ({ default: m.ShortcutSheet })));
 const DocsQuickDrawer = lazy(() => import("@/widgets/docs-quick-drawer").then((m) => ({ default: m.DocsQuickDrawer })));
@@ -58,7 +58,7 @@ export function TopologyUtilityOverlays({
       <DocsQuickDrawer
         open={!createNodeOpen && docsDrawerOpen}
         onClose={() => setDocsDrawerOpen(false)}
-        getDocHref={(slug) => buildDocsVaultHref({ slug })}
+        getDocAddress={(slug) => docsVaultAddress({ slug })}
         contextProject={
           selectedProject
             ? {

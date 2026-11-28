@@ -1,5 +1,4 @@
 import { act, render, screen, within } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { IntlProvider } from "use-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../messages/en.json";
@@ -29,22 +28,7 @@ const page = vi.hoisted(() => {
   };
 });
 
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({
-    href,
-    children,
-    prefetch,
-    ...props
-  }: {
-    href: string;
-    children: ReactNode;
-    prefetch?: boolean;
-  }) => (
-    <a href={href} data-prefetch={prefetch} {...props}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 vi.mock("@/features/project-data-source", () => ({
   useSelectedProjectSlug: () => page.selectedSlug,

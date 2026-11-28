@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Download } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { GITHUB_REPO_URL } from '@/shared/config/site/social-links';
 import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui';
@@ -31,20 +31,24 @@ const TEST_IDS = {
   },
 } as const;
 
-/** The sample map is the download page's second way in; a link to its page, which loads when it is followed. */
+/**
+ * The sample map is the download page's second way in; a link to its page, which loads when it is
+ * followed. Each caller writes the address beside its test id, where the map-destination contract
+ * reads the pair.
+ */
 function SampleLink({
-  href,
+  to,
   className,
   children,
   'data-testid': testId,
 }: {
-  href: '/sample';
+  to: '/$locale/sample/';
   className: string;
   children: ReactNode;
   'data-testid': string;
 }) {
   return (
-    <Link href={href} data-testid={testId} className={className}>
+    <Link to={to} data-testid={testId} className={className}>
       {children}
     </Link>
   );
@@ -125,7 +129,7 @@ export function DownloadActions({
       ) : (
         <>
           <SampleLink
-            href="/sample"
+            to="/$locale/sample/"
             data-testid={id.cta}
             className={cn(buttonVariants({ size: 'lg' }), HERO_CTA_WRAP)}
           >
@@ -145,7 +149,7 @@ export function DownloadActions({
       )}
       {fileWins && scope === 'hero' ? (
         <SampleLink
-          href="/sample"
+          to="/$locale/sample/"
           data-testid="gateway-hero-web-cta"
           className={cn(
             buttonVariants({ variant: 'outline', size: 'lg' }),

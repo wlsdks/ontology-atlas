@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { useRouter } from "@/i18n/navigation";
+import { useNavigate } from '@tanstack/react-router';
 import {
-  buildOntologyNodeHref,
+  ontologyNodeAddress,
   type KnowledgeGraphNode,
 } from "@/entities/knowledge-graph";
-import { type Project, buildProjectRuntimeDetailHref } from "@/entities/project";
+import { type Project, projectDetailAddress } from "@/entities/project";
 import { useProjects } from "@/features/project-data-source";
 import { useOntologyInsight } from "@/features/vault-ontology";
 import { useGlobalSearchHotkey } from "../lib/use-global-search-hotkey";
@@ -37,7 +37,7 @@ export function MountedGlobalSearch({
   bindHotkey = false,
   onMap = false,
 }: MountedGlobalSearchProps) {
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const [internalOpen, setInternalOpen] = useState(false);
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : internalOpen;
@@ -64,14 +64,14 @@ export function MountedGlobalSearch({
           onSelectNode(node);
           return;
         }
-        router.push(buildOntologyNodeHref(node.id));
+        void navigate(ontologyNodeAddress(node.id));
       }}
       onSelectProject={(project) => {
         if (onSelectProject) {
           onSelectProject(project);
           return;
         }
-        router.push(buildProjectRuntimeDetailHref(project.slug));
+        void navigate(projectDetailAddress(project.slug));
       }}
     />
   );

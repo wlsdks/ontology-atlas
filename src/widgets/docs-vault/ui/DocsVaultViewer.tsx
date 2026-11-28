@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useTranslations } from 'use-intl';
 import {
-  buildDocsVaultHref,
+  docsVaultAddress,
   type VaultDoc,
 } from '@/entities/docs-vault';
 import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
@@ -12,18 +12,19 @@ import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-
 import { normalizeOriginalPaths, rewriteWikilinks } from '@/shared/lib/library/source-citation';
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 import { readerTree } from '../lib/viewer/reader-tree';
-import { buildTopologyProjectHref } from '@/entities/project';
+import { topologyProjectAddress } from '@/entities/project';
 import { createMatchHighlighter } from './viewer/create-match-highlighter';
 import { createMarkdownComponents } from './viewer/create-markdown-components';
 import type { ViewerCitation } from './viewer/render-markdown-link';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 interface Props {
   doc: VaultDoc;
   vaultSlugs: Set<string>;
   onNavigate: (slug: string) => void;
   basePath?: string;
-  getDocHref?: (slug: string, hash?: string) => string;
-  getProjectHref?: (slug: string) => string;
+  getDocAddress?: (slug: string, hash?: string) => AppAddress;
+  getProjectAddress?: (slug: string) => AppAddress;
   getDocContent?: (slug: string) => Promise<string>;
   highlightQuery?: string;
   resolveImage?: (path: string) => Promise<string | null>;
@@ -61,9 +62,9 @@ export function DocsVaultViewer({
   vaultSlugs,
   onNavigate,
   basePath = '/docs',
-  getDocHref = defaultDocHref,
+  getDocAddress = defaultDocAddress,
   // Map links point to /topology; a locale-less root redirect would drop the query.
-  getProjectHref = buildTopologyProjectHref,
+  getProjectAddress = topologyProjectAddress,
   getDocContent,
   highlightQuery,
   resolveImage,
@@ -172,8 +173,8 @@ export function DocsVaultViewer({
         normalizedOriginalPaths,
         namedSource,
         reducedMotion,
-        getDocHref,
-        getProjectHref,
+        getDocAddress,
+        getProjectAddress,
         onNavigate,
         onSourceNavigate,
         onCitationPress,
@@ -186,7 +187,7 @@ export function DocsVaultViewer({
       resolveImage,
     }),
     [
-      basePath, doc.slug, getDocHref, getProjectHref, highlightChildren, libraryT, linkTargets,
+      basePath, doc.slug, getDocAddress, getProjectAddress, highlightChildren, libraryT, linkTargets,
       markSourceLines, namedSource, normalizedOriginalPaths, normalizedVaultSlugs, onCitationPress,
       onConceptNavigate, onNavigate, onSourceNavigate, reducedMotion, resolveImage, t,
       vaultSlugs,
@@ -245,8 +246,8 @@ export function DocsVaultViewer({
 }
 
 /** Module-level, so the default never changes identity between renders. */
-function defaultDocHref(slug: string, hash?: string): string {
-  return buildDocsVaultHref({ slug, hash });
+function defaultDocAddress(slug: string, hash?: string): AppAddress {
+  return docsVaultAddress({ slug, hash });
 }
 
 const REMARK_PLUGINS = [remarkGfm];

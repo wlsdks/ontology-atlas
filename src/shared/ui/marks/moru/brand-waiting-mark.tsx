@@ -1,5 +1,4 @@
 import { useEffect, useRef, type Ref } from 'react';
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 
 import { ASK_ROW_FRAMES, CELEBRATION_MOTIONS, PLAY_ROW_FRAMES, ROOM_ROW_FRAMES, WORK_ROW_FRAMES, type AskMotion, type CelebrationMotion, type PlayMotion, type RoomMotion, type WorkMotion } from './moru-rows';
@@ -96,7 +95,7 @@ function WaitingMarkCell({ ref, state, scale, motion }: { ref?: Ref<HTMLSpanElem
       data-moru-pace={paceOf(motion)}
       data-moru-frames={framesOf(motion) === 24 ? undefined : framesOf(motion)}
       className={`${finite(motion) ? 'atlas-moru-greeting atlas-mascot-sprite' : 'atlas-waiting-mark'} pointer-events-none inline-block size-16 shrink-0`}
-      style={{ backgroundImage: `url(${withBasePath(`/brand/mascot-${motion}-row${scale === 2 ? '-128' : ''}.png`)})` }}
+      style={{ backgroundImage: `url(/brand/mascot-${motion}-row${scale === 2 ? '-128' : ''}.png)` }}
     />
   );
   return scale === 2 ? <span className="atlas-waiting-mark-2x inline-flex shrink-0">{mark}</span> : mark;

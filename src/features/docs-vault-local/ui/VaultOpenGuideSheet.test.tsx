@@ -8,13 +8,7 @@ vi.mock("use-intl", () => ({
   useLocale: () => "ko",
 }));
 
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 describe("VaultOpenGuideSheet", () => {
   it("renders reassurance bullets and routes both actions", () => {

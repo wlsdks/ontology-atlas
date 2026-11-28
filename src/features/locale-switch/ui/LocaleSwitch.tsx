@@ -1,23 +1,10 @@
 import { useLocale, useTranslations } from 'use-intl';
 import { useTransition } from 'react';
-import { LOCALE_NAME_KEY } from '@/i18n/locales';
-import { useRouter as useTanStackRouter } from '@tanstack/react-router';
-import { useRouter } from '@/i18n/navigation';
-import { withoutLocale } from '@/i18n/locale-address';
+import { useNavigate } from '@tanstack/react-router';
+import { isAppLocale, LOCALE_NAME_KEY, LOCALE_STORAGE_KEY } from '@/i18n/locales';
 import { routing } from '@/i18n/routing';
+import { isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
-
-const STORAGE_KEY = 'ontology-atlas:locale';
-
-/** The one router call this switch makes. The router's types cannot name "the screen this switch sits in", which `to: '.'` means. */
-interface ScreenAddresses {
-  buildLocation(options: {
-    to: '.';
-    params: (previous: Record<string, unknown>) => Record<string, unknown>;
-    search: true;
-    hash: true;
-  }): { href: string };
-}
 
 export interface LocaleSwitchProps {
   locales?: readonly string[];
@@ -28,28 +15,29 @@ export interface LocaleSwitchProps {
 export function LocaleSwitch({ onSwitchStart, locales = routing.locales }: LocaleSwitchProps = {}) {
   const t = useTranslations('locale');
   const locale = useLocale();
-  const router = useRouter();
-  const addresses = useTanStackRouter() as unknown as ScreenAddresses;
+  const navigate = useNavigate();
   const [isPending, startTransition] = useTransition();
 
   function switchTo(next: string) {
-    if (next === locale) return;
+    if (next === locale || !isAppLocale(next)) return;
     onSwitchStart?.(next);
     try {
-      window.localStorage.setItem(STORAGE_KEY, next);
+      window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
     } catch {
       // localStorage unavailable — proceed without persistence
     }
-    // The router's own address for the same screen in the other language: `search` and `hash` carry over as written.
-    const { href } = addresses.buildLocation({
-      to: '.',
-      params: (previous: Record<string, unknown>) => ({ ...previous, locale: next }),
-      search: true,
-      hash: true,
-    });
-    const target = withoutLocale(href);
+    // The same screen in the other language: only the `$locale` param changes; query and hash carry over.
+    // A public page is its own prerendered document, so in a plain browser the switch is a page load.
     startTransition(() => {
-      router.replace(target, { locale: next, scroll: false });
+      void navigate({
+        to: './',
+        params: (previous) => ({ ...previous, locale: next }),
+        search: true,
+        hash: true,
+        replace: true,
+        resetScroll: false,
+        reloadDocument: !isTauriVaultRuntime(),
+      });
     });
   }
 

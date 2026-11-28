@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, lazy } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
-import { Link } from "@/i18n/navigation";
-import { useRouter } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
+import { useNavigate } from '@tanstack/react-router';
 import { motion, useReducedMotion } from "framer-motion";
 import { LayoutGrid, Plus } from "lucide-react";
 import ReactMarkdown, { type Components } from "react-markdown";
@@ -27,8 +27,8 @@ import {
 } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
 import {
-  buildProjectEditHref,
-  buildProjectRuntimeDetailHref,
+  projectEditAddress,
+  projectDetailAddress,
   projectDisplayName,
   projectHasDisplayName,
   type Project,
@@ -41,7 +41,7 @@ import {
   useVaultDocs,
   useVaultManifest,
 } from "@/features/project-data-source";
-import { buildDocsVaultHref, countWikiPages, findProjectDocInList } from "@/entities/docs-vault";
+import { docsVaultAddress, countWikiPages, findProjectDocInList } from "@/entities/docs-vault";
 import { VaultConflictError, useLocalVault } from "@/entities/vault-session";
 import { buildProjectOntologyMetrics, resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
@@ -72,6 +72,7 @@ import { SECTION_HEADING_CLASS } from "./now/now-parts";
 import { ProjectActions } from "./ProjectActions";
 import { ConstructionReviewPanel } from "./construction-review/ConstructionReviewPanel";
 import { PageHeaderBar } from "@/shared/ui/layout/page-header-bar";
+import { textOfAddress } from "@/shared/lib/navigation/app-address";
 
 const NO_IDS: ReadonlySet<string> = new Set();
 const NO_STALE_PATHS: ReadonlyMap<string, StaleEvidencePath> = new Map();
@@ -133,7 +134,7 @@ function ProjectDetailTopBar({ projectCount }: { projectCount?: number }) {
   return (
     <nav aria-label={t("topBarNavLabel")} className="flex min-w-0 items-center">
       <Link
-        href="/projects/"
+        to="/$locale/projects/"
         data-testid="project-detail-switch"
         className={controlClass({ shape: "chip", size: "md", tone: "secondary" })}
       >
@@ -169,10 +170,10 @@ function ProjectDetailState({
           body={description}
           action={
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <Link href={'/projects/'} className={cn(buttonVariants({ variant: "primary", size: "lg" }), "atlas-touch-floor atlas-touch-floor-wide")}>
+              <Link to="/$locale/projects/" className={cn(buttonVariants({ variant: "primary", size: "lg" }), "atlas-touch-floor atlas-touch-floor-wide")}>
                 {t("stateBackToWorkspace")}
               </Link>
-              <Link href={'/topology/'} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "atlas-touch-floor atlas-touch-floor-wide")}>
+              <Link to="/$locale/topology/" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "atlas-touch-floor atlas-touch-floor-wide")}>
                 {t("stateBackToMap")}
               </Link>
             </div>
@@ -203,7 +204,7 @@ export function ProjectDetailPage({
   const tMapDial = useTranslations("mapDial");
   const tIndex = useTranslations("topology.index");
   const failureSentence = useFailureSentence();
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const constructionReview = useConstructionReviewSession(slug);
   const reviewOutcomeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -245,9 +246,9 @@ export function ProjectDetailPage({
     (nextSlug: string) => {
       setSearchOpen(false);
       if (nextSlug === slug) return;
-      router.push(buildProjectRuntimeDetailHref(nextSlug));
+      void navigate(projectDetailAddress(nextSlug));
     },
-    [router, slug],
+    [navigate, slug],
   );
 
   const locale = useLocale();
@@ -424,8 +425,9 @@ export function ProjectDetailPage({
     ]
       .filter(Boolean)
       .join(" · ");
-    const projectHref = buildProjectRuntimeDetailHref(project.slug);
-    const documentHref = projectDoc ? buildDocsVaultHref({ slug: projectDoc.slug }) : "/docs/";
+    // The project's own address as text, the form a `returnTo` query carries back here.
+    const projectReturnTo = textOfAddress(projectDetailAddress(project.slug));
+    const documentAddress = docsVaultAddress({ slug: projectDoc?.slug });
     const briefIsStructured = splitProjectBrief(dedupedBodyContent).sections.length > 0;
     const hasLibrary = librarySources + libraryWikiPages > 0;
     const quietLinkClass = controlClass({ shape: "link", tone: "accent", className: "touch-hit-expand" });
@@ -476,9 +478,9 @@ export function ProjectDetailPage({
               project={project}
               displayName={displayName ?? null}
               canManage={canManageProject}
-              fullEditHref={buildProjectEditHref(project.slug, { returnTo: projectHref })}
-              projectHref={projectHref}
-              documentHref={documentHref}
+              fullEditAddress={projectEditAddress(project.slug, { returnTo: projectReturnTo })}
+              projectReturnTo={projectReturnTo}
+              documentAddress={documentAddress}
               handoffSnippet={buildAgentHandoffSnippet(project.slug)}
               brief={{
                 prompt: t("briefPrompt", { slug: project.slug, doc: projectDoc?.path ?? `${project.slug}.md` }),
@@ -524,7 +526,7 @@ export function ProjectDetailPage({
               ) : null}
               {bodyContent ? (
                 <Link
-                  href={documentHref}
+                  {...documentAddress}
                   data-testid="project-detail-body-continue"
                   className={cn(quietLinkClass, "mt-3")}
                 >
@@ -671,7 +673,7 @@ export function ProjectDetailPage({
               className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-body-lg text-[color:var(--color-text-secondary)]"
             >
               {t("domainEmptyTitle")}
-              <Link href="/topology/?workbench=create" data-testid="project-detail-composition-empty-action" className={quietLinkClass}>
+              <Link to="/$locale/topology/" search={{ workbench: 'create' }} data-testid="project-detail-composition-empty-action" className={quietLinkClass}>
                 {t("domainEmptyAction")}
               </Link>
             </p>
@@ -688,23 +690,23 @@ export function ProjectDetailPage({
                 {t("libraryCounts", { sources: librarySources, wikiPages: libraryWikiPages })}
                 {soleProject ? null : ` · ${t("surfaceFolderScope")}`}
               </span>
-              <Link href="/library/" className={quietLinkClass}>
+              <Link to="/$locale/library/" className={quietLinkClass}>
                 {t("surfaceOpenLibrary")}
               </Link>
             </span>
           ) : null}
           {nativeVaultRootPath !== null ? (
-            <Link href="/architecture/" data-testid="project-detail-harness-link" className={quietLinkClass}>
+            <Link to="/$locale/architecture/" data-testid="project-detail-harness-link" className={quietLinkClass}>
               {t("surfaceOpenHarness")}
             </Link>
           ) : null}
-          <Link href="/changes/" data-testid="project-detail-changes-link" className={quietLinkClass}>
+          <Link to="/$locale/changes/" data-testid="project-detail-changes-link" className={quietLinkClass}>
             {t("surfaceOpenChanges")}
           </Link>
           {connectedProjects.length > 0 ? (
             <span data-testid="project-detail-connected" className="flex min-w-0 flex-wrap items-baseline gap-x-2">
               {t("connectedTitle")}
-              <Link href={buildProjectRuntimeDetailHref(connectedProjects[0].slug)} className={quietLinkClass}>
+              <Link {...projectDetailAddress(connectedProjects[0].slug)} className={quietLinkClass}>
                 {projectDisplayName(connectedProjects[0], locale)}
               </Link>
               {connectedProjects.length > 1 ? <span>{t("connectedMoreNote", { count: connectedProjects.length - 1 })}</span> : null}

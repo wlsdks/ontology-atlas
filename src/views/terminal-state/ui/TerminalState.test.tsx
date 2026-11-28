@@ -2,14 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import ko from "../../../../messages/ko.json";
 
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({ href, children, ...props }: React.ComponentProps<"a">) => (
-    <a href={String(href)} {...props}>
-      {children}
-    </a>
-  ),
-  usePathname: () => "/nope",
-  useRouter: () => ({ push: () => {}, back: () => {}, replace: () => {} }),
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: () => {}, replace: () => {} }), useRouter: () => ({ history: { back: () => {} } }) };
+});
+vi.mock("@/shared/lib/navigation/use-committed-address", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/navigation/use-committed-address")>()),
+  useCommittedAddress: () => ({ pathname: "/nope", searchString: "" }),
 }));
 
 import { NotFoundScreen } from "./NotFoundScreen";

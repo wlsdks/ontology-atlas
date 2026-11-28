@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { Button, buttonVariants, CloseButton, RowButton } from "@/shared/ui";
 import { controlClass } from '@/shared/ui/control-class';
 import { cn } from "@/shared/lib/cn";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 /**
  * The edge panel's one action wears the node panel's primary grammar: `Button` sm on the chip
@@ -32,7 +33,7 @@ export interface OntologyMapEdgePanelProps {
   /** Shown under the sentence when no reason is recorded, so the absence is said, not implied. */
   noReasonHint?: string | null;
   /** The declaring vault document — null omits the provenance row. */
-  declaredBy: { slug: string; href: string } | null;
+  declaredBy: { slug: string; address: AppAddress } | null;
   /** The declaring document's change-time label — null omits it. */
   updatedAtLabel: string | null;
   /**
@@ -41,7 +42,7 @@ export interface OntologyMapEdgePanelProps {
    * null means an edge the studio cannot edit (describes, domain membership and
    * the like), so the "fix this" action is not rendered at all (no dead affordance).
    */
-  meaningEditHref: string | null;
+  meaningEditAddress: AppAddress | null;
   labels: {
     kicker: string;
     declaredByLabel: string;
@@ -66,7 +67,7 @@ export function OntologyMapEdgePanel({
   noReasonHint = null,
   declaredBy,
   updatedAtLabel,
-  meaningEditHref,
+  meaningEditAddress,
   labels,
   onSelectNode,
   onEditRelation,
@@ -165,7 +166,7 @@ export function OntologyMapEdgePanel({
           {/* The label is the document's name only; the action stays in the accessible name, so no arrow
              decorates it. */}
           <Link
-            href={declaredBy.href}
+            {...declaredBy.address}
             aria-label={`${declaredBy.slug}.md · ${labels.openDoc}`}
             data-testid="map-edge-declared-by"
             className={controlClass({ shape: "link", className: "truncate font-mono text-label text-[color:var(--map-panel-text-secondary)] hover:text-[color:var(--map-panel-text-primary)]" })}
@@ -184,9 +185,9 @@ export function OntologyMapEdgePanel({
         >
           {labels.editRelation}
         </Button>
-      ) : meaningEditHref ? (
+      ) : meaningEditAddress ? (
         <Link
-          href={meaningEditHref}
+          {...meaningEditAddress}
           data-testid="map-edge-edit"
           className={EDIT_RELATION_ACTION_CLASS}
         >

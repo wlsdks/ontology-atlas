@@ -20,7 +20,8 @@ import {
 } from '@/shared/motion';
 import { mergeRefs } from "@/shared/lib/merge-refs";
 import { useBodyScrollLock } from "@/shared/lib/overlays/use-body-scroll-lock";
-import { usePathname } from "@/i18n/navigation";
+import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
+import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { cn } from "@/shared/lib/cn";
 import { controlClass } from "@/shared/ui/control-class";
 import { useRelationVocabulary } from "@/entities/knowledge-graph";
@@ -260,7 +261,7 @@ const SECTIONS: ShortcutSection[] = [
 
 export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
   const t = useTranslations("searchWidgets.shortcuts");
-  const pathname = usePathname() ?? "/";
+  const pathname = stripLocalePrefix(useCommittedAddress().pathname);
   const currentSurface = surfaceForPathname(pathname, firstSearchText(useCommittedSearch().tab) ?? null);
   const [scope, setScope] = useState<ShortcutScope>("current");
   const [wasOpen, setWasOpen] = useState(open);

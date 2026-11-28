@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { useRouter } from '@/i18n/navigation';
+import { useNavigate } from '@tanstack/react-router';
 import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui/control-class';
 import { Chip } from '@/shared/ui/controls/controls';
-import { buildRouteFocusHref } from '@/shared/ui/routing/route-focus-manager';
+import { withRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import type { SettingId } from '../model/catalog/settings-catalog-entry';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 
 export const DETAIL_TOGGLE_CHIP =
@@ -290,7 +291,7 @@ export function SettingsDoorRow({
   label,
   caption,
   icon: Icon,
-  href,
+  address,
   onLeave,
   testId,
 }: {
@@ -298,11 +299,11 @@ export function SettingsDoorRow({
   label: string;
   caption?: string;
   icon?: ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean }>;
-  href: string;
+  address: AppAddress;
   onLeave: () => void;
   testId?: string;
 }) {
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   return (
     <button
       type="button"
@@ -310,7 +311,7 @@ export function SettingsDoorRow({
       data-testid={testId}
       onClick={() => {
         onLeave();
-        router.push(buildRouteFocusHref(href));
+        void navigate(withRouteFocus(address));
       }}
       className={controlClass({
         shape: 'row',

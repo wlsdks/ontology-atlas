@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import type { RoundPassEntry, RoundPassOutcome } from "@/entities/library-round";
 import { undoneReasonKey } from "@/features/library-rounds";
-import { Link } from "@/i18n/navigation";
-import { DESTINATION_HREF } from "@/shared/config/destinations";
+import { Link } from '@/shared/ui/routing/link';
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
 import { badgeClass } from "@/shared/ui/badge-class";
 import { controlClass } from "@/shared/ui/control-class";
@@ -321,7 +321,7 @@ export function RoundsLedger({
                         {entry.note === "no-agent" ? (
                           <p className="mt-2 text-label leading-label text-[color:var(--color-amber-source-a90)]">
                             {t("ledger.noAgent")}{" "}
-                            <Link href={DESTINATION_HREF.agents} className={controlClass({ shape: "link", size: "md", tone: "accent" })}>{t("ledger.openAgents")}</Link>
+                            <Link {...DESTINATION_ADDRESS.agents} className={controlClass({ shape: "link", size: "md", tone: "accent" })}>{t("ledger.openAgents")}</Link>
                           </p>
                         ) : null}
                         {entry.note === "stopped" ? (

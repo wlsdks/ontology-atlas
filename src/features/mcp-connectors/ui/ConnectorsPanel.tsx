@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type
 import { useTranslations } from 'use-intl';
 import { Plus } from 'lucide-react';
 
-import { Link } from '@/i18n/navigation';
-import { DESTINATION_HREF } from '@/shared/config/destinations';
+import { Link } from '@/shared/ui/routing/link';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { Chip, LiveAnnouncer, useToast } from '@/shared/ui';
 import { PAGE_COLUMN_FORM } from '@/shared/ui/tokens/page-frame';
 import { controlClass } from '@/shared/ui/control-class';
@@ -267,7 +267,7 @@ export function ConnectorsPanel({
           <p className="mt-1">
             {t('runtimeNarrowing')}{' '}
             <Link
-              href={DESTINATION_HREF.agents}
+              {...DESTINATION_ADDRESS.agents}
               data-testid={`${testIdPrefix}-runtime-agents`}
               className={controlClass({ shape: 'link', tone: 'accent', className: 'text-label' })}
             >

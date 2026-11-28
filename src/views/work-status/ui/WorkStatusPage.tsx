@@ -3,8 +3,8 @@ import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-
 import { useTranslations } from 'use-intl';
 import { FolderGit2 } from 'lucide-react';
 import { useLocalVault } from '@/entities/vault-session';
-import { Link } from '@/i18n/navigation';
-import { DESTINATION_HREF } from '@/shared/config/destinations';
+import { Link } from '@/shared/ui/routing/link';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useFilePulseEnabled, useLoadReadEnabled, useSessionListReadEnabled, useSessionNamesEnabled, workshopArrangement } from '@/shared/lib/preferences/work-status-preferences';
 import { isWaitingBlock, sessionBoardOf } from '@/shared/lib/work-status/signals/session-board';
@@ -176,7 +176,7 @@ export function WorkStatusPage() {
             {mergedToday ? (
               <span>
                 {' · '}
-                <Link href={DESTINATION_HREF.changes} data-testid="work-status-merged-today" title={t('header.mergedTodayOpen')} className={MERGED_CLASS}>
+                <Link {...DESTINATION_ADDRESS.changes} data-testid="work-status-merged-today" title={t('header.mergedTodayOpen')} className={MERGED_CLASS}>
                   {t('header.mergedToday', { count: mergedToday })}
                 </Link>
               </span>

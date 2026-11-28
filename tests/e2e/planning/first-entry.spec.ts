@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { FOLDER_OPTIONAL_DESTINATIONS } from '@/shared/config/destinations';
-import planning from '../../../messages/ko/planning.json';
+import planning from '../../../messages/ko/planning.json' with { type: 'json' };
 import { waitFrames } from '../settle';
 import { installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
 import { expectSmoothMotion, startSmoothness, stopSmoothness } from '../motion-sampler';

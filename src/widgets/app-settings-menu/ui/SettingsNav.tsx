@@ -19,6 +19,7 @@ import { SETTINGS_CATALOG } from '../model/catalog';
 import { SETTINGS_SECTION_SCOPE, type SettingsSectionId } from '../model/catalog/settings-catalog-entry';
 import { SETTINGS_NAV_GROUPS } from '../model/settings-sections';
 import type { SettingsSearchItem } from '../model/settings-search';
+import { screenPathOf } from '@/shared/lib/navigation/app-address';
 
 const SECTION_ICON: Record<SettingsSectionId, LucideIcon> = {
   screen: Monitor,
@@ -45,7 +46,7 @@ export function useSettingsSearchItems(): SettingsSearchItem[] {
     () =>
       SETTINGS_CATALOG.map((entry) => {
         const label = t(entry.labelKey);
-        const segment = entry.href?.split(/[/?]/).find(Boolean);
+        const segment = entry.address && screenPathOf(entry.address).split('/').find(Boolean);
         const place = DESTINATION_SEGMENTS.find((id) => id === segment);
         return {
           id: entry.id,
@@ -54,7 +55,7 @@ export function useSettingsSearchItems(): SettingsSearchItem[] {
           keywords: entry.keywordsKey ? t(entry.keywordsKey) : '',
           sectionLabel: tNav(`section.${entry.section}`),
           scopeLabel: tNav(`scope.${SETTINGS_SECTION_SCOPE[entry.section]}`),
-          opensLabel: entry.href ? (place ? tRail(place) : label) : undefined,
+          opensLabel: entry.address ? (place ? tRail(place) : label) : undefined,
         };
       }),
     [t, tNav, tRail],

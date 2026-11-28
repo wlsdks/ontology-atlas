@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useArrivingManifest, useLocalVault } from "@/entities/vault-session";
-import { useRouter } from "@/i18n/navigation";
-import { DESTINATION_HREF } from "@/shared/config/destinations";
+import { useNavigate } from '@tanstack/react-router';
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cancelMapNavigation } from "@/shared/lib/navigation/map-navigation-pending";
 import { describeVaultShape } from "@/shared/lib/vault-folder/vault-shape";
 
@@ -13,14 +13,14 @@ import { describeVaultShape } from "@/shared/lib/vault-folder/vault-shape";
 export function useMapWaitsForFolder(mapEntryTicket: number | null): boolean {
   const vault = useLocalVault();
   const arriving = useArrivingManifest();
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const loaded = vault.status === "loaded" && vault.manifest ? describeVaultShape(vault.manifest.docs ?? []) : null;
   const leavingForLibrary = loaded !== null && loaded.wiki && !loaded.map;
   const noConceptYet = arriving !== null && !describeVaultShape(arriving.docs).map;
   useEffect(() => {
     if (!leavingForLibrary) return;
     cancelMapNavigation(mapEntryTicket);
-    router.replace(DESTINATION_HREF.library);
-  }, [leavingForLibrary, mapEntryTicket, router]);
+    void navigate({ ...DESTINATION_ADDRESS.library, replace: true });
+  }, [leavingForLibrary, mapEntryTicket, navigate]);
   return leavingForLibrary || noConceptYet;
 }

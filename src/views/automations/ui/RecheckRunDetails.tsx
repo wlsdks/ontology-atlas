@@ -6,10 +6,10 @@ import {
   type RoundPassEntry,
   recheckUndonePaths,
 } from '@/entities/library-round';
-import { buildTopologyReturnHref } from '@/entities/knowledge-graph';
+import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { useLocalVault } from '@/entities/vault-session';
 import type { RecheckUndoOutcome, RoundsRunnerValue } from '@/features/library-rounds';
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { Button, Chip, CloseButton, Dialog, DialogBody, DialogFooter, RowButton } from '@/shared/ui';
@@ -189,7 +189,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
             <p className="break-words text-body text-[color:var(--color-text-tertiary)]">{t('dialog.filesSent', { files: selected.files.join(', ') })}</p>
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
-            <Link href={buildTopologyReturnHref(selected.slug)} data-testid="recheck-open-concept"
+            <Link {...topologyReturnAddress(selected.slug)} data-testid="recheck-open-concept"
               className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'atlas-touch-floor')}>{t('dialog.openConcept')}</Link>
             {groupOf(selected) === 'accurate' && recheck.commit ? (
               <Button variant="outline" size="sm" disabled={pending !== null} data-testid="recheck-undo-concept" className="atlas-touch-floor"

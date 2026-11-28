@@ -1,5 +1,7 @@
 import { memo, useEffect, useMemo, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
-import { Link, useRouter, usePathname } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
+import { useNavigate } from '@tanstack/react-router';
+import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { useDestinationShortcuts } from "@/shared/lib/keyboard/use-destination-shortcuts";
 import { focusMapCanvasWhenReady } from "@/shared/lib/map-canvas/focus-map-canvas";
 import { navigateWithViewTransition } from "@/shared/lib/navigation/route-view-transition";
@@ -35,22 +37,23 @@ import {
 } from "@/features/work-run";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { describeVaultShape } from "@/shared/lib/vault-folder/vault-shape";
-import { destinationsForVaultShape, FOLDER_OPTIONAL_DESTINATIONS } from "@/shared/config/destinations";
+import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, destinationsForVaultShape, FOLDER_OPTIONAL_DESTINATIONS } from "@/shared/config/destinations";
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
 import { resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useInstallNotice } from "@/features/acp-doctor";
 import { VaultSwitchRailTile } from "@/features/vault-switch";
-import { useProjectsDoorHref } from "@/features/project-data-source";
+import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { ShellFrame, useShellSetup } from "./ShellFrame";
 import { MapNavigationOverlay } from "./MapNavigationOverlay";
 import { MeaningRunSeat } from "./MeaningRunSeat";
 import { ShellKeyboardSurfaces } from "./ShellKeyboardSurfaces";
 import { beginMapNavigation, cancelMapNavigation, useMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
 import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-context";
-import { buildTopologyReturnHref } from "@/entities/knowledge-graph";
+import { topologyReturnAddress } from "@/entities/knowledge-graph";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { LibraryFolderMirror, LibraryRoundsProvider } from "@/views/library";
 import { clearPlanningReturn, getPlanningReturn, getPlanningReturnServer, subscribePlanningReturn } from "@/shared/lib/planning/navigation";
+import { screenPathOf, withSearch } from "@/shared/lib/navigation/app-address";
 
 export function AppShell({ children }: { children: ReactNode }) {
   useShellSetup();
@@ -76,17 +79,16 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 function ShellColumn({ children }: { children: ReactNode }) {
-  const pathname = usePathname() ?? "/";
-  const router = useRouter();
+  const pathname = stripLocalePrefix(useCommittedAddress().pathname);
   const mapPending = useMapNavigationPending();
   const busy = mapPending !== null;
   const paneNavigation = useMemo<PaneNavigation>(() => ({
     pathname,
-    crossfadeTo: (href, { replace, scroll, locale }) => {
+    crossfadeTo: (href, navigatePane) => {
       cancelMapNavigation();
-      navigateWithViewTransition(href, () => (replace ? router.replace(href, { scroll, locale }) : router.push(href, { scroll, locale })));
+      navigateWithViewTransition(href, navigatePane);
     },
-  }), [pathname, router]);
+  }), [pathname]);
 
   return (
     <ShellFrame
@@ -115,11 +117,11 @@ function ShellColumn({ children }: { children: ReactNode }) {
 
 function PlanningReturnBar() {
   const pending = useSyncExternalStore(subscribePlanningReturn, getPlanningReturn, getPlanningReturnServer);
-  const pathname = usePathname() ?? "/";
-  const router = useRouter();
+  const pathname = stripLocalePrefix(useCommittedAddress().pathname);
+  const navigate = useNavigate({ from: '/$locale' });
   const t = useTranslations("planning");
   if (!pending || resolveActiveNavDestination(pathname) === "planning") return null;
-  return <div className="border-b border-[color:var(--color-border-soft)] px-4 py-2"><Button variant="ghost" onClick={() => { clearPlanningReturn(); router.push("/planning/"); }}>{t("backPlanning")}</Button></div>;
+  return <div className="border-b border-[color:var(--color-border-soft)] px-4 py-2"><Button variant="ghost" onClick={() => { clearPlanningReturn(); void navigate(DESTINATION_ADDRESS.planning); }}>{t("backPlanning")}</Button></div>;
 }
 
 function isLocaleRoot(pathname: string): boolean {
@@ -142,7 +144,7 @@ function VaultRouteIdentityBoundary({
   pathname: string;
   children: ReactNode;
 }) {
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const vault = useLocalVault();
   const hydrated = useHydrated();
   const destination = resolveActiveNavDestination(pathname);
@@ -161,8 +163,8 @@ function VaultRouteIdentityBoundary({
 
   useEffect(() => {
     if (!desktopWithoutVault || !vault.restoreAttempted) return;
-    router.replace("/");
-  }, [desktopWithoutVault, router, vault.restoreAttempted]);
+    void navigate({ to: "/$locale/", replace: true });
+  }, [desktopWithoutVault, navigate, vault.restoreAttempted]);
 
   if (localLoadPending || sourceRestorePending) {
     return (
@@ -228,20 +230,20 @@ function VaultOpeningPane({ name, reserveRail, map }: { name: string | null; res
 }
 
 function AppNavRailSlot() {
-  const { settingsSlot, hidden, contextHrefs } = useNavRailShellValue();
-  const router = useRouter();
-  const pathname = usePathname() ?? "/";
+  const { settingsSlot, hidden, contextAddresses } = useNavRailShellValue();
+  const navigate = useNavigate({ from: '/$locale' });
+  const pathname = stripLocalePrefix(useCommittedAddress().pathname);
   const dataSourceMode = useDataSourceMode();
   const vault = useLocalVault();
   const readingContext = useMapReadingContext(vault.handle);
-  const mapReturnHref = resolveActiveNavDestination(pathname) !== "map" && readingContext.selectedId
-    ? buildTopologyReturnHref(readingContext.selectedId)
+  const mapReturnAddress = resolveActiveNavDestination(pathname) !== "map" && readingContext.selectedId
+    ? topologyReturnAddress(readingContext.selectedId)
     : undefined;
   /*
    * The Projects door opens the selected project when there is one. The rail, its shortcut and the
    * mobile tab bar all read this hook, or they disagree about where one destination leads.
    */
-  const projectsDoorHref = useProjectsDoorHref();
+  const projectsDoorAddress = useProjectsDoorAddress();
 
   // Prerendered HTML freezes "no folder yet" and `/` is where that is not yet known, so its rail is
   // hidden until the page hydrates: showing it for the first frame would flash it at a first run.
@@ -266,21 +268,21 @@ function AppNavRailSlot() {
   const tShortcutRows = useTranslations("searchWidgets.shortcuts.rows");
 
   useDestinationShortcuts({
-    navigate: (href, id) => {
+    navigate: (address, id) => {
       if (id === "map" && resolveActiveNavDestination(pathname) !== "map") {
-        beginMapNavigation(() => router.push(href), pathname + window.location.search, true);
+        beginMapNavigation(() => void navigate(address), pathname + window.location.search, true);
         return;
       }
       cancelMapNavigation();
-      if (id === "map" || resolveActiveNavDestination(pathname) === id) router.push(href);
-      else navigateWithViewTransition(href, () => router.push(href));
+      if (id === "map" || resolveActiveNavDestination(pathname) === id) void navigate(address);
+      else navigateWithViewTransition(screenPathOf(address), () => void navigate(address));
       /* The canvas needs focus before arrow keys walk it (`shared/lib/map-canvas/focus-map-canvas.ts`). */
       if (id === "map") focusMapCanvasWhenReady();
     },
     onBlockedByOverlay: () => {
       toast.show(tShortcutRows("navBlockedByOverlay"), "info");
     },
-    hrefOverrides: { docs: contextHrefs?.docs, map: mapReturnHref },
+    addressOverrides: { docs: contextAddresses?.docs, map: mapReturnAddress },
     visible: desktopWithoutVault ? FOLDER_OPTIONAL_DESTINATIONS : visibleDestinations,
   });
 
@@ -300,8 +302,8 @@ function AppNavRailSlot() {
         vaultSlot={desktopWithoutVault ? <NoVaultRailEntry /> : <VaultSwitchRailTile />}
         settingsSlot={utilityTier}
         hidden={railHidden}
-        contextHrefs={
-          { ...contextHrefs, map: mapReturnHref, ...(projectsDoorHref ? { projects: projectsDoorHref } : {}), ...(sourceOnly ? { agents: "/agents/?tab=models&returnTo=changes" } : {}) }
+        contextAddresses={
+          { ...contextAddresses, map: mapReturnAddress, ...(projectsDoorAddress ? { projects: projectsDoorAddress } : {}), ...(sourceOnly ? { agents: withSearch(AGENTS_MODELS_ADDRESS, { returnTo: "changes" }) } : {}) }
         }
         gitDirtyCount={gitDirtyCount}
         agentsNoticeCount={installNotice.count}
@@ -419,7 +421,7 @@ function focusSettingsTrigger() {
 
 function NoVaultRailEntry() {
   const t = useTranslations("vaultSwitch");
-  return <Link href="/" data-testid="vault-open-rail-tile" aria-label={t("choose.title")}
+  return <Link to="/$locale/" data-testid="vault-open-rail-tile" aria-label={t("choose.title")}
     className={controlClass({ shape: 'card', hoverSurface: 'lift', hoverInk: 'strong', className: 'group mb-2 w-full flex-col gap-1 border-0 px-0 py-1' })}>
     <span className="flex h-[var(--app-nav-rail-tile-height)] w-[var(--app-nav-rail-tile-width)] items-center justify-center rounded-card border border-[color:var(--color-divider)] text-[color:var(--color-text-secondary)] group-hover:text-[color:var(--color-text-primary)]">
       <FolderOpen size={ICON_SIZE.md} aria-hidden />

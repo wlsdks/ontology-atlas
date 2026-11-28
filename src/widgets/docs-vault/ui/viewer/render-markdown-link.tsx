@@ -1,4 +1,4 @@
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import type { ExtraProps } from 'react-markdown';
 import type { useTranslations } from 'use-intl';
 import { ExternalLink } from 'lucide-react';
@@ -13,6 +13,7 @@ import { sourceCitationWords } from '@/features/library';
 import { resolveWikilinkTargetSlug } from '@/shared/lib/vault-document/parse-frontmatter';
 import { resolveDocLink } from '../../lib/resolve-doc-link';
 import { MissingWikilink } from './MissingWikilink';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 type ViewerTranslator = ReturnType<typeof useTranslations<'vaultWidgets.viewer'>>;
 type LibraryTranslator = ReturnType<typeof useTranslations<'library'>>;
@@ -33,8 +34,8 @@ export interface MarkdownLinkContext {
   normalizedOriginalPaths: ReadonlyMap<string, string> | undefined;
   namedSource: string | undefined;
   reducedMotion: boolean;
-  getDocHref: (slug: string, hash?: string) => string;
-  getProjectHref: (slug: string) => string;
+  getDocAddress: (slug: string, hash?: string) => AppAddress;
+  getProjectAddress: (slug: string) => AppAddress;
   onNavigate: (slug: string) => void;
   onSourceNavigate: ((path: string, anchor?: string) => void) | undefined;
   onCitationPress: ((citation: ViewerCitation, button: HTMLButtonElement) => void) | undefined;
@@ -68,12 +69,12 @@ export function renderMarkdownLink(
 ) {
   const {
     docSlug, t, libraryT, vaultSlugs, normalizedVaultSlugs, normalizedOriginalPaths, namedSource,
-    reducedMotion, getDocHref, getProjectHref, onNavigate, onSourceNavigate, onCitationPress,
+    reducedMotion, getDocAddress, getProjectAddress, onNavigate, onSourceNavigate, onCitationPress,
     onConceptNavigate, linkTargets,
   } = ctx;
   const docLink = (slug: string, anchor: string | undefined, label: React.ReactNode) => (
     <Link
-      href={getDocHref(slug, anchor)}
+      {...getDocAddress(slug, anchor)}
       onClick={(e) => {
         e.preventDefault();
         onNavigate(slug);
@@ -202,7 +203,7 @@ export function renderMarkdownLink(
       // A locale-aware Link; a raw anchor loads the locale-less root and drops `?p=`.
       return (
         <Link
-          href={getProjectHref(projectSlug)}
+          {...getProjectAddress(projectSlug)}
           className="prose-link text-[color:var(--color-amber-docs-a95)] decoration-[color:var(--color-amber-docs-a35)] hover:decoration-[color:var(--color-amber-docs-a100)]"
           title={t('projectLinkTitle', { slug: projectSlug })}
         >
@@ -217,7 +218,7 @@ export function renderMarkdownLink(
         const concept = target.kind !== null && onConceptNavigate !== undefined;
         return (
           <Link
-            href={getDocHref(wikiSlug, anchor)}
+            {...getDocAddress(wikiSlug, anchor)}
             data-link-target={wikiSlug}
             onClick={(e) => {
               e.preventDefault();

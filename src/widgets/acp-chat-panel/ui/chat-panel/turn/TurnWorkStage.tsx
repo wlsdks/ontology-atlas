@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { useRowDisclosure } from '@/shared/lib/list-rows/use-row-disclosure';
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { MOTION } from '@/shared/motion';
 import { WorkTrail } from '@/shared/motion/status-glyphs/WorkTrail';
 import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
@@ -66,7 +65,7 @@ export function TurnWorkStage({ t, work }: { t: ChatT; work: TurnWork | null }) 
   useEffect(() => {
     // A row first loads when its clip first plays; warm every row a turn can show so a swap is never blank.
     if (!turnStarted) return;
-    for (const row of STAGE_ROWS) new Image().src = withBasePath(`/brand/mascot-${row}-row-128.png`);
+    for (const row of STAGE_ROWS) new Image().src = `/brand/mascot-${row}-row-128.png`;
   }, [turnStarted]);
 
   // Loops finished in the current kind of work; a new turn or kind starts its playlist over.

@@ -3,7 +3,6 @@ import { useTranslations } from 'use-intl';
 
 import { MAKER_LINKEDIN_URL } from '@/shared/config/site/social-links';
 import { cn } from '@/shared/lib/cn';
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useMotionPaused } from '@/shared/motion/motion-pause';
 import { MOTION } from '@/shared/motion/tokens';
@@ -81,7 +80,7 @@ export function ClosingContact({ className }: { className?: string }) {
           className="absolute top-0 left-0 block h-32"
           style={{
             width: CELL * FRAMES,
-            backgroundImage: `url(${withBasePath(ROW_SRC)})`,
+            backgroundImage: `url(${ROW_SRC})`,
             backgroundSize: `${CELL * FRAMES}px ${CELL}px`,
             backgroundRepeat: 'no-repeat',
             imageRendering: 'pixelated',

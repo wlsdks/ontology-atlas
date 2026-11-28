@@ -1,14 +1,14 @@
 import { useLocale, useTranslations } from "use-intl";
 import { CircleDashed, FileText, Network, UserRoundPen } from "lucide-react";
 import {
-  buildTopologyDeeplinkForDoc,
+  topologyAddressForDoc,
   type ReviewQueueRow,
   type VaultDoc,
   isWikiPage,
 } from "@/entities/docs-vault";
 import { useDocumentDetail } from "@/features/document-detail";
 import { LOCALE_META, type LocaleMeta } from "@/i18n/locales";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { READING_TIME_MIN_WORDS, estimateReadingMinutes } from "./reading-minutes";
 import { controlClass } from '@/shared/ui/control-class';
 
@@ -53,7 +53,7 @@ export function DocMetaBar({
       : null;
   const formatDay = (value: Date) =>
     value.toLocaleDateString(numberLocale, { year: "numeric", month: "2-digit", day: "2-digit" });
-  const topologyHref = buildTopologyDeeplinkForDoc(doc);
+  const topologyHref = topologyAddressForDoc(doc);
   const inGraph = topologyHref != null;
   // The explanation shows only for documents not on the map; for the rest the chip and link
   // already say it. A wiki page gets its own sentence: the generic one would have it add
@@ -105,7 +105,7 @@ export function DocMetaBar({
         {topologyHref ? (
           <span data-testid="doc-map-evidence" data-in-graph="true" className="contents">
             <Link
-              href={topologyHref}
+              {...topologyHref}
               title={t("topologyLinkTitle")}
               data-testid="doc-map-open"
               className={actionLinkClass}

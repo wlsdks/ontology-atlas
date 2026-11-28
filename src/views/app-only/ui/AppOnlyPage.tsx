@@ -2,7 +2,6 @@ import { AppWindow } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-frame';
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { buttonVariants } from '@/shared/ui/controls/button';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -16,9 +15,9 @@ const INLINE_LINK_CLASS =
  */
 export function AppOnlyPage({ locale }: { locale: string }) {
   const t = useTranslations('appOnly');
-  const downloadHref = withBasePath(`/${locale}/download/`);
-  const sampleHref = withBasePath(`/${locale}/sample/`);
-  const guideHref = withBasePath(`/${locale}/guide/connect-agent/`);
+  const downloadHref = `/${locale}/download/`;
+  const sampleHref = `/${locale}/sample/`;
+  const guideHref = `/${locale}/guide/connect-agent/`;
 
   return (
     <main

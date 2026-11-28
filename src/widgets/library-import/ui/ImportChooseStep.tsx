@@ -3,8 +3,8 @@ import { useTranslations } from 'use-intl';
 import { Check, ExternalLink } from 'lucide-react';
 
 import { Button, Chip } from '@/shared/ui';
-import { Link } from '@/i18n/navigation';
-import { DESTINATION_HREF } from '@/shared/config/destinations';
+import { Link } from '@/shared/ui/routing/link';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { Input } from '@/shared/ui/fields/input';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -96,7 +96,7 @@ export function ImportChooseStep({
             {t('noAgentBodyRuntime')}
           </p>
           <Link
-            href={DESTINATION_HREF.agents}
+            {...DESTINATION_ADDRESS.agents}
             data-testid={`${testIdPrefix}-no-agent-app`}
             className={controlClass({
               shape: 'link',

@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Bot, Check, Clipboard, GitCompareArrows, HardDrive, Network } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { EXIT_TRANSITION, MOTION, useExitLockout } from "@/shared/motion";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { CloseButton, controlClass, useToast } from "@/shared/ui";
 import {
@@ -14,6 +14,8 @@ import {
 } from "@/entities/knowledge-graph";
 import type { VaultManifest } from "@/entities/docs-vault";
 import type { SkillParityModel, SkillParityRow } from "../lib/agent-files/skill-parity";
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 const SOURCE_VAULT_RUNTIME_REPLAY_MARKERS = [
   "relation_name_parity",
@@ -27,7 +29,7 @@ export interface DocsVaultAuditModalProps {
   manifest: VaultManifest;
   nodeCount: number;
   edgeCount: number;
-  graphHref: string;
+  graphAddress: AppAddress;
   onClose: () => void;
   t: ReturnType<typeof useTranslations<"docsVault">>;
   tSkillParity: ReturnType<typeof useTranslations<"skillParity">>;
@@ -44,7 +46,7 @@ export function DocsVaultAuditModal({
   manifest,
   nodeCount,
   edgeCount,
-  graphHref,
+  graphAddress,
   onClose,
   tSkillParity,
   t,
@@ -126,7 +128,7 @@ export function DocsVaultAuditModal({
         .filter(Boolean)
         .join(" "),
       chip: t("sourceContract.filesChip"),
-      href: "/docs/",
+      address: DESTINATION_ADDRESS.docs,
       cta: t("sourceContract.filesCta"),
     },
     {
@@ -136,7 +138,7 @@ export function DocsVaultAuditModal({
       value: t("sourceContract.graphValue", { nodes: nodeCount, edges: edgeCount }),
       body: t("sourceContract.graphBody"),
       chip: t("sourceContract.graphChip"),
-      href: graphHref,
+      address: graphAddress,
       cta: t("sourceContract.graphCta"),
     },
     {
@@ -148,7 +150,7 @@ export function DocsVaultAuditModal({
       }),
       body: t("sourceContract.agentBody"),
       chip: t("sourceContract.agentChip"),
-      href: "/topology/",
+      address: DESTINATION_ADDRESS.map,
       cta: t("sourceContract.agentCta"),
       copyText: DOGFOOD_MCP_WALK_COMMAND,
       copyCta: t("sourceContract.agentCopyGate"),
@@ -269,7 +271,7 @@ export function DocsVaultAuditModal({
                   </div>
                   <div className="col-span-2 ml-[48px] flex min-w-0 flex-wrap items-center gap-1.5 sm:col-span-1 sm:ml-0 sm:flex-col sm:items-end">
                     <Link
-                      href={cell.href}
+                      {...cell.address}
                       className={controlClass({ shape: "chip", size: "sm", tone: "secondary", className: "min-w-0 border-[color:var(--color-divider)] hover:border-[color:var(--color-indigo-line-a40)] hover:text-[color:var(--color-text-primary)]" })}
                     >
                       {cell.cta}

@@ -1,17 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { IntlProvider } from "use-intl";
 import { describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../messages/en.json";
 import { ProjectSelectorPage } from "./ProjectSelectorPage";
 
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({ href, children, ...props }: { href: string; children: ReactNode }) => (
-    <a href={href} {...props}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 vi.mock("@/features/project-data-source", () => ({
   useSelectedProjectSlug: () => null,

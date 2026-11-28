@@ -1,15 +1,17 @@
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import type { KnowledgeGraphNode } from "../model";
 import { translateOntologyDeeplinkToTopologyParam } from "./translate-ontology-deeplink";
 
-export function buildOntologyNodeHref(
+/** A node through `/ontology/?node=`, the retired address every old link still resolves through. */
+export function ontologyNodeAddress(
   nodeId: string,
   options?: { ask?: string },
-): string {
-  const base = `/ontology/?node=${encodeURIComponent(nodeId)}`;
+): AppAddress {
   // Only the ask kind travels in the URL; the destination writes the sentence in its language.
-  return options?.ask
-    ? `${base}&${ONTOLOGY_DEEPLINK_ASK_KEY}=${encodeURIComponent(options.ask)}`
-    : base;
+  return {
+    to: "/$locale/ontology/",
+    search: options?.ask ? { node: nodeId, [ONTOLOGY_DEEPLINK_ASK_KEY]: options.ask } : { node: nodeId },
+  };
 }
 
 export const BUSINESS_FLOW_ASK_VALUE = "business-flow";
@@ -32,10 +34,8 @@ export function parseTopologyReturnMarker(
   return match ? match[1] : null;
 }
 
-export function buildTopologyReturnHref(nodeId: string): string {
-  return `/topology/?p=${encodeURIComponent(
-    translateOntologyDeeplinkToTopologyParam(nodeId),
-  )}`;
+export function topologyReturnAddress(nodeId: string): AppAddress {
+  return { to: "/$locale/topology/", search: { p: translateOntologyDeeplinkToTopologyParam(nodeId) } };
 }
 
 const KIND_TO_VAULT_FOLDER: Record<string, string> = {
@@ -58,10 +58,11 @@ export function resolveOntologyBuilderNodeSlugFromGraphId(nodeId: string): strin
   return folder ? `${folder}/${tail}` : normalized;
 }
 
-export function buildTopologyMeaningEditorNodeHref(nodeId: string): string {
-  return `/topology/?p=${encodeURIComponent(
-    translateOntologyDeeplinkToTopologyParam(nodeId),
-  )}&workbench=edit`;
+export function topologyMeaningEditorNodeAddress(nodeId: string): AppAddress {
+  return {
+    to: "/$locale/topology/",
+    search: { p: translateOntologyDeeplinkToTopologyParam(nodeId), workbench: "edit" },
+  };
 }
 
 export type MeaningEditRelation = "isA" | "dependsOn" | "contains" | "relates";
@@ -110,20 +111,21 @@ export function edgeAuthoredByFromNode(
   return a !== "" && a === b;
 }
 
-export function buildTopologyMeaningEditorEdgeHref(
+export function topologyMeaningEditorEdgeAddress(
   fromId: string,
   toId: string,
   relation: MeaningEditRelation,
-): string {
+): AppAddress {
   const focal = translateOntologyDeeplinkToTopologyParam(fromId);
   const target = translateOntologyDeeplinkToTopologyParam(toId);
-  return `/topology/?p=${encodeURIComponent(
-    focal,
-  )}&workbench=edit&${ONTOLOGY_MEANING_EDIT_KEY}=${relation}:${encodeURIComponent(target)}`;
+  return {
+    to: "/$locale/topology/",
+    search: { p: focal, workbench: "edit", [ONTOLOGY_MEANING_EDIT_KEY]: `${relation}:${target}` },
+  };
 }
 
-export function buildTopologyMeaningCreateHref(): string {
-  return "/topology/?workbench=create";
+export function topologyMeaningCreateAddress(): AppAddress {
+  return { to: "/$locale/topology/", search: { workbench: "create" } };
 }
 
 export function parseOntologyMeaningEditParam(

@@ -1,12 +1,12 @@
 import { useEffect, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { CalendarClock, FolderKanban, HardDrive, History, Plug } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { useLocalVault } from '@/entities/vault-session';
 import { createVaultFileRoundStore } from '@/entities/library-round';
 import { useVaultConnectors } from '@/features/mcp-connectors';
 import { BlockImportModule } from '@/features/ontology-blocks';
-import { DESTINATION_HREF, MCP_CONNECTORS_HREF } from '@/shared/config/destinations';
+import { DESTINATION_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { createVaultFileProjectSourceStore } from '@/shared/lib/project-source/project-source-store';
 import { gitStatus, type GitStatusResult } from '@/shared/lib/git/tauri-git';
@@ -19,7 +19,7 @@ import { vaultValidationCounts } from '../../model/vault-validation-counts';
 import { controlClass } from '@/shared/ui/control-class';
 import { Chip, RowButton } from '@/shared/ui/controls/controls';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { buildRouteFocusHref, rememberRouteFocusIntent } from '@/shared/ui/routing/route-focus-manager';
+import { withRouteFocus, rememberRouteFocusIntent } from '@/shared/ui/routing/route-focus-manager';
 import { SETTINGS_SECTION_SCOPE } from '../../model/catalog/settings-catalog-entry';
 import {
   ArmedChip,
@@ -31,6 +31,7 @@ import {
 } from '../settings-primitives';
 import { OntologyResetSettings } from '../pane-settings/OntologyResetSettings';
 import { VaultShapeSettings } from '../pane-settings/VaultShapeSettings';
+import { screenPathOf } from '@/shared/lib/navigation/app-address';
 
 interface Kept {
   rounds: { count: number; paused: number } | null | 'failed';
@@ -109,7 +110,7 @@ export function WorkspacePane({
   const connectors = useVaultConnectors(loadedHandle);
   const kept = useKeptInFolder(loadedHandle, vaultRootPath);
 
-  const vaultHref = '/docs/';
+  const vaultAddress = DESTINATION_ADDRESS.docs;
   const handleVaultNavigate = (event: ReactMouseEvent<HTMLAnchorElement>) => {
     if (
       event.defaultPrevented ||
@@ -121,7 +122,7 @@ export function WorkspacePane({
     ) {
       return;
     }
-    rememberRouteFocusIntent(vaultHref);
+    rememberRouteFocusIntent(screenPathOf(vaultAddress));
   };
 
   const folderCaption =
@@ -334,7 +335,7 @@ export function WorkspacePane({
           caption={mode === 'local' ? t('documentsBodyLocal') : t('documentsBodyStatic')}
           control={
             <Link
-              href={buildRouteFocusHref(vaultHref)}
+              {...withRouteFocus(vaultAddress)}
               onClick={handleVaultNavigate}
               data-testid="app-settings-vault-docs-open"
               className={controlClass({
@@ -384,7 +385,7 @@ export function WorkspacePane({
             label={t('kept.connectors')}
             caption={connectorsCaption}
             icon={Plug}
-            href={MCP_CONNECTORS_HREF}
+            address={MCP_CONNECTORS_ADDRESS}
             onLeave={onClose}
           />
           <SettingsDoorRow
@@ -393,7 +394,7 @@ export function WorkspacePane({
             label={t('kept.schedules')}
             caption={schedulesCaption}
             icon={CalendarClock}
-            href={DESTINATION_HREF.automations}
+            address={DESTINATION_ADDRESS.automations}
             onLeave={onClose}
           />
           <SettingsDoorRow
@@ -402,7 +403,7 @@ export function WorkspacePane({
             label={t('kept.git')}
             caption={gitCaption}
             icon={History}
-            href={DESTINATION_HREF.git}
+            address={DESTINATION_ADDRESS.git}
             onLeave={onClose}
           />
           <SettingsDoorRow
@@ -411,7 +412,7 @@ export function WorkspacePane({
             label={t('kept.projectSources')}
             caption={projectSourcesCaption}
             icon={FolderKanban}
-            href={DESTINATION_HREF.projects}
+            address={DESTINATION_ADDRESS.projects}
             onLeave={onClose}
           />
         </SettingsGroup>

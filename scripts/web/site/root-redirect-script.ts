@@ -1,5 +1,4 @@
 import { LOCALE_META } from '@/i18n/locales';
-import { BASE_PATH } from '@/shared/lib/public-pages/base-path';
 
 /**
  * Sends `/` to the language's root. The boot script has already set `<html lang>` to the language it chose
@@ -11,7 +10,7 @@ export function rootRedirectScript(): string {
   return [
     'try{',
     `var c=${JSON.stringify(localeOfHtmlLang)}[document.documentElement.lang];`,
-    `if(c)location.replace(${JSON.stringify(BASE_PATH)}+"/"+c+"/"+location.search+location.hash);`,
+    `if(c)location.replace("/"+c+"/"+location.search+location.hash);`,
     '}catch(e){}',
   ].join('');
 }

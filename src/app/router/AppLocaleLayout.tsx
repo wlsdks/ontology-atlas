@@ -1,15 +1,14 @@
 import { Outlet } from '@tanstack/react-router';
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { IntlProvider, useTranslations } from 'use-intl';
 
 import { MotionProvider } from '@/app-providers/providers/MotionProvider';
 import { AppAddressFaces } from '@/app-providers/providers/AppAddressFaces';
 import { AppShell } from '@/app-providers/providers/AppShell';
-import { WorkbenchMessagesProvider } from '@/app-providers/providers/WorkbenchMessagesProvider';
 import { LocalVaultProvider } from '@/entities/vault-session';
 import { TaxonomyProvider } from '@/features/taxonomy';
 import { OntologyLiveBaselineInit } from '@/features/vault-ontology';
-import { loadWorkbenchCatalog, useWorkbenchCatalog } from '@/i18n/workbench-catalog';
+import type { MessageCatalog } from '@/i18n/workbench-catalog';
 import type { AppLocale } from '@/i18n/locales';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import { AppOnlyPage } from '@/views/app-only';
@@ -23,15 +22,12 @@ const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /**
  * What a plain browser shows at an app address, in the route's language. It stands outside the
- * workbench's messages, so it reads the catalog's `appOnly` namespace on its own and stays empty until
- * the catalog arrives; the installed app never renders it.
+ * workbench's provider, so it reads only the catalog's `appOnly` namespace; the installed app never
+ * renders it.
  */
-function AppOnlyFace({ locale }: { locale: AppLocale }) {
-  const catalog = useWorkbenchCatalog(locale);
-  useEffect(() => void loadWorkbenchCatalog(locale), [locale]);
-  if (!catalog) return null;
+function AppOnlyFace({ locale, messages }: { locale: AppLocale; messages: MessageCatalog }) {
   return (
-    <IntlProvider locale={locale} messages={{ appOnly: catalog.appOnly }}>
+    <IntlProvider locale={locale} messages={{ appOnly: messages.appOnly }}>
       <BootPictureRemover />
       <AppOnlyPage locale={locale} />
     </IntlProvider>
@@ -45,12 +41,12 @@ function LocalizedToastProvider({ children }: { children: ReactNode }) {
 
 /**
  * Every app address: the workbench's providers around the screen, and beside it the page a plain
- * browser reads instead (`AppAddressFaces`).
+ * browser reads instead (`AppAddressFaces`). Both read the catalog the route loaded.
  */
-export function AppLocaleLayout({ locale }: { locale: AppLocale }) {
+export function AppLocaleLayout({ locale, messages }: { locale: AppLocale; messages: MessageCatalog }) {
   return (
-    <AppAddressFaces appOnly={<AppOnlyFace locale={locale} />}>
-      <WorkbenchMessagesProvider locale={locale} timeZone={browserTimeZone()}>
+    <AppAddressFaces appOnly={<AppOnlyFace locale={locale} messages={messages} />}>
+      <IntlProvider locale={locale} timeZone={browserTimeZone()} messages={messages}>
         <BootPictureRemover />
         <LocaleDocumentChrome locale={locale} />
         <MotionProvider>
@@ -69,7 +65,7 @@ export function AppLocaleLayout({ locale }: { locale: AppLocale }) {
             </LocalVaultProvider>
           </TaxonomyProvider>
         </MotionProvider>
-      </WorkbenchMessagesProvider>
+      </IntlProvider>
     </AppAddressFaces>
   );
 }

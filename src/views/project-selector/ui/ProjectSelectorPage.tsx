@@ -5,12 +5,12 @@ import { findProjectDocInList } from "@/entities/docs-vault";
 import { MOTION, OVERLAY_RISE, OVERLAY_RISE_REDUCED, OVERLAY_SETTLED } from "@/shared/motion";
 import { framerSpring, SPRING } from "@/shared/motion/spring";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
-import { buildProjectRuntimeDetailHref, buildTopologyProjectNodeHref, projectDisplayName, type Project } from "@/entities/project";
+import { projectDetailAddress, topologyProjectNodeAddress, projectDisplayName, type Project } from "@/entities/project";
 import { OpenVaultCta } from "@/features/docs-vault-local";
 import { useDataSourceMode, useLocalVault, useVaultIdentityScope } from "@/entities/vault-session";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { Copy, Plus } from "lucide-react";
 import { useDocumentTitle } from "@/shared/lib/public-pages/use-document-title";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
@@ -30,6 +30,7 @@ import { resolveRiseBaseline, slugsToRise, type ShownProjects } from "../lib/ris
 import { resolveRecentActivityAgo, type RecentActivityAgo } from "../lib/recent-activity";
 import { useProjects, useSelectedProjectSlug, useVaultDocs } from "@/features/project-data-source";
 import { ProjectCardArtwork } from "./ProjectCardArtwork";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 type SelectorTranslator = ReturnType<typeof useTranslations<"projectPages.selector">>;
 
@@ -42,7 +43,7 @@ function formatAgo(ago: RecentActivityAgo, t: SelectorTranslator) {
 let lastShown: ShownProjects | null = null;
 
 const TILE_SPRING = framerSpring(SPRING.surface);
-const NEW_PROJECT_HREF = `/project/new/?returnTo=${encodeURIComponent("/projects/")}`;
+const NEW_PROJECT_ADDRESS: AppAddress = { to: "/$locale/project/new/", search: { returnTo: "/projects/" } };
 
 const TILE_SURFACE =
   "rounded-card border bg-[color:var(--color-panel)] shadow-[inset_0_1px_0_var(--color-overlay-1)]";
@@ -216,7 +217,7 @@ function ProjectCard({
 }) {
   const locale = useLocale();
   const name = projectDisplayName(project, locale);
-  const detailHref = buildProjectRuntimeDetailHref(project.slug);
+  const detailAddress = projectDetailAddress(project.slug);
   const ago = formatAgo(resolveRecentActivityAgo(project.updatedAt, new Date()), t);
 
   return (
@@ -235,7 +236,7 @@ function ProjectCard({
           <OntologyMapKindGlyph kind="project" className="shrink-0" />
           <h2 className="min-w-0 truncate text-title font-[var(--font-weight-strong)] tracking-[var(--tracking-card)]">
             <Link
-              href={detailHref}
+              {...detailAddress}
              
               aria-current={selected ? "true" : undefined}
               className={controlClass({
@@ -273,14 +274,14 @@ function ProjectCard({
           {t("cardUpdatedPrefix")} {ago}
         </span>
         <Link
-          href={buildTopologyProjectNodeHref(project.slug)}
+          {...topologyProjectNodeAddress(project.slug)}
          
           className={controlClass({ shape: "chip", size: "md", tone: "secondary", className: "relative z-[1]" })}
         >
           {t("footTopologyView")}
         </Link>
         <Link
-          href={detailHref}
+          {...detailAddress}
          
           aria-label={t("cardDetailAriaLabel", { name })}
           className={controlClass({ shape: "chip", size: "md", tone: "secondary", className: "relative z-[1]" })}
@@ -311,7 +312,7 @@ function NextProjectSection({ t }: { t: SelectorTranslator }) {
         <div className="flex min-w-0 flex-col items-start gap-3">
           <p className={sentence}>{t("nextSlotFormSub")}</p>
           <Link
-            href={NEW_PROJECT_HREF}
+            {...NEW_PROJECT_ADDRESS}
             data-testid="project-selector-new-cta"
             className={controlClass({ shape: "chip", size: "md", tone: "secondary" })}
           >
@@ -359,7 +360,7 @@ function FirstProjectStage({ t }: { t: SelectorTranslator }) {
       action={
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Link
-            href={NEW_PROJECT_HREF}
+            {...NEW_PROJECT_ADDRESS}
             data-testid="project-selector-new-cta"
             className={cn(buttonVariants({ variant: "primary", size: "lg" }), "atlas-touch-floor atlas-touch-floor-wide")}
           >

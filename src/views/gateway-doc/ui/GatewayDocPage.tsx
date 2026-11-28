@@ -18,7 +18,7 @@ import {
 } from '../lib/vault-doc';
 import type { GatewayDocument } from '../lib/read-vault-doc';
 import { GUIDE_ENTRY_PAGE, GUIDE_PAGES, type GuidePage } from '../model/guide-pages';
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { controlClass } from '@/shared/ui/control-class';
 
 export interface GatewayDocPageProps {
@@ -396,7 +396,8 @@ function GuideChapterList({ activeSegment }: { activeSegment?: string }) {
         return (
           <li key={page.segment}>
             <Link
-              href={`/guide/${page.segment}`}
+              to="/$locale/guide/$segment/"
+              params={{ segment: page.segment }}
               aria-current={active ? 'page' : undefined}
               data-testid={`guide-nav-${page.segment}`}
               className={controlClass({
@@ -463,7 +464,8 @@ function GuidePagerLink({
   const t = useTranslations('gatewayNav');
   return (
     <Link
-      href={`/guide/${page.segment}`}
+      to="/$locale/guide/$segment/"
+      params={{ segment: page.segment }}
       data-testid={testId}
       className={controlClass({
         shape: 'card',
