@@ -17,10 +17,10 @@ const write = (file, text = '') => {
 write('tsconfig.json', JSON.stringify({ compilerOptions: { paths: { '@/*': ['./*'], '@/shared/*': ['./src/shared/*'] } } }));
 write('cli/src/engine.mjs', "import { helper } from './engine/helpers.mjs';\n");
 write('cli/src/engine/helpers.mjs');
-write('cli/src/index.mjs');
+write('cli/src/entry.mjs');
 write('cli/src/named-in-production.mjs');
 write('src/shared/lib/format.ts', "import { engine } from '../../../cli/src/engine.mjs';\nconst cast = 'cli/src/named-in-production.mjs';\n");
-write('src/shared/lib/format.test.ts', "import { format } from '@/shared/lib/format';\nconst sample = 'cli/src/index.mjs';\n");
+write('src/shared/lib/format.test.ts', "import { format } from '@/shared/lib/format';\nconst sample = 'cli/src/entry.mjs';\n");
 write('src/views/home/model/rank.ts', "import table from './table.json';\nimport worker from './rank-worker.js?worker';\n");
 write('src/views/home/model/table.json', '{}');
 write('src/views/home/model/rank-worker.ts');
@@ -28,7 +28,7 @@ write('src/views/home/model/rank.perf.test.ts', "import { rank } from '@/src/vie
 write('src/views/home/ui/index.ts', "export * from './Home';\n");
 write('src/views/home/ui/Home.tsx', "import { removed } from './removed';\nimport en from '@/messages/en.json';\n");
 write('src/views/home/ui/Home.test.tsx', "import { Home } from '../ui';\n");
-write('tests/helpers/spawn-server.ts', '/**\n * Spawns `cli/src/named-in-production.mjs`.\n */\nexport const server = `cli/src/index.mjs`;\n');
+write('tests/helpers/spawn-server.ts', '/**\n * Spawns `cli/src/named-in-production.mjs`.\n */\nexport const server = `cli/src/entry.mjs`;\n');
 write('tests/contract/server.contract.test.ts', "import { server } from '../helpers/spawn-server';\n");
 write('tests/contract/engine.contract.test.ts', 'import { engine } from "@/cli/src/engine.mjs";\n');
 write('src/graph/view.ts', "import './loop';\n");
@@ -81,8 +81,8 @@ test('a JSON import and a query-suffixed import are edges, and each test is grou
 });
 
 test('a repository file named under tests/ is an edge; the same name in a comment, a unit test or production code is data', () => {
-  assert.deepEqual(reach.testsReaching(['cli/src/index.mjs']).contract, ['tests/contract/server.contract.test.ts']);
-  assert.deepEqual(reach.testsReaching(['cli/src/index.mjs']).unit, []);
+  assert.deepEqual(reach.testsReaching(['cli/src/entry.mjs']).contract, ['tests/contract/server.contract.test.ts']);
+  assert.deepEqual(reach.testsReaching(['cli/src/entry.mjs']).unit, []);
   assert.deepEqual(reach.testsReaching(['cli/src/named-in-production.mjs']), { contract: [], unit: [], perf: [] });
 });
 
