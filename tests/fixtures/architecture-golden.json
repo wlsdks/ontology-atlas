@@ -27,7 +27,7 @@
           "paths": [
             "app/**"
           ],
-          "summary": "Locale-prefixed Next entry wrappers. Metadata and routing only, never logic.",
+          "summary": "Locale-prefixed route entry wrappers. Metadata and routing only, never logic.",
           "summaries": {}
         },
         {
