@@ -66,16 +66,16 @@ describe("destination shortcuts: the table is canonical", () => {
     }
     expect(keys, 'the Docs compatibility alias must not replace a live destination key').not.toContain('d');
     expect(DESTINATION_BY_KEY.d).toBe('docs');
-    expect(DESTINATION_ADDRESS.docs).toBe('/docs/');
+    expect(DESTINATION_ADDRESS.docs).toEqual({ to: '/$locale/docs/' });
   });
 
   it("each destination has an address that has the shape of a route", () => {
     for (const id of DESTINATION_IDS) {
-      const href = DESTINATION_ADDRESS[id];
-      expect(href, `${id} has no address`).toBeTruthy();
-      // `@/i18n/navigation` adds the locale prefix — baking it into the table doubles it.
-      expect(href, `${id}: do not hard-code the locale in the table`).not.toMatch(/^\/(en|ko)\//);
-      expect(href, `${id}: must start and end with a slash (static export convention)`).toMatch(/^\/.*\/$/);
+      const { to } = DESTINATION_ADDRESS[id];
+      expect(to, `${id} has no address`).toBeTruthy();
+      // The router's `Link` and `useNavigate` fill `$locale` with the screen's language; a written one would pin it.
+      expect(to, `${id}: name the route below \`/$locale\`, not a language`).toMatch(/^\/\$locale\//);
+      expect(to, `${id}: must end with a slash (static export convention)`).toMatch(/\/$/);
     }
   });
 
@@ -133,7 +133,7 @@ describe("destination shortcuts: the table is canonical", () => {
 describe("the rail, the sheet and the shell read the same table", () => {
   it("MCP is the second tab of Agents and is deliberately absent from the rail", () => {
     expect(DESTINATION_IDS).not.toContain("mcp");
-    expect(DESTINATION_ADDRESS.mcp).toBe("/agents/?tab=mcp");
+    expect(DESTINATION_ADDRESS.mcp).toEqual({ to: "/$locale/agents/", search: { tab: "mcp" } });
   });
 
   it("the library inherits the docs drawer and leaves no stale door", () => {
@@ -157,7 +157,8 @@ describe("the rail, the sheet and the shell read the same table", () => {
       rail.indexOf("];", rail.indexOf("const destinations")),
     );
     expect(block.length, "could not find the destination array, so this assertion spins idle").toBeGreaterThan(120);
-    const literals = block.match(/href:\s*["'][^"']+["']/g) ?? [];
+    // A text address (`href: "/x/"`) or a typed one written out (`address: { to: "/$locale/x/" }`).
+    const literals = block.match(/(?:href|address):\s*(?:["'][^"']+["']|\{\s*to:)/g) ?? [];
     expect(literals, `literal addresses are left in the rail: ${literals.join(", ")}`).toEqual([]);
   });
 
