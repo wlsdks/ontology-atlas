@@ -51,7 +51,6 @@ fn citation_pattern() -> String {
 }
 
 fn compiled(source: &str) -> Regex {
-    #[allow(clippy::expect_used, reason = "constant patterns, built by every test run")]
     Regex::new(source).expect("wiki pattern")
 }
 

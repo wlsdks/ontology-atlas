@@ -17,7 +17,6 @@ const ELEMENT_WORDS_KO: &str = "(컴포넌트|모듈|스키마|라우트)";
 /// Words the sample counts to say how sure the class is: the body's first 200 units count too.
 const SAMPLE_BODY_UNITS: usize = 200;
 
-#[allow(clippy::expect_used, reason = "constant patterns, built by every test run")]
 fn pattern(source: &str) -> Regex {
     Regex::new(source).expect("section class pattern")
 }

@@ -7,10 +7,6 @@ use regex::Regex;
 /// A control, invisible-format or line-separating character, which would break or hide a line.
 fn hidden_character() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
-    #[allow(
-        clippy::expect_used,
-        reason = "the pattern is a constant, checked by the tests of this module"
-    )]
     PATTERN.get_or_init(|| {
         Regex::new(r"[\p{Cc}\p{Cf}\u{2028}\u{2029}]")
             .expect("the hidden-character pattern is valid")

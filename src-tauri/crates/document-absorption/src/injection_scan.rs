@@ -7,7 +7,6 @@ use regex::Regex;
 
 use crate::JS_SPACE;
 
-#[allow(clippy::expect_used, reason = "constant patterns, built by every test run")]
 fn pattern(source: &str) -> Regex {
     Regex::new(source).expect("injection pattern")
 }

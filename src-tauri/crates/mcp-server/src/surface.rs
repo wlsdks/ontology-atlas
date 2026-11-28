@@ -141,10 +141,6 @@ impl Surface {
 
     /// The embedded surface, read on first use. The files are compiled in, so a failure is a defect
     /// of the build that the surface tests find, not a state a running server is in.
-    #[allow(
-        clippy::expect_used,
-        reason = "the embedded files are fixed at build time and read by the tests"
-    )]
     pub fn embedded() -> &'static Surface {
         static SURFACE: OnceLock<Surface> = OnceLock::new();
         SURFACE.get_or_init(|| Surface::load().expect("the embedded tool surface is valid"))

@@ -4,7 +4,7 @@
 
 use answer_format::whitespace::trim;
 use vault_edit::{
-    exists, key_patch, normalized_references, refs_for, without_target, NodeFields, Setting,
+    exists, key_patch, normalized_references, refs_for, NodeFields, Setting,
     SourceDocument, typed_containment,
 };
 
@@ -367,9 +367,4 @@ pub fn call_one(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone,
             share: ShareMeasure::Unchanged,
         },
     })
-}
-
-#[allow(dead_code, reason = "used by remove_relation for the same checks")]
-pub fn without(refs: Vec<Setting>, canonical: &str, view: &VaultView<'_>) -> Vec<Setting> {
-    without_target(refs, canonical, &view.references())
 }

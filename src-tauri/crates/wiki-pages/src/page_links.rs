@@ -8,7 +8,6 @@ use regex::Regex;
 
 use crate::wiki_template::WIKI_DIR;
 
-#[allow(clippy::expect_used, reason = "constant pattern, built by every test run")]
 static LINK: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\[\[([^\]\[|#]+)(?:#[^\]\[|]*)?(?:\|[^\]\[]*)?\]\]").expect("link pattern")
 });

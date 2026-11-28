@@ -23,10 +23,6 @@ struct Guides {
     texts: IndexMap<String, String>,
 }
 
-#[allow(
-    clippy::expect_used,
-    reason = "the embedded file is fixed at build time and read by the tests"
-)]
 fn guides() -> &'static Guides {
     static GUIDES: OnceLock<Guides> = OnceLock::new();
     GUIDES.get_or_init(|| {
