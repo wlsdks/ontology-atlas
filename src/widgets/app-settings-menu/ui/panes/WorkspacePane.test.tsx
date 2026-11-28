@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
+import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enMessages from '../../../../../messages/en.json';
@@ -32,7 +32,6 @@ const vault = vi.hoisted(() => ({
   scaffoldOntology: vi.fn(),
 }));
 
-vi.mock('@/shared/lib/desktop-shell/desktop-shell', () => ({ isDesktopShell: () => env.desktop }));
 vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => vault }));
 vi.mock('@/features/mcp-connectors', () => ({ useVaultConnectors: () => env.connectors }));
 vi.mock('@/features/ontology-blocks', () => ({ BlockImportModule: () => null }));
@@ -48,7 +47,6 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => ({
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
   getTauriVaultRootPath: () => (env.desktop ? '/Users/probe/atlas-vault' : null),
-  isTauriVaultRuntime: () => env.desktop,
 }));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ children, href, ...rest }: { children: React.ReactNode; href: string }) => (
@@ -73,9 +71,9 @@ function mount(locale: 'en' | 'ko' = 'en', onClose = vi.fn()) {
       ? withScope(enMessages, 'This folder')
       : withScope(koMessages as typeof enMessages, '이 폴더');
   render(
-    <NextIntlClientProvider locale={locale} messages={messages}>
+    <IntlProvider locale={locale} messages={messages}>
       <WorkspacePane mode="local" onClose={onClose} />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
   return onClose;
 }
@@ -153,15 +151,6 @@ describe('the Ontology folder pane', () => {
     fireEvent.click(screen.getByTestId('app-settings-folder-door-connectors'));
     expect(onClose).toHaveBeenCalled();
     expect(env.push).toHaveBeenCalledWith(expect.stringContaining('/agents/'));
-  });
-
-  it('draws no schedules or Git door on the web', () => {
-    env.desktop = false;
-    mount();
-    expect(screen.queryByTestId('app-settings-folder-door-schedules')).toBeNull();
-    expect(screen.queryByTestId('app-settings-folder-door-git')).toBeNull();
-    expect(env.gitStatus).not.toHaveBeenCalled();
-    expect(screen.getByTestId('app-settings-folder-door-connectors').textContent).toContain('2 in this folder');
   });
 
   it('forgets a recent folder only after the second press', async () => {

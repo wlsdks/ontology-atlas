@@ -1,10 +1,8 @@
-'use client';
-
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { CircleHelp, CloudDownload, FilePlus, FileUp, FolderOpen, FolderPlus, LockKeyhole } from 'lucide-react';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
-import { Button, FeatureStage, GetAppLink, IconButton } from '@/shared/ui';
+import { Button, FeatureStage, IconButton } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { Tooltip } from '@/shared/ui/hints/tooltip';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -19,7 +17,7 @@ type FirstDocumentDoor = {
   onCreate: (title: string) => void;
   onAddFiles: (() => void) | null;
   adding: boolean;
-  onImport: (() => void) | null;
+  onImport: () => void;
   readScope: ReactNode;
 };
 
@@ -27,7 +25,7 @@ type PlanningDoor =
   | { kind: 'create'; folder: string; onCreate: () => void; onChoose: (() => void) | null; failed: boolean; creating: boolean }
   | FirstDocumentDoor
   | { kind: 'choose'; onChoose: () => void; unavailable: boolean }
-  | { kind: 'unsupported'; offersApp: boolean };
+  | { kind: 'unsupported' };
 
 const ALERT_CLASS = 'mt-4 text-body text-[color:var(--color-text-primary)]';
 
@@ -76,15 +74,14 @@ function FirstDocumentAction({ door }: { door: FirstDocumentDoor }) {
       <Input {...field} size="lg" data-planning-first-title className="w-64 min-w-0 grow text-left" />
       <Button data-planning-first-create disabled={!submittable} onClick={submit} className="max-sm:grow"><FilePlus size={ICON_SIZE.lg} aria-hidden />{t('createDocument')}</Button>
     </div>
-    {(door.onAddFiles || door.onImport) && <div className="flex flex-wrap justify-center gap-1">
+    <div className="flex flex-wrap justify-center gap-1">
       {door.onAddFiles && <Button variant="ghost" data-planning-stage-add disabled={door.adding} onClick={door.onAddFiles}><FileUp size={ICON_SIZE.sm} aria-hidden />{t('addFiles')}</Button>}
-      {door.onImport && <Button variant="ghost" data-planning-stage-import title={t('importServiceHint')} onClick={door.onImport}><CloudDownload size={ICON_SIZE.sm} aria-hidden />{t('importService')}</Button>}
-    </div>}
+      <Button variant="ghost" data-planning-stage-import title={t('importServiceHint')} onClick={door.onImport}><CloudDownload size={ICON_SIZE.sm} aria-hidden />{t('importService')}</Button>
+    </div>
   </div>;
 }
 
 export function PlanningFolderStage({ door }: { door: PlanningDoor }) {
-  const nav = useTranslations('navRail');
   const t = useTranslations('planning');
   const host = useStageGlide(door.kind);
   const stage = { 'data-testid': 'planning-stage', artWidth: 'wide' as const, art: (state: Parameters<typeof PlanningSourceArtwork>[0]) => <PlanningSourceArtwork {...state} /> };
@@ -119,8 +116,7 @@ export function PlanningFolderStage({ door }: { door: PlanningDoor }) {
     : {
       state: 'unsupported',
       title: t('startTitle'),
-      body: t('browserUnavailable'),
-      action: door.offersApp ? <GetAppLink data-testid="planning-get-app">{nav('getApp')}</GetAppLink> : undefined,
+      body: t('folderPickerMacOnly'),
     };
   const readOnlyNote = <>
     <LockKeyhole size={ICON_SIZE.sm} aria-hidden /><span>{t('readOnly')}</span>

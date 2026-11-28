@@ -11,19 +11,15 @@
     "localBadge": "Local",
     "paletteTooltip": "Search · commands · tags (⌘K)",
     "paletteAriaLabel": "Open palette (search · commands · tags)",
-    "sourceAriaLabel": "Ontology folder",
     "vaultToolsMovedHint": "Coding agent setup and check tools moved to Settings: open the gear (⚙) at the top right.",
     "contractToggleLabel": "Folder checks",
     "contractToggleHide": "Close folder checks",
     "contractToggleShow": "Show folder checks",
     "vaultPillFolders": "{count} folders",
     "vaultPillSwap": "Switch folder",
-    "vaultPillSampleLabel": "Built-in sample (Atlas's own documents)",
     "docListCollapse": "Collapse document list",
     "docListExpand": "Expand document list",
-    "vaultChipLocalPending": "No folder yet",
-    "sourcePickSample": "View the sample",
-    "sourcePickLocal": "Open my folder"
+    "vaultChipLocalPending": "No folder yet"
   },
   "tabs": {
     "stripAriaLabel": "Open documents",
@@ -128,29 +124,18 @@
     "backToTop": "Back to top",
     "backToTopAria": "Scroll to top of document"
   },
-  "sampleNotice": {
-    "title": "This is a read-only sample",
-    "body": "This doc is Atlas's own example, so editing is locked."
-  },
-  "sampleWelcome": {
-    "title": "What is this sample?",
-    "body": "You're browsing Atlas's own documentation as a read-only sample. Pick anything from the list on the left. Most of it is developer reference material. Open your own markdown folder and it fills this screen instead.",
-    "openFolderCta": "Open my folder",
-    "dismissAria": "Dismiss"
-  },
   "backlinksStrip": {
     "openInOntology": "Open in the map",
     "empty": "No documents link here yet"
   },
   "vaultStatus": {
-    "unsupportedTooltip": "Local ontology folder editing is available in the installed desktop app.",
-    "permissionNeededBanner": "Folder access is paused: allow access again to keep editing. Showing sample documents until then.",
-    "errorBanner": "The ontology folder is unavailable ({message}). Showing sample documents: choose the folder again or refresh.",
+    "permissionNeededBanner": "Folder access is paused: allow access again to keep editing.",
+    "errorBanner": "The folder could not be read ({message}). Choose it again, or choose another folder.",
     "rootRejectedBanner": "This folder can't be used as a map. Pick a folder that holds your documents, not a system folder or your whole home folder.",
-    "pathMissingBanner": "That folder is gone. It looks like it was moved or deleted. Showing sample documents: choose it again.",
+    "pathMissingBanner": "That folder is gone. It looks like it was moved or deleted. Choose it again.",
     "grantNeededBanner": "After this update, choose your ontology folder once to confirm access. Your documents are still there.",
     "permissionDeniedBanner": "Your Mac is not letting this app read that folder. Allow it in System Settings, or choose a folder somewhere else.",
-    "unknownErrorBanner": "That folder could not be read, and no reason was given. Showing sample documents: choose the folder again.",
+    "unknownErrorBanner": "That folder could not be read, and no reason was given. Choose the folder again.",
     "openPicker": "Choose folder",
     "openFallback": "Open this document",
     "missingSlugBanner": "Couldn't find “{slug}” in this folder, so another document is open instead. If it lives in a different folder, switch folders."
@@ -194,7 +179,6 @@
   "sourceContract": {
     "filesLabel": "Folder files",
     "filesLocalValue": "{count} local markdown files",
-    "filesSampleValue": "{count} sample markdown files",
     "filesBody": "The selected folder is the source of truth; every ontology change is a change to the info block at the top of a file.",
     "filesChip": "local md",
     "filesCta": "Source",
@@ -216,9 +200,6 @@
     "closeTitle": "Close (Esc)",
     "filesTruncated": "The folder was too large to read fully: pick a narrower document folder.",
     "filesPruned": "Skipped {count} build/dependency folder(s) ({names})."
-  },
-  "advanced": {
-    "sourceServer": "Sample"
   },
   "agentSetup": {
     "ariaLabel": "MCP connection",
@@ -335,8 +316,6 @@
     "openPalette": "Open palette (search · commands · tags)",
     "findTags": "Find tags",
     "viewDoc": "View · Document",
-    "sourceServer": "View sample folder",
-    "sourceLocal": "Open a local folder",
     "pinDoc": "Pin this doc",
     "unpinDoc": "Unpin",
     "copyUrl": "Copy current document URL",

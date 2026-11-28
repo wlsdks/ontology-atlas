@@ -1,6 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { NextIntlClientProvider } from "next-intl";
+import { IntlProvider } from "use-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../messages/en.json";
 import { ProjectSelectorPage } from "./ProjectSelectorPage";
@@ -21,7 +21,7 @@ const page = vi.hoisted(() => {
     },
   ];
   return {
-    mode: "static" as "static" | "local",
+    mode: "no-folder" as "no-folder" | "local",
     vault: { agentActivityStatus: undefined } as Record<string, unknown>,
     oneProject,
     projects: oneProject as unknown[],
@@ -52,7 +52,7 @@ vi.mock("@/features/project-data-source", () => ({
     projects: page.projects,
     loaded: true,
     error: null,
-    mode: "static",
+    mode: "no-folder",
   }),
   useVaultDocs: () => [
     {
@@ -97,10 +97,6 @@ vi.mock("@/entities/vault-session/model/vault-source/use-data-source-mode", asyn
   ...(await importOriginal<typeof import("@/entities/vault-session/model/vault-source/use-data-source-mode")>()),
   useDataSourceMode: () => page.mode,
 }));
-vi.mock("@/entities/vault-session/ui/VaultSourceHydrationBoundary", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/entities/vault-session/ui/VaultSourceHydrationBoundary")>()),
-  VaultSourceHydrationBoundary: ({ children }: { children: ReactNode }) => children,
-}));
 
 
 vi.mock("@/widgets/app-settings-menu", () => ({
@@ -129,9 +125,9 @@ function edge(id: string, from: string, to: string, type = "contains") {
 }
 
 const pageTree = () => (
-  <NextIntlClientProvider locale="en" messages={enMessages}>
+  <IntlProvider locale="en" messages={enMessages}>
     <ProjectSelectorPage />
-  </NextIntlClientProvider>
+  </IntlProvider>
 );
 
 function renderPage() {
@@ -145,7 +141,7 @@ function stubClipboard() {
 }
 
 afterEach(() => {
-  page.mode = "static";
+  page.mode = "no-folder";
   page.vault = { agentActivityStatus: undefined };
   page.projects = page.oneProject;
   page.selectedSlug = "ontology-atlas";
@@ -263,7 +259,7 @@ describe("ProjectSelectorPage", () => {
   it("agrees in number with the count it labels", () => {
     renderPage();
     const header = screen.getByRole("main").textContent ?? "";
-    expect(screen.getByTestId("project-selector-count")).toHaveTextContent(/^1 sample project$/);
+    expect(screen.getByTestId("project-selector-count")).toHaveTextContent(/^1 project$/);
     expect(header).not.toContain("domain");
     expect(header).not.toContain("1 CONCEPTS");
     expect(header).not.toContain("1 RELATIONS");

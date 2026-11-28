@@ -4,22 +4,18 @@ import {
   tauriVaultPathExists,
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
-import {
-  getTauriVaultRootPath,
-  isTauriVaultRuntime,
-} from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { resolvePickedVaultFolder } from './resolve-picked-vault-folder';
 
 /**
- * (Desktop) Does the stored absolute path still resolve to a directory? False means the folder
- * moved or was deleted; non-Tauri runtimes and records without a path short-circuit to true.
+ * Does the stored absolute path still resolve to a directory? `missing` means the folder moved or
+ * was deleted; a record without a path has nothing to check and resolves.
  */
 type VaultRecordResolution = 'ok' | 'missing' | 'grant-needed';
 
 export async function tauriVaultRecordResolves(
   record: LocalFsHandleRecord,
 ): Promise<VaultRecordResolution> {
-  if (!isTauriVaultRuntime()) return 'ok';
   const rootPath = record.desktopRootPath ?? getTauriVaultRootPath(record.handle);
   if (!rootPath) return 'ok';
   try {
@@ -54,17 +50,6 @@ export async function resolveVaultHandle(handle: FileSystemDirectoryHandle): Pro
     handle: createTauriVaultHandle(resolved.rootPath),
     redirectedFrom: pickedPath,
   };
-}
-
-/**
- * Capability is decided by whether `showDirectoryPicker` can be called, not by `in`: a stubbed
- * key must read as unsupported, not throw `is not a function`.
- */
-export function isSupported(): boolean {
-  if (typeof window === 'undefined') return false;
-  const picker = (window as unknown as { showDirectoryPicker?: unknown })
-    .showDirectoryPicker;
-  return typeof picker === 'function' || isTauriVaultRuntime();
 }
 
 export function verifyRead(

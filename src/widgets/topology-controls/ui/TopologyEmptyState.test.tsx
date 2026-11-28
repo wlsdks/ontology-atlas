@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { IntlProvider } from "use-intl";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import koMessages from "../../../../messages/ko.json";
@@ -29,9 +29,9 @@ const EMPTY = koMessages.topology.empty;
 
 function renderEmpty(conceptCount: number, reason?: "no-projects" | "no-relations") {
   return render(
-    <NextIntlClientProvider locale="ko" messages={koMessages}>
+    <IntlProvider locale="ko" messages={koMessages}>
       <TopologyEmptyState conceptCount={conceptCount} reason={reason} />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 
@@ -86,26 +86,13 @@ describe("TopologyEmptyState", () => {
     expect(panel).toHaveTextContent(EMPTY.bodyNoDeps);
   });
 
-  // Capability decides: a browser that can open a folder gets picker copy, not an app-install
-  // prompt.
-  it('uses picker copy instead of a download prompt when a folder can be opened', () => {
-    render(
-      <NextIntlClientProvider locale="ko" messages={koMessages}>
-        <TopologyEmptyState conceptCount={0} reason="no-projects" canPickFolder />
-      </NextIntlClientProvider>,
-    );
+  it('offers to open a folder, never the app\'s own download', () => {
+    renderEmpty(0, "no-projects");
     const panel = screen.getByRole("status");
     expect(panel).not.toHaveTextContent("macOS 앱");
     expect(panel).toHaveTextContent(EMPTY.bodyNoProjectsPicker);
     const links = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
     expect(links).not.toContain("/download/");
-  });
-
-  // Negative control: without the capability the copy still degrades to download.
-  it('falls back to download when a folder cannot be opened', () => {
-    renderEmpty(0, "no-projects");
-    const links = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
-    expect(links).toContain("/download/");
   });
 
   it('prefers the empty-project notice for reason no-projects even with a projectCount', () => {
@@ -141,9 +128,9 @@ describe("TopologyEmptyState", () => {
   it('gives every recovery action the same width', () => {
     /* Actions are one equal-width vertical set, not width-by-copy wrapping. */
     render(
-      <NextIntlClientProvider locale="ko" messages={koMessages}>
+      <IntlProvider locale="ko" messages={koMessages}>
         <TopologyEmptyState conceptCount={0} canCreateNode onCreateNode={vi.fn()} />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     const actions = [...screen.queryAllByRole("link"), ...screen.queryAllByRole("button")];
     expect(actions.length).toBeGreaterThan(1);
@@ -169,9 +156,9 @@ describe("TopologyEmptyState", () => {
   it('offers one create door, the create card, when a folder is open', () => {
     const onCreateNode = vi.fn();
     render(
-      <NextIntlClientProvider locale="ko" messages={koMessages}>
+      <IntlProvider locale="ko" messages={koMessages}>
         <TopologyEmptyState conceptCount={0} canCreateNode onCreateNode={onCreateNode} />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     const button = screen.getByTestId("empty-create-node");
     expect(button).toHaveTextContent(EMPTY.ctaCreateNode);
@@ -183,9 +170,9 @@ describe("TopologyEmptyState", () => {
   it('makes start-from-docs the primary CTA and demotes the macOS notice when docs exist', () => {
     const onStartFromDocs = vi.fn();
     render(
-      <NextIntlClientProvider locale="ko" messages={koMessages}>
+      <IntlProvider locale="ko" messages={koMessages}>
         <TopologyEmptyState conceptCount={0} docsFoundCount={4} onStartFromDocs={onStartFromDocs} />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     const button = screen.getByTestId("empty-start-from-docs");
     expect(button).toHaveTextContent("내 문서로 지도 만들기");
@@ -199,9 +186,9 @@ describe("TopologyEmptyState", () => {
 
   it('shows no bootstrap CTA when docsFoundCount is 0', () => {
     render(
-      <NextIntlClientProvider locale="ko" messages={koMessages}>
+      <IntlProvider locale="ko" messages={koMessages}>
         <TopologyEmptyState conceptCount={0} docsFoundCount={0} onStartFromDocs={vi.fn()} />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     expect(screen.queryByTestId("empty-start-from-docs")).not.toBeInTheDocument();
   });

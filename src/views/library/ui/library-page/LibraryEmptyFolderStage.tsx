@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 
 import { copyNeedsConfirm, dismissSourceCopy, stopSourceCopy } from "@/features/library";
 
@@ -58,12 +58,9 @@ export function LibraryEmptyFolderStage({
     if (copyNeedsConfirm(next.files, next.totalBytes)) setConfirming(next);
     else startCopy(next);
   }, [busy, copying, startCopy, vaultScope]);
-  const { over } = useSourceDrop({ root: handle, nativeRootPath: nativeVaultRootPath, onRequest: request });
+  const { over } = useSourceDrop({ nativeRootPath: nativeVaultRootPath, onRequest: request });
 
-  const inApp = nativeVaultRootPath !== null;
-  const agentNote = !inApp ? (
-    <p data-testid="library-start-agent-note" className="text-body text-[color:var(--color-text-tertiary)]">{t("start.web")}</p>
-  ) : agentConnected ? null : (
+  const agentNote = agentConnected ? null : (
     <p data-testid="library-start-agent-note" className="flex flex-wrap items-center gap-x-2 text-body text-[color:var(--color-text-tertiary)]">
       <span>{t("start.noAgent")}</span>
       <AgentDoor variant="link" label={t("start.noAgentLink")} testId="library-start-agent-door" />
@@ -74,7 +71,6 @@ export function LibraryEmptyFolderStage({
     <div className="relative flex min-h-0 min-w-0 flex-1 justify-center overflow-auto px-5 pt-14 pb-10 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)]">
       <LibraryStartStage
         folderName={handle.name}
-        inApp={inApp}
         fileManager={fileManager}
         agentName={agentConnected ? agentName : null}
         agentNote={agentNote}
@@ -86,7 +82,10 @@ export function LibraryEmptyFolderStage({
             found={found.inFolderSummary}
             folderName={handle.name}
             busy={busy || copying}
-            onCopyAll={() => void copyAllRequest().then((next) => next && request(next))}
+            onCopyAll={() => {
+              const next = copyAllRequest();
+              if (next) request(next);
+            }}
             onChoose={handleShowFoundDocuments}
             t={t}
           />

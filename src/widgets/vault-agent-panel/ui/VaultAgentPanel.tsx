@@ -1,16 +1,14 @@
-'use client';
-
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import type { VaultManifest } from '@/entities/docs-vault';
 import type { KnowledgeProjectInsight } from '@/entities/knowledge-graph';
 import { buildFirstWords, type ScreenContextSnapshot } from '@/features/vault-agent';
 import { useVaultConceptFacts } from '@/features/vault-ontology';
 import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
+import { cn } from '@/shared/lib/cn';
 import { AGENT_DOCK_INSET_SURFACE_CLASS, CloseButton } from '@/shared/ui';
-import { isLlmChatBridgeAvailable } from '@/shared/lib/llm-connection/tauri-llm';
 import { VAULT_AGENT_PANEL_ID } from '@/shared/config/agent/agent-panel';
 
 import { connectionHost } from '../model/connection-host';
@@ -46,7 +44,6 @@ export function VaultAgentPanel({
   canWrite,
   onFocusNode,
   onOpenFolder,
-  downloadHref,
   prefillRequest,
   takesFocusOnOpen = true,
   putAway = false,
@@ -61,7 +58,6 @@ export function VaultAgentPanel({
   canWrite: boolean;
   onFocusNode: (slug: string) => void;
   onOpenFolder?: () => void;
-  downloadHref: string;
   /**
    * A first message handed over from outside, such as "Ask the agent" on a queue row: a prefill, not
    * a send. `nonce` lets the same sentence be seated again.
@@ -87,11 +83,10 @@ export function VaultAgentPanel({
   const mirrorRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const bridgeAvailable = isLlmChatBridgeAvailable();
   const conceptFacts = useVaultConceptFacts();
 
   const panelRef = usePanelDismissal({ open, onClose });
-  const { provider, localEndpoint } = useConnectionProvider({ open, bridgeAvailable });
+  const { provider, localEndpoint } = useConnectionProvider({ open });
 
   const [recentChanges, setRecentChanges] = useState<readonly string[]>([]);
 
@@ -104,7 +99,7 @@ export function VaultAgentPanel({
 
   /**
    * An absolute path alone is not ready to send: a desktop restore can return the handle and path
-   * before the manifest, while the screen shows the bundled sample, and the audit log would land in a
+   * before the manifest, and the audit log would land in a
    * hidden folder. With no manifest it falls back to the no-folder state.
    */
   const readableVaultPath = manifest ? vaultPath : null;
@@ -143,7 +138,6 @@ export function VaultAgentPanel({
 
   const construction = useConstructionSource({
     open,
-    bridgeAvailable,
     vaultPath: readableVaultPath,
     provider,
     localEndpoint,
@@ -191,7 +185,6 @@ export function VaultAgentPanel({
    * changes.
    */
   const stage = agentPanelStage({
-    bridgeAvailable,
     vaultPath: readableVaultPath,
     provider,
     scopeAccepted,
@@ -269,17 +262,30 @@ export function VaultAgentPanel({
             <p className="truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
               {t('title')}
             </p>
-            {/* One subtitle slot: when progress happens only the text changes, so the layout does not jump. */}
+            {/*
+              One subtitle slot as tall as the longer of its two sentences: both share one cell and
+              the one not shown stays invisible, so progress replacing the subtitle never moves the
+              conversation below. At the panel's 320px floor a sentence wraps rather than being cut.
+            */}
             <p
               data-testid="vault-agent-panel-subtitle"
-              className="truncate text-label tracking-label text-[color:var(--color-text-quaternary)]"
+              className="grid text-balance text-label tracking-label text-[color:var(--color-text-quaternary)]"
             >
-              {appliedTally > 0
-                ? t('sessionSummary', {
-                    concepts: agent.sessionSummary.concepts,
-                    relations: agent.sessionSummary.relations,
-                  })
-                : t('subtitle')}
+              <span
+                aria-hidden={appliedTally > 0 || undefined}
+                className={cn('col-start-1 row-start-1', appliedTally > 0 && 'invisible')}
+              >
+                {t('subtitle')}
+              </span>
+              <span
+                aria-hidden={appliedTally === 0 || undefined}
+                className={cn('col-start-1 row-start-1', appliedTally === 0 && 'invisible')}
+              >
+                {t('sessionSummary', {
+                  concepts: agent.sessionSummary.concepts,
+                  relations: agent.sessionSummary.relations,
+                })}
+              </span>
             </p>
           </div>
           <CloseButton data-testid="vault-agent-panel-close" onClick={onClose} label={t('close')} />
@@ -298,7 +304,6 @@ export function VaultAgentPanel({
           <div key={stage.kind} className="agent-panel-stage-swap flex grow flex-col">
           <div className="mb-3 space-y-2">
             <AgentConstructionSource
-              bridgeAvailable={bridgeAvailable}
               hasVault={Boolean(readableVaultPath)}
               busy={agent.running || applying}
               running={agent.running}
@@ -333,7 +338,7 @@ export function VaultAgentPanel({
         </div>
 
         {/* The locked state's composer position stands on the same strip as the real composer. */}
-        <AgentStageFloor stage={stage} downloadHref={downloadHref} onOpenFolder={onOpenFolder} />
+        <AgentStageFloor stage={stage} onOpenFolder={onOpenFolder} />
 
         {stage.kind === 'chat' ? (
           // The stage and this strip arrive on one curve, with no new duration, or the same input would read

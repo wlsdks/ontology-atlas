@@ -1,8 +1,6 @@
-'use client';
-
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Download } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { Link } from '@/i18n/navigation';
 import { GITHUB_REPO_URL } from '@/shared/config/site/social-links';
 import { cn } from '@/shared/lib/cn';
@@ -33,33 +31,20 @@ const TEST_IDS = {
   },
 } as const;
 
-/**
- * The browser map is the download page's second way in and its heaviest route, so it is fetched
- * once a visitor points at, focuses or touches a way to it, not as soon as the link is on screen.
- */
-function MapLink({
+/** The sample map is the download page's second way in; a link to its page, which loads when it is followed. */
+function SampleLink({
   href,
   className,
   children,
   'data-testid': testId,
 }: {
-  href: '/topology';
+  href: '/sample';
   className: string;
   children: ReactNode;
   'data-testid': string;
 }) {
-  const [intent, setIntent] = useState(false);
-  const want = () => setIntent(true);
   return (
-    <Link
-      href={href}
-      prefetch={intent ? null : false}
-      onPointerEnter={want}
-      onFocus={want}
-      onTouchStart={want}
-      data-testid={testId}
-      className={className}
-    >
+    <Link href={href} data-testid={testId} className={className}>
       {children}
     </Link>
   );
@@ -139,13 +124,13 @@ export function DownloadActions({
         </>
       ) : (
         <>
-          <MapLink
-            href="/topology"
+          <SampleLink
+            href="/sample"
             data-testid={id.cta}
             className={cn(buttonVariants({ size: 'lg' }), HERO_CTA_WRAP)}
           >
-            {t('webCta')}
-          </MapLink>
+            {t('sampleCta')}
+          </SampleLink>
           <a
             href={GITHUB_REPO_URL}
             target="_blank"
@@ -159,8 +144,8 @@ export function DownloadActions({
         </>
       )}
       {fileWins && scope === 'hero' ? (
-        <MapLink
-          href="/topology"
+        <SampleLink
+          href="/sample"
           data-testid="gateway-hero-web-cta"
           className={cn(
             buttonVariants({ variant: 'outline', size: 'lg' }),
@@ -168,8 +153,8 @@ export function DownloadActions({
             HERO_CTA_WRAP,
           )}
         >
-          {t('heroPlaygroundCta')}
-        </MapLink>
+          {t('sampleCta')}
+        </SampleLink>
       ) : null}
     </div>
   );

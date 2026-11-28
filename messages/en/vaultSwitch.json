@@ -27,9 +27,6 @@
   "state": {
     "missing": "Not at this path any more. It was renamed, moved, or is on a volume that is not mounted.",
     "missingShort": "Folder not found",
-    "blockedShort": "Access needed",
-    "blocked": "This browser refused permission for this folder. Open it again through the folder picker.",
-    "needsPermission": "The browser will ask for permission again when you open this.",
     "unknown": "Could not check whether this folder is reachable."
   },
   "choose": {
@@ -40,7 +37,6 @@
     "eyebrow": "WHICH FOLDER",
     "title": "Choose the folder to work in",
     "bodyDesktop": "Pick up where you left off in a recent folder, or open another.",
-    "bodyWeb": "Your browser needs a click to reopen a folder. Choose one below or pick another.",
     "listTitle": "RECENT FOLDERS",
     "releaseValve": "When only one folder is left in this list, the next launch opens it directly.",
     "helpLabel": "About choosing a folder",

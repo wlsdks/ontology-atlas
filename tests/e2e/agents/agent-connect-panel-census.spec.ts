@@ -1,38 +1,36 @@
 import { expect, test } from "@playwright/test";
 
-import { FIXTURE_VAULT } from "../fixture-vault";
-import { seedFirstRunSeen } from "../first-run-seed";
-import { stubDirectoryPicker } from "../vault-picker-stub";
-import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
+import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 
-// Keep the web connection pane within two screens, with at most one copy action
-// in the first viewport and four overall. Native setup needs installed-app proof.
-const CEILING = { copyVisibleFirstScreen: 1, copyTotal: 4, scrollRatio: 2 };
+/**
+ * The installed app connects an agent program by a press on its row, so the pane holds no command to copy. The
+ * ceilings are what the pane measures there (1512x900): 0 copy actions, 4 connect presses (one per program) all
+ * on the first screen, and a pane a third of a screen tall. A copy action returning means the hand-copy flow
+ * came back; a taller or denser pane means the first screen got heavier.
+ */
+const CEILING = { copyTotal: 0, connectPresses: 4, scrollRatio: 1 };
 
 test("the connection pane keeps its first screen simple and its content within reach", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1512, height: 900 });
-  await stubDirectoryPicker(page, { ...FIXTURE_VAULT });
-  await seedFirstRunSeen(page);
-  await page.goto("/ko/topology/?guides=off");
-  await page.getByTestId("first-run-starter-open").click();
-  await expect(page.getByTestId("vault-guide-sheet")).toBeVisible();
-  await page.getByTestId("vault-guide-pick-existing").click();
-  await expect(page.getByTestId("first-run-starter"), "the fixture vault must be attached before measuring").toHaveCount(0);
-  await page.getByTestId("app-nav-rail").getByRole("link", { name: "에이전트" }).click();
+  await installDesktopRailRuntime(page);
+  await mountDesktopVault(page, "ko");
+  await page.getByTestId("app-nav-rail-item-agents").click();
   await page.getByTestId("agents-tab-mcp").click();
 
   const pane = page.getByTestId("agent-setup-section");
   await expect(pane).toBeVisible();
   const census = await pane.evaluate((root) => {
-    const copyButtons = [...root.querySelectorAll("button")].filter((button) =>
-      /복사|copy/i.test(`${button.textContent ?? ""} ${button.getAttribute("aria-label") ?? ""}`),
-    );
+    const buttons = [...root.querySelectorAll("button")];
+    const named = (button: HTMLElement) => `${button.textContent ?? ""} ${button.getAttribute("aria-label") ?? ""}`;
+    const visible = (button: HTMLElement) => {
+      const box = button.getBoundingClientRect();
+      return box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight;
+    };
+    const connect = buttons.filter((button) => (button.textContent ?? "").trim() === "연결");
     return {
-      copyTotal: copyButtons.length,
-      copyVisibleFirstScreen: copyButtons.filter((button) => {
-        const box = button.getBoundingClientRect();
-        return box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight;
-      }).length,
+      copyTotal: buttons.filter((button) => /복사|copy/i.test(named(button))).length,
+      connectPresses: connect.length,
+      connectVisibleFirstScreen: connect.filter(visible).length,
       scrollHeight: root.scrollHeight,
       visibleHeight: Math.min(root.clientHeight, window.innerHeight),
     };
@@ -41,11 +39,12 @@ test("the connection pane keeps its first screen simple and its content within r
     body: JSON.stringify(census, null, 2),
     contentType: "application/json",
   });
-  expect(census.copyTotal, "the pane must contain copy actions before measuring their density").toBeGreaterThan(0);
+  expect(census.connectPresses, "the pane must hold its connect presses before measuring their density").toBeGreaterThan(0);
   expect(census.visibleHeight, "the pane must occupy visible space").toBeGreaterThan(0);
-  expect(census.copyVisibleFirstScreen, "fold secondary copy actions below the first screen").toBeLessThanOrEqual(CEILING.copyVisibleFirstScreen);
-  expect(census.copyTotal).toBeLessThanOrEqual(CEILING.copyTotal);
-  expect(census.scrollHeight / census.visibleHeight, "the pane must fit within two visible screens").toBeLessThanOrEqual(CEILING.scrollRatio);
+  expect(census.copyTotal, "the app connects by a press: no command is left to copy by hand").toBeLessThanOrEqual(CEILING.copyTotal);
+  expect(census.connectPresses).toBeLessThanOrEqual(CEILING.connectPresses);
+  expect(census.connectVisibleFirstScreen, "every connect press is on the first screen").toBe(census.connectPresses);
+  expect(census.scrollHeight / census.visibleHeight, "the pane must fit within one visible screen").toBeLessThanOrEqual(CEILING.scrollRatio);
 });
 
 for (const tool of ['Codex', 'Claude Code'] as const) {

@@ -1,30 +1,21 @@
-'use client';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslations } from 'use-intl';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useTranslations } from 'next-intl';
-import { useSearchParams } from 'next/navigation';
-
-import {
-  useDataSourceMode,
-  useLocalVault,
-  useStaticVaultSource,
-  VaultSourceHydrationBoundary,
-} from '@/entities/vault-session';
-import { isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { useDataSourceMode, useLocalVault, useOpenFolderManifest } from '@/entities/vault-session';
+import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { RefreshCw } from 'lucide-react';
 
-import { Button, FeatureStage, GetAppLink, PageHeaderBar, Surface, TabBar } from '@/shared/ui';
+import { Button, FeatureStage, PageHeaderBar, RouteLoadingFallback, Surface, TabBar } from '@/shared/ui';
 import { BrandPortrait } from '@/shared/ui/marks/moru/brand-portrait';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { cn } from '@/shared/lib/cn';
 
 import {
   buildHarnessViewHref,
-  defaultViewForSurface,
   HARNESS_VIEW_ORDER,
   parseHarnessView,
   resolveAddressView,
-  rewriteRetiredView,
+  type HarnessSearch,
   type HarnessView,
 } from '../lib/harness-view-state';
 import { useHarnessReport } from '@/features/harness-report';
@@ -37,8 +28,8 @@ import {
 } from '@/widgets/harness-scopes';
 import { ArchitecturePage } from './ArchitecturePage';
 import { HarnessConnectSource } from './HarnessConnectSource';
-import { HarnessUnreadStage } from './HarnessUnreadStage';
 import { HARNESS_FRAME_CONTAINER, HARNESS_GUTTER_X } from './harness-frame';
+import { currentAddress, guardedHistoryWrite } from '@/shared/lib/navigation/history-write-guard';
 
 /**
  * How long a read may take before the progress screen is shown: the app's anti-flash delay, the
@@ -47,11 +38,6 @@ import { HARNESS_FRAME_CONTAINER, HARNESS_GUTTER_X } from './harness-frame';
  */
 const PROGRESS_REVEAL_MS = 400;
 
-const subscribeNever = () => () => {};
-
-/** The server's answer is the browser's: a static export is built with no desktop bridge. */
-const readHarnessSurfaceOnServer = () => false;
-
 function failedReasonKey(code: string | null) {
   if (code === 'source-root-not-granted') return 'failedNotGranted';
   if (code === 'harness-source-missing') return 'failedMissing';
@@ -59,32 +45,15 @@ function failedReasonKey(code: string | null) {
   return 'failedBody';
 }
 
-const EMPTY_DOCS: Array<{
-  slug: string;
-  title: string;
-  description?: string;
-  frontmatter: Record<string, unknown>;
-}> = [];
-
-function HarnessPageInner() {
+function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const t = useTranslations('harness');
-  const searchParams = useSearchParams();
-  /*
-   * The address is read on every render: `useSearchParams()` is empty during a static export's
-   * prerender, so a `useState` initializer would lose the named view. A press wins until the next
-   * history move, because `setView` uses `replaceState`, which `useSearchParams` does not observe.
-   */
+  /* A press shows its view at once and wins until the address next moves; the router hands the address back a moment later. */
   const [viewOverride, setViewOverride] = useState<HarnessView | null>(null);
-  /*
-   * The server snapshot is `false`, the browser's answer the exported HTML must carry; the client
-   * reads the real runtime. `useSyncExternalStore` makes the first client render correct with no
-   * hydration mismatch.
-   */
-  const surfaceHasBridge = useSyncExternalStore(
-    subscribeNever,
-    isTauriVaultRuntime,
-    readHarnessSurfaceOnServer,
-  );
+  const [seenSearch, setSeenSearch] = useState(search);
+  if (search !== seenSearch) {
+    setSeenSearch(search);
+    setViewOverride(null);
+  }
   const [reloadNonce, setReloadNonce] = useState(0);
   const tabpanelRef = useRef<HTMLDivElement>(null);
   const rereadHarness = useCallback(() => {
@@ -93,11 +62,7 @@ function HarnessPageInner() {
   }, []);
   const mode = useDataSourceMode();
   const localVault = useLocalVault();
-  const { manifest: staticManifest } = useStaticVaultSource();
-  const docs = useMemo(
-    () => (mode === 'static' ? staticManifest.docs : (localVault.manifest?.docs ?? EMPTY_DOCS)),
-    [localVault.manifest, mode, staticManifest.docs],
-  );
+  const docs = useOpenFolderManifest().docs;
   const projectSlugs = useMemo(
     () =>
       docs
@@ -107,33 +72,15 @@ function HarnessPageInner() {
     [docs],
   );
 
-  useEffect(() => {
-    const rewritten = rewriteRetiredView(window.location.search);
-    if (rewritten === null) return;
-    const { pathname, hash } = window.location;
-    window.history.replaceState(window.history.state, '', pathname + rewritten + hash);
-  }, [searchParams]);
-
-  useEffect(() => {
-    const onPopState = () => {
-      const params = new URL(window.location.href).searchParams;
-      setViewOverride(resolveAddressView(params, isTauriVaultRuntime()));
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
-
-  /* Not gated on the view: the arrival view depends on whether a reading exists. Without a bridge the hook returns `unsupported` at no cost. */
+  /* Not gated on the view: a reading decides what Overview shows. With no folder loaded the hook returns `unsupported` at no cost. */
   const reportState = useHarnessReport(
     mode === 'local' && localVault.status === 'loaded' ? localVault.handle : null,
     projectSlugs,
-    surfaceHasBridge,
     reloadNonce,
   );
   const scopesRead = useHarnessScopes(
     mode === 'local' && localVault.status === 'loaded' ? localVault.handle : null,
     projectSlugs,
-    surfaceHasBridge,
     reloadNonce,
   );
   const scopes = scopesRead.state.status === 'ready' ? scopesRead.state.scopes : null;
@@ -143,31 +90,19 @@ function HarnessPageInner() {
     const name = reportState.sourceRoot.split(/[\\/]+/).filter(Boolean).pop();
     return name ? { name, folders: reportState.report.topLevelFolders } : null;
   }, [reportState]);
-  const harnessUnavailable =
-    reportState.status === 'unsupported' || reportState.status === 'no-source';
-  /* `no-source` still arrives on Setup, where the repository is connected; a named `?view=` wins. */
-  const canReadHarness = surfaceHasBridge && reportState.status !== 'unsupported';
-  const addressView = resolveAddressView(searchParams, canReadHarness);
-  const view: HarnessView = viewOverride ?? addressView;
+  const view: HarnessView = viewOverride ?? resolveAddressView(search);
 
   const setView = useCallback(
     (next: HarnessView) => {
       setViewOverride(next);
       /*
-       * `history.replaceState`, not a router push: a view switch is not a new place, and Back should
-       * leave the screen. Only this surface's own arrival view may go unwritten, so the writer gets
-       * the same default `resolveAddressView(..., canReadHarness)` reads with.
+       * A replace through the history door, not a router push: a view switch is not a new place, and Back should
+       * leave the screen.
        */
-      if (typeof window === 'undefined') return;
-      const url = new URL(window.location.href);
-      window.history.replaceState(
-        window.history.state,
-        '',
-        buildHarnessViewHref(next, url.pathname, url.search, defaultViewForSurface(canReadHarness)) +
-          url.hash,
-      );
+      const written = currentAddress();
+      guardedHistoryWrite('replace', buildHarnessViewHref(next, written.pathname, written.search) + written.hash);
     },
-    [canReadHarness],
+    [],
   );
 
   /* `loading` stays true for the whole read, so this starts one timer per read; the panel appears only if the read outlasts it. */
@@ -196,7 +131,7 @@ function HarnessPageInner() {
   );
 
   const overviewFills = view === 'overview' && reportState.status === 'ready';
-  const staged = (harnessUnavailable || reportState.status === 'failed') && view !== 'architecture';
+  const staged = (reportState.status === 'no-source' || reportState.status === 'failed') && view !== 'architecture';
 
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col overflow-hidden', HARNESS_FRAME_CONTAINER)}>
@@ -227,6 +162,7 @@ function HarnessPageInner() {
       {view === 'architecture' ? (
         <ArchitecturePage
           embedded
+          search={search}
           draftSource={draftSource}
           harnessPanelId="harness-tabpanel-architecture"
           harnessPanelLabelledBy="harness-tab-architecture"
@@ -300,21 +236,7 @@ function HarnessPageInner() {
                   </Button>
                 }
               />
-            ) : (
-              /* The browser sees no dot directory, so it does not draw a shorter list and call it the harness. */
-              <HarnessUnreadStage
-                state="browser"
-                title={t('browserOnly')}
-                body={t('browserOnlyBody')}
-                action={
-                  <div className="flex flex-wrap items-center justify-center gap-3">
-                    <GetAppLink data-testid="harness-get-app">{t('browserAction')}</GetAppLink>
-                    <WhereSettingsButton variant="stage" onClick={() => setWhereRequest({})} />
-                  </div>
-                }
-                note={t('scopes.webStageNote')}
-              />
-            )}
+            ) : null}
           </div>
         </div>
         </main>
@@ -323,19 +245,16 @@ function HarnessPageInner() {
         request={whereRequest}
         onClose={() => setWhereRequest(null)}
         scopes={scopes}
-        inApp={surfaceHasBridge}
         report={reportState.status === 'ready' ? reportState.report : null}
         pickOutcome={scopesRead.lastPick}
-        onPick={surfaceHasBridge ? (title) => void scopesRead.pick(title) : undefined}
+        onPick={(title) => void scopesRead.pick(title)}
       />
     </div>
   );
 }
 
-export function HarnessPage() {
-  return (
-    <VaultSourceHydrationBoundary>
-      <HarnessPageInner />
-    </VaultSourceHydrationBoundary>
-  );
+/** The exported HTML holds only the neutral loading surface: a restored folder is known after hydration. */
+export function HarnessPage({ search }: { search: HarnessSearch }) {
+  const hydrated = useHydrated();
+  return hydrated ? <HarnessPageInner search={search} /> : <RouteLoadingFallback />;
 }

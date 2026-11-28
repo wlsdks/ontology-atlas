@@ -2,14 +2,14 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { FIXTURE_VAULT } from "../../fixture-vault";
 import { FRAME_INTERVAL_BUDGET_MS, PERF_BARS } from "../../motion-sampler";
-import { seedFirstRunSeen } from "../../first-run-seed";
-import { waitForAnimationsDone } from "../../settle";
-import { stubDirectoryPicker } from "../../vault-picker-stub";
+import { installDesktopRailRuntime, readDesktopFile, writeDesktopFile } from "../../desktop-rail-arrival-harness";
+import { openMapOnApp } from "../open-map-on-app";
+import { waitForAnimationsDone, waitForBoxStill } from "../../settle";
 
 /**
  * The map analysis chip reads the project note's `Not mapped yet` line and
  * `.ontology-atlas/map-analysis.jsonl`; each test plants one row of the spec's States table
- * (`docs/specs/2026-11-24-map-analysis-record.md`) in a picked folder on the web build.
+ * (`docs/specs/2026-11-24-map-analysis-record.md`) in a picked folder.
  */
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -26,7 +26,7 @@ interface PlantedAnalysis {
   total?: number;
 }
 
-/** One line per analysis; `{{NOW-<ms>}}` resolves when the folder is picked. */
+/** One line per analysis; `{{NOW-<ms>}}` resolves when the folder is served. */
 function record(...analyses: PlantedAnalysis[]): string {
   return analyses
     .map(({ number, agoMs, offMap = 38, total = 100 }) =>
@@ -50,14 +50,15 @@ function record(...analyses: PlantedAnalysis[]): string {
     .concat("\n");
 }
 
+/** `{{NOW-<ms>}}` becomes an ISO timestamp that many milliseconds ago, read when the folder is served. */
+const resolveNowTokens = (body: string) =>
+  body.replace(/\{\{NOW-(\d+)\}\}/g, (_match, ms: string) => new Date(Date.now() - Number(ms)).toISOString());
+
 async function openPlantedFolder(page: Page, files: Record<string, string>, size = { width: 1512, height: 900 }) {
   await page.setViewportSize(size);
-  await stubDirectoryPicker(page, { ...FIXTURE_VAULT, ...files });
-  await seedFirstRunSeen(page);
-  await page.goto("/en/topology/?e2e=1&guides=off", { waitUntil: "domcontentloaded" });
-  await page.getByTestId("first-run-starter-open").click();
-  await page.getByTestId("vault-guide-pick-existing").click();
-  await page.getByTestId("first-run-starter").waitFor({ state: "detached", timeout: 30_000 });
+  const served = Object.fromEntries(Object.entries(files).map(([path, body]) => [path, resolveNowTokens(body)]));
+  await installDesktopRailRuntime(page, served);
+  await openMapOnApp(page, "/en/topology/?e2e=1&guides=off", { waitUntil: "domcontentloaded" });
 }
 
 const chip = (page: Page) => page.getByTestId("map-analysis-chip");
@@ -89,8 +90,7 @@ test.describe("the map analysis chip", () => {
     await expect(page.getByTestId("map-analysis-counted")).toBeVisible();
     await expect(page.getByTestId("map-analysis-row")).toHaveCount(5);
     await expect(page.getByTestId("map-analysis-earlier")).toBeVisible();
-    await expect(page.getByTestId("map-analysis-web-analyze"), "the web names where an analysis starts").toBeVisible();
-    await expect(page.getByTestId("map-analysis-map-rest")).toHaveCount(0);
+    await expect(page.getByTestId("map-analysis-map-rest"), "the app names where an analysis starts").toBeVisible();
 
     await trigger(page).click();
     await expect(trigger(page), "a second press does not close the panel").toHaveAttribute("aria-expanded", "false");
@@ -134,7 +134,7 @@ test.describe("the map analysis chip", () => {
     await expect(trigger(page)).toContainText("100%");
     await trigger(page).click();
     await expect(page.getByTestId("map-analysis-share")).toContainText("383");
-    await expect(page.getByTestId("map-analysis-web-analyze"), "nothing is left to map").toHaveCount(0);
+    await expect(page.getByTestId("map-analysis-map-rest"), "nothing is left to map").toHaveCount(0);
   });
 
   test("reads as analyzing now while the latest line is minutes old", async ({ page }) => {
@@ -160,22 +160,13 @@ test.describe("the map analysis chip", () => {
       requestAnimationFrame(sample);
     });
     const appendLine = (number: number) =>
-      page.evaluate(async (number) => {
-        const root = await navigator.storage.getDirectory();
-        let folder: FileSystemDirectoryHandle | null = null;
-        for await (const [name, handle] of (root as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) {
-          if (name.startsWith("stub-vault-") && handle.kind === "directory") folder = handle as FileSystemDirectoryHandle;
-        }
-        const sidecar = await folder!.getDirectoryHandle(".ontology-atlas");
-        const file = await sidecar.getFileHandle("map-analysis.jsonl");
-        const text = await (await file.getFile()).text();
+      (async () => {
+        const text = (await readDesktopFile(page, RECORD_PATH)) ?? "";
         const at = new Date().toISOString();
         const line = JSON.stringify({ v: 1, analysis: `terminal-${number}`, number, session: `terminal-${number}`, origin: "session", startedAt: at, at, agent: "claude-code", sourceCommit: null, sourceDirty: null, abilities: { total: 100, offMap: 38 }, areas: { total: 9, notMapped: 3 }, concepts: { added: 1, changed: 0, removed: 0 } });
-        const writable = await file.createWritable();
-        await writable.write(`${text}${line}\n`);
-        await writable.close();
-        window.dispatchEvent(new Event("focus"));
-      }, number);
+        await writeDesktopFile(page, RECORD_PATH, `${text}${line}\n`);
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      })();
 
     await appendLine(3);
     await expect(page.getByTestId("map-analysis-row")).toHaveCount(2, { timeout: 30_000 });
@@ -196,7 +187,7 @@ test.describe("the map analysis chip", () => {
     await expect(trigger(page)).toContainText("62%");
     await waitForAnimationsDone(chip(page));
 
-    await page.evaluate(async () => {
+    await page.evaluate(() => {
       const percentOf = () => Number(/(\d+)%/.exec(document.querySelector('[data-testid="map-analysis-chip-trigger"]')?.textContent ?? "")?.[1]);
       const samples: Array<{ at: number; percent: number }> = [];
       const sample = (at: number) => {
@@ -205,18 +196,10 @@ test.describe("the map analysis chip", () => {
       };
       (window as unknown as { __shareSamples: typeof samples }).__shareSamples = samples;
       requestAnimationFrame(sample);
-      const root = await navigator.storage.getDirectory();
-      let folder: FileSystemDirectoryHandle | null = null;
-      for await (const [name, handle] of (root as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) {
-        if (name.startsWith("stub-vault-") && handle.kind === "directory") folder = handle as FileSystemDirectoryHandle;
-      }
-      const note = await folder!.getFileHandle("storefront.md");
-      const text = await (await note.getFile()).text();
-      const writable = await note.createWritable();
-      await writable.write(text.replace("38 of 100 abilities", "10 of 100 abilities"));
-      await writable.close();
-      window.dispatchEvent(new Event("focus"));
     });
+    const note = (await readDesktopFile(page, "storefront.md"))!;
+    await writeDesktopFile(page, "storefront.md", note.replace("38 of 100 abilities", "10 of 100 abilities"));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 
     await expect(trigger(page)).toContainText("90%", { timeout: 30_000 });
     const samples = await page.evaluate(() => (window as unknown as { __shareSamples: Array<{ at: number; percent: number }> }).__shareSamples);
@@ -230,6 +213,44 @@ test.describe("the map analysis chip", () => {
     if (PERF_BARS) expect(Math.max(...intervals), "a frame interval while the share moved").toBeLessThanOrEqual(FRAME_INTERVAL_BUDGET_MS);
   });
 
+  /**
+   * Whether anything covers the chip or a control is painted over it. A control counts by the part
+   * its clipping ancestors leave painted: the closed agent dock keeps its controls mounted in a
+   * zero-width column, where its box reaches over the map but nothing of it is drawn.
+   */
+  const coverage = (page: Page) =>
+    page.evaluate(() => {
+      const root = document.querySelector<HTMLElement>('[data-testid="map-analysis-chip"]')!;
+      const box = root.querySelector("button")!.getBoundingClientRect();
+      const points = [
+        [box.left + 2, box.top + 2],
+        [box.right - 2, box.top + 2],
+        [box.left + 2, box.bottom - 2],
+        [box.right - 2, box.bottom - 2],
+        [box.left + box.width / 2, box.top + box.height / 2],
+      ];
+      const hidden = points.filter(([x, y]) => !root.contains(document.elementFromPoint(x!, y!))).map(([x, y]) => `${Math.round(x!)},${Math.round(y!)}`);
+      const painted = (control: Element) => {
+        const own = control.getBoundingClientRect();
+        let [left, top, right, bottom] = [own.left, own.top, own.right, own.bottom];
+        for (let clip = control.parentElement; clip; clip = clip.parentElement) {
+          const style = getComputedStyle(clip);
+          if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+          const edge = clip.getBoundingClientRect();
+          [left, top, right, bottom] = [Math.max(left, edge.left), Math.max(top, edge.top), Math.min(right, edge.right), Math.min(bottom, edge.bottom)];
+        }
+        return { left, top, right, bottom };
+      };
+      const overlapping = [...document.querySelectorAll<HTMLElement>("button, a[href], input")]
+        .filter((control) => !root.contains(control) && control.checkVisibility())
+        .filter((control) => {
+          const other = painted(control);
+          return other.left < other.right && other.top < other.bottom && other.left < box.right && other.right > box.left && other.top < box.bottom && other.bottom > box.top;
+        })
+        .map((control) => control.getAttribute("data-testid") ?? control.getAttribute("aria-label") ?? control.tagName);
+      return { hidden, overlapping };
+    });
+
   for (const size of [
     { width: 1040, height: 720 },
     { width: 1512, height: 900 },
@@ -239,28 +260,22 @@ test.describe("the map analysis chip", () => {
       await openPlantedFolder(page, { "storefront.md": withLine(38), [RECORD_PATH]: record({ number: 3, agoMs: 4 * DAY_MS }) }, size);
       await expect(chip(page)).toBeVisible();
       await waitForAnimationsDone(chip(page));
-      const covered = await page.evaluate(() => {
-        const root = document.querySelector<HTMLElement>('[data-testid="map-analysis-chip"]')!;
-        const box = root.querySelector("button")!.getBoundingClientRect();
-        const points = [
-          [box.left + 2, box.top + 2],
-          [box.right - 2, box.top + 2],
-          [box.left + 2, box.bottom - 2],
-          [box.right - 2, box.bottom - 2],
-          [box.left + box.width / 2, box.top + box.height / 2],
-        ];
-        const hidden = points.filter(([x, y]) => !root.contains(document.elementFromPoint(x!, y!))).map(([x, y]) => `${Math.round(x!)},${Math.round(y!)}`);
-        const overlapping = [...document.querySelectorAll<HTMLElement>("button, a[href], input")]
-          .filter((control) => !root.contains(control) && control.checkVisibility())
-          .filter((control) => {
-            const other = control.getBoundingClientRect();
-            return other.width > 0 && other.left < box.right && other.right > box.left && other.top < box.bottom && other.bottom > box.top;
-          })
-          .map((control) => control.getAttribute("data-testid") ?? control.getAttribute("aria-label") ?? control.tagName);
-        return { hidden, overlapping, width: box.width };
-      });
+      const covered = await coverage(page);
       expect(covered.hidden, "another surface covers the chip").toEqual([]);
       expect(covered.overlapping, "the chip overlaps a control").toEqual([]);
     });
   }
+
+  test("overlaps no control at the app's minimum window with the agent dock open", async ({ page }) => {
+    await openPlantedFolder(page, { "storefront.md": withLine(38), [RECORD_PATH]: record({ number: 3, agoMs: 4 * DAY_MS }) }, { width: 1040, height: 720 });
+    await expect(chip(page)).toBeVisible();
+    await page.getByTestId("topology-vault-agent-toggle").click();
+    const dock = page.getByTestId("vault-agent-panel");
+    await expect(dock).toHaveAttribute("data-agent-panel-state", "open");
+    await waitForBoxStill(dock);
+    await waitForAnimationsDone(chip(page));
+    const covered = await coverage(page);
+    expect(covered.hidden, "another surface covers the chip").toEqual([]);
+    expect(covered.overlapping, "the chip overlaps a control").toEqual([]);
+  });
 });

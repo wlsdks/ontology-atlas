@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import en from "../../../messages/en.json";
-import { seedFirstRunSeen } from "../first-run-seed";
-import { useDogfoodSample } from "../sample-source";
+import { atlasSampleFiles, installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
+import { openMapOnApp } from "./open-map-on-app";
 
 /**
  * Small and stable on purpose: a handful of contracts true of the current map, using real
@@ -35,28 +35,24 @@ const REAL_CAPABILITY_SLUG = (() => {
   return `capability:${slugs[0]}`;
 })();
 
-// `next dev` can transiently double-render a page's client tree under load
-// (streaming/hydration artifact — not present in a production static
-// export). It doesn't show up running one spec alone, only when the whole
+// The dev server can transiently show a page's client tree twice under load
+// (a double render, not present in a production build). It doesn't show up
+// running one spec alone, only when the whole
 // suite runs back-to-back and the dev server is under sustained pressure.
 // Letting the network settle before querying a testid gives the duplicate
 // time to collapse to one before a Playwright strict-mode locator can trip
 // on it — same fix applied to the analogous `project-selector-new-cta`
 // duplicate in `ontology-ui.spec.ts`.
 async function gotoAndSettle(page: import("@playwright/test").Page, url: string) {
-  // Seed first-run so no automatic onboarding surface appears: the auto tour's full-screen scrim
-  // can cover the panel action button on a slow runner.
-  await seedFirstRunSeen(page);
-  await page.goto(url);
+  // The runtime seeds first-run so no automatic onboarding surface appears: the auto tour's
+  // full-screen scrim can cover the panel action button on a slow runner.
+  await installDesktopRailRuntime(page, atlasSampleFiles(), undefined, { replaceFixture: true });
+  await openMapOnApp(page, url);
   await page.waitForLoadState("networkidle");
 }
 
 test.describe("ontology-map smoke", () => {
-  // Assertions lean on dogfood vault data, so select that vault explicitly rather than the default.
-  test.beforeEach(async ({ page }) => {
-    await useDogfoodSample(page);
-  });
-
+  // Assertions lean on dogfood vault data, so `gotoAndSettle` serves that vault as the folder.
   test("a valid ?p= deep link keeps the URL and opens the datasheet", async ({ page }) => {
     await gotoAndSettle(page, `/en/topology/?p=${encodeURIComponent(REAL_CAPABILITY_SLUG)}`);
     const detailPanel = page.getByTestId("map-detail-panel");
@@ -77,11 +73,11 @@ test.describe("ontology-map smoke", () => {
     await expect(detailPanel).toBeVisible({ timeout: 15_000 });
 
     // Retry the keypress rather than a single press-then-assert: right after
-    // a fresh navigation, `next dev`'s React StrictMode double-invokes the
+    // a fresh navigation, the dev build's React StrictMode double-invokes the
     // window keydown effect (mount → unmount → mount), so the very first
     // Escape can land on a listener mid-resubscription and no-op (confirmed
     // live — 1st Escape leaves the panel, 2nd closes it + drops `?p=`).
-    // Production static export has no StrictMode double-invoke, so a real
+    // The production build has no StrictMode double-invoke, so a real
     // user's single Escape works.
     //
     // The inner assertion MUST use a short timeout: `toHaveCount` defaults to

@@ -1,14 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
+import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import koMessages from '../../../../messages/ko.json';
 import type { HarnessReport } from '@/entities/agent-files';
 
 const state = {
-  mode: 'local' as 'local' | 'static',
-  /* Only a desktop bridge can read the dot directories the overview is about. */
-  bridge: true,
+  mode: 'local' as 'local' | 'no-folder',
   docs: [] as Array<{
     slug: string;
     title: string;
@@ -29,14 +27,9 @@ const state = {
 vi.mock('@/entities/vault-session', () => ({
   useDataSourceMode: () => state.mode,
   useLocalVault: () => ({ status: 'loaded', handle: {}, manifest: { docs: state.docs } }),
-  useStaticVaultSource: () => ({ manifest: { docs: [] } }),
-  VaultSourceHydrationBoundary: ({ children }: { children: React.ReactNode }) => children,
+  useOpenFolderManifest: () => ({ docs: state.docs }),
 }));
 // The report sits behind its feature's public API, so this mock names the slice, not the file.
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime')>()),
-  isTauriVaultRuntime: () => state.bridge,
-}));
 vi.mock('@/features/harness-report', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/harness-report')>()),
   useHarnessReport: () => state.report ?? { status: 'unsupported' },
@@ -66,12 +59,8 @@ vi.mock('./ArchitecturePage', () => ({
     </div>
   ),
 }));
-vi.mock('next/navigation', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('next/navigation')>()),
-  useSearchParams: () => new URLSearchParams(window.location.search),
-}));
-
 const { HarnessPage } = await import('./HarnessPage');
+const { parseSearch } = await import('@/shared/lib/navigation/atlas-search');
 
 /** Walks past the threshold that holds the wait screen back, so the read is genuinely slow. */
 function waitPastProgressThreshold() {
@@ -80,11 +69,17 @@ function waitPastProgressThreshold() {
   });
 }
 
+function page() {
+  return (
+    <IntlProvider locale="ko" messages={koMessages}>
+      <HarnessPage search={parseSearch(window.location.search)} />
+    </IntlProvider>
+  );
+}
+
 function mount() {
   return render(
-    <NextIntlClientProvider locale="ko" messages={koMessages}>
-      <HarnessPage />
-    </NextIntlClientProvider>,
+    page(),
   );
 }
 
@@ -117,7 +112,6 @@ function fakeReport(overrides: Partial<HarnessReport> = {}): HarnessReport {
 
 beforeEach(() => {
   state.mode = 'local';
-  state.bridge = true;
   state.docs = [];
   state.report = null;
   /* Only the wait-screen tests fake timers; they must not leak into the arrival's count-up. */
@@ -138,17 +132,8 @@ describe('the destination identity', () => {
     expect(screen.queryByTestId('architecture-page')).toBeNull();
   });
 
-  it('arrives on the blueprint in a browser, which is the view a browser can answer', () => {
-    /* The File System Access API cannot see dot directories, so the overview is empty on the web. */
-    state.bridge = false;
-    mount();
-    expect(screen.getByTestId('architecture-page')).toBeInTheDocument();
-    expect(screen.queryByTestId('harness-setup')).toBeNull();
-  });
-
-  it('arrives on Setup in the app before a repository is connected, where it is connected', () => {
-    state.bridge = true;
-    state.report = { status: 'no-source' };
+  it('arrives on Setup before a repository is connected, where it is connected', () => {
+      state.report = { status: 'no-source' };
     mount();
     expect(screen.getByTestId('harness-unread-stage')).toHaveAttribute('data-harness-unread', 'no-source');
     expect(screen.queryByTestId('architecture-page')).toBeNull();
@@ -191,17 +176,6 @@ describe('the destination identity', () => {
     expect(tabs.map((tab) => tab.id)).toEqual(['harness-tab-overview', 'harness-tab-architecture']);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
   });
-
-  it.each(['structure', 'coverage', 'sensors', 'guides'])(
-    'rewrites the retired ?view=%s address to the overview and opens it',
-    (retired) => {
-      state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
-      window.history.replaceState(null, '', `/ko/architecture/?view=${retired}&guides=off`);
-      mount();
-      expect(window.location.search).toBe('?view=overview&guides=off');
-      expect(screen.getByTestId('harness-setup')).toBeInTheDocument();
-    },
-  );
 });
 
 describe('the segmented control', () => {
@@ -221,33 +195,12 @@ describe('the segmented control', () => {
     expect(window.location.search).toBe('');
   });
 
-  it('writes the overview into a browser address, where the plain one means the blueprint', () => {
-    /* On the web the plain address means the blueprint, so the overview tab must write `?view=` or a refresh reopens the ladder. */
-    state.bridge = false;
-    const view = mount();
-    act(() => {
-      fireEvent.click(document.querySelector('#harness-tab-overview')!);
-    });
-    expect(window.location.search).toBe('?view=overview');
-
-    view.unmount();
-    mount();
-    expect(screen.queryByTestId('architecture-page')).toBeNull();
-
-    act(() => {
-      fireEvent.click(document.querySelector('#harness-tab-architecture')!);
-    });
-    expect(window.location.search).toBe('');
-  });
-
   it('follows the address when history moves under it', () => {
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
-    mount();
+    const view = mount();
     expect(screen.getByTestId('harness-setup')).toBeInTheDocument();
-    act(() => {
-      window.history.replaceState(null, '', '/ko/architecture/?view=architecture');
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    });
+    window.history.replaceState(null, '', '/ko/architecture/?view=architecture');
+    view.rerender(page());
     // The address and the screen must name the same view; that is what putting it in the URL is for.
     expect(screen.getByTestId('architecture-page')).toBeInTheDocument();
   });
@@ -319,9 +272,9 @@ describe('the segmented control', () => {
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     act(() => {
       view.rerender(
-        <NextIntlClientProvider locale="ko" messages={koMessages}>
-          <HarnessPage />
-        </NextIntlClientProvider>,
+        <IntlProvider locale="ko" messages={koMessages}>
+          <HarnessPage search={parseSearch(window.location.search)} />
+        </IntlProvider>,
       );
     });
     expect(screen.queryByTestId('harness-scan-progress')).toBeNull();
@@ -346,13 +299,6 @@ describe('the segmented control', () => {
 });
 
 describe('honest degradation', () => {
-  it('names what a browser cannot reach instead of drawing a shorter list', () => {
-    window.history.replaceState(null, '', '/ko/architecture/?view=overview');
-    state.report = { status: 'unsupported' };
-    mount();
-    expect(screen.getByTestId('harness-unread-stage')).toHaveAttribute('data-harness-unread', 'browser');
-  });
-
   it('says no repository is connected rather than guessing which one was meant', () => {
     window.history.replaceState(null, '', '/ko/architecture/?view=overview');
     state.report = { status: 'no-source' };

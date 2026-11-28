@@ -1,8 +1,6 @@
-'use client';
-
 import type { Dispatch, SetStateAction, ComponentProps } from 'react';
 import { Link } from '@/i18n/navigation';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { ArrowLeft, Menu, PanelLeft, Search } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useLocalVault } from '@/entities/vault-session';
@@ -14,7 +12,7 @@ import { DocsHeaderTile } from './header/DocsHeaderTile';
 import { DocsVaultVaultChip } from './header/DocsVaultVaultChip';
 import { DocsVaultTabStrip } from './header/DocsVaultTabStrip';
 import { resolveVaultChipIdentity } from '../lib/vault-source/vault-chip-identity';
-import type { DocsVaultSource as Source, DocsVaultView } from '../lib/persistence';
+import type { DocsVaultView } from '../lib/persistence';
 
 export function DocsVaultHeader({
   legacyDocumentMode,
@@ -33,10 +31,6 @@ export function DocsVaultHeader({
   vaultChipMenuRef,
   setAdvancedOpen,
   handleVaultPillSwap,
-  source,
-  installedShell,
-  handleSourceChange,
-  localSourceDisabled,
   openContract,
   view,
   openDocTabs,
@@ -63,10 +57,6 @@ export function DocsVaultHeader({
   vaultChipMenuRef: ComponentProps<typeof DocsVaultVaultChip>['menuRef'];
   setAdvancedOpen: (open: boolean) => void;
   handleVaultPillSwap: () => void;
-  source: Source;
-  installedShell: boolean;
-  handleSourceChange: (next: Source) => void;
-  localSourceDisabled: boolean;
   openContract: () => void;
   view: DocsVaultView;
   openDocTabs: ComponentProps<typeof DocsVaultTabStrip>['tabs'];
@@ -79,14 +69,13 @@ export function DocsVaultHeader({
 }) {
   const t = useTranslations('docsVault');
   const localVault = useLocalVault();
-  // Show the real path only for an open local folder; the build machine's dogfood path
-  // would otherwise leak into the sample.
+  // The path of the open folder; before one opens, the chip says so.
   const vaultPillPath =
     isLocalSourceLoaded && localVaultRootPath
       ? localVaultRootPath
       : isLocalSourceLoaded && localVault.handle
         ? localVault.handle.name
-        : t('header.vaultPillSampleLabel');
+        : t('header.vaultChipLocalPending');
   const vaultTopLevelFolderCount = manifest.tree.children?.filter(
     (child) =>
       child.type === 'dir' &&
@@ -152,13 +141,7 @@ export function DocsVaultHeader({
         className="hidden lg:inline-flex"
       />
       <DocsVaultVaultChip
-        label={
-          vaultChipIdentity.kind === 'local'
-            ? vaultChipIdentity.label
-            : vaultChipIdentity.kind === 'local-pending'
-              ? t('header.vaultChipLocalPending')
-              : t('advanced.sourceServer')
-        }
+        label={vaultChipIdentity.kind === 'local' ? vaultChipIdentity.label : t('header.vaultChipLocalPending')}
         docCount={vaultChipIdentity.showDocCount ? scopedDocs.length : null}
         folderCount={vaultTopLevelFolderCount}
         path={vaultPillPath}
@@ -175,16 +158,6 @@ export function DocsVaultHeader({
           setVaultChipOpen(false);
           handleVaultPillSwap();
         }}
-        isSample={source === 'server'}
-        allowSample={!installedShell}
-        onUseSample={() => {
-          setVaultChipOpen(false);
-          handleSourceChange('server');
-        }}
-        localDisabled={localSourceDisabled}
-        localDisabledReason={
-          localSourceDisabled ? t('vaultStatus.unsupportedTooltip') : undefined
-        }
         onOpenAudit={() => {
           setVaultChipOpen(false);
           openContract();
@@ -228,10 +201,7 @@ export function DocsVaultHeader({
         }}
       />
       <div className="lg:hidden">
-        <AppSettingsMenu
-          mode={source === 'local' ? 'local' : 'static'}
-          triggerVariant="chrome-tile"
-        />
+        <AppSettingsMenu mode="local" triggerVariant="chrome-tile" />
       </div>
     </div>
   );

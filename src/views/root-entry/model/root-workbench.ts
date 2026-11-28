@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type ComponentType } from 'react';
 import type { AppLocale } from '@/i18n/locales';
+import type { HomeSearch } from '@/shared/lib/navigation/screen-searches';
 import {
   loadWorkbenchCatalog,
   readWorkbenchCatalog,
@@ -12,7 +13,7 @@ import {
  * first-time web visitor never fetches any of it, so `/` costs about what `/download` does.
  */
 export interface RootWorkbenchViews {
-  HomePage: ComponentType;
+  HomePage: ComponentType<{ search: HomeSearch }>;
   FirstRunPage: ComponentType;
 }
 

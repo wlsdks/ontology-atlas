@@ -27,15 +27,15 @@ Ontology Atlas is a local-first workbench that keeps one reviewable Markdown rec
 - Any backend, login, account, or hosted store holding the person's meaning.
 
 ## Uncertainty
-Not mapped yet: 41 of 42 areas, 69 of 73 abilities.
-- Not mapped yet: src/views (22 of 22 abilities not on the map)
-- Not mapped yet: src-tauri (12 of 12 abilities not on the map)
-- Not mapped yet: app (8 of 8 abilities not on the map)
+Not mapped yet: 42 of 43 areas, 67 of 73 abilities.
+- Not mapped yet: src/views (25 of 25 abilities not on the map)
+- Not mapped yet: src-tauri/src (8 of 8 abilities not on the map)
 - Not mapped yet: src/features (7 of 9 abilities not on the map)
 - Not mapped yet: src/widgets/ontology-map (4 of 5 abilities not on the map)
-- Not mapped yet: mcp (2 of 2 abilities not on the map)
+- Not mapped yet: mcp (3 of 5 abilities not on the map)
+- Not mapped yet: src/entities (3 of 3 abilities not on the map)
+- Not mapped yet: src-tauri/crates (3 of 3 abilities not on the map)
 - Not mapped yet: src/shared (2 of 2 abilities not on the map)
-- Not mapped yet: src/entities (2 of 2 abilities not on the map)
 - Not mapped yet: src/widgets/acp-chat-panel (2 of 2 abilities not on the map)
 - Not mapped yet: src/widgets/atlas-git-panel (1 of 1 ability not on the map)
 - Not mapped yet: src/widgets/work-tracks (1 of 1 ability not on the map)
@@ -85,7 +85,7 @@ The initial construction recorded file entry points for twenty-nine abilities an
 
 - Concepts: `capabilities/vault-graph-query`, `capabilities/meaning-write-safety`, `capabilities/vault-validation`, `capabilities/construction-guidance`, `capabilities/document-absorption`, `capabilities/wiki-pages`, `capabilities/repo-structure-analysis`, `capabilities/import-dependency-inference`, `capabilities/project-source-binding`, `capabilities/evidence-drift-detection`, `capabilities/architecture-conformance`, `capabilities/construction-qualification-gate`, `capabilities/analysis-archive`, `capabilities/ontology-map`, `capabilities/meaning-write-review`, `capabilities/library-workspace`, `capabilities/vault-git-history`, `capabilities/vault-folder-session`, `capabilities/saved-constellations`, `capabilities/graph-block-exchange`, `capabilities/agent-work-visibility`, `capabilities/mcp-tool-server`, `capabilities/vault-initializer`, `capabilities/task-agent-brief`, `capabilities/agent-connector-setup`, `capabilities/in-app-coding-agent`, `capabilities/vault-conversation-agent`, `capabilities/agent-environment-doctor`
 - Evidence: `AGENTS.md`, `docs/FEATURES.md`
-- Paths: `mcp/src/tools/graph.mjs`, `mcp/src/server/write-consent.mjs`, `mcp/src/validate.mjs`, `mcp/src/construction/construction-rules.mjs`, `mcp/src/vault/absorb.mjs`, `mcp/src/library/wiki-schema.mjs`, `mcp/src/analyze/candidates/repo-structure.mjs`, `mcp/src/infer-imports.mjs`, `mcp/src/tools/project-source.mjs`, `mcp/src/drift/detect-drift.mjs`, `mcp/src/architecture/architecture-profile.mjs`, `mcp/src/construction/construction-lifecycle.mjs`, `mcp/src/analysis-history/analysis-records.mjs`, `src/widgets/ontology-map/index.ts`, `src/views/insights-redirect/ui/InsightsRedirectPage.tsx`, `src/features/ontology-change-review/index.ts`, `src/views/library/ui/LibraryPage.tsx`, `src/views/git/index.ts`, `src/features/vault-switch/index.ts`, `src/features/saved-constellations/model/use-saved-constellations.ts`, `src/features/ontology-blocks/model/merge-plan.ts`, `src/features/agent-activity/model/use-agent-activity-feed.ts`, `mcp/src/server/registry.mjs`, `cli/src/main.mjs`, `mcp/src/agent-brief/agent-brief-compact.mjs`, `src/features/mcp-connectors/index.ts`, `src/features/acp-session/model/use-acp-session.ts`, `src/features/vault-agent/model/agent-loop.ts`, `src/features/acp-doctor/model/acp-doctor.ts`
+- Paths: `mcp/src/tools/graph.mjs`, `mcp/src/server/write-consent.mjs`, `mcp/src/validate.mjs`, `mcp/src/construction/construction-rules.mjs`, `mcp/src/vault/absorb.mjs`, `mcp/src/library/wiki-schema.mjs`, `mcp/src/analyze/candidates/repo-structure.mjs`, `mcp/src/infer-imports.mjs`, `mcp/src/tools/project-source.mjs`, `mcp/src/drift/detect-drift.mjs`, `mcp/src/architecture/architecture-profile.mjs`, `mcp/src/construction/construction-lifecycle.mjs`, `mcp/src/analysis-history/analysis-records.mjs`, `src/widgets/ontology-map/index.ts`, `src/app/routes/$locale/_app/ontology/insights.tsx`, `src/features/ontology-change-review/index.ts`, `src/views/library/ui/LibraryPage.tsx`, `src/views/git/index.ts`, `src/features/vault-switch/index.ts`, `src/features/saved-constellations/model/use-saved-constellations.ts`, `src/features/ontology-blocks/model/merge-plan.ts`, `src/features/agent-activity/model/use-agent-activity-feed.ts`, `mcp/src/server/registry.mjs`, `cli/src/main.mjs`, `mcp/src/agent-brief/agent-brief-compact.mjs`, `src/features/mcp-connectors/index.ts`, `src/features/acp-session/model/use-acp-session.ts`, `src/features/vault-agent/model/agent-loop.ts`, `src/features/acp-doctor/model/acp-doctor.ts`
 - Gap: current declared path resolution and the focused native probes do not establish complete implementation evidence for every capability and element.
 
 ### impact: partial

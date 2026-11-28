@@ -17,7 +17,7 @@ const domContracts = [
 const cliExcludes = parseCLI(['vitest', ...process.argv.slice(2)], { allowUnknownOptions: true }).options.exclude ?? [];
 
 /** Measurement files, owned by the `perf` project below and kept out of every sharded sweep. */
-const PERF_FILES = ['app/**/*.perf.test.{ts,tsx}', 'src/**/*.perf.test.{ts,tsx}'];
+const PERF_FILES = ['src/**/*.perf.test.{ts,tsx}'];
 
 export default defineConfig({
   plugins: [react()],
@@ -36,11 +36,11 @@ export default defineConfig({
       ? { reporters: ['default', new VitestTimingsReporter()] }
       : {}),
     /*
-     * ⚠️ Mirrors what `next.config.ts` does at build time. `/download` reads its version from
+     * ⚠️ Mirrors what `vite.config.ts` defines at build time. `/download` reads its version from
      * `package.json` rather than carrying a copy, and without this the tests would see the
      * deliberate `unknown` fallback and fail on a repair that is working correctly.
      */
-    env: { NEXT_PUBLIC_RELEASE_VERSION: packageJson.version, NEXT_PUBLIC_ROW_PRODUCER: rowProducerHash() },
+    env: { ATLAS_PUBLIC_RELEASE_VERSION: packageJson.version, ATLAS_PUBLIC_ROW_PRODUCER: rowProducerHash() },
     // Composes messages/<locale>.json from its parts before any test imports it.
     globalSetup: ['./scripts/i18n/build-messages.mjs'],
     projects: [
@@ -61,8 +61,6 @@ export default defineConfig({
           environment: 'jsdom',
           setupFiles: ['./vitest.setup.ts'],
           include: [
-            'app/**/*.test.{ts,tsx}',
-            'app/**/*.spec.{ts,tsx}',
             'src/**/*.test.{ts,tsx}',
             'src/**/*.spec.{ts,tsx}',
             ...domContracts,
@@ -86,15 +84,6 @@ export default defineConfig({
         },
       },
     ],
-    // Externalizing next-intl to Node ESM causes the `next/navigation` subpath
-    // to fail resolving relative to the pnpm virtual store realpath, breaking
-    // test file loading itself (manifested as 15 files failing simultaneously during 2026-07 refactoring). Vite
-    // inlining allows the vite resolver to interpret the subpath.
-    server: {
-      deps: {
-        inline: ['next-intl'],
-      },
-    },
   },
   resolve: {
     // @rollup/plugin-alias matches prefixes in registration order and adopts the first match.

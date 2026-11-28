@@ -2,13 +2,46 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { MouseEventHandler, ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestSettingsOpen } from '@/shared/lib/keyboard/surface-requests';
-import { AGENT_GRAPH_WORKFLOW_HREF } from '@/shared/config';
 import { AppSettingsMenu } from './AppSettingsMenu';
 
+/**
+ * jsdom never reports a box change, so the trigger's observer is replaced by one the test fires:
+ * the moment layout would tell the menu its trigger changed size or came on screen.
+ */
+const triggerWatchers = vi.hoisted(() => ({ callbacks: new Set<() => void>() }));
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      private readonly callback: () => void;
+      constructor(callback: () => void) {
+        this.callback = callback;
+        triggerWatchers.callbacks.add(callback);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {
+        triggerWatchers.callbacks.delete(this.callback);
+      }
+    },
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  triggerWatchers.callbacks.clear();
+});
+
+function reportTriggerLayout() {
+  act(() => {
+    for (const callback of [...triggerWatchers.callbacks]) callback();
+  });
+}
+
 const mocks = vi.hoisted(() => ({
-  isDesktopRuntime: false,
   vaultRootPath: null as string | null,
   vaultStatus: 'idle' as string,
   vaultErrorCode: null as string | null,
@@ -33,8 +66,8 @@ vi.mock('@/features/app-update', async (importOriginal) => {
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => ({
   openTauriVaultInFinder: (...args: unknown[]) => mocks.revealInFinder(...args),
 }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
-  isTauriVaultRuntime: () => mocks.isDesktopRuntime,
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime')>()),
   getTauriVaultRootPath: () => mocks.vaultRootPath,
 }));
 
@@ -123,42 +156,32 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 
-vi.mock('next-intl', () => ({
-  useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
+vi.mock('use-intl', () => ({
+  useTranslations: (namespace: string) =>
+    Object.assign((key: string) => `${namespace}.${key}`, { rich: (key: string) => `${namespace}.${key}` }),
   useLocale: () => mocks.locale,
+  useFormatter: () => ({ dateTime: () => '', relativeTime: () => '' }),
 }));
 
 /** Open the sheet on a section, by clicking the LNB; defaults to the Screen section. */
 function openSheet(ui?: ReactNode, section?: string) {
-  const view = render(ui ?? <AppSettingsMenu mode="static" />);
+  const view = render(ui ?? <AppSettingsMenu mode="no-folder" />);
   fireEvent.click(screen.getByTestId('app-settings-trigger'));
   if (section && section !== 'screen') fireEvent.click(screen.getByTestId(`app-settings-nav-${section}`));
   return view;
 }
 
-/**
- * The workspace docs-vault link (`vaultHref`) routes desktop to `/docs/?intent=local` and the
- * web to `/download/`; `test:desktop:runtime` needs this direct guard.
- */
-describe('AppSettingsMenu desktop acquisition boundary', () => {
+/** The workspace link always goes to `/docs/`, where the folder is opened or read; it never offers the app's own download. */
+describe('AppSettingsMenu folder action', () => {
   beforeEach(() => {
-    mocks.isDesktopRuntime = false;
     mocks.rememberRouteFocusIntent.mockClear();
   });
 
-  it('routes the hosted browser vault action to the app download page', () => {
+  it('sends a window with no folder to /docs to open one', () => {
     openSheet(undefined, 'workspace');
     expect(
       screen.getByTestId('app-settings-vault-docs-open'),
-    ).toHaveAttribute('href', '/download/?focus=main');
-  });
-
-  it('keeps the installed desktop app vault action on the native local picker path', () => {
-    mocks.isDesktopRuntime = true;
-    openSheet(undefined, 'workspace');
-    expect(
-      screen.getByTestId('app-settings-vault-docs-open'),
-    ).toHaveAttribute('href', '/docs/?intent=local&focus=main');
+    ).toHaveAttribute('href', '/docs/?focus=main');
   });
 
   it('sends an already-loaded local vault straight back to /docs', () => {
@@ -184,13 +207,13 @@ describe('AppSettingsMenu pending update sign', () => {
   });
 
   it('marks the trigger and names the version only while one is pending', () => {
-    const view = render(<AppSettingsMenu mode="static" />);
+    const view = render(<AppSettingsMenu mode="no-folder" />);
     const trigger = screen.getByTestId('app-settings-trigger');
     expect(screen.queryByTestId('app-settings-update-badge')).not.toBeInTheDocument();
     expect(trigger).toHaveAttribute('aria-label', 'nav.settingsMenu.triggerAria');
 
     mocks.updatePendingVersion = '2.1.0';
-    view.rerender(<AppSettingsMenu mode="static" />);
+    view.rerender(<AppSettingsMenu mode="no-folder" />);
     expect(screen.getByTestId('app-settings-update-badge')).toBeInTheDocument();
     expect(trigger).toHaveAttribute('aria-label', 'appUpdate.settingsTriggerPending');
   });
@@ -199,7 +222,6 @@ describe('AppSettingsMenu pending update sign', () => {
 /** The default screen has no tabs, no empty panels and no long MCP proof text. */
 describe('AppSettingsMenu single-sheet recomposition', () => {
   beforeEach(() => {
-    mocks.isDesktopRuntime = false;
     mocks.locale = 'en';
     window.sessionStorage.clear();
   });
@@ -298,13 +320,6 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
     expect(row.className).not.toMatch(/text-\[color:var\(--color-indigo/);
   });
 
-  it('targets the packaged Agent Graph Workflow instead of the active local README', () => {
-    expect(AGENT_GRAPH_WORKFLOW_HREF).toBe(
-      '/docs/?source=server&sample=dogfood&slug=AGENT-GRAPH-WORKFLOW',
-    );
-  });
-
-
   it('points at Agents → Models instead of drawing a key pane', () => {
     openSheet(undefined, 'agents');
     expect(screen.queryByTestId('ai-connection-view')).toBeNull();
@@ -385,7 +400,7 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
     const pageEscape = vi.fn();
     render(
       <div onKeyDown={(event) => event.key === 'Escape' && !event.defaultPrevented && pageEscape()}>
-        <AppSettingsMenu mode="static" />
+        <AppSettingsMenu mode="no-folder" />
       </div>,
     );
     const trigger = screen.getByTestId('app-settings-trigger');
@@ -453,7 +468,7 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
 
   it('reopens the sheet on the same pane after a locale navigation remount', async () => {
     const spy = renderedTriggers();
-    const first = render(<AppSettingsMenu mode="static" />);
+    const first = render(<AppSettingsMenu mode="no-folder" />);
     fireEvent.click(screen.getByTestId('app-settings-trigger'));
     fireEvent.click(screen.getByTestId('app-settings-nav-map'));
     fireEvent.click(screen.getByTestId('app-settings-nav-screen'));
@@ -461,7 +476,8 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
     first.unmount();
 
     mocks.locale = 'ko';
-    render(<AppSettingsMenu mode="static" />);
+    render(<AppSettingsMenu mode="no-folder" />);
+    reportTriggerLayout();
 
     await waitFor(() => {
       expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'true');
@@ -473,7 +489,7 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
   it('restores the exact responsive trigger variant when two settings entries remount', async () => {
     const spy = renderedTriggers();
     const first = render(
-      <AppSettingsMenu mode="static" triggerVariant="chrome-tile" />,
+      <AppSettingsMenu mode="no-folder" triggerVariant="chrome-tile" />,
     );
     fireEvent.click(screen.getByTestId('app-settings-trigger'));
     fireEvent.click(screen.getByTestId('locale-switch'));
@@ -482,10 +498,11 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
     mocks.locale = 'ko';
     render(
       <>
-        <AppSettingsMenu mode="static" triggerVariant="rail-tile" />
-        <AppSettingsMenu mode="static" triggerVariant="chrome-tile" />
+        <AppSettingsMenu mode="no-folder" triggerVariant="rail-tile" />
+        <AppSettingsMenu mode="no-folder" triggerVariant="chrome-tile" />
       </>,
     );
+    reportTriggerLayout();
     const triggers = screen.getAllByTestId('app-settings-trigger');
     const railTrigger = triggers.find(
       (trigger) => trigger.getAttribute('data-trigger-variant') === 'rail-tile',
@@ -500,23 +517,15 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
   });
 
   it('a hidden instance does not take the locale intent from the visible one', async () => {
-    const first = render(<AppSettingsMenu mode="static" triggerVariant="chrome-tile" />);
+    const first = render(<AppSettingsMenu mode="no-folder" triggerVariant="chrome-tile" />);
     fireEvent.click(screen.getByTestId('app-settings-trigger'));
     fireEvent.click(screen.getByTestId('locale-switch'));
     first.unmount();
 
     mocks.locale = 'ko';
     // jsdom: offsetParent is null, so this instance counts as not on screen.
-    // The reopen check runs on a timer after mount; run it rather than sleep past it.
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    try {
-      render(<AppSettingsMenu mode="static" triggerVariant="chrome-tile" />);
-      act(() => {
-        vi.runOnlyPendingTimers();
-      });
-    } finally {
-      vi.useRealTimers();
-    }
+    render(<AppSettingsMenu mode="no-folder" triggerVariant="chrome-tile" />);
+    reportTriggerLayout();
     expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'false');
     expect(window.sessionStorage.getItem('ontology-atlas:settings-locale-focus')).not.toBeNull();
     window.sessionStorage.clear();
@@ -534,7 +543,7 @@ describe('AppSettingsMenu screenControls injection', () => {
   it('reports the INDEX choice to the map', () => {
     const onIndexCollapsedChange = vi.fn();
     openSheet(
-      <AppSettingsMenu mode="static" screenControls={{ indexCollapsed: false, onIndexCollapsedChange }} />,
+      <AppSettingsMenu mode="no-folder" screenControls={{ indexCollapsed: false, onIndexCollapsedChange }} />,
       'map',
     );
     fireEvent.click(screen.getByRole('radio', { name: 'nav.settingsMenu.indexDefaultCollapsed' }));
@@ -545,11 +554,10 @@ describe('AppSettingsMenu screenControls injection', () => {
 /** `open`/`onOpenChange` make the sheet controlled, so ⌘K never stacks over it; omitted, it manages itself. */
 describe('AppSettingsMenu controlled open', () => {
   beforeEach(() => {
-    mocks.isDesktopRuntime = false;
   });
 
   it('stays uncontrolled (self-managed) when open/onOpenChange are omitted — existing behavior unchanged', () => {
-    render(<AppSettingsMenu mode="static" />);
+    render(<AppSettingsMenu mode="no-folder" />);
     expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(screen.getByTestId('app-settings-trigger'));
     expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'true');
@@ -557,14 +565,14 @@ describe('AppSettingsMenu controlled open', () => {
   });
 
   it('renders open when the controlled `open` prop is true, without needing a trigger click', () => {
-    render(<AppSettingsMenu mode="static" open onOpenChange={() => {}} />);
+    render(<AppSettingsMenu mode="no-folder" open onOpenChange={() => {}} />);
     expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByTestId('app-settings-popover')).toBeInTheDocument();
   });
 
   it('clicking the trigger reports the toggle via onOpenChange instead of managing its own state', () => {
     const onOpenChange = vi.fn();
-    render(<AppSettingsMenu mode="static" open={false} onOpenChange={onOpenChange} />);
+    render(<AppSettingsMenu mode="no-folder" open={false} onOpenChange={onOpenChange} />);
     fireEvent.click(screen.getByTestId('app-settings-trigger'));
     expect(onOpenChange).toHaveBeenCalledWith(true);
     // controlled — the prop the test passed in never changed, so the component
@@ -574,7 +582,7 @@ describe('AppSettingsMenu controlled open', () => {
 
   it('⌘K while controlled-open reports close via onOpenChange (Guardian B2 — palette wins, settings demotes)', () => {
     const onOpenChange = vi.fn();
-    render(<AppSettingsMenu mode="static" open onOpenChange={onOpenChange} />);
+    render(<AppSettingsMenu mode="no-folder" open onOpenChange={onOpenChange} />);
     fireEvent.keyDown(screen.getByTestId('app-settings-popover'), {
       key: 'k',
       metaKey: true,
@@ -585,14 +593,14 @@ describe('AppSettingsMenu controlled open', () => {
 
   it('the close button reports close via onOpenChange when controlled', () => {
     const onOpenChange = vi.fn();
-    render(<AppSettingsMenu mode="static" open onOpenChange={onOpenChange} />);
+    render(<AppSettingsMenu mode="no-folder" open onOpenChange={onOpenChange} />);
     fireEvent.click(screen.getByLabelText('nav.settingsMenu.closeLabel'));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it('Escape from an agent section closes at once — no intermediate step remains', () => {
     const onOpenChange = vi.fn();
-    render(<AppSettingsMenu mode="static" open onOpenChange={onOpenChange} />);
+    render(<AppSettingsMenu mode="no-folder" open onOpenChange={onOpenChange} />);
     fireEvent.click(screen.getByTestId('app-settings-nav-workspace'));
     expect(screen.getByTestId('app-settings-pane-workspace')).toBeInTheDocument();
     fireEvent.keyDown(screen.getByTestId('app-settings-popover'), {
@@ -604,7 +612,7 @@ describe('AppSettingsMenu controlled open', () => {
 
   /** Every pane opens with one head — the section's name and the sentence saying what it decides. */
   it('opens each pane with its own head', () => {
-    render(<AppSettingsMenu mode="static" open onOpenChange={vi.fn()} />);
+    render(<AppSettingsMenu mode="no-folder" open onOpenChange={vi.fn()} />);
     const screenHead = screen.getByTestId('app-settings-pane-head');
     expect(screenHead).toHaveTextContent('nav.settingsMenu.section.screen');
     expect(screenHead).toHaveTextContent('nav.settingsMenu.sectionPurpose.screen');
@@ -617,7 +625,6 @@ describe('AppSettingsMenu controlled open', () => {
 
 describe('AppSettingsMenu appearance pickers', () => {
   beforeEach(() => {
-    mocks.isDesktopRuntime = false;
     window.localStorage.clear();
   });
 
@@ -918,7 +925,6 @@ describe('AppSettingsMenu import module placement', () => {
 
 describe('AppSettingsMenu search and requests', () => {
   beforeEach(() => {
-    mocks.isDesktopRuntime = false;
     mocks.locale = 'en';
     window.sessionStorage.clear();
     routerPush.mockClear();
@@ -947,12 +953,6 @@ describe('AppSettingsMenu search and requests', () => {
     );
   });
 
-  it('offers no app-only result on the web', () => {
-    openSheet();
-    type('settingsAbout.rows.logs');
-    expect(screen.getByTestId('app-settings-search-empty')).toBeInTheDocument();
-  });
-
   it('clears the query on Escape before the sheet closes', () => {
     openSheet();
     type('map');
@@ -968,7 +968,7 @@ describe('AppSettingsMenu search and requests', () => {
   });
 
   it('opens only a visible instance on a settings request', () => {
-    render(<AppSettingsMenu mode="static" />);
+    render(<AppSettingsMenu mode="no-folder" />);
     act(() => {
       expect(requestSettingsOpen()).toBe(false);
     });
@@ -991,8 +991,28 @@ describe('AppSettingsMenu search and requests', () => {
     const spy = vi
       .spyOn(HTMLElement.prototype, 'offsetParent', 'get')
       .mockImplementation(() => document.body);
-    render(<AppSettingsMenu mode="static" />);
+    render(<AppSettingsMenu mode="no-folder" />);
+    reportTriggerLayout();
     await waitFor(() => expect(screen.getByTestId('app-settings-pane-map')).toBeInTheDocument());
+    spy.mockRestore();
+  });
+
+  it('waits for a trigger that mounts hidden, then reopens the sheet on the same pane', async () => {
+    window.sessionStorage.setItem(
+      'ontology-atlas:settings-locale-focus',
+      JSON.stringify({ locale: 'en', triggerVariant: 'header-pill', section: 'agents', createdAt: Date.now() }),
+    );
+    render(<AppSettingsMenu mode="no-folder" />);
+    reportTriggerLayout();
+    expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'false');
+    expect(window.sessionStorage.getItem('ontology-atlas:settings-locale-focus')).not.toBeNull();
+
+    const spy = vi
+      .spyOn(HTMLElement.prototype, 'offsetParent', 'get')
+      .mockImplementation(() => document.body);
+    reportTriggerLayout();
+    await waitFor(() => expect(screen.getByTestId('app-settings-pane-agents')).toBeInTheDocument());
+    expect(window.sessionStorage.getItem('ontology-atlas:settings-locale-focus')).toBeNull();
     spy.mockRestore();
   });
 });

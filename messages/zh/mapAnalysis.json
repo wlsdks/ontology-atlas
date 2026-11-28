@@ -33,15 +33,11 @@
     "catchUp": "分析新增和变更的代码",
     "catchUpBody": "要读取 {files, number} 个文件。约需向智能体发送 {requests, number} 个请求，用时约 {duration}。"
   },
-  "web": {
-    "analyze": "要从 Atlas 开始分析，需要能运行编码智能体的桌面应用。你自己通过 MCP 连接的智能体所做的分析也会记入这份记录。"
-  },
   "changed": {
     "none": "第 {number, number} 次分析之后，代码里没有文件变更。",
     "some": "第 {number, number} 次分析之后，代码里新增了 {added, number} 个文件，变更了 {changed, number} 个文件。上面的比例还没有计入它们。",
     "behind": "有 {count, number} 个概念是在它们指向的代码变更之前写的。",
     "unknownCommit": "无法统计变更的文件：第 {number, number} 次分析读取的提交（{commit}）不在这个仓库的历史里。",
-    "noGit": "无法统计变更的文件：连接的代码文件夹不是 Git 仓库。",
-    "web": "要统计分析之后变更的文件，需要能读取代码 Git 历史的桌面应用。"
+    "noGit": "无法统计变更的文件：连接的代码文件夹不是 Git 仓库。"
   }
 }

@@ -28,17 +28,17 @@ complete its recommendations. This file owns escalation and test shape.
 pnpm checks:changed -- <path...>     # focused checks for a planned file set
 pnpm test src/path/to/file.test.ts   # one file
 pnpm test:run -t "specific case"     # one test block
-pnpm build:static && PLAYWRIGHT_STATIC=1 pnpm exec playwright test <spec>   # e2e as CI runs it
+pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test <spec>   # e2e as CI runs it
 ```
 
 No browser spec runs before merge; the suite runs nightly on macOS. A rendered
 change runs the specs `checks:changed` maps, locally, before its pull request.
 
 Without `PLAYWRIGHT_STATIC=1` the config starts `pnpm dev`, which renders
-differently from the static export. The static export serves on 3110 and never
-reuses a running server; `checks:changed` runs three or more specs that way,
-since one 47 s build then costs less than dev compiling each route.
-`build:static` skips the build when `out/` was built from the same inputs, so
+differently from the built folders. They serve on 3110 (the app) and 3111 (the
+website) and never reuse a running server; `checks:changed` runs three or more
+specs that way, since one build is paid once for all of them.
+`build:unless-built` skips the build when `out/` was built from the same inputs, so
 editing only a spec reruns it without rebuilding. Reproduce
 a red e2e in the CI mode before calling CI wrong or flaky; then check for a
 stale server with `lsof -iTCP:<port>`. Run Playwright in the foreground, let it start its own
@@ -89,28 +89,35 @@ Start from `checks:changed` and any sibling test. Escalate only when the change
 reaches the named risk:
 
 - `pnpm typecheck`: shared types, public interfaces, route seams,
-  Next/TypeScript configuration, or a cross-cutting refactor.
+  TypeScript configuration, or a cross-cutting refactor.
 - `pnpm lint`: ESLint configuration, import direction, structural moves, or
   anything a lint rule governs.
 - `pnpm test:run`: shared primitives, global providers, test configuration, or
   a broad change without a direct test.
 - `pnpm exec playwright test <spec>`: routes, navigation, browser workflows, or
   visible interaction; the whole suite only when several routes changed.
-- `pnpm build` and desktop packaging checks: static export, Next configuration,
-  bundles, release or download paths, or macOS packaging.
+- `pnpm build` and desktop packaging checks: bundler and prerender
+  configuration, bundles, release or download paths, or macOS packaging.
 
 The final report names what ran and why that scope was enough.
 
 Keep measurements, captures and probe scripts in the session scratchpad, never
 in the repository or `~/scratch`; a probe worth keeping becomes a `pnpm` script.
 
-## Verify web and app separately
+## Verify the app and the website separately
+
+An app screen is only ever opened in the installed app or, in a test, in a
+browser that installs the faked app runtime (`installDesktopRailRuntime`,
+`tests/e2e/desktop-rail-arrival-harness.ts`); a plain browser reaches only the
+website's pages and the app-only page. The measuring tools (`pnpm ui:look`,
+`scripts/design/measure-*.mjs`, `scripts/perf/perf-node-drag.mjs`) open their
+folder the same way, through `scripts/lib/desktop-app/open-folder-in-app.mjs`.
 
 | Target | Accepted proof |
 |---|---|
-| Shared map, docs, library and project screens | Browser proof covers the shared bundle; recheck the installed app only when font rendering, scrolling or window chrome changed |
+| Shared map, docs, library and project screens | A browser spec on the faked app runtime covers the shared bundle; recheck the installed app only when font rendering, scrolling or window chrome changed |
 | Desktop-only keychain, Git, updater and absolute-path abilities | Installed-app evidence only |
-| The web surface itself | `tests/e2e/web-surface-smoke.spec.ts` |
+| The website itself: gateway, `/sample`, the app-only page | `tests/e2e/web-surface-smoke.spec.ts` |
 
 A desktop bridge change (`src/shared/lib/**/tauri-*.ts`, `src-tauri/**`) still runs
 web smoke.

@@ -12,17 +12,18 @@ meaning to source evidence. Structural health is not accepted meaning.
 - `docs/ONTOLOGY-ATLAS-SPEC.md` §2/§5 is the sole public meta-model. Surfaces must
   offer typed agent facts and evidence a human can judge and correct.
 - No backend, login, auth, seed data, API routes, or server actions.
-  `output: 'export'` is intentional. The macOS app carries MCP; `mcp/` and `cli/`
+  The UI is a Vite bundle: the app's folder, and with prerendered pages the
+  website, so no server runs. The macOS app carries MCP; `mcp/` and `cli/`
   also run from source. There is no npm package.
 - `src/` follows app → views → widgets → features → entities → shared; root
-  `app/` is thin Next routing.
+  `app/` holds only the stylesheet.
 - The renderer is custom canvas-2D `ontology-map`; one WebGL2 light layer
   draws light only; three.js paints Neural alone, canvas 2D its fallback;
   Graphology supplies ForceAtlas2 only. Another renderer needs a decision.
 - MCP internals split by responsibility.
 - State is React/URL/in-memory; IndexedDB stores only the vault handle. The
   app's derived index (OS cache) is rebuildable and never canonical.
-  App and web share parser/data contracts, not identical screens.
+  Only the app opens a folder.
 
 ## Working and finishing
 
@@ -94,15 +95,16 @@ Read the named authority only for its subject:
 | Architecture/routes/module ownership | `docs/ARCHITECTURE.md`, `.claude/rules/architecture.md` |
 | UI values and the rendered-work loop | `docs/DESIGN-SYSTEM.md`, `docs/PRODUCT-DESIGN-OPERATING-SYSTEM.md`, `.claude/rules/design.md` |
 | Gates | `.claude/rules/design-gates.md` |
-| Storage/surface boundaries | `.claude/rules/local-first.md`, `.claude/rules/surfaces.md`, `.claude/rules/forbidden.md` |
+| Storage/surface boundaries | `.claude/rules/local-first.md`, `.claude/rules/surfaces.md` (exceptions: `surface-exceptions.md`), `.claude/rules/forbidden.md` |
 | Tests, docs, Git | `.claude/rules/testing.md`, `.claude/rules/documentation.md`, `.claude/rules/git.md` |
 
-Routes are locale-prefixed; use `@/i18n/navigation`. `/` chooses gateway or
-vault-bearing map/first-run; a wiki without nodes opens `/library`. The app must
-not offer its own download. `/topology` owns map/relation review; ACP writes wait
-for `allow_once` or `reject_once`. Route additions/removals require a decision
-fragment. `/ontology`, `/ontology/edit`, `/ontology/studio`, `/ontology/insights` and
-`/mcp` are redirects. Check the forbidden rule before reviving a retired namespace.
+Routes are locale-prefixed; use `@/i18n/navigation`. `/` is the gateway in a
+browser, the map/first-run in the app; a wiki without nodes opens `/library`.
+The app must not offer its own download. `/topology` owns map/relation review;
+ACP writes wait for `allow_once` or `reject_once`. Route additions/removals
+require a decision fragment. `/ontology`, `/ontology/edit`, `/ontology/studio`,
+`/ontology/insights` and `/mcp` are redirects. Check the forbidden rule before
+reviving a retired namespace.
 
 ## Source authority and ontology loop
 
@@ -149,31 +151,7 @@ optimizing Codex instructions.
 
 ## Harness loading and hooks
 
-This file is the only root instruction file: Claude Code reads it directly, and
-a root `CLAUDE.md` would replace it. `.claude/rules/` always loads `forbidden`,
-`git` and `local-first`; `design`, `design-gates`, `architecture`, `testing`,
-`surfaces`, `surface-exceptions` and `documentation` load by their frontmatter
-paths (`rules-path-scope.contract.test.ts`). Making a rule resident updates
-that contract, this sentence, and the commit's reason together. Codex loads no
-rule by itself. Claude discovers skills in `.claude/skills/`, Codex in
-`.agents/skills/`.
-
-`.claude/settings.json` owns Claude permissions and hooks, `.codex/hooks.json`
-Codex hooks; Codex skips a new or changed entry until a person trusts it in
-`/hooks`. Hooks block irreversible commands, report lint and language findings
-at edit time, and inject the vault census at session start; each header says
-why. Each has a `.codex/hooks/` adaptation (a Codex edit is an `apply_patch`
-envelope), not a copy, except Codex-only
-`block-secret-read.sh` (Claude uses `permissions.deny`) and Claude-only
-`session-length.sh` (it reads Claude's transcript). `pnpm test:claude:hooks`
-guards the wiring.
-
-<!-- BEGIN:nextjs-agent-rules -->
-
-## This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
+This is the only root instruction file; a root `CLAUDE.md` would replace it.
+Codex loads no rule by itself. Which rules load every turn, which wait for a
+path, and which hooks run for which host: `docs/engineering/agent-instructions.md`,
+"Loading and hooks". Read it before editing a rule, a hook or `.codex/hooks.json`.

@@ -1,8 +1,6 @@
-"use client";
-
 import { useEffect, useRef } from "react";
 import { badgeClass } from "@/shared/ui/badge-class";
-import type { useTranslations } from "next-intl";
+import type { useTranslations } from "use-intl";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Bot, Check, Clipboard, GitCompareArrows, HardDrive, Network } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -30,7 +28,6 @@ export interface DocsVaultAuditModalProps {
   nodeCount: number;
   edgeCount: number;
   graphHref: string;
-  isLocalSourceLoaded: boolean;
   onClose: () => void;
   t: ReturnType<typeof useTranslations<"docsVault">>;
   tSkillParity: ReturnType<typeof useTranslations<"skillParity">>;
@@ -48,7 +45,6 @@ export function DocsVaultAuditModal({
   nodeCount,
   edgeCount,
   graphHref,
-  isLocalSourceLoaded,
   onClose,
   tSkillParity,
   t,
@@ -108,9 +104,7 @@ export function DocsVaultAuditModal({
   // Inline framer sits outside the global reduced-motion layer, so it branches here.
   const reducedMotion = useReducedMotion();
 
-  const sourceLabel = isLocalSourceLoaded
-    ? t("sourceContract.filesLocalValue", { count: manifest.docs.length })
-    : t("sourceContract.filesSampleValue", { count: manifest.docs.length });
+  const sourceLabel = t("sourceContract.filesLocalValue", { count: manifest.docs.length });
 
   const cells = [
     {

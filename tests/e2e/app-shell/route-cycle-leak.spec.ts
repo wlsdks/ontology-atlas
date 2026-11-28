@@ -1,9 +1,8 @@
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
 
-import { seedFirstRunSeen } from "../first-run-seed";
+import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { syntheticVault } from "../hex-board-vaults";
 import { waitForDomQuiet, waitForPageSettled } from "../settle";
-import { stubDirectoryPicker } from "../vault-picker-stub";
 
 const DOCS = syntheticVault(990, 10);
 
@@ -35,8 +34,12 @@ async function visit(page: Page, stop: (typeof STOPS)[number]): Promise<void> {
   await waitForDomQuiet(page);
 }
 
+/** A client-side navigation through the router's own history: the router sets `__TSR_ROUTER__` for its devtools. */
 async function routerPush(page: Page, url: string): Promise<void> {
-  await page.evaluate((to) => (window as unknown as { next: { router: { push: (u: string) => void } } }).next.router.push(to), url);
+  await page.evaluate(
+    (to) => (window as unknown as { __TSR_ROUTER__: { history: { push: (u: string) => void } } }).__TSR_ROUTER__.history.push(to),
+    url,
+  );
 }
 
 async function mapHoldsTheFolder(page: Page, hangTimeout?: number): Promise<void> {
@@ -63,13 +66,11 @@ async function census(cdp: CDPSession): Promise<{ nodes: number; listeners: numb
 test("three tours of every destination leave the map's DOM and listeners flat", async ({ page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 1512, height: 949 });
-  await stubDirectoryPicker(page, DOCS);
-  await seedFirstRunSeen(page);
+  await installDesktopRailRuntime(page, DOCS, undefined, { replaceFixture: true });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("HeapProfiler.enable");
+  await mountDesktopVault(page);
   await page.goto("/en/topology/?guides=off");
-  await page.getByTestId("first-run-starter-open").click();
-  await page.getByTestId("vault-guide-pick-existing").click();
   await mapHoldsTheFolder(page, 90_000);
 
   const afterTour: { nodes: number; listeners: number }[] = [];

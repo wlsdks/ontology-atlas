@@ -1,12 +1,86 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
 import type { Page } from "@playwright/test";
 
+import {
+  DISCOVERY_MIN_FILE_BYTES,
+  discoveryAcceptsDirectory,
+  discoveryAcceptsFile,
+  discoverySkipReason,
+} from "./source-discovery-rules";
+import { discoveryExtension, type DiscoverySkipReason } from "../../src/entities/docs-vault/lib/library/source-candidate";
 import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
+import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
 
 /**
- * Every native answer is delayed by `NATIVE_LATENCY_MS`: a stub that resolves in the same
- * microtask hides the window a flash lives in. The Tauri runtime signal is injected because
- * the app ships the same export.
+ * The faked app runtime: the installed app's native bridge (`window.__TAURI_INTERNALS__`) answered
+ * from folders held in the page, so a spec runs the screens the app runs. Every native answer is
+ * delayed by `NATIVE_LATENCY_MS`: a stub that resolves in the same microtask hides the window a
+ * flash lives in. The Tauri runtime signal is injected because the app ships the same export.
+ *
+ * ## Using it
+ *
+ * Call `installDesktopRailRuntime(page, extraFiles, undefined, options)` before the first
+ * `page.goto`, then open the folder the way a person does: `mountDesktopVault(page)`, or press
+ * `first-run-open` / `first-run-starter-open` and then `vault-guide-pick-existing` on the screen
+ * under test. `tests/contract/e2e/app-route-runtime.contract.test.ts` fails a spec that visits an
+ * app route without installing it.
+ *
+ * - The folder picker is `pick_vault_directory`; `{ replaceFixture: true }` serves `extraFiles`
+ *   instead of the default Storefront fixture folder.
+ * - Files change through `writeDesktopFile`, `removeDesktopFile` and `renameDesktopFile`, and are
+ *   read back with `readDesktopFile`.
+ * - The source file picker is `externalFiles` with `chooseSourceFiles` (`pick_source_files`, then
+ *   `import_source_files`).
+ * - Remembered folders are seeded with `seedKnownDesktopFolders`, which writes the app's records
+ *   with `desktopRootPath`.
+ * - The app has no permission prompt: a folder it holds no grant for is `ungrantedFolders`, and one
+ *   that vanished is a root `folders` does not serve.
+ *
+ * Seeding: `storefrontFiles()` is the shared fixture folder (Storefront), `storefrontSampleFiles()`
+ * the bundled Online Store (`samples/storefront`), `atlasSampleFiles()` the product's own vault
+ * (`docs/ontology`), and any `Record<path, text>` is a folder. Texts are
+ * served as written: a `{{NOW-<ms>}}` token is not resolved here, so build the text in the spec.
+ *
+ * Several folders: `options.folders` serves each by its absolute path and makes every command
+ * check the `rootPath` it names. `chooseDesktopFolder(page, rootA, rootB)` sets what the next
+ * picker presses answer, in order, the last one repeating; `null` is a cancelled dialog.
+ *
+ * Writing and reload: `options.writable` (implied by `folders`) lets the app write, create,
+ * remove and ensure directories, and keeps every change across `page.reload()` and `page.goto()`
+ * in the same tab: changes are laid over the seed from this tab's sessionStorage, so the seed
+ * never overwrites them. Tests write and read the same store: `writeDesktopFile`,
+ * `readDesktopFile`, `readDesktopBytes`, `removeDesktopFile`, `renameDesktopFile`,
+ * `listDesktopFiles`; a write after the page opened changes `vault_fingerprint` and sends the
+ * app's `vault-changed` event, which is how the app notices an outside edit. The app's own writes
+ * (`write_vault_text_file`, `create_vault_text_file`, `remove_vault_entry`) send it too, after the
+ * watcher's 500ms debounce, as the native watcher does. Every write gives the file a later
+ * modification time, which every read then answers: the app rereads only a file whose time moved.
+ * `refuseDesktopWrites` makes matching writes fail. `options.binaryFiles` seeds files that hold
+ * bytes: an image, or a `.md` that is not UTF-8, which a text read refuses as the disk does.
+ *
+ * Source pickers: `chooseSourceFolder` answers `pick_source_directory`, `chooseSourceFiles`
+ * answers `pick_source_files`; `import_source_files` then copies from `externalFiles` into
+ * `sources/` or `planning/`, refusing a repeat of bytes already there and renaming a taken name.
+ * Hashes are what the app reads: `hash_vault_files` and every import answer each file's real
+ * sha256 (`null` for a file that is not there), never a placeholder.
+ *
+ * Documents reaching `sources/`: `options.proposeSources` makes `discover_source_candidates`
+ * propose the served folder's own documents (its name, depth and size rules, as the native walk
+ * applies them) and puts each proposed file outside the folder in `externalFiles`, where the copy
+ * reads it. `import_offered_sources` and `import_source_files` copy a proposed or dropped file
+ * under the folders it was found in (`sources/<folder>/name`), as the native side does for a path
+ * it offered; `options.refuseImportsNamed` makes a copy whose file name starts with it fail as an
+ * unwritable destination. `arm_source_drop` is accepted. `dropOnApp(page, { files, folder })`
+ * reports a window drop as the native side does: the pointer over the window, the walk, the offer.
+ * It sends those through `emitNativeEvent(page, "source-drop", payload)`, which delivers any
+ * native event (`source-drop`, `vault-changed`) to the handlers the app registered with `listen`.
+ *
+ * What it does not do: it has no Git beyond the canned `commits`, no agent beyond
+ * `runtimeResponses`; `library-work-harness.ts` is the fake for the agent protocol, the Library's
+ * wiki writes and search by meaning, with its own small file store.
  */
 
 /**
@@ -54,12 +128,6 @@ index 1111111..2222222 100644
 +One more sentence of meaning.
 `;
 
-/**
- * Installs the runtime before any application script runs.
- *
- * Everything is defined inside the init script's own scope: `addInitScript` serializes the
- * function, so a reference to a module-level constant here would be `undefined` in the page.
- */
 /** When one path last changed, as the native `git_paths_last_change` walk answers it. */
 export interface StubPathChange {
   exists: boolean;
@@ -101,14 +169,61 @@ export interface DesktopRuntimeOptions {
    */
   models?: ModelsStubOptions;
   /**
-   * Let `write_vault_text_file` land in the served files instead of rejecting as unstubbed, and
-   * expose them as `window.__stubFiles`, so a flow that writes (the first-run starter) can be read
-   * back from the "disk" rather than from the screen.
+   * Let writes land in the served files instead of rejecting as unstubbed: `write_vault_text_file`,
+   * `create_vault_text_file`, `remove_vault_entry` and `ensure_vault_directory`. The default
+   * folder's files are exposed as `window.__stubFiles`, so a flow that writes (the first-run
+   * starter) can be read back from the "disk" rather than from the screen. Writes also survive a
+   * reload of the page (see "Reload" in the file's guide). Implied by `folders`.
    */
   writable?: boolean;
+  /**
+   * More folders than the default one, each served by its absolute path: every native command
+   * names the folder it works in (`rootPath`), and the fake answers from that folder's files.
+   * With this option a command naming a folder that is not served fails as a vanished folder does
+   * (`No such file or directory (os error 2)`); without it every command is answered from the
+   * default folder whatever `rootPath` says. `DESKTOP_VAULT_ROOT` stays served (the shared
+   * fixture plus `extraFiles`) unless `replaceFixture` is set and it is not listed here.
+   */
+  folders?: Record<string, Record<string, string>>;
+  /**
+   * Folders that exist but that the app holds no grant for: every command naming one rejects
+   * with `vault-root-not-granted`, as `src-tauri/src/vault/scope.rs` does. The recent list draws
+   * such a row as one it cannot vouch for (`unknown`) and the launch counts it as present, not
+   * as a vanished folder.
+   */
+  ungrantedFolders?: readonly string[];
+  /**
+   * The folder `pick_vault_directory` answers, or `null` for a cancelled dialog. Default
+   * `DESKTOP_VAULT_ROOT`. A test changes it later with `chooseDesktopFolder`.
+   */
+  vaultPick?: string | null;
+  /**
+   * Files that exist outside every served folder, by absolute path, for `pick_source_files` and
+   * `import_source_files` to offer and copy. A value is text, or `{ bytes }` for a binary file.
+   */
+  externalFiles?: Record<string, string | { bytes: number[] }>;
+  /**
+   * Files of the default folder that hold bytes, not text, by vault-relative path: an image, or a
+   * `.md` that is not UTF-8, which `read_vault_text_file` refuses as the disk does.
+   */
+  binaryFiles?: Record<string, number[]>;
+  /** Answers of `pick_source_directory` (a path, or `null` cancelled) and `pick_source_files`. */
+  sourcePick?: { folder?: string | null; files?: string[] };
   /** The answer to `ensure_default_vault_parent_dir` ("Just start"). Unstubbed without it. */
   defaultVaultParent?: string;
+  /**
+   * Vault-relative paths whose text reads stay pending until `releaseDesktopReads`, so a folder arrives
+   * in parts and a spec sees the screen between them. `holdDesktopReads` sets another list later.
+   */
   holdReadsUntilReleased?: readonly string[];
+  /**
+   * Let `discover_source_candidates` propose the default folder's own documents, as the app does
+   * for an open folder with no project folder connected. Without it the walk finds nothing.
+   * The list is made from the files the folder is installed with, not from later writes.
+   */
+  proposeSources?: boolean;
+  /** A copy into `sources/` whose file name starts with this fails as `import-destination-unwritable`. */
+  refuseImportsNamed?: string;
 }
 
 export interface ModelsStubOptions {
@@ -125,6 +240,12 @@ export interface ModelsStubOptions {
   audit?: Record<string, unknown>[];
 }
 
+/**
+ * Installs the runtime before any application script runs.
+ *
+ * Everything is defined inside the init script's own scope: `addInitScript` serializes the
+ * function, so a reference to a module-level constant here would be `undefined` in the page.
+ */
 export async function installDesktopRailRuntime(
   page: Page,
   extraFiles: Record<string, string> = {},
@@ -132,6 +253,12 @@ export async function installDesktopRailRuntime(
   options: DesktopRuntimeOptions = {},
 ): Promise<void> {
   await seedFirstRunSeen(page);
+  const served = options.replaceFixture ? { ...extraFiles } : { ...FIXTURE_VAULT, ...extraFiles };
+  const proposed = options.proposeSources ? documentsTheWalkProposes(served) : [];
+  const externalFiles = {
+    ...Object.fromEntries(proposed.map((document) => [`${DESKTOP_VAULT_ROOT}/${document.relativePath}`, served[document.relativePath]!])),
+    ...options.externalFiles,
+  };
   await page.addInitScript(
     (input: {
       root: string;
@@ -152,16 +279,275 @@ export async function installDesktopRailRuntime(
         audit?: Record<string, unknown>[];
       };
       writable?: boolean;
+      folders?: Record<string, Record<string, string>>;
+      ungrantedFolders?: string[];
+      vaultPick: string | null;
+      externalFiles?: Record<string, string | { bytes: number[] }>;
+      binaryFiles?: Record<string, number[]>;
+      sourcePick?: { folder?: string | null; files?: string[] };
       defaultVaultParent?: string;
       holdReadsUntilReleased?: string[];
+      sourceCandidates: { relativePath: string; name: string; extension: string; size: number }[];
+      refuseImportsNamed: string;
     }) => {
       const { root, latency, files, commits, pending, diff } = input;
-      const held = new Set(input.holdReadsUntilReleased ?? []);
-      const heldReads = Promise.withResolvers<void>();
+      let held = new Set(input.holdReadsUntilReleased ?? []);
+      let heldReads = Promise.withResolvers<void>();
       (window as unknown as { __releaseHeldReads: () => void }).__releaseHeldReads = () => heldReads.resolve();
+      (window as unknown as { __holdReads: (paths: string[]) => void }).__holdReads = (paths) => {
+        held = new Set(paths);
+        heldReads = Promise.withResolvers<void>();
+      };
       const afterHeldReads = <T>(paths: string[], read: () => Promise<T>): Promise<T> =>
         paths.some((path) => held.has(path)) ? heldReads.promise.then(read) : read();
       if (input.writable) (window as unknown as { __stubFiles: typeof files }).__stubFiles = files;
+
+      /**
+       * The served folders. A folder is its text files, its binary files (bytes, by path) and the
+       * directories that hold no file. `files` above is the default folder's text map, shared with
+       * `window.__stubFiles` and the sent-log helpers.
+       */
+      interface Folder {
+        files: Record<string, string>;
+        binaries: Record<string, number[]>;
+        dirs: Set<string>;
+        /** The modification time of each file written since the page loaded; the rest keep `mtime`. */
+        stamps: Map<string, number>;
+      }
+      const folders = new Map<string, Folder>([
+        [root, { files, binaries: { ...(input.binaryFiles ?? {}) }, dirs: new Set(), stamps: new Map() }],
+      ]);
+      for (const [folderRoot, seed] of Object.entries(input.folders ?? {})) {
+        if (folderRoot === root) Object.assign(files, seed);
+        else folders.set(folderRoot, { files: { ...seed }, binaries: {}, dirs: new Set(), stamps: new Map() });
+      }
+      const strictRoots = input.folders !== undefined;
+      const persist = Boolean(input.writable) || strictRoots;
+      const external = new Map<string, string | { bytes: number[] }>(Object.entries(input.externalFiles ?? {}));
+      const enoent = (path: string) => new Error(`No such file or directory (os error 2): ${path}`);
+
+      /**
+       * Everything a test changed after the page loaded, kept in this tab's sessionStorage and laid
+       * over the seed on every load, so a reload shows the writes without seeding over them.
+       */
+      const STATE_KEY = "__desktopFake:v1";
+      interface Overlay {
+        folders: Record<string, { files: Record<string, string | null>; binaries: Record<string, number[] | null>; dirs: Record<string, boolean> }>;
+        vaultPicks?: (string | null)[];
+        sourceFolder?: string | null;
+        sourceFiles?: string[];
+        external?: Record<string, string | { bytes: number[] } | null>;
+      }
+      let overlay: Overlay = { folders: {} };
+      try {
+        overlay = JSON.parse(window.sessionStorage.getItem(STATE_KEY) ?? "null") ?? overlay;
+      } catch {
+        /* private mode: writes live for this document only */
+      }
+      const overlayOf = (folderRoot: string) =>
+        (overlay.folders[folderRoot] ??= { files: {}, binaries: {}, dirs: {} });
+      const save = () => {
+        if (!persist) return;
+        try {
+          window.sessionStorage.setItem(STATE_KEY, JSON.stringify(overlay));
+        } catch {
+          /* private mode */
+        }
+      };
+      for (const [folderRoot, changes] of Object.entries(overlay.folders)) {
+        let folder = folders.get(folderRoot);
+        if (!folder) folders.set(folderRoot, (folder = { files: {}, binaries: {}, dirs: new Set(), stamps: new Map() }));
+        for (const [path, text] of Object.entries(changes.files)) {
+          if (text === null) delete folder.files[path];
+          else folder.files[path] = text;
+        }
+        for (const [path, bytes] of Object.entries(changes.binaries)) {
+          if (bytes === null) delete folder.binaries[path];
+          else folder.binaries[path] = bytes;
+        }
+        for (const [path, present] of Object.entries(changes.dirs)) {
+          if (present) folder.dirs.add(path);
+          else folder.dirs.delete(path);
+        }
+      }
+      for (const [path, value] of Object.entries(overlay.external ?? {})) {
+        if (value === null) external.delete(path);
+        else external.set(path, value);
+      }
+      const vaultPicks: (string | null)[] = overlay.vaultPicks ?? [input.vaultPick];
+      let sourceFolder: string | null | undefined =
+        overlay.sourceFolder !== undefined ? overlay.sourceFolder : input.sourcePick?.folder;
+      let sourceFiles: string[] | undefined = overlay.sourceFiles ?? input.sourcePick?.files;
+      /** Bumped by every change after load, so the folder's fingerprint moves when a file does. */
+      let revision = 0;
+      /** The modification time of every file the page loaded with. */
+      const mtime = Date.now();
+      let lastStamp = mtime;
+      /**
+       * Gives a written file a later modification time, as a disk does. The app keeps what it parsed
+       * of a file whose time has not moved, so one time for every file hid each write from every
+       * reread. Strictly later than the last stamp, because the clock alone repeats within a millisecond.
+       */
+      const stampWrite = (folder: Folder, path: string) => {
+        lastStamp = Math.max(Date.now(), lastStamp + 1);
+        folder.stamps.set(path, lastStamp);
+      };
+      const lastModifiedOf = (folder: Folder, path: string) => folder.stamps.get(path) ?? mtime;
+
+      const hasEntry = (folder: Folder, path: string) => path in folder.files || path in folder.binaries;
+      const isDirectory = (folder: Folder, path: string) =>
+        path === "" ||
+        folder.dirs.has(path) ||
+        [...Object.keys(folder.files), ...Object.keys(folder.binaries), ...folder.dirs].some((entry) =>
+          entry.startsWith(`${path}/`),
+        );
+      const exists = (folder: Folder, path: string) => hasEntry(folder, path) || isDirectory(folder, path);
+      const putText = (folderRoot: string, folder: Folder, path: string, text: string) => {
+        delete folder.binaries[path];
+        folder.files[path] = text;
+        stampWrite(folder, path);
+        const changes = overlayOf(folderRoot);
+        changes.files[path] = text;
+        changes.binaries[path] = null;
+        revision += 1;
+        save();
+      };
+      const putBytes = (folderRoot: string, folder: Folder, path: string, bytes: number[]) => {
+        delete folder.files[path];
+        folder.binaries[path] = bytes;
+        stampWrite(folder, path);
+        const changes = overlayOf(folderRoot);
+        changes.binaries[path] = bytes;
+        changes.files[path] = null;
+        revision += 1;
+        save();
+      };
+      const dropEntry = (folderRoot: string, folder: Folder, path: string) => {
+        delete folder.files[path];
+        delete folder.binaries[path];
+        folder.stamps.delete(path);
+        const changes = overlayOf(folderRoot);
+        changes.files[path] = null;
+        changes.binaries[path] = null;
+        revision += 1;
+        save();
+      };
+      const dropDirectory = (folderRoot: string, folder: Folder, path: string) => {
+        for (const entry of [...Object.keys(folder.files), ...Object.keys(folder.binaries)]) {
+          if (entry.startsWith(`${path}/`)) dropEntry(folderRoot, folder, entry);
+        }
+        for (const dir of [...folder.dirs]) {
+          if (dir === path || dir.startsWith(`${path}/`)) {
+            folder.dirs.delete(dir);
+            overlayOf(folderRoot).dirs[dir] = false;
+          }
+        }
+        revision += 1;
+        save();
+      };
+      const addDirectory = (folderRoot: string, folder: Folder, path: string) => {
+        if (!path || isDirectory(folder, path)) return;
+        folder.dirs.add(path);
+        overlayOf(folderRoot).dirs[path] = true;
+        revision += 1;
+        save();
+      };
+      const decodeText = (bytes: number[]): string | null => {
+        try {
+          return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bytes));
+        } catch {
+          return null;
+        }
+      };
+      const bytesOf = (folder: Folder, path: string): number[] | null =>
+        path in folder.binaries
+          ? folder.binaries[path]
+          : path in folder.files
+            ? [...new TextEncoder().encode(folder.files[path])]
+            : null;
+      /** A file as the watcher reports it: the stamp a read of it then answers, and its size. */
+      const fileChange = (folder: Folder, path: string) => ({
+        path,
+        kind: "file",
+        lastModified: lastModifiedOf(folder, path),
+        size: bytesOf(folder, path)?.length ?? 0,
+      });
+      let failWrites: RegExp[] = [];
+      const refusedWrite = (path: string): Promise<never> | null =>
+        failWrites.some((pattern) => pattern.test(path)) ? Promise.reject(new Error(`QA write denied: ${path}`)) : null;
+      const folderRootOf = (args: Record<string, unknown>) => (typeof args.rootPath === "string" ? args.rootPath : root);
+
+      /** What a test drives from the Playwright side; see the exported helpers below the install. */
+      (window as unknown as { __desktopFake: unknown }).__desktopFake = {
+        roots: () => [...folders.keys()],
+        read: (folderRoot: string, path: string) => {
+          const folder = folders.get(folderRoot);
+          if (!folder || !hasEntry(folder, path)) return null;
+          return path in folder.files ? folder.files[path] : decodeText(folder.binaries[path]);
+        },
+        readBytes: (folderRoot: string, path: string) => {
+          const folder = folders.get(folderRoot);
+          return folder ? bytesOf(folder, path) : null;
+        },
+        write: (folderRoot: string, path: string, value: string | { bytes: number[] }) => {
+          let folder = folders.get(folderRoot);
+          if (!folder) folders.set(folderRoot, (folder = { files: {}, binaries: {}, dirs: new Set(), stamps: new Map() }));
+          if (typeof value === "string") putText(folderRoot, folder, path, value);
+          else putBytes(folderRoot, folder, path, value.bytes);
+          reportChange(folderRoot, [fileChange(folder, path)]);
+        },
+        remove: (folderRoot: string, path: string) => {
+          const folder = folders.get(folderRoot);
+          if (!folder) return;
+          if (hasEntry(folder, path)) {
+            dropEntry(folderRoot, folder, path);
+            reportChange(folderRoot, [{ path, kind: "missing" }]);
+          } else {
+            dropDirectory(folderRoot, folder, path);
+            reportChange(folderRoot, [], true);
+          }
+        },
+        rename: (folderRoot: string, from: string, to: string) => {
+          const folder = folders.get(folderRoot);
+          if (!folder || !hasEntry(folder, from)) throw enoent(from);
+          if (exists(folder, to)) throw new Error(`File exists (os error 17): ${to}`);
+          if (from in folder.files) putText(folderRoot, folder, to, folder.files[from]);
+          else putBytes(folderRoot, folder, to, folder.binaries[from]);
+          dropEntry(folderRoot, folder, from);
+          reportChange(folderRoot, [fileChange(folder, to), { path: from, kind: "missing" }]);
+        },
+        list: (folderRoot: string) => {
+          const folder = folders.get(folderRoot);
+          return folder ? [...Object.keys(folder.files), ...Object.keys(folder.binaries)].sort() : null;
+        },
+        pickVault: (picks: (string | null)[]) => {
+          vaultPicks.splice(0, vaultPicks.length, ...picks);
+          overlay.vaultPicks = [...picks];
+          save();
+        },
+        pickSourceFolder: (path: string | null) => {
+          sourceFolder = path;
+          overlay.sourceFolder = path;
+          save();
+        },
+        pickSourceFiles: (paths: string[]) => {
+          sourceFiles = paths;
+          overlay.sourceFiles = paths;
+          save();
+        },
+        addExternal: (path: string, value: string | { bytes: number[] }) => {
+          external.set(path, value);
+          (overlay.external ??= {})[path] = value;
+          save();
+        },
+        failWrites: (patterns: string[]) => {
+          failWrites = patterns.map((pattern) => new RegExp(pattern));
+        },
+        offer: (offered: { path: string; relativePath: string }[]) => {
+          for (const file of offered) rememberOffer(file.path, file.relativePath);
+        },
+        emit: (event: string, payload: unknown) => emitEvent(event, payload),
+      };
       const AUDIT = ".ontology-atlas/llm-audit.jsonl";
       const auditReads = new Map<string, { raw: string; bytes: Uint8Array; cursor: number } | null>();
       let auditReadId = 0;
@@ -177,9 +563,28 @@ export async function installDesktopRailRuntime(
       const sentJevPayloads: string[] = [];
       (window as unknown as { __jevPayloads: string[] }).__jevPayloads = sentJevPayloads;
       const keyStatus = (provider: string) => ({ provider, stored: provider in keys, last4: keys[provider] ?? null });
-      const mtime = Date.now();
       const callbacks = new Map<number, (event: { event: string; payload: unknown }) => void>();
       let nextCallback = 1;
+      /** The handlers the app registered through `listen`, by event name. */
+      const listeners = new Map<string, Set<number>>();
+      const emitEvent = (event: string, payload: unknown) => {
+        for (const id of listeners.get(event) ?? []) {
+          (callbacks.get(id) as ((event: unknown) => void) | undefined)?.({ event, id, payload });
+        }
+      };
+      type FolderChange = { path: string; kind: string; lastModified?: number; size?: number };
+      /** What the native watcher reports when a file changes outside the app. */
+      const reportChange = (folderRoot: string, changes: FolderChange[], rescan = false) =>
+        emitEvent("vault-changed", { root: folderRoot, changes: rescan ? [] : changes, rescan });
+      /**
+       * The native watcher sees the whole folder, so it reports the app's own writes as well, once
+       * its 500ms debounce has passed (`start_vault_watch`, `src-tauri/src/vault/watch.rs`): after
+       * the write has answered and the app has marked the file as its own.
+       */
+      const WATCH_DEBOUNCE_MS = 500;
+      const echoAppWrite = (folderRoot: string, changes: FolderChange[], rescan = false) => {
+        setTimeout(() => reportChange(folderRoot, changes, rescan), WATCH_DEBOUNCE_MS);
+      };
 
       /** Counts what the arriving screen asked the native side for, per command. */
       const calls: { command: string; at: number }[] = [];
@@ -191,8 +596,86 @@ export async function installDesktopRailRuntime(
       const slow = <T>(value: T): Promise<T> =>
         new Promise((resolve) => setTimeout(() => resolve(value), latency));
 
+      const sha256Of = async (bytes: number[]): Promise<string> => {
+        const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
+        return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+      };
+
+      /**
+       * The folder each offered file is found in, as the native side records it when it proposes or
+       * is dropped a path: a copy lands under `sources/<folder>/`, and a path never offered lands
+       * directly under `sources/`.
+       */
+      const offeredFolder = new Map<string, string>();
+      const rememberOffer = (path: string, relativePath: string) => {
+        const at = relativePath.lastIndexOf("/");
+        if (at > 0) offeredFolder.set(path, relativePath.slice(0, at));
+      };
+      const sourceName = (sourcePath: string) => sourcePath.slice(sourcePath.lastIndexOf("/") + 1);
+      const failedCopy = (pickedName: string, reason: string) => ({
+        pickedName,
+        status: "failed",
+        relativePath: null,
+        sha256: null,
+        size: null,
+        reason,
+      });
+
+      /** Copies each path in order, as `import_sources` does: a repeat of bytes is refused, a taken name is renumbered. */
+      const copyIntoFolder = async (
+        folderRoot: string,
+        target: Folder,
+        sourcePaths: string[],
+        destination: string,
+        onCopied?: (done: number) => void,
+      ) => {
+        const sameBytes = (left: number[], right: number[] | null) =>
+          right !== null && left.length === right.length && left.every((byte, at) => byte === right[at]);
+        const results: Record<string, unknown>[] = [];
+        for (const sourcePath of sourcePaths) {
+          const pickedName = sourceName(sourcePath);
+          const source = external.get(sourcePath);
+          const into = destination === "sources" && offeredFolder.has(sourcePath) ? `sources/${offeredFolder.get(sourcePath)}` : destination;
+          if (source === undefined) {
+            results.push(failedCopy(pickedName, "source-not-found"));
+          } else if (input.refuseImportsNamed !== "" && pickedName.startsWith(input.refuseImportsNamed)) {
+            results.push(failedCopy(pickedName, "import-destination-unwritable"));
+          } else if (destination === "planning" && !/\.(md|png|jpe?g|webp|avif)$/i.test(pickedName)) {
+            results.push(failedCopy(pickedName, "unsupported-type"));
+          } else {
+            const bytes = typeof source === "string" ? [...new TextEncoder().encode(source)] : source.bytes;
+            const prefix = `${into}/`;
+            const duplicate = [...Object.keys(target.files), ...Object.keys(target.binaries)].some(
+              (path) => path.startsWith(prefix) && sameBytes(bytes, bytesOf(target, path)),
+            );
+            if (duplicate) {
+              results.push({ pickedName, status: "duplicate", relativePath: null, sha256: null, size: bytes.length, reason: null });
+            } else {
+              const dot = pickedName.lastIndexOf(".");
+              const stem = dot > 0 ? pickedName.slice(0, dot) : pickedName;
+              const extension = dot > 0 ? pickedName.slice(dot) : "";
+              let name = pickedName;
+              for (let suffix = 2; exists(target, `${into}/${name}`); suffix += 1) name = `${stem} (${suffix})${extension}`;
+              const relativePath = `${into}/${name}`;
+              if (typeof source === "string") putText(folderRoot, target, relativePath, source);
+              else putBytes(folderRoot, target, relativePath, source.bytes);
+              results.push({
+                pickedName,
+                status: name === pickedName ? "added" : "renamed",
+                relativePath,
+                sha256: await sha256Of(bytes),
+                size: bytes.length,
+                reason: null,
+              });
+            }
+          }
+          onCopied?.(results.length);
+        }
+        return results;
+      };
+
       /** `read_vault_text_files` answers framed bytes; see `src/shared/lib/vault-folder/vault-text-frames.ts`. */
-      const textFrames = (reads: { relativePath: string; text: string | null; error: string | null }[]): ArrayBuffer => {
+      const textFrames = (reads: { relativePath: string; text: string | null; error: string | null; lastModified: number }[]): ArrayBuffer => {
         const utf8 = new TextEncoder();
         const parts: Uint8Array[] = [];
         const length = (value: number) => {
@@ -214,7 +697,7 @@ export async function installDesktopRailRuntime(
             continue;
           }
           const stamp = new Uint8Array(8);
-          new DataView(stamp.buffer).setFloat64(0, mtime, true);
+          new DataView(stamp.buffer).setFloat64(0, read.lastModified, true);
           parts.push(stamp);
           text(read.text);
         }
@@ -242,7 +725,17 @@ export async function installDesktopRailRuntime(
       };
 
       const answer = (command: string, args: Record<string, unknown>): Promise<unknown> | null => {
+        /** The folder a command works in; `null` when it names one that is not served (strict mode). */
+        const target: Folder | null =
+          folders.get(folderRootOf(args)) ?? (strictRoots && typeof args.rootPath === "string" ? null : (folders.get(root) as Folder));
+        const gone = (): Promise<never> => Promise.reject(enoent(String(args.rootPath)));
+        if (typeof args.rootPath === "string" && (input.ungrantedFolders ?? []).includes(args.rootPath)) {
+          return Promise.reject(new Error("vault-root-not-granted"));
+        }
         switch (command) {
+          // The macOS answer (`src-tauri/src/planning/commands.rs`): the native planning folder picker exists.
+          case "planning_supported":
+            return slow(true);
           case "git_probe":
             return slow({ installed: true, version: "git version 2.49.0", path: "/usr/bin/git" });
           case "git_status":
@@ -273,43 +766,83 @@ export async function installDesktopRailRuntime(
             const asked = [...((args.repoPaths as string[]) ?? []), ...((args.vaultPaths as string[]) ?? [])];
             return slow(asked.map((path) => ({ path, ...(changes[path] ?? { exists: false, isDir: false, lastChangedAt: null }) })));
           }
-          case "pick_vault_directory":
-            return slow(root);
+          case "pick_vault_directory": {
+            // The last answer stays until a test sets another, so a second press opens the same folder.
+            const picked = vaultPicks.length > 1 ? (vaultPicks.shift() as string | null) : (vaultPicks[0] ?? null);
+            overlay.vaultPicks = [...vaultPicks];
+            save();
+            return slow(picked);
+          }
+          case "pick_source_directory":
+            return sourceFolder === undefined ? null : slow(sourceFolder);
+          case "pick_source_files":
+            return sourceFiles === undefined ? null : slow(sourceFiles);
+          case "import_source_files": {
+            if (!target) return gone();
+            const destination = String(args.destination ?? "sources");
+            return copyIntoFolder(folderRootOf(args), target, (args.sourcePaths as string[]) ?? [], destination).then(slow);
+          }
+          case "import_offered_sources": {
+            if (!target) return gone();
+            const paths = (args.sourcePaths as string[]) ?? [];
+            const progress = args.progress as { onmessage?: (message: { done: number; total: number }) => void } | undefined;
+            return copyIntoFolder(folderRootOf(args), target, paths, "sources", (done) =>
+              progress?.onmessage?.({ done, total: paths.length }),
+            ).then(slow);
+          }
+          case "arm_source_drop":
+            return Promise.resolve(null);
           case "vault_path_exists": {
+            if (!target) return gone();
             const path = relative(args.relativePath);
-            if (args.kind === "directory") {
-              return slow(path === "" || Object.keys(files).some((file) => file.startsWith(`${path}/`)));
-            }
-            return slow(path in files);
+            if (args.kind === "directory") return slow(isDirectory(target, path));
+            return slow(hasEntry(target, path));
           }
           case "list_vault_directory": {
+            if (!target) return gone();
             const directory = relative(args.relativePath);
+            // A folder that is gone cannot be listed; a writable fake answers as the disk does.
+            if (persist && !isDirectory(target, directory)) return Promise.reject(enoent(directory));
             const prefix = directory ? `${directory}/` : "";
             const entries = new Map<string, "file" | "directory">();
-            for (const file of Object.keys(files)) {
+            for (const file of [...Object.keys(target.files), ...Object.keys(target.binaries), ...target.dirs]) {
               if (!file.startsWith(prefix)) continue;
               const rest = file.slice(prefix.length);
               if (!rest) continue;
               const [name, child] = rest.split("/");
-              entries.set(name, child ? "directory" : "file");
+              const isDirectoryEntry = child !== undefined || target.dirs.has(file);
+              entries.set(name, isDirectoryEntry ? "directory" : "file");
             }
             return slow([...entries].map(([name, kind]) => ({ name, kind })));
           }
           case "read_vault_text_file": {
+            if (!target) return gone();
             const path = relative(args.relativePath);
-            if (!(path in files)) return Promise.reject(new Error(`No such file or directory (os error 2): ${path}`));
-            return afterHeldReads([path], () => slow({ text: files[path], lastModified: mtime }));
+            if (path in target.binaries) {
+              const decoded = decodeText(target.binaries[path]);
+              if (decoded === null) return Promise.reject(new Error("stream did not contain valid UTF-8"));
+              return afterHeldReads([path], () => slow({ text: decoded, lastModified: lastModifiedOf(target, path) }));
+            }
+            if (!(path in target.files)) return Promise.reject(enoent(path));
+            return afterHeldReads([path], () => slow({ text: target.files[path], lastModified: lastModifiedOf(target, path) }));
           }
           case "read_vault_text_files": {
+            if (!target) return gone();
             const asked = (args.relativePaths as string[]) ?? [];
             return afterHeldReads(asked.map(relative), () =>
               slow(
                 textFrames(
                   asked.map((relativePath) => {
                     const path = relative(relativePath);
-                    return path in files
-                      ? { relativePath, text: files[path], error: null }
-                      : { relativePath, text: null, error: `missing ${path}` };
+                    const text = path in target.files ? target.files[path] : path in target.binaries ? decodeText(target.binaries[path]) : null;
+                    const lastModified = lastModifiedOf(target, path);
+                    if (text !== null) return { relativePath, text, error: null, lastModified };
+                    return {
+                      relativePath,
+                      text: null,
+                      error: path in target.binaries ? "stream did not contain valid UTF-8" : `missing ${path}`,
+                      lastModified,
+                    };
                   }),
                 ),
               ),
@@ -352,18 +885,20 @@ export async function installDesktopRailRuntime(
             auditReads.delete(String(args.readerId));
             return slow(null);
           case "read_vault_binary_file": {
+            if (!target) return gone();
             const path = relative(args.relativePath);
-            if (!(path in files)) return Promise.reject(new Error(`No such file or directory (os error 2): ${path}`));
-            const body = new TextEncoder().encode(files[path]);
+            const body = bytesOf(target, path);
+            if (body === null) return Promise.reject(enoent(path));
             const stamped = new Uint8Array(8 + body.length);
-            new DataView(stamped.buffer).setBigUint64(0, BigInt(mtime), true);
+            new DataView(stamped.buffer).setBigUint64(0, BigInt(lastModifiedOf(target, path)), true);
             stamped.set(body, 8);
             return slow(stamped.buffer);
           }
           case "read_vault_text_tail": {
+            if (!target) return gone();
             const path = relative(args.relativePath);
-            if (!(path in files)) return Promise.reject(new Error(`No such file or directory (os error 2): ${path}`));
-            const lines = files[path].split(/\r?\n/);
+            if (!(path in target.files)) return Promise.reject(enoent(path));
+            const lines = target.files[path].split(/\r?\n/);
             if (lines.at(-1) === "") lines.pop();
             return slow(lines.slice(Math.max(0, lines.length - Number(args.maxLines))).join("\n"));
           }
@@ -380,15 +915,29 @@ export async function installDesktopRailRuntime(
             files[key] = String(args.content);
             return slow({ written: true, currentContent: files[key] });
           }
-          case "vault_fingerprint":
-            return slow(`fixture-${Object.keys(files).length}`);
-          case "hash_vault_files":
-            return slow((args.relativePaths as string[]).map((relativePath) => ({ relativePath, hash: "0".repeat(64) })));
+          case "vault_fingerprint": {
+            if (!target) return gone();
+            const count = Object.keys(target.files).length + Object.keys(target.binaries).length;
+            return slow(revision === 0 ? `fixture-${count}` : `fixture-${count}-r${revision}`);
+          }
+          case "hash_vault_files": {
+            if (!target) return gone();
+            return Promise.all(
+              ((args.relativePaths as string[]) ?? []).map(async (relativePath) => {
+                const bytes = bytesOf(target, relative(relativePath));
+                return { relativePath, sha256: bytes === null ? null : await sha256Of(bytes) };
+              }),
+            ).then(slow);
+          }
           case "plugin:event|listen": {
             const id = Number(args.handler);
+            const name = String(args.event);
+            if (!listeners.has(name)) listeners.set(name, new Set());
+            listeners.get(name)?.add(id);
             return Promise.resolve(id);
           }
           case "plugin:event|unlisten":
+            for (const handlers of listeners.values()) handlers.delete(Number(args.eventId));
             return Promise.resolve(null);
           case "acp_prepare_adapter":
             return Promise.resolve("ready");
@@ -401,8 +950,17 @@ export async function installDesktopRailRuntime(
             return null;
           case "discover_mcp_connectors":
             return slow({ servers: [], problems: [] });
-          case "discover_source_candidates":
-            return slow({ candidates: [], truncated: false, unreadableRoots: [] });
+          case "discover_source_candidates": {
+            // Only the open folder is walked, as with no project folder connected.
+            const roots = (args.roots as { rootPath: string; label: string; skipRelative?: string[] }[]) ?? [];
+            const candidates = roots.slice(0, 1).flatMap((walked) =>
+              input.sourceCandidates
+                .filter((file) => !(walked.skipRelative ?? []).some((skip) => file.relativePath.startsWith(`${skip}/`)))
+                .map((file) => ({ ...file, rootPath: walked.rootPath, rootLabel: walked.label, mtime: 1_700_000_000_000 })),
+            );
+            for (const candidate of candidates) rememberOffer(`${candidate.rootPath}/${candidate.relativePath}`, candidate.relativePath);
+            return slow({ candidates, truncated: false, unreadableRoots: [] });
+          }
           case "mcp_bundled_server":
             return slow({ path: `${root}/mcp`, available: true, reason: null });
           case "secret_status":
@@ -509,13 +1067,48 @@ export async function installDesktopRailRuntime(
             });
           }
           case "start_vault_watch":
-          case "ensure_vault_directory":
-            return Promise.resolve(null);
+            return Promise.resolve(typeof args.rootPath === "string" ? args.rootPath : null);
+          case "ensure_vault_directory": {
+            if (persist && target) addDirectory(folderRootOf(args), target, relative(args.relativePath));
+            return persist && !target ? gone() : Promise.resolve(null);
+          }
           case "ensure_default_vault_parent_dir":
             return input.defaultVaultParent ? slow(input.defaultVaultParent) : null;
           case "write_vault_text_file": {
-            if (!input.writable) return null;
-            files[relative(args.relativePath)] = String(args.content ?? "");
+            if (!persist) return null;
+            if (!target) return gone();
+            const path = relative(args.relativePath);
+            const refused = refusedWrite(path);
+            if (refused) return refused;
+            putText(folderRootOf(args), target, path, String(args.content ?? ""));
+            echoAppWrite(folderRootOf(args), [fileChange(target, path)]);
+            return slow(null);
+          }
+          case "create_vault_text_file": {
+            if (!persist) return null;
+            if (!target) return gone();
+            const path = relative(args.relativePath);
+            const refused = refusedWrite(path);
+            if (refused) return refused;
+            if (hasEntry(target, path)) return slow(false);
+            putText(folderRootOf(args), target, path, String(args.content ?? ""));
+            echoAppWrite(folderRootOf(args), [fileChange(target, path)]);
+            return slow(true);
+          }
+          case "remove_vault_entry": {
+            if (!persist) return null;
+            if (!target) return gone();
+            const path = relative(args.relativePath);
+            if (path === "") return Promise.reject(new Error("refusing to remove the selected vault root"));
+            if (hasEntry(target, path)) {
+              dropEntry(folderRootOf(args), target, path);
+              echoAppWrite(folderRootOf(args), [{ path, kind: "missing" }]);
+            } else if (isDirectory(target, path)) {
+              const holdsFiles = [...Object.keys(target.files), ...Object.keys(target.binaries)].some((entry) => entry.startsWith(`${path}/`));
+              if (holdsFiles && !args.recursive) return Promise.reject(new Error("Directory not empty (os error 66)"));
+              dropDirectory(folderRootOf(args), target, path);
+              echoAppWrite(folderRootOf(args), [], true);
+            } else return Promise.reject(enoent(path));
             return slow(null);
           }
           default:
@@ -552,7 +1145,7 @@ export async function installDesktopRailRuntime(
     {
       root: DESKTOP_VAULT_ROOT,
       latency: NATIVE_LATENCY_MS,
-      files: options.replaceFixture ? { ...extraFiles } : { ...FIXTURE_VAULT, ...extraFiles },
+      files: served,
       commits: [...(options.commits ?? COMMITS)],
       pending: PENDING,
       diff: options.diff ?? DIFF,
@@ -563,9 +1156,92 @@ export async function installDesktopRailRuntime(
       gitPathChanges: options.gitPathChanges,
       models: options.models,
       writable: options.writable,
+      folders: options.folders,
+      ungrantedFolders: options.ungrantedFolders ? [...options.ungrantedFolders] : undefined,
+      vaultPick: options.vaultPick === undefined ? DESKTOP_VAULT_ROOT : options.vaultPick,
+      externalFiles,
+      binaryFiles: options.binaryFiles,
+      sourcePick: options.sourcePick,
       defaultVaultParent: options.defaultVaultParent,
       holdReadsUntilReleased: options.holdReadsUntilReleased ? [...options.holdReadsUntilReleased] : undefined,
+      sourceCandidates: proposed.map(({ relativePath, name, extension, size }) => ({ relativePath, name, extension, size })),
+      refuseImportsNamed: options.refuseImportsNamed ?? "",
     },
+  );
+}
+
+interface ProposedDocument {
+  relativePath: string;
+  name: string;
+  extension: string;
+  size: number;
+}
+
+const byteLength = (text: string) => new TextEncoder().encode(text).length;
+
+/** The documents the native walk would propose from a folder: its own name, depth and size rules. */
+function documentsTheWalkProposes(files: Record<string, string>): ProposedDocument[] {
+  return Object.entries(files).flatMap(([filePath, text]) => {
+    const parts = filePath.split("/");
+    const name = parts[parts.length - 1]!;
+    const size = byteLength(text);
+    const walked = parts.slice(0, -1).every((_, at) => discoveryAcceptsDirectory(parts.slice(0, at + 1).join("/")));
+    if (!walked || !discoveryAcceptsFile(name) || size < DISCOVERY_MIN_FILE_BYTES) return [];
+    return [{ relativePath: filePath, name, extension: discoveryExtension(name), size }];
+  });
+}
+
+/** Where a window drop's files sit: outside every served folder, so the copy reads them from there. */
+const DROP_ROOT = "/Users/probe/Desktop";
+
+/**
+ * Reports files, and optionally one folder, dropped on the window as the native side does: the pointer
+ * over the window, the walk, then the offer (what would be copied, and what the walk skipped by reason).
+ * A file dropped by itself is always offered; a folder is walked with the name rules of discovery.
+ * The offered files are placed outside the folder; the copy keeps each under the folders it was found in.
+ */
+export async function dropOnApp(
+  page: Page,
+  { files = [], folder }: { files?: { name: string; body: string }[]; folder?: { name: string; files: Record<string, string> } },
+): Promise<void> {
+  const offered: { path: string; relativePath: string; size: number; body: string }[] = files.map((file) => ({
+    path: `${DROP_ROOT}/${file.name}`,
+    relativePath: file.name,
+    size: byteLength(file.body),
+    body: file.body,
+  }));
+  const skipped: { relativePath: string; reason: DiscoverySkipReason }[] = [];
+  for (const [filePath, body] of Object.entries(folder?.files ?? {})) {
+    const relativePath = `${folder!.name}/${filePath}`;
+    const reason = discoverySkipReason(filePath.slice(filePath.lastIndexOf("/") + 1));
+    if (reason) skipped.push({ relativePath, reason });
+    else offered.push({ path: `${DROP_ROOT}/${relativePath}`, relativePath, size: byteLength(body), body });
+  }
+  const skippedCounts = { secretName: 0, licence: 0, notDocument: 0 };
+  for (const entry of skipped) skippedCounts[entry.reason] += 1;
+  const offer = {
+    files: offered.map(({ path: offeredPath, relativePath, size }) => ({ path: offeredPath, relativePath, size })),
+    skipped,
+    skippedCounts,
+    totalBytes: offered.reduce((sum, file) => sum + file.size, 0),
+    truncated: false,
+    holdsOpenFolder: [],
+  };
+  for (const file of offered) await addExternalFile(page, file.path, file.body);
+  await page.evaluate((files) => (window as unknown as DesktopFakeWindow).__desktopFake.offer(files), offer.files);
+  await emitNativeEvent(page, "source-drop", { phase: "over" });
+  await emitNativeEvent(page, "source-drop", { phase: "reading" });
+  await emitNativeEvent(page, "source-drop", { phase: "offered", offer });
+}
+
+/**
+ * Delivers a native event (`source-drop`, `vault-changed`) to the handlers the app registered with
+ * `listen`, as the native side emits it. An event nobody listens to is dropped, as it is natively.
+ */
+export async function emitNativeEvent(page: Page, event: string, payload: unknown): Promise<void> {
+  await page.evaluate(
+    ({ name, body }) => (window as unknown as DesktopFakeWindow).__desktopFake.emit(name, body),
+    { name: event, body: payload },
   );
 }
 
@@ -573,9 +1249,214 @@ export async function installDesktopRailRuntime(
  * Opens the installed-app entry point and mounts the fixture vault through the native picker,
  * leaving the rail on screen with a settled workbench.
  */
-export async function mountDesktopVault(page: Page): Promise<void> {
-  await page.goto("/en/?guides=off");
+export async function mountDesktopVault(page: Page, locale: string = "en"): Promise<void> {
+  await page.goto(`/${locale}/?guides=off`);
   await page.waitForLoadState("networkidle");
   await page.getByTestId("first-run-open").click();
   await page.getByTestId("app-nav-rail").waitFor({ timeout: 60_000 });
+}
+
+/**
+ * Holds every read of these vault-relative paths until `releaseDesktopReads`, so a folder arrives
+ * in parts. It replaces an earlier hold, so a spec that opens several folders arms each in turn.
+ */
+export async function holdDesktopReads(page: Page, paths: readonly string[]): Promise<void> {
+  await page.evaluate((held) => (window as unknown as { __holdReads: (paths: string[]) => void }).__holdReads(held), [...paths]);
+}
+
+/** Lets every held read answer, and every read after it. */
+export async function releaseDesktopReads(page: Page): Promise<void> {
+  await page.evaluate(() => (window as unknown as { __releaseHeldReads: () => void }).__releaseHeldReads());
+}
+
+/** The Storefront folder: the shared fixture vault every install serves unless `replaceFixture` is set. */
+export function storefrontFiles(): Record<string, string> {
+  return { ...FIXTURE_VAULT };
+}
+
+/** The bundled Online Store (`samples/storefront`) as a folder, for specs that measured that sample. */
+export function storefrontSampleFiles(): Record<string, string> {
+  const sample = path.resolve(__dirname, "../../samples/storefront");
+  const files: Record<string, string> = {};
+  for (const entry of readdirSync(sample, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+    const absolute = path.join(entry.parentPath, entry.name);
+    files[path.relative(sample, absolute).split(path.sep).join("/")] = readFileSync(absolute, "utf8");
+  }
+  return files;
+}
+
+/** The product's own vault (`docs/ontology`) as a folder, for specs that measured the Atlas sample. */
+export function atlasSampleFiles(): Record<string, string> {
+  return dogfoodVaultFiles();
+}
+
+interface DesktopFakeWindow {
+  __desktopFake: {
+    roots(): string[];
+    read(root: string, path: string): string | null;
+    readBytes(root: string, path: string): number[] | null;
+    write(root: string, path: string, value: string | { bytes: number[] }): void;
+    remove(root: string, path: string): void;
+    rename(root: string, from: string, to: string): void;
+    list(root: string): string[] | null;
+    pickVault(picks: (string | null)[]): void;
+    pickSourceFolder(path: string | null): void;
+    pickSourceFiles(paths: string[]): void;
+    addExternal(path: string, value: string | { bytes: number[] }): void;
+    failWrites(patterns: string[]): void;
+    offer(files: { path: string; relativePath: string }[]): void;
+    emit(event: string, payload: unknown): void;
+  };
+}
+
+type FileBody = string | { bytes: number[] };
+
+const bodyOf = (content: string | Uint8Array): FileBody => (typeof content === "string" ? content : { bytes: [...content] });
+
+/** What the next presses of the folder picker answer, in order; the last one repeats. `null` cancels. */
+export async function chooseDesktopFolder(page: Page, ...picks: (string | null)[]): Promise<void> {
+  await page.evaluate((answers) => (window as unknown as DesktopFakeWindow).__desktopFake.pickVault(answers), picks);
+}
+
+/** What `pick_source_directory` (the connected code folder dialog) answers; `null` cancels. */
+export async function chooseSourceFolder(page: Page, path: string | null): Promise<void> {
+  await page.evaluate((answer) => (window as unknown as DesktopFakeWindow).__desktopFake.pickSourceFolder(answer), path);
+}
+
+/** What `pick_source_files` (the add-documents dialog) answers: absolute paths, as `externalFiles` names them. */
+export async function chooseSourceFiles(page: Page, paths: string[]): Promise<void> {
+  await page.evaluate((answer) => (window as unknown as DesktopFakeWindow).__desktopFake.pickSourceFiles(answer), paths);
+}
+
+/** A file that lives outside every served folder, for `chooseSourceFiles` to offer. */
+export async function addExternalFile(page: Page, path: string, content: string | Uint8Array): Promise<void> {
+  await page.evaluate(
+    ({ at, body }) => (window as unknown as DesktopFakeWindow).__desktopFake.addExternal(at, body),
+    { at: path, body: bodyOf(content) },
+  );
+}
+
+/** Creates or replaces one file as an outside editor would; text, or raw bytes for a binary file. */
+export async function writeDesktopFile(
+  page: Page,
+  path: string,
+  content: string | Uint8Array,
+  root: string = DESKTOP_VAULT_ROOT,
+): Promise<void> {
+  await page.evaluate(
+    ({ folder, at, body }) => (window as unknown as DesktopFakeWindow).__desktopFake.write(folder, at, body),
+    { folder: root, at: path, body: bodyOf(content) },
+  );
+}
+
+/** The text of one file in a served folder, or `null` when it is absent or is not UTF-8. */
+export async function readDesktopFile(page: Page, path: string, root: string = DESKTOP_VAULT_ROOT): Promise<string | null> {
+  return page.evaluate(
+    ({ folder, at }) => (window as unknown as DesktopFakeWindow).__desktopFake.read(folder, at),
+    { folder: root, at: path },
+  );
+}
+
+/** The bytes of one file in a served folder, or `null` when it is absent. */
+export async function readDesktopBytes(page: Page, path: string, root: string = DESKTOP_VAULT_ROOT): Promise<number[] | null> {
+  return page.evaluate(
+    ({ folder, at }) => (window as unknown as DesktopFakeWindow).__desktopFake.readBytes(folder, at),
+    { folder: root, at: path },
+  );
+}
+
+/** Removes a file, or a folder with everything under it. */
+export async function removeDesktopFile(page: Page, path: string, root: string = DESKTOP_VAULT_ROOT): Promise<void> {
+  await page.evaluate(
+    ({ folder, at }) => (window as unknown as DesktopFakeWindow).__desktopFake.remove(folder, at),
+    { folder: root, at: path },
+  );
+}
+
+/** Moves one file to a new path; fails when the source is absent or the target exists. */
+export async function renameDesktopFile(page: Page, from: string, to: string, root: string = DESKTOP_VAULT_ROOT): Promise<void> {
+  await page.evaluate(
+    ({ folder, source, target }) => (window as unknown as DesktopFakeWindow).__desktopFake.rename(folder, source, target),
+    { folder: root, source: from, target: to },
+  );
+}
+
+/** Every file path of a served folder, sorted; `null` when the folder is not served. */
+export async function listDesktopFiles(page: Page, root: string = DESKTOP_VAULT_ROOT): Promise<string[] | null> {
+  return page.evaluate((folder) => (window as unknown as DesktopFakeWindow).__desktopFake.list(folder), root);
+}
+
+/** Makes every write and create whose vault-relative path matches one of `patterns` fail; none lifts it. */
+export async function refuseDesktopWrites(page: Page, patterns: readonly RegExp[]): Promise<void> {
+  await page.evaluate(
+    (sources) => (window as unknown as DesktopFakeWindow).__desktopFake.failWrites(sources),
+    patterns.map((pattern) => pattern.source),
+  );
+}
+
+/** One folder the app has opened before, as its recent list records it. */
+export interface KnownDesktopFolder {
+  /** The absolute path; the app probes it with `vault_path_exists`, so serve it or it reads as gone. */
+  path: string;
+  /** Hours since the folder was last opened; default 0. */
+  hoursAgo?: number;
+  /** Document and concept counts the row shows; omit for a folder never counted. */
+  counts?: { documents: number; concepts: number };
+}
+
+/**
+ * Seeds the app's recent-folder records (`desktopRootPath` records; the first listed is the
+ * current one) before any script runs, once per tab: a page that already holds records keeps them.
+ * Serve every path that should read as present.
+ */
+export async function seedKnownDesktopFolders(page: Page, known: readonly KnownDesktopFolder[]): Promise<void> {
+  await page.addInitScript((folders: readonly KnownDesktopFolder[]) => {
+    const now = Date.now();
+    const records = folders.map((folder) => {
+      const name = folder.path.split("/").pop();
+      return {
+        id: "current",
+        handle: { name },
+        desktopRootPath: folder.path,
+        name,
+        createdAt: now - 90 * 24 * 3600_000,
+        lastAccessedAt: now - (folder.hoursAgo ?? 0) * 3600_000,
+        ...(folder.counts ? { docCount: folder.counts.documents, conceptCount: folder.counts.concepts, countedAt: now } : {}),
+      };
+    });
+    const request = indexedDB.open("demo-kv", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("kv");
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction("kv", "readwrite");
+      const store = tx.objectStore("kv");
+      const existing = store.get("docs-vault:fs-handle:recent");
+      existing.onsuccess = () => {
+        if (existing.result) return;
+        store.put(records, "docs-vault:fs-handle:recent");
+        if (records[0]) store.put(records[0], "docs-vault:fs-handle:current");
+      };
+      tx.oncomplete = () => db.close();
+    };
+  }, known);
+}
+
+/** The absolute paths of the folders the app remembers, in the app's order. */
+export async function knownDesktopFolderPaths(page: Page): Promise<string[]> {
+  return page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const request = indexedDB.open("demo-kv", 1);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const get = db.transaction("kv", "readonly").objectStore("kv").get("docs-vault:fs-handle:recent");
+          get.onsuccess = () => {
+            db.close();
+            resolve(((get.result ?? []) as { desktopRootPath: string }[]).map((entry) => entry.desktopRootPath));
+          };
+        };
+      }),
+  );
 }

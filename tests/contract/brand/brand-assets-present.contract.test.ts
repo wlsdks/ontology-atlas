@@ -28,13 +28,13 @@ function pngFiles(root: string): string[] {
 
 describe('pixel mascot brand outputs', () => {
   it('keeps the browser ICO fallback on the same identity as packaged icons', () => {
-    expect(readFileSync(join(ROOT, 'app/favicon.ico'))).toEqual(
+    expect(readFileSync(join(ROOT, 'public/favicon.ico'))).toEqual(
       readFileSync(join(ROOT, 'src-tauri/icons/icon.ico')),
     );
   });
   it('retires every nested-hex SVG identity file', () => {
     for (const path of [
-      'app/icon.svg',
+      'public/icon.svg',
       'public/brand-mark.svg',
       'public/brand/mark.svg',
       'public/brand/mark-mono.svg',
@@ -51,7 +51,7 @@ describe('pixel mascot brand outputs', () => {
 
   it('ships the raster marks and lockups consumed by the app and README', () => {
     const expected: Record<string, { width: number; height: number }> = {
-      'app/icon.png': { width: 512, height: 512 },
+      'public/icon.png': { width: 512, height: 512 },
       'public/brand/mascot-full.png': { width: 512, height: 512 },
       'public/brand/mascot-compact.png': { width: 64, height: 64 },
       'public/brand/mascot-micro.png': { width: 16, height: 16 },
@@ -81,9 +81,9 @@ describe('pixel mascot brand outputs', () => {
   });
 
   it('keeps Open Graph and PWA declarations equal to their files', () => {
-    const layout = readText('app/layout.tsx');
-    const width = Number(layout.match(/url: '\/og-image\.png',\s*\n\s*width: (\d+)/)![1]);
-    const height = Number(layout.match(/url: '\/og-image\.png',[\s\S]{0,80}?height: (\d+)/)![1]);
+    const declaration = readText('src/shared/lib/public-pages/site-metadata.ts');
+    const width = Number(declaration.match(/url: '\/og-image\.png', width: (\d+)/)![1]);
+    const height = Number(declaration.match(/url: '\/og-image\.png', width: \d+, height: (\d+)/)![1]);
     expect(pngSize('public/og-image.png')).toEqual({ width, height });
 
     const manifest = JSON.parse(readText('public/manifest.webmanifest')) as {

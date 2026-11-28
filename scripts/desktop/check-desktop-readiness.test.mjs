@@ -56,13 +56,12 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   assert.notEqual(result.signal, "SIGTERM", result.stderr);
   const readinessOutput = `${result.stdout}\n${result.stderr}`;
   assert.match(result.stdout, /macOS desktop Tauri-shell readiness/);
-  assert.match(result.stdout, /✓ Next\.js uses static export output/);
-  assert.match(result.stdout, /✓ Next\.js image optimization is disabled/);
-  assert.match(result.stdout, /✓ Next\.js emits trailing-slash routes/);
-  assert.match(result.stdout, /✓ build script refreshes docs-vault and composes message catalogues before next build/);
+  assert.match(result.stdout, /✓ Vite writes every asset as a file the WebView's 'self' policy covers/);
+  assert.match(result.stdout, /✓ build writes the app folder and the site folder together/);
+  assert.match(result.stdout, /✓ pnpm dev serves the address Tauri's devUrl waits for/);
   assert.match(
     result.stdout,
-    /✓ TypeScript excludes Tauri target artifacts from Next\.js type checks/,
+    /✓ TypeScript excludes Tauri target artifacts, the app folder among them, from type checks/,
   );
   assert.match(
     result.stdout,
@@ -180,13 +179,13 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   );
   assert.match(
     result.stdout,
-    /✓ the hosted download page does not route into the browser workbench, and \/docs's own local-source tab stays desktop-only/,
+    /✓ the hosted download page does not route into the workbench/,
   );
   assert.match(
     result.stdout,
     // Check the marker, not the sentence, so better copy is not blocked by the gate
     // (`.claude/rules/documentation.md`).
-  /✓ .*(?:demotion|degrad).*(?:FSA|File System Access)/,
+  /✓ the shortcut and open-label copy name the folder they open/,
   );
   assert.match(
     result.stdout,
@@ -194,19 +193,15 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   );
   assert.match(
     result.stdout,
-    /✓ root entry derives the loaded-vault map, desktop first run, the launch chooser, and hosted gateway from runtime state/,
+    /✓ root entry derives the loaded-vault map, desktop first run and the launch chooser from runtime state, and hands a plain browser to the download page/,
   );
   assert.match(
     result.stdout,
-    /✓ the topology empty state routes hosted users to the app download while preserving desktop vault picking/,
+    /✓ the topology empty state sends folder work to \/docs\/ and never offers the app's own download/,
   );
   assert.match(
     result.stdout,
     /✓ hosted download page states per-platform installability from the generated release state and keeps release-pipeline status internal/,
-  );
-  assert.match(
-    result.stdout,
-    /✓ mobile bottom navigation hides only on the standalone download page, keeping global nav on the root map/,
   );
   assert.match(
     result.stdout,
@@ -259,7 +254,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   assert.match(result.stdout, /✓ Tauri CLI dependency is installed/);
   assert.match(result.stdout, /✓ Tauri JavaScript API dependency is installed/);
   assert.match(result.stdout, /✓ Tauri scaffold exists/);
-  assert.match(result.stdout, /✓ Tauri embeds the staged desktop copy of the static export/);
+  assert.match(result.stdout, /✓ Tauri embeds the app folder the build writes/);
   assert.match(result.stdout, /✓ Tauri bundle target includes macOS \.app/);
   assert.match(
     result.stdout,
@@ -274,14 +269,12 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
     /✓ macOS Info\.plist explains selected vault-folder access for protected locations/,
   );
   /*
-   * ★ `own-origin route payloads` is load-bearing. Without `'self'` in `connect-src` the App
-   * Router cannot read the arriving route out of the bundle and every rail press in the
-   * installed app becomes a full document load (inspection 122, B1/R1 — the measurement is in
-   * `scripts/lib/desktop/desktop-csp.mjs`).
+   * ★ `own-origin files` is load-bearing. Without `'self'` in `connect-src` the installed app
+   * cannot fetch its own bundled files (`scripts/lib/desktop/desktop-csp.mjs`).
    */
   assert.match(
     result.stdout,
-    /✓ Tauri CSP is enabled for local app assets, images, styles, own-origin route payloads, and IPC only/,
+    /✓ Tauri CSP is enabled for local app assets, images, styles, own-origin files, and IPC only/,
   );
   assert.match(
     result.stdout,
@@ -294,7 +287,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   );
   assert.match(
     result.stdout,
-    /✓ desktop docs intent shows a vault setup welcome before opening the native picker/,
+    /✓ the app.s docs screen shows a vault setup welcome while no folder is open, and opens the native picker only after an explicit press/,
   );
   assert.match(
     result.stdout,
@@ -813,17 +806,15 @@ const withoutComments = (file, source) =>
 test("desktop readiness verdicts survive deleting comments and comments that name a forbidden string", () => {
   const strip = (file, appended = "") => [file, (source) => withoutComments(file, source) + appended];
   const result = readinessWith(Object.fromEntries([
-    strip("src/widgets/bottom-tab-bar/lib/is-tab-active.ts", "// normalized === '/' && !hasLoadedVault\n"),
     strip("src/widgets/topology-controls/ui/TopologyEmptyState.tsx"),
     strip("src/views/download/model/macos-release.generated.ts"),
     strip(
       ".github/workflows/deploy-pages.yml",
-      "# NEXT_PUBLIC_BASE_PATH: /ontology-atlas\n# uses: pnpm/action-setup@v4\n# firebase-tools deploy --only hosting\n",
+      "# ATLAS_PUBLIC_BASE_PATH: /ontology-atlas\n# uses: pnpm/action-setup@v4\n# firebase-tools deploy --only hosting\n",
     ),
     strip(".github/workflows/release-macos.yml", "# uses: pnpm/action-setup@v4\n# GITHUB_REF_NAME\n"),
     ["scripts/download/check-macos-download-release.mjs", (source) => `${source}// aarch64|x64|universal\n`],
     ["src/views/download/ui/DownloadPage.tsx", (source) => `${source}// /docs/?intent=local\n`],
-    ["app/(gateway)/[locale]/download/page.tsx", (source) => `${source}// NEXT_PUBLIC_OATLAS_FIRST_RELEASE_PENDING\n`],
     ["src/shared/lib/vault-folder/native-vault/tauri-vault-runtime.ts", (source) => `${source}// __TAURI_INTERNALS__\n`],
   ]));
 
@@ -1080,7 +1071,7 @@ test("desktop release tag gate refuses a tag when only the MCP server version la
   const root = mkdtempSync(join(tmpdir(), "release-tag-mcp-"));
   const copiedFiles = [
     "package.json",
-    "next.config.ts",
+    "vite.config.ts",
     "src-tauri/tauri.conf.json",
     "src-tauri/Cargo.toml",
     "src/views/download/lib/release/release-facts.ts",

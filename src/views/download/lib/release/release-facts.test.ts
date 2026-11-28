@@ -15,7 +15,7 @@ function readJson(relativePath: string): Record<string, unknown> {
 }
 
 describe("release-facts", () => {
-  /* Proves the `next.config.ts` chain is wired; `check-macos-release-tag.mjs` forbids a literal. */
+  /* Proves the `define` in `vite.config.ts` is wired to `package.json`; `check-macos-release-tag.mjs` forbids a literal. */
   it("is fed from package.json rather than carrying its own copy", () => {
     const pkg = readJson("package.json");
     expect(RELEASE_VERSION).not.toBe("unknown");
@@ -24,7 +24,7 @@ describe("release-facts", () => {
       join(process.cwd(), "src/views/download/lib/release/release-facts.ts"),
       "utf8",
     );
-    expect(source).toMatch(/RELEASE_VERSION\s*=\s*process\.env\.NEXT_PUBLIC_RELEASE_VERSION/);
+    expect(source).toMatch(/RELEASE_VERSION\s*=\s*process\.env\.ATLAS_PUBLIC_RELEASE_VERSION/);
   });
 
   it("matches the version declared in src-tauri/tauri.conf.json", () => {
