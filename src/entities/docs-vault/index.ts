@@ -5,19 +5,13 @@ export type {
   VaultTreeNode,
 } from './model/vault-manifest';
 // The bundled samples are built by `scripts/docs-vault/build-docs-vault.mjs` from `docs/ontology/`
-// and `samples/storefront/`. The browser reads them through the loader; only build-time callers
-// and `/download` take the synchronous resolver, whose static JSON imports a screen must not reach.
-export {
-  resolveStaticVaultSource,
-  type StaticVaultSource,
-} from './lib/bundled-vault/static-vault-source';
+// and `samples/storefront/`. `/sample` reads the store through the loader; only build-time callers
+// and the public pages take the synchronous resolver, whose static JSON imports a screen must not reach.
+export { resolveStaticVaultSource } from './lib/bundled-vault/static-vault-source';
 export { dogfoodManifest } from './lib/bundled-vault/dogfood-manifest';
 export { DOGFOOD_AGENT_SLUG_PREFIX } from './lib/bundled-vault/dogfood-slug-prefix';
 export { bundledSamples } from './lib/bundled-vault/load-static-vault-source';
-export {
-  importStaticVaultHeadings,
-  type StaticVaultHeadings,
-} from './lib/bundled-vault/static-headings';
+export { loadGatewayChangelog } from './lib/bundled-vault/load-gateway-changelog';
 export { deriveDocumentDetail, type DocumentRef, type VaultDocDetail } from './store/document-detail';
 export { createDocumentStore, type DocumentStore } from './store/document-store';
 export {
@@ -41,7 +35,6 @@ export type {
 } from './lib/local-manifest/build-local-manifest';
 export type { BuiltVaultEntry } from './lib/local-manifest/md-entry';
 export { VAULT_SOURCES_DIR } from './lib/local-manifest/walk-vault';
-export { createSourceCopyBatch } from './lib/library/source-copy-publication';
 export { buildLibraryModel, createLibraryModelBuilder, sourceNeedsCompile } from './lib/library/vault-library';
 export type { LibraryModel, LibraryOriginalLink, LibrarySourceRow, LibraryWriteUpLink } from './lib/library/vault-library';
 export { countWikiPages, isWikiPage, newestWikiPage, selectWikiPages } from './lib/library/wiki-page-facts';
@@ -51,18 +44,14 @@ export { deriveSourceProgress } from './lib/library/source-progress';
 export type { SourceProgress, SourceProgressPoint } from './lib/library/source-progress';
 export {
   candidateKey,
-  discoverCandidatesInHandle,
-  discoverySkipReason,
-  walkDroppedFolder,
   withoutVaultOwnedMarkdown,
-} from './lib/library/source-discovery';
+} from './lib/library/source-candidate';
 export { sourceFolderOf } from './lib/library/source-folder';
 export type {
   DiscoverySkipReason,
-  DroppedEntry,
   SourceCandidate,
   SourceDiscoveryReport,
-} from './lib/library/source-discovery';
+} from './lib/library/source-candidate';
 export {
   buildProjectMarkdown,
   projectToFrontmatter,
@@ -85,7 +74,6 @@ export {
 export { createSummaryStalenessScan, daysBehind, SUMMARY_KINDS } from './lib/summary-freshness';
 export type { SummaryStaleness } from './lib/summary-freshness';
 export { deriveProjectsFromVault } from './lib/projects/derive-projects-from-vault';
-export { deriveBundledProjects, deriveIndexedProjects, bundledProjectSlugs } from './lib/bundled-vault/bundled-projects';
 export {
   findProjectVaultDoc,
   findProjectDocInList,
@@ -113,6 +101,5 @@ export type {
   ReferrerListKept,
   ReferrerListMove,
 } from './lib/authoring/rename-ref-rewrites';
-export { fetchServerDocContent, buildDocsVaultAssetCandidates } from './lib/bundled-vault/server-doc-content';
 export { buildReviewQueue, reviewCurrentness, reviewDigest } from './lib/review';
 export type { ReviewQueueRow } from './lib/review';

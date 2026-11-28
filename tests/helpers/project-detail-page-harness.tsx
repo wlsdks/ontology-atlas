@@ -4,7 +4,7 @@
  */
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { NextIntlClientProvider } from "next-intl";
+import { IntlProvider } from "use-intl";
 
 import { LocalVaultProvider } from "@/entities/vault-session";
 import { vi } from "vitest";
@@ -14,8 +14,8 @@ import { ProjectDetailPage } from "@/views/project-detail/ui/ProjectDetailPage";
 // Mocking both router and search params breaks the replace → re-render loop, so it is reconnected here.
 const nav = vi.hoisted(() => ({ search: "", version: 0 }));
 
-vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams(nav.search),
+vi.mock("@/shared/lib/navigation/use-committed-address", () => ({
+  useCommittedAddress: () => ({ pathname: "/", searchString: nav.search === "" ? "" : `?${nav.search}` }),
 }));
 
 vi.mock("@/i18n/navigation", () => ({
@@ -239,7 +239,7 @@ export function renderPage(
   }
   return render(
     // The read-only line's folder door reads vault context.
-    <NextIntlClientProvider locale="en" messages={enMessages}>
+    <IntlProvider locale="en" messages={enMessages}>
       <LocalVaultProvider>
       <ProjectDetailPage
         slug={SLUG}
@@ -247,7 +247,7 @@ export function renderPage(
         initialRelated={overrides.related ?? []}
       />
       </LocalVaultProvider>
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 

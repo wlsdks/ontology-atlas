@@ -1,15 +1,14 @@
-'use client';
-
-import dynamic from 'next/dynamic';
-import { useSearchParams } from 'next/navigation';
-import { useFormatter, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType } from 'react';
 
 import { LibraryConstellations, LibraryPage } from '@/views/library';
 import type { DocsVaultPage } from '@/views/docs-vault';
-import { startPreferredSampleDownload, useLocalVault } from '@/entities/vault-session';
+import { useLocalVault } from '@/entities/vault-session';
 import { selectWikiPages } from '@/entities/docs-vault';
 import { useRouter } from '@/i18n/navigation';
+import { stringifySearch } from '@/shared/lib/navigation/atlas-search';
+import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
+import { firstSearchText } from '@/shared/lib/navigation/search-text';
 import { DESTINATION_HREF, withQuery } from '@/shared/config/destinations';
 import {
   useLibraryIndexSegment,
@@ -26,59 +25,54 @@ type OntologyPageComponent = ComponentType<ComponentProps<typeof DocsVaultPage>>
 
 let loadedOntologyPage: OntologyPageComponent | null = null;
 
-function rememberOntologyPage(module: { DocsVaultPage: typeof DocsVaultPage }): OntologyPageComponent {
-  loadedOntologyPage = module.DocsVaultPage;
-  return module.DocsVaultPage;
+async function loadOntologyPage(): Promise<OntologyPageComponent> {
+  const { DocsVaultPage } = await import('@/views/docs-vault');
+  loadedOntologyPage = DocsVaultPage;
+  return DocsVaultPage;
 }
 
-const LazyOntologyPage = dynamic(
-  () => import('@/views/docs-vault').then(rememberOntologyPage),
-  { loading: () => <RouteLoadingFallback /> },
-);
+const LazyOntologyPage = lazy(async () => ({ default: await loadOntologyPage() }));
 
-function OntologyDocuments() {
+function OntologyDocuments({ search }: { search: LibrarySearch }) {
   const [Page] = useState<OntologyPageComponent>(() => loadedOntologyPage ?? LazyOntologyPage);
-  return <Page initialCollection="ontology" documentScope="ontology" />;
+  return (
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <Page initialCollection="ontology" documentScope="ontology" search={search} />
+    </Suspense>
+  );
 }
 
 type OntologyView = 'documents' | 'sets';
 
-function carriedQuery(params: URLSearchParams): URLSearchParams {
-  const query = new URLSearchParams(params.toString());
-  const openSlug = new URLSearchParams(window.location.search).get('slug');
-  if (openSlug) query.set('slug', openSlug);
-  return query;
+/** Every key of the address, so a tab or view change keeps the open document and the flags beside it. */
+function carriedQuery(search: LibrarySearch): URLSearchParams {
+  return new URLSearchParams(stringifySearch(search));
 }
 
-export function LibraryWorkspace() {
+export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const t = useTranslations('library');
   const format = useFormatter();
-  const params = useSearchParams();
   const router = useRouter();
   const vault = useLocalVault();
   const wikiCount = useMemo(() => selectWikiPages(vault.manifest?.docs ?? []).length, [vault.manifest?.docs]);
   const preferredSegment = useLibraryIndexSegment();
-  const requested = params.get('tab');
+  const requested = firstSearchText(search.tab);
   const tab: LibraryTab = requested === 'collections' || requested === 'ontology' ? 'ontology'
     : requested === 'sources' || requested === 'wiki' ? requested : preferredSegment;
-  const ontologyView: OntologyView = requested === 'collections' || params.get('ontologyView') === 'sets' ? 'sets' : 'documents';
+  const ontologyView: OntologyView = requested === 'collections' || firstSearchText(search.ontologyView) === 'sets' ? 'sets' : 'documents';
   useEffect(() => {
     if (requested !== 'rounds') return;
-    const round = params.get('round');
+    const round = firstSearchText(search.round);
     router.replace(withQuery(DESTINATION_HREF.automations, round ? { kind: 'documents', round } : { kind: 'documents' }));
-  }, [params, requested, router]);
+  }, [search, requested, router]);
   useEffect(() => {
     if (requested !== 'collections') return;
-    const query = new URLSearchParams(params.toString());
+    const query = carriedQuery(search);
     query.set('tab', 'ontology');
     query.set('ontologyView', 'sets');
     router.replace(`/library/?${query}${window.location.hash}`, { scroll: false });
-  }, [params, requested, router]);
-  useEffect(() => whenIdle(() => void import('@/views/docs-vault').then(rememberOntologyPage)), []);
-  // The Ontology tab draws the bundled sample when no folder is open. Its download starts with the
-  // view's code, so a tab press commits at once instead of waiting for it inside the navigation.
-  const noFolder = !vault.manifest;
-  useEffect(() => (noFolder ? whenIdle(startPreferredSampleDownload) : undefined), [noFolder]);
+  }, [search, requested, router]);
+  useEffect(() => whenIdle(() => void loadOntologyPage()), []);
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
   const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -108,14 +102,14 @@ export function LibraryWorkspace() {
   const selectTab = useCallback((next: LibraryTab) => {
     if (next === tab) return;
     if (next === 'sources' || next === 'wiki') writeLibraryIndexSegment(next);
-    const query = carriedQuery(params);
+    const query = carriedQuery(search);
     query.set('tab', next);
     router.push(`/library/?${query}${window.location.hash}`, { scroll: false });
-  }, [params, router, tab]);
+  }, [search, router, tab]);
   // The tab already shown takes its own press back to its home, so an open page needs no close control.
   const showLibraryHomeRef = useRef<(() => void) | null>(null);
   const selectOntologyView = (next: OntologyView) => {
-    const query = carriedQuery(params);
+    const query = carriedQuery(search);
     query.set('tab', 'ontology');
     query.set('ontologyView', next);
     router.push(`/library/?${query}${window.location.hash}`, { scroll: false });
@@ -234,7 +228,7 @@ export function LibraryWorkspace() {
                 ? <LibraryConstellations handle={handle} documents={vault.manifest?.docs ?? []} />
                 : (
                   <div ref={ontologyRef} data-testid="library-ontology-documents-view" className="flex min-h-0 min-w-0 flex-1">
-                    <OntologyDocuments />
+                    <OntologyDocuments search={search} />
                   </div>
                 )}
             </div>

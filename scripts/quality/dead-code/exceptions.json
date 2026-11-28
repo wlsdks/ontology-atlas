@@ -38,6 +38,12 @@
       "witness": "pkill"
     },
     {
+      "key": "frontend:runtime:dependencies:package.json:@fontsource-variable/jetbrains-mono",
+      "reason": "The Vite build's font rules read this package's woff2 file by path from CSS, which the dead-code scan does not follow.",
+      "consumer": "src/app/fonts.css",
+      "witness": "@fontsource-variable/jetbrains-mono"
+    },
+    {
       "key": "frontend:runtime:dependencies:package.json:jsonc-parser",
       "reason": "Root installation supplies this parser to the source-checkout init command as well as the nested cli manifest.",
       "consumer": "cli/src/lib/agent-setup/agent-config.mjs",
@@ -45,9 +51,9 @@
     },
     {
       "key": "frontend:runtime:devDependencies:package.json:tailwindcss",
-      "reason": "Tailwind CSS is retained as the direct compiler dependency for the PostCSS adapter.",
-      "consumer": "postcss.config.mjs",
-      "witness": "@tailwindcss/postcss"
+      "reason": "Tailwind CSS is retained as the direct compiler dependency for the Vite adapter.",
+      "consumer": "vite.config.ts",
+      "witness": "@tailwindcss/vite"
     },
     {
       "key": "frontend:runtime:devDependencies:package.json:@formatjs/icu-messageformat-parser",
@@ -66,12 +72,6 @@
       "reason": "The questions list test builds real answer heads through the reducer instead of hand-made ones; test files are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "src/views/library/ui/questions/LibraryQuestions.test.tsx",
       "witness": "retainedAnswerHeads"
-    },
-    {
-      "key": "frontend:runtime:exports:src/shared/lib/vault-folder/sample-source.ts:resetSampleSourceCacheForTests",
-      "reason": "Tests clear the module-level sample cache between cases; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "src/features/first-run-starter/ui/FirstRunStarterModule.test.tsx",
-      "witness": "resetSampleSourceCacheForTests"
     },
     {
       "key": "frontend:runtime:exports:src/shared/motion/stagger.ts:resetStaggerSessionForTests",
@@ -246,6 +246,18 @@
       "reason": "Manual drag-performance probe is consumed by the map-performance operating skill.",
       "consumer": ".agents/skills/ui-proof/guides/map-perf.md",
       "witness": "scripts/perf/perf-node-drag.mjs"
+    },
+    {
+      "key": "scripts:runtime:exports:scripts/lib/desktop-app/open-folder-in-app.mjs:openSurfaces",
+      "reason": "The manual contrast and accessibility instruments open the website and the app side by side through it; manual instruments are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "scripts/design/measure-contrast.mjs",
+      "witness": "openSurfaces"
+    },
+    {
+      "key": "scripts:runtime:exports:scripts/perf/lib/vaults.mjs:scaleVaultFiles",
+      "reason": "The manual drag probe and the graph-readability instrument serve a generated vault to the faked app runtime through it; manual instruments are not runtime entries, so the lane cannot see this consumer.",
+      "consumer": "scripts/perf/perf-node-drag.mjs",
+      "witness": "scaleVaultFiles"
     },
     {
       "key": "scripts:runtime:files:scripts/perf/perf-vault.mjs:scripts/perf/perf-vault.mjs",

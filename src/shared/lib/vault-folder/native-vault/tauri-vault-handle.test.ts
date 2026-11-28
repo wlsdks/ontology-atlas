@@ -98,6 +98,50 @@ describe('tauri vault handle', () => {
     expect(image.lastModified).toBe(1_790_000_000_456);
   });
 
+  it('holds the bytes of a markdown file the text read refuses, as a browser file does', async () => {
+    const legacy = [0x23, 0x20, 0xb0, 0xe1, 0x0a];
+    installInvoke(({ command }) => {
+      if (command === 'vault_path_exists') return true;
+      if (command === 'read_vault_text_file') throw new Error('stream did not contain valid UTF-8');
+      if (command === 'read_vault_binary_file') {
+        const stamped = new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0, ...legacy]);
+        new DataView(stamped.buffer).setBigUint64(0, BigInt(1_790_000_000_789), true);
+        return stamped.buffer;
+      }
+      throw new Error(`unexpected command: ${command}`);
+    });
+    const file = await (await createTauriVaultHandle('/vault').getFileHandle('legacy.md')).getFile();
+
+    expect([...new Uint8Array(await file.arrayBuffer())]).toEqual(legacy);
+    expect(file.type).toBe('text/markdown');
+    expect(file.lastModified).toBe(1_790_000_000_789);
+  });
+
+  it('answers any other failure of the text read as it is, without reading the bytes', async () => {
+    const calls = installInvoke(({ command }) => {
+      if (command === 'vault_path_exists') return true;
+      if (command === 'read_vault_text_file') throw new Error('No such file or directory (os error 2)');
+      throw new Error(`unexpected command: ${command}`);
+    });
+    const handle = await createTauriVaultHandle('/vault').getFileHandle('gone.md');
+
+    await expect(handle.getFile()).rejects.toThrow('No such file or directory (os error 2)');
+    expect(calls.map((call) => call.command)).not.toContain('read_vault_binary_file');
+  });
+
+  it('refuses to write bytes that are not UTF-8 rather than replacing them', async () => {
+    const calls = installInvoke(({ command }) => {
+      if (command === 'vault_path_exists') return true;
+      if (command === 'write_vault_text_file') return undefined;
+      throw new Error(`unexpected command: ${command}`);
+    });
+    const file = await createTauriVaultHandle('/vault').getFileHandle('legacy.md');
+    const writable = await file.createWritable();
+
+    await expect(writable.write(Uint8Array.from([0x23, 0x20, 0xb0, 0xe1, 0x0a]).buffer)).rejects.toMatchObject({ code: 'not-utf8' });
+    expect(calls.map((call) => call.command)).not.toContain('write_vault_text_file');
+  });
+
   it('creates directories, creates files, writes accumulated text, and removes files', async () => {
     const calls = installInvoke(({ command }) => {
       if (command === 'vault_path_exists') return false;

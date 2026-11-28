@@ -1,73 +1,54 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { IntlProvider } from "use-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../messages/en.json";
-import { buildLocaleTarget, LocaleSwitch } from "./LocaleSwitch";
+import { LocaleSwitch } from "./LocaleSwitch";
 
 const mocks = vi.hoisted(() => ({
-  pathname: "/en/",
+  href: "/en/",
   replace: vi.fn(),
+  buildLocation: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({
-  usePathname: () => mocks.pathname,
+vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ replace: mocks.replace }),
+}));
+
+// The router answers with the address of the screen on show in the language it is asked for.
+vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => ({ buildLocation: mocks.buildLocation }),
 }));
 
 function renderSwitch(onSwitchStart?: (nextLocale: string) => void) {
   return render(
-    <NextIntlClientProvider locale="en" messages={enMessages}>
+    <IntlProvider locale="en" messages={enMessages}>
       <LocaleSwitch onSwitchStart={onSwitchStart} />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 
 describe("LocaleSwitch", () => {
   beforeEach(() => {
-    mocks.pathname = "/en/";
     mocks.replace.mockReset();
+    mocks.buildLocation.mockReset();
+    mocks.buildLocation.mockImplementation(({ params }: { params: (previous: object) => { locale: string } }) => ({
+      href: mocks.href.replace(/^\/en\//, `/${params({ locale: "en" }).locale}/`),
+    }));
     window.localStorage.clear();
-    window.history.replaceState({}, "", "/en/");
-  });
-
-  it("preserves raw query order, duplicate keys, encoded values, and the hash", () => {
-    expect(
-      buildLocaleTarget(
-        "/ko/architecture/",
-        "ko",
-        "en",
-        "?tab=freshness&tag=a&tag=b&node=%ED%95%9C%EA%B8%80%2Ffact",
-        "#recent",
-      ),
-    ).toBe(
-      "/en/architecture/?tab=freshness&tag=a&tag=b&node=%ED%95%9C%EA%B8%80%2Ffact#recent",
-    );
-  });
-
-  it.each([
-    ["/en", "/ko"],
-    ["/en/", "/ko/"],
-    ["/", "/ko/"],
-    ["/architecture/", "/ko/architecture/"],
-  ])("keeps the trailing-slash contract for %s", (pathname, expected) => {
-    expect(buildLocaleTarget(pathname, "en", "ko")).toBe(expected);
+    mocks.href = "/en/";
   });
 
   it("replaces only the locale while keeping the current review state", () => {
-    mocks.pathname = "/en/architecture/";
-    window.history.replaceState(
-      {},
-      "",
-      "/en/architecture/?tab=freshness&tag=a&tag=b#recent",
-    );
+    mocks.href = "/en/architecture/?tab=freshness&tag=a&tag=b#recent";
     renderSwitch();
 
     fireEvent.click(screen.getByRole("radio", { name: "KO 한국어" }));
 
     expect(mocks.replace).toHaveBeenCalledWith(
-      "/ko/architecture/?tab=freshness&tag=a&tag=b#recent",
-      { scroll: false },
+      "/architecture/?tab=freshness&tag=a&tag=b#recent",
+      { locale: "ko", scroll: false },
     );
+    expect(mocks.buildLocation).toHaveBeenCalledWith(expect.objectContaining({ to: ".", search: true, hash: true }));
     expect(window.localStorage.getItem("ontology-atlas:locale")).toBe("ko");
   });
 
@@ -85,9 +66,9 @@ describe("LocaleSwitch", () => {
 
   it("skips locales that have no registered name", () => {
     render(
-      <NextIntlClientProvider locale="en" messages={enMessages}>
+      <IntlProvider locale="en" messages={enMessages}>
         <LocaleSwitch locales={["en", "ko", "fr"]} />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     expect(screen.getAllByRole("radio").map((node) => node.textContent)).toEqual(["EN", "KO"]);
   });

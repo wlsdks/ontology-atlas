@@ -1,14 +1,11 @@
-"use client";
-
 import { useState } from "react";
 import { PackagePlus } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { useLocalVault } from "@/entities/vault-session";
 import type { OntologyTreeNode } from "@/entities/knowledge-graph";
 import { isPickerAbort } from "@/shared/lib/failures/picker-abort";
 import { pickTauriVaultDirectory } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
-import { isTauriVaultRuntime } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { buildBlockManifest, type BlockCensus } from "../model/block-manifest";
 import { writeBlockToDirectory, type BlockDirectoryHandleLike } from "../model/block-fsa";
 import { collectSubtreeNodeIds, selectRealmBlockDocs } from "../model/collect-realm-block";
@@ -33,24 +30,12 @@ export function RealmBlockExportAction({
   const [exportedCount, setExportedCount] = useState(0);
 
   const vaultLoaded = status === "loaded" && Boolean(manifest);
-  // Supported only when callable; the app's Tauri shim implements the same handle contract.
-  const supported =
-    (typeof window !== "undefined" && typeof window.showDirectoryPicker === "function") ||
-    isTauriVaultRuntime();
 
   const runExport = async () => {
     if (phase === "exporting" || !vaultLoaded || !manifest) return;
     setPhase("exporting");
     try {
-      const target = (isTauriVaultRuntime()
-        ? await pickTauriVaultDirectory(t("exportAria"))
-        : await (
-            window as unknown as {
-              showDirectoryPicker: (options?: {
-                mode?: "read" | "readwrite";
-              }) => Promise<BlockDirectoryHandleLike>;
-            }
-          ).showDirectoryPicker({ mode: "readwrite" })) as BlockDirectoryHandleLike | null;
+      const target = (await pickTauriVaultDirectory(t("exportAria"))) as BlockDirectoryHandleLike | null;
       if (!target) {
         setPhase("idle");
         return;
@@ -112,15 +97,9 @@ export function RealmBlockExportAction({
       <button
         type="button"
         onClick={() => void runExport()}
-        disabled={!vaultLoaded || !supported || phase === "exporting"}
+        disabled={!vaultLoaded || phase === "exporting"}
         aria-label={t("exportAria")}
-        title={
-          !vaultLoaded
-            ? t("vaultRequiredHint")
-            : supported
-              ? t("exportAria")
-              : t("exportUnsupportedHint")
-        }
+        title={!vaultLoaded ? t("vaultRequiredHint") : t("exportAria")}
         data-testid="realm-block-export"
         className={controlClass({
           shape: "segment",

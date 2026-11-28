@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { NextIntlClientProvider } from "next-intl";
+import { IntlProvider } from "use-intl";
 import { describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../messages/en.json";
 import { ProjectSelectorPage } from "./ProjectSelectorPage";
@@ -32,7 +32,7 @@ vi.mock("@/features/project-data-source", () => ({
     ],
     loaded: true,
     error: null,
-    mode: "static",
+    mode: "no-folder",
   }),
   useVaultDocs: () => [
     {
@@ -60,11 +60,7 @@ vi.mock("@/entities/vault-session/model/vault-provider/LocalVaultProvider", asyn
 }));
 vi.mock("@/entities/vault-session/model/vault-source/use-data-source-mode", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/entities/vault-session/model/vault-source/use-data-source-mode")>()),
-  useDataSourceMode: () => "static",
-}));
-vi.mock("@/entities/vault-session/ui/VaultSourceHydrationBoundary", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/entities/vault-session/ui/VaultSourceHydrationBoundary")>()),
-  VaultSourceHydrationBoundary: ({ children }: { children: ReactNode }) => children,
+  useDataSourceMode: () => "no-folder",
 }));
 
 
@@ -78,9 +74,9 @@ vi.mock("@/widgets/app-nav-rail", () => ({
 
 function renderPage() {
   render(
-    <NextIntlClientProvider locale="en" messages={enMessages}>
+    <IntlProvider locale="en" messages={enMessages}>
       <ProjectSelectorPage />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 

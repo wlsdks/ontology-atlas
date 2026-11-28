@@ -1,8 +1,9 @@
-import { existsSync, readdirSync } from 'node:fs';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isGatewayRoute, isGatewaySurface } from '@/shared/lib/navigation/nav-destination';
+import { isGatewayRoute } from '@/shared/lib/navigation/nav-destination';
+
+import { readRouteAddresses } from './read-route-addresses';
 
 const repoRoot = resolve(__dirname, '../../..');
 
@@ -10,23 +11,26 @@ const repoRoot = resolve(__dirname, '../../..');
  * A new gateway route must be registered in `isGatewayRoute()`; a missing one renders wrong chrome
  * that no type or lint check catches, so route directories are compared against the predicate.
  */
-const GATEWAY_ROUTES = ['download', 'guide', 'changelog'] as const;
+const GATEWAY_ROUTES = ['download', 'guide', 'changelog', 'sample'] as const;
 
 describe('gateway route registration', () => {
+  const routes = readRouteAddresses(repoRoot);
+  const firstSegment = (address: string) => address.split('/')[1];
+
   it.each(GATEWAY_ROUTES)('the `/%s` route really exists', (route) => {
-    expect(existsSync(resolve(repoRoot, `app/(gateway)/[locale]/${route}/page.tsx`))).toBe(true);
+    expect(routes.some((entry) => entry.group === 'site' && firstSegment(entry.address) === route)).toBe(true);
   });
 
   /**
-   * The gateway layout carries a picked subset of the messages and no workbench shell, so a
-   * gateway route under the workbench layout would ship the whole catalog, and a workbench route
-   * under the gateway layout would lose its rail and copy.
+   * The public layout carries a picked subset of the messages and no workbench shell, so a gateway
+   * route under the app layout would ship the whole catalog, and an app route under the public
+   * layout would lose its rail and copy.
    */
-  it('the gateway layout holds exactly the gateway routes', () => {
-    expect(readdirSync(resolve(repoRoot, 'app/(gateway)/[locale]'), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort()).toEqual([...GATEWAY_ROUTES].sort());
+  it('the public layout holds exactly the gateway routes', () => {
+    const publicFirstSegments = new Set(routes.filter((entry) => entry.group === 'site').map((entry) => firstSegment(entry.address)));
+    expect([...publicFirstSegments].sort()).toEqual([...GATEWAY_ROUTES].sort());
     for (const route of GATEWAY_ROUTES) {
-      expect(existsSync(resolve(repoRoot, `app/[locale]/${route}`)), `app/[locale]/${route}`).toBe(false);
+      expect(routes.filter((entry) => entry.group === 'app' && firstSegment(entry.address) === route), `/${route} under the app layout`).toEqual([]);
     }
   });
 
@@ -46,25 +50,6 @@ describe('gateway route registration', () => {
   it('`/docs` stays a workbench, since the guide and its name were split', () => {
     expect(isGatewayRoute('/docs')).toBe(false);
     expect(isGatewayRoute('/guide')).toBe(true);
-  });
-
-  /**
-   * `/` alone is decided by the **visitor**, not the path. Breaking this branch while
-   * registering a new route makes the installed app recommend installing itself.
-   */
-  it('the `/` verdict is decided by the visitor context, and the registered list did not swallow this branch', () => {
-    const web = { hasVault: false, desktop: false, vaultKnown: true };
-    const worker = { hasVault: true, desktop: false, vaultKnown: true };
-    const app = { hasVault: false, desktop: true, vaultKnown: true };
-    expect(isGatewaySurface('/', web)).toBe(true);
-    expect(isGatewaySurface('/', worker)).toBe(false);
-    expect(isGatewaySurface('/', app)).toBe(false);
-  });
-
-  it('gateway reading is gateway chrome inside the app too, not a workbench', () => {
-    const app = { hasVault: true, desktop: true, vaultKnown: true };
-    expect(isGatewaySurface('/guide', app)).toBe(true);
-    expect(isGatewaySurface('/changelog', app)).toBe(true);
   });
 });
 
@@ -89,7 +74,7 @@ describe('guide table of contents', () => {
     'every chapter of the table of contents has real body text in the vault',
     async () => {
       const { GUIDE_PAGES } = await import('@/views/gateway-doc');
-      const { readVaultDoc } = await import('@/views/gateway-doc');
+      const { readVaultDoc } = await import('@/views/build-time-readers');
       for (const page of GUIDE_PAGES) {
         const body = readVaultDoc(page.slug);
         expect(body, `the body of ${page.slug} is not in the vault`).toBeTruthy();
@@ -100,7 +85,8 @@ describe('guide table of contents', () => {
   );
 
   it('every chapter has a body in each reader language with the English source\'s sections', async () => {
-    const { GUIDE_PAGES, GUIDE_TRANSLATIONS_DIR, readVaultDoc } = await import('@/views/gateway-doc');
+    const { GUIDE_PAGES, GUIDE_TRANSLATIONS_DIR } = await import('@/views/gateway-doc');
+    const { readVaultDoc } = await import('@/views/build-time-readers');
     const sections = (body: string) => body.match(/^## /gm)?.length ?? 0;
     for (const locale of ['ko', 'ja', 'zh'] as const) {
       for (const page of GUIDE_PAGES) {

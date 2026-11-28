@@ -1,6 +1,4 @@
-'use client';
-
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 
 import type { FirstWordsChip } from '@/features/vault-agent';
 import { LLM_AUDIT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/llm-audit-log';
@@ -46,10 +44,6 @@ export function AgentStageBody({
   };
 
   switch (stage.kind) {
-    case 'web':
-      // A browser has nowhere to keep a key and no route to send — it sends you to
-      // the app, not to settings (honest degradation).
-      return <AgentLockedState title={t('degraded.webTitle')} body={t('degraded.webBody')} {...locked} />;
     case 'no-folder':
       return <AgentLockedState title={t('degraded.noVaultTitle')} body={t('degraded.noVaultBody')} {...locked} />;
     case 'no-key':

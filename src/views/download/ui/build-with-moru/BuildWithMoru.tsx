@@ -1,8 +1,6 @@
-'use client';
-
 import { useEffect, useReducer, useRef, useState, type CSSProperties } from 'react';
 import { Check, FileText, RotateCcw, Star, Timer } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 
 import { Link } from '@/i18n/navigation';
 import { GITHUB_REPO_URL } from '@/shared/config/site/social-links';
@@ -387,8 +385,8 @@ function Actions({ state, handheld, act }: { state: BuildState; handheld: boolea
       return (
         <>
           {handheld ? null : (
-            <Link href="/topology" data-testid="build-try-browser" className={cn(buttonVariants({ variant: 'outline' }), 'atlas-touch-floor w-full')}>
-              {t('actions.tryBrowser')}
+            <Link href="/sample" data-testid="build-sample" className={cn(buttonVariants({ variant: 'outline' }), 'atlas-touch-floor w-full')}>
+              {t('actions.sample')}
             </Link>
           )}
           <a

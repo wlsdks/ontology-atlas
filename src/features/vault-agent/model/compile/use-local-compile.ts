@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { buildWikiRetrievalIndex, isWikiPage, sourceNeedsCompile, type LibrarySourceRow, type WikiRetrievalPage } from "@/entities/docs-vault";
@@ -59,7 +57,6 @@ export interface UseLocalCompileArgs {
   labels: {
     createFile: (path: string) => string;
     modifyFile: (path: string) => string;
-    bridgeMissing: string;
   };
 }
 
@@ -241,7 +238,7 @@ export function useLocalCompile({
                 scope,
                 baseUrl: endpoint.baseUrl,
               });
-              if (!echo) throw new Error(labels.bridgeMissing);
+              if (!echo) throw new Error('desktop_bridge_unavailable');
               return echo;
             },
           },

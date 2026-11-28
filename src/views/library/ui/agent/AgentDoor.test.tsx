@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { NextIntlClientProvider, useTranslations } from "next-intl";
+import { IntlProvider, useTranslations } from "use-intl";
 import { describe, expect, it } from "vitest";
 
 import enMessages from "../../../../../messages/en.json";
@@ -15,9 +15,9 @@ import { AgentDoor } from "./AgentDoor";
 
 function renderIn(locale: "en" | "ko", node: React.ReactNode) {
   return render(
-    <NextIntlClientProvider locale={locale} messages={locale === "ko" ? koMessages : enMessages} timeZone="UTC">
+    <IntlProvider locale={locale} messages={locale === "ko" ? koMessages : enMessages} timeZone="UTC">
       {node}
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 
@@ -31,11 +31,11 @@ describe("the door out of a blocked step", () => {
      */
     expect(door).toHaveTextContent(koMessages.navRail.agents);
     /*
-     * Locale-prefixed, because it is `@/i18n/navigation`'s `Link` — `/ko/agents`, not
-     * `/agents/`. Asserting the prefix is the point: a raw `next/link` here would drop
+     * Locale-prefixed, because it is `@/i18n/navigation`'s `Link` — `/ko/agents/`, not
+     * `/agents/`. Asserting the prefix is the point: a plain anchor here would drop
      * the locale and bounce the person through a redirect.
      */
-    expect(door.getAttribute("href")).toBe(`/ko${DESTINATION_HREF.agents.replace(/\/$/, "")}`);
+    expect(door.getAttribute("href")).toBe(`/ko${DESTINATION_HREF.agents}`);
   });
 
   it("is one control, not a sentence", () => {

@@ -39,7 +39,6 @@ vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-runtime", () => ({
   getTauriVaultRootPath: () => repo.vault,
 }));
 vi.mock("@/shared/lib/git/tauri-git", () => ({
-  isGitBridgeAvailable: () => true,
   gitPathsLastChange: async (_vaultPath: string, repoPaths: string[], vaultPaths: string[]) => {
     const asked = new Set([...repoPaths, ...vaultPaths]);
     return RECORDED_CHANGES.filter((change) => asked.has(change.path));

@@ -5,29 +5,40 @@ import koMessages from "../../../messages/ko.json";
 import enMessages from "../../../messages/en.json";
 
 /**
- * `output: "export"` bakes the nearest Suspense fallback into HTML for `useSearchParams()` views,
- * so a `null` fallback leaves an empty body. Entry-route fallbacks must carry content.
+ * The prerender bakes the nearest Suspense fallback into a page's HTML, so a `null` fallback leaves an empty
+ * body. Entry-route fallbacks must carry content.
  */
 
-const SCAN_DIRS = [join(process.cwd(), "app"), join(process.cwd(), "src")];
+const SCAN_DIRS = [join(process.cwd(), "src"), join(process.cwd(), "scripts/web/site")];
 
 /**
- * `RouteLoadingFallback` is the default, `MapEntryFallback` serves `/topology` and
- * `GatewayEntryFallback` serves `/`. The latter two must say different things.
+ * `RouteLoadingFallback` is the default, `MapEntryPending` serves `/topology` and
+ * `GatewayEntryFallback` serves `/`, which hands a browser on to `/download`. The latter two must say different things.
  */
-const APPROVED_FALLBACKS = [
-  "RouteLoadingFallback",
-  "MapEntryFallback",
-  "GatewayEntryFallback",
-] as const;
+const APPROVED_FALLBACKS = ["RouteLoadingFallback", "MapEntryPending", "GatewayEntryFallback"] as const;
+
+/**
+ * A boundary that holds hydration on purpose has no fallback to show: React keeps the server's HTML
+ * for a dehydrated boundary that suspends, so the page stays as exported. `AppAddressFaces` is that
+ * boundary: a plain browser keeps the app's screen as inert HTML under the app-only page.
+ */
+const HYDRATION_HOLDS = [
+  join("src", "app", "providers", "AppAddressFaces.tsx"),
+  // The wrapper itself: its `fallback={null}` is the point, and where it may stand is checked below.
+  join("src", "shared", "ui", "fallbacks", "silent-suspense.tsx"),
+  // The not-found and error screens load as one chunk with their own words, and stand where the loading
+  // picture of `index.html` or the screen they replace already is; they cannot read the workbench's messages.
+  join("src", "app", "routes", "__root.tsx"),
+  join("src", "app", "routes", "$locale", "_app", "route.tsx"),
+];
 
 /**
  * Places where the fallback is the page content: [route, the fallback that route must use]. The
  * pairing matters so the gate guards the right fallback for each route.
  */
 const CONTENT_FALLBACK_ROUTES = [
-  [join(process.cwd(), "app/[locale]/page.tsx"), "GatewayEntryFallback"],
-  [join(process.cwd(), "app/[locale]/topology/page.tsx"), "MapEntryFallback"],
+  [join(process.cwd(), "scripts/web/site/write-site.tsx"), "GatewayEntryFallback"],
+  [join(process.cwd(), "src/app/routes/$locale/_app/topology.tsx"), "MapEntryPending"],
 ] as const;
 
 function collectTsxFiles(dir: string, out: string[] = []): string[] {
@@ -44,11 +55,11 @@ function collectTsxFiles(dir: string, out: string[] = []): string[] {
 }
 
 describe("blank-screen gate on route entry", () => {
-  const files = collectTsxFiles(SCAN_DIRS[0]).concat(
-    collectTsxFiles(SCAN_DIRS[1]),
-  );
-  const suspenseFiles = files.filter((p) =>
-    readFileSync(p, "utf-8").includes("<Suspense"),
+  const files = SCAN_DIRS.flatMap((dir) => collectTsxFiles(dir));
+  const suspenseFiles = files.filter(
+    (p) =>
+      readFileSync(p, "utf-8").includes("<Suspense") &&
+      !HYDRATION_HOLDS.some((hold) => p.endsWith(hold)),
   );
   const rel = (p: string) => p.replace(process.cwd() + "/", "");
 
@@ -71,6 +82,21 @@ describe("blank-screen gate on route entry", () => {
     expect(offenders.map(rel)).toEqual([]);
   });
 
+  it("a silent boundary wraps only a lazily loaded piece, never a screen's content", () => {
+    // `<SilentSuspense>` shows nothing while its child loads, which is right for a control or overlay whose
+    // chunk arrives after the screen is drawn, and a blank screen for anything that is the content.
+    const users = files.filter((p) => readFileSync(p, "utf-8").includes("<SilentSuspense"));
+    expect(users.length, "no silent boundary found; the check would idle").toBeGreaterThan(3);
+    const offenders = users.flatMap((p) => {
+      const source = readFileSync(p, "utf-8");
+      return [...source.matchAll(/<SilentSuspense>\s*<([A-Z]\w*)/gu)]
+        .map((match) => match[1]!)
+        .filter((child) => !new RegExp(`const ${child} = lazy\\(`, "u").test(source))
+        .map((child) => `${rel(p)}: ${child}`);
+    });
+    expect(offenders).toEqual([]);
+  });
+
   it("the placeholder wording exists in both ko and en", () => {
     for (const messages of [koMessages, enMessages]) {
       const value = (messages as { nav: Record<string, unknown> }).nav
@@ -85,7 +111,7 @@ describe("blank-screen gate on route entry", () => {
       const source = readFileSync(route, "utf-8");
       expect(source, `${route} does not use ${expected}`).toContain(expected);
       // Using the other one makes that address describe a different screen.
-      const other = expected === "MapEntryFallback" ? "GatewayEntryFallback" : "MapEntryFallback";
+      const other = expected === "MapEntryPending" ? "GatewayEntryFallback" : "MapEntryPending";
       expect(source, `${route} uses ${other}, which is not the screen of that address`).not.toContain(other);
     }
   });
@@ -100,17 +126,14 @@ describe("blank-screen gate on route entry", () => {
     expect(source).toContain("heroTitleLine2");
     expect(source).toContain("heroLead");
     expect(source).toContain("download/");
-    expect(source).toContain("topology/");
+    expect(source).toContain("sample/");
   });
 
-  it("that fallback carries a product sentence rather than a loading caption", () => {
-    const source = readFileSync(
-      join(process.cwd(), "src/shared/ui/fallbacks/map-entry-fallback.tsx"),
-      "utf-8",
-    );
+  it("the map's loading picture carries a product sentence rather than a loading caption", () => {
+    const source = readFileSync(join(process.cwd(), "src/views/home/ui/HomePage.tsx"), "utf-8");
     // A headline and a lede are what keep the demo URL from reverting to a page with nothing to read.
     for (const key of ["headline", "lede"]) {
-      expect(source).toContain(`t('${key}')`);
+      expect(source).toContain(`tMapEntry('${key}')`);
     }
 
     for (const messages of [koMessages, enMessages]) {

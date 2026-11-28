@@ -1,10 +1,8 @@
-"use client";
-
 import { useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { PackageOpen } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import {
   EXIT_TRANSITION,
   MOTION,
@@ -15,7 +13,6 @@ import {
 import { useBodyScrollLock } from "@/shared/lib/overlays/use-body-scroll-lock";
 import { isPickerAbort } from "@/shared/lib/failures/picker-abort";
 import { pickTauriVaultDirectory } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
-import { isTauriVaultRuntime } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useRovingRadioGroup } from "@/shared/lib/keyboard/use-roving-radio-group";
 import { controlClass } from "@/shared/ui/control-class";
 import { CloseButton } from "@/shared/ui/controls/close-button";
@@ -158,24 +155,11 @@ export function BlockImportModule({
     return () => window.removeEventListener("keydown", handler);
   }, [open, busy]);
 
-  // Supported only when callable, not merely present, or a raw JS error shows where copy belongs.
-  const supported =
-    (typeof window !== "undefined" && typeof window.showDirectoryPicker === "function") ||
-    isTauriVaultRuntime();
-
   const pickBlockFolder = async () => {
     if (!vaultLoaded) return;
     dispatchImportUi({ type: "set-inline-text", inlineText: null });
     try {
-      const directory = (isTauriVaultRuntime()
-        ? await pickTauriVaultDirectory(t("importAria"))
-        : await (
-            window as unknown as {
-              showDirectoryPicker: (options?: {
-                mode?: "read" | "readwrite";
-              }) => Promise<unknown>;
-            }
-          ).showDirectoryPicker({ mode: "read" })) as BlockDirectoryHandleLike | null;
+      const directory = (await pickTauriVaultDirectory(t("importAria"))) as BlockDirectoryHandleLike | null;
       if (!directory) return;
       const { files, manifestRaw } = await readBlockDirectory(directory);
       if (files.length === 0) {
@@ -235,9 +219,7 @@ export function BlockImportModule({
 
   const triggerTitle = !vaultLoaded
     ? t("vaultRequiredHint")
-    : supported
-      ? t("importAria")
-      : t("exportUnsupportedHint");
+    : t("importAria");
 
   const newEntries = plan?.entries.filter((e) => e.status === "new") ?? [];
   const conflictEntries =
@@ -253,7 +235,7 @@ export function BlockImportModule({
           caption: t("importCaption"),
           action: t("importPick"),
           title: triggerTitle,
-          disabled: !vaultLoaded || !supported,
+          disabled: !vaultLoaded,
           onPick: () => void pickBlockFolder(),
           status: inlineText?.text ?? null,
           statusKind: inlineText?.kind ?? null,
@@ -263,7 +245,7 @@ export function BlockImportModule({
       <button
         type="button"
         onClick={() => void pickBlockFolder()}
-        disabled={!vaultLoaded || !supported}
+        disabled={!vaultLoaded}
         title={triggerTitle}
         data-testid="block-import-open"
         className={controlClass({
