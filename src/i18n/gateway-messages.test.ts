@@ -20,8 +20,9 @@ import { pickMessagePaths } from './gateway-messages';
 const ROOT = process.cwd();
 const GATEWAY_DIR = path.join(ROOT, 'src', 'app', 'routes', '$locale', '_site');
 
+// The app's project, not the root `tsconfig.json`: that one only lists the projects and resolves no `@/` path.
 const config = ts.parseJsonConfigFileContent(
-  ts.readConfigFile(path.join(ROOT, 'tsconfig.json'), ts.sys.readFile).config,
+  ts.readConfigFile(path.join(ROOT, 'tsconfig.app.json'), ts.sys.readFile).config,
   ts.sys,
   ROOT,
 );
