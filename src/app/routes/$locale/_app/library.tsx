@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { LibraryWorkspace } from '@/app-providers/library-workspace';
 import { librarySearch } from '@/shared/lib/navigation/screen-searches';
 import { RouteLoadingFallback } from '@/shared/ui';
+import { redirectRetiredLibraryTab } from '../../-redirects/retired-library-tab';
 import { ScreenTitle } from '../../-site/ScreenTitle';
 import type { ScreenHead } from '../../-site/screen-metadata';
 
@@ -16,6 +17,7 @@ const head: ScreenHead = {
 export const Route = createFileRoute('/$locale/_app/library')({
   staticData: { head },
   validateSearch: librarySearch,
+  beforeLoad: ({ params, search, location }) => redirectRetiredLibraryTab(params.locale, search, location.hash),
   component: LibraryRoute,
 });
 

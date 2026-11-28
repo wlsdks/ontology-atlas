@@ -9,7 +9,6 @@ import { useRouter } from '@/i18n/navigation';
 import { stringifySearch } from '@/shared/lib/navigation/atlas-search';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { firstSearchText } from '@/shared/lib/navigation/search-text';
-import { DESTINATION_HREF, withQuery } from '@/shared/config/destinations';
 import {
   useLibraryIndexSegment,
   writeLibraryIndexSegment,
@@ -57,21 +56,10 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const wikiCount = useMemo(() => selectWikiPages(vault.manifest?.docs ?? []).length, [vault.manifest?.docs]);
   const preferredSegment = useLibraryIndexSegment();
   const requested = firstSearchText(search.tab);
-  const tab: LibraryTab = requested === 'collections' || requested === 'ontology' ? 'ontology'
+  // `?tab=rounds` and `?tab=collections` are answered by the route before this renders.
+  const tab: LibraryTab = requested === 'ontology' ? 'ontology'
     : requested === 'sources' || requested === 'wiki' ? requested : preferredSegment;
-  const ontologyView: OntologyView = requested === 'collections' || firstSearchText(search.ontologyView) === 'sets' ? 'sets' : 'documents';
-  useEffect(() => {
-    if (requested !== 'rounds') return;
-    const round = firstSearchText(search.round);
-    router.replace(withQuery(DESTINATION_HREF.automations, round ? { kind: 'documents', round } : { kind: 'documents' }));
-  }, [search, requested, router]);
-  useEffect(() => {
-    if (requested !== 'collections') return;
-    const query = carriedQuery(search);
-    query.set('tab', 'ontology');
-    query.set('ontologyView', 'sets');
-    router.replace(`/library/?${query}${window.location.hash}`, { scroll: false });
-  }, [search, requested, router]);
+  const ontologyView: OntologyView = firstSearchText(search.ontologyView) === 'sets' ? 'sets' : 'documents';
   useEffect(() => whenIdle(() => void loadOntologyPage()), []);
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
   const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null);
