@@ -20,6 +20,7 @@ import {
   encodePlan,
   FULL_LANE_COMMANDS,
   NATIVE_TOOLCHAIN_COMMANDS,
+  PROGRAM_SIZE_COMMAND,
   unitUsesAllShards,
   isRelatedSweep,
   reuseReviewedMainPlan,
@@ -240,6 +241,24 @@ test('the goldens comparison runs before merge when the Rust MCP program or what
   const unplanned = files.filter((file) =>
     !buildImpactPlan({ files: [file] }).lanes.mcp.commands.some((command) => command.endsWith('pnpm mcp:differential')));
   assert.deepEqual(unplanned, [], 'a change to the program the goldens judge must run the comparison in the MCP lane');
+});
+
+test('the program-size check runs, with the program built, when any crate the MCP program links changes', () => {
+  const crates = [...linkedCrates('mcp-server')];
+  assert.ok(crates.length > 10, `mcp-server links only ${crates.join(', ')}; the manifest reader is stale`);
+  const files = [
+    ...crates.flatMap((crate) => [`src-tauri/crates/${crate}/src/lib.rs`, `src-tauri/crates/${crate}/Cargo.toml`]),
+    'src-tauri/crates/mcp-server/src/main.rs',
+    'src-tauri/crates/mcp-server/surface/instructions.txt',
+    'src-tauri/Cargo.toml',
+    'src-tauri/Cargo.lock',
+  ];
+  const unplanned = files.filter((file) => {
+    const gates = buildImpactPlan({ files: [file] }).lanes.gates;
+    return !gates.commands.includes(PROGRAM_SIZE_COMMAND) || !gates.needsMcp;
+  });
+  assert.deepEqual(unplanned, [], 'a change that can grow the release program must run its size check in the gates lane');
+  assert.ok(FULL_LANE_COMMANDS.gates.includes(PROGRAM_SIZE_COMMAND), 'a full run measures the program too');
 });
 
 test('a focused MCP wrapper is dropped only when another planned script runs its whole file', () => {

@@ -23,6 +23,9 @@ import {
   suggestFocusedChecks,
 } from '../lib/ci/focused-check-suggestions.mjs';
 
+/** Rule 135 of `scripts/lib/check-rules/mcp.mjs`: the release MCP program within its size ceiling. */
+export const PROGRAM_SIZE_COMMAND = 'cargo build --release -p mcp-server --manifest-path src-tauri/Cargo.toml && pnpm mcp:program-size:check';
+
 export const FULL_LANE_COMMANDS = Object.freeze({
   gates: Object.freeze([
     'pnpm typecheck',
@@ -83,6 +86,8 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'pnpm docs:links',
     'pnpm docs:meta',
     'pnpm docs:move -- --check',
+    // The release MCP program stays within its size ceiling; the gates lane builds that program first.
+    PROGRAM_SIZE_COMMAND,
   ]),
   unit: Object.freeze(['pnpm knip', 'pnpm test:run']),
   mcp: Object.freeze([
@@ -521,14 +526,17 @@ function gatesPlan({ suggestions, full }) {
   );
   // These scripts start the MCP server through the launcher, so a gates lane without the built program
   // refuses them (checks.yml builds it on this flag). A script test whose imports enter mcp/ needs the
-  // same program, so any command whose files' import closure enters mcp/ raises it too.
+  // same program, so any command whose files' import closure enters mcp/ raises it too, and so does
+  // the program-size check, which measures that release program and would otherwise build it cold.
   const commandFiles = commands.flatMap((command) => command.split(/\s+/).filter((token) => /^(?:scripts|cli|tests)\/.+\.[cm]?js$/.test(token)));
   const needsMcp =
     commands.some((command) =>
       /^pnpm (?:licenses:check|notice:check|test:(?:architecture|claude:hooks)|dogfood:(?:agent|brief|compile|growth|health|maintenance|status|verify|walk)|smoke:(?:onboarding|memory-loop))\b/.test(
         command,
       ),
-    ) || [...importClosure(commandFiles)].some((path) => path.startsWith('mcp/'));
+    ) ||
+    commands.includes(PROGRAM_SIZE_COMMAND) ||
+    [...importClosure(commandFiles)].some((path) => path.startsWith('mcp/'));
   // The PO pilot sunset and decision-ledger diff are cheap standing checks, so
   // every comparable PR keeps this required lane alive even with no mapping.
   // `vault:audit` (0.05 s) is standing too: a vault `path:` breaks when any file it names is moved
