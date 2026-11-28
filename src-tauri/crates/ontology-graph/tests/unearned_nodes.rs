@@ -36,12 +36,13 @@ fn unearned(host_lines: &str) -> Vec<Value> {
     let answer = run_query(&graph, &request).expect("answers");
     let text = answer_format::json::to_string(&answer).expect("writes");
     let parsed: Value = serde_json::from_str(&text).expect("json");
-    parsed["actions"]
-        .as_array()
+    parsed
+        .get("actions")
+        .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default()
         .into_iter()
-        .filter(|action| action["kind"] == "retire_unearned_node")
+        .filter(|action| action.get("kind").and_then(Value::as_str) == Some("retire_unearned_node"))
         .collect()
 }
 
