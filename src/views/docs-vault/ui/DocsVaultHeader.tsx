@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction, ComponentProps } from 'react';
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from 'use-intl';
 import { ArrowLeft, Menu, PanelLeft, Search } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -13,11 +13,12 @@ import { DocsVaultVaultChip } from './header/DocsVaultVaultChip';
 import { DocsVaultTabStrip } from './header/DocsVaultTabStrip';
 import { resolveVaultChipIdentity } from '../lib/vault-source/vault-chip-identity';
 import type { DocsVaultView } from '../lib/persistence';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 export function DocsVaultHeader({
   legacyDocumentMode,
   docListCollapsed,
-  libraryOntologyHref,
+  libraryOntologyAddress,
   setSourceTreeOpen,
   toggleDocListCollapsed,
   vaultChipIdentity,
@@ -43,7 +44,7 @@ export function DocsVaultHeader({
 }: {
   legacyDocumentMode: boolean;
   docListCollapsed: boolean;
-  libraryOntologyHref: string;
+  libraryOntologyAddress: AppAddress;
   setSourceTreeOpen: Dispatch<SetStateAction<boolean>>;
   toggleDocListCollapsed: () => void;
   vaultChipIdentity: ReturnType<typeof resolveVaultChipIdentity>;
@@ -106,7 +107,7 @@ export function DocsVaultHeader({
       {legacyDocumentMode ? (
         <>
           <Link
-            href={libraryOntologyHref}
+            {...libraryOntologyAddress}
             data-testid="docs-compatibility-library-return"
             className={controlClass({
               shape: 'chip',

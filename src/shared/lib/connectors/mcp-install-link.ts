@@ -59,14 +59,12 @@ export function decodeInstallConfig(raw: string): unknown {
   const padded = normalised + '='.repeat((4 - (normalised.length % 4)) % 4);
   try {
     attempts.push(
-      typeof atob === 'function'
-        ? decodeURIComponent(
-            atob(padded)
-              .split('')
-              .map((character) => `%${`00${character.charCodeAt(0).toString(16)}`.slice(-2)}`)
-              .join(''),
-          )
-        : Buffer.from(padded, 'base64').toString('utf8'),
+      decodeURIComponent(
+        atob(padded)
+          .split('')
+          .map((character) => `%${`00${character.charCodeAt(0).toString(16)}`.slice(-2)}`)
+          .join(''),
+      ),
     );
   } catch {
     /* Not base64. The plain-JSON attempt below is the other legitimate shape. */
@@ -222,9 +220,6 @@ export function buildMcpInstallLink(connector: ConnectorRecord): string {
           args: connector.args,
         };
   const json = JSON.stringify(config);
-  const base64 =
-    typeof btoa === 'function'
-      ? btoa(String.fromCharCode(...new TextEncoder().encode(json)))
-      : Buffer.from(json, 'utf8').toString('base64');
+  const base64 = btoa(String.fromCharCode(...new TextEncoder().encode(json)));
   return `ontology-atlas://mcp?install=${encodeURIComponent(base64)}`;
 }

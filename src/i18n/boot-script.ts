@@ -2,8 +2,9 @@
  * The script `index.html` runs before first paint: it picks the language of the window from the path,
  * else the stored choice, else the system list (the order `detectLocale` answers in), marks the
  * installed app and the text size, and sends a plain browser at a language's root on to the download
- * page. It is written as text because it must run before any bundle loads, and CSP allows exactly this
- * one inline script (`script-src 'self'` plus its hash).
+ * page. It is written as text because it must run before any bundle loads, and the document's policy
+ * allows it inline by its hash (`script-src 'self'` plus the hash the build computes from this text,
+ * `web-content-security-policy.ts`): the root's redirect script is the only other inline script.
  */
 export interface BootScriptOptions {
   /** Locale code to the `lang` value of `<html>` (`zh` is `zh-Hans`). */

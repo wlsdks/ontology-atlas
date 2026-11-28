@@ -1,16 +1,5 @@
 
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { cn } from '@/shared/lib/cn';
-
-export type SurfaceHref =
-  | '/topology'
-  | '/architecture'
-  | '/library'
-  | '/planning'
-  | '/automations'
-  | '/projects'
-  | '/changes'
-  | '/git';
 
 /**
  * A capture of a real destination (`scripts/download/capture-gateway-screens.mjs`), since a view may not
@@ -36,7 +25,7 @@ export function SurfaceCapture({
       <div className="overflow-hidden rounded-[var(--radius-panel)] border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]">
         {/* The image carries its intrinsic size, so layout does not shift on load. */}
         <img
-          src={withBasePath(src)}
+          src={src}
           width={width}
           height={height}
           alt={alt}

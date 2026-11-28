@@ -1,5 +1,4 @@
 import type { CSSProperties, ImgHTMLAttributes } from 'react';
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 
 /**
  * Each tier is a separately authored RGBA master; never redraw it as SVG or scale the full
@@ -31,7 +30,7 @@ export interface BrandMarkProps
 
 export function AtlasSymbol({ size = 32, ...props }: Omit<BrandMarkProps, 'detail'>) {
   return (
-    <img src={withBasePath('/brand/atlas-symbol.png')} width={size} height={size}
+    <img src="/brand/atlas-symbol.png" width={size} height={size}
       alt="Ontology Atlas" draggable={false} decoding="async" {...props} />
   );
 }
@@ -56,7 +55,7 @@ export function BrandMark({
     // Native pixel grids are drawn as a plain `<img>` with no resampling step that would make
     // equal pixels unequal.
     <img
-      src={withBasePath(BRAND_MARK_ASSET[detail])}
+      src={BRAND_MARK_ASSET[detail]}
       width={renderedSize}
       height={renderedSize}
       alt={alt}

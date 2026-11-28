@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import planning from '../../../messages/en/planning.json';
+import planning from '../../../messages/en/planning.json' with { type: 'json' };
 import {
   addExternalFile,
   chooseSourceFiles,

@@ -2,9 +2,10 @@ import { useEffect, useRef } from "react";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { Copy, FileText, GitBranch, Maximize2, Route } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { controlClass, RowButton, Surface } from "@/shared/ui";
 import { currentFloatingRightBound } from "@/shared/lib/overlays/right-dock-reserve";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 /**
  * Node right-click context menu, opened only when the right-click hit a node (`onContextMenuNode`): the popover (click) is information, this menu is
@@ -39,10 +40,10 @@ export interface OntologyMapContextMenuProps {
   /** Viewport-space anchor (the right-click's `clientX`/`clientY`). */
   position: { x: number; y: number };
   /** **This node's own** document. null when it has no `.md` of its own. */
-  documentHref: string | null;
+  documentAddress: AppAddress | null;
   /** With no document of its own, another document that wrote this node down. Rendered under an honest label when present. */
-  mentionDocumentHref?: string | null;
-  meaningEditHref: string;
+  mentionDocumentAddress?: AppAddress | null;
+  meaningEditAddress: AppAddress;
   labels: OntologyMapContextMenuLabels;
   onCopyHandoff: () => void;
   onSetPathSource: () => void;
@@ -108,9 +109,9 @@ export function OntologyMapContextMenu({
   open,
   onExited,
   position,
-  documentHref,
-  mentionDocumentHref = null,
-  meaningEditHref,
+  documentAddress,
+  mentionDocumentAddress = null,
+  meaningEditAddress,
   labels,
   onCopyHandoff,
   onSetPathSource,
@@ -199,9 +200,9 @@ export function OntologyMapContextMenu({
       className="fixed z-50 flex w-[200px] flex-col gap-0.5 rounded-[var(--map-panel-row-radius)] border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] p-1 shadow-[var(--map-panel-shadow)]"
       style={{ left: anchor.x, top: anchor.y }}
     >
-      {documentHref ? (
+      {documentAddress ? (
         <Link
-          href={documentHref}
+          {...documentAddress}
           role="menuitem"
           data-testid="map-context-menu-document"
           className={MENU_ITEM_CLASS}
@@ -209,12 +210,12 @@ export function OntologyMapContextMenu({
           <FileText size={ICON_SIZE.md} aria-hidden="true" />
           {labels.actionDocument}
         </Link>
-      ) : mentionDocumentHref ? (
+      ) : mentionDocumentAddress ? (
         // A node with no document of its own — deleting the link would lose
         // "where is this concept written down". It stays, under a label that
         // names its destination.
         <Link
-          href={mentionDocumentHref}
+          {...mentionDocumentAddress}
           role="menuitem"
           title={labels.actionMentionDocumentTip}
           data-testid="map-context-menu-mention-document"
@@ -235,7 +236,7 @@ export function OntologyMapContextMenu({
         </span>
       )}
       <Link
-        href={meaningEditHref}
+        {...meaningEditAddress}
         role="menuitem"
         data-testid="map-context-menu-edit"
         className={MENU_ITEM_CLASS}

@@ -1,12 +1,14 @@
-import { Link, usePathname } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
+import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
+import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { useMemo } from "react";
-import { useCommittedAddress } from "@/shared/lib/navigation/use-committed-address";
 import { useTranslations } from "use-intl";
 import { CopyPlus, PencilLine } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { Button, InfoHint } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
-import { buildProjectEditHref } from "@/entities/project";
+import { projectEditAddress } from "@/entities/project";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 interface Props {
   projectSlug?: string | null;
@@ -20,22 +22,17 @@ export function PublicQuickActions({
   label,
 }: Props) {
   const t = useTranslations("publicQuickActions");
-  const pathname = usePathname();
-  const { searchString } = useCommittedAddress();
+  const committed = useCommittedAddress();
+  // The screen on show as text, the form a `returnTo` query carries back here.
+  const returnTo = `${stripLocalePrefix(committed.pathname)}${committed.searchString}`;
 
-  const returnTo = `${pathname}${searchString}`;
+  const newProjectAddress = useMemo(
+    (): AppAddress => ({ to: "/$locale/project/new/", search: { returnTo } }),
+    [returnTo],
+  );
 
-  const newProjectHref = useMemo(() => {
-    const url = new URL(
-      "/project/new/",
-      "http://local.test",
-    );
-    url.searchParams.set("returnTo", returnTo);
-    return `${url.pathname}?${url.searchParams.toString()}`;
-  }, [returnTo]);
-
-  const editProjectHref = useMemo(
-    () => (projectSlug ? buildProjectEditHref(projectSlug, { returnTo }) : null),
+  const editProjectAddress = useMemo(
+    () => (projectSlug ? projectEditAddress(projectSlug, { returnTo }) : null),
     [projectSlug, returnTo],
   );
 
@@ -69,7 +66,7 @@ export function PublicQuickActions({
                   </dd>
                 </div>
               ) : null}
-              {editProjectHref ? (
+              {editProjectAddress ? (
                 <div>
                   <dt className="font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
                     {t("infoEditTitle")}
@@ -85,15 +82,15 @@ export function PublicQuickActions({
       </div>
       <div className="flex flex-wrap gap-2">
         {shouldShowCreateAction ? (
-          <Link href={newProjectHref} className="inline-flex">
+          <Link {...newProjectAddress} className="inline-flex">
             <Button type="button" size="sm">
               <CopyPlus size={ICON_SIZE.md} aria-hidden="true" />
               {t("buttonNew")}
             </Button>
           </Link>
         ) : null}
-        {editProjectHref ? (
-          <Link href={editProjectHref} className="inline-flex">
+        {editProjectAddress ? (
+          <Link {...editProjectAddress} className="inline-flex">
             <Button type="button" variant="ghost" size="sm">
               <PencilLine size={ICON_SIZE.md} aria-hidden="true" />
               {t("buttonEdit")}

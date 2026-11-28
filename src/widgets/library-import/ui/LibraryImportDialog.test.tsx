@@ -7,6 +7,9 @@ import { createConnectorStore } from '@/shared/lib/connectors/connector-store';
 import { LibraryImportDialog } from './LibraryImportDialog';
 import type { ConnectorSecretStatus } from '@/shared/lib/connectors/tauri-connector-secrets';
 
+// No router mounts here; the link is an anchor whose href names the address it opens.
+vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+
 const secretSet = vi.fn<(ref: string, value: string) => Promise<ConnectorSecretStatus | null>>();
 const secretStatus = vi.fn<(ref: string) => Promise<ConnectorSecretStatus | null>>();
 const resolveRuntimes = vi.fn();

@@ -1,4 +1,4 @@
-import type { useRouter } from "@/i18n/navigation";
+import { useNavigate } from "@tanstack/react-router";
 import type { useAcpRuntimeController } from "../../model/agent/use-acp-runtime-controller";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
@@ -14,7 +14,7 @@ import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-r
 
 import { useLiftClearOfWorkCard } from "@/features/work-run";
 import { RecentChangesNeedsVaultDialog } from "@/features/vault-ontology";
-import { DESTINATION_HREF } from "@/shared/config/destinations";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
 import { ChromeTile, Surface, Tooltip, controlClass } from "@/shared/ui";
 import { FrameMeter } from "@/shared/ui/status/frame-meter";
@@ -33,7 +33,6 @@ const HubRail = lazy(() => import("@/widgets/topology-controls").then((m) => ({ 
 
 type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   acpRuntimeLabel: string | null;
-  router: ReturnType<typeof useRouter>;
   setFitViewToken: React.Dispatch<React.SetStateAction<number>>;
   setShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
@@ -92,8 +91,9 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
 };
 
 export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
+  const navigate = useNavigate({ from: "/$locale" });
   const {
-    localGraphRoot, acpRuntimeLabel, router, setFitViewToken, setShortcutsOpen, analysisMode, growthReplaying,
+    localGraphRoot, acpRuntimeLabel, setFitViewToken, setShortcutsOpen, analysisMode, growthReplaying,
     setGrowthReplayToken, renderProjects, leftPanelCollapsed, localGraphStack, setLocalGraphStack,
     heldLocalGraphStack, topologyVisibleCount, readoutStepsAside,
     requestVaultOpen, topologyCanvasFocus, topologySceneControls, topologyAuthoring,
@@ -206,7 +206,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                   // "Connect" lives at the agents destination, so it navigates there
                   // (`docs/DECISIONS.md`, entry 90);
                   // chat has its own doors.
-                  onOpenAgentConnect={() => router.push(DESTINATION_HREF.agents)}
+                  onOpenAgentConnect={() => void navigate(DESTINATION_ADDRESS.agents)}
                 />
               </SilentSuspense>
             ) : topologyOverlayState.kind === "structural-empty" ? (

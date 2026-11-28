@@ -1,15 +1,12 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type React from "react";
 import { describe, expect, it, vi } from "vitest";
+import { docsVaultAddress } from "@/entities/docs-vault";
+import { topologyMeaningEditorNodeAddress } from "@/entities/knowledge-graph";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { clampContextMenuPosition, OntologyMapContextMenu } from "./OntologyMapContextMenu";
 
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({ href, children, ...props }: React.ComponentProps<"a">) => (
-    <a href={String(href)} {...props}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 const labels = {
   actionDocument: "Document",
@@ -22,8 +19,8 @@ const labels = {
 };
 
 function renderMenu(overrides: {
-  documentHref?: string | null;
-  mentionDocumentHref?: string | null;
+  documentAddress?: AppAddress | null;
+  mentionDocumentAddress?: AppAddress | null;
   onClose?: () => void;
   onCopyHandoff?: () => void;
   onSetPathSource?: () => void;
@@ -34,9 +31,9 @@ function renderMenu(overrides: {
       open
       onExited={() => {}}
       position={{ x: 100, y: 200 }}
-      documentHref={overrides.documentHref !== undefined ? overrides.documentHref : "/docs/domains/views"}
-      mentionDocumentHref={overrides.mentionDocumentHref ?? null}
-      meaningEditHref="/ontology/studio/?node=domains%2Fviews"
+      documentAddress={overrides.documentAddress !== undefined ? overrides.documentAddress : docsVaultAddress({ slug: "domains/views" })}
+      mentionDocumentAddress={overrides.mentionDocumentAddress ?? null}
+      meaningEditAddress={topologyMeaningEditorNodeAddress("domain:views")}
       labels={labels}
       onCopyHandoff={overrides.onCopyHandoff ?? (() => {})}
       onSetPathSource={overrides.onSetPathSource ?? (() => {})}
@@ -53,7 +50,7 @@ describe("OntologyMapContextMenu", () => {
     expect(screen.getByTestId("map-context-menu-document")).toBeInTheDocument();
     expect(screen.getByTestId("map-context-menu-edit")).toHaveAttribute(
       "href",
-      expect.stringContaining("/ontology/studio/"),
+      "/topology/?p=domain%3Aviews&workbench=edit",
     );
     expect(screen.getByTestId("map-context-menu-handoff")).toBeInTheDocument();
     expect(screen.getByTestId("map-context-menu-path")).toBeInTheDocument();
@@ -61,7 +58,7 @@ describe("OntologyMapContextMenu", () => {
   });
 
   it("disables the document item when the node has no backing doc", () => {
-    renderMenu({ documentHref: null });
+    renderMenu({ documentAddress: null });
     const item = screen.getByTestId("map-context-menu-document");
     expect(item.tagName).not.toBe("A");
     expect(item).toHaveAttribute("aria-disabled", "true");
@@ -72,8 +69,8 @@ describe("OntologyMapContextMenu", () => {
   // lost) but the label has to name its destination honestly.
   it("relabels the item when the node has no doc of its own but is mentioned in one", () => {
     renderMenu({
-      documentHref: null,
-      mentionDocumentHref: "/docs/?slug=ontology%2Fcapabilities%2Ffrontmatter-to-ontology",
+      documentAddress: null,
+      mentionDocumentAddress: docsVaultAddress({ slug: "ontology/capabilities/frontmatter-to-ontology" }),
     });
 
     expect(screen.queryByTestId("map-context-menu-document")).toBeNull();
@@ -126,7 +123,7 @@ describe("OntologyMapContextMenu", () => {
   });
 
   it("walks its enabled items with ArrowUp/ArrowDown/Home/End, cyclically", async () => {
-    renderMenu({ documentHref: null });
+    renderMenu({ documentAddress: null });
     // The disabled document item is skipped: focus starts on the next one.
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("map-context-menu-edit")));
     fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });

@@ -27,12 +27,12 @@ export type {
 } from "./model";
 // No api/ folder: vault frontmatter is the source of truth.
 export {
-  buildProjectEditHref,
-  buildProjectRuntimeDetailHref,
   buildProjectRuntimeDetailUrl,
+  projectDetailAddress,
+  projectEditAddress,
   resolveProjectFallbackRoute,
-} from "./lib/detail-href";
-export { buildTopologyFocusHref, buildTopologyProjectHref, buildTopologyProjectNodeHref } from "./lib/topology-href";
+} from "./lib/detail-address";
+export { topologyFocusAddress, topologyProjectAddress, topologyProjectNodeAddress } from "./lib/topology-address";
 export { ProjectCard } from "./ui/ProjectCard";
 export { ProjectMetaGrid } from "./ui/ProjectMetaGrid";
 export { projectDisplayName, projectHasDisplayName, readDisplayNames } from "./lib/display-name";

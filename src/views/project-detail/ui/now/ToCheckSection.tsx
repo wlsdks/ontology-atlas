@@ -1,9 +1,9 @@
 import { useId, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useTranslations } from "use-intl";
-import { Link } from "@/i18n/navigation";
-import { buildDocsVaultHref } from "@/entities/docs-vault";
-import { buildTopologyFocusHref } from "@/entities/project";
+import { Link } from '@/shared/ui/routing/link';
+import { docsVaultAddress } from "@/entities/docs-vault";
+import { topologyFocusAddress } from "@/entities/project";
 import type { MapEvidenceAvailability } from "@/features/vault-ontology";
 import { Button, Dialog, DialogBody, DialogFooter, OntologyMapKindGlyph } from "@/shared/ui";
 import { EXIT_TRANSITION, MOTION } from "@/shared/motion";
@@ -155,13 +155,13 @@ function ToCheckRowLink({ row }: { row: ToCheckRow }) {
   const t = useTranslations("projectPages.detail");
   const sentenceOf = useReasonSentence();
   const opensDocument = REVIEW_REASONS.has(row.reason) && row.docSlug !== null;
-  const href = opensDocument ? buildDocsVaultHref({ slug: row.docSlug! }) : buildTopologyFocusHref(row.nodeId);
+  const href = opensDocument ? docsVaultAddress({ slug: row.docSlug! }) : topologyFocusAddress(row.nodeId);
   const sentence = sentenceOf(row);
   const id = useId();
   const labelledBy = [`${id}-name`, row.domainName ? `${id}-domain` : null, `${id}-reason`].filter(Boolean).join(" ");
   return (
     <Link
-      href={href}
+      {...href}
       data-testid="project-detail-to-check-row"
       data-reason={row.reason}
       aria-labelledby={labelledBy}

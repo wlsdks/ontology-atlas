@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  buildTopologyMeaningEditorNodeHref,
+  topologyMeaningEditorNodeAddress,
   buildTopologyReturnMarker,
   deriveCodeLocations,
   resolveNodeAgentTarget,
@@ -8,7 +8,7 @@ import {
   type KnowledgeGraphNode,
   isWithinRecentWindow,
 } from "@/entities/knowledge-graph";
-import { buildDocsVaultHref, reviewCurrentness } from "@/entities/docs-vault";
+import { docsVaultAddress, reviewCurrentness } from "@/entities/docs-vault";
 import type { AgentActivityStatus } from "@/entities/vault-session";
 import { computeEditAge } from "@/shared/lib/edit-provenance/edit-age";
 import type { LastEditSubjectKind } from "@/shared/lib/edit-provenance/last-edit-subject";
@@ -29,6 +29,7 @@ import {
   type DomainUsage,
 } from "@/widgets/ontology-map";
 import type { OntologyMapGraph } from "../../lib/map-canvas/map-adapter";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 /**
  * Assembles the node datasheet model. `metric` counts come from the same `groups` the panel draws,
@@ -105,13 +106,13 @@ export interface NodeDatasheetDerivation {
      * Null for a node named only by a relation, or the "document" button opens another concept's
      * write-up.
      */
-    documentHref: string | null;
+    documentAddress: AppAddress | null;
     /**
      * The popover omits it because its evidence group already names the link; only surfaces without
      * one use it.
      */
-    mentionDocumentHref: string | null;
-    meaningEditHref: string;
+    mentionDocumentAddress: AppAddress | null;
+    meaningEditAddress: AppAddress;
     lastEditSubject: { kind: LastEditSubjectKind; ageLabel: string } | null;
     mtimeConflict: boolean;
   } | null;
@@ -284,20 +285,20 @@ export function useNodeDatasheetModel({
       // `ownDocumentSlug`, not `sourceSlug`, which for a relation-named node is another concept's
       // document.
       // `via` lets the document's crumb return to this node on the map.
-      documentHref: nodeFocus.ownDocumentSlug
-        ? buildDocsVaultHref({
+      documentAddress: nodeFocus.ownDocumentSlug
+        ? docsVaultAddress({
             slug: nodeFocus.ownDocumentSlug,
             collection: 'ontology',
             via: buildTopologyReturnMarker(selectedOntologyNode.id),
           })
         : null,
-      mentionDocumentHref: nodeFocus.mentionedInSlug
-        ? buildDocsVaultHref({
+      mentionDocumentAddress: nodeFocus.mentionedInSlug
+        ? docsVaultAddress({
             slug: nodeFocus.mentionedInSlug,
             via: buildTopologyReturnMarker(selectedOntologyNode.id),
           })
         : null,
-      meaningEditHref: buildTopologyMeaningEditorNodeHref(selectedOntologyNode.id),
+      meaningEditAddress: topologyMeaningEditorNodeAddress(selectedOntologyNode.id),
       lastEditSubject,
       mtimeConflict,
     };

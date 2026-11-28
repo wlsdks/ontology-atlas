@@ -414,8 +414,8 @@ export function TopologyInspectorSurfaces({
               handoffText={projectSource.view
                 ? `${panelDatasheetModel.handoffText}\n\n${formatProjectSourceHandoff(projectSource.view)}`
                 : panelDatasheetModel.handoffText}
-              documentHref={panelDatasheetModel.documentHref}
-              meaningEditHref={panelDatasheetModel.meaningEditHref}
+              documentAddress={panelDatasheetModel.documentAddress}
+              meaningEditAddress={panelDatasheetModel.meaningEditAddress}
               labels={{
                 kindLabel: tKinds(normalizeKindLabelKey(panelDatasheetModel.kind)),
                 noConnections: t("nodeDatasheet.noConnections"),
@@ -608,7 +608,7 @@ export function TopologyInspectorSurfaces({
           why={heldEdgePanelModel.why}
           declaredBy={heldEdgePanelModel.declaredBy}
           updatedAtLabel={heldEdgePanelModel.updatedAtLabel}
-          meaningEditHref={heldEdgePanelModel.meaningEditHref}
+          meaningEditAddress={heldEdgePanelModel.meaningEditAddress}
           onEditRelation={
             heldEdgePanelModel.meaningRelation
               ? () => {
@@ -653,9 +653,9 @@ export function TopologyInspectorSurfaces({
       <OntologyMapContextMenu
         open={Boolean(contextMenuNode && contextMenuModel)}
         position={heldContextMenu.anchor}
-        documentHref={heldContextMenu.model.documentHref}
-        mentionDocumentHref={heldContextMenu.model.mentionDocumentHref}
-        meaningEditHref={heldContextMenu.model.meaningEditHref}
+        documentAddress={heldContextMenu.model.documentAddress}
+        mentionDocumentAddress={heldContextMenu.model.mentionDocumentAddress}
+        meaningEditAddress={heldContextMenu.model.meaningEditAddress}
         labels={{
           actionDocument: t("nodeDatasheet.actionDocument"),
           actionMentionDocument: t("nodeDatasheet.actionMentionDocument"),
@@ -701,8 +701,8 @@ export function TopologyInspectorSurfaces({
           titleId={FULL_DETAIL_TITLE_ID}
           bodyMarkdown={heldFullDetailModel.bodyMarkdown}
           explanationEdit={heldFullDetailModel.explanationEdit}
-          documentHref={heldFullDetailModel.documentHref}
-          mentionDocumentHref={heldFullDetailModel.mentionDocumentHref}
+          documentAddress={heldFullDetailModel.documentAddress}
+          mentionDocumentAddress={heldFullDetailModel.mentionDocumentAddress}
           codeLocations={heldFullDetailModel.codeLocations}
           codePath={heldFullDetailModel.codePath}
           projectSource={projectSource.view}

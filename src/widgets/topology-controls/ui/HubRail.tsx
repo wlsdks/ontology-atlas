@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useMediaQuery } from 'usehooks-ts';
 import { useTranslations } from 'use-intl';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { controlClass, Tooltip } from '@/shared/ui';
 import type { Project } from '@/entities/project';
 
@@ -45,11 +45,7 @@ export function HubRail({
   }, []);
   const activeButtonRef = useRef<HTMLButtonElement | null>(null);
   const buttonsRef = useRef<Map<string, HTMLButtonElement>>(new Map());
-  // SSR/static-export compatible — initializeWithValue:false avoids a hydration mismatch.
-  const prefersReducedMotion = useMediaQuery(
-    '(prefers-reduced-motion: reduce)',
-    { initializeWithValue: false },
-  );
+  const prefersReducedMotion = usePrefersReducedMotion();
   useEffect(() => {
     if (!open) return;
     const button = activeButtonRef.current;

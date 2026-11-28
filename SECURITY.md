@@ -102,7 +102,7 @@ already locked when these settings arrived. `mcp/` and `cli/` need none.
 | `icu-minify@4.15.2`, `use-intl@4.15.1` | `minimumReleaseAgeExclude` | Locked before the cool-down; younger than seven days | After 2026-11-19 11:17 UTC |
 | `@eloqnt/config@0.1.2`, `@eloqnt/format-json@0.1.1`, `@eloqnt/format-po@0.1.2` | `minimumReleaseAgeExclude` | Locked before the cool-down; younger than seven days | After 2026-11-22 14:13 UTC |
 | `eslint-import-resolver-typescript@3.10.1` | `trustPolicyExclude` | A 3.x maintenance release published by the same maintainer account after 4.x had started carrying provenance | When the direct development dependency moves to 4.x |
-| `semver@6.3.1` | `trustPolicyExclude` | A 6.x maintenance release published from an npm CLI maintainer's own account, after 7.x releases came with provenance from the npm CLI team's release automation; `@babel/core`, `eslint-plugin-import` and `eslint-plugin-react` require 6.x | When nothing locked requires 6.x |
+| `semver@6.3.1` | `trustPolicyExclude` | A 6.x maintenance release published from an npm CLI maintainer's own account, after 7.x releases came with provenance from the npm CLI team's release automation; `@babel/core`, `eslint-plugin-react` and `node-exports-info` require 6.x | When nothing locked requires 6.x |
 
 A trust exclude says this exact version was checked and is accepted; it never
 names a whole package.

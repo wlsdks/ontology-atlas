@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from "use-intl";
 
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
@@ -16,11 +16,12 @@ import { useBodyScrollLock } from '@/shared/lib/overlays/use-body-scroll-lock';
 import { useDialogFocusTrap } from '@/shared/lib/overlays/use-dialog-focus-trap';
 import { Button, CloseButton, Surface, controlClass } from "@/shared/ui";
 import { fieldClass } from '@/shared/ui/control-class';
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 interface Props {
   project: Project;
-  documentNewHref?: string | null;
-  settingsHref?: string | null;
+  documentNewAddress?: AppAddress | null;
+  settingsAddress?: AppAddress | null;
   triggerVariant?: "ghost" | "outline";
   /** The localized name the page shows, so the hint says which key holds it; the field edits the title. */
   displayName?: string | null;
@@ -135,8 +136,8 @@ function toProjectPatch(values: QuickEditValues): ProjectFrontmatterPatch {
 
 export function ProjectQuickEditPanel({
   project,
-  documentNewHref,
-  settingsHref,
+  documentNewAddress,
+  settingsAddress,
   triggerVariant = "ghost",
   displayName = null,
   displayLocale,
@@ -371,14 +372,14 @@ export function ProjectQuickEditPanel({
 
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 border-t border-[color:var(--color-border-soft)] px-5 py-4">
             <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
-              {documentNewHref ? (
-                <Link href={documentNewHref} className={TERTIARY_LINK_CLASS}>
+              {documentNewAddress ? (
+                <Link {...documentNewAddress} className={TERTIARY_LINK_CLASS}>
                   {t("openDocument")}
                 </Link>
               ) : null}
-              {settingsHref ? (
+              {settingsAddress ? (
                 <Link
-                  href={settingsHref}
+                  {...settingsAddress}
                   data-testid="public-quick-edit-full"
                   className={TERTIARY_LINK_CLASS}
                 >

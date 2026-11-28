@@ -1,15 +1,15 @@
 import { useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { BookOpen, FileText, FilePlus2, Link2, NotebookPen, PencilLine } from "lucide-react";
-import { Link } from "@/i18n/navigation";
-import { buildProjectRuntimeDetailUrl, buildTopologyProjectNodeHref, type Project } from "@/entities/project";
+import { Link } from '@/shared/ui/routing/link';
+import { buildProjectRuntimeDetailUrl, topologyProjectNodeAddress, type Project } from "@/entities/project";
 import { ProjectQuickEditPanel } from "@/features/project-quick-edit";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
-import { BASE_PATH } from "@/shared/lib/public-pages/base-path";
 import { Button, Dialog, DialogBody, DialogFooter, buttonVariants, controlClass, useToast } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { ProjectMoreMenu, type ProjectMenuItem } from "./ProjectMoreMenu";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 const FILE_HINT_ID = "construction-review-file-hint";
 
@@ -17,9 +17,9 @@ interface Props {
   project: Project;
   displayName: string | null;
   canManage: boolean;
-  fullEditHref: string;
-  projectHref: string;
-  documentHref: string;
+  fullEditAddress: AppAddress;
+  projectReturnTo: string;
+  documentAddress: AppAddress;
   handoffSnippet: string;
   brief: {
     prompt: string;
@@ -37,9 +37,9 @@ export function ProjectActions({
   project,
   displayName,
   canManage,
-  fullEditHref,
-  projectHref,
-  documentHref,
+  fullEditAddress,
+  projectReturnTo,
+  documentAddress,
   handoffSnippet,
   brief,
   review,
@@ -71,7 +71,7 @@ export function ProjectActions({
     let copied = false;
     try {
       copied = await linkCopy.copy(
-        buildProjectRuntimeDetailUrl(window.location.origin, project.slug, { locale, basePath: BASE_PATH }),
+        buildProjectRuntimeDetailUrl(window.location.origin, project.slug, { locale }),
       );
     } catch {
       // An address that cannot be built is a copy that failed.
@@ -81,7 +81,7 @@ export function ProjectActions({
 
   const items: ProjectMenuItem[] = [
     { label: tLink("labelIdle"), icon: <Link2 size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-copy-link", onSelect: () => void copyLink() },
-    { label: t("topBarDocsVault"), icon: <BookOpen size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-docs-vault-link", href: documentHref },
+    { label: t("topBarDocsVault"), icon: <BookOpen size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-docs-vault-link", address: documentAddress },
     ...(canManage
       ? [{
           label: tEdit("openLabel"),
@@ -109,7 +109,7 @@ export function ProjectActions({
       label: tSelector("ctaNewProject"),
       icon: <FilePlus2 size={ICON_SIZE.md} aria-hidden />,
       testId: "project-detail-new-project",
-      href: `/project/new/?returnTo=${encodeURIComponent(projectHref)}`,
+      address: { to: "/$locale/project/new/", search: { returnTo: projectReturnTo } },
     },
   ];
 
@@ -117,7 +117,7 @@ export function ProjectActions({
     <div data-testid="project-detail-actions" data-agent-route={brief.startAgent ? "agent" : "copy"} className="flex min-w-0 flex-col items-start gap-2 @5xl/project-page:items-end">
       <div className="flex flex-wrap items-center gap-2">
         <Link
-          href={buildTopologyProjectNodeHref(project.slug)}
+          {...topologyProjectNodeAddress(project.slug)}
           data-testid="project-detail-topology-link"
           className={cn(buttonVariants({ variant: "primary", size: "sm" }), "atlas-touch-floor")}
         >
@@ -156,7 +156,7 @@ export function ProjectActions({
         <div ref={quickEditRef} className="[&>button]:hidden">
           <ProjectQuickEditPanel
             project={project}
-            settingsHref={fullEditHref}
+            settingsAddress={fullEditAddress}
             triggerVariant="outline"
             displayName={displayName}
             displayLocale={locale}

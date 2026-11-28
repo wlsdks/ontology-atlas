@@ -3,7 +3,6 @@ import { motion, type TargetAndTransition } from 'framer-motion';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { MOTION } from '@/shared/motion';
 import { framerSpring, SPRING } from '@/shared/motion/spring';
 import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
@@ -86,7 +85,7 @@ export function PlanningSourceArtwork({ arriving, engaged, reduced }: FeatureSta
 
   useEffect(() => {
     if (reduced) return;
-    for (const clip of SCENE_CLIPS) new Image().src = withBasePath(`/brand/mascot-${clip}-row-128.png`);
+    for (const clip of SCENE_CLIPS) new Image().src = `/brand/mascot-${clip}-row-128.png`;
   }, [reduced]);
 
   useEffect(() => {

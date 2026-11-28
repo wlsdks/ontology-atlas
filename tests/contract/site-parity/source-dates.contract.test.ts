@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { firstCommitDate, lastCommitDate } from './source-dates';
+import { firstCommitDate, lastCommitDate } from '../../../scripts/web/site/source-dates';
 
 describe('source dates', () => {
   it('dates a file first added no later than it last changed', () => {

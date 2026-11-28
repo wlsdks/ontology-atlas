@@ -1,6 +1,6 @@
 import { redirect } from '@tanstack/react-router';
 
-import { parseSearch } from '@/shared/lib/navigation/atlas-search';
+import type { AppLocale } from '@/i18n/locales';
 
 import type { RetiredAddressSearch } from './retired-address-targets';
 
@@ -13,7 +13,7 @@ export type RetiredAddress = 'ontology' | 'ontology-edit' | 'insights' | 'mcp';
  */
 export async function redirectRetiredAddress(
   retired: RetiredAddress,
-  from: { locale: string; search: RetiredAddressSearch; hash: string },
+  from: { locale: AppLocale; search: RetiredAddressSearch; hash: string },
 ): Promise<never> {
   const targets = await import('./retired-address-targets');
   const address = {
@@ -22,10 +22,9 @@ export async function redirectRetiredAddress(
     insights: targets.insightsTarget,
     mcp: targets.mcpTarget,
   }[retired](from.search);
-  const target = new URL(`/${from.locale}${address}`, 'https://atlas.invalid');
   throw redirect({
-    to: target.pathname,
-    search: parseSearch(target.search),
+    ...address,
+    params: { locale: from.locale },
     ...(from.hash === '' ? {} : { hash: from.hash }),
     replace: true,
   });

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "framer-motion";
-import { Link } from "@/i18n/navigation";
-import { buildTopologyFocusHref } from "@/entities/project";
+import { Link } from '@/shared/ui/routing/link';
+import { topologyFocusAddress } from "@/entities/project";
 import { OntologyMapKindGlyph } from "@/shared/ui";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -389,7 +389,7 @@ function SelectedDomain({
             {labels.counts(domain)}
           </p>
           <Link
-            href={buildTopologyFocusHref(domain.id)}
+            {...topologyFocusAddress(domain.id)}
             data-testid="project-detail-domain-map-link"
             className={controlClass({ shape: "link", tone: "accent", className: "touch-hit-expand whitespace-nowrap" })}
           >
@@ -412,7 +412,7 @@ function SelectedDomain({
                 transition={{ ...(reducedMotion ? MOTION.fast : MOTION.base), delay: reducedMotion ? 0 : Math.min(index, STAGGERED_ROWS) * STAGGER }}
               >
                 <Link
-                  href={buildTopologyFocusHref(capability.id)}
+                  {...topologyFocusAddress(capability.id)}
                   aria-label={[
                     labels.capabilityLinkAria(capability.title),
                     marks.staleIds.has(capability.id) ? labels.staleMark : null,

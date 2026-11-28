@@ -1,4 +1,4 @@
-import { AGENTS_MODELS_HREF, DESTINATION_HREF } from '@/shared/config/destinations';
+import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { SettingsCatalogEntry } from './settings-catalog-entry';
 
 export const AGENTS_CATALOG: readonly SettingsCatalogEntry[] = [
@@ -13,20 +13,20 @@ export const AGENTS_CATALOG: readonly SettingsCatalogEntry[] = [
     section: 'agents',
     labelKey: 'settingsAgents.codingToolsLabel',
     keywordsKey: 'settingsAgents.codingToolsKeywords',
-    href: DESTINATION_HREF.agents,
+    address: DESTINATION_ADDRESS.agents,
   },
   {
     id: 'door-models',
     section: 'agents',
     labelKey: 'settingsAgents.modelsLabel',
     keywordsKey: 'settingsAgents.modelsKeywords',
-    href: AGENTS_MODELS_HREF,
+    address: AGENTS_MODELS_ADDRESS,
   },
   {
     id: 'door-mcp',
     section: 'agents',
     labelKey: 'settingsAgents.mcpLabel',
     keywordsKey: 'settingsAgents.mcpKeywords',
-    href: DESTINATION_HREF.mcp,
+    address: DESTINATION_ADDRESS.mcp,
   },
 ];

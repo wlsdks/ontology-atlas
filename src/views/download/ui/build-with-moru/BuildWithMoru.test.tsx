@@ -6,13 +6,7 @@ import enMessages from '../../../../../messages/en.json';
 import { AGENT_BEATS } from '../../lib/build-play';
 import { BuildWithMoru } from './BuildWithMoru';
 
-vi.mock('@/i18n/navigation', () => ({
-  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 function renderBuild(handheld = false) {
   return render(
@@ -75,7 +69,7 @@ describe('BuildWithMoru', () => {
     expect(file).toHaveTextContent('payment.md');
     expect(file).toHaveTextContent('path: src/payment');
     expect(file).toHaveTextContent('- capabilities/login');
-    expect(screen.getByTestId('build-sample')).toHaveAttribute('href', '/sample');
+    expect(screen.getByTestId('build-sample')).toHaveAttribute('href', '/sample/');
     expect(screen.getByTestId('build-result')).toHaveAttribute('data-stars', '3');
 
     press('build-restart');

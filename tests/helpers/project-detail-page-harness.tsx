@@ -3,7 +3,6 @@
  * mocks are registered before the page and its dependencies load.
  */
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { IntlProvider } from "use-intl";
 
 import { LocalVaultProvider } from "@/entities/vault-session";
@@ -18,20 +17,14 @@ vi.mock("@/shared/lib/navigation/use-committed-address", () => ({
   useCommittedAddress: () => ({ pathname: "/", searchString: nav.search === "" ? "" : `?${nav.search}` }),
 }));
 
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({ href, children, ...props }: { href: string; children: ReactNode }) => (
-    <a href={href} {...props}>
-      {children}
-    </a>
-  ),
-  useRouter: () => ({
-    push: vi.fn(),
-    replace: (href: string) => {
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn(), replace: (href: string) => {
       nav.search = href.startsWith("?") ? href.slice(1) : "";
       nav.version += 1;
-    },
-  }),
-}));
+    } }) };
+});
 
 vi.mock("@/features/taxonomy", () => ({
   useTaxonomy: () => ({

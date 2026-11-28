@@ -1,6 +1,6 @@
-import { buildDocsVaultHref, type VaultManifest } from "@/entities/docs-vault";
+import { docsVaultAddress, type VaultManifest } from "@/entities/docs-vault";
 import type { KnowledgeProjectInsight, useRelationVocabulary } from "@/entities/knowledge-graph";
-import { buildTopologyMeaningEditorEdgeHref, edgeAuthoredByFromNode, meaningEditRelationForEdgeType } from "@/entities/knowledge-graph";
+import { topologyMeaningEditorEdgeAddress, edgeAuthoredByFromNode, meaningEditRelationForEdgeType } from "@/entities/knowledge-graph";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import type { HoverAvoidRect } from "@/widgets/ontology-map";
 import { useCallback, useMemo, useState } from "react";
@@ -48,9 +48,9 @@ export function useTopologyEdgeInteractions({ insight, selectedNode, createNodeO
       sentence: t(`edgeSentence.${sentenceKey}`, edgeSentenceValues(sentenceKey, fromDisplay, toDisplay)),
       typeLabel: relationVocabulary(selectedEdge.relationType, relationRegister),
       fromId: from.id, toId: to.id, fromTitle: fromDisplay, toTitle: toDisplay,
-      declaredBy: selectedEdge.declaredBySlug ? { slug: selectedEdge.declaredBySlug, href: buildDocsVaultHref({ slug: selectedEdge.declaredBySlug }) } : null,
+      declaredBy: selectedEdge.declaredBySlug ? { slug: selectedEdge.declaredBySlug, address: docsVaultAddress({ slug: selectedEdge.declaredBySlug }) } : null,
       updatedAtLabel: ago ? t(`nodeDatasheet.updated_${ago.key}`, { count: ago.count }) : null,
-      meaningEditHref: meaningRelation && authoredByFrom ? buildTopologyMeaningEditorEdgeHref(from.id, to.id, meaningRelation) : null,
+      meaningEditAddress: meaningRelation && authoredByFrom ? topologyMeaningEditorEdgeAddress(from.id, to.id, meaningRelation) : null,
       meaningRelation,
       contextualEditable: contextualEditTarget !== null,
       declaringId: contextualEditTarget && declaring ? declaring.id : null,

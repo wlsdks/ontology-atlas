@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { installLibraryWorkHarness } from '../../library-work-harness';
 import { waitForAnimationsDone } from '../../settle';
+import { AXE_PATH } from "../../axe-source-path";
 
-const axePath = require.resolve('axe-core/axe.min.js');
 test('opens a source disclosure before transfer and keeps its controls reachable', async ({ page }, testInfo) => {
   await installLibraryWorkHarness(page, { localResponses: [] });
   await page.addInitScript(() => {
@@ -37,7 +37,7 @@ test('opens a source disclosure before transfer and keeps its controls reachable
     await expect.poll(()=>page.getByTestId('construction-run').evaluate(element=>{const r=element.getBoundingClientRect();return element.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})).toBe(true);
     await page.screenshot({path:testInfo.outputPath(`source-preview-${width}.png`)});
   }
-  await page.addScriptTag({path:axePath});
+  await page.addScriptTag({path:AXE_PATH});
   const results = await page.evaluate(async()=> (window as unknown as {axe:{run:(selector:string,options:unknown)=>Promise<{passes:unknown[];violations:unknown[]}>}}).axe.run('body',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}}));
   expect(results.passes.length).toBeGreaterThanOrEqual(15);
   expect(results.violations).toEqual([]);

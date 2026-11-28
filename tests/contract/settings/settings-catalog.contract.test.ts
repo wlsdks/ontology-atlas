@@ -2,11 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import {
-  AGENTS_MODELS_HREF,
-  DESTINATION_HREF,
-  MCP_CONNECTORS_HREF,
-} from '@/shared/config/destinations';
+import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { SETTINGS_CATALOG } from '@/widgets/app-settings-menu/model/catalog';
 import { SETTINGS_SECTION_SCOPE } from '@/widgets/app-settings-menu/model/catalog/settings-catalog-entry';
 import { SETTINGS_SECTIONS } from '@/widgets/app-settings-menu/model/settings-sections';
@@ -83,11 +79,10 @@ function at(messages: Catalog, path: string): unknown {
   );
 }
 
-function knownHref(href: string): boolean {
-  const named: string[] = [...Object.values(DESTINATION_HREF), AGENTS_MODELS_HREF, MCP_CONNECTORS_HREF];
-  if (named.includes(href)) return true;
-  const segment = href.split(/[/?#]/).find(Boolean);
-  return segment !== undefined && readRouteAddresses().some((route) => route.address.split('/')[1] === segment);
+/** A door's screen is a route file, so the press opens a screen rather than the not-found page. */
+function knownAddress(address: AppAddress): boolean {
+  const screen = screenPathOf(address).replace(/(.)\/$/, '$1');
+  return readRouteAddresses().some((route) => route.address === screen);
 }
 
 describe('settings catalog', () => {
@@ -128,8 +123,8 @@ describe('settings catalog', () => {
   });
 
   it('sends every door to a known destination', () => {
-    const doors = SETTINGS_CATALOG.filter((entry) => entry.href !== undefined);
+    const doors = SETTINGS_CATALOG.filter((entry) => entry.address !== undefined);
     expect(doors.length).toBeGreaterThan(3);
-    expect(doors.filter((entry) => !knownHref(entry.href!)).map((entry) => entry.id)).toEqual([]);
+    expect(doors.filter((entry) => !knownAddress(entry.address!)).map((entry) => entry.id)).toEqual([]);
   });
 });

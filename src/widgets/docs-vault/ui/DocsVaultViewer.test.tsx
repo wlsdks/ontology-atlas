@@ -12,13 +12,7 @@ vi.mock('@/shared/lib/render-timing/use-prefers-reduced-motion', () => ({
   usePrefersReducedMotion: () => motion.reduced,
 }));
 
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({ href, children, ...props }: React.ComponentProps<"a">) => (
-    <a href={String(href)} {...props}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 const doc: VaultDoc = {
   slug: "README",
@@ -241,11 +235,11 @@ describe("DocsVaultViewer", () => {
     const onNavigate = vi.fn();
     renderViewer("Read [[README]]", {
       onNavigate,
-      getDocHref: (slug, hash) => `/docs/${slug}${hash ? `#${hash}` : ""}`,
+      getDocAddress: (slug, hash) => ({ to: "/$locale/docs/", search: { slug }, ...(hash ? { hash } : {}) }),
     });
 
     const link = await screen.findByRole("link", { name: "README" });
-    expect(link).toHaveAttribute("href", "/docs/README");
+    expect(link).toHaveAttribute("href", "/docs/?slug=README");
     fireEvent.click(link);
     expect(onNavigate).toHaveBeenCalledWith("README");
   });
@@ -266,11 +260,11 @@ describe("DocsVaultViewer", () => {
     const onNavigate = vi.fn();
     renderViewer("Read [[README#section-one|README]]", {
       onNavigate,
-      getDocHref: (slug, hash) => `/docs/${slug}${hash ? `#${hash}` : ""}`,
+      getDocAddress: (slug, hash) => ({ to: "/$locale/docs/", search: { slug }, ...(hash ? { hash } : {}) }),
     });
 
     const link = await screen.findByRole("link", { name: "README" });
-    expect(link).toHaveAttribute("href", "/docs/README#section-one");
+    expect(link).toHaveAttribute("href", "/docs/?slug=README#section-one");
     fireEvent.click(link);
     expect(onNavigate).toHaveBeenCalledWith("README");
   });

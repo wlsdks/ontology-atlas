@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { useRouter } from '@/i18n/navigation';
-import { buildDocsVaultHref } from '@/entities/docs-vault';
+import { useNavigate } from '@tanstack/react-router';
+import { docsVaultAddress } from '@/entities/docs-vault';
 import type { HarnessSearch } from '@/shared/lib/navigation/screen-searches';
 import { Chip, RouteLoadingFallback } from '@/shared/ui';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
@@ -78,7 +78,7 @@ export function ArchitecturePage({
 }) {
   const tReview = useTranslations('analysisWorkbench');
   const locale = useLocale();
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const mode = useDataSourceMode();
   const hydrated = useHydrated();
   const localVault = useLocalVault();
@@ -340,7 +340,7 @@ export function ArchitecturePage({
           sectionRequest={sectionRequest}
           onOpeningRequestSent={(nonce) => setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current)}
           contextLabel={reviewRole ? `${reviewProfile?.title} · ${reviewRole.id}` : reviewProfile?.title ?? tReview('wholeProject')}
-          facts={<div className="space-y-3"><p>{tReview('architectureCriteria')}</p>{reviewRole ? <p>{reviewRole.summaries[locale] ?? reviewRole.summary ?? tReview('definitionMissing')}</p> : null}{reviewProfile?.documentSlug ? <Chip onClick={() => router.push(buildDocsVaultHref({ slug: reviewProfile.documentSlug! }))}>{tReview('openDefinition')}</Chip> : null}</div>}
+          facts={<div className="space-y-3"><p>{tReview('architectureCriteria')}</p>{reviewRole ? <p>{reviewRole.summaries[locale] ?? reviewRole.summary ?? tReview('definitionMissing')}</p> : null}{reviewProfile?.documentSlug ? <Chip onClick={() => void navigate(docsVaultAddress({ slug: reviewProfile.documentSlug! }))}>{tReview('openDefinition')}</Chip> : null}</div>}
           onAnalysisRequest={agentRoute === 'agent' ? (text, parentRunId) => {
             setAnalysisParentRunId(parentRunId);
             const inspection = analysisContext.sourceRoot && reviewProfile ? `\nInspect this exact connected source: inspect_architecture(${JSON.stringify({ rootPath: analysisContext.sourceRoot, profileSlug: reviewProfile.slug })}).` : '\nNo connected source is available. Report source-dependent conclusions as unknown; do not guess a repository.';
@@ -348,7 +348,7 @@ export function ArchitecturePage({
             setAnalysisParentRequestText(parentRunId ? requestText : null);
             setAgentOpeningRequest({ kind: 'improve', text: requestText, nonce: ++requestSerial.current, profileSlug: reviewProfile?.slug ?? null, roleId: reviewRole?.id ?? null, scopeKey: JSON.stringify([gitVaultPath, reviewProfile?.slug ?? null]) });
           } : undefined}
-          onEvidence={(slug) => router.push(buildDocsVaultHref({ slug }))}
+          onEvidence={(slug) => void navigate(docsVaultAddress({ slug }))}
           onTurnActivityChange={setAgentActivity}
           onClose={() => { setAgentOpen(false); setAgentOpeningRequest(null); setAnalysisParentRunId(null); setAnalysisParentRequestText(null); }}
       />

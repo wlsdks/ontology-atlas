@@ -2,15 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
 
-import { buildBootScript } from '../../src/i18n/boot-script';
-import { LOCALE_META } from '../../src/i18n/locales';
-import { routing } from '../../src/i18n/routing';
-import { WEB_CONTENT_SECURITY_POLICY } from '../../src/shared/config/site/web-content-security-policy';
+import { buildBootScript } from '../../src/i18n/boot-script.ts';
+import { LOCALE_META, LOCALE_STORAGE_KEY } from '../../src/i18n/locales.ts';
+import { routing } from '../../src/i18n/routing.ts';
+import { webContentSecurityPolicy } from '../../src/shared/config/site/web-content-security-policy.ts';
+import { inlineScriptHash } from './inline-script-hash.ts';
 
 const BOOT_SCRIPT_MARK = '<!--atlas:boot-script-->';
 const LOADING_PICTURE_MARK = '<!--atlas:loading-picture-->';
 const BOOT_CSS_ID = 'virtual:atlas-boot.css';
-const STORAGE_KEY = 'ontology-atlas:locale';
 
 type LocaleCode = keyof typeof LOCALE_META;
 
@@ -105,7 +105,7 @@ export function bootScriptFor(codes: readonly string[]): string {
   return buildBootScript({
     htmlLang: Object.fromEntries(codes.map((code) => [code, LOCALE_META[code as LocaleCode].htmlLang])),
     defaultLocale: routing.defaultLocale,
-    storageKey: STORAGE_KEY,
+    storageKey: LOCALE_STORAGE_KEY,
   });
 }
 
@@ -128,15 +128,15 @@ export function atlasIndexHtml(root: string): Plugin {
         const page = html
           .replace(BOOT_SCRIPT_MARK, `<script>${script}</script>`)
           .replace(LOADING_PICTURE_MARK, loadingPicture(words));
-        // The built document states its own policy, as the website's export does; the dev server's
-        // hot-reload client would break under it.
+        // The built document states its own policy, as the website's export does, allowing its one inline
+        // script by hash; the dev server's hot-reload client would break under it.
         if (context.server) return page;
         return {
           html: page,
           tags: [
             {
               tag: 'meta',
-              attrs: { 'http-equiv': 'Content-Security-Policy', content: WEB_CONTENT_SECURITY_POLICY },
+              attrs: { 'http-equiv': 'Content-Security-Policy', content: webContentSecurityPolicy([inlineScriptHash(script)]) },
               injectTo: 'head-prepend' as const,
             },
           ],

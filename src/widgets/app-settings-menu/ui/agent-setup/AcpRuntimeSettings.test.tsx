@@ -19,13 +19,7 @@ vi.mock('use-intl', () => ({
  * A plain anchor instead of the locale-aware `Link`, which needs an intl provider; strings here
  * are raw keys so each assertion names its key.
  */
-vi.mock('@/i18n/navigation', () => ({
-  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 
 import { AcpRuntimeSettings } from './AcpRuntimeSettings';

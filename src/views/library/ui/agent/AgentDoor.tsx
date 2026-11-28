@@ -1,8 +1,8 @@
 import { useTranslations } from "use-intl";
 
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { cn } from "@/shared/lib/cn";
-import { DESTINATION_HREF } from "@/shared/config/destinations";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { buttonVariants } from "@/shared/ui";
 import { controlClass } from "@/shared/ui/control-class";
 
@@ -26,7 +26,7 @@ export function AgentDoor({
   if (variant === "link") {
     return (
       <Link
-        href={DESTINATION_HREF.agents}
+        {...DESTINATION_ADDRESS.agents}
         data-testid={testId ?? "library-agent-door"}
         className={controlClass({
           shape: "link",
@@ -41,7 +41,7 @@ export function AgentDoor({
   }
   return (
     <Link
-      href={DESTINATION_HREF.agents}
+      {...DESTINATION_ADDRESS.agents}
       data-testid={testId ?? "library-agent-door"}
       /*
        * `outline`, not `primary`: the press this stands beside is refused, and the way

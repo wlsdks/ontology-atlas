@@ -1,46 +1,33 @@
 import { describe, expect, it } from "vitest";
+import { addressSearch, textOfAddress } from "@/shared/lib/navigation/app-address";
 import type { KnowledgeGraphNode } from "../model";
 import {
-  buildTopologyReturnHref,
+  topologyReturnAddress,
   buildTopologyReturnMarker,
   parseTopologyReturnMarker,
-  buildTopologyMeaningEditorNodeHref,
-  buildTopologyMeaningEditorEdgeHref,
-  buildOntologyNodeHref,
+  topologyMeaningEditorNodeAddress,
+  topologyMeaningEditorEdgeAddress,
+  ontologyNodeAddress,
   edgeAuthoredByFromNode,
   parseOntologyMeaningEditParam,
   resolveOntologyBuilderNodeSlug,
   resolveOntologyBuilderNodeSlugFromGraphId,
   meaningEditRelationForEdgeType,
-} from "./ontology-node-href";
+} from "./ontology-node-address";
 
-describe("buildOntologyNodeHref", () => {
-  it("builds an href for a kind:slug node id", () => {
-    expect(buildOntologyNodeHref("domain:ontology-core")).toBe(
-      `/ontology/?node=${encodeURIComponent("domain:ontology-core")}`,
-    );
-    expect(buildOntologyNodeHref("project:reactor")).toBe(
-      `/ontology/?node=${encodeURIComponent("project:reactor")}`,
-    );
-  });
-
-  it("escapes special characters and Hangul", () => {
-    expect(buildOntologyNodeHref("project:한글")).toBe(
-      `/ontology/?node=${encodeURIComponent("project:한글")}`,
-    );
-    expect(buildOntologyNodeHref("a/b:c d")).toBe(
-      `/ontology/?node=${encodeURIComponent("a/b:c d")}`,
-    );
-  });
-
-  it("returns an empty id unchanged", () => {
-    expect(buildOntologyNodeHref("")).toBe("/ontology/?node=");
+describe("ontologyNodeAddress", () => {
+  it("names the node on the retired ontology address", () => {
+    expect(ontologyNodeAddress("domain:ontology-core")).toEqual({
+      to: "/$locale/ontology/",
+      search: { node: "domain:ontology-core" },
+    });
   });
 
   it("carries only the ask kind", () => {
-    expect(buildOntologyNodeHref("domain:views", { ask: "business-flow" })).toBe(
-      `/ontology/?node=${encodeURIComponent("domain:views")}&ask=business-flow`,
-    );
+    expect(ontologyNodeAddress("domain:views", { ask: "business-flow" })).toEqual({
+      to: "/$locale/ontology/",
+      search: { node: "domain:views", ask: "business-flow" },
+    });
   });
 });
 
@@ -112,28 +99,25 @@ describe("resolveOntologyBuilderNodeSlug", () => {
   });
 });
 
-describe("buildTopologyMeaningEditorNodeHref", () => {
+describe("topologyMeaningEditorNodeAddress", () => {
   // Map-editor links always use canonical `<kind>:<slug>`.
   it("passes a canonical graph id through", () => {
     expect(resolveOntologyBuilderNodeSlugFromGraphId("domain:views")).toBe(
       "domains/views",
     );
     expect(
-      buildTopologyMeaningEditorNodeHref("capability:topology-analysis-modes"),
-    ).toBe(
-      `/topology/?p=${encodeURIComponent(
-        "capability:topology-analysis-modes",
-      )}&workbench=edit`,
-    );
+      topologyMeaningEditorNodeAddress("capability:topology-analysis-modes").search,
+    ).toEqual({ p: "capability:topology-analysis-modes", workbench: "edit" });
   });
 
   it("passes a project graph id as `project:<slug>`", () => {
     expect(resolveOntologyBuilderNodeSlugFromGraphId("project:ontology-atlas")).toBe(
       "ontology-atlas",
     );
-    expect(buildTopologyMeaningEditorNodeHref("project:ontology-atlas")).toBe(
-      `/topology/?p=${encodeURIComponent("project:ontology-atlas")}&workbench=edit`,
-    );
+    expect(topologyMeaningEditorNodeAddress("project:ontology-atlas").search).toEqual({
+      p: "project:ontology-atlas",
+      workbench: "edit",
+    });
   });
 
   it("promotes multi-slash and ontology-prefixed folder ids to canonical", () => {
@@ -143,12 +127,8 @@ describe("buildTopologyMeaningEditorNodeHref", () => {
       ),
     ).toBe("capabilities/topology-analysis-modes");
     expect(
-      buildTopologyMeaningEditorNodeHref("capabilities/topology-analysis-modes"),
-    ).toBe(
-      `/topology/?p=${encodeURIComponent(
-        "capability:topology-analysis-modes",
-      )}&workbench=edit`,
-    );
+      topologyMeaningEditorNodeAddress("capabilities/topology-analysis-modes").search,
+    ).toEqual({ p: "capability:topology-analysis-modes", workbench: "edit" });
   });
 });
 
@@ -196,35 +176,25 @@ describe("edgeAuthoredByFromNode (Slice 6 — direction / authorship)", () => {
   });
 });
 
-describe("buildTopologyMeaningEditorEdgeHref", () => {
+describe("topologyMeaningEditorEdgeAddress", () => {
   it("carries focal (from) + edit=<relation>:<target>, both canonical", () => {
     expect(
-      buildTopologyMeaningEditorEdgeHref("capability:token-issue", "capability:jwt", "dependsOn"),
-    ).toBe(
-      `/topology/?p=${encodeURIComponent("capability:token-issue")}&workbench=edit&edit=dependsOn:${encodeURIComponent("capability:jwt")}`,
-    );
+      topologyMeaningEditorEdgeAddress("capability:token-issue", "capability:jwt", "dependsOn"),
+    ).toEqual({
+      to: "/$locale/topology/",
+      search: { p: "capability:token-issue", workbench: "edit", edit: "dependsOn:capability:jwt" },
+    });
   });
 
   it("promotes folder-prefixed ids to canonical <kind>:<slug> like the node variant", () => {
     expect(
-      buildTopologyMeaningEditorEdgeHref("capabilities/parent", "elements/parser", "contains"),
-    ).toBe(
-      `/topology/?p=${encodeURIComponent("capability:parent")}&workbench=edit&edit=contains:${encodeURIComponent("element:parser")}`,
-    );
-  });
-
-  it("emits each relation with a single relation-colon before the encoded target", () => {
-    for (const rel of ["isA", "dependsOn", "contains", "relates"] as const) {
-      const href = buildTopologyMeaningEditorEdgeHref("capability:a", "capability:b", rel);
-      // relation colon is literal; the target's own kind:slug colon is encoded.
-      expect(href).toContain(`&edit=${rel}:${encodeURIComponent("capability:b")}`);
-    }
+      topologyMeaningEditorEdgeAddress("capabilities/parent", "elements/parser", "contains").search,
+    ).toEqual({ p: "capability:parent", workbench: "edit", edit: "contains:element:parser" });
   });
 
   it("round-trips through parseOntologyMeaningEditParam (first-colon split keeps kind:slug)", () => {
-    const href = buildTopologyMeaningEditorEdgeHref("capability:a", "capability:b", "isA");
-    const raw = new URL(href, "https://x").searchParams.get("edit");
-    expect(parseOntologyMeaningEditParam(raw)).toEqual({ relation: "isA", targetId: "capability:b" });
+    const search = addressSearch(topologyMeaningEditorEdgeAddress("capability:a", "capability:b", "isA"));
+    expect(parseOntologyMeaningEditParam(search.edit as string)).toEqual({ relation: "isA", targetId: "capability:b" });
   });
 });
 
@@ -271,7 +241,7 @@ describe("map return marker", () => {
   });
 
   it("returns to the map with that node selected", () => {
-    expect(buildTopologyReturnHref("capability:mcp-server")).toBe(
+    expect(textOfAddress(topologyReturnAddress("capability:mcp-server"))).toBe(
       "/topology/?p=capability%3Amcp-server",
     );
   });

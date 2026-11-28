@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import planning from '../../../messages/ko/planning.json';
+import planning from '../../../messages/ko/planning.json' with { type: 'json' };
 import { installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
 import { crc32, deflateSync } from 'node:zlib';
 

@@ -12,10 +12,12 @@ vi.mock("@/entities/vault-session", () => ({
   useLocalVault: () => mocks.vault,
   useArrivingManifest: () => mocks.arriving,
 }));
-vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ replace: mocks.replace }) }));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ replace: mocks.replace }) };
+});
 vi.mock("@/shared/lib/navigation/map-navigation-pending", () => ({ cancelMapNavigation: mocks.cancel }));
 
-import { DESTINATION_HREF } from "@/shared/config/destinations";
 import { useMapWaitsForFolder } from "./use-map-waits-for-folder";
 
 const wikiPage = { slug: "wiki/plan", frontmatter: { title: "Plan" } };
@@ -32,7 +34,7 @@ describe("useMapWaitsForFolder", () => {
     mocks.vault = { status: "loaded", manifest: { docs: [wikiPage] } };
     const { result } = renderHook(() => useMapWaitsForFolder(7));
     expect(result.current).toBe(true);
-    expect(mocks.replace).toHaveBeenCalledWith(DESTINATION_HREF.library);
+    expect(mocks.replace).toHaveBeenCalledWith("/library/");
     expect(mocks.cancel).toHaveBeenCalledWith(7);
   });
 

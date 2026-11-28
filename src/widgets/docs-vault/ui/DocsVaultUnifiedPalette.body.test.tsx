@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
@@ -21,22 +20,7 @@ function indexStatus(state: VaultIndexStatus['state'], indexed = 0, total = 0): 
   return { state, indexed, total, sizeBytes: 0, allBytes: 0, vaults: 0 };
 }
 
-vi.mock('@/i18n/navigation', () => ({
-  Link: ({
-    href,
-    children,
-    className,
-    ...rest
-  }: {
-    href: string;
-    children: ReactNode;
-    className?: string;
-  }) => (
-    <a href={href} className={className} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 if (!Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = vi.fn();

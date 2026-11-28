@@ -1,7 +1,7 @@
 import { useTranslations } from 'use-intl';
 
-import { useRouter } from '@/i18n/navigation';
-import { AGENTS_MODELS_HREF } from '@/shared/config/destinations';
+import { useNavigate } from '@tanstack/react-router';
+import { AGENTS_MODELS_ADDRESS } from '@/shared/config/destinations';
 
 import type { AgentPanelStage } from '../model/panel-stage';
 import { AgentLockedComposer } from './AgentLockedState';
@@ -19,7 +19,7 @@ export function AgentStageFloor({
   onOpenFolder?: () => void;
 }) {
   const t = useTranslations('vaultAgentPanel');
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   return stage.kind === 'no-folder' ? (
     <AgentLockedComposer
       testId="vault-agent-open-folder"
@@ -32,7 +32,7 @@ export function AgentStageFloor({
       testId="vault-agent-open-settings"
       hint={t('placeholderFirst')}
       actionLabel={t('degraded.noKeyAction')}
-      onAction={() => router.push(AGENTS_MODELS_HREF)}
+      onAction={() => void navigate(AGENTS_MODELS_ADDRESS)}
     />
   ) : null;
 }

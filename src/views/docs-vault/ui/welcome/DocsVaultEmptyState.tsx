@@ -1,4 +1,4 @@
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { Network, PanelLeftOpen } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useTranslations } from "use-intl";
@@ -40,7 +40,7 @@ export function DocsVaultEmptyState({
             {t("openTree")}
           </button>
           <Link
-            href="/topology/"
+            to="/$locale/topology/"
             className={controlClass({ hoverInk: 'strong',
               shape: "chip",
               size: "lg",

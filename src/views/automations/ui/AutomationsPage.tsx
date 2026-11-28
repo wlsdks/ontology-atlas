@@ -1,6 +1,5 @@
 import { Plus } from "lucide-react";
 import { useLocale, useTranslations } from "use-intl";
-import { stringifySearch } from "@/shared/lib/navigation/atlas-search";
 import { firstSearchText } from "@/shared/lib/navigation/search-text";
 import type { AutomationsSearch } from "@/shared/lib/navigation/screen-searches";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
@@ -10,7 +9,7 @@ import { isOntologyRoundKind, type RoundPassEntry, type RoundRecord } from "@/en
 import { useLocalVault } from "@/entities/vault-session";
 import type { RoundsRunnerValue } from "@/features/library-rounds";
 import { isScheduledActive, useAutomationsStage, useScheduledRuns } from "@/features/work-run";
-import { useRouter } from "@/i18n/navigation";
+import { useNavigate } from '@tanstack/react-router';
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { cn } from "@/shared/lib/cn";
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
@@ -32,6 +31,7 @@ import { ScheduledRunStage } from "./ScheduledRunStage";
 import listStyles from "./automation-list-frame.module.css";
 
 import { NewOntologyRoundSheet } from "./NewOntologyRoundSheet";
+import { docsVaultAddress } from "@/entities/docs-vault";
 
 type AutomationLane = "ontology" | "documents";
 
@@ -59,7 +59,7 @@ export function AutomationsPage({
   const tRounds = useTranslations("library.rounds");
   const locale = useLocale();
   const hydrated = useHydrated();
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const toast = useToast();
   const reduced = usePrefersReducedMotion();
   const newButtonRef = useRef<HTMLButtonElement>(null);
@@ -83,10 +83,8 @@ export function AutomationsPage({
   const landedRunId = firstSearchText(search.run);
 
   const selectLane = (nextLane: AutomationLane) => {
-    const query = new URLSearchParams(stringifySearch(search));
-    query.set("kind", nextLane);
-    query.delete("round");
-    startLaneTransition(() => router.push(`/automations/?${query}`, { scroll: false }));
+    const { round: _round, ...rest } = search;
+    startLaneTransition(() => void navigate({ to: "/$locale/automations/", search: { ...rest, kind: nextLane }, resetScroll: false }));
     setSelectedId(undefined);
   };
 
@@ -223,7 +221,7 @@ export function AutomationsPage({
                       <>
                         <AutomationUnrecorded unrecorded={history.unrecorded} />
                         <RoundsLedger entries={history.entries} locale={locale} titleFor={history.titleFor}
-                          onOpenPage={(slug) => router.push(`/docs/?slug=${encodeURIComponent(slug.replace(/\.md$/, ""))}`)}
+                          onOpenPage={(slug) => void navigate(docsVaultAddress({ slug: slug.replace(/\.md$/, "") }))}
                           running={runner.running && (selected ? runner.running.roundId === selected.id : rounds.some((round) => round.id === runner.running?.roundId)) ? runner.running : null}
                           landedRunId={landedRunId}
                           heading={<AutomationHistoryHeading name={selected?.name ?? null} onShowAll={() => setSelectedId(null)} />} />

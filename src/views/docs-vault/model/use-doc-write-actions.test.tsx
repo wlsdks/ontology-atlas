@@ -15,7 +15,10 @@ vi.mock('use-intl', () => ({
   useLocale: () => 'en',
   useTranslations: () => Object.assign((key: string) => key, { has: () => true }),
 }));
-vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn(), replace: vi.fn() }) };
+});
 vi.mock('@/shared/ui', () => ({ useToast: () => toast }));
 vi.mock('@/widgets/docs-vault', () => ({
   PINNED_DOCS_STORAGE_PREFIX: 'pinned:',
@@ -31,7 +34,7 @@ function renderActions() {
   const doc = { slug: SLUG, path: `${SLUG}.md`, title: 'Legacy', frontmatter: {}, mtime: 1000 };
   return renderHook(() =>
     useDocWriteActions({
-      address: { replaceUrlState: vi.fn(), generalDocsHref: '/docs/', setView: vi.fn() } as never,
+      address: { replaceUrlState: vi.fn(), generalDocsAddress: '/docs/', setView: vi.fn() } as never,
       vault: { manifest: { docs: [doc], backlinkSources: {} }, docsBySlug: new Map([[SLUG, doc]]), selectedDoc: doc } as never,
       src: { recentKey: 'local', setRecentSlugs: vi.fn(), setPinnedSlugs: vi.fn() } as never,
       appTouchedSlugsRef: { current: new Set<string>() } as never,

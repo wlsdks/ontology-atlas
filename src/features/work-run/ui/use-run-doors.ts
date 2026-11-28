@@ -1,27 +1,29 @@
-import { usePathname, useRouter } from '@/i18n/navigation';
-import { DESTINATION_HREF, withQuery } from '@/shared/config/destinations';
+import { useNavigate } from '@tanstack/react-router';
+import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { beginMapNavigation } from '@/shared/lib/navigation/map-navigation-pending';
-import { resolveActiveNavDestination } from '@/shared/lib/navigation/nav-destination';
+import { resolveActiveNavDestination, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { navigateWithViewTransition } from '@/shared/lib/navigation/route-view-transition';
 
 import type { ScheduledRun } from '../model/scheduled-run';
 import { workRuns, type TurnDoor, type WorkRunDoor } from '../model/work-run-store';
 
 export function useCheckDoor() {
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   return (kind: WorkRunDoor) => {
     workRuns.openDoor(kind);
-    navigateWithViewTransition(DESTINATION_HREF.library, () => router.push(DESTINATION_HREF.library));
+    navigateWithViewTransition(DESTINATION_ADDRESS.library, () => void navigate(DESTINATION_ADDRESS.library));
   };
 }
 
 /** A turn's door opens the Library, which seats the turn's conversation or the page it wrote. */
 export function useTurnDoor() {
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   return (door: TurnDoor) => {
     workRuns.openTurnDoor(door);
-    navigateWithViewTransition(DESTINATION_HREF.library, () => router.push(DESTINATION_HREF.library));
+    navigateWithViewTransition(DESTINATION_ADDRESS.library, () => void navigate(DESTINATION_ADDRESS.library));
   };
 }
 
@@ -35,13 +37,12 @@ const ASK_AGAIN_MS = 200;
  * map's dock accepts, since a queued request without a runtime is dropped.
  */
 export function useMapConversationDoor() {
-  const router = useRouter();
-  const pathname = usePathname() ?? '/';
+  const navigate = useNavigate({ from: '/$locale' });
+  const pathname = stripLocalePrefix(useCommittedAddress().pathname);
   return () => {
     if (requestAgentChat(null, null)) return;
     if (resolveActiveNavDestination(pathname) !== 'map') {
-      const href = DESTINATION_HREF.map;
-      beginMapNavigation(() => router.push(href), pathname + window.location.search);
+      beginMapNavigation(() => void navigate(DESTINATION_ADDRESS.map), pathname + window.location.search);
     }
     const until = Date.now() + MAP_CONVERSATION_WAIT_MS;
     const timer = window.setInterval(() => {
@@ -51,16 +52,16 @@ export function useMapConversationDoor() {
 }
 
 /** Where a scheduled run's result is read: its schedule's history, landing on its own entry. */
-export function scheduledRunHref(run: ScheduledRun): string {
-  return withQuery(DESTINATION_HREF.automations, { kind: run.lane, round: run.roundId, run: run.id });
+export function scheduledRunAddress(run: ScheduledRun): AppAddress {
+  return withSearch(DESTINATION_ADDRESS.automations, { kind: run.lane, round: run.roundId, run: run.id });
 }
 
 export function useOpenScheduledRun() {
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   return (run: ScheduledRun) => {
     workRuns.closeRun(`scheduled:${run.id}`);
-    const href = scheduledRunHref(run);
-    navigateWithViewTransition(href, () => router.push(href));
+    const address = scheduledRunAddress(run);
+    navigateWithViewTransition(address, () => void navigate(address));
   };
 }
 

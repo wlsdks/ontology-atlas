@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { MoreHorizontal } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { Button, Surface, controlClass } from "@/shared/ui";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 export interface ProjectMenuItem {
   label: string;
   icon: ReactNode;
   testId: string;
-  href?: string;
+  address?: AppAddress;
   /** Runs after the menu has closed and focus is back on its trigger. */
   onSelect?: (trigger: HTMLButtonElement) => void;
   disabled?: boolean;
@@ -100,10 +101,10 @@ export function ProjectMoreMenu({ label, items }: { label: string; items: readon
         className="absolute top-full right-0 z-10 mt-1.5 flex min-w-56 flex-col gap-px rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-1 shadow-[var(--shadow-elevation-2)]"
       >
         {items.map((item) =>
-          item.href ? (
+          item.address ? (
             <Link
               key={item.testId}
-              href={item.href}
+              {...item.address}
               role="menuitem"
               tabIndex={-1}
               data-testid={item.testId}

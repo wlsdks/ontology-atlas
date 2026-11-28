@@ -13,22 +13,10 @@ vi.mock('@/features/locale-switch', () => ({
   LocaleSwitch: () => <div data-testid="locale-switch" />,
 }));
 
-vi.mock('@/i18n/navigation', () => ({
-  usePathname: () => mocks.pathname,
-  Link: ({
-    href,
-    children,
-    className,
-    ...rest
-  }: {
-    href: string;
-    children: ReactNode;
-    className?: string;
-  }) => (
-    <a href={href} className={className} {...rest}>
-      {children}
-    </a>
-  ),
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+vi.mock("@/shared/lib/navigation/use-committed-address", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/navigation/use-committed-address")>()),
+  useCommittedAddress: () => ({ pathname: mocks.pathname, searchString: "" }),
 }));
 
 // Both publication states are exercised: the public site serves the unpublished one until a tag ships.
@@ -176,7 +164,7 @@ describe('DownloadPage', () => {
 
       const primary = screen.getByTestId('gateway-hero-cta');
       // Not `/`, which is this page again.
-      expect(primary).toHaveAttribute('href', '/sample');
+      expect(primary).toHaveAttribute('href', '/sample/');
       expect(primary).toHaveTextContent(/See a sample map/i);
       expect(primary.className).toMatch(/--color-indigo-brand/);
       expect(filledIds()).toEqual(['gateway-hero-cta', 'gateway-closing-cta']);
@@ -241,7 +229,7 @@ describe('DownloadPage', () => {
       expect(windows).toHaveTextContent(/unsigned/i);
 
       const web = screen.getByTestId('gateway-hero-web-cta');
-      expect(web).toHaveAttribute('href', '/sample');
+      expect(web).toHaveAttribute('href', '/sample/');
       expect(web).toHaveTextContent(/see a sample map/i);
       expect(filledIds()).toEqual(['gateway-hero-cta', 'gateway-closing-cta']);
 
@@ -301,7 +289,7 @@ describe('DownloadPage', () => {
 
         expect(screen.getByTestId('gateway-hero-cta')).toHaveTextContent(/Download for Apple Silicon/i);
         expect(screen.queryByTestId('gateway-hero-windows')).not.toBeInTheDocument();
-        expect(screen.getByTestId('gateway-hero-web-cta')).toHaveAttribute('href', '/sample');
+        expect(screen.getByTestId('gateway-hero-web-cta')).toHaveAttribute('href', '/sample/');
       } finally {
         delete (navigator as { userAgent?: string }).userAgent;
       }
@@ -321,7 +309,7 @@ describe('DownloadPage', () => {
         expect(screen.queryByTestId('gateway-facts-sha')).not.toBeInTheDocument();
         expect(screen.queryByText('DMG')).not.toBeInTheDocument();
 
-        expect(screen.getByTestId('gateway-hero-cta')).toHaveAttribute('href', '/sample');
+        expect(screen.getByTestId('gateway-hero-cta')).toHaveAttribute('href', '/sample/');
         expect(screen.getByTestId('gateway-hero-trust')).toHaveTextContent(enMessages.download.trustLineHandheld);
         expect(screen.getByTestId('gateway-closing-trust')).toHaveTextContent(enMessages.download.trustLineHandheld);
         expect(screen.queryByText(/Checked by Apple/i)).not.toBeInTheDocument();
@@ -486,13 +474,13 @@ describe('DownloadPage', () => {
     expect(harness).toHaveAttribute('data-state', 'active');
     expect(harness.querySelector('img')?.getAttribute('src')).toMatch(/\/gateway\/harness\.en\.webp$/);
     const door = (id: string) => screen.getByTestId(`gateway-${id}-door`);
-    expect(door('architecture')).toHaveAttribute('href', '/architecture');
+    expect(door('architecture')).toHaveAttribute('href', '/architecture/');
     expect(door('architecture').parentElement).toHaveAttribute('data-state', 'active');
 
     fireEvent.click(screen.getByTestId('gateway-screens-tab-git'));
     const git = screen.getByTestId('gateway-git-section');
     expect(git).toHaveAttribute('data-state', 'active');
-    expect(door('git')).toHaveAttribute('href', '/git');
+    expect(door('git')).toHaveAttribute('href', '/git/');
     expect(door('git')).toHaveTextContent('Open Git');
     expect(door('git').parentElement).toHaveAttribute('data-state', 'active');
     expect(harness).toHaveAttribute('data-state', 'leaving');
@@ -500,7 +488,7 @@ describe('DownloadPage', () => {
     const gitTab = screen.getByTestId('gateway-screens-tab-git');
     fireEvent.keyDown(gitTab, { key: 'Home' });
     expect(harness).toHaveAttribute('data-state', 'active');
-    expect(door('library')).toHaveAttribute('href', '/library');
+    expect(door('library')).toHaveAttribute('href', '/library/');
   });
 
   it('renders the catalogue headline and lead in their semantic slots', () => {

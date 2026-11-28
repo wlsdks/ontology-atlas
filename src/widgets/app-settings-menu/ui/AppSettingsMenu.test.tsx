@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { MouseEventHandler, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestSettingsOpen } from '@/shared/lib/keyboard/surface-requests';
 import { AppSettingsMenu } from './AppSettingsMenu';
@@ -75,9 +75,8 @@ vi.mock('@/shared/lib/clipboard/use-copy-feedback', () => ({
   useCopyFeedback: () => ({ state: 'idle' as const, copy: mocks.copyPath }),
 }));
 
-vi.mock('@/shared/ui/routing/route-focus-manager', () => ({
-  buildRouteFocusHref: (href: string) =>
-    `${href}${href.includes('?') ? '&' : '?'}focus=main`,
+vi.mock('@/shared/ui/routing/route-focus-manager', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/ui/routing/route-focus-manager')>()),
   rememberRouteFocusIntent: mocks.rememberRouteFocusIntent,
 }));
 
@@ -131,30 +130,11 @@ vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', asyn
 }));
 
 const routerPush = vi.fn();
-vi.mock('@/i18n/navigation', () => ({
-  useRouter: () => ({ push: routerPush }),
-  Link: ({
-    href,
-    children,
-    onClick,
-    ...props
-  }: {
-    href: string;
-    children: ReactNode;
-    onClick?: MouseEventHandler<HTMLAnchorElement>;
-  } & Record<string, unknown>) => (
-    <a
-      href={href}
-      onClick={(event) => {
-        onClick?.(event);
-        event.preventDefault();
-      }}
-      {...props}
-    >
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: routerPush }) };
+});
 
 vi.mock('use-intl', () => ({
   useTranslations: (namespace: string) =>

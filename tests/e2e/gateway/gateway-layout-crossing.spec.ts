@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 /**
  * The website's pages are each their own prerendered document, so a press between them in a plain
- * browser is a page load (`src/i18n/navigation.tsx`), and the document that arrives must render its own
+ * browser is a page load (`src/shared/ui/routing/link.tsx`), and the document that arrives must render its own
  * copy with nothing missing: the download page, the sample map and the guide. The way back is a load too.
  */
 

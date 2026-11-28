@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseSearch } from '@/shared/lib/navigation/atlas-search';
+import { addressSearch, screenPathOf } from '@/shared/lib/navigation/app-address';
 import { firstSearchText } from '@/shared/lib/navigation/search-text';
-import { AGENTS_MODELS_HREF, DESTINATION_HREF, MCP_CONNECTORS_HREF } from '@/shared/config/destinations';
+import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/destinations';
 
 import { AGENTS_TAB_PARAM, buildAgentsTabHref, parseAgentsTab } from './agents-tab-state';
 
@@ -33,14 +33,12 @@ describe('agents tab state', () => {
   });
 
   it('the models address every door uses is the one this parser reads', () => {
-    const models = new URL(AGENTS_MODELS_HREF, 'https://x');
-    expect(parseAgentsTab(firstSearchText(parseSearch(models.search).tab) ?? null)).toBe('models');
-    expect(models.pathname).toBe(DESTINATION_HREF.agents);
+    expect(parseAgentsTab(firstSearchText(addressSearch(AGENTS_MODELS_ADDRESS)[AGENTS_TAB_PARAM]) ?? null)).toBe('models');
+    expect(screenPathOf(AGENTS_MODELS_ADDRESS)).toBe(screenPathOf(DESTINATION_ADDRESS.agents));
   });
 
   it('the MCP connectors address every door uses opens the MCP tab', () => {
-    const connectors = new URL(MCP_CONNECTORS_HREF, 'https://x');
-    expect(parseAgentsTab(firstSearchText(parseSearch(connectors.search)[AGENTS_TAB_PARAM]) ?? null)).toBe('mcp');
-    expect(connectors.pathname).toBe(DESTINATION_HREF.agents);
+    expect(parseAgentsTab(firstSearchText(addressSearch(MCP_CONNECTORS_ADDRESS)[AGENTS_TAB_PARAM]) ?? null)).toBe('mcp');
+    expect(screenPathOf(MCP_CONNECTORS_ADDRESS)).toBe(screenPathOf(DESTINATION_ADDRESS.agents));
   });
 });

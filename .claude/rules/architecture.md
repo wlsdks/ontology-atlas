@@ -63,8 +63,13 @@ a vault is chosen, and a selected vault always wins. Server-runtime bans:
   gateway inside the app: it would tell an app user to download the app.
 - Every link that promises the map points to `/topology`
   (`map-destination-route.contract.test.ts`).
-- In-app navigation uses `Link`, `useRouter` and `usePathname` from
-  `@/i18n/navigation`. A screen reads its query through `Route.useSearch()`,
+- In-app navigation uses TanStack Router's typed addresses: `Link` from
+  `src/shared/ui/routing/link.tsx` (the router's `Link` written from
+  `/$locale`, a page load in a plain browser, a pane crossfade) and the
+  router's `useNavigate`. An address is data (`AppAddress`,
+  `src/shared/lib/navigation/app-address.ts`) whose `to` the compiler
+  checks; only text that arrives from outside becomes one through
+  `addressOfText`. A screen reads its query through `Route.useSearch()`,
   typed by its route's `validateSearch`, never from `window.location` while it
   renders, and a direct history write goes through `guardedHistoryWrite`
   (`src/shared/lib/navigation/history-write-guard.ts`).

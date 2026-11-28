@@ -5,6 +5,7 @@
  */
 
 import { keepsRoute } from "./nav-destination";
+import { screenPathOf, type AppAddress } from "./app-address";
 
 export const ROUTE_VIEW_TRANSITION_SETTLE_TIMEOUT_MS = 900;
 
@@ -123,12 +124,13 @@ function currentPathname(): string | null {
 }
 
 /**
- * Run `navigate`, a client-side navigation to `href`, inside a view transition when the browser
- * offers one and `href` leaves the current route; call it directly otherwise. The transition
- * pauses rendering until the pathname changes, which a query or hash change never does.
+ * Run `navigate`, a client-side navigation to `target`, inside a view transition when the browser
+ * offers one and `target` leaves the current route; call it directly otherwise. The transition
+ * pauses rendering until the pathname changes, which a query or hash change never does. `target`
+ * is the address, or the path a link already wrote out.
  */
 export function navigateWithViewTransition(
-  href: string,
+  target: AppAddress | string,
   navigate: () => void,
   options?: {
     startViewTransition?: StartViewTransition | null;
@@ -143,6 +145,7 @@ export function navigateWithViewTransition(
 ): "transition" | "direct" {
   const start = options?.startViewTransition === undefined ? viewTransitionApi() : options.startViewTransition;
   const from = options?.currentPathname ?? currentPathname();
+  const href = typeof target === "string" ? target : screenPathOf(target);
   if (!start || (from !== null && keepsRoute(href, from))) {
     // A transition still holding its snapshot would wait for a route this navigation may replace.
     pendingSettle?.();

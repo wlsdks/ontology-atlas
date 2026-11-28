@@ -171,7 +171,7 @@ describe("pre-push hook — a fast mirror of CI", () => {
    */
   it("path globs turn on only what is intended", () => {
     const patterns = {
-      ts: /\.tsx?$|\.mjs$|tsconfig.*\.json$|next\.config\.ts$/,
+      ts: /\.tsx?$|\.mjs$|tsconfig.*\.json$/,
       app: /^src\/|^app\//,
       docs: /^docs\/|^[A-Z0-9_-]+\.md$|^\.claude\/|^\.agents\//,
       mcpCli: /^mcp\/|^cli\//,

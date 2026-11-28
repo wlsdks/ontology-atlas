@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModelConnectionsPanel } from './ModelConnectionsPanel';
 import type { AiConnectionState } from '../model/use-ai-connection';
@@ -61,17 +60,7 @@ vi.mock('use-intl', () => ({
         : `${namespace}.${key}`,
 }));
 
-vi.mock('@/i18n/navigation', () => ({
-  Link: ({
-    href,
-    children,
-    ...props
-  }: { href: string; children: ReactNode } & Record<string, unknown>) => (
-    <a href={href} {...props}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 const NS = 'agents.models';
 

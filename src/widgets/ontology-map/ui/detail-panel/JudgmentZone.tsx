@@ -1,11 +1,12 @@
 import { type ReactNode, useState } from "react";
 import { CircleAlert } from "lucide-react";
 import { useTranslations } from "use-intl";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { ConceptReach } from "../../model/concept-reach";
 import { reasonsByRelation, type V2ConnectionGroupsView } from "./map-datasheet";
 import { panelActionClass } from "./PanelFooter";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 /** The one emphasised thing in the panel, named on its root as `data-panel-emphasis`. */
 export type PanelEmphasis = "none" | "judgment" | "open-document" | "meaning-review" | "project-source";
@@ -13,7 +14,7 @@ export type PanelEmphasis = "none" | "judgment" | "open-document" | "meaning-rev
 export interface JudgmentAction {
   label: string;
   emphasis: "open-document" | "meaning-review";
-  href?: string;
+  address?: AppAddress;
   onSelect?: () => void;
 }
 
@@ -44,8 +45,8 @@ function ActionControl({ action, testId }: { action: JudgmentAction; testId: str
     "data-judgment-action": action.emphasis,
     className: panelActionClass(false, "row"),
   };
-  return action.href ? (
-    <Link href={action.href} {...props}>{action.label}</Link>
+  return action.address ? (
+    <Link {...action.address} {...props}>{action.label}</Link>
   ) : (
     <button type="button" onClick={action.onSelect} {...props}>{action.label}</button>
   );

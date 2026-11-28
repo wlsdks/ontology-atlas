@@ -1,8 +1,8 @@
 import { useId } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useTranslations } from "use-intl";
-import { Link } from "@/i18n/navigation";
-import { buildTopologyFocusHref } from "@/entities/project";
+import { Link } from '@/shared/ui/routing/link';
+import { topologyFocusAddress } from "@/entities/project";
 import { OntologyMapKindGlyph } from "@/shared/ui";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -59,7 +59,7 @@ export function ChangedSection({
         }
         door={
           <Link
-            href="/topology/?recent=auto"
+            to="/$locale/topology/" search={{ recent: 'auto' }}
             data-testid="project-detail-changed-map-link"
             className={controlClass({ shape: "link", tone: "accent", className: "touch-hit-expand" })}
           >
@@ -75,7 +75,7 @@ export function ChangedSection({
           {changed.visible.map((row, index) => (
             <motion.li key={row.id} layout="position" className="min-w-0" {...rowMotion({ index: index + arrivalOffset, arrival, reducedMotion })}>
               <Link
-                href={buildTopologyFocusHref(row.id)}
+                {...topologyFocusAddress(row.id)}
                 data-testid="project-detail-changed-row"
                 aria-labelledby={`${rowId}-${row.id}-name ${rowId}-${row.id}-age`}
                 aria-describedby={`${rowId}-opens`}

@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import koMessages from '../../../../messages/ko.json';
 import type { HarnessReport } from '@/entities/agent-files';
 
+// No router mounts here; the link is an anchor whose href names the address it opens.
+vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+
 const state = {
   mode: 'local' as 'local' | 'no-folder',
   docs: [] as Array<{

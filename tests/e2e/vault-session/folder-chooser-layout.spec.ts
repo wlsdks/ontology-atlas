@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installDesktopRailRuntime, seedKnownDesktopFolders } from '../desktop-rail-arrival-harness';
 import { waitForAnimationsDone } from '../settle';
+import { AXE_PATH } from "../axe-source-path";
 
 test.beforeEach(async ({ page }) => { await page.emulateMedia({ reducedMotion: 'reduce' }); });
 
@@ -114,7 +115,7 @@ test('creation disclosure is accessible and can be cancelled without opening a f
     entranceOpacity: '1',
     runningFiniteAnimations: [],
   });
-  await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
+  await page.addScriptTag({ path: AXE_PATH });
   const result = await page.evaluate(async () => {
     return (window as unknown as { axe: { run: (context: string, options: unknown) => Promise<{ violations: unknown[]; passes: unknown[] }> } }).axe.run('main', {
       runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] },

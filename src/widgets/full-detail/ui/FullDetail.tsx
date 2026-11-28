@@ -2,14 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { Check, Clipboard, Link2, TriangleAlert } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/shared/lib/cn";
 import { MARKDOWN_PROSE_CLASS } from "@/shared/ui/tokens/markdown-prose";
 import {
-  buildOntologyNodeHref,
-  buildTopologyMeaningEditorNodeHref,
+  ontologyNodeAddress,
+  topologyMeaningEditorNodeAddress,
 } from "@/entities/knowledge-graph";
 import { useOntologyKindLabel } from "@/entities/ontology-class";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
@@ -31,6 +31,8 @@ import type { FullDetailGroups } from "../lib/full-detail-groups";
 import type { FullDetailReachDepth, FullDetailReachModel } from "../lib/full-detail-reach";
 import { FullDetailGroupsPanel } from "./FullDetailGroupsPanel";
 import { FullDetailReachPanel } from "./FullDetailReachPanel";
+import { textOfAddress } from '@/shared/lib/navigation/app-address';
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 /**
  * The full-detail sheet, core first: a fixed header (kind, title, slug, freshness), then a
@@ -92,12 +94,12 @@ export interface FullDetailProps {
   } | null;
   onSelectNode: (id: string) => void;
   onClose: () => void;
-  documentHref?: string | null;
+  documentAddress?: AppAddress | null;
   /**
    * Another document that records this node when it has none of its own, relabelled to name its
    * destination.
    */
-  mentionDocumentHref?: string | null;
+  mentionDocumentAddress?: AppAddress | null;
   /**
    * The node's real code evidence (`deriveCodeLocations`); empty hides the section, never
    * fabricated.
@@ -141,8 +143,8 @@ export function FullDetail({
   explanationEdit,
   onSelectNode,
   onClose,
-  documentHref,
-  mentionDocumentHref = null,
+  documentAddress,
+  mentionDocumentAddress = null,
   codeLocations = [],
   codePath = null,
   projectSource = null,
@@ -196,7 +198,7 @@ export function FullDetail({
 
   const handleCopyLink = useCallback(async () => {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const ok = await copyLinkFeedback.copy(`${origin}${buildOntologyNodeHref(node.id)}`);
+    const ok = await copyLinkFeedback.copy(`${origin}${textOfAddress(ontologyNodeAddress(node.id))}`);
     if (ok) show(t("copyLinkCopied"), "success");
   }, [copyLinkFeedback, node.id, show, t]);
 
@@ -391,13 +393,13 @@ export function FullDetail({
                 {t("handoff.copy")}
               </button>
               {/* Each link leaves the map, so it closes the sheet first rather than act unseen beneath it. */}
-              {documentHref ? (
-                <Link href={documentHref} onClick={onClose} data-testid="full-detail-open-document" className={SHEET_LINK_CLASS}>
+              {documentAddress ? (
+                <Link {...documentAddress} onClick={onClose} data-testid="full-detail-open-document" className={SHEET_LINK_CLASS}>
                   {t("handoff.openDocument")}
                 </Link>
-              ) : mentionDocumentHref ? (
+              ) : mentionDocumentAddress ? (
                 <Link
-                  href={mentionDocumentHref}
+                  {...mentionDocumentAddress}
                   onClick={onClose}
                   title={t("handoff.openMentionDocumentTip")}
                   data-testid="full-detail-open-mention-document"
@@ -407,7 +409,7 @@ export function FullDetail({
                 </Link>
               ) : null}
               <Link
-                href={buildTopologyMeaningEditorNodeHref(node.id)}
+                {...topologyMeaningEditorNodeAddress(node.id)}
                 onClick={onClose}
                 data-testid="full-detail-open-studio"
                 className={SHEET_LINK_CLASS}

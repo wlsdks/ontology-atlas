@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { createPortal } from 'react-dom';
 import { useLocale, useTranslations } from 'use-intl';
 import { ChevronRight, FileText, Settings2, Sparkles } from 'lucide-react';
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { Button, Chip, Dialog, RowButton, Select } from '@/shared/ui';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
@@ -223,7 +223,7 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
   const prAction = !commitOnly && (repository || Boolean(repositories?.length)) && <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" size="sm" aria-describedby={prFailure ? 'git-pr-rate-limit' : undefined} disabled={!repository || prLoading || prCooldown || Boolean(activeBusy)} onClick={() => { void readPrs(); }}><FileText size={16} aria-hidden />{t(prLoading ? 'prLoading' : hasPrDescriptions ? 'prRefresh' : 'readPrs')}</Button>;
   const modelAction = modelReady
     ? <Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" size="sm" aria-describedby={!current && !hasPrDescriptions ? 'git-briefing-commit-only-note' : undefined} disabled={Boolean(activeBusy) || prLoading} onClick={event => { void prepare(event.currentTarget); }}><Sparkles size={16} aria-hidden />{t(current ? 'rebuildSummary' : hasPrDescriptions ? 'analyse' : 'analyseCommits')}</Button>
-    : <Link href="/agents/?tab=models&returnTo=changes" className={controlClass({ shape: 'chip', size: 'lg', tone: 'secondary', hoverSurface: 'lift', hoverInk: 'strong', className: 'atlas-touch-floor atlas-touch-floor-wide' })}><Settings2 size={16} aria-hidden />{t('chooseModel')}</Link>;
+    : <Link to="/$locale/agents/" search={{ tab: 'models', returnTo: 'changes' }} className={controlClass({ shape: 'chip', size: 'lg', tone: 'secondary', hoverSurface: 'lift', hoverInk: 'strong', className: 'atlas-touch-floor atlas-touch-floor-wide' })}><Settings2 size={16} aria-hidden />{t('chooseModel')}</Link>;
   const actions = (forView: 'summary' | 'sources') => <div className="space-y-3">
     {!commitOnly && repositories && repositories.length > 1 && <Select ariaLabel={t('remoteSelection')} value={repository} onChange={setRepository} placeholder={t('remoteSelection')} options={repositories.map(value => ({ value, label: value }))} />}
     <div className="flex flex-wrap items-center gap-3">

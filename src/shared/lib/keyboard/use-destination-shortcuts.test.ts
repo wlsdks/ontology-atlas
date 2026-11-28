@@ -1,7 +1,13 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { blockingSurfaceOpen, useDestinationShortcuts } from "./use-destination-shortcuts";
-import { NAV_LEADER_WINDOW_MS } from "@/shared/config/destinations";
+import { NAV_LEADER_WINDOW_MS, type DestinationId } from "@/shared/config/destinations";
+import { textOfAddress, type AppAddress } from "@/shared/lib/navigation/app-address";
+
+/** The hook's `navigate`, recording each move as its address in text so a test reads where it went. */
+function byText(record: (text: string, id: DestinationId) => void) {
+  return (address: AppAddress, id: DestinationId) => record(textOfAddress(address), id);
+}
 
 /**
  * With a Korean IME active `key` is a jamo and `code` is the physical position; browser e2e types
@@ -20,7 +26,7 @@ function press(key: string, target?: Element, extra: Partial<KeyboardEventInit> 
 }
 
 describe("useDestinationShortcuts", () => {
-  let navigate: ReturnType<typeof vi.fn<(href: string, id: string) => void>>;
+  let navigate: ReturnType<typeof vi.fn<(text: string, id: DestinationId) => void>>;
 
   beforeEach(() => {
     navigate = vi.fn();
@@ -32,7 +38,7 @@ describe("useDestinationShortcuts", () => {
   });
 
   it("the key after the leader takes you to that destination", () => {
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     press("g");
     press("p");
     expect(navigate).toHaveBeenCalledTimes(1);
@@ -41,21 +47,21 @@ describe("useDestinationShortcuts", () => {
   });
 
   it("navigates even with a Korean input method on, judged by the physical key", () => {
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     pressHangul("ㅎ", "KeyG"); // leader
     pressHangul("ㅔ", "KeyP"); // projects
     expect(navigate, "does not work while the Korean input method is active").toHaveBeenCalledWith("/projects/", "projects");
   });
 
   it("G R (architecture) also works under a Korean input method", () => {
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     pressHangul("ㅎ", "KeyG");
     pressHangul("ㄱ", "KeyR");
     expect(navigate).toHaveBeenCalledWith("/architecture/", "architecture");
   });
 
   it("matches by the typed character even when the layout is not QWERTY", () => {
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     // On AZERTY, pressing the key printed `G` can report a different `code`.
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "g", code: "KeyZ", bubbles: true }));
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "p", code: "KeyX", bubbles: true }));
@@ -63,34 +69,34 @@ describe("useDestinationShortcuts", () => {
   });
 
   it("pressing a letter without the leader does nothing", () => {
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     press("p");
     expect(navigate).not.toHaveBeenCalled();
   });
 
   it("the leader then i does nothing, since Analysis is no longer a destination", () => {
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     press("g");
     press("i");
     expect(navigate).not.toHaveBeenCalled();
   });
 
   it("the leader then r goes to architecture", () => {
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     press("g");
     press("r");
     expect(navigate).toHaveBeenCalledWith("/architecture/", "architecture");
   });
 
   it("the leader then G twice goes to the preserved Git destination", () => {
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     press("g");
     press("g");
     expect(navigate).toHaveBeenCalledWith("/git/", "git");
   });
 
   it("does not navigate while an input has focus", () => {
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     const input = document.createElement("input");
     document.body.append(input);
     press("g", input);
@@ -99,7 +105,7 @@ describe("useDestinationShortcuts", () => {
   });
 
   it("the same holds for a textarea", () => {
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     const area = document.createElement("textarea");
     document.body.append(area);
     press("g", area);
@@ -113,7 +119,7 @@ describe("useDestinationShortcuts", () => {
    * Without the fake this spec measures jsdom rather than the hook.
    */
   it("the same holds for contentEditable", () => {
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     const editable = document.createElement("div");
     editable.contentEditable = "true";
     Object.defineProperty(editable, "isContentEditable", { value: true });
@@ -124,14 +130,14 @@ describe("useDestinationShortcuts", () => {
   });
 
   it("input with a modifier key held is not ours", () => {
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     press("g", undefined, { metaKey: true });
     press("p");
     expect(navigate, "took ⌘G as the leader").not.toHaveBeenCalled();
   });
 
   it("does not navigate while a visible blocking surface is open", () => {
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     const modal = document.createElement("div");
     modal.setAttribute("aria-modal", "true");
     // jsdom has no layout, so `getClientRects()` is always empty — fake it into
@@ -146,7 +152,7 @@ describe("useDestinationShortcuts", () => {
 
   it("does not navigate and says so when a blocking surface is open", () => {
     const onBlockedByOverlay = vi.fn();
-    renderHook(() => useDestinationShortcuts({ navigate, onBlockedByOverlay }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate), onBlockedByOverlay }));
     const modal = document.createElement("div");
     modal.setAttribute("aria-modal", "true");
     modal.getClientRects = (() => [{}] as unknown as DOMRectList) as typeof modal.getClientRects;
@@ -159,7 +165,7 @@ describe("useDestinationShortcuts", () => {
 
   it("says nothing for a key that does not name a destination", () => {
     const onBlockedByOverlay = vi.fn();
-    renderHook(() => useDestinationShortcuts({ navigate, onBlockedByOverlay }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate), onBlockedByOverlay }));
     const modal = document.createElement("div");
     modal.setAttribute("aria-modal", "true");
     modal.getClientRects = (() => [{}] as unknown as DOMRectList) as typeof modal.getClientRects;
@@ -176,7 +182,7 @@ describe("useDestinationShortcuts", () => {
    * comment).
    */
   it("a hidden blocking surface does not block navigation", () => {
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     const hidden = document.createElement("div");
     hidden.setAttribute("aria-modal", "true");
     // Not rendered = `getClientRects()` is empty (jsdom's default).
@@ -187,7 +193,7 @@ describe("useDestinationShortcuts", () => {
   });
 
   it("a modal inside an aria-hidden ancestor is not counted either", () => {
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     const wrapper = document.createElement("div");
     wrapper.setAttribute("aria-hidden", "true");
     const modal = document.createElement("div");
@@ -202,7 +208,7 @@ describe("useDestinationShortcuts", () => {
 
   /** Pinned at `timeStamp` 0: some runtimes (WKWebView) report 0, so 0 must not mean "not pressed". */
   it("navigates even when event.timeStamp is 0, since the clock is not read from the event", () => {
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     for (const key of ["g", "p"]) {
       const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
       Object.defineProperty(event, "timeStamp", { value: 0 });
@@ -215,7 +221,7 @@ describe("useDestinationShortcuts", () => {
     // The clock is `performance.now()` — fake only that.
     vi.useFakeTimers();
     try {
-      renderHook(() => useDestinationShortcuts({ navigate }));
+      renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
       press("g");
       vi.advanceTimersByTime(NAV_LEADER_WINDOW_MS + 50);
       press("p");
@@ -228,7 +234,7 @@ describe("useDestinationShortcuts", () => {
   it("navigates within the time limit, proof that the test above does not always pass", () => {
     vi.useFakeTimers();
     try {
-      renderHook(() => useDestinationShortcuts({ navigate }));
+      renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
       press("g");
       vi.advanceTimersByTime(Math.floor(NAV_LEADER_WINDOW_MS / 2));
       press("p");
@@ -239,7 +245,7 @@ describe("useDestinationShortcuts", () => {
   });
 
   it("does nothing when disabled", () => {
-    renderHook(() => useDestinationShortcuts({ navigate, disabled: true }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate), disabled: true }));
     press("g");
     press("p");
     expect(navigate).not.toHaveBeenCalled();
@@ -247,17 +253,17 @@ describe("useDestinationShortcuts", () => {
 
   it("goes to the context address when there is one", () => {
     renderHook(() =>
-      useDestinationShortcuts({ navigate, hrefOverrides: { docs: "/project/atlas/docs/" } }),
+      useDestinationShortcuts({ navigate: byText(navigate), addressOverrides: { docs: { to: "/$locale/docs/", search: { slug: "atlas" } } } }),
     );
     press("g");
     press("d");
-    expect(navigate).toHaveBeenCalledWith("/project/atlas/docs/", "docs");
+    expect(navigate).toHaveBeenCalledWith("/docs/?slug=atlas", "docs");
   });
 
   /** An alias shortcut is a door exactly while the tile that hosts it is drawn. */
   it("when a placed tile is visible its alias shortcut is a door too: g c through the agent tile, g d through the library tile", () => {
     renderHook(() =>
-      useDestinationShortcuts({ navigate, visible: new Set(["map", "agents", "library"]) }),
+      useDestinationShortcuts({ navigate: byText(navigate), visible: new Set(["map", "agents", "library"]) }),
     );
     press("g");
     press("c");
@@ -268,7 +274,7 @@ describe("useDestinationShortcuts", () => {
   });
 
   it("when a placed tile hides, its alias shortcut closes too", () => {
-    renderHook(() => useDestinationShortcuts({ navigate, visible: new Set(["map", "library"]) }));
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate), visible: new Set(["map", "library"]) }));
     press("g");
     press("c");
     expect(navigate).not.toHaveBeenCalled();
@@ -276,18 +282,18 @@ describe("useDestinationShortcuts", () => {
 
   it("keeps the global keydown listener across re-renders and uses the latest destination", () => {
     const removeListener = vi.spyOn(window, "removeEventListener");
-    const firstNavigate = vi.fn();
-    const secondNavigate = vi.fn();
+    const firstNavigate = vi.fn<(text: string, id: DestinationId) => void>();
+    const secondNavigate = vi.fn<(text: string, id: DestinationId) => void>();
     const { rerender } = renderHook(
-      ({ currentNavigate, docsHref }) =>
+      ({ currentNavigate, docsSlug }) =>
         useDestinationShortcuts({
-          navigate: currentNavigate,
-          hrefOverrides: { docs: docsHref },
+          navigate: byText(currentNavigate),
+          addressOverrides: { docs: { to: "/$locale/docs/", search: { slug: docsSlug } } },
         }),
       {
         initialProps: {
           currentNavigate: firstNavigate,
-          docsHref: "/project/first/docs/",
+          docsSlug: "first",
         },
       },
     );
@@ -295,7 +301,7 @@ describe("useDestinationShortcuts", () => {
     removeListener.mockClear();
     rerender({
       currentNavigate: secondNavigate,
-      docsHref: "/project/second/docs/",
+      docsSlug: "second",
     });
 
     expect(
@@ -305,7 +311,7 @@ describe("useDestinationShortcuts", () => {
     press("g");
     press("d");
     expect(firstNavigate).not.toHaveBeenCalled();
-    expect(secondNavigate).toHaveBeenCalledWith("/project/second/docs/", "docs");
+    expect(secondNavigate).toHaveBeenCalledWith("/docs/?slug=second", "docs");
   });
 });
 
@@ -369,8 +375,8 @@ describe("blockingSurfaceOpen", () => {
   });
 
   it("lets the destination keys through while the only dialog is leaving", () => {
-    const navigate = vi.fn();
-    renderHook(() => useDestinationShortcuts({ navigate }));
+    const navigate = vi.fn<(text: string, id: DestinationId) => void>();
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate) }));
     modal().style.pointerEvents = "none";
     press("g");
     press("p");

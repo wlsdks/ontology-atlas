@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { MessageCircle } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { controlClass } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { slugDisplaySegment } from "./map-datasheet";
 import type { OntologyMapDetailPanelLabels, OntologyMapDetailPanelProps } from "./detail-panel-props";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 const FILLED_SKIN =
   "font-[var(--font-weight-emphasis)] border-[color:var(--map-panel-primary-border)] bg-[color:var(--map-panel-primary-surface)] text-[color:var(--map-panel-primary-text)] hover:border-[color:var(--map-panel-primary-border-hover)] hover:bg-[color:var(--map-panel-primary-surface-hover)]";
@@ -42,7 +43,7 @@ export function PanelFooter({
   onAskAgent?: () => void;
   menus: ReactNode;
   /** Present only for a document selection; replaces the full-detail step. */
-  documentAction: { href: string; filled: boolean } | null;
+  documentAction: { address: AppAddress; filled: boolean } | null;
   onOpenFullDetail: OntologyMapDetailPanelProps["onOpenFullDetail"];
 }) {
   return (
@@ -75,7 +76,7 @@ export function PanelFooter({
       {menus}
       {documentAction ? (
         <Link
-          href={documentAction.href}
+          {...documentAction.address}
           data-testid="map-detail-panel-open-document"
           data-action-role={documentAction.filled ? "primary" : "secondary"}
           className={panelActionClass(documentAction.filled)}
