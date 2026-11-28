@@ -836,8 +836,8 @@ describe('inject-ontology-summary server resolution', () => {
 });
 
 describe('inject-ontology-summary executable recovery', () => {
-  for (const scenario of ['broken', 'drift', 'missing-current', 'missing-legacy', 'missing-start-failed', 'building']) {
-    it(`runs the suggested recovery for ${scenario} in a source checkout`, async () => {
+  for (const scenario of ['broken', 'drift', 'missing-current', 'missing-legacy', 'missing-start-failed', 'building', 'unsupported']) {
+    it(`runs the suggested recovery (or names none) for ${scenario} in a source checkout`, async () => {
       const root = await mkdtemp(join(tmpdir(), 'atlas-hook-recovery-'));
       const checkout = join(root, "checkout with 'quote $dollar;");
       const vault = join(checkout, 'vault with spaces');
@@ -868,6 +868,7 @@ describe('inject-ontology-summary executable recovery', () => {
               'missing-legacy': '[ontology-atlas-mcp] The built MCP server is older than this checkout, so it was not started.',
               'missing-start-failed': '[ontology-atlas-mcp] Could not start /x/ontology-atlas-mcp-rust: spawn EACCES',
               building: '[ontology-atlas-mcp] The MCP server is being built after a pull, so it was not started.',
+              unsupported: '[ontology-atlas-mcp] The MCP server does not support win32 arm64 yet.',
             };
             console.error(reasons[process.env.SCENARIO] ?? 'missing-uid');
             process.exit(1);
@@ -882,6 +883,12 @@ describe('inject-ontology-summary executable recovery', () => {
             cwd: checkout, env, encoding: 'utf8',
           });
           assert.equal(result.status, 0, result.stderr);
+          if (scenario === 'unsupported') {
+            assert.match(result.stdout, /not supported on this platform yet/u);
+            assert.doesNotMatch(result.stdout, /`|Vault will not compile|mcp:build-binary/u);
+            await assert.rejects(access(installLog));
+            continue;
+          }
           const command = result.stdout.match(/`([^`]+)`/u)?.[1];
           assert.ok(command, `${hook}: no recovery command: ${result.stdout}`);
           const repair = spawnSync(join(bin, 'bash'), ['-c', command], {

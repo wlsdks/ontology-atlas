@@ -102,6 +102,10 @@ if ! JSON=$(node "$CALL_TOOL" "$VAULT" query_ontology '{"operation":"overview"}'
       HEADLINE="Ontology tools cannot start yet: the MCP program is being built — no ontology context this session."
       WAIT=1
       ;;
+    *"does not support"*)
+      HEADLINE="Ontology tools are not supported on this platform yet — no ontology context this session."
+      WAIT=2
+      ;;
     *"Could not start"*)
       if [ -f "$(pwd)/mcp/package.json" ]; then
         FIX="pnpm mcp:build-binary && $HEALTH_COMMAND"
@@ -117,7 +121,10 @@ if ! JSON=$(node "$CALL_TOOL" "$VAULT" query_ontology '{"operation":"overview"}'
       HEADLINE="Ontology tools cannot start: the MCP program is not built — no ontology context this session."
       ;;
   esac
-  if [ "$WAIT" = 1 ]; then
+  if [ "$WAIT" = 2 ]; then
+    # Nothing to run: neither a build nor the health command can help here.
+    ADVICE="The MCP server has no build for this platform, so there is nothing to fix in this checkout."
+  elif [ "$WAIT" = 1 ]; then
     ADVICE="Wait for the build to finish and restart the agent, then check: \`$FIX\`."
   else
     ADVICE="Fix it before trusting any ontology answer: \`$FIX\`."
