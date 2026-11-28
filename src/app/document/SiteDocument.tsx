@@ -49,7 +49,7 @@ export interface SiteDocumentProps {
 /** The id of the script that carries a page's `SiteDocumentPage`. */
 export const EMBEDDED_PAGE_ID = 'atlas-page';
 
-/** The icons `app/` holds beside its routes; each page names them in `<head>`. */
+/** The icons `public/` serves at the site's root; each page names them in `<head>`. */
 const SITE_ICONS = [
   { rel: 'icon', href: '/favicon.ico', sizes: '256x256', type: 'image/x-icon' },
   { rel: 'icon', href: '/icon.png', sizes: '512x512', type: 'image/png' },

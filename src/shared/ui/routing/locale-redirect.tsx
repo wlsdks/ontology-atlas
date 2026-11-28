@@ -1,9 +1,6 @@
-import { Fragment, useEffect } from 'react';
-import { detectLocale } from '@/i18n/detect-locale';
+import { Fragment } from 'react';
 import type { AppLocale } from '@/i18n/locales';
 import { routing } from '@/i18n/routing';
-
-const STORAGE_KEY = 'ontology-atlas:locale';
 
 const NATIVE_NAME: Record<AppLocale, string> = {
   en: 'English',
@@ -12,30 +9,17 @@ const NATIVE_NAME: Record<AppLocale, string> = {
   zh: '简体中文',
 };
 
-function detect(): AppLocale {
-  let stored: string | null = null;
-  try {
-    stored = window.localStorage.getItem(STORAGE_KEY);
-  } catch {
-    stored = null;
-  }
-  const languages = navigator.languages?.length ? navigator.languages : [navigator.language || 'en'];
-  return detectLocale(languages, stored);
-}
-
 /**
- * The root `/` decides the locale and nothing else. Restoring the last route would make the
- * gateway's face depend on each visitor's history; in the app `/` has a vault and goes to the
- * map anyway. Falsifier: people re-navigating to the map on every entry calls for a better
- * gateway path to the map, not restoration.
+ * What `/` shows while its inline script (`scripts/web/site/root-redirect-script.ts`) sends the visitor to a
+ * language, and what stays for a visitor whose browser runs no script: the languages as plain links. The
+ * choice of language is made once, in the boot script (`src/i18n/boot-script.ts`), which also settles it
+ * for every other page.
+ *
+ * The root decides the locale and nothing else. Restoring the last route would make the gateway's face
+ * depend on each visitor's history; in the app `/` has a vault and goes to the map anyway. Falsifier:
+ * people re-navigating to the map on every entry calls for a better gateway path to the map, not restoration.
  */
 export function LocaleRedirect() {
-  useEffect(() => {
-    // Only the path changes: the query and hash carry deep links such as `/?p=…`.
-    const { search, hash } = window.location;
-    window.location.replace(`/${detect()}/${search}${hash}`);
-  }, []);
-
   return (
     <div
       className="flex min-h-[60vh] items-center justify-center"
