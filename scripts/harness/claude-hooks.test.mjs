@@ -836,7 +836,7 @@ describe('inject-ontology-summary server resolution', () => {
 });
 
 describe('inject-ontology-summary executable recovery', () => {
-  for (const scenario of ['broken', 'drift', 'missing-current', 'missing-legacy']) {
+  for (const scenario of ['broken', 'drift', 'missing-current', 'missing-legacy', 'missing-start-failed', 'building']) {
     it(`runs the suggested recovery for ${scenario} in a source checkout`, async () => {
       const root = await mkdtemp(join(tmpdir(), 'atlas-hook-recovery-'));
       const checkout = join(root, "checkout with 'quote $dollar;");
@@ -863,9 +863,13 @@ describe('inject-ontology-summary executable recovery', () => {
           } else if (process.env.SCENARIO === 'drift') {
             console.log(JSON.stringify({ byKind: { capability: 1 }, graph: { nodes: 1, unresolvedEdges: 1 } }));
           } else {
-            console.error(process.env.SCENARIO === 'missing-current'
-              ? '[ontology-atlas-mcp] The MCP server is now a compiled program, and this checkout has not built it.'
-              : process.env.SCENARIO === 'missing-legacy' ? '[ontology-atlas-mcp] The built MCP server is older than this checkout, so it was not started.' : 'missing-uid');
+            const reasons = {
+              'missing-current': '[ontology-atlas-mcp] The MCP server is now a compiled program, and this checkout has not built it.',
+              'missing-legacy': '[ontology-atlas-mcp] The built MCP server is older than this checkout, so it was not started.',
+              'missing-start-failed': '[ontology-atlas-mcp] Could not start /x/ontology-atlas-mcp-rust: spawn EACCES',
+              building: '[ontology-atlas-mcp] The MCP server is being built after a pull, so it was not started.',
+            };
+            console.error(reasons[process.env.SCENARIO] ?? 'missing-uid');
             process.exit(1);
           }
         `);
@@ -885,6 +889,10 @@ describe('inject-ontology-summary executable recovery', () => {
           });
           assert.equal(repair.status, 0, `${hook}: ${repair.stderr}`);
           assert.deepEqual(JSON.parse(repair.stdout), [vault, 'query_ontology', '{"operation":"health"}']);
+          if (scenario === 'building') {
+            assert.match(result.stdout, /Wait for the build to finish/u);
+            assert.doesNotMatch(result.stdout, /Vault will not compile|pnpm mcp:build-binary/u);
+          }
           if (scenario.startsWith('missing')) {
             assert.deepEqual(JSON.parse(await readFile(installLog, 'utf8')),
               ['mcp:build-binary']);
