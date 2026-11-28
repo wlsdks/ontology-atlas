@@ -1,4 +1,5 @@
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
+import type { ReactElement } from 'react';
 import { IntlProvider } from 'use-intl';
 
 import { routing } from '@/i18n/routing';
@@ -15,6 +16,7 @@ import { MetadataTags } from '../../../src/app/routes/-site/metadata-tags';
 import { messageReader, screenMetadata } from '../../../src/app/routes/-site/screen-metadata';
 import { siteMetadata } from '@/shared/lib/public-pages/site-metadata';
 import { bootScriptFor, listLocaleCodes, loadingPictureFor } from '../../vite/atlas-index-html';
+import { inlineScriptHash } from '../../vite/inline-script-hash';
 import { listSitePages, type SitePage } from './list-site-pages';
 import { llmsFullTxt, llmsTxt } from './llms';
 import { recordBuildFacts } from './record-build-facts';
@@ -43,6 +45,28 @@ interface WriterContext {
   loadingPicture: string;
 }
 
+/**
+ * The policy source of every inline script a rendered page runs: a `<script>` with no `src` and no data `type`
+ * (`application/json`, `application/ld+json`). The build wrote each of them, the boot script and the router's
+ * own among them, so the page's policy allows exactly these and nothing a page's content could add.
+ */
+function inlineScriptHashesIn(html: string): string[] {
+  const hashes = new Set<string>();
+  for (const [, attributes, text] of html.matchAll(/<script((?:\s[^>]*)?)>([\s\S]*?)<\/script>/g)) {
+    if (!text || /\ssrc=/.test(attributes!) || /\stype="(?!module"|text\/javascript")/.test(attributes!)) continue;
+    hashes.add(inlineScriptHash(text));
+  }
+  return [...hashes];
+}
+
+/**
+ * A page's document as text. It is rendered twice: the first pass finds the inline scripts the page holds, the
+ * second states the policy that allows exactly those, in the head and in the record the browser reads back.
+ */
+async function renderPage(document: (inlineScriptHashes: readonly string[]) => ReactElement): Promise<string> {
+  return renderToHtml(document(inlineScriptHashesIn(await renderToHtml(document([])))));
+}
+
 const matchedRoutes = (router: ReturnType<typeof createAtlasRouter>) => router.state.matches.map((match) => match.routeId as string);
 
 const documentPage = (
@@ -50,7 +74,14 @@ const documentPage = (
   context: WriterContext,
   entry?: SiteDocumentPage['entry'],
   routeIds: string[] = [],
-): SiteDocumentPage => ({ locale, assets: context.assets.forRoutes(routeIds), bootScript: context.bootScript, ...(entry ? { entry } : {}) });
+  inlineScriptHashes: readonly string[] = [],
+): SiteDocumentPage => ({
+  locale,
+  assets: context.assets.forRoutes(routeIds),
+  bootScript: context.bootScript,
+  inlineScriptHashes,
+  ...(entry ? { entry } : {}),
+});
 
 /** A page of the public site: loaded through the router, written with the record of what the build knew, hydrated in the browser. */
 async function writeRouterPage(page: Extract<SitePage, { kind: 'router' }>, context: WriterContext): Promise<string> {
@@ -59,11 +90,11 @@ async function writeRouterPage(page: Extract<SitePage, { kind: 'router' }>, cont
   await router.load();
   const failed = router.state.matches.find((match) => match.status !== 'success');
   if (failed) throw new Error(`${page.path} did not load: ${failed.routeId} is ${failed.status}${failed.error ? ` (${String(failed.error)})` : ''}`);
-  return renderToHtml(
-    <SiteDocument page={documentPage(page.locale, context, { recordedFacts: recorded, hydratesPath: page.path }, matchedRoutes(router))}>
+  return renderPage((hashes) => (
+    <SiteDocument page={documentPage(page.locale, context, { recordedFacts: recorded, hydratesPath: page.path }, matchedRoutes(router), hashes)}>
       <RouterProvider router={router} />
-    </SiteDocument>,
-  );
+    </SiteDocument>
+  ));
 }
 
 /**
@@ -75,9 +106,9 @@ async function writeAppAddress(page: Extract<SitePage, { kind: 'app-address' | '
   const messages = await loadWorkbenchCatalog(page.locale);
   const resolved = screenMetadata(page.head, page.locale, messageReader(page.locale, messages));
   const atEntry = page.kind === 'locale-entry';
-  return renderToHtml(
+  return renderPage((hashes) => (
     <SiteDocument
-      page={documentPage(page.locale, context)}
+      page={documentPage(page.locale, context, undefined, [], hashes)}
       head={<MetadataTags resolved={resolved} />}
       {...(atEntry ? {} : { loadingPicture: context.loadingPicture })}
     >
@@ -96,23 +127,23 @@ async function writeAppAddress(page: Extract<SitePage, { kind: 'app-address' | '
           </div>
         </>
       )}
-    </SiteDocument>,
-  );
+    </SiteDocument>
+  ));
 }
 
 /** `/`: it decides the language and nothing else; query and hash carry deep links and arrive unchanged. */
 function writeRoot(context: WriterContext): Promise<string> {
   const defaultLocale = routing.defaultLocale as AppLocale;
   const metadata = { ...siteMetadata(), alternates: { canonical: absoluteUrl(`/${defaultLocale}/download/`) } };
-  return renderToHtml(
+  return renderPage((hashes) => (
     <SiteDocument
-      page={documentPage(defaultLocale, context)}
+      page={documentPage(defaultLocale, context, undefined, [], hashes)}
       head={<MetadataTags resolved={{ metadata, title: 'Ontology Atlas' }} />}
       inlineScript={rootRedirectScript()}
     >
       <LocaleRedirect />
-    </SiteDocument>,
-  );
+    </SiteDocument>
+  ));
 }
 
 /**
@@ -125,14 +156,14 @@ async function writeNotFound(context: WriterContext): Promise<string> {
   await router.load();
   const defaultLocale = routing.defaultLocale as AppLocale;
   const metadata = { ...siteMetadata(), robots: { index: false, follow: true } };
-  return renderToHtml(
+  return renderPage((hashes) => (
     <SiteDocument
-      page={documentPage(defaultLocale, context, { recordedFacts: recorded }, matchedRoutes(router))}
+      page={documentPage(defaultLocale, context, { recordedFacts: recorded }, matchedRoutes(router), hashes)}
       head={<MetadataTags resolved={{ metadata, title: 'Ontology Atlas' }} />}
     >
       <RouterProvider router={router} />
-    </SiteDocument>,
-  );
+    </SiteDocument>
+  ));
 }
 
 const pagePath = (path: string) => (path === '/' ? 'index.html' : `${path.slice(1)}index.html`);

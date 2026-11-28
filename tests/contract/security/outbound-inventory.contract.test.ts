@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { WEB_CONTENT_SECURITY_POLICY } from '@/shared/config/site/web-content-security-policy';
+import { webContentSecurityPolicy } from '@/shared/config/site/web-content-security-policy';
 import {
   OUTBOUND_DESTINATION_PLACEHOLDERS,
   OUTBOUND_HOST_EXCEPTIONS,
@@ -156,7 +156,7 @@ describe('outbound inventory', () => {
       app: { security: { csp: Record<string, string> } };
     };
     const web = parseCsp(
-      WEB_CONTENT_SECURITY_POLICY.split(';').map((part) => {
+      webContentSecurityPolicy([]).split(';').map((part) => {
         const [name, ...sources] = part.trim().split(/\s+/);
         return [name!, sources.join(' ')] as [string, string];
       }),

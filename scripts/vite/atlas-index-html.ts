@@ -5,7 +5,8 @@ import type { Plugin } from 'vite';
 import { buildBootScript } from '../../src/i18n/boot-script';
 import { LOCALE_META } from '../../src/i18n/locales';
 import { routing } from '../../src/i18n/routing';
-import { WEB_CONTENT_SECURITY_POLICY } from '../../src/shared/config/site/web-content-security-policy';
+import { webContentSecurityPolicy } from '../../src/shared/config/site/web-content-security-policy';
+import { inlineScriptHash } from './inline-script-hash';
 
 const BOOT_SCRIPT_MARK = '<!--atlas:boot-script-->';
 const LOADING_PICTURE_MARK = '<!--atlas:loading-picture-->';
@@ -128,15 +129,15 @@ export function atlasIndexHtml(root: string): Plugin {
         const page = html
           .replace(BOOT_SCRIPT_MARK, `<script>${script}</script>`)
           .replace(LOADING_PICTURE_MARK, loadingPicture(words));
-        // The built document states its own policy, as the website's export does; the dev server's
-        // hot-reload client would break under it.
+        // The built document states its own policy, as the website's export does, allowing its one inline
+        // script by hash; the dev server's hot-reload client would break under it.
         if (context.server) return page;
         return {
           html: page,
           tags: [
             {
               tag: 'meta',
-              attrs: { 'http-equiv': 'Content-Security-Policy', content: WEB_CONTENT_SECURITY_POLICY },
+              attrs: { 'http-equiv': 'Content-Security-Policy', content: webContentSecurityPolicy([inlineScriptHash(script)]) },
               injectTo: 'head-prepend' as const,
             },
           ],
