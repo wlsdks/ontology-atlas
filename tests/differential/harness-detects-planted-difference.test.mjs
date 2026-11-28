@@ -33,7 +33,7 @@ function runHarness({ family, caseName, planted, corpusDir }) {
     [
       harness,
       `--family=${family}`,
-      `--case=${caseName}`,
+      ...(caseName ? [`--case=${caseName}`] : []),
       `--a=${server}`,
       '--base-ref=',
       `--work-dir=${workRoot}`,
@@ -101,6 +101,21 @@ const PLANTED = [
 test('a run with nothing planted equals its golden', () => {
   const run = runHarness(ADD);
   assert.equal(run.status, 0, run.output);
+});
+
+test('a case that cannot be set up fails by name with its error, and the other cases still run', () => {
+  const directory = path.join(workRoot, 'broken-setup-corpus', 'writes');
+  mkdirSync(directory, { recursive: true });
+  const original = readFileSync(path.join(repoRoot, 'tests', 'differential', 'corpus', 'writes', 'add-concepts-single.jsonl'), 'utf8');
+  writeFileSync(path.join(directory, 'add-concepts-single.jsonl'), original);
+  const [comment, header, ...steps] = original.split('\n');
+  const broken = { ...JSON.parse(header), case: 'add-concepts-single-broken' };
+  const chmodMissing = JSON.stringify({ $: 'chmod', path: 'missing/never-planted.md', mode: 0o644 });
+  writeFileSync(path.join(directory, 'add-concepts-single-broken.jsonl'), [comment, JSON.stringify(broken), chmodMissing, ...steps].join('\n'));
+  const run = runHarness({ family: 'writes', caseName: undefined, corpusDir: path.dirname(directory) });
+  assert.equal(run.status, 1, run.output);
+  assert.match(run.output, /FAILED\s+writes\/add-concepts-single-broken: could not run: Error: ENOENT[^\n]*never-planted\.md/, run.output);
+  assert.match(run.output, /\n1 cases compared with their goldens, 0 differing, [^\n]*, 1 could not run, 0 skipped/, run.output);
 });
 
 for (const entry of PLANTED) {

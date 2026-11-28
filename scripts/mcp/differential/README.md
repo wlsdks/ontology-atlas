@@ -108,7 +108,15 @@ Nothing, except what a committed list names:
   case-sensitive APFS volume: `CAPABILITIES/NORMAL` is not `capabilities/normal`),
   `normalization-sensitive` (Linux, NTFS: a decomposed `Éclair` is not the composed one) and
   `255-byte-names` (ext4: 120 Hangul syllables are too long a name). It grows with the table, so
-  the base-ref check skips it. Every differing leaf of a request is reported, and an entry names one
+  the base-ref check skips it. A name a file system cannot hold at all is in `leftOut`, beside
+  `differences`: `{ case, path?, fileSystem, reason }`, where `path` is a setup step's `path` as the
+  corpus writes it and no `path` is the whole case. Where the run's folder has the trait
+  (`names-refuse-control-characters`, NTFS: `src/order/weird\nname.ts`), that step does nothing
+  and the golden is compared without the file and its `git status` line, or the case is skipped;
+  the summary counts both, an entry without a known trait or a reason is refused, and one whose
+  step the case does not have fails the case. `--assume-file-system=<trait>` runs here as if the
+  folder had a trait, to see what leaving a name out changes. A case that cannot be set up or run
+  fails by name with its error while the other cases still run. Every differing leaf of a request is reported, and an entry names one
   path and excuses that path and everything below it (`result.content[0].text#/checks` excuses
   `.../text#/checks/2/status`, not `#/checks/20`; the boundary is a `.`, `[`, `#` or `/`). Name the leaf
   a row is about. A tool answer carries the same JSON twice, as the text and as

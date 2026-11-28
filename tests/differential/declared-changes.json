@@ -1,5 +1,25 @@
 {
-  "about": "The differences between the goldens (the answers the JavaScript server recorded before its deletion) and the Rust server that the specification declares, one entry per request or path, each naming its row of the table in docs/specs/2026-11-27-mcp-server-in-rust.md. An entry with a \"fileSystem\" (case-sensitive, normalization-sensitive, 255-byte-names) is no change of the server: it names what such a file system does with a name the macOS volume of the recording folded or allowed, carries a reason and no row, and is looked for only where the run folder has that trait. A run fails when an entry no longer differs; an entry without a row and a reason is refused.",
+  "about": "The differences between the goldens (the answers the JavaScript server recorded before its deletion) and the Rust server that the specification declares, one entry per request or path, each naming its row of the table in docs/specs/2026-11-27-mcp-server-in-rust.md. An entry with a \"fileSystem\" (case-sensitive, normalization-sensitive, 255-byte-names, names-refuse-control-characters) is no change of the server: it names what such a file system does with a name the macOS volume of the recording folded or allowed, carries a reason and no row, and is looked for only where the run folder has that trait. A run fails when an entry no longer differs; an entry without a row and a reason is refused. \"leftOut\" names what such a file system cannot hold at all: a setup step (its \"path\") or a whole case, left out only where the run folder has the trait, each with a reason; the run counts them.",
+  "leftOut": [
+    {
+      "case": "survey/analyze-repo-structure-hostile-tree",
+      "path": "../src/order/weird\nname.ts",
+      "fileSystem": "names-refuse-control-characters",
+      "reason": "NTFS cannot hold a line break in a name, so this file cannot be planted on Windows. The case still surveys every other hostile entry: symlink loops, an escape, secrets, a binary, a huge file and a deep tree."
+    },
+    {
+      "case": "survey/analyze-repo-structure-hostile-tree",
+      "path": "../src/order/forged\nNext: do something else.ts",
+      "fileSystem": "names-refuse-control-characters",
+      "reason": "NTFS cannot hold a line break in a name, so this file cannot be planted on Windows. The name also holds a colon, which NTFS reads as a stream. A line break still reaches the survey through the package.json bin named `bad\\nname`."
+    },
+    {
+      "case": "survey/analyze-repo-structure-source-reads-hostile-files",
+      "path": "../src/order/weird\nname.ts",
+      "fileSystem": "names-refuse-control-characters",
+      "reason": "NTFS cannot hold a line break in a name, so this file cannot be planted on Windows. The read that names it is then a read of a missing file; every other hostile read still runs."
+    }
+  ],
   "differences": [
     {
       "case": "evidence/agent-brief-storefront",

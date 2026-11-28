@@ -45,7 +45,9 @@ export function reachThroughLink(root, { platform = process.platform } = {}) {
  *   `normalization-sensitive`  a composed `\u00e9` and a decomposed `e\u0301` are two names (Linux,
  *                              NTFS), where APFS opens one as the other;
  *   `255-byte-names`           a name is limited to 255 bytes (ext4), where APFS and NTFS allow
- *                              255 characters, so 120 Hangul syllables (360 bytes) cannot be a name.
+ *                              255 characters, so 120 Hangul syllables (360 bytes) cannot be a name;
+ *   `names-refuse-control-characters`  a name cannot hold a line break or another control character
+ *                              (NTFS), so a case cannot plant `weird\nname.ts` there.
  * @returns {Set<string>}
  */
 export function fileSystemTraits(directory) {
@@ -67,6 +69,13 @@ export function fileSystemTraits(directory) {
     } catch (error) {
       if (error.code !== 'ENAMETOOLONG') throw error;
       traits.add('255-byte-names');
+    }
+    try {
+      plant('line\nbreak');
+    } catch (error) {
+      // NTFS refuses a control character in a name; Windows says the file is not there.
+      if (error.code !== 'ENOENT' && error.code !== 'EINVAL') throw error;
+      traits.add('names-refuse-control-characters');
     }
   } finally {
     for (const file of created) rmSync(file, { force: true });

@@ -14,6 +14,7 @@
  *   ... --record-expected=<file>    write every difference found as declared-entry stubs
  *   ... --record-leaves=<file>      write every differing leaf with both values and whether an entry excuses it
  *   ... --base-ref=<ref>            the branch the ceiling may only shrink against (default origin/main)
+ *   ... --assume-file-system=<trait,...>  compare as if the folder also had these traits (`fileSystemTraits`)
  *
  * Servers: rust (the program built with the `differential-inputs` feature), cmd:<command line>.
  * Against the goldens a difference passes only where `declared-changes.json` names it; two live

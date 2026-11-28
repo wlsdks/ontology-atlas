@@ -13,8 +13,8 @@ import test from 'node:test';
 import { composedNames } from '../../scripts/mcp/differential/case-runner.mjs';
 import { compareRuns } from '../../scripts/mcp/differential/compare-runs.mjs';
 import { diffSnapshots } from '../../scripts/mcp/differential/folder-snapshot.mjs';
-import { fromGolden } from '../../scripts/mcp/differential/goldens.mjs';
-import { checkManifest, loadDeclaredChanges } from '../../scripts/mcp/differential/manifest.mjs';
+import { fromGolden, unquotedGitPath, withoutLeftOut } from '../../scripts/mcp/differential/goldens.mjs';
+import { checkManifest, leftOutFor, leftOutProblems, loadDeclaredChanges, loadLeftOut } from '../../scripts/mcp/differential/manifest.mjs';
 import {
   absoluteSpellings,
   fileSystemTraits,
@@ -156,6 +156,8 @@ test('the probe finds the traits of the folder the run uses', () => {
   if (process.platform === 'darwin' && !traits.has('case-sensitive')) {
     assert.ok(!traits.has('normalization-sensitive') && !traits.has('255-byte-names'), [...traits].join(', '));
   }
+  // NTFS alone of the three refuses a line break in a name.
+  assert.equal(traits.has('names-refuse-control-characters'), process.platform === 'win32', [...traits].join(', '));
   assert.deepEqual(readdirSync(scratch).filter((name) => name.includes('-probe-')), [], 'the probe leaves nothing behind');
 });
 
@@ -189,4 +191,47 @@ test('a PowerShell error wrapped in CLIXML reads as its lines of text, wrapped w
     'Exception calling "SetLastWriteTimeUtc" with "2" argument(s): "Could not find file \'C:\\Temp\\\nw\\trailing-dot.md\'."\nAt line:8 char:3',
   );
   assert.equal(plainPowerShellError('3\tAccess is denied.\r\n'), '3\tAccess is denied.');
+});
+
+test('a case or a setup step is left out only where a probe finds the trait its entry names', () => {
+  const entries = [
+    { case: 'survey/tree', path: '../src/weird\nname.ts', fileSystem: 'names-refuse-control-characters', reason: 'NTFS cannot hold it' },
+    { case: 'survey/only-the-name', fileSystem: 'names-refuse-control-characters', reason: 'the whole case is the name' },
+  ];
+  assert.deepEqual(leftOutProblems(entries), []);
+  assert.deepEqual(leftOutFor('survey/tree', entries), { skip: null, steps: ['../src/weird\nname.ts'] });
+  assert.equal(leftOutFor('survey/only-the-name', entries).skip, entries[1]);
+  assert.deepEqual(leftOutFor('survey/other', entries), { skip: null, steps: [] });
+
+  const refused = leftOutProblems([
+    { case: 'survey/tree', path: 'x', reason: 'no trait' },
+    { case: 'survey/tree', fileSystem: 'windows', reason: 'not a probed trait' },
+    { case: 'survey/tree', fileSystem: 'names-refuse-control-characters', reason: '' },
+  ]);
+  assert.equal(refused.length, 3, refused.join('\n'));
+  assert.match(refused[0], /names file system "undefined"/);
+
+  // The committed list is valid, and none of it applies on a folder that has no trait.
+  const repoRoot = path.resolve(import.meta.dirname, '..', '..');
+  assert.deepEqual(leftOutProblems(loadLeftOut(repoRoot, { everyPlatform: true })), []);
+  assert.deepEqual(loadLeftOut(repoRoot, { fileSystem: new Set() }), []);
+  assert.ok(loadLeftOut(repoRoot, { fileSystem: new Set(['names-refuse-control-characters']) }).length > 0);
+});
+
+test('a golden compared with a run that left a file out loses that file and its git status line, and nothing else', () => {
+  assert.equal(unquotedGitPath('"src/order/weird\\nname.ts"'), 'src/order/weird\nname.ts');
+  assert.equal(unquotedGitPath('"src/payment/caf\\303\\251.ts"'), 'src/payment/café.ts');
+  assert.equal(unquotedGitPath('src/plain.ts'), 'src/plain.ts');
+  const golden = {
+    folder: new Map([
+      ['repo/src/order/weird\nname.ts', { kind: 'file' }],
+      ['repo/src/order/weird', { kind: 'file' }],
+      ['repo/src/order/cancel.ts', { kind: 'file' }],
+    ]),
+    git: { head: 'h', status: '?? "src/order/weird\\nname.ts"\n?? src/order/weird\n M src/order/cancel.ts' },
+  };
+  const trimmed = withoutLeftOut(golden, ['repo/src/order/weird\nname.ts']);
+  assert.deepEqual([...trimmed.folder.keys()], ['repo/src/order/weird', 'repo/src/order/cancel.ts']);
+  assert.equal(trimmed.git.status, '?? src/order/weird\n M src/order/cancel.ts');
+  assert.equal(withoutLeftOut(golden, []), golden);
 });

@@ -257,9 +257,12 @@ function openSnapshotDescriptor(header, caseDir, scratch) {
  * @param {import('./servers.mjs').ServerSpec} options.server
  * @param {string} options.locale
  * @param {string} options.workerDir
+ * @param {string[]} [options.leaveOut] the `path` of each setup step this file system cannot hold
+ *   (`loadLeftOut`); such a step does nothing, and the result names it in `leftOut`
  */
-export async function runCaseOnServer({ context, caseDef, server, locale, workerDir }) {
+export async function runCaseOnServer({ context, caseDef, server, locale, workerDir, leaveOut = [] }) {
   const { header, steps } = caseDef;
+  const leftOut = (step) => step.$ !== undefined && leaveOut.includes(step.path);
   emptyWorkerFolder(workerDir);
   const caseDir = path.join(workerDir, 'case');
   const homeDir = path.join(workerDir, 'home');
@@ -289,7 +292,8 @@ export async function runCaseOnServer({ context, caseDef, server, locale, worker
   };
   const session = await runSession({
     server,
-    steps: steps.map((step) => ({ ...step })),
+    // A step left out stays a step, so every later step keeps its index.
+    steps: steps.map((step) => (leftOut(step) ? { $: 'wait', ms: 0 } : { ...step })),
     env: environment,
     cwd,
     vaultPath,
@@ -330,7 +334,7 @@ export async function runCaseOnServer({ context, caseDef, server, locale, worker
   for (const key of folder.keys()) {
     if (key.startsWith('outside:')) problems.push({ kind: 'outside-write', path: key.slice('outside:'.length), detail: 'a file or folder outside the case folder' });
   }
-  const result = { ...run, folder, git: gitState(caseDir), ownTimes, problems };
+  const result = { ...run, folder, git: gitState(caseDir), ownTimes, problems, leftOut: steps.filter(leftOut).map((step) => step.path) };
   rmSync(homeDir, { recursive: true, force: true });
   return result;
 }

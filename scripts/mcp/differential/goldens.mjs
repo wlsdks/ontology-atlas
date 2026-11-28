@@ -26,8 +26,9 @@ import { compareRuns, maskOwnTimesInText } from './compare-runs.mjs';
 import { requestCount } from './corpus.mjs';
 import { judgeResults, printVerdict } from './declared-entries.mjs';
 import { snapshotFolder } from './folder-snapshot.mjs';
-import { exceptRulesByFamily, loadDeclaredChanges } from './manifest.mjs';
+import { FILE_SYSTEMS, exceptRulesByFamily, leftOutFor, loadDeclaredChanges, loadLeftOut } from './manifest.mjs';
 import { LOCALES, resolveServer } from './servers.mjs';
+import { vaultRelOf } from '../../../tests/differential/support/vault-fixtures.mjs';
 import { absoluteSpellings, fileSystemTraits, replaceWorkFolder, withoutRecordingLink, workFolderLiterals } from './work-folder.mjs';
 
 const GOLDEN_DIRECTORY = ['tests', 'differential', 'goldens'];
@@ -159,8 +160,17 @@ export async function runGoldens({ repoRoot, workRoot, cases, values, flags, con
   const directory = values['goldens-dir'] ? path.resolve(values['goldens-dir']) : path.join(repoRoot, ...GOLDEN_DIRECTORY);
   const context = new HarnessContext({ repoRoot, workRoot });
   const server = resolveServer(values.a ?? 'rust', { repoRoot, workRoot });
+  const fileSystem = runFileSystem(workRoot, values['assume-file-system']);
+  const leftOut = writing ? [] : loadLeftOut(repoRoot, { fileSystem });
   const fixtureHashes = new Map();
-  for (const fixture of new Set(cases.map((c) => c.header.vault))) fixtureHashes.set(fixture, hashesOfFixture(context, fixture));
+  for (const fixture of new Set(cases.map((c) => c.header.vault))) {
+    // A fixture that cannot be built fails each case on it, and the rest still run.
+    try {
+      fixtureHashes.set(fixture, hashesOfFixture(context, fixture));
+    } catch (error) {
+      fixtureHashes.set(fixture, error);
+    }
+  }
   const except = exceptRulesByFamily(repoRoot);
   const results = new Array(cases.length);
   let next = 0;
@@ -172,13 +182,32 @@ export async function runGoldens({ repoRoot, workRoot, cases, values, flags, con
       if (at >= cases.length) return;
       const caseDef = cases[at];
       const started = Date.now();
-      const run = await runCaseOnServer({ context, caseDef, server, locale: LOCALES[1], workerDir });
+      const name = `${caseDef.family}/${caseDef.name}`;
+      const result = { family: caseDef.family, name: caseDef.name, requests: requestCount(caseDef), labelA: 'golden', labelB: server.label, differences: [] };
+      const { skip, steps: leaveOut } = leftOutFor(name, leftOut);
+      if (skip) {
+        console.log(`  SKIPPED   ${name}: ${skip.fileSystem}: ${skip.reason}`);
+        results[at] = { ...result, skipped: skip, ms: 0 };
+        continue;
+      }
+      let run;
+      try {
+        const hashes = fixtureHashes.get(caseDef.header.vault);
+        if (hashes instanceof Error) throw hashes;
+        run = await runCaseOnServer({ context, caseDef, server, locale: LOCALES[1], workerDir, leaveOut });
+        const unused = leaveOut.filter((step) => !run.leftOut.includes(step));
+        if (unused.length > 0) throw new Error(`declared-changes.json leaves out ${unused.map((step) => JSON.stringify(step)).join(', ')}, which no setup step of the case plants`);
+      } catch (error) {
+        console.log(`  FAILED    ${name}: could not run: ${error.stack ?? error}`);
+        results[at] = { ...result, broken: String(error.message ?? error), ms: Date.now() - started };
+        continue;
+      }
+      result.leftOut = run.leftOut;
       const fresh = toGolden(run, workerDir, {
         maskRevisions: caseDef.header.revisionsDependOnPlace === true,
         fixtureHashes: fixtureHashes.get(caseDef.header.vault),
       });
       const file = goldenFile(directory, caseDef);
-      const result = { family: caseDef.family, name: caseDef.name, requests: requestCount(caseDef), labelA: 'golden', labelB: server.label, differences: [] };
       if (writing) {
         mkdirSync(path.dirname(file), { recursive: true });
         writeFileSync(file, gzipSync(`${JSON.stringify(fresh)}\n`, { level: 9 }));
@@ -186,7 +215,8 @@ export async function runGoldens({ repoRoot, workRoot, cases, values, flags, con
         result.missing = path.relative(repoRoot, file);
         console.log(`  MISSING   ${caseDef.family}/${caseDef.name}: no golden at ${result.missing}`);
       } else {
-        const stored = fromGolden(JSON.parse(gunzipSync(readFileSync(file)).toString('utf8')));
+        const recorded = fromGolden(JSON.parse(gunzipSync(readFileSync(file)).toString('utf8')));
+        const stored = withoutLeftOut(recorded, run.leftOut.map((step) => path.posix.normalize(path.posix.join(vaultRelOf(caseDef.header.vault), step))));
         const current = { ...fromGolden(JSON.parse(JSON.stringify(fresh))), problems: run.problems };
         result.differences = compareRuns(stored, current, { except: except[caseDef.family] ?? [] });
       }
@@ -195,18 +225,86 @@ export async function runGoldens({ repoRoot, workRoot, cases, values, flags, con
   };
   await Promise.all(Array.from({ length: Math.max(1, concurrency ?? 4) }, (_, index) => worker(index)));
   if (writing) {
-    console.log(`wrote ${results.length} goldens under ${path.relative(repoRoot, directory) || directory} from ${server.label}`);
-    return 0;
+    const unwritten = results.filter((result) => result.broken).length;
+    console.log(`wrote ${results.length - unwritten} goldens under ${path.relative(repoRoot, directory) || directory} from ${server.label}; ${unwritten} cases could not run`);
+    return unwritten > 0 ? 1 : 0;
   }
-  const verdict = judgeResults(results, loadDeclaredChanges(repoRoot, { fileSystem: fileSystemTraits(workRoot) }), cases);
+  const ran = results.filter((result) => !result.skipped && !result.broken);
+  const verdict = judgeResults(ran, loadDeclaredChanges(repoRoot, { fileSystem }), ran.map((result) => cases.find((c) => c.family === result.family && c.name === result.name)));
   printVerdict(verdict, { reason: 'differs as the specification declares (declared-changes.json)' });
   const missing = results.filter((result) => result.missing).length;
+  const broken = results.filter((result) => result.broken);
+  const skipped = results.filter((result) => result.skipped).length;
+  const stepsLeftOut = ran.reduce((sum, result) => sum + (result.leftOut?.length ?? 0), 0);
+  for (const result of broken) console.error(`case ${result.family}/${result.name} could not run: ${result.broken}`);
   console.log(
-    `\n${results.length} cases compared with their goldens, ${verdict.failures} differing, ` +
+    `\n${ran.length} cases compared with their goldens, ${verdict.failures} differing, ` +
       `${verdict.expectedCount} declared differences, ${verdict.stale.length} stale entries, ` +
-      `${missing} without a golden, server ${server.label}`,
+      `${missing} without a golden, ${broken.length} could not run, ${skipped} skipped and ` +
+      `${stepsLeftOut} setup steps left out where the file system refuses them` +
+      `${fileSystem.size > 0 ? ` (${[...fileSystem].join(', ')})` : ''}, server ${server.label}`,
   );
   if (values['record-expected']) writeFileSync(values['record-expected'], `${JSON.stringify({ differences: verdict.recorded }, null, 2)}\n`);
   if (values['record-leaves']) writeFileSync(values['record-leaves'], `${JSON.stringify({ differences: verdict.leaves }, null, 2)}\n`);
-  return verdict.failures > 0 || verdict.stale.length > 0 || missing > 0 ? 1 : 0;
+  return verdict.failures > 0 || verdict.stale.length > 0 || missing > 0 || broken.length > 0 ? 1 : 0;
+}
+
+/**
+ * A golden as a run that left out the setup steps planting `keys` (paths under the case folder)
+ * would hold it: without those entries in the folder, and without the `git status` lines that name
+ * them. Everything else of the case is still compared.
+ */
+export function withoutLeftOut(golden, keys) {
+  if (keys.length === 0) return golden;
+  const named = (name) => keys.some((key) => name === key || name.startsWith(`${key}/`));
+  const inRepository = keys.filter((key) => key.startsWith('repo/')).map((key) => key.slice('repo/'.length));
+  const status = golden.git?.status
+    .split('\n')
+    .filter((line) => !inRepository.some((key) => {
+      const listed = unquotedGitPath(line.slice(3));
+      return listed === key || listed === `${key}/` || listed.startsWith(`${key}/`);
+    }))
+    .join('\n');
+  return {
+    ...golden,
+    folder: new Map([...golden.folder].filter(([name]) => !named(name))),
+    git: golden.git === null ? null : { ...golden.git, status },
+  };
+}
+
+/** A path as `git status` lists it, its C-style quotes undone (`"a\\nb"` is `a`, a line break, `b`). */
+export function unquotedGitPath(listed) {
+  if (!listed.startsWith('"') || !listed.endsWith('"')) return listed;
+  const bytes = [];
+  const body = listed.slice(1, -1);
+  const escapes = { n: 10, t: 9, r: 13, a: 7, b: 8, f: 12, v: 11, '"': 34, '\\': 92 };
+  for (let index = 0; index < body.length; index += 1) {
+    const char = body[index];
+    if (char !== '\\') {
+      bytes.push(...Buffer.from(char, 'utf8'));
+      continue;
+    }
+    const next = body[index + 1];
+    if (/[0-7]/.test(next)) {
+      bytes.push(Number.parseInt(body.slice(index + 1, index + 4), 8));
+      index += 3;
+    } else {
+      bytes.push(escapes[next] ?? next.charCodeAt(0));
+      index += 1;
+    }
+  }
+  return Buffer.from(bytes).toString('utf8');
+}
+
+/**
+ * The traits of the run's folder (`fileSystemTraits`), and any `--assume-file-system` names: a run
+ * on this volume as if it also had them, to see what leaving a name out changes.
+ */
+function runFileSystem(workRoot, assumed) {
+  const traits = fileSystemTraits(workRoot);
+  for (const trait of assumed ? assumed.split(',') : []) {
+    if (!FILE_SYSTEMS.includes(trait)) throw new Error(`--assume-file-system: unknown trait "${trait}"; known: ${FILE_SYSTEMS.join(', ')}`);
+    traits.add(trait);
+  }
+  return traits;
 }
