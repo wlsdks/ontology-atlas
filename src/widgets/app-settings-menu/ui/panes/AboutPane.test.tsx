@@ -17,7 +17,7 @@ vi.mock('@/shared/lib/desktop-shell/desktop-shell', () => ({
 
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
-  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({}) };
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push }) };
 });
 
 vi.mock('@/shared/lib/keyboard/surface-requests', () => ({

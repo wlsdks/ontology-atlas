@@ -10,6 +10,8 @@ import type { ProjectSourceInspection } from '@/shared/lib/vault-folder/native-v
 
 import { HarnessConnectSource } from './HarnessConnectSource';
 
+vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+
 const nodes: KnowledgeGraphNode[] = [
   { id: 'project:music', kind: 'project', title: 'Music', agentSlug: 'music', projectIds: [], evidenceIds: ['music'], lastApprovedAt: new Date(0), lastApprovedBy: 'test' },
 ];

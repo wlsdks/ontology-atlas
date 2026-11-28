@@ -19,7 +19,7 @@ vi.mock("use-intl", () => ({
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
-  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({}) };
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder(mocks.router) };
 });
 
 vi.mock("@/features/project-edit", () => ({
@@ -123,7 +123,7 @@ async function mountEditableProject() {
   vi.clearAllMocks();
   mocks.loaded = true;
   mocks.projects = [{ slug: 'project', name: 'Project', tags: [], stack: [], links: [], dependencies: [] }] as never[];
-  render(<ProjectEditorPage mode="edit" slug="project" returnTo="/project/project/" />);
+  render(<ProjectEditorPage mode="edit" slug="project" returnTo="/project/fallback/?slug=project" />);
   await screen.findByTestId('project-form');
 }
 
@@ -138,7 +138,7 @@ it('keeps unsaved edits until the person chooses to discard in the app', async (
   expect(mocks.router.push).not.toHaveBeenCalled();
   fireEvent.click(screen.getByTestId('project-editor-back-link'));
   fireEvent.click(screen.getByRole('button', { name: 'discardAndLeave' }));
-  expect(mocks.router.push).toHaveBeenCalledExactlyOnceWith('/project/project/');
+  expect(mocks.router.push).toHaveBeenCalledExactlyOnceWith('/project/fallback/?slug=project');
   expect(confirm).not.toHaveBeenCalled();
   confirm.mockRestore();
 });
@@ -149,13 +149,13 @@ it('remembers the requested duplicate destination after discard', async () => {
   fireEvent.click(screen.getByTestId('project-editor-duplicate'));
   expect(mocks.router.push).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'discardAndLeave' }));
-  expect(mocks.router.push).toHaveBeenCalledExactlyOnceWith('/project/new/?from=project&returnTo=%2Fproject%2Fproject%2F');
+  expect(mocks.router.push).toHaveBeenCalledExactlyOnceWith('/project/new/?from=project&returnTo=%2Fproject%2Ffallback%2F%3Fslug%3Dproject');
 });
 
 it('returns immediately when unchanged and leaves modified clicks native', async () => {
   await mountEditableProject();
   fireEvent.click(screen.getByText('Cancel form'));
-  expect(mocks.router.push).toHaveBeenCalledExactlyOnceWith('/project/project/');
+  expect(mocks.router.push).toHaveBeenCalledExactlyOnceWith('/project/fallback/?slug=project');
   mocks.router.push.mockClear();
   fireEvent.click(screen.getByText('Change field'));
   expect(fireEvent.click(screen.getByTestId('project-editor-duplicate'), { metaKey: true })).toBe(true);
@@ -172,7 +172,7 @@ it('returns to the map, query included, when the map drawer opened the editor', 
   await screen.findByTestId('project-form');
   expect(screen.getByTestId('project-editor-back-link')).toHaveTextContent('returnToMap');
   fireEvent.click(screen.getByText('Cancel form'));
-  expect(mocks.router.push).toHaveBeenCalledExactlyOnceWith(fromMap);
+  expect(mocks.router.push).toHaveBeenCalledExactlyOnceWith('/topology/?p=project%3Aproject');
 });
 
 it('refuses a return address outside the app', async () => {

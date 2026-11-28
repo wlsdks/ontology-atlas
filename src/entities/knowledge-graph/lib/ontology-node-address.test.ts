@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressSearch } from "@/shared/lib/navigation/app-address";
+import { addressSearch, textOfAddress } from "@/shared/lib/navigation/app-address";
 import type { KnowledgeGraphNode } from "../model";
 import {
   topologyReturnAddress,
@@ -241,7 +241,7 @@ describe("map return marker", () => {
   });
 
   it("returns to the map with that node selected", () => {
-    expect(topologyReturnAddress("capability:mcp-server")).toBe(
+    expect(textOfAddress(topologyReturnAddress("capability:mcp-server"))).toBe(
       "/topology/?p=capability%3Amcp-server",
     );
   });

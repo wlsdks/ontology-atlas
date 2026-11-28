@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import { describe, expect, it, vi } from "vitest";
-import type { MouseEventHandler, ReactNode } from "react";
 import koMessages from "../../../../messages/ko.json";
 import { agentUsage } from "@/entities/agent-usage";
 import { beginMapNavigation, cancelMapNavigation } from "@/shared/lib/navigation/map-navigation-pending";
@@ -171,11 +170,11 @@ describe("AppNavRail", () => {
   // A node selected on the map carries its document deep link to the docs item.
   it("carries the selected ontology document into Library with contextAddresses.docs when provided", () => {
     renderRail(
-      <AppNavRail contextAddresses={{ docs: "/docs/?slug=capabilities/mcp-server" }} />,
+      <AppNavRail contextAddresses={{ docs: { to: "/$locale/docs/", search: { slug: "capabilities/mcp-server" } } }} />,
     );
     expect(screen.getByTestId("app-nav-rail-item-library")).toHaveAttribute(
       "href",
-      "/docs/?slug=capabilities/mcp-server&focus=main",
+      "/docs/?slug=capabilities%2Fmcp-server&focus=main",
     );
   });
 
@@ -196,7 +195,7 @@ describe("AppNavRail", () => {
   });
 
   it("opens the folder's only project when the shell says which one it is", () => {
-    renderRail(<AppNavRail contextAddresses={{ projects: "/project/fallback/?slug=storefront" }} />);
+    renderRail(<AppNavRail contextAddresses={{ projects: { to: "/$locale/project/fallback/", search: { slug: "storefront" } } }} />);
     expect(screen.getByTestId("app-nav-rail-item-projects")).toHaveAttribute(
       "href",
       "/project/fallback/?slug=storefront&focus=main",
@@ -205,7 +204,7 @@ describe("AppNavRail", () => {
 
   it("preserves every destination path while adding its reading-start marker", () => {
     renderRail(
-      <AppNavRail contextAddresses={{ docs: "/docs/?slug=capabilities/mcp-server" }} />,
+      <AppNavRail contextAddresses={{ docs: { to: "/$locale/docs/", search: { slug: "capabilities/mcp-server" } } }} />,
     );
     expect(screen.getByTestId("app-nav-rail-item-map")).toHaveAttribute(
       "href",

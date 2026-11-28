@@ -235,11 +235,11 @@ describe("DocsVaultViewer", () => {
     const onNavigate = vi.fn();
     renderViewer("Read [[README]]", {
       onNavigate,
-      getDocAddress: (slug, hash) => `/docs/${slug}${hash ? `#${hash}` : ""}`,
+      getDocAddress: (slug, hash) => ({ to: "/$locale/docs/", search: { slug }, ...(hash ? { hash } : {}) }),
     });
 
     const link = await screen.findByRole("link", { name: "README" });
-    expect(link).toHaveAttribute("href", "/docs/README");
+    expect(link).toHaveAttribute("href", "/docs/?slug=README");
     fireEvent.click(link);
     expect(onNavigate).toHaveBeenCalledWith("README");
   });
@@ -260,11 +260,11 @@ describe("DocsVaultViewer", () => {
     const onNavigate = vi.fn();
     renderViewer("Read [[README#section-one|README]]", {
       onNavigate,
-      getDocAddress: (slug, hash) => `/docs/${slug}${hash ? `#${hash}` : ""}`,
+      getDocAddress: (slug, hash) => ({ to: "/$locale/docs/", search: { slug }, ...(hash ? { hash } : {}) }),
     });
 
     const link = await screen.findByRole("link", { name: "README" });
-    expect(link).toHaveAttribute("href", "/docs/README#section-one");
+    expect(link).toHaveAttribute("href", "/docs/?slug=README#section-one");
     fireEvent.click(link);
     expect(onNavigate).toHaveBeenCalledWith("README");
   });

@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useLayoutEffect, useRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+
+import { textOfAddress } from '@/shared/lib/navigation/app-address';
 import {
   withRouteFocus,
   rememberRouteFocusIntent,
@@ -127,7 +129,7 @@ describe('RouteFocusManager', () => {
   });
 
   it('survives a native navigation through a temporary URL focus marker', async () => {
-    expect(withRouteFocus('/docs/?intent=local')).toBe(
+    expect(textOfAddress(withRouteFocus({ to: '/$locale/docs/', search: { intent: 'local' } }))).toBe(
       '/docs/?intent=local&focus=main',
     );
 

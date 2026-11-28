@@ -1,5 +1,6 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { textOfAddress, type AppAddress } from "@/shared/lib/navigation/app-address";
 import type { AgentActivityStatus } from "@/entities/vault-session";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import {
@@ -16,6 +17,9 @@ import {
   useConceptReview,
   useNodeDatasheetModel,
 } from "./use-node-datasheet-model";
+
+/** The document link as text, so a test reads which document and query it opens. */
+const textOf = (address: AppAddress | null | undefined) => (address ? textOfAddress(address) : address);
 
 /** A concept without its own `.md` must not open another concept's document from its button. */
 
@@ -79,7 +83,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
     const model = renderModel(selected, [selected]);
 
     // Pins which document the link targets; `ontology-node-href.test.ts` covers the `via` marker.
-    expect(model.v2DatasheetModel?.documentAddress).toBe(
+    expect(textOf(model.v2DatasheetModel?.documentAddress)).toBe(
       "/library/?tab=ontology&slug=ontology%2Fcapabilities%2Ffrontmatter-to-ontology" +
         "&via=topology%3Acapability%3Afrontmatter-to-ontology",
     );
@@ -97,7 +101,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
 
     expect(model.v2DatasheetModel?.documentAddress).toBeNull();
     // Kept for the surfaces that label the destination (context menu, full detail).
-    expect(model.v2DatasheetModel?.mentionDocumentAddress).toBe(
+    expect(textOf(model.v2DatasheetModel?.mentionDocumentAddress)).toBe(
       `/docs/?slug=${encodeURIComponent(citedBy)}` +
         "&via=topology%3Aelement%3Aderive-ontology-from-vault",
     );
@@ -138,7 +142,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
     const selected = node("capability:legacy", ["capabilities/legacy"]);
     const model = renderModel(selected, [selected]);
 
-    expect(model.v2DatasheetModel?.documentAddress).toBe(
+    expect(textOf(model.v2DatasheetModel?.documentAddress)).toBe(
       "/library/?tab=ontology&slug=capabilities%2Flegacy&via=topology%3Acapability%3Alegacy",
     );
   });

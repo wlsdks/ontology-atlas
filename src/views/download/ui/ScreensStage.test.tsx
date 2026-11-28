@@ -1,6 +1,5 @@
 import { render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../messages/en.json';
 import { ScreensStage } from './ScreensStage';
@@ -16,7 +15,7 @@ describe('ScreensStage', () => {
     );
 
     const map = screen.getByTestId('gateway-screens-map');
-    expect(map).toHaveAttribute('href', '/sample');
+    expect(map).toHaveAttribute('href', '/sample/');
     expect(map).toHaveAccessibleName(enMessages.download.screens.mapLink);
     expect(map).toHaveTextContent(enMessages.download.screens.mapHint);
     expect(map.textContent).not.toMatch(/[↑↗→]/);

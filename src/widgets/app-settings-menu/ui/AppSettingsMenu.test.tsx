@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { MouseEventHandler, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestSettingsOpen } from '@/shared/lib/keyboard/surface-requests';
 import { AppSettingsMenu } from './AppSettingsMenu';
@@ -75,9 +75,8 @@ vi.mock('@/shared/lib/clipboard/use-copy-feedback', () => ({
   useCopyFeedback: () => ({ state: 'idle' as const, copy: mocks.copyPath }),
 }));
 
-vi.mock('@/shared/ui/routing/route-focus-manager', () => ({
-  withRouteFocus: (href: string) =>
-    `${href}${href.includes('?') ? '&' : '?'}focus=main`,
+vi.mock('@/shared/ui/routing/route-focus-manager', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/ui/routing/route-focus-manager')>()),
   rememberRouteFocusIntent: mocks.rememberRouteFocusIntent,
 }));
 

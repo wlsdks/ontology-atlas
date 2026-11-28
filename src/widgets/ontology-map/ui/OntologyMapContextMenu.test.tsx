@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type React from "react";
 import { describe, expect, it, vi } from "vitest";
+import { docsVaultAddress } from "@/entities/docs-vault";
+import { topologyMeaningEditorNodeAddress } from "@/entities/knowledge-graph";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { clampContextMenuPosition, OntologyMapContextMenu } from "./OntologyMapContextMenu";
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
@@ -16,8 +19,8 @@ const labels = {
 };
 
 function renderMenu(overrides: {
-  documentAddress?: string | null;
-  mentionDocumentAddress?: string | null;
+  documentAddress?: AppAddress | null;
+  mentionDocumentAddress?: AppAddress | null;
   onClose?: () => void;
   onCopyHandoff?: () => void;
   onSetPathSource?: () => void;
@@ -28,9 +31,9 @@ function renderMenu(overrides: {
       open
       onExited={() => {}}
       position={{ x: 100, y: 200 }}
-      documentAddress={overrides.documentAddress !== undefined ? overrides.documentAddress : "/docs/domains/views"}
+      documentAddress={overrides.documentAddress !== undefined ? overrides.documentAddress : docsVaultAddress({ slug: "domains/views" })}
       mentionDocumentAddress={overrides.mentionDocumentAddress ?? null}
-      meaningEditAddress="/ontology/studio/?node=domains%2Fviews"
+      meaningEditAddress={topologyMeaningEditorNodeAddress("domain:views")}
       labels={labels}
       onCopyHandoff={overrides.onCopyHandoff ?? (() => {})}
       onSetPathSource={overrides.onSetPathSource ?? (() => {})}
@@ -47,7 +50,7 @@ describe("OntologyMapContextMenu", () => {
     expect(screen.getByTestId("map-context-menu-document")).toBeInTheDocument();
     expect(screen.getByTestId("map-context-menu-edit")).toHaveAttribute(
       "href",
-      expect.stringContaining("/ontology/studio/"),
+      "/topology/?p=domain%3Aviews&workbench=edit",
     );
     expect(screen.getByTestId("map-context-menu-handoff")).toBeInTheDocument();
     expect(screen.getByTestId("map-context-menu-path")).toBeInTheDocument();
@@ -67,7 +70,7 @@ describe("OntologyMapContextMenu", () => {
   it("relabels the item when the node has no doc of its own but is mentioned in one", () => {
     renderMenu({
       documentAddress: null,
-      mentionDocumentAddress: "/docs/?slug=ontology%2Fcapabilities%2Ffrontmatter-to-ontology",
+      mentionDocumentAddress: docsVaultAddress({ slug: "ontology/capabilities/frontmatter-to-ontology" }),
     });
 
     expect(screen.queryByTestId("map-context-menu-document")).toBeNull();

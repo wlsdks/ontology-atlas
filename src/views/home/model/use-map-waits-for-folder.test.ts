@@ -18,7 +18,6 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 });
 vi.mock("@/shared/lib/navigation/map-navigation-pending", () => ({ cancelMapNavigation: mocks.cancel }));
 
-import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { useMapWaitsForFolder } from "./use-map-waits-for-folder";
 
 const wikiPage = { slug: "wiki/plan", frontmatter: { title: "Plan" } };
@@ -35,7 +34,7 @@ describe("useMapWaitsForFolder", () => {
     mocks.vault = { status: "loaded", manifest: { docs: [wikiPage] } };
     const { result } = renderHook(() => useMapWaitsForFolder(7));
     expect(result.current).toBe(true);
-    expect(mocks.replace).toHaveBeenCalledWith(DESTINATION_ADDRESS.library);
+    expect(mocks.replace).toHaveBeenCalledWith("/library/");
     expect(mocks.cancel).toHaveBeenCalledWith(7);
   });
 

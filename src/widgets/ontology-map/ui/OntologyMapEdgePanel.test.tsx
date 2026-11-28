@@ -1,7 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import type React from "react";
 import { describe, expect, it, vi } from "vitest";
+import { docsVaultAddress } from "@/entities/docs-vault";
+import { topologyMeaningEditorEdgeAddress } from "@/entities/knowledge-graph";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { OntologyMapEdgePanel } from "./OntologyMapEdgePanel";
+
+const EDIT_A_DEPENDS_ON_B = topologyMeaningEditorEdgeAddress("capability:a", "capability:b", "dependsOn");
 
 // No router mounts here; the link is an anchor whose href names the address it opens.
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
@@ -15,8 +20,8 @@ const labels = {
 };
 
 function renderPanel(
-  meaningEditAddress: string | null = "/ontology/studio",
-  declaredBy: { slug: string; href: string } | null = null,
+  meaningEditAddress: AppAddress | null = EDIT_A_DEPENDS_ON_B,
+  declaredBy: { slug: string; address: AppAddress } | null = null,
 ) {
   return render(
     <OntologyMapEdgePanel
@@ -80,12 +85,12 @@ describe("OntologyMapEdgePanel — the two end nodes wear their kind", () => {
 
 describe("OntologyMapEdgePanel: workshop edit deep link", () => {
   it("renders the '고치기' action pointing at the deep-link when editable", () => {
-    renderPanel("/ontology/studio/?node=capability%3Aa&edit=dependsOn:capability%3Ab");
+    renderPanel(EDIT_A_DEPENDS_ON_B);
     const edit = screen.getByTestId("map-edge-edit");
     expect(edit).toHaveTextContent("Edit relation");
     expect(edit).toHaveAttribute(
       "href",
-      "/ontology/studio/?node=capability%3Aa&edit=dependsOn:capability%3Ab",
+      "/topology/?p=capability%3Aa&workbench=edit&edit=dependsOn%3Acapability%3Ab",
     );
   });
 
@@ -102,7 +107,7 @@ describe("OntologyMapEdgePanel: workshop edit deep link", () => {
         why={null}
         declaredBy={null}
         updatedAtLabel={null}
-        meaningEditAddress="/ontology/studio"
+        meaningEditAddress={EDIT_A_DEPENDS_ON_B}
         labels={labels}
         onSelectNode={() => {}}
         onEditRelation={onEditRelation}
@@ -125,13 +130,13 @@ describe("OntologyMapEdgePanel: workshop edit deep link", () => {
 
 describe("OntologyMapEdgePanel — the source document link", () => {
   it("shows the document name and keeps the action in its accessible name", () => {
-    renderPanel("/ontology/studio", { slug: "storefront", href: "/ko/docs/storefront" });
+    renderPanel(EDIT_A_DEPENDS_ON_B, { slug: "storefront", address: docsVaultAddress({ slug: "storefront" }) });
     const link = screen.getByTestId("map-edge-declared-by");
 
     expect(link.textContent).toBe("storefront.md");
     expect(link.textContent, "a decorative arrow is left in the label").not.toMatch(/[→↗➜⟶»]/);
     expect(link.getAttribute("aria-label")).toContain(labels.openDoc);
     expect(link.getAttribute("aria-label")).toContain("storefront.md");
-    expect(link.getAttribute("href")).toBe("/ko/docs/storefront");
+    expect(link.getAttribute("href")).toBe("/docs/?slug=storefront");
   });
 });

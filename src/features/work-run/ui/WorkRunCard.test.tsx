@@ -14,7 +14,7 @@ const push = vi.fn();
 const route = vi.hoisted(() => ({ pathname: '/library/' }));
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
-  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({}) };
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push }) };
 });
 vi.mock("@/shared/lib/navigation/use-committed-address", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/navigation/use-committed-address")>()),
