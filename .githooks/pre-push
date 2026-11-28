@@ -105,7 +105,7 @@ lane() {
 
 echo "[pre-push] Selecting parallel lanes from $n_changed files changed on this branch."
 
-TS='\.tsx?$|\.mjs$|tsconfig.*\.json$|next\.config\.ts$'
+TS='\.tsx?$|\.mjs$|tsconfig.*\.json$'
 APP='^src/|^app/'
 DOCS='^docs/|^[A-Z0-9_-]+\.md$|^\.claude/|^\.agents/'
 
