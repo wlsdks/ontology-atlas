@@ -60,7 +60,8 @@ describe('what the CLI prints is written in one language', () => {
     // outside its tests they are only the heading-word lists and the override pattern.
     for (const file of KOREAN_MATCHER_SOURCES) {
       const [production] = readFileSync(file, 'utf-8').split('#[cfg(test)]');
-      const hangulLines = production.split('\n').filter((line) => HANGUL.test(line));
+      // rustfmt moves a long constant's value to the line after its name; read the two as one.
+      const hangulLines = production.replace(/(_WORDS_KO: &str =)\n\s*/g, '$1 ').split('\n').filter((line) => HANGUL.test(line));
       expect(hangulLines.length, file).toBeGreaterThan(0);
       for (const line of hangulLines) {
         expect(line).toMatch(/_WORDS_KO: &str = "\(|format!\(r"\(/);
