@@ -5,7 +5,7 @@
 use crate::js_pattern::is_js_space;
 
 const KEYWORDS: [&str; 4] = ["class", "def", "function", "func"];
-const QUOTES: [u8; 3] = [b'"', b'\'', b'`'];
+const QUOTES: [u8; 3] = *b"\"'`";
 
 /// The 1-based line of the first line of `text` that names `name`, or 1 when none does.
 pub fn declaring_line(text: &str, name: &str) -> usize {
