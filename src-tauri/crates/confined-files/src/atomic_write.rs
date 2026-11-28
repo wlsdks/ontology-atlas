@@ -224,7 +224,11 @@ pub(crate) fn modified_time_of(path: &Path) -> Option<ModifiedTime> {
 pub(crate) fn permission_bits_of(path: &Path) -> Option<u32> {
     #[cfg(unix)]
     {
-        existing_regular_file_mode(path).ok().flatten()
+        existing_entry(path)
+            .ok()
+            .flatten()
+            .as_ref()
+            .and_then(regular_file_mode)
     }
     #[cfg(not(unix))]
     {
@@ -233,17 +237,24 @@ pub(crate) fn permission_bits_of(path: &Path) -> Option<u32> {
     }
 }
 
-/// The permission bits of an existing regular file, or `None` when there is none. Other errors
-/// than an absent file are the caller's.
-#[cfg(unix)]
-fn existing_regular_file_mode(path: &Path) -> Result<Option<u32>, WriteError> {
-    use std::os::unix::fs::PermissionsExt;
+/// What `path` names now, following links, or `None` when nothing is there. Any other failure is
+/// the caller's: a name that is a link loop, on every system, is not replaced by a write that
+/// could not see what it would replace.
+fn existing_entry(path: &Path) -> Result<Option<std::fs::Metadata>, WriteError> {
     match std::fs::metadata(literal_path(path)) {
-        Ok(metadata) if metadata.is_file() => Ok(Some(metadata.permissions().mode() & 0o777)),
-        Ok(_) => Ok(None),
+        Ok(metadata) => Ok(Some(metadata)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(WriteError::io("stat", path)(error)),
     }
+}
+
+/// The permission bits of a regular file, or `None` for anything else.
+#[cfg(unix)]
+fn regular_file_mode(metadata: &std::fs::Metadata) -> Option<u32> {
+    use std::os::unix::fs::PermissionsExt;
+    metadata
+        .is_file()
+        .then(|| metadata.permissions().mode() & 0o777)
 }
 
 /// The new file this call created, removed when the call ends without renaming it. A file that
@@ -275,10 +286,16 @@ pub fn write_atomically(
 ) -> Result<(), WriteError> {
     let path = target.as_path();
     let temporary = temporary_beside(path);
+    // A name that cannot be looked at, such as a link loop, is refused before anything is written.
+    #[cfg_attr(
+        not(unix),
+        allow(unused_variables, reason = "only Unix keeps a mode to copy")
+    )]
+    let existing = existing_entry(path)?;
     #[cfg(unix)]
     let existing_mode = match (
         options.restored_bits,
-        existing_regular_file_mode(path)?,
+        existing.as_ref().and_then(regular_file_mode),
         options.new_file_bits,
     ) {
         (Some(restored), _, _) => Some(restored),

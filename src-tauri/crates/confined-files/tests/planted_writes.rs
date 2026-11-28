@@ -913,6 +913,40 @@ fn a_stream_name_in_a_slug_cannot_change_the_bytes_of_the_file_it_hangs_on() {
     );
 }
 
+/// Plants `name -> target` in `folder`; `false` where the machine may not make a link (Windows
+/// without Developer Mode or elevation, Microsoft, "Create symbolic links").
+fn planted_file_link(folder: &Path, name: &str, target: &str) -> bool {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(target, folder.join(name)).expect("link");
+        true
+    }
+    #[cfg(windows)]
+    {
+        std::os::windows::fs::symlink_file(target, folder.join(name)).is_ok()
+    }
+}
+
+/// A write that cannot look at the name it replaces, a link loop on every system, writes nothing:
+/// a rename over the link would put a file where the vault's owner planted a link.
+#[test]
+fn a_write_to_a_name_that_is_a_link_loop_is_refused_and_the_link_stays() {
+    let (_directory, root) = vault();
+    if !planted_file_link(root.path(), "loop-a.md", "loop-b.md")
+        || !planted_file_link(root.path(), "loop-b.md", "loop-a.md")
+    {
+        return;
+    }
+    let path = target(&root, "loop-a");
+    let error = write_atomically(&path, "x", &AtomicWrite::default()).expect_err("a loop");
+    assert!(error.to_string().contains("stat"), "{error}");
+    for name in ["loop-a.md", "loop-b.md"] {
+        let entry = fs::symlink_metadata(root.path().join(name)).expect("still there");
+        assert!(entry.file_type().is_symlink(), "{name} is still a link");
+    }
+    assert_eq!(names_in(root.path()), ["loop-a.md", "loop-b.md"]);
+}
+
 /// A file Git or Node made under a device's name (`con.md`) is written as that file, never
 /// through the device.
 #[cfg(windows)]
