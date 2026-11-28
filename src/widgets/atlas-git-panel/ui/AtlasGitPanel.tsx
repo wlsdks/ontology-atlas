@@ -1,10 +1,8 @@
-"use client";
-
-import { useCallback, useMemo, useSyncExternalStore } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useCallback, useMemo } from "react";
+import { useFormatter, useTranslations } from "use-intl";
 import { countChangesByStatus, formatSnapshotSummary } from "@/shared/lib/git/atlas-git-changes";
 import { describeChangePath, parseUnifiedDiff, splitConceptChanges } from "@/shared/lib/git/atlas-git-record";
-import { isGitBridgeAvailable } from "@/shared/lib/git/tauri-git";
+import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { useNativeErrorLookup } from "@/shared/lib/desktop-shell/use-native-error-lookup";
 import {
   isCanonicalConcept,
@@ -24,7 +22,7 @@ import { useWorkbenchSelection } from "../model/use-workbench-selection";
 import type { ChangedDocument } from "./PendingDocumentPane";
 import { DesktopBody, type GitStage } from "./DesktopBody";
 import { LocationLine } from "./remote-controls";
-import { NoVaultSetup, WebSetup } from "./setup-panels";
+import { NoVaultSetup } from "./setup-panels";
 import { cn } from "@/shared/lib/cn";
 import { useViewportBelow } from "@/shared/lib/use-viewport-below";
 import { PageHeaderBar, WaitStage } from "@/shared/ui";
@@ -38,7 +36,7 @@ import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
  */
 
 export interface AtlasGitPanelProps {
-  /** Absolute path of the Tauri desktop vault; null or undefined renders the web degradation. */
+  /** Absolute path of the open folder; null or undefined shows the no-folder stage. */
   vaultPath?: string | null;
   sessionChangeset?: OntologyChangeset | null;
   /**
@@ -48,8 +46,6 @@ export interface AtlasGitPanelProps {
   graph?: { nodes: readonly KnowledgeGraphNode[]; edges: readonly KnowledgeGraphEdge[] } | null;
   className?: string;
 }
-
-const noopSubscribe = () => () => {};
 
 export function AtlasGitPanel({
   vaultPath = null,
@@ -70,14 +66,8 @@ export function AtlasGitPanel({
     [tKinds],
   );
 
-  // SSR/hydration-safe runtime detection — the server snapshot is false (web),
-  // and the client re-renders to true under Tauri (uSES resolves the mismatch).
-  const bridgeAvailable = useSyncExternalStore(
-    noopSubscribe,
-    () => isGitBridgeAvailable(),
-    () => false,
-  );
-  const desktop = bridgeAvailable && Boolean(vaultPath);
+  // The exported HTML knows no folder yet; saying "no folder" there would flash before the app's own.
+  const hydrated = useHydrated();
 
   const { gitInstalled, probeGit } = useGitProbe(vaultPath);
   const {
@@ -99,7 +89,7 @@ export function AtlasGitPanel({
     loadMoreHistory,
     setJumpHash,
     historyShort,
-  } = useGitWorkspace({ vaultPath, desktop, nativeErrors });
+  } = useGitWorkspace({ vaultPath, nativeErrors });
   // The bridge's `relativeTime` is git-formatted and may be in another language, so it is only
   // a fallback. One reference instant per read keeps wording stable across unrelated renders
   // and fresh after a refresh.
@@ -199,8 +189,10 @@ export function AtlasGitPanel({
     diffTooLarge,
   });
 
-  const stage: GitStage = !bridgeAvailable
-    ? "web"
+  // Before hydration (the server's HTML, the first client render) nothing is known yet, which is
+  // the loading stage.
+  const stage: GitStage = !hydrated
+    ? "loading"
     : !vaultPath
       ? "no-vault"
       /*
@@ -281,7 +273,6 @@ export function AtlasGitPanel({
     setOriginJustSaved,
   });
   useFollowVaultChanges({
-    desktop,
     vaultPath,
     refresh,
     followBusy: snapshotting || initRunning || remoteRunning || remoteBusy !== null || restoreBusy,
@@ -302,7 +293,7 @@ export function AtlasGitPanel({
       remoteBusy={remoteBusy}
       onRemoteAction={(kind) => void runRemote(kind)}
       pendingCount={hasChanges ? changes.length : 0}
-      className={narrow ? undefined : "flex-nowrap max-w-[50vw]"}
+      className={narrow ? undefined : "flex-nowrap"}
     />
   );
 
@@ -340,7 +331,10 @@ export function AtlasGitPanel({
             data-testid="atlas-git-loading"
             className={PAGE_WAIT_LIFT}
           />
-        ) : stage === "workbench" || stage === "not-initialized" || stage === "error" ? (
+        ) : stage === "workbench" ||
+          stage === "not-installed" ||
+          stage === "not-initialized" ||
+          stage === "error" ? (
           <DesktopBody
             locationLine={narrow ? locationLine : null}
             snapshotMessage={snapshotMessage}
@@ -426,14 +420,8 @@ export function AtlasGitPanel({
             focusedConceptId={focusedConceptId}
             setFocusedConceptId={setFocusedConceptId}
           />
-        ) : stage === "no-vault" ? (
-          <NoVaultSetup key={stage} t={t} />
         ) : (
-          <WebSetup
-            key={stage}
-            t={t}
-            sessionChangeset={sessionChangeset}
-          />
+          <NoVaultSetup key={stage} t={t} />
         )}
       </div>
     </section>

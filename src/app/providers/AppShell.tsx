@@ -1,5 +1,3 @@
-"use client";
-
 import { memo, useEffect, useMemo, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { Link, useRouter, usePathname } from "@/i18n/navigation";
 import { useDestinationShortcuts } from "@/shared/lib/keyboard/use-destination-shortcuts";
@@ -11,9 +9,7 @@ import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { Button, useToast } from "@/shared/ui";
 import { WaitStage } from "@/shared/ui/status/wait-stage";
-import { useLocale, useTranslations } from "next-intl";
-import type { AppLocale } from "@/i18n/locales";
-import { useWorkbenchCatalog } from "@/i18n/workbench-catalog";
+import { useTranslations } from "use-intl";
 import {
   AppNavRail,
   NavRailShellProvider,
@@ -41,12 +37,7 @@ import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/ta
 import { describeVaultShape } from "@/shared/lib/vault-folder/vault-shape";
 import { destinationsForVaultShape, FOLDER_OPTIONAL_DESTINATIONS } from "@/shared/config/destinations";
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
-import { isDesktopShell } from "@/shared/lib/desktop-shell/desktop-shell";
-import {
-  isGatewaySurface,
-  resolveActiveNavDestination,
-  stripLocalePrefix,
-} from "@/shared/lib/navigation/nav-destination";
+import { resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useInstallNotice } from "@/features/acp-doctor";
 import { VaultSwitchRailTile } from "@/features/vault-switch";
 import { useProjectsDoorHref } from "@/features/project-data-source";
@@ -104,8 +95,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
       busy={busy}
       slotClassName={stripLocalePrefix(pathname).replace(/\/+$/, "") === "/planning" ? "max-lg:mb-[var(--topology-mobile-bottom-tab-reserve)]" : ""}
       footer={
-        /* Owned by the shell so every screen surfaces an update and a long run. Outside a desktop
-           shell neither exists, so there is no branch here to drift from them. */
+        /* Owned by the shell so every screen surfaces an update and a long run. */
         <>
           <MeaningRunSeat />
           <WorkRunSeat />
@@ -138,9 +128,8 @@ function isLocaleRoot(pathname: string): boolean {
 }
 
 /**
- * In the installed app a selected local vault always wins over the bundled sample: a folder
- * load or switch shows the opening pane until `load()` publishes the new manifest (on the map,
- * until a concept arrives), and a same-vault refresh keeps its pixels.
+ * In the installed app a folder load or switch shows the opening pane until `load()` publishes the
+ * new manifest (on the map, until a concept arrives), and a same-vault refresh keeps its pixels.
  *
  * A route change is deliberately not a case: a neutral pane there replaces the departing screen
  * React would keep, and leaves blank frames. `local-vault-route-identity.spec.ts` proves the
@@ -156,20 +145,19 @@ function VaultRouteIdentityBoundary({
   const router = useRouter();
   const vault = useLocalVault();
   const hydrated = useHydrated();
-  const desktop = hydrated && isDesktopShell();
   const destination = resolveActiveNavDestination(pathname);
   const workbenchDestination = !isLocaleRoot(pathname) && destination !== null;
   const arriving = useArrivingManifest();
   const mapHasArrived = destination === "map" && arriving !== null && describeVaultShape(arriving.docs).map;
   const localReady = vault.status === "loaded" || vault.isReloadingSameVault === true || mapHasArrived;
   const localLoadPending =
-    desktop &&
+    hydrated &&
     (vault.status === "opening" || vault.status === "loading") &&
     !localReady;
   const sourceOnlyDestination = destination !== null && FOLDER_OPTIONAL_DESTINATIONS.has(destination);
   // Resolve the remembered folder before exposing controls that a restore would replace.
-  const sourceRestorePending = desktop && sourceOnlyDestination && !localReady && !vault.restoreAttempted;
-  const desktopWithoutVault = desktop && workbenchDestination && !sourceOnlyDestination && !vault.manifest && !vault.partialTotal;
+  const sourceRestorePending = hydrated && sourceOnlyDestination && !localReady && !vault.restoreAttempted;
+  const desktopWithoutVault = hydrated && workbenchDestination && !sourceOnlyDestination && !vault.manifest && !vault.partialTotal;
 
   useEffect(() => {
     if (!desktopWithoutVault || !vault.restoreAttempted) return;
@@ -255,19 +243,12 @@ function AppNavRailSlot() {
    */
   const projectsDoorHref = useProjectsDoorHref();
 
-  // Gateway routes hide the rail with `lg:hidden`, not an unmount, decided during render so it never
-  // paints for a frame. `isGatewaySurface` is shared with `RootEntryPage`. `useHydrated()` forces a
-  // re-render because hydration does not correct a `lg:hidden` baked in prerender.
+  // Prerendered HTML freezes "no folder yet" and `/` is where that is not yet known, so its rail is
+  // hidden until the page hydrates: showing it for the first frame would flash it at a first run.
+  // `useHydrated()` forces a re-render because hydration does not repair a `lg:hidden` baked in
+  // prerender.
   const hydrated = useHydrated();
-  /* `/` on the web holds a subset of the catalog until a folder arrives (`WorkbenchMessagesProvider`);
-     the rail stays the gateway's until the rest is here, as `RootEntryPage` does. */
-  const catalogReady = useWorkbenchCatalog(useLocale() as AppLocale) !== null;
-  const desktopWithoutVault = hydrated && isDesktopShell() && !vault.manifest && !vault.partialTotal;
-  const gateway = isGatewaySurface(pathname, {
-    hasVault: Boolean(vault.manifest || vault.partialTotal) && catalogReady,
-    desktop: hydrated && isDesktopShell(),
-    vaultKnown: vault.restoreAttempted,
-  });
+  const desktopWithoutVault = hydrated && !vault.manifest && !vault.partialTotal;
 
   const atAgents = resolveActiveNavDestination(pathname) === "agents";
   const installNotice = useInstallNotice(atAgents);
@@ -278,7 +259,7 @@ function AppNavRailSlot() {
     [vault.manifest],
   );
   // The badge reads the Git workbench's changeset, or the rail and destination could disagree.
-  const { changeset: gitChangeset } = useAtlasGitContext({ demand: false });
+  const { changeset: gitChangeset } = useAtlasGitContext();
   const gitDirtyCount = gitChangeset.touchedNodeIds.size;
 
   const toast = useToast();
@@ -299,7 +280,6 @@ function AppNavRailSlot() {
     onBlockedByOverlay: () => {
       toast.show(tShortcutRows("navBlockedByOverlay"), "info");
     },
-    disabled: gateway,
     hrefOverrides: { docs: contextHrefs?.docs, map: mapReturnHref },
     visible: desktopWithoutVault ? FOLDER_OPTIONAL_DESTINATIONS : visibleDestinations,
   });
@@ -311,7 +291,7 @@ function AppNavRailSlot() {
   const sourceOnlyDestination = FOLDER_OPTIONAL_DESTINATIONS.has(resolveActiveNavDestination(pathname)!);
   const sourceOnly = desktopWithoutVault && sourceOnlyDestination;
   const shownDestinations = sourceOnly ? FOLDER_OPTIONAL_DESTINATIONS : visibleDestinations;
-  const railHidden = hidden || gateway || (desktopWithoutVault && !sourceOnlyDestination);
+  const railHidden = hidden || (!hydrated && isLocaleRoot(pathname)) || (desktopWithoutVault && !sourceOnlyDestination);
 
   return (
     <>

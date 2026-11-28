@@ -13,7 +13,6 @@ interface MockVault {
 
 const mocks = vi.hoisted(() => ({ vault: null as unknown as MockVault }));
 const tauriMocks = vi.hoisted(() => ({
-  isTauriVaultRuntime: vi.fn(() => false),
   pickTauriVaultDirectory: vi.fn(),
 }));
 
@@ -23,9 +22,8 @@ vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', asyn
 }));
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauriMocks);
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => tauriMocks);
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useLocale: () => 'en',
   useTranslations: () => (key: string) => key,
 }));
@@ -121,36 +119,24 @@ function fakeTargetDir() {
 describe('RealmBlockExportAction', () => {
   beforeEach(() => {
     mocks.vault = makeVault();
-    tauriMocks.isTauriVaultRuntime.mockReturnValue(false);
     tauriMocks.pickTauriVaultDirectory.mockReset();
-    delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker;
   });
 
   it('is disabled with a "open your folder" hint (not hidden) when no vault is loaded', () => {
     // Without a vault it stays in place, disabled with a hint, rather than vanishing.
     mocks.vault = { ...makeVault(), status: 'idle', manifest: null };
-    const picker = vi.fn();
-    (window as unknown as { showDirectoryPicker: () => Promise<unknown> }).showDirectoryPicker = picker;
     render(<RealmBlockExportAction rootTitle="Views" census={census} subtree={subtree} />);
     const button = screen.getByTestId('realm-block-export');
     expect(button).toBeInTheDocument();
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('title', 'vaultRequiredHint');
     fireEvent.click(button);
-    expect(picker).not.toHaveBeenCalled();
-  });
-
-  it('is disabled with a hint when the environment has no directory picker', () => {
-    render(<RealmBlockExportAction rootTitle="Views" census={census} subtree={subtree} />);
-    const button = screen.getByTestId('realm-block-export');
-    expect(button).toBeDisabled();
-    expect(button).toHaveAttribute('title', 'exportUnsupportedHint');
+    expect(tauriMocks.pickTauriVaultDirectory).not.toHaveBeenCalled();
   });
 
   it('copies only the realm docs verbatim + writes block-manifest.json into the picked folder', async () => {
     const target = fakeTargetDir();
-    (window as unknown as { showDirectoryPicker: () => Promise<unknown> }).showDirectoryPicker =
-      vi.fn(async () => target.handle);
+    tauriMocks.pickTauriVaultDirectory.mockResolvedValue(target.handle);
 
     render(<RealmBlockExportAction rootTitle="Views" census={census} subtree={subtree} />);
     fireEvent.click(screen.getByTestId('realm-block-export'));
@@ -190,8 +176,7 @@ describe('RealmBlockExportAction', () => {
     const target = fakeTargetDir();
     const views = mocks.vault.manifest?.docs.find((doc) => doc.slug === 'domains/views');
     if (views) delete views.frontmatter.uid;
-    (window as unknown as { showDirectoryPicker: () => Promise<unknown> }).showDirectoryPicker =
-      vi.fn(async () => target.handle);
+    tauriMocks.pickTauriVaultDirectory.mockResolvedValue(target.handle);
 
     render(<RealmBlockExportAction rootTitle="Views" census={census} subtree={subtree} />);
     fireEvent.click(screen.getByTestId('realm-block-export'));
@@ -202,7 +187,6 @@ describe('RealmBlockExportAction', () => {
 
   it('exports through the native Tauri folder picker when the WebView has no browser picker', async () => {
     const target = fakeTargetDir();
-    tauriMocks.isTauriVaultRuntime.mockReturnValue(true);
     tauriMocks.pickTauriVaultDirectory.mockResolvedValue(target.handle);
 
     render(<RealmBlockExportAction rootTitle="Views" census={census} subtree={subtree} />);

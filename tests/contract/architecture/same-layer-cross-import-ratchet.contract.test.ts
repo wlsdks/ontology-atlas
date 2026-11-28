@@ -27,7 +27,6 @@ const LAYERS = ["views", "widgets", "features", "entities"] as const;
 
 /** `layer:from->to` → maximum number of distinct imported names allowed. */
 const LEDGER: Record<string, number> = {
-  "views:root-entry->download": 1,
   "views:root-entry->first-run": 1,
   "views:root-entry->home": 1,
   "widgets:project-drawer->public-quick-actions": 1,
@@ -37,7 +36,7 @@ const LEDGER: Record<string, number> = {
   "features:project-quick-edit->project-data-source": 2,
   "entities:docs-vault->knowledge-graph": 1,
   "entities:docs-vault->project": 5,
-  "entities:vault-session->docs-vault": 22,
+  "entities:vault-session->docs-vault": 20,
   "entities:vault-session->local-fs-handle": 10,
   "entities:vault-session->ontology-class": 1,
 };

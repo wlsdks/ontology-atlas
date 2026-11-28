@@ -1,19 +1,13 @@
 import { expect, test } from '@playwright/test';
 import type {} from './atlas-map-probe';
 
-import { FIXTURE_VAULT } from './fixture-vault';
-import { seedFirstRunSeen } from './first-run-seed';
+import { installDesktopRailRuntime, mountDesktopVault } from './desktop-rail-arrival-harness';
 import { waitForAnimationsDone, waitForBoxStill, waitForDomQuiet } from './settle';
-import { stubDirectoryPicker } from './vault-picker-stub';
 
 async function mountFixture(page: import('@playwright/test').Page) {
-  await stubDirectoryPicker(page, { ...FIXTURE_VAULT });
-  await seedFirstRunSeen(page);
+  await installDesktopRailRuntime(page, {}, undefined, { writable: true });
+  await mountDesktopVault(page, 'ko');
   await page.goto('/ko/topology/?guides=off&e2e=1', { waitUntil: 'domcontentloaded' });
-  await page.getByTestId('first-run-starter-open').click();
-  await expect(page.getByTestId('vault-guide-sheet')).toBeVisible();
-  await page.getByTestId('vault-guide-pick-existing').click();
-  await expect(page.getByTestId('first-run-starter')).toHaveCount(0, { timeout: 30_000 });
   const indexSearch = page.getByTestId('topology-index-search');
   await indexSearch.fill('딥링크 표적 문서');
   await expect(page.getByTestId('topology-index-tree')).toContainText('딥링크 표적 문서', {

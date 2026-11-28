@@ -5,7 +5,7 @@
     reason: "scheduled",
     step: "start",
     baseUrl,
-    bridgeMissing: false,
+    browserPageShown: false,
     sheetOpen: false,
     aiViewOpen: false,
     localRowFound: false,
@@ -22,8 +22,10 @@
   window.__ontologyAtlasAiSettingsVerify = result;
 
   const MAX_ATTEMPTS = 90;
+  const BROWSER_PAGE_GRACE_POLLS = 20;
   const CLICK_COOLDOWN = 8;
   const lastClick = {};
+  let browserPagePolls = 0;
 
   const visible = (el) => {
     if (!el) return false;
@@ -63,6 +65,23 @@
       return;
     }
 
+    // Before hydration the page meant for browsers sits in the DOM, hidden, so seeing it early
+    // proves nothing. Only a page that outlives the grace period means the window never became
+    // the app.
+    if (document.querySelector('[data-testid="app-only-page"]')) {
+      browserPagePolls += 1;
+      result.step = "wait-for-hydration";
+      result.reason = "the page meant for browsers is still in the DOM";
+      if (browserPagePolls > BROWSER_PAGE_GRACE_POLLS) {
+        result.browserPageShown = true;
+        result.step = "app-only-page";
+        result.reason = "the window rendered the page meant for browsers";
+        return;
+      }
+      again();
+      return;
+    }
+
     // Model connections live on the Agents destination's models tab; `sheetOpen`
     // keeps its payload name and means the destination was reached.
     const aiView = find("ai-connection-view");
@@ -92,13 +111,6 @@
     }
     result.sheetOpen = true;
     result.aiViewOpen = true;
-
-    if (document.querySelector('[data-testid="ai-connection-web-degraded"]')) {
-      result.bridgeMissing = true;
-      result.step = "ai-connection-view";
-      result.reason = "AI connection rendered its web-degraded card";
-      return;
-    }
 
     const localRow = document.querySelector('[data-testid="ai-provider-local-custom"]');
     if (!localRow) {

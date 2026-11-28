@@ -5,7 +5,7 @@ const SECURITY_CONTRACTS = [
   'tests/contract/security/url-scheme-one-door.contract.test.ts',
   'tests/contract/security/wikilink-url-scheme.contract.test.ts',
   'tests/contract/security/json-ld-script-safety.contract.test.ts',
-  'tests/contract/security/desktop-route-payload-csp.contract.test.ts',
+  'tests/contract/security/desktop-connect-src.contract.test.ts',
   'tests/contract/security/github-action-pins.contract.test.ts',
   'tests/contract/security/workflow-security.contract.test.ts',
   'tests/contract/security/vault-freshness-workflow-security.contract.test.ts',
@@ -68,7 +68,8 @@ export const rules = [
     matches: [
       /^src\/features\/mcp-connectors\/ui\/(?!.*\.test\.tsx?$).+\.tsx?$/,
       /^src\/widgets\/acp-chat-panel\/(?!.*\.test\.tsx?$).+\.tsx?$/,
-      /^src\/shared\/ui\/(?:document\/(?:lang-boot-script|json-ld)|ontology-node\/node-explanation-edit)\.tsx$/,
+      /^src\/shared\/ui\/(?:document\/json-ld|ontology-node\/node-explanation-edit)\.tsx$/,
+      /^src\/app\/document\/SiteDocument\.tsx$/,
       /^src\/widgets\/docs-vault\/ui\/(?:(?:DocsVaultBacklinks|DocsVaultEditor|DocsVaultViewer)\.tsx|(?:editor|viewer)\/(?!.*\.test\.tsx?$)[^/]+\.tsx?)$/,
       /^src\/widgets\/docs-vault\/lib\/(?:editor|viewer)\/(?!.*\.test\.ts$)[^/]+\.ts$/,
       /^src\/features\/project-edit\/ui\/MarkdownField\.tsx$/,

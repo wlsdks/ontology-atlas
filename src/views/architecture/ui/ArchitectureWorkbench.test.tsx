@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
+import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
@@ -17,20 +17,24 @@ import {
   FSD_PROFILE_FRONTMATTER,
   HEXAGONAL_PROFILE_FRONTMATTER,
 } from '../../../../tests/fixtures/architecture-profile-cases.mjs';
+import { parseSearch } from '@/shared/lib/navigation/atlas-search';
 import { ArchitectureWorkbench } from './ArchitectureWorkbench';
 
 vi.mock('@/entities/vault-session', () => ({ useVaultSessionIdentityScope: () => 'sample:test' }));
+// No router mounts around the screen here; the query handed down is whatever the test wrote to the window.
+const addressSearch = () => parseSearch(window.location.search);
 
 function renderWorkbench(handoffContext?: ArchitectureHandoffContext) {
   const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
   return render(
-    <NextIntlClientProvider locale="en" messages={en}>
+    <IntlProvider locale="en" messages={en}>
       <ArchitectureWorkbench
+        search={addressSearch()}
         profiles={[profile]}
         handoffContexts={handoffContext ? { [profile.slug]: handoffContext } : undefined}
         copyFeedbackMs={300}
       />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 
@@ -81,9 +85,9 @@ function buildRecord({
 function renderWithRecord(record: ReturnType<typeof buildRecord>, frontmatter: unknown = FSD_PROFILE_FRONTMATTER) {
   const profile = parseArchitectureProfile(frontmatter as never);
   return render(
-    <NextIntlClientProvider locale="en" messages={en}>
-      <ArchitectureWorkbench profiles={[profile]} recordsByProfile={{ [profile.slug]: record }} />
-    </NextIntlClientProvider>,
+    <IntlProvider locale="en" messages={en}>
+      <ArchitectureWorkbench search={addressSearch()} profiles={[profile]} recordsByProfile={{ [profile.slug]: record }} />
+    </IntlProvider>,
   );
 }
 
@@ -110,9 +114,9 @@ describe('ArchitectureWorkbench — nothing recorded yet', () => {
     > = {},
   ) {
     return render(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <ArchitectureWorkbench profiles={[]} {...agent} />
-      </NextIntlClientProvider>,
+      <IntlProvider locale="en" messages={en}>
+        <ArchitectureWorkbench search={addressSearch()} profiles={[]} {...agent} />
+      </IntlProvider>,
     );
   }
 
@@ -183,8 +187,9 @@ describe('ArchitectureWorkbench', () => {
   it('names a live agent turn in the header', () => {
     const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
     render(
-      <NextIntlClientProvider locale="en" messages={en}>
+      <IntlProvider locale="en" messages={en}>
         <ArchitectureWorkbench
+        search={addressSearch()}
           profiles={[profile]}
           agentActivity={{
             state: 'verifying',
@@ -193,7 +198,7 @@ describe('ArchitectureWorkbench', () => {
             toolName: 'inspect_architecture',
           }}
         />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     expect(screen.getByTestId('architecture-agent-activity')).toHaveTextContent('Agent is inspecting source');
   });
@@ -202,14 +207,15 @@ describe('ArchitectureWorkbench', () => {
     const onAgentRequest = vi.fn();
     const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
     render(
-      <NextIntlClientProvider locale="en" messages={en}>
+      <IntlProvider locale="en" messages={en}>
         <ArchitectureWorkbench
+        search={addressSearch()}
           profiles={[profile]}
           agentRoute="agent"
           agentLabel="Claude Code"
           onAgentRequest={onAgentRequest}
         />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
 
     fireEvent.click(screen.getByTestId('architecture-agent-action'));
@@ -249,9 +255,9 @@ describe('ArchitectureWorkbench', () => {
     const fsd = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
     const hexagonal = parseArchitectureProfile(HEXAGONAL_PROFILE_FRONTMATTER);
     render(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <ArchitectureWorkbench profiles={[fsd, hexagonal]} />
-      </NextIntlClientProvider>,
+      <IntlProvider locale="en" messages={en}>
+        <ArchitectureWorkbench search={addressSearch()} profiles={[fsd, hexagonal]} />
+      </IntlProvider>,
     );
 
     expect(screen.getAllByTestId('architecture-profile-current')).toHaveLength(1);
@@ -356,8 +362,9 @@ describe('ArchitectureWorkbench', () => {
   it("lists every source module a role's globs contain, with the concepts recorded in each", () => {
     const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
     render(
-      <NextIntlClientProvider locale="en" messages={en}>
+      <IntlProvider locale="en" messages={en}>
         <ArchitectureWorkbench
+        search={addressSearch()}
           profiles={[profile]}
           sourceListingCapable
           sourceModulesByProfile={{
@@ -377,7 +384,7 @@ describe('ArchitectureWorkbench', () => {
             },
           }}
         />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     expect(screen.getByTestId('architecture-role-views')).toHaveTextContent('2 modules');
     expect(screen.getByTestId('architecture-figure-modules')).toHaveTextContent('3');
@@ -393,8 +400,9 @@ describe('ArchitectureWorkbench', () => {
   it('falls back to the modules recorded concepts sit in where source cannot be listed', () => {
     const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
     render(
-      <NextIntlClientProvider locale="en" messages={en}>
+      <IntlProvider locale="en" messages={en}>
         <ArchitectureWorkbench
+        search={addressSearch()}
           profiles={[profile]}
           conceptsByProfile={{
             [profile.slug]: {
@@ -404,7 +412,7 @@ describe('ArchitectureWorkbench', () => {
             },
           }}
         />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     fireEvent.click(screen.getByTestId('architecture-role-views'));
     expect(screen.getByTestId('architecture-modules-views')).toHaveTextContent('home');
@@ -548,34 +556,12 @@ describe('ArchitectureWorkbench — persisted conformance receipt', () => {
   it('says the record is still loading instead of drawing an empty table', () => {
     const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
     render(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <ArchitectureWorkbench profiles={[profile]} recordsLoaded={false} />
-      </NextIntlClientProvider>,
+      <IntlProvider locale="en" messages={en}>
+        <ArchitectureWorkbench search={addressSearch()} profiles={[profile]} recordsLoaded={false} />
+      </IntlProvider>,
     );
     expect(screen.getByTestId('architecture-record-loading')).toBeInTheDocument();
     expect(screen.queryByTestId('architecture-matrix')).toBeNull();
-  });
-});
-
-/* Only the installed app reads a source folder, and it must never offer its own download (`AGENTS.md`). */
-describe('the source-listing note', () => {
-  it('offers the installed app only when the runtime is not the app itself', () => {
-    const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
-    const browser = render(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <ArchitectureWorkbench profiles={[profile]} offersInstalledApp />
-      </NextIntlClientProvider>,
-    );
-    expect(screen.getByTestId('architecture-source-unavailable')).toBeInTheDocument();
-    expect(screen.getByTestId('architecture-get-installed-app')).toHaveAttribute(
-      'href',
-      expect.stringContaining('/download'),
-    );
-    browser.unmount();
-
-    renderWorkbench();
-    expect(screen.getByTestId('architecture-source-unavailable')).toBeInTheDocument();
-    expect(screen.queryByTestId('architecture-get-installed-app')).toBeNull();
   });
 });
 
@@ -589,9 +575,9 @@ describe("the role sentence in the reader's language", () => {
   function renderIn(locale: 'en' | 'ko') {
     const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
     return render(
-      <NextIntlClientProvider locale={locale} messages={locale === 'ko' ? ko : en}>
-        <ArchitectureWorkbench profiles={[profile]} />
-      </NextIntlClientProvider>,
+      <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en}>
+        <ArchitectureWorkbench search={addressSearch()} profiles={[profile]} />
+      </IntlProvider>,
     );
   }
 
@@ -613,7 +599,7 @@ describe("the role sentence in the reader's language", () => {
   it('falls back to the canonical sentence for a role nobody translated', () => {
     renderIn('ko');
     expect(screen.getByTestId('architecture-role-summary-routing')).toHaveTextContent(
-      'Locale-prefixed Next entry wrappers.',
+      'Locale-prefixed route entry wrappers.',
     );
   });
 });
@@ -623,8 +609,9 @@ describe('an unreadable architecture document', () => {
   it('names the document and the parser sentence beside the profiles that did load', () => {
     const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
     render(
-      <NextIntlClientProvider locale="en" messages={en}>
+      <IntlProvider locale="en" messages={en}>
         <ArchitectureWorkbench
+        search={addressSearch()}
           profiles={[profile]}
           profileProblems={[
             {
@@ -633,7 +620,7 @@ describe('an unreadable architecture document', () => {
             },
           ]}
         />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     const notice = screen.getByTestId('architecture-profile-problem');
     expect(notice).toHaveAttribute('role', 'status');

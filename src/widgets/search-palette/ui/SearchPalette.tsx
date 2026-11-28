@@ -1,9 +1,7 @@
-'use client';
-
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { badgeClass } from "@/shared/ui/badge-class";
 import { Link, useRouter } from '@/i18n/navigation';
-import { useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'use-intl';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BookOpen, Search } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -31,7 +29,7 @@ import {
 } from '@/entities/project';
 import { useTaxonomy } from '@/features/taxonomy';
 import { buildDocsVaultHref, type VaultDoc } from '@/entities/docs-vault';
-import { useStaticVaultSource } from '@/entities/vault-session';
+import { useOpenFolderManifest } from '@/entities/vault-session';
 import { fieldClass } from '@/shared/ui/control-class';
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 
@@ -210,13 +208,12 @@ function SearchPaletteDialog({
     return rankProjectMatches(filteredProjects, query).slice(0, 20);
   }, [filteredProjects, query]);
 
-  // Search the vault on screen, not the bundled manifest; the hook runs outside useMemo and passes
-  // only its value.
-  const { manifest: staticManifest } = useStaticVaultSource(undefined, { demand: true });
+  // Search the open folder's documents; the hook runs outside useMemo and passes only its value.
+  const folderDocs = useOpenFolderManifest().docs;
   const docResults = useMemo(() => {
     if (!query.trim()) return [];
-    return matchVaultDocs(query, staticManifest.docs);
-  }, [query, staticManifest]);
+    return matchVaultDocs(query, folderDocs);
+  }, [query, folderDocs]);
   const rows = useMemo<PaletteRow[]>(
     () => [
       ...docResults.map((doc) => ({ kind: 'doc' as const, doc })),

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
+import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
 import messages from '../../../../messages/en.json';
@@ -18,10 +18,10 @@ function mount() {
   const props: FindDocumentsDialogProps = {
     open: true, onClose: vi.fn(), declinedCount: 0, onForgetDeclined: vi.fn(),
     busy: false, onAdd: vi.fn(),
-    outcome: { candidates: [first, second, third], truncated: false, unreadableRoots: [], projectRootsReachable: true, walkedRoots: [] },
+    outcome: { candidates: [first, second, third], truncated: false, unreadableRoots: [], walkedRoots: [] },
     folders: "vault",
   };
-  const view = (value: FindDocumentsDialogProps) => <NextIntlClientProvider locale="en" messages={{ library: messages.library }}><FindDocumentsDialog {...value} /></NextIntlClientProvider>;
+  const view = (value: FindDocumentsDialogProps) => <IntlProvider locale="en" messages={{ library: messages.library }}><FindDocumentsDialog {...value} /></IntlProvider>;
   return { props, ...render(view(props)), view };
 }
 

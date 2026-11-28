@@ -1,4 +1,3 @@
-"use client";
 import type { VaultAgentPrefill } from "../model/agent/agent-chat-door";
 import { useTopologyGrayArea } from "../model/gray-area/use-topology-gray-area";
 import { useTopologyAgentActivity } from "../model/agent/use-topology-agent-activity";
@@ -29,9 +28,8 @@ import { TopologyIndexSlot } from "./map-panels/TopologyIndexSlot";
 import { TopologyInspectorSurfaces } from "./map-panels/TopologyInspectorSurfaces";
 import { TopologyUtilityOverlays } from "./map-overlays/TopologyUtilityOverlays";
 
-import { VaultSourceHydrationBoundary } from "@/entities/vault-session";
 import { useChatSuggestions } from "@/features/acp-session";
-import { useFirstRunSampleModeKnown, useFirstRunSampleModeSettled } from "@/features/first-run-starter";
+import { useFirstRunRestoreKnown, useFirstRunNoFolderSettled } from "@/features/first-run-starter";
 import { useProjects } from "@/features/project-data-source";
 import { useRouter } from "@/i18n/navigation";
 import { cancelMapNavigation, readMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
@@ -48,7 +46,7 @@ import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallba
 import { OPEN_SHORTCUTS_EVENT, useSurfaceRequest } from "@/shared/lib/keyboard/surface-requests";
 import { useNavRailContextHrefs, useNavRailSettingsSlot } from "@/widgets/app-nav-rail";
 import { GestureHint } from "@/widgets/gesture-hint";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useAcpRuntimeController } from "../model/agent/use-acp-runtime-controller";
 import { useHomeRouteState } from "../model/route-state/use-home-route-state";
@@ -56,7 +54,7 @@ import { useMapViewSync } from "../model/route-state/use-map-view-sync";
 import { useHomeWorkbenchController } from "../model/use-home-workbench-controller";
 import { useNodeDatasheetModel } from "../model/inspector/use-node-datasheet-model";
 import { useTopologyGraphProjection } from "../model/map-canvas/use-topology-graph-projection";
-import { isDeeplinkRouteState } from "../model/route-state/url-state";
+import { isDeeplinkRouteState, type HomeSearch } from "../model/route-state/url-state";
 
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { refreshIndexDependentTokens } from "@/widgets/ontology-map";
@@ -72,9 +70,9 @@ const LEFT_PANEL_COLLAPSED_KEY = "demo:left-panel-collapsed:v2";
  * Boot render gate: the first client commit renders the server fallback's `MapEntryLoadingVisual`
  * and the body follows in a `startTransition`, splitting the largest boot long task. A client mount
  * with no loader on screen holds it back for `--motion-base`, so a shorter boot shows none. SSG
- * goes straight to the body, which suspends on `useSearchParams`, keeping the export identical.
+ * goes straight to the body.
  */
-export function HomePage() {
+export function HomePage({ search }: { search: HomeSearch }) {
   const tMapEntry = useTranslations('mapEntry');
   const tMapError = useTranslations('topology.widgetError');
   const [mapEntryTicket] = useState(() => readMapNavigationPending()?.id ?? null);
@@ -111,10 +109,10 @@ export function HomePage() {
     fallback={({ error, reset }) => (
       <WidgetErrorFallback error={error} onReset={reset} title={tMapError('mapTitle')} body={tMapError('body')} retryLabel={tMapError('retry')} className="h-full w-full" />
     )}
-  ><HomePageImpl mapEntryTicket={mapEntryTicket} /></ErrorBoundary>;
+  ><HomePageImpl mapEntryTicket={mapEntryTicket} search={search} /></ErrorBoundary>;
 }
 
-function HomePageImpl({ mapEntryTicket }: { mapEntryTicket: number | null }) {
+function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | null; search: HomeSearch }) {
   const topologyPreferences = useTopologyPreferences();
   const { t, siteT, relationLabelInRegister, activeLocale, view3d, neural } = topologyPreferences;
   const [localGraphStack, setLocalGraphStack] = useState<string[]>([]);
@@ -139,7 +137,7 @@ function HomePageImpl({ mapEntryTicket }: { mapEntryTicket: number | null }) {
   const projects = projectsQuery.projects;
   const projectsError = projectsQuery.error;
   const heldProjectsError = useHeldValue(projectsError);
-  const [routeState, setRouteState] = useHomeRouteState();
+  const [routeState, setRouteState] = useHomeRouteState(search);
   useMapViewSync(routeState.mapView, setRouteState);
   const homeWorkbenchController = useHomeWorkbenchController();
   const { setAcpChatOpen, acpDockFrameOpen, meaningWorkbenchOpen, reviewUsesSheet } = homeWorkbenchController;
@@ -199,7 +197,6 @@ function HomePageImpl({ mapEntryTicket }: { mapEntryTicket: number | null }) {
    */
   const toast = useToast();
 
-  const prefetchedProjectHrefsRef = useRef(new Set<string>());
   const preloadedImageUrlsRef = useRef(new Set<string>());
   const {
     activeCategory,
@@ -239,7 +236,7 @@ function HomePageImpl({ mapEntryTicket }: { mapEntryTicket: number | null }) {
   const navRailSettingsSlot = useMemo(
     () => (
       <AppSettingsMenu
-        mode={vaultStatus === 'loaded' ? 'local' : 'static'}
+        mode={vaultStatus === 'loaded' ? 'local' : 'no-folder'}
         triggerVariant="rail-tile"
         screenControls={{
           indexCollapsed: indexPanelCollapsedStored,
@@ -254,21 +251,13 @@ function HomePageImpl({ mapEntryTicket }: { mapEntryTicket: number | null }) {
     ],
   );
   useNavRailSettingsSlot(navRailSettingsSlot);
-  // In sample mode a quiet "switch to my data ⌘O" pill stays in the top row until a real vault
+  // With no folder open a quiet "switch to my data ⌘O" pill stays in the top row until a vault
   // connects.
-  const sampleModeSettled = useFirstRunSampleModeSettled();
-  const sampleModeKnown = useFirstRunSampleModeKnown();
-  // Without File System Access the pill and ⌘O open the same sheet in its unsupported mode,
-  // instead of silently doing nothing.
-  const fsaUnsupported = vaultStatus === "unsupported";
-  const [unsupportedGuideOpen, setUnsupportedGuideOpen] = useState(false);
+  const noFolderSettled = useFirstRunNoFolderSettled();
+  const restoreKnown = useFirstRunRestoreKnown();
   const requestVaultOpen = useCallback(() => {
-    if (fsaUnsupported) {
-      setUnsupportedGuideOpen(true);
-      return;
-    }
     void openVault();
-  }, [fsaUnsupported, openVault, setUnsupportedGuideOpen]);
+  }, [openVault]);
   const topologyAuthoring = useTopologyAuthoring({ setRouteState, meaningEditorIntent, meaningEditParam, toast, topologyVaultReadModel, topologyPreferences });
   const {
     bootstrapOpen, nodeEditTarget, agentActivityStatus, agentFocusNodeId,
@@ -302,6 +291,7 @@ function HomePageImpl({ mapEntryTicket }: { mapEntryTicket: number | null }) {
     deeplinkSourceReady,
     projectsLoaded: projectsQuery.loaded,
     realmSlug,
+    search,
   });
   const { reverseDeps, ontologyMapGraph, canvasSelectedSlug } = topologyGraphProjection;
   const topologyExplorationLenses = useTopologyExplorationLenses({
@@ -474,7 +464,7 @@ function HomePageImpl({ mapEntryTicket }: { mapEntryTicket: number | null }) {
   });
   const topologyKeyboard = useTopologyKeyboard({
     setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen, ontologySearchOpen,
-    localGraphRoot, setLocalGraphStack, setRouteState, sampleModeSettled, requestVaultOpen,
+    localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
     topologyGraphProjection, topologyNavigationActions, topologyAuthoring, topologyCanvasFocus,
     topologyInspectorState, topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration,
     homeWorkbenchController
@@ -487,7 +477,7 @@ function HomePageImpl({ mapEntryTicket }: { mapEntryTicket: number | null }) {
     topologyAuthoring, topologyCanvasFocus
   });
   const { drawerOpen } = topologySceneControls;
-  useTopologyAssetPreload({ prefetchedProjectHrefsRef, router, preloadedImageUrlsRef, selectedSlug, topologyGraphProjection });
+  useTopologyAssetPreload({ preloadedImageUrlsRef, selectedSlug, topologyGraphProjection });
   const topologyAnalysisReview = useTopologyAnalysisReview({
     router, setExpandAllActive, setRouteState, topologyVaultReadModel, homeWorkbenchController,
     topologyAuthoring, topologyPreferences, topologyCanvasFocus, topologyNavigationActions,
@@ -495,213 +485,208 @@ function HomePageImpl({ mapEntryTicket }: { mapEntryTicket: number | null }) {
   });
 
   return (
-    <VaultSourceHydrationBoundary>
-      <main
-        id="main"
-        tabIndex={-1}
-        // The right-pinned inspector stands in by the panel's width (`app/globals.css`), so the
-        // two never cover each other.
-        data-agent-panel-open={agentDockOpen ? 'true' : 'false'}
-        // The coding-agent panel is sized by drag and writes nothing to `--agent-panel-width`,
-        // which the reservation reads, so the right number is filled in here. The two branches
-        // never open at once.
-        style={
-          acpDockFrameOpen || runtimeChatOpen || meaningWorkbenchOpen
-            ? ({ '--agent-panel-width': `${chatWidth.width}px` } as CSSProperties)
-            : undefined
-        }
-        className="relative flex h-full w-full overflow-hidden bg-[color:var(--color-canvas)]"
-      >
-        <div className="relative h-full flex-1 overflow-hidden" inert={reviewUsesSheet && (meaningWorkbenchOpen || acpDockFrameOpen)}>
-          <h1 className="sr-only">
-            {t('srHeading')}
-          </h1>
-          {topologySceneControls.topologyRenderState.renderCanvas && <GestureHint
-            disabled={drawerOpen}
-          />}
-          <LiveAnnouncer
-            message={(() => {
-              if (!selectedProject) return "";
-              const deps = selectedProject.dependencies.length;
-              const referenced = reverseDeps.get(selectedProject.slug)?.length ?? 0;
-              return t('selectionAnnouncement', {
-                name: selectedProject.name,
-                deps,
-                referenced,
-              });
-            })()}
-          />
-          <>
-            <TopologyCommandChrome
-              grayAreaAction={grayArea.action}
-              routeState={routeState}
-              setRouteState={setRouteState}
-              setVaultAgentPrefill={setVaultAgentPrefill}
-              setOntologySearchOpen={setOntologySearchOpen}
-              setTopologyRelayoutToken={setTopologyRelayoutToken}
-              toast={toast}
-              expandAllActive={expandAllActive}
-              analysisMode={analysisMode}
-              footprintTrailEntries={footprintTrailEntries}
-              footprintTrailStepCaptions={footprintTrailStepCaptions}
-              footprintPacketCopied={footprintPacketCopied}
-              copyFootprintPacket={copyFootprintPacket}
-              clearFootprintTrail={clearFootprintTrail}
-              handleFootprintLens={handleFootprintLens}
-              handleFootprintBrush={handleFootprintBrush}
-              agentDockTouchedRef={agentDockTouchedRef}
-              sampleModeSettled={sampleModeSettled}
-              sampleModeKnown={sampleModeKnown}
-              requestVaultOpen={requestVaultOpen}
-              topologyPreferences={topologyPreferences}
-              topologyInspectorState={topologyInspectorState}
-              topologyAuthoring={topologyAuthoring}
-              topologyCanvasFocus={topologyCanvasFocus}
-              topologyVaultReadModel={topologyVaultReadModel}
-              topologyGraphProjection={topologyGraphProjection}
-              topologyAgentOrchestration={topologyAgentOrchestration}
-              topologySceneControls={topologySceneControls}
-              topologyRouteControls={topologyRouteControls}
-              topologyNavigationActions={topologyNavigationActions}
-              homeWorkbenchController={homeWorkbenchController}
-              topologyAgentActivity={topologyAgentActivity}
-              topologyCreateIntent={topologyCreateIntent}
-              topologyIndexPresentation={topologyIndexPresentation}
-              topologyExplorationLenses={topologyExplorationLenses}
-            />
-            <TopologyBlockingOverlays
-              t={t} bootstrapOpen={bootstrapOpen} bootstrapPlan={bootstrapPlan}
-              closeBootstrap={() => setBootstrapOpen(false)} runBootstrap={runBootstrap}
-              closeCreateNode={closeCreateNode}
-              createNodePending={Boolean(createNodePending)} openDocsDrawer={() => setDocsDrawerOpen(true)}
-            />
-            {!topologyGraphProjection.isSynthetic && <TopologyIndexSlot
-              indexSlotFrames={indexSlotFrames}
-              setRouteState={setRouteState}
-              recentWindow={recentWindow}
-              topologyCanvasFocus={topologyCanvasFocus}
-              topologyInspectorState={topologyInspectorState}
-              topologySceneControls={topologySceneControls}
-              topologyGraphProjection={topologyGraphProjection}
-              topologyVaultReadModel={topologyVaultReadModel}
-              topologyNavigationActions={topologyNavigationActions}
-              topologyRouteControls={topologyRouteControls}
-              topologyPreferences={topologyPreferences}
-              topologyAuthoring={topologyAuthoring}
-              topologySourceReadiness={topologySourceReadiness}
-              acpRuntimeController={acpRuntimeController}
-              topologyAgentOrchestration={topologyAgentOrchestration}
-              topologyCreateIntent={topologyCreateIntent}
-            />}
-          </>
-          <TopologyCanvasSurface
-            localGraphRoot={localGraphRoot}
-            acpRuntimeLabel={acpRuntimeLabel}
-            router={router}
-            mapEntryTicket={mapEntryTicket}
+    <main
+      id="main"
+      tabIndex={-1}
+      // The right-pinned inspector stands in by the panel's width (`app/globals.css`), so the
+      // two never cover each other.
+      data-agent-panel-open={agentDockOpen ? 'true' : 'false'}
+      // The coding-agent panel is sized by drag and writes nothing to `--agent-panel-width`,
+      // which the reservation reads, so the right number is filled in here. The two branches
+      // never open at once.
+      style={
+        acpDockFrameOpen || runtimeChatOpen || meaningWorkbenchOpen
+          ? ({ '--agent-panel-width': `${chatWidth.width}px` } as CSSProperties)
+          : undefined
+      }
+      className="relative flex h-full w-full overflow-hidden bg-[color:var(--color-canvas)]"
+    >
+      <div className="relative h-full flex-1 overflow-hidden" inert={reviewUsesSheet && (meaningWorkbenchOpen || acpDockFrameOpen)}>
+        <h1 className="sr-only">
+          {t('srHeading')}
+        </h1>
+        {topologySceneControls.topologyRenderState.renderCanvas && <GestureHint
+          disabled={drawerOpen}
+        />}
+        <LiveAnnouncer
+          message={(() => {
+            if (!selectedProject) return "";
+            const deps = selectedProject.dependencies.length;
+            const referenced = reverseDeps.get(selectedProject.slug)?.length ?? 0;
+            return t('selectionAnnouncement', {
+              name: selectedProject.name,
+              deps,
+              referenced,
+            });
+          })()}
+        />
+        <>
+          <TopologyCommandChrome
+            grayAreaAction={grayArea.action}
+            routeState={routeState}
+            setRouteState={setRouteState}
+            setVaultAgentPrefill={setVaultAgentPrefill}
+            setOntologySearchOpen={setOntologySearchOpen}
+            setTopologyRelayoutToken={setTopologyRelayoutToken}
+            toast={toast}
             expandAllActive={expandAllActive}
-            mapAssemblesOnOpen={!isDeeplinkRouteState(routeState)}
-            combinedFitToken={combinedFitToken}
-            growthReplayToken={growthReplayToken}
-            setGrowthReplaying={setGrowthReplaying}
-            topologyRelayoutToken={topologyRelayoutToken}
-            setTopologyVisibleCount={setTopologyVisibleCount}
-            footprintVisitedIds={footprintVisitedIds}
-            footprintLensActiveRef={footprintLensActiveRef}
-            footprintBrushNodeIdRef={footprintBrushNodeIdRef}
-            ontologySearchOpen={ontologySearchOpen}
-            setFitViewToken={setFitViewToken}
-            setShortcutsOpen={setShortcutsOpen}
             analysisMode={analysisMode}
-            growthReplaying={growthReplaying}
-            setGrowthReplayToken={setGrowthReplayToken}
-            renderProjects={renderProjects}
-            leftPanelCollapsed={leftPanelCollapsed}
-            localGraphStack={localGraphStack}
-            setLocalGraphStack={setLocalGraphStack}
-            heldLocalGraphStack={heldLocalGraphStack}
-            topologyVisibleCount={topologyVisibleCount}
-            readoutStepsAside={readoutStepsAside}
-            unsupportedGuideOpen={unsupportedGuideOpen}
-            setUnsupportedGuideOpen={setUnsupportedGuideOpen}
+            footprintTrailEntries={footprintTrailEntries}
+            footprintTrailStepCaptions={footprintTrailStepCaptions}
+            footprintPacketCopied={footprintPacketCopied}
+            copyFootprintPacket={copyFootprintPacket}
+            clearFootprintTrail={clearFootprintTrail}
+            handleFootprintLens={handleFootprintLens}
+            handleFootprintBrush={handleFootprintBrush}
+            agentDockTouchedRef={agentDockTouchedRef}
+            noFolderSettled={noFolderSettled}
+            restoreKnown={restoreKnown}
             requestVaultOpen={requestVaultOpen}
-            topologyCanvasFocus={topologyCanvasFocus}
-            topologySceneControls={topologySceneControls}
-            topologyAuthoring={topologyAuthoring}
-            acpRuntimeController={acpRuntimeController}
-            topologyVaultReadModel={topologyVaultReadModel}
-            topologyAgentOrchestration={topologyAgentOrchestration}
             topologyPreferences={topologyPreferences}
-            topologyGraphProjection={topologyGraphProjection}
-            topologyAnalysisReview={topologyAnalysisReview}
-            topologyNavigationActions={topologyNavigationActions}
-            topologyRouteControls={topologyRouteControls}
             topologyInspectorState={topologyInspectorState}
+            topologyAuthoring={topologyAuthoring}
+            topologyCanvasFocus={topologyCanvasFocus}
+            topologyVaultReadModel={topologyVaultReadModel}
+            topologyGraphProjection={topologyGraphProjection}
+            topologyAgentOrchestration={topologyAgentOrchestration}
+            topologySceneControls={topologySceneControls}
+            topologyRouteControls={topologyRouteControls}
+            topologyNavigationActions={topologyNavigationActions}
+            topologyAgentActivity={topologyAgentActivity}
             topologyCreateIntent={topologyCreateIntent}
             topologyIndexPresentation={topologyIndexPresentation}
             topologyExplorationLenses={topologyExplorationLenses}
-            impactLensActive={impactMode !== "none" && selectedSlug !== null}
-            selectionReframeToken={codeReaderRoom.seatToken}
           />
-          <TopologyInspectorSurfaces
-            topologyKeyboard={topologyKeyboard}
-            grayAreaOpen={grayArea.open}
-            grayAreaAction={grayArea.action}
-            projectsError={projectsError}
-            heldProjectsError={heldProjectsError}
-            renderProjects={renderProjects}
-            impactMode={impactMode}
-            tEditProvenance={tEditProvenance}
-            tSummaryFreshness={tSummaryFreshness}
+          <TopologyBlockingOverlays
+            t={t} bootstrapOpen={bootstrapOpen} bootstrapPlan={bootstrapPlan}
+            closeBootstrap={() => setBootstrapOpen(false)} runBootstrap={runBootstrap}
+            closeCreateNode={closeCreateNode}
+            createNodePending={Boolean(createNodePending)} openDocsDrawer={() => setDocsDrawerOpen(true)}
+          />
+          {!topologyGraphProjection.isSynthetic && <TopologyIndexSlot
+            indexSlotFrames={indexSlotFrames}
+            setRouteState={setRouteState}
+            recentWindow={recentWindow}
+            topologyCanvasFocus={topologyCanvasFocus}
+            topologyInspectorState={topologyInspectorState}
+            topologySceneControls={topologySceneControls}
+            topologyGraphProjection={topologyGraphProjection}
+            topologyVaultReadModel={topologyVaultReadModel}
+            topologyNavigationActions={topologyNavigationActions}
+            topologyRouteControls={topologyRouteControls}
             topologyPreferences={topologyPreferences}
             topologyAuthoring={topologyAuthoring}
-            topologyNavigationActions={topologyNavigationActions}
-            topologyInspectorState={topologyInspectorState}
-            topologyCanvasFocus={topologyCanvasFocus}
-            topologyVaultReadModel={topologyVaultReadModel}
             topologySourceReadiness={topologySourceReadiness}
-            topologySourceActions={topologySourceActions}
-            topologyGraphProjection={topologyGraphProjection}
-            topologyAgentOrchestration={topologyAgentOrchestration}
-            homeWorkbenchController={homeWorkbenchController}
             acpRuntimeController={acpRuntimeController}
-            topologyRouteControls={topologyRouteControls}
-            topologyExplorationLenses={topologyExplorationLenses}
+            topologyAgentOrchestration={topologyAgentOrchestration}
             topologyCreateIntent={topologyCreateIntent}
-            codeReaderRoom={codeReaderRoom}
-          />
-          {/* Node and project selections go through `handleSelect`, since the palette's
-             default would leave the map for `/ontology/?node=`. The hotkeys come from
-             the `useTypingShortcuts` call above. */}
-          <TopologyUtilityOverlays
-            ontologySearchOpen={ontologySearchOpen}
-            setOntologySearchOpen={setOntologySearchOpen}
-            shortcutsOpen={shortcutsOpen}
-            setShortcutsOpen={setShortcutsOpen}
-            docsDrawerOpen={docsDrawerOpen}
-            setDocsDrawerOpen={setDocsDrawerOpen}
-            topologyAuthoring={topologyAuthoring}
-            topologyNavigationActions={topologyNavigationActions}
-            topologyRouteControls={topologyRouteControls}
-          />
-        </div>
-        {grayArea.inspector}
-        <TopologyAgentDock
-          vaultAgentPrefill={vaultAgentPrefill}
-          chatSuggestions={chatSuggestions}
-          routeState={routeState}
+          />}
+        </>
+        <TopologyCanvasSurface
+          localGraphRoot={localGraphRoot}
+          acpRuntimeLabel={acpRuntimeLabel}
+          router={router}
+          mapEntryTicket={mapEntryTicket}
+          expandAllActive={expandAllActive}
+          mapAssemblesOnOpen={!isDeeplinkRouteState(routeState)}
+          combinedFitToken={combinedFitToken}
+          growthReplayToken={growthReplayToken}
+          setGrowthReplaying={setGrowthReplaying}
+          topologyRelayoutToken={topologyRelayoutToken}
+          setTopologyVisibleCount={setTopologyVisibleCount}
+          footprintVisitedIds={footprintVisitedIds}
+          footprintLensActiveRef={footprintLensActiveRef}
+          footprintBrushNodeIdRef={footprintBrushNodeIdRef}
+          ontologySearchOpen={ontologySearchOpen}
+          setFitViewToken={setFitViewToken}
+          setShortcutsOpen={setShortcutsOpen}
+          analysisMode={analysisMode}
+          growthReplaying={growthReplaying}
+          setGrowthReplayToken={setGrowthReplayToken}
+          renderProjects={renderProjects}
+          leftPanelCollapsed={leftPanelCollapsed}
+          localGraphStack={localGraphStack}
+          setLocalGraphStack={setLocalGraphStack}
+          heldLocalGraphStack={heldLocalGraphStack}
+          topologyVisibleCount={topologyVisibleCount}
+          readoutStepsAside={readoutStepsAside}
+          requestVaultOpen={requestVaultOpen}
+          topologyCanvasFocus={topologyCanvasFocus}
+          topologySceneControls={topologySceneControls}
+          topologyAuthoring={topologyAuthoring}
+          acpRuntimeController={acpRuntimeController}
           topologyVaultReadModel={topologyVaultReadModel}
-          topologyPreferences={topologyPreferences}
           topologyAgentOrchestration={topologyAgentOrchestration}
+          topologyPreferences={topologyPreferences}
+          topologyGraphProjection={topologyGraphProjection}
+          topologyAnalysisReview={topologyAnalysisReview}
           topologyNavigationActions={topologyNavigationActions}
+          topologyRouteControls={topologyRouteControls}
+          topologyInspectorState={topologyInspectorState}
+          topologyCreateIntent={topologyCreateIntent}
+          topologyIndexPresentation={topologyIndexPresentation}
+          topologyExplorationLenses={topologyExplorationLenses}
+          impactLensActive={impactMode !== "none" && selectedSlug !== null}
+          selectionReframeToken={codeReaderRoom.seatToken}
+        />
+        <TopologyInspectorSurfaces
+          topologyKeyboard={topologyKeyboard}
+          grayAreaOpen={grayArea.open}
+          grayAreaAction={grayArea.action}
+          projectsError={projectsError}
+          heldProjectsError={heldProjectsError}
+          renderProjects={renderProjects}
+          impactMode={impactMode}
+          tEditProvenance={tEditProvenance}
+          tSummaryFreshness={tSummaryFreshness}
+          topologyPreferences={topologyPreferences}
+          topologyAuthoring={topologyAuthoring}
+          topologyNavigationActions={topologyNavigationActions}
+          topologyInspectorState={topologyInspectorState}
+          topologyCanvasFocus={topologyCanvasFocus}
+          topologyVaultReadModel={topologyVaultReadModel}
+          topologySourceReadiness={topologySourceReadiness}
+          topologySourceActions={topologySourceActions}
+          topologyGraphProjection={topologyGraphProjection}
+          topologyAgentOrchestration={topologyAgentOrchestration}
           homeWorkbenchController={homeWorkbenchController}
           acpRuntimeController={acpRuntimeController}
-          topologyAgentActivity={topologyAgentActivity}
-          topologyAnalysisReview={topologyAnalysisReview}
-          topologyAuthoring={topologyAuthoring}
-          topologyCanvasFocus={topologyCanvasFocus}
+          topologyRouteControls={topologyRouteControls}
+          topologyExplorationLenses={topologyExplorationLenses}
+          topologyCreateIntent={topologyCreateIntent}
+          codeReaderRoom={codeReaderRoom}
         />
-      </main>
-    </VaultSourceHydrationBoundary>
+        {/* Node and project selections go through `handleSelect`, since the palette's
+           default would leave the map for `/ontology/?node=`. The hotkeys come from
+           the `useTypingShortcuts` call above. */}
+        <TopologyUtilityOverlays
+          ontologySearchOpen={ontologySearchOpen}
+          setOntologySearchOpen={setOntologySearchOpen}
+          shortcutsOpen={shortcutsOpen}
+          setShortcutsOpen={setShortcutsOpen}
+          docsDrawerOpen={docsDrawerOpen}
+          setDocsDrawerOpen={setDocsDrawerOpen}
+          topologyAuthoring={topologyAuthoring}
+          topologyNavigationActions={topologyNavigationActions}
+          topologyRouteControls={topologyRouteControls}
+        />
+      </div>
+      {grayArea.inspector}
+      <TopologyAgentDock
+        vaultAgentPrefill={vaultAgentPrefill}
+        chatSuggestions={chatSuggestions}
+        routeState={routeState}
+        topologyVaultReadModel={topologyVaultReadModel}
+        topologyPreferences={topologyPreferences}
+        topologyAgentOrchestration={topologyAgentOrchestration}
+        topologyNavigationActions={topologyNavigationActions}
+        homeWorkbenchController={homeWorkbenchController}
+        acpRuntimeController={acpRuntimeController}
+        topologyAgentActivity={topologyAgentActivity}
+        topologyAnalysisReview={topologyAnalysisReview}
+        topologyAuthoring={topologyAuthoring}
+        topologyCanvasFocus={topologyCanvasFocus}
+      />
+    </main>
   );
 }

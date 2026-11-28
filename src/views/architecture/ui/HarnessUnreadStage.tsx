@@ -1,9 +1,7 @@
-'use client';
-
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { FileText, FolderCode, ListChecks, OctagonMinus } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 
 import { MOTION, STAGGER } from '@/shared/motion';
 import { FeatureStage, FeatureStagePulse, type FeatureStageMotion } from '@/shared/ui';
@@ -43,8 +41,7 @@ function HarnessGuardArtwork({ arriving, engaged, reduced, labels }: FeatureStag
   </div>;
 }
 
-export function HarnessUnreadStage({ state, title, body, action, note }: {
-  state: 'browser' | 'no-source';
+export function HarnessUnreadStage({ title, body, action, note }: {
   title: string;
   body: string;
   action: ReactNode;
@@ -54,7 +51,7 @@ export function HarnessUnreadStage({ state, title, body, action, note }: {
   const labels = [t('sections.context.title'), t('sections.guardrails.title'), t('sections.verification.title')];
   return <FeatureStage
     data-testid="harness-unread-stage"
-    data-harness-unread={state}
+    data-harness-unread="no-source"
     art={motionState => <HarnessGuardArtwork {...motionState} labels={labels} />}
     title={title}
     body={body}

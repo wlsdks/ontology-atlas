@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
+import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import enMessages from '../../../../messages/en.json';
@@ -34,7 +34,7 @@ function renderList(records: LocalFsHandleRecord[], currentKey: string | null = 
   const onForget = vi.fn();
   const onLocate = vi.fn();
   render(
-    <NextIntlClientProvider locale="en" messages={enMessages}>
+    <IntlProvider locale="en" messages={enMessages}>
       <RecentVaultList
         records={records}
         currentKey={currentKey}
@@ -43,7 +43,7 @@ function renderList(records: LocalFsHandleRecord[], currentKey: string | null = 
         onForget={onForget}
         onLocate={onLocate}
       />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
   return { onOpen, onForget, onLocate };
 }
@@ -98,25 +98,6 @@ describe('RecentVaultList reachability', () => {
     expect(screen.getByTestId('recent-vault-forget')).toBeTruthy();
   });
 
-  it('refuses a folder whose permission was denied', () => {
-    mocks.reachability.mockReturnValue({ '/Users/dana/walled': 'blocked' });
-    renderList([record('walled')]);
-
-    expect(screen.getByTestId('recent-vault-notice-blocked')).toBeTruthy();
-    expect(screen.queryByTestId('recent-vault-open')).toBeNull();
-  });
-
-  it('keeps a folder that will prompt pressable, and warns that it will', () => {
-    // The press is the gesture that grants permission, so it stays pressable but warns.
-    mocks.reachability.mockReturnValue({ '/Users/dana/atlas': 'needs-permission' });
-    renderList([record('atlas')]);
-
-    expect(screen.getByTestId('recent-vault-open')).toBeTruthy();
-    expect(screen.getByTestId('recent-vault-notice-needs-permission').textContent).toMatch(
-      /ask for permission/,
-    );
-  });
-
   it('says it could not check rather than implying the folder is fine', () => {
     mocks.reachability.mockReturnValue({});
     renderList([record('atlas')]);
@@ -164,15 +145,6 @@ describe('RecentVaultList leaves no dead ends', () => {
     expect(onLocate).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps its own picker on a folder the browser refused, which is still there', () => {
-    mocks.reachability.mockReturnValue({ '/Users/dana/walled': 'blocked' });
-    const { onLocate } = renderList([record('walled')]);
-
-    expect(screen.queryByTestId('recent-vault-missing-group')).toBeNull();
-    fireEvent.click(screen.getByTestId('recent-vault-locate'));
-    expect(onLocate).toHaveBeenCalledTimes(1);
-  });
-
   it('offers no picker on a folder that opens perfectly well', () => {
     mocks.reachability.mockReturnValue({ '/Users/dana/atlas': 'ready' });
     renderList([record('atlas')]);
@@ -215,7 +187,7 @@ describe('RecentVaultList gathers missing folders at the end', () => {
   ) {
     const onForget = vi.fn();
     render(
-      <NextIntlClientProvider locale="en" messages={enMessages}>
+      <IntlProvider locale="en" messages={enMessages}>
         <RecentVaultList
           records={deadThenLive}
           currentKey="/Users/dana/atlas"
@@ -227,7 +199,7 @@ describe('RecentVaultList gathers missing folders at the end', () => {
           onReviewMissing={onReviewMissing}
           footnote={<p data-testid="release-valve">release valve</p>}
         />
-      </NextIntlClientProvider>,
+      </IntlProvider>,
     );
     return { onForget };
   }

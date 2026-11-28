@@ -1,5 +1,3 @@
-"use client";
-
 import type { CopyFeedbackState } from "@/shared/lib/clipboard/use-copy-feedback";
 import type { GitRemoteState, RemoteAction } from "../lib/remote-state";
 import { stripConventionalPrefix, humanizeStepSubject } from "../lib/step-title";
@@ -33,7 +31,7 @@ import { ActionDock, DiscardDock } from "./ActionDock";
  * The stage: only `workbench` can record. `loading` and `error` use the setup frame too,
  * since waiting or re-checking is all the user can do.
  */
-export type GitStage = "web" | "no-vault" | "loading" | "not-installed" | "error" | "not-initialized" | "workbench";
+export type GitStage = "no-vault" | "loading" | "not-installed" | "error" | "not-initialized" | "workbench";
 
 export function DesktopBody({
   t,
@@ -314,9 +312,9 @@ export function DesktopBody({
               className={SETUP_ACTION_PLACEMENT}
             >
               {initCopyState === "copied"
-                ? t("webCopied")
+                ? t("copied")
                 : initCopyState === "failed"
-                  ? t("webCopyFailed")
+                  ? t("copyFailed")
                   : t("initTerminalButton")}
             </Button>
           </div>

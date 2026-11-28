@@ -304,12 +304,8 @@ describe('i18n message catalog', () => {
       ].join('\n'),
       /문서 기록|기록 찾기/,
     );
-    assert.equal(commands.sourceServer, '샘플 폴더 보기');
-    assert.equal(commands.sourceLocal, '내 폴더 열기');
     assert.equal(commands.viewFolderTopology, undefined);
     assert.equal(commands.scaffoldTopology, undefined);
-    assert.doesNotMatch(commands.sourceServer, /소스|Source/);
-    assert.doesNotMatch(commands.sourceLocal, /소스|Source/);
   });
 
   it('keeps Korean docs vault welcome contract understandable without frontmatter jargon', async () => {
@@ -531,8 +527,8 @@ describe('i18n message catalog', () => {
 
 async function readRoutingLocales() {
   const source = await readFile(ROUTING_FILE, 'utf8');
-  const match = source.match(/locales:\s*\[([^\]]+)\]\s+as const/);
-  assert.ok(match, 'routing.ts must declare locales as a literal const array');
+  const match = source.match(/locales:\s*\[([^\]]+)\]/);
+  assert.ok(match, 'routing.ts must declare locales as a literal array');
 
   const locales = [...match[1].matchAll(/['"]([a-z][a-z-]*)['"]/g)].map((item) => item[1]);
   assert.ok(locales.length > 0, 'routing.ts must declare at least one locale');

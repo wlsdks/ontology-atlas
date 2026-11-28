@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { replaceDocsVaultUrlState, settleDocsVaultAddress } from './url-state';
 
 // jsdom allows only same-origin replaceState.
@@ -37,58 +37,12 @@ describe('replaceDocsVaultUrlState', () => {
     expect(params.get('view')).toBeNull();
   });
 
-  it('app:urlchange event dispatch', () => {
-    const listener = vi.fn();
-    window.addEventListener('app:urlchange', listener);
-    replaceDocsVaultUrlState({ slug: 'bar' });
-    expect(listener).toHaveBeenCalledTimes(1);
-    window.removeEventListener('app:urlchange', listener);
-  });
-
   it("keeps the existing slug when the slug key is absent", () => {
     window.history.replaceState({}, '', `${ORIGINAL_HREF}?slug=foo`);
     replaceDocsVaultUrlState({ view: 'doc' });
     const params = new URL(window.location.href).searchParams;
     expect(params.get('slug')).toBe('foo');
     expect(params.get('view')).toBeNull();
-  });
-
-  it("removes the local intent query for null", () => {
-    window.history.replaceState(
-      {},
-      '',
-      `${ORIGINAL_HREF}?intent=local&slug=README`,
-    );
-    replaceDocsVaultUrlState({ intent: null });
-    const params = new URL(window.location.href).searchParams;
-    expect(params.get('intent')).toBeNull();
-    expect(params.get('slug')).toBe('README');
-  });
-
-  it("sets the local intent query", () => {
-    replaceDocsVaultUrlState({ intent: 'local' });
-    expect(currentSearch()).toBe('?intent=local');
-  });
-
-  it('sets the server source for a packaged docs deep link', () => {
-    replaceDocsVaultUrlState({
-      source: 'server',
-      sample: 'dogfood',
-      slug: 'AGENT-GRAPH-WORKFLOW',
-    });
-    expect(currentSearch()).toBe(
-      '?source=server&sample=dogfood&slug=AGENT-GRAPH-WORKFLOW',
-    );
-  });
-
-  it('clears the deep-link source override for null', () => {
-    window.history.replaceState(
-      {},
-      '',
-      `${ORIGINAL_HREF}?source=server&sample=dogfood&slug=AGENT-GRAPH-WORKFLOW`,
-    );
-    replaceDocsVaultUrlState({ source: null, sample: null, slug: null });
-    expect(currentSearch()).toBe('');
   });
 
   it('omits the default order from the URL', () => {
@@ -116,15 +70,11 @@ describe('replaceDocsVaultUrlState', () => {
 
 describe('settleDocsVaultAddress', () => {
   it('names the settled document in the address and keeps the entry the router owns', () => {
-    const routerEntry = { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: { tree: ['docs'] } };
+    const routerEntry = { __TSR_index: 1, __TSR_key: 'docs' };
     window.history.replaceState(routerEntry, '', `${ORIGINAL_HREF}?tab=ontology`);
-    const listener = vi.fn();
-    window.addEventListener('app:urlchange', listener);
     settleDocsVaultAddress('/docs/', 'README');
-    window.removeEventListener('app:urlchange', listener);
     expect(currentSearch()).toBe('?tab=ontology&slug=README');
     expect(window.history.state).toEqual(routerEntry);
-    expect(listener).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the address alone once it belongs to another route', () => {

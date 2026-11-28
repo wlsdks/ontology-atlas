@@ -1,7 +1,46 @@
-import type { Metadata } from 'next';
 import { SITE_URL } from '@/shared/config';
 import { LOCALE_META, type LocaleMeta } from '@/i18n/locales';
 import { routing } from '@/i18n/routing';
+
+interface MetadataImage {
+  url: string;
+  width?: number;
+  height?: number;
+  alt?: string;
+}
+
+/** What a page says about itself in `<head>`: one field per tag the site writes, nothing the site never reads. */
+export interface PageMetadata {
+  title?: string | { absolute: string };
+  description?: string;
+  keywords?: string[];
+  authors?: { name: string; url?: string }[];
+  manifest?: string;
+  robots?: { index: boolean; follow: boolean };
+  alternates?: { canonical: string; languages?: Record<string, string> };
+  verification?: { google?: string; other?: Record<string, string> };
+  openGraph?: {
+    type: 'website' | 'article';
+    siteName: string;
+    url: string;
+    title: string;
+    description: string;
+    locale: string;
+    alternateLocale?: string[];
+    images?: MetadataImage[];
+    publishedTime?: string;
+    modifiedTime?: string;
+  };
+  twitter?: {
+    card: 'summary_large_image';
+    title: string;
+    description: string;
+    images?: string[];
+  };
+}
+
+/** What `buildPageMetadata` returns: a page always carries its social card. */
+export type BuiltPageMetadata = PageMetadata & Required<Pick<PageMetadata, 'openGraph' | 'twitter'>>;
 
 /**
  * Each page states its own description, canonical and hreflang: a canvas body leaves nothing to
@@ -15,11 +54,6 @@ export interface PageMetadataInput {
   description: string;
   /** Only when the page has its own OG image; otherwise the locale's site card is used. */
   ogImage?: string;
-  /**
-   * Set when the page directory has an `opengraph-image.tsx`. A leaf `images` value, even via
-   * spread, overrides it, so the builder must omit the key entirely.
-   */
-  hasFileConventionImage?: boolean;
   absoluteTitle?: boolean;
   /**
    * A page whose exported HTML holds no content a search engine can use (the vault fills it in the
@@ -41,8 +75,8 @@ export function siteOgImagePath(locale: string, locales: readonly string[] = rou
 }
 
 /**
- * Every page must carry the social card explicitly: Next replaces the whole top-level
- * `openGraph`/`twitter` key when merging, so root layout images are dropped. A routed locale
+ * Every page carries its social card explicitly, because the site's page merge (`resolveMetadata`)
+ * replaces a whole top-level `openGraph`/`twitter` key rather than merging inside it. A routed locale
  * gets its own card (`pnpm og:build`); anything else falls back to the English site card.
  */
 function siteOgImage(locale: string, locales: readonly string[]) {
@@ -87,13 +121,12 @@ export function buildPageMetadata(
     title,
     description,
     ogImage,
-    hasFileConventionImage,
     absoluteTitle,
     noindex = false,
     contentLocales,
   }: PageMetadataInput,
   registry: PageMetadataLocales = ROUTED_LOCALES,
-): Metadata {
+): BuiltPageMetadata {
   const summary = fitMetaDescription(description);
   const ownLocales = contentLocales ?? registry.locales;
   const hasOwnContent = ownLocales.includes(locale);
@@ -123,13 +156,13 @@ export function buildPageMetadata(
       description: summary,
       locale: ogLocaleOf(locale),
       ...(alternateLocales.length > 0 ? { alternateLocale: alternateLocales } : {}),
-      ...(hasFileConventionImage ? {} : { images: [ogImage ? { url: ogImage } : siteImage] }),
+      images: [ogImage ? { url: ogImage } : siteImage],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description: summary,
-      ...(hasFileConventionImage ? {} : { images: [ogImage ?? siteImage.url] }),
+      images: [ogImage ?? siteImage.url],
     },
   };
 }

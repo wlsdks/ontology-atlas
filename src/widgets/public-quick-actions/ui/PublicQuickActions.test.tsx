@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render as rtlRender, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { IntlProvider } from "use-intl";
 import enMessages from "../../../../messages/en.json";
 import { PublicQuickActions } from "./PublicQuickActions";
 
@@ -21,15 +21,15 @@ vi.mock("@/i18n/navigation", () => ({
   usePathname: () => pathname,
 }));
 
-vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams(search),
+vi.mock("@/shared/lib/navigation/use-committed-address", () => ({
+  useCommittedAddress: () => ({ pathname, searchString: search === "" ? "" : `?${search}` }),
 }));
 
 function renderActions(props: { projectSlug?: string | null } = {}) {
   return rtlRender(
-    <NextIntlClientProvider locale="en" messages={enMessages}>
+    <IntlProvider locale="en" messages={enMessages}>
       <PublicQuickActions {...props} />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 
