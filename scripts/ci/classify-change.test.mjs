@@ -129,9 +129,9 @@ test('code outside app and src runs every suite and contract its importers reach
   assert.equal(unitUsesAllShards(unit), true);
 });
 
-test('script server code is reached by contracts that start it, and by no src suite', () => {
-  const unit = buildImpactPlan({ files: ['mcp/src/architecture/architecture-profile.mjs'] }).lanes.unit;
-  assert.equal(unit.affected, false, 'no src suite imports the script server any more, so --changed selects nothing');
+test('the MCP launcher is reached by contracts that start it, and by no src suite', () => {
+  const unit = buildImpactPlan({ files: ['mcp/src/index.js'] }).lanes.unit;
+  assert.equal(unit.affected, false, 'no src suite imports the launcher, so --changed selects nothing');
   assert.equal(unit.contract, 'focused');
   assert.ok(unit.contractFiles.includes('tests/contract/security/mcp-vault-safety.contract.test.ts'));
   assert.equal(unitUsesAllShards(unit), false);
@@ -201,7 +201,7 @@ test('unmapped pure TypeScript runs its affected units and the merge smoke set',
   assert.equal(plan.lanes.e2e.mode, 'smoke');
 });
 
-test('MCP is skipped when untouched and focused by handler family when touched', () => {
+test('MCP is skipped when untouched and focused on the launcher tests when the launcher is touched', () => {
   assert.equal(
     buildImpactPlan({ files: ['src/shared/lib/cn.test.ts'] }).lanes.mcp.mode,
     'skip',
@@ -209,26 +209,24 @@ test('MCP is skipped when untouched and focused by handler family when touched',
 
   const plan = buildImpactPlan({ files: ['mcp/src/index.js'] });
   assert.equal(plan.lanes.mcp.mode, 'focused');
-  assert.deepEqual(plan.lanes.mcp.commands, [
-    'pnpm docs:surface:check',
-    'pnpm test:mcp:unit',
-    'pnpm integration:mcp:surface',
-    'pnpm integration:mcp:write',
-  ]);
-  assert.ok(!plan.lanes.mcp.commands.includes('pnpm integration:mcp'));
+  assert.deepEqual(plan.lanes.mcp.commands, ['pnpm test:mcp:unit']);
+
+  const goldens = buildImpactPlan({ files: ['tests/differential/goldens/graph/graph-refuses-identity-uid-duplicate.json.gz'] });
+  assert.equal(goldens.lanes.mcp.mode, 'focused');
+  assert.ok(goldens.lanes.mcp.commands.some((command) => command.endsWith('pnpm mcp:differential')));
 });
 
 test('a focused MCP wrapper is dropped only when another planned script runs its whole file', () => {
   const scripts = {
-    'integration:mcp': 'node --test mcp/src/integration.test.mjs',
-    'integration:mcp:write': 'node scripts/ci/run-focused-node-test.mjs --test-name-pattern "^(add_concepts|patch_concept)" mcp/src/integration.test.mjs',
-    'test:mcp:maintenance': 'node scripts/ci/run-focused-node-test.mjs --test-name-pattern "maintenance" mcp/src/maintenance.test.mjs',
+    'test:mcp:dogfood': 'node --test scripts/dogfood/dogfood-mcp-walk.test.mjs',
+    'test:mcp:maintenance': 'node scripts/ci/run-focused-node-test.mjs --test-name-pattern "maintenance" scripts/dogfood/dogfood-mcp-walk.test.mjs',
+    'test:mcp:rpc': 'node scripts/ci/run-focused-node-test.mjs --test-name-pattern "lifecycle" scripts/lib/mcp-test-rpc.test.mjs',
   };
-  const planned = ['pnpm integration:mcp:write', 'pnpm test:mcp:maintenance', 'pnpm docs:surface:check'];
+  const planned = ['pnpm test:mcp:maintenance', 'pnpm test:mcp:rpc', 'pnpm docs:surface:check'];
   assert.deepEqual(withoutSubsetsOfWholeFiles(planned, scripts), planned);
   assert.deepEqual(
-    withoutSubsetsOfWholeFiles(['pnpm integration:mcp', ...planned], scripts),
-    ['pnpm integration:mcp', 'pnpm test:mcp:maintenance', 'pnpm docs:surface:check'],
+    withoutSubsetsOfWholeFiles(['pnpm test:mcp:dogfood', ...planned], scripts),
+    ['pnpm test:mcp:dogfood', 'pnpm test:mcp:rpc', 'pnpm docs:surface:check'],
   );
 });
 
@@ -549,9 +547,9 @@ test('MCP-spawning smokes raise the needsMcp flag', () => {
   }
 });
 
-test('a script test whose imports reach mcp/src raises the needsMcp flag', () => {
-  // walk.test.mjs loads mcp/src/ontology-engine.mjs, which needs packages from
-  // mcp/node_modules; without the flag the lane never installs them.
+test('a script test whose imports reach mcp/ raises the needsMcp flag', () => {
+  // walk.test.mjs imports the verifier's vocabularies under mcp/scripts/, so the lane
+  // prepares the MCP server for it as it does for every script that enters mcp/.
   const plan = buildImpactPlan({ files: ['scripts/lib/dogfood-walk/walk.test.mjs'] });
   assert.ok(plan.lanes.gates.commands.includes('pnpm exec node --test scripts/lib/dogfood-walk/walk.test.mjs'));
   assert.equal(plan.lanes.gates.needsMcp, true);
@@ -706,7 +704,7 @@ test('unit distribution keeps all full file sweeps and avoids setup for empty fo
 test('exhaustive architecture coverage is owned once across the three lanes', () => {
   assert.ok(!FULL_LANE_COMMANDS.gates.includes('pnpm test:architecture'));
   for(const command of ['pnpm package:check']) assert.ok(FULL_LANE_COMMANDS.gates.includes(command));
-  for(const command of ['pnpm test:mcp:unit','pnpm integration:mcp']) assert.ok(FULL_LANE_COMMANDS.mcp.includes(command));
+  for(const command of ['pnpm test:mcp:unit','pnpm test:mcp:rpc']) assert.ok(FULL_LANE_COMMANDS.mcp.includes(command));
   assert.ok(FULL_LANE_COMMANDS.unit.includes('pnpm test:run'));
 });
 
@@ -721,12 +719,11 @@ test('the perf lane starts only for code a measurement could import, and on ever
   assert.equal(mode({ files: ['src/shared/lib/library/source-units.perf.test.ts'] }), 'affected');
   // The import graph decides, wherever the imported code lives.
   assert.equal(mode({ files: ['tests/helpers/work-clock.ts'] }), 'affected');
-  // No measurement imports the script server: it answers over stdio, and a contract starts it.
-  assert.equal(mode({ files: ['mcp/src/library/wiki-schema.mjs'] }), 'skip');
+  // No measurement imports the MCP launcher: the server answers over stdio, and a contract starts it.
+  assert.equal(mode({ files: ['mcp/src/index.js'] }), 'skip');
   assert.equal(mode({ files: ['app/[locale]/page.tsx'] }), 'skip');
   assert.equal(mode({ files: ['src/shared/lib/cn.test.ts'] }), 'skip');
   assert.equal(mode({ files: ['docs/DESIGN-SYSTEM.md'] }), 'skip');
-  assert.equal(mode({ files: ['mcp/src/schema.mjs'] }), 'skip');
   assert.equal(mode({ files: ['tests/contract/ci-gates/workflow-budgets.contract.test.ts'] }), 'skip');
   // A vanished module is in nobody's import graph, so `--changed` could not find its users.
   assert.equal(mode({ files: [], deletedFiles: ['src/shared/lib/search-match/hangul-match.ts'] }), 'full');
@@ -785,15 +782,6 @@ test('root dependencies plan the whole browser suite before merge', () => {
     assert.equal(plan.lanes.e2e.staticExport, true, file);
     assert.equal(plan.lanes.e2e.webSurface, true, file);
   }
-});
-
-test('reproduced: a vault edit plans the MCP tests that read the vault, so a moved `path:` turns the PR red', () => {
-  // A fix that edits a node's `path:` was planned no MCP work, and `detect-drift.test.mjs` failed on main.
-  const plan = buildImpactPlan({ files: ['docs/ontology/capabilities/gray-area-discovery.md'] });
-  assert.deepEqual(plan.lanes.mcp, {
-    mode: 'focused',
-    commands: ['pnpm exec node --test mcp/src/drift/detect-drift.test.mjs mcp/src/project-meaning/project-meaning-receipt.test.mjs'],
-  });
 });
 
 test('every plan audits vault paths, because a move anywhere can break one', () => {

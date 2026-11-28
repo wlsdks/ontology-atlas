@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 /**
- * The program-size gate for the Rust MCP server. It builds the Bun program with the shipped flags
- * into a scratch folder, measures it beside the Rust release program in the same run, and fails
- * when the Rust program is larger. The goals (20 MiB with grammars, 10 MiB without) are printed,
- * never gated.
+ * The program-size gate for the Rust MCP server. It measures the release program and fails when it
+ * is larger than the ceiling (20 MiB, grammars included); the size without grammars is printed
+ * against its 10 MiB goal, never gated.
  *
  *   (in src-tauri) the release build of the `mcp-server` package comes first
  *   node scripts/mcp/program-size/check-program-size.mjs [--rust=<program>]
@@ -13,12 +12,10 @@
  * reported as not measured where `size` is missing (Windows).
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-import { bunCompileArgs, hostTargetTriple } from '../../lib/packaging/mcp-binary.mjs';
-import { GOAL_MIB, programSizeVerdict, sumSizeOutput } from './program-size-verdict.mjs';
+import { CEILING_MIB, GOAL_WITHOUT_GRAMMARS_MIB, programSizeVerdict, sumSizeOutput } from './program-size-verdict.mjs';
 
 const root = process.cwd();
 const argument = process.argv.slice(2).find((value) => value.startsWith('--rust='));
@@ -37,8 +34,6 @@ function fail(message) {
 if (!existsSync(rustProgram)) {
   fail(`${rustProgram} is missing; build the \`mcp-server\` package in release mode first.`);
 }
-const triple = hostTargetTriple();
-if (!triple) fail(`Unsupported host: ${process.platform}/${process.arch}`);
 
 /** What the grammars' compiled C objects add: the archives each `tree-sitter-<language>` build leaves. */
 function grammarObjectBytes(buildFolder) {
@@ -62,34 +57,16 @@ function grammarObjectBytes(buildFolder) {
   return total;
 }
 
-const scratch = mkdtempSync(path.join(tmpdir(), 'atlas-program-size-'));
-try {
-  const bunProgram = path.join(scratch, `ontology-atlas-mcp-bun${extension}`);
-  const compiled = spawnSync('bun', bunCompileArgs({ triple, outfile: bunProgram }), {
-    cwd: root,
-    stdio: ['ignore', 'ignore', 'inherit'],
-  });
-  if (compiled.status !== 0 || !existsSync(bunProgram)) {
-    fail(`bun could not compile the comparison program (exit ${compiled.status}).`);
-  }
+const verdict = programSizeVerdict({
+  rustBytes: statSync(rustProgram).size,
+  grammarBytes: grammarObjectBytes(path.join(root, 'src-tauri', 'target', 'release', 'build')),
+});
 
-  const verdict = programSizeVerdict({
-    rustBytes: statSync(rustProgram).size,
-    bunBytes: statSync(bunProgram).size,
-    grammarBytes: grammarObjectBytes(path.join(root, 'src-tauri', 'target', 'release', 'build')),
-  });
-
-  const mib = (value) => (value === null ? 'not measured' : `${value.toFixed(1)} MiB`);
-  const goal = (met) => (met === null ? '' : met ? ' (goal met)' : ' (goal missed)');
-  console.log(`Bun program          ${mib(verdict.bunMib)}`);
-  console.log(
-    `Rust program         ${mib(verdict.rustMib)}${goal(verdict.withGrammarsGoalMet)}, goal ${GOAL_MIB.withGrammars} MiB`,
-  );
-  console.log(
-    `Rust, no grammars    ${mib(verdict.withoutGrammarsMib)}${goal(verdict.withoutGrammarsGoalMet)}, goal ${GOAL_MIB.withoutGrammars} MiB`,
-  );
-  if (!verdict.passes) fail('The Rust program is larger than the Bun program built in this run.');
-  console.log('✔ the Rust program is not larger than the Bun program');
-} finally {
-  rmSync(scratch, { recursive: true, force: true });
-}
+const mib = (value) => (value === null ? 'not measured' : `${value.toFixed(1)} MiB`);
+const goal = (met) => (met === null ? '' : met ? ' (goal met)' : ' (goal missed)');
+console.log(`Rust program         ${mib(verdict.rustMib)}, ceiling ${CEILING_MIB} MiB`);
+console.log(
+  `Rust, no grammars    ${mib(verdict.withoutGrammarsMib)}${goal(verdict.withoutGrammarsGoalMet)}, goal ${GOAL_WITHOUT_GRAMMARS_MIB} MiB`,
+);
+if (!verdict.passes) fail(`The Rust program is larger than its ${CEILING_MIB} MiB ceiling.`);
+console.log(`✔ the Rust program is within its ${CEILING_MIB} MiB ceiling`);

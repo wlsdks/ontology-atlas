@@ -260,7 +260,7 @@ test('the printed-string gate fails closed on an idle scan', () => {
 test('the printed-string gate ratchets in both directions', () => {
   const audit = auditSourceStringEntries([
     { path: 'scripts/example.mjs', content: 'throw new Error("실패했다");\n' },
-    { path: 'mcp/src/example.mjs', content: 'const ok = "English";\n' },
+    { path: 'mcp/scripts/example.mjs', content: 'const ok = "English";\n' },
     { path: 'cli/src/example.mjs', content: 'const ok = "English";\n' },
   ]);
   const exact = Object.fromEntries(
@@ -289,7 +289,7 @@ test('gate probe: one planted Korean error string turns the live baselines red',
   // message an operator reads — and it is planted in `mcp/src`, whose live baseline is zero, so
   // the assertion measures the shipped baselines rather than a copy of them.
   const plant = (message) => [
-    { path: 'mcp/src/example.mjs', content: `throw new Error("${message}");\n` },
+    { path: 'mcp/scripts/example.mjs', content: `throw new Error("${message}");\n` },
     { path: 'scripts/example.mjs', content: 'const ok = "English";\n' },
     { path: 'cli/src/example.mjs', content: 'const ok = "English";\n' },
   ];

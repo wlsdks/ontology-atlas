@@ -1,29 +1,31 @@
 /**
  * The program-size gate's judgement, kept apart from the measuring so a test can hold it: the Rust
- * MCP program may not be larger than the Bun program built in the same run, and two goals are
- * reported beside it without failing the run (spec `2026-11-27-mcp-server-in-rust.md`, Risk 3).
+ * MCP program may not grow past its ceiling, and the size without the parser grammars is reported
+ * beside it against its goal without failing the run (spec `2026-11-27-mcp-server-in-rust.md`,
+ * Risk 3).
  */
 
 const MIB = 1024 * 1024;
 
-/** The size the program is aimed at, with and without the parser grammars. */
-export const GOAL_MIB = Object.freeze({ withGrammars: 20, withoutGrammars: 10 });
+/** The release program fails the gate above this size, grammars included. */
+export const CEILING_MIB = 20;
+
+/** The size without the grammars the program is aimed at; reported, never gated. */
+export const GOAL_WITHOUT_GRAMMARS_MIB = 10;
 
 /**
- * @param {{ rustBytes: number, bunBytes: number, grammarBytes: number | null }} sizes
+ * @param {{ rustBytes: number, grammarBytes: number | null }} sizes
  *   `grammarBytes` is what the grammars' compiled objects add to the Rust program, `null` when it
  *   could not be read on this machine.
  */
-export function programSizeVerdict({ rustBytes, bunBytes, grammarBytes }) {
+export function programSizeVerdict({ rustBytes, grammarBytes }) {
   const withoutGrammarsBytes = grammarBytes === null ? null : rustBytes - grammarBytes;
   return {
-    passes: rustBytes <= bunBytes,
+    passes: rustBytes <= CEILING_MIB * MIB,
     rustMib: rustBytes / MIB,
-    bunMib: bunBytes / MIB,
-    withGrammarsGoalMet: rustBytes <= GOAL_MIB.withGrammars * MIB,
     withoutGrammarsMib: withoutGrammarsBytes === null ? null : withoutGrammarsBytes / MIB,
     withoutGrammarsGoalMet:
-      withoutGrammarsBytes === null ? null : withoutGrammarsBytes <= GOAL_MIB.withoutGrammars * MIB,
+      withoutGrammarsBytes === null ? null : withoutGrammarsBytes <= GOAL_WITHOUT_GRAMMARS_MIB * MIB,
   };
 }
 

@@ -3,7 +3,7 @@
 // Usage: pnpm perf:mcp:scale -- --files=50000 --flow=a --flow=b [--server=<path>] [--dir=<path>] [--check] [--tool=<name>]
 //   flow a: every page is a node. flow b: a few thousand nodes over many plain documents.
 //   flow library: half the files are sources, half wiki pages citing them (`gen-scale-vault.mjs`).
-//   --server: an entry script (run with node) or a compiled binary; default the program `pnpm mcp:build-binary` placed.
+//   --server: a compiled program; default the one `pnpm mcp:build-binary` placed.
 //   --dir: where generated vaults are kept and reused; default the OS temp folder.
 //   --check: at 50,000 files and both flows unless given, gates the compiled program the app ships (--server, or the one `pnpm mcp:build-binary`
 //     placed): exit 1 when a second call exceeds --max-cpu-ms (600) or, on macOS, the physical
@@ -11,13 +11,11 @@
 //     (470): the most two runs measured on either flow (159 and 410 MB) with about 15% added, so a
 //     regression of a few dozen MB fails. The footprint is what Activity Monitor shows and what the user pays. RSS is printed,
 //     never gated: on macOS it keeps counting freed pages the allocator holds for reuse, and
-//     elsewhere the footprint is not read, so memory is not gated there. The JavaScript server is
-//     measured after it and printed, not gated.
+//     elsewhere the footprint is not read, so memory is not gated there.
 //   --tool: measure one tool with no arguments instead of the read table, after one read call
 //     has loaded the vault: a first call, a repeat with nothing changed, and a call after one wiki
 //     page is edited when the vault has `wiki/page-7.md`, each with its response size, wall time and
-//     CPU. A script (pass --server=mcp/src/javascript-server.mjs) also reports the heap: its peak
-//     during the call, from the collector's own records, and what is left after a full collection.
+//     CPU.
 // CPU is the server process's user+system time across one call, read from the OS, so it
 // includes everything the call cost and nothing the harness did.
 
@@ -35,14 +33,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2).filter((arg) => arg !== '--');
 const flag = (name, fallback) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const flows = args.filter((arg) => arg.startsWith('--flow=')).map((arg) => arg.slice(7));
-// The JavaScript server, for the printed comparison and the heap reads only a Node process can give.
-const SOURCE_SERVER = join(ROOT, 'mcp/src/javascript-server.mjs');
 const check = args.includes('--check');
 // The gate measures the scale the budgets were set for; a smaller default would pass by size alone.
 const files = Number(flag('files', check ? '50000' : '10000'));
 const explicitServer = flag('server', null);
 const server = explicitServer ? resolve(explicitServer) : builtBinary();
-const isScript = (path) => /\.(?:c|m)?js$/.test(path);
 const baseDir = resolve(flag('dir', join(tmpdir(), 'atlas-mcp-scale')));
 const maxCpuMs = Number(flag('max-cpu-ms', '600'));
 const maxFootprintMb = Number(flag('max-footprint-mb', '185'));
@@ -53,7 +48,6 @@ const tool = flag('tool', null);
 
 if (!Number.isInteger(files) || files < 100) usage('--files must be an integer of at least 100');
 if (tool !== null && check) usage('--tool measures one call and gates nothing; drop --check');
-if (check && isScript(server)) usage('--check gates the compiled binary the app ships; pass --server=<binary> or omit --server');
 if (flows.length === 0) flows.push(...(check ? ['a', 'b'] : ['a']));
 for (const flow of flows) if (!SHAPES[flow]) usage(`unknown --flow=${flow}`);
 // The read table names concepts a library vault does not have.
@@ -123,8 +117,7 @@ function footprintMb(pid) {
 }
 
 function startServer(serverPath, vault) {
-  const runsWithNode = isScript(serverPath);
-  const child = spawn(runsWithNode ? process.execPath : serverPath, runsWithNode ? [serverPath] : [], {
+  const child = spawn(serverPath, [], {
     env: { ...process.env, OATLAS_VAULT: vault, OATLAS_REPO_ROOT: vault },
     stdio: ['pipe', 'pipe', 'ignore'],
   });
@@ -190,60 +183,15 @@ async function openFlow(serverPath, flow) {
 }
 
 /**
- * Preloaded into a source server: on SIGUSR2 it prints the heap peak since the last signal
- * (`v8.GCProfiler`) and the heap after a full collection; a call runs between two signals.
- */
-const HEAP_PROBE = `
-import v8 from 'node:v8';
-import { writeSync } from 'node:fs';
-let profiler = new v8.GCProfiler();
-profiler.start();
-process.on('SIGUSR2', () => {
-  const before = profiler.stop().statistics.map((entry) => entry.beforeGC.heapStatistics.usedHeapSize);
-  const peak = Math.max(process.memoryUsage().heapUsed, ...before);
-  globalThis.gc();
-  writeSync(2, '\\nperf-heap ' + JSON.stringify({ peak, after: process.memoryUsage().heapUsed }) + '\\n');
-  profiler = new v8.GCProfiler();
-  profiler.start();
-});`;
-
-/** A source server that answers `heap()` with `{ peakMb, afterGcMb }`; null when the heap cannot be read. */
-function startHeapReadServer(serverPath, vault) {
-  if (!isScript(serverPath) || process.platform === 'win32') return { ...startServer(serverPath, vault), heap: null };
-  const child = spawn(process.execPath, ['--expose-gc', `--import=data:text/javascript,${encodeURIComponent(HEAP_PROBE)}`, serverPath], {
-    env: { ...process.env, OATLAS_VAULT: vault, OATLAS_REPO_ROOT: vault },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-  const { rpc } = attachRpc(child);
-  let stderr = '';
-  let waiting = null;
-  child.stderr.setEncoding('utf8');
-  child.stderr.on('data', (chunk) => {
-    stderr += chunk;
-    const match = /perf-heap (\{.*\})\n/.exec(stderr);
-    if (!match) return;
-    stderr = stderr.slice(match.index + match[0].length);
-    const { peak, after } = JSON.parse(match[1]);
-    waiting?.({ peakMb: Math.round(peak / 1048576), afterGcMb: Math.round(after / 1048576) });
-    waiting = null;
-  });
-  const heap = () => new Promise((resolveHeap) => {
-    waiting = resolveHeap;
-    child.kill('SIGUSR2');
-  });
-  return { child, rpc, heap };
-}
-
-/**
  * One tool after a read has loaded the vault: a first call, a repeat with nothing changed,
  * and, when the vault has `wiki/page-7.md`, a call after that page is edited. Each with the
- * reply's size, the wall time the caller waited, CPU and, for a source server, the heap.
+ * reply's size, the wall time the caller waited and CPU.
  */
 async function measureTool(serverPath, flow, name) {
   const vault = ensureVault(flow);
   const age = Date.now() - statSync(join(vault, '.atlas-scale.json')).mtimeMs;
   if (age < 2500) await sleep(2500 - age);
-  const { child, rpc, heap } = startHeapReadServer(serverPath, vault);
+  const { child, rpc } = startServer(serverPath, vault);
   const calls = [];
   const measure = async (label, method, params) => {
     const before = cpuMs(child.pid);
@@ -253,7 +201,7 @@ async function measureTool(serverPath, flow, name) {
     if (response.error || response.result?.isError) {
       throw new Error(`${label} failed: ${JSON.stringify(response.error ?? response.result).slice(0, 300)}`);
     }
-    calls.push({ label, bytes: response.bytes, wallMs, cpuMs: cpuMs(child.pid) - before, heap: heap ? await heap() : null });
+    calls.push({ label, bytes: response.bytes, wallMs, cpuMs: cpuMs(child.pid) - before });
   };
   const edited = join(vault, 'wiki/page-7.md');
   try {
@@ -334,8 +282,7 @@ if (tool !== null) {
   for (const flow of flows) {
     const { calls } = await measureTool(server, flow, tool);
     for (const row of calls) {
-      const heap = row.heap ? `, heap peak ${row.heap.peakMb} MB, ${row.heap.afterGcMb} MB after GC` : '';
-      console.log(`flow ${flow} ${row.label}: ${row.bytes} bytes (${(row.bytes / 1024).toFixed(1)} KiB), ${row.wallMs} ms wall, ${row.cpuMs} ms CPU${heap}`);
+      console.log(`flow ${flow} ${row.label}: ${row.bytes} bytes (${(row.bytes / 1024).toFixed(1)} KiB), ${row.wallMs} ms wall, ${row.cpuMs} ms CPU`);
     }
   }
   process.exit(0);
@@ -344,12 +291,6 @@ if (tool !== null) {
 const results = [];
 for (const flow of flows) results.push(await measureFlow(server, flow));
 printTable(server, results, check ? ' (gated)' : '');
-
-if (check && !isScript(server)) {
-  const sourceResults = [];
-  for (const flow of flows) sourceResults.push(await measureFlow(SOURCE_SERVER, flow));
-  printTable(SOURCE_SERVER, sourceResults, ' (printed, not gated)');
-}
 
 if (check) {
   const failures = [];

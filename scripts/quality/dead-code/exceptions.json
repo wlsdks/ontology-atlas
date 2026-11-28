@@ -284,12 +284,6 @@
       "witness": "scripts/brand/install-brand-icons.mjs"
     },
     {
-      "key": "scripts:runtime:files:scripts/lib/mcp-memory-probe.mjs:scripts/lib/mcp-memory-probe.mjs",
-      "reason": "The memory check loads this test-only preload into the server with node --import by path, so no module imports it.",
-      "consumer": "scripts/perf/perf-mcp-memory.mjs",
-      "witness": "scripts/lib/mcp-memory-probe.mjs"
-    },
-    {
       "key": "scripts:runtime:files:scripts/design/measure-a11y.mjs:scripts/design/measure-a11y.mjs",
       "reason": "Manual axe census precedes a11y-ratchet baseline decisions.",
       "consumer": "tests/e2e/design-audits/a11y-ratchet.spec.ts",
@@ -412,30 +406,6 @@
       "reason": "The MCP scale benchmark reads the macOS physical footprint, which RSS overstates there.",
       "consumer": "scripts/perf/perf-mcp-scale.mjs",
       "witness": "vmmap"
-    },
-    {
-      "key": "frontend:runtime:unlisted:mcp/src/server/output-schema-conformance.test.mjs:@modelcontextprotocol/server",
-      "reason": "The output-schema conformance test runs real answers through the MCP SDK's own client validator, the one an SDK host runs on structuredContent; mcp/package.json lists the SDK, but the root lanes take every *.test.mjs as an entry and judge it against the root manifest.",
-      "consumer": "mcp/src/server/output-schema-conformance.test.mjs",
-      "witness": "@modelcontextprotocol/server/validators/ajv"
-    },
-    {
-      "key": "frontend:verification:unlisted:mcp/src/server/output-schema-conformance.test.mjs:@modelcontextprotocol/server",
-      "reason": "The output-schema conformance test runs real answers through the MCP SDK's own client validator, the one an SDK host runs on structuredContent; mcp/package.json lists the SDK, but the root lanes take every *.test.mjs as an entry and judge it against the root manifest.",
-      "consumer": "mcp/src/server/output-schema-conformance.test.mjs",
-      "witness": "@modelcontextprotocol/server/validators/ajv"
-    },
-    {
-      "key": "scripts:runtime:unlisted:mcp/src/server/output-schema-conformance.test.mjs:@modelcontextprotocol/server",
-      "reason": "The output-schema conformance test runs real answers through the MCP SDK's own client validator, the one an SDK host runs on structuredContent; mcp/package.json lists the SDK, but the root lanes take every *.test.mjs as an entry and judge it against the root manifest.",
-      "consumer": "mcp/src/server/output-schema-conformance.test.mjs",
-      "witness": "@modelcontextprotocol/server/validators/ajv"
-    },
-    {
-      "key": "scripts:verification:unlisted:mcp/src/server/output-schema-conformance.test.mjs:@modelcontextprotocol/server",
-      "reason": "The output-schema conformance test runs real answers through the MCP SDK's own client validator, the one an SDK host runs on structuredContent; mcp/package.json lists the SDK, but the root lanes take every *.test.mjs as an entry and judge it against the root manifest.",
-      "consumer": "mcp/src/server/output-schema-conformance.test.mjs",
-      "witness": "@modelcontextprotocol/server/validators/ajv"
     },
     {
       "key": "scripts:runtime:files:scripts/brand/moru-cast/actor-gap.mjs:scripts/brand/moru-cast/actor-gap.mjs",

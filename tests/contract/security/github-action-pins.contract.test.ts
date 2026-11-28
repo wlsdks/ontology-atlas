@@ -67,11 +67,9 @@ describe("GitHub Actions supply chain pinning", () => {
     const latestDownloads = files.filter(({ source }) => /\/releases\/latest\//.test(source)).map(({ path }) => path);
     expect([...floating, ...latestDownloads], "a moving channel ships whatever was newest that day").toEqual([]);
 
-    // The server is a Rust program: no workflow installs Bun. `.bun-version` stays only for the
-    // comparison build `pnpm perf:mcp:baseline` makes until the JavaScript server is deleted.
+    // The server is a Rust program: no workflow installs Bun.
     const bunSteps = files.filter(({ source }) => source.includes("oven-sh/setup-bun@")).map(({ path }) => path);
     expect(bunSteps, "a workflow installs Bun for a server that no longer needs it").toEqual([]);
-    expect(readFileSync(join(ROOT, ".bun-version"), "utf8")).toMatch(/^\d+\.\d+\.\d+\n$/);
   });
 
   it("verifies the registry publisher's bytes before it receives the OIDC assertion", () => {

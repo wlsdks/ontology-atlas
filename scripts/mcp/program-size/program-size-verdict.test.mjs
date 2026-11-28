@@ -1,27 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { programSizeVerdict, sumSizeOutput } from './program-size-verdict.mjs';
+import { CEILING_MIB, programSizeVerdict, sumSizeOutput } from './program-size-verdict.mjs';
 
 const MIB = 1024 * 1024;
 
-test('a Rust program one byte larger than the Bun program fails; an equal one passes', () => {
-  const larger = programSizeVerdict({ rustBytes: 60 * MIB + 1, bunBytes: 60 * MIB, grammarBytes: null });
-  const equal = programSizeVerdict({ rustBytes: 60 * MIB, bunBytes: 60 * MIB, grammarBytes: null });
-  assert.equal(larger.passes, false);
-  assert.equal(equal.passes, true);
+test('a Rust program one byte over the ceiling fails; one at the ceiling passes', () => {
+  const over = programSizeVerdict({ rustBytes: CEILING_MIB * MIB + 1, grammarBytes: null });
+  const at = programSizeVerdict({ rustBytes: CEILING_MIB * MIB, grammarBytes: null });
+  assert.equal(over.passes, false);
+  assert.equal(at.passes, true);
 });
 
-test('the goals are reported on the figures they name, and unknown when the grammars are not measured', () => {
-  const known = programSizeVerdict({ rustBytes: 13 * MIB, bunBytes: 62 * MIB, grammarBytes: 8 * MIB });
-  assert.equal(known.withGrammarsGoalMet, true);
-  assert.equal(known.withoutGrammarsMib, 5);
-  assert.equal(known.withoutGrammarsGoalMet, true);
-  const over = programSizeVerdict({ rustBytes: 25 * MIB, bunBytes: 62 * MIB, grammarBytes: 8 * MIB });
-  assert.equal(over.passes, true, 'a missed goal never fails the gate');
-  assert.equal(over.withGrammarsGoalMet, false);
-  assert.equal(over.withoutGrammarsGoalMet, false);
-  const unknown = programSizeVerdict({ rustBytes: 13 * MIB, bunBytes: 62 * MIB, grammarBytes: null });
+test('the goal without grammars is reported, never gated, and unknown when the grammars are not measured', () => {
+  const met = programSizeVerdict({ rustBytes: 13 * MIB, grammarBytes: 8 * MIB });
+  assert.equal(met.withoutGrammarsMib, 5);
+  assert.equal(met.withoutGrammarsGoalMet, true);
+  const missed = programSizeVerdict({ rustBytes: 18 * MIB, grammarBytes: 2 * MIB });
+  assert.equal(missed.passes, true, 'a missed goal never fails the gate');
+  assert.equal(missed.withoutGrammarsGoalMet, false);
+  const unknown = programSizeVerdict({ rustBytes: 13 * MIB, grammarBytes: null });
   assert.equal(unknown.withoutGrammarsGoalMet, null);
 });
 

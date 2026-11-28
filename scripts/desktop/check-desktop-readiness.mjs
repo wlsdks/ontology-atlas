@@ -177,15 +177,12 @@ const tauriCapability = fs.existsSync(tauriCapabilityPath)
 console.log("[desktop-check] macOS desktop Tauri-shell readiness");
 
 const cargoPackageName = cargoToml.match(/\[package\][\s\S]*?\nname\s*=\s*"([^"]+)"/)?.[1];
-// mcp/ and cli/ are separate install roots; without the same pin they run whatever pnpm is
-// installed globally, and an older one ignores their supply-chain settings.
-const unpinnedInstallRoots = ["mcp", "cli"].filter(
-  (directory) => JSON.parse(readText(`${directory}/package.json`)).packageManager !== pinnedPnpm,
-);
-if (unpinnedInstallRoots.length === 0) {
-  pass(`mcp/ and cli/ pin the same pnpm as the root (${pinnedPnpm})`);
+// cli/ is a separate install root; without the same pin it runs whatever pnpm is installed
+// globally, and an older one ignores its supply-chain settings. mcp/ has no dependencies to install.
+if (JSON.parse(readText("cli/package.json")).packageManager === pinnedPnpm) {
+  pass(`cli/ pins the same pnpm as the root (${pinnedPnpm})`);
 } else {
-  fail(`${unpinnedInstallRoots.join(", ")} package.json must set packageManager to ${pinnedPnpm}, as the root does`);
+  fail(`cli package.json must set packageManager to ${pinnedPnpm}, as the root does`);
 }
 
 if (/output\s*:\s*['"]export['"]/.test(nextConfig)) {

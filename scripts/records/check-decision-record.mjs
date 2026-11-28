@@ -42,20 +42,11 @@ ${TEMPLATE.split("\n").map((line) => `[decisions]   ${line}`).join("\n")}
 const ROUTE_PATTERN = /^app\/\[locale\]\/.*\/page\.tsx$/;
 
 /**
- * Single sources of truth for the two public contracts. The MCP tool table is
- * `server/registry.mjs` plus `server/tool-definitions/` while the script server exists, and the
- * surface the Rust server embeds, which becomes the one source when it is deleted; the entry point
- * stays listed because it still decides the dispatch and the read-only guard.
+ * Single sources of truth for the two public contracts: the init command list, and the surface
+ * the Rust MCP server embeds (its tool table, registry and instructions).
  */
-const CONTRACT_FILES = [
-  "cli/src/commands.mjs",
-  "mcp/src/index.js",
-  "mcp/src/server/registry.mjs",
-];
-const CONTRACT_PREFIXES = [
-  "mcp/src/server/tool-definitions/",
-  "src-tauri/crates/mcp-server/surface/",
-];
+const CONTRACT_FILES = ["cli/src/commands.mjs"];
+const CONTRACT_PREFIXES = ["src-tauri/crates/mcp-server/surface/"];
 
 function isContractFile(path) {
   return CONTRACT_FILES.includes(path) || CONTRACT_PREFIXES.some((prefix) => path.startsWith(prefix));

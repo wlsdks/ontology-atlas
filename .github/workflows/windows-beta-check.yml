@@ -180,9 +180,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Install bundled MCP server dependencies
-        run: pnpm --dir mcp install --frozen-lockfile
-
       - name: Windows release contract tests
         run: node --test scripts/lib/packaging/mcp-binary.test.mjs scripts/download/stage-windows-release-assets.test.mjs scripts/desktop/stage-desktop-frontend.test.mjs scripts/packaging/verify-mcp-binary.test.mjs scripts/packaging/rust-mcp-program.test.mjs
 
@@ -192,12 +189,8 @@ jobs:
       - name: Build and verify Windows MCP sidecar
         run: pnpm mcp:build-binary
 
-      # The Rust MCP server's differential tests compare it with the JavaScript server; a missing
-      # Node or `mcp/node_modules` here must fail the job, not skip the comparison.
       - name: Native bridge tests on Windows
         run: pnpm test:desktop:bridge
-        env:
-          OATLAS_REQUIRE_ORACLE: '1'
 
       # A panic in a sync Tauri command aborts the whole app, so `unwrap`, slice indexing and `panic!`
       # outside tests are findings (`[workspace.lints.clippy]` in `src-tauri/Cargo.toml`) and `-D warnings`
@@ -327,9 +320,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Install bundled MCP server dependencies
-        run: pnpm --dir mcp install --frozen-lockfile
-
       - name: Build bundled MCP sidecar
         run: pnpm mcp:build-binary
 
@@ -341,9 +331,5 @@ jobs:
 
       # Before this step a `cfg(unix)` or macOS-only test first ran at release. The workspace
       # includes vault-index's FAT32 and exFAT test, which mounts images with `hdiutil`.
-      # `OATLAS_REQUIRE_ORACLE` makes a missing Node or `mcp/node_modules` fail the Rust MCP
-      # server's comparison with the JavaScript server instead of skipping it.
       - name: Rust tests on macOS
         run: cargo test --manifest-path src-tauri/Cargo.toml --workspace
-        env:
-          OATLAS_REQUIRE_ORACLE: '1'

@@ -10,7 +10,6 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sourceCheckoutMcpDependencyError } from './source-dependencies.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -130,7 +129,7 @@ export function callMcpTool(vaultRoot, toolName, args = {}, options = {}) {
       }
       if (code !== 0 && code !== null) {
         finish(() => rejectP(
-          formatMcpProcessExitError(code, { entry, toolName, vaultRoot, stderr: stderrBuf }),
+          formatMcpProcessExitError(code, { toolName, vaultRoot, stderr: stderrBuf }),
         ));
         return;
       }
@@ -234,14 +233,8 @@ export function formatMcpCallTimeoutError(timeoutMs, { toolName, vaultRoot, stde
 
 export function formatMcpProcessExitError(
   code,
-  { entry, sourceCheckoutMcpRoot, toolName, vaultRoot, stderr } = {},
+  { toolName, vaultRoot, stderr } = {},
 ) {
-  const dependencyError = sourceCheckoutMcpDependencyError(stderr, {
-    entry,
-    mcpRoot: sourceCheckoutMcpRoot,
-  });
-  if (dependencyError) return dependencyError;
-
   const tool = toolName || '(unknown tool)';
   const vault = vaultRoot || '(unknown vault)';
   const stderrText = String(stderr || '').trim() || '(empty)';

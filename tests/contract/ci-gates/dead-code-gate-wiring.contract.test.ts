@@ -37,7 +37,7 @@ describe('dead-code gate wiring', () => {
       'src/shared/lib/example.ts',
       'scripts/quality/dead-code/check.mjs',
       'cli/src/lib/example.mjs',
-      'mcp/src/example.mjs',
+      'mcp/scripts/example.mjs',
       'mcp/scripts/verify.mjs',
       'package.json',
       'package-lock.json',
