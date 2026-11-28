@@ -46,9 +46,14 @@ function makeCurrentFolders() {
 
   const manifest = { "index.html": { file: "assets/index-a1.js", isEntry: true } };
   const loads = ['import("./folders-b2.js")'];
+  // Several retired addresses share the one module that holds their targets, so one chunk carries all their markers.
+  const markersBySource = new Map();
   for (const [route, source] of Object.entries(DESKTOP_SMOKE_APP_ROUTES)) {
-    const name = `route-${route.slice(1).replaceAll("/", "-")}.js`;
-    write(appDir, `assets/${name}`, (DESKTOP_SMOKE_ROUTE_CHUNK_TEXT[route] ?? []).join("\n"));
+    markersBySource.set(source, [...(markersBySource.get(source) ?? []), ...(DESKTOP_SMOKE_ROUTE_CHUNK_TEXT[route] ?? [])]);
+  }
+  for (const [source, markers] of markersBySource) {
+    const name = `route-${path.basename(source)}.js`;
+    write(appDir, `assets/${name}`, markers.join("\n"));
     manifest[`${source}.tsx`] = { file: `assets/${name}`, src: `${source}.tsx`, isDynamicEntry: true };
     loads.push(`import("./${name}")`);
   }
@@ -197,11 +202,11 @@ test("desktop smoke refuses a file only the website serves, or one nothing names
 test("desktop smoke follows a route's lazy chunks, and an unrelated chunk cannot stand in for one", () => {
   const folders = makeCurrentFolders();
   const { appDir, manifest, manifestPath } = folders;
-  const source = `${DESKTOP_SMOKE_APP_ROUTES["/ontology"]}.tsx`;
-  const markers = DESKTOP_SMOKE_ROUTE_CHUNK_TEXT["/ontology"];
+  const source = `${DESKTOP_SMOKE_APP_ROUTES["/topology"]}.tsx`;
+  const markers = DESKTOP_SMOKE_ROUTE_CHUNK_TEXT["/topology"];
   const withLazyMarkers = () => {
     write(appDir, "assets/lazy-d4.js", markers.join("\n"));
-    write(appDir, "assets/route-ontology.js", 'import("./lazy-d4.js")');
+    write(appDir, "assets/route-topology.js", 'import("./lazy-d4.js")');
     manifest[source] = { ...manifest[source], dynamicImports: ["lazy"] };
     manifest.lazy = { file: "assets/lazy-d4.js", isDynamicEntry: true };
     write(path.dirname(manifestPath), "manifest.json", JSON.stringify(manifest));
@@ -212,7 +217,7 @@ test("desktop smoke follows a route's lazy chunks, and an unrelated chunk cannot
 
     delete manifest[source].dynamicImports;
     write(path.dirname(manifestPath), "manifest.json", JSON.stringify(manifest));
-    assert.ok(failing(evaluate(folders)).includes("route-chunk-text:/ontology"), "a chunk the route does not load cannot satisfy it");
+    assert.ok(failing(evaluate(folders)).includes("route-chunk-text:/topology"), "a chunk the route does not load cannot satisfy it");
   } finally {
     fs.rmSync(folders.root, { recursive: true, force: true });
   }
