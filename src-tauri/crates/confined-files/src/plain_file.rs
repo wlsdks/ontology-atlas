@@ -218,7 +218,7 @@ mod platform {
         FileAttributeTagInfo, FileBasicInfo, GetFileInformationByHandle,
         GetFileInformationByHandleEx, GetFinalPathNameByHandleW, BY_HANDLE_FILE_INFORMATION,
         FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO,
-        FILE_BASIC_INFO, FILE_FLAG_OPEN_REPARSE_POINT,
+        FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
     };
 
     use super::*;
@@ -236,13 +236,21 @@ mod platform {
         options
     }
 
+    /// `FILE_FLAG_BACKUP_SEMANTICS` lets a folder open, as `open(2)` opens one on Unix: a folder
+    /// planted at a file's name is then refused by its facts ("not a regular file"), not by an
+    /// access error that reads as a permission the user could fix.
     pub(super) fn open_read(path: &Path) -> io::Result<File> {
-        options().read(true).open(literal_path(path))
+        let mut options = options();
+        options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS);
+        options.read(true).open(literal_path(path))
     }
 
     /// Follows a link, as a vault file reached through one is read.
     pub(super) fn open_following(path: &Path) -> io::Result<File> {
-        OpenOptions::new().read(true).open(literal_path(path))
+        OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+            .open(literal_path(path))
     }
 
     /// `FILE_APPEND_DATA` without `FILE_WRITE_DATA`, which `append(true)` asks for.
