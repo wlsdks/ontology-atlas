@@ -107,6 +107,17 @@ Nothing, except what a committed list names:
   covers are known. A run also fails on an entry that excuses no difference.
 - Two live servers (`--b`, `--ko-vs-en`) have no list: every difference fails.
 
+## Vaults
+
+A case names its vault fixture (`tests/differential/support/vault-fixtures.mjs`); most are planted by
+code. `storefront` and `atlas-ontology` are the repository's `samples/storefront` and `docs/ontology`
+as the recording commit `55795af9dd` held them, frozen in `tests/differential/fixtures/<name>.json.gz`.
+A golden is the JavaScript server's answer on that vault, so a case that copied the live folder would
+report every later edit of the vault as a difference of the program. `pnpm
+mcp:differential:freeze-vault -- --name=<fixture> --folder=<path> --from=<commit>` writes a bundle
+from Git objects, so a cache or an uncommitted edit beside the vault never enters it. Freeze a vault
+only from the commit its cases' goldens were recorded on.
+
 ## Corpus steps
 
 A case file starts with a header line (`case`, `vault` fixture name, optional `env`, `clockMs`,
@@ -120,6 +131,13 @@ repository), `close-stdin`, `close-stdout`, `kill`, `kill-after-first-write`.
 Strings in a request may hold `$VAULT`, `$PARENT`; a whole value may be `$MTIME(<path>)` (the planted
 time of a file the server has not written) or `$ANSWER(<request id>, <path>)` (a value out of an
 earlier answer, path from the response root, so a client sends back what the server reported).
+
+## Where it runs
+
+`pnpm checks:changed` names, and the MCP lane of `checks.yml` runs, the build, the planted-difference
+test and the comparison when the Rust program (a crate under `src-tauri/crates`, `src-tauri/Cargo.toml` or
+`Cargo.lock`), the harness, its corpus, its vaults or its goldens change, and every push to `main`
+runs them in full (`scripts/lib/check-rules/mcp.mjs`).
 
 ## The planted-difference test
 

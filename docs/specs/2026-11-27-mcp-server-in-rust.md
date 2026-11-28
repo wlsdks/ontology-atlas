@@ -1380,3 +1380,13 @@ None — the owner delegated the open points and the lead decided them on 2026-1
   texts, so `declared-changes.json` gains no entry. The 16 cases and 12 stale entries that already
   differed at that head (the `atlas-ontology` cases after the dogfood sync, and four
   `graph-refuses-identity-*` cases) are not this slice's.
+- 2026-11-29 (`fix/mcp-differential-drift`): the 16 cases and 12 stale entries of the line above are
+  gone, and none was a program difference. The 12 `atlas-ontology` cases copied the live
+  `docs/ontology`, which the dogfood sync rewrote after the goldens were recorded; the harness now
+  replays it and `samples/storefront` as the recording commit `55795af9dd` held them
+  (`tests/differential/fixtures/`). The four `graph-refuses-identity-*` goldens predate the `health`,
+  `workspace_brief` and `agent_brief` requests a parallel slice added to their corpus; the JavaScript
+  server at the recording commit answered those, its earlier answers byte-identical to the stored
+  goldens, and Rust differs from them only as row 23 declares. The MCP lane now runs the comparison
+  before merge when a crate under `src-tauri/crates`, the Cargo manifest or the lockfile changes, not
+  only when the harness does. All 364 cases: 0 differing, 13,137 declared differences, 0 stale entries.

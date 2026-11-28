@@ -229,6 +229,7 @@
     "mcp:differential": "node scripts/mcp/differential/differential.mjs",
     "mcp:differential:build": "cargo build --release -p mcp-server --features differential-inputs --manifest-path src-tauri/Cargo.toml",
     "mcp:differential:check": "node scripts/mcp/differential/write-corpus.mjs --check",
+    "mcp:differential:freeze-vault": "node scripts/mcp/differential/freeze-vault.mjs",
     "mcp:program-size:check": "node --test scripts/mcp/program-size/program-size-verdict.test.mjs && node scripts/mcp/program-size/check-program-size.mjs",
     "test:mcp:differential": "node --test tests/differential/harness-detects-planted-difference.test.mjs",
     "record:new": "node scripts/records/new-record.mjs",

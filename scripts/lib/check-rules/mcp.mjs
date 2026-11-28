@@ -66,10 +66,18 @@ export const rules = [
   {
     order: 460,
     // The goldens hold the answers every corpus case must give; the harness test proves the
-    // comparison can still fail before the corpus is judged.
+    // comparison can still fail before the corpus is judged. The program it compares is the
+    // input that changes most, so its sources select it too: every crate, not the program's own
+    // list, so a crate it starts to link needs no edit here (`vault-index`, the one it does not
+    // link today, costs a run), and the Cargo manifest and lockfile that fix what it links.
     command: 'pnpm mcp:differential:build && pnpm test:mcp:differential && pnpm mcp:differential',
-    reason: 'the MCP differential harness, its corpus, or its goldens changed',
-    matches: [/^scripts\/mcp\/differential\//, /^tests\/differential\//],
+    reason: 'the Rust MCP program, the differential harness, its corpus, its vaults, or its goldens changed',
+    matches: [
+      /^scripts\/mcp\/differential\//,
+      /^tests\/differential\//,
+      /^src-tauri\/crates\/[^/]+\/(?:Cargo\.toml|build\.rs|src\/|surface\/)/,
+      /^src-tauri\/Cargo\.(?:toml|lock)$/,
+    ],
   },
   {
     order: 1105,
