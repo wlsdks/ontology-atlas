@@ -281,15 +281,48 @@ const MCP_SERVER_EXTRA: &str = include_str!("mcp_server_clippy_extra.toml");
 /// The clippy file a family crate carries: the shared one, and for `mcp-server` the permit lines
 /// at the end of its `disallowed-methods` list.
 fn expected_clippy(family: &str) -> String {
+    clippy_for(family, CANONICAL_CLIPPY, MCP_SERVER_EXTRA)
+}
+
+/// [`expected_clippy`] from the two files as checked out, whatever their line ends.
+fn clippy_for(family: &str, canonical: &str, extra: &str) -> String {
+    let canonical = lf_line_ends(canonical);
     if family == "mcp-server" {
-        let list_end = CANONICAL_CLIPPY.len() - "]\n".len();
+        let list_end = canonical.len() - "]\n".len();
         format!(
-            "{}{MCP_SERVER_EXTRA}]\n",
-            CANONICAL_CLIPPY.get(..list_end).unwrap_or_default()
+            "{}{}]\n",
+            canonical.get(..list_end).unwrap_or_default(),
+            lf_line_ends(extra)
         )
     } else {
-        CANONICAL_CLIPPY.to_string()
+        canonical
     }
+}
+
+/// `text` with CRLF line ends written LF, so a Windows checkout compares as the committed bytes.
+fn lf_line_ends(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
+/// A clippy report with Windows separators written `/`: `src\elsewhere\io.rs` is `src/elsewhere/io.rs`.
+fn slash_separated(report: &[u8]) -> String {
+    String::from_utf8_lossy(report).replace('\\', "/")
+}
+
+#[test]
+fn a_windows_checkout_of_the_clippy_files_and_its_report_compare_as_committed() {
+    let crlf = |text: &str| text.replace('\n', "\r\n");
+    for family in ["mcp-server", "vault-document"] {
+        assert_eq!(
+            clippy_for(family, &crlf(CANONICAL_CLIPPY), &crlf(MCP_SERVER_EXTRA)),
+            expected_clippy(family),
+            "{family}"
+        );
+    }
+    assert!(
+        slash_separated(br"src\elsewhere\io.rs:1:30: error: use of a disallowed method")
+            .contains("elsewhere/io.rs")
+    );
 }
 
 fn crates_folder() -> PathBuf {
@@ -413,7 +446,8 @@ fn every_family_crate_carries_the_shared_clippy_file() {
     let mut checked = 0;
     for (family, _) in FAMILY {
         let file = crates_folder().join(family).join("clippy.toml");
-        let found = fs::read_to_string(&file).unwrap_or_default();
+        // A checkout that turns line ends into CRLF (Git for Windows) keeps the same file.
+        let found = lf_line_ends(&fs::read_to_string(&file).unwrap_or_default());
         assert_eq!(
             found,
             expected_clippy(family),
@@ -514,7 +548,7 @@ fn clippy_with_the_shared_file_refuses_every_planted_way_to_reach_the_disk() {
         .env_remove("RUSTC_WORKSPACE_WRAPPER")
         .output()
         .expect("cargo clippy runs");
-    let report = String::from_utf8_lossy(&output.stderr);
+    let report = slash_separated(&output.stderr);
     assert!(
         !output.status.success(),
         "clippy passed the planted crate:\n{report}"

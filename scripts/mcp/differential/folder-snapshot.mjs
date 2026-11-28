@@ -23,9 +23,12 @@ export function snapshotFolder(root, { planted, prefix = '', skip } = {}) {
       // A real repository's own bookkeeping (index, locks) is not the vault; commits are compared by hash.
       if (entry.name === '.git' && existsSync(path.join(full, 'HEAD'))) continue;
       const info = lstatSync(full);
-      const key = `${prefix}${relative}`;
+      // Keys are written with `/` on every system, as the goldens hold them.
+      const key = `${prefix}${relative.split(path.sep).join('/')}`;
       if (info.isSymbolicLink()) {
-        entries.set(key, { kind: 'symlink', link: readlinkSync(full) });
+        // Windows stores a link's target with `\`; the goldens hold the `/` the fixture wrote.
+        const link = readlinkSync(full);
+        entries.set(key, { kind: 'symlink', link: path.sep === '\\' ? link.replaceAll('\\', '/') : link });
       } else if (info.isDirectory()) {
         entries.set(key, { kind: 'dir', mode: info.mode & 0o777 });
         visit(full);
@@ -54,8 +57,18 @@ export function snapshotFolder(root, { planted, prefix = '', skip } = {}) {
   return entries;
 }
 
+/**
+ * The permission bits two runs are held to. Windows keeps one of them, read-only or not, and Node
+ * reports a file as 0o666 or 0o444; so there only the owner's write bit of a golden recorded on
+ * macOS (0o644, 0o600) is compared.
+ */
+function comparableMode(mode, platform) {
+  if (mode === undefined || platform !== 'win32') return mode;
+  return mode & 0o200;
+}
+
 /** Entries that differ between two snapshots: `{ path, change, a, b }`, sorted by path. */
-export function diffSnapshots(a, b) {
+export function diffSnapshots(a, b, { platform = process.platform } = {}) {
   const differences = [];
   for (const name of [...new Set([...a.keys(), ...b.keys()])].sort()) {
     const left = a.get(name);
@@ -64,7 +77,7 @@ export function diffSnapshots(a, b) {
     else if (!right) differences.push({ path: name, change: 'only-in-a', a: left, b: undefined });
     else if (left.kind !== right.kind) differences.push({ path: name, change: 'kind', a: left, b: right });
     else if (left.kind === 'file' && left.sha !== right.sha) differences.push({ path: name, change: 'bytes', a: left, b: right });
-    else if (left.kind === 'file' && left.mode !== right.mode) differences.push({ path: name, change: 'mode', a: left, b: right });
+    else if (left.kind === 'file' && comparableMode(left.mode, platform) !== comparableMode(right.mode, platform)) differences.push({ path: name, change: 'mode', a: left, b: right });
     else if (left.kind === 'file' && left.timeKept !== right.timeKept) differences.push({ path: name, change: 'time-kept', a: left, b: right });
     else if (left.kind === 'symlink' && left.link !== right.link) differences.push({ path: name, change: 'link', a: left, b: right });
   }

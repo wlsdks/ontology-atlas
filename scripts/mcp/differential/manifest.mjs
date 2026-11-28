@@ -24,14 +24,26 @@ export function loadManifest(repoRoot) {
   return readJson(repoRoot, 'manifest.json');
 }
 
+/** The file systems an entry can name: the goldens were recorded on one that does not tell `a` from `A`. */
+export const FILE_SYSTEMS = Object.freeze(['case-sensitive']);
+
 /**
  * The differences from the goldens the specification declares. An entry with a `platform`
- * (`process.platform`, such as `win32`) is a difference only there; on another platform it is not
+ * (`process.platform`, such as `win32`) is a difference only there, and one with a `fileSystem`
+ * only where the run's folder is on such a file system (`caseSensitive`); elsewhere neither is
  * looked for, unless `everyPlatform` asks for the whole list.
+ *
+ * A `fileSystem` entry is not a change of the server: the goldens hold what macOS's file system
+ * did with a name in another case (`CAPABILITIES/NORMAL` is `capabilities/normal`), and a
+ * case-sensitive system (Linux, a case-sensitive APFS volume) keeps the two apart, as the script
+ * server did there. So it names a `reason` and no row of the specification's table.
  */
-export function loadDeclaredChanges(repoRoot, { everyPlatform = false } = {}) {
+export function loadDeclaredChanges(repoRoot, { everyPlatform = false, caseSensitive = false } = {}) {
   const entries = existsSync(filePath(repoRoot, DECLARED_CHANGES)) ? (readJson(repoRoot, DECLARED_CHANGES).differences ?? []) : [];
-  return everyPlatform ? entries : entries.filter((entry) => entry.platform === undefined || entry.platform === process.platform);
+  if (everyPlatform) return entries;
+  return entries.filter((entry) =>
+    (entry.platform === undefined || entry.platform === process.platform) &&
+    (entry.fileSystem === undefined || (entry.fileSystem === 'case-sensitive' && caseSensitive)));
 }
 
 export function exceptRulesByFamily(repoRoot) {
@@ -132,6 +144,14 @@ export function checkManifest(repoRoot, { baseRef } = {}) {
   }
   const specRows = specificationRows(repoRoot);
   for (const entry of loadDeclaredChanges(repoRoot, { everyPlatform: true })) {
+    if (entry.fileSystem !== undefined) {
+      if (!FILE_SYSTEMS.includes(entry.fileSystem)) {
+        problems.push(`${DECLARED_CHANGES}: ${entryKey(entry)} names file system "${entry.fileSystem}"; known: ${FILE_SYSTEMS.join(', ')}`);
+      } else if (entry.change !== undefined || typeof entry.reason !== 'string' || entry.reason === '') {
+        problems.push(`${DECLARED_CHANGES}: ${entryKey(entry)} is a file-system difference, so it names a reason and no row of the specification's table`);
+      }
+      continue;
+    }
     if (!Number.isInteger(entry.change) || typeof entry.reason !== 'string' || entry.reason === '') {
       problems.push(`${DECLARED_CHANGES}: ${entryKey(entry)} names no row of the specification's table (change) or no reason`);
     } else if (!specRows.has(entry.change)) {

@@ -79,6 +79,12 @@ pnpm mcp:differential -- [--family=<name>] [--case=<name>] [--concurrency=<n>] [
   the folder (kind, mode, hash, and the text of a file the run changed, up to 256 KiB) and the
   repository state. It holds no path, time or hash that depends on where it was made: the run's folder
   is written as `$WORK`, and the times of files the run wrote are a token.
+- The goldens were recorded on macOS, whose temporary folder is a link (`/var` to `/private/var`), so
+  every run reaches its folder through a link the harness makes (`work-folder.mjs`): the server meets a
+  linked and a real spelling of the vault on every system, as it did when the goldens were recorded.
+  A golden's `/private$WORK` is that real spelling and reads as `$WORK`. On Windows the drive letter in
+  either case, `\`, `/`, a `\\?\` prefix and the escaped forms inside an answer are all `$WORK`, and
+  the separators after it are written `/`. A git listing names files composed (NFC), as git on macOS does.
 - `--goldens=write` replaces the stored answers of the cases it runs. A case recorded again stops being
   the JavaScript server's reference, and its declared entries then fail as stale, so write goldens only
   to add a case, never to make a difference disappear.
@@ -95,7 +101,11 @@ Nothing, except what a committed list names:
 - `declared-changes.json`: one entry `{ case, where, id?, path }` per request or path, each also naming
   the row of the specification's table of declared changes (`change`) and a reason. A run fails when an
   entry no longer differs, and an entry without a row and a reason is refused. An entry with `platform`
-  (`process.platform`, such as `win32`) is looked for on that platform only. It grows with the table, so
+  (`process.platform`, such as `win32`) is looked for on that platform only. An entry with
+  `"fileSystem": "case-sensitive"` names a reason and no row: it is no change of the server but what a
+  file system that tells `a` from `A` does with a name the recording's file system folded
+  (`CAPABILITIES/NORMAL` was `capabilities/normal`), and it is looked for only where the run's folder
+  is case-sensitive (Linux, a case-sensitive APFS volume). It grows with the table, so
   the base-ref check skips it. Every differing leaf of a request is reported, and an entry names one
   path and excuses that path and everything below it (`result.content[0].text#/checks` excuses
   `.../text#/checks/2/status`, not `#/checks/20`; the boundary is a `.`, `[`, `#` or `/`). Name the leaf

@@ -96,7 +96,36 @@ function gitState(caseDir) {
       return `error: ${String(error.stderr ?? error.message).trim()}`;
     }
   };
-  return { head: run(['rev-parse', 'HEAD']), status: run(['status', '--porcelain']) };
+  return { head: run(['rev-parse', 'HEAD']), status: composedNames(run(['status', '--porcelain'])) };
+}
+
+/**
+ * A `git status` listing with each quoted name in composed form (NFC). Git on macOS lists names
+ * composed (`core.precomposeUnicode`), as the goldens hold them; elsewhere it lists the bytes the
+ * file system keeps, so a name planted decomposed (`cafe\314\201.ts`) would differ only by system.
+ */
+export function composedNames(status) {
+  return status.replace(/"((?:[^"\\]|\\.)*)"/g, (quoted, inner) => {
+    if (!/\\[0-7]{3}/.test(inner)) return quoted;
+    // Octal escapes become their bytes; any other escape (`\n`, `\"`, `\\`) is kept as its two bytes.
+    const bytes = [];
+    for (let at = 0; at < inner.length; at += 1) {
+      const octal = /^\\([0-7]{3})/.exec(inner.slice(at));
+      if (octal) {
+        bytes.push(Number.parseInt(octal[1], 8));
+        at += 3;
+      } else if (inner[at] === '\\') {
+        bytes.push(0x5c, inner.charCodeAt(at + 1));
+        at += 1;
+      } else {
+        bytes.push(...Buffer.from(inner[at], 'utf8'));
+      }
+    }
+    const composed = Buffer.from(Buffer.from(bytes).toString('utf8').normalize('NFC'), 'utf8');
+    let written = '';
+    for (const byte of composed) written += byte >= 0x80 ? `\\${byte.toString(8).padStart(3, '0')}` : String.fromCharCode(byte);
+    return `"${written}"`;
+  });
 }
 
 /** Walks every object in an answer; calls `visit(entries, pathText)` for each. */
