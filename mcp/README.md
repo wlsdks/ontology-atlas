@@ -78,7 +78,7 @@ MCP design contracts this package treats as release-critical:
   and tool annotations (`title`, `readOnlyHint`, `destructiveHint`,
   `idempotentHint`, `openWorldHint:false`).
 - Tool results must include `structuredContent`; when text JSON is also present,
-  the verify helpers compare both payloads for parity.
+  the text must carry the same payload.
 - Read tools must stay side-effect free. Write tools must keep explicit
   `expected_mtime`, dry-run, `confirm`, `overwrite`, and `force` safety gates.
 - Every destructive dry-run exposes the same machine decision fields:
@@ -204,8 +204,8 @@ Settings counts only the two active client configs, `.mcp.json` and
 `.codex/config.toml`. The
 `.mcp.json.example` file is a copy/merge template, not a third connection.
 Ready means the config has one supported executable launch shape and the
-expected vault coordinates; after restarting the client, run `npm run verify`
-in `mcp/` to prove the server actually boots and exposes the current tool inventory.
+expected vault coordinates; after restarting the client, call `connection_info`
+to see the vault and the tool inventory the server actually started with.
 
 Codex also stores MCP servers globally. Register the bundled binary:
 
@@ -355,11 +355,9 @@ Steps for a fourth client:
    server from your project root, and a relative path would then resolve
    against the wrong directory.
 3. Restart the client so it re-reads its config.
-4. Verify the registration independently of your client:
-   `npm run verify -- --vault /absolute/path/to/vault` in `mcp/` drives the server directly through the full initialize → tools/list → tools/call lifecycle
-   and prints a pass/fail line per tool plus one verdict line — this
-   confirms the server/vault side works no matter which client you're
-   registering it with.
+4. Check the registration from inside the client: call `connection_info`. Its
+   answer names the vault and the tool inventory the server started with. No
+   separate command checks an outside registration.
 
 ### Source-checkout verification
 
@@ -417,7 +415,7 @@ so a caller that supplies none gets `{total: 0, rows: [], reason: 'no_bodies'}`
 rather than a silence that would read as a vault with no unknowns left. This
 repository's own vault answers 107 next reads against 0 write actions.
 `dogfood:maintenance` prints the dogfood vault `maintenance_plan` JSON snapshot
-without running the full installed-style MCP verify walk.
+without running the full dogfood walk.
 `dogfood:status` always runs health + workspace-brief + agent-brief + maintenance, prints `[dogfood:status] health:N · workspace-brief:N · agent-brief:N · maintenance:N`, preserves the first failing exit before escalating, and prints failed-child focused follow-ups (`pnpm dogfood:health`, `pnpm dogfood:brief`, `pnpm dogfood:agent`, or `pnpm dogfood:maintenance` + `pnpm test:mcp:maintenance`) on failure.
 `test:dogfood:status` checks that always-run shortcut contract without the full dogfood suite.
 `pnpm dogfood:compile` is the shortest dogfood vault compiler snapshot.
@@ -442,7 +440,7 @@ regression suite beyond the focused `test:mcp:dogfood` gate.
 
 The server connects over stdio. The agent should now show the server's current
 tool inventory under the `ontology-atlas` namespace. Use `tools/list` for the
-exact names and `mcp-verify` for live parity proof.
+exact names and `connection_info` for the vault and inventory the server started with.
 
 ### 3. Call the tools
 
@@ -1290,305 +1288,26 @@ This module is the only copy of the schema.
 `tests/contract/vault-format/vault-schema.contract.test.ts` holds the UI
 dictionary to the same required fields.
 
-## Local verification (UX-3)
+## Local verification
 
-### One-line verify
+From the repo root, the built program and the dogfood vault have these gates:
 
 ```bash
-# From the repo root, the dogfood vault gates:
-pnpm dogfood:compile
-pnpm test:dogfood:script-refs
-pnpm dogfood:health
-pnpm dogfood:agent
-pnpm dogfood:brief
-pnpm dogfood:growth
-pnpm dogfood:maintenance
-pnpm dogfood:status
-pnpm dogfood:release-gate
-# Larger/slower vaults can raise the child-process wait window:
-OATLAS_VERIFY_TIMEOUT_MS=15000 OATLAS_VAULT=../docs/ontology npm run verify
+pnpm mcp:verify-binary   # the built program boots and answers a read and a survey
+pnpm dogfood:walk        # asks every read tool and query operation on docs/ontology
+pnpm dogfood:release-gate  # the walk with a 90 s wait window, then test:mcp:dogfood
+pnpm dogfood:status      # health, workspace brief and maintenance queue in one run
 ```
 
-When both are present, an explicit positional vault or `--vault` argument takes
-precedence over `OATLAS_VAULT`.
-`npm run verify -- --help` and `pnpm --filter ./mcp verify -- --help` print the same first-contact scope; the direct verifier normalizes the leading pnpm separator before parsing flags. Filtered package invocations run from `mcp/`, so the repo dogfood vault is `../docs/ontology`; missing vault paths fail before server startup and empty vault folders fail before later read smokes with that recovery hint.
-The scope includes
-direct read smokes for the `list_concepts` census and project probe /
-single and batch `get_concepts` / `list_concepts` `mentions` / `find_backlinks` /
-`list_concepts` `filter` / limited `list_concepts` `filter` / `analyze_repo_structure` /
-`infer_imports` / `query_ontology` `match_nodes` with `hasIncoming:false`,
-strict unknown-tool / unknown-argument / invalid-enum rejection with structured
-`errorCode` values (`unknown_tool` / `tool_retired` / `unknown_argument` / `invalid_arguments`), enum-validated
-`maintenance_plan` filters, stale `patch_concept.expected_mtime` rejection with
-`vault_conflict`, batch row isolation for non-object row shape,
-unknown row field inputs with single-field structured repair plus all offending fields reported, reader/writer 50-row batch cap
-rejection with `invalid_arguments`, invalid `add_relations` type hints, and duplicate
-`add_concepts` slugs with `concepts[n]` / `relations[n]` error labels, and
-maintenance_plan cursor handling (ready page +
-missing `afterActionId`): the ready page must keep `cursor.found=true`,
-`cursor.reason=null`, and the missing cursor still reports `cursor.found=false`,
-reason, empty page, `cursor.nextAfterActionId=null`, and `cursor.hasMore=false`.
-Ready pages also verify cursor metadata: `nextAfterActionId` must match the last
-returned action, and `hasMore` must match the remaining page state.
-When the ready page has at least one action, verify sends a valid
-`afterActionId` resume request from the first returned action id and fails if
-the resumed page repeats that cursor action or `remainingActions` does not
-advance.
-Ready pages also verify `nextExecutableAction` /
-`nextReviewAction` point only at the first executable/review action in the
-current returned page, including the action id, executable flag, `phase`, `kind`,
-and `severity`.
-This help path does not start the MCP server.
+`dogfood:walk` takes no vault argument: it always walks this repository's own
+`docs/ontology`, never writes, and exits non-zero when an answer, a refusal,
+`tools/list` or the instructions drift. Raise its wait window with
+`OATLAS_DOGFOOD_TIMEOUT_MS`. `pnpm dogfood:help` prints the lighter gates
+(`dogfood:compile`, `dogfood:health`, `dogfood:agent`, `dogfood:brief`,
+`dogfood:growth`, `dogfood:maintenance`).
 
-A successful run looks like this. **The transcript states no vault-derived
-counts, slugs, or graph hashes** — those change the moment anyone adds a node,
-so a number printed here would be wrong by the next commit and nobody would
-notice. `<N>` / `<slug>` mark the places your own run fills in; the numbers that
-*are* written out (tool inventory, batch caps, smoke coverage) are fixed by the
-verifier itself and change only when the tool contract changes.
-
-```
-
-
-[ontology-atlas-mcp verify]
-
-· step 1: parser smoke test
-✓ result: 9 passed, 0 failed
-· step 2: server boot + tools/list + list_concepts/census/project probe/get_concepts/list_concepts mentions/find_backlinks/list_concepts filter/limited list_concepts filter/analyze_repo_structure/infer_imports/orphan match_nodes/destructive dry-runs (vault=docs/ontology, timeout=30000ms)
-✓ connection_info: active vault/repo roots match the verifier scope (wrong_vault fail-closed)
-✓ initialize OK: server ontology-atlas-mcp@<version>
-✓ initialize instructions: tool inventory, construction card, write sequence and guide pointer present
-✓ tools/list 24/24 (24/24 titled; 13/13 read; 11/11 write; 6/6 destructive; 2/2 idempotent; 24/24 local-only): absorb_document · add_concepts · add_relations · analyze_repo_structure · compile_ontology · connect_project_source · connection_info · delete_concept · disconnect_project_source · finalize_project_meaning · find_backlinks · get_concepts · get_constellation · infer_imports · inspect_architecture · list_concepts · merge_concepts · patch_concept · query_ontology · read_source · remove_relation · rename_concept · validate_vault · validate_wiki
-✓ tools/list inventory names: missing/extra/duplicate/invalid checks passed
-✓ initialize tool inventory: counts and read/write names match tools/list exactly
-✓ tools/list output schemas: each is the top-level cut of its full result contract
-✓ tools/list schema contract: strict arguments + annotations + graph-query enums + graph kind enums/descriptions + write relation enums + health tuning + post-write maintenance schema
-✓ strict arguments: unknown tool argument rejected at runtime
-✓ strict arguments: multiple unknown tool arguments reported together
-✓ strict tool names: unknown tool rejected with closest-name hint
-✓ add_concepts: non-object, single/multi unknown-field repair, Received fields, duplicate-slug rows isolated with input indexes, and invalid-only batches return no write metadata
-✓ add_relations: non-object, single/multi unknown-field repair, Received fields, invalid-type rows isolated with input indexes and closest-value hints, and invalid-only batches return no write metadata
-✓ batch caps: get_concepts/add_concepts/add_relations reject 51 rows with invalid_arguments
-✓ destructive dry-runs: rename_concept · merge_concepts · delete_concept previewReady/canConfirm contract without write-maintenance
-✓ absorb_document dry-run: outside-repo temp fixture explicitly opted in, classified (policy + architecture sections), and not written
-✓ patch_concept conflict guard: stale expected_mtime rejected with vault_conflict
-✓ strict enums: invalid query operation rejected with closest-value hint
-✓ strict maintenance filters: invalid phase/severity/kind rejected at runtime (phases=validate/repair/link/materialize/review; severities=fail/warn/info; kinds=inspect_compile_issue/break_dependency_cycle/canonicalize_graph_arrays/resolve_dangling_reference/add_missing_relation/materialize_external_element/unassigned_node/empty_domain/separate_evidence_from_concept/fold_bulk_siblings/retire_unearned_node/capability_without_evidence/rejudge_summary_membership/definition_missing/boundary_missing/epistemic_exclusion/folder_only_evidence/slug_outside_kind_folder/uncertainty_missing/retire_starter_example)
-✓ strict relation filters: invalid dependencyTypes rejected with closest-value hint
-✓ strict list_concepts filters: invalid kind rejected with closest-value hint
-✓ strict list_concepts filter: invalid kind/has-key rejected with closest-value hints
-✓ retired tool: a retired name answers tool_retired with the call that replaces it
-✓ strict relation_check: invalid type rejected before endpoint resolution with closest-value hint and structured repair
-✓ strict graph filters: invalid match_nodes.kind/sort and recommend_relations.kind rejected with narrowed diagnostics
-✓ maintenance cursor: missing afterActionId reported (afterActionId not found in filtered maintenance actions; phase none; severity none; kind none; executable none; review none)
-✓ maintenance cursor: ready page stable (<N> remaining actions; phase review:<N>; severity info:<N>; kind rejudge_summary_membership:<N>; executable none; review maint_<id>:review/rejudge_summary_membership:info)
-✓ maintenance cursor: resume afterActionId advanced (maint_<id>; <N> remaining action; phase review:<N>; severity info:<N>; kind rejudge_summary_membership:<N>; executable none; review maint_<id>:review/rejudge_summary_membership:info)
-✓ list_concepts: vault total <N> nodes (vaultRoot /Users/jinan/side-project/<project slug>/.claude/worktrees/agent-a1c9025a19546fd2b/docs/ontology)
-✓ single get_concepts: <smoke slug> (<N> outgoing edges)
-✓ get_concepts: 2 ok rows, 1 partial row
-✓ list_concepts mentions: <N> evidence results for "project"
-✓ find_backlinks: <smoke slug> (<N> backlink)
-✓ list_concepts filter: <N> query result / <N> total query result
-✓ list_concepts filter limited: <N> query result / <N> total query results (limited true)
-✓ analyze_repo_structure: <N> product units, <N> lines in <N> files
-✓ infer_imports: <N> files scanned, <N> module edges (elements/library->capabilities/library x91 (static:86/dynamic:<N>), elements/home->elements/ontology-map x84 (static:<N>), +<N> more)
-✓ infer_imports focus: src/entities/knowledge-graph/model/knowledge-graph.ts (<N> incoming, <N> outgoing, 11/11 returned)
-✓ match_nodes hasIncoming:false: <N> orphan
-✓ list_concepts census: <N> nodes (capability:<N> document:<N> domain:<N> element:<N> project:<N> vault-readme:<N>)
-▲ validate_vault found <N> problem files with warnings only (errors <N> warnings <N>) · codes dependency-unwitnessed:warning:<N> not-mapped-line-mismatch:warning:<N>; warnings do not block verification.
-✓ validate_vault: <N> files, <N> problem files
-✓ project probe: 1 project node
-✓ workspace_brief: needs_attention (<N> nodes, <N> next actions, <N> health checks, growth actions:<N> external:<N> ignoredExternal:<N>)
-· workspace_brief non-blocking advisory nextActions: meaning_assessment:warn:<N> - <N> project meaning assessment(s) require review; first <project slug>: invalid (competency_not_authored). This project's five competency answers are already written, but this vault has no finalize receipt for them. Nothing is broken. Call finalize_project_meaning to record the receipt., vault_validation/validate_vault:warn:<N> - <N> warning(s) require review. (frontmatter/graph refs <N> source paths <N>; repoRoot /Users/jinan/side-project/<project slug>/.claude/worktrees/agent-a1c9025a19546fd2b), components/health_check:info:<N> - The resolved ontology graph has disconnected actionable islands.
-✓ agent_brief: needs_attention (needs_attention 75/100, <N> entrypoints, <N> first calls, <N> write guardrails)
-✓ workspace_brief_limited: needs_attention (<N> nodes, <N> next actions, <N> health checks, growth actions:<N> external:<N> ignoredExternal:<N>)
-· workspace_brief_limited non-blocking advisory nextActions: meaning_assessment:warn:<N> - <N> project meaning assessment(s) require review; first <project slug>: invalid (competency_not_authored). This project's five competency answers are already written, but this vault has no finalize receipt for them. Nothing is broken. Call finalize_project_meaning to record the receipt., vault_validation/validate_vault:warn:<N> - <N> warning(s) require review. (frontmatter/graph refs <N> source paths <N>; repoRoot /Users/jinan/side-project/<project slug>/.claude/worktrees/agent-a1c9025a19546fd2b), components/health_check:info:<N> - The resolved ontology graph has disconnected actionable islands.
-✓ health: needs_attention (issues:<N> unresolved:<N> cycles:<N> <N> checks: vault_present:pass:<N> compile_issues:pass:<N> unresolved_edges:pass:<N> dependency_cycles:pass:<N> relation_recommendations:pass:<N> +<N> more)
-· health non-blocking advisory checks: components:info:<N> - The resolved ontology graph has disconnected actionable islands., vault_validation:warn:<N> - <N> warning(s) require review. (frontmatter/graph refs <N> source paths <N>; repoRoot /Users/jinan/side-project/<project slug>/.claude/worktrees/agent-a1c9025a19546fd2b), meaning_assessment:warn:<N> - <N> project meaning assessment(s) require review; first <project slug>: invalid (competency_not_authored). This project's five competency answers are already written, but this vault has no finalize receipt for them. Nothing is broken. Call finalize_project_meaning to record the receipt.
-✓ compile_ontology: graph <graph hash> (<N> nodes, <N> edges, issues <N>)
-✓ compile_ontology page: 1/86 nodes, 1/283 edges
-✓ compile_ontology indexes: out <N> in <N> edgeById <N> aliases <N> edges 283/0/0
-✓ overview: graph <graph hash> (<N> nodes, <N> edges, hubs <N>)
-✓ overview query_plan: aggregate_scan (medium, nodes <N> edges <N>)
-✓ project_map query_plan: aggregate_scan (medium, nodes <N> edges <N>)
-✓ neighbors: <smoke slug> (4/4 edges, limited false)
-✓ path: <smoke slug> → <project slug> (<N> hops, <N> edges)
-✓ project_scope: <project slug> (<N> nodes, internalEdges <N>)
-✓ read census consistency: <N> nodes across census/list_concepts/compile_ontology/overview, <N> kinds
-✓ structuredContent: direct 12/12, write 5/5 (batch row-isolation 2/2, batch no-write metadata 2/2, destructive dry-run 3/3), maintenance 3/3, graph 12/12
-
-All passed: register .mcp.json with your MCP client and restart to use the 24 tools.
-
-```
-
-On failure, it tells you which step blocked progress and prints a diagnostic message. The
-verify path exercises and gates the same first-contact graph diagnosis an agent should run:
-`tools/list`, `list_concepts`, a project-node `list_concepts` probe,
-single and batch `get_concepts`, `list_concepts` with `mentions`, `find_backlinks`,
-`list_concepts` with `filter`, limited `list_concepts` with `filter`, `analyze_repo_structure`,
-`infer_imports`, `query_ontology` `match_nodes` with `hasIncoming:false`, the `list_concepts` census, `validate_vault`,
-`query_ontology({operation:"workspace_brief"})`, tuned
-`query_ontology({operation:"workspace_brief"})`,
-`query_ontology({operation:"health"})`, and tuned
-`query_ontology({operation:"health"})`, plus `compile_ontology({summary:true})`
-and paginated `compile_ontology({nodesLimit:1, edgesLimit:1})`,
-`compile_ontology({nodesLimit:1, edgesLimit:1, includeIndexes:true})`,
-`query_ontology({operation:"overview"})`, and
-`query_ontology({operation:"query_plan", targetOperation:"overview"})` /
-`query_ontology({operation:"query_plan", targetOperation:"project_map"})`,
-plus actual `query_ontology({operation:"neighbors"})`,
-`query_ontology({operation:"path"})`, and
-`query_ontology({operation:"project_scope"})` smoke calls.
-The indexed compile smoke verifies index shape, count alignment, edge membership,
-known-slug references, and resolved/external/unresolved edge breakdowns.
-It also requires every exercised direct read, write row-isolation smoke,
-destructive dry-run smoke, maintenance cursor, and
-`query_ontology` graph-query response to include `structuredContent`, and
-compares that payload with text JSON when both carry JSON. Agents can consume MCP results without reparsing
-human text. Successful verify output summarizes the
-direct-read, write, maintenance-cursor, and graph-query `structuredContent` coverage
-that was enforced in the run.
-Destructive dry-run smoke calls `rename_concept`, `merge_concepts`, and
-`delete_concept` against live vault slugs without writing, and fails if the
-preview is missing, its `previewReady` / `canConfirm` / `wouldChange` /
-`blockedReasons` decision fields contradict one another, or it includes
-`changed` or `postWriteMaintenance`. The independent absorption smoke marks its
-temporary outside-repository fixture with `allowOutsideRepo:true`, then verifies
-the same decision contract without confirming a write.
-The `tools/list` gate also checks that every tool rejects unknown arguments via
-`additionalProperties:false`, that every tool exposes the expected
-`annotations.title` display name, `annotations.readOnlyHint` read/write split,
-`annotations.destructiveHint` for destructive multi-file/delete tools, and
-`annotations.openWorldHint:false` for the local vault-only boundary. It also checks `annotations.idempotentHint`
-for the retry-safe relation writer `add_relations`, and that required `query_ontology.operation` plus
-the `query_ontology.operation` / `query_ontology.targetOperation` enums match
-the graph engine's runtime allow-lists. It checks that each advertised
-`outputSchema` is the top-level cut of the tool's full result contract, then
-checks those contracts: the `list_concepts`
-`outputSchema` census and matching `structuredContent` census payload, the `validate_vault`
-`outputSchema` and matching `structuredContent` health payload, the `list_concepts`
-`outputSchema` and matching `structuredContent` node table payload, the `get_concepts`
-`outputSchema` and matching `structuredContent` batch payload, the `find_backlinks`
-`outputSchema` and matching `structuredContent` backlink-match payload, the `compile_ontology`
-`outputSchema` and matching `structuredContent` graph-summary / full-artifact payload, the `analyze_repo_structure`
-`outputSchema` for its source reads, the `infer_imports`
-`outputSchema` and matching `structuredContent` import-graph payload, the
-`patch_concept` single writer `outputSchema` contract, the `add_concepts`
-and `add_relations` batch writer `outputSchema` row contracts, the `rename_concept`,
-`merge_concepts`, and `delete_concept` destructive writer dry-run/confirm `outputSchema`
-contracts, plus the shared four-field destructive preview schema on all six
-destructive tools and `absorb_document.allowOutsideRepo`, the installed batch
-input schemas for the same 50-row cap used by `get_concepts`, `add_concepts`,
-and `add_relations` at runtime, the `match_nodes.kind`
-node-kind enum schema, plus write-safety schemas for
-`expected_mtime` conflict guards, destructive-tool `confirm` dry-run switches,
-`rename_concept.overwrite`, and `delete_concept.force`. It also verifies that
-build writes (`add_concepts`, `add_relations`, `patch_concept`) describe findings lines and return no `filePath` or
-`postWriteMaintenance`, and that rename, merge and delete answer
-`postWriteMaintenance` as `{ nextAction, stepsAboutTouched }` (the one next step,
-with its executable `proposedAction`, for the touched nodes), so
-installed MCP clients can infer cleanup priority and next write intent from
-`tools/list` alone.
-The `initialize.instructions` gate fails if the instructions lose the tool
-inventory, the construction card, the one-line write sequence
-(`add_concepts` → `add_relations` → `validate_vault` → `connect_project_source`
-→ `finalize_project_meaning`), the pointer to the `connection_info({guide})`
-topics, the backlinks-before-rename line or the `workspace_brief` →
-`validate_vault` first-contact line. Write safety (`expected_mtime`, `overwrite: true`, `force: true`,
-dangling referrers) lives in the `write_safety` guide and the tool schemas
-checked above; strict-input recovery lives in the error responses checked
-below. Unknown-argument errors include `Received arguments: ...` so an agent
-can repair the exact submitted key set instead of guessing from allowed fields
-alone. Invalid enum errors expose `valueName`, `receivedValue`, `suggestion`,
-and `allowedValues` in `structuredContent` for the same reason. Missing node
-errors expose `missingSlug`, `similarSlugs`, `recoveryTools`, and optional
-`createTool`. Slug conflict errors expose `conflictSlug`, `recoveryTools`, and
-optional `overwriteOption`.
-The dogfood walk reuses the same initialize-instruction gate, so the live
-agent simulation fails when the instructions lose the card, the write sequence
-or the guide pointer.
-The verify path also makes runtime negative calls with `list_concepts.lmit`,
-`list_concepts.lmit` plus `list_concepts.summry`,
-`query_ontology.operation="overveiw"`, typoed `maintenance_plan.phases`, and
-typoed `maintenance_plan.severities` / `maintenance_plan.kinds`,
-and fails unless the server rejects them with the closest argument/value hint,
-reports multiple unknown tool arguments together, or returns the allowed
-maintenance filter enum. Successful verify output prints the
-accepted `phases` / `severities` / `kinds` enum lists beside the strict-filter
-runtime smoke, so installed logs show which work-queue contract was tested.
-It also calls `add_concepts` and `add_relations` with non-object rows,
-unknown row fields, an invalid `add_relations` type, and duplicate `add_concepts` slugs, and fails unless those
-inputs return row-level `ok:false` results whose errors include the failing
-input index, all offending unknown fields, and closest-value hints for invalid relation types, instead of a
-top-level tool error, without `findings` or `coverage`.
-It also calls
-`maintenance_plan.afterActionId="maint_missing"` and fails unless the response
-reports `cursor.found=false`, the cursor miss reason, zero remaining actions,
-`cursor.nextAfterActionId=null`, `cursor.hasMore=false`, and no next actions. A companion ready-page smoke calls `maintenance_plan`
-without `afterActionId` and fails unless the response keeps the stable cursor
-shape, including `cursor.found=true`, explicit `cursor.reason=null`,
-`startIndex=0`, `remainingActions`, cursor `nextAfterActionId`/`hasMore`
-alignment, and next-action pointers. Those pointers
-must match the current page action `id`, `executable`, `phase`, `kind`, and
-`severity`. Both cursor
-smokes also validate the maintenance summary counts (`totalActions`,
-`filteredActions`, `remainingActions`, `executableActions`, `reviewActions`)
-and their count relationships, plus the `byPhase` / `bySeverity` / `byKind`
-bucket totals against `remainingActions`, so installed verify catches
-work-queue drift before an agent follows stale cleanup guidance. Successful
-verify logs print the same bucket summary and current-page executable/review
-next-action summary so agents can see the next cleanup shape without re-parsing
-the JSON payload.
-`project_scope` is a hard gate when the vault has a `kind: project` node. The
-verify path probes `kind: project` directly before graph smoke, so containment
-checks are not skipped just because the project node was outside the first
-`list_concepts` sample. The probe also verifies that returned rows are
-`kind: project` and that its total matches `census.byKind.project`. Valid project-less vaults skip that one
-containment-specific check while still gating `neighbors` and `path`. Empty
-vault folders fail immediately after the `list_concepts` census with a
-populated-vault recovery hint, so the verifier does not report a green MCP
-wiring check against the wrong folder. The `path` smoke also validates hop/edge alignment, so an installed
-package cannot report a usable path when the edge payload no longer explains the
-hop sequence.
-`get_concepts` reuses up to two slugs from `list_concepts` plus one missing slug
-so batch success rows and partial rows are verified during installation checks. `list_concepts` vault warnings,
-`list_concepts` census / `compile_ontology` / `overview`
-shape/count mismatches, `validate_vault` problem files, failing health checks, or fail-severity
-`workspace_brief.nextActions` fail the command; advisory `needs_attention` states still print so starter vaults can
-verify before cleanup. Missing or malformed first-contact diagnosis payloads
-such as top-level `status`, `workspace_brief.nextActions`,
-`workspace_brief.health.checks`, `health.checks`, tuned `workspace_brief.health.checks`, and tuned `health.checks` also fail the command instead of being treated as clean; top-level diagnosis `status` must be `healthy` or `needs_attention`, every
-`workspace_brief.nextActions` row must include non-empty `id` and `kind` plus
-`severity` in `info` / `warn` / `fail`, and every health check row must include
-non-empty `id` plus `status` in `pass` / `warn` / `fail` / `info`; optional
-`count` fields must be non-negative integers before they are printed. When
-`workspace_brief.nextActions[].sample` includes executable examples, installed
-verify also checks `add_missing_relations` samples are one-row `add_relations`
-calls with `from` / `to` / `type`, and `materialize_external_elements` samples
-are one-row `add_concepts` calls for `kind:"element"`, while `resolve_dangling_references`
-samples must keep the `resolve_dangling_reference` row shape with score and reason.
-Non-blocking `workspace_brief.nextActions` are printed as a short
-advisory list with action label, severity, optional count, and message. The
-`workspace_brief` / `workspace_brief_tuned` success lines include the
-`workspace_brief.health.checks` count plus `growth actions/external/ignoredExternal`
-counts. Tuned diagnosis lines also print
-`dependencyTypes=dependencies; componentTypes=domains/domain/capabilities/dependencies`
-so scoped dependency and project/domain/capability connectivity warnings are
-not confused with the full-graph component count. The
-`health` / `health_tuned` lines include the `issues/unresolved/cycles/checks`
-summary plus check `id:status:count` coverage that the verify gate validated. The default wait window is 8 seconds; set
-`OATLAS_VERIFY_TIMEOUT_MS` to a positive integer millisecond value if your vault
-is large or on a slow filesystem. Real timeout failures suggest the same
-retry shape, and invalid timeout values fail before the server starts and print
-the received value plus a concrete retry example, for example
-`npm run verify -- --timeout-ms 15000`. When the verifier is called with an
-explicit vault, timeout retry hints preserve that vault, for example
-`npm run verify -- --vault <path> --timeout-ms 15000`. After timeout the verifier sends `SIGTERM` and then
-`SIGKILL`; set `OATLAS_VERIFY_KILL_GRACE_MS=N` only when that post-timeout cleanup
-window needs explicit tuning. Server startup failures before `initialize` keep stderr
-diagnostics and include the same vault-preserving retry example. If the server
-terminates by signal before first-contact completes, verify reports that signal
-separately from timeout and startup failures.
+Nothing walks a vault outside this repository. To check your own registration,
+restart the client and call `connection_info`.
 
 ### Manual verification (reference)
 
@@ -1631,7 +1350,7 @@ turns that off).
 | Where | What lives there |
 |---|---|
 | `mcp/src/index.js` | The source launcher: starts `src-tauri/binaries/ontology-atlas-mcp-<triple>`, passes arguments, environment and the standard streams through, and refuses with the reason when the program is missing, older than the checkout, or being built. It holds no server logic, so every config that names `node <checkout>/mcp/src/index.js` keeps working |
-| `mcp/scripts/` | The stdio clients: `verify.mjs` (with `verify/`) walks the server through `initialize`, `tools/list` and first-contact reads, `call-tool.mjs` makes one tool call from a script, `json-rpc-lines.mjs` reads the lines |
+| `mcp/scripts/` | The stdio clients: `call-tool.mjs` makes one tool call from a script, `json-rpc-lines.mjs` reads the lines |
 | `src-tauri/crates/mcp-server/` | The program. `src/protocol/` is one session, `src/dispatch.rs` the checks every call passes, `src/tools/` the handlers, `src/tools/writes/` the writers; its own README maps the rest |
 | `src-tauri/crates/mcp-server/surface/` | The tool surface the program advertises: `tools.json` (every name, description, schema and annotation), `registry.json` (which tools each mode shows, and the retired names), `instructions.txt`, `guides.json`. These files are the authored source and are edited by hand; `pnpm docs:surface:check` is red when the documents stop matching what the program lists |
 | `src-tauri/crates/` (the other crates) | One responsibility each, named for it: `vault-document` (documents, kinds, validation), `vault-edit` (the exact new text of a write), `ontology-graph` (`compile_ontology`, `query_ontology`), `repository-survey`, `source-reads` and `source-scan` (reading code), `confined-files` (every file operation), `hardened-git`, and the rest the crate README names |
