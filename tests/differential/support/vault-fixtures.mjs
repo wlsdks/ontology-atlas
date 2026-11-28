@@ -1,4 +1,4 @@
-// The vaults the corpus runs on: two copied from the repository (`samples/storefront` and
+// The vaults the corpus runs on: two frozen from the repository (`samples/storefront` and
 // `docs/ontology`) and the rest planted by code, so hostile and oversized shapes never sit in Git.
 // Every fixture is a folder `case/` holding a vault (`vaultRel`) and, for the hostile ones, files
 // beside it that a path escape would reach.
@@ -6,10 +6,10 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   chmodSync,
-  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
+  readFileSync,
   readdirSync,
   rmSync,
   symlinkSync,
@@ -17,6 +17,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
+import { gunzipSync } from 'node:zlib';
 
 /**
  * Every secret a fixture plants (credential files, a repository's `.env`, a file the vault only
@@ -849,21 +850,35 @@ const FIXTURE_BUILDERS = {
   },
 };
 
-export const FIXTURE_NAMES = ['storefront', 'atlas-ontology', ...Object.keys(FIXTURE_BUILDERS)];
+/**
+ * The repository vaults the goldens were recorded on (`samples/storefront`, `docs/ontology`), each as
+ * the recording commit held it, written by `scripts/mcp/differential/freeze-vault.mjs`. A case copies
+ * the bundle, never the live folder: the vault keeps changing with the code it describes, and a golden
+ * compared with today's vault would report the edit as a difference of the program.
+ */
+export const FROZEN_VAULT_DIRECTORY = ['tests', 'differential', 'fixtures'];
+const FROZEN_VAULTS = ['storefront', 'atlas-ontology'];
+
+export const FIXTURE_NAMES = [...FROZEN_VAULTS, ...Object.keys(FIXTURE_BUILDERS)];
 
 export function vaultRelOf(name) {
-  if (name === 'storefront' || name === 'atlas-ontology') return 'vault';
+  if (FROZEN_VAULTS.includes(name)) return 'vault';
   return FIXTURE_BUILDERS[name].vaultRel;
+}
+
+function plantFrozenVault(name, dir, repoRoot) {
+  const bundle = JSON.parse(
+    gunzipSync(readFileSync(path.join(repoRoot, ...FROZEN_VAULT_DIRECTORY, `${name}.json.gz`))).toString('utf8'),
+  );
+  for (const file of bundle.files) write(dir, file.path, file.text);
 }
 
 /** Writes the fixture's folder tree (without planting times) under `dir`. */
 export function buildFixture(name, dir, { repoRoot }) {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  if (name === 'storefront') {
-    cpSync(path.join(repoRoot, 'samples', 'storefront'), path.join(dir, 'vault'), { recursive: true });
-  } else if (name === 'atlas-ontology') {
-    cpSync(path.join(repoRoot, 'docs', 'ontology'), path.join(dir, 'vault'), { recursive: true });
+  if (FROZEN_VAULTS.includes(name)) {
+    plantFrozenVault(name, path.join(dir, 'vault'), repoRoot);
   } else if (FIXTURE_BUILDERS[name]) {
     FIXTURE_BUILDERS[name].build(dir);
   } else {

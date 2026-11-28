@@ -107,6 +107,17 @@ Nothing, except what a committed list names:
   covers are known. A run also fails on an entry that excuses no difference.
 - Two live servers (`--b`, `--ko-vs-en`) have no list: every difference fails.
 
+## Vaults
+
+A case names its vault fixture (`tests/differential/support/vault-fixtures.mjs`); most are planted by
+code. `storefront` and `atlas-ontology` are the repository's `samples/storefront` and `docs/ontology`
+as the recording commit `55795af9dd` held them, frozen in `tests/differential/fixtures/<name>.json.gz`.
+A golden is the JavaScript server's answer on that vault, so a case that copied the live folder would
+report every later edit of the vault as a difference of the program. `pnpm
+mcp:differential:freeze-vault -- --name=<fixture> --folder=<path> --from=<commit>` writes a bundle
+from Git objects, so a cache or an uncommitted edit beside the vault never enters it. Freeze a vault
+only from the commit its cases' goldens were recorded on.
+
 ## Corpus steps
 
 A case file starts with a header line (`case`, `vault` fixture name, optional `env`, `clockMs`,
