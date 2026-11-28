@@ -9,7 +9,7 @@ import path from "node:path";
  * sees when the app cannot walk the history. Specs that measure evidence build their own map
  * with `gitPathChanges` (`map-hex-board.spec.ts`).
  */
-const VAULT = path.resolve(__dirname, "../../../docs/ontology");
+const VAULT = path.resolve(import.meta.dirname, "../../../docs/ontology");
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {

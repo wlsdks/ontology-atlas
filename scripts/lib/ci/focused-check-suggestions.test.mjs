@@ -886,7 +886,7 @@ describe('focused check suggestions', () => {
   it('suggests i18n message parity and typecheck for locale routing changes', () => {
     const result = suggestFocusedChecks([
       'src/i18n/routing.ts',
-      'src/i18n/navigation.ts',
+      'src/i18n/locales.ts',
       'messages/en.json',
       'messages/ko.json',
       'scripts/i18n/validate-messages.test.mjs',
@@ -894,7 +894,7 @@ describe('focused check suggestions', () => {
 
     assert.deepEqual(domainCommands(result), [
       'pnpm exec node --test scripts/i18n/validate-messages.test.mjs',
-      'pnpm exec eslint --max-warnings 0 src/i18n/routing.ts src/i18n/navigation.ts',
+      'pnpm exec eslint --max-warnings 0 src/i18n/routing.ts src/i18n/locales.ts',
       'pnpm typecheck',
       'pnpm test:desktop:check',
       'pnpm test:i18n:messages',

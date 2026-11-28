@@ -18,10 +18,11 @@ const UI_DIR = path.join(ROOT, "src/shared/ui");
  * carries Atlas domain vocabulary.**
  */
 const ATLAS_BOUND: ReadonlyArray<readonly [file: string, why: string]> = [
-  ["controls/chrome-tile.tsx", "map chrome 36px tile contract + i18n Link — the locked-scale contract belongs to this app"],
+  ["controls/chrome-tile.tsx", "map chrome 36px tile contract — the locked-scale contract belongs to this app"],
   ["controls/chrome-chip.tsx", "same chrome contract (--chrome-tile-size)"],
   ["fallbacks/gateway-entry-fallback.tsx", "screen dedicated to the gateway (/download)"],
-  ["routing/route-focus-manager.tsx", "router and i18n navigation"],
+  ["routing/route-focus-manager.tsx", "moves focus to the screen the router committed"],
+  ["routing/link.tsx", "the router's typed Link with this app's language, page-load and pane crossfade rules"],
   ["fallbacks/route-loading-fallback.tsx", "routing loading surface"],
   ["routing/locale-redirect.tsx", "locale routing fallback"],
   ["hints/term-hint.tsx", "reads this app's glossary messages (termHints)"],

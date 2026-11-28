@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
@@ -11,22 +10,7 @@ vi.mock('../lib/use-vault-text-search', () => ({
   useVaultTextSearch: () => ({ bodyIndex: undefined, status: null }),
 }));
 
-vi.mock('@/i18n/navigation', () => ({
-  Link: ({
-    href,
-    children,
-    className,
-    ...rest
-  }: {
-    href: string;
-    children: ReactNode;
-    className?: string;
-  }) => (
-    <a href={href} className={className} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 // jsdom has no scrollIntoView; stubbed so the active-option scroll effect does not throw.
 if (!Element.prototype.scrollIntoView) {

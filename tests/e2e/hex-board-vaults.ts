@@ -11,7 +11,7 @@ import type { StubPathChange } from "./desktop-rail-arrival-harness";
  * synthetic 300-capability vault for the far band.
  */
 
-const REPO = path.resolve(__dirname, "../..");
+const REPO = path.resolve(import.meta.dirname, "../..");
 const VAULT = path.join(REPO, "docs/ontology");
 
 function walk(dir: string, out: string[] = []): string[] {

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import en from '../../../messages/en.json';
+import en from '../../../messages/en.json' with { type: 'json' };
 import { installDesktopRailRuntime, mountDesktopVault } from '../desktop-rail-arrival-harness';
 
 /**

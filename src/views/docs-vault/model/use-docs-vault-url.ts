@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from '@/i18n/navigation';
-import { buildTopologyProjectHref } from '@/entities/project';
+import { useNavigate } from '@tanstack/react-router';
+import { topologyProjectAddress } from '@/entities/project';
 import {
   buildTopologyReturnMarker,
   parseTopologyReturnMarker,
 } from '@/entities/knowledge-graph';
-import { buildDocsVaultHref } from '@/entities/docs-vault';
+import { docsVaultAddress } from '@/entities/docs-vault';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { firstSearchText } from '@/shared/lib/navigation/search-text';
 import { stringifySearch } from '@/shared/lib/navigation/atlas-search';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
@@ -36,10 +38,10 @@ export function useDocsVaultAddress(search: LibrarySearch) {
   const queryTreeGroup = parseDocsTreeGroup(firstSearchText(search.group));
   // `via=topology:<nodeId>` sends the crumb back to that node, selected.
   const topologyReturnNode = parseTopologyReturnMarker(firstSearchText(search.via));
-  const projectsListHref = '/projects/';
-  const getDocHref = useCallback(
+  const projectsListAddress = DESTINATION_ADDRESS.projects;
+  const getDocAddress = useCallback(
     (slug: string, hash?: string) =>
-      buildDocsVaultHref({
+      docsVaultAddress({
         slug,
         hash,
         via: topologyReturnNode
@@ -49,34 +51,26 @@ export function useDocsVaultAddress(search: LibrarySearch) {
     [topologyReturnNode],
   );
   // `/?p=` loses its query in the locale-less root redirect; link /topology directly.
-  const getProjectHref = useCallback(
-    (slug: string) => buildTopologyProjectHref(slug),
+  const getProjectAddress = useCallback(
+    (slug: string) => topologyProjectAddress(slug),
     [],
   );
 
   const replaceUrlState = replaceDocsVaultUrlState;
   const [view, setView] = useState<DocsVaultView>(queryView);
-  const generalDocsHref = useCallback((slug: string) => {
-    const query = new URLSearchParams(searchString);
-    query.delete('tab');
-    query.set('slug', slug);
-    const suffix = query.toString();
-    return `/docs/${suffix ? `?${suffix}` : ''}${typeof window === 'undefined' ? '' : window.location.hash}`;
-  }, [searchString]);
-  const legacyLibraryRedirectHref = useCallback(() => {
-    const query = new URLSearchParams(searchString);
-    query.set('tab', 'ontology');
-    const suffix = query.toString();
-    return `/library/${suffix ? `?${suffix}` : ''}${typeof window === 'undefined' ? '' : window.location.hash}`;
-  }, [searchString]);
-  const libraryOntologyHref = useMemo(() => {
-    const query = new URLSearchParams(searchString);
-    query.delete('slug');
-    query.delete('view');
-    query.set('tab', 'ontology');
-    const suffix = query.toString();
-    return `/library/${suffix ? `?${suffix}` : ''}`;
-  }, [searchString]);
+  // Both keep the hash on show (`hash: true`), so a section anchor survives the move.
+  const generalDocsAddress = useCallback((slug: string): AppAddress => {
+    const { tab: _tab, ...rest } = search;
+    return { to: '/$locale/docs/', search: { ...rest, slug }, hash: true };
+  }, [search]);
+  const legacyLibraryRedirectAddress = useCallback(
+    (): AppAddress => ({ to: '/$locale/library/', search: { ...search, tab: 'ontology' }, hash: true }),
+    [search],
+  );
+  const libraryOntologyAddress = useMemo((): AppAddress => {
+    const { slug: _slug, view: _view, ...rest } = search;
+    return { to: '/$locale/library/', search: { ...rest, tab: 'ontology' } };
+  }, [search]);
   return {
     searchParams,
     routePathname,
@@ -87,13 +81,13 @@ export function useDocsVaultAddress(search: LibrarySearch) {
     queryDogfood,
     queryTreeSort,
     queryTreeGroup,
-    getDocHref,
-    getProjectHref,
-    projectsListHref,
+    getDocAddress,
+    getProjectAddress,
+    projectsListAddress,
     replaceUrlState,
-    generalDocsHref,
-    legacyLibraryRedirectHref,
-    libraryOntologyHref,
+    generalDocsAddress,
+    legacyLibraryRedirectAddress,
+    libraryOntologyAddress,
   };
 }
 
@@ -120,11 +114,11 @@ export function useDocsVaultUrlSync({
     view,
     setView,
     replaceUrlState,
-    generalDocsHref,
-    legacyLibraryRedirectHref,
+    generalDocsAddress,
+    legacyLibraryRedirectAddress,
   } = address;
   const { normalizedQuerySlug, outOfScopeQuerySlug, legacyRedirectToLibrary } = vault;
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const [treeSort, setTreeSort] = useState<DocsTreeSort>(queryTreeSort);
   const [treeGroup, setTreeGroup] = useState<DocsTreeGroup>(queryTreeGroup);
   const initialPrefsAppliedRef = useRef(false);
@@ -138,12 +132,12 @@ export function useDocsVaultUrlSync({
 
   useEffect(() => {
     if (!vaultScopeSettled || !outOfScopeQuerySlug) return;
-    router.replace(generalDocsHref(outOfScopeQuerySlug), { scroll: false });
-  }, [generalDocsHref, outOfScopeQuerySlug, router, vaultScopeSettled]);
+    void navigate({ ...generalDocsAddress(outOfScopeQuerySlug), replace: true, resetScroll: false });
+  }, [generalDocsAddress, navigate, outOfScopeQuerySlug, vaultScopeSettled]);
   useEffect(() => {
     if (!vaultScopeSettled || !legacyRedirectToLibrary) return;
-    router.replace(legacyLibraryRedirectHref(), { scroll: false });
-  }, [legacyLibraryRedirectHref, legacyRedirectToLibrary, router, vaultScopeSettled]);
+    void navigate({ ...legacyLibraryRedirectAddress(), replace: true, resetScroll: false });
+  }, [legacyLibraryRedirectAddress, legacyRedirectToLibrary, navigate, vaultScopeSettled]);
   const previousQuerySlug = usePrevious(normalizedQuerySlug);
   useEffect(() => {
     if (outOfScopeQuerySlug) return;

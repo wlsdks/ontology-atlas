@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import en from '../../../messages/en.json';
+import en from '../../../messages/en.json' with { type: 'json' };
 import { FIT_LOCALES } from '../locales';
 import { atlasSampleFiles, installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
 import { openMapOnApp, READY_AGENT } from './open-map-on-app';

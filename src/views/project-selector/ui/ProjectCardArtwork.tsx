@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { MOTION } from '@/shared/motion';
 import { framerSpring, SPRING } from '@/shared/motion/spring';
 import type { FeatureStageMotion } from '@/shared/ui';
@@ -59,7 +58,7 @@ export function ProjectCardArtwork({ arriving, engaged, reduced }: FeatureStageM
 
   useEffect(() => {
     if (reduced) return;
-    for (const clip of SCENE_CLIPS) new Image().src = withBasePath(`/brand/mascot-${clip}-row-128.png`);
+    for (const clip of SCENE_CLIPS) new Image().src = `/brand/mascot-${clip}-row-128.png`;
   }, [reduced]);
 
   useEffect(() => {

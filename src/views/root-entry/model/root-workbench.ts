@@ -1,16 +1,10 @@
 import { useSyncExternalStore, type ComponentType } from 'react';
-import type { AppLocale } from '@/i18n/locales';
 import type { HomeSearch } from '@/shared/lib/navigation/screen-searches';
-import {
-  loadWorkbenchCatalog,
-  readWorkbenchCatalog,
-  subscribeWorkbenchCatalog,
-} from '@/i18n/workbench-catalog';
 
 /**
  * What `/` needs beyond the gateway once a visitor turns out to have a folder, or is in the
- * installed app: the map and the first-run screen, and the whole message catalog they read. A
- * first-time web visitor never fetches any of it, so `/` costs about what `/download` does.
+ * installed app: the map and the first-run screen. A first-time web visitor never fetches either,
+ * so `/` costs about what `/download` does. The message catalog they read is the app route's.
  */
 export interface RootWorkbenchViews {
   HomePage: ComponentType<{ search: HomeSearch }>;
@@ -37,24 +31,21 @@ function loadViews(): Promise<RootWorkbenchViews> {
   return pending;
 }
 
-export function requestRootWorkbench(locale: AppLocale): void {
-  void loadWorkbenchCatalog(locale).catch(() => undefined);
+export function requestRootWorkbench(): void {
   void loadViews().catch(() => undefined);
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  const leaveCatalog = subscribeWorkbenchCatalog(listener);
   return () => {
     listeners.delete(listener);
-    leaveCatalog();
   };
 }
 
-export function useRootWorkbenchViews(locale: AppLocale): RootWorkbenchViews | null {
+export function useRootWorkbenchViews(): RootWorkbenchViews | null {
   return useSyncExternalStore(
     subscribe,
-    () => (views && readWorkbenchCatalog(locale) ? views : null),
+    () => views,
     () => null,
   );
 }

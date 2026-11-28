@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { atlasSampleFiles, installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { openLibraryWorkScenario } from "../library-work-harness";
 import { waitForAnimationsDone, waitForBoxStill, waitForPageSettled } from "../settle";
+import { AXE_PATH } from "../axe-source-path";
 
 /**
  * Accessibility ratchet for open surfaces. A closed screen that measures 0 says nothing about surfaces
@@ -10,7 +11,6 @@ import { waitForAnimationsDone, waitForBoxStill, waitForPageSettled } from "../s
  * and passed (an empty document gives 2).
  */
 
-const AXE_PATH = require.resolve("axe-core/axe.min.js");
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 

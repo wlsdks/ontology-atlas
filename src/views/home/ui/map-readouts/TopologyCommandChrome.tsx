@@ -1,10 +1,9 @@
 import { AgentActivityChip } from "@/features/agent-activity";
 import { buildConstellationAgentPrompt } from "@/features/saved-constellations";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { writeMapView } from "@/shared/lib/preferences/map-view-preferences";
 import { armMapLayoutMorph } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { VAULT_AGENT_PANEL_ID } from "@/shared/config/agent/agent-panel";
-import { withBasePath } from "@/shared/lib/public-pages/base-path";
 import { cn } from "@/shared/lib/cn";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import type { useToast } from "@/shared/ui";
@@ -161,7 +160,7 @@ export function TopologyCommandChrome({
     >
       <div className="flex items-center gap-2">
         <img
-          src={withBasePath('/logo.png')}
+          src="/logo.png"
           alt=""
           aria-hidden="true"
           width={26}
@@ -558,7 +557,7 @@ export function TopologyCommandChrome({
                      at `lg+`, for every audience. */}
                   {(
                     <Link
-                      href="/git/"
+                      to="/$locale/git/"
                       aria-label={tAtlasGit('tileLabel')}
                       title={tAtlasGit('tileLabel')}
                       data-testid="topology-git-lg-tile"

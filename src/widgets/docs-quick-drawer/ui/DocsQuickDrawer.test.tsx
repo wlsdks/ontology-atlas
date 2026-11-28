@@ -26,10 +26,11 @@ vi.mock("@/entities/vault-session/model/vault-provider/LocalVaultProvider", asyn
 }));
 
 
-vi.mock("@/i18n/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  Link: ({ children }: { children?: unknown }) => children,
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn(), replace: vi.fn() }) };
+});
 
 vi.mock("use-intl", () => ({
   useTranslations: () => (key: string, values?: Record<string, unknown>) =>

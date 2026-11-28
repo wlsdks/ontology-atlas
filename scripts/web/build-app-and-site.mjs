@@ -66,10 +66,6 @@ function typescriptEntry(repository) {
 const firstFailure = (codes) => codes.find((code) => code !== 0) ?? 0;
 
 export async function build({ only = null, env = process.env, repository = repositoryOf(import.meta.filename) } = {}) {
-  if (env.ATLAS_PUBLIC_BASE_PATH) {
-    console.error("[build] ATLAS_PUBLIC_BASE_PATH is set, but the website is built to be served at the root of its host: a sub-path needs Vite's base, the router's basepath, the icon links and the boot script to carry it.");
-    return 1;
-  }
   const vite = 'node_modules/vite/bin/vite.js';
   const wantsApp = only !== 'site';
   const wantsSite = only !== 'app';
@@ -80,7 +76,7 @@ export async function build({ only = null, env = process.env, repository = repos
   const data = firstFailure(await Promise.all([step('docs-vault', 'scripts/docs-vault/build-docs-vault.mjs'), step('messages', 'scripts/i18n/build-messages.mjs')]));
   if (data !== 0) return data;
   if (env[SKIP_TYPECHECK] !== '1') {
-    const typed = await step('typecheck', typescriptEntry(repository), ['--noEmit']);
+    const typed = await step('typecheck', typescriptEntry(repository), ['-b']);
     if (typed !== 0) return typed;
   }
 

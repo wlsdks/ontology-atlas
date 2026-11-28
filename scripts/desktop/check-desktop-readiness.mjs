@@ -72,7 +72,9 @@ function needsAdmission(jobSource) {
 }
 
 const viteConfig = readText("vite.config.ts");
-const tsConfig = JSON.parse(readText("tsconfig.json"));
+const tsConfigIncludes = ["app", "node", "test"].flatMap(
+  (name) => JSON.parse(readText(`tsconfig.${name}.json`)).include ?? [],
+);
 const pkg = JSON.parse(readText("package.json"));
 // Every Corepack line in the workflows must activate the pnpm that `packageManager` pins.
 const pinnedPnpm = String(pkg.packageManager ?? "pnpm@missing");
@@ -208,11 +210,11 @@ if (pkg.scripts?.dev === devServer && tauriConfig?.build?.devUrl === "http://127
   fail(`package.json dev must be "${devServer}" and src-tauri/tauri.conf.json devUrl "http://127.0.0.1:3000", the address that script serves`);
 }
 
-if (tsConfig?.exclude?.includes("src-tauri/target")) {
-  pass("TypeScript excludes Tauri target artifacts, the app folder among them, from type checks");
+if (tsConfigIncludes.every((entry) => !/^(?:\*\*|src-tauri)/.test(entry))) {
+  pass("TypeScript names the folders it checks, so Tauri target artifacts, the app folder among them, stay out of type checks");
 } else {
   fail(
-    "tsconfig.json must exclude src-tauri/target so Tauri codegen artifacts and the built app folder cannot break type checks",
+    "tsconfig.app.json, tsconfig.node.json and tsconfig.test.json must name the folders they check and never include src-tauri or a repository-wide glob, or Tauri codegen artifacts and the built app folder break type checks",
   );
 }
 
@@ -591,7 +593,6 @@ if (
   /push:\s*\n\s+branches:\s*\[main\]/.test(pagesDeployWorkflow) &&
   /workflow_dispatch:/.test(pagesDeployWorkflow) &&
   /PAGES_BASE_URL:\s*https:\/\/ontologyatlas\.com/.test(pagesDeployWorkflow) &&
-  !/ATLAS_PUBLIC_BASE_PATH:\s*\/ontology-atlas/.test(pagesDeployWorkflow) &&
   /uses:\s*actions\/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38\b/.test(pagesDeployWorkflow) &&
   /node-version:\s*24/.test(pagesDeployWorkflow) &&
   /corepack enable/.test(pagesDeployWorkflow) &&
@@ -801,7 +802,8 @@ if (
 if (
   // The hub is the map: both `/` and `/ontology` converge on this empty state.
   // Measure the destination, not the formatting.
-  /['"]\/docs\/['"]/.test(topologyEmptyState) &&
+  // A typed `to` names the route below the language (`/$locale/docs/`).
+  /['"](?:\/\$locale)?\/docs\/['"]/.test(topologyEmptyState) &&
   !topologyEmptyState.includes("/download")
 ) {
   pass("the topology empty state sends folder work to /docs/ and never offers the app's own download");
@@ -1340,8 +1342,7 @@ if (
   screenMetadataSource.includes("siteMetadata()") &&
   siteMetadataSource.includes("title: SITE_NAME") &&
   siteEntity.includes("SITE_NAME = 'Ontology Atlas'") &&
-  // Forks that deploy beneath a base path need the manifest helper.
-  siteMetadataSource.includes("manifest: withBasePath('/manifest.webmanifest')") &&
+  siteMetadataSource.includes("manifest: '/manifest.webmanifest'") &&
   siteDocument.includes("siteEntityGraph(") &&
   siteEntity.includes("alternateName: 'ontology-atlas'") &&
   webManifest.name === "Ontology Atlas" &&
@@ -1587,8 +1588,8 @@ if (
   docsVaultPage.includes("OntologyStarterCta") &&
   docsVaultPage.includes("handleScaffoldOntologyStarter") &&
   docsVaultPage.includes("scopedDocs.length === 0") &&
-  docsVaultPage.includes("return `/docs/${suffix ?") &&
-  docsVaultPage.includes("router.push(generalDocsHref('README'))") &&
+  docsVaultPage.includes("to: '/$locale/docs/', search: { ...rest, slug }") &&
+  docsVaultPage.includes("navigate(generalDocsAddress('README'))") &&
   docsVaultPage.includes("dialog.ontologyStarterDone")
 ) {
   pass("desktop zero-ontology workspace surfaces the ontology starter and opens the exact README in Document context after creation");

@@ -1,46 +1,32 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildProjectEditHref,
-  buildProjectRuntimeDetailHref,
   buildProjectRuntimeDetailUrl,
+  projectDetailAddress,
+  projectEditAddress,
   resolveProjectFallbackRoute,
-} from "./detail-href";
+} from "./detail-address";
 
 describe("static-export-safe project routes", () => {
   it("sends an arbitrary runtime slug through the static fallback query", () => {
-    expect(buildProjectRuntimeDetailHref("foo")).toBe(
-      "/project/fallback/?slug=foo",
-    );
-    expect(buildProjectRuntimeDetailHref("a/b")).toBe(
-      "/project/fallback/?slug=a%2Fb",
-    );
-    expect(buildProjectRuntimeDetailHref("한글 프로젝트")).toBe(
-      `/project/fallback/?${new URLSearchParams({
-        slug: "한글 프로젝트",
-      }).toString()}`,
-    );
+    expect(projectDetailAddress("a/b")).toEqual({ to: "/$locale/project/fallback/", search: { slug: "a/b" } });
   });
 
-  it("includes locale and basePath in the runtime detail URL", () => {
+  it("includes the locale in the runtime detail URL", () => {
     expect(
-      buildProjectRuntimeDetailUrl("https://example.com/", "foo", {
-        locale: "ko",
-        basePath: "/ontology-atlas/",
-      }),
-    ).toBe(
-      "https://example.com/ontology-atlas/ko/project/fallback/?slug=foo",
-    );
+      buildProjectRuntimeDetailUrl("https://example.com/", "foo", { locale: "ko" }),
+    ).toBe("https://example.com/ko/project/fallback/?slug=foo");
   });
 
   it("keeps slug, return path and save notice in the full-edit fallback", () => {
     expect(
-      buildProjectEditHref("foo", {
+      projectEditAddress("foo", {
         returnTo: "/project/fallback/?slug=foo",
         savedNotice: true,
       }),
-    ).toBe(
-      "/project/fallback/?slug=foo&mode=edit&returnTo=%2Fproject%2Ffallback%2F%3Fslug%3Dfoo&saved=1",
-    );
+    ).toEqual({
+      to: "/$locale/project/fallback/",
+      search: { slug: "foo", mode: "edit", returnTo: "/project/fallback/?slug=foo", saved: "1" },
+    });
   });
 });
 

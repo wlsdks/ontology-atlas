@@ -9,7 +9,7 @@ import { parseInvestigationPacket } from '../model/investigation-record';
 
 const runtime = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true, invoke: runtime.invoke }));
-vi.mock('@/i18n/navigation', () => ({ Link: (props: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props}/> }));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 beforeEach(() => { runtime.invoke.mockReset(); });
 afterEach(cleanup);
 

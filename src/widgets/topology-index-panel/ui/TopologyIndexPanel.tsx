@@ -8,7 +8,7 @@ import {
 import { ChevronLeft, Plus, Search, X } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useRovingRadioGroup } from "@/shared/lib/keyboard/use-roving-radio-group";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { controlClass, IconButton } from "@/shared/ui";
 import { TabBar } from "@/shared/ui/controls/tab-bar";
 import {
@@ -31,6 +31,8 @@ import {
 import type { IndexAddConcept } from "./TopologyIndexAddRow";
 import { type IndexAddLabels, TopologyIndexTreeRow } from "./TopologyIndexTreeRow";
 import { fieldClass } from '@/shared/ui/control-class';
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 
 export type IndexLens = "all" | "recent";
 
@@ -324,7 +326,7 @@ export function TopologyIndexPanel({
     testId: string;
     label: string;
     action: string;
-    href?: string;
+    address?: AppAddress;
     onClick?: () => void;
   }> = [];
   if (vaultLoaded && uncatalogedDocCount && uncatalogedDocCount > 0 && onPromoteUncatalogedDocs) {
@@ -342,7 +344,7 @@ export function TopologyIndexPanel({
       testId: "topology-index-broken-docs",
       label: labels.brokenDocsLabel,
       action: labels.brokenDocsAction,
-      href: "/docs/",
+      address: DESTINATION_ADDRESS.docs,
     });
   }
   const tidyHeadingId = useId();
@@ -604,8 +606,8 @@ export function TopologyIndexPanel({
           <ul className="flex flex-col gap-1">
             {tidyRows.map((row) => (
               <li key={row.key}>
-                {row.href ? (
-                  <Link href={row.href} data-testid={row.testId} className={TIDY_ROW_CLASS}>
+                {row.address ? (
+                  <Link {...row.address} data-testid={row.testId} className={TIDY_ROW_CLASS}>
                     <span className="min-w-0 flex-1 truncate text-[color:var(--map-panel-text-secondary)]">{row.label}</span>
                     <span className="shrink-0 text-[color:var(--color-indigo-text-strong)]">{row.action}</span>
                   </Link>

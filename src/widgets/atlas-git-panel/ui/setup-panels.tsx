@@ -6,7 +6,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import type { OntologyChangeset } from "@/entities/knowledge-graph";
 import { buttonVariants, FeatureStage } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
@@ -188,7 +188,7 @@ export function NoVaultSetup({ t }: { t: Translator }) {
       note={t("scopeNotice")}
     >
       <Link
-        href="/docs"
+        to="/$locale/docs/"
         data-testid="atlas-git-pick-vault"
         className={cn(buttonVariants({ variant: "primary", size: "sm" }), SETUP_ACTION_PLACEMENT)}
       >

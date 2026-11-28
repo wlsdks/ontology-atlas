@@ -44,12 +44,6 @@
       "witness": "@fontsource-variable/jetbrains-mono"
     },
     {
-      "key": "frontend:runtime:dependencies:package.json:jsonc-parser",
-      "reason": "Root installation supplies this parser to the source-checkout init command as well as the nested cli manifest.",
-      "consumer": "cli/src/lib/agent-setup/agent-config.mjs",
-      "witness": "from 'jsonc-parser'"
-    },
-    {
       "key": "frontend:runtime:devDependencies:package.json:tailwindcss",
       "reason": "Tailwind CSS is retained as the direct compiler dependency for the Vite adapter.",
       "consumer": "vite.config.ts",
@@ -448,6 +442,30 @@
       "reason": "The pull hook's script starts it as a detached child by path, so no module imports it.",
       "consumer": "scripts/mcp/server-build/rebuild-after-pull.mjs",
       "witness": "scripts/mcp/server-build/run-server-build.mjs"
+    },
+    {
+      "key": "frontend:runtime:unlisted:cli/src/lib/agent-setup/agent-config.test.mjs:smol-toml",
+      "reason": "The root scopes read the cli tests as entry files because the test:cli script names them; the package that declares smol-toml is cli/package.json, which the cli scope checks.",
+      "consumer": "cli/src/lib/agent-setup/agent-config.test.mjs",
+      "witness": "from 'smol-toml'"
+    },
+    {
+      "key": "frontend:verification:unlisted:cli/src/lib/agent-setup/agent-config.test.mjs:smol-toml",
+      "reason": "The root scopes read the cli tests as entry files because the test:cli script names them; the package that declares smol-toml is cli/package.json, which the cli scope checks.",
+      "consumer": "cli/src/lib/agent-setup/agent-config.test.mjs",
+      "witness": "from 'smol-toml'"
+    },
+    {
+      "key": "scripts:runtime:unlisted:cli/src/lib/agent-setup/agent-config.test.mjs:smol-toml",
+      "reason": "The root scopes read the cli tests as entry files because the test:cli script names them; the package that declares smol-toml is cli/package.json, which the cli scope checks.",
+      "consumer": "cli/src/lib/agent-setup/agent-config.test.mjs",
+      "witness": "from 'smol-toml'"
+    },
+    {
+      "key": "scripts:verification:unlisted:cli/src/lib/agent-setup/agent-config.test.mjs:smol-toml",
+      "reason": "The root scopes read the cli tests as entry files because the test:cli script names them; the package that declares smol-toml is cli/package.json, which the cli scope checks.",
+      "consumer": "cli/src/lib/agent-setup/agent-config.test.mjs",
+      "witness": "from 'smol-toml'"
     }
   ]
 }

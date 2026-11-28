@@ -11,14 +11,14 @@ import { GatewayNav } from "./GatewayNav";
 
 let pathname = "/";
 
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({ href, children, ...props }: React.ComponentProps<"a">) => (
-    <a href={String(href)} {...props}>
-      {children}
-    </a>
-  ),
-  usePathname: () => pathname,
-  useRouter: () => ({ replace: () => {} }),
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ replace: () => {} }) };
+});
+vi.mock("@/shared/lib/navigation/use-committed-address", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/navigation/use-committed-address")>()),
+  useCommittedAddress: () => ({ pathname: pathname, searchString: "" }),
 }));
 
 function renderAt(path: string) {

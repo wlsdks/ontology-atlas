@@ -2,14 +2,14 @@ import { Bookmark, BookmarkPlus, ChevronDown, ChevronRight, FileText, Orbit, Pap
 import { useLocale, useTranslations } from 'use-intl';
 import { useMemo, useState, type ReactNode } from 'react';
 
-import type { VaultDoc } from '@/entities/docs-vault';
+import { docsVaultAddress, type VaultDoc } from '@/entities/docs-vault';
 import {
   resolveCollectionMembers,
   type LibraryCollectionItem,
   type ResolvedCollectionMember,
 } from '@/entities/library-collection';
 import { useSavedConstellations } from '@/features/saved-constellations';
-import { useRouter } from '@/i18n/navigation';
+import { useNavigate } from '@tanstack/react-router';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -17,6 +17,7 @@ import { PAGE_COLUMN_FORM, PAGE_FRAME_FORM, PAGE_LEDE, PAGE_TITLE } from '@/shar
 import { Button, EmptyState, RowButton, Surface } from '@/shared/ui';
 import { libraryEyebrowClass } from '../lib/page-eyebrow';
 import { ConstellationsStartingPoint } from './first-run/ConstellationsStartingPoint';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
 type MemberRow =
   | { kind: 'ontology'; resolution: ResolvedCollectionMember }
@@ -59,7 +60,7 @@ export function LibraryConstellations({
   const t = useTranslations('library.collections');
   const tCreateNode = useTranslations('topology.createNode');
   const locale = useLocale();
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const saved = useSavedConstellations(handle);
   // `null` means "use the calm first-row-open default". Once the person toggles a row,
   // their explicit expansion set wins even if it is empty.
@@ -81,10 +82,10 @@ export function LibraryConstellations({
   [availableConcepts, locale, tCreateNode]);
   const hiddenStarting = availableConcepts.length - startingConcepts.length;
 
-  const createInMap = () => router.push('/topology/?constellation=new');
-  const openInMap = (id: string) => router.push(`/topology/?constellation=${encodeURIComponent(id)}`);
+  const createInMap = () => void navigate({ to: '/$locale/topology/', search: { constellation: 'new' } });
+  const openInMap = (id: string) => void navigate({ to: '/$locale/topology/', search: { constellation: id } });
   const openDocument = (slug: string) => {
-    router.push(`/library/?tab=ontology&slug=${encodeURIComponent(slug)}`);
+    void navigate(docsVaultAddress({ slug, collection: 'ontology' }));
   };
   const toggle = (id: string) => {
     setExpandedIds((current) => {
@@ -161,12 +162,12 @@ export function LibraryConstellations({
     const canPick = availableConcepts.length > 0;
     content = <ConstellationsStartingPoint title={t('emptyTitle')} description={t('emptyDescription')}
       sourceLabel={t('startingSource')} sourceCount={availableConcepts.length} concepts={startingConcepts} noConcepts={t('startingNoConcepts')}
-      more={hiddenStarting > 0 ? { label: t('startingMore', { count: hiddenStarting }), onOpen: () => router.push('/topology/') } : null}
+      more={hiddenStarting > 0 ? { label: t('startingMore', { count: hiddenStarting }), onOpen: () => void navigate(DESTINATION_ADDRESS.map) } : null}
       stepsLabel={t('stepsLabel')}
       steps={(['pick', 'name', 'return'] as const).map((id) => ({ id, name: t(`step.${id}`), body: t(`step.${id}Body`) }))}
       action={canPick
         ? <Button className="atlas-touch-floor atlas-touch-floor-wide" onClick={createInMap}><BookmarkPlus size={ICON_SIZE.sm} aria-hidden />{t('create')}</Button>
-        : <Button data-testid="library-collections-add-concepts" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => router.push('/library/?tab=ontology&ontologyView=documents')}><Plus size={ICON_SIZE.sm} aria-hidden />{t('addConcepts')}</Button>} />;
+        : <Button data-testid="library-collections-add-concepts" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => void navigate({ to: '/$locale/library/', search: { tab: 'ontology', ontologyView: 'documents' } })}><Plus size={ICON_SIZE.sm} aria-hidden />{t('addConcepts')}</Button>} />;
   } else {
     content = (
       <ul

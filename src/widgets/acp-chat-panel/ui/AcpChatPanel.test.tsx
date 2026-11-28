@@ -84,13 +84,7 @@ vi.mock('use-intl', () => ({
   }),
 }));
 
-vi.mock('@/i18n/navigation', () => ({
-  Link: ({ href, children, ...rest }: ComponentProps<'a'> & { href: string }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 import {
   AcpChatPanel,

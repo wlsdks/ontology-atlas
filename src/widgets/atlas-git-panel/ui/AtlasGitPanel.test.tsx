@@ -5,6 +5,9 @@ import koMessages from "../../../../messages/ko.json";
 import type { OntologyChangeset } from "@/entities/knowledge-graph/lib/ontology-tree";
 import { AtlasGitPanel } from "./AtlasGitPanel";
 
+// No router mounts here; the link is an anchor whose href names the address it opens.
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+
 const tauriApiMock = vi.hoisted(() => ({
   runtimeAvailable: false,
   invoke: vi.fn(),

@@ -5,7 +5,7 @@ import { writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory
 
 const mocks = vi.hoisted(() => ({ repositories: vi.fn(), saved: vi.fn(), pulls: vi.fn(), narrative: vi.fn() }));
 vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key: string) => key }));
-vi.mock('@/i18n/navigation', () => ({ Link: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a> }));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 vi.mock('@/shared/lib/git/tauri-change-briefing', () => ({ gitBriefingRepositories: mocks.repositories, gitBriefingSavedPullDescriptions: mocks.saved, gitBriefingPullDescriptions: mocks.pulls }));
 vi.mock('@/shared/lib/llm-connection/local-endpoint', () => ({ readLocalEndpoint: () => ({ baseUrl: '', model: '' }), subscribeLocalEndpointChange: () => () => {}, isLocalEndpointReady: () => false }));
 vi.mock('../../model/use-period-narrative', () => ({ usePeriodNarrative: mocks.narrative }));

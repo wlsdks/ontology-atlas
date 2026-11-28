@@ -125,7 +125,7 @@ const ROOT_ALL_LANE_INPUTS = [
 const ROOT_UNIT_FULL_INPUTS = [
   /^vitest\.config\.ts$/,
   /^vitest\.setup\.ts$/,
-  /^tsconfig\.json$/,
+  /^tsconfig(?:\.[^/]+)?\.json$/,
 ];
 
 const MCP_FULL_INPUTS = [
@@ -145,7 +145,7 @@ const E2E_BROAD_INPUTS = [
   /^\.github\/actions\/setup-playwright\//,
   /^scripts\/(?:web\/serve-built-folder|ci\/run-with-retry)(?:\.test)?\.mjs$/,
   // Path aliases and compiler options the bundler reads.
-  /^tsconfig\.json$/,
+  /^tsconfig(?:\.[^/]+)?\.json$/,
 ];
 
 /**
@@ -167,7 +167,7 @@ const KNOWN_PATHS = [
   /^\.(?:env\.example|gitattributes|gitignore|mcp\.json(?:\.example)?|nvmrc)$/,
   /^(?:AGENTS|CLAUDE|CODE_OF_CONDUCT|CONTRIBUTING|NOTICE|README(?:\.(?:ja|ko|zh))?|SECURITY)\.md$/,
   /^LICENSE$/,
-  /^(?:eslint\.config\.mjs|index\.html|package\.json|playwright\.config\.ts|pnpm-lock\.yaml|pnpm-workspace\.yaml|rust-toolchain\.toml|tsconfig\.json|vite\.config\.ts|vitest\.config\.ts|vitest\.setup\.ts)$/,
+  /^(?:eslint\.config\.mjs|index\.html|package\.json|playwright\.config\.ts|pnpm-lock\.yaml|pnpm-workspace\.yaml|rust-toolchain\.toml|tsconfig(?:\.[^/]+)?\.json|vite\.config\.ts|vitest\.config\.ts|vitest\.setup\.ts)$/,
   // A third-party directory reads this at the repository root and nothing here builds from it,
   // so it is known and drives no lane. `glama.json` names who may maintain the Glama listing.
   /^glama\.json$/,

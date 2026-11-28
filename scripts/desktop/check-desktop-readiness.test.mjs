@@ -61,7 +61,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   assert.match(result.stdout, /✓ pnpm dev serves the address Tauri's devUrl waits for/);
   assert.match(
     result.stdout,
-    /✓ TypeScript excludes Tauri target artifacts, the app folder among them, from type checks/,
+    /✓ TypeScript names the folders it checks, so Tauri target artifacts, the app folder among them, stay out of type checks/,
   );
   assert.match(
     result.stdout,
@@ -713,8 +713,8 @@ test("desktop readiness guard covers strict ontology emptiness and the exact REA
   assert.ok(docsVaultPage.length > 0, "DocsVaultPage must remain a nonempty gate subject");
   for (const marker of [
     "scopedDocs.length === 0",
-    "return `/docs/${suffix ?",
-    "router.push(generalDocsHref('README'))",
+    "to: '/$locale/docs/', search: { ...rest, slug }",
+    "navigate(generalDocsAddress('README'))",
   ]) {
     assert.ok(checker.includes(marker), `desktop readiness must require ${marker}`);
     assert.ok(docsVaultPage.includes(marker), `DocsVaultPage must supply ${marker}`);
@@ -810,7 +810,7 @@ test("desktop readiness verdicts survive deleting comments and comments that nam
     strip("src/views/download/model/macos-release.generated.ts"),
     strip(
       ".github/workflows/deploy-pages.yml",
-      "# ATLAS_PUBLIC_BASE_PATH: /ontology-atlas\n# uses: pnpm/action-setup@v4\n# firebase-tools deploy --only hosting\n",
+      "# uses: pnpm/action-setup@v4\n# firebase-tools deploy --only hosting\n",
     ),
     strip(".github/workflows/release-macos.yml", "# uses: pnpm/action-setup@v4\n# GITHUB_REF_NAME\n"),
     ["scripts/download/check-macos-download-release.mjs", (source) => `${source}// aarch64|x64|universal\n`],

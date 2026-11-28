@@ -5,7 +5,7 @@ import type { useVaultManifest } from '../model/use-vault-manifest';
 import type { useDocOutline } from '../model/use-doc-outline';
 import type { useDocsVaultAddress } from '../model/use-docs-vault-url';
 import type { Dispatch, SetStateAction } from 'react';
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from 'use-intl';
 import { TextCursorInput, Trash2 } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -15,8 +15,8 @@ import { cn } from '@/shared/lib/cn';
 import { DocReadingPane, useBackToTop, useDocReadingScrollSpy } from '@/widgets/doc-reading-pane';
 import { DocsVaultBacklinks, DocsVaultEditor, DocsVaultViewer } from '@/widgets/docs-vault';
 import {
-  buildOntologyDeeplinkForDoc,
-  buildTopologyDeeplinkForDoc,
+  ontologyAddressForDoc,
+  topologyAddressForDoc,
   type VaultManifest,
 } from '@/entities/docs-vault';
 import { DocMetaBar } from './DocMetaBar';
@@ -60,8 +60,8 @@ export function DocsVaultDocumentPane({
   reviewBusy,
   handleReviewWrite,
   vaultSlugs,
-  getDocHref,
-  getProjectHref,
+  getDocAddress,
+  getProjectAddress,
   highlightQuery,
   resolveImage,
 }: {
@@ -95,8 +95,8 @@ export function DocsVaultDocumentPane({
   reviewBusy: boolean;
   handleReviewWrite: ReturnType<typeof useDocReview>['handleReviewWrite'];
   vaultSlugs: ReturnType<typeof useVaultManifest>['vaultSlugs'];
-  getDocHref: ReturnType<typeof useDocsVaultAddress>['getDocHref'];
-  getProjectHref: ReturnType<typeof useDocsVaultAddress>['getProjectHref'];
+  getDocAddress: ReturnType<typeof useDocsVaultAddress>['getDocAddress'];
+  getProjectAddress: ReturnType<typeof useDocsVaultAddress>['getProjectAddress'];
   highlightQuery: string | undefined;
   resolveImage: ReturnType<typeof useDocAccess>['resolveImage'];
 }) {
@@ -105,7 +105,7 @@ export function DocsVaultDocumentPane({
   const localVault = useLocalVault();
   const backlinkSources = manifest.backlinkSources?.[selectedDoc.slug] ?? [];
   const mapDeeplinkForSelectedDoc =
-    buildTopologyDeeplinkForDoc(selectedDoc) ?? buildOntologyDeeplinkForDoc(selectedDoc);
+    topologyAddressForDoc(selectedDoc) ?? ontologyAddressForDoc(selectedDoc);
   const filePath = (
     <p data-testid="docs-editor-path" className="min-w-0 flex-auto truncate font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">
       <span>{splitVaultSlugPath(selectedDoc.slug).dir}</span>
@@ -278,8 +278,8 @@ export function DocsVaultDocumentPane({
                   vaultSlugs={vaultSlugs}
                   onNavigate={handleSelect}
                   getDocContent={getDocContent}
-                  getDocHref={getDocHref}
-                  getProjectHref={getProjectHref}
+                  getDocAddress={getDocAddress}
+                  getProjectAddress={getProjectAddress}
                   highlightQuery={highlightQuery}
                   resolveImage={resolveImage}
                 />
@@ -305,7 +305,7 @@ export function DocsVaultDocumentPane({
           )}
           {mapDeeplinkForSelectedDoc ? (
             <Link
-              href={mapDeeplinkForSelectedDoc}
+              {...mapDeeplinkForSelectedDoc}
               data-testid="docs-backlinks-open-in-map"
               className={controlClass({ shape: "link", tone: "muted", className: "flex-none text-body hover:text-[color:var(--color-text-primary)]" })}
             >

@@ -9,6 +9,9 @@ import { TooltipProvider } from '@/shared/ui';
 import { AGENT_CLIENTS } from '@/entities/vault-session';
 import { VaultAgentSetupPanel } from './VaultAgentSetupPanel';
 
+// No router mounts here; the link is an anchor whose href names the address it opens.
+vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+
 /** Copy is read from the catalogue, so a wording change does not break the behaviour checks. */
 const setupCopy = koMessages.docsVault.agentSetup;
 
@@ -328,7 +331,7 @@ describe('VaultAgentSetupPanel', () => {
 
     const link = screen.getByTestId('agent-setup-proof-health-link');
     // The same place the map INDEX's "docs the checks caught" row opens.
-    expect(link.getAttribute('href')).toMatch(/^\/ko\/docs\/?$/);
+    expect(link.getAttribute('href')).toBe('/docs/');
     expect(link).toHaveTextContent('온톨로지 문서 열기');
   });
 

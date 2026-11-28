@@ -7,6 +7,8 @@ import koMessages from "../../../../messages/ko.json";
 import { AgentActivityChip } from "./AgentActivityChip";
 import type { AgentActivityFeed } from "../model/use-agent-activity-feed";
 
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+
 const mocks = vi.hoisted(() => ({ feed: {} as AgentActivityFeed }));
 
 vi.mock("../model/use-agent-activity-feed", () => ({
@@ -200,7 +202,7 @@ describe("AgentActivityChip", () => {
     fireEvent.click(screen.getByTestId("agent-activity-status-trigger"));
     expect(screen.getByTestId("agent-activity-target")).toHaveAttribute(
       "href",
-      "/ko/topology/?mode=focus&p=capabilities%2Fcheckout",
+      "/topology/?mode=focus&p=capabilities%2Fcheckout",
     );
   });
 

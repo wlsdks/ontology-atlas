@@ -3,8 +3,8 @@ import { MessageSquare, RefreshCw, Search } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { Link } from '@/i18n/navigation';
-import { DESTINATION_HREF } from '@/shared/config/destinations';
+import { Link } from '@/shared/ui/routing/link';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { cn } from '@/shared/lib/cn';
@@ -194,7 +194,7 @@ export function AcpRuntimeSettings({
             )}
             {embedded ? null : (
               <Link
-                href={DESTINATION_HREF.mcp}
+                {...DESTINATION_ADDRESS.mcp}
                 data-testid="app-settings-runtimes-mcp-link"
                 className={controlClass({
                   shape: 'link',

@@ -1,16 +1,17 @@
 import { formatQueryOntologyCall } from "@/shared/lib/ontology-graph/ontology-query-call";
 import type { TopologyAnalysisMode } from "../model/route-state/url-state";
 import {
-  buildTopologyMeaningEditorNodeHref,
+  topologyMeaningEditorNodeAddress,
   buildOntologyHealthActionTarget,
-  buildOntologyNodeHref,
-  buildTopologyReturnHref,
+  ontologyNodeAddress,
+  topologyReturnAddress,
   resolveOntologyBuilderNodeSlugFromGraphId,
   classifyRelationQuality,
   type KnowledgeGraphEdge,
   type KnowledgeGraphNode,
   type OntologyHealthActionTarget,
 } from "@/entities/knowledge-graph";
+import { textOfAddress, type AppAddress } from "@/shared/lib/navigation/app-address";
 
 export interface TopologyAnalysisSummaryInput {
   mode: TopologyAnalysisMode;
@@ -211,7 +212,7 @@ export function formatTopologyHealthBrief({
   }
   if (actionTarget) {
     lines.push(
-      `- ${labels.ontologyUrl}: ${buildOntologyNodeHref(actionTarget.slug)}`,
+      `- ${labels.ontologyUrl}: ${textOfAddress(ontologyNodeAddress(actionTarget.slug))}`,
       `- ${labels.repairUrl}: ${buildTopologyHealthRepairHref(actionTarget.slug)}`,
       `- ${labels.nextAction}: ${getTopologyHealthNextAction(actionTarget.kind, labels)}`,
       `- ${labels.mcpCheck}: ${formatTopologyHealthMcpCheck(actionTarget.slug)}`,
@@ -579,22 +580,26 @@ export function formatTopologyPathAgentPacket({
   // slug, so one packet names both ends in one grammar.
   const source = resolveOntologyBuilderNodeSlugFromGraphId(sourceSlug);
   const target = resolveOntologyBuilderNodeSlugFromGraphId(targetSlug);
-  const localized = (href: string) => (locale ? `/${locale}${href}` : href);
+  const localized = (address: AppAddress | string) => {
+    const text = typeof address === "string" ? address : textOfAddress(address);
+    return locale ? `/${locale}${text}` : text;
+  };
   return [
     `# ${labels.title}`,
     `- ${labels.source}: ${sourceTitle} (${source})`,
     `- ${labels.target}: ${targetTitle} (${target})`,
     `- ${labels.hops}: ${hopCount === null ? labels.hopsUnknown : hopCount}`,
-    `- ${labels.sourceOntologyUrl}: ${localized(buildTopologyReturnHref(source))}`,
-    `- ${labels.targetOntologyUrl}: ${localized(buildTopologyReturnHref(target))}`,
+    `- ${labels.sourceOntologyUrl}: ${localized(topologyReturnAddress(source))}`,
+    `- ${labels.targetOntologyUrl}: ${localized(topologyReturnAddress(target))}`,
     `- ${labels.sourceBuilderUrl}: ${localized(buildTopologyHealthRepairHref(source))}`,
     `- ${labels.targetBuilderUrl}: ${localized(buildTopologyHealthRepairHref(target))}`,
     `- ${labels.mcpCheck}: ${formatTopologyPathMcpCheck(source, target)}`,
   ].join("\n");
 }
 
+/** The repair address as text, the form an agent packet carries. */
 export function buildTopologyHealthRepairHref(slug: string): string {
-  return buildTopologyMeaningEditorNodeHref(slug);
+  return textOfAddress(topologyMeaningEditorNodeAddress(slug));
 }
 
 function getTopologyHealthNextAction(

@@ -1,3 +1,5 @@
+import type { RouterHistory } from '@tanstack/react-router';
+
 /**
  * Guard for `history.replaceState` / `pushState`: WebKit throws `SecurityError` past 100 calls in 10
  * seconds, taking the route to its error screen. Such a burst is a loop between two writers, so past
@@ -43,18 +45,11 @@ const shared = createHistoryWriteGuard(HISTORY_WRITE_BUDGET, HISTORY_WRITE_WINDO
   );
 });
 
-/** The history of the router that owns the window; `flush` makes the write land before the caller returns. */
-export interface RouterHistoryWriter {
-  push(url: string): void;
-  replace(url: string): void;
-  flush(): void;
-}
-
-let routerHistory: RouterHistoryWriter | null = null;
+let routerHistory: RouterHistory | null = null;
 
 /** Called once by the entry that mounts the router; where none is set, the browser's own history is written. */
-export function setRouterHistory(writer: RouterHistoryWriter | null): void {
-  routerHistory = writer;
+export function setRouterHistory(history: RouterHistory | null): void {
+  routerHistory = history;
 }
 
 export interface WrittenAddress {
@@ -66,11 +61,15 @@ export interface WrittenAddress {
 }
 
 /**
- * The address as last written, for an event handler that changes part of it. The router flushes its
- * history before `guardedHistoryWrite` returns, so the window already holds the latest write; a
- * screen's render reads its own route match instead, never this.
+ * The address as last written, for an event handler that changes part of it. The router's history
+ * names a write as soon as it is made and writes the window a microtask later, so it is read
+ * instead of `window.location`; a screen's render reads its own route match instead, never this.
  */
 export function currentAddress(): WrittenAddress {
+  if (routerHistory) {
+    const { pathname, search, hash } = routerHistory.location;
+    return { pathname, search, hash };
+  }
   if (typeof window === 'undefined') return { pathname: '', search: '', hash: '' };
   const { pathname, search, hash } = window.location;
   return { pathname, search, hash };
@@ -78,16 +77,17 @@ export function currentAddress(): WrittenAddress {
 
 /**
  * The one door every direct address write goes through. Under a router the write is the router's, so
- * its history keys stay and Back and Forward land where they should.
+ * its history keys stay and Back and Forward land where they should. The router's history already
+ * folds every write made in one task into one browser call; the budget stops what that cannot, two
+ * writers answering each other across tasks (`history-write-guard.test.ts`).
  */
 export function guardedHistoryWrite(mode: 'replace' | 'push', url: string): boolean {
   if (typeof window === 'undefined') return false;
   if (!shared.allow(Date.now())) return false;
   if (routerHistory) {
     // The router takes a path; callers may hold the absolute form `URL.toString()` gives.
-    const target = new URL(url, window.location.href);
+    const target = new URL(url, new URL(routerHistory.location.href, window.location.origin));
     routerHistory[mode](`${target.pathname}${target.search}${target.hash}`);
-    routerHistory.flush();
   } else if (mode === 'replace') window.history.replaceState(window.history.state, '', url);
   else window.history.pushState(window.history.state, '', url);
   return true;

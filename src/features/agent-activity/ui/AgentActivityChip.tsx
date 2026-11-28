@@ -2,8 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useFormatter, useTranslations } from 'use-intl';
 import { Bell } from 'lucide-react';
 
-import { Link } from '@/i18n/navigation';
-import { buildTopologyFocusHref } from '@/entities/project';
+import { Link } from '@/shared/ui/routing/link';
+import { topologyFocusAddress } from '@/entities/project';
 import { ChromeChip, CHROME_STATUS_CHIP_CLASS } from '@/shared/ui/controls/chrome-chip';
 import { controlClass } from '@/shared/ui/control-class';
 import { Surface } from '@/shared/ui/surfaces/surface';
@@ -429,7 +429,7 @@ export function AgentActivityChip({
                       </button>
                     ) : (
                       <Link
-                        href={buildTopologyFocusHref(feed.lastNode.slug)}
+                        {...topologyFocusAddress(feed.lastNode.slug)}
                         data-testid="agent-activity-target"
                         aria-label={t('openOnMap', { name: feed.lastNode.name })}
                         className={controlClass({

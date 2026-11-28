@@ -72,9 +72,10 @@ vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', asyn
 
 /** Where the panel's doors navigated — the no-key door goes to the Agents models tab. */
 const navigation = vi.hoisted(() => ({ pushed: [] as string[] }));
-vi.mock('@/i18n/navigation', () => ({
-  useRouter: () => ({ push: (href: string) => navigation.pushed.push(href) }),
-}));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: (href: string) => navigation.pushed.push(href) }) };
+});
 
 import { llmChat } from '@/shared/lib/llm-connection/tauri-llm';
 import { writeLocalEndpoint } from '@/shared/lib/llm-connection/local-endpoint';

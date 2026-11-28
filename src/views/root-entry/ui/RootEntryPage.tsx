@@ -1,26 +1,22 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { Bot, HardDrive, Network } from "lucide-react";
-import { useLocale, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
 import { useLocalVault } from "@/entities/vault-session";
-import type { AppLocale } from "@/i18n/locales";
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
 import { isDesktopShell } from "@/shared/lib/desktop-shell/desktop-shell";
-import { useWorkbenchCatalog } from "@/i18n/workbench-catalog";
 import type { HomeSearch } from "@/shared/lib/navigation/screen-searches";
 import { requestRootWorkbench, useRootWorkbenchViews } from "../model/root-workbench";
 
 /**
  * The installed app's `/`: the map when a folder is open, the first-run screen when none is. A plain
  * browser never mounts it (the boot script sends that visitor to `/download` from the
- * document head), so nothing here offers a download. The map, first-run and the whole catalog are fetched once a folder is on its
+ * document head), so nothing here offers a download. The map and first-run are fetched once a folder is on its
  * way (`root-workbench.ts`); until they arrive the neutral frame stays up, and the shell keeps its
  * rail hidden on the same signal.
  */
 export function RootEntryPage({ search }: { search: HomeSearch }) {
   const vault = useLocalVault();
-  const locale = useLocale() as AppLocale;
-  const views = useRootWorkbenchViews(locale);
-  const catalogReady = useWorkbenchCatalog(locale) !== null;
+  const views = useRootWorkbenchViews();
   const clientReady = useSyncExternalStore(
     () => () => undefined,
     () => true,
@@ -36,16 +32,16 @@ export function RootEntryPage({ search }: { search: HomeSearch }) {
     vault.status === "opening" ||
     vault.status === "loading";
   useEffect(() => {
-    if (workbenchLikely) requestRootWorkbench(locale);
-  }, [workbenchLikely, locale]);
+    if (workbenchLikely) requestRootWorkbench();
+  }, [workbenchLikely]);
 
   // Not yet known whether this is the installed app.
   if (!clientReady) return <DesktopVaultRedirect />;
   if (vaultOpen) {
     if (views) return <views.HomePage search={search} />;
     if (desktop) return <DesktopVaultRedirect />;
-    // With the catalog here the shell already shows the rail, so a bare frame would flash beside it.
-    if (catalogReady) return <RouteLoadingFallback />;
+    // The shell already shows the rail, so a bare frame would flash beside it.
+    return <RouteLoadingFallback />;
   } else if (desktop || vault.awaitingVaultChoice) {
     // A neutral frame until the restore is attempted, or FirstRun flashes.
     return vault.restoreAttempted && views ? <views.FirstRunPage /> : <DesktopVaultRedirect />;

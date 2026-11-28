@@ -14,13 +14,7 @@ import { VaultOpenGuideSheet } from './VaultOpenGuideSheet';
  * extracted, not copied.
  */
 
-vi.mock('@/i18n/navigation', () => ({
-  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 function renderSheet(locale: 'ko' | 'en') {
   return render(

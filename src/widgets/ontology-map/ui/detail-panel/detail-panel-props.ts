@@ -2,6 +2,7 @@ import type { RefObject } from "react";
 import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-receipt";
 import type { ConceptReach } from "../../model/concept-reach";
 import type { V2ConnectionGroupsView } from "./map-datasheet";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 export interface OntologyMapDetailPanelLabels {
   kindLabel: string;
@@ -96,14 +97,14 @@ export interface OntologyMapDetailPanelProps {
   /** Pre-built agent handoff payload; the view owns clipboard + toast. */
   handoffText: string;
   /**
-   * The "Document" action tile's target — the `buildDocsVaultHref`
+   * The "Document" action tile's target — the `docsVaultAddress`
    * result for this node's backing vault doc, or `null` when the node has no
    * `sourceSlug` (the tile renders disabled rather than linking to a guessed URL).
    */
-  documentHref: string | null;
+  documentAddress: AppAddress | null;
   /** The "Edit Relations" action tile's target — the contextual
    * editor deep link (`/topology/?p=<id>&workbench=edit`). */
-  meaningEditHref: string;
+  meaningEditAddress: AppAddress;
   labels: OntologyMapDetailPanelLabels;
   onSelectConnection: (id: string) => void;
   /**

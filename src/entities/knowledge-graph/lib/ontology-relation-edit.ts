@@ -1,7 +1,7 @@
 import { containmentKeyFor } from '@/shared/lib/vault-document/containment-keys';
 import { slugify } from '@/shared/lib/vault-document/slugify';
 
-import type { MeaningEditRelation } from './ontology-node-href';
+import type { MeaningEditRelation } from './ontology-node-address';
 import { IMPACT_RELATION_TYPES } from './ontology-tree/reachability';
 import type { OntologyChangeSet } from './ontology-change-set';
 

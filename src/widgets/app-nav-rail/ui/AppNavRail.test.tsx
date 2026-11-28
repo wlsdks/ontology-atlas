@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import { describe, expect, it, vi } from "vitest";
-import type { MouseEventHandler, ReactNode } from "react";
 import koMessages from "../../../../messages/ko.json";
 import { agentUsage } from "@/entities/agent-usage";
 import { beginMapNavigation, cancelMapNavigation } from "@/shared/lib/navigation/map-navigation-pending";
@@ -28,30 +27,14 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/i18n/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
-  Link: ({
-    href,
-    children,
-    onClick,
-    ...rest
-  }: {
-    href: string;
-    children: ReactNode;
-    onClick?: MouseEventHandler<HTMLAnchorElement>;
-  } & Record<string, unknown>) => (
-    <a
-      href={href}
-      onClick={(event) => {
-        onClick?.(event);
-        event.preventDefault();
-      }}
-      {...rest}
-    >
-      {children}
-    </a>
-  ),
-  usePathname: () => mocks.pathname,
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn(), replace: vi.fn() }) };
+});
+vi.mock("@/shared/lib/navigation/use-committed-address", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/navigation/use-committed-address")>()),
+  useCommittedAddress: () => ({ pathname: mocks.pathname, searchString: "" }),
 }));
 
 vi.mock("@/entities/vault-session/model/vault-provider/LocalVaultProvider", async (importOriginal) => ({
@@ -185,13 +168,13 @@ describe("AppNavRail", () => {
   });
 
   // A node selected on the map carries its document deep link to the docs item.
-  it("carries the selected ontology document into Library with contextHrefs.docs when provided", () => {
+  it("carries the selected ontology document into Library with contextAddresses.docs when provided", () => {
     renderRail(
-      <AppNavRail contextHrefs={{ docs: "/docs/?slug=capabilities/mcp-server" }} />,
+      <AppNavRail contextAddresses={{ docs: { to: "/$locale/docs/", search: { slug: "capabilities/mcp-server" } } }} />,
     );
     expect(screen.getByTestId("app-nav-rail-item-library")).toHaveAttribute(
       "href",
-      "/docs/?slug=capabilities/mcp-server&focus=main",
+      "/docs/?slug=capabilities%2Fmcp-server&focus=main",
     );
   });
 
@@ -203,8 +186,8 @@ describe("AppNavRail", () => {
     );
   });
 
-  it("keeps the marked default Library surface when contextHrefs.docs is undefined", () => {
-    renderRail(<AppNavRail contextHrefs={{}} />);
+  it("keeps the marked default Library surface when contextAddresses.docs is undefined", () => {
+    renderRail(<AppNavRail contextAddresses={{}} />);
     expect(screen.getByTestId("app-nav-rail-item-library")).toHaveAttribute(
       "href",
       "/library/?focus=main",
@@ -212,7 +195,7 @@ describe("AppNavRail", () => {
   });
 
   it("opens the folder's only project when the shell says which one it is", () => {
-    renderRail(<AppNavRail contextHrefs={{ projects: "/project/fallback/?slug=storefront" }} />);
+    renderRail(<AppNavRail contextAddresses={{ projects: { to: "/$locale/project/fallback/", search: { slug: "storefront" } } }} />);
     expect(screen.getByTestId("app-nav-rail-item-projects")).toHaveAttribute(
       "href",
       "/project/fallback/?slug=storefront&focus=main",
@@ -221,7 +204,7 @@ describe("AppNavRail", () => {
 
   it("preserves every destination path while adding its reading-start marker", () => {
     renderRail(
-      <AppNavRail contextHrefs={{ docs: "/docs/?slug=capabilities/mcp-server" }} />,
+      <AppNavRail contextAddresses={{ docs: { to: "/$locale/docs/", search: { slug: "capabilities/mcp-server" } } }} />,
     );
     expect(screen.getByTestId("app-nav-rail-item-map")).toHaveAttribute(
       "href",

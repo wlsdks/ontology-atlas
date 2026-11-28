@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { installLibraryWorkHarness, type LibraryWorkRuntimeId } from '../library-work-harness';
 import { waitForAnimationsDone } from '../settle';
-import snapshot from './fixtures/evidence.json';
+import snapshot from './fixtures/evidence.json' with { type: 'json' };
 
 function fixtureFiles(directory:string,prefix=''):Record<string,string>{
   return Object.fromEntries(readdirSync(directory,{withFileTypes:true}).flatMap(entry=>{

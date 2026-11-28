@@ -4,7 +4,10 @@ import type {
   MouseEvent as ReactMouseEvent,
   ReactNode,
 } from "react";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
+import { useNavigate } from '@tanstack/react-router';
+import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
+import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { useTranslations } from "use-intl";
 import {
   Blocks,
@@ -19,14 +22,14 @@ import {
   Newspaper,
   NotebookPen,
 } from "lucide-react";
-import { DESTINATION_HREF } from "@/shared/config/destinations";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
 import { useSlidingIndicator } from "@/shared/motion/use-sliding-indicator";
 import { signalNavigationIntent } from "@/shared/lib/navigation/navigation-intent";
 import { beginMapNavigation, cancelMapNavigation, useMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
 import { navigateWithViewTransition } from "@/shared/lib/navigation/route-view-transition";
 import {
-  buildRouteFocusHref,
+  withRouteFocus,
   rememberRouteFocusIntent,
 } from "@/shared/ui/routing/route-focus-manager";
 import { resolveActiveNavRailItem, type AppNavRailItemId } from "../lib/resolve-active-item";
@@ -36,9 +39,10 @@ import { isTauriVaultRuntime } from "@/shared/lib/vault-folder/native-vault/taur
 const subscribeToRuntime = () => () => {};
 /** Prerender has no window, so the answer is **unknown** — never assume `false` (web). */
 const getServerRuntimeSnapshot = (): boolean | null => null;
-import type { NavRailContextHrefs } from "../model/shell-slot-context";
+import type { NavRailContextAddresses } from "../model/shell-slot-context";
 import { AgentUsageTile } from "./AgentUsageTile";
 import { controlClass } from '@/shared/ui/control-class';
+import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-address';
 
 export interface AppNavRailProps {
   /**
@@ -48,7 +52,7 @@ export interface AppNavRailProps {
   vaultSlot?: ReactNode;
   settingsSlot?: ReactNode;
   hidden?: boolean;
-  contextHrefs?: NavRailContextHrefs | null;
+  contextAddresses?: NavRailContextAddresses | null;
   gitDirtyCount?: number;
   agentsNoticeCount?: number;
   /**
@@ -70,7 +74,7 @@ export type RailWorkRun =
 
 interface RailDestination {
   id: AppNavRailItemId;
-  href: string;
+  address: AppAddress;
   label: string;
   Icon: ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>;
   badgeCount?: number;
@@ -98,7 +102,7 @@ function rememberRailRouteFocus(
 }
 
 export function AppNavRail({
-  contextHrefs,
+  contextAddresses,
   vaultSlot,
   settingsSlot,
   hidden,
@@ -110,8 +114,8 @@ export function AppNavRail({
 }: AppNavRailProps) {
   const t = useTranslations("navRail");
   const tWork = useTranslations("workCard");
-  const pathname = usePathname() ?? "/";
-  const router = useRouter();
+  const pathname = stripLocalePrefix(useCommittedAddress().pathname);
+  const navigate = useNavigate({ from: '/$locale' });
   // The server snapshot is `null` (unknown), so prerendered HTML never asserts the app and the
   // usage tile does not flicker at hydration.
   const desktopRuntime = useSyncExternalStore(
@@ -132,23 +136,23 @@ export function AppNavRail({
   // Addresses come from `shared/config/destinations` so keyboard navigation and the shortcut sheet
   // share them.
   const allDestinations: RailDestination[] = [
-    { id: "map", href: contextHrefs?.map ?? DESTINATION_HREF.map, label: t("map"), Icon: MapIcon },
-    { id: "architecture", href: DESTINATION_HREF.architecture, label: t("architecture"), Icon: Blocks },
-    { id: "library", href: contextHrefs?.docs ?? DESTINATION_HREF.library, label: t("library"), Icon: Library },
-    { id: "planning", href: DESTINATION_HREF.planning, label: t("planning"), Icon: NotebookPen },
-    { id: "automations", href: DESTINATION_HREF.automations, label: t("automations"), Icon: CalendarClock },
-    { id: "projects", href: contextHrefs?.projects ?? DESTINATION_HREF.projects, label: t("projects"), Icon: FolderKanban },
+    { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map"), Icon: MapIcon },
+    { id: "architecture", address: DESTINATION_ADDRESS.architecture, label: t("architecture"), Icon: Blocks },
+    { id: "library", address: contextAddresses?.docs ?? DESTINATION_ADDRESS.library, label: t("library"), Icon: Library },
+    { id: "planning", address: DESTINATION_ADDRESS.planning, label: t("planning"), Icon: NotebookPen },
+    { id: "automations", address: DESTINATION_ADDRESS.automations, label: t("automations"), Icon: CalendarClock },
+    { id: "projects", address: contextAddresses?.projects ?? DESTINATION_ADDRESS.projects, label: t("projects"), Icon: FolderKanban },
     // `Bot`, not `SquareTerminal`, which collides with `FolderKanban` at 20px.
     {
       id: "agents",
-      href: DESTINATION_HREF.agents,
+      address: contextAddresses?.agents ?? DESTINATION_ADDRESS.agents,
       label: t("agents"),
       Icon: Bot,
       badgeCount: agentsNoticeCount,
     },
-    { id: "changes", href: DESTINATION_HREF.changes, label: t("changes"), Icon: Newspaper },
-    { id: "git", href: DESTINATION_HREF.git, label: t("git"), Icon: HistoryIcon, badgeCount: gitDirtyCount },
-    { id: "workStatus", href: DESTINATION_HREF.workStatus, label: t("workStatus"), Icon: GitFork },
+    { id: "changes", address: DESTINATION_ADDRESS.changes, label: t("changes"), Icon: Newspaper },
+    { id: "git", address: DESTINATION_ADDRESS.git, label: t("git"), Icon: HistoryIcon, badgeCount: gitDirtyCount },
+    { id: "workStatus", address: DESTINATION_ADDRESS.workStatus, label: t("workStatus"), Icon: GitFork },
   ];
   const destinations = allDestinations.filter(
     (destination) => !visibleDestinations || visibleDestinations.has(destination.id),
@@ -191,7 +195,7 @@ export function AppNavRail({
             className="motion-indicator z-0 rounded-card bg-[color:var(--color-indigo-a14)] shadow-[inset_0_0_0_1px_var(--color-indigo-line-a22)]"
             style={indicatorStyle ?? { opacity: 0 }}
           />
-          {destinations.map(({ id, href, label, Icon, badgeCount: ownBadge }) => {
+          {destinations.map(({ id, address, label, Icon, badgeCount: ownBadge }) => {
             const isActive = activeId === id;
             const run = workRuns.find((candidate) => candidate.destination === id) ?? null;
             const badgeCount = run?.state === "finished" ? run.count : ownBadge;
@@ -207,21 +211,21 @@ export function AppNavRail({
                   ? tWork("railFinished", { destination: label, count: run.count })
                   : undefined;
             const isShownActive = shownActiveId === id;
-            const surfacePath = href.split(/[?#]/, 1)[0] || "/";
+            const surfacePath = screenPathOf(address);
             return (
               <li key={id}>
                 <Link
-                  href={buildRouteFocusHref(href)}
+                  {...withRouteFocus(address)}
                   onClick={(event) => {
                     if (!rememberRailRouteFocus(event, surfacePath)) return;
                     // The anchor keeps its href for new tabs, modifier clicks and the keyboard.
                     event.preventDefault();
-                    const target = buildRouteFocusHref(href);
+                    const target = withRouteFocus(address);
                     if (id === "map" && !isActive) {
-                      beginMapNavigation(() => router.push(target), pathname + window.location.search);
+                      beginMapNavigation(() => void navigate(target), pathname + window.location.search);
                     } else {
                       cancelMapNavigation();
-                      navigateWithViewTransition(target, () => router.push(target));
+                      navigateWithViewTransition(surfacePath, () => void navigate(target));
                     }
                   }}
                   /*

@@ -8,7 +8,10 @@ vi.mock('@/views/library', () => ({
 }));
 vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => ({ status: 'loaded', handle: null, manifest: { docs: [] } }) }));
 vi.mock('@/entities/docs-vault', () => ({ selectWikiPages: () => [] }));
-vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn(), replace: vi.fn() }) };
+});
 vi.mock('@/shared/lib/preferences/library-preferences', () => ({ useLibraryIndexSegment: () => 'wiki', writeLibraryIndexSegment: vi.fn() }));
 vi.mock('@/shared/lib/vault-folder/select-open-vault-handle', () => ({ selectOpenVaultHandle: () => null }));
 vi.mock('@/shared/ui', () => ({

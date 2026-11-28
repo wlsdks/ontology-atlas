@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
-import reviewLabels from '../../../messages/ko/analysisWorkbench.json';
+import reviewLabels from '../../../messages/ko/analysisWorkbench.json' with { type: 'json' };
 import { waitForAnimationsDone, waitForMapStill } from '../settle';
 import { installGrayAreaHarness as install, openGrayAreaPreview as open, inspectGrayArea as inspect, waitForGrayAreaTop } from './harness';
+import { AXE_PATH } from "../axe-source-path";
 
 
 test('reviews the exact folder before any scan and shows bounded actual source with preserved path focus',async({page})=>{
@@ -101,7 +102,7 @@ test('the inspector, candidate detail, scope and source open with nonempty WCAG 
   const receipts: unknown[]=[];
   const audit=async(state:string)=>{
     await waitForAnimationsDone(page.getByTestId('gray-area-inspector'));
-    await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
+    await page.addScriptTag({path:AXE_PATH});
     const result=await page.evaluate(async()=>{
       const axe=(window as unknown as {axe:{run:(root:Document,options:unknown)=>Promise<{passes:unknown[];violations:unknown[]}>}}).axe;
       const result=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});

@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState, type CSSProperties } from 'rea
 import { Check, FileText, RotateCcw, Star, Timer } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { GITHUB_REPO_URL } from '@/shared/config/site/social-links';
 import { cn } from '@/shared/lib/cn';
 import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-frame';
@@ -385,7 +385,7 @@ function Actions({ state, handheld, act }: { state: BuildState; handheld: boolea
       return (
         <>
           {handheld ? null : (
-            <Link href="/sample" data-testid="build-sample" className={cn(buttonVariants({ variant: 'outline' }), 'atlas-touch-floor w-full')}>
+            <Link to="/$locale/sample/" data-testid="build-sample" className={cn(buttonVariants({ variant: 'outline' }), 'atlas-touch-floor w-full')}>
               {t('actions.sample')}
             </Link>
           )}

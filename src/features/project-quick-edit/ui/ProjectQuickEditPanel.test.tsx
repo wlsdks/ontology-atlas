@@ -8,11 +8,7 @@ import { ProjectQuickEditPanel } from './ProjectQuickEditPanel';
 
 const patchProject = vi.fn();
 
-vi.mock('@/i18n/navigation', () => ({
-  Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...props}>{children}</a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 vi.mock('@/features/project-data-source', () => ({
   useProjectMutations: () => ({ patchProject }),

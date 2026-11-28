@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import planning from '../../../messages/ko/planning.json';
+import planning from '../../../messages/ko/planning.json' with { type: 'json' };
 import { installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
 
 async function openFolder(page: Page) {

@@ -1,6 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import type { AppLocale } from '@/i18n/locales';
 import { SampleMapPage } from '@/views/sample-map';
 
 import { loadScreenMetadata } from '../../-site/load-screen-metadata';
@@ -18,7 +17,7 @@ export const Route = createFileRoute('/$locale/_site/sample')({
   staticData: { head },
   loader: async ({ context, params }) => ({
     resolved: loadScreenMetadata(head, params.locale, context.siteMessages),
-    census: await context.buildFacts.sampleCensus(params.locale as AppLocale),
+    census: await context.buildFacts.sampleCensus(params.locale),
   }),
   component: SampleRoute,
 });

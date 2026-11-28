@@ -1,6 +1,6 @@
 import { useCallback, useMemo, type Dispatch, type SetStateAction } from 'react';
 import { useTranslations } from 'use-intl';
-import { useRouter } from '@/i18n/navigation';
+import { useNavigate } from '@tanstack/react-router';
 import {
   Bot,
   FileText,
@@ -48,7 +48,7 @@ export function useDocsVaultCommands({
   handleViewChange: (next: DocsVaultView) => void;
   legacyDocumentMode: boolean;
 }) {
-  const { view, projectsListHref } = address;
+  const { view, projectsListAddress } = address;
   const { pinnedSet, handleTogglePin } = src;
   const { canEditCurrent, editing, setEditing } = access;
   const {
@@ -60,7 +60,7 @@ export function useDocsVaultCommands({
   } = writes;
   const localVault = useLocalVault();
   const t = useTranslations('docsVault');
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const toast = useToast();
 
   const handleCopyUrl = useCallback(
@@ -220,19 +220,19 @@ export function useDocsVaultCommands({
         icon: '←',
         onRun: () => {
           // The static export has no locale-less `/projects/` route.
-          router.push(projectsListHref);
+          void navigate(projectsListAddress);
         },
       },
     ];
   }, [
-    router,
+    navigate,
     view,
     selectedSlug,
     pinnedSet,
     canEditCurrent,
     editing,
     activeTag,
-    projectsListHref,
+    projectsListAddress,
     localVault,
     handleCopyUrl,
     handleCopyAgentVerifyPrompt,

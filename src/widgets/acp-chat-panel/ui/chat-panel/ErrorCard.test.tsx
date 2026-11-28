@@ -8,7 +8,7 @@ import type { ChatT } from './chat-panel-props';
 import { ErrorCard } from './ErrorCard';
 import { troubleHintKeyOf } from './trouble-hint-key';
 
-vi.mock('@/i18n/navigation', () => ({ Link: (props: Record<string, unknown>) => <a {...props} /> }));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 afterEach(cleanup);
 

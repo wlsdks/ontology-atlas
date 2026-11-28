@@ -1,22 +1,25 @@
-import { Link, usePathname } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
+import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
+import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 import { Blocks, FolderKanban, Library, Map as MapIcon, NotebookPen } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useLocalVault } from '@/entities/vault-session';
 import { useMapReadingContext } from '@/shared/lib/navigation/map-reading-context';
-import { buildTopologyReturnHref } from '@/entities/knowledge-graph';
-import { useProjectsDoorHref } from '@/features/project-data-source';
+import { topologyReturnAddress } from '@/entities/knowledge-graph';
+import { useProjectsDoorAddress } from '@/features/project-data-source';
 import { describeVaultShape } from '@/shared/lib/vault-folder/vault-shape';
 import { resolveActiveNavDestination, type AppNavDestinationId } from '@/shared/lib/navigation/nav-destination';
 import {
-  DESTINATION_HREF,
+  DESTINATION_ADDRESS,
   MOBILE_DESTINATION_IDS,
   WIKI_ONLY_MOBILE_DESTINATION_IDS,
   destinationsForVaultShape,
   type MobileDestinationId,
 } from '@/shared/config/destinations';
 import { isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 /** The runtime never changes after load, so subscribing is a formality. */
 const subscribeToRuntime = () => () => {};
@@ -25,7 +28,7 @@ const getServerRuntimeSnapshot = (): boolean | null => null;
 
 interface TabItem {
   id: AppNavDestinationId;
-  href: string;
+  address: AppAddress;
   labelKey: AppNavDestinationId;
   icon: typeof MapIcon;
 }
@@ -35,7 +38,7 @@ interface TabItem {
 const TABS: ReadonlyArray<TabItem> = [
   ...MOBILE_DESTINATION_IDS.map((id) => ({
     id,
-    href: DESTINATION_HREF[id],
+    address: DESTINATION_ADDRESS[id],
     labelKey: id,
     icon: ({
       map: MapIcon,
@@ -48,14 +51,14 @@ const TABS: ReadonlyArray<TabItem> = [
 ];
 const WIKI_ONLY_TABS: ReadonlyArray<TabItem> = WIKI_ONLY_MOBILE_DESTINATION_IDS.map((id) => ({
   id,
-  href: DESTINATION_HREF[id],
+  address: DESTINATION_ADDRESS[id],
   labelKey: id,
   icon: id === 'planning' ? NotebookPen : Library,
 }));
 
 export function BottomTabBar() {
-  const pathname = usePathname() ?? '/';
-  const projectsDoorHref = useProjectsDoorHref();
+  const pathname = stripLocalePrefix(useCommittedAddress().pathname);
+  const projectsDoorAddress = useProjectsDoorAddress();
   const t = useTranslations('nav');
   const tRail = useTranslations('navRail');
   const vault = useLocalVault();
@@ -78,9 +81,9 @@ export function BottomTabBar() {
   const mapTabs = TABS.filter((tab) => visible.has(tab.id));
   const shapeTabs = mapTabs.length > 0 ? mapTabs : WIKI_ONLY_TABS;
   const tabs = (desktopWithoutVault ? shapeTabs.filter((tab) => tab.id === 'planning') : shapeTabs).map((tab) => {
-    if (tab.id === 'projects' && projectsDoorHref) return { ...tab, href: projectsDoorHref };
+    if (tab.id === 'projects' && projectsDoorAddress) return { ...tab, address: projectsDoorAddress };
     if (tab.id === 'map' && activeId !== 'map' && readingContext.selectedId) {
-      return { ...tab, href: buildTopologyReturnHref(readingContext.selectedId) };
+      return { ...tab, address: topologyReturnAddress(readingContext.selectedId) };
     }
     return tab;
   });
@@ -101,8 +104,8 @@ export function BottomTabBar() {
         const active = activeId === tab.id;
         return (
           <Link
-            key={tab.href}
-            href={tab.href}
+            key={tab.id}
+            {...tab.address}
             aria-current={active ? 'page' : undefined}
             data-active={active ? 'true' : 'false'}
             className={

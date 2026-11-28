@@ -13,7 +13,10 @@ vi.mock('use-intl', () => ({
   useTranslations: (namespace: string) => (key: string, values?: { count?: number }) =>
     values?.count === undefined ? `${namespace}.${key}` : `${namespace}.${key}:${values.count}`,
 }));
-vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: mocks.push }) };
+});
 vi.mock('../../model/use-ai-connection', () => ({
   useAiConnection: () => ({
     keysRead: mocks.keysRead,

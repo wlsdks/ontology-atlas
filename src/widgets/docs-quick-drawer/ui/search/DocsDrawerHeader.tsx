@@ -1,6 +1,7 @@
 import { useTranslations } from "use-intl";
 import { BookOpen, Hash, Search, X } from "lucide-react";
-import { Link, useRouter } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
+import { useNavigate } from '@tanstack/react-router';
 import { useLatinEyebrow } from "@/shared/lib/locale-text/latin-eyebrow";
 import { IconButton, controlClass } from "@/shared/ui";
 import { fieldClass } from "@/shared/ui/control-class";
@@ -8,20 +9,21 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { cycleSlug } from "../../lib/doc-catalog";
 import { firstDocSlug } from "../../lib/doc-tree";
 import type { DocsQuickDrawerModel } from "../../model/use-docs-quick-drawer";
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 /** Title and total, the open-all and close buttons, the search field with arrow-key focus, and the tag chips. */
 export function DocsDrawerHeader({
   model,
-  getDocHref,
+  getDocAddress,
   onClose,
 }: {
   model: DocsQuickDrawerModel;
-  getDocHref: (slug?: string | null) => string;
+  getDocAddress: (slug?: string | null) => AppAddress;
   onClose: () => void;
 }) {
   const t = useTranslations("vaultWidgets.docsDrawer");
   const eyebrow14 = useLatinEyebrow("tracking-[var(--tracking-caps-14)]");
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const {
     query,
     setQuery,
@@ -49,7 +51,7 @@ export function DocsDrawerHeader({
         </div>
         <div className="flex items-center gap-1">
           <Link
-            href={getDocHref()}
+            {...getDocAddress()}
             onClick={onClose}
             className={controlClass({ shape: "pill", size: "sm", tone: "secondary", className: "gap-1 border-[color:var(--color-overlay-3)] bg-[color:var(--color-overlay-1)] hover:border-[color:var(--color-indigo-a40)] hover:text-[color:var(--color-text-primary)]" })}
             aria-label={t("openAllAriaLabel")}
@@ -74,7 +76,7 @@ export function DocsDrawerHeader({
           event.preventDefault();
           const slug = focusedSlug ?? firstDocSlug(filteredTree);
           if (!slug) return;
-          router.push(getDocHref(slug));
+          void navigate(getDocAddress(slug));
           onClose();
         }}
         onKeyDown={(event) => {

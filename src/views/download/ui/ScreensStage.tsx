@@ -1,8 +1,8 @@
 import { type ReactNode, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { Link } from '@/i18n/navigation';
-import { DESTINATION_IDS } from '@/shared/config/destinations';
+import { Link } from '@/shared/ui/routing/link';
+import { DESTINATION_ADDRESS, DESTINATION_IDS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { useSurfaceSwap } from '@/shared/lib/render-timing/use-presence';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
@@ -11,7 +11,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { TabBar } from '@/shared/ui/controls/tab-bar';
 
 import { type GatewayScreenFile, gatewayScreenSrc } from '../model/gateway-screens';
-import { SurfaceCapture, type SurfaceHref } from './SurfaceCapture';
+import { SurfaceCapture } from './SurfaceCapture';
 
 /** The map runs live in the browser, so its row links there instead of showing a capture. */
 const CAPTURED = [
@@ -25,14 +25,15 @@ const CAPTURED = [
 ] as const;
 type CapturedId = (typeof CAPTURED)[number];
 
-const SCREENS: Record<CapturedId, { file: GatewayScreenFile; href: SurfaceHref }> = {
-  architecture: { file: 'harness', href: '/architecture' },
-  library: { file: 'library', href: '/library' },
-  planning: { file: 'planning', href: '/planning' },
-  automations: { file: 'automations', href: '/automations' },
-  projects: { file: 'projects', href: '/projects' },
-  changes: { file: 'changes', href: '/changes' },
-  git: { file: 'git', href: '/git' },
+/** Each capture's door opens the destination it shows (`DESTINATION_ADDRESS`). */
+const SCREENS: Record<CapturedId, { file: GatewayScreenFile }> = {
+  architecture: { file: 'harness' },
+  library: { file: 'library' },
+  planning: { file: 'planning' },
+  automations: { file: 'automations' },
+  projects: { file: 'projects' },
+  changes: { file: 'changes' },
+  git: { file: 'git' },
 };
 
 const SCREEN_ORDER: readonly CapturedId[] = DESTINATION_IDS.filter(
@@ -91,7 +92,7 @@ export function ScreensStage({ intro }: { intro: ReactNode }) {
       </div>
       <div className="flex min-w-0 items-end max-[112rem]:mb-3 min-[112rem]:col-start-1 min-[112rem]:row-start-2 min-[112rem]:flex-col min-[112rem]:items-stretch min-[112rem]:gap-0.5">
         <Link
-          href="/sample"
+          to="/$locale/sample/"
           data-testid="gateway-screens-map"
           aria-label={t('mapLink')}
           className={controlClass({
@@ -193,7 +194,7 @@ export function ScreensStage({ intro }: { intro: ReactNode }) {
                 {t(`caption.${id}`)}
               </p>
               <Link
-                href={SCREENS[id].href}
+                {...DESTINATION_ADDRESS[id]}
                 data-testid={`gateway-${id}-door`}
                 className={cn(
                   controlClass({ shape: 'link', size: 'md' }),

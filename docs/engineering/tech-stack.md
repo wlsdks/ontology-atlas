@@ -31,7 +31,7 @@ would overturn it.
 |---|---|---|
 | Vite and TanStack Router | Vite 8, file routes, prerendered public pages | The prerender stops covering a public page this product needs, or the route plugin stops generating a committed route tree. Next.js was replaced because a static site needed none of its server features and its build was the slowest step of every check |
 | React | 19.2.8 | A performance measurement on the map renderer that the React Compiler would fix; that measurement is the gate for turning it on |
-| TypeScript | `typescript` aliased to `@typescript/typescript6` 6.0.2, plus `@typescript/native` 7.0.2 | ESLint and typescript-eslint supporting the native 7.0 API directly. Until then the manifest carries both, and the 6.0 alias exists for those consumers |
+| TypeScript | `typescript` aliased to `@typescript/typescript6` 6.0.2, plus `@typescript/native` 7.0.2 | ESLint and typescript-eslint supporting the native 7.0 API directly. The pair is on purpose and the names mislead: `typescript` (6.0) is the compiler API typescript-eslint loads and is never the one that checks types, while `@typescript/native` (7.0) provides the `tsc` that `pnpm typecheck` runs over the three projects (`tsconfig.app.json`, `tsconfig.node.json`, `tsconfig.test.json`) |
 | Tailwind | 4.3.3 | Losing `@theme` token stability, which the whole design system is built on |
 | ESLint | 9, flat config | An alternative that supports `eslint-plugin-boundaries`. Biome 2.5 does not, and that plugin is the gate enforcing FSD import direction — so today there is no alternative, not merely a preferred one |
 | pnpm | 10.x | Bun publishing a roadmap after the Anthropic acquisition, and its Vite support maturing. Watching only |

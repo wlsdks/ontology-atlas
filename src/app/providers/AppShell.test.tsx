@@ -69,16 +69,16 @@ vi.mock("@/features/vault-ontology", () => ({
 vi.mock("@/shared/lib/navigation/use-committed-address", async () => {
   const { parseSearch } = await import("@/shared/lib/navigation/atlas-search");
   return {
-    useCommittedAddress: () => ({ pathname: window.location.pathname, searchString: window.location.search }),
+    useCommittedAddress: () => ({ pathname: shellMocks.pathname, searchString: window.location.search }),
     useCommittedSearch: () => parseSearch(window.location.search),
   };
 });
 
-vi.mock("@/i18n/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: shellMocks.replace }),
-  usePathname: () => shellMocks.pathname,
-  Link: ({ children }: { children?: unknown }) => children,
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn(), replace: shellMocks.replace }) };
+});
 
 beforeEach(() => {
   shellMocks.pathname = "/ontology/studio";

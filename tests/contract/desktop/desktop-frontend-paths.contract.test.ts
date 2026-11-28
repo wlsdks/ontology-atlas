@@ -3,8 +3,9 @@ import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { WEBSITE_ONLY_ENTRIES } from "../../../scripts/lib/web/website-only-files.mjs";
 import { routeTreeAddresses } from "../route-tree-addresses";
-import { buildProjectEditHref, buildProjectRuntimeDetailHref } from "@/entities/project";
-import { DESTINATION_HREF } from "@/shared/config/destinations";
+import { projectEditAddress, projectDetailAddress } from "@/entities/project";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
+import { screenPathOf } from "@/shared/lib/navigation/app-address";
 import { SETTINGS_CATALOG } from "@/widgets/app-settings-menu/model/catalog";
 
 /**
@@ -46,14 +47,14 @@ describe("the app bundle carries every screen the app can open", () => {
   });
 
   it("every rail destination and settings link has a route, the gateway pages they reach included", () => {
-    const hrefs = [
-      ...Object.values(DESTINATION_HREF),
-      ...SETTINGS_CATALOG.filter((entry) => entry.href).map((entry) => entry.href as string),
-    ];
+    const screens = [
+      ...Object.values(DESTINATION_ADDRESS),
+      ...SETTINGS_CATALOG.flatMap((entry) => (entry.address ? [entry.address] : [])),
+    ].map(screenPathOf);
     // About › What's new opens `/changelog`, whose header links `/guide`; both stay.
-    expect(hrefs).toContain("/changelog");
-    const missing = [...hrefs, "/guide/"]
-      .map((href) => new URL(href, "https://atlas.invalid").pathname.replace(/(.)\/$/, "$1"))
+    expect(screens).toContain("/changelog/");
+    const missing = [...screens, "/guide/"]
+      .map((pathname) => pathname.replace(/(.)\/$/, "$1"))
       .filter((pathname) => !addresses.has(`/$locale${pathname}`));
     expect(missing).toEqual([]);
   });
@@ -73,7 +74,8 @@ describe("what the app folder leaves out has no way in from the app", () => {
       "src/views/terminal-state/ui/NotFoundScreen.tsx",
       "src/widgets/gateway-chrome/ui/GatewayNav.tsx",
     ]);
-    const linksDownload = /["']\/download\/?["'?#]/;
+    // A typed address names the route below the language (`/$locale/download/`), a text one the path.
+    const linksDownload = /["'](?:\/\$locale)?\/download\/?["'?#]/;
     const naming = appSource.filter(
       (file) => !file.startsWith("src/views/download/") && linksDownload.test(readFileSync(join(ROOT, file), "utf8")),
     );
@@ -85,8 +87,8 @@ describe("what the app folder leaves out has no way in from the app", () => {
   it("/project/<slug>: the router holds no route per slug; the app opens every project through the query-addressed pages", () => {
     expect(readdirSync(join(ROOT, "src/app/routes/$locale/_app/project")).filter((name) => name.includes("$"))).toEqual([]);
     expect([...routeAddresses()].filter((address) => address.startsWith("/$locale/project/$"))).toEqual([]);
-    for (const href of [buildProjectRuntimeDetailHref("a b/c"), buildProjectEditHref("a b/c", { returnTo: "/topology" })]) {
-      expect(new URL(href, "https://atlas.invalid").pathname).not.toMatch(/\/project\/a/);
+    for (const address of [projectDetailAddress("a b/c"), projectEditAddress("a b/c", { returnTo: "/topology" })]) {
+      expect(screenPathOf(address)).toBe("/project/fallback/");
     }
     // Only a text search spells the path form.
     const pathForm = /\/project\/\$\{/;

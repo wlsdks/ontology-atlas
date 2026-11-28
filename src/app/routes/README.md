@@ -12,6 +12,7 @@ tree without `_site/download.tsx` and `_site/sample.tsx`, which the installed ap
 the website's pages from these routes is `scripts/web/site/`.
 
 `-redirects/` answers the retired addresses (`/mcp`, `/ontology`, `/ontology/edit`, `/ontology/studio`,
-`/ontology/insights`) from `beforeLoad`, before any screen renders. A screen that reads a query declares
+`/ontology/insights`, and the Library's `?tab=rounds` and `?tab=collections`) from `beforeLoad`, before
+any screen renders. A screen that reads a query declares
 it as `validateSearch` (`screenSearch` in `@/shared/lib/navigation/search-text`) and hands the typed value
 to its view as `search`.

@@ -12,9 +12,10 @@ const mocks = vi.hoisted(() => ({
   useSavedConstellations: vi.fn(),
 }));
 
-vi.mock('@/i18n/navigation', () => ({
-  useRouter: () => ({ push: mocks.push }),
-}));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: mocks.push }) };
+});
 
 vi.mock('@/features/saved-constellations', () => ({
   useSavedConstellations: (handle: FileSystemDirectoryHandle | null) => mocks.useSavedConstellations(handle),

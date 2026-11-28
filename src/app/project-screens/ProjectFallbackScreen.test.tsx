@@ -5,11 +5,6 @@ import { ProjectFallbackScreen } from "./ProjectFallbackScreen";
 
 const mocks = vi.hoisted(() => ({
   search: "slug=project",
-  replace: vi.fn(),
-}));
-
-vi.mock("@/i18n/navigation", () => ({
-  useRouter: () => ({ replace: mocks.replace }),
 }));
 
 vi.mock("@/views/project-detail", () => ({
@@ -41,7 +36,6 @@ vi.mock("@/views/project-editor", () => ({
 describe("ProjectFallbackScreen", () => {
   beforeEach(() => {
     mocks.search = "slug=project";
-    mocks.replace.mockReset();
   });
 
   it("passes the query slug to the project detail screen", () => {
@@ -69,12 +63,12 @@ describe("ProjectFallbackScreen", () => {
     expect(screen.queryByTestId("detail-page")).not.toBeInTheDocument();
   });
 
-  it("returns a direct fallback without a slug to the project list", () => {
+  // The route sends such an address to the list before this renders (`-fallback-route.test.ts`).
+  it("renders neither screen for an address that names no project", () => {
     mocks.search = "";
 
     render(<ProjectFallbackScreen search={parseSearch(mocks.search)} />);
 
-    expect(mocks.replace).toHaveBeenCalledWith("/projects");
     expect(screen.queryByTestId("detail-page")).not.toBeInTheDocument();
     expect(screen.queryByTestId("editor-page")).not.toBeInTheDocument();
   });

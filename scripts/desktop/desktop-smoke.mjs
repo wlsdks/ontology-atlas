@@ -13,12 +13,17 @@ export const DESKTOP_SMOKE_LOCALES = listLocales();
  * one bundle, so a screen is a route module the manifest lists, and its meaning is a marker the module's
  * chunks hold, among the ones it loads on demand too.
  */
+/**
+ * A retired address is a route with no screen: its `beforeLoad` answers from the entry bundle, so the
+ * build writes no chunk of the route file. Where it sends the person lives in this module, which it loads on demand.
+ */
+const RETIRED_ADDRESS_TARGETS = "src/app/routes/-redirects/retired-address-targets";
 export const DESKTOP_SMOKE_APP_ROUTES = {
   "/docs": "src/app/routes/$locale/_app/docs",
-  "/ontology": "src/app/routes/$locale/_app/ontology/index",
+  "/ontology": RETIRED_ADDRESS_TARGETS,
   "/topology": "src/app/routes/$locale/_app/topology",
-  "/ontology/edit": "src/app/routes/$locale/_app/ontology/edit",
-  "/ontology/insights": "src/app/routes/$locale/_app/ontology/insights",
+  "/ontology/edit": RETIRED_ADDRESS_TARGETS,
+  "/ontology/insights": RETIRED_ADDRESS_TARGETS,
 };
 /** The website's own page, smoked in the site folder; the app folder leaves it out of its screens. */
 export const DESKTOP_SMOKE_SITE_ROUTE = "/download";
@@ -116,10 +121,10 @@ export const DESKTOP_SMOKE_ROUTE_CHUNK_TEXT = {
     "sourceContract.graphLabel",
     "sourceContract.agentLabel",
   ],
-  "/ontology": ["/topology/?", "index", "expanded"],
+  "/ontology": ["/$locale/topology/", "index", "expanded"],
   "/topology": ["ontology-map-canvas", "topology-concept-search"],
-  "/ontology/edit": ["/topology/?p=", "/topology/?workbench=create"],
-  "/ontology/insights": ["/library/?tab=wiki", "/architecture/?"],
+  "/ontology/edit": ["/$locale/topology/", "workbench", "create"],
+  "/ontology/insights": ["/$locale/library/", "/$locale/architecture/", "harness"],
 };
 
 function existsUnder(root, relativePath) {

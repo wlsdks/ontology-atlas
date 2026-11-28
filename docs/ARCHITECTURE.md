@@ -384,8 +384,9 @@ addresses and any URL that writes or executes remain out, and
 **One page policy for both.** A static host sends no headers, so the production build
 carries its Content-Security-Policy as a meta tag in `index.html`
 (`src/shared/config/site/web-content-security-policy.ts`): no remote image, connection,
-plugin, `<base>` or form target, and scripts from the page's own origin (inline ones
-included until the build's inline scripts are hashed). The app loads the same HTML
+plugin, `<base>` or form target, and scripts from the page's own origin plus the
+build's two inline scripts (the boot script, and the root's redirect), each allowed by
+the hash the build computes from its text. The app loads the same HTML
 under its own policy (`tauri.conf.json`), and both apply there, so the page policy allows
 everything the app's does, IPC included; `tests/contract/security/web-csp-parity.contract.test.ts`
 holds the two together. `pnpm dev` gets no meta, because refresh needs `eval`.
@@ -992,8 +993,8 @@ A screen declares the query it reads as the route's `validateSearch`
 screen under `src/app`) and receives the typed value as its `search` prop; the
 router parses and writes it as text (`src/shared/lib/navigation/atlas-search.ts`).
 The whole message catalog arrives as one chunk per locale
-(`src/i18n/workbench-catalog.ts`) through `WorkbenchMessagesProvider`: every
-workbench route waits for it. The retired addresses answer from `beforeLoad`
+(`src/i18n/workbench-catalog.ts`), loaded by the app layout route's `beforeLoad`
+before any workbench screen renders, as the site layout loads its pages' words. The retired addresses answer from `beforeLoad`
 (`src/app/routes/-redirects/`).
 
 > Removed in earlier rounds: `/admin/*`, `/review/*`, `/diagnostics/*`,
@@ -1110,7 +1111,9 @@ The `docs-vault:build` step is automatic via `predev` and `prebuild` npm hooks. 
 
 ## i18n routing contract
 
-- In-app navigation: `Link`, `useRouter`, `usePathname` from `@/i18n/navigation` (locale-aware).
+- In-app navigation: `Link` from `src/shared/ui/routing/link.tsx` and the router's `useNavigate`,
+  both taking a typed address (`AppAddress` in `src/shared/lib/navigation/app-address.ts`) whose
+  `$locale` is the screen's language unless `params` names another.
 - A screen reads its query from its route (`Route.useSearch()`, typed by `validateSearch`) and
   hands it down as `search`; chrome beside a screen reads `useCommittedSearch`.
 - Cross-locale pivot (LocaleSwitch): the router's `buildLocation` for the same screen with another

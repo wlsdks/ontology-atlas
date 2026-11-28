@@ -3,8 +3,9 @@ import { useCallback, useState, type ReactNode } from 'react';
 
 import { AcpRuntimeSettings, ModelConnections } from '@/widgets/app-settings-menu';
 import { PageHeaderBar, TabBar } from '@/shared/ui';
-import { Link, useRouter } from '@/i18n/navigation';
-import { DESTINATION_HREF } from '@/shared/config/destinations';
+import { Link } from '@/shared/ui/routing/link';
+import { useNavigate } from '@tanstack/react-router';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { controlClass } from '@/shared/ui/control-class';
 import { cn } from '@/shared/lib/cn';
@@ -25,13 +26,13 @@ export function AgentsPage({
   const t = useTranslations('agents');
   const tBriefing = useTranslations('gitBriefing');
   const tMcp = useTranslations('mcp');
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const openChatOnMap = useCallback(
     (runtimeId: string) => {
       queueAgentChatIntent(runtimeId);
-      router.push(DESTINATION_HREF.map);
+      void navigate(DESTINATION_ADDRESS.map);
     },
-    [router],
+    [navigate],
   );
 
   const paramTab = parseAgentsTab(firstSearchText(search.tab));
@@ -103,7 +104,7 @@ export function AgentsPage({
           'pt-8 md:pt-10 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)]',
         )}
       >
-      {firstSearchText(search.returnTo) === 'changes' && <Link href="/changes/" className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong', className: 'mb-4 w-fit' })}>{tBriefing('back')}</Link>}
+      {firstSearchText(search.returnTo) === 'changes' && <Link to="/$locale/changes/" className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong', className: 'mb-4 w-fit' })}>{tBriefing('back')}</Link>}
       <div className="min-w-0">
       <p data-testid="agents-lede" className={`max-w-2xl ${PAGE_LEDE}`}>
         {tab === 'mcp'

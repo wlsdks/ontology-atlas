@@ -70,6 +70,8 @@ import { connectorDestination, whatRuns } from '../model/connector-summary';
 import { groupDiscovered, shortSourceKey } from '../model/discovered-groups';
 import { useVaultConnectors } from '../model/use-vault-connectors';
 
+vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+
 /**
  * The caller owns the list state, so the tab strip's count and the rows come from one read;
  * the harness plays the caller.

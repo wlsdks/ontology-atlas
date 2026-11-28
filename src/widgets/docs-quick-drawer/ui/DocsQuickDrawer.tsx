@@ -12,12 +12,13 @@ import {
 } from "../model/use-docs-quick-drawer";
 import { DocsDrawerBody } from "./doc-list/DocsDrawerBody";
 import { DocsDrawerHeader } from "./search/DocsDrawerHeader";
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import { docsVaultAddress } from "@/entities/docs-vault";
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  basePath?: string;
-  getDocHref?: (slug?: string | null) => string;
+  getDocAddress?: (slug?: string | null) => AppAddress;
   contextProject?: DocsQuickDrawerContextProject | null;
 }
 
@@ -27,11 +28,7 @@ const SWIPE_DISMISS_VELOCITY_PX_PER_SECOND = 450;
 export function DocsQuickDrawer({
   open,
   onClose,
-  basePath = "/docs",
-  getDocHref = (slug) =>
-    slug
-      ? `${basePath}/?slug=${encodeURIComponent(slug)}`
-      : basePath,
+  getDocAddress = (slug) => docsVaultAddress({ slug }),
   contextProject,
 }: Props) {
   const t = useTranslations("vaultWidgets.docsDrawer");
@@ -86,10 +83,10 @@ export function DocsQuickDrawer({
              */
             className={`${AGENT_DOCK_INSET_SURFACE_CLASS} fixed right-3 flex w-full max-w-[380px] flex-col touch-pan-y`}
           >
-            <DocsDrawerHeader model={model} getDocHref={getDocHref} onClose={onClose} />
+            <DocsDrawerHeader model={model} getDocAddress={getDocAddress} onClose={onClose} />
             <DocsDrawerBody
               model={model}
-              getDocHref={getDocHref}
+              getDocAddress={getDocAddress}
               contextProject={contextProject}
               onClose={onClose}
             />

@@ -59,7 +59,15 @@ function collectSources(): string {
 }
 
 /**
- * Extracts the `href` used in the same opening tag as a `data-testid="X"`.
+ * The screen an address names, as a path without the language and the trailing slash: a typed `to`
+ * names the route below `/$locale` (`/$locale/sample/`), a text `href` the path (`/sample`).
+ */
+function screenOf(address: string): string {
+  return address.replace(/^\/\$locale(?=\/)/, "").replace(/(.)\/$/, "$1");
+}
+
+/**
+ * Extracts the `href` or typed `to` used in the same opening tag as a `data-testid="X"`.
  * Attribute order is free, so the whole tag is captured and searched.
  */
 function hrefForTestid(source: string, testid: string): string[] {
@@ -71,8 +79,8 @@ function hrefForTestid(source: string, testid: string): string[] {
     const open = source.lastIndexOf("<", cursor);
     const close = source.indexOf(">", cursor);
     const tag = source.slice(open, close === -1 ? source.length : close);
-    const match = /href=(?:"([^"]*)"|\{`([^`]*)`\}|\{"([^"]*)"\})/.exec(tag);
-    if (match) found.push(match[1] ?? match[2] ?? match[3] ?? "");
+    const match = /(?<![\w-])(?:href|to)=(?:"([^"]*)"|\{`([^`]*)`\}|\{"([^"]*)"\})/.exec(tag);
+    if (match) found.push(screenOf(match[1] ?? match[2] ?? match[3] ?? ""));
     cursor = source.indexOf(marker, cursor + marker.length);
   }
   return found;
@@ -107,13 +115,15 @@ describe("destination of links that promise the map", () => {
    * `hrefs.length` becomes 0 and the test above fails with "not found"; this proves
    * that failure is **the correct behaviour**.
    */
-  it("the extractor really reads href (confirms the detector is armed)", () => {
+  it("the extractor really reads href and a typed to (confirms the detector is armed)", () => {
     const probe = `
       <Link href="/" data-testid="probe-root">홈</Link>
       <Link data-testid="probe-map" href="/topology">지도</Link>
+      <Link to="/$locale/sample/" data-testid="probe-typed">지도</Link>
     `;
     expect(hrefForTestid(probe, "probe-root")).toEqual(["/"]);
     expect(hrefForTestid(probe, "probe-map")).toEqual(["/topology"]);
+    expect(hrefForTestid(probe, "probe-typed")).toEqual(["/sample"]);
     expect(hrefForTestid(probe, "probe-absent")).toEqual([]);
   });
 });
@@ -157,11 +167,11 @@ function mapLabelKeys(): Set<string> {
  * Undeterminable forms such as call expressions return `null` and are skipped (no false positives).
  */
 function hrefValue(tag: string, source: string): string | null {
-  const literal = /href=(?:"([^"]*)"|'([^']*)'|\{`([^`]*)`\}|\{"([^"]*)"\}|\{'([^']*)'\})/.exec(tag);
+  const literal = /(?<![\w-])(?:href|to)=(?:"([^"]*)"|'([^']*)'|\{`([^`]*)`\}|\{"([^"]*)"\}|\{'([^']*)'\})/.exec(tag);
   if (literal) return literal[1] ?? literal[2] ?? literal[3] ?? literal[4] ?? literal[5] ?? "";
 
   // `href={identifier}` — follows a simple constant declaration in the same file, one level only.
-  const ident = /href=\{([A-Za-z_$][\w$]*)\}/.exec(tag);
+  const ident = /(?<![\w-])(?:href|to)=\{([A-Za-z_$][\w$]*)\}/.exec(tag);
   if (!ident) return null;
   const decl = new RegExp(
     `\\b(?:const|let|var)\\s+${ident[1]}\\s*(?::[^=]+)?=\\s*(?:"([^"]*)"|'([^']*)'|\`([^\`]*)\`)`,
@@ -210,8 +220,8 @@ describe("links labeled \"map\" are watched even without registration", () => {
     const violations: string[] = [];
     for (const key of keys) {
       for (const href of hrefForLabelKey(source, key)) {
-        // The locale prefix is added by `@/i18n/navigation`, so it is absent from the source.
-        if (href.replace(/\/$/, "") !== MAP_ROUTE) {
+        // The router's `Link` fills `$locale` with the screen's language; the source names the route below it.
+        if (screenOf(href) !== MAP_ROUTE) {
           violations.push(`t("${key}") → "${href}"`);
         }
       }
@@ -253,7 +263,10 @@ describe("links labeled \"map\" are watched even without registration", () => {
     expect(hrefForLabelKey(viaTemplateConst, "crumbBack")).toEqual(["/topology/"]);
 
     // Call expressions whose value cannot be determined are skipped — guessing yields false positives, and a gate that does is switched off.
-    const viaCall = `<Link href={buildTopologyProjectHref(slug)}>{t("crumbBack")}</Link>`;
+    const viaCall = `<Link href={topologyProjectAddress(slug)}>{t("crumbBack")}</Link>`;
     expect(hrefForLabelKey(viaCall, "crumbBack")).toEqual([]);
+
+    const viaTypedTo = `<Link to="/$locale/topology/">{t("crumbBack")}</Link>`;
+    expect(hrefForLabelKey(viaTypedTo, "crumbBack")).toEqual(["/$locale/topology/"]);
   });
 });
