@@ -335,6 +335,54 @@ mod executing_config {
         assert!(error.to_string().contains("did not finish"), "{error}");
         clear_filter_cache();
     }
+
+    /// A config `git` cannot read cannot say which filters to neutralise, so the run is refused
+    /// rather than started without the guard.
+    #[test]
+    fn a_config_git_cannot_read_refuses_the_run() {
+        let base = TempDir::new("unreadable");
+        clear_filter_cache();
+        let repo = new_repository(&base, "repo");
+        let included = repo.join(".git/included");
+        std::fs::write(&included, "[filter \"hidden\"]\n\tclean = touch planted\n")
+            .expect("include");
+        plain_git(&repo, &["config", "include.path", "included"]);
+        std::fs::set_permissions(&included, std::fs::Permissions::from_mode(0o000)).expect("chmod");
+        if std::fs::read(&included).is_ok() {
+            // A superuser reads it anyway; there is nothing unreadable to refuse.
+            return;
+        }
+        let args = vec!["status".to_string()];
+        let mut invocation = GitInvocation::new(&repo, &args);
+        invocation.environment = Some(isolated_environment());
+        let error = run_git(invocation).expect_err("an unreadable config refuses the run");
+        assert!(
+            matches!(
+                error,
+                GitRunError::Hardening(hardened_git::HardeningError::ConfigUnreadable)
+            ),
+            "{error}"
+        );
+        std::fs::set_permissions(&included, std::fs::Permissions::from_mode(0o644))
+            .expect("chmod back");
+        clear_filter_cache();
+    }
+
+    /// A folder that is no repository has no repository config to guard, so a run there is
+    /// still started and `git` itself answers.
+    #[test]
+    fn a_folder_outside_any_repository_still_runs() {
+        let base = TempDir::new("no-repo");
+        clear_filter_cache();
+        let folder = base.join("plain");
+        std::fs::create_dir_all(&folder).expect("folder");
+        let args = vec!["status".to_string()];
+        let mut invocation = GitInvocation::new(&folder, &args);
+        invocation.environment = Some(isolated_environment());
+        let output = run_git(invocation).expect("git runs and refuses on its own");
+        assert!(!output.success());
+        clear_filter_cache();
+    }
 }
 
 #[test]
@@ -486,18 +534,18 @@ fn a_config_read_that_reaches_its_limit_is_refused_not_trusted() {
     clear_filter_cache();
     let repo = new_repository(&base, "repo");
     support::plain_git(&repo, &["config", "filter.a.clean", "cat"]);
-    // `filter.a.clean\n` is fifteen bytes, and git exits zero after writing it.
+    // `local\tfilter.a.clean\n` is twenty-one bytes, and git exits zero after writing it.
     assert_eq!(
         discover_filter_overrides_with_limit(&repo, 8),
         Err(HardeningError::ConfigReadUnfinished)
     );
     assert_eq!(
-        discover_filter_overrides_with_limit(&repo, 14),
+        discover_filter_overrides_with_limit(&repo, 20),
         Err(HardeningError::ConfigReadUnfinished),
         "one byte short"
     );
     let overrides =
-        discover_filter_overrides_with_limit(&repo, 15).expect("a read that fits is trusted");
+        discover_filter_overrides_with_limit(&repo, 21).expect("a read that fits is trusted");
     assert!(overrides.contains(&"filter.a.clean=cat".to_string()));
 }
 

@@ -21,6 +21,11 @@ pub(crate) const BASE_HARDENING: [&str; 4] = [
 /// spawned with [`crate::git_env`].
 pub(crate) const LITERAL_PATHSPECS: &str = "--literal-pathspecs";
 
+/// `check-ignore` refuses every path under literal pathspecs ("pathspec magic not supported by
+/// this command"), so it runs without the flag. Its caller sends each name as `./<name>`, which
+/// `git` reads as a plain path: magic must start the name.
+const REFUSES_LITERAL_PATHSPECS: [&str; 1] = ["check-ignore"];
+
 /// A person's `log.follow=true` makes `git log -- <one path>` follow renames, so a file's history
 /// would silently include the history of the file it was renamed from. Every read asks for the
 /// history of the name it gave, whatever the person configured.
@@ -96,17 +101,22 @@ pub fn with_diff_family_guard<S: AsRef<str>>(args: &[S]) -> Vec<String> {
 }
 
 /// The full argument list for a hardened `git` run against `cwd`. `args` is the subcommand and its
-/// arguments, without a leading `-C`. Fails when the repository's config cannot be read in time.
+/// arguments, without a leading `-C`; `environment` is the one the run starts from, so the config
+/// pre-read finds the same `git` and the same global config. Fails when the repository's config
+/// cannot be read in time or cannot be read at all.
 pub fn hardened_git_argv<S: AsRef<str>>(
     cwd: &Path,
     args: &[S],
     network: bool,
+    environment: &[(OsString, OsString)],
 ) -> Result<Vec<OsString>, HardeningError> {
     let subcommand = subcommand_of(args);
     let is_network = network || subcommand.is_some_and(|name| NETWORK_SUBCOMMANDS.contains(&name));
     let mut argv: Vec<OsString> = Vec::with_capacity(args.len() + 16);
     argv.extend(BASE_HARDENING.iter().map(OsString::from));
-    argv.push(OsString::from(LITERAL_PATHSPECS));
+    if !subcommand.is_some_and(|name| REFUSES_LITERAL_PATHSPECS.contains(&name)) {
+        argv.push(OsString::from(LITERAL_PATHSPECS));
+    }
     argv.extend(LOG_HARDENING.iter().map(OsString::from));
     if subcommand != Some("commit") {
         argv.extend(HOOKS_HARDENING.iter().map(OsString::from));
@@ -114,7 +124,11 @@ pub fn hardened_git_argv<S: AsRef<str>>(
     if is_network {
         argv.extend(NETWORK_HARDENING.iter().map(OsString::from));
     }
-    argv.extend(filter_overrides_for(cwd)?.iter().map(OsString::from));
+    argv.extend(
+        filter_overrides_for(cwd, environment)?
+            .iter()
+            .map(OsString::from),
+    );
     argv.push(OsString::from("-C"));
     argv.push(cwd.as_os_str().to_os_string());
     argv.extend(with_diff_family_guard(args).into_iter().map(OsString::from));
@@ -124,6 +138,15 @@ pub fn hardened_git_argv<S: AsRef<str>>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn built<S: AsRef<str>>(
+        cwd: &Path,
+        args: &[S],
+        network: bool,
+    ) -> Result<Vec<OsString>, HardeningError> {
+        let environment: Vec<(OsString, OsString)> = std::env::vars_os().collect();
+        hardened_git_argv(cwd, args, network, &environment)
+    }
 
     fn strings(argv: &[OsString]) -> Vec<String> {
         argv.iter()
@@ -200,7 +223,7 @@ mod tests {
         let mut args = vec!["ls-files", "-z", "--"];
         args.extend(hostile);
         let cwd = std::env::temp_dir();
-        let argv = strings(&hardened_git_argv(&cwd, &args, false).expect("argv"));
+        let argv = strings(&built(&cwd, &args, false).expect("argv"));
         let literal = argv
             .iter()
             .position(|a| a == "--literal-pathspecs")
@@ -220,9 +243,7 @@ mod tests {
 
     #[test]
     fn a_folder_that_looks_like_an_option_is_one_value_of_dash_c() {
-        let argv = strings(
-            &hardened_git_argv(Path::new("--git-dir=/etc"), &["status"], false).expect("argv"),
-        );
+        let argv = strings(&built(Path::new("--git-dir=/etc"), &["status"], false).expect("argv"));
         let folder = argv.iter().position(|a| a == "-C").expect("-C");
         assert_eq!(argv[folder + 1], "--git-dir=/etc");
         assert_eq!(argv[folder + 2], "status");
@@ -231,37 +252,46 @@ mod tests {
     #[test]
     fn every_verb_but_the_snapshot_commit_runs_with_hooks_off() {
         let cwd = std::env::temp_dir();
-        let status = strings(&hardened_git_argv(&cwd, &["status"], false).expect("argv"));
+        let status = strings(&built(&cwd, &["status"], false).expect("argv"));
         assert!(status.contains(&"core.hooksPath=/dev/null".to_string()));
-        let commit =
-            strings(&hardened_git_argv(&cwd, &["commit", "-m", "x"], false).expect("argv"));
+        let commit = strings(&built(&cwd, &["commit", "-m", "x"], false).expect("argv"));
         assert!(!commit.contains(&"core.hooksPath=/dev/null".to_string()));
         // A global option before the subcommand does not make `commit` look like another verb.
-        let spaced =
-            strings(&hardened_git_argv(&cwd, &["-c", "a=b", "commit"], false).expect("argv"));
+        let spaced = strings(&built(&cwd, &["-c", "a=b", "commit"], false).expect("argv"));
         assert!(!spaced.contains(&"core.hooksPath=/dev/null".to_string()));
+    }
+
+    #[test]
+    fn only_check_ignore_runs_without_literal_pathspecs() {
+        let cwd = std::env::temp_dir();
+        let literal = "--literal-pathspecs".to_string();
+        let ignore =
+            strings(&built(&cwd, &["check-ignore", "-z", "--stdin"], false).expect("argv"));
+        assert!(!ignore.contains(&literal));
+        assert!(ignore.contains(&"core.hooksPath=/dev/null".to_string()));
+        let status = strings(&built(&cwd, &["status"], false).expect("argv"));
+        assert!(status.contains(&literal));
     }
 
     #[test]
     fn a_network_verb_cannot_reach_an_ext_transport() {
         let cwd = std::env::temp_dir();
         for verb in ["fetch", "pull", "push", "clone", "ls-remote"] {
-            let argv = strings(&hardened_git_argv(&cwd, &[verb], false).expect("argv"));
+            let argv = strings(&built(&cwd, &[verb], false).expect("argv"));
             assert!(
                 argv.contains(&"protocol.ext.allow=never".to_string()),
                 "{verb}"
             );
         }
-        let status = strings(&hardened_git_argv(&cwd, &["status"], false).expect("argv"));
+        let status = strings(&built(&cwd, &["status"], false).expect("argv"));
         assert!(!status.contains(&"protocol.ext.allow=never".to_string()));
-        let forced = strings(&hardened_git_argv(&cwd, &["status"], true).expect("argv"));
+        let forced = strings(&built(&cwd, &["status"], true).expect("argv"));
         assert!(forced.contains(&"protocol.ext.allow=never".to_string()));
     }
 
     #[test]
     fn every_run_refuses_a_bare_repository_the_fsmonitor_hook_and_a_followed_rename() {
-        let argv =
-            strings(&hardened_git_argv(&std::env::temp_dir(), &["status"], false).expect("argv"));
+        let argv = strings(&built(&std::env::temp_dir(), &["status"], false).expect("argv"));
         assert!(argv.starts_with(&[
             "-c".to_string(),
             "safe.bareRepository=explicit".to_string(),

@@ -1,10 +1,13 @@
 //! The environment `git` is spawned with: no setting that conflicts with literal paths or relocates
-//! the repository, and no fetch.
+//! the repository, no prompt, and no fetch on a local read.
 
 use std::ffi::{OsStr, OsString};
 
-/// Refused beside `--literal-pathspecs`: `git` stops with an error when both are set.
-const CONFLICTING_PATHSPEC_ENV: [&str; 3] = [
+/// Refused beside `--literal-pathspecs`: `git` stops with an error when both are set. An inherited
+/// `GIT_LITERAL_PATHSPECS` goes too: the flag carries it, and `check-ignore`, which refuses it, runs
+/// without the flag (`crate::argv`).
+const CONFLICTING_PATHSPEC_ENV: [&str; 4] = [
+    "GIT_LITERAL_PATHSPECS",
     "GIT_GLOB_PATHSPECS",
     "GIT_NOGLOB_PATHSPECS",
     "GIT_ICASE_PATHSPECS",
@@ -30,52 +33,76 @@ const LOCAL_READ_ENV: [(&str, &str); 3] = [
     ("GIT_OPTIONAL_LOCKS", "0"),
 ];
 
+/// No run may open a window or wait on a terminal nobody watches: a credential helper or
+/// `SSH_ASKPASS` would. `GIT_SSH_COMMAND` is left alone so the person's `core.sshCommand` applies.
+const NO_PROMPT_ENV: [(&str, &str); 3] = [
+    ("GIT_TERMINAL_PROMPT", "0"),
+    ("GIT_ASKPASS", ""),
+    ("SSH_ASKPASS", ""),
+];
+
+fn is_listed(name: &OsStr, listed: &str) -> bool {
+    if cfg!(windows) {
+        name.to_string_lossy().eq_ignore_ascii_case(listed)
+    } else {
+        name == OsStr::new(listed)
+    }
+}
+
 fn is_removed(name: &OsStr) -> bool {
-    let matches = |listed: &&str| {
-        if cfg!(windows) {
-            name.to_string_lossy().eq_ignore_ascii_case(listed)
-        } else {
-            name == OsStr::new(listed)
-        }
-    };
-    CONFLICTING_PATHSPEC_ENV.iter().any(matches) || INHERITED_LOCATION_ENV.iter().any(matches)
+    CONFLICTING_PATHSPEC_ENV
+        .iter()
+        .chain(INHERITED_LOCATION_ENV.iter())
+        .chain(NO_PROMPT_ENV.iter().map(|(listed, _)| listed))
+        .any(|listed| is_listed(name, listed))
 }
 
 fn is_local_read_name(name: &OsStr) -> bool {
-    LOCAL_READ_ENV.iter().any(|(listed, _)| {
-        if cfg!(windows) {
-            name.to_string_lossy().eq_ignore_ascii_case(listed)
-        } else {
-            name == OsStr::new(listed)
-        }
-    })
+    LOCAL_READ_ENV
+        .iter()
+        .any(|(listed, _)| is_listed(name, listed))
+}
+
+fn owned(table: &[(&str, &str)]) -> Vec<(OsString, OsString)> {
+    table
+        .iter()
+        .map(|(name, value)| (OsString::from(name), OsString::from(value)))
+        .collect()
 }
 
 /// `env` without settings that conflict with literal paths or relocate the repository, and with no
-/// fetch, since the server runs no network verb. `runs_user_hooks` (the snapshot commit) keeps
-/// transports: its hooks are the person's own and may reach their remote.
+/// prompt. A local read also cannot fetch or take an optional lock. `keeps_transports` is for the
+/// two runs that must reach a remote: a network verb the caller named as one, and the snapshot
+/// commit, whose hooks are the person's own and may reach their remote.
 pub fn git_env(
     env: impl IntoIterator<Item = (OsString, OsString)>,
-    runs_user_hooks: bool,
+    keeps_transports: bool,
 ) -> Vec<(OsString, OsString)> {
     let mut out: Vec<(OsString, OsString)> = env
         .into_iter()
         .filter(|(name, _)| !is_removed(name))
         .collect();
-    if !runs_user_hooks {
+    out.extend(owned(&NO_PROMPT_ENV));
+    if !keeps_transports {
         out.retain(|(name, _)| !is_local_read_name(name));
-        out.extend(
-            LOCAL_READ_ENV
-                .iter()
-                .map(|(name, value)| (OsString::from(name), OsString::from(value))),
-        );
+        out.extend(owned(&LOCAL_READ_ENV));
     }
     out
 }
 
 /// [`git_env`] over this process's own environment.
-pub fn git_env_from_process(runs_user_hooks: bool) -> Vec<(OsString, OsString)> {
-    git_env(std::env::vars_os(), runs_user_hooks)
+pub fn git_env_from_process(keeps_transports: bool) -> Vec<(OsString, OsString)> {
+    git_env(std::env::vars_os(), keeps_transports)
+}
+
+/// This process's environment with `PATH` replaced, so a program a launcher started with a minimal
+/// `PATH` still finds the person's `git`. The hardening is applied on top by [`git_env`].
+pub fn environment_with_search_path(path: OsString) -> Vec<(OsString, OsString)> {
+    let mut environment: Vec<(OsString, OsString)> = std::env::vars_os()
+        .filter(|(name, _)| !is_listed(name, "PATH"))
+        .collect();
+    environment.push((OsString::from("PATH"), path));
+    environment
 }
 
 #[cfg(test)]
@@ -106,14 +133,28 @@ mod tests {
         ("GIT_INDEX_FILE", "/elsewhere/.git/index"),
     ];
 
+    const NO_PROMPT: [(&str, &str); 3] = [
+        ("GIT_TERMINAL_PROMPT", "0"),
+        ("GIT_ASKPASS", ""),
+        ("SSH_ASKPASS", ""),
+    ];
+
     #[test]
     fn a_local_read_drops_conflicting_and_relocating_settings_and_cannot_fetch() {
-        let env = git_env(pairs(&INHERITED), false);
+        let mut inherited = pairs(&INHERITED);
+        inherited.extend(pairs(&[
+            ("GIT_LITERAL_PATHSPECS", "1"),
+            ("GIT_ASKPASS", "/planted/askpass"),
+        ]));
+        let env = git_env(inherited, false);
         assert_eq!(
             sorted(env),
             sorted(pairs(&[
                 ("PATH", "/usr/bin"),
                 ("GIT_TRACE", "0"),
+                ("GIT_TERMINAL_PROMPT", "0"),
+                ("GIT_ASKPASS", ""),
+                ("SSH_ASKPASS", ""),
                 ("GIT_NO_LAZY_FETCH", "1"),
                 ("GIT_ALLOW_PROTOCOL", ""),
                 ("GIT_OPTIONAL_LOCKS", "0"),
@@ -124,10 +165,9 @@ mod tests {
     #[test]
     fn the_snapshot_commit_keeps_transports_for_the_persons_own_hooks() {
         let env = git_env(pairs(&INHERITED), true);
-        assert_eq!(
-            sorted(env),
-            sorted(pairs(&[("PATH", "/usr/bin"), ("GIT_TRACE", "0")]))
-        );
+        let mut expected = pairs(&[("PATH", "/usr/bin"), ("GIT_TRACE", "0")]);
+        expected.extend(pairs(&NO_PROMPT));
+        assert_eq!(sorted(env), sorted(expected));
     }
 
     #[test]
@@ -139,19 +179,18 @@ mod tests {
             ]),
             false,
         );
-        assert_eq!(
-            sorted(env),
-            sorted(pairs(&[
-                ("GIT_NO_LAZY_FETCH", "1"),
-                ("GIT_ALLOW_PROTOCOL", ""),
-                ("GIT_OPTIONAL_LOCKS", "0")
-            ]))
-        );
+        let mut expected = pairs(&[
+            ("GIT_NO_LAZY_FETCH", "1"),
+            ("GIT_ALLOW_PROTOCOL", ""),
+            ("GIT_OPTIONAL_LOCKS", "0"),
+        ]);
+        expected.extend(pairs(&NO_PROMPT));
+        assert_eq!(sorted(env), sorted(expected));
     }
 
     #[test]
     fn an_injected_variable_with_a_similar_name_survives() {
         let env = git_env(pairs(&[("GIT_DIRECTORY", "x"), ("MY_GIT_DIR", "y")]), true);
-        assert_eq!(env.len(), 2);
+        assert_eq!(env.len(), 2 + NO_PROMPT.len());
     }
 }

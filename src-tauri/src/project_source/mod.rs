@@ -23,13 +23,11 @@ pub(crate) struct ProjectSourceInspection {
 }
 
 pub(crate) fn run_source_git(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
-    // A connected project source is untrusted repo content; the base hardening
-    // refuses an embedded bare repo and disables fsmonitor/hooks before git reads
-    // the source's own config. These reads (ls-files/diff --name-only/status/
-    // rev-parse) run no content filter, so name discovery is not needed here.
-    let output = git::hardened_base_command()
-        .args(args)
-        .current_dir(root)
+    // A connected project source is untrusted repo content; the hardened runner
+    // refuses an embedded bare repo, disables fsmonitor and hooks, and neutralises
+    // the source's own filters before git reads it.
+    let output = git::git_command(root, args)
+        .map_err(|err| format!("git source inspection failed: {err}"))?
         .output()
         .map_err(|err| format!("git source inspection failed: {err}"))?;
     if !output.status.success() {
