@@ -18,6 +18,7 @@ trustPolicy: no-downgrade
 # Locked maintenance releases of an older major line, published without the
 # provenance a newer line already carried.
 trustPolicyExclude:
+  - eslint-import-resolver-typescript@3.10.1
   - semver@6.3.1
 # A transitive dependency may come only from the registry, not Git or a URL.
 blockExoticSubdeps: true

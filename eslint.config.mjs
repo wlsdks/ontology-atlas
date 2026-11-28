@@ -599,6 +599,9 @@ const eslintConfig = defineConfig([
     },
     settings: {
       react: { version: 'detect' },
+      // `eslint-plugin-boundaries` resolves each import through this setting to learn which layer it reaches; without
+      // it the `@/` aliases resolve to nothing and the layer rules below pass on every file.
+      'import/resolver': { typescript: { alwaysTryTypes: true, project: './tsconfig.app.json' } },
     },
     rules: {
       ...react.configs.recommended.rules,
