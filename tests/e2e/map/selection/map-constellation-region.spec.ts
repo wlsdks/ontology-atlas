@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import koMessages from '../../../../messages/ko.json';
+import koMessages from '../../../../messages/ko.json' with { type: 'json' };
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";

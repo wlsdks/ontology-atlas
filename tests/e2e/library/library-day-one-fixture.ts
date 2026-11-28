@@ -28,7 +28,7 @@ export const DAY_ONE_BINARY_BASE64: Record<string, string> = {
  */
 export function dayOneRuntimes(): unknown[] {
   const snapshot = JSON.parse(
-    readFileSync(path.resolve(__dirname, "../../../src-tauri/src/acp-registry.json"), "utf8"),
+    readFileSync(path.resolve(import.meta.dirname, "../../../src-tauri/src/acp-registry.json"), "utf8"),
   ) as {
     agents: Array<{
       id: string;

@@ -6,8 +6,8 @@ import {
   mountHarnessVault,
 } from "../harness-tab-fixture";
 import { waitForAnimationsDone } from "../settle";
+import { AXE_PATH } from "../axe-source-path";
 
-const AXE_PATH = require.resolve("axe-core/axe.min.js");
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const MIN_AXE_RULES_PASSED = 15;
 

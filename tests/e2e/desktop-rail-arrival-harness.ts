@@ -1276,7 +1276,7 @@ export function storefrontFiles(): Record<string, string> {
 
 /** The bundled Online Store (`samples/storefront`) as a folder, for specs that measured that sample. */
 export function storefrontSampleFiles(): Record<string, string> {
-  const sample = path.resolve(__dirname, "../../samples/storefront");
+  const sample = path.resolve(import.meta.dirname, "../../samples/storefront");
   const files: Record<string, string> = {};
   for (const entry of readdirSync(sample, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith(".md")) continue;

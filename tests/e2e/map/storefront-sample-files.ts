@@ -8,7 +8,7 @@ import path from "node:path";
  * vault, which names other domains, so a spec that reads a sample node by id opens this folder:
  * `installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true })`.
  */
-const SAMPLE = path.resolve(__dirname, "../../../samples/storefront");
+const SAMPLE = path.resolve(import.meta.dirname, "../../../samples/storefront");
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {

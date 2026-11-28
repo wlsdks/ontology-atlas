@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import en from "../../../messages/en.json";
+import en from "../../../messages/en.json" with { type: 'json' };
 import { atlasSampleFiles, installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
 import { openMapOnApp } from "./open-map-on-app";
 
@@ -16,7 +16,7 @@ import { openMapOnApp } from "./open-map-on-app";
  */
 const REAL_CAPABILITY_SLUG = (() => {
   const manifestPath = path.resolve(
-    __dirname,
+    import.meta.dirname,
     "../../../src/entities/docs-vault/data/manifest.json",
   );
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {

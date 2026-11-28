@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
 
-import { buildBootScript } from '../../src/i18n/boot-script';
-import { LOCALE_META } from '../../src/i18n/locales';
-import { routing } from '../../src/i18n/routing';
-import { webContentSecurityPolicy } from '../../src/shared/config/site/web-content-security-policy';
-import { inlineScriptHash } from './inline-script-hash';
+import { buildBootScript } from '../../src/i18n/boot-script.ts';
+import { LOCALE_META } from '../../src/i18n/locales.ts';
+import { routing } from '../../src/i18n/routing.ts';
+import { webContentSecurityPolicy } from '../../src/shared/config/site/web-content-security-policy.ts';
+import { inlineScriptHash } from './inline-script-hash.ts';
 
 const BOOT_SCRIPT_MARK = '<!--atlas:boot-script-->';
 const LOADING_PICTURE_MARK = '<!--atlas:loading-picture-->';

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import ko from "../../../messages/ko.json";
+import ko from "../../../messages/ko.json" with { type: 'json' };
 import { FIRST_RUN_STARTER_DISMISSED_KEY } from "../../../src/features/first-run-starter/model/first-run-starter-dismiss";
 import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
 import { openMapOnApp } from "./open-map-on-app";

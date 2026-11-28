@@ -3,7 +3,7 @@ import { parseCLI } from 'vitest/node';
 
 import { DurationShardSequencer, VitestTimingsReporter } from './scripts/ci/vitest-shard-sequencer.mjs';
 import { rowProducerHash } from './scripts/lib/row-producer.mjs';
-import viteConfig from './vite.config';
+import viteConfig from './vite.config.ts';
 
 // Only these contract files render components; source/parser guards need no DOM.
 const domContracts = [
