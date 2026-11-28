@@ -14,12 +14,10 @@ import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { SavedConstellationsControl } from "@/widgets/saved-constellations";
 import { SearchHint } from "@/widgets/search-hint";
 import { FolderOpen, History as HistoryIcon, MessageCircle, ScanSearch } from "lucide-react";
-import Image from "next/image";
 import { useState } from "react";
 import { canCopyTopologyPathPacket } from "../../lib/map-canvas/topology-path-chip-state";
 import { useMapToolbarTopReserve } from "../../model/map-canvas/use-map-toolbar-top-reserve";
 import { useMapAnalysisChip } from "../../model/map-readouts/use-map-analysis-chip";
-import type { useHomeWorkbenchController } from "../../model/use-home-workbench-controller";
 import type { useTopologyAgentActivity } from "../../model/agent/use-topology-agent-activity";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
@@ -58,11 +56,10 @@ interface TopologyCommandChromeProps {
   handleFootprintLens: (active: boolean) => void;
   handleFootprintBrush: (id: string | null) => void;
   agentDockTouchedRef: React.RefObject<boolean>;
-  sampleModeSettled: boolean;
-  sampleModeKnown: boolean;
+  noFolderSettled: boolean;
+  restoreKnown: boolean;
   requestVaultOpen: () => void;
   topologyAgentActivity: Pick<ReturnType<typeof useTopologyAgentActivity>, "acpLiveWork">;
-  homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "meaningWorkbenchOpen" | "toggleMeaningWorkbench">;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect">;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleExitRealm" | "indexPanelCollapsedStored" | "handleChangeIndexDefaultCollapsed">;
   topologySceneControls: Pick<
@@ -80,7 +77,6 @@ interface TopologyCommandChromeProps {
   topologyVaultReadModel: Pick<
     ReturnType<typeof useTopologyVaultReadModel>,
     | "vault"
-    | "llmBridgeAvailable"
     | "tAgent"
     | "spotlightOn"
     | "recentChanges"
@@ -102,7 +98,7 @@ interface TopologyCommandChromeProps {
     | "activityInboxOpen"
     | "setActivityInboxOpen"
   >;
-  topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t" | "tWorkbench" | "tAtlasGit">;
+  topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t" | "tAtlasGit">;
   topologyExplorationLenses: Pick<
     ReturnType<typeof useTopologyExplorationLenses>,
     | "constellationCandidates"
@@ -119,17 +115,17 @@ export function TopologyCommandChrome({
   routeState, setRouteState, setVaultAgentPrefill, setOntologySearchOpen, setTopologyRelayoutToken, toast,
   expandAllActive, analysisMode, footprintTrailEntries,
   footprintTrailStepCaptions, footprintPacketCopied, copyFootprintPacket, clearFootprintTrail,
-  handleFootprintLens, handleFootprintBrush, agentDockTouchedRef, sampleModeSettled, sampleModeKnown, requestVaultOpen,
+  handleFootprintLens, handleFootprintBrush, agentDockTouchedRef, noFolderSettled, restoreKnown, requestVaultOpen,
   topologyPreferences, topologyInspectorState, topologyAuthoring, topologyCanvasFocus,
   topologyVaultReadModel, topologyGraphProjection, topologyAgentOrchestration, topologySceneControls,
-  topologyRouteControls, topologyNavigationActions, homeWorkbenchController, topologyAgentActivity,
+  topologyRouteControls, topologyNavigationActions, topologyAgentActivity,
   topologyCreateIntent, topologyIndexPresentation, topologyExplorationLenses
 }: TopologyCommandChromeProps) {
   const { topologyBlockingOverlayState, createNodePending, topologyBlockingOverlayActive } = topologyCreateIntent;
   const { renderedIndexState } = topologyIndexPresentation;
   const { constellationCandidates, routedConstellation, setActiveConstellation, setConstellationFitToken } = topologyExplorationLenses;
 
-  const { t, tWorkbench, tAtlasGit } = topologyPreferences;
+  const { t, tAtlasGit } = topologyPreferences;
   const {
     topologyUtilityChromeState, topologyUtilityChromeCompact, topologyUtilityLaneSuppressionContract,
     searchLaneCrowded, selectedNodeFocusActive, inspectorOwnsRightRail, activityInboxOpen,
@@ -138,7 +134,7 @@ export function TopologyCommandChrome({
   const { createNodeOpen, setSelectedEdge } = topologyAuthoring;
   const { selectedRelationActive, setSelectedRelationActive } = topologyCanvasFocus;
   const {
-    vault, llmBridgeAvailable, tAgent, spotlightOn, recentChanges, handleToggleSpotlight,
+    vault, tAgent, spotlightOn, recentChanges, handleToggleSpotlight,
     spotlightNeedsVault, ontologyChangeset, gitVaultPath
   } = topologyVaultReadModel;
   const { canvasSelectedSlug, resolvedRealmSlug, realmTitle } = topologyGraphProjection;
@@ -146,7 +142,6 @@ export function TopologyCommandChrome({
   const { handleToggleExpandAll, pathChipLabel, pathChipOutcome, pathChipState, pathPacketCopied, copyPathPacket, handleClearPath } = topologySceneControls;
   const { handleExitRealm, indexPanelCollapsedStored, handleChangeIndexDefaultCollapsed } = topologyRouteControls;
   const { handleSelect } = topologyNavigationActions;
-  const { meaningWorkbenchOpen, toggleMeaningWorkbench } = homeWorkbenchController;
   const { acpLiveWork } = topologyAgentActivity;
   const mapAnalysis = useMapAnalysisChip(vault, gitVaultPath);
   const [toolbarElement, setToolbarElement] = useState<HTMLDivElement | null>(null);
@@ -165,13 +160,15 @@ export function TopologyCommandChrome({
       )}
     >
       <div className="flex items-center gap-2">
-        <Image
+        <img
           src={withBasePath('/logo.png')}
           alt=""
           aria-hidden="true"
           width={26}
           height={26}
-          priority
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
           className="h-[26px] w-[26px] shrink-0 rounded-chip border border-[color:var(--color-border-soft)] object-cover"
         />
         <div
@@ -234,7 +231,7 @@ export function TopologyCommandChrome({
               data-testid="topology-mobile-settings"
             >
               <AppSettingsMenu
-                mode={vault.status === 'loaded' ? 'local' : 'static'}
+                mode={vault.status === 'loaded' ? 'local' : 'no-folder'}
                 triggerVariant="chrome-tile"
                 screenControls={{
                   indexCollapsed: indexPanelCollapsedStored,
@@ -318,7 +315,6 @@ export function TopologyCommandChrome({
                   });
                   openVaultAgent();
                 }}
-                canPrepare={llmBridgeAvailable}
               />
               {routedConstellation && grayAreaAction ? <ChromeChip onClick={grayAreaAction.onOpen} icon={<ScanSearch size={14}/>} data-testid="gray-area-set-entry">{grayAreaAction.label}</ChromeChip> : null}
               </>
@@ -337,7 +333,7 @@ export function TopologyCommandChrome({
             allExpanded={expandAllActive}
             analysisChip={
               mapAnalysis ? (
-                <MapAnalysisChip model={mapAnalysis} canMapTheRest={llmBridgeAvailable} onMapTheRest={openVaultAgent} />
+                <MapAnalysisChip model={mapAnalysis} onMapTheRest={openVaultAgent} />
               ) : undefined
             }
             realmChip={
@@ -406,10 +402,10 @@ export function TopologyCommandChrome({
               ) : undefined
             }
           />
-          <div data-toolbar-right-column className={cn("flex shrink-0 flex-col items-end gap-4 transition-none xl:ml-auto", !sampleModeKnown && "invisible")}>
+          <div data-toolbar-right-column className={cn("flex shrink-0 flex-col items-end gap-4 transition-none xl:ml-auto", !restoreKnown && "invisible")}>
               <div
                 inert={inspectorOwnsRightRail}
-                className={`${rightChromeMotion(sampleModeKnown ? "topology-chrome-in" : "")} shrink-0 flex-col items-end gap-2 xl:ml-auto ${renderedIndexState === "expanded" ? "hidden md:flex" : "flex"}`}
+                className={`${rightChromeMotion(restoreKnown ? "topology-chrome-in" : "")} shrink-0 flex-col items-end gap-2 xl:ml-auto ${renderedIndexState === "expanded" ? "hidden md:flex" : "flex"}`}
                 data-phone-sheet-utility-contract={
                   renderedIndexState === "expanded"
                     ? "hidden-below-md-while-index-sheet-owns-surface"
@@ -431,49 +427,31 @@ export function TopologyCommandChrome({
                   className="relative flex items-center gap-[var(--topology-utility-lane-gap)]"
                   data-testid="topology-utility-action-row"
                 >
-                  {/* The agent tile opens the same dock, so this second door stands only where
-                     that tile cannot: the web, which has no agent to talk to. */}
-                  {llmBridgeAvailable ? null : (
-                    <ChromeChip
-                      icon={<ScanSearch />}
-                      aria-label={tWorkbench('meaningTitle')}
-                      title={tWorkbench('meaningTitle')}
-                      active={meaningWorkbenchOpen}
-                      aria-pressed={meaningWorkbenchOpen}
-                      compact={topologyUtilityChromeCompact || searchLaneCrowded}
-                      data-testid="topology-meaning-workbench-toggle"
-                      onClick={toggleMeaningWorkbench}
-                    >{tWorkbench('meaningTitle')}</ChromeChip>
-                  )}
                   {/* The name comes only from `vaultAgentPanel.title`, shared by chip, tooltip,
-                     aria and panel header.
-                     Desktop only: the web has no safe place for the key, so no door that will not
-                     open. */}
-                  {llmBridgeAvailable ? (
-                    <Tooltip content={tAgent('title')} side="bottom" withProvider={false}>
-                      <ChromeChip
-                        // The press closes what it opened, matching the review chip beside it.
-                        onClick={() => {
-                          agentDockTouchedRef.current = true;
-                          if (agentDockOpen) {
-                            closeVaultAgent();
-                            return;
-                          }
-                          openVaultAgent();
-                        }}
-                        aria-label={tAgent('title')}
-                        aria-expanded={agentDockOpen}
-                        aria-controls={VAULT_AGENT_PANEL_ID}
-                        data-testid="topology-vault-agent-toggle"
-                        active={agentDockOpen}
-                        compact={topologyUtilityChromeCompact}
-                        icon={<MessageCircle />}
-                      >
-                        {tAgent('title')}
-                      </ChromeChip>
-                    </Tooltip>
-                  ) : null}
-                  {sampleModeSettled ? (
+                     aria and panel header. */}
+                  <Tooltip content={tAgent('title')} side="bottom" withProvider={false}>
+                    <ChromeChip
+                      // The press closes what it opened, matching the review chip beside it.
+                      onClick={() => {
+                        agentDockTouchedRef.current = true;
+                        if (agentDockOpen) {
+                          closeVaultAgent();
+                          return;
+                        }
+                        openVaultAgent();
+                      }}
+                      aria-label={tAgent('title')}
+                      aria-expanded={agentDockOpen}
+                      aria-controls={VAULT_AGENT_PANEL_ID}
+                      data-testid="topology-vault-agent-toggle"
+                      active={agentDockOpen}
+                      compact={topologyUtilityChromeCompact}
+                      icon={<MessageCircle />}
+                    >
+                      {tAgent('title')}
+                    </ChromeChip>
+                  </Tooltip>
+                  {noFolderSettled ? (
                     <Tooltip content={t('controls.switchToMyDataTooltip')} side="bottom" withProvider={false}>
                       <ChromeChip
                         onClick={requestVaultOpen}
@@ -498,13 +476,13 @@ export function TopologyCommandChrome({
                     </Tooltip>
                   ) : null}
                   <Tooltip
-                    // The sample is decided first: before a folder opens the press opens folder
-                    // guidance, and the tooltip says so.
+                    // Decided first: before a folder opens the press opens folder guidance, and the
+                    // tooltip says so.
                     // Zero recent changes in a user's folder is disabled with its reason, never a
                     // popup. `{days}` is the real window.
                     content={
                       vault.status !== 'loaded'
-                        ? t('controls.spotlightSampleTooltip')
+                        ? t('controls.spotlightNeedsFolderTooltip')
                         : spotlightOn || recentChanges.recentNodeIds.size > 0 || recentChanges.reading
                           ? t('controls.spotlightTooltip', { days: recentChanges.windowDays })
                           : t('controls.spotlightEmptyTooltip')
@@ -518,7 +496,7 @@ export function TopologyCommandChrome({
                       // has dated documents:
                       // never a popup for an absence and never hidden, since a vanished control
                       // reads as a missing feature.
-                      // On the sample it stays pressable and opens folder guidance.
+                      // With no folder loaded it stays pressable and opens folder guidance.
                       disabled={
                         !spotlightNeedsVault &&
                         !spotlightOn &&
@@ -598,7 +576,7 @@ export function TopologyCommandChrome({
                   )}
                   <div className="lg:hidden">
                     <AppSettingsMenu
-                      mode={vault.status === 'loaded' ? 'local' : 'static'}
+                      mode={vault.status === 'loaded' ? 'local' : 'no-folder'}
                       triggerVariant="chrome-tile"
                       screenControls={{
                         indexCollapsed: indexPanelCollapsedStored,

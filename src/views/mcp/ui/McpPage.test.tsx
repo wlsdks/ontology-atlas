@@ -1,16 +1,12 @@
 import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
+import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
 import ko from '../../../../messages/ko.json';
 import { McpPage } from './McpPage';
 import type { VaultConnectorsState } from '@/features/mcp-connectors';
 
-vi.mock('next/navigation', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('next/navigation')>()),
-  useSearchParams: () => new URLSearchParams(''),
-}));
 vi.mock('@/widgets/app-settings-menu', () => ({
   AgentSetupSection: () => <div data-testid="agent-setup-section" />,
   SettingsGroupHeading: ({ label, trailing }: { label: string; trailing?: ReactNode }) => (
@@ -49,9 +45,9 @@ function draw(next: Partial<VaultConnectorsState>, handle: FileSystemDirectoryHa
     ...next,
   } as VaultConnectorsState;
   return render(
-    <NextIntlClientProvider locale="ko" messages={ko}>
-      <McpPage connectors={store} handle={handle} />
-    </NextIntlClientProvider>,
+    <IntlProvider locale="ko" messages={ko}>
+      <McpPage connectors={store} handle={handle} search={{}} />
+    </IntlProvider>,
   );
 }
 

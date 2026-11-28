@@ -25,7 +25,7 @@ import { morphName, runMorph } from "@/shared/motion/shared-element";
 import { OntologyMapClusterHoverCard, OntologyMapContextMenu, OntologyMapDetailPanel, OntologyMapEdgeHoverCard, OntologyMapEdgePanel } from "@/widgets/ontology-map";
 import { ProjectDrawer } from "@/widgets/project-drawer";
 import { CreateNodeForm } from "../create/CreateNodeForm";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { normalizeKindLabelKey } from "../../lib/inspector/topology-node-significance";
 import { returnFocusIfDropped } from "../../lib/keyboard/topology-focus-return";
 import { resolveNodeVaultRef } from "../../lib/authoring/topology-node-edit";
@@ -60,7 +60,6 @@ interface TopologyInspectorSurfacesProps {
     | "projectSourceLabels"
     | "copyV2NodeHandoff"
     | "projectSourceErrorLabel"
-    | "projectSourceDegraded"
     | "projectSourceProposal"
     | "handleProjectSourceConfirmProposal"
     | "projectSourceNextActionAvailable"
@@ -71,7 +70,6 @@ interface TopologyInspectorSurfacesProps {
     ReturnType<typeof useTopologyVaultReadModel>,
     | "summaryFreshness"
     | "summaryHistoryUnavailable"
-    | "llmBridgeAvailable"
     | "setNeedsVaultReason"
     | "selectedOntologyNode"
     | "vault"
@@ -174,10 +172,10 @@ export function TopologyInspectorSurfaces({
     handleDatasheetHoverEvidence, setFullDetailSlug, contextMenuNode, closeContextMenu, FullDetailCard,
     fullDetailOpen
   } = topologyCanvasFocus;
-  const { summaryFreshness, summaryHistoryUnavailable, llmBridgeAvailable, setNeedsVaultReason, selectedOntologyNode, vault, gitVaultPath, ontologyInsight } = topologyVaultReadModel;
+  const { summaryFreshness, summaryHistoryUnavailable, setNeedsVaultReason, selectedOntologyNode, vault, gitVaultPath, ontologyInsight } = topologyVaultReadModel;
   const { projectSource } = topologySourceReadiness;
   const {
-    projectSourceLabels, copyV2NodeHandoff, projectSourceErrorLabel, projectSourceDegraded,
+    projectSourceLabels, copyV2NodeHandoff, projectSourceErrorLabel,
     projectSourceProposal, handleProjectSourceConfirmProposal, projectSourceNextActionAvailable,
     handleProjectSourceAction
   } = topologySourceActions;
@@ -249,7 +247,7 @@ export function TopologyInspectorSurfaces({
       reader={conceptCode.reader}
       documentModifiedMs={conceptCode.documentModifiedMs}
       nextSteps={{
-        askToFind: llmBridgeAvailable ? askAgentAboutSelectedNode : undefined,
+        askToFind: askAgentAboutSelectedNode,
         openCodeFolder: onlyProjectSlug ? () => handleSelect(onlyProjectSlug) : undefined,
       }}
       onClose={closeReaderToCodeRow}
@@ -440,9 +438,7 @@ export function TopologyInspectorSurfaces({
                 actionMore: t("nodeDatasheet.actionMore"),
                 actionCreateLinked: t("nodeDatasheet.actionCreateLinked"),
                 actionCopyHandoff: t("nodeDatasheet.actionCopyHandoff"),
-                actionAskAgent: llmBridgeAvailable
-                  ? t("nodeDatasheet.actionAskAgent")
-                  : undefined,
+                actionAskAgent: t("nodeDatasheet.actionAskAgent"),
                 actionAskAgentShort: t("nodeDatasheet.actionAskAgentShort"),
                 actionRealm: t("realm.enterAction"),
                 actionAskAgentTip: t("nodeDatasheet.actionAskAgentTip"),
@@ -493,9 +489,7 @@ export function TopologyInspectorSurfaces({
               onRename={conceptWritable ? renameConcept : undefined}
               onSaveDescription={conceptWritable ? saveConceptDescription : undefined}
               deleteConcept={conceptWritable ? { referrers: deleteReferrers, onDelete: deleteConcept } : undefined}
-              // Without an agent surface (web) only the handoff copy is offered; no door that will
-              // not open.
-              onAskAgent={llmBridgeAvailable ? askAgentAboutSelectedNode : undefined}
+              onAskAgent={askAgentAboutSelectedNode}
               meaningReview={{ label: tWorkbench('meaningTitle'), onOpen: openMeaningWorkbench }}
               suppressPrimaryAction={acpPresentationVisible}
               onClose={handleDatasheetClose}
@@ -503,7 +497,6 @@ export function TopologyInspectorSurfaces({
               projectSourceLoading={projectSource.loading}
               projectSourceBusy={projectSource.busy}
               projectSourceError={projectSourceErrorLabel}
-              projectSourceDegraded={projectSourceDegraded}
               projectSourceProposal={projectSourceProposal}
               onProjectSourceConfirmProposal={projectSourceProposal
                 ? handleProjectSourceConfirmProposal

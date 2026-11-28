@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
+import { IntlProvider } from 'use-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -96,7 +96,6 @@ vi.mock('@/features/library', async () => ({
 vi.mock('@/features/mcp-connectors', () => ({ useVaultConnectors: () => h.connectors }));
 vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   detectAcpRuntimes: vi.fn(async () => h.runtimes),
-  isAcpBridgeAvailable: () => true,
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
   listTauriVaultLinks: async () => [],
@@ -148,9 +147,9 @@ const ledgerLines = () =>
 
 function wrapper({ children }: { children: ReactNode }) {
   return (
-    <NextIntlClientProvider locale="ko" messages={ko}>
+    <IntlProvider locale="ko" messages={ko}>
       {children}
-    </NextIntlClientProvider>
+    </IntlProvider>
   );
 }
 

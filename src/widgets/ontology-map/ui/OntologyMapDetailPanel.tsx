@@ -1,5 +1,3 @@
-"use client";
-
 import {
   Fragment,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -20,7 +18,7 @@ import {
   ScanSearch,
   Trash2,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import { useRowDisclosure } from "@/shared/lib/list-rows/use-row-disclosure";
@@ -96,7 +94,6 @@ export function OntologyMapDetailPanel({
   onProjectSourceAction,
   projectSourceBusy = false,
   projectSourceError = null,
-  projectSourceDegraded = null,
   projectSourceProposal = null,
   onProjectSourceConfirmProposal,
 }: OntologyMapDetailPanelProps) {
@@ -119,7 +116,7 @@ export function OntologyMapDetailPanel({
     showProjectSource
     && projectSource.topGap
     && labels.sourceAction
-    && (onProjectSourceAction || projectSourceDegraded),
+    && onProjectSourceAction,
   );
   /*
    * The remedy arrives after the panel opens (the vault root is measured first), so it pushes its
@@ -446,7 +443,6 @@ export function OntologyMapDetailPanel({
                             busyLabel={labels.sourceBusy}
                             busy={projectSourceBusy}
                             onAction={onProjectSourceAction}
-                            degraded={projectSourceDegraded}
                             proposal={projectSourceProposal}
                             onConfirmProposal={onProjectSourceConfirmProposal}
                           />

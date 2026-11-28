@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { seedFirstRunSeen } from "../first-run-seed";
+import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 
 const PLAN_DIGEST = `sha256:${"a".repeat(64)}`;
 const SOURCE_DIGEST = `sha256:${"b".repeat(64)}`;
@@ -54,7 +54,8 @@ async function openJson(page: import("@playwright/test").Page, value: unknown) {
 
 test.describe("project ontology construction review", () => {
   test.beforeEach(async ({ page }) => {
-    await seedFirstRunSeen(page);
+    await installDesktopRailRuntime(page);
+    await mountDesktopVault(page, "ko");
     await page.goto("/ko/project/storefront/?guides=off");
     await expect(page.getByTestId("construction-review-ingress")).toBeAttached();
   });
@@ -74,7 +75,7 @@ test.describe("project ontology construction review", () => {
 
   test("an expert-review draft changes the CQs and plan but preserves the original verdict and digest", async ({ page }) => {
     const localKeysBefore = await page.evaluate(() =>
-      Object.keys(localStorage).filter((key) => key !== "ontology-atlas:last-route").sort(),
+      Object.keys(localStorage).sort(),
     );
     await openJson(page, envelope());
     await page.getByTestId("construction-review-evidence-toggle").click();
@@ -87,7 +88,7 @@ test.describe("project ontology construction review", () => {
     await expect(page.getByTestId("construction-review-summary")).toHaveAttribute("data-qualification-status", "qualified");
     await expect(page.getByTestId("construction-review-summary")).toHaveAttribute("data-plan-equality", "equal");
     await expect
-      .poll(() => page.evaluate(() => Object.keys(localStorage).filter((key) => key !== "ontology-atlas:last-route").sort()))
+      .poll(() => page.evaluate(() => Object.keys(localStorage).sort()))
       .toEqual(localKeysBefore);
   });
 

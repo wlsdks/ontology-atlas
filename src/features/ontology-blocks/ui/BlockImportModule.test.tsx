@@ -10,7 +10,6 @@ interface MockVault {
 
 const mocks = vi.hoisted(() => ({ vault: null as unknown as MockVault }));
 const tauriMocks = vi.hoisted(() => ({
-  isTauriVaultRuntime: vi.fn(() => false),
   pickTauriVaultDirectory: vi.fn(),
 }));
 
@@ -26,9 +25,8 @@ vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', asyn
 }));
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tauriMocks);
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => tauriMocks);
 
-vi.mock('next-intl', () => ({
+vi.mock('use-intl', () => ({
   useLocale: () => 'en',
   useTranslations: () => {
     const t = (key: string) => key;
@@ -120,8 +118,7 @@ function makeVault(overrides: Partial<MockVault> = {}): MockVault {
 }
 
 function stubPicker(handle: unknown) {
-  (window as unknown as { showDirectoryPicker?: () => Promise<unknown> }).showDirectoryPicker =
-    vi.fn(async () => handle);
+  tauriMocks.pickTauriVaultDirectory.mockResolvedValue(handle);
 }
 
 async function openPreview() {
@@ -134,7 +131,6 @@ async function openPreview() {
 describe('BlockImportModule', () => {
   beforeEach(() => {
     mocks.vault = makeVault();
-    tauriMocks.isTauriVaultRuntime.mockReturnValue(false);
     tauriMocks.pickTauriVaultDirectory.mockReset();
     stubPicker(fakeBlockDir(BLOCK_FILES));
   });
@@ -266,11 +262,7 @@ describe('BlockImportModule', () => {
     expect(mocks.vault.createDoc).not.toHaveBeenCalled();
   });
 
-  it('uses the native Tauri folder picker when the WebView has no browser picker', async () => {
-    delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker;
-    tauriMocks.isTauriVaultRuntime.mockReturnValue(true);
-    tauriMocks.pickTauriVaultDirectory.mockResolvedValue(fakeBlockDir(BLOCK_FILES));
-
+  it('asks the native folder picker, titled for the import', async () => {
     render(<BlockImportModule />);
     const button = screen.getByTestId('block-import-open');
     expect(button).toBeEnabled();

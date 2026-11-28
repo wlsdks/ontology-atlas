@@ -20,12 +20,9 @@ const UI_DIR = path.join(ROOT, "src/shared/ui");
 const ATLAS_BOUND: ReadonlyArray<readonly [file: string, why: string]> = [
   ["controls/chrome-tile.tsx", "map chrome 36px tile contract + i18n Link — the locked-scale contract belongs to this app"],
   ["controls/chrome-chip.tsx", "same chrome contract (--chrome-tile-size)"],
-  ["controls/get-app-link.tsx", "the browser-only door to this app's /download route through the i18n Link"],
   ["fallbacks/gateway-entry-fallback.tsx", "screen dedicated to the gateway (/download)"],
-  ["fallbacks/map-entry-fallback.tsx", "screen dedicated to the map"],
-  ["routing/route-focus-manager.tsx", "Next.js routing + i18n navigation"],
-  ["fallbacks/route-loading-fallback.tsx", "Next.js routing loading surface"],
-  ["routing/route-memory.tsx", "Next.js routing memory"],
+  ["routing/route-focus-manager.tsx", "router and i18n navigation"],
+  ["fallbacks/route-loading-fallback.tsx", "routing loading surface"],
   ["routing/locale-redirect.tsx", "locale routing fallback"],
   ["hints/term-hint.tsx", "reads this app's glossary messages (termHints)"],
   ["document/locale-html-lang.tsx", "locale html lang synchronisation"],
@@ -42,9 +39,9 @@ const ATLAS_BOUND: ReadonlyArray<readonly [file: string, why: string]> = [
 
 /** What a core part must not have — this app's routing, translations, or upper layers. */
 const APP_COUPLING = [
-  { pattern: "next-intl", why: "reading translations itself ties it to this app's message namespaces" },
+  { pattern: "use-intl", why: "reading translations itself ties it to this app's message namespaces" },
   { pattern: "@/i18n", why: "ties it to this app's locale routing" },
-  { pattern: "next/navigation", why: "ties it to the Next.js router" },
+  { pattern: "@tanstack/react-router", why: "ties it to this app's router" },
   { pattern: "@/entities", why: "upper FSD layer — domain knowledge leaks into the part" },
   { pattern: "@/features", why: "upper FSD layer" },
   { pattern: "@/views", why: "upper FSD layer" },
@@ -112,13 +109,13 @@ describe("design system extraction boundary", () => {
   /* ── Standing probes (/gate-probe) ── */
   it("probe: extracts the import source exactly", () => {
     const sample = [
-      "import { useTranslations } from 'next-intl';",
+      "import { useTranslations } from 'use-intl';",
       "import { Link } from \"@/i18n/navigation\";",
       "const m = await import('@/features/x');",
       "import { cn } from '@/shared/lib/cn';",
     ].join("\n");
     expect(importSources(sample)).toEqual([
-      "next-intl",
+      "use-intl",
       "@/i18n/navigation",
       "@/shared/lib/cn",
       "@/features/x",

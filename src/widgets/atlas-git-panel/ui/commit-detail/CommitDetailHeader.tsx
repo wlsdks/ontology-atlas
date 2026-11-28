@@ -1,7 +1,5 @@
-"use client";
-
 import { useMemo } from "react";
-import { useFormatter } from "next-intl";
+import { useFormatter } from "use-intl";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { controlClass } from "@/shared/ui";
 import { commitDateOptions, commitHeadlineLines } from "../../lib/commit-headline";
@@ -77,7 +75,7 @@ export function CommitDetailHeader({
             className: "-ml-2.5 border-transparent font-mono tabular-nums",
           })}
         >
-          {hashState === "copied" ? t("webCopied") : shortHash(hash)}
+          {hashState === "copied" ? t("copied") : shortHash(hash)}
         </button>
         <time dateTime={isoTime} className="tabular-nums">
           {dateLabel}

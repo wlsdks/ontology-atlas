@@ -2,9 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import {
-  HOME_QUERY_KEYS,
-  VAULT_SCOPED_HOME_QUERY_KEYS } from "@/views/home/model/route-state/url-state";
+import { HOME_QUERY_KEYS } from "@/shared/lib/navigation/screen-searches";
+import { VAULT_SCOPED_HOME_QUERY_KEYS } from "@/views/home/model/route-state/url-state";
 /**
  * Registry gate for state that outlives its scope: every URL query key and persistent storage
  * key has one row. A key missing from registry or code fails; a `vault-scoped` key must be protected.
@@ -167,18 +166,14 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "demo:index-panel-collapsed:v1", kind: "storage", scope: "global", note: "INDEX collapsed preference" },
   { key: "demo:sigma-hub-rail-open:v1", kind: "storage", scope: "global", note: "hub rail open preference" },
   { key: "demo:docs-vault:list-collapsed", kind: "storage", scope: "global", note: "document list collapsed preference" },
-  { key: "dev:desktop-shell", kind: "storage", scope: "global", note: "desktop shell development override" },
   { key: "demo:gesture-hint:dismissed:v1", kind: "storage", scope: "global", note: "gesture hint, one time only" },
   { key: "demo:first-run-starter-dismissed:v1", kind: "storage", scope: "global", note: "first-run card, one time only (session)" },
   { key: "demo:vault-start-steps-dismissed:v1", kind: "storage", scope: "global", note: "first-steps card, one time only (session); withdrawn once the last step is passed" },
   { key: "vault-open-guide:auto:v1", kind: "storage", scope: "global", note: "open-folder guide, one time only" },
   { key: "atlas.download.motion", kind: "storage", scope: "global", note: "The download page's motion pause (`motion-pause.ts`, WCAG 2.2.2): a per-browser convenience, never vault data" },
   { key: "atlas.download.moru-play.best", kind: "storage", scope: "global", note: "The best score in the download page's Play with Moru popup (`moru-play.ts`): a per-browser convenience, never vault data" },
-  { key: "ontology-atlas:last-route", kind: "storage", scope: "global", note: "**Nobody reads it**: route restoration was retired on 2026-07-30 (`locale-redirect.tsx`). It is a dead key rather than a defect, so this registry records only the fact and leaves deletion as a separate matter" },
 
   // Things that *define* the scope (they are the answer to "which vault")
-  { key: "demo:sample-source:v1", kind: "storage", scope: "global", note: "which built-in sample this is; an input to the scope, not state inside the scope" },
-  { key: "demo:docs-vault:source", kind: "storage", scope: "global", note: "which of local|server is being viewed" },
   { key: "docs-vault:current-handle", kind: "storage", scope: "global", note: "IndexedDB: current vault handle" },
   { key: "docs-vault:fs-handle:", kind: "storage", scope: "global", note: "IndexedDB store prefix: vault handle storage" },
   { key: "docs-vault:fs-handle:recent", kind: "storage", scope: "global", note: "IndexedDB: recent vault handles" },
@@ -317,12 +312,6 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
     kind: "legacy",
     scope: "global",
     note: "global read time from the era that did not know the vault; same as above",
-  },
-  {
-    key: "demo:docs-vault:recent:v1",
-    kind: "legacy",
-    scope: "global",
-    note: "recent documents v1; after migrating to v2 it is only read and cleared",
   },
 
   // Event names (not storage — registered here because they share the namespace)
@@ -584,9 +573,6 @@ describe("scope registry: persisted storage keys", () => {
                 continue;
             for (const file of SCANNED.get(entry.key) ?? []) {
                 const source = stripComments(readFileSync(join(REPO_ROOT, file), "utf8"));
-                // Reading `demo:docs-vault:recent:v1` is legitimate because it is a migration.
-                if (entry.key === "demo:docs-vault:recent:v1")
-                    continue;
                 const readsIt = new RegExp(`getItem\\(\\s*["'\`]${entry.key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(source);
                 expect(readsIt, `${file} reads back ${entry.key}`).toBe(false);
             }

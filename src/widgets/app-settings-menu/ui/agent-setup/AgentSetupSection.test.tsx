@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
+import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AgentSetupSection } from './AgentSetupSection';
@@ -26,14 +26,14 @@ vi.mock('./VaultAgentSetupPanel', () => ({
 
 function renderSection() {
   return render(
-    <NextIntlClientProvider
+    <IntlProvider
       locale="ko"
       messages={{}}
       onError={() => undefined}
       getMessageFallback={({ key }) => key}
     >
       <AgentSetupSection />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 
@@ -43,22 +43,6 @@ describe('AgentSetupSection', () => {
     renderSection();
     expect(screen.getByText('agentStatusNoVault')).toBeInTheDocument();
     expect(screen.queryByTestId('vault-agent-setup-panel')).toBeNull();
-  });
-
-  // The installed app must not offer its own download (AGENTS.md); `launch` is non-null
-  // exactly when a server is bundled.
-  it('shows the app link only where no server is bundled', () => {
-    vaultStatus.current = 'idle';
-    serverState.launch = null;
-    const { unmount } = renderSection();
-    expect(screen.getByTestId('agents-get-app')).toBeInTheDocument();
-    unmount();
-
-    serverState.launch = { command: '/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp', args: [] };
-    renderSection();
-    expect(screen.queryByTestId('agents-get-app')).toBeNull();
-    expect(screen.getByTestId('agents-open-vault')).toBeInTheDocument();
-    serverState.launch = null;
   });
 
   // Connecting is the app's work; the no-folder card offers no checkout-only terminal lines.

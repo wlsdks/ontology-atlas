@@ -1,8 +1,6 @@
-'use client';
-
 import { useMemo, useSyncExternalStore } from 'react';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from 'use-intl';
 import { FolderGit2 } from 'lucide-react';
 import { useLocalVault } from '@/entities/vault-session';
 import { Link } from '@/i18n/navigation';
@@ -38,7 +36,7 @@ import { WorkStatusReads } from './WorkStatusReads';
 import { WorkStatusStage } from './WorkStatusStage';
 
 const subscribe = () => () => {};
-const webSnapshot = () => false;
+const serverSnapshot = () => false;
 const MAIN_CLASS = 'flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]';
 const BRANCH_CLASS = 'font-mono';
 const MERGED_CLASS = 'text-[color:var(--color-text-secondary)] underline-offset-4 hover:text-[color:var(--color-text-primary)] hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
@@ -48,7 +46,7 @@ const ALERT_CLASS = 'font-[var(--font-weight-emphasis)] text-[color:var(--color-
 export function WorkStatusPage() {
   const t = useTranslations('workStatus');
   const git = useTranslations('atlasGit');
-  const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, webSnapshot);
+  const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
   const vault = useLocalVault();
   const [chosen, setChosen] = useArrivalMemory<string | null>('work-status:repository', null);
   const vaultRoot = native && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
@@ -144,7 +142,8 @@ export function WorkStatusPage() {
     </main>
   );
 
-  if (!native) return stagePage(<WorkStatusStage state="web" title={t('web.title')} body={t('web.body')} />);
+  // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
+  if (!native) return stagePage(null);
   if (!root) return stagePage(<WorkStatusStage state="choose" title={t('choose.title')} action={chooseButton('lg')} />);
   const folder = folderName(snapshot?.root || root);
   const status = failed ? 'unreadable' : snapshot?.status;

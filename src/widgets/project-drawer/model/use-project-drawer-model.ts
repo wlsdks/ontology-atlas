@@ -1,9 +1,7 @@
-"use client";
-
 import { useMemo } from "react";
-import { useLocale } from "next-intl";
+import { useLocale } from "use-intl";
 import { buildDocsVaultHref, findRelatedDocs } from "@/entities/docs-vault";
-import { useStaticVaultSource } from "@/entities/vault-session";
+import { useOpenFolderManifest } from "@/entities/vault-session";
 import { useDocumentDetails } from "@/features/document-detail";
 import { useTaxonomy } from "@/features/taxonomy";
 import {
@@ -123,22 +121,22 @@ export function useProjectDrawerModel({
   const dependencyRelations = project ? buildDependencyRelations(project, bySlug) : [];
   const referencedByRelations = project ? buildReferencedByRelations(project, referencedBy) : [];
 
-  // Reads the chosen sample rather than the bundled manifest so it matches the rest of the screen.
-  const { manifest: staticManifest } = useStaticVaultSource(undefined, { demand: Boolean(project) });
+  // The documents of the open folder, the same ones the rest of the screen reads.
+  const folderDocs = useOpenFolderManifest().docs;
   const relatedDocs = useMemo(() => {
     if (!project) return [];
     return findRelatedDocs(
-      staticManifest.docs,
+      folderDocs,
       { projectSlug: project.slug, projectName: project.name },
       RELATED_DOCS_LIMIT,
     );
-  }, [project, staticManifest]);
+  }, [project, folderDocs]);
   const relatedDocRefs = useMemo(
     () => (relatedDocs.length > 0 ? relatedDocs.map((match) => match.doc) : null),
     [relatedDocs],
   );
   // The section appears once every row has its excerpt, so no row fills in after the others.
-  const relatedDocDetails = useDocumentDetails(relatedDocRefs, { headings: false });
+  const relatedDocDetails = useDocumentDetails(relatedDocRefs);
   const primaryRelatedDocSlug = relatedDocs[0]?.doc.slug ?? null;
 
   return {

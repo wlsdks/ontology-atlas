@@ -1,7 +1,5 @@
-"use client";
-
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { useTranslations } from "next-intl";
+import type { useTranslations } from "use-intl";
 
 import { deriveSourceProgress, type LibrarySourceRow } from "@/entities/docs-vault";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
@@ -43,7 +41,6 @@ export function SourceProgressBand({
   vaultScope,
   batch,
   blocked,
-  inApp,
   filter,
   workLine,
   agentName,
@@ -55,7 +52,6 @@ export function SourceProgressBand({
   batch: ContinueBatch;
   /** Null when Continue can run. */
   blocked: ContinueBlocked | null;
-  inApp: boolean;
   filter: SourceStateFilter;
   /**
    * The agent's work line, in the app only. Its slot is part of the cell from the first paint, so the
@@ -294,7 +290,6 @@ export function SourceProgressBand({
         <ProgressAction
           complete={complete}
           blocked={blocked}
-          inApp={inApp}
           batch={batch}
           running={running}
           agentName={agentName}

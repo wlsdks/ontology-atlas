@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { IntlProvider } from "use-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import koMessages from "../../../../messages/ko.json";
 import enMessages from "../../../../messages/en.json";
@@ -18,7 +18,7 @@ interface MockVault {
 
 const mocks = vi.hoisted(() => ({
   vault: null as unknown as MockVault,
-  mode: "static" as "static" | "local",
+  mode: "no-folder" as "no-folder" | "local",
 }));
 
 vi.mock("@/entities/vault-session/model/vault-provider/LocalVaultProvider", async (importOriginal) => ({
@@ -53,18 +53,17 @@ function makeVault(): MockVault {
 function renderWithLocale(locale: "ko" | "en") {
   const messages = locale === "ko" ? koMessages : enMessages;
   return render(
-    <NextIntlClientProvider locale={locale} messages={messages}>
-      <FirstRunStarterModule concepts={12} relations={20} domains={4} />
-    </NextIntlClientProvider>,
+    <IntlProvider locale={locale} messages={messages}>
+      <FirstRunStarterModule />
+    </IntlProvider>,
   );
 }
 
 describe("FirstRunStarterModule three-term glossary", () => {
   beforeEach(() => {
     mocks.vault = makeVault();
-    mocks.mode = "static";
+    mocks.mode = "no-folder";
     window.sessionStorage.removeItem(FIRST_RUN_STARTER_DISMISSED_KEY);
-    window.localStorage.removeItem("demo:sample-source:v1");
   });
 
   it.each(["ko", "en"] as const)(
@@ -108,11 +107,8 @@ describe("FirstRunStarterModule three-term glossary", () => {
     expect(positions[1]).toBeLessThan(positions[2]);
   });
 
-  it.each(["ko", "en"] as const)("names the sample with the switch's own word (%s)", (locale) => {
+  it.each(["ko", "en"] as const)("names the close button with its own word (%s)", (locale) => {
     renderWithLocale(locale);
-    const checked = screen.getAllByRole("radio").find((radio) => radio.getAttribute("aria-checked") === "true");
-    expect(checked?.textContent).toBeTruthy();
-    expect(screen.getByTestId("first-run-starter-sample-line")).toHaveTextContent(checked!.textContent!);
     const close = screen.getByTestId("first-run-starter-dismiss");
     expect(close.getAttribute("aria-label")).toContain(close.textContent);
   });

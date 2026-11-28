@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
+import { IntlProvider } from 'use-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -58,7 +58,6 @@ vi.mock('@/features/library', async () => ({
 vi.mock('@/features/mcp-connectors', () => ({ useVaultConnectors: () => ({ connectors: [], allowedHere: () => false, isOnHere: () => false }) }));
 vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   detectAcpRuntimes: vi.fn(async () => [{ id: 'claude-acp', label: 'Claude', state: 'ready', verified: true, isolated: true }]),
-  isAcpBridgeAvailable: () => true,
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
   readTauriVaultText: async (_root: string, path: string) => {
@@ -136,7 +135,7 @@ function scriptedSession(requests: Request[], decisions: Decision[], apply: (req
   };
 }
 
-const wrapper = ({ children }: { children: ReactNode }) => <NextIntlClientProvider locale="ko" messages={ko}>{children}</NextIntlClientProvider>;
+const wrapper = ({ children }: { children: ReactNode }) => <IntlProvider locale="ko" messages={ko}>{children}</IntlProvider>;
 const flush = () => act(() => vi.advanceTimersByTimeAsync(0));
 const lines = () => parseRoundLedger((h.ledger as RoundLedger & { text(): string | null }).text());
 const PAGE = '/vault/wiki/plan.md';

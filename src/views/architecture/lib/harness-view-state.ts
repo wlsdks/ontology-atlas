@@ -1,3 +1,6 @@
+import type { HarnessSearch } from '@/shared/lib/navigation/screen-searches';
+import { firstSearchText } from '@/shared/lib/navigation/search-text';
+
 const HARNESS_VIEWS = ['overview', 'architecture'] as const;
 
 export type HarnessView = (typeof HARNESS_VIEWS)[number];
@@ -18,7 +21,7 @@ function isHarnessView(value: string): value is HarnessView {
 export function parseHarnessView(raw: string | null | undefined): HarnessView {
   if (!raw) return DEFAULT_HARNESS_VIEW;
   if (isHarnessView(raw)) return raw;
-  return RETIRED_VIEWS[raw] ?? DEFAULT_HARNESS_VIEW;
+  return (Object.hasOwn(RETIRED_VIEWS, raw) ? RETIRED_VIEWS[raw] : undefined) ?? DEFAULT_HARNESS_VIEW;
 }
 
 /**
@@ -27,34 +30,27 @@ export function parseHarnessView(raw: string | null | undefined): HarnessView {
  */
 const BLUEPRINT_ONLY_PARAMS = ['role', 'stage'] as const;
 
-export function resolveAddressView(
-  params: URLSearchParams | null | undefined,
-  canReadHarness = true,
-): HarnessView {
-  const raw = params?.get('view');
-  if (raw) return parseHarnessView(raw);
-  if (params && BLUEPRINT_ONLY_PARAMS.some((name) => params.has(name))) return 'architecture';
-  return defaultViewForSurface(canReadHarness);
-}
+export type { HarnessSearch } from '@/shared/lib/navigation/screen-searches';
 
-/** The browser cannot see dot directories: the app arrives on the overview, the browser on the blueprint. */
-export function defaultViewForSurface(canReadHarness: boolean): HarnessView {
-  return canReadHarness ? DEFAULT_HARNESS_VIEW : 'architecture';
+export function resolveAddressView(search: HarnessSearch): HarnessView {
+  const raw = firstSearchText(search.view);
+  if (raw) return parseHarnessView(raw);
+  if (BLUEPRINT_ONLY_PARAMS.some((name) => search[name] !== undefined)) return 'architecture';
+  return DEFAULT_HARNESS_VIEW;
 }
 
 /**
  * The address for a view, keeping every other parameter so it agrees with `buildArchitectureHref`
- * (tab switches `replaceState`, so a dropped `role` is lost for Back too). The surface's own
- * arrival view omits `?view=`, and the caller says which view that is.
+ * (tab switches `replaceState`, so a dropped `role` is lost for Back too). The arrival view omits
+ * `?view=`.
  */
 export function buildHarnessViewHref(
   view: HarnessView,
   pathname = '/architecture/',
   search = '',
-  surfaceDefault: HarnessView = DEFAULT_HARNESS_VIEW,
 ): string {
   const params = new URLSearchParams(search);
-  if (view === surfaceDefault) params.delete('view');
+  if (view === DEFAULT_HARNESS_VIEW) params.delete('view');
   else params.set('view', view);
   const query = params.toString();
   return query ? `${pathname}?${query}` : pathname;
@@ -65,7 +61,7 @@ export const HARNESS_VIEW_ORDER: readonly HarnessView[] = HARNESS_VIEWS;
 export function rewriteRetiredView(search: string): string | null {
   const params = new URLSearchParams(search);
   const raw = params.get('view');
-  const next = raw ? RETIRED_VIEWS[raw] : undefined;
+  const next = raw && Object.hasOwn(RETIRED_VIEWS, raw) ? RETIRED_VIEWS[raw] : undefined;
   if (!next) return null;
   params.set('view', next);
   return `?${params.toString()}`;

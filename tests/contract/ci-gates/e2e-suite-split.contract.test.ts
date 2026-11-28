@@ -1,14 +1,15 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import playwrightConfig, { resolvePlaywrightWorkers } from '../../../playwright.config';
 import { importCheckRules } from '../../../scripts/lib/ci/focused-check-suggestions.mjs';
 import { MERGE_SMOKE_SPECS } from '../../../scripts/ci/merge-smoke-specs.mjs';
 import { POST_MERGE_SPECS } from '../../e2e/post-merge-specs';
+import { WEBSITE_SPECS } from '../../e2e/website-specs';
 
 /**
  * Watches the wiring of the PR-gate and post-merge-sweep split: the spec list
@@ -108,7 +109,7 @@ describe('the post-merge sweep list holds only specs that exist', () => {
   });
 
   it('specs that workflows or scripts call directly by file name cannot enter the list', () => {
-    // The `web-surface-smoke` job and `test:e2e:static` name files directly. Putting
+    // The `web-surface-smoke` job and `test:e2e:meaning-editor-built` name files directly. Putting
     // such a file in the post-merge list still runs it (a file argument beats a
     // project filter), but the job's reason for existing ("runs on every PR") and the
     // list's claim ("post-merge") would then contradict each other silently.
@@ -151,19 +152,61 @@ describe('post-merge specs reach the pull requests that change their owner', () 
   });
 });
 
-describe('Playwright projects come from that list', () => {
-  const projects = playwrightConfig.projects ?? [];
-
-  it('there are two projects, smoke and post-merge', () => {
-    expect(projects.map((p) => p.name).sort()).toEqual(['post-merge', 'smoke']);
+describe('the website specs list holds only specs that exist', () => {
+  it('is non-empty and has no duplicates', () => {
+    expect(WEBSITE_SPECS.length).toBeGreaterThanOrEqual(5);
+    expect(new Set(WEBSITE_SPECS).size).toBe(WEBSITE_SPECS.length);
   });
 
-  it('post-merge matches the list exactly, and smoke is its complement', () => {
-    const globs = POST_MERGE_SPECS.map((file) => `**/${file}`);
-    const smoke = projects.find((p) => p.name === 'smoke');
-    const postMerge = projects.find((p) => p.name === 'post-merge');
-    expect(postMerge?.testMatch).toEqual(globs);
-    expect(smoke?.testIgnore).toEqual(globs);
+  it.each([...WEBSITE_SPECS])('%s exists in tests/e2e', (file) => {
+    // A renamed or deleted spec left in the list belongs to no website project, so it would run against the app folder.
+    expect(existsSync(join(E2E_DIR, file)), `${file} is missing — if renamed, fix the list too`).toBe(true);
+  });
+});
+
+describe('Playwright projects come from those two lists', () => {
+  const projects = playwrightConfig.projects ?? [];
+  const bothLists = POST_MERGE_SPECS.filter((file) => (WEBSITE_SPECS as readonly string[]).includes(file));
+
+  it('there are four projects: the gate and the measurements, each on the app folder and on the site folder', () => {
+    expect(projects.map((p) => p.name).sort()).toEqual(['post-merge', 'smoke', 'website', 'website-post-merge']);
+  });
+
+  it('every spec file on disk is in exactly one project: nothing is left over and nothing runs twice', () => {
+    const specs = readdirSync(E2E_DIR, { recursive: true })
+      .map((entry) => String(entry).split(sep).join('/'))
+      .filter((entry) => entry.endsWith('.spec.ts'));
+    expect(specs.length).toBeGreaterThan(100);
+    // The projects name their specs by exact path (`**/<file>`); a wildcard here would need a real glob matcher.
+    const selects = (patterns: unknown, file: string) =>
+      [patterns].flat().some((pattern) => {
+        expect(pattern, 'a project names its specs by exact path').toMatch(/^\*\*\/[^*?{}[\]]+$/);
+        return (pattern as string).slice(3) === file;
+      });
+    const projectsOf = (file: string) =>
+      projects
+        .filter((p) => (p.testMatch === undefined || selects(p.testMatch, file)) && !(p.testIgnore !== undefined && selects(p.testIgnore, file)))
+        .map((p) => p.name);
+    const notOnce = specs.filter((file) => projectsOf(file).length !== 1).map((file) => `${file}: ${projectsOf(file).join(', ') || 'no project'}`);
+    expect(notOnce).toEqual([]);
+    // A list entry naming a spec that is not on disk would hide a rename.
+    expect([...POST_MERGE_SPECS, ...WEBSITE_SPECS].filter((file) => !specs.includes(file))).toEqual([]);
+    expect(bothLists.every((file) => projectsOf(file)[0] === 'website-post-merge')).toBe(true);
+  });
+
+  it('against the built folders the website projects read another origin than the app projects', async () => {
+    vi.resetModules();
+    for (const [name, value] of Object.entries({ CI: '1', PLAYWRIGHT_STATIC: '1', PLAYWRIGHT_BASE_URL: 'http://127.0.0.1:3110', PLAYWRIGHT_SITE_BASE_URL: '', PLAYWRIGHT_SURFACE: '' })) vi.stubEnv(name, value);
+    try {
+      const { default: built } = await import('../../../playwright.config');
+      expect(Object.fromEntries((built.projects ?? []).map((p) => [p.name, p.use?.baseURL]))).toEqual({
+        smoke: 'http://127.0.0.1:3110', 'post-merge': 'http://127.0.0.1:3110',
+        website: 'http://127.0.0.1:3111', 'website-post-merge': 'http://127.0.0.1:3111',
+      });
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 });
 
