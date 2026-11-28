@@ -25,7 +25,7 @@ import {
   bundleProgramProblems,
   bundleProvenance,
 } from '../lib/packaging/mcp-bundle.mjs';
-import { PROGRAM_TARGET_TRIPLES, hostProgramTriple, sidecarPath } from './rust-mcp-program.mjs';
+import { PROGRAM_TARGET_TRIPLES, hostProgramTriple, programRunsOnHost, sidecarPath } from './rust-mcp-program.mjs';
 import { verifyMcpBinary } from './verify-mcp-binary.mjs';
 
 const ROOT = process.cwd();
@@ -108,9 +108,7 @@ function main() {
 
   const stageDir = stage(programs, pkg);
   const host = hostProgramTriple();
-  // A static musl program starts on a glibc Linux of the same architecture.
-  const bootable = [host, host?.replace(/-gnu$/, '-musl')];
-  const booted = programs.find(({ triple }) => bootable.includes(triple));
+  const booted = programs.find(({ triple }) => programRunsOnHost(triple, host));
   if (!booted) fail(`none of the programs (${programs.map(({ triple }) => triple).join(', ')}) runs on this machine (${host}), so none could be booted before the artifact was written`);
   writeFileSync(
     path.join(stageDir, 'server', 'BUILD-PROVENANCE.txt'),
