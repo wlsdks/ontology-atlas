@@ -1,7 +1,8 @@
 // The goldens were recorded on macOS, in a temporary folder reached through a link, on a file
 // system that does not tell `a` from `A`. These tests hold the pieces that let the same goldens be
 // compared on Linux and Windows: the folder's spellings, the link every run goes through, the
-// composed names of a git listing, and the entries that hold only on a case-sensitive file system.
+// composed names of a git listing, the permission Windows keeps, and the entries that hold only on a
+// case-sensitive file system.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,6 +12,7 @@ import test from 'node:test';
 
 import { composedNames } from '../../scripts/mcp/differential/case-runner.mjs';
 import { compareRuns } from '../../scripts/mcp/differential/compare-runs.mjs';
+import { diffSnapshots } from '../../scripts/mcp/differential/folder-snapshot.mjs';
 import { fromGolden } from '../../scripts/mcp/differential/goldens.mjs';
 import { checkManifest, loadDeclaredChanges } from '../../scripts/mcp/differential/manifest.mjs';
 import {
@@ -131,4 +133,11 @@ test('a case-sensitive entry names a reason and no row; an unknown file system i
   assert.match(problemsWith({ ...folding, change: 1 }).join('\n'), /names a reason and no row/);
   assert.match(problemsWith({ ...folding, reason: '' }).join('\n'), /names a reason and no row/);
   assert.match(problemsWith({ ...folding, fileSystem: 'case-insensitive' }).join('\n'), /names file system "case-insensitive"/);
+});
+
+test('on Windows a file is compared as read-only or not, the one permission it keeps', () => {
+  const file = (mode) => new Map([['vault/a.md', { kind: 'file', mode, sha: 'same' }]]);
+  assert.deepEqual(diffSnapshots(file(0o644), file(0o666), { platform: 'win32' }), []);
+  assert.equal(diffSnapshots(file(0o644), file(0o444), { platform: 'win32' }).length, 1);
+  assert.equal(diffSnapshots(file(0o644), file(0o666), { platform: 'linux' }).length, 1);
 });

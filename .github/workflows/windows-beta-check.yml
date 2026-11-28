@@ -46,7 +46,11 @@ on:
       - "!mcp/**/*.test.mjs"
       - "!mcp/**/*.md"
       - "scripts/packaging/build-mcp-binary.mjs"
+      - "scripts/packaging/rust-mcp-program.mjs"
       - "scripts/packaging/verify-mcp-binary.mjs"
+      - "scripts/mcp/server-build/**"
+      - "scripts/mcp/differential/**"
+      - "tests/differential/**"
       - "scripts/download/stage-windows-release-assets.mjs"
       - "scripts/desktop/check-app-folder.mjs"
       - "scripts/verify-windows/**"
@@ -67,7 +71,11 @@ on:
       - "!mcp/**/*.test.mjs"
       - "!mcp/**/*.md"
       - "scripts/packaging/build-mcp-binary.mjs"
+      - "scripts/packaging/rust-mcp-program.mjs"
       - "scripts/packaging/verify-mcp-binary.mjs"
+      - "scripts/mcp/server-build/**"
+      - "scripts/mcp/differential/**"
+      - "tests/differential/**"
       - "scripts/download/stage-windows-release-assets.mjs"
       - "scripts/desktop/check-app-folder.mjs"
       - "scripts/verify-windows/**"
@@ -196,6 +204,20 @@ jobs:
 
       - name: Build and verify Windows MCP sidecar
         run: pnpm mcp:build-binary
+
+      # The goldens were recorded on macOS; the port holds only if the program answers them on Windows
+      # too (criterion 8 of docs/specs/2026-11-27-mcp-server-in-rust.md). The comparison needs the
+      # program built with `differential-inputs`, which reads the pinned clock and UID seed, and the
+      # planted-difference test proves the harness can still fail before the corpus is judged. Three
+      # steps, because a failing command inside one multi-line pwsh step does not fail the step.
+      - name: Build the MCP program for the goldens comparison
+        run: pnpm mcp:differential:build
+
+      - name: Differential harness tests on Windows
+        run: pnpm test:mcp:differential
+
+      - name: Compare the MCP program with the goldens on Windows
+        run: pnpm mcp:differential
 
       - name: Native bridge tests on Windows
         run: pnpm test:desktop:bridge
