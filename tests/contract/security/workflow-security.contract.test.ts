@@ -389,12 +389,26 @@ describe("workflow security contract", () => {
       "sign-macos",
       "build-windows",
       "build-mcp-programs",
+      "sign-macos-mcp-program",
       "audit-rust",
     ]);
     const condition = /^    if: (.+)$/m.exec(stage)![1];
     for (const job of needed) {
       expect(condition, `staging does not require ${job}`).toContain(`needs.${job}.result == 'success'`);
     }
+  });
+
+  it("the Intel macOS program in the .mcpb is the one sign-macos-mcp-program signed and notarized", () => {
+    const release = all.find((w) => w.name === "release-macos.yml")!.source;
+    const signing = jobBlock(release, "sign-macos-mcp-program");
+    expect(jobHeader(release, "sign-macos-mcp-program")).toMatch(/environment: release-signing/);
+    expect(signing).toContain("name: ontology-atlas-mcp-program-macos-x64\n");
+    expect(signing).toContain("sign-macos-mcp-program.mjs");
+    expect(signing).toContain("name: ontology-atlas-mcp-program-macos-x64-signed");
+    // The staging job feeds the bundle from the signed artifact alone; the unsigned one is never read.
+    const stage = jobBlock(release, "stage-macos");
+    expect(stage).toContain("name: ontology-atlas-mcp-program-macos-x64-signed");
+    expect(stage).not.toMatch(/name: ontology-atlas-mcp-program-macos-x64\n/);
   });
 
   it("keeps every signing secret out of the Windows job, which ships no in-app update", () => {
@@ -616,18 +630,18 @@ describe("workflow security contract", () => {
 
   it("signing secrets are visible only in the release steps that need them", () => {
     const release = all.find((w) => w.name === "release-macos.yml")!.source;
-    for (const jobName of ["admit-release", "check-release-credentials", "build-macos", "sign-macos", "build-windows", "stage-macos", "publish-macos"]) {
+    for (const jobName of ["admit-release", "check-release-credentials", "build-macos", "sign-macos", "sign-macos-mcp-program", "build-windows", "stage-macos", "publish-macos"]) {
       expect(jobHeader(release, jobName), `${jobName} job env`).not.toMatch(
         /\$\{\{\s*secrets\.(?:APPLE_|TAURI_SIGNING_)/,
       );
     }
 
     const expectedSteps: Record<string, string[]> = {
-      APPLE_CERTIFICATE_P12_BASE64: ["Check release credentials early", "Require signed release credentials", "Import Apple Developer ID certificate"],
-      APPLE_CERTIFICATE_PASSWORD: ["Check release credentials early", "Require signed release credentials", "Import Apple Developer ID certificate"],
-      APPLE_API_KEY_P8_BASE64: ["Check release credentials early", "Require signed release credentials", "Sign and notarize release artifact"],
-      APPLE_API_KEY_ID: ["Check release credentials early", "Require signed release credentials", "Sign and notarize release artifact"],
-      APPLE_API_ISSUER_ID: ["Check release credentials early", "Require signed release credentials", "Sign and notarize release artifact"],
+      APPLE_CERTIFICATE_P12_BASE64: ["Check release credentials early", "Require signed release credentials", "Import Apple Developer ID certificate", "Import Apple Developer ID certificate for the MCP program"],
+      APPLE_CERTIFICATE_PASSWORD: ["Check release credentials early", "Require signed release credentials", "Import Apple Developer ID certificate", "Import Apple Developer ID certificate for the MCP program"],
+      APPLE_API_KEY_P8_BASE64: ["Check release credentials early", "Require signed release credentials", "Sign and notarize release artifact", "Sign and notarize the Intel macOS MCP program"],
+      APPLE_API_KEY_ID: ["Check release credentials early", "Require signed release credentials", "Sign and notarize release artifact", "Sign and notarize the Intel macOS MCP program"],
+      APPLE_API_ISSUER_ID: ["Check release credentials early", "Require signed release credentials", "Sign and notarize release artifact", "Sign and notarize the Intel macOS MCP program"],
       TAURI_SIGNING_PRIVATE_KEY: ["Check release credentials early", "Require signed release credentials", "Sign and notarize release artifact"],
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ["Check release credentials early", "Require signed release credentials", "Sign and notarize release artifact"],
     };
