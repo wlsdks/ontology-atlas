@@ -28,7 +28,7 @@ import { judgeResults, printVerdict } from './declared-entries.mjs';
 import { snapshotFolder } from './folder-snapshot.mjs';
 import { exceptRulesByFamily, loadDeclaredChanges } from './manifest.mjs';
 import { LOCALES, resolveServer } from './servers.mjs';
-import { absoluteSpellings, isCaseSensitive, replaceWorkFolder, withoutRecordingLink, workFolderLiterals } from './work-folder.mjs';
+import { absoluteSpellings, fileSystemTraits, replaceWorkFolder, withoutRecordingLink, workFolderLiterals } from './work-folder.mjs';
 
 const GOLDEN_DIRECTORY = ['tests', 'differential', 'goldens'];
 const ROOT_KINDS = ['git', 'folder'];
@@ -198,7 +198,7 @@ export async function runGoldens({ repoRoot, workRoot, cases, values, flags, con
     console.log(`wrote ${results.length} goldens under ${path.relative(repoRoot, directory) || directory} from ${server.label}`);
     return 0;
   }
-  const verdict = judgeResults(results, loadDeclaredChanges(repoRoot, { caseSensitive: isCaseSensitive(workRoot) }), cases);
+  const verdict = judgeResults(results, loadDeclaredChanges(repoRoot, { fileSystem: fileSystemTraits(workRoot) }), cases);
   printVerdict(verdict, { reason: 'differs as the specification declares (declared-changes.json)' });
   const missing = results.filter((result) => result.missing).length;
   console.log(

@@ -2,10 +2,10 @@
 // system that does not tell `a` from `A`. These tests hold the pieces that let the same goldens be
 // compared on Linux and Windows: the folder's spellings, the link every run goes through, the
 // composed names of a git listing, the permission Windows keeps, and the entries that hold only on a
-// case-sensitive file system.
+// file system that keeps names apart which macOS folded.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -17,6 +17,7 @@ import { fromGolden } from '../../scripts/mcp/differential/goldens.mjs';
 import { checkManifest, loadDeclaredChanges } from '../../scripts/mcp/differential/manifest.mjs';
 import {
   absoluteSpellings,
+  fileSystemTraits,
   reachThroughLink,
   replaceWorkFolder,
   workFolderLiterals,
@@ -103,12 +104,13 @@ function repositoryWith(entries) {
   return root;
 }
 
-test('a case-sensitive entry is looked for only where the run folder tells case apart', () => {
+test('a file-system entry is looked for only where the run folder has its trait', () => {
   const folding = { case: 'safety/x', where: 'answer', id: 1, path: 'result.content[0].text', fileSystem: 'case-sensitive', reason: 'folded' };
   const change = { case: 'safety/x', where: 'answer', id: 2, path: 'result.content[0].text', change: 1, reason: 'row 1' };
   const root = repositoryWith([folding, change]);
-  assert.deepEqual(loadDeclaredChanges(root, { caseSensitive: false }), [change]);
-  assert.deepEqual(loadDeclaredChanges(root, { caseSensitive: true }), [folding, change]);
+  assert.deepEqual(loadDeclaredChanges(root, { fileSystem: new Set() }), [change]);
+  assert.deepEqual(loadDeclaredChanges(root, { fileSystem: new Set(['normalization-sensitive']) }), [change]);
+  assert.deepEqual(loadDeclaredChanges(root, { fileSystem: new Set(['case-sensitive']) }), [folding, change]);
   assert.deepEqual(loadDeclaredChanges(root, { everyPlatform: true }), [folding, change]);
 });
 
@@ -133,6 +135,8 @@ test('a case-sensitive entry names a reason and no row; an unknown file system i
   assert.match(problemsWith({ ...folding, change: 1 }).join('\n'), /names a reason and no row/);
   assert.match(problemsWith({ ...folding, reason: '' }).join('\n'), /names a reason and no row/);
   assert.match(problemsWith({ ...folding, fileSystem: 'case-insensitive' }).join('\n'), /names file system "case-insensitive"/);
+  assert.deepEqual(problemsWith({ ...folding, fileSystem: 'normalization-sensitive' }), []);
+  assert.deepEqual(problemsWith({ ...folding, fileSystem: '255-byte-names' }), []);
 });
 
 test('on Windows a file is compared as read-only or not, the one permission it keeps', () => {
@@ -140,4 +144,16 @@ test('on Windows a file is compared as read-only or not, the one permission it k
   assert.deepEqual(diffSnapshots(file(0o644), file(0o666), { platform: 'win32' }), []);
   assert.equal(diffSnapshots(file(0o644), file(0o444), { platform: 'win32' }).length, 1);
   assert.equal(diffSnapshots(file(0o644), file(0o666), { platform: 'linux' }).length, 1);
+});
+
+test('the probe finds the traits of the folder the run uses', () => {
+  const traits = fileSystemTraits(scratch);
+  // The default macOS and Windows volumes fold case; Linux keeps it, and keeps NFC and NFD apart.
+  if (process.platform === 'linux') {
+    assert.ok(traits.has('case-sensitive') && traits.has('normalization-sensitive'), [...traits].join(', '));
+  }
+  if (process.platform === 'darwin' && !traits.has('case-sensitive')) {
+    assert.ok(!traits.has('normalization-sensitive') && !traits.has('255-byte-names'), [...traits].join(', '));
+  }
+  assert.deepEqual(readdirSync(scratch).filter((name) => name.includes('-probe-')), [], 'the probe leaves nothing behind');
 });

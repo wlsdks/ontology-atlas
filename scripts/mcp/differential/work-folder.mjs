@@ -38,16 +38,40 @@ export function reachThroughLink(root, { platform = process.platform } = {}) {
   return link;
 }
 
-/** Whether `directory`'s file system tells `a` from `A`: a probe file is looked up in the other case. */
-export function isCaseSensitive(directory) {
+/**
+ * What the file system under `directory` does with a name, where it differs from the macOS volume
+ * the goldens were recorded on, each found by a probe file:
+ *   `case-sensitive`           `a` and `A` are two names (Linux);
+ *   `normalization-sensitive`  a composed `\u00e9` and a decomposed `e\u0301` are two names (Linux,
+ *                              NTFS), where APFS opens one as the other;
+ *   `255-byte-names`           a name is limited to 255 bytes (ext4), where APFS and NTFS allow
+ *                              255 characters, so 120 Hangul syllables (360 bytes) cannot be a name.
+ * @returns {Set<string>}
+ */
+export function fileSystemTraits(directory) {
   mkdirSync(directory, { recursive: true });
-  const probe = path.join(directory, `case-probe-${process.pid}`);
-  writeFileSync(probe, '');
+  const traits = new Set();
+  const probe = (name) => path.join(directory, `${name}-probe-${process.pid}`);
+  const created = [];
+  const plant = (name) => {
+    writeFileSync(probe(name), '');
+    created.push(probe(name));
+  };
   try {
-    return !existsSync(path.join(directory, `CASE-PROBE-${process.pid}`));
+    plant('case');
+    if (!existsSync(probe('CASE'))) traits.add('case-sensitive');
+    plant('\u00e9');
+    if (!existsSync(probe('e\u0301'))) traits.add('normalization-sensitive');
+    try {
+      plant('\uac00'.repeat(100));
+    } catch (error) {
+      if (error.code !== 'ENAMETOOLONG') throw error;
+      traits.add('255-byte-names');
+    }
   } finally {
-    rmSync(probe, { force: true });
+    for (const file of created) rmSync(file, { force: true });
   }
+  return traits;
 }
 
 function resolvedSpellings(directory) {

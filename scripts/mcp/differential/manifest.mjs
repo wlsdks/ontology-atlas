@@ -24,26 +24,26 @@ export function loadManifest(repoRoot) {
   return readJson(repoRoot, 'manifest.json');
 }
 
-/** The file systems an entry can name: the goldens were recorded on one that does not tell `a` from `A`. */
-const FILE_SYSTEMS = Object.freeze(['case-sensitive']);
+/** What a file system may do that the macOS volume the goldens were recorded on does not (`fileSystemTraits`). */
+const FILE_SYSTEMS = Object.freeze(['case-sensitive', 'normalization-sensitive', '255-byte-names']);
 
 /**
  * The differences from the goldens the specification declares. An entry with a `platform`
  * (`process.platform`, such as `win32`) is a difference only there, and one with a `fileSystem`
- * only where the run's folder is on such a file system (`caseSensitive`); elsewhere neither is
- * looked for, unless `everyPlatform` asks for the whole list.
+ * only where the run's folder has that trait (`fileSystem`, from `fileSystemTraits`); elsewhere
+ * neither is looked for, unless `everyPlatform` asks for the whole list.
  *
  * A `fileSystem` entry is not a change of the server: the goldens hold what macOS's file system
- * did with a name in another case (`CAPABILITIES/NORMAL` is `capabilities/normal`), and a
- * case-sensitive system (Linux, a case-sensitive APFS volume) keeps the two apart, as the script
+ * did with a name (`CAPABILITIES/NORMAL` opened `capabilities/normal`, a decomposed `Éclair` the
+ * composed one, a 360-byte name was a name), and another system answers otherwise, as the script
  * server did there. So it names a `reason` and no row of the specification's table.
  */
-export function loadDeclaredChanges(repoRoot, { everyPlatform = false, caseSensitive = false } = {}) {
+export function loadDeclaredChanges(repoRoot, { everyPlatform = false, fileSystem = new Set() } = {}) {
   const entries = existsSync(filePath(repoRoot, DECLARED_CHANGES)) ? (readJson(repoRoot, DECLARED_CHANGES).differences ?? []) : [];
   if (everyPlatform) return entries;
   return entries.filter((entry) =>
     (entry.platform === undefined || entry.platform === process.platform) &&
-    (entry.fileSystem === undefined || (entry.fileSystem === 'case-sensitive' && caseSensitive)));
+    (entry.fileSystem === undefined || fileSystem.has(entry.fileSystem)));
 }
 
 export function exceptRulesByFamily(repoRoot) {

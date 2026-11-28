@@ -101,11 +101,13 @@ Nothing, except what a committed list names:
 - `declared-changes.json`: one entry `{ case, where, id?, path }` per request or path, each also naming
   the row of the specification's table of declared changes (`change`) and a reason. A run fails when an
   entry no longer differs, and an entry without a row and a reason is refused. An entry with `platform`
-  (`process.platform`, such as `win32`) is looked for on that platform only. An entry with
-  `"fileSystem": "case-sensitive"` names a reason and no row: it is no change of the server but what a
-  file system that tells `a` from `A` does with a name the recording's file system folded
-  (`CAPABILITIES/NORMAL` was `capabilities/normal`), and it is looked for only where the run's folder
-  is case-sensitive (Linux, a case-sensitive APFS volume). It grows with the table, so
+  (`process.platform`, such as `win32`) is looked for on that platform only. An entry with a
+  `fileSystem` names a reason and no row: it is no change of the server but what another file system
+  does with a name the recording's macOS volume folded or allowed, and it is looked for only where a
+  probe finds that trait in the run's folder (`fileSystemTraits`): `case-sensitive` (Linux, a
+  case-sensitive APFS volume: `CAPABILITIES/NORMAL` is not `capabilities/normal`),
+  `normalization-sensitive` (Linux, NTFS: a decomposed `Éclair` is not the composed one) and
+  `255-byte-names` (ext4: 120 Hangul syllables are too long a name). It grows with the table, so
   the base-ref check skips it. Every differing leaf of a request is reported, and an entry names one
   path and excuses that path and everything below it (`result.content[0].text#/checks` excuses
   `.../text#/checks/2/status`, not `#/checks/20`; the boundary is a `.`, `[`, `#` or `/`). Name the leaf

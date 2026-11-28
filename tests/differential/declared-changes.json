@@ -1,5 +1,5 @@
 {
-  "about": "The differences between the goldens (the answers the JavaScript server recorded before its deletion) and the Rust server that the specification declares, one entry per request or path, each naming its row of the table in docs/specs/2026-11-27-mcp-server-in-rust.md. An entry with \"fileSystem\": \"case-sensitive\" is no change of the server: it names what a case-sensitive file system does with a name the goldens recording folded, carries a reason and no row, and is looked for only where the run folder tells case apart. A run fails when an entry no longer differs; an entry without a row and a reason is refused.",
+  "about": "The differences between the goldens (the answers the JavaScript server recorded before its deletion) and the Rust server that the specification declares, one entry per request or path, each naming its row of the table in docs/specs/2026-11-27-mcp-server-in-rust.md. An entry with a \"fileSystem\" (case-sensitive, normalization-sensitive, 255-byte-names) is no change of the server: it names what such a file system does with a name the macOS volume of the recording folded or allowed, carries a reason and no row, and is looked for only where the run folder has that trait. A run fails when an entry no longer differs; an entry without a row and a reason is refused.",
   "differences": [
     {
       "case": "evidence/agent-brief-storefront",
@@ -27067,6 +27067,1144 @@
       "path": "vault/capabilities/Cart.md",
       "fileSystem": "case-sensitive",
       "reason": "The goldens were recorded on a file system that does not tell case apart, where `capabilities/Cart.md` is the file of `capabilities/cart` and the add is a conflict. On a case-sensitive one (Linux) it is another file, so the add writes it and logs it, as the script server did there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-names-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/concepts/3",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-names-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/concepts/6",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-names-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.concepts[3]",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-names-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.concepts[6]",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-names-late-clock",
+      "where": "answer",
+      "id": 5,
+      "path": "result.content[0].text#/concepts/0",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-names-late-clock",
+      "where": "answer",
+      "id": 5,
+      "path": "result.structuredContent.concepts[0]",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-names-late-clock",
+      "where": "answer",
+      "id": 8,
+      "path": "result.content[0].text#/concepts/0",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-names-late-clock",
+      "where": "answer",
+      "id": 8,
+      "path": "result.structuredContent.concepts[0]",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-names",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/concepts/3",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-names",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/concepts/6",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-names",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.concepts[3]",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-names",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.concepts[6]",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-names",
+      "where": "answer",
+      "id": 5,
+      "path": "result.content[0].text#/concepts/0",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-names",
+      "where": "answer",
+      "id": 5,
+      "path": "result.structuredContent.concepts[0]",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-names",
+      "where": "answer",
+      "id": 8,
+      "path": "result.content[0].text#/concepts/0",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-names",
+      "where": "answer",
+      "id": 8,
+      "path": "result.structuredContent.concepts[0]",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/concepts/3",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/findings/0",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/findings/1",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/findings/2",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/findings/3",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/findings/4",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.concepts[3]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.findings[0]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.findings[1]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.findings[2]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.findings[3]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.findings[4]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/census",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/nodes",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/nodes/16",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/nodes/17",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/nodes/18",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/pagination",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/returned",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/summaryHint",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/total",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/vaultWarnings",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.census",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.nodes",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.nodes[16]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.nodes[17]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.nodes[18]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.pagination",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.returned",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.summaryHint",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.total",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.vaultWarnings",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/activity.jsonl",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/map-analysis.jsonl",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "folder",
+      "path": "vault/capabilities/가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가.md",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/concepts/3",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/findings/0",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/findings/1",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/findings/2",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/findings/3",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/findings/4",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.concepts[3]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.findings[0]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.findings[1]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.findings[2]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.findings[3]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.findings[4]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/census",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/nodes",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/nodes/16",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/nodes/17",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/nodes/18",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/pagination",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/returned",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/summaryHint",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/total",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/vaultWarnings",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.census",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.nodes",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.nodes[16]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.nodes[17]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.nodes[18]",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.pagination",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.returned",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.summaryHint",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.total",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.vaultWarnings",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/activity.jsonl",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/map-analysis.jsonl",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "folder",
+      "path": "vault/capabilities/가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가.md",
+      "fileSystem": "255-byte-names",
+      "reason": "The goldens were recorded on a file system that allows 255 characters in a name, where a slug of 120 Hangul syllables (363 bytes with `.md`) is a file. On one that allows 255 bytes (ext4) that name is too long, so that row is refused and the other three are written, as the script server would be refused there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.isError",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.backlinkUpdates",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.blockedReasons",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.canConfirm",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.changed",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.conflictSlug",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.conflictSubject",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.dryRun",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.error",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.errorCode",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.moved",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.newSlug",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.ok",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.oldSlug",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.overwriteOption",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.postWriteMaintenance",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.previewReady",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.recoveryTools",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.sourcePath",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.targetPath",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.uid",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.wouldChange",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 5,
+      "path": "result.content[0].text#/nodes/6",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "answer",
+      "id": 5,
+      "path": "result.structuredContent.nodes[6]",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/activity.jsonl",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/map-analysis.jsonl",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "folder",
+      "path": "vault/capabilities/Éclair.md",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "folder",
+      "path": "vault/capabilities/Éclair.md",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.isError",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.backlinkUpdates",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.blockedReasons",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.canConfirm",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.changed",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.conflictSlug",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.conflictSubject",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.dryRun",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.error",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.errorCode",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.moved",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.newSlug",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.ok",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.oldSlug",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.overwriteOption",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.postWriteMaintenance",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.previewReady",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.recoveryTools",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.sourcePath",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.targetPath",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.uid",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.wouldChange",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 5,
+      "path": "result.content[0].text#/nodes/6",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "answer",
+      "id": 5,
+      "path": "result.structuredContent.nodes[6]",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/activity.jsonl",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/map-analysis.jsonl",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "folder",
+      "path": "vault/capabilities/Éclair.md",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "folder",
+      "path": "vault/capabilities/Éclair.md",
+      "fileSystem": "normalization-sensitive",
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where the decomposed `capabilities/Éclair` is the composed file already there and the rename is refused. On a normalization-sensitive one (Linux) it is another name, so the rename writes it and removes the composed file, as the script server did there."
     }
   ]
 }
