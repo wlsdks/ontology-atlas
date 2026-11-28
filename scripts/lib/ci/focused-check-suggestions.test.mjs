@@ -86,8 +86,8 @@ describe('focused check suggestions', () => {
     const subjects = [
       ['src-tauri/crates/mcp-server/surface/tools.json', 'pnpm docs:surface:check'],
       ['src-tauri/crates/mcp-server/surface/registry.json', 'pnpm docs:surface:check'],
-      ['src-tauri/crates/mcp-server/surface/instructions.txt', 'pnpm dogfood:verify'],
-      ['src-tauri/crates/mcp-server/surface/guides.json', 'pnpm dogfood:verify'],
+      ['src-tauri/crates/mcp-server/surface/instructions.txt', 'pnpm dogfood:walk'],
+      ['src-tauri/crates/mcp-server/surface/guides.json', 'pnpm dogfood:walk'],
       ['mcp/src/index.js', 'pnpm test:mcp:unit'],
       ['scripts/mcp/server-build/rebuild-after-pull.mjs', 'pnpm test:mcp:unit'],
       ['.claude/skills/ontology-field-trial/scripts/acp-replay.sh', 'pnpm exec vitest run tests/contract/agent-instructions/field-trial-replay-scripts.contract.test.ts'],
@@ -113,7 +113,7 @@ describe('focused check suggestions', () => {
   });
 
   it('normalizes paths for git and shell input', () => {
-    assert.equal(normalizeChangedPath('./mcp\\scripts\\verify.mjs'), 'mcp/scripts/verify.mjs');
+    assert.equal(normalizeChangedPath('./mcp\\scripts\\call-tool.mjs'), 'mcp/scripts/call-tool.mjs');
     assert.equal(normalizeChangedPath('  docs/ontology/project.md  '), 'docs/ontology/project.md');
   });
 
@@ -252,14 +252,13 @@ describe('focused check suggestions', () => {
       'scripts/quality/dead-code/exceptions.json',
       'cli/src/lib/example.mjs',
       'mcp/src/index.js',
-      'mcp/scripts/verify.mjs',
+      'mcp/scripts/call-tool.mjs',
       'package.json',
       'package-lock.json',
       'pnpm-lock.yaml',
       'cli/package.json',
       'cli/pnpm-lock.yaml',
       'mcp/package.json',
-      'mcp/pnpm-lock.yaml',
       'next.config.ts',
       'tsconfig.json',
       'vitest.config.ts',
@@ -1196,10 +1195,10 @@ describe('focused check suggestions', () => {
     assert.deepEqual(domainCommands(rootLock), ['pnpm test:mcp:package', 'pnpm licenses:check', 'pnpm notice:check']);
     assert.deepEqual(rootLock.escalations.map((row) => row.command), ['pnpm package:check']);
 
-    const mcpLock = suggestFocusedChecks(['mcp/pnpm-lock.yaml']);
+    const mcpPackage = suggestFocusedChecks(['mcp/package.json']);
 
-    assert.ok(domainCommands(mcpLock).includes('pnpm test:mcp:package'));
-    assert.deepEqual(mcpLock.escalations.map((row) => row.command), ['pnpm package:check', 'pnpm dogfood:verify']);
+    assert.ok(domainCommands(mcpPackage).includes('pnpm test:mcp:package'));
+    assert.deepEqual(mcpPackage.escalations.map((row) => row.command), ['pnpm package:check', 'pnpm dogfood:walk']);
   });
 
   it('suggests the advisor self-test when the focused-check advisor changes', () => {

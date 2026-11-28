@@ -73,8 +73,8 @@ export const rules = [
   },
   {
     order: 1105,
-    command: 'pnpm dogfood:verify',
-    reason: 'MCP first-contact instructions changed; the verifier checks every clause they must carry',
+    command: 'pnpm dogfood:walk',
+    reason: 'MCP first-contact instructions changed; the walk checks every clause they must carry',
     matches: [/^src-tauri\/crates\/mcp-server\/surface\/(?:instructions\.txt|guides\.json)$/],
   },
 ];
@@ -82,7 +82,7 @@ export const rules = [
 export const escalations = [
   {
     order: 20,
-    command: 'pnpm dogfood:verify',
+    command: 'pnpm dogfood:walk',
     reason: 'MCP verification surface changed',
     matches: [/^mcp\//],
   },

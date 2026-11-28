@@ -24,7 +24,7 @@ export function nonBlankStringSchemaFailure(schema) {
 /**
  * A top-level non-blank input string is advertised as a bare string: the server
  * refuses a blank or padded value before the handler runs
- * (`mcp/src/server/advertised-input-schema.mjs`). A pattern, if present, must
+ * (`src-tauri/crates/mcp-server/surface/tools.json`). A pattern, if present, must
  * still be the non-blank one.
  */
 export function topLevelInputStringSchemaFailure(schema) {

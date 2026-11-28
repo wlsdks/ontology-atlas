@@ -1,7 +1,7 @@
 {
   "name": "ontology-atlas-mcp",
   "version": "2.7.15",
-  "description": "Starts the ontology-atlas MCP server (the Rust program `pnpm mcp:build-binary` builds) from a source checkout, and the stdio clients that verify and call it.",
+  "description": "Starts the ontology-atlas MCP server (24 tools (13 read + 11 write): the Rust program `pnpm mcp:build-binary` builds) from a source checkout, and the stdio client that calls it.",
   "keywords": [
     "mcp",
     "model-context-protocol",
@@ -21,8 +21,6 @@
   "main": "./src/index.js",
   "files": [
     "src/index.js",
-    "scripts/verify.mjs",
-    "scripts/verify/",
     "scripts/json-rpc-lines.mjs",
     "scripts/call-tool.mjs",
     "CHANGELOG.md",
@@ -30,8 +28,7 @@
   ],
   "scripts": {
     "start": "node src/index.js",
-    "test": "node --test src/index.test.mjs scripts/*.test.mjs",
-    "verify": "node scripts/verify.mjs"
+    "test": "node --test src/index.test.mjs scripts/*.test.mjs"
   },
   "engines": {
     "node": ">=24 <25"

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { EXPECTED_TOOLS } from '../../mcp/scripts/verify/tools-list/inventory.mjs';
+import { EXPECTED_TOOLS } from '../lib/dogfood-walk/server-contract/tools-list/inventory.mjs';
 
 function request(id, method, params = {}) {
   return `${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`;

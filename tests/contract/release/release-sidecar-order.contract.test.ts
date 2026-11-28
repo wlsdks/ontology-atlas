@@ -159,7 +159,6 @@ describe("release workflow — the sidecar is built before the first cargo call"
     expect(dogfoodCommands.length, "dogfood:release-gate is empty").toBeGreaterThan(0);
     expect(desktopCommands).toContain("pnpm vault:validate");
     expect(desktopCommands.some((command) => command.startsWith("pnpm dogfood:"))).toBe(false);
-    expect(dogfoodCommands).toContain("pnpm dogfood:verify");
     expect(dogfoodCommands).toContain("OATLAS_DOGFOOD_TIMEOUT_MS=90000 pnpm dogfood:walk");
     expect(dogfoodCommands).toContain("pnpm test:mcp:dogfood");
   });

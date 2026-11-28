@@ -21,7 +21,7 @@ export function repoStructureToolSchemaFailure(tools) {
     return 'analyze_repo_structure rootPath schema guidance drift';
   }
   // The breadth map and source reads travel as text rows alone, so no output
-  // schema describes them (`mcp/src/server/rpc.mjs`).
+  // schema describes them (`src-tauri/crates/mcp-server/surface/tools.json`).
   if (analyzeTool.outputSchema !== undefined) {
     return 'analyze_repo_structure declares an outputSchema; its breadth map and source reads are text alone';
   }
