@@ -25,9 +25,10 @@ use crate::module_grouping::module_of;
 use crate::path_facts::{join_below, PathFacts};
 use crate::python_resolution::{discover_root_packages, PythonResolver};
 use crate::rust_resolution::{read_root_package_name, RustResolver};
-use crate::script_resolution::{read_tsconfig_aliases, ScriptResolver};
+use crate::script_resolution::ScriptResolver;
 use crate::source_language::extension_of_file;
 use crate::source_walk::{is_scanned_extension, list_source_files, IgnoredNames, RUST_EXTENSION};
+use crate::tsconfig_aliases::read_tsconfig_aliases;
 use crate::workspace_packages::{
     discover_workspace_packages, WorkspaceDiscovery, WorkspacePackage,
 };

@@ -2,9 +2,10 @@
 //! lives outside it, or nowhere.
 //!
 //! Relative specifiers are tried against the extensions TypeScript tries (and a `.js` specifier
-//! finds the `.ts` source beside it, as NodeNext writes them); `tsconfig.json` `paths`, the
-//! `@/` convention and the repository's declared workspace packages come next; anything else is
-//! a package. Each distinct specifier is resolved once per scan.
+//! finds the `.ts` source beside it, as NodeNext writes them); the repository's declared workspace
+//! packages, the `paths` of the config that covers the importing file ([`crate::tsconfig_aliases`])
+//! and the `@/` convention come next; anything else is a package. Each distinct specifier is
+//! resolved once per scan and alias set.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -15,79 +16,11 @@ use crate::import_edges::{Findings, UnresolvedReason};
 use crate::path_facts::{resolve_below, PathFacts};
 use crate::script_imports::ScriptImport;
 use crate::source_walk::IgnoredNames;
+use crate::tsconfig_aliases::TsconfigAliases;
 use crate::workspace_packages::WorkspacePackage;
 
 const RESOLVE_EXTENSIONS: [&str; 8] =
     [".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs", ".cjs", ".cts"];
-
-/// One `compilerOptions.paths` entry of the root `tsconfig.json`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PathAlias {
-    pattern: String,
-    prefix: String,
-    suffix: String,
-    wildcard: bool,
-    targets: Vec<String>,
-    base_url: String,
-}
-
-/// The aliases of `<root>/tsconfig.json`, longest prefix first; none when the file is absent or
-/// is not readable.
-pub fn read_tsconfig_aliases(facts: &PathFacts<'_>) -> Vec<PathAlias> {
-    let path = facts.root().join("tsconfig.json");
-    if facts.kind(&path).is_none() {
-        return Vec::new();
-    }
-    let Some(config) = facts
-        .files()
-        .read_text(&path)
-        .ok()
-        .and_then(|text| Json::parse_with_comments(&text))
-    else {
-        return Vec::new();
-    };
-    let options = config.get("compilerOptions");
-    let base_url = options
-        .and_then(|options| options.get("baseUrl"))
-        .and_then(Json::as_text)
-        .filter(|text| text.trim() == *text)
-        .unwrap_or(".")
-        .to_string();
-    let Some(paths) = options
-        .and_then(|options| options.get("paths"))
-        .and_then(Json::as_object)
-    else {
-        return Vec::new();
-    };
-    let mut aliases: Vec<PathAlias> = paths
-        .iter()
-        .filter_map(|(pattern, targets)| {
-            let targets = targets.as_list()?;
-            let star = pattern.find('*');
-            Some(PathAlias {
-                pattern: pattern.clone(),
-                prefix: star
-                    .map_or(pattern.as_str(), |index| &pattern[..index])
-                    .to_string(),
-                suffix: star.map_or("", |index| &pattern[index + 1..]).to_string(),
-                wildcard: star.is_some(),
-                targets: targets
-                    .iter()
-                    .filter_map(|target| target.as_text().map(str::to_string))
-                    .collect(),
-                base_url: base_url.clone(),
-            })
-        })
-        .collect();
-    aliases.sort_by(|left, right| {
-        right
-            .prefix
-            .len()
-            .cmp(&left.prefix.len())
-            .then_with(|| answer_format::collation::compare_text(&left.pattern, &right.pattern))
-    });
-    aliases
-}
 
 /// The place a specifier leads.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -104,16 +37,19 @@ enum Placement {
 
 pub struct ScriptResolver<'facts, 'files> {
     facts: &'facts PathFacts<'files>,
-    aliases: Vec<PathAlias>,
+    aliases: TsconfigAliases,
     workspace: Vec<WorkspacePackage>,
     relative: RefCell<HashMap<(PathBuf, String), Option<PathBuf>>>,
-    named: RefCell<HashMap<String, Placement>>,
+    /// The alias set of each importing file.
+    alias_sets: RefCell<HashMap<String, usize>>,
+    /// What a specifier leads to under each alias set.
+    named: RefCell<HashMap<(usize, String), Placement>>,
 }
 
 impl<'facts, 'files> ScriptResolver<'facts, 'files> {
     pub fn new(
         facts: &'facts PathFacts<'files>,
-        aliases: Vec<PathAlias>,
+        aliases: TsconfigAliases,
         workspace: Vec<WorkspacePackage>,
     ) -> Self {
         Self {
@@ -121,6 +57,7 @@ impl<'facts, 'files> ScriptResolver<'facts, 'files> {
             aliases,
             workspace,
             relative: RefCell::default(),
+            alias_sets: RefCell::default(),
             named: RefCell::default(),
         }
     }
@@ -148,7 +85,7 @@ impl<'facts, 'files> ScriptResolver<'facts, 'files> {
             }
             return;
         }
-        let placement = self.named_placement(spec);
+        let placement = self.named_placement(self.alias_set_of(from), spec);
         match placement {
             Placement::File(target) => self.edge(findings, ignore, from, &target, import),
             Placement::Missing => {
@@ -185,17 +122,25 @@ impl<'facts, 'files> ScriptResolver<'facts, 'files> {
         found
     }
 
-    fn named_placement(&self, spec: &str) -> Placement {
-        if let Some(known) = self.named.borrow().get(spec) {
+    fn alias_set_of(&self, from: &str) -> usize {
+        if let Some(known) = self.alias_sets.borrow().get(from) {
+            return *known;
+        }
+        let set = self.aliases.set_for(from);
+        self.alias_sets.borrow_mut().insert(from.to_string(), set);
+        set
+    }
+
+    fn named_placement(&self, set: usize, spec: &str) -> Placement {
+        let key = (set, spec.to_string());
+        if let Some(known) = self.named.borrow().get(&key) {
             return known.clone();
         }
         let placement = match self.workspace_placement(spec) {
-            Placement::NotMine => self.alias_placement(spec),
+            Placement::NotMine => self.alias_placement(set, spec),
             decided => decided,
         };
-        self.named
-            .borrow_mut()
-            .insert(spec.to_string(), placement.clone());
+        self.named.borrow_mut().insert(key, placement.clone());
         placement
     }
 
@@ -287,21 +232,14 @@ impl<'facts, 'files> ScriptResolver<'facts, 'files> {
         candidates
     }
 
-    /// `tsconfig.json` `paths` (the first alias that matches decides), then the `@/` convention.
-    fn alias_placement(&self, spec: &str) -> Placement {
-        for alias in &self.aliases {
-            let Some(wildcard_value) = alias.match_value(spec) else {
+    /// The `paths` of alias set `set` (the first alias that matches decides), then the `@/`
+    /// convention.
+    fn alias_placement(&self, set: usize, spec: &str) -> Placement {
+        for alias in self.aliases.aliases(set) {
+            let Some(candidates) = alias.candidates(spec) else {
                 continue;
             };
-            for target in &alias.targets {
-                let mapped = match target.find('*') {
-                    Some(star) => {
-                        format!("{}{wildcard_value}{}", &target[..star], &target[star + 1..])
-                    }
-                    None => target.clone(),
-                };
-                let base =
-                    resolve_below(&resolve_below(self.facts.root(), &alias.base_url), &mapped);
+            for base in candidates {
                 if let Some(resolved) = resolve_candidate(self.facts, &base) {
                     return Placement::File(resolved);
                 }
@@ -321,20 +259,6 @@ impl<'facts, 'files> ScriptResolver<'facts, 'files> {
     }
 }
 
-impl PathAlias {
-    /// What the `*` stands for in `spec`, or `None` when the alias does not apply. An alias
-    /// without a star applies to its own pattern only.
-    fn match_value(&self, spec: &str) -> Option<String> {
-        if !self.wildcard {
-            return (spec == self.pattern).then(String::new);
-        }
-        let middle = spec
-            .strip_prefix(self.prefix.as_str())?
-            .strip_suffix(self.suffix.as_str())?;
-        Some(middle.to_string())
-    }
-}
-
 fn join_name(folder: &str, name: &str) -> String {
     if folder.is_empty() {
         name.to_string()
@@ -344,7 +268,7 @@ fn join_name(folder: &str, name: &str) -> String {
 }
 
 /// `/x`, `\x` and `C:\x`: a path of its own, on every platform, as the specifier was written.
-fn is_absolute_specifier(spec: &str) -> bool {
+pub(crate) fn is_absolute_specifier(spec: &str) -> bool {
     spec.starts_with('/')
         || spec.starts_with('\\')
         || Path::new(spec).is_absolute()
@@ -458,7 +382,7 @@ mod tests {
     fn resolve(repo: &PlantedTree, from: &str, spec: &str) -> Findings {
         let source = repo.source();
         let facts = PathFacts::new(&source);
-        let aliases = read_tsconfig_aliases(&facts);
+        let aliases = crate::tsconfig_aliases::read_tsconfig_aliases(&facts);
         let resolver = ScriptResolver::new(&facts, aliases, Vec::new());
         let mut findings = Findings::default();
         let import = ScriptImport {
@@ -538,16 +462,35 @@ mod tests {
     }
 
     #[test]
-    fn a_wildcard_alias_does_not_match_a_specifier_shorter_than_its_prefix_and_suffix() {
-        let alias = PathAlias {
-            pattern: "a*a".into(),
-            prefix: "a".into(),
-            suffix: "a".into(),
-            wildcard: true,
-            targets: Vec::new(),
-            base_url: ".".into(),
-        };
-        assert_eq!(alias.match_value("a"), None);
-        assert_eq!(alias.match_value("aba").as_deref(), Some("b"));
+    fn a_solution_root_places_an_alias_import_through_the_project_that_covers_the_file() {
+        let repo = repo(&[
+            (
+                "tsconfig.json",
+                r#"{ "files": [], "references": [{ "path": "./tsconfig.app.json" }] }"#,
+            ),
+            (
+                "tsconfig.app.json",
+                r#"{ "extends": "./tsconfig.base.json", "include": ["src"] }"#,
+            ),
+            (
+                "tsconfig.base.json",
+                r#"{ "compilerOptions": { "paths": { "@/shared/*": ["./src/shared/*"], "@/app-providers/*": ["./src/app/*"] } } }"#,
+            ),
+            ("src/app/providers.tsx", ""),
+            ("src/shared/ui.ts", ""),
+            ("src/views/home.tsx", ""),
+        ]);
+        assert_eq!(
+            target(&resolve(
+                &repo,
+                "src/views/home.tsx",
+                "@/app-providers/providers"
+            )),
+            Some("src/app/providers.tsx")
+        );
+        assert_eq!(
+            target(&resolve(&repo, "src/views/home.tsx", "@/shared/ui")),
+            Some("src/shared/ui.ts")
+        );
     }
 }
