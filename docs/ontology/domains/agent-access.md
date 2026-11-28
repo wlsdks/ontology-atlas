@@ -25,4 +25,4 @@ The interfaces through which AI coding agents read the same reviewed meaning and
 - Any guarantee that a host agent actually calls Atlas or follows the guidance it returns; a configured connection is an interface, not a promise.
 
 ## Uncertainty
-- Read from `mcp/src/server/`, `mcp/src/tools/`, `cli/src/main.mjs` and `src/features/mcp-connectors/`, plus the surface table in `docs/FEATURES.md`. The advertised tool count is deliberately not recorded here because that document says the live `tools/list` owns it; no agent host was actually connected during this scan.
+- Read from `src-tauri/crates/mcp-server/` (its README and module headers, on 2026-11-29), `cli/src/main.mjs` and `src/features/mcp-connectors/`, plus the surface table in `docs/FEATURES.md`. The server is one compiled program; `mcp/src/index.js` only starts it from a source checkout. The advertised tool count is deliberately not recorded here because that document says the live `tools/list` owns it; no agent host was actually connected during this scan.

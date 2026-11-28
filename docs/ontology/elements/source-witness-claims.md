@@ -6,7 +6,7 @@ title: Source witness claims
 display_en: Source witness claims
 display_ko: 소스 증거 주장
 domain: domains/code-evidence
-path: mcp/src/project-source/project-source-witnesses.mjs
+path: src-tauri/crates/project-source/src/source_witnesses.rs
 created_by: "agent:claude-code"
 ---
 
@@ -21,4 +21,4 @@ Turns each explicit claim the vault makes about code into one checkable statemen
 - Treating a landed path as proof the node's meaning is correct.
 
 ## Uncertainty
-- Read from the module header and observed directly: this vault's binding currently reports 54 witnesses, all supported. How a partially-moved folder is reported was not tested.
+- Read from the header of `src-tauri/crates/project-source/src/source_witnesses.rs` on 2026-11-29, and observed directly in the JavaScript server: this vault's binding currently reports 54 witnesses, all supported. How a partially-moved folder is reported was not tested.
