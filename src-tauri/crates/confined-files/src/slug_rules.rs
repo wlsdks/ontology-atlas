@@ -2,7 +2,7 @@
 //! names a write tool never creates, edits or deletes. A refusal is a typed reason; the sentence an
 //! agent reads is the server's to write (`crate::agent_text` holds the JavaScript server's).
 
-use std::sync::OnceLock;
+use std::sync::LazyLock;
 
 use icu_normalizer::ComposingNormalizerBorrowed;
 use regex::Regex;
@@ -58,13 +58,10 @@ pub enum UnwritableReason {
     VaultReadme,
 }
 
-fn invisible_character() -> &'static Regex {
-    static PATTERN: OnceLock<Regex> = OnceLock::new();
-    PATTERN.get_or_init(|| {
-        // A constant pattern: the tests below compile and run it on every build.
-        Regex::new(r"[\p{Cc}\p{Cf}\u{2028}\u{2029}]").expect("a constant, valid pattern")
-    })
-}
+// A constant pattern: the tests below compile and run it on every build.
+static INVISIBLE_CHARACTER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"[\p{Cc}\p{Cf}\u{2028}\u{2029}]").expect("the invisible-character pattern is a valid literal")
+});
 
 /// A slug is a vault-relative name; the raw-source folder is not a place for nodes.
 pub fn is_vault_source_path(relative_path: &str) -> bool {
@@ -106,7 +103,7 @@ fn nfkc_lowercase(text: &str) -> String {
 /// agent instruction file in any letter case, or the vault README. A Windows device name is not
 /// among them: it bars a file from being created ([`device_name_reason`]), not from being edited.
 pub fn unwritable_slug_reason(slug: &str) -> Option<UnwritableReason> {
-    if let Some(found) = invisible_character().find(slug) {
+    if let Some(found) = INVISIBLE_CHARACTER.find(slug) {
         let code_point = found.as_str().chars().next().map_or(0, u32::from);
         return Some(UnwritableReason::InvisibleCharacter { code_point });
     }

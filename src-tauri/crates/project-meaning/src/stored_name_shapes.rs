@@ -16,7 +16,7 @@ static GRAPH_HASH: LazyLock<Regex> = LazyLock::new(|| pattern(r"^project-graph-v
 static OPAQUE: LazyLock<Regex> = LazyLock::new(|| pattern(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$"));
 
 pub(crate) fn pattern(source: &str) -> Regex {
-    Regex::new(source).unwrap_or_else(|error| unreachable!("a built-in pattern is invalid: {error}"))
+    Regex::new(source).expect("a stored-name pattern of this module is a valid literal")
 }
 
 fn has_control_character(value: &str) -> bool {

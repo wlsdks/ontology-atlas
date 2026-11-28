@@ -21,7 +21,7 @@ static CODE_PATH_PREFIX: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 fn pattern(source: &str) -> Regex {
-    Regex::new(source).unwrap_or_else(|error| unreachable!("a built-in pattern is invalid: {error}"))
+    Regex::new(source).expect("a witness pattern of this module is a valid literal")
 }
 
 /// One claim, as the receipt stores it before it is judged: the node, the role it plays and where.

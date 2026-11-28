@@ -20,7 +20,7 @@ use regex::Regex;
 
 fn pattern(text: &str) -> Regex {
     // The patterns are written here and checked by the tests below; none can fail to compile.
-    Regex::new(text).unwrap_or_else(|_| unreachable!("rust pattern {text}"))
+    Regex::new(text).expect("a Rust pattern of this module is a valid literal")
 }
 
 /// A `use` declaration, any visibility, up to its `;`. The class holds no `(`, `;`, `=` or quote,

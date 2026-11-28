@@ -7,7 +7,7 @@
 //! `capabilities/foo` beside `elements/foo` never redirects the wrong one.
 
 use std::borrow::Cow;
-use std::sync::OnceLock;
+use std::sync::LazyLock;
 
 use confined_files::{unwritable_slug_reason, ModifiedTime};
 use icu_normalizer::ComposingNormalizerBorrowed;
@@ -111,27 +111,20 @@ impl Names<'_> {
     }
 }
 
-fn wiki_link() -> &'static Regex {
-    static PATTERN: OnceLock<Regex> = OnceLock::new();
-    PATTERN.get_or_init(|| {
-        Regex::new(r"\[\[([^\]\[|#\r\n]+)((?:#[^\]\[|\r\n]*)?(?:\|[^\]\[\r\n]*)?)\]\]")
-            .unwrap_or_else(|error| unreachable!("a fixed pattern: {error}"))
-    })
-}
+static WIKI_LINK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\[\[([^\]\[|#\r\n]+)((?:#[^\]\[|\r\n]*)?(?:\|[^\]\[\r\n]*)?)\]\]")
+        .expect("the wiki-link pattern is a valid literal")
+});
 
-fn file_link() -> &'static Regex {
-    static PATTERN: OnceLock<Regex> = OnceLock::new();
-    PATTERN.get_or_init(|| {
-        Regex::new(r"\(([^()\s]+)\.md(#[^()\s]*)?\)")
-            .unwrap_or_else(|error| unreachable!("a fixed pattern: {error}"))
-    })
-}
+static FILE_LINK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\(([^()\s]+)\.md(#[^()\s]*)?\)").expect("the file-link pattern is a valid literal")
+});
 
 /// `body` with every link shape to the target moved: `[[slug]]`, `[[slug#h]]`, `[[slug|alias]]`,
 /// `(slug.md)` and `(slug.md#a)`. Bare prose paths are evidence, not references.
 fn moved_links(body: &str, names: &Names<'_>) -> Option<String> {
     let mut changed = false;
-    let after_wiki = wiki_link().replace_all(body, |captures: &Captures<'_>| {
+    let after_wiki = WIKI_LINK.replace_all(body, |captures: &Captures<'_>| {
         let whole = captures.get(0).map_or("", |found| found.as_str());
         let target = captures.get(1).map_or("", |found| found.as_str());
         let rest = captures.get(2).map_or("", |found| found.as_str());
@@ -143,7 +136,7 @@ fn moved_links(body: &str, names: &Names<'_>) -> Option<String> {
             None => whole.to_string(),
         }
     });
-    let after_file = file_link().replace_all(&after_wiki, |captures: &Captures<'_>| {
+    let after_file = FILE_LINK.replace_all(&after_wiki, |captures: &Captures<'_>| {
         let whole = captures.get(0).map_or("", |found| found.as_str());
         let target = captures.get(1).map_or("", |found| found.as_str());
         let anchor = captures.get(2).map_or("", |found| found.as_str());

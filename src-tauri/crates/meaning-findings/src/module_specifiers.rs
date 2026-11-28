@@ -13,7 +13,7 @@ use regex::Regex;
 
 fn pattern(text: &str) -> Regex {
     // The patterns are written here and checked by the tests below; none can fail to compile.
-    Regex::new(text).unwrap_or_else(|_| unreachable!("specifier pattern {text}"))
+    Regex::new(text).expect("a specifier pattern of this module is a valid literal")
 }
 
 static QUOTED_PATTERNS: LazyLock<[Regex; 4]> = LazyLock::new(|| {

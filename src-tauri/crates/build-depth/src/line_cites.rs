@@ -25,7 +25,7 @@ pub(crate) fn pattern(source: &str) -> Regex {
     // Every pattern is a literal of this file, and the tests below run each; a path from a vault
     // never becomes part of a pattern.
     Regex::new(source)
-        .unwrap_or_else(|error| unreachable!("a built-in pattern is invalid: {error}"))
+        .expect("a line-cite pattern of this module is a valid literal")
 }
 
 static LINE_CITE: LazyLock<Regex> = LazyLock::new(|| {

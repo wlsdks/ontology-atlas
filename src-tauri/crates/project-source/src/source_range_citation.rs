@@ -12,7 +12,7 @@ const SOURCE_RANGE_PREFIX: &str = "source:";
 
 static SOURCE_RANGE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^source:(.+)#L([1-9][0-9]*)-L([1-9][0-9]*)@sha256:([a-f0-9]{64})$")
-        .unwrap_or_else(|error| unreachable!("a built-in pattern is invalid: {error}"))
+        .expect("the range-citation pattern is a valid literal")
 });
 
 #[derive(Debug, Clone, PartialEq, Eq)]

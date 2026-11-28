@@ -151,7 +151,7 @@ fn remeasure_bound_source(
 
 static UNRESOLVED_ROW: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^no `- (Concepts|Relations|Evidence|Paths):` row")
-        .unwrap_or_else(|error| unreachable!("a built-in pattern is invalid: {error}"))
+        .expect("the missing-row pattern is a valid literal")
 });
 
 /// The fields of `answers[i]` a list of witness problems points at, once each, in the order found.
