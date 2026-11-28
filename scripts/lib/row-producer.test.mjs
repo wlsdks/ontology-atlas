@@ -14,7 +14,7 @@ function tree(files) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   };
-  write('tsconfig.json', JSON.stringify({ compilerOptions: { paths: { '@/*': ['./*'], '@/shared/*': ['./src/shared/*'] } } }));
+  write('tsconfig.base.json', JSON.stringify({ compilerOptions: { paths: { '@/*': ['./*'], '@/shared/*': ['./src/shared/*'] } } }));
   for (const [path, text] of Object.entries(files)) write(path, text);
   return { root, write, cleanup: () => rmSync(root, { recursive: true, force: true }) };
 }

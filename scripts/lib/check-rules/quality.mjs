@@ -36,13 +36,13 @@ export const rules = [
     command: 'pnpm typecheck',
     reason: 'TypeScript source or configuration changed',
     /*
-     * Do not exclude test files: `tsconfig.json` includes every .ts file, so CI's `tsc --noEmit`
-     * checks them, and vitest does not check types.
+     * Do not exclude test files: `tsconfig.test.json` includes them, so CI's `tsc -b` checks them,
+     * and vitest does not check types.
      */
     matches: [
       /^src\/.*\.(?:ts|tsx)$/,
       /^tests\/.*\.(?:ts|tsx)$/,
-      /^tsconfig\.json$/,
+      /^tsconfig(?:\.[^/]+)?\.json$/,
       /^vite\.config\.ts$/,
     ],
   },

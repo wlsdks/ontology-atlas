@@ -72,7 +72,9 @@ function needsAdmission(jobSource) {
 }
 
 const viteConfig = readText("vite.config.ts");
-const tsConfig = JSON.parse(readText("tsconfig.json"));
+const tsConfigIncludes = ["app", "node", "test"].flatMap(
+  (name) => JSON.parse(readText(`tsconfig.${name}.json`)).include ?? [],
+);
 const pkg = JSON.parse(readText("package.json"));
 // Every Corepack line in the workflows must activate the pnpm that `packageManager` pins.
 const pinnedPnpm = String(pkg.packageManager ?? "pnpm@missing");
@@ -211,11 +213,11 @@ if (pkg.scripts?.dev === devServer && tauriConfig?.build?.devUrl === "http://127
   fail(`package.json dev must be "${devServer}" and src-tauri/tauri.conf.json devUrl "http://127.0.0.1:3000", the address that script serves`);
 }
 
-if (tsConfig?.exclude?.includes("src-tauri/target")) {
-  pass("TypeScript excludes Tauri target artifacts, the app folder among them, from type checks");
+if (tsConfigIncludes.every((entry) => !/^(?:\*\*|src-tauri)/.test(entry))) {
+  pass("TypeScript names the folders it checks, so Tauri target artifacts, the app folder among them, stay out of type checks");
 } else {
   fail(
-    "tsconfig.json must exclude src-tauri/target so Tauri codegen artifacts and the built app folder cannot break type checks",
+    "tsconfig.app.json, tsconfig.node.json and tsconfig.test.json must name the folders they check and never include src-tauri or a repository-wide glob, or Tauri codegen artifacts and the built app folder break type checks",
   );
 }
 

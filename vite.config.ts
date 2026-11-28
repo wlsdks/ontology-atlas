@@ -43,18 +43,10 @@ export default defineConfig(({ command, mode }) => ({
           ...(mode === 'site' ? [] : [atlasAppFolder()]),
         ],
   resolve: {
-    alias: [
-      // The installed app's build reads the route tree without the website's pages; every other run reads them all.
-      ...(command === 'build' && mode !== 'site' ? [{ find: /^\.\.\/route-tree\.gen$/, replacement: path.join(root, 'src/app/app-route-tree.gen') }] : []),
-      { find: /^@\/app-providers/, replacement: path.join(root, 'src/app') },
-      { find: /^@\/views/, replacement: path.join(root, 'src/views') },
-      { find: /^@\/widgets/, replacement: path.join(root, 'src/widgets') },
-      { find: /^@\/features/, replacement: path.join(root, 'src/features') },
-      { find: /^@\/entities/, replacement: path.join(root, 'src/entities') },
-      { find: /^@\/shared/, replacement: path.join(root, 'src/shared') },
-      { find: /^@\/i18n/, replacement: path.join(root, 'src/i18n') },
-      { find: /^@\//, replacement: `${root}/` },
-    ],
+    // The path aliases are the ones `tsconfig.base.json` declares, written once.
+    tsconfigPaths: true,
+    // The installed app's build reads the route tree without the website's pages; every other run reads them all.
+    alias: command === 'build' && mode !== 'site' ? [{ find: /^\.\.\/route-tree\.gen$/, replacement: path.join(root, 'src/app/app-route-tree.gen') }] : [],
   },
   // `ATLAS_PUBLIC_*` variables of the build's environment reach `import.meta.env`; `src/app/vite-env.d.ts` types them.
   envPrefix: 'ATLAS_PUBLIC_',

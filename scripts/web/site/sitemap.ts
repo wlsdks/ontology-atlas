@@ -1,5 +1,5 @@
 import { SITE_URL } from '@/shared/config';
-import { lastCommitDate } from '@/shared/lib/public-pages/source-dates';
+import { lastCommitDate } from './source-dates';
 import { LOCALE_META } from '@/i18n/locales';
 import { routing } from '@/i18n/routing';
 import {

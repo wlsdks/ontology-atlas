@@ -61,7 +61,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   assert.match(result.stdout, /✓ pnpm dev serves the address Tauri's devUrl waits for/);
   assert.match(
     result.stdout,
-    /✓ TypeScript excludes Tauri target artifacts, the app folder among them, from type checks/,
+    /✓ TypeScript names the folders it checks, so Tauri target artifacts, the app folder among them, stay out of type checks/,
   );
   assert.match(
     result.stdout,
