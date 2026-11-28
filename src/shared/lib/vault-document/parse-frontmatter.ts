@@ -18,7 +18,7 @@ type ParsedScalar = string | number | boolean;
 
 const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-// Graph edge keys, same set as `mcp/src/parser.mjs`: a scalar here parses but silently draws no
+// Graph edge keys, same set as `GRAPH_ARRAY_KEYS` in `src-tauri/crates/vault-document/src/schema.rs`: a scalar here parses but silently draws no
 // edge.
 const GRAPH_ARRAY_KEYS = new Set([
   'domains',

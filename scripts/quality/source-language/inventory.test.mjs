@@ -286,7 +286,7 @@ test('the printed-string gate ratchets in both directions', () => {
 test('gate probe: one planted Korean error string turns the live baselines red', () => {
   // The probe the gate discipline asks for, kept as a test so it runs on every change instead of
   // once by hand. The planted line is the exact shape this round translated away — an error
-  // message an operator reads — and it is planted in `mcp/src`, whose live baseline is zero, so
+  // message an operator reads — and it is planted in `mcp/`, whose live baseline is zero, so
   // the assertion measures the shipped baselines rather than a copy of them.
   const plant = (message) => [
     { path: 'mcp/scripts/example.mjs', content: `throw new Error("${message}");\n` },

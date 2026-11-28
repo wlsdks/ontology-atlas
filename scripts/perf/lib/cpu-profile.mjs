@@ -71,11 +71,9 @@ function declarationIndex(root) {
       }
     }
   };
-  for (const folder of ['src', 'mcp/src']) {
-    try {
-      visit(join(root, folder));
-    } catch {}
-  }
+  try {
+    visit(join(root, 'src'));
+  } catch {}
   return declarations;
 }
 

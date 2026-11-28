@@ -1,5 +1,5 @@
 {
- "recordedFrom": "the script server (mcp/src/library/source-text.mjs readSourceText) on 2026-11-28",
+ "recordedFrom": "the script server (library/source-text.mjs readSourceText) on 2026-11-28",
  "bounds": {
   "defaultLimit": 200,
   "maxLimit": 1000,

@@ -1,7 +1,6 @@
-//! The tool handlers. A family of tools joins the server by adding its names to [`call`] (a read
-//! tool) or to [`write_handler`] (a write tool); a tool absent from them is, in the release build,
-//! absent from dispatch: the JavaScript server stays the shipped one until every tool answers here
-//! and the differential harness finds them equal.
+//! The tool handlers. A tool joins the server by adding its name to [`call`] (a read tool) or to
+//! [`write_handler`] (a write tool); a tool absent from them is, in the release build, absent from
+//! dispatch.
 //!
 //! [`write_handler`] matches every [`WriteTool`] by name, with no catch-all, so a tool added to that
 //! list does not compile until this file says whether it is ported.

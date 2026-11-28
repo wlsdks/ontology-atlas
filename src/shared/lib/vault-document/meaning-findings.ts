@@ -1,5 +1,5 @@
 /**
- * Browser copy of `mcp/src/meaning/meaning-findings.mjs`; kept in step by
+ * Browser copy of the `src-tauri/crates/meaning-findings` crate; kept in step by
  * `tests/contract/analysis/meaning-findings-parity.contract.test.ts`. `folder-only-evidence` is absent: no
  * filesystem.
  */
@@ -90,7 +90,7 @@ function metaModelStarterLine(): string {
 }
 
 /**
- * Mirrored from `VAULT_KIND_SCHEMA` (`mcp/src/schema.mjs`) because the placeholder check must know
+ * Mirrored from `src-tauri/crates/vault-document/src/starter_body.rs` because the placeholder check must know
  * what the template wrote; the parity contract asserts each equals `defaultBody(kind, title)`.
  */
 export const KIND_BODY_TEMPLATES: Readonly<Record<string, (title: string) => string>> = {

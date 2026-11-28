@@ -1,5 +1,5 @@
 {
-  "recordedFrom": "the script server (mcp/src/git/stale-parent.mjs) on 2026-11-28",
+  "recordedFrom": "the script server (git/stale-parent.mjs) on 2026-11-28",
   "verdicts": {
     "membership moved after the prose": {
       "slug": "domains/sample",

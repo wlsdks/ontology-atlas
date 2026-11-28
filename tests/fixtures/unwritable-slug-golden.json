@@ -1,5 +1,5 @@
 {
-  "recordedFrom": "the script server (mcp/src/schema.mjs unwritableSlugIssue) on 2026-11-28, over the instruction files of agent-files-cases.mjs, stem spellings and control characters",
+  "recordedFrom": "the script server (schema.mjs unwritableSlugIssue) on 2026-11-28, over the instruction files of agent-files-cases.mjs, stem spellings and control characters",
   "slugs": {
     ".github/copilot-instructions": {
       "refused": true,

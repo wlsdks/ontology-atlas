@@ -1,5 +1,5 @@
 {
-  "recordedFrom": "the script server (mcp/src/schema.mjs reviewCurrentness) on 2026-11-28: each digest is the value it reports as current",
+  "recordedFrom": "the script server (schema.mjs reviewCurrentness) on 2026-11-28: each digest is the value it reports as current",
   "baseDigest": "d80831fda6cd834ec1a76e8659cdc087",
   "cases": {
     "identical content keeps the same digest": "d80831fda6cd834ec1a76e8659cdc087",

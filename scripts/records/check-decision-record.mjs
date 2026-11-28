@@ -139,22 +139,6 @@ const surfaceChanges = entries
   .filter((entry) => (entry.status === "A" || entry.status === "D") && ROUTE_PATTERN.test(entry.path))
   .map((entry) => `${entry.status === "A" ? "new surface" : "surface removed"}: ${entry.path}`);
 
-/**
- * The entry point is watched only where it decides the contract. The tool table under `server/` is
- * watched whole; in the entry point only changed lines naming request handlers or
- * read-only/consent filters change what a client can call.
- */
-const ENTRY_POINT = "mcp/src/index.js";
-const ENTRY_POINT_CONTRACT = /setRequestHandler|TOOLS_FOR_LIST|TOOL_BY_NAME|READ_TOOL_NAMES|READ_ONLY_MODE|WRITE_CONSENT_MODE/;
-
-function entryPointMovesContract(status) {
-  if (status !== "M") return true;
-  const diff = git(["diff", "-U0", `${base}...HEAD`, "--", ENTRY_POINT]);
-  return diff
-    .split("\n")
-    .some((line) => /^[+-](?![+-])/.test(line) && ENTRY_POINT_CONTRACT.test(line));
-}
-
 function contractCodeChanged({ path, status }) {
   if (status !== "M") return true;
   return !isCommentOnlyChange(path, git(["show", `${base}:${path}`]), readFileSync(path, "utf8"));
@@ -163,7 +147,6 @@ function contractCodeChanged({ path, status }) {
 const contractChanges = entries
   .filter((entry) => isContractFile(entry.path))
   .filter(contractCodeChanged)
-  .filter((entry) => entry.path !== ENTRY_POINT || entryPointMovesContract(entry.status))
   .map((entry) => `public contract changed: ${entry.path}`);
 
 const triggers = [...surfaceChanges, ...contractChanges];

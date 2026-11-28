@@ -1,5 +1,5 @@
 {
-  "recordedFrom": "the script server (mcp/src/git/git-tools.mjs walk and reader) on 2026-11-28, over the repository built by tests/contract/analysis/evidence-text-surfaces.contract.test.ts",
+  "recordedFrom": "the script server (git/git-tools.mjs walk and reader) on 2026-11-28, over the repository built by tests/contract/analysis/evidence-text-surfaces.contract.test.ts",
   "changes": [
     {
       "path": "capabilities/comment.md",

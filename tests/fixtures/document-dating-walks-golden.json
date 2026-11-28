@@ -1,5 +1,5 @@
 {
-  "recordedFrom": "the script server (mcp/src/git/git-tools.mjs collectPathLastChanges) replaying document-dating-cases.json on 2026-11-28",
+  "recordedFrom": "the script server (git/git-tools.mjs collectPathLastChanges) replaying document-dating-cases.json on 2026-11-28",
   "walks": {
     "a recheck mark dates the document by the run's commit": {
       "document": {

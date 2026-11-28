@@ -15,7 +15,7 @@ AI agents read/write the same vault as humans. Two ways to get the server runnin
 | Channel | How the agent starts it | What the user does |
 |---|---|---|
 | **Installed desktop app** (primary; macOS 2026-07-27, Windows beta 2026-08-01) | The app ships a compiled MCP server inside its own bundle (`Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp` on macOS, `ontology-atlas-mcp.exe` beside the Windows executable). The agent client spawns that binary directly, so it keeps serving while the app is closed. | Open the vault folder in the app and press **Connect agent**. The app writes `.mcp.json` / `.codex/config.toml` with the bundled binary's absolute path and the vault's real path already filled in — no terminal, no Node, no install step. |
-| **Source checkout** (fallback) | `node <checkout>/mcp/src/index.js` with `OATLAS_VAULT` set. | Clone the repo, then paste the config. |
+| **Source checkout** (fallback) | `node <checkout>/mcp/src/index.js` with `OATLAS_VAULT` set; the launcher starts the Rust program that `pnpm mcp:build-binary` builds into `src-tauri/binaries/`. | Clone the repo, run `pnpm mcp:build-binary`, then paste the config. |
 
 npm publishing is retired (`docs/DECISIONS.md`, 2026-07-27) — there is no `npx` channel.
 
@@ -45,7 +45,7 @@ picker could perform it.
 | **`mcp__ontology-atlas__*` `instructions` field** | Server's initialize response carries kind hierarchy, first-time workflow, write safety patterns — every connecting agent gets the discipline without trial-and-error | `mcp/src/index.js` |
 | **`.ontology-atlasignore`** | Vault-root gitignore-style file. **It does not exclude any file from the vault** — the name invites that reading, but nothing is hidden from `validate`, the graph, or search. Patterns match `materialize_external_element` refs in `growth_plan` / `maintenance_plan` and skip *those suggestions*. Intentional external code (e.g. `src/**`, `cli/**`) stops surfacing as noise. `externalElementRefsIgnored` count exposed for transparency | `mcp/src/vault/sidecar/ontology-atlas-ignore.mjs` (this vault has no ignore file — it needs none) |
 
-`add_concepts` writes through a single per-kind frontmatter schema (`mcp/src/schema.mjs`) — one shape.
+`add_concepts` writes through a single per-kind frontmatter schema (`src-tauri/crates/vault-document/src/schema.rs`) — one shape.
 
 #### Prose / wiki absorption
 

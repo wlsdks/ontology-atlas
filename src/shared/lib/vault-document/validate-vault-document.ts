@@ -38,7 +38,7 @@ export type VaultIssueCode =
   | "slug-outside-kind-folder";
 
 /**
- * Matches `requiredExtras` in `mcp/src/schema.mjs` (a contract test keeps them in sync). Advisory warnings only, so existing vaults stay valid.
+ * Matches `missing_expected_fields` in `src-tauri/crates/vault-document/src/schema.rs` (a contract test keeps them in sync). Advisory warnings only, so existing vaults stay valid.
  */
 export const KIND_EXPECTED_EXTRAS: Readonly<Record<string, readonly string[]>> = {
   project: [],
@@ -186,7 +186,7 @@ function resolveDocumentSlug(
 }
 
 /**
- * Messages are composed here, not imported from `mcp/src/construction/construction-rules.mjs`,
+ * Messages are composed here, not shared with `src-tauri/crates/vault-document/src/meaning_wording.rs`,
  * which addresses an agent; the parity contract holds the code sets, not the sentences.
  */
 function pushMeaningIssues(
@@ -235,7 +235,7 @@ function meaningFindingMessage(
 /**
  * Parser diagnostics that are vault issues in their own right. Both mean the
  * author wrote frontmatter the reader cannot honour, so both are errors — the
- * same set `mcp/src/validate.mjs` surfaces.
+ * same set `src-tauri/crates/vault-document/src/validation.rs` surfaces.
  */
 const SURFACED_DIAGNOSTIC_CODES = new Set<VaultIssueCode>([
   "malformed-frontmatter-line",

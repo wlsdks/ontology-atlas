@@ -5,7 +5,7 @@ status: current
 area: analysis
 stores: ".ontology-atlas/analyses/"
 contract_version: 1
-enforced_by: [src/entities/analysis-record/lib/analysis-store.ts, mcp/src/analysis-history/analysis-records.mjs]
+enforced_by: [src/entities/analysis-record/lib/analysis-store.ts, src-tauri/crates/mcp-server/src/analysis_records/analysis_archive.rs]
 ---
 
 # Analysis records
