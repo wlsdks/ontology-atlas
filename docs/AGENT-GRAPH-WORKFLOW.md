@@ -39,8 +39,8 @@ and repeat those checks.
 
 Register the server as described in
 [mcp/README.md](../mcp/README.md#1-register-with-an-agent). With it registered,
-`tools/list` is the exact read and write inventory, and the MCP verifier
-(`node mcp/scripts/verify.mjs`) proves that the advertised set, the initialize
+`tools/list` is the exact read and write inventory, and the dogfood walk
+(`pnpm dogfood:walk`) proves that the advertised set, the initialize
 guidance and the vault agree. MCP lets the
 agent fetch precise context on demand, write back to the same vault after it has
 read, validated and preflighted a change, and recover from bad input through
@@ -145,7 +145,7 @@ from your own output.
 
 ```bash
 node scripts/perf/perf-graph.mjs --json --check --n=1000
-node mcp/scripts/verify.mjs --vault docs/ontology --timeout-ms 90000
+OATLAS_DOGFOOD_TIMEOUT_MS=90000 pnpm dogfood:walk
 ```
 
 `perf-graph` enforces its compile and query budgets and exits nonzero when one

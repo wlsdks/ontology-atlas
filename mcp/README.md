@@ -377,7 +377,7 @@ pnpm test:contracts
 pnpm test:mcp:docs
 pnpm test:mcp:registration
 pnpm dogfood:status
-pnpm dogfood:verify
+pnpm dogfood:release-gate
 ```
 
 `mcp:differential` needs the program built with the `differential-inputs`
@@ -418,7 +418,7 @@ rather than a silence that would read as a vault with no unknowns left. This
 repository's own vault answers 107 next reads against 0 write actions.
 `dogfood:maintenance` prints the dogfood vault `maintenance_plan` JSON snapshot
 without running the full installed-style MCP verify walk.
-`dogfood:status` always runs health + workspace-brief + agent-brief + maintenance, prints `[dogfood:status] health:N · workspace-brief:N · agent-brief:N · maintenance:N`, preserves the first failing exit before escalating, and prints failed-child focused follow-ups (`pnpm dogfood:health`, `pnpm dogfood:brief`, `pnpm dogfood:agent`, or `pnpm dogfood:maintenance` + `pnpm test:mcp:maintenance`) before the `pnpm dogfood:verify` follow-up hint on failure.
+`dogfood:status` always runs health + workspace-brief + agent-brief + maintenance, prints `[dogfood:status] health:N · workspace-brief:N · agent-brief:N · maintenance:N`, preserves the first failing exit before escalating, and prints failed-child focused follow-ups (`pnpm dogfood:health`, `pnpm dogfood:brief`, `pnpm dogfood:agent`, or `pnpm dogfood:maintenance` + `pnpm test:mcp:maintenance`) on failure.
 `test:dogfood:status` checks that always-run shortcut contract without the full dogfood suite.
 `pnpm dogfood:compile` is the shortest dogfood vault compiler snapshot.
 `pnpm test:dogfood:args` checks shared dogfood shortcut argument helpers without invoking any gate.
@@ -429,13 +429,12 @@ without running the full installed-style MCP verify walk.
 `pnpm dogfood:maintenance` is the shortest dogfood vault maintenance queue snapshot. Use
 `pnpm dogfood:status` for the cheap human-readable health + first-contact + agent handoff + maintenance queue;
 it still prints the brief, agent handoff, and maintenance after health fails, preserves the first failing exit,
-and prints failed-child focused follow-ups before the `pnpm dogfood:verify`
-follow-up hint on failure. Use
+and prints failed-child focused follow-ups on failure. Use
 `pnpm dogfood:status -- --help`
 for shortcut usage without running those gates; unsupported shortcut arguments fail
 with exit 2 before starting the underlying checks, and close `--help` typos include
 a `Did you mean --help?` hint. Use
-`pnpm dogfood:verify` for the full installed-style dogfood vault gate, or
+`pnpm dogfood:release-gate` for the full installed-style dogfood vault gate, or
 `pnpm dogfood:test` only when the dogfood helper itself needs the full
 regression suite beyond the focused `test:mcp:dogfood` gate.
 
@@ -1305,15 +1304,7 @@ pnpm dogfood:brief
 pnpm dogfood:growth
 pnpm dogfood:maintenance
 pnpm dogfood:status
-pnpm dogfood:verify
-# Inside mcp/ (it has no dependencies to install), the package-local verifier has the same smoke scope:
-OATLAS_VAULT=../docs/ontology npm run verify
-npm run verify -- ../docs/ontology
-npm run verify -- --vault ../docs/ontology
-npm run verify -- ../docs/ontology --timeout-ms 15000
-npm run verify -- --help
-pnpm --filter ./mcp verify -- ../docs/ontology --timeout-ms 15000
-pnpm --filter ./mcp verify -- --help
+pnpm dogfood:release-gate
 # Larger/slower vaults can raise the child-process wait window:
 OATLAS_VERIFY_TIMEOUT_MS=15000 OATLAS_VAULT=../docs/ontology npm run verify
 ```
