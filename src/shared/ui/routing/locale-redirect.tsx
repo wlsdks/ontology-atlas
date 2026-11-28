@@ -2,7 +2,6 @@ import { Fragment, useEffect } from 'react';
 import { detectLocale } from '@/i18n/detect-locale';
 import type { AppLocale } from '@/i18n/locales';
 import { routing } from '@/i18n/routing';
-import { withBasePath } from '../../lib/public-pages/base-path';
 
 const STORAGE_KEY = 'ontology-atlas:locale';
 
@@ -34,7 +33,7 @@ export function LocaleRedirect() {
   useEffect(() => {
     // Only the path changes: the query and hash carry deep links such as `/?p=…`.
     const { search, hash } = window.location;
-    window.location.replace(withBasePath(`/${detect()}/${search}${hash}`));
+    window.location.replace(`/${detect()}/${search}${hash}`);
   }, []);
 
   return (
@@ -62,7 +61,7 @@ export function LocaleRedirect() {
           <Fragment key={locale}>
             {index > 0 && <span aria-hidden="true">·</span>}
             {/* A raw `<a>`: this fallback must survive failed hydration. */}
-            <a style={{ color: 'var(--color-indigo-accent)' }} href={withBasePath(`/${locale}/`)}>
+            <a style={{ color: 'var(--color-indigo-accent)' }} href={`/${locale}/`}>
               {NATIVE_NAME[locale] ?? locale}
             </a>
           </Fragment>

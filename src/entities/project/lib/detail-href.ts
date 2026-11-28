@@ -35,16 +35,13 @@ export function buildProjectRuntimeDetailHref(slug: string): string {
 export function buildProjectRuntimeDetailUrl(
   origin: string,
   slug: string,
-  options: { locale?: string; basePath?: string } = {},
+  options: { locale?: string } = {},
 ): string {
-  const basePath = options.basePath
-    ? `/${options.basePath.replace(/^\/+|\/+$/g, "")}`
-    : "";
   const locale = options.locale
     ? `/${encodeURIComponent(options.locale.replace(/^\/+|\/+$/g, ""))}`
     : "";
   return new URL(
-    `${basePath}${locale}${buildProjectRuntimeDetailHref(slug)}`,
+    `${locale}${buildProjectRuntimeDetailHref(slug)}`,
     origin,
   ).toString();
 }

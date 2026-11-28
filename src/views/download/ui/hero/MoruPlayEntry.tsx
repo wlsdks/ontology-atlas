@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { isMotionPaused } from '@/shared/motion/motion-pause';
 import { controlClass } from '@/shared/ui/control-class';
@@ -94,7 +93,7 @@ export function MoruPlayEntry({ className }: { className?: string }) {
               <img
                 key={row}
                 data-moru-row={row}
-                src={withBasePath(ENTRY_ROWS[row])}
+                src={ENTRY_ROWS[row]}
                 alt=""
                 draggable={false}
                 hidden={row !== ENTRY_NEUTRAL.row}

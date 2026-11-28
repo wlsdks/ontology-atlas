@@ -1,4 +1,3 @@
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import {
   serializeDocsTreeGroup,
   serializeDocsTreeSort,
@@ -52,6 +51,6 @@ const withoutTrailingSlash = (pathname: string) => pathname.replace(/\/+$/, '');
 
 export function settleDocsVaultAddress(routePathname: string, slug: string): void {
   if (typeof window === 'undefined') return;
-  if (withoutTrailingSlash(window.location.pathname) !== withoutTrailingSlash(withBasePath(routePathname))) return;
+  if (withoutTrailingSlash(window.location.pathname) !== withoutTrailingSlash(routePathname)) return;
   guardedHistoryWrite('replace', docsVaultHref({ slug }));
 }

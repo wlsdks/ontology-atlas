@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { MOTION } from '@/shared/motion';
 import type { AgentActivityFeed } from '../model/use-agent-activity-feed';
 import {
@@ -134,7 +133,7 @@ export function AgentMascotPresence({ feed }: { feed: Pick<AgentActivityFeed, 's
         aria-hidden="true"
         className="atlas-mascot-sprite size-16 origin-top-left scale-50"
         data-mascot-state={state}
-        style={{ backgroundImage: `url(${withBasePath(ROW_SOURCE[state])})` }}
+        style={{ backgroundImage: `url(${ROW_SOURCE[state]})` }}
       />
       <span className="sr-only">{label}</span>
     </div>

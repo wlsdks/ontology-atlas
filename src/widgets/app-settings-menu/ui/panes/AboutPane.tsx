@@ -4,7 +4,6 @@ import { Newspaper } from 'lucide-react';
 
 import { useLocalVault } from '@/entities/vault-session';
 import { GITHUB_REPO_URL } from '@/shared/config/site/social-links';
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { revealAppLogFolder } from '@/shared/lib/desktop-shell/tauri-app-logs';
 import { requestShortcutSheet } from '@/shared/lib/keyboard/surface-requests';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
@@ -105,7 +104,7 @@ function LicencesRow() {
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    fetch(withBasePath(LICENSES_PATH))
+    fetch(LICENSES_PATH)
       .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
       .then((body) => {
         if (alive) setText(body);

@@ -810,7 +810,7 @@ test("desktop readiness verdicts survive deleting comments and comments that nam
     strip("src/views/download/model/macos-release.generated.ts"),
     strip(
       ".github/workflows/deploy-pages.yml",
-      "# ATLAS_PUBLIC_BASE_PATH: /ontology-atlas\n# uses: pnpm/action-setup@v4\n# firebase-tools deploy --only hosting\n",
+      "# uses: pnpm/action-setup@v4\n# firebase-tools deploy --only hosting\n",
     ),
     strip(".github/workflows/release-macos.yml", "# uses: pnpm/action-setup@v4\n# GITHUB_REF_NAME\n"),
     ["scripts/download/check-macos-download-release.mjs", (source) => `${source}// aarch64|x64|universal\n`],

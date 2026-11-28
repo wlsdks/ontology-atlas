@@ -1,11 +1,9 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig, mergeConfig } from 'vitest/config';
 import { parseCLI } from 'vitest/node';
-import react from '@vitejs/plugin-react';
-import path from 'path';
 
-import packageJson from './package.json' with { type: 'json' };
 import { DurationShardSequencer, VitestTimingsReporter } from './scripts/ci/vitest-shard-sequencer.mjs';
 import { rowProducerHash } from './scripts/lib/row-producer.mjs';
+import viteConfig from './vite.config';
 
 // Only these contract files render components; source/parser guards need no DOM.
 const domContracts = [
@@ -19,8 +17,10 @@ const cliExcludes = parseCLI(['vitest', ...process.argv.slice(2)], { allowUnknow
 /** Measurement files, owned by the `perf` project below and kept out of every sharded sweep. */
 const PERF_FILES = ['src/**/*.perf.test.{ts,tsx}'];
 
-export default defineConfig({
-  plugins: [react()],
+// The Vite config supplies the transform, the path aliases and the build's variables, so a test reads the code as the build does.
+export default defineConfig((env) => mergeConfig(viteConfig(env), {
+  // Only a build names the code that made the derived index's rows; the unit tests assert on that name.
+  define: { 'import.meta.env.ATLAS_PUBLIC_ROW_PRODUCER': JSON.stringify(rowProducerHash()) },
   test: {
     globals: true,
     /*
@@ -35,12 +35,6 @@ export default defineConfig({
     ...(process.env.VITEST_TIMINGS_FILE
       ? { reporters: ['default', new VitestTimingsReporter()] }
       : {}),
-    /*
-     * ⚠️ Mirrors what `vite.config.ts` defines at build time. `/download` reads its version from
-     * `package.json` rather than carrying a copy, and without this the tests would see the
-     * deliberate `unknown` fallback and fail on a repair that is working correctly.
-     */
-    env: { ATLAS_PUBLIC_RELEASE_VERSION: packageJson.version, ATLAS_PUBLIC_ROW_PRODUCER: rowProducerHash() },
     // Composes messages/<locale>.json from its parts before any test imports it.
     globalSetup: ['./scripts/i18n/build-messages.mjs'],
     projects: [
@@ -85,22 +79,4 @@ export default defineConfig({
       },
     ],
   },
-  resolve: {
-    // @rollup/plugin-alias matches prefixes in registration order and adopts the first match.
-    // Therefore, specific prefixes (`@/shared`, etc.) must be placed before general prefixes (`@`)
-    // to correctly rewrite `@/shared/api` → `src/shared/api`.
-    alias: {
-      '@/app-providers': path.resolve(__dirname, './src/app'),
-      '@/views': path.resolve(__dirname, './src/views'),
-      '@/widgets': path.resolve(__dirname, './src/widgets'),
-      '@/features': path.resolve(__dirname, './src/features'),
-      '@/entities': path.resolve(__dirname, './src/entities'),
-      '@/shared': path.resolve(__dirname, './src/shared'),
-      // Consistent with tsconfig paths `@/i18n/*` — explicitly prevents vitest's fallback `@/*` →
-      // `./*` from incorrectly resolving `@/i18n/foo` to `./i18n/foo` (non-existent). Currently, there
-      // are no i18n alias imports in .test.{ts,tsx}, so this was a latent regression.
-      '@/i18n': path.resolve(__dirname, './src/i18n'),
-      '@': path.resolve(__dirname, './'),
-    },
-  },
-});
+}));

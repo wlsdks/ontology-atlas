@@ -30,14 +30,18 @@ const WEBSITE_ONLY_ROUTES = '^(download|sample)\\.tsx$';
 
 export default defineConfig(({ command, mode }) => ({
   root,
-  plugins: [
-    tanstackRouter({ ...ROUTES, generatedRouteTree: './src/app/route-tree.gen.ts', autoCodeSplitting: true }),
-    tanstackRouterGenerator({ ...ROUTES, generatedRouteTree: './src/app/app-route-tree.gen.ts', routeFileIgnorePattern: WEBSITE_ONLY_ROUTES }),
-    react(),
-    tailwindcss(),
-    atlasIndexHtml(root),
-    ...(mode === 'site' ? [] : [atlasAppFolder()]),
-  ],
+  // Vitest reads this file in mode `test`: it needs the transform, and neither the route generators, the stylesheet nor an output folder.
+  plugins:
+    mode === 'test'
+      ? [react()]
+      : [
+          tanstackRouter({ ...ROUTES, generatedRouteTree: './src/app/route-tree.gen.ts', autoCodeSplitting: true }),
+          tanstackRouterGenerator({ ...ROUTES, generatedRouteTree: './src/app/app-route-tree.gen.ts', routeFileIgnorePattern: WEBSITE_ONLY_ROUTES }),
+          react(),
+          tailwindcss(),
+          atlasIndexHtml(root),
+          ...(mode === 'site' ? [] : [atlasAppFolder()]),
+        ],
   resolve: {
     alias: [
       // The installed app's build reads the route tree without the website's pages; every other run reads them all.
@@ -52,14 +56,12 @@ export default defineConfig(({ command, mode }) => ({
       { find: /^@\//, replacement: `${root}/` },
     ],
   },
+  // `ATLAS_PUBLIC_*` variables of the build's environment reach `import.meta.env`; `src/app/vite-env.d.ts` types them.
+  envPrefix: 'ATLAS_PUBLIC_',
   define: {
-    'process.env.ATLAS_PUBLIC_RELEASE_VERSION': JSON.stringify(packageJson.version),
+    'import.meta.env.ATLAS_PUBLIC_RELEASE_VERSION': JSON.stringify(packageJson.version),
     // The dev server reloads source without a restart, so it names no producer and keeps no cached rows.
-    'process.env.ATLAS_PUBLIC_ROW_PRODUCER': JSON.stringify(command === 'build' ? rowProducerHash() : undefined),
-    'process.env.ATLAS_PUBLIC_BASE_PATH': JSON.stringify(process.env.ATLAS_PUBLIC_BASE_PATH),
-    'process.env.ATLAS_PUBLIC_DOGFOOD_VAULT_PATHS': JSON.stringify(process.env.ATLAS_PUBLIC_DOGFOOD_VAULT_PATHS),
-    'process.env.ATLAS_PUBLIC_GOOGLE_SITE_VERIFICATION': JSON.stringify(process.env.ATLAS_PUBLIC_GOOGLE_SITE_VERIFICATION),
-    'process.env.ATLAS_PUBLIC_BING_SITE_VERIFICATION': JSON.stringify(process.env.ATLAS_PUBLIC_BING_SITE_VERIFICATION),
+    ...(command === 'build' ? { 'import.meta.env.ATLAS_PUBLIC_ROW_PRODUCER': JSON.stringify(rowProducerHash()) } : {}),
   },
   build: {
     outDir: mode === 'site' ? SITE_FOLDER : APP_FOLDER,

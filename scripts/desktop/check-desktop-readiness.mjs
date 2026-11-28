@@ -594,7 +594,6 @@ if (
   /push:\s*\n\s+branches:\s*\[main\]/.test(pagesDeployWorkflow) &&
   /workflow_dispatch:/.test(pagesDeployWorkflow) &&
   /PAGES_BASE_URL:\s*https:\/\/ontologyatlas\.com/.test(pagesDeployWorkflow) &&
-  !/ATLAS_PUBLIC_BASE_PATH:\s*\/ontology-atlas/.test(pagesDeployWorkflow) &&
   /uses:\s*actions\/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38\b/.test(pagesDeployWorkflow) &&
   /node-version:\s*24/.test(pagesDeployWorkflow) &&
   /corepack enable/.test(pagesDeployWorkflow) &&
@@ -1343,8 +1342,7 @@ if (
   screenMetadataSource.includes("siteMetadata()") &&
   siteMetadataSource.includes("title: SITE_NAME") &&
   siteEntity.includes("SITE_NAME = 'Ontology Atlas'") &&
-  // Forks that deploy beneath a base path need the manifest helper.
-  siteMetadataSource.includes("manifest: withBasePath('/manifest.webmanifest')") &&
+  siteMetadataSource.includes("manifest: '/manifest.webmanifest'") &&
   siteDocument.includes("siteEntityGraph(") &&
   siteEntity.includes("alternateName: 'ontology-atlas'") &&
   webManifest.name === "Ontology Atlas" &&
