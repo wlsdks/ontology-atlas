@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
 use serde_json::Value;
-use support::{call, request, run_to_end, Program, INITIALIZED};
+use support::{call, request, run_to_end, INITIALIZED};
 
 const CASES: [&str; 4] = ["storefront", "tangle", "containment-tangle", "empty"];
 
@@ -107,7 +107,6 @@ fn every_plan_the_script_server_could_not_give_is_stated_in_full() {
         }
         let vault_text = vault.to_str().expect("a UTF-8 path");
         let run = run_to_end(
-            Program::Rust,
             &[("OATLAS_VAULT", vault_text)],
             input.as_bytes(),
         );

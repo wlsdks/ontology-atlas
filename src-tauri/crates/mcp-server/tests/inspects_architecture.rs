@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde_json::Value;
-use support::{call, run_to_end, Program};
+use support::{call, run_to_end};
 
 const PROFILE: &str = "---\n\
 architecture_schema: architecture-profile/v1\n\
@@ -78,7 +78,6 @@ fn real_path(path: &Path) -> PathBuf {
 fn brief(repository: &Path) -> Value {
     let vault = repository.join("docs/ontology");
     let run = run_to_end(
-        Program::Rust,
         &[("OATLAS_VAULT", &vault.to_string_lossy())],
         call(1, "inspect_architecture", "{}").as_bytes(),
     );
@@ -138,7 +137,6 @@ fn a_vault_without_a_profile_is_named_before_a_root_that_is_not_a_folder() {
     let missing = repository.join("does-not-exist");
     let arguments = serde_json::json!({ "rootPath": missing.to_string_lossy() }).to_string();
     let run = run_to_end(
-        Program::Rust,
         &[
             ("OATLAS_VAULT", &vault.to_string_lossy()),
             ("OATLAS_REPO_ROOT", &repository.to_string_lossy()),

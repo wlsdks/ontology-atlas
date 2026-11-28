@@ -13,7 +13,7 @@ mod support;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use support::{call, run_to_end, Program};
+use support::{call, run_to_end};
 
 fn write(root: &Path, name: &str, text: &str) {
     let file = root.join(name);
@@ -37,7 +37,6 @@ fn vault_citing_three_paths() -> (tempfile::TempDir, PathBuf) {
 
 fn validate(vault: &Path, repo_root: &Path) -> Value {
     let run = run_to_end(
-        Program::Rust,
         &[
             ("OATLAS_VAULT", &vault.to_string_lossy()),
             ("OATLAS_REPO_ROOT", &repo_root.to_string_lossy()),
@@ -69,7 +68,6 @@ fn a_vault_outside_any_repository_is_not_measured_against_the_one_the_server_sta
     let (_scene, root) = vault_citing_three_paths();
     let input = call(1, "connection_info", "{}") + &call(2, "validate_vault", "{}");
     let run = run_to_end(
-        Program::Rust,
         &[("OATLAS_VAULT", &root.join("ontology").to_string_lossy())],
         input.as_bytes(),
     );

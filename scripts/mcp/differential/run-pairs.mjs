@@ -1,9 +1,5 @@
 // Runs every selected case on two servers and compares them. Cases run in parallel, each worker on
 // its own folder; the two servers of one case share that folder, one after the other.
-//
-// A server that cannot be given the pinned clock and UID source (the shipped Bun binary) is run
-// twice per case first: a case whose two runs already differ shows the clock or a UID, so it is
-// skipped and named instead of being reported as a difference between the two servers.
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
@@ -58,16 +54,8 @@ export async function runPairs({
       };
       const runA = await runCaseOnServer({ context, caseDef, server: serverA, locale: localeA, workerDir });
       const runB = await runCaseOnServer({ context, caseDef, server: serverB, locale: localeB, workerDir });
-      let skipped = null;
-      for (const [server, locale, first] of [[serverA, localeA, runA], [serverB, localeB, runB]]) {
-        if (server.deterministic) continue;
-        const again = await runCaseOnServer({ context, caseDef, server, locale, workerDir });
-        if (compareRuns(first, again, { except: except[caseDef.family] ?? [] }).length > 0) {
-          skipped = `${server.label} answers this case differently on every run (its clock or UIDs show)`;
-        }
-      }
-      const differences = skipped ? [] : compareRuns(runA, runB, { except: except[caseDef.family] ?? [] });
-      const result = { ...base, differences, skipped, ms: Date.now() - started };
+      const differences = compareRuns(runA, runB, { except: except[caseDef.family] ?? [] });
+      const result = { ...base, differences, ms: Date.now() - started };
       results[at] = result;
       onResult?.(result);
     }

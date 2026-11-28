@@ -37,31 +37,8 @@ pub fn storefront() -> PathBuf {
     repository_root().join("samples/storefront")
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Program {
-    Rust,
-    JavaScript,
-}
-
-/// Whether the JavaScript server can run here: Node and the server's own packages.
-pub fn javascript_oracle_available() -> bool {
-    let packages = repository_root().join("mcp/node_modules/@modelcontextprotocol/server");
-    packages.exists()
-        && Command::new("node")
-            .arg("--version")
-            .output()
-            .is_ok_and(|out| out.status.success())
-}
-
-fn command(program: Program, environment: &[(&str, &str)]) -> Command {
-    let mut command = match program {
-        Program::Rust => Command::new(env!("CARGO_BIN_EXE_ontology-atlas-mcp-rust")),
-        Program::JavaScript => {
-            let mut node = Command::new("node");
-            node.arg(repository_root().join("mcp/src/javascript-server.mjs"));
-            node
-        }
-    };
+fn command(environment: &[(&str, &str)]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_ontology-atlas-mcp-rust"));
     configure(&mut command, environment);
     command
 }
@@ -102,8 +79,8 @@ pub struct Run {
 }
 
 /// Writes `input` in one piece, closes standard input, and reads everything to the end.
-pub fn run_to_end(program: Program, environment: &[(&str, &str)], input: &[u8]) -> Run {
-    run_command(command(program, environment), input)
+pub fn run_to_end(environment: &[(&str, &str)], input: &[u8]) -> Run {
+    run_command(command(environment), input)
 }
 
 /// [`run_to_end`] for the Rust server, with the census in `census` open on descriptor 198 (none
@@ -115,7 +92,7 @@ pub fn run_rust_with_census(
 ) -> Run {
     let command = match census {
         Some(file) => command_with_census(environment, file),
-        None => command(Program::Rust, environment),
+        None => command(environment),
     };
     run_command(command, input)
 }
@@ -215,7 +192,7 @@ pub struct Live {
 
 impl Live {
     pub fn start(environment: &[(&str, &str)]) -> Self {
-        let mut child = command(Program::Rust, environment)
+        let mut child = command(environment)
             .spawn()
             .expect("spawn the server");
         let stdin = child.stdin.take();
