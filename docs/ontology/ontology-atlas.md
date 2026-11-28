@@ -27,15 +27,15 @@ Ontology Atlas is a local-first workbench that keeps one reviewable Markdown rec
 - Any backend, login, account, or hosted store holding the person's meaning.
 
 ## Uncertainty
-Not mapped yet: 41 of 42 areas, 69 of 73 abilities.
-- Not mapped yet: src/views (22 of 22 abilities not on the map)
-- Not mapped yet: src-tauri (12 of 12 abilities not on the map)
-- Not mapped yet: app (8 of 8 abilities not on the map)
+Not mapped yet: 42 of 43 areas, 67 of 73 abilities.
+- Not mapped yet: src/views (25 of 25 abilities not on the map)
+- Not mapped yet: src-tauri/src (8 of 8 abilities not on the map)
 - Not mapped yet: src/features (7 of 9 abilities not on the map)
 - Not mapped yet: src/widgets/ontology-map (4 of 5 abilities not on the map)
-- Not mapped yet: mcp (2 of 2 abilities not on the map)
+- Not mapped yet: mcp (3 of 5 abilities not on the map)
+- Not mapped yet: src/entities (3 of 3 abilities not on the map)
+- Not mapped yet: src-tauri/crates (3 of 3 abilities not on the map)
 - Not mapped yet: src/shared (2 of 2 abilities not on the map)
-- Not mapped yet: src/entities (2 of 2 abilities not on the map)
 - Not mapped yet: src/widgets/acp-chat-panel (2 of 2 abilities not on the map)
 - Not mapped yet: src/widgets/atlas-git-panel (1 of 1 ability not on the map)
 - Not mapped yet: src/widgets/work-tracks (1 of 1 ability not on the map)
