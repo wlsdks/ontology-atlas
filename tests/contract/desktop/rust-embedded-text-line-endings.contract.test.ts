@@ -1,0 +1,62 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { devNull } from 'node:os';
+import { posix } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+/**
+ * A file Rust takes in with `include_str!` or `include_bytes!` becomes bytes of the program, so the
+ * line ends Git checks it out with are what the program says: Git for Windows checks text out as
+ * CRLF under its default `core.autocrlf=true`, and the MCP server's instructions arrived with `\r\n`.
+ * Every file a literal `include_str!`/`include_bytes!` path names must have `eol=lf`, which "uses the
+ * same line endings in the working directory as in the index" (gitattributes(5), "eol").
+ */
+
+const ROOT = process.cwd();
+
+const git = (...args: string[]) =>
+  execFileSync('git', args, {
+    cwd: ROOT,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    // A person's own attributes file must not decide the answer.
+    env: { ...process.env, GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1' },
+  });
+
+/** Every repository path a literal `include_str!`/`include_bytes!` names, the call split over lines included. */
+function embeddedFiles(): string[] {
+  const found = new Set<string>();
+  for (const file of git('ls-files', '-z', '--', 'src-tauri/**/*.rs').split('\0').filter(Boolean)) {
+    const text = readFileSync(posix.join(ROOT, file), 'utf8');
+    for (const match of text.matchAll(/include_(?:str|bytes)!\(\s*"((?:[^"\\]|\\.)*)"\s*\)/g)) {
+      found.add(posix.normalize(posix.join(posix.dirname(file), match[1])));
+    }
+  }
+  return [...found].sort();
+}
+
+function lineEnds(paths: readonly string[]): Map<string, string> {
+  const fields = git('check-attr', '-z', 'eol', '--', ...paths).split('\0');
+  const ends = new Map<string, string>();
+  for (let index = 0; index + 2 < fields.length; index += 3) ends.set(fields[index], fields[index + 2]);
+  return ends;
+}
+
+describe('every file the Rust code embeds is checked out with LF on Windows too', () => {
+  const embedded = embeddedFiles();
+  const control = 'src-tauri/crates/mcp-server/unpinned-control.txt';
+  const ends = lineEnds([...embedded, control]);
+
+  it('finds the embedded files, a call split over lines among them, and reads an unpinned path as unpinned', () => {
+    expect(embedded).toContain('src-tauri/crates/mcp-server/surface/instructions.txt');
+    expect(embedded).toContain('tests/fixtures/vault-text-frames.json');
+    expect(ends.get(control)).toBe('unspecified');
+  });
+
+  it('pins each one to LF', () => {
+    const tracked = new Set(git('ls-files', '-z', '--', ...embedded).split('\0').filter(Boolean));
+    expect(embedded.filter((file) => !tracked.has(file)), 'an embedded file Git does not track').toEqual([]);
+    expect(embedded.filter((file) => ends.get(file) !== 'lf'), 'an embedded file without eol=lf').toEqual([]);
+  });
+});

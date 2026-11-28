@@ -10,7 +10,6 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sourceCheckoutMcpDependencyError } from './source-dependencies.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -50,7 +49,8 @@ function isFile(path) {
  * @param {string} vaultRoot — passed as OATLAS_VAULT env
  * @param {string} toolName — e.g. 'find_backlinks'
  * @param {Record<string, unknown>} args — tool arguments
- * @param {{ repoRoot?: string }} options — explicit repository boundary for scan tools
+ * @param {{ repoRoot?: string, timeoutMs?: number }} options — explicit repository boundary for scan tools;
+ *   `timeoutMs` for a call that validates a whole vault and repository, which outlasts the default under load
  * @returns {Promise<unknown>}
  */
 export function callMcpTool(vaultRoot, toolName, args = {}, options = {}) {
@@ -60,7 +60,7 @@ export function callMcpTool(vaultRoot, toolName, args = {}, options = {}) {
       throw new Error('repoRoot must be a non-empty absolute path when provided.');
     }
     const entry = resolveMcpEntry();
-    const timeoutMs = mcpCallTimeoutMs();
+    const timeoutMs = options.timeoutMs ?? mcpCallTimeoutMs();
     const killGraceMs = mcpKillGraceMs();
     // `OATLAS_REPO_ROOT` is passed only when stated. Defaulting to `process.cwd()` skipped the server's own
     // order (the vault's git top-level first) and checked another vault's paths against this repository.
@@ -129,7 +129,7 @@ export function callMcpTool(vaultRoot, toolName, args = {}, options = {}) {
       }
       if (code !== 0 && code !== null) {
         finish(() => rejectP(
-          formatMcpProcessExitError(code, { entry, toolName, vaultRoot, stderr: stderrBuf }),
+          formatMcpProcessExitError(code, { toolName, vaultRoot, stderr: stderrBuf }),
         ));
         return;
       }
@@ -233,14 +233,8 @@ export function formatMcpCallTimeoutError(timeoutMs, { toolName, vaultRoot, stde
 
 export function formatMcpProcessExitError(
   code,
-  { entry, sourceCheckoutMcpRoot, toolName, vaultRoot, stderr } = {},
+  { toolName, vaultRoot, stderr } = {},
 ) {
-  const dependencyError = sourceCheckoutMcpDependencyError(stderr, {
-    entry,
-    mcpRoot: sourceCheckoutMcpRoot,
-  });
-  if (dependencyError) return dependencyError;
-
   const tool = toolName || '(unknown tool)';
   const vault = vaultRoot || '(unknown vault)';
   const stderrText = String(stderr || '').trim() || '(empty)';
@@ -299,10 +293,6 @@ export function formatMcpJsonRpcError(error, { toolName } = {}) {
   return new Error(`mcp tool error${toolLabel}:${code} ${message}${data}`);
 }
 
-function attachUnenumeratedHandoffText(structure, text) {
-  return Object.defineProperty(structure, 'handoffPrompt', { value: text, enumerable: false });
-}
-
 export function parseMcpToolResponse(toolResp, { toolName } = {}) {
   const toolLabel = toolName ? ` (${toolName})` : '';
   if (toolResp?.error) {
@@ -323,16 +313,6 @@ export function parseMcpToolResponse(toolResp, { toolName } = {}) {
     result.structuredContent != null
   ) {
     if (typeof text !== 'string') {
-      return result.structuredContent;
-    }
-    if (result.structuredContent?.contract === 'agentBriefCompact:v3' && !Object.hasOwn(result.structuredContent, 'handoffPrompt')) {
-      return attachUnenumeratedHandoffText(result.structuredContent, text);
-    }
-    if (
-      result.structuredContent?.contract === 'agentBriefCompact:v2'
-      && typeof result.structuredContent?.handoffPrompt === 'string'
-      && text === result.structuredContent.handoffPrompt
-    ) {
       return result.structuredContent;
     }
     let textPayload;

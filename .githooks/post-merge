@@ -1,7 +1,11 @@
 #!/bin/sh
 # Refresh ignored Docs Vault assets and message composites after Git merges authored
-# changes.
+# changes, and rebuild the MCP program in the background when the merge changed its
+# sources (that step never fails or delays the merge).
 root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+if [ -f "$root/scripts/mcp/server-build/rebuild-after-pull.mjs" ]; then
+  (cd "$root" && node scripts/mcp/server-build/rebuild-after-pull.mjs merge) || true
+fi
 if [ -f "$root/scripts/docs-vault/build-docs-vault.mjs" ] && ! out=$(cd "$root" && node scripts/docs-vault/build-docs-vault.mjs 2>&1); then
   printf '%s\n' "$out" >&2
   echo "[post-merge] Docs Vault materialization failed; run pnpm docs-vault:build after fixing the error." >&2
