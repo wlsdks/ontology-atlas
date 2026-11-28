@@ -51,6 +51,10 @@ fn line_for(
 /// Appends the line for a write by `tool`, then drops the older half of a log that grew past
 /// [`MAX_LINES`]. A rotation that finds the file changed under it is skipped: the next write tries
 /// again, and no line another writer appended is lost.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "reached only from AuditLog::record, which takes the write's Permit"
+)]
 pub fn append(
     sidecar: &VaultSidecar,
     tool: &str,
@@ -65,6 +69,10 @@ pub fn append(
     Ok(())
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "reached only from AuditLog::record, which takes the write's Permit"
+)]
 fn rotate_if_needed(sidecar: &VaultSidecar) -> Result<(), SidecarError> {
     if sidecar.count_lines(ACTIVITY_FILE)? <= MAX_LINES {
         return Ok(());

@@ -215,6 +215,10 @@ impl MapAnalysisRecorder {
 
     /// Records one write. `measure` is called once, for a write that changed a concept and may move
     /// the share. A concept effect that is empty records nothing.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "reached only from AuditLog::record, which takes the write's Permit"
+    )]
     pub fn record(
         &mut self,
         effect: &ConceptEffect,

@@ -6,3 +6,15 @@
   { path = "confined_files::AbsorbedFile::writable_source", reason = "a write handler gets its path from its Permit" },
   { path = "confined_files::AbsorbedFile::writable_backup", reason = "a write handler gets its path from its Permit" },
   { path = "confined_files::write_atomically", reason = "a write handler writes through its Permit" },
+  # Writers other crates keep for the server. Each is called only where a write tool's `call` holds
+  # its Permit, or from `AuditLog::record`, which takes one; that call site says so with `#[expect]`.
+  { path = "confined_files::VaultSidecar::append_line", reason = "an audit line is written only by AuditLog::record, which takes the write's Permit" },
+  { path = "confined_files::VaultSidecar::replace_text", reason = "an audit line is written only by AuditLog::record, which takes the write's Permit" },
+  { path = "confined_files::VaultSidecar::create_text_exclusive", reason = "a sidecar file is written only where a write tool holds its Permit" },
+  { path = "project_source::write_source_binding", reason = "a source binding is written only where a write tool holds its Permit" },
+  { path = "project_source::remove_source_bindings", reason = "a source binding is removed only where a write tool holds its Permit" },
+  { path = "project_meaning::finalize_meaning_receipt", reason = "a meaning receipt is written only where a write tool holds its Permit" },
+  # A verb such as `commit` or `checkout` writes the repository; the server reads Git only through
+  # `hardened_git::Repository`'s typed reads.
+  { path = "hardened_git::run_git", reason = "read Git through hardened_git::Repository; a write tool would need a Permit" },
+  { path = "hardened_git::hardened_command", reason = "read Git through hardened_git::Repository; a write tool would need a Permit" },

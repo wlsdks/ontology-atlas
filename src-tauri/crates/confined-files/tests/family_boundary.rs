@@ -539,8 +539,9 @@ fn clippy_with_the_shared_file_refuses_every_planted_way_to_reach_the_disk() {
 }
 
 /// Planted ways for a write handler of `mcp-server` to write around its permit, each in its own file,
-/// and the one file (`write_checkpoint.rs`) that may.
-const PLANTED_PERMIT_BYPASSES: [(&str, &str); 4] = [
+/// then a read tool calling each writer another crate keeps for the server, and the one file
+/// (`write_checkpoint.rs`) and the one permit-holding call site that may.
+const PLANTED_PERMIT_BYPASSES: [(&str, &str); 13] = [
     (
         "handler_write_path",
         "use confined_files::VaultRoot;\npub fn handler(vault: &VaultRoot) { let _ = vault.write_path(\"a\"); }\n",
@@ -557,39 +558,110 @@ const PLANTED_PERMIT_BYPASSES: [(&str, &str); 4] = [
         "handler_atomic_write",
         "pub fn handler(path: &confined_files::WritablePath) { let _ = confined_files::write_atomically(path); }\n",
     ),
+    (
+        "read_tool_appends_a_sidecar_line",
+        "pub fn read_tool(sidecar: &confined_files::VaultSidecar) { let _ = sidecar.append_line(\"a\", \"b\"); }\n",
+    ),
+    (
+        "read_tool_replaces_a_sidecar_file",
+        "pub fn read_tool(sidecar: &confined_files::VaultSidecar) { let _ = sidecar.replace_text(\"a\", \"b\"); }\n",
+    ),
+    (
+        "read_tool_creates_a_sidecar_file",
+        "pub fn read_tool(sidecar: &confined_files::VaultSidecar) { let _ = sidecar.create_text_exclusive(\"a\", \"b\"); }\n",
+    ),
+    (
+        "read_tool_writes_a_binding",
+        "pub fn read_tool() { let _ = project_source::write_source_binding(\"v\"); }\n",
+    ),
+    (
+        "read_tool_removes_bindings",
+        "pub fn read_tool() { let _ = project_source::remove_source_bindings(\"v\"); }\n",
+    ),
+    (
+        "read_tool_writes_a_receipt",
+        "pub fn read_tool() { let _ = project_meaning::finalize_meaning_receipt(\"v\"); }\n",
+    ),
+    (
+        "read_tool_runs_git",
+        "pub fn read_tool() { let _ = hardened_git::run_git(\"commit\"); }\n",
+    ),
+    (
+        "read_tool_builds_a_git_command",
+        "pub fn read_tool() { let _ = hardened_git::hardened_command(\"commit\"); }\n",
+    ),
+    (
+        "read_tool_through_an_alias",
+        "use project_source::write_source_binding as bind;\npub fn read_tool() { let _ = bind(\"v\"); }\n",
+    ),
 ];
 
 const CHECKPOINT_FILE: &str = "#![allow(clippy::disallowed_methods, reason = \"the one file that makes write paths\")]\n\
 use confined_files::VaultRoot;\npub fn permit(vault: &VaultRoot) { let _ = vault.write_path(\"a\"); }\n";
 
+/// A write tool's `call`, which holds its permit, says so at the call; an `expect` that nothing
+/// fulfils would itself fail `-D warnings`.
+const PERMIT_HOLDER: &str = "pub struct Permit;\npub fn call(_permit: &Permit) {\n\
+    #[expect(clippy::disallowed_methods, reason = \"`call` holds this write's Permit\")]\n\
+    let _ = project_source::write_source_binding(\"v\");\n}\n";
+
 const PERMIT_CLEAN: &str = "use confined_files::VaultRoot;\npub fn handler(vault: &VaultRoot) { let _ = vault.read_path(\"a\"); }\n";
 
-/// A stand-in for `confined-files` with the same item paths, so the planted crate builds offline.
-const STAND_IN: &str = "pub struct VaultRoot;\npub struct WritablePath;\n\
+/// Stand-ins for the crates the server's writers live in, with the same item paths, so the
+/// planted crate builds offline.
+const STAND_INS: [(&str, &str); 4] = [
+    (
+        "confined-files",
+        "pub struct VaultRoot;\npub struct WritablePath;\npub struct VaultSidecar;\n\
 impl VaultRoot {\n    pub fn write_path(&self, _slug: &str) -> WritablePath { WritablePath }\n\
     pub fn writable(&self, _file: &str) -> WritablePath { WritablePath }\n\
     pub fn read_path(&self, _slug: &str) -> usize { 0 }\n}\n\
+impl VaultSidecar {\n    pub fn append_line(&self, _file: &str, _line: &str) -> usize { 0 }\n\
+    pub fn replace_text(&self, _file: &str, _text: &str) -> usize { 0 }\n\
+    pub fn create_text_exclusive(&self, _file: &str, _text: &str) -> usize { 0 }\n}\n\
 pub fn apply_all_or_nothing(_plan: Vec<u8>) -> usize { 0 }\n\
-pub fn write_atomically(_target: &WritablePath) -> usize { 0 }\n";
+pub fn write_atomically(_target: &WritablePath) -> usize { 0 }\n",
+    ),
+    (
+        "project-source",
+        "mod source_bindings {\n    pub fn write_source_binding(_vault: &str) -> usize { 0 }\n\
+    pub fn remove_source_bindings(_vault: &str) -> usize { 0 }\n}\n\
+pub use source_bindings::{remove_source_bindings, write_source_binding};\n",
+    ),
+    (
+        "project-meaning",
+        "pub fn finalize_meaning_receipt(_vault: &str) -> usize { 0 }\n",
+    ),
+    (
+        "hardened-git",
+        "pub fn run_git(_verb: &str) -> usize { 0 }\npub fn hardened_command(_verb: &str) -> usize { 0 }\n",
+    ),
+];
 
 #[test]
 fn a_write_handler_that_goes_around_its_permit_fails_clippy_with_the_servers_own_file() {
     let work = tempfile::tempdir().expect("temp dir");
-    let stand_in = work.path().join("confined-files");
-    fs::create_dir_all(stand_in.join("src")).expect("stand-in folders");
-    fs::write(
-        stand_in.join("Cargo.toml"),
-        "[package]\nname = \"confined-files\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[workspace]\n",
-    )
-    .expect("stand-in manifest");
-    fs::write(stand_in.join("src/lib.rs"), STAND_IN).expect("stand-in");
+    let mut dependencies = String::new();
+    for (name, text) in STAND_INS {
+        let stand_in = work.path().join(name);
+        fs::create_dir_all(stand_in.join("src")).expect("stand-in folders");
+        fs::write(
+            stand_in.join("Cargo.toml"),
+            format!("[package]\nname = \"{name}\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[workspace]\n"),
+        )
+        .expect("stand-in manifest");
+        fs::write(stand_in.join("src/lib.rs"), text).expect("stand-in");
+        dependencies.push_str(&format!("{name} = {{ path = \"../{name}\" }}\n"));
+    }
     let krate = work.path().join("planted");
     let source = krate.join("src");
     fs::create_dir_all(&source).expect("folders");
     fs::write(
         krate.join("Cargo.toml"),
-        "[package]\nname = \"planted\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n\
-[dependencies]\nconfined-files = { path = \"../confined-files\" }\n\n[workspace]\n",
+        format!(
+            "[package]\nname = \"planted\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n\
+[dependencies]\n{dependencies}\n[workspace]\n"
+        ),
     )
     .expect("manifest");
     let mut lib = String::new();
@@ -598,8 +670,9 @@ fn a_write_handler_that_goes_around_its_permit_fails_clippy_with_the_servers_own
         lib.push_str(&format!("pub mod {name};\n"));
     }
     fs::write(source.join("write_checkpoint.rs"), CHECKPOINT_FILE).expect("checkpoint");
+    fs::write(source.join("permit_holder.rs"), PERMIT_HOLDER).expect("permit holder");
     fs::write(source.join("permit_clean.rs"), PERMIT_CLEAN).expect("clean");
-    lib.push_str("pub mod write_checkpoint;\npub mod permit_clean;\n");
+    lib.push_str("pub mod write_checkpoint;\npub mod permit_holder;\npub mod permit_clean;\n");
     fs::write(source.join("lib.rs"), lib).expect("lib");
     let configuration = work.path().join("configuration");
     fs::create_dir_all(&configuration).expect("configuration");
@@ -637,7 +710,7 @@ fn a_write_handler_that_goes_around_its_permit_fails_clippy_with_the_servers_own
             "{name} was not refused:\n{report}"
         );
     }
-    for allowed in ["write_checkpoint.rs", "permit_clean.rs"] {
+    for allowed in ["write_checkpoint.rs", "permit_holder.rs", "permit_clean.rs"] {
         assert!(
             !report.lines().any(|line| line.contains(allowed)),
             "{allowed} was refused:\n{report}"

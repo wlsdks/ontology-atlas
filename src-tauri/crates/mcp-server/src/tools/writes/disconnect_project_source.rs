@@ -143,6 +143,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         });
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "`call` holds this write's Permit"
+    )]
     let removed = match remove_source_bindings(vault, &slug).map_err(removal_failure)? {
         Removal::Removed(count) => count,
         Removal::NotBound => 0,

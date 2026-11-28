@@ -5,6 +5,7 @@
 //! every `filter.<name>` it names is found, and `git` is told to run `cat` for it instead.
 
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -13,7 +14,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use crate::argv::{BASE_HARDENING, LITERAL_PATHSPECS};
-use crate::environment::git_env_from_process;
+use crate::environment::git_env;
 use crate::runner::hide_console;
 use crate::HardeningError;
 
@@ -38,8 +39,12 @@ pub fn clear_filter_cache() {
 }
 
 /// `-c` pairs that make every filter the repository defines an identity passthrough. Cached per
-/// folder, since a session's repository config is stable.
-pub(crate) fn filter_overrides_for(cwd: &Path) -> Result<Arc<Vec<String>>, HardeningError> {
+/// folder, since a session's repository config is stable. `environment` is the one the run starts
+/// from, so the pre-read finds the same `git` and the same global config.
+pub(crate) fn filter_overrides_for(
+    cwd: &Path,
+    environment: &[(OsString, OsString)],
+) -> Result<Arc<Vec<String>>, HardeningError> {
     if let Some(found) = cache()
         .lock()
         .ok()
@@ -47,8 +52,9 @@ pub(crate) fn filter_overrides_for(cwd: &Path) -> Result<Arc<Vec<String>>, Harde
     {
         return Ok(found);
     }
-    let overrides = Arc::new(discover_filter_overrides_with_limit(
+    let overrides = Arc::new(discover_filter_overrides(
         cwd,
+        environment,
         CONFIG_OUTPUT_LIMIT,
     )?);
     if let Ok(mut entries) = cache().lock() {
@@ -62,23 +68,25 @@ struct FilterEntry {
     has_process: bool,
 }
 
-/// The filter overrides for `cwd`, reading each config scope up to `limit` bytes. The limit is a
-/// parameter so a test can plant a config the read cannot hold; callers use [`CONFIG_OUTPUT_LIMIT`].
+/// The filter overrides for `cwd`, from this process's environment, reading the config up to
+/// `limit` bytes. The limit is a parameter so a test can plant a config the read cannot hold.
+#[cfg(feature = "test-hooks")]
 #[doc(hidden)]
 pub fn discover_filter_overrides_with_limit(
     cwd: &Path,
     limit: u64,
 ) -> Result<Vec<String>, HardeningError> {
-    // Every config scope the repository controls: `--local --includes` also sees a filter body
-    // pulled in with `include.path` or `includeIf`, and the worktree scope sees
-    // `.git/config.worktree` when the repository enables it. `--local` is never dropped, so the
-    // person's own global LFS or git-crypt filters keep working.
-    let mut filters: Vec<FilterEntry> = Vec::new();
-    collect_filter_keys(cwd, &["--local"], limit, &mut filters)?;
-    if worktree_config_enabled(cwd, limit)? {
-        collect_filter_keys(cwd, &["--worktree"], limit, &mut filters)?;
-    }
-    let mut overrides = Vec::with_capacity(filters.len() * 4);
+    let environment: Vec<(OsString, OsString)> = std::env::vars_os().collect();
+    discover_filter_overrides(cwd, &environment, limit)
+}
+
+fn discover_filter_overrides(
+    cwd: &Path,
+    environment: &[(OsString, OsString)],
+    limit: u64,
+) -> Result<Vec<String>, HardeningError> {
+    let filters = collect_filter_keys(cwd, environment, limit)?;
+    let mut overrides = Vec::with_capacity(filters.len() * 6);
     for FilterEntry { name, has_process } in filters {
         // Identity clean and smudge satisfy even a required filter (git-crypt).
         overrides.push("-c".to_string());
@@ -95,21 +103,39 @@ pub fn discover_filter_overrides_with_limit(
     Ok(overrides)
 }
 
-/// Adds every `filter.<name>` key from one config scope to `filters`, tracking whether that name
-/// defines a process filter.
+/// The config scopes the repository controls. `local` covers a filter body pulled in with
+/// `include.path` or `includeIf`, since an included file reports the scope that included it;
+/// `worktree` is `.git/config.worktree`, read only when the repository enables it, as `git` does.
+/// The person's own global and system scopes are left alone, so their LFS or git-crypt filters keep
+/// working.
+const REPOSITORY_SCOPES: [&str; 2] = ["local", "worktree"];
+
+/// Every `filter.<name>` key the repository's own scopes define, and whether that name defines a
+/// process filter. One read of every scope with its scope named, instead of `--local`, so a folder
+/// outside any repository answers "no key" (exit 1) and only a config `git` cannot read fails.
 fn collect_filter_keys(
     cwd: &Path,
-    scope_args: &[&str],
+    environment: &[(OsString, OsString)],
     limit: u64,
-    filters: &mut Vec<FilterEntry>,
-) -> Result<(), HardeningError> {
-    let mut args: Vec<&str> = scope_args.to_vec();
-    args.extend(["--includes", "--name-only", "--get-regexp", "^filter\\."]);
-    let Some(stdout) = read_config(cwd, &args, limit)? else {
-        return Ok(());
+) -> Result<Vec<FilterEntry>, HardeningError> {
+    let mut filters: Vec<FilterEntry> = Vec::new();
+    let args = [
+        "--show-scope",
+        "--includes",
+        "--name-only",
+        "--get-regexp",
+        "^filter\\.",
+    ];
+    let Some(stdout) = read_config(cwd, environment, &args, limit)? else {
+        return Ok(filters);
     };
     for line in stdout.split('\n') {
-        let key = line.trim();
+        let Some((scope, key)) = line.trim().split_once('\t') else {
+            continue;
+        };
+        if !REPOSITORY_SCOPES.contains(&scope) {
+            continue;
+        }
         let Some(rest) = key.strip_prefix("filter.") else {
             continue;
         };
@@ -129,27 +155,26 @@ fn collect_filter_keys(
             }),
         }
     }
-    Ok(())
+    Ok(filters)
 }
 
-fn worktree_config_enabled(cwd: &Path, limit: u64) -> Result<bool, HardeningError> {
-    let stdout = read_config(
-        cwd,
-        &[
-            "--local",
-            "--includes",
-            "--get",
-            "extensions.worktreeConfig",
-        ],
-        limit,
-    )?;
-    Ok(stdout.is_some_and(|text| text.trim() == "true"))
-}
+/// `git config --get-regexp` ends with 1 when no key matches.
+const NO_MATCHING_KEY: i32 = 1;
 
-/// One config pre-read. `Ok(None)` when `git` cannot answer (missing, or a non-zero status);
-/// an error when it does not finish or answers past `limit` bytes, so no `git` runs without its
-/// filter guard.
-fn read_config(cwd: &Path, args: &[&str], limit: u64) -> Result<Option<String>, HardeningError> {
+/// One config pre-read, failing closed. `Ok(None)` only when there is nothing to guard: no key
+/// matched, the folder does not exist (no config can be there, and the run itself reports the
+/// folder), or `git` cannot start (the run itself fails the same way). Every other end is an error,
+/// so no `git` runs without its filter guard: a read that does not finish (an included named pipe
+/// never answers), one past `limit` bytes, one a signal ended, and a config `git` cannot read.
+fn read_config(
+    cwd: &Path,
+    environment: &[(OsString, OsString)],
+    args: &[&str],
+    limit: u64,
+) -> Result<Option<String>, HardeningError> {
+    if !cwd.is_dir() {
+        return Ok(None);
+    }
     let mut command = Command::new("git");
     hide_console(&mut command);
     command
@@ -160,7 +185,7 @@ fn read_config(cwd: &Path, args: &[&str], limit: u64) -> Result<Option<String>, 
         .arg("config")
         .args(args)
         .env_clear()
-        .envs(git_env_from_process(false))
+        .envs(git_env(environment.iter().cloned(), false))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
@@ -168,7 +193,9 @@ fn read_config(cwd: &Path, args: &[&str], limit: u64) -> Result<Option<String>, 
         return Ok(None);
     };
     let Some(stdout) = child.stdout.take() else {
-        return Ok(None);
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(HardeningError::ConfigUnreadable);
     };
     let exceeded = Arc::new(AtomicBool::new(false));
     let reader = {
@@ -203,14 +230,13 @@ fn read_config(cwd: &Path, args: &[&str], limit: u64) -> Result<Option<String>, 
     if exceeded.load(Ordering::SeqCst) {
         return Err(HardeningError::ConfigReadUnfinished);
     }
-    if status.code().is_none() {
+    match status.code() {
         // Ended by a signal.
-        return Err(HardeningError::ConfigReadUnfinished);
+        None => Err(HardeningError::ConfigReadUnfinished),
+        Some(0) => Ok(Some(String::from_utf8_lossy(&text).into_owned())),
+        Some(NO_MATCHING_KEY) => Ok(None),
+        Some(_) => Err(HardeningError::ConfigUnreadable),
     }
-    if !status.success() {
-        return Ok(None);
-    }
-    Ok(Some(String::from_utf8_lossy(&text).into_owned()))
 }
 
 /// Reads up to `limit` bytes and reports whether more was waiting: one extra byte is read to tell

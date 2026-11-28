@@ -6,8 +6,8 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use crate::argv::hardened_git_argv;
-use crate::environment::{git_env, git_env_from_process};
+use crate::argv::{hardened_git_argv, subcommand_of};
+use crate::environment::git_env;
 use crate::HardeningError;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(2);
@@ -18,7 +18,9 @@ pub struct GitInvocation<'a> {
     pub cwd: &'a Path,
     /// The subcommand and its arguments, without a leading `-C`.
     pub args: &'a [String],
-    /// A network verb; the verbs `fetch`, `pull`, `push`, `clone` and `ls-remote` always are.
+    /// A run that must reach a remote: it keeps transports, and the verbs `fetch`, `pull`, `push`,
+    /// `clone` and `ls-remote` get the `ext::` guard whether or not this is set. Without it a
+    /// network verb runs with every transport refused, so it fails instead of fetching.
     pub network: bool,
     /// Per stream: output past this many bytes ends the run with
     /// [`GitRunError::OutputTooLarge`].
@@ -119,21 +121,41 @@ fn read_bounded(mut stream: impl Read, limit: usize) -> (Vec<u8>, bool) {
     }
 }
 
-/// Runs `git` with every hardening applied: the argument list of [`hardened_git_argv`], the
-/// environment of [`git_env`] (transports stay only for the snapshot `commit`), no terminal input.
-pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> {
-    let argv = hardened_git_argv(invocation.cwd, invocation.args, invocation.network)?;
-    let runs_user_hooks = crate::argv::subcommand_of(invocation.args) == Some("commit");
-    let environment = match invocation.environment {
-        Some(base) => git_env(base, runs_user_hooks),
-        None => git_env_from_process(runs_user_hooks),
-    };
+/// The one way to start a hardened `git`: the argument list of [`hardened_git_argv`] and the
+/// environment of [`git_env`], with nothing inherited past them and no console window. `args` is
+/// the subcommand and its arguments; `environment` is the one to start from (`None` is this
+/// process's). Only the snapshot `commit` runs the person's hooks, and only it and a `network` run
+/// keep transports. The caller adds standard streams, a process group or a deadline; an extra
+/// environment setting it adds can only narrow what `git` does (`LC_ALL`,
+/// `GIT_NO_REPLACE_OBJECTS`).
+pub fn hardened_command<S: AsRef<str>>(
+    cwd: &Path,
+    args: &[S],
+    network: bool,
+    environment: Option<Vec<(OsString, OsString)>>,
+) -> Result<Command, HardeningError> {
+    let base = environment.unwrap_or_else(|| std::env::vars_os().collect());
+    let argv = hardened_git_argv(cwd, args, network, &base)?;
+    let keeps_transports = network || subcommand_of(args) == Some("commit");
     let mut command = Command::new("git");
     hide_console(&mut command);
     command
         .args(&argv)
         .env_clear()
-        .envs(environment)
+        .envs(git_env(base, keeps_transports));
+    Ok(command)
+}
+
+/// Runs [`hardened_command`] with bounded output on both streams, an optional timeout, and no
+/// terminal input.
+pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> {
+    let mut command = hardened_command(
+        invocation.cwd,
+        invocation.args,
+        invocation.network,
+        invocation.environment,
+    )?;
+    command
         .stdin(if invocation.stdin.is_some() {
             Stdio::piped()
         } else {

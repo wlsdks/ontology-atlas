@@ -195,14 +195,22 @@ fn run_checked(
     // The write is done and the answer is the tool's. The audit lines are written while the permit
     // still holds the write lock; one that cannot be written, or a panic while writing it, is said
     // on standard error and changes nothing the agent reads.
-    record_audit(context, tool, name, done.record);
+    record_audit(context, &permit, tool, name, done.record);
     drop(permit);
     Ok(done.output)
 }
 
-fn record_audit(context: &CallContext<'_>, tool: WriteTool, name: &str, record: WriteRecord) {
+fn record_audit(
+    context: &CallContext<'_>,
+    permit: &Permit<'_>,
+    tool: WriteTool,
+    name: &str,
+    record: WriteRecord,
+) {
     let recorded = catch_unwind(AssertUnwindSafe(|| {
-        context.audit().record(tool, &context.client_name(), record)
+        context
+            .audit()
+            .record(permit, tool, &context.client_name(), record)
     }));
     match recorded {
         Ok(Ok(())) => {}

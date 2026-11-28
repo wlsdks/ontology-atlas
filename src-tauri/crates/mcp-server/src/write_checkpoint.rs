@@ -9,7 +9,9 @@
 //! a handler that stops before it applies a plan. `clippy.toml` disallows the vault's own
 //! `write_path` and `writable` and the `confined-files` writers everywhere except this file, so a
 //! handler that writes around its permit does not pass clippy, and a tool added later cannot skip a
-//! check by forgetting it.
+//! check by forgetting it. The writers other crates keep (a source binding, a meaning receipt, an
+//! audit line) are disallowed too, and each call stands where a `Permit` is held and says so with
+//! `#[expect]`; a read tool that calls one fails clippy.
 //!
 //! The lock makes a write tool's read-modify-write one step: two approved calls on one concept run
 //! one after the other, so the second reads what the first wrote and neither is lost.

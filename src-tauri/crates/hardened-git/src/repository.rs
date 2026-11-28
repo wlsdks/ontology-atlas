@@ -140,12 +140,14 @@ impl Repository {
     /// hardening is applied on top and does not depend on it.
     #[must_use]
     pub fn with_search_path(mut self, path: OsString) -> Self {
-        let mut environment = self
-            .environment
-            .take()
-            .unwrap_or_else(|| std::env::vars_os().collect());
-        environment.retain(|(name, _)| !is_search_path_name(name));
-        environment.push((OsString::from("PATH"), path));
+        let environment = match self.environment.take() {
+            Some(mut environment) => {
+                environment.retain(|(name, _)| !is_search_path_name(name));
+                environment.push((OsString::from("PATH"), path));
+                environment
+            }
+            None => crate::environment_with_search_path(path),
+        };
         self.environment = Some(environment);
         self
     }

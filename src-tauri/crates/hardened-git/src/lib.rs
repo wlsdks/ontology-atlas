@@ -7,7 +7,9 @@
 //! `confined-files` that may name `std::process`. A family crate reads a repository through
 //! [`Repository`], whose methods take typed names ([`RepoPath`], [`CommitId`], [`BlobAt`]) and
 //! always run through the hardening of [`run_git`], which stays public for a verb the typed reads
-//! do not cover, such as the snapshot commit.
+//! do not cover. The app's own runs (its snapshot commit, `pull`, a bounded read) start from
+//! [`hardened_command`], the same table without the output collection, so each keeps its own
+//! deadline and process group.
 
 mod argv;
 mod environment;
@@ -20,7 +22,7 @@ mod touch_history;
 mod working_tree;
 
 pub use argv::{hardened_git_argv, subcommand_of, with_diff_family_guard};
-pub use environment::{git_env, git_env_from_process};
+pub use environment::{environment_with_search_path, git_env, git_env_from_process};
 pub use filter_overrides::clear_filter_cache;
 /// The config read with a time limit a test can shorten; only a test build has it.
 #[cfg(feature = "test-hooks")]
@@ -30,7 +32,7 @@ pub use repo_path::RepoPath;
 pub use repository::{
     BlobAt, CommitId, CommitSummary, GitReadError, OperationInProgress, Repository, RepositoryFacts,
 };
-pub use runner::{run_git, GitInvocation, GitOutput, GitRunError};
+pub use runner::{hardened_command, run_git, GitInvocation, GitOutput, GitRunError};
 pub use touch_history::{Touch, TouchedCommit};
 pub use working_tree::{ChangeKind, HeadState, StatusRow, WorkingTree};
 
@@ -41,4 +43,8 @@ pub enum HardeningError {
     /// guard. An included named pipe never answers.
     #[error("git config read did not finish")]
     ConfigReadUnfinished,
+    /// `git` could not read the repository's config (an unreadable file or include), so it cannot
+    /// say which filters to neutralise and no `git` runs.
+    #[error("git config could not be read")]
+    ConfigUnreadable,
 }
