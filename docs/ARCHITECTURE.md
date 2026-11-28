@@ -1091,7 +1091,9 @@ The `docs-vault:build` step is automatic via `predev` and `prebuild` npm hooks. 
 
 ## i18n routing contract
 
-- In-app navigation: `Link`, `useRouter`, `usePathname` from `@/i18n/navigation` (locale-aware).
+- In-app navigation: `Link` from `src/shared/ui/routing/link.tsx` and the router's `useNavigate`,
+  both taking a typed address (`AppAddress` in `src/shared/lib/navigation/app-address.ts`) whose
+  `$locale` is the screen's language unless `params` names another.
 - A screen reads its query from its route (`Route.useSearch()`, typed by `validateSearch`) and
   hands it down as `search`; chrome beside a screen reads `useCommittedSearch`.
 - Cross-locale pivot (LocaleSwitch): the router's `buildLocation` for the same screen with another
