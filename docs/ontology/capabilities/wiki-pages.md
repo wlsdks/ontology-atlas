@@ -7,10 +7,10 @@ display_en: Wiki pages
 display_ko: 위키 페이지
 domain: domains/meaning-layer
 elements: []
-path: mcp/src/library/wiki-schema.mjs
+path: src-tauri/crates/wiki-pages/src/page_check.rs
 created_by: "agent:claude-code"
 dependencies: [elements/frontmatter-parser]
-relation_notes: { elements/frontmatter-parser: "You asked me to turn imports I actually witnessed into dependencies: wiki-schema.mjs imports parseFrontmatter from parser.mjs, read in its source." }
+relation_notes: { elements/frontmatter-parser: "You asked me to turn imports I actually witnessed into dependencies: src-tauri/crates/wiki-pages/src/page_check.rs imports `Frontmatter` and `Document` from `vault_document`, so a page is parsed as the vault parses every file." }
 ---
 
 A second page format in the same folder for prose that must cite its sources, with required sections in a fixed order and its own findings when a page or the folder breaks the contract.
@@ -24,4 +24,4 @@ A second page format in the same folder for prose that must cite its sources, wi
 - Deciding whether two pages disagree, which the repository states is a human judgement and not a code.
 
 ## Uncertainty
-- Read from the module header, which names `docs/ONTOLOGY-ATLAS-SPEC.md` §11 as the specification this file is the machine half of. §11 was read on 2026-11-19 (the frontmatter keys, the five body sections in order, and the rule that a page never carries `kind:`), and `tests/contract/library/wiki-page-schema.contract.test.ts`, which runs this module and the app twin on one table, passed that day. No wiki pages exist in this vault to check the contract against.
+- Read from the crate README (`src-tauri/crates/wiki-pages/README.md`), which names `docs/ONTOLOGY-ATLAS-SPEC.md` §11 as the specification this crate is the machine half of, and the headers of `page_check.rs` and `folder_judgement.rs`. §11 was read on 2026-11-19 (the frontmatter keys, the five body sections in order, and the rule that a page never carries `kind:`). `tests/contract/library/wiki-page-schema.contract.test.ts` holds the app's twin to `tests/fixtures/wiki-validation-golden.json`; whether the Rust crate is held to the same table was not traced. No wiki pages exist in this vault to check the contract against.

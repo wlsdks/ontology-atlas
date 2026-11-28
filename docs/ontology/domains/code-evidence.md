@@ -25,4 +25,4 @@ The link from a recorded meaning back to the source file that proves it, and the
 - Copying the analyzed code into the vault.
 
 ## Uncertainty
-- Read from the module names under `mcp/src/analyze/`, `mcp/src/infer-imports.mjs`, `mcp/src/drift/detect-drift.mjs`, `mcp/src/architecture/architecture-profile.mjs` and `mcp/src/tools/project-source.mjs`, plus one live `analyze_repo_structure` and one focused `infer_imports` run against this repository. Which languages the scanner handles well in practice, and how drift behaves on a repository with a long history, were not measured here.
+- First read from the module names of the JavaScript server's analyzer, import scan, drift, architecture and source-binding modules, plus one live `analyze_repo_structure` and one focused `infer_imports` run against this repository. Since the server moved to Rust the same roles sit in the crates `repository-survey`, `source-reads`, `source-scan`, `vault-validation` and `project-source` under `src-tauri/crates/`, read at their headers on 2026-11-29. Which languages the scanner handles well in practice, and how drift behaves on a repository with a long history, were not measured here.

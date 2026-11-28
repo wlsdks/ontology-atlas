@@ -6,7 +6,7 @@ title: Project meaning receipt
 display_en: Project meaning receipt
 display_ko: 프로젝트 의미 검증 기록
 domain: domains/meaning-layer
-path: mcp/src/project-meaning/project-meaning-receipt.mjs
+path: src-tauri/crates/project-meaning/src/meaning_receipt.rs
 created_by: "agent:codex-mcp-client"
 ---
 
@@ -15,12 +15,11 @@ created_by: "agent:codex-mcp-client"
 Project meaning receipt keeps the assessment of a project's five competency answers bound to the exact project document, graph and source evidence that were explicitly finalized.
 
 ## Evidence
-- Primary implementation: `mcp/src/project-meaning/project-meaning-receipt.mjs#readProjectMeaningAssessment`
-- Supporting implementation: `mcp/src/meaning/meaning-assessment.mjs#deriveMeaningAssessment`
-- Focused test: `mcp/src/project-meaning/project-meaning-receipt.test.mjs#body digest binds the receipt to the entire current project Markdown`
-- Focused test: `mcp/src/project-meaning/project-meaning-restart.test.mjs#fresh MCP readers keep edited answers unconfirmed until explicit finalization`
-- `mcp/src/tools/agent-brief/meaning-readiness.mjs` reads the assessment for health, workspace and agent briefs.
-- `mcp/src/tools/project-source.mjs` finalizes only after checking the current document timestamp, vault validation, complete project scope and the recorded witnesses.
+- Primary implementation: `src-tauri/crates/project-meaning/src/meaning_receipt.rs`, the `.ontology-atlas/project-meaning.json` receipt, read strictly.
+- Supporting implementation: `src-tauri/crates/project-meaning/src/meaning_assessment.rs`, the assessment that keeps structure, competency evidence and source currentness apart.
+- `src-tauri/crates/mcp-server/src/tools/meaning_readiness_facts.rs` reads the assessment for `health` and `workspace_brief`.
+- `src-tauri/crates/mcp-server/src/tools/writes/finalize_project_meaning.rs` writes the receipt.
+- Focused test: `src-tauri/crates/mcp-server/tests/reports_meaning_assessment.rs` runs the built program for that check.
 
 ## Includes
 - Parsing the five fixed competency questions from the current project Markdown.
@@ -35,5 +34,5 @@ Project meaning receipt keeps the assessment of a project's five competency answ
 - Treating supported paths, a healthy graph or passing code checks as accepted meaning.
 
 ## Uncertainty
-- Read and exercised during the bounded 2026-10-14 self-use pass through receipt tests and fresh stdio MCP processes. The evidence covers recovery classification, unchanged files during reads and preservation of incomplete answers.
+- Read and exercised during the bounded 2026-10-14 self-use pass through receipt tests and fresh stdio MCP processes, against the JavaScript server; the Rust files above were read at their headers on 2026-11-29 and their tests were not run in this change. The evidence covers recovery classification, unchanged files during reads and preservation of incomplete answers.
 - This does not qualify the project's remaining capabilities or prove that arbitrary authored answers follow from their cited code.
