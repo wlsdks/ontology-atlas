@@ -913,6 +913,21 @@ fn a_stream_name_in_a_slug_cannot_change_the_bytes_of_the_file_it_hangs_on() {
     );
 }
 
+/// A file Git or Node made under a device's name (`con.md`) is written as that file, never
+/// through the device.
+#[cfg(windows)]
+#[test]
+fn a_file_named_like_a_device_is_rewritten_as_a_file() {
+    let (_directory, root) = vault();
+    let literal = std::path::PathBuf::from(format!("\\\\?\\{}\\con.md", root.path().display()));
+    fs::write(&literal, "before").expect("plants the file as Node does");
+    // The name is refused for a new file and allowed for one already there (spec row 133).
+    let writable = target(&root, "con");
+    write_atomically(&writable, "after", &AtomicWrite::default()).expect("writes the file");
+    assert_eq!(fs::read_to_string(&literal).expect("reads"), "after");
+    assert_eq!(names_in(root.path()), ["con.md"]);
+}
+
 #[test]
 fn two_writers_of_different_files_in_one_folder_never_share_a_temporary_name() {
     let (_directory, root) = vault();

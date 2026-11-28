@@ -12,6 +12,7 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
+use crate::literal_path::literal_path;
 use crate::os_error::OsErrorCode;
 use crate::private_names::{is_credential_name, is_hidden_name};
 use crate::real_paths::{is_within, real_path, segments_below};
@@ -266,7 +267,7 @@ impl SourceFiles for DiskSource {
         let checked = self.address(path).map_err(SourceReadError::Refused)?;
         self.confine(&checked, false)
             .map_err(SourceReadError::Refused)?;
-        Ok(std::fs::symlink_metadata(&checked)
+        Ok(std::fs::symlink_metadata(literal_path(&checked))
             .ok()
             .map(|found| kind_of(found.file_type())))
     }

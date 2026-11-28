@@ -15,7 +15,7 @@ pub enum VaultRootError {
 /// Requires an existing directory; a folder with no frontmatter is an empty vault. A symbolic
 /// link is followed, as a person who linked their vault folder expects.
 pub fn ensure_vault_root(root: &Path) -> Result<(), VaultRootError> {
-    match std::fs::metadata(root) {
+    match std::fs::metadata(crate::literal_path::literal_path(root)) {
         Ok(metadata) if metadata.is_dir() => Ok(()),
         Ok(_) => Err(VaultRootError::NotADirectory(root.to_path_buf())),
         Err(_) => Err(VaultRootError::NotFound(root.to_path_buf())),

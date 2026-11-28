@@ -13,6 +13,7 @@ mod confined_file_read;
 // Public only because `mcp-server` imports `confined_files::confined_root::...` by this path;
 // the same names are re-exported at the root below, and the module closes once it moves there.
 pub mod confined_root;
+mod literal_path;
 mod markdown_walk;
 mod modified_time;
 mod os_error;

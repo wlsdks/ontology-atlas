@@ -6,6 +6,7 @@
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use crate::literal_path::literal_path;
 use crate::modified_time::{reading_text, ModifiedTime};
 use crate::os_error::{IoFailure, OsErrorCode};
 use crate::temporary_name::next_atomic_temporary_name;
@@ -198,13 +199,13 @@ pub struct AtomicWrite<'a> {
 /// Whether the file at `path` holds `expected` as Node's `readFileSync(path, 'utf-8')` decodes
 /// it. A file that cannot be read does not.
 pub(crate) fn file_holds_text(path: &Path, expected: &str) -> bool {
-    std::fs::read(path).is_ok_and(|bytes| String::from_utf8_lossy(&bytes) == expected)
+    std::fs::read(literal_path(path)).is_ok_and(|bytes| String::from_utf8_lossy(&bytes) == expected)
 }
 
 /// Whether the file is not what `expectation` says it should be.
 pub(crate) fn changed_on_disk(path: &Path, expectation: Expectation<'_>) -> bool {
     match expectation {
-        Expectation::Absent => path.exists(),
+        Expectation::Absent => literal_path(path).exists(),
         Expectation::Text(expected) => !file_holds_text(path, expected),
         Expectation::Unchecked => false,
     }
@@ -212,7 +213,7 @@ pub(crate) fn changed_on_disk(path: &Path, expectation: Expectation<'_>) -> bool
 
 /// The modification time of the file at `path`, or `None` when it is absent.
 pub(crate) fn modified_time_of(path: &Path) -> Option<ModifiedTime> {
-    std::fs::metadata(path)
+    std::fs::metadata(literal_path(path))
         .ok()
         .and_then(|metadata| ModifiedTime::of(&metadata))
 }
@@ -237,7 +238,7 @@ pub(crate) fn permission_bits_of(path: &Path) -> Option<u32> {
 #[cfg(unix)]
 fn existing_regular_file_mode(path: &Path) -> Result<Option<u32>, WriteError> {
     use std::os::unix::fs::PermissionsExt;
-    match std::fs::metadata(path) {
+    match std::fs::metadata(literal_path(path)) {
         Ok(metadata) if metadata.is_file() => Ok(Some(metadata.permissions().mode() & 0o777)),
         Ok(_) => Ok(None),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -256,7 +257,7 @@ struct CreatedFile<'a> {
 impl Drop for CreatedFile<'_> {
     fn drop(&mut self) {
         if !self.renamed {
-            let _ = std::fs::remove_file(self.path);
+            let _ = std::fs::remove_file(literal_path(self.path));
         }
     }
 }
@@ -287,7 +288,7 @@ pub fn write_atomically(
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
-        .open(&temporary)
+        .open(literal_path(&temporary))
         .map_err(WriteError::io("open", &temporary))?;
     let mut created = CreatedFile {
         path: &temporary,
@@ -322,7 +323,8 @@ pub fn write_atomically(
             None => WriteError::ChangedOnDisk(vec![path.to_path_buf()]),
         });
     }
-    std::fs::rename(&temporary, path).map_err(WriteError::io("rename", path))?;
+    std::fs::rename(literal_path(&temporary), literal_path(path))
+        .map_err(WriteError::io("rename", path))?;
     created.renamed = true;
     #[cfg(unix)]
     if let Some(folder) = path

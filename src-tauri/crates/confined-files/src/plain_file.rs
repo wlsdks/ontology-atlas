@@ -222,6 +222,7 @@ mod platform {
     };
 
     use super::*;
+    use crate::literal_path::literal_path;
 
     /// 100-nanosecond ticks from 1601-01-01 to 1970-01-01.
     const UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
@@ -236,17 +237,17 @@ mod platform {
     }
 
     pub(super) fn open_read(path: &Path) -> io::Result<File> {
-        options().read(true).open(path)
+        options().read(true).open(literal_path(path))
     }
 
     /// Follows a link, as a vault file reached through one is read.
     pub(super) fn open_following(path: &Path) -> io::Result<File> {
-        OpenOptions::new().read(true).open(path)
+        OpenOptions::new().read(true).open(literal_path(path))
     }
 
     /// `FILE_APPEND_DATA` without `FILE_WRITE_DATA`, which `append(true)` asks for.
     pub(super) fn open_append(path: &Path) -> io::Result<File> {
-        options().read(true).append(true).open(path)
+        options().read(true).append(true).open(literal_path(path))
     }
 
     pub(super) fn create_append(path: &Path) -> io::Result<File> {
@@ -254,11 +255,14 @@ mod platform {
             .read(true)
             .append(true)
             .create_new(true)
-            .open(path)
+            .open(literal_path(path))
     }
 
     pub(super) fn create_new(path: &Path) -> io::Result<File> {
-        options().write(true).create_new(true).open(path)
+        options()
+            .write(true)
+            .create_new(true)
+            .open(literal_path(path))
     }
 
     /// A link is opened as itself on Windows and refused by [`facts`], never by the open.

@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use icu_normalizer::ComposingNormalizerBorrowed;
 
 use crate::confined_root::{ensure_vault_root, resolve_path, VaultRootError};
+use crate::literal_path::literal_path;
 use crate::markdown_walk::list_markdown_files;
 use crate::plain_file;
 use crate::real_paths::{is_within, real_path, segments_below};
@@ -108,12 +109,12 @@ impl ConfinedPath {
 
     /// Whether anything is there, through links, as Node's `existsSync` says.
     pub fn exists(&self) -> bool {
-        self.path.exists()
+        literal_path(&self.path).exists()
     }
 
     /// The modification time, or `None` when the file is absent or keeps none.
     pub fn modified_time(&self) -> Option<crate::modified_time::ModifiedTime> {
-        std::fs::metadata(&self.path)
+        std::fs::metadata(literal_path(&self.path))
             .ok()
             .and_then(|metadata| crate::modified_time::ModifiedTime::of(&metadata))
     }
@@ -283,7 +284,7 @@ impl VaultRoot {
         let confined = self.read_path(slug)?;
         // The write replaces a link at the name and never follows it, so what a new file is
         // called is the typed slug, whatever a dangling link there pointed at.
-        if std::fs::metadata(confined.as_path()).is_err() {
+        if std::fs::metadata(literal_path(confined.as_path())).is_err() {
             if let Some(reason) = device_name_reason(slug) {
                 return Err(SlugError::Unwritable {
                     slug: slug.to_string(),
@@ -388,7 +389,7 @@ impl VaultRoot {
             } else {
                 (*part).to_string()
             };
-            let Ok(listing) = std::fs::read_dir(&folder) else {
+            let Ok(listing) = std::fs::read_dir(literal_path(&folder)) else {
                 return exists_as_given.then(|| slug.to_string());
             };
             let names: Vec<String> = listing

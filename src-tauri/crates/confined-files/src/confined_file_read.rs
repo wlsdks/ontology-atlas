@@ -24,6 +24,7 @@ use std::fs;
 use std::io::Read;
 use std::path::Path;
 
+use crate::literal_path::literal_path;
 use crate::os_error::OsErrorCode;
 use crate::plain_file;
 use crate::plain_parts::PlainParts;
@@ -108,7 +109,7 @@ pub(crate) fn read_confined_file(
     let mut file_path = root.to_path_buf();
     for part in names {
         file_path.push(part);
-        match fs::symlink_metadata(&file_path) {
+        match fs::symlink_metadata(literal_path(&file_path)) {
             Ok(metadata) if metadata.file_type().is_symlink() => {
                 return Err(ConfinedRefusal::ThroughLink)
             }
@@ -169,7 +170,7 @@ pub(crate) fn read_confined_file(
 /// The name, looked at once more, is not a link and leads to the file the handle holds. A file
 /// swapped for another (or for a link) between the open and now is a file that changed.
 fn still_names_the_open_file(file_path: &Path, held: (u64, u64)) -> Result<(), ConfinedRefusal> {
-    match fs::symlink_metadata(file_path) {
+    match fs::symlink_metadata(literal_path(file_path)) {
         Ok(metadata) if metadata.file_type().is_symlink() => Err(ConfinedRefusal::Changed),
         Ok(_) => match plain_file::facts_at(file_path) {
             Ok(named) if named.identity == held => Ok(()),

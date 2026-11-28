@@ -26,9 +26,12 @@ pub enum PlainPartsRefusal {
 /// for example, NUL.txt and NUL.tar.gz are both equivalent to NUL", and a colon is reserved (it
 /// names a stream, "Using Streams" in the same documentation, and a drive, `C:`).
 pub(crate) fn is_not_a_file_name(part: &str) -> bool {
-    if part.contains(':') || part.contains('\0') {
-        return true;
-    }
+    part.contains(':') || part.contains('\0') || is_device_name(part)
+}
+
+/// Whether Windows reads a part as a device: CON, PRN, AUX, NUL, COM0 to COM9 and LPT0 to LPT9
+/// (with `¹`, `²` and `³`), alone or followed by spaces, an extension or both, in any case.
+pub(crate) fn is_device_name(part: &str) -> bool {
     let stem = part.split('.').next().unwrap_or("").trim_end_matches(' ');
     let upper = stem.to_ascii_uppercase();
     if matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL") {

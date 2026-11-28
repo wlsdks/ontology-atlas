@@ -17,6 +17,7 @@ use crate::atomic_write::{
     file_holds_text, modified_time_of, permission_bits_of, write_atomically, AtomicWrite,
     Expectation, WriteError,
 };
+use crate::literal_path::literal_path;
 use crate::modified_time::ModifiedTime;
 use crate::os_error::{IoFailure, OsErrorCode};
 use crate::plain_file::{self, FileIdentity};
@@ -114,7 +115,7 @@ impl PlanEntry {
 
     fn changed_on_disk(&self) -> bool {
         if self.expected_absent {
-            return self.path().exists();
+            return literal_path(self.path()).exists();
         }
         if let Some(text) = &self.expected_text {
             if !file_holds_text(self.path(), text) {
@@ -219,7 +220,7 @@ pub fn apply_all_or_nothing(
     }
     if let Reservations::Refuse(reservation_of) = &options.reservations {
         for entry in &plan {
-            if let Ok(bytes) = std::fs::read(entry.path()) {
+            if let Ok(bytes) = std::fs::read(literal_path(entry.path())) {
                 let text = String::from_utf8_lossy(&bytes);
                 if let Some(reserved) = reservation_of(entry.path(), &text) {
                     return Err(WriteError::Reserved(reserved));
@@ -297,7 +298,7 @@ fn names_one_file(first: &Path, second: &Path) -> bool {
 }
 
 fn lacks_revision(entry: &PlanEntry) -> bool {
-    if entry.path().exists() {
+    if literal_path(entry.path()).exists() {
         entry.expected_text.is_none()
     } else if entry.is_write() {
         !entry.expected_absent
@@ -311,12 +312,12 @@ fn refuse_unwritable(plan: &[PlanEntry]) -> Result<(), WriteError> {
     for entry in plan {
         let path = entry.path();
         let checks = || -> io::Result<()> {
-            if path.exists() {
+            if literal_path(path).exists() {
                 check_writable(path)?;
             } else if entry.is_write() {
                 check_writable(&nearest_existing_parent(path))?;
             }
-            if !entry.is_write() && path.exists() {
+            if !entry.is_write() && literal_path(path).exists() {
                 // Deleting needs write permission on the folder, not the file.
                 if let Some(folder) = path.parent() {
                     check_writable(folder)?;
@@ -340,7 +341,7 @@ fn refuse_unwritable(plan: &[PlanEntry]) -> Result<(), WriteError> {
 fn nearest_existing_parent(path: &Path) -> PathBuf {
     let mut probe = path.parent().map(Path::to_path_buf).unwrap_or_default();
     loop {
-        if probe.exists() {
+        if literal_path(&probe).exists() {
             return probe;
         }
         match probe.parent() {
@@ -362,7 +363,7 @@ fn check_writable(path: &Path) -> io::Result<()> {
 /// `accessSync` says.
 #[cfg(windows)]
 fn check_writable(path: &Path) -> io::Result<()> {
-    let metadata = std::fs::metadata(path)?;
+    let metadata = std::fs::metadata(literal_path(path))?;
     if !metadata.is_dir() && metadata.permissions().readonly() {
         Err(io::Error::from(io::ErrorKind::PermissionDenied))
     } else {
@@ -376,7 +377,7 @@ fn check_writable(path: &Path) -> io::Result<()> {
 fn create_missing_parents(path: &Path, created: &mut Vec<PathBuf>) -> Result<(), WriteError> {
     let mut missing: Vec<PathBuf> = Vec::new();
     let mut probe = path.parent().map(Path::to_path_buf).unwrap_or_default();
-    while !probe.as_os_str().is_empty() && !probe.exists() {
+    while !probe.as_os_str().is_empty() && !literal_path(&probe).exists() {
         missing.push(probe.clone());
         match probe.parent() {
             Some(parent) if parent != probe => probe = parent.to_path_buf(),
@@ -384,7 +385,7 @@ fn create_missing_parents(path: &Path, created: &mut Vec<PathBuf>) -> Result<(),
         }
     }
     for folder in missing.into_iter().rev() {
-        match std::fs::create_dir(&folder) {
+        match std::fs::create_dir(literal_path(&folder)) {
             Ok(()) => created.push(folder),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(WriteError::io("mkdir", &folder)(error)),
@@ -394,7 +395,7 @@ fn create_missing_parents(path: &Path, created: &mut Vec<PathBuf>) -> Result<(),
 }
 
 fn read_text_lossy(path: &Path) -> Result<String, WriteError> {
-    let bytes = std::fs::read(path).map_err(WriteError::io("read", path))?;
+    let bytes = std::fs::read(literal_path(path)).map_err(WriteError::io("read", path))?;
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
@@ -415,7 +416,7 @@ fn apply_with_rollback(
             if entry.changed_on_disk() {
                 return Err(WriteError::ChangedOnDisk(vec![entry.path().to_path_buf()]));
             }
-            let existed = entry.path().exists();
+            let existed = literal_path(entry.path()).exists();
             let before = if existed {
                 Some(read_text_lossy(entry.path())?)
             } else {
@@ -454,7 +455,7 @@ fn apply_with_rollback(
                                 .as_path()
                                 .to_path_buf()]));
                         }
-                        std::fs::remove_file(entry.path.as_path())
+                        std::fs::remove_file(literal_path(entry.path.as_path()))
                             .map_err(WriteError::io("unlink", entry.path.as_path()))?;
                     }
                     done.push(Step {
@@ -483,7 +484,7 @@ fn roll_back(done: Vec<Step>, created_folders: Vec<PathBuf>, cause: WriteError) 
         }
     }
     for folder in created_folders.into_iter().rev() {
-        if let Err(error) = std::fs::remove_dir(&folder) {
+        if let Err(error) = std::fs::remove_dir(literal_path(&folder)) {
             if error.kind() != io::ErrorKind::NotFound {
                 unrecovered.push(folder);
             }
@@ -513,8 +514,8 @@ fn restore_step(step: &Step) -> Result<(), WriteError> {
                     Expectation::Text(after),
                     step.bits_before,
                 )
-            } else if path.exists() {
-                std::fs::remove_file(path)
+            } else if literal_path(path).exists() {
+                std::fs::remove_file(literal_path(path))
                     .map_err(|source| WriteError::Io(IoFailure::new("unlink", path, source)))
             } else {
                 Ok(())
@@ -524,7 +525,7 @@ fn restore_step(step: &Step) -> Result<(), WriteError> {
             if !step.existed {
                 return Ok(());
             }
-            if path.exists() {
+            if literal_path(path).exists() {
                 return refuse();
             }
             match &step.before {

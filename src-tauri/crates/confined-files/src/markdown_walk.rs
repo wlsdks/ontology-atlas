@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use walkdir::WalkDir;
 
+use crate::literal_path::{literal_path, plain_path, verbatim_path};
 use crate::real_paths::real_path;
 use crate::slug_rules::VAULT_SOURCES_DIR;
 use crate::vault_root::ConfinedPath;
@@ -34,14 +35,14 @@ pub fn utf16_order(left: &str, right: &str) -> Ordering {
 /// systems, and every consumer (the document cache, the breadth-first path search, list order)
 /// inherits this order, so it is fixed here once.
 pub(crate) fn list_markdown_files(root: &Path) -> Vec<ConfinedPath> {
-    let mut found: Vec<PathBuf> = WalkDir::new(root)
+    let mut found: Vec<PathBuf> = WalkDir::new(verbatim_path(root))
         .follow_links(false)
         .into_iter()
         .filter_entry(keeps_entry)
         .filter_map(Result::ok)
         .filter(|entry| entry.file_type().is_file())
         .filter(|entry| entry.file_name().to_string_lossy().ends_with(".md"))
-        .map(walkdir::DirEntry::into_path)
+        .map(|entry| plain_path(entry.path()).into_owned())
         .collect();
     sort_utf16(&mut found);
     found.into_iter().map(ConfinedPath::new).collect()
@@ -84,7 +85,7 @@ fn list_raw_source_files(root: &Path, keeps_name: impl Fn(&str) -> bool) -> Vec<
     if !is_real_folder_of(root, &sources) {
         return Vec::new();
     }
-    let mut found: Vec<PathBuf> = WalkDir::new(&sources)
+    let mut found: Vec<PathBuf> = WalkDir::new(verbatim_path(&sources))
         .follow_links(false)
         .follow_root_links(false)
         .into_iter()
@@ -94,7 +95,7 @@ fn list_raw_source_files(root: &Path, keeps_name: impl Fn(&str) -> bool) -> Vec<
         .filter_map(Result::ok)
         .filter(|entry| entry.file_type().is_file())
         .filter(|entry| keeps_name(&entry.file_name().to_string_lossy()))
-        .map(walkdir::DirEntry::into_path)
+        .map(|entry| plain_path(entry.path()).into_owned())
         .collect();
     sort_utf16(&mut found);
     found
@@ -105,8 +106,8 @@ fn list_raw_source_files(root: &Path, keeps_name: impl Fn(&str) -> bool) -> Vec<
 /// path of `root` followed by the same name, which also refuses a junction (Windows shows one as a
 /// folder) and a case-folded spelling.
 fn is_real_folder_of(root: &Path, folder: &Path) -> bool {
-    let is_directory =
-        std::fs::symlink_metadata(folder).is_ok_and(|entry| entry.file_type().is_dir());
+    let is_directory = std::fs::symlink_metadata(literal_path(folder))
+        .is_ok_and(|entry| entry.file_type().is_dir());
     if !is_directory {
         return false;
     }
@@ -115,7 +116,7 @@ fn is_real_folder_of(root: &Path, folder: &Path) -> bool {
     };
     folder
         .file_name()
-        .is_some_and(|name| real_folder == real_root.join(name))
+        .is_some_and(|name| plain_path(&real_folder) == plain_path(&real_root).join(name))
 }
 
 /// Sorts `paths` by UTF-16 code unit. The byte order of UTF-8 is the same order unless a path holds

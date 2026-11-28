@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::confined_root::resolve_path;
+use crate::literal_path::literal_path;
 use crate::real_paths::{is_within_folding_case, real_path};
 
 /// A folder a scanning tool may read, as a real path inside the vault or its repository. Only
@@ -80,7 +81,7 @@ impl ScanRoots {
 
 fn canonical_or_resolved(base: &Path, path: &Path) -> PathBuf {
     let absolute = resolve_path(base, path);
-    if absolute.exists() {
+    if literal_path(&absolute).exists() {
         real_path(&absolute).unwrap_or(absolute)
     } else {
         absolute

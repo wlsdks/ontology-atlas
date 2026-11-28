@@ -9,6 +9,7 @@
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
+use crate::literal_path::literal_path;
 use crate::modified_time::ModifiedTime;
 use crate::plain_file;
 use crate::real_paths::real_path;
@@ -40,7 +41,7 @@ impl ProbeFolder {
     /// The folder `path` names with every link resolved; an error when it is not a folder.
     pub fn open(path: &Path) -> io::Result<Self> {
         let root = real_path(path)?;
-        if !root.metadata()?.is_dir() {
+        if !std::fs::metadata(literal_path(&root))?.is_dir() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "project source root must be a directory",
@@ -64,7 +65,7 @@ impl ProbeFolder {
     /// The files and folders directly below `relative` (`""` is the root), in no order.
     pub fn list(&self, relative: &str) -> io::Result<Vec<ProbeEntry>> {
         let mut entries = Vec::new();
-        for entry in std::fs::read_dir(self.at(relative))? {
+        for entry in std::fs::read_dir(literal_path(&self.at(relative)))? {
             let entry = entry?;
             let kind = entry.file_type()?;
             if kind.is_dir() || kind.is_file() {
@@ -79,7 +80,7 @@ impl ProbeFolder {
 
     /// What `relative` is, a link being a link; `None` when nothing is there.
     pub fn facts(&self, relative: &str) -> io::Result<Option<ProbeFacts>> {
-        let metadata = match std::fs::symlink_metadata(self.at(relative)) {
+        let metadata = match std::fs::symlink_metadata(literal_path(&self.at(relative))) {
             Ok(metadata) => metadata,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error),
@@ -110,7 +111,7 @@ impl ProbeFolder {
 
     /// The text a link holds, not what it points to.
     pub fn link_target(&self, relative: &str) -> io::Result<Vec<u8>> {
-        let target = std::fs::read_link(self.at(relative))?;
+        let target = std::fs::read_link(literal_path(&self.at(relative)))?;
         Ok(target.to_string_lossy().into_owned().into_bytes())
     }
 

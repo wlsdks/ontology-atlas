@@ -15,6 +15,7 @@ use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
 
 use crate::confined_root::resolve_path;
+use crate::literal_path::literal_path;
 use crate::modified_time::ModifiedTime;
 use crate::os_error::IoFailure;
 use crate::plain_file::{self, FileIdentity};
@@ -161,7 +162,8 @@ impl AbsorbedPlace {
         let base = std::env::current_dir()
             .map_err(|source| IoFailure::new("cwd", PathBuf::from("."), source))?;
         let resolved = resolve_path(&base, Path::new(requested));
-        let is_file = std::fs::metadata(&resolved).is_ok_and(|metadata| metadata.is_file());
+        let is_file =
+            std::fs::metadata(literal_path(&resolved)).is_ok_and(|metadata| metadata.is_file());
         if !is_file {
             return Err(AbsorbedFileRefusal::NotFound(resolved));
         }
@@ -314,7 +316,7 @@ impl AbsorbedFile {
     }
 
     pub fn backup_exists(&self) -> bool {
-        std::fs::symlink_metadata(self.backup_path()).is_ok()
+        std::fs::symlink_metadata(literal_path(&self.backup_path())).is_ok()
     }
 
     /// The source as a path a plan may rewrite.
