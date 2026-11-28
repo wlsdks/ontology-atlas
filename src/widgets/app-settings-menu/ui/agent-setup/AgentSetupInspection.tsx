@@ -1,10 +1,10 @@
 import { Bot, CheckCircle2, CircleAlert, Terminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { Chip } from '@/shared/ui/controls/controls';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { DESTINATION_HREF } from '@/shared/config/destinations';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import {
   summarizeAgentSetupFiles,
   validationStateOf,
@@ -104,7 +104,7 @@ export function AgentSetupInspection({
       // The map INDEX's "docs the checks caught" row counts the same results and opens the same place.
       href:
         validationState === 'error' || validationState === 'warning'
-          ? DESTINATION_HREF.docs
+          ? DESTINATION_ADDRESS.docs
           : null,
     },
     {
@@ -289,7 +289,7 @@ export function AgentSetupInspection({
                 <>
                   {' '}
                   <Link
-                    href={row.href}
+                    {...row.href}
                     data-testid={`agent-setup-proof-${row.key}-link`}
                     className={controlClass({
                       shape: 'link',

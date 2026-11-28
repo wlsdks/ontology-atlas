@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { useRouter } from '@/i18n/navigation';
+import { useNavigate } from '@tanstack/react-router';
 import {
   useLocalVault,
   VaultConflictError,
@@ -109,7 +109,7 @@ export function useDocWriteActions({
   setAdvancedOpen: (open: boolean) => void;
   closePopovers: () => void;
 }) {
-  const { replaceUrlState, generalDocsHref, setView } = address;
+  const { replaceUrlState, generalDocsAddress, setView } = address;
   const { manifest, docsBySlug, selectedDoc } = vault;
   const { recentKey, setRecentSlugs, setPinnedSlugs } = src;
   const { canEditCurrent, setEditing } = access;
@@ -117,7 +117,7 @@ export function useDocWriteActions({
   const referrerListName = useReferrerListName();
   const t = useTranslations('docsVault');
   const locale = useLocale();
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const toast = useToast();
   const failureSentence = useFailureSentence();
   const referrersOf = useCallback(
@@ -235,14 +235,14 @@ export function useDocWriteActions({
       }),
       'success',
     );
-    router.push(generalDocsHref('README'));
+    void navigate(generalDocsAddress('README'));
     return result;
   }, [
     locale,
     localVault,
     recentKey,
-    generalDocsHref,
-    router,
+    generalDocsAddress,
+    navigate,
     setAdvancedOpen,
     setRecentSlugs,
     t,

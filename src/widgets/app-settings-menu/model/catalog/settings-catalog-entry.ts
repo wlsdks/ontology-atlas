@@ -1,3 +1,5 @@
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
+
 export type SettingsScope = 'computer' | 'folder' | 'app';
 
 export type SettingsSectionId =
@@ -30,5 +32,6 @@ export interface SettingsCatalogEntry {
   section: SettingsSectionId;
   labelKey: string;
   keywordsKey?: string;
-  href?: string;
+  /** The screen the entry opens instead of a settings section. */
+  address?: AppAddress;
 }

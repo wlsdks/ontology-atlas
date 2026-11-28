@@ -3,8 +3,8 @@ import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { WEBSITE_ONLY_ENTRIES } from "../../../scripts/lib/web/website-only-files.mjs";
 import { routeTreeAddresses } from "../route-tree-addresses";
-import { buildProjectEditHref, buildProjectRuntimeDetailHref } from "@/entities/project";
-import { DESTINATION_HREF } from "@/shared/config/destinations";
+import { projectEditAddress, projectDetailAddress } from "@/entities/project";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { SETTINGS_CATALOG } from "@/widgets/app-settings-menu/model/catalog";
 
 /**
@@ -47,7 +47,7 @@ describe("the app bundle carries every screen the app can open", () => {
 
   it("every rail destination and settings link has a route, the gateway pages they reach included", () => {
     const hrefs = [
-      ...Object.values(DESTINATION_HREF),
+      ...Object.values(DESTINATION_ADDRESS),
       ...SETTINGS_CATALOG.filter((entry) => entry.href).map((entry) => entry.href as string),
     ];
     // About › What's new opens `/changelog`, whose header links `/guide`; both stay.
@@ -85,7 +85,7 @@ describe("what the app folder leaves out has no way in from the app", () => {
   it("/project/<slug>: the router holds no route per slug; the app opens every project through the query-addressed pages", () => {
     expect(readdirSync(join(ROOT, "src/app/routes/$locale/_app/project")).filter((name) => name.includes("$"))).toEqual([]);
     expect([...routeAddresses()].filter((address) => address.startsWith("/$locale/project/$"))).toEqual([]);
-    for (const href of [buildProjectRuntimeDetailHref("a b/c"), buildProjectEditHref("a b/c", { returnTo: "/topology" })]) {
+    for (const href of [projectDetailAddress("a b/c"), projectEditAddress("a b/c", { returnTo: "/topology" })]) {
       expect(new URL(href, "https://atlas.invalid").pathname).not.toMatch(/\/project\/a/);
     }
     // Only a text search spells the path form.

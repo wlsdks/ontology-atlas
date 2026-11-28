@@ -1,4 +1,4 @@
-import { DESTINATION_HREF, MCP_CONNECTORS_HREF } from '@/shared/config/destinations';
+import { DESTINATION_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/destinations';
 import type { SettingsCatalogEntry } from './settings-catalog-entry';
 
 export const WORKSPACE_CATALOG: readonly SettingsCatalogEntry[] = [
@@ -43,27 +43,27 @@ export const WORKSPACE_CATALOG: readonly SettingsCatalogEntry[] = [
     section: 'workspace',
     labelKey: 'settingsFolder.kept.connectors',
     keywordsKey: 'settingsFolder.keywords.connectors',
-    href: MCP_CONNECTORS_HREF,
+    address: MCP_CONNECTORS_ADDRESS,
   },
   {
     id: 'folder-schedules',
     section: 'workspace',
     labelKey: 'settingsFolder.kept.schedules',
     keywordsKey: 'settingsFolder.keywords.schedules',
-    href: DESTINATION_HREF.automations,
+    address: DESTINATION_ADDRESS.automations,
   },
   {
     id: 'folder-git',
     section: 'workspace',
     labelKey: 'settingsFolder.kept.git',
     keywordsKey: 'settingsFolder.keywords.git',
-    href: DESTINATION_HREF.git,
+    address: DESTINATION_ADDRESS.git,
   },
   {
     id: 'folder-project-sources',
     section: 'workspace',
     labelKey: 'settingsFolder.kept.projectSources',
     keywordsKey: 'settingsFolder.keywords.projectSources',
-    href: DESTINATION_HREF.projects,
+    address: DESTINATION_ADDRESS.projects,
   },
 ];

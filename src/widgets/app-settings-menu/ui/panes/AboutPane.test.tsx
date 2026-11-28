@@ -15,9 +15,10 @@ vi.mock('@/shared/lib/desktop-shell/desktop-shell', () => ({
   isDesktopShell: () => true,
 }));
 
-vi.mock('@/i18n/navigation', () => ({
-  useRouter: () => ({ push }),
-}));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({}) };
+});
 
 vi.mock('@/shared/lib/keyboard/surface-requests', () => ({
   requestShortcutSheet: () => requestShortcutSheet(),

@@ -2,8 +2,9 @@ import { useCallback } from "react";
 import { motion } from "framer-motion";
 import { useTranslations } from "use-intl";
 import { BookOpen } from "lucide-react";
-import { Link, useRouter } from "@/i18n/navigation";
-import { buildOntologyNodeHref } from "@/entities/knowledge-graph";
+import { Link } from '@/shared/ui/routing/link';
+import { useNavigate } from '@tanstack/react-router';
+import { ontologyNodeAddress } from "@/entities/knowledge-graph";
 import type { Project } from "@/entities/project";
 import { useTaxonomy } from "@/features/taxonomy";
 import { MOTION, OVERLAY_RISE, OVERLAY_SETTLED } from "@/shared/motion";
@@ -34,19 +35,19 @@ export function ProjectOverviewCard({
   onClose: () => void;
 }) {
   const t = useTranslations("vaultWidgets.projectDrawer");
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const { statusLabel } = useTaxonomy();
-  const { isContainerNode, displayName, detailHref, docsVaultHref, primaryRelatedDocSlug } = model;
+  const { isContainerNode, displayName, detailAddress, docsVaultAddress, primaryRelatedDocSlug } = model;
 
   // The click pushes through the router before the drawer unmounts, since Link's default click raced
   // framer-motion's drag; the href stays for middle-click.
   const handleDetailClick = useCallback(
     (event: React.MouseEvent<HTMLAnchorElement>) => {
-      if (!isPlainLeftClick(event)) return;
+      if (!detailAddress || !isPlainLeftClick(event)) return;
       event.preventDefault();
-      router.push(detailHref);
+      void navigate(detailAddress);
     },
-    [detailHref, router],
+    [detailAddress, navigate],
   );
 
   return (
@@ -159,8 +160,8 @@ export function ProjectOverviewCard({
             null
           ) : (
             <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-              <Link
-                href={detailHref}
+              {detailAddress && <Link
+                {...detailAddress}
                 onClick={handleDetailClick}
                 className={controlClass({
                   shape: "card",
@@ -170,9 +171,9 @@ export function ProjectOverviewCard({
                 })}
               >
                 {t("openProjectDetail")}
-              </Link>
+              </Link>}
               <Link
-                href={docsVaultHref}
+                {...docsVaultAddress}
                 title={
                   primaryRelatedDocSlug
                     ? t("openDocsVaultTitleWithDoc", { name: project.name })
@@ -185,7 +186,7 @@ export function ProjectOverviewCard({
               </Link>
               {/* The ontology full detail through a `project:<slug>` deep link; the topology here would be a self-link. */}
               <Link
-                href={buildOntologyNodeHref(`project:${project.slug}`)}
+                {...ontologyNodeAddress(`project:${project.slug}`)}
                 className={controlClass({ shape: "chip", size: "lg", tone: "secondary", className: "h-10 justify-center text-body-lg border-[color:var(--color-divider)] hover:border-[color:var(--color-border-strong)] hover:text-[color:var(--color-text-primary)]" })}
               >
                 {t("openOntology")}

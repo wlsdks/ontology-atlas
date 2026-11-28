@@ -1,9 +1,9 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { usePathname } from '@/i18n/navigation';
+import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { currentAddress, guardedHistoryWrite } from '@/shared/lib/navigation/history-write-guard';
 import { firstSearchText } from '@/shared/lib/navigation/search-text';
-import { useCommittedSearch } from '@/shared/lib/navigation/use-committed-address';
+import { useCommittedAddress, useCommittedSearch } from '@/shared/lib/navigation/use-committed-address';
 
 const ROUTE_FOCUS_INTENT_KEY = 'ontology-atlas:route-focus-intent';
 const ROUTE_FOCUS_INTENT_MAX_AGE_MS = 10_000;
@@ -21,18 +21,9 @@ function normalizeRouteSurfacePath(pathname: string): string {
   return withoutLocale.replace(/\/+$/, '');
 }
 
-export function buildRouteFocusHref(href: string): string {
-  const hashIndex = href.indexOf('#');
-  const base = hashIndex >= 0 ? href.slice(0, hashIndex) : href;
-  const hash = hashIndex >= 0 ? href.slice(hashIndex) : '';
-  const params = new URLSearchParams(base.includes('?') ? base.slice(base.indexOf('?') + 1) : '');
-  if (params.get(ROUTE_FOCUS_QUERY_KEY) === ROUTE_FOCUS_QUERY_VALUE) return href;
-  const separator = base.includes('?')
-    ? base.endsWith('?') || base.endsWith('&')
-      ? ''
-      : '&'
-    : '?';
-  return `${base}${separator}${ROUTE_FOCUS_QUERY_KEY}=${ROUTE_FOCUS_QUERY_VALUE}${hash}`;
+/** The address with the marker that hands focus to the destination's main landmark on arrival. */
+export function withRouteFocus(address: AppAddress): AppAddress {
+  return withSearch(address, { [ROUTE_FOCUS_QUERY_KEY]: ROUTE_FOCUS_QUERY_VALUE });
 }
 
 function clearRouteFocusQueryMarker() {
@@ -92,7 +83,7 @@ function consumeRouteFocusIntent(surfacePath: string): boolean {
  * landmark, unless the destination already focused something in main or a modal.
  */
 export function RouteFocusManager() {
-  const pathname = usePathname() ?? '/';
+  const { pathname } = useCommittedAddress();
   const surfacePath = normalizeRouteSurfacePath(pathname);
   const previousSurfaceRef = useRef<string | null>(null);
   // Read from the screen on show: a destination may replace the query in its own mount effect.

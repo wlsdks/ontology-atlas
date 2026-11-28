@@ -1,13 +1,13 @@
 import { useMemo } from "react";
 import { useLocale } from "use-intl";
-import { buildDocsVaultHref, findRelatedDocs } from "@/entities/docs-vault";
+import { docsVaultAddress, findRelatedDocs } from "@/entities/docs-vault";
 import { useOpenFolderManifest } from "@/entities/vault-session";
 import { useDocumentDetails } from "@/features/document-detail";
 import { useTaxonomy } from "@/features/taxonomy";
 import {
   formatProjectIntegrityIssue,
   getProjectIntegrityIssues,
-  buildProjectRuntimeDetailHref,
+  projectDetailAddress,
   projectDisplayName,
   resolveProjectCompletenessInsight,
   resolveProjectFreshnessInsight,
@@ -25,6 +25,7 @@ import {
   type ProjectRelation,
   type RelationshipSummaryMessage,
 } from "../lib/project-connections";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 type IntegrityIssue = ReturnType<typeof getProjectIntegrityIssues>[number];
 
@@ -46,8 +47,8 @@ export interface ProjectDrawerModel {
   relatedDocs: ReturnType<typeof findRelatedDocs>;
   relatedDocDetails: ReturnType<typeof useDocumentDetails>;
   primaryRelatedDocSlug: string | null;
-  detailHref: string;
-  docsVaultHref: string;
+  detailAddress: AppAddress | null;
+  docsVaultAddress: AppAddress;
 }
 
 /** Everything the drawer derives from the shown project and the whole project list. */
@@ -155,7 +156,7 @@ export function useProjectDrawerModel({
     relatedDocs,
     relatedDocDetails,
     primaryRelatedDocSlug,
-    detailHref: project ? buildProjectRuntimeDetailHref(project.slug) : "#",
-    docsVaultHref: buildDocsVaultHref({ slug: primaryRelatedDocSlug }),
+    detailAddress: project ? projectDetailAddress(project.slug) : null,
+    docsVaultAddress: docsVaultAddress({ slug: primaryRelatedDocSlug }),
   };
 }

@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
-  AGENTS_MODELS_HREF,
-  DESTINATION_HREF,
-  MCP_CONNECTORS_HREF,
+  AGENTS_MODELS_ADDRESS,
+  DESTINATION_ADDRESS,
+  MCP_CONNECTORS_ADDRESS,
 } from '@/shared/config/destinations';
 import { SETTINGS_CATALOG } from '@/widgets/app-settings-menu/model/catalog';
 import { SETTINGS_SECTION_SCOPE } from '@/widgets/app-settings-menu/model/catalog/settings-catalog-entry';
@@ -84,7 +84,7 @@ function at(messages: Catalog, path: string): unknown {
 }
 
 function knownHref(href: string): boolean {
-  const named: string[] = [...Object.values(DESTINATION_HREF), AGENTS_MODELS_HREF, MCP_CONNECTORS_HREF];
+  const named: string[] = [...Object.values(DESTINATION_ADDRESS), AGENTS_MODELS_ADDRESS, MCP_CONNECTORS_ADDRESS];
   if (named.includes(href)) return true;
   const segment = href.split(/[/?#]/).find(Boolean);
   return segment !== undefined && readRouteAddresses().some((route) => route.address.split('/')[1] === segment);

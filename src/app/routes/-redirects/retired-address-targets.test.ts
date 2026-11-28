@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { textOfAddress } from '@/shared/lib/navigation/app-address';
 import { parseSearch } from '@/shared/lib/navigation/atlas-search';
 
 import { insightsTarget, mcpTarget, ontologyEditTarget, ontologyTarget } from './retired-address-targets';
 
-const at = (target: typeof ontologyTarget, query: string) => target(parseSearch(query));
+const at = (target: typeof ontologyTarget, query: string) => textOfAddress(target(parseSearch(query)));
 
 describe('the retired /ontology address', () => {
   it('opens the map with the index expanded, naming the concept in its canonical form', () => {

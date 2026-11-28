@@ -13,22 +13,10 @@ vi.mock('@/features/locale-switch', () => ({
   LocaleSwitch: () => <div data-testid="locale-switch" />,
 }));
 
-vi.mock('@/i18n/navigation', () => ({
-  usePathname: () => mocks.pathname,
-  Link: ({
-    href,
-    children,
-    className,
-    ...rest
-  }: {
-    href: string;
-    children: ReactNode;
-    className?: string;
-  }) => (
-    <a href={href} className={className} {...rest}>
-      {children}
-    </a>
-  ),
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+vi.mock("@/shared/lib/navigation/use-committed-address", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/navigation/use-committed-address")>()),
+  useCommittedAddress: () => ({ pathname: mocks.pathname, searchString: "" }),
 }));
 
 // Both publication states are exercised: the public site serves the unpublished one until a tag ships.

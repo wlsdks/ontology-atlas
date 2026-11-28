@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { VaultDoc } from "../../model/vault-manifest";
-import { buildTopologyDeeplinkForDoc } from "./topology-deeplink";
+import { topologyAddressForDoc } from "./topology-address-for-doc";
 
 function makeDoc(partial: Partial<VaultDoc>): VaultDoc {
   return {
@@ -15,75 +15,73 @@ function makeDoc(partial: Partial<VaultDoc>): VaultDoc {
   };
 }
 
-describe("buildTopologyDeeplinkForDoc", () => {
+describe("topologyAddressForDoc", () => {
   it("returns null for non-graph kinds and missing kind", () => {
     expect(
-      buildTopologyDeeplinkForDoc(
+      topologyAddressForDoc(
         makeDoc({ slug: "docs/x", frontmatter: { kind: "document" } }),
       ),
     ).toBeNull();
     expect(
-      buildTopologyDeeplinkForDoc(
+      topologyAddressForDoc(
         makeDoc({ slug: "README", frontmatter: { kind: "vault-readme" } }),
       ),
     ).toBeNull();
-    expect(buildTopologyDeeplinkForDoc(makeDoc({ slug: "y" }))).toBeNull();
+    expect(topologyAddressForDoc(makeDoc({ slug: "y" }))).toBeNull();
   });
 
   it("links domain, capability and element to focus mode", () => {
     // Non-project nodes are focusable too.
     expect(
-      buildTopologyDeeplinkForDoc(
+      topologyAddressForDoc(
         makeDoc({ slug: "domains/views", frontmatter: { kind: "domain" } }),
       ),
-    ).toBe(`/topology/?mode=focus&p=${encodeURIComponent("domains/views")}`);
+    ).toEqual({ to: "/$locale/topology/", search: { mode: "focus", p: "domains/views" } });
     expect(
-      buildTopologyDeeplinkForDoc(
+      topologyAddressForDoc(
         makeDoc({
           slug: "capabilities/mcp-server",
           frontmatter: { kind: "capability" },
         }),
       ),
-    ).toBe(
-      `/topology/?mode=focus&p=${encodeURIComponent("capabilities/mcp-server")}`,
-    );
+    ).toEqual({ to: "/$locale/topology/", search: { mode: "focus", p: "capabilities/mcp-server" } });
     expect(
-      buildTopologyDeeplinkForDoc(
+      topologyAddressForDoc(
         makeDoc({ slug: "elements/foo", frontmatter: { kind: "element" } }),
       ),
-    ).toBe(`/topology/?mode=focus&p=${encodeURIComponent("elements/foo")}`);
+    ).toEqual({ to: "/$locale/topology/", search: { mode: "focus", p: "elements/foo" } });
   });
 
   it("strips the projects/ prefix into ?p=", () => {
     expect(
-      buildTopologyDeeplinkForDoc(
+      topologyAddressForDoc(
         makeDoc({
           slug: "projects/my-app",
           frontmatter: { kind: "project" },
         }),
       ),
-    ).toBe(`/topology/?p=${encodeURIComponent("my-app")}`);
+    ).toEqual({ to: "/$locale/topology/", search: { p: "my-app" } });
   });
 
   it("prefers fm.slug", () => {
     expect(
-      buildTopologyDeeplinkForDoc(
+      topologyAddressForDoc(
         makeDoc({
           slug: "projects/my-app",
           frontmatter: { kind: "project", slug: "custom-slug" },
         }),
       ),
-    ).toBe(`/topology/?p=${encodeURIComponent("custom-slug")}`);
+    ).toEqual({ to: "/$locale/topology/", search: { p: "custom-slug" } });
   });
 
   it("uses the last segment for a vault-root doc", () => {
     expect(
-      buildTopologyDeeplinkForDoc(
+      topologyAddressForDoc(
         makeDoc({
           slug: "ontology/project",
           frontmatter: { kind: "project" },
         }),
       ),
-    ).toBe(`/topology/?p=${encodeURIComponent("project")}`);
+    ).toEqual({ to: "/$locale/topology/", search: { p: "project" } });
   });
 });

@@ -14,14 +14,11 @@ import { LocalVaultContext, type LocalVaultValue } from "@/entities/vault-sessio
 import enMessages from "../../../../messages/en.json";
 import { SearchPalette } from "./SearchPalette";
 
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({ href, children, ...props }: { href: string; children: ReactNode }) => (
-    <a href={href} {...props}>
-      {children}
-    </a>
-  ),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn(), replace: vi.fn() }) };
+});
 
 vi.mock("@/features/taxonomy", () => ({
   useTaxonomy: () => ({

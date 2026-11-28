@@ -5,21 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import koMessages from "../../../../messages/ko.json";
 import { TopologyEmptyState } from "./TopologyEmptyState";
 
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({
-    href,
-    children,
-    className,
-  }: {
-    href: string;
-    children: ReactNode;
-    className?: string;
-  }) => (
-    <a href={href} className={className}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 /*
  * Read from the catalogue, not pinned as literals: these tests guard which string is chosen

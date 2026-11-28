@@ -11,20 +11,14 @@ import { buildOntologyTree } from "@/entities/knowledge-graph/lib/ontology-tree"
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { TopologyIndexPanel } from "./TopologyIndexPanel";
 
-// `@/i18n/navigation`'s Link needs an IntlProvider this file does not set up, so it is a plain
-// anchor. The rows read the screen's language through `shared/lib/locale-text/latin-eyebrow`.
+// No router or IntlProvider mounts here; the link is an anchor whose href names the address it
+// opens. The rows read the screen's language through `shared/lib/locale-text/latin-eyebrow`.
 vi.mock("use-intl", () => ({
   useLocale: () => "ko",
   useTranslations: () => (key: string) => key,
 }));
 
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({ href, children, ...props }: React.ComponentProps<"a">) => (
-    <a href={String(href)} {...props}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 // The first-run module needs vault and i18n providers and is tested in
 // `FirstRunStarterModule.test.tsx`; stubbed to a spy that renders children, so this file checks

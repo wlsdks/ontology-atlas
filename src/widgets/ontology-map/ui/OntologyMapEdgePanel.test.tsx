@@ -3,15 +3,8 @@ import type React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { OntologyMapEdgePanel } from "./OntologyMapEdgePanel";
 
-// `@/i18n/navigation`'s Link needs an IntlProvider this file doesn't stand up
-// (established pattern) — mock to a plain anchor so href/render still work.
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({ href, children, ...props }: React.ComponentProps<"a">) => (
-    <a href={String(href)} {...props}>
-      {children}
-    </a>
-  ),
-}));
+// No router mounts here; the link is an anchor whose href names the address it opens.
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 const labels = {
   kicker: "Relation",
@@ -22,7 +15,7 @@ const labels = {
 };
 
 function renderPanel(
-  meaningEditHref: string | null = "/ontology/studio",
+  meaningEditAddress: string | null = "/ontology/studio",
   declaredBy: { slug: string; href: string } | null = null,
 ) {
   return render(
@@ -36,7 +29,7 @@ function renderPanel(
       why={null}
       declaredBy={declaredBy}
       updatedAtLabel={null}
-      meaningEditHref={meaningEditHref}
+      meaningEditAddress={meaningEditAddress}
       labels={labels}
       onSelectNode={() => {}}
       onClose={() => {}}
@@ -109,7 +102,7 @@ describe("OntologyMapEdgePanel: workshop edit deep link", () => {
         why={null}
         declaredBy={null}
         updatedAtLabel={null}
-        meaningEditHref="/ontology/studio"
+        meaningEditAddress="/ontology/studio"
         labels={labels}
         onSelectNode={() => {}}
         onEditRelation={onEditRelation}

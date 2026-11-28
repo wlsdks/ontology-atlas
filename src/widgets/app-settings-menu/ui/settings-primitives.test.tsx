@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Choice, SettingsDoorRow, SettingsRow, Slider, ArmedChip } from './settings-primitives';
 
 const push = vi.fn();
-vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ push }) }));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({}) };
+});
 
 afterEach(() => {
   push.mockReset();

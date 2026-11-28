@@ -1,14 +1,15 @@
 import { useEffect } from "react";
 import { useLocale, useTranslations } from "use-intl";
-import { useRouter } from "@/i18n/navigation";
+import { useNavigate } from '@tanstack/react-router';
 import { useLocalVault, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { deskSentence, useVectorRun, useVectorRunStageShown, type VectorRun } from "@/features/vault-vectors";
 import { workRuns, type MeaningRunObservation } from "@/features/work-run";
-import { DESTINATION_HREF } from "@/shared/config/destinations";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { navigateWithViewTransition } from "@/shared/lib/navigation/route-view-transition";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
+import { withSearch } from "@/shared/lib/navigation/app-address";
 
-const WIKI_DESK_HREF = `${DESTINATION_HREF.library}?tab=wiki`;
+const WIKI_DESK_ADDRESS = withSearch(DESTINATION_ADDRESS.library, { tab: "wiki" });
 const DESK_FIELD_WAIT_MS = 4_000;
 
 function observationOf(run: VectorRun | null, failure: string | null): MeaningRunObservation | null {
@@ -55,7 +56,7 @@ export function MeaningRunSeat() {
   const rootPath = vault.handle ? (getTauriVaultRootPath(vault.handle) ?? null) : null;
   const run = useVectorRun(rootPath);
   const stageShown = useVectorRunStageShown(rootPath);
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const t = useTranslations("library.questionDesk.meaning");
   const locale = useLocale();
   // The desk's own sentence, so the seat and the desk never word one failure two ways.
@@ -73,11 +74,11 @@ export function MeaningRunSeat() {
 
   useEffect(() => {
     workRuns.setMeaningDoor((kind) => {
-      navigateWithViewTransition(WIKI_DESK_HREF, () => router.push(WIKI_DESK_HREF));
+      navigateWithViewTransition(WIKI_DESK_ADDRESS, () => void navigate(WIKI_DESK_ADDRESS));
       if (kind === "ask") focusDeskFieldWhenDrawn();
     });
     return () => workRuns.setMeaningDoor(null);
-  }, [router]);
+  }, [navigate]);
 
   return null;
 }

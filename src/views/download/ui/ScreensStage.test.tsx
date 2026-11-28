@@ -5,13 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../messages/en.json';
 import { ScreensStage } from './ScreensStage';
 
-vi.mock('@/i18n/navigation', () => ({
-  Link: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 describe('ScreensStage', () => {
   it('opens the sample map from the Map row, with no arrow', () => {

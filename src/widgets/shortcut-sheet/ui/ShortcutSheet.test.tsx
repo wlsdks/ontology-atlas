@@ -3,11 +3,11 @@ import { IntlProvider } from "use-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const route = vi.hoisted(() => ({ pathname: "/topology" }));
-vi.mock("@/i18n/navigation", () => ({
-  usePathname: () => route.pathname,
-}));
 // No router mounts around the sheet here, and no tab is named in the address.
-vi.mock("@/shared/lib/navigation/use-committed-address", () => ({ useCommittedSearch: () => ({}) }));
+vi.mock("@/shared/lib/navigation/use-committed-address", () => ({
+  useCommittedAddress: () => ({ pathname: route.pathname, searchString: "" }),
+  useCommittedSearch: () => ({}),
+}));
 import enMessages from "../../../../messages/en.json";
 import { ShortcutSheet } from "./ShortcutSheet";
 

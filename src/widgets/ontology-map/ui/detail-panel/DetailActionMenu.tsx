@@ -1,16 +1,17 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, MoreHorizontal } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { controlClass, Surface } from "@/shared/ui";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { panelActionClass } from "./PanelFooter";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 export interface DetailActionItem {
   label: string;
   icon: ReactNode;
   testId: string;
-  href?: string;
+  address?: AppAddress;
   onSelect?: () => void;
 }
 
@@ -76,8 +77,8 @@ export function DetailActionMenu({
   if (items.length === 0) return null;
   if (items.length === 1) {
     const [only] = items as [DetailActionItem];
-    return only.href ? (
-      <Link href={only.href} data-testid={only.testId} className={panelActionClass(false)}>
+    return only.address ? (
+      <Link {...only.address} data-testid={only.testId} className={panelActionClass(false)}>
         {only.label}
       </Link>
     ) : (
@@ -133,10 +134,10 @@ export function DetailActionMenu({
         className="absolute bottom-full right-0 z-30 mb-1.5 flex w-max min-w-44 flex-col gap-0.5 rounded-card border border-[color:var(--color-indigo-line-a90)] bg-[color:var(--color-elevated)] p-1 shadow-[var(--shadow-elevation-2)]"
       >
         {items.map((item) =>
-          item.href ? (
+          item.address ? (
             <Link
               key={item.testId}
-              href={item.href}
+              {...item.address}
               role="menuitem"
               data-testid={item.testId}
               onClick={() => onOpenChange(false)}

@@ -1,10 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { IntlProvider, useTranslations } from "use-intl";
 import { describe, expect, it } from "vitest";
 
 import enMessages from "../../../../../messages/en.json";
 import koMessages from "../../../../../messages/ko.json";
-import { DESTINATION_HREF } from "@/shared/config/destinations";
+import { renderInAppRouter } from "@/tests/helpers/app-router";
 import { LibraryQuestions } from "../questions/LibraryQuestions";
 import { AgentDoor } from "./AgentDoor";
 
@@ -14,16 +14,17 @@ import { AgentDoor } from "./AgentDoor";
  */
 
 function renderIn(locale: "en" | "ko", node: React.ReactNode) {
-  return render(
+  return renderInAppRouter(
     <IntlProvider locale={locale} messages={locale === "ko" ? koMessages : enMessages} timeZone="UTC">
       {node}
     </IntlProvider>,
+    { address: `/${locale}/library/` },
   );
 }
 
 describe("the door out of a blocked step", () => {
-  it("goes to the agents destination and wears the rail's own word for it", () => {
-    renderIn("ko", <AgentDoor />);
+  it("goes to the agents destination and wears the rail's own word for it", async () => {
+    await renderIn("ko", <AgentDoor />);
     const door = screen.getByTestId("library-agent-door");
     /*
      * The label is `navRail.agents`, not a sentence written for this control. Asserted
@@ -31,15 +32,15 @@ describe("the door out of a blocked step", () => {
      */
     expect(door).toHaveTextContent(koMessages.navRail.agents);
     /*
-     * Locale-prefixed, because it is `@/i18n/navigation`'s `Link` — `/ko/agents/`, not
-     * `/agents/`. Asserting the prefix is the point: a plain anchor here would drop
-     * the locale and bounce the person through a redirect.
+     * Locale-prefixed, because the router's `Link` keeps the screen's `$locale` — `/ko/agents/`,
+     * not `/agents/`. Asserting the prefix is the point: a plain anchor here would drop the
+     * locale and bounce the person through a redirect.
      */
-    expect(door.getAttribute("href")).toBe(`/ko${DESTINATION_HREF.agents}`);
+    expect(door.getAttribute("href")).toBe("/ko/agents/");
   });
 
-  it("is one control, not a sentence", () => {
-    renderIn("en", <AgentDoor />);
+  it("is one control, not a sentence", async () => {
+    await renderIn("en", <AgentDoor />);
     const door = screen.getByTestId("library-agent-door");
     // The failing condition the brief names: "the door is a sentence".
     expect(door.tagName).toBe("A");
@@ -67,21 +68,21 @@ describe("where the door appears, and where it must not", () => {
     return renderIn("en", <Harness />);
   };
 
-  it("stands beside the reason when this card is the one printing it", () => {
-    questions({ agentDoor: true });
+  it("stands beside the reason when this card is the one printing it", async () => {
+    await questions({ agentDoor: true });
     expect(screen.getByTestId("library-questions-ask-blocked")).toBeTruthy();
     expect(screen.getByTestId("library-questions-ask-blocked-door")).toBeTruthy();
   });
 
-  it("is absent when another card on the landing owns the sentence", () => {
-    questions({ askBlockedReasonId: "library-stage-compile-blocked", agentDoor: true });
+  it("is absent when another card on the landing owns the sentence", async () => {
+    await questions({ askBlockedReasonId: "library-stage-compile-blocked", agentDoor: true });
     expect(screen.queryByTestId("library-questions-ask-blocked")).toBeNull();
     expect(screen.queryByTestId("library-questions-ask-blocked-door")).toBeNull();
   });
 
-  it("is absent where the missing thing is not a coding agent", () => {
+  it("is absent where the missing thing is not a coding agent", async () => {
     // The web case: `/download/`'s own card is the honest door, and `agentDoor` is false.
-    questions({ agentDoor: false });
+    await questions({ agentDoor: false });
     expect(screen.getByTestId("library-questions-ask-blocked")).toBeTruthy();
     expect(screen.queryByTestId("library-questions-ask-blocked-door")).toBeNull();
   });

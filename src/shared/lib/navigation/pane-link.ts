@@ -35,7 +35,8 @@ export function isInsidePane(element: Element): boolean {
 /** What the shell that owns the pane offers the links inside it; absent where no pane exists. */
 export interface PaneNavigation {
   pathname: string;
-  crossfadeTo(href: string, options: { replace?: boolean; scroll?: boolean; locale?: string }): void;
+  /** Runs `navigate`, the router's move to `href`, inside the pane's crossfade. */
+  crossfadeTo(href: string, navigate: () => void): void;
 }
 
 export const PaneNavigationContext = createContext<PaneNavigation | null>(null);

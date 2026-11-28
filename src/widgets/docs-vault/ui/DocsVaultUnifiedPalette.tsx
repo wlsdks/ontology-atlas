@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { fieldClass } from '@/shared/ui/control-class';
 import { EXIT_TRANSITION, MOTION, useExitLockout } from "@/shared/motion";
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { buildDocsVaultHref, type VaultDoc } from '@/entities/docs-vault';
+import { docsVaultAddress, type VaultDoc } from '@/entities/docs-vault';
 import { IconButton, LiveAnnouncer, controlClass } from '@/shared/ui';
 import { searchDocs, type DocsSearchMatch } from '../lib/search';
 import { useVaultTextSearch } from '../lib/use-vault-text-search';
@@ -24,6 +24,7 @@ import { githubBlobUrl } from '../lib/resolve-doc-link';
 import type { VaultCommand } from '../model/command';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 // Canonical document shortcuts offered on zero results; they live in the repo, so they open as
 // GitHub blob links (resolve-doc-link.githubBlobUrl).
@@ -43,7 +44,7 @@ interface Props {
   onDocSelect: (slug: string, query?: string) => void;
   onTagSelect: (tag: string) => void;
   initialQuery?: string;
-  getDocHref?: (slug: string) => string;
+  getDocAddress?: (slug: string) => AppAddress;
   getDocContent?: (slug: string) => Promise<string>;
 }
 
@@ -150,7 +151,7 @@ export function DocsVaultUnifiedPalette({
   onDocSelect,
   onTagSelect,
   initialQuery = '',
-  getDocHref = (slug) => buildDocsVaultHref({ slug }),
+  getDocAddress = (slug) => docsVaultAddress({ slug }),
   getDocContent,
 }: Props) {
   const t = useTranslations('vaultWidgets.palette');
@@ -646,7 +647,7 @@ export function DocsVaultUnifiedPalette({
                       active={active}
                       onHover={() => setActiveIndex(index)}
                       onClose={onClose}
-                      getDocHref={getDocHref}
+                      getDocAddress={getDocAddress}
                     />
                   </li>
                 </Fragment>
@@ -692,13 +693,13 @@ function ResultRow({
   active,
   onHover,
   onClose,
-  getDocHref,
+  getDocAddress,
 }: {
   row: PaletteRow;
   active: boolean;
   onHover: () => void;
   onClose: () => void;
-  getDocHref: (slug: string) => string;
+  getDocAddress: (slug: string) => AppAddress;
 }) {
   // Links and buttons share one value layer so row heights stay equal.
   const base = controlClass({
@@ -738,7 +739,7 @@ function ResultRow({
   if (row.kind === 'doc' && typeof row.meta === 'string') {
     return (
       <Link
-        href={getDocHref(row.meta)}
+        {...getDocAddress(row.meta)}
         className={base}
         onMouseEnter={onHover}
         onClick={(e) => {

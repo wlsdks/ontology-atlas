@@ -18,15 +18,8 @@ function render(ui: React.ReactElement) {
   });
 }
 
-// `@/i18n/navigation`'s Link needs a mounted router. Mocked to a plain anchor so href/click
-// assertions still work.
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({ href, children, ...props }: React.ComponentProps<"a">) => (
-    <a href={String(href)} {...props}>
-      {children}
-    </a>
-  ),
-}));
+// No router mounts here; the link is an anchor whose href names the address it opens.
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", vi.fn(() => ({
@@ -86,7 +79,7 @@ const noReview: ConceptReview = { raised: null, changedSinceReview: false, unver
 function renderPanel(
   onOpenFullDetail?: () => void,
   overrides: {
-    documentHref?: string | null;
+    documentAddress?: string | null;
     onCopyHandoff?: () => void;
     owner?: { id: string; title: string } | null;
     definition?: string | null;
@@ -149,12 +142,12 @@ function panelElement(
       reach={overrides.reach}
       updatedAtLabel={overrides.updatedAtLabel}
       handoffText="node: domains/views"
-      documentHref={
-        overrides.documentHref !== undefined
-          ? overrides.documentHref
+      documentAddress={
+        overrides.documentAddress !== undefined
+          ? overrides.documentAddress
           : "/docs/domains/views"
       }
-      meaningEditHref="/ontology/studio/?node=domains%2Fviews"
+      meaningEditAddress="/ontology/studio/?node=domains%2Fviews"
       labels={labels}
       mtimeConflict={overrides.mtimeConflict ?? false}
       summaryHistoryUnavailable={overrides.summaryHistoryUnavailable}
@@ -769,8 +762,8 @@ describe("OntologyMapDetailPanel: footer slug", () => {
           related: { rows: [], total: 0 },
         }}
         handoffText="node: ontology/capabilities/mcp-server"
-        documentHref={null}
-        meaningEditHref="/ontology/studio/?node=ontology%2Fcapabilities%2Fmcp-server"
+        documentAddress={null}
+        meaningEditAddress="/ontology/studio/?node=ontology%2Fcapabilities%2Fmcp-server"
         labels={labels}
         onSelectConnection={() => {}}
         onCopyHandoff={() => {}}
@@ -916,7 +909,7 @@ describe("OntologyMapDetailPanel: judgment and the one emphasised thing", () => 
 
   it("a question raised for a person shows its note word for word and opens the document", () => {
     const note = "The reserve ratio differs per contract, so code alone cannot settle it. Finance decides.";
-    renderPanel(undefined, { kind: "capability", review: { ...noReview, raised: { note } }, documentHref: "/docs/payouts" });
+    renderPanel(undefined, { kind: "capability", review: { ...noReview, raised: { note } }, documentAddress: "/docs/payouts" });
     const block = screen.getByTestId("map-detail-panel-judgment");
     expect(block).toHaveAttribute("data-judgment-first", "raised");
     expect(block).toHaveTextContent(review.docChipRaised);
@@ -991,7 +984,7 @@ describe("OntologyMapDetailPanel: judgment and the one emphasised thing", () => 
   });
 
   it("a document's one filled control is opening it, and it has no edit menu or full-detail step", () => {
-    renderPanel(vi.fn(), { kind: "document", documentHref: "/docs/adr-002" });
+    renderPanel(vi.fn(), { kind: "document", documentAddress: "/docs/adr-002" });
     const open = screen.getByTestId("map-detail-panel-open-document");
     expect(open).toHaveAttribute("href", "/docs/adr-002");
     expect(screen.getByTestId("map-detail-panel")).toHaveAttribute("data-panel-emphasis", "open-document");
@@ -1001,7 +994,7 @@ describe("OntologyMapDetailPanel: judgment and the one emphasised thing", () => 
   });
 
   it("a document with a raised question fills no control, so the warning row holds the attention", () => {
-    renderPanel(undefined, { kind: "document", documentHref: "/docs/adr-002", review: { ...noReview, raised: { note: null } } });
+    renderPanel(undefined, { kind: "document", documentAddress: "/docs/adr-002", review: { ...noReview, raised: { note: null } } });
     expect(screen.getByTestId("map-detail-panel")).toHaveAttribute("data-panel-emphasis", "open-document");
     expect(filledControls()).toHaveLength(0);
   });
@@ -1060,7 +1053,7 @@ describe("OntologyMapDetailPanel — footer menus", () => {
   });
 
   it("links the document menu item to the document href when the node has a backing doc", () => {
-    renderPanel(undefined, { documentHref: "/docs/domains/views" });
+    renderPanel(undefined, { documentAddress: "/docs/domains/views" });
     fireEvent.click(screen.getByTestId("map-detail-panel-more-menu-trigger"));
     const link = screen.getByTestId("map-detail-panel-action-document");
     expect(link.tagName).toBe("A");
@@ -1068,13 +1061,13 @@ describe("OntologyMapDetailPanel — footer menus", () => {
   });
 
   it("hides the document item when the node has no document href (no dead affordance)", () => {
-    renderPanel(undefined, { documentHref: null });
+    renderPanel(undefined, { documentAddress: null });
     expect(screen.queryByTestId("map-detail-panel-action-document")).not.toBeInTheDocument();
   });
 
   it.each([
     ["edit", {}, "map-detail-panel-action-edit", labels.actionEditRelations],
-    ["more", { documentHref: null }, "map-detail-panel-action-handoff", labels.actionCopyHandoff],
+    ["more", { documentAddress: null }, "map-detail-panel-action-handoff", labels.actionCopyHandoff],
   ] as const)("a %s menu holding one action is that action, named by its own label, with no menu trigger", (menu, overrides, testId, label) => {
     renderPanel(undefined, overrides);
     expect(screen.queryByTestId(`map-detail-panel-${menu}-menu-trigger`)).not.toBeInTheDocument();
@@ -1131,8 +1124,8 @@ describe("OntologyMapDetailPanel: exit", () => {
           related: { rows: [], total: 0 },
         }}
         handoffText="node: domains/views"
-        documentHref={null}
-        meaningEditHref="/ontology/studio/?node=domains%2Fviews"
+        documentAddress={null}
+        meaningEditAddress="/ontology/studio/?node=domains%2Fviews"
         labels={labels}
         onSelectConnection={() => {}}
         onCopyHandoff={() => {}}

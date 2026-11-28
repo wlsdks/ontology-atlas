@@ -2,6 +2,9 @@ import { routing } from "./routing";
 
 export type AppLocale = (typeof routing.locales)[number];
 
+/** Where the chosen language is kept, so `/` opens in it on the next visit; the boot script reads it before React. */
+export const LOCALE_STORAGE_KEY = "ontology-atlas:locale";
+
 type LocaleScript = "latin" | "hangul" | "han-kana";
 
 export interface LocaleMeta {
@@ -55,6 +58,11 @@ export function isAppLocale(
   locales: readonly string[] = routing.locales,
 ): value is AppLocale {
   return typeof value === "string" && locales.includes(value);
+}
+
+/** The language as Atlas names it; a tag it does not know reads as the default. */
+export function appLocaleOf(value: string): AppLocale {
+  return isAppLocale(value) ? value : routing.defaultLocale;
 }
 
 export function htmlLangOf(

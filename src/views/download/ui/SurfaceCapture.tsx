@@ -2,16 +2,6 @@
 import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { cn } from '@/shared/lib/cn';
 
-export type SurfaceHref =
-  | '/topology'
-  | '/architecture'
-  | '/library'
-  | '/planning'
-  | '/automations'
-  | '/projects'
-  | '/changes'
-  | '/git';
-
 /**
  * A capture of a real destination (`scripts/download/capture-gateway-screens.mjs`), since a view may not
  * import another view. The caption and door belong to `ScreensStage`.

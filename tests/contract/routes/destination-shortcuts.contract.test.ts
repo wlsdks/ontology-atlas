@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   DESTINATION_BY_KEY,
-  DESTINATION_HREF,
+  DESTINATION_ADDRESS,
   DESTINATION_IDS,
   DESTINATION_KEY,
   NAV_LEADER_KEY,
@@ -66,12 +66,12 @@ describe("destination shortcuts: the table is canonical", () => {
     }
     expect(keys, 'the Docs compatibility alias must not replace a live destination key').not.toContain('d');
     expect(DESTINATION_BY_KEY.d).toBe('docs');
-    expect(DESTINATION_HREF.docs).toBe('/docs/');
+    expect(DESTINATION_ADDRESS.docs).toBe('/docs/');
   });
 
   it("each destination has an address that has the shape of a route", () => {
     for (const id of DESTINATION_IDS) {
-      const href = DESTINATION_HREF[id];
+      const href = DESTINATION_ADDRESS[id];
       expect(href, `${id} has no address`).toBeTruthy();
       // `@/i18n/navigation` adds the locale prefix — baking it into the table doubles it.
       expect(href, `${id}: do not hard-code the locale in the table`).not.toMatch(/^\/(en|ko)\//);
@@ -133,7 +133,7 @@ describe("destination shortcuts: the table is canonical", () => {
 describe("the rail, the sheet and the shell read the same table", () => {
   it("MCP is the second tab of Agents and is deliberately absent from the rail", () => {
     expect(DESTINATION_IDS).not.toContain("mcp");
-    expect(DESTINATION_HREF.mcp).toBe("/agents/?tab=mcp");
+    expect(DESTINATION_ADDRESS.mcp).toBe("/agents/?tab=mcp");
   });
 
   it("the library inherits the docs drawer and leaves no stale door", () => {
@@ -146,7 +146,7 @@ describe("the rail, the sheet and the shell read the same table", () => {
 
   it("the rail does not retype addresses by hand", () => {
     const rail = read("src/widgets/app-nav-rail/ui/AppNavRail.tsx");
-    expect(rail, "the rail does not import the table").toContain("DESTINATION_HREF");
+    expect(rail, "the rail does not import the table").toContain("DESTINATION_ADDRESS");
     /*
      * A literal address left inside the rail's destination array means two copies. Only
      * the array block is sliced — banning addresses elsewhere in the file (gateway links

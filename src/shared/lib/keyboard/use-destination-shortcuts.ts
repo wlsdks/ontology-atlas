@@ -1,11 +1,12 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 import {
+  DESTINATION_ADDRESS,
   DESTINATION_BY_KEY,
-  DESTINATION_HREF,
   NAV_LEADER_KEY,
   NAV_LEADER_WINDOW_MS,
   type DestinationId,
 } from '@/shared/config/destinations';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 /**
  * Never fires while typing, with a modifier held (`⌘G` and `⌃G` belong to the browser and OS), or
@@ -64,10 +65,10 @@ function destinationForEvent(
 
 export interface DestinationShortcutOptions {
   /** Takes the user to a destination. The caller owns the router so that `shared` never knows about it. */
-  navigate: (href: string, id: DestinationId) => void;
+  navigate: (address: AppAddress, id: DestinationId) => void;
   disabled?: boolean;
-  /** Context-dependent overrides for the default href; falls back to `DESTINATION_HREF`. */
-  hrefOverrides?: Partial<Record<DestinationId, string>>;
+  /** Context-dependent overrides for the default address; falls back to `DESTINATION_ADDRESS`. */
+  addressOverrides?: Partial<Record<DestinationId, AppAddress>>;
   /**
    * Called when navigation was refused because a blocking surface is open, only once the user has
    * named a destination. A modal must not let shortcuts through, so say why instead of staying silent.
@@ -79,7 +80,7 @@ export interface DestinationShortcutOptions {
 export function useDestinationShortcuts({
   navigate,
   disabled = false,
-  hrefOverrides,
+  addressOverrides,
   onBlockedByOverlay = null,
   visible = null,
 }: DestinationShortcutOptions) {
@@ -89,7 +90,7 @@ export function useDestinationShortcuts({
    */
   const leaderAt = useRef<number | null>(null);
   const navigateToDestination = useEffectEvent((id: DestinationId) => {
-    navigate(hrefOverrides?.[id] ?? DESTINATION_HREF[id], id);
+    navigate(addressOverrides?.[id] ?? DESTINATION_ADDRESS[id], id);
   });
   const reportBlockedByOverlay = useEffectEvent(() => {
     onBlockedByOverlay?.();

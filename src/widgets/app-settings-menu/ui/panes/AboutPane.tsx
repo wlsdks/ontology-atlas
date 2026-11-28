@@ -34,7 +34,7 @@ export function AboutPane({ onLeave }: { onLeave: () => void }) {
           label={t('rows.whatsNew')}
           caption={t('whatsNewCaption')}
           icon={Newspaper}
-          href="/changelog"
+          address={{ to: '/$locale/changelog/' }}
           onLeave={onLeave}
           testId="app-settings-about-whats-new"
         />

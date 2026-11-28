@@ -13,10 +13,11 @@ const mocks = vi.hoisted(() => ({ push: vi.fn(), open: vi.fn() }));
 vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => ({ status: 'idle', open: mocks.open }) }));
 let search = '';
 
-vi.mock('@/i18n/navigation', () => ({
-  useRouter: () => ({ push: mocks.push }),
-  Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>,
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: mocks.push }) };
+});
 
 function runner(overrides: Partial<RoundsRunnerValue> = {}): RoundsRunnerValue {
   return {

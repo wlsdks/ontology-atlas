@@ -8,9 +8,10 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
 }));
 
-vi.mock("@/i18n/navigation", () => ({
-  useRouter: () => ({ replace: mocks.replace }),
-}));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ replace: mocks.replace }) };
+});
 
 vi.mock("@/views/project-detail", () => ({
   ProjectDetailPage: ({ slug }: { slug: string }) => (

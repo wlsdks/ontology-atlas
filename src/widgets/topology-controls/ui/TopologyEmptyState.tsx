@@ -1,4 +1,4 @@
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from 'use-intl';
 import { FolderOpen, Map as MapIcon, Network, Plus } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -114,13 +114,13 @@ export function TopologyEmptyState({
            * trip.
            */}
           {isNoProjects ? null : (
-            <Link href="/ontology/" className={SECONDARY}>
+            <Link to="/$locale/ontology/" className={SECONDARY}>
               <Network size={ICON_SIZE.md} aria-hidden="true" />
               {t('ctaTree')}
             </Link>
           )}
           {hasDocsToBootstrap ? null : (
-            <Link href="/docs/" className={SECONDARY}>
+            <Link to="/$locale/docs/" className={SECONDARY}>
               <FolderOpen size={ICON_SIZE.md} aria-hidden="true" />
               {t('ctaOpenVaultPicker')}
             </Link>

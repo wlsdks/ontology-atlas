@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { translateOntologyDeeplinkToTopologyParam } from '@/entities/knowledge-graph';
-import { Link } from '@/i18n/navigation';
+import { topologyReturnAddress } from '@/entities/knowledge-graph';
+import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
 import type { BriefingCommit, ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
 import { Button, FeatureStage, Select } from '@/shared/ui';
@@ -196,7 +196,7 @@ function ReleaseConcepts({ groups }: { groups: readonly CapabilityGroup[] | null
     <h3 className="text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{t('concepts.title')}</h3>
     {concepts.length === 0 ? <p className="text-body text-[color:var(--color-text-tertiary)]">{t('concepts.none')}</p> : <div className="flex flex-wrap items-center gap-2">
       {shown.map(concept => <Link key={concept.id} aria-label={t('concepts.chip', { concept: concept.title, count: concept.count })} data-release-concept={concept.id}
-        href={'/topology/?p=' + encodeURIComponent(translateOntologyDeeplinkToTopologyParam(concept.id))}
+        {...topologyReturnAddress(concept.id)}
         className={controlClass({ shape: 'chip', size: 'sm', hoverSurface: 'lift', hoverInk: 'strong', className: 'gap-2 border-[color:var(--color-border-soft)]' })}>
         <span>{concept.title}</span><span className="font-mono tabular-nums text-[color:var(--color-text-tertiary)]">{concept.count.toLocaleString()}</span>
       </Link>)}

@@ -1,5 +1,5 @@
 import { useFormatter, useTranslations } from 'use-intl';
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
 import { PAGE_COLUMN } from '@/shared/lib/public-pages/gateway-frame';
 import { controlClass } from '@/shared/ui/control-class';
@@ -121,7 +121,7 @@ export function FactsStrip({
             <div className="min-w-0 max-sm:col-span-full @min-[66rem]/gateway-facts:ml-auto">
               <dt className={FACT_LABEL}>{t('factChangelogLabel')}</dt>
               <dd className={FACT_VALUE}>
-                <Link href="/changelog" data-testid={`${scope}-facts-changelog`} className={FACT_LINK}>
+                <Link to="/$locale/changelog/" data-testid={`${scope}-facts-changelog`} className={FACT_LINK}>
                   {t('factChangelogValue', { tag })}
                 </Link>
               </dd>

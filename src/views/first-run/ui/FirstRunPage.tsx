@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleHelp, Code2, FolderOpen, Layers, Library, Map as MapIcon, Sparkles, Zap } from "lucide-react";
 import type { VaultShape } from "@/shared/lib/vault-folder/vault-shape";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { useLocale, useTranslations } from "use-intl";
 import { useLocalVault } from "@/entities/vault-session";
 import { useJustStartVault, useVaultCreateFlow } from "@/features/docs-vault-local";
@@ -380,7 +380,7 @@ export function FirstRunPage() {
         ) : null}
         </div>
 
-        {!choosingFor ? <Link href="/changes/" className={controlClass({ shape: "row", hoverSurface: "lift", hoverInk: "strong", className: `${choosingFolderHome ? "" : styles.startAside} grid gap-1 border border-[color:var(--color-border-soft)] p-4` })}><span className="text-body font-[var(--font-weight-strong)]">{tBriefing("title")}</span><span className="text-body text-[color:var(--color-text-secondary)]">{tBriefing("sourcePrompt")}</span></Link> : null}
+        {!choosingFor ? <Link to="/$locale/changes/" className={controlClass({ shape: "row", hoverSurface: "lift", hoverInk: "strong", className: `${choosingFolderHome ? "" : styles.startAside} grid gap-1 border border-[color:var(--color-border-soft)] p-4` })}><span className="text-body font-[var(--font-weight-strong)]">{tBriefing("title")}</span><span className="text-body text-[color:var(--color-text-secondary)]">{tBriefing("sourcePrompt")}</span></Link> : null}
 
 
       </section>

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useLayoutEffect, useRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  buildRouteFocusHref,
+  withRouteFocus,
   rememberRouteFocusIntent,
   RouteFocusManager,
 } from './route-focus-manager';
@@ -13,14 +13,13 @@ vi.mock('@/i18n/routing', () => ({
   routing: { locales: ['en', 'ko', 'ja', 'zh'] },
 }));
 
-vi.mock('@/i18n/navigation', () => ({
-  usePathname: () => route.pathname,
-}));
-
 // The router is the subject elsewhere; here the screen on show is whatever the test wrote to the address.
 vi.mock('@/shared/lib/navigation/use-committed-address', async () => {
   const { parseSearch } = await import('@/shared/lib/navigation/atlas-search');
-  return { useCommittedSearch: () => parseSearch(window.location.search) };
+  return {
+    useCommittedAddress: () => ({ pathname: route.pathname, searchString: window.location.search }),
+    useCommittedSearch: () => parseSearch(window.location.search),
+  };
 });
 
 function Surface({ title, withHeading = true }: { title: string; withHeading?: boolean }) {
@@ -128,7 +127,7 @@ describe('RouteFocusManager', () => {
   });
 
   it('survives a native navigation through a temporary URL focus marker', async () => {
-    expect(buildRouteFocusHref('/docs/?intent=local')).toBe(
+    expect(withRouteFocus('/docs/?intent=local')).toBe(
       '/docs/?intent=local&focus=main',
     );
 

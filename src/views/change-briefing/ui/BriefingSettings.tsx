@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { hostOfBaseUrl, readLocalEndpoint, subscribeLocalEndpointChange } from '@/shared/lib/llm-connection/local-endpoint';
 import { Button, Dialog } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
@@ -20,14 +20,14 @@ export function BriefingSettings({ open, close, repository, onCleared, showFolde
       <section className="space-y-3">
         <h3 className="text-body-lg font-[var(--font-weight-strong)]">{t('settingsModel')}</h3>
         <p className="break-all text-body text-[color:var(--color-text-secondary)]">{hostOfBaseUrl(connection.baseUrl)} · {connection.model || t('summaryModelMissing')}</p>
-        <Link href="/agents/?tab=models&returnTo=changes" className={controlClass({ shape: 'chip', size: 'lg', hoverSurface: 'lift', hoverInk: 'strong' })}>{t('chooseModel')}</Link>
+        <Link to="/$locale/agents/" search={{ tab: 'models', returnTo: 'changes' }} className={controlClass({ shape: 'chip', size: 'lg', hoverSurface: 'lift', hoverInk: 'strong' })}>{t('chooseModel')}</Link>
       </section>
       <section className="space-y-3 border-t border-[color:var(--color-border-soft)] pt-5" data-testid="briefing-saved-panel">
         <h3 className="text-body-lg font-[var(--font-weight-strong)]">{t('settingsPrs')}</h3>
         {repository && <p className="text-body text-[color:var(--color-text-secondary)]">{t('prTransfer', { repository })}</p>}
         <p className="text-body text-[color:var(--color-text-secondary)]">{t('prSnapshotNote')}</p>
         <SavedPullCopies onCleared={onCleared} />
-        {showFolderEntry && <Link href="/" className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong' })}>{t('openFolder')}</Link>}
+        {showFolderEntry && <Link to="/$locale/" className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong' })}>{t('openFolder')}</Link>}
       </section>
     </div>
   </Dialog>;

@@ -1,8 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 import { X } from 'lucide-react';
-import { translateOntologyDeeplinkToTopologyParam } from '@/entities/knowledge-graph';
-import { Link } from '@/i18n/navigation';
+import { topologyReturnAddress } from '@/entities/knowledge-graph';
+import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
 import type { BriefingCommit } from '@/shared/lib/git/tauri-change-briefing';
 import { Button, RowButton } from '@/shared/ui';
@@ -190,7 +190,7 @@ function GroupPanel({ group, kinds, selection, onSelection, conceptTitle, format
 }
 
 export function ConceptLinks({ ids, conceptTitle }: { ids: readonly string[]; conceptTitle: (id: string) => string }) {
-  return <>{ids.slice(0, CONCEPTS_SHOWN).map(id => <Link key={id} href={'/topology/?p=' + encodeURIComponent(translateOntologyDeeplinkToTopologyParam(id))} className={controlClass({ shape: 'chip', size: 'xs', hoverSurface: 'lift', hoverInk: 'strong', className: 'border-[color:var(--color-border-soft)] text-label' })}>{conceptTitle(id)}</Link>)}</>;
+  return <>{ids.slice(0, CONCEPTS_SHOWN).map(id => <Link key={id} {...topologyReturnAddress(id)} className={controlClass({ shape: 'chip', size: 'xs', hoverSurface: 'lift', hoverInk: 'strong', className: 'border-[color:var(--color-border-soft)] text-label' })}>{conceptTitle(id)}</Link>)}</>;
 }
 
 function ChangeRow({ change, time, headless, selected, onPress }: { change: DigestChange; time: string; headless: boolean; selected: boolean; onPress: () => void }) {

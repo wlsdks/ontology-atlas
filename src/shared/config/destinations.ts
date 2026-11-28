@@ -1,5 +1,7 @@
+import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
+
 /**
- * The destination registry: ids, default hrefs and keyboard shortcuts as data, so the rail,
+ * The destination registry: ids, default addresses and keyboard shortcuts as data, so the rail,
  * keyboard navigation and the shortcut sheet read one list. Labels and icons stay in the rail.
  *
  * Navigation uses a leader key (`G`, then a letter), as GitHub and Linear do: ⌘1–⌘9 are the
@@ -19,7 +21,7 @@ export const DESTINATION_IDS = [
   // Agents: install and connect work with progress, kept out of the settings sheet.
   'agents',
   'changes',
-  // MCP is the second tab of Agents: `/mcp/` redirects to `DESTINATION_HREF.mcp`.
+  // MCP is the second tab of Agents: `/mcp/` redirects to `DESTINATION_ADDRESS.mcp`.
   'git',
   // Which agent session holds which worktree; it reads a repository, not the open folder.
   'workStatus',
@@ -45,38 +47,32 @@ export const MOBILE_DESTINATION_IDS = [
 export type MobileDestinationId = (typeof MOBILE_DESTINATION_IDS)[number];
 
 /**
- * Default hrefs. In one place the rail may supply a different one from context
+ * Default addresses. In one place the rail may supply a different one from context
  * (`docs` goes to a project's own workspace inside a project), and there the
  * rail's value wins — these are the defaults for when there is no context.
  */
-export const DESTINATION_HREF: Record<DestinationId, string> = {
-  map: '/topology/',
-  architecture: '/architecture/',
-  docs: '/docs/',
-  projects: '/projects/',
-  agents: '/agents/',
-  mcp: '/agents/?tab=mcp',
-  library: '/library/',
-  planning: '/planning/',
-  automations: '/automations/',
-  git: '/git/',
-  changes: '/changes/',
-  workStatus: '/work-status/',
+export const DESTINATION_ADDRESS: Record<DestinationId, AppAddress> = {
+  map: { to: '/$locale/topology/' },
+  architecture: { to: '/$locale/architecture/' },
+  docs: { to: '/$locale/docs/' },
+  projects: { to: '/$locale/projects/' },
+  agents: { to: '/$locale/agents/' },
+  mcp: { to: '/$locale/agents/', search: { tab: 'mcp' } },
+  library: { to: '/$locale/library/' },
+  planning: { to: '/$locale/planning/' },
+  automations: { to: '/$locale/automations/' },
+  git: { to: '/$locale/git/' },
+  changes: { to: '/$locale/changes/' },
+  workStatus: { to: '/$locale/work-status/' },
 };
-
-export function withQuery(href: string, query: Readonly<Record<string, string>>): string {
-  const url = new URL(href, 'https://atlas.invalid');
-  for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-  return `${url.pathname}${url.search}${url.hash}`;
-}
 
 /**
  * The Agents models tab (API keys, local runners, the external check and the record of what
  * left). Every door to API keys, such as the settings signpost, opens it.
  */
-export const AGENTS_MODELS_HREF = '/agents/?tab=models';
+export const AGENTS_MODELS_ADDRESS: AppAddress = { to: '/$locale/agents/', search: { tab: 'models' } };
 
-export const MCP_CONNECTORS_HREF = withQuery(DESTINATION_HREF.mcp, { mcp: 'connectors' });
+export const MCP_CONNECTORS_ADDRESS = withSearch(DESTINATION_ADDRESS.mcp, { mcp: 'connectors' });
 
 export const NAV_LEADER_KEY = 'g';
 

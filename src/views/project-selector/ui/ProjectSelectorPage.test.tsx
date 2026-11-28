@@ -29,22 +29,7 @@ const page = vi.hoisted(() => {
   };
 });
 
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({
-    href,
-    children,
-    prefetch,
-    ...props
-  }: {
-    href: string;
-    children: ReactNode;
-    prefetch?: boolean;
-  }) => (
-    <a href={href} data-prefetch={prefetch} {...props}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 vi.mock("@/features/project-data-source", () => ({
   useSelectedProjectSlug: () => page.selectedSlug,

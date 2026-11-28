@@ -1,12 +1,11 @@
-import { forwardRef, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { Link } from '@/i18n/navigation';
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { CONTROL_PRESS_TRAVEL, CONTROL_TRANSITION } from '@/shared/ui/control-class';
 import { Tooltip } from '@/shared/ui/hints/tooltip';
 
 /**
  * The square icon button of the chrome system. Presentational; it enforces the `--chrome-*`
- * tokens and a required name, rendering the router `Link` with `href`. Chrome surfaces use it
+ * tokens and a required name. Chrome surfaces use it
  * rather than rebuilding one inline (docs/DESIGN-SYSTEM.md, chrome grammar).
  */
 interface ChromeTileBaseProps {
@@ -25,19 +24,9 @@ interface ChromeTileBaseProps {
   className?: string;
 }
 
-interface ChromeTileButtonProps
+export interface ChromeTileProps
   extends ChromeTileBaseProps,
-    Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title' | 'className'> {
-  href?: undefined;
-}
-
-interface ChromeTileLinkProps
-  extends ChromeTileBaseProps,
-    Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'title' | 'className' | 'href'> {
-  href: string;
-}
-
-export type ChromeTileProps = ChromeTileButtonProps | ChromeTileLinkProps;
+    Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title' | 'className'> {}
 
 /**
  * Kept apart from the labelled shape: `size-[…]` pins width and height, so a labelled tile
@@ -68,8 +57,8 @@ const LABELLED_TILE_CLASS = TILE_CLASS.replace(
 const ACTIVE_CLASS =
   'border-[color:var(--chrome-active-border)] text-[color:var(--color-text-primary)]';
 
-export const ChromeTile = forwardRef<HTMLButtonElement | HTMLAnchorElement, ChromeTileProps>(
-  ({ icon, title, label, active, className, href, 'aria-label': ariaLabelProp, ...rest }, ref) => {
+export const ChromeTile = forwardRef<HTMLButtonElement, ChromeTileProps>(
+  ({ icon, title, label, active, className, 'aria-label': ariaLabelProp, ...rest }, ref) => {
     const ariaLabel = ariaLabelProp ?? title;
     const resolvedClassName = cn(
       label ? LABELLED_TILE_CLASS : TILE_CLASS,
@@ -89,27 +78,13 @@ export const ChromeTile = forwardRef<HTMLButtonElement | HTMLAnchorElement, Chro
       icon
     );
 
-    if (href) {
-      return withTooltip(
-        <Link
-          ref={ref as React.Ref<HTMLAnchorElement>}
-          href={href}
-          aria-label={label ? undefined : ariaLabel}
-          className={resolvedClassName}
-          {...(rest as AnchorHTMLAttributes<HTMLAnchorElement>)}
-        >
-          {content}
-        </Link>,
-      );
-    }
-
     return withTooltip(
       <button
-        ref={ref as React.Ref<HTMLButtonElement>}
+        ref={ref}
         type="button"
         aria-label={label ? undefined : ariaLabel}
         className={resolvedClassName}
-        {...(rest as ButtonHTMLAttributes<HTMLButtonElement>)}
+        {...rest}
       >
         {content}
       </button>,

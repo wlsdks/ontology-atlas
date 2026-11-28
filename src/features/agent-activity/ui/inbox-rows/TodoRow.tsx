@@ -1,14 +1,14 @@
 import { useTranslations } from 'use-intl';
 import { AlertTriangle, Bot } from 'lucide-react';
 
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { agentDisplayName } from '@/shared/lib/agent-activity/agent-display-name';
 import { Chip } from '@/shared/ui/controls/controls';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { BellTodo } from '../../model/bell-inbox';
 import { problemSummary } from '../../model/inbox-row-copy';
-import { MAP_TIDY_LIST_HREF, ROW_HEADLINE_CLASS, RowMark } from './inbox-row-primitives';
+import { MAP_TIDY_LIST_ADDRESS, ROW_HEADLINE_CLASS, RowMark } from './inbox-row-primitives';
 
 export function TodoRow({
   todo,
@@ -92,7 +92,7 @@ export function TodoRow({
         </span>
       </span>
       <Link
-        href={MAP_TIDY_LIST_HREF}
+        {...MAP_TIDY_LIST_ADDRESS}
         aria-label={t('problemDoorAria')}
         data-testid="agent-inbox-problem-door"
         onClick={() => onClose?.()}

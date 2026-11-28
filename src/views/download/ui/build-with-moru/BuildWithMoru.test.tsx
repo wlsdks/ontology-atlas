@@ -6,13 +6,7 @@ import enMessages from '../../../../../messages/en.json';
 import { AGENT_BEATS } from '../../lib/build-play';
 import { BuildWithMoru } from './BuildWithMoru';
 
-vi.mock('@/i18n/navigation', () => ({
-  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 function renderBuild(handheld = false) {
   return render(

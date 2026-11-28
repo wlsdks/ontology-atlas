@@ -6,22 +6,7 @@ import koMessages from "../../../../messages/ko.json";
 import type { ReviewQueueRow, VaultDoc } from "@/entities/docs-vault";
 import { DocMetaBar } from "./DocMetaBar";
 
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({
-    href,
-    children,
-    className,
-    ...rest
-  }: {
-    href: string;
-    children: ReactNode;
-    className?: string;
-  }) => (
-    <a href={href} className={className} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 const doc: VaultDoc = {
   slug: "ontology/capabilities/agent-graph-readiness",

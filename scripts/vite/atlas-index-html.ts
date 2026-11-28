@@ -3,14 +3,13 @@ import path from 'node:path';
 import type { Plugin } from 'vite';
 
 import { buildBootScript } from '../../src/i18n/boot-script';
-import { LOCALE_META } from '../../src/i18n/locales';
+import { LOCALE_META, LOCALE_STORAGE_KEY } from '../../src/i18n/locales';
 import { routing } from '../../src/i18n/routing';
 import { WEB_CONTENT_SECURITY_POLICY } from '../../src/shared/config/site/web-content-security-policy';
 
 const BOOT_SCRIPT_MARK = '<!--atlas:boot-script-->';
 const LOADING_PICTURE_MARK = '<!--atlas:loading-picture-->';
 const BOOT_CSS_ID = 'virtual:atlas-boot.css';
-const STORAGE_KEY = 'ontology-atlas:locale';
 
 type LocaleCode = keyof typeof LOCALE_META;
 
@@ -105,7 +104,7 @@ export function bootScriptFor(codes: readonly string[]): string {
   return buildBootScript({
     htmlLang: Object.fromEntries(codes.map((code) => [code, LOCALE_META[code as LocaleCode].htmlLang])),
     defaultLocale: routing.defaultLocale,
-    storageKey: STORAGE_KEY,
+    storageKey: LOCALE_STORAGE_KEY,
   });
 }
 

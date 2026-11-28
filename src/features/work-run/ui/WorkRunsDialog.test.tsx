@@ -10,7 +10,14 @@ import { seatRuns } from '../model/use-work-run';
 import { workRuns } from '../model/work-run-store';
 import { WorkRunsDialog } from './WorkRunsDialog';
 
-vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => '/topology/' }));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn() }) };
+});
+vi.mock("@/shared/lib/navigation/use-committed-address", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/navigation/use-committed-address")>()),
+  useCommittedAddress: () => ({ pathname: '/topology/', searchString: "" }),
+}));
 
 /** A mapping run carries the open folder's root path, as the map's conversation keys it. */
 const FOLDER = '/Users/probe/Ontology Atlas/launch';

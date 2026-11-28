@@ -1,7 +1,7 @@
 import { useTranslations } from "use-intl";
 import { BookOpen } from "lucide-react";
-import { Link } from "@/i18n/navigation";
-import { buildDocsVaultHref } from "@/entities/docs-vault";
+import { Link } from '@/shared/ui/routing/link';
+import { docsVaultAddress } from "@/entities/docs-vault";
 import type { Project } from "@/entities/project";
 import { Chip, controlClass } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -121,7 +121,7 @@ export function ProjectConnectionLists({
                 return (
                   <li key={match.doc.slug}>
                     <Link
-                      href={buildDocsVaultHref({ slug: match.doc.slug })}
+                      {...docsVaultAddress({ slug: match.doc.slug })}
                       className={controlClass({ shape: "row", size: "sm", tone: "secondary", className: "group flex-col items-start gap-1 border border-transparent hover:border-[color:var(--color-indigo-line-a32)] hover:text-[color:var(--color-text-primary)]" })}
                     >
                       <span className="flex items-center gap-2">

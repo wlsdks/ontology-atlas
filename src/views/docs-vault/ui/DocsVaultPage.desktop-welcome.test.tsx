@@ -6,20 +6,7 @@ import enMessages from "../../../../messages/en.json";
 import { DesktopVaultWelcome } from "./welcome/DesktopVaultWelcome";
 import { DOGFOOD_VAULT_PATH } from "../lib/vault-source/dogfood-vault-path";
 
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({
-    href,
-    children,
-    ...props
-  }: {
-    href: string;
-    children: ReactNode;
-  }) => (
-    <a href={href} {...props}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 vi.mock("@/shared/lib/navigation/use-committed-address", () => ({
   useCommittedAddress: () => ({ pathname: "/ko/docs/", searchString: "" }),

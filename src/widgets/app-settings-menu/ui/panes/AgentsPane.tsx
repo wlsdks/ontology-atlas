@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 import { Bot, KeyRound, Plug } from 'lucide-react';
-import { AGENTS_MODELS_HREF, DESTINATION_HREF } from '@/shared/config/destinations';
+import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { useAiConnection } from '../../model/use-ai-connection';
 import { WikiWriteModeSettings } from '../pane-settings/WikiWriteModeSettings';
 import { SettingsDoorRow, SettingsGroup } from '../settings-primitives';
@@ -17,7 +17,7 @@ function ModelsDoor({ onLeave }: { onLeave: () => void }) {
       label={t('modelsLabel')}
       caption={caption}
       icon={KeyRound}
-      href={AGENTS_MODELS_HREF}
+      address={AGENTS_MODELS_ADDRESS}
       onLeave={onLeave}
     />
   );
@@ -37,7 +37,7 @@ export function AgentsPane({ onClose }: { onClose: () => void }) {
           label={t('codingToolsLabel')}
           caption={t('codingToolsCaption')}
           icon={Bot}
-          href={DESTINATION_HREF.agents}
+          address={DESTINATION_ADDRESS.agents}
           onLeave={onClose}
         />
         <ModelsDoor onLeave={onClose} />
@@ -47,7 +47,7 @@ export function AgentsPane({ onClose }: { onClose: () => void }) {
           label={t('mcpLabel')}
           caption={t('mcpCaption')}
           icon={Plug}
-          href={DESTINATION_HREF.mcp}
+          address={DESTINATION_ADDRESS.mcp}
           onLeave={onClose}
         />
       </SettingsGroup>

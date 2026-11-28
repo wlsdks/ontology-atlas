@@ -79,11 +79,11 @@ describe("useNodeDatasheetModel document link honesty", () => {
     const model = renderModel(selected, [selected]);
 
     // Pins which document the link targets; `ontology-node-href.test.ts` covers the `via` marker.
-    expect(model.v2DatasheetModel?.documentHref).toBe(
+    expect(model.v2DatasheetModel?.documentAddress).toBe(
       "/library/?tab=ontology&slug=ontology%2Fcapabilities%2Ffrontmatter-to-ontology" +
         "&via=topology%3Acapability%3Afrontmatter-to-ontology",
     );
-    expect(model.v2DatasheetModel?.mentionDocumentHref).toBeNull();
+    expect(model.v2DatasheetModel?.mentionDocumentAddress).toBeNull();
   });
 
   it("a node without its own document does not present another document's href as its document link", () => {
@@ -95,9 +95,9 @@ describe("useNodeDatasheetModel document link honesty", () => {
     });
     const model = renderModel(selected, [selected]);
 
-    expect(model.v2DatasheetModel?.documentHref).toBeNull();
+    expect(model.v2DatasheetModel?.documentAddress).toBeNull();
     // Kept for the surfaces that label the destination (context menu, full detail).
-    expect(model.v2DatasheetModel?.mentionDocumentHref).toBe(
+    expect(model.v2DatasheetModel?.mentionDocumentAddress).toBe(
       `/docs/?slug=${encodeURIComponent(citedBy)}` +
         "&via=topology%3Aelement%3Aderive-ontology-from-vault",
     );
@@ -138,7 +138,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
     const selected = node("capability:legacy", ["capabilities/legacy"]);
     const model = renderModel(selected, [selected]);
 
-    expect(model.v2DatasheetModel?.documentHref).toBe(
+    expect(model.v2DatasheetModel?.documentAddress).toBe(
       "/library/?tab=ontology&slug=capabilities%2Flegacy&via=topology%3Acapability%3Alegacy",
     );
   });

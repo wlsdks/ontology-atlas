@@ -7,9 +7,7 @@ import type { RoundPassEntry } from '@/entities/library-round';
 import en from '../../../../messages/en.json';
 import { RoundsLedger, type RunningPass } from './RoundsLedger';
 
-vi.mock('@/i18n/navigation', () => ({
-  Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>,
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 function entry(overrides: Partial<RoundPassEntry> = {}): RoundPassEntry {
   return {

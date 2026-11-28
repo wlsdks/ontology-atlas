@@ -5,8 +5,7 @@ import { LibraryConstellations, LibraryPage } from '@/views/library';
 import type { DocsVaultPage } from '@/views/docs-vault';
 import { useLocalVault } from '@/entities/vault-session';
 import { selectWikiPages } from '@/entities/docs-vault';
-import { useRouter } from '@/i18n/navigation';
-import { stringifySearch } from '@/shared/lib/navigation/atlas-search';
+import { useNavigate } from '@tanstack/react-router';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { firstSearchText } from '@/shared/lib/navigation/search-text';
 import {
@@ -43,15 +42,10 @@ function OntologyDocuments({ search }: { search: LibrarySearch }) {
 
 type OntologyView = 'documents' | 'sets';
 
-/** Every key of the address, so a tab or view change keeps the open document and the flags beside it. */
-function carriedQuery(search: LibrarySearch): URLSearchParams {
-  return new URLSearchParams(stringifySearch(search));
-}
-
 export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const t = useTranslations('library');
   const format = useFormatter();
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const vault = useLocalVault();
   const wikiCount = useMemo(() => selectWikiPages(vault.manifest?.docs ?? []).length, [vault.manifest?.docs]);
   const preferredSegment = useLibraryIndexSegment();
@@ -90,17 +84,17 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const selectTab = useCallback((next: LibraryTab) => {
     if (next === tab) return;
     if (next === 'sources' || next === 'wiki') writeLibraryIndexSegment(next);
-    const query = carriedQuery(search);
-    query.set('tab', next);
-    router.push(`/library/?${query}${window.location.hash}`, { scroll: false });
-  }, [search, router, tab]);
+    void navigate({ to: '/$locale/library/', search: { ...search, tab: next }, hash: true, resetScroll: false });
+  }, [navigate, search, tab]);
   // The tab already shown takes its own press back to its home, so an open page needs no close control.
   const showLibraryHomeRef = useRef<(() => void) | null>(null);
   const selectOntologyView = (next: OntologyView) => {
-    const query = carriedQuery(search);
-    query.set('tab', 'ontology');
-    query.set('ontologyView', next);
-    router.push(`/library/?${query}${window.location.hash}`, { scroll: false });
+    void navigate({
+      to: '/$locale/library/',
+      search: { ...search, tab: 'ontology', ontologyView: next },
+      hash: true,
+      resetScroll: false,
+    });
   };
   const headerRef = useRef<HTMLDivElement | null>(null);
   const viewsBesideTabsRef = useRef<HTMLDivElement | null>(null);

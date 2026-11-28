@@ -1,6 +1,7 @@
 import { useTranslations } from 'use-intl';
 
-import { Link, usePathname } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
+import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { cn } from '@/shared/lib/cn';
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { controlClass } from '@/shared/ui/control-class';
@@ -12,10 +13,10 @@ import { controlClass } from '@/shared/ui/control-class';
  */
 export function GatewayReadingLinks({ className }: { className?: string }) {
   const t = useTranslations('gatewayNav');
-  const path = stripLocalePrefix(usePathname() ?? '/');
+  const path = stripLocalePrefix(useCommittedAddress().pathname);
   const items = [
-    { href: '/guide', label: t('guide'), testId: 'gateway-footer-guide' },
-    { href: '/changelog', label: t('changelog'), testId: 'gateway-footer-changelog' },
+    { path: '/guide', to: '/$locale/guide/', label: t('guide'), testId: 'gateway-footer-guide' },
+    { path: '/changelog', to: '/$locale/changelog/', label: t('changelog'), testId: 'gateway-footer-changelog' },
   ] as const;
 
   return (
@@ -24,11 +25,11 @@ export function GatewayReadingLinks({ className }: { className?: string }) {
       className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 sm:hidden', className)}
     >
       {items.map((item) => {
-        const active = path.startsWith(item.href);
+        const active = path.startsWith(item.path);
         return (
           <Link
-            key={item.href}
-            href={item.href}
+            key={item.path}
+            to={item.to}
             data-testid={item.testId}
             aria-current={active ? 'page' : undefined}
             className={controlClass({
