@@ -8,11 +8,11 @@ use project_source::{infer_source_folder, read_source_bindings, BindingsRead};
 use vault_document::{LoadedDocument, SlugLookup};
 
 use super::plain_refusal::plain_refusal;
-use crate::tools::project_source_scope::{project_scope, ProjectScope};
 use crate::arguments::Arguments;
 use crate::dispatch::CallContext;
 use crate::error::ToolError;
 use crate::tools::argument_checks::optional_non_blank_text;
+use crate::tools::project_source_scope::{project_scope, ProjectScope};
 
 /// Whether the call binds a folder for the first time, replaces a binding or measures it again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,7 +115,11 @@ pub fn select_source_folder<'a>(
     let (root, mode, inferred_from) = match (named_root, held.as_slice()) {
         (Some(root), held) => (
             PathBuf::from(root),
-            if held.is_empty() { BindMode::Connect } else { BindMode::Replace },
+            if held.is_empty() {
+                BindMode::Connect
+            } else {
+                BindMode::Replace
+            },
             None,
         ),
         (None, [only]) => (PathBuf::from(&only.root_path), BindMode::Remeasure, None),
@@ -127,7 +131,11 @@ pub fn select_source_folder<'a>(
             };
             (
                 found.root,
-                if held.is_empty() { BindMode::Connect } else { BindMode::Replace },
+                if held.is_empty() {
+                    BindMode::Connect
+                } else {
+                    BindMode::Replace
+                },
                 Some(found.marker.word()),
             )
         }

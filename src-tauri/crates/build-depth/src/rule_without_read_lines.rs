@@ -146,16 +146,21 @@ pub fn rule_cite_findings(
             continue;
         }
         let cites = line_cites(&body, source);
-        if cites.iter().any(|cite| cited_lines_decide(source, &mut texts, cite)) {
+        if cites
+            .iter()
+            .any(|cite| cited_lines_decide(source, &mut texts, cite))
+        {
             continue;
         }
         let slug = document.slug();
         let path = node_path(document);
         let symbol = path.as_deref().and_then(|path| cited_symbol(&body, path));
-        let read = path.as_deref().map_or_else(String::new, |path| match symbol.as_deref() {
-            Some(symbol) => format!("; read `{path}` symbol `{symbol}`"),
-            None => format!("; read `{path}`"),
-        });
+        let read = path
+            .as_deref()
+            .map_or_else(String::new, |path| match symbol.as_deref() {
+                Some(symbol) => format!("; read `{path}` symbol `{symbol}`"),
+                None => format!("; read `{path}`"),
+            });
         let held = if cites.is_empty() {
             ""
         } else {
@@ -165,7 +170,9 @@ pub fn rule_cite_findings(
             slug.to_string(),
             Issue::warning(
                 "rule-without-read-lines",
-                format!("{slug} states a rule but cites no lines that hold its condition{held}{read}"),
+                format!(
+                    "{slug} states a rule but cites no lines that hold its condition{held}{read}"
+                ),
             ),
         ));
     }

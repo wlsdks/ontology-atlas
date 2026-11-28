@@ -14,8 +14,13 @@ use crate::setting::Setting;
 #[derive(Debug, Clone, PartialEq)]
 pub enum KeyChange {
     /// `Setting::Null` here removes the key.
-    Set { key: String, value: Setting },
-    Remove { key: String },
+    Set {
+        key: String,
+        value: Setting,
+    },
+    Remove {
+        key: String,
+    },
 }
 
 impl KeyChange {
@@ -151,18 +156,27 @@ mod tests {
         let raw = "---\r\nuid: x\r\ndomain: d\r\n---\r\n\r\nBody\r\n";
         let edited = edit_frontmatter(
             raw,
-            &[KeyChange::remove("domain"), KeyChange::set("title", Setting::text("T"))],
+            &[
+                KeyChange::remove("domain"),
+                KeyChange::set("title", Setting::text("T")),
+            ],
         )
         .expect("edits");
         assert_eq!(edited, "---\r\nuid: x\r\ntitle: T\r\n---\r\n\r\nBody\r\n");
         let replaced = replace_body(&edited, "\n\nnew\nlines").expect("replaces");
-        assert_eq!(replaced, "---\r\nuid: x\r\ntitle: T\r\n---\r\n\r\nnew\r\nlines");
+        assert_eq!(
+            replaced,
+            "---\r\nuid: x\r\ntitle: T\r\n---\r\n\r\nnew\r\nlines"
+        );
     }
 
     #[test]
     fn a_file_without_frontmatter_gets_a_block_above_its_text_and_an_unclosed_one_is_refused() {
-        let edited = edit_frontmatter("# Notes\n\ntext\n", &[KeyChange::set("kind", Setting::text("domain"))])
-            .expect("edits");
+        let edited = edit_frontmatter(
+            "# Notes\n\ntext\n",
+            &[KeyChange::set("kind", Setting::text("domain"))],
+        )
+        .expect("edits");
         assert_eq!(edited, "---\nkind: domain\n---\n\n# Notes\n\ntext\n");
         assert_eq!(
             edit_frontmatter("---\nkind: domain\n", &[KeyChange::remove("kind")]),
@@ -173,7 +187,10 @@ mod tests {
     #[test]
     fn a_new_file_has_one_blank_line_before_the_body() {
         let text = new_file(
-            &[("uid".to_string(), Setting::text("u")), ("slug".to_string(), Setting::text("a"))],
+            &[
+                ("uid".to_string(), Setting::text("u")),
+                ("slug".to_string(), Setting::text("a")),
+            ],
             "\n\n# A\n",
         );
         assert_eq!(text, "---\nuid: u\nslug: a\n---\n\n# A\n");

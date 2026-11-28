@@ -88,7 +88,10 @@ fn read_binding(value: &Value, kept: OrderedJson) -> Option<StoredBinding> {
         root_path: non_empty_text(value, "rootPath")?,
         kind,
         bound_at: non_empty_text(value, "boundAt")?,
-        receipt: value.get("receipt").filter(|receipt| !receipt.is_null()).cloned(),
+        receipt: value
+            .get("receipt")
+            .filter(|receipt| !receipt.is_null())
+            .cloned(),
         kept_as_found: kept,
     })
 }
@@ -103,7 +106,10 @@ fn parse_state(text: &str) -> Option<Parsed> {
         return None;
     }
     let listed = value.get("bindings")?.as_array()?;
-    let OrderedJson::List(kept) = serde_json::from_str::<OrderedJson>(text).ok()?.get("bindings")?.clone()
+    let OrderedJson::List(kept) = serde_json::from_str::<OrderedJson>(text)
+        .ok()?
+        .get("bindings")?
+        .clone()
     else {
         return None;
     };
@@ -300,9 +306,16 @@ mod tests {
             currentness: "current",
             top_gap: None,
             next_action: ActionRef::of("record_source_role"),
-            witness_summary: WitnessSummary { total: 0, supported: 0, missing: 0 },
+            witness_summary: WitnessSummary {
+                total: 0,
+                supported: 0,
+                missing: 0,
+            },
             witnesses: Vec::new(),
-            diagnostics: Diagnostics { dirty: None, truncated: false },
+            diagnostics: Diagnostics {
+                dirty: None,
+                truncated: false,
+            },
         }
     }
 
@@ -327,14 +340,22 @@ mod tests {
         write_source_binding(vault.path(), &binding("b"), false).expect("again");
         let after = std::fs::read_to_string(sidecar.join(SOURCE_STATE_FILENAME)).expect("file");
         assert_eq!(before, after);
-        assert!(after.starts_with("{\n  \"contractVersion\": 1,\n  \"bindings\": [\n    {\n      \"projectSlug\": \"a\""));
+        assert!(after.starts_with(
+            "{\n  \"contractVersion\": 1,\n  \"bindings\": [\n    {\n      \"projectSlug\": \"a\""
+        ));
         assert!(after.ends_with("}\n"));
         assert_eq!(
             std::fs::read_to_string(sidecar.join(".gitignore")).expect("ignore"),
             SIDECAR_IGNORE_CONTENT
         );
-        assert_eq!(remove_source_bindings(vault.path(), "a").expect("removes"), Removal::Removed(1));
-        assert_eq!(remove_source_bindings(vault.path(), "a").expect("none"), Removal::NotBound);
+        assert_eq!(
+            remove_source_bindings(vault.path(), "a").expect("removes"),
+            Removal::Removed(1)
+        );
+        assert_eq!(
+            remove_source_bindings(vault.path(), "a").expect("none"),
+            Removal::NotBound
+        );
         assert_eq!(read_source_bindings(vault.path()).bound_to("b").len(), 1);
     }
 
@@ -344,7 +365,10 @@ mod tests {
         let sidecar = vault.path().join(".ontology-atlas");
         std::fs::create_dir(&sidecar).expect("folder");
         std::fs::write(sidecar.join(SOURCE_STATE_FILENAME), "{not json").expect("planted");
-        assert!(matches!(read_source_bindings(vault.path()), BindingsRead::Malformed));
+        assert!(matches!(
+            read_source_bindings(vault.path()),
+            BindingsRead::Malformed
+        ));
         assert_eq!(
             write_source_binding(vault.path(), &binding("a"), false),
             Err(BindingWriteFailure::Malformed)

@@ -3,7 +3,6 @@
 
 use answer_format::collation::compare_text;
 use answer_format::whitespace::trim;
-use sha2::{Digest, Sha256};
 
 use crate::frontmatter::{Frontmatter, Value};
 
@@ -212,11 +211,7 @@ fn review_digest(frontmatter: &Frontmatter, body: &str) -> String {
         .collect();
     meaning.sort_by(|(left, _), (right, _)| compare_text(left, right));
     let payload = answer_format::json::to_string(&(meaning, trim(body))).unwrap_or_default();
-    let digest = Sha256::digest(payload.as_bytes());
-    let mut hex = String::with_capacity(64);
-    for byte in digest {
-        hex.push_str(&format!("{byte:02x}"));
-    }
+    let mut hex = confined_files::sha256_hex(payload.as_bytes());
     hex.truncate(32);
     hex
 }
@@ -282,15 +277,29 @@ mod tests {
         // The nested shapes a regenerated vault really produced.
         let nested = [
             ("element", "elements/src/views/home", "elements/home"),
-            ("element", "elements/scripts/build-vault.mjs", "elements/build-vault.mjs"),
-            ("capability", "capabilities/auth/token-issue", "capabilities/token-issue"),
+            (
+                "element",
+                "elements/scripts/build-vault.mjs",
+                "elements/build-vault.mjs",
+            ),
+            (
+                "capability",
+                "capabilities/auth/token-issue",
+                "capabilities/token-issue",
+            ),
             ("domain", "domains/a/b", "domains/b"),
             ("element", "elements/src\\views\\home", "elements/home"),
         ];
         for (kind, slug, suggested) in nested {
             let issue = flat_slug_issue(kind, slug).unwrap_or_default();
-            assert!(issue.starts_with(&format!("slug \"{slug}\" nests a path under")), "{issue}");
-            assert!(issue.contains(&format!("(e.g. \"{suggested}\")")), "{issue}");
+            assert!(
+                issue.starts_with(&format!("slug \"{slug}\" nests a path under")),
+                "{issue}"
+            );
+            assert!(
+                issue.contains(&format!("(e.g. \"{suggested}\")")),
+                "{issue}"
+            );
         }
     }
 
@@ -302,15 +311,27 @@ mod tests {
                 .clone()
         };
         let cases: [(&str, &str, &[&str]); 6] = [
-            ("capability", "slug: capabilities/x\nelements: []\n", &["domain"]),
-            ("capability", "slug: capabilities/x\ndomain: domains/auth\n", &[]),
+            (
+                "capability",
+                "slug: capabilities/x\nelements: []\n",
+                &["domain"],
+            ),
+            (
+                "capability",
+                "slug: capabilities/x\ndomain: domains/auth\n",
+                &[],
+            ),
             ("element", "slug: elements/x\n", &["domain"]),
             ("element", "slug: elements/x\ndomain: '   '\n", &["domain"]),
             ("project", "slug: demo\n", &[]),
             ("no-such", "slug: x\n", &[]),
         ];
         for (kind, lines, expected) in cases {
-            assert_eq!(missing_expected_fields(kind, &frontmatter(lines)), expected, "{kind}: {lines}");
+            assert_eq!(
+                missing_expected_fields(kind, &frontmatter(lines)),
+                expected,
+                "{kind}: {lines}"
+            );
         }
     }
 

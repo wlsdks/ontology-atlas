@@ -529,12 +529,7 @@ fn omitted_rows(found: &[AbilityRow], listed: &[usize]) -> (usize, IndexMap<&'st
 
 /// A repository too large for one flat map, listed by area: every area with its size, main files
 /// and the ability rows it holds, and the rows shared between areas.
-fn area_map(
-    files: &SurveyFiles<'_>,
-    map: &BreadthMap,
-    collection: &Collection,
-    found: &[AbilityRow],
-) -> BreadthMap {
+fn area_map(map: &BreadthMap, collection: &Collection, found: &[AbilityRow]) -> BreadthMap {
     let product: Vec<TreeFile> = collection
         .files
         .iter()
@@ -612,7 +607,6 @@ fn area_map(
         .collect();
     let listed = abilities_by_area(found, &areas, &locator, ABILITY_LIMIT);
     let (omitted, by_kind) = omitted_rows(found, &listed);
-    let _ = files;
     let mut by_area = BreadthMap {
         areas: Some(rows.clone()),
         abilities: listed
@@ -636,12 +630,7 @@ fn bytes_of(map: &BreadthMap) -> usize {
     render_breadth_map(map).len()
 }
 
-fn fit_breadth_map(
-    files: &SurveyFiles<'_>,
-    map: BreadthMap,
-    collection: &Collection,
-    found: &[AbilityRow],
-) -> BreadthMap {
+fn fit_breadth_map(map: BreadthMap, collection: &Collection, found: &[AbilityRow]) -> BreadthMap {
     let budget = bytes_of(&BreadthMap {
         abilities: Vec::new(),
         abilities_omitted: 0,
@@ -654,7 +643,7 @@ fn fit_breadth_map(
             keep_fair_shares,
         );
     }
-    let by_area = area_map(files, &map, collection, found);
+    let by_area = area_map(&map, collection, found);
     cap_abilities(
         &by_area,
         &|candidate| {
@@ -770,7 +759,7 @@ pub fn build_breadth_map(files: &SurveyFiles<'_>, request: &SurveyRequest<'_>) -
         next: String::new(),
     };
     map.next = flat_next(&map, abilities.rows.len());
-    let fitted = fit_breadth_map(files, map, &collection, &abilities.found);
+    let fitted = fit_breadth_map(map, &collection, &abilities.found);
     let text = render_breadth_map(&fitted);
     Survey {
         map: fitted,

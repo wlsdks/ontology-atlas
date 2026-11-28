@@ -67,7 +67,11 @@ pub fn require_valid_frontmatter_patch(members: &[(String, Setting)]) -> Result<
         if !GRAPH_ARRAY_KEYS.contains(&key.as_str()) || matches!(value, Setting::Null) {
             continue;
         }
-        optional_text_list(Some(value), &format!("frontmatter.{key}"), GRAPH_REF_ARRAY_MAX_ITEMS)?;
+        optional_text_list(
+            Some(value),
+            &format!("frontmatter.{key}"),
+            GRAPH_REF_ARRAY_MAX_ITEMS,
+        )?;
     }
     if let Some(kind) = member(members, "kind") {
         if matches!(kind, Setting::Null) {

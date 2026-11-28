@@ -56,7 +56,9 @@ fn entry_point_inside(source: &dyn SourceFiles, folder: &Path) -> Option<String>
 
 fn message(slug: &str, path: &str, suggestion: Option<&str>) -> String {
     let entry = suggestion.map_or_else(String::new, |file| format!("; entry point: `{file}`"));
-    format!("\"{slug}\" cites `path: {path}`, a directory, so its drift can never be checked{entry}")
+    format!(
+        "\"{slug}\" cites `path: {path}`, a directory, so its drift can never be checked{entry}"
+    )
 }
 
 /// The finding for `document` when its `path:` names a folder of the repository `source` reads,

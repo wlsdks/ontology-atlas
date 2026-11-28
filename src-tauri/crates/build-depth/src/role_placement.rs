@@ -72,7 +72,8 @@ fn role_name(symbol: &str) -> &str {
     let mut parts = symbol.split('.');
     match (parts.next(), parts.next()) {
         (Some(owner), Some(member))
-            if !member.is_empty() && owner.chars().next().is_some_and(|c| c.is_ascii_uppercase()) =>
+            if !member.is_empty()
+                && owner.chars().next().is_some_and(|c| c.is_ascii_uppercase()) =>
         {
             owner
         }
@@ -104,7 +105,10 @@ fn cites_exact_line(line: &str, evidence: &str) -> bool {
     })
 }
 
-#[allow(clippy::too_many_lines, reason = "one pass: users of each read, the roles they reach, their place")]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass: users of each read, the roles they reach, their place"
+)]
 pub(crate) fn measure_roles(
     documents: &[LoadedDocument],
     reads: &ReadsUnder,
@@ -122,7 +126,10 @@ pub(crate) fn measure_roles(
     // The lines a capability cites in its own entry file: code there is that ability, not a role.
     let mut own: Vec<(String, usize, usize)> = Vec::new();
     for document in &capabilities {
-        let body = document.body().map(std::borrow::Cow::into_owned).unwrap_or_default();
+        let body = document
+            .body()
+            .map(std::borrow::Cow::into_owned)
+            .unwrap_or_default();
         let path = node_path(document);
         if let Some(symbol) = path.as_deref().and_then(|path| cited_symbol(&body, path)) {
             let tail = symbol.rsplit('.').next().unwrap_or(&symbol).to_string();
@@ -142,7 +149,9 @@ pub(crate) fn measure_roles(
                 // A part another read returned (its callee) is not this capability's way through
                 // that read's other callees.
                 if range.role.is_some() {
-                    let of_file = read.rfind(":L").map_or(read, |at| read.get(..at).unwrap_or(read));
+                    let of_file = read
+                        .rfind(":L")
+                        .map_or(read, |at| read.get(..at).unwrap_or(read));
                     if Some(of_file) != path.as_deref() {
                         continue;
                     }
@@ -185,7 +194,9 @@ pub(crate) fn measure_roles(
                 });
             group.line = group.line.min(range.start_line);
             group.end_line = group.end_line.max(range.end_line);
-            group.users.extend(users.iter().map(|slug| (*slug).to_string()));
+            group
+                .users
+                .extend(users.iter().map(|slug| (*slug).to_string()));
         }
     }
     let mut candidates: Vec<Group> = groups
@@ -215,7 +226,10 @@ pub(crate) fn measure_roles(
         .iter()
         .filter(|document| kind_of(document) == "element")
         .map(|document| {
-            let body = document.body().map(std::borrow::Cow::into_owned).unwrap_or_default();
+            let body = document
+                .body()
+                .map(std::borrow::Cow::into_owned)
+                .unwrap_or_default();
             let path = node_path(document);
             let symbol = path
                 .as_deref()
@@ -232,18 +246,29 @@ pub(crate) fn measure_roles(
                 path,
                 symbol,
                 cites,
-                title: document.frontmatter().text("title").unwrap_or("").to_string(),
+                title: document
+                    .frontmatter()
+                    .text("title")
+                    .unwrap_or("")
+                    .to_string(),
             }
         })
         .collect();
     let exclusion_lines: Vec<String> = project_of(documents)
         .map(|project| {
-            let body = project.body().map(std::borrow::Cow::into_owned).unwrap_or_default();
-            format!("{}\n{}", section_of(&body, "Uncertainty"), section_of(&body, "Excludes"))
-                .split('\n')
-                .filter(|line| !line.trim().is_empty())
-                .map(str::to_string)
-                .collect()
+            let body = project
+                .body()
+                .map(std::borrow::Cow::into_owned)
+                .unwrap_or_default();
+            format!(
+                "{}\n{}",
+                section_of(&body, "Uncertainty"),
+                section_of(&body, "Excludes")
+            )
+            .split('\n')
+            .filter(|line| !line.trim().is_empty())
+            .map(str::to_string)
+            .collect()
         })
         .unwrap_or_default();
 
@@ -255,7 +280,10 @@ pub(crate) fn measure_roles(
                 .any(|form| names_word(&element.title, form))
     };
     let is_placed = |index: usize, group: &Group| {
-        let same_file = candidates.iter().filter(|other| other.path == group.path).count();
+        let same_file = candidates
+            .iter()
+            .filter(|other| other.path == group.path)
+            .count();
         let names = |element: &Element| {
             element.symbol.as_deref() == Some(group.name.as_str())
                 || element
@@ -264,7 +292,8 @@ pub(crate) fn measure_roles(
                     .any(|(start, end)| *start >= group.line && *end <= group.end_line)
         };
         if elements.iter().any(|element| {
-            (element.path.as_deref() == Some(group.path.as_str()) && (same_file == 1 || names(element)))
+            (element.path.as_deref() == Some(group.path.as_str())
+                && (same_file == 1 || names(element)))
                 || titled(element, group)
         }) {
             return true;
@@ -281,7 +310,8 @@ pub(crate) fn measure_roles(
                 })
                 .map(|(at, _)| at)
                 .collect();
-            let pointed_rows: Vec<&AbilityRow> = pointed.iter().filter_map(|at| rows.get(*at)).collect();
+            let pointed_rows: Vec<&AbilityRow> =
+                pointed.iter().filter_map(|at| rows.get(*at)).collect();
             pointed == [index] && gives_reason(line, &pointed_rows)
         })
     };

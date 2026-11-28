@@ -7,7 +7,7 @@
 //! `capabilities/foo` beside `elements/foo` never redirects the wrong one.
 
 use std::borrow::Cow;
-use std::sync::OnceLock;
+use std::sync::LazyLock;
 
 use confined_files::{unwritable_slug_reason, ModifiedTime};
 use icu_normalizer::ComposingNormalizerBorrowed;
@@ -111,27 +111,20 @@ impl Names<'_> {
     }
 }
 
-fn wiki_link() -> &'static Regex {
-    static PATTERN: OnceLock<Regex> = OnceLock::new();
-    PATTERN.get_or_init(|| {
-        Regex::new(r"\[\[([^\]\[|#\r\n]+)((?:#[^\]\[|\r\n]*)?(?:\|[^\]\[\r\n]*)?)\]\]")
-            .unwrap_or_else(|error| unreachable!("a fixed pattern: {error}"))
-    })
-}
+static WIKI_LINK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\[\[([^\]\[|#\r\n]+)((?:#[^\]\[|\r\n]*)?(?:\|[^\]\[\r\n]*)?)\]\]")
+        .expect("the wiki-link pattern is a valid literal")
+});
 
-fn file_link() -> &'static Regex {
-    static PATTERN: OnceLock<Regex> = OnceLock::new();
-    PATTERN.get_or_init(|| {
-        Regex::new(r"\(([^()\s]+)\.md(#[^()\s]*)?\)")
-            .unwrap_or_else(|error| unreachable!("a fixed pattern: {error}"))
-    })
-}
+static FILE_LINK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\(([^()\s]+)\.md(#[^()\s]*)?\)").expect("the file-link pattern is a valid literal")
+});
 
 /// `body` with every link shape to the target moved: `[[slug]]`, `[[slug#h]]`, `[[slug|alias]]`,
 /// `(slug.md)` and `(slug.md#a)`. Bare prose paths are evidence, not references.
 fn moved_links(body: &str, names: &Names<'_>) -> Option<String> {
     let mut changed = false;
-    let after_wiki = wiki_link().replace_all(body, |captures: &Captures<'_>| {
+    let after_wiki = WIKI_LINK.replace_all(body, |captures: &Captures<'_>| {
         let whole = captures.get(0).map_or("", |found| found.as_str());
         let target = captures.get(1).map_or("", |found| found.as_str());
         let rest = captures.get(2).map_or("", |found| found.as_str());
@@ -143,7 +136,7 @@ fn moved_links(body: &str, names: &Names<'_>) -> Option<String> {
             None => whole.to_string(),
         }
     });
-    let after_file = file_link().replace_all(&after_wiki, |captures: &Captures<'_>| {
+    let after_file = FILE_LINK.replace_all(&after_wiki, |captures: &Captures<'_>| {
         let whole = captures.get(0).map_or("", |found| found.as_str());
         let target = captures.get(1).map_or("", |found| found.as_str());
         let anchor = captures.get(2).map_or("", |found| found.as_str());
@@ -322,17 +315,16 @@ fn move_between_lists(
         let next_target: Vec<Setting> = if already_listed {
             target.into_iter().map(Setting::Text).collect()
         } else {
-            target
-                .into_iter()
-                .chain(hits)
-                .map(Setting::Text)
-                .collect()
+            target.into_iter().chain(hits).map(Setting::Text).collect()
         };
         edited.set(key, normalized_references(&next_source));
         edited.set(destination, normalized_references(&next_target));
     }
     if target_kind != "domain" {
-        if let Some(parent) = original.text("domain").filter(|parent| names_target(parent)) {
+        if let Some(parent) = original
+            .text("domain")
+            .filter(|parent| names_target(parent))
+        {
             kept.push(KeptEntry {
                 slug: slug.to_string(),
                 key: "domain".to_string(),
@@ -389,8 +381,18 @@ pub fn plan_redirect(
         }
         let mut kept = Vec::new();
         if let (Some(target_kind), false) = (redirect.target_kind, rewriting_self) {
-            let holder_kind = fields.text("kind").map_or("", answer_format::whitespace::trim);
-            move_between_lists(&fields, holder_kind, target_kind, slug, &names, &mut edited, &mut kept);
+            let holder_kind = fields
+                .text("kind")
+                .map_or("", answer_format::whitespace::trim);
+            move_between_lists(
+                &fields,
+                holder_kind,
+                target_kind,
+                slug,
+                &names,
+                &mut edited,
+                &mut kept,
+            );
         }
         let body_text = source.document.raw().get(source.document.body_range());
         let moved_body = body_text
@@ -413,11 +415,12 @@ pub fn plan_redirect(
                 None => KeyChange::remove(key.clone()),
             })
             .collect();
-        let framed = edit_frontmatter(&source.raw, &changes)
-            .map_err(|refusal| SourceRefusal::Unreadable {
+        let framed = edit_frontmatter(&source.raw, &changes).map_err(|refusal| {
+            SourceRefusal::Unreadable {
                 slug: slug.to_string(),
                 cause: refusal.to_string(),
-            })?;
+            }
+        })?;
         let text = match moved_body {
             Some(body) => {
                 let at = Document::from_text(&framed).body_range().start;
@@ -436,7 +439,10 @@ pub fn plan_redirect(
 }
 
 fn text_body_changed(source: &SourceDocument, text: &str) -> bool {
-    let before = source.raw.get(source.document.body_range()).unwrap_or_default();
+    let before = source
+        .raw
+        .get(source.document.body_range())
+        .unwrap_or_default();
     let after = Document::from_text(text);
     after.raw().get(after.body_range()).unwrap_or_default() != before
 }
@@ -452,13 +458,15 @@ fn references_anything(
     let frontmatter = document.frontmatter();
     let in_frontmatter = frontmatter.iter().any(|(key, value)| match value {
         vault_document::frontmatter::Value::List(items) => {
-            GRAPH_ARRAY_KEYS.contains(&key.as_str()) && items.iter().any(|item| names.moved(item).is_some())
+            GRAPH_ARRAY_KEYS.contains(&key.as_str())
+                && items.iter().any(|item| names.moved(item).is_some())
         }
         vault_document::frontmatter::Value::Text(text) => {
             is_reference_slot(key.as_str()) && names.moved(text).is_some()
         }
         vault_document::frontmatter::Value::Map(members) => {
-            key.as_str() == "relation_notes" && members.keys().any(|name| names.moved(name).is_some())
+            key.as_str() == "relation_notes"
+                && members.keys().any(|name| names.moved(name).is_some())
         }
         _ => false,
     });
@@ -493,20 +501,28 @@ mod tests {
     #[test]
     fn a_tail_is_moved_only_while_the_name_belongs_to_one_node() {
         let unique = names("capabilities/foo", "capabilities/bar", true);
-        assert_eq!(unique.moved("capabilities/foo").as_deref(), Some("capabilities/bar"));
+        assert_eq!(
+            unique.moved("capabilities/foo").as_deref(),
+            Some("capabilities/bar")
+        );
         assert_eq!(unique.moved("foo").as_deref(), Some("bar"));
         assert_eq!(unique.moved("x/foo").as_deref(), Some("x/bar"));
         assert_eq!(unique.moved("food"), None);
         let shared = names("capabilities/foo", "capabilities/bar", false);
         assert_eq!(shared.moved("foo"), None);
-        assert_eq!(shared.moved("capabilities/foo").as_deref(), Some("capabilities/bar"));
+        assert_eq!(
+            shared.moved("capabilities/foo").as_deref(),
+            Some("capabilities/bar")
+        );
     }
 
     #[test]
     fn a_decomposed_hangul_reference_names_the_composed_slug() {
         let hangul = names("domains/\u{c8fc}\u{bb38}", "domains/order", false);
         assert_eq!(
-            hangul.moved("domains/\u{110c}\u{116e}\u{1106}\u{116e}\u{11ab}").as_deref(),
+            hangul
+                .moved("domains/\u{110c}\u{116e}\u{1106}\u{116e}\u{11ab}")
+                .as_deref(),
             Some("domains/order")
         );
     }
@@ -514,7 +530,8 @@ mod tests {
     #[test]
     fn every_link_shape_moves_and_prose_paths_stay() {
         let moved = names("a/old", "a/new", true);
-        let body = "[[a/old]] [[old#h|alias]] [x](a/old.md#top) [y](../a/old.md) a/old in prose [[other]]";
+        let body =
+            "[[a/old]] [[old#h|alias]] [x](a/old.md#top) [y](../a/old.md) a/old in prose [[other]]";
         assert_eq!(
             moved_links(body, &moved).as_deref(),
             Some("[[a/new]] [[new#h|alias]] [x](a/new.md#top) [y](../a/new.md) a/old in prose [[other]]")

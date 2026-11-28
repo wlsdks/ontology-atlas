@@ -3,6 +3,7 @@
 use vault_edit::Setting;
 
 use super::answer_fields::{output, Fields};
+use super::concept_effect::effect;
 use super::object_checks::{member, plain_object};
 use super::patch_batch;
 use super::patch_document::patch_document;
@@ -10,7 +11,6 @@ use super::sent_setting::Sent;
 use super::vault_view::VaultView;
 use super::write_aftermath::{findings_on_written, measure_coverage, share_counts, source_state};
 use super::write_gates::{require_not_reserved, require_valid_frontmatter_patch};
-use super::concept_effect::effect;
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::ToolError;
@@ -38,7 +38,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     }
     let slug = required_non_blank_text(arguments, "slug")?;
     let expected_mtime = optional_non_negative_number(arguments, "expected_mtime")?;
-    let frontmatter = arguments.read::<Sent>("frontmatter")?.map(|Sent(sent)| sent);
+    let frontmatter = arguments
+        .read::<Sent>("frontmatter")?
+        .map(|Sent(sent)| sent);
     let body = argument(arguments, "body")?;
     if frontmatter.is_none() && body.is_none() {
         return Err(ToolError::invalid(
@@ -60,7 +62,14 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let context = permit.context();
     let view = VaultView::read(permit)?;
     require_not_reserved(view.document(&slug), "patch_concept")?;
-    let patched = patch_document(permit, &view, &slug, &patch, body.as_deref(), expected_mtime)?;
+    let patched = patch_document(
+        permit,
+        &view,
+        &slug,
+        &patch,
+        body.as_deref(),
+        expected_mtime,
+    )?;
 
     let findings = findings_on_written(context, std::slice::from_ref(&slug));
     let notice = patched.minted_uid.as_ref().map(|uid| {
@@ -73,7 +82,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .with_text("slug", &slug)
         .with_bool("changed", true)
         .with_number("mtime", patched.modified_ms)
-        .with_some("mintedUid", patched.minted_uid.as_deref().map(Setting::text))
+        .with_some(
+            "mintedUid",
+            patched.minted_uid.as_deref().map(Setting::text),
+        )
         .with_some("notice", notice.as_deref().map(Setting::text))
         .with_texts_if_any("findings", findings);
     let documents = VaultView::read(permit)?;

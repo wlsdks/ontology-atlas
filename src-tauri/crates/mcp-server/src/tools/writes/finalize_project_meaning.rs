@@ -18,8 +18,8 @@ use meaning_findings::WITNESS_TEXT_MAX_BYTES;
 use project_meaning::{
     finalize_meaning_receipt, parse_competency_markdown, read_meaning_assessment,
     render_competency_answers, structure_readiness, unresolved_competency_rows,
-    with_competency_section, AnswerRow, AnswerStatus, AssessedProject, Assessment,
-    CompetencyBlock, Inventory, QuestionRow, ReceiptSubject, SourceFacts, UnresolvedRow, ValidationCounts,
+    with_competency_section, AnswerRow, AnswerStatus, AssessedProject, Assessment, CompetencyBlock,
+    Inventory, QuestionRow, ReceiptSubject, SourceFacts, UnresolvedRow, ValidationCounts,
     COMPETENCY_CONTRACT, COMPETENCY_EVALUATOR, QUESTIONS,
 };
 use project_source::{
@@ -32,16 +32,15 @@ use serde::Serialize;
 use source_reads::ReadsUnder;
 use vault_document::LoadedDocument;
 
+use super::concept_effect::effect;
 use super::connect_project_source::{binding_failure, measure_source, Measured};
+use super::expected_mtime::{modified_ms, require_current};
 use super::patch_document::patch_document;
 use super::plain_refusal::plain_refusal;
-use crate::tools::project_meaning_context::{meaning_inventory, project_meaning_context};
 use super::project_source_selection::{existing_slug, missing_project};
 use super::vault_view::VaultView;
 use super::write_aftermath::{measure_coverage, share_counts, source_state};
 use super::write_gates::require_not_reserved;
-use super::concept_effect::effect;
-use super::expected_mtime::{modified_ms, require_current};
 use crate::answer::ToolOutput;
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
@@ -49,6 +48,7 @@ use crate::error::ToolError;
 use crate::tools::argument_checks::{optional_non_blank_text, optional_non_negative_number};
 use crate::tools::import_scan_target::ScanTarget;
 use crate::tools::kept_survey::kept_survey;
+use crate::tools::project_meaning_context::{meaning_inventory, project_meaning_context};
 use crate::tools::vault_validation_report::build_report;
 use crate::write_checkpoint::Permit;
 use crate::write_tool::WriteTool;
@@ -111,7 +111,11 @@ struct Finalized<'a> {
 }
 
 /// Whether the receipt measured, for the ontology as it is now, every path an answer cites.
-fn receipt_measures_every_claim(receipt: &SourceReceipt, graph_hash: &str, claims: &[WitnessClaim]) -> bool {
+fn receipt_measures_every_claim(
+    receipt: &SourceReceipt,
+    graph_hash: &str,
+    claims: &[WitnessClaim],
+) -> bool {
     if receipt.graph_hash != graph_hash {
         return false;
     }
@@ -125,7 +129,9 @@ fn receipt_measures_every_claim(receipt: &SourceReceipt, graph_hash: &str, claim
         })
         .map(|witness| witness.path.as_str())
         .collect();
-    claims.iter().all(|claim| measured.contains(claim.path.as_str()))
+    claims
+        .iter()
+        .all(|claim| measured.contains(claim.path.as_str()))
 }
 
 /// Measures again the folder this project is already bound to, as `connect_project_source`
@@ -143,15 +149,23 @@ fn remeasure_bound_source(
         _ => Vec::new(),
     };
     let [only] = held.as_slice() else {
-        return Err(format!("\"{project_slug}\" has no single connected source folder"));
+        return Err(format!(
+            "\"{project_slug}\" has no single connected source folder"
+        ));
     };
-    measure_source(call, project_slug, graph_hash, std::path::Path::new(&only.root_path), claims)
-        .map_err(|error| format!("the connected source folder could not be measured ({error})"))
+    measure_source(
+        call,
+        project_slug,
+        graph_hash,
+        std::path::Path::new(&only.root_path),
+        claims,
+    )
+    .map_err(|error| format!("the connected source folder could not be measured ({error})"))
 }
 
 static UNRESOLVED_ROW: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^no `- (Concepts|Relations|Evidence|Paths):` row")
-        .unwrap_or_else(|error| unreachable!("a built-in pattern is invalid: {error}"))
+        .expect("the missing-row pattern is a valid literal")
 });
 
 /// The fields of `answers[i]` a list of witness problems points at, once each, in the order found.
@@ -212,13 +226,23 @@ fn competency_refusal(
             message.push(format!("- {}: {reasons}. Repair that row, or pass `answers` and finalize rewrites the section.", row.id));
             continue;
         };
-        let at = format!("answers[{}]", indexes.get(&row.id).copied().unwrap_or_default());
+        let at = format!(
+            "answers[{}]",
+            indexes.get(&row.id).copied().unwrap_or_default()
+        );
         let fields: Vec<String> = unresolved_fields(&row.problems)
             .into_iter()
             .map(|field| format!("{at}.{field}"))
             .collect();
-        let change = if fields.is_empty() { at.clone() } else { fields.join(" or ") };
-        message.push(format!("- {at} {}: {reasons}. Change {change}, or set its status \"partial\" with a gap.", row.id));
+        let change = if fields.is_empty() {
+            at.clone()
+        } else {
+            fields.join(" or ")
+        };
+        message.push(format!(
+            "- {at} {}: {reasons}. Change {change}, or set its status \"partial\" with a gap.",
+            row.id
+        ));
     }
     message.join("\n")
 }
@@ -335,10 +359,7 @@ fn body_of(document: &LoadedDocument) -> Result<String, ToolError> {
 }
 
 /// The audit line the written body earns, left the moment the body is on disk.
-fn leave_audit_line(
-    permit: &Permit<'_>,
-    slug: &str,
-) -> Result<(), ToolError> {
+fn leave_audit_line(permit: &Permit<'_>, slug: &str) -> Result<(), ToolError> {
     let context = permit.context();
     let documents = VaultView::read(permit)?;
     let coverage = measure_coverage(context, documents.documents());
@@ -353,10 +374,11 @@ fn leave_audit_line(
         concepts: effect(&[], &[slug], &[]),
         share: ShareMeasure::Measure(Box::new(move || counts)),
     };
-    if let Err(error) = context
-        .audit()
-        .record(WriteTool::FinalizeProjectMeaning, &context.client_name(), record)
-    {
+    if let Err(error) = context.audit().record(
+        WriteTool::FinalizeProjectMeaning,
+        &context.client_name(),
+        record,
+    ) {
         eprintln!("[ontology-atlas-mcp] audit line not written after {TOOL}: {error}");
     }
     Ok(())
@@ -379,7 +401,10 @@ fn replaced_body_documents(
         .collect()
 }
 
-#[allow(clippy::too_many_lines, reason = "one ordered flow: every refusal precedes the first write")]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one ordered flow: every refusal precedes the first write"
+)]
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
     let call = permit.context();
     let project_name = optional_non_blank_text(arguments, "projectSlug")?;
@@ -523,7 +548,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         ),
         _ => None,
     };
-    let unresolved = unresolved_competency_rows(&competency_of(&competency, &graph_hash, judged_inventory));
+    let unresolved =
+        unresolved_competency_rows(&competency_of(&competency, &graph_hash, judged_inventory));
     if !unresolved.is_empty() {
         return Err(plain_refusal(competency_refusal(
             &unresolved,
@@ -589,7 +615,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
 
     let assessment = if remeasured.is_some() {
         let after = VaultView::read(permit)?;
-        let fresh = project_meaning_context(call, &graph, after.documents(), &slug, Some(&stored_body));
+        let fresh =
+            project_meaning_context(call, &graph, after.documents(), &slug, Some(&stored_body));
         let source = SourceFacts::of_view(&fresh.view);
         let inventory = fresh.inventory.as_ref().ok();
         let assessment = read_meaning_assessment(

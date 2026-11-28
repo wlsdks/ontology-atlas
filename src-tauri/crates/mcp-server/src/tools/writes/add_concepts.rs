@@ -13,7 +13,12 @@ use vault_edit::{
 };
 
 use super::answer_fields::{failed_row, output, Answer, Fields};
-use super::object_checks::{allowed_keys, member, non_blank, one_of, optional_non_blank, optional_text_list, plain_object};
+use super::concept_effect::effect;
+use super::expected_mtime::modified_ms;
+use super::node_identity::{created_by, identity_refusal, SessionUids};
+use super::object_checks::{
+    allowed_keys, member, non_blank, one_of, optional_non_blank, optional_text_list, plain_object,
+};
 use super::sent_setting::setting_of;
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
@@ -21,9 +26,6 @@ use super::write_aftermath::{
     coverage_change, findings_on_written, measure_coverage, share_counts, source_state,
 };
 use super::write_gates::refuse_recheck_mark;
-use super::concept_effect::effect;
-use super::expected_mtime::modified_ms;
-use super::node_identity::{created_by, identity_refusal, SessionUids};
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::{ConflictDetails, ToolError};
@@ -51,7 +53,9 @@ fn locale_labels(labels: Option<&Setting>) -> Vec<(String, String)> {
     };
     members
         .iter()
-        .filter(|(locale, _)| locale.len() == 2 && locale.bytes().all(|byte| byte.is_ascii_lowercase()))
+        .filter(|(locale, _)| {
+            locale.len() == 2 && locale.bytes().all(|byte| byte.is_ascii_lowercase())
+        })
         .filter_map(|(locale, value)| {
             let text = trim(value.as_text()?);
             (!text.is_empty()).then(|| (format!("display_{locale}"), text.to_string()))
@@ -142,8 +146,11 @@ fn new_node_of(row: &Row<'_>, created_by: String) -> Result<NewNode, ToolError> 
     let title = non_blank(row.get("title"), "title")?.to_string();
     let domain = optional_non_blank(row.get("domain"), "domain")?.map(str::to_string);
     let domains = optional_text_list(row.get("domains"), "domains", GRAPH_REF_ARRAY_MAX_ITEMS)?;
-    let capabilities =
-        optional_text_list(row.get("capabilities"), "capabilities", GRAPH_REF_ARRAY_MAX_ITEMS)?;
+    let capabilities = optional_text_list(
+        row.get("capabilities"),
+        "capabilities",
+        GRAPH_REF_ARRAY_MAX_ITEMS,
+    )?;
     let elements = optional_text_list(row.get("elements"), "elements", GRAPH_REF_ARRAY_MAX_ITEMS)?;
     let path = optional_non_blank(row.get("path"), "path")?.map(str::to_string);
     if row.get("body").is_some_and(|body| body.as_text().is_none()) {
@@ -185,7 +192,10 @@ fn expected_field_warnings(kind: &str, fields: &NodeFields) -> Vec<String> {
         .collect()
 }
 
-fn partial_locale_warning(vault_locales: &BTreeSet<String>, used: &[(String, String)]) -> Option<String> {
+fn partial_locale_warning(
+    vault_locales: &BTreeSet<String>,
+    used: &[(String, String)],
+) -> Option<String> {
     let own: BTreeSet<String> = used
         .iter()
         .filter_map(|(key, _)| key.strip_prefix("display_").map(str::to_string))
@@ -259,7 +269,8 @@ fn add_one(
     }
     check_node_identity(view.documents(), &node.slug, &fields)
         .map_err(|refusal| identity_refusal(&refusal))?;
-    let default_body = vault_document::starter_body::starter_body(&node.kind, &node.title).unwrap_or_default();
+    let default_body =
+        vault_document::starter_body::starter_body(&node.kind, &node.title).unwrap_or_default();
     let text = new_file(fields.entries(), body.unwrap_or(&default_body));
     let file = writable.as_confined().clone();
     permit.apply(
@@ -326,26 +337,39 @@ fn batch_row(
             .to_string();
         refuse_recheck_mark(members, &label)?;
         allowed_keys(members, &label, &ROW_KEYS)?;
-        if let Some((_, first)) = seen.iter().find(|(held, _)| !slug.is_empty() && *held == slug) {
+        if let Some((_, first)) = seen
+            .iter()
+            .find(|(held, _)| !slug.is_empty() && *held == slug)
+        {
             return Err(duplicate_in_batch(index, &slug, *first));
         }
         if !slug.is_empty() {
             seen.push((slug.clone(), index));
         }
-        add_one(permit, &Row { members }, vault_locales, &TitlePool::Batch(known))
+        add_one(
+            permit,
+            &Row { members },
+            vault_locales,
+            &TitlePool::Batch(known),
+        )
     };
     let result = attempt();
     result.map_err(|error| (slug.clone(), error))
 }
 
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
-    let Some(raw_rows) = arguments.elements("concepts").filter(|_| arguments.get("concepts").is_some()) else {
+    let Some(raw_rows) = arguments
+        .elements("concepts")
+        .filter(|_| arguments.get("concepts").is_some())
+    else {
         return Err(ToolError::invalid(
             "concepts must be an array of concept specs",
         ));
     };
     if raw_rows.is_empty() {
-        return nothing_written(output(Fields::new().with("concepts", Setting::List(Vec::new())))?);
+        return nothing_written(output(
+            Fields::new().with("concepts", Setting::List(Vec::new())),
+        )?);
     }
     if raw_rows.len() > BATCH_ROWS_MAX {
         return Err(ToolError::invalid(format!(
@@ -387,7 +411,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
                 results.push(landed.row);
             }
             Err((slug, error)) => {
-                let fields = Fields::new().with_text("slug", &slug).with_bool("ok", false);
+                let fields = Fields::new()
+                    .with_text("slug", &slug)
+                    .with_bool("ok", false);
                 results.push(failed_row(fields, &error)?);
             }
         }
@@ -449,12 +475,19 @@ pub fn call_one(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone,
     let view = VaultView::read(permit)?;
     let vault_locales = locale_codes_of_vault(&view);
     drop(view);
-    let landed = add_one(permit, &Row { members: &members }, &vault_locales, &TitlePool::Vault)?;
+    let landed = add_one(
+        permit,
+        &Row { members: &members },
+        &vault_locales,
+        &TitlePool::Vault,
+    )?;
     let context = permit.context();
     let after_view = VaultView::read(permit)?;
     let coverage = measure_coverage(context, after_view.documents());
     let counts = share_counts(coverage.as_ref(), source_state(context));
-    let kind = member(&members, "kind").and_then(Setting::as_text).unwrap_or_default();
+    let kind = member(&members, "kind")
+        .and_then(Setting::as_text)
+        .unwrap_or_default();
     Ok(WriteDone {
         output: crate::answer::ToolOutput::json(&Answer(&landed.row))?,
         record: WriteRecord::Wrote {

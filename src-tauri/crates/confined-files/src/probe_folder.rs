@@ -94,8 +94,8 @@ impl ProbeFolder {
         } else {
             EntryKind::Other
         };
-        let modified_ms = ModifiedTime::of(&metadata)
-            .map_or(0, |time| time.milliseconds().trunc() as i64);
+        let modified_ms =
+            ModifiedTime::of(&metadata).map_or(0, |time| time.milliseconds().trunc() as i64);
         Ok(Some(ProbeFacts {
             kind,
             size: metadata.len(),
@@ -155,7 +155,10 @@ mod tests {
         std::fs::write(folder.path().join("a.txt"), b"secret").expect("file");
         std::os::unix::fs::symlink("a.txt", folder.path().join("link")).expect("link");
         let probe = ProbeFolder::open(folder.path()).expect("opens");
-        assert_eq!(probe.facts("link").expect("facts").expect("there").kind, EntryKind::Symlink);
+        assert_eq!(
+            probe.facts("link").expect("facts").expect("there").kind,
+            EntryKind::Symlink
+        );
         assert_eq!(probe.link_target("link").expect("target"), b"a.txt");
         assert!(probe.read_prefix("link", 100).is_err());
         assert_eq!(probe.read_prefix("a.txt", 3).expect("reads"), b"sec");

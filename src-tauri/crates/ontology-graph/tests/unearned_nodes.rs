@@ -21,7 +21,12 @@ fn file(slug: &str, number: usize, kind: &str, lines: &str) -> (String, String) 
 
 fn unearned(host_lines: &str) -> Vec<Value> {
     let graph = compiled(&[
-        file("domains/d", 1, "domain", "capabilities:\n  - capabilities/host\n"),
+        file(
+            "domains/d",
+            1,
+            "domain",
+            "capabilities:\n  - capabilities/host\n",
+        ),
         file(
             "capabilities/host",
             2,
@@ -29,19 +34,26 @@ fn unearned(host_lines: &str) -> Vec<Value> {
             &format!("domain: domains/d\nelements:\n  - elements/e1\n{host_lines}"),
         ),
         file("elements/e1", 3, "element", "domain: domains/d\n"),
-        file("capabilities/bridge", 4, "capability", "domain: domains/d\nelements: []\n"),
+        file(
+            "capabilities/bridge",
+            4,
+            "capability",
+            "domain: domains/d\nelements: []\n",
+        ),
     ]);
-    let mut request = QueryRequest::new(Operation::parse("maintenance_plan").expect("an operation"));
+    let mut request =
+        QueryRequest::new(Operation::parse("maintenance_plan").expect("an operation"));
     request.limit = Some(25);
     let answer = run_query(&graph, &request).expect("answers");
     let text = answer_format::json::to_string(&answer).expect("writes");
     let parsed: Value = serde_json::from_str(&text).expect("json");
-    parsed["actions"]
-        .as_array()
+    parsed
+        .get("actions")
+        .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default()
         .into_iter()
-        .filter(|action| action["kind"] == "retire_unearned_node")
+        .filter(|action| action.get("kind").and_then(Value::as_str) == Some("retire_unearned_node"))
         .collect()
 }
 

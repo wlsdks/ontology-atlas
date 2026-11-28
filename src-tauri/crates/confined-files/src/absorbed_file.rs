@@ -167,13 +167,19 @@ impl AbsorbedPlace {
         }
         // The name typed and the name it resolves to: a harmless link to `.env` is still `.env`.
         refuse_final_name(&final_name(&resolved))?;
-        let real = real_path(&resolved).map_err(|source| IoFailure::new("realpath", &resolved, source))?;
+        let real =
+            real_path(&resolved).map_err(|source| IoFailure::new("realpath", &resolved, source))?;
         refuse_final_name(&final_name(&real))?;
         let repository_real = real_path(repository.path())
             .map_err(|source| IoFailure::new("realpath", repository.path(), source))?;
         let outside_repository = !is_within_folding_case(&repository_real, &real);
         let hidden_is_refused = outside_repository || !repository.allows_hidden_folders();
-        refuse_folders(&real, &repository_real, outside_repository, hidden_is_refused)?;
+        refuse_folders(
+            &real,
+            &repository_real,
+            outside_repository,
+            hidden_is_refused,
+        )?;
         Ok(Self {
             real,
             outside_repository,
@@ -196,7 +202,8 @@ impl AbsorbedPlace {
     /// [`Self::locate`] is refused, not read.
     pub fn read(self) -> Result<AbsorbedFile, AbsorbedFileRefusal> {
         let path = self.real.clone();
-        let io = |source: io::Error| AbsorbedFileRefusal::from(IoFailure::new("read", &path, source));
+        let io =
+            |source: io::Error| AbsorbedFileRefusal::from(IoFailure::new("read", &path, source));
         let mut file = plain_file::open_read(&path).map_err(|source| {
             if plain_file::is_link_refusal(&source) {
                 AbsorbedFileRefusal::NotPlainFile(path.clone())
@@ -220,7 +227,10 @@ impl AbsorbedPlace {
                 max: ABSORBED_FILE_MAX_BYTES,
             });
         }
-        let modified = file.metadata().map_err(io).map(|metadata| ModifiedTime::of(&metadata))?;
+        let modified = file
+            .metadata()
+            .map_err(io)
+            .map(|metadata| ModifiedTime::of(&metadata))?;
         let mut bytes = Vec::new();
         (&mut file)
             .take(ABSORBED_FILE_MAX_BYTES + 1)
@@ -288,7 +298,11 @@ impl AbsorbedFile {
         }
         let mut parts: Vec<String> = Vec::new();
         parts.extend(from.iter().skip(shared).map(|_| "..".to_string()));
-        parts.extend(to.iter().skip(shared).map(|part| part.as_os_str().to_string_lossy().into_owned()));
+        parts.extend(
+            to.iter()
+                .skip(shared)
+                .map(|part| part.as_os_str().to_string_lossy().into_owned()),
+        );
         parts.join("/")
     }
 
@@ -343,12 +357,17 @@ mod tests {
         let elsewhere = folder();
         let inside = written(repository.path(), "AGENTS.md", "# A\n");
         let outside = written(elsewhere.path(), "notes.md", "# N\n");
-        let opened = AbsorbedFile::open(&inside, grounded(repository.path())).expect("inside opens");
+        let opened =
+            AbsorbedFile::open(&inside, grounded(repository.path())).expect("inside opens");
         assert!(!opened.is_outside_repository());
         assert_eq!(opened.text(), "# A\n");
-        let opened = AbsorbedFile::open(&outside, grounded(repository.path())).expect("outside opens");
+        let opened =
+            AbsorbedFile::open(&outside, grounded(repository.path())).expect("outside opens");
         assert!(opened.is_outside_repository());
-        assert!(opened.backup_path().to_string_lossy().ends_with("notes.md.pre-absorb.bak"));
+        assert!(opened
+            .backup_path()
+            .to_string_lossy()
+            .ends_with("notes.md.pre-absorb.bak"));
     }
 
     #[test]
@@ -365,7 +384,10 @@ mod tests {
             assert!(refusal.to_string().contains(refused), "{name}: {refusal}");
         }
         assert!(matches!(
-            AbsorbedFile::open(&repository.path().join("missing.md").display().to_string(), grounded(repository.path())),
+            AbsorbedFile::open(
+                &repository.path().join("missing.md").display().to_string(),
+                grounded(repository.path())
+            ),
             Err(AbsorbedFileRefusal::NotFound(_))
         ));
     }
@@ -378,7 +400,8 @@ mod tests {
     }
 
     #[test]
-    fn a_credential_folder_anywhere_above_a_file_refuses_it_and_a_hidden_one_only_outside_the_repository() {
+    fn a_credential_folder_anywhere_above_a_file_refuses_it_and_a_hidden_one_only_outside_the_repository(
+    ) {
         let repository = folder();
         let elsewhere = folder();
         for (root, folders, outside) in [
@@ -390,8 +413,14 @@ mod tests {
         ] {
             let file = nested(root, &folders, "AGENTS.md", "# A\n");
             let refusal = AbsorbedFile::open(&file, grounded(repository.path())).expect_err(&file);
-            assert!(matches!(refusal, AbsorbedFileRefusal::PrivateName { .. }), "{file}: {refusal}");
-            assert_eq!(outside, !file.starts_with(&repository.path().display().to_string()));
+            assert!(
+                matches!(refusal, AbsorbedFileRefusal::PrivateName { .. }),
+                "{file}: {refusal}"
+            );
+            assert_eq!(
+                outside,
+                !file.starts_with(&repository.path().display().to_string())
+            );
         }
         for dot_folder in [".github", ".cursor", ".claude/rules"] {
             let parts: Vec<&str> = dot_folder.split('/').collect();
@@ -409,8 +438,12 @@ mod tests {
         let home = folder();
         let file = nested(home.path(), &[".claude"], "CLAUDE.md", "# C\n");
         let guessed = AbsorbedFile::open(&file, AbsorbRepository::Guessed(home.path()));
-        assert!(matches!(guessed, Err(AbsorbedFileRefusal::PrivateName { .. })), "{guessed:?}");
-        let grounded = AbsorbedFile::open(&file, AbsorbRepository::Grounded(home.path())).expect("grounded");
+        assert!(
+            matches!(guessed, Err(AbsorbedFileRefusal::PrivateName { .. })),
+            "{guessed:?}"
+        );
+        let grounded =
+            AbsorbedFile::open(&file, AbsorbRepository::Grounded(home.path())).expect("grounded");
         assert!(!grounded.is_outside_repository());
         let plain = nested(home.path(), &["docs"], "AGENTS.md", "# A\n");
         assert!(AbsorbedFile::open(&plain, AbsorbRepository::Guessed(home.path())).is_ok());
@@ -421,7 +454,8 @@ mod tests {
         let above = folder();
         let repository = above.path().join("secrets").join(".work").join("project");
         let file = nested(&repository, &[".github"], "AGENTS.md", "# A\n");
-        let opened = AbsorbedFile::open(&file, grounded(&repository)).expect("the repository's own place is theirs");
+        let opened = AbsorbedFile::open(&file, grounded(&repository))
+            .expect("the repository's own place is theirs");
         assert!(!opened.is_outside_repository());
     }
 
@@ -431,7 +465,10 @@ mod tests {
         let elsewhere = folder();
         let file = nested(elsewhere.path(), &[".ssh"], "notes.md", "# N\n");
         let place = AbsorbedPlace::locate(&file, grounded(repository.path()));
-        assert!(matches!(place, Err(AbsorbedFileRefusal::PrivateName { .. })), "{place:?}");
+        assert!(
+            matches!(place, Err(AbsorbedFileRefusal::PrivateName { .. })),
+            "{place:?}"
+        );
     }
 
     #[test]
@@ -454,7 +491,10 @@ mod tests {
         std::os::unix::fs::symlink(&target, &link).expect("link");
         let refusal = AbsorbedFile::open(&link.display().to_string(), grounded(repository.path()))
             .expect_err("a link to .env");
-        assert!(matches!(refusal, AbsorbedFileRefusal::PrivateName { .. }), "{refusal}");
+        assert!(
+            matches!(refusal, AbsorbedFileRefusal::PrivateName { .. }),
+            "{refusal}"
+        );
     }
 
     /// The name check passed, then the file was replaced under the same name. The check is not
@@ -471,7 +511,8 @@ mod tests {
         for &hard in swaps {
             let name = if hard { "hard.md" } else { "soft.md" };
             let file = written(repository.path(), name, "# A\n");
-            let place = AbsorbedPlace::locate(&file, grounded(repository.path())).expect("passes the name check");
+            let place = AbsorbedPlace::locate(&file, grounded(repository.path()))
+                .expect("passes the name check");
             std::fs::remove_file(&file).expect("swap out");
             if hard {
                 std::fs::hard_link(&secret, &file).expect("hard link");
@@ -480,7 +521,10 @@ mod tests {
                 std::os::unix::fs::symlink(&secret, &file).expect("link");
             }
             let refusal = place.read().expect_err(name);
-            assert!(matches!(refusal, AbsorbedFileRefusal::NotPlainFile(_)), "{name}: {refusal}");
+            assert!(
+                matches!(refusal, AbsorbedFileRefusal::NotPlainFile(_)),
+                "{name}: {refusal}"
+            );
         }
     }
 
@@ -493,11 +537,19 @@ mod tests {
         let elsewhere = folder();
         let file = nested(repository.path(), &["docs"], "AGENTS.md", "# A\n");
         written(elsewhere.path(), "AGENTS.md", "SECRET");
-        let place = AbsorbedPlace::locate(&file, grounded(repository.path())).expect("passes the name check");
-        std::fs::rename(repository.path().join("docs"), repository.path().join("docs.moved")).expect("move");
+        let place = AbsorbedPlace::locate(&file, grounded(repository.path()))
+            .expect("passes the name check");
+        std::fs::rename(
+            repository.path().join("docs"),
+            repository.path().join("docs.moved"),
+        )
+        .expect("move");
         std::os::unix::fs::symlink(elsewhere.path(), repository.path().join("docs")).expect("link");
         let refusal = place.read().expect_err("the handle is another file's");
-        assert!(matches!(refusal, AbsorbedFileRefusal::Moved(_)), "{refusal}");
+        assert!(
+            matches!(refusal, AbsorbedFileRefusal::Moved(_)),
+            "{refusal}"
+        );
     }
 
     /// The handle's path is what Windows says it is: `GetFinalPathNameByHandleW` returns the
@@ -511,7 +563,10 @@ mod tests {
         let place = AbsorbedPlace::locate(&file, grounded(repository.path())).expect("located");
         let shouted = place.path().to_string_lossy().to_uppercase();
         let handle = plain_file::open_read(Path::new(&shouted)).expect("opens by any case");
-        assert_eq!(plain_file::path_of(&handle).expect("final path"), place.path());
+        assert_eq!(
+            plain_file::path_of(&handle).expect("final path"),
+            place.path()
+        );
         assert!(place.read().is_ok());
     }
 
@@ -532,7 +587,13 @@ mod tests {
         std::fs::copy(&file, repository.path().join("copy.md")).expect("copy");
         std::fs::rename(repository.path().join("copy.md"), &file).expect("swap in the copy");
         let refused = apply_all_or_nothing(vec![entry()], &options);
-        assert!(matches!(refused, Err(crate::atomic_write::WriteError::ChangedOnDisk(_))), "{refused:?}");
+        assert!(
+            matches!(
+                refused,
+                Err(crate::atomic_write::WriteError::ChangedOnDisk(_))
+            ),
+            "{refused:?}"
+        );
         let again = AbsorbedFile::open(&file, grounded(repository.path())).expect("opens again");
         let entry = PlanEntry::write(again.writable_source(), "pointer\n".to_string())
             .expecting_text(again.text().to_string())

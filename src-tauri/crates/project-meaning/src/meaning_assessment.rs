@@ -14,7 +14,7 @@ use serde::Serialize;
 use crate::competency_markdown::{AnswerRow, AnswerStatus, RelationWitness};
 use crate::meaning_inventory::{relation_key, Inventory, InventoryRelation};
 use crate::meaning_questions::{
-    COMPETENCY_CONTRACT, COMPETENCY_EVALUATOR, QUESTIONS, ASSESSMENT_CONTRACT,
+    ASSESSMENT_CONTRACT, COMPETENCY_CONTRACT, COMPETENCY_EVALUATOR, QUESTIONS,
     WITNESS_INVENTORY_CONTRACT,
 };
 use crate::stored_name_shapes::{
@@ -38,9 +38,9 @@ const CONTAINMENT_TYPES: [&str; 4] = ["contains", "domains", "capabilities", "el
 fn normalized_structure_status(raw: Option<&str>) -> &'static str {
     match raw {
         Some("ready") => "ready",
-        Some("needs_structure" | "needs_attention" | "needs_shape" | "needs-links" | "needs-shape") => {
-            "needs_structure"
-        }
+        Some(
+            "needs_structure" | "needs_attention" | "needs_shape" | "needs-links" | "needs-shape",
+        ) => "needs_structure",
         _ => "invalid",
     }
 }
@@ -180,13 +180,22 @@ fn normalize_inventory(inventory: Option<&Inventory>) -> Normalized<'_> {
     let valid = inventory.contract == WITNESS_INVENTORY_CONTRACT
         && safe_graph_hash(&inventory.graph_hash)
         && safe_opaque(&inventory.source_fingerprint)
-        && inventory.concepts.iter().all(|slug| safe_vault_slug(slug, SLUG_MAX_UNITS))
+        && inventory
+            .concepts
+            .iter()
+            .all(|slug| safe_vault_slug(slug, SLUG_MAX_UNITS))
         && distinct(&inventory.concepts)
         && inventory.relations.iter().all(relation_is_safe)
         && relation_keys.len() == inventory.relations.len()
-        && inventory.evidence.iter().all(|value| inventory_entry_is_safe(value))
+        && inventory
+            .evidence
+            .iter()
+            .all(|value| inventory_entry_is_safe(value))
         && distinct(&inventory.evidence)
-        && inventory.paths.iter().all(|value| inventory_entry_is_safe(value))
+        && inventory
+            .paths
+            .iter()
+            .all(|value| inventory_entry_is_safe(value))
         && distinct(&inventory.paths)
         && inventory
             .kinds
@@ -233,7 +242,11 @@ fn witness_problems(
             WitnessKind::Paths => row.paths.is_empty(),
         };
         if empty {
-            let needs: Vec<&str> = question.required.iter().map(|name| witness_row_text(*name)).collect();
+            let needs: Vec<&str> = question
+                .required
+                .iter()
+                .map(|name| witness_row_text(*name))
+                .collect();
             out.push(format!(
                 "no `- {}:` row; this question needs {}",
                 witness_row_text(*kind),
@@ -241,7 +254,12 @@ fn witness_problems(
             ));
         }
     }
-    if question.id == "impact" && !row.relations.iter().any(|relation| relation.kind == "depends_on") {
+    if question.id == "impact"
+        && !row
+            .relations
+            .iter()
+            .any(|relation| relation.kind == "depends_on")
+    {
         out.push(
             "no `--depends_on-->` relation; an answered impact row cites at least one declared dependency"
                 .to_string(),
@@ -249,7 +267,9 @@ fn witness_problems(
     }
     for slug in &row.concepts {
         if !inventory.concepts.contains(slug.as_str()) {
-            out.push(format!("concept `{slug}` is not in this project's containment graph"));
+            out.push(format!(
+                "concept `{slug}` is not in this project's containment graph"
+            ));
         }
     }
     for relation in &row.relations {
@@ -287,7 +307,11 @@ fn witness_problems(
         }
     }
     if !row.unresolved.is_empty() {
-        let named: Vec<String> = row.unresolved.iter().map(|value| format!("`{value}`")).collect();
+        let named: Vec<String> = row
+            .unresolved
+            .iter()
+            .map(|value| format!("`{value}`"))
+            .collect();
         out.push(format!("unresolved witnesses {}", named.join(", ")));
     }
     out
@@ -315,10 +339,18 @@ fn row_shape_is_valid(row: &QuestionRow) -> bool {
             && safe_vault_slug(&relation.to, SLUG_MAX_UNITS)
             && safe_opaque(&relation.kind)
     };
-    row.concepts.iter().all(|slug| safe_vault_slug(slug, SLUG_MAX_UNITS))
+    row.concepts
+        .iter()
+        .all(|slug| safe_vault_slug(slug, SLUG_MAX_UNITS))
         && row.relations.iter().all(relation_ok)
-        && row.evidence.iter().all(|value| is_persistable_evidence_reference(value))
-        && row.paths.iter().all(|value| is_persistable_path_witness(value))
+        && row
+            .evidence
+            .iter()
+            .all(|value| is_persistable_evidence_reference(value))
+        && row
+            .paths
+            .iter()
+            .all(|value| is_persistable_path_witness(value))
         && row.unresolved.iter().all(|value| safe_opaque(value))
 }
 
@@ -339,13 +371,18 @@ fn normalize_questions(competency: Option<&CompetencyBlock>) -> NormalizedQuesti
     let mut problems: HashMap<String, Vec<String>> = HashMap::new();
     for row in competency.map_or(&[][..], |block| block.questions.as_slice()) {
         let contract = QUESTIONS.iter().find(|question| question.id == row.id);
-        let Some(contract) = contract.filter(|_| !by_id.contains_key(row.id.as_str()) && row_shape_is_valid(row))
+        let Some(contract) =
+            contract.filter(|_| !by_id.contains_key(row.id.as_str()) && row_shape_is_valid(row))
         else {
             malformed = true;
             continue;
         };
         let held = witness_problems(contract, row, &inventory);
-        let witness_status = if held.is_empty() { "resolved" } else { "missing" };
+        let witness_status = if held.is_empty() {
+            "resolved"
+        } else {
+            "missing"
+        };
         problems.insert(row.id.clone(), held);
         by_id.insert(
             contract.id,
@@ -407,10 +444,17 @@ fn source_receipt_malformed(source: &SourceFacts) -> bool {
     if !known {
         return true;
     }
-    if source.top_gap_id.as_deref().is_some_and(|gap| !is_gap_id(gap)) {
+    if source
+        .top_gap_id
+        .as_deref()
+        .is_some_and(|gap| !is_gap_id(gap))
+    {
         return true;
     }
-    if source.receipt_contract_version.is_some_and(|version| version != 1) {
+    if source
+        .receipt_contract_version
+        .is_some_and(|version| version != 1)
+    {
         return true;
     }
     if status == Some("verified_current") && source.top_gap_id.is_some() {
@@ -560,7 +604,11 @@ fn assessed(
                 basis: "structure_only",
             },
             competency: CompetencyDimension {
-                status: if answered { "answered" } else { "needs_evidence" },
+                status: if answered {
+                    "answered"
+                } else {
+                    "needs_evidence"
+                },
                 questions: normalized.questions.clone(),
             },
             source: SourceDimension {
@@ -572,7 +620,10 @@ fn assessed(
         next_action,
         provenance: Provenance {
             evaluator: ASSESSMENT_CONTRACT,
-            graph_hash: input.graph_hash.filter(|hash| safe_graph_hash(hash)).map(str::to_string),
+            graph_hash: input
+                .graph_hash
+                .filter(|hash| safe_graph_hash(hash))
+                .map(str::to_string),
             competency_contract: competency
                 .is_some_and(|block| block.contract == COMPETENCY_CONTRACT)
                 .then_some(COMPETENCY_CONTRACT),
@@ -592,7 +643,8 @@ fn assessed(
                 .map(|held| held.source_fingerprint.clone())
                 .filter(|value| safe_opaque(value)),
             source_graph_hash: kept(&source.graph_hash, safe_graph_hash),
-            source_receipt_contract_version: (source.receipt_contract_version == Some(1)).then_some(1),
+            source_receipt_contract_version: (source.receipt_contract_version == Some(1))
+                .then_some(1),
             source_id: kept(&source.source_id, safe_opaque),
             source_revision: kept(&source.source_revision, safe_opaque),
             source_fingerprint: kept(&source.source_fingerprint, safe_opaque),
@@ -615,7 +667,10 @@ fn action(id: &'static str) -> NextActionId {
 }
 
 /// A categorical assessment from versioned evidence receipts.
-#[allow(clippy::too_many_lines, reason = "one ordered decision list: the first failing rule names the gap")]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one ordered decision list: the first failing rule names the gap"
+)]
 pub fn derive_meaning_assessment(input: &AssessmentInput<'_>) -> Assessment {
     let normalized = normalize_questions(input.competency);
     let source = input.source;
@@ -662,7 +717,12 @@ pub fn derive_meaning_assessment(input: &AssessmentInput<'_>) -> Assessment {
             }),
         );
     }
-    let source_gap = |fallback: &str| source.top_gap_id.clone().unwrap_or_else(|| fallback.to_string());
+    let source_gap = |fallback: &str| {
+        source
+            .top_gap_id
+            .clone()
+            .unwrap_or_else(|| fallback.to_string())
+    };
     if matches!(source_status, Some("not_measured" | "needs_evidence")) {
         return judged(
             "needs_evidence",
@@ -671,7 +731,11 @@ pub fn derive_meaning_assessment(input: &AssessmentInput<'_>) -> Assessment {
         );
     }
     if source.graph_hash.as_deref() != input.graph_hash {
-        return judged("review_required", gap("source", "ontology_changed"), action("remeasure_source"));
+        return judged(
+            "review_required",
+            gap("source", "ontology_changed"),
+            action("remeasure_source"),
+        );
     }
     if currentness == Some("stale") {
         return judged(
@@ -695,7 +759,11 @@ pub fn derive_meaning_assessment(input: &AssessmentInput<'_>) -> Assessment {
         );
     }
     let Some(competency) = input.competency else {
-        return judged("invalid", gap("assessment", "assessment_input_invalid"), action("repair_assessment_input"));
+        return judged(
+            "invalid",
+            gap("assessment", "assessment_input_invalid"),
+            action("repair_assessment_input"),
+        );
     };
     if competency.body_matches_receipt == Some(false) {
         return judged(
@@ -831,7 +899,10 @@ mod tests {
             competency: None,
         });
         assert_eq!(assessment.status, "invalid");
-        assert_eq!(assessment.top_gap.map(|gap| gap.id), Some("competency_not_authored".to_string()));
+        assert_eq!(
+            assessment.top_gap.map(|gap| gap.id),
+            Some("competency_not_authored".to_string())
+        );
     }
 
     #[test]

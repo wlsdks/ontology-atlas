@@ -141,7 +141,10 @@ pub fn mint_source_receipt(input: &MintInput<'_>) -> SourceReceipt {
         })
         .collect();
     let first_missing = witnesses.iter().find(|witness| !witness.supported);
-    let missing = witnesses.iter().filter(|witness| !witness.supported).count();
+    let missing = witnesses
+        .iter()
+        .filter(|witness| !witness.supported)
+        .count();
 
     let (status, top_gap, next_action) = if witnesses.is_empty() {
         (
@@ -168,7 +171,11 @@ pub fn mint_source_receipt(input: &MintInput<'_>) -> SourceReceipt {
             },
         )
     } else {
-        ("verified_current", None, ActionRef::of("use_current_evidence"))
+        (
+            "verified_current",
+            None,
+            ActionRef::of("use_current_evidence"),
+        )
     };
 
     SourceReceipt {
@@ -238,7 +245,13 @@ mod tests {
     #[test]
     fn a_path_is_supported_by_a_file_or_by_a_folder_above_one() {
         let paths = witness_inventory_paths(&["src/features/x/a.ts".to_string()]);
-        for supported in [".", "src", "src/features", "src/features/x", "src/features/x/a.ts"] {
+        for supported in [
+            ".",
+            "src",
+            "src/features",
+            "src/features/x",
+            "src/features/x/a.ts",
+        ] {
             assert!(paths.contains(supported), "{supported}");
         }
         assert!(!paths.contains("src/feat"));
@@ -251,13 +264,30 @@ mod tests {
         assert_eq!(none.next_action.id, "record_source_role");
 
         let cut = mint(&["a.go"], true, &[claim("n", "a.go")]);
-        assert_eq!(cut.top_gap.as_ref().map(|gap| gap.id.as_str()), Some("source_inventory_truncated"));
+        assert_eq!(
+            cut.top_gap.as_ref().map(|gap| gap.id.as_str()),
+            Some("source_inventory_truncated")
+        );
 
-        let missing = mint(&["a.go"], false, &[claim("n", "a.go"), claim("m", "gone.go")]);
-        assert_eq!(missing.witness_summary, WitnessSummary { total: 2, supported: 1, missing: 1 });
+        let missing = mint(
+            &["a.go"],
+            false,
+            &[claim("n", "a.go"), claim("m", "gone.go")],
+        );
+        assert_eq!(
+            missing.witness_summary,
+            WitnessSummary {
+                total: 2,
+                supported: 1,
+                missing: 1
+            }
+        );
         assert_eq!(missing.next_action.target.as_deref(), Some("m"));
 
         let good = mint(&["a.go"], false, &[claim("n", "a.go")]);
-        assert_eq!((good.status.as_str(), good.top_gap), ("verified_current", None));
+        assert_eq!(
+            (good.status.as_str(), good.top_gap),
+            ("verified_current", None)
+        );
     }
 }

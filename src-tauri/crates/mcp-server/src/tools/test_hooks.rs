@@ -148,7 +148,8 @@ pub fn write_through_checkpoint(
                 .vault()
                 .read_path(&slug)
                 .ok()
-                .and_then(|file| file.read_text().ok());
+                .and_then(|file| file.read_snapshot().ok().flatten())
+                .map(|snapshot| String::from_utf8_lossy(&snapshot.bytes).into_owned());
             // Long enough for a second call to read the same text if nothing kept it out.
             std::thread::sleep(Duration::from_millis(150));
             match before {

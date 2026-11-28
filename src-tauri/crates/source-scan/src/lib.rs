@@ -70,8 +70,8 @@ pub use architecture_conformance::{
 pub use architecture_profile::{
     find_architecture_profiles, parse_architecture_profile, ArchitectureProfile, ProfileDocument,
 };
-pub use comparable_code::comparable_code;
 pub use bounded_parse::{parse_bounded, walk, ParseLimits, ParseRefusal, ParsedSource, Visit};
+pub use comparable_code::comparable_code;
 pub use go_imports::GoPackageEvidence;
 pub use import_coverage::ImportCoverage;
 pub use import_delivery::{

@@ -34,8 +34,12 @@ struct Entry<'a> {
 impl Entry<'_> {
     fn is_partner(&self, other: &Entry<'_>, same_page: bool) -> bool {
         !same_page
-            && (self.primary.is_some_and(|primary| other.sources.contains(primary))
-                || other.primary.is_some_and(|primary| self.sources.contains(primary)))
+            && (self
+                .primary
+                .is_some_and(|primary| other.sources.contains(primary))
+                || other
+                    .primary
+                    .is_some_and(|primary| self.sources.contains(primary)))
     }
 }
 
@@ -104,9 +108,10 @@ pub fn judge_folder(pages: &[FolderPage<'_>]) -> Vec<Vec<Problem>> {
         let linked_partners = linked
             .iter()
             .filter(|slug| {
-                by_slug.get(*slug).and_then(|at| entry_at(*at)).is_some_and(|other| {
-                    entry.is_partner(other, std::ptr::eq(entry, other))
-                })
+                by_slug
+                    .get(*slug)
+                    .and_then(|at| entry_at(*at))
+                    .is_some_and(|other| entry.is_partner(other, std::ptr::eq(entry, other)))
             })
             .count();
         let listing = listed_by.get(primary).map_or(&[][..], Vec::as_slice);
@@ -116,8 +121,13 @@ pub fn judge_folder(pages: &[FolderPage<'_>]) -> Vec<Vec<Problem>> {
             if source == primary {
                 continue;
             }
-            let written = primary_of.get(source.as_str()).map_or(&[][..], Vec::as_slice);
-            let own = primary_listing.get(&(source.as_str(), primary)).copied().unwrap_or(0);
+            let written = primary_of
+                .get(source.as_str())
+                .map_or(&[][..], Vec::as_slice);
+            let own = primary_listing
+                .get(&(source.as_str(), primary))
+                .copied()
+                .unwrap_or(0);
             partners = (partners + written.len()).saturating_sub(own);
             if !written.is_empty() {
                 lists.push(written);
@@ -139,7 +149,9 @@ pub fn judge_folder(pages: &[FolderPage<'_>]) -> Vec<Vec<Problem>> {
                 let better = pick.is_none_or(|held| {
                     lists
                         .get(held)
-                        .and_then(|held_items| held_items.get(heads.get(held).copied().unwrap_or(0)))
+                        .and_then(|held_items| {
+                            held_items.get(heads.get(held).copied().unwrap_or(0))
+                        })
                         .is_none_or(|current| at < current)
                 });
                 if better {
@@ -244,8 +256,16 @@ pub fn judge_folder(pages: &[FolderPage<'_>]) -> Vec<Vec<Problem>> {
 mod tests {
     use super::*;
 
-    fn page<'a>(path: &'a str, sources: &'a [String], links: &'a [(String, usize)]) -> FolderPage<'a> {
-        FolderPage { path, sources, links }
+    fn page<'a>(
+        path: &'a str,
+        sources: &'a [String],
+        links: &'a [(String, usize)],
+    ) -> FolderPage<'a> {
+        FolderPage {
+            path,
+            sources,
+            links,
+        }
     }
 
     #[test]
@@ -260,7 +280,12 @@ mod tests {
         let found = judge_folder(&pages);
         let codes: Vec<Vec<&str>> = found
             .iter()
-            .map(|problems| problems.iter().map(|problem| problem.code.as_str()).collect())
+            .map(|problems| {
+                problems
+                    .iter()
+                    .map(|problem| problem.code.as_str())
+                    .collect()
+            })
             .collect();
         assert_eq!(
             codes,
@@ -277,7 +302,10 @@ mod tests {
         let notes = vec!["sources/notes.md".to_string()];
         let to_b = vec![("wiki/b".to_string(), 3)];
         let to_a = vec![("wiki/a".to_string(), 3)];
-        let pages = [page("wiki/a.md", &notes, &to_b), page("wiki/b.md", &notes, &to_a)];
+        let pages = [
+            page("wiki/a.md", &notes, &to_b),
+            page("wiki/b.md", &notes, &to_a),
+        ];
         assert!(judge_folder(&pages).iter().all(Vec::is_empty));
     }
 

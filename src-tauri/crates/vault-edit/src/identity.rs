@@ -100,7 +100,11 @@ fn as_value(setting: &Setting) -> Value {
 
 fn identity_claims(uid: Option<&str>, merged: &[String]) -> Vec<String> {
     let mut claims: Vec<String> = Vec::new();
-    for claim in uid.into_iter().map(str::to_string).chain(merged.iter().cloned()) {
+    for claim in uid
+        .into_iter()
+        .map(str::to_string)
+        .chain(merged.iter().cloned())
+    {
         if !claim.is_empty() && !claims.contains(&claim) {
             claims.push(claim);
         }
@@ -202,7 +206,12 @@ pub fn merge_identity_history(
     if let Some(overlap) = absorbed.iter().find(|uid| survivor_claims.contains(uid)) {
         return Err(IdentityRefusal::MergeCollision(overlap.clone()));
     }
-    let merged = sorted_unique(into_merged.into_iter().chain(absorbed.iter().cloned()).collect());
+    let merged = sorted_unique(
+        into_merged
+            .into_iter()
+            .chain(absorbed.iter().cloned())
+            .collect(),
+    );
     Ok(MergeHistory {
         survivor_uid: into_uid,
         absorbed_uids: absorbed,

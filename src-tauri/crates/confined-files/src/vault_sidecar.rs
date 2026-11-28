@@ -161,6 +161,7 @@ impl VaultSidecar {
 
     /// The folder `name` directly below `.ontology-atlas`, held to the same rules as the folder
     /// above it: a real folder, not a link or junction, whose real parent is the real folder above.
+    #[must_use]
     pub fn below(&self, name: &'static str) -> Self {
         Self {
             vault: self.vault.clone(),
@@ -699,7 +700,11 @@ mod tests {
         sidecar
             .replace_text("log.jsonl", "two\n", None)
             .expect("replaces");
-        let mode = std::fs::metadata(&file).expect("metadata").permissions().mode() & 0o777;
+        let mode = std::fs::metadata(&file)
+            .expect("metadata")
+            .permissions()
+            .mode()
+            & 0o777;
         assert_eq!(mode, 0o644);
     }
 

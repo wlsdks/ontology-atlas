@@ -15,9 +15,9 @@ pub mod frontmatter;
 mod kind_census;
 mod loaded_document;
 mod loaded_vault;
+mod matched_nodes;
 pub mod meaning_wording;
 mod near_titles;
-mod matched_nodes;
 mod query_filter;
 mod read_hints;
 mod reader_threads;
@@ -35,8 +35,8 @@ mod vault_issues;
 
 pub use backlinks::{find_backlinks, AmbiguousReferences, Backlink};
 pub use body_delivery::{
-    describe_body_delivery, BodyDelivery, BodyInfo, BodyMode, EXCERPT_MAX_CHARS,
-    summary_excerpt, FULL_BODY_MAX_CHARS, FULL_BODY_MAX_DOCUMENTS, SUMMARY_MAX_CHARS,
+    describe_body_delivery, summary_excerpt, BodyDelivery, BodyInfo, BodyMode, EXCERPT_MAX_CHARS,
+    FULL_BODY_MAX_CHARS, FULL_BODY_MAX_DOCUMENTS, SUMMARY_MAX_CHARS,
 };
 pub use body_findings::{body_findings, BodyFinding};
 pub use document::{Document, RawShape};
@@ -45,8 +45,8 @@ pub use evidence_search::{search_evidence, EvidenceHit, EvidenceQuery, MatchedIn
 pub use kind_census::{kind_census, KindCensus, KindCounts};
 pub use loaded_document::{DisplayTitle, FileReadError, LoadedDocument};
 pub use loaded_vault::{LoadedVault, NamedReadError};
-pub use near_titles::{near_titles, NearTitle};
 pub use matched_nodes::{match_nodes_from_files, MatchFilter, MatchedNode};
+pub use near_titles::{near_titles, NearTitle};
 pub use query_filter::{FilterError, QueryFilter};
 pub use read_hints::{
     evidence_zero_hits_hint, query_zero_rows_hint, slug_not_found_hint, GrowthHint, Reference,

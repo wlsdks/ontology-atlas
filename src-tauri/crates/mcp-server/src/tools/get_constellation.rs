@@ -3,19 +3,19 @@
 //! members still resolve to a node, how those nodes relate, and which declared dependencies cross
 //! its boundary. Read-only.
 
+use answer_format::pagination::Pagination;
 use saved_constellations::{
     constellation_context, list_constellations, read_saved_collections, select_constellation,
     CollectionsSource, Constellation, ContextFault, ContextRequest, SavedCollections, Status,
 };
-use vault_document::LoadedVault;
-use answer_format::pagination::Pagination;
 use serde::Serialize;
 use vault_document::frontmatter::Value as FrontmatterValue;
+use vault_document::LoadedVault;
 
-use super::read_vault::open_root;
 use super::argument_checks::{
     argument, non_blank_text, optional_non_negative_integer, optional_positive_integer,
 };
+use super::read_vault::open_root;
 use crate::answer::ToolOutput;
 use crate::arguments::Arguments;
 use crate::dispatch::CallContext;

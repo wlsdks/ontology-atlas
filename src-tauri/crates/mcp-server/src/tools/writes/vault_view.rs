@@ -77,7 +77,10 @@ impl<'p> VaultView<'p> {
         }
         if !similar.is_empty() {
             let quoted: Vec<String> = similar.iter().map(|name| format!("\"{name}\"")).collect();
-            message.push_str(&format!(" Similar slugs in this vault: {}.", quoted.join(", ")));
+            message.push_str(&format!(
+                " Similar slugs in this vault: {}.",
+                quoted.join(", ")
+            ));
         }
         ToolError::missing_node(
             message,

@@ -273,7 +273,7 @@ pub fn query_zero_rows_hint(
     };
     if missing_kinds.is_empty() && missing_domains.is_empty() {
         return GrowthHint {
-            reason: format!("query_concepts matched 0 rows for filter: {filter_text}"),
+            reason: format!("list_concepts filter matched 0 rows: {filter_text}"),
             suggestion: "Loosen the filter: drop an AND clause or widen an equality: and retry."
                 .to_string(),
             example_call,
@@ -289,7 +289,7 @@ pub fn query_zero_rows_hint(
         )
         .collect();
     GrowthHint {
-        reason: format!("query_concepts matched 0 rows: {}.", facts.join("; ")),
+        reason: format!("list_concepts filter matched 0 rows: {}.", facts.join("; ")),
         suggestion: "Check the census list_concepts returns for the real kind counts, and its domain filter for a domain, before retrying, or add the missing nodes.".to_string(),
         example_call,
     }

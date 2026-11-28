@@ -106,9 +106,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_walk_lists_files_in_path_order_leaves_out_pruned_folders_and_the_vault_and_marks_a_deep_tree_cut() {
+    fn a_walk_lists_files_in_path_order_leaves_out_pruned_folders_and_the_vault_and_marks_a_deep_tree_cut(
+    ) {
         let root = tempfile::tempdir().expect("temp dir");
-        for name in ["b.txt", "a/z.txt", "a/y.txt", "node_modules/x.js", "atlas/n.md"] {
+        for name in [
+            "b.txt",
+            "a/z.txt",
+            "a/y.txt",
+            "node_modules/x.js",
+            "atlas/n.md",
+        ] {
             let path = root.path().join(name);
             std::fs::create_dir_all(path.parent().expect("parent")).expect("folder");
             std::fs::write(path, b"x").expect("file");

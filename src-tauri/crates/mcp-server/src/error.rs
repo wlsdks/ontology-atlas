@@ -13,9 +13,10 @@ use serde::Serialize;
 use thiserror::Error;
 
 pub use details::{
-    AllowedValueDetails, CompactUnavailableDetails, ConflictDetails, UnknownFieldDetails, LargeResponseDetails, MissingNodeDetails,
-    ProfileMissingDetails, ProfileNotFoundDetails, ProfileRequiredDetails, ReceivedValue,
-    RetiredToolDetails, UnknownArgumentDetails, UnknownField, UnknownToolDetails,
+    AllowedValueDetails, CompactUnavailableDetails, ConflictDetails, LargeResponseDetails,
+    MissingNodeDetails, ProfileMissingDetails, ProfileNotFoundDetails, ProfileRequiredDetails,
+    ReceivedValue, RetiredToolDetails, UnknownArgumentDetails, UnknownField, UnknownFieldDetails,
+    UnknownToolDetails,
 };
 
 /// The `errorCode` values an agent branches on. The set is shared with the JavaScript server and

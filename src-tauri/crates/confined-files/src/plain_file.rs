@@ -120,7 +120,9 @@ mod platform {
     pub(super) fn path_of(file: &File) -> io::Result<PathBuf> {
         use std::os::unix::ffi::OsStringExt;
         let path = rustix::fs::getpath(file).map_err(io::Error::from)?;
-        Ok(PathBuf::from(std::ffi::OsString::from_vec(path.into_bytes())))
+        Ok(PathBuf::from(std::ffi::OsString::from_vec(
+            path.into_bytes(),
+        )))
     }
 
     /// The link `/proc/self/fd/<n>` names the file the descriptor is open on, every folder resolved.
@@ -214,9 +216,9 @@ mod platform {
 
     use windows_sys::Win32::Storage::FileSystem::{
         FileAttributeTagInfo, FileBasicInfo, GetFileInformationByHandle,
-        GetFileInformationByHandleEx, BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY,
-        FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO, FILE_BASIC_INFO,
-        FILE_FLAG_OPEN_REPARSE_POINT, GetFinalPathNameByHandleW,
+        GetFileInformationByHandleEx, GetFinalPathNameByHandleW, BY_HANDLE_FILE_INFORMATION,
+        FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO,
+        FILE_BASIC_INFO, FILE_FLAG_OPEN_REPARSE_POINT,
     };
 
     use super::*;

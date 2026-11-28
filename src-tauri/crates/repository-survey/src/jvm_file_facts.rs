@@ -757,8 +757,7 @@ fn file_stem(path: &str) -> String {
     name.strip_suffix(".kt").unwrap_or(name).to_string()
 }
 
-fn imports_of(masked: &str, kotlin: bool) -> JvmImports {
-    let _ = kotlin;
+fn imports_of(masked: &str) -> JvmImports {
     let package_name = PACKAGE
         .captures(masked)
         .and_then(|found| found.get(1))
@@ -810,7 +809,7 @@ fn is_package(spec: &str, packages: &[&str]) -> bool {
 pub fn read_jvm_file(path: &str, text: &str) -> JvmFileFacts {
     let kotlin = path.ends_with(".kt");
     let masked = mask_jvm_source(text, kotlin);
-    let imports = imports_of(&masked, kotlin);
+    let imports = imports_of(&masked);
     let close_of = closing_braces(&masked);
     let starts = line_starts(text);
     let heads: Vec<regex::Captures<'_>> = CLASS_HEAD

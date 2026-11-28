@@ -16,10 +16,11 @@ pub fn raw_source_kind_issues(root: &VaultRoot) -> Vec<(String, Issue)> {
         let Some(slug) = root.slug_of(&file) else {
             continue;
         };
-        let Ok(text) = file.read_text() else {
+        // One snapshot that never blocks: a pipe planted under `sources/` is skipped, not waited on.
+        let Ok(Some(snapshot)) = file.read_snapshot() else {
             continue;
         };
-        let document = Document::from_text(&text);
+        let document = Document::from_text(&String::from_utf8_lossy(&snapshot.bytes));
         let Some(kind) = document
             .frontmatter()
             .text("kind")

@@ -112,8 +112,13 @@ pub struct VaultValidationFacts {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WitnessesNow {
     /// Every recorded witness path still resolves.
-    AllResolve { total: usize },
-    SomeMissing { missing: usize, total: usize },
+    AllResolve {
+        total: usize,
+    },
+    SomeMissing {
+        missing: usize,
+        total: usize,
+    },
 }
 
 /// The source as it is now, beside the receipt that is behind it.

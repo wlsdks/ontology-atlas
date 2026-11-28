@@ -4,11 +4,13 @@
 
 use answer_format::whitespace::trim;
 use vault_edit::{
-    exists, key_patch, normalized_references, refs_for, without_target, NodeFields, Setting,
-    SourceDocument, typed_containment,
+    exists, key_patch, normalized_references, refs_for, typed_containment, NodeFields, Setting,
+    SourceDocument,
 };
 
 use super::answer_fields::{failed_row, output, Answer, Fields};
+use super::concept_effect::effect;
+use super::expected_mtime::modified_ms;
 use super::object_checks::{allowed_keys, member, non_blank, plain_object};
 use super::patch_document::{patch_document, source_refusal};
 use super::relation_notes::{notes_of, notes_value, set_note};
@@ -17,8 +19,6 @@ use super::sent_setting::setting_of;
 use super::vault_view::VaultView;
 use super::write_aftermath::findings_on_written;
 use super::write_gates::{require_graph_node, require_not_reserved};
-use super::concept_effect::effect;
-use super::expected_mtime::modified_ms;
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::ToolError;
@@ -38,7 +38,11 @@ pub fn expected_mtime_of(value: Option<&Setting>) -> Result<Option<f64>, ToolErr
 }
 
 /// The time a guarded call is given back: only when the caller proved it had read the file.
-fn guarded_mtime(expected: Option<f64>, read: Option<f64>, current: Option<f64>) -> Option<Setting> {
+fn guarded_mtime(
+    expected: Option<f64>,
+    read: Option<f64>,
+    current: Option<f64>,
+) -> Option<Setting> {
     match (expected, read, current) {
         (Some(expected), Some(read), Some(current))
             if !vault_time(expected).differs_from(vault_time(read)) =>
@@ -69,9 +73,8 @@ fn add_relation(
     let context = permit.context();
     let from = non_blank(member(members, "from"), "from")?;
     let to = non_blank(member(members, "to"), "to")?;
-    let requested = relation_type(member(members, "type"), "type").or_else(|refusal| {
-        non_blank(member(members, "type"), "type").and(Err(refusal))
-    })?;
+    let requested = relation_type(member(members, "type"), "type")
+        .or_else(|refusal| non_blank(member(members, "type"), "type").and(Err(refusal)))?;
     let expected = expected_mtime_of(member(members, "expected_mtime"))?;
     let view = VaultView::read(permit)?;
     let canonical_from = view.resolve(from)?;
@@ -83,7 +86,12 @@ fn add_relation(
         .flatten();
     let relation = typed.unwrap_or(requested);
     let key = key_of(relation);
-    let notice = containment_notice(requested, relation, from_kind.as_deref(), to_kind.as_deref());
+    let notice = containment_notice(
+        requested,
+        relation,
+        from_kind.as_deref(),
+        to_kind.as_deref(),
+    );
     require_not_reserved(
         view.document(canonical_from.as_deref().unwrap_or(from)),
         "add_relations",
@@ -356,7 +364,9 @@ pub fn call_one(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone,
             activity: ActivityContent {
                 target: row.from.clone(),
                 summary: format!("{} --{relation_type}--> {}", row.from, row.to),
-                why: member(&members, "why").and_then(Setting::as_text).map(str::to_string),
+                why: member(&members, "why")
+                    .and_then(Setting::as_text)
+                    .map(str::to_string),
                 logged_as: None,
             },
             concepts: if row.changed {
@@ -367,9 +377,4 @@ pub fn call_one(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone,
             share: ShareMeasure::Unchanged,
         },
     })
-}
-
-#[allow(dead_code, reason = "used by remove_relation for the same checks")]
-pub fn without(refs: Vec<Setting>, canonical: &str, view: &VaultView<'_>) -> Vec<Setting> {
-    without_target(refs, canonical, &view.references())
 }

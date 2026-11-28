@@ -1,10 +1,10 @@
 //! The lines the server writes: a result, or an error, for one request id.
 //!
-//! A reply is written straight to the output, never held as text. Before the first byte goes out the
-//! reply is written once to nowhere: a reply that cannot be written is then answered with `-32603`
-//! instead, so a line is never half written and a request is never answered with an empty line.
+//! A reply is serialized once into bytes and only then written: a reply that cannot be serialized
+//! is answered with `-32603` instead, so a line is never half written and a request is never
+//! answered with an empty line.
 
-use std::io::{self, BufWriter, Write};
+use std::io::{self, Write};
 
 use answer_format::json::to_writer;
 use serde::{Serialize, Serializer};
@@ -81,13 +81,21 @@ struct ErrorLine<'a> {
     error: ErrorBody<'a>,
 }
 
-const WRITE_BUFFER_BYTES: usize = 64 * 1024;
+/// `line` as the bytes of one line, `\n` included, or the error that stopped it being written.
+fn line_bytes<T: Serialize>(line: &T) -> Result<Vec<u8>, serde_json::Error> {
+    let mut bytes = Vec::new();
+    to_writer(&mut bytes, line)?;
+    bytes.push(b'\n');
+    Ok(bytes)
+}
+
+fn write_bytes(output: &mut dyn Write, bytes: &[u8]) -> io::Result<()> {
+    output.write_all(bytes)?;
+    output.flush()
+}
 
 pub(super) fn write_line<T: Serialize>(output: &mut dyn Write, line: &T) -> io::Result<()> {
-    let mut buffered = BufWriter::with_capacity(WRITE_BUFFER_BYTES, output);
-    to_writer(&mut buffered, line)?;
-    buffered.write_all(b"\n")?;
-    buffered.flush()
+    write_bytes(output, &line_bytes(line)?)
 }
 
 fn write_error(output: &mut dyn Write, id: &RawValue, error: &RpcError) -> io::Result<()> {
@@ -119,10 +127,9 @@ pub fn write_reply<T: Serialize>(
                 jsonrpc: "2.0",
                 id: &id,
             };
-            if to_writer(io::sink(), &line).is_ok() {
-                write_line(output, &line)
-            } else {
-                write_error(output, &id, &RpcError::Unexpected)
+            match line_bytes(&line) {
+                Ok(bytes) => write_bytes(output, &bytes),
+                Err(_) => write_error(output, &id, &RpcError::Unexpected),
             }
         }
         Err(error) => write_error(output, &id, error),

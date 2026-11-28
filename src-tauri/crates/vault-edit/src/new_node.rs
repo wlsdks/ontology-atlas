@@ -23,7 +23,15 @@ fn kind_shape(kind: &str) -> Option<KindShape> {
     let (array_defaults, middle): (&[&str], &[&str]) = match kind {
         "project" => (
             &["domains", "capabilities", "elements"],
-            &["display", "description", "status", "dependencies", "domains", "capabilities", "elements"],
+            &[
+                "display",
+                "description",
+                "status",
+                "dependencies",
+                "domains",
+                "capabilities",
+                "elements",
+            ],
         ),
         "domain" => (
             &["capabilities"],
@@ -31,9 +39,19 @@ fn kind_shape(kind: &str) -> Option<KindShape> {
         ),
         "capability" => (
             &["elements"],
-            &["display", "description", "domain", "depends_on", "elements", "path"],
+            &[
+                "display",
+                "description",
+                "domain",
+                "depends_on",
+                "elements",
+                "path",
+            ],
         ),
-        "element" => (&[], &["display", "description", "domain", "path", "depends_on"]),
+        "element" => (
+            &[],
+            &["display", "description", "domain", "path", "depends_on"],
+        ),
         "document" => (&[], &["display", "describes", "relates"]),
         _ => return None,
     };
@@ -97,7 +115,10 @@ pub fn new_node_fields(node: &NewNode, uid: &str) -> Option<NodeFields> {
         _ => None,
     };
     for key in shape.array_defaults {
-        accumulator.set(key, given(key).map_or_else(|| Setting::List(Vec::new()), list));
+        accumulator.set(
+            key,
+            given(key).map_or_else(|| Setting::List(Vec::new()), list),
+        );
     }
     let mut extras: Vec<(String, Setting)> = Vec::new();
     if let Some(domain) = &node.domain {
@@ -140,8 +161,9 @@ pub fn new_node_fields(node: &NewNode, uid: &str) -> Option<NodeFields> {
 }
 
 fn is_locale_display(key: &str) -> bool {
-    key.strip_prefix("display_")
-        .is_some_and(|locale| locale.len() == 2 && locale.bytes().all(|byte| byte.is_ascii_lowercase()))
+    key.strip_prefix("display_").is_some_and(|locale| {
+        locale.len() == 2 && locale.bytes().all(|byte| byte.is_ascii_lowercase())
+    })
 }
 
 #[cfg(test)]
@@ -149,7 +171,11 @@ mod tests {
     use super::*;
 
     fn keys(fields: &NodeFields) -> Vec<&str> {
-        fields.entries().iter().map(|(key, _)| key.as_str()).collect()
+        fields
+            .entries()
+            .iter()
+            .map(|(key, _)| key.as_str())
+            .collect()
     }
 
     #[test]
@@ -167,7 +193,17 @@ mod tests {
         let fields = new_node_fields(&node, "u").expect("a kind");
         assert_eq!(
             keys(&fields),
-            ["uid", "slug", "kind", "title", "display_ko", "domain", "elements", "path", "created_by"]
+            [
+                "uid",
+                "slug",
+                "kind",
+                "title",
+                "display_ko",
+                "domain",
+                "elements",
+                "path",
+                "created_by"
+            ]
         );
         assert_eq!(fields.get("elements"), Some(&Setting::List(Vec::new())));
     }
@@ -205,23 +241,47 @@ mod tests {
         };
         let with = |slug: &str, kind: &str, rest: Vec<(&str, Setting)>| {
             let mut entries = head(slug, kind);
-            entries.extend(rest.into_iter().map(|(key, value)| (key.to_string(), value)));
+            entries.extend(
+                rest.into_iter()
+                    .map(|(key, value)| (key.to_string(), value)),
+            );
             entries
         };
         assert_eq!(
             created(base("demo", "project")),
-            with("demo", "project", vec![("domains", texts(&[])), ("capabilities", texts(&[])), ("elements", texts(&[]))])
+            with(
+                "demo",
+                "project",
+                vec![
+                    ("domains", texts(&[])),
+                    ("capabilities", texts(&[])),
+                    ("elements", texts(&[]))
+                ]
+            )
         );
         assert_eq!(
             created(NewNode {
-                capabilities: Some(vec![" cap-b ".into(), "cap-a".into(), "cap-b".into(), String::new()]),
-                domains: Some(vec!["domains/z".into(), "domains/a".into(), "domains/z".into()]),
+                capabilities: Some(vec![
+                    " cap-b ".into(),
+                    "cap-a".into(),
+                    "cap-b".into(),
+                    String::new()
+                ]),
+                domains: Some(vec![
+                    "domains/z".into(),
+                    "domains/a".into(),
+                    "domains/z".into()
+                ]),
                 ..base("demo", "project")
             }),
             with(
                 "demo",
                 "project",
-                vec![("domains", texts(&["domains/a", "domains/z"])), ("capabilities", texts(&["cap-a", "cap-b"])), ("elements", texts(&[]))]
+                vec![
+                    ("domains", texts(&["domains/a", "domains/z"])),
+                    ("capabilities", texts(&["cap-a", "cap-b"])),
+                    ("elements", texts(&[]))
+                ]
             )
         );
         assert_eq!(
@@ -229,18 +289,42 @@ mod tests {
             with("domains/auth", "domain", vec![("capabilities", texts(&[]))])
         );
         assert_eq!(
-            created(NewNode { domain: Some("domains/auth".into()), ..base("capabilities/login", "capability") }),
-            with("capabilities/login", "capability", vec![("domain", Setting::text("domains/auth")), ("elements", texts(&[]))])
+            created(NewNode {
+                domain: Some("domains/auth".into()),
+                ..base("capabilities/login", "capability")
+            }),
+            with(
+                "capabilities/login",
+                "capability",
+                vec![
+                    ("domain", Setting::text("domains/auth")),
+                    ("elements", texts(&[]))
+                ]
+            )
         );
         assert_eq!(
             created(base("capabilities/checkout", "capability")),
-            with("capabilities/checkout", "capability", vec![("elements", texts(&[]))])
+            with(
+                "capabilities/checkout",
+                "capability",
+                vec![("elements", texts(&[]))]
+            )
         );
         assert_eq!(
-            created(NewNode { domain: Some("domains/auth".into()), ..base("elements/jwt-token", "element") }),
-            with("elements/jwt-token", "element", vec![("domain", Setting::text("domains/auth"))])
+            created(NewNode {
+                domain: Some("domains/auth".into()),
+                ..base("elements/jwt-token", "element")
+            }),
+            with(
+                "elements/jwt-token",
+                "element",
+                vec![("domain", Setting::text("domains/auth"))]
+            )
         );
-        assert_eq!(created(base("docs/decision-1", "document")), head("docs/decision-1", "document"));
+        assert_eq!(
+            created(base("docs/decision-1", "document")),
+            head("docs/decision-1", "document")
+        );
     }
 
     #[test]
@@ -256,8 +340,25 @@ mod tests {
         let fields = new_node_fields(&node, "u").expect("a kind");
         assert_eq!(
             keys(&fields),
-            ["uid", "slug", "kind", "title", "domains", "capabilities", "elements", "created_by", "path"]
+            [
+                "uid",
+                "slug",
+                "kind",
+                "title",
+                "domains",
+                "capabilities",
+                "elements",
+                "created_by",
+                "path"
+            ]
         );
-        assert!(new_node_fields(&NewNode { kind: "widget".into(), ..node }, "u").is_none());
+        assert!(new_node_fields(
+            &NewNode {
+                kind: "widget".into(),
+                ..node
+            },
+            "u"
+        )
+        .is_none());
     }
 }

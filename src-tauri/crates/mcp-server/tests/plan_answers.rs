@@ -106,10 +106,7 @@ fn every_plan_the_script_server_could_not_give_is_stated_in_full() {
             input.push_str(&call(id, "query_ontology", &arguments));
         }
         let vault_text = vault.to_str().expect("a UTF-8 path");
-        let run = run_to_end(
-            &[("OATLAS_VAULT", vault_text)],
-            input.as_bytes(),
-        );
+        let run = run_to_end(&[("OATLAS_VAULT", vault_text)], input.as_bytes());
         let answers: Vec<Value> = run
             .lines
             .iter()

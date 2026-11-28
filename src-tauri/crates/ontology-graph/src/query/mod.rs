@@ -39,8 +39,7 @@ pub use request::{Direction, QueryRequest, SEARCH_BUDGET_MAX};
 pub use selection::{
     is_match_nodes, match_nodes, parse_ignore_patterns, project_holdings, LineSpan, NodeSort,
     OutsideFacts, ProjectHoldings, ProjectMeaningFacts, SelectionArguments, SelectionOperation,
-    SelectionRequest, SourceNow, StaleSummary, UncertaintyRead, VaultValidationFacts,
-    WitnessesNow,
+    SelectionRequest, SourceNow, StaleSummary, UncertaintyRead, VaultValidationFacts, WitnessesNow,
 };
 pub use walks::WalkOperation;
 

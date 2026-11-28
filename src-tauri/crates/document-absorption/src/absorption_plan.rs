@@ -113,7 +113,8 @@ pub fn plan_absorption(
             }
         })
         .collect();
-    let count = |keep: &dyn Fn(&PlannedSection) -> bool| sections.iter().filter(|s| keep(s)).count();
+    let count =
+        |keep: &dyn Fn(&PlannedSection) -> bool| sections.iter().filter(|s| keep(s)).count();
     let summary = PlanSummary {
         total: sections.len(),
         absorbed: count(&|s| s.action == Action::Absorb),
@@ -140,19 +141,38 @@ mod tests {
     fn rules_are_absorbed_architecture_suggested_and_a_hijack_or_plain_note_is_left_in_place() {
         let plan = plan_absorption(DOCUMENT, "AGENTS", &|_| false);
         let actions: Vec<_> = plan.sections.iter().map(|s| s.action).collect();
-        assert_eq!(actions, [Action::Absorb, Action::Suggest, Action::Skip, Action::Skip]);
-        assert_eq!(plan.sections[0].target_slug.as_deref(), Some("agents-git-rules"));
-        assert_eq!(plan.sections[1].target_slug.as_deref(), Some("capabilities/architecture"));
+        assert_eq!(
+            actions,
+            [Action::Absorb, Action::Suggest, Action::Skip, Action::Skip]
+        );
+        assert_eq!(
+            plan.sections[0].target_slug.as_deref(),
+            Some("agents-git-rules")
+        );
+        assert_eq!(
+            plan.sections[1].target_slug.as_deref(),
+            Some("capabilities/architecture")
+        );
         assert_eq!(
             plan.summary,
-            PlanSummary { total: 4, absorbed: 1, suggested: 1, injection_suspect: 1, unclassified: 1 }
+            PlanSummary {
+                total: 4,
+                absorbed: 1,
+                suggested: 1,
+                injection_suspect: 1,
+                unclassified: 1
+            }
         );
     }
 
     #[test]
     fn two_sections_with_one_heading_get_different_slugs() {
         let plan = plan_absorption("## Rules\na\n## Rules\nb", "x", &|_| false);
-        let slugs: Vec<_> = plan.sections.iter().filter_map(|s| s.target_slug.clone()).collect();
+        let slugs: Vec<_> = plan
+            .sections
+            .iter()
+            .filter_map(|s| s.target_slug.clone())
+            .collect();
         assert_eq!(slugs, ["x-rules", "x-rules-2"]);
     }
 
@@ -164,6 +184,9 @@ mod tests {
             &|slug| slug == "agents-git-workflow",
         );
         assert_eq!(plan.sections[0].action, Action::Absorb);
-        assert_eq!(plan.sections[0].target_slug.as_deref(), Some("agents-git-workflow-2"));
+        assert_eq!(
+            plan.sections[0].target_slug.as_deref(),
+            Some("agents-git-workflow-2")
+        );
     }
 }

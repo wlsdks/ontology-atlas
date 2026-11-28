@@ -18,8 +18,8 @@ mod modified_time;
 mod os_error;
 mod plain_file;
 mod plain_parts;
-mod probe_folder;
 mod private_names;
+mod probe_folder;
 mod raw_source_read;
 mod real_paths;
 mod repository_file_read;
@@ -36,7 +36,6 @@ mod vault_root;
 mod vault_sidecar;
 mod write_plan;
 
-pub use plain_file::FileIdentity;
 pub use absorbed_file::{
     AbsorbRepository, AbsorbedFile, AbsorbedFileRefusal, AbsorbedPlace, ABSORBED_FILE_MAX_BYTES,
     ABSORB_BACKUP_SUFFIX,
@@ -49,15 +48,17 @@ pub use confined_root::{ensure_vault_root, resolve_path, VaultRootError};
 pub use markdown_walk::utf16_order;
 pub use modified_time::ModifiedTime;
 pub use os_error::{IoFailure, OsErrorCode};
+pub use plain_file::FileIdentity;
 pub use plain_parts::{PlainParts, PlainPartsRefusal};
-pub use probe_folder::{ProbeEntry, ProbeFacts, ProbeFolder};
 pub use private_names::{is_credential_name, is_hidden_name, names_hidden_or_credential_file};
+pub use probe_folder::{ProbeEntry, ProbeFacts, ProbeFolder};
 pub use raw_source_read::{
     RawSourcePath, RawSourcePathRefusal, RawSourceReadRefusal, RAW_SOURCE_PATH_MAX_BYTES,
 };
 pub use real_paths::{is_within_folding_case, real_path};
 pub use repository_file_read::{RepositoryFile, RepositoryFileRefusal};
 pub use scan_root::{ScanRootRefused, ScanRoots, SourceRoot};
+pub use settle_rule::{is_settled_at, now_nanoseconds, SETTLE_NANOSECONDS};
 pub use slug_rules::{
     is_vault_source_path, raw_source_file_for_slug, unwritable_slug_reason, UnwritableReason,
     AGENT_INSTRUCTION_FILE_STEMS, VAULT_SOURCES_DIR,
@@ -73,7 +74,6 @@ pub use source_snapshot::{
     SnapshotError, SnapshotSource, SourceSnapshot, MAX_ENTRIES, MAX_FILE_TEXT_BYTES,
     MAX_TEXT_BYTES, MAX_TRANSPORT_BYTES, SNAPSHOT_CONTRACT, SNAPSHOT_DESCRIPTOR,
 };
-pub use settle_rule::{is_settled_at, now_nanoseconds, SETTLE_NANOSECONDS};
 pub use stable_read::{FileSnapshot, FileStamp, StableReadError, MAX_ATTEMPTS};
 pub use vault_root::{ConfinedPath, SlugError, VaultRoot, WritablePath, TOP_FILE_MAX_BYTES};
 pub use vault_sidecar::{

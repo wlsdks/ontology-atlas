@@ -43,22 +43,38 @@ pub const QUESTIONS: [Question; 5] = [
     Question {
         id: "domains",
         text: "Which stable business responsibilities or decision boundaries form its domains?",
-        required: &[WitnessKind::Concepts, WitnessKind::Relations, WitnessKind::Evidence],
+        required: &[
+            WitnessKind::Concepts,
+            WitnessKind::Relations,
+            WitnessKind::Evidence,
+        ],
     },
     Question {
         id: "abilities",
         text: "Which observable abilities realize those outcomes inside each domain?",
-        required: &[WitnessKind::Concepts, WitnessKind::Relations, WitnessKind::Evidence],
+        required: &[
+            WitnessKind::Concepts,
+            WitnessKind::Relations,
+            WitnessKind::Evidence,
+        ],
     },
     Question {
         id: "evidence",
         text: "Which source artifacts provide implementation evidence for each ability?",
-        required: &[WitnessKind::Concepts, WitnessKind::Evidence, WitnessKind::Paths],
+        required: &[
+            WitnessKind::Concepts,
+            WitnessKind::Evidence,
+            WitnessKind::Paths,
+        ],
     },
     Question {
         id: "impact",
         text: "Which typed dependencies explain change impact across the model?",
-        required: &[WitnessKind::Concepts, WitnessKind::Relations, WitnessKind::Evidence],
+        required: &[
+            WitnessKind::Concepts,
+            WitnessKind::Relations,
+            WitnessKind::Evidence,
+        ],
     },
 ];
 

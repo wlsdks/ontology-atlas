@@ -2,9 +2,9 @@
 
 mod ability_placement;
 mod area_coverage;
+mod capability_links;
 mod code_in_text;
 mod coverage;
-mod capability_links;
 mod dependency_both_ways;
 mod finalize_depth;
 mod line_cites;
@@ -27,5 +27,5 @@ pub use finalize_depth::{
     competency_depth_refusals, finalize_gate, measure_build_depth, not_mapped_lines_refusal,
     BuildDepth, BuildDepthInput, FinalizeBlock,
 };
-pub use remedies::remedy;
+pub use remedies::{remedy, REMEDIES};
 pub use rule_without_read_lines::rule_cite_findings;

@@ -496,7 +496,13 @@ fn a_missing_vault_root_on_a_drive_prints_the_same_two_lines_and_exits_one() {
     let run = rust(&[("OATLAS_VAULT", r"C:\definitely\not\here")], "");
     let lines: Vec<&str> = run.stderr.lines().collect();
     assert_eq!(lines.len(), 2, "{}", run.stderr);
-    assert!(lines[0].starts_with("[ontology-atlas-mcp] vault root validation failed: Vault root not found: "), "{}", run.stderr);
+    assert!(
+        lines[0].starts_with(
+            "[ontology-atlas-mcp] vault root validation failed: Vault root not found: "
+        ),
+        "{}",
+        run.stderr
+    );
     assert!(lines[0].contains("definitely"), "{}", run.stderr);
     assert!(lines[1].starts_with("[ontology-atlas-mcp] Point the OATLAS_VAULT environment variable at a markdown vault directory. (currently: "), "{}", run.stderr);
     assert!(run.lines.is_empty());

@@ -18,9 +18,7 @@ use crate::meaning_assessment::{
     SourceFacts,
 };
 use crate::meaning_inventory::Inventory;
-use crate::meaning_questions::{
-    COMPETENCY_CONTRACT, COMPETENCY_EVALUATOR, RECEIPT_VERSION,
-};
+use crate::meaning_questions::{COMPETENCY_CONTRACT, COMPETENCY_EVALUATOR, RECEIPT_VERSION};
 use crate::stored_name_shapes::{
     pattern, safe_graph_hash, safe_measured_at, safe_opaque, safe_vault_slug,
     PROJECT_SLUG_MAX_UNITS,
@@ -132,7 +130,10 @@ fn strict_state(text: &str) -> Option<Vec<MeaningReceipt>> {
         .iter()
         .map(strict_receipt)
         .collect::<Option<Vec<_>>>()?;
-    let mut slugs: Vec<&str> = receipts.iter().map(|receipt| receipt.project_slug.as_str()).collect();
+    let mut slugs: Vec<&str> = receipts
+        .iter()
+        .map(|receipt| receipt.project_slug.as_str())
+        .collect();
     slugs.sort_unstable();
     slugs.dedup();
     (slugs.len() == receipts.len()).then_some(receipts)
@@ -202,12 +203,15 @@ pub fn finalize_meaning_receipt(
     if !safe_measured_at(subject.measured_at) {
         return Err(failure("measuredAt is invalid"));
     }
-    parse_competency_markdown(subject.project_body).map_err(|fault| ReceiptWriteFailure(fault.0))?;
+    parse_competency_markdown(subject.project_body)
+        .map_err(|fault| ReceiptWriteFailure(fault.0))?;
 
     let existing = snapshot(vault);
     let retained = match existing.read {
         StateRead::UnsafePath(message) => return Err(ReceiptWriteFailure(message)),
-        StateRead::Malformed => return Err(failure("Existing project meaning receipt is malformed")),
+        StateRead::Malformed => {
+            return Err(failure("Existing project meaning receipt is malformed"))
+        }
         StateRead::Missing => Vec::new(),
         StateRead::Current(receipts) => receipts,
     };
@@ -236,7 +240,11 @@ pub fn finalize_meaning_receipt(
     )
     .map_err(|error| ReceiptWriteFailure(error.to_string()))?;
     VaultSidecar::new(vault.to_path_buf())
-        .replace_text(MEANING_STATE_FILENAME, &format!("{text}\n"), existing.revision)
+        .replace_text(
+            MEANING_STATE_FILENAME,
+            &format!("{text}\n"),
+            existing.revision,
+        )
         .map_err(|error| ReceiptWriteFailure(error.to_string()))?;
     Ok(receipt)
 }
@@ -276,7 +284,9 @@ pub fn read_meaning_assessment(vault: &Path, project: &AssessedProject<'_>) -> A
         })
     };
     let receipts = match snapshot(vault).read {
-        StateRead::UnsafePath(_) | StateRead::Malformed => return judge(Some(&broken_competency(project))),
+        StateRead::UnsafePath(_) | StateRead::Malformed => {
+            return judge(Some(&broken_competency(project)))
+        }
         StateRead::Missing => Vec::new(),
         StateRead::Current(receipts) => receipts,
     };
@@ -336,8 +346,9 @@ mod tests {
     #[test]
     fn a_receipt_is_refused_for_a_body_without_the_exact_section_and_nothing_is_written() {
         let vault = tempfile::tempdir().expect("vault");
-        let refused = finalize_meaning_receipt(vault.path(), &subject(BODY, "2026-11-28T10:00:00.000Z"))
-            .expect_err("no section");
+        let refused =
+            finalize_meaning_receipt(vault.path(), &subject(BODY, "2026-11-28T10:00:00.000Z"))
+                .expect_err("no section");
         assert_eq!(
             refused.0,
             "Invalid project competency Markdown: exactly one Competency answers section is required"
@@ -349,7 +360,10 @@ mod tests {
     fn a_state_file_with_one_key_too_many_is_malformed_and_is_not_overwritten() {
         let text = r#"{"version":1,"receipts":[],"extra":true}"#;
         assert!(strict_state(text).is_none());
-        assert_eq!(strict_state(r#"{"version":1,"receipts":[]}"#), Some(Vec::new()));
+        assert_eq!(
+            strict_state(r#"{"version":1,"receipts":[]}"#),
+            Some(Vec::new())
+        );
         let vault = tempfile::tempdir().expect("vault");
         std::fs::create_dir_all(vault.path().join(".ontology-atlas")).expect("folder");
         std::fs::write(vault.path().join(MEANING_STATE_RELATIVE_PATH), text).expect("file");

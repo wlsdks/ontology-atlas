@@ -216,7 +216,10 @@ fn a_real_write_tool_has_no_dry_run_argument_so_nothing_skips_the_question_that_
         r#"{"concepts":[{"slug":"elements/a","kind":"element","title":"A"}],"dryRun":true}"#,
     ));
     let answer = client.next();
-    assert_eq!(answer["id"], 2, "the first line is the answer, not a question");
+    assert_eq!(
+        answer["id"], 2,
+        "the first line is the answer, not a question"
+    );
     assert!(failed(&answer), "{}", text_of(&answer));
     assert!(text_of(&answer).contains("dryRun"), "{}", text_of(&answer));
     assert_eq!(client.file("elements/a.md"), None);
@@ -285,7 +288,10 @@ fn a_file_reserved_for_a_person_is_not_rewritten_and_leaves_no_audit_line() {
 fn a_link_retargeted_while_the_question_is_open_leaves_the_file_it_now_leads_to_unchanged() {
     // Not a default temporary folder, whose name starts with a dot: outside the repository a
     // hidden folder is refused before the question.
-    let base = tempfile::Builder::new().prefix("absorb-").tempdir().expect("base");
+    let base = tempfile::Builder::new()
+        .prefix("absorb-")
+        .tempdir()
+        .expect("base");
     let repository = base.path().join("repo");
     let outside = base.path().join("outside");
     std::fs::create_dir_all(repository.join("docs")).expect("repository");
@@ -312,17 +318,26 @@ fn a_link_retargeted_while_the_question_is_open_leaves_the_file_it_now_leads_to_
     client.live.send(&call(2, "absorb_document", &arguments));
     let question = client.next();
     let card = question["params"]["message"].as_str().unwrap_or_default();
-    assert!(card.contains("docs/AGENTS.md") && !card.contains("outside"), "{card}");
+    assert!(
+        card.contains("docs/AGENTS.md") && !card.contains("outside"),
+        "{card}"
+    );
     std::fs::remove_file(&link).expect("unlink");
     std::os::unix::fs::symlink(&journal, &link).expect("retarget");
     client.answer(0, r#"{"action":"accept"}"#);
     let answer = client.next();
     assert!(failed(&answer), "{}", text_of(&answer));
-    assert!(text_of(&answer).contains("not the one the question named"), "{}", text_of(&answer));
+    assert!(
+        text_of(&answer).contains("not the one the question named"),
+        "{}",
+        text_of(&answer)
+    );
     let journal_now = std::fs::read_to_string(&journal).expect("journal");
     assert!(journal_now.contains("A private entry."), "{journal_now}");
     assert!(!outside.join("journal.md.pre-absorb.bak").exists());
-    assert!(std::fs::read_to_string(&rules).expect("rules").contains("Use tabs."));
+    assert!(std::fs::read_to_string(&rules)
+        .expect("rules")
+        .contains("Use tabs."));
 }
 
 #[test]

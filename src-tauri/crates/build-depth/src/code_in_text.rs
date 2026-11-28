@@ -99,7 +99,9 @@ fn bracket_closer(captures: &regex::Captures<'_>) -> &'static str {
 pub(crate) fn has_code(text: &str, path: &str) -> bool {
     let extension = path
         .rsplit_once('.')
-        .map_or(String::new(), |(_, extension)| extension.to_ascii_lowercase());
+        .map_or(String::new(), |(_, extension)| {
+            extension.to_ascii_lowercase()
+        });
     let rest = if extension == "py" || extension == "rb" {
         let rest = without_spans(
             text,
@@ -113,7 +115,12 @@ pub(crate) fn has_code(text: &str, path: &str) -> bool {
     } else {
         let rest = without_spans(text, &BLOCK_COMMENT, &Closer::Text("*/"), None);
         let rest = LINE_COMMENT.replace_all(&rest, "$1").into_owned();
-        let rest = without_spans(&rest, &BRACED_IMPORT, &Closer::Text("}"), Some(&FROM_CLAUSE));
+        let rest = without_spans(
+            &rest,
+            &BRACED_IMPORT,
+            &Closer::Text("}"),
+            Some(&FROM_CLAUSE),
+        );
         without_spans(&rest, &CALLED_IMPORT, &Closer::Text(")"), None)
     };
     rest.lines()
@@ -130,9 +137,15 @@ mod tests {
     fn a_file_of_comments_imports_and_re_exports_holds_no_code() {
         let barrel = "// public surface\nimport { a } from './a';\nexport { a, b } from './b';\nexport * from './c';\n/* block\n comment */\n";
         assert!(!has_code(barrel, "src/index.ts"));
-        assert!(has_code("import { a } from './a';\nexport const b = a + 1;\n", "src/b.ts"));
+        assert!(has_code(
+            "import { a } from './a';\nexport const b = a + 1;\n",
+            "src/b.ts"
+        ));
         let package = "\"\"\"Docs.\"\"\"\nfrom .a import (\n    x,\n    y,\n)\n__all__ = [\n  'x',\n]\n# done\n";
         assert!(!has_code(package, "pkg/__init__.py"));
-        assert!(has_code("\"\"\"Docs.\"\"\"\ndef run():\n    pass\n", "pkg/run.py"));
+        assert!(has_code(
+            "\"\"\"Docs.\"\"\"\ndef run():\n    pass\n",
+            "pkg/run.py"
+        ));
     }
 }

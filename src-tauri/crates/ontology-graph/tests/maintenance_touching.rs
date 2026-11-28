@@ -20,7 +20,8 @@ fn files(count: usize) -> Vec<(String, String)> {
 
 fn plan(touching: Option<Vec<&str>>) -> Vec<Value> {
     let graph = compiled(&files(30));
-    let mut request = QueryRequest::new(Operation::parse("maintenance_plan").expect("an operation"));
+    let mut request =
+        QueryRequest::new(Operation::parse("maintenance_plan").expect("an operation"));
     request.limit = Some(100);
     request.selection.arguments.touching =
         touching.map(|slugs| slugs.into_iter().map(str::to_string).collect());
@@ -38,8 +39,14 @@ fn plan(touching: Option<Vec<&str>>) -> Vec<Value> {
 fn only_steps_about_the_touched_nodes_are_planned() {
     let whole = plan(None);
     let touched = plan(Some(vec!["capabilities/n007"]));
-    assert!(whole.len() > touched.len(), "the vault needs work beyond one node");
-    assert!(!touched.is_empty(), "the touched node has a step of its own");
+    assert!(
+        whole.len() > touched.len(),
+        "the vault needs work beyond one node"
+    );
+    assert!(
+        !touched.is_empty(),
+        "the touched node has a step of its own"
+    );
     for action in &touched {
         assert!(
             action.to_string().contains("capabilities/n007"),

@@ -6,10 +6,26 @@ use answer_format::whitespace::trim;
 use crate::absorption_plan::{AbsorptionPlan, Action};
 
 pub fn slim_pointer(plan: &AbsorptionPlan) -> String {
-    let absorbed: Vec<_> = plan.sections.iter().filter(|s| s.action == Action::Absorb).collect();
-    let suggested: Vec<_> = plan.sections.iter().filter(|s| s.action == Action::Suggest).collect();
-    let suspects: Vec<_> = plan.sections.iter().filter(|s| s.injection.suspect()).collect();
-    let kept: Vec<_> = plan.sections.iter().filter(|s| s.action != Action::Absorb).collect();
+    let absorbed: Vec<_> = plan
+        .sections
+        .iter()
+        .filter(|s| s.action == Action::Absorb)
+        .collect();
+    let suggested: Vec<_> = plan
+        .sections
+        .iter()
+        .filter(|s| s.action == Action::Suggest)
+        .collect();
+    let suspects: Vec<_> = plan
+        .sections
+        .iter()
+        .filter(|s| s.injection.suspect())
+        .collect();
+    let kept: Vec<_> = plan
+        .sections
+        .iter()
+        .filter(|s| s.action != Action::Absorb)
+        .collect();
 
     let mut lines: Vec<String> = Vec::new();
     let title = plan.title.as_deref().filter(|title| !title.is_empty());
@@ -105,11 +121,19 @@ mod tests {
 
     #[test]
     fn the_pointer_lists_what_moved_and_repeats_what_stayed() {
-        let plan = plan_absorption("# T\n## Git rules\nBe kind.\n## Notes\nplain\n\n\n\nmore", "t", &|_| false);
+        let plan = plan_absorption(
+            "# T\n## Git rules\nBe kind.\n## Notes\nplain\n\n\n\nmore",
+            "t",
+            &|_| false,
+        );
         let pointer = slim_pointer(&plan);
         assert!(pointer.starts_with("# T\n\n> **Absorbed into the ontology-atlas vault.**"));
-        assert!(pointer.contains("- **Git rules** \u{2192} `t-git-rules` (document \u{b7} role: policy)"));
+        assert!(pointer
+            .contains("- **Git rules** \u{2192} `t-git-rules` (document \u{b7} role: policy)"));
         assert!(pointer.contains("---\n\n## Notes\n\nplain\n\nmore\n"));
-        assert!(!pointer.contains("Be kind."), "an absorbed body lives in its node now");
+        assert!(
+            !pointer.contains("Be kind."),
+            "an absorbed body lives in its node now"
+        );
     }
 }

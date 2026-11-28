@@ -41,7 +41,10 @@ fn an_unchanged_folder_returns_the_same_survey_and_a_rewritten_file_makes_a_new_
 
     let first = cache.survey(&root, &files, &asked);
     let second = cache.survey(&root, &files, &asked);
-    assert!(Arc::ptr_eq(&first, &second), "nothing changed, nothing is read again");
+    assert!(
+        Arc::ptr_eq(&first, &second),
+        "nothing changed, nothing is read again"
+    );
 
     std::fs::write(
         real.join("src/a.ts"),

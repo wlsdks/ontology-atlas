@@ -192,9 +192,7 @@ pub struct Live {
 
 impl Live {
     pub fn start(environment: &[(&str, &str)]) -> Self {
-        let mut child = command(environment)
-            .spawn()
-            .expect("spawn the server");
+        let mut child = command(environment).spawn().expect("spawn the server");
         let stdin = child.stdin.take();
         let stdout = child.stdout.take().expect("stdout");
         let (sender, answers) = mpsc::channel();

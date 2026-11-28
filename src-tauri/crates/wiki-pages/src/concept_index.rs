@@ -42,7 +42,9 @@ pub struct ConceptIndex {
 }
 
 fn nfc(text: &str) -> String {
-    ComposingNormalizerBorrowed::new_nfc().normalize(trim(text)).into_owned()
+    ComposingNormalizerBorrowed::new_nfc()
+        .normalize(trim(text))
+        .into_owned()
 }
 
 fn is_concept(slug: &str, kind: Option<&str>) -> bool {
@@ -116,10 +118,26 @@ mod tests {
 
     fn index() -> ConceptIndex {
         ConceptIndex::new([
-            ConceptEntry { slug: "capabilities/a", kind: Some("capability"), alias: Some("alpha") },
-            ConceptEntry { slug: "domains/a", kind: Some("domain"), alias: None },
-            ConceptEntry { slug: "wiki/plan", kind: None, alias: None },
-            ConceptEntry { slug: "capabilities/only", kind: Some("capability"), alias: None },
+            ConceptEntry {
+                slug: "capabilities/a",
+                kind: Some("capability"),
+                alias: Some("alpha"),
+            },
+            ConceptEntry {
+                slug: "domains/a",
+                kind: Some("domain"),
+                alias: None,
+            },
+            ConceptEntry {
+                slug: "wiki/plan",
+                kind: None,
+                alias: None,
+            },
+            ConceptEntry {
+                slug: "capabilities/only",
+                kind: Some("capability"),
+                alias: None,
+            },
         ])
     }
 

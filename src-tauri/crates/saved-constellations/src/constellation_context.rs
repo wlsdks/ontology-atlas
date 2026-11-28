@@ -391,7 +391,11 @@ fn graph_resolver<'a>(
         if let Some(declared) = document.frontmatter().text("slug") {
             add(declared, document);
         }
-        let tail = document.slug().rsplit('/').next().unwrap_or(document.slug());
+        let tail = document
+            .slug()
+            .rsplit('/')
+            .next()
+            .unwrap_or(document.slug());
         if tail != document.slug() {
             add(tail, document);
         }
@@ -429,8 +433,10 @@ fn scope_relations<'a>(
     documents: &'a [LoadedDocument],
     resolved: &HashSet<&str>,
 ) -> ScopeRelations<'a> {
-    let graph_documents: Vec<&LoadedDocument> =
-        documents.iter().filter(|document| is_graph_node(document)).collect();
+    let graph_documents: Vec<&LoadedDocument> = documents
+        .iter()
+        .filter(|document| is_graph_node(document))
+        .collect();
     let resolve = graph_resolver(&graph_documents);
     let mut internal: HashMap<String, Relation<'a>> = HashMap::new();
     let mut crossing: HashMap<String, CrossingRelation<'a>> = HashMap::new();
@@ -451,8 +457,11 @@ fn scope_relations<'a>(
                 continue;
             }
             let to_inside = resolved.contains(target.slug());
-            let rationale =
-                relation_note_for(document.frontmatter(), &neighbor.reference, Some(target.slug()));
+            let rationale = relation_note_for(
+                document.frontmatter(),
+                &neighbor.reference,
+                Some(target.slug()),
+            );
             let end = |held: &'a LoadedDocument| NodeEnd {
                 uid: held.frontmatter().get("uid"),
                 slug: held.slug(),
@@ -496,9 +505,8 @@ fn scope_relations<'a>(
     internal.sort_by(|left, right| compare_text(&left.0, &right.0));
     let mut crossing: Vec<(String, CrossingRelation<'a>)> = crossing.into_iter().collect();
     crossing.sort_by(|left, right| {
-        let order = |row: &CrossingRelation<'_>, key: &str| {
-            format!("{}\0{key}", row.scope_direction)
-        };
+        let order =
+            |row: &CrossingRelation<'_>, key: &str| format!("{}\0{key}", row.scope_direction);
         compare_text(&order(&left.1, &left.0), &order(&right.1, &right.0))
     });
     ScopeRelations {
@@ -540,9 +548,15 @@ fn resolved_view<'a>(
     })
 }
 
-fn unresolved_view<'a>(item: &'a Item, reason: &'static str, claim_count: Option<usize>) -> UnresolvedMember<'a> {
+fn unresolved_view<'a>(
+    item: &'a Item,
+    reason: &'static str,
+    claim_count: Option<usize>,
+) -> UnresolvedMember<'a> {
     let last_known_path = match &item.target {
-        Target::Ontology { last_known_path, .. } => last_known_path.as_str(),
+        Target::Ontology {
+            last_known_path, ..
+        } => last_known_path.as_str(),
         Target::Reference { path, .. } => path.as_str(),
     };
     UnresolvedMember {
@@ -604,14 +618,19 @@ pub fn constellation_context<'a>(
     let mut unresolved_members = Vec::new();
     for resolution in &resolutions {
         match resolution {
-            Resolution::Resolved { item, document, claim } if on_page.contains(item.id.as_str()) => {
-                resolved_members.push(
-                    resolved_view(item, document, *claim).map_err(ContextFault::Unreadable)?,
-                );
+            Resolution::Resolved {
+                item,
+                document,
+                claim,
+            } if on_page.contains(item.id.as_str()) => {
+                resolved_members
+                    .push(resolved_view(item, document, *claim).map_err(ContextFault::Unreadable)?);
             }
-            Resolution::Unresolved { item, reason, claim_count }
-                if on_page.contains(item.id.as_str()) =>
-            {
+            Resolution::Unresolved {
+                item,
+                reason,
+                claim_count,
+            } if on_page.contains(item.id.as_str()) => {
                 unresolved_members.push(unresolved_view(item, reason, *claim_count));
             }
             _ => {}
@@ -737,9 +756,19 @@ mod tests {
     fn members_resolve_by_uid_and_only_direct_dependencies_cross_the_boundary() {
         let folder = tempfile::tempdir().expect("vault");
         for (name, text) in [
-            ("a", node(INSIDE_A, "A", "dependencies: [capabilities/b, capabilities/outside]\n")),
+            (
+                "a",
+                node(
+                    INSIDE_A,
+                    "A",
+                    "dependencies: [capabilities/b, capabilities/outside]\n",
+                ),
+            ),
             ("b", node(INSIDE_B, "B", "")),
-            ("outside", node(OUTSIDE, "Outside", "dependencies: [capabilities/a]\n")),
+            (
+                "outside",
+                node(OUTSIDE, "Outside", "dependencies: [capabilities/a]\n"),
+            ),
         ] {
             let file = folder.path().join(format!("capabilities/{name}.md"));
             std::fs::create_dir_all(file.parent().expect("a parent")).expect("folder");
@@ -771,9 +800,18 @@ mod tests {
         let value = serde_json::to_value(&answer).expect("json");
 
         assert_eq!(value["current"]["resolvedMemberTotal"], 2);
-        assert_eq!(value["current"]["unresolvedMembers"][0]["reason"], "missing");
-        assert_eq!(value["relations"]["rows"][0]["from"]["slug"], "capabilities/a");
-        assert_eq!(value["relations"]["rows"][0]["to"]["slug"], "capabilities/b");
+        assert_eq!(
+            value["current"]["unresolvedMembers"][0]["reason"],
+            "missing"
+        );
+        assert_eq!(
+            value["relations"]["rows"][0]["from"]["slug"],
+            "capabilities/a"
+        );
+        assert_eq!(
+            value["relations"]["rows"][0]["to"]["slug"],
+            "capabilities/b"
+        );
         let crossing = &value["outsideScopeDependencies"]["rows"];
         assert_eq!(crossing.as_array().map(Vec::len), Some(2));
         assert_eq!(crossing[0]["scopeDirection"], "incoming");

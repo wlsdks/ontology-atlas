@@ -1,7 +1,9 @@
 //! App-owned append-only diagnostic Markdown. A model cannot choose a path,
 //! replace a prior run, or use this command to write an ontology concept.
 
-use analysis_archive_format::{is_record_file_name, is_uuid_v4, ARCHIVE_DIRECTORY, MAX_RECORD_BYTES};
+use analysis_archive_format::{
+    is_record_file_name, is_uuid_v4, ARCHIVE_DIRECTORY, MAX_RECORD_BYTES,
+};
 use serde::Serialize;
 use std::fs;
 use std::io::{Read, Write};
@@ -90,8 +92,9 @@ pub(crate) fn read_analysis_record_text(
     {
         let root = super::canonical_root(&root_path)?;
         use std::os::fd::{AsRawFd, FromRawFd};
-        let parent =
-            crate::confined_files::open_absolute_directory_no_follow(&root.join(ARCHIVE_DIRECTORY))?;
+        let parent = crate::confined_files::open_absolute_directory_no_follow(
+            &root.join(ARCHIVE_DIRECTORY),
+        )?;
         let name = std::ffi::CString::new(file_name).map_err(|error| error.to_string())?;
         let fd = unsafe {
             libc::openat(
@@ -144,7 +147,8 @@ fn read_portable_record(root_path: &str, file_name: &str) -> Result<String, Stri
             return Err("analysis record path must not contain symlinks".into());
         }
     }
-    let target = super::resolve_existing_inside(root_path, &format!("{ARCHIVE_DIRECTORY}/{file_name}"))?;
+    let target =
+        super::resolve_existing_inside(root_path, &format!("{ARCHIVE_DIRECTORY}/{file_name}"))?;
     let mut file = fs::File::open(target).map_err(|error| error.to_string())?;
     let metadata = file.metadata().map_err(|error| error.to_string())?;
     if !metadata.is_file() || metadata.len() > MAX_RECORD_BYTES as u64 {
@@ -424,7 +428,10 @@ mod tests {
             fs::read_to_string(root.join(ARCHIVE_DIRECTORY).join(name)).unwrap(),
             body
         );
-        assert_eq!(fs::read_dir(root.join(ARCHIVE_DIRECTORY)).unwrap().count(), 1);
+        assert_eq!(
+            fs::read_dir(root.join(ARCHIVE_DIRECTORY)).unwrap().count(),
+            1
+        );
         assert_eq!(
             read_analysis_record_text(root.to_string_lossy().to_string(), analysis_name()).unwrap(),
             body
@@ -445,7 +452,11 @@ mod tests {
         append_analysis_record(path.clone(), name.clone(), body.clone()).unwrap();
         assert_eq!(read_portable_record(&path, &name).unwrap(), body);
         assert!(read_portable_record(&path, &format!("../{name}")).is_err());
-        fs::write(root.join(ARCHIVE_DIRECTORY).join(&name), vec![b'x'; MAX_RECORD_BYTES + 1]).unwrap();
+        fs::write(
+            root.join(ARCHIVE_DIRECTORY).join(&name),
+            vec![b'x'; MAX_RECORD_BYTES + 1],
+        )
+        .unwrap();
         assert!(read_portable_record(&path, &name).is_err());
         fs::remove_dir_all(root).unwrap();
     }
@@ -456,8 +467,11 @@ mod tests {
         let (root, name, body) = fixture();
         fs::create_dir_all(root.join(ARCHIVE_DIRECTORY)).unwrap();
         fs::write(root.join("original.md"), body).unwrap();
-        std::os::unix::fs::symlink(root.join("original.md"), root.join(ARCHIVE_DIRECTORY).join(&name))
-            .unwrap();
+        std::os::unix::fs::symlink(
+            root.join("original.md"),
+            root.join(ARCHIVE_DIRECTORY).join(&name),
+        )
+        .unwrap();
         assert!(read_portable_record(&root.to_string_lossy(), &name).is_err());
         fs::remove_dir_all(root).unwrap();
     }
@@ -470,7 +484,11 @@ mod tests {
         );
         assert!(!root.join(".ontology-atlas").exists());
         append_analysis_record(root.to_string_lossy().to_string(), name.clone(), body).unwrap();
-        fs::write(root.join(ARCHIVE_DIRECTORY).join(&name), vec![b'x'; MAX_RECORD_BYTES + 1]).unwrap();
+        fs::write(
+            root.join(ARCHIVE_DIRECTORY).join(&name),
+            vec![b'x'; MAX_RECORD_BYTES + 1],
+        )
+        .unwrap();
         assert!(read_analysis_record_text(root.to_string_lossy().to_string(), name).is_err());
         fs::remove_dir_all(root).unwrap();
     }

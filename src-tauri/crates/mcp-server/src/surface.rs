@@ -141,10 +141,6 @@ impl Surface {
 
     /// The embedded surface, read on first use. The files are compiled in, so a failure is a defect
     /// of the build that the surface tests find, not a state a running server is in.
-    #[allow(
-        clippy::expect_used,
-        reason = "the embedded files are fixed at build time and read by the tests"
-    )]
     pub fn embedded() -> &'static Surface {
         static SURFACE: OnceLock<Surface> = OnceLock::new();
         SURFACE.get_or_init(|| Surface::load().expect("the embedded tool surface is valid"))
@@ -351,5 +347,56 @@ mod tests {
             .expect("registered")
             .argument_names
             .is_empty());
+    }
+
+    /// A repair sentence is what an agent does next, so a tool it names must answer. A word that is
+    /// a registered or retired tool, or that starts the way tool names do, must be a live tool.
+    #[test]
+    fn every_remedy_names_only_live_tools() {
+        const TOOL_VERBS: [&str; 23] = [
+            "absorb",
+            "add",
+            "analyze",
+            "compile",
+            "connect",
+            "delete",
+            "disconnect",
+            "finalize",
+            "find",
+            "get",
+            "git",
+            "index",
+            "infer",
+            "inspect",
+            "list",
+            "merge",
+            "patch",
+            "query",
+            "read",
+            "reclassify",
+            "remove",
+            "rename",
+            "validate",
+        ];
+        let live = surface().allowed_tool_names();
+        let remedies = build_depth::REMEDIES
+            .iter()
+            .chain(meaning_findings::REMEDIES.iter());
+        for (code, text) in remedies {
+            for word in text
+                .split(|character: char| !(character.is_ascii_alphanumeric() || character == '_'))
+            {
+                let Some((verb, _)) = word.split_once('_') else {
+                    continue;
+                };
+                let names_a_tool = surface().tool(word).is_some()
+                    || surface().retired_replacement(word).is_some()
+                    || TOOL_VERBS.contains(&verb);
+                assert!(
+                    !names_a_tool || live.contains(&word),
+                    "the remedy of {code} names {word}, which is not a live tool"
+                );
+            }
+        }
     }
 }

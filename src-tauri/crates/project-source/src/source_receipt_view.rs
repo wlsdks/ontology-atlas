@@ -130,7 +130,10 @@ fn safe_relative_path(path: &str) -> bool {
         (characters.next(), characters.next(), characters.next()),
         (Some(letter), Some(':'), Some('/')) if letter.is_ascii_alphabetic()
     );
-    !path.is_empty() && !normalized.starts_with('/') && !drive && !normalized.split('/').any(|part| part == "..")
+    !path.is_empty()
+        && !normalized.starts_with('/')
+        && !drive
+        && !normalized.split('/').any(|part| part == "..")
 }
 
 fn sanitize_gap(value: &Value) -> Option<Option<GapRef>> {
@@ -175,8 +178,10 @@ pub fn sanitize_receipt(value: &Value, project_slug: &str) -> Option<SourceRecei
     {
         return None;
     }
-    let status = text(value, "status").filter(|status| RECEIPT_STATUSES.contains(&status.as_str()))?;
-    let source_kind = text(value, "sourceKind").filter(|kind| SourceKind::from_word(kind).is_some())?;
+    let status =
+        text(value, "status").filter(|status| RECEIPT_STATUSES.contains(&status.as_str()))?;
+    let source_kind =
+        text(value, "sourceKind").filter(|kind| SourceKind::from_word(kind).is_some())?;
     let summary = value.get("witnessSummary")?;
     let (total, supported, missing) = (
         whole_count(summary.get("total")?)?,
@@ -213,7 +218,11 @@ pub fn sanitize_receipt(value: &Value, project_slug: &str) -> Option<SourceRecei
         currentness: "current",
         top_gap,
         next_action,
-        witness_summary: WitnessSummary { total, supported, missing },
+        witness_summary: WitnessSummary {
+            total,
+            supported,
+            missing,
+        },
         witnesses,
         diagnostics: Diagnostics {
             dirty,
@@ -321,8 +330,10 @@ pub fn read_source_view(
         );
         moved.live = probe.as_ref().map(|probe| match current_claims {
             Some(claims) => {
-                let paths: Vec<(String, bool)> =
-                    claims.iter().map(|claim| (claim.path.clone(), true)).collect();
+                let paths: Vec<(String, bool)> = claims
+                    .iter()
+                    .map(|claim| (claim.path.clone(), true))
+                    .collect();
                 live_witness_check(probe, &paths, "current_graph")
             }
             None => live_witness_check(probe, &receipt_paths(&receipt), "receipt"),
@@ -350,7 +361,11 @@ pub fn read_source_view(
             ActionRef::of("remeasure_source"),
             Some(receipt.clone()),
         );
-        changed.live = Some(live_witness_check(&probe, &receipt_paths(&receipt), "receipt"));
+        changed.live = Some(live_witness_check(
+            &probe,
+            &receipt_paths(&receipt),
+            "receipt",
+        ));
         return changed;
     }
     view(

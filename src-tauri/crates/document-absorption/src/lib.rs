@@ -15,5 +15,4 @@ pub use slim_pointer::slim_pointer;
 pub use slug_choice::slugify;
 
 /// The characters JavaScript's `\s` matches, as the body of a regex class.
-pub(crate) const JS_SPACE: &str =
-    r"\t\n\x0B\x0C\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}";
+pub(crate) const JS_SPACE: &str = r"\t\n\x0B\x0C\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}";

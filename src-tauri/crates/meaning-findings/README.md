@@ -8,6 +8,7 @@ seen through `confined-files`; it writes nothing and runs no program. Every find
 | What is a finding? | `src/finding.rs` |
 | Does a node's `path:` name only a folder, so its drift can never be checked? | `src/folder_only_evidence.rs` |
 | Does a dependency's citing file never mention the other side? | `src/dependency_witness.rs` |
+| Does a Rust file reach another through its crate's exports, a module path or an `include_str!`? | `src/rust_reach.rs` |
 | Is a starter example still in a vault that has real nodes of its kind? | `src/starter_example.rs` |
 | What is done about each code, stated once per answer instead of in every message? | `src/remedies.rs` |
 | Which repository place does a `path:` name, and does it escape the repository? | `src/repository_path.rs` |

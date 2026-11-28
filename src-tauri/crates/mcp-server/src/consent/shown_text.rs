@@ -1,26 +1,19 @@
 //! Text from an agent as the consent card shows it.
 
-use std::sync::OnceLock;
+use std::sync::LazyLock;
 
 use regex::Regex;
 
 /// A control, invisible-format or line-separating character, which would break or hide a line.
-fn hidden_character() -> &'static Regex {
-    static PATTERN: OnceLock<Regex> = OnceLock::new();
-    #[allow(
-        clippy::expect_used,
-        reason = "the pattern is a constant, checked by the tests of this module"
-    )]
-    PATTERN.get_or_init(|| {
-        Regex::new(r"[\p{Cc}\p{Cf}\u{2028}\u{2029}]")
-            .expect("the hidden-character pattern is valid")
-    })
-}
+static HIDDEN_CHARACTER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"[\p{Cc}\p{Cf}\u{2028}\u{2029}]")
+        .expect("the hidden-character pattern is a valid literal")
+});
 
 /// `value` as the card shows it: a line break or invisible character is spelled out as
 /// `\u{<hex>}`, never obeyed, so an agent cannot make a card say something its words do not.
 pub fn shown(value: &str) -> String {
-    hidden_character()
+    HIDDEN_CHARACTER
         .replace_all(value, |found: &regex::Captures<'_>| {
             found
                 .get(0)

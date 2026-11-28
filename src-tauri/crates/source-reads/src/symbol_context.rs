@@ -384,7 +384,6 @@ struct Queued {
 }
 
 /// The candidates around one symbol read, ranked, then the parts that fit.
-#[allow(clippy::too_many_arguments)]
 pub fn symbol_context(
     environment: &ReadEnvironment<'_>,
     own: &Rc<OpenedFile>,

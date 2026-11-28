@@ -9,7 +9,11 @@ use crate::error::ToolError;
 /// `agent:<name>`, or `agent:unknown` when the call path proves an agent wrote it and not which.
 pub fn created_by(context: &CallContext<'_>) -> String {
     let name = context.audit().agent_name(&context.client_name());
-    match name.as_deref().map(str::trim).filter(|name| !name.is_empty()) {
+    match name
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+    {
         Some(name) => format!("agent:{name}"),
         None => "agent:unknown".to_string(),
     }

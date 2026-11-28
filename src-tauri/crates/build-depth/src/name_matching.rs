@@ -55,7 +55,9 @@ fn stands_alone(
     };
     text.match_indices(&word).any(|(at, _)| {
         let before = text.get(..at).and_then(|head| head.chars().next_back());
-        let after = text.get(at + word.len()..).and_then(|tail| tail.chars().next());
+        let after = text
+            .get(at + word.len()..)
+            .and_then(|tail| tail.chars().next());
         !before.is_some_and(&blocked_before) && !after.is_some_and(&blocked_after)
     })
 }
@@ -162,7 +164,9 @@ pub(crate) fn flag_named(text: &str, name: &str) -> bool {
         |character| is_word_character(character) || character == '-',
         blocks_after,
     );
-    let in_code = text.to_lowercase().contains(&format!("`{}`", bare.to_lowercase()));
+    let in_code = text
+        .to_lowercase()
+        .contains(&format!("`{}`", bare.to_lowercase()));
     let with_noun = ["flag", "option", "switch"].iter().any(|noun| {
         let lowered = text.to_lowercase();
         let bare = bare.to_lowercase();
@@ -175,9 +179,9 @@ pub(crate) fn flag_named(text: &str, name: &str) -> bool {
             let spaced = rest.trim_start();
             before_ok
                 && spaced.len() < rest.len()
-                && spaced.strip_prefix(noun).is_some_and(|after| {
-                    !after.chars().next().is_some_and(is_word_character)
-                })
+                && spaced
+                    .strip_prefix(noun)
+                    .is_some_and(|after| !after.chars().next().is_some_and(is_word_character))
         })
     });
     if dashed_alone || in_code || with_noun {

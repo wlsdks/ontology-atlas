@@ -12,7 +12,7 @@ const SOURCE_RANGE_PREFIX: &str = "source:";
 
 static SOURCE_RANGE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^source:(.+)#L([1-9][0-9]*)-L([1-9][0-9]*)@sha256:([a-f0-9]{64})$")
-        .unwrap_or_else(|error| unreachable!("a built-in pattern is invalid: {error}"))
+        .expect("the range-citation pattern is a valid literal")
 });
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,7 +32,9 @@ fn has_drive_prefix(value: &str) -> bool {
 }
 
 fn has_control_character(value: &str) -> bool {
-    value.chars().any(|character| character <= '\u{1f}' || character == '\u{7f}')
+    value
+        .chars()
+        .any(|character| character <= '\u{1f}' || character == '\u{7f}')
 }
 
 /// A repository-relative path: at most 500 UTF-16 units, no surrounding space, no backslash,
@@ -103,7 +105,10 @@ mod tests {
     fn a_pinned_citation_names_one_path_a_forward_range_and_a_digest() {
         let good = format!("source:src/a.ts#L3-L9@sha256:{DIGEST}");
         let parsed = parse_source_range_citation(&good).expect("parses");
-        assert_eq!((parsed.path.as_str(), parsed.start_line, parsed.end_line), ("src/a.ts", 3, 9));
+        assert_eq!(
+            (parsed.path.as_str(), parsed.start_line, parsed.end_line),
+            ("src/a.ts", 3, 9)
+        );
         for bad in [
             format!("source:src/a.ts#L9-L3@sha256:{DIGEST}"),
             format!("source:src/a.ts#L0-L3@sha256:{DIGEST}"),
@@ -120,9 +125,13 @@ mod tests {
         assert!(is_persistable_relative_path("src/a.ts", false));
         assert!(is_persistable_relative_path(".", true));
         assert!(!is_persistable_relative_path(".", false));
-        for bad in ["a, b", "a`b", "/a", "a\\b", "a//b", "a/../b", " a", "C:\\a", "a\u{7f}"] {
+        for bad in [
+            "a, b", "a`b", "/a", "a\\b", "a//b", "a/../b", " a", "C:\\a", "a\u{7f}",
+        ] {
             assert!(!is_persistable_relative_path(bad, true), "{bad:?}");
         }
-        assert!(!is_persistable_path_witness(&format!("source:a.ts#L1-L2@sha256:{DIGEST}")));
+        assert!(!is_persistable_path_witness(&format!(
+            "source:a.ts#L1-L2@sha256:{DIGEST}"
+        )));
     }
 }

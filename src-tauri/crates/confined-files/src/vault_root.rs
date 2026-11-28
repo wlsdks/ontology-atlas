@@ -75,17 +75,6 @@ impl ConfinedPath {
         self.path.display()
     }
 
-    /// The file's text, as Node's `readFileSync(path, 'utf8')` decodes it: invalid bytes become
-    /// U+FFFD and a byte-order mark stays.
-    pub fn read_text(&self) -> io::Result<String> {
-        let bytes = std::fs::read(&self.path)?;
-        Ok(String::from_utf8_lossy(&bytes).into_owned())
-    }
-
-    pub fn read_bytes(&self) -> io::Result<Vec<u8>> {
-        std::fs::read(&self.path)
-    }
-
     /// The file as one snapshot: its bytes and the stamp of the version they belong to, read
     /// without blocking. `None` when nothing is there or what is there is not a regular file (a
     /// pipe, a folder). An error is the operating system's refusal, or a file that would not hold
@@ -570,12 +559,25 @@ mod tests {
         // The slug itself names a path inside the vault; what a write does with a link at that
         // path is the atomic write's rename, which replaces the link and never follows it.
         let path = root.write_path("dangling").expect("judged by its folder");
-        crate::atomic_write::write_atomically(&path, "written", &crate::atomic_write::AtomicWrite::default())
-            .expect("the write goes through");
-        assert!(!outside_target.exists(), "the link was not followed to a file outside the vault");
+        crate::atomic_write::write_atomically(
+            &path,
+            "written",
+            &crate::atomic_write::AtomicWrite::default(),
+        )
+        .expect("the write goes through");
+        assert!(
+            !outside_target.exists(),
+            "the link was not followed to a file outside the vault"
+        );
         let written = std::fs::symlink_metadata(root.path().join("dangling.md")).expect("the file");
-        assert!(written.is_file() && !written.file_type().is_symlink(), "the link was replaced");
-        assert_eq!(std::fs::read_to_string(root.path().join("dangling.md")).expect("read"), "written");
+        assert!(
+            written.is_file() && !written.file_type().is_symlink(),
+            "the link was replaced"
+        );
+        assert_eq!(
+            std::fs::read_to_string(root.path().join("dangling.md")).expect("read"),
+            "written"
+        );
     }
 
     #[test]
@@ -647,7 +649,8 @@ mod tests {
             }
         ));
         std::fs::create_dir_all(root.path().join("elements")).expect("folder");
-        std::fs::write(root.path().join("elements/aux.md"), "x").expect("a file that was there first");
+        std::fs::write(root.path().join("elements/aux.md"), "x")
+            .expect("a file that was there first");
         assert!(root.write_path("elements/aux").is_ok());
         let file = root.markdown_files().into_iter().next().expect("listed");
         assert!(root.writable(&file).is_ok());

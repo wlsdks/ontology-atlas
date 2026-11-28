@@ -10,8 +10,8 @@ use project_source::{
 };
 use serde::Serialize;
 
-use super::project_source_selection::{select_source_folder, SourceSelection};
 use super::plain_refusal::plain_refusal;
+use super::project_source_selection::{select_source_folder, SourceSelection};
 use super::vault_view::VaultView;
 use crate::answer::ToolOutput;
 use crate::arguments::Arguments;
@@ -189,12 +189,13 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     };
     let slug = selection.project_slug.as_str();
     let claims = derive_witness_claims(slug, &selection.scope.documents);
-    let measured = measure_source(context, slug, graph_hash, &selection.root, &claims).map_err(|error| {
-        plain_refusal(format!(
-            "connect_project_source could not measure \"{}\": {error}",
-            selection.root.display()
-        ))
-    })?;
+    let measured =
+        measure_source(context, slug, graph_hash, &selection.root, &claims).map_err(|error| {
+            plain_refusal(format!(
+                "connect_project_source could not measure \"{}\": {error}",
+                selection.root.display()
+            ))
+        })?;
     let confirm = sent_flag(arguments, "confirm");
     let stands_for_confirmation =
         confirm == Some(true) || (permit.consented() && confirm != Some(false));

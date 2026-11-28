@@ -91,7 +91,12 @@ struct Bullet {
 
 /// The bullets under `title`; a wrapped bullet continues on indented lines and the citation sits
 /// on the last of them, so the whole item is judged.
-fn section_bullets(lines: &[&str], offset: usize, sections: &[Section], title: &str) -> Vec<Bullet> {
+fn section_bullets(
+    lines: &[&str],
+    offset: usize,
+    sections: &[Section],
+    title: &str,
+) -> Vec<Bullet> {
     let Some(at) = sections.iter().position(|section| section.title == title) else {
         return Vec::new();
     };
@@ -116,12 +121,10 @@ fn section_bullets(lines: &[&str], offset: usize, sections: &[Section], title: &
             .next()
             .is_some_and(answer_format::whitespace::is_whitespace);
         let unindented = line.trim_start_matches(answer_format::whitespace::is_whitespace);
-        let is_bullet = unindented
-            .strip_prefix(['-', '*'])
-            .is_some_and(|rest| {
-                let spaced = rest.trim_start_matches(answer_format::whitespace::is_whitespace);
-                spaced.len() < rest.len() && !spaced.is_empty()
-            });
+        let is_bullet = unindented.strip_prefix(['-', '*']).is_some_and(|rest| {
+            let spaced = rest.trim_start_matches(answer_format::whitespace::is_whitespace);
+            spaced.len() < rest.len() && !spaced.is_empty()
+        });
         if is_bullet {
             bullets.push(Bullet {
                 text: line.to_string(),
@@ -138,7 +141,9 @@ fn section_bullets(lines: &[&str], offset: usize, sections: &[Section], title: &
 }
 
 fn nfc(text: &str) -> String {
-    ComposingNormalizerBorrowed::new_nfc().normalize(trim(text)).into_owned()
+    ComposingNormalizerBorrowed::new_nfc()
+        .normalize(trim(text))
+        .into_owned()
 }
 
 fn describes_problems(frontmatter: &Frontmatter, concepts: &ConceptIndex) -> Vec<Problem> {
@@ -206,7 +211,10 @@ fn truncation_problems(frontmatter: &Frontmatter, declared: &HashSet<&str>) -> V
 }
 
 fn section_order_problem(sections: &[Section]) -> Option<Problem> {
-    let found: Vec<&str> = sections.iter().map(|section| section.title.as_str()).collect();
+    let found: Vec<&str> = sections
+        .iter()
+        .map(|section| section.title.as_str())
+        .collect();
     let in_expected: Vec<&str> = found
         .iter()
         .copied()
@@ -231,7 +239,10 @@ fn section_order_problem(sections: &[Section]) -> Option<Problem> {
             vec![("expected", expected), ("found", seen)],
         ));
     }
-    let headings: Vec<String> = SECTION_ORDER.iter().map(|title| format!("## {title}")).collect();
+    let headings: Vec<String> = SECTION_ORDER
+        .iter()
+        .map(|title| format!("## {title}"))
+        .collect();
     let missing = missing.join(", ");
     Some(Problem::new(
         "section-order",
@@ -404,7 +415,10 @@ mod tests {
     fn an_uncited_fact_a_bad_citation_and_a_kind_are_each_named_with_their_line() {
         let broken = FIT
             .replace("title: Plan\n", "title: Plan\nkind: element\n")
-            .replace("- A claim. [[src:sources/notes.md#p1]]", "- A claim.\n- Another. [[src:plan.pdf]]");
+            .replace(
+                "- A claim. [[src:sources/notes.md#p1]]",
+                "- A claim.\n- Another. [[src:plan.pdf]]",
+            );
         let check = check_page(&broken, None, None);
         let found: Vec<(&str, Option<usize>)> = check
             .problems
@@ -424,7 +438,10 @@ mod tests {
 
     #[test]
     fn a_cited_source_the_folder_lacks_is_named_once_however_often_it_is_cited() {
-        let twice = FIT.replace("## Decisions\n", "## Decisions\n\n- Again. [[src:sources/notes.md#p2]]\n");
+        let twice = FIT.replace(
+            "## Decisions\n",
+            "## Decisions\n\n- Again. [[src:sources/notes.md#p2]]\n",
+        );
         let known: HashSet<String> = HashSet::new();
         let check = check_page(&twice, Some(&known), None);
         let missing: Vec<&str> = check.problems.iter().map(|p| p.code.as_str()).collect();
@@ -433,9 +450,24 @@ mod tests {
 
     #[test]
     fn sections_out_of_order_or_missing_are_two_different_sentences() {
-        let swapped = FIT.replace("## Facts", "## Tmp").replace("## Decisions", "## Facts").replace("## Tmp", "## Decisions");
-        assert_eq!(check_page(&swapped, None, None).problems[0].detail.as_ref().map(|d| d.key), Some("section-order-sequence"));
+        let swapped = FIT
+            .replace("## Facts", "## Tmp")
+            .replace("## Decisions", "## Facts")
+            .replace("## Tmp", "## Decisions");
+        assert_eq!(
+            check_page(&swapped, None, None).problems[0]
+                .detail
+                .as_ref()
+                .map(|d| d.key),
+            Some("section-order-sequence")
+        );
         let dropped = FIT.replace("## Not in sources\n", "");
-        assert_eq!(check_page(&dropped, None, None).problems[0].detail.as_ref().map(|d| d.key), Some("section-order-missing"));
+        assert_eq!(
+            check_page(&dropped, None, None).problems[0]
+                .detail
+                .as_ref()
+                .map(|d| d.key),
+            Some("section-order-missing")
+        );
     }
 }

@@ -17,10 +17,10 @@ const MAX_TOKEN_UNITS: usize = 1024;
 
 static LINE_SUFFIX: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?:(?::[0-9]+(?:[-\u{2013}][0-9]+)?(?::[0-9]+)?)|#L[0-9]+(?:-L?[0-9]+)?)$")
-        .unwrap_or_else(|_| unreachable!("line suffix pattern"))
+        .expect("the line-suffix pattern is a valid literal")
 });
 static EXTENSION: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\.[A-Za-z][A-Za-z0-9]{0,9}$").unwrap_or_else(|_| unreachable!("extension pattern"))
+    Regex::new(r"\.[A-Za-z][A-Za-z0-9]{0,9}$").expect("the extension pattern is a valid literal")
 });
 
 fn trim_edges(token: &str) -> &str {

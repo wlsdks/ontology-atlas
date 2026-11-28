@@ -71,9 +71,7 @@ fn nearby_text(collection: &Collection, path: &str) -> String {
 /// was never served; without them (a restarted server), a node whose `## Uncertainty` says so.
 fn is_unread(document: &LoadedDocument, reads: &ReadsUnder) -> bool {
     if reads.reads.is_empty() {
-        return document
-            .body()
-            .is_ok_and(|body| says_outlined_only(&body));
+        return document.body().is_ok_and(|body| says_outlined_only(&body));
     }
     node_path(document).is_some_and(|path| !reads.reads.contains_key(&path))
 }
@@ -448,7 +446,14 @@ mod tests {
         let sources = [("src/shared.ts", CODE)];
         let nodes_of = |count: usize| -> Vec<(String, String)> {
             (1..=count)
-                .map(|at| node(&format!("capabilities/shared-{at}"), "src/shared.ts", "", "Body."))
+                .map(|at| {
+                    node(
+                        &format!("capabilities/shared-{at}"),
+                        "src/shared.ts",
+                        "",
+                        "Body.",
+                    )
+                })
                 .collect()
         };
 

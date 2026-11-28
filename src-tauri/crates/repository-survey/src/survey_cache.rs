@@ -208,9 +208,8 @@ fn stamped_files_below(
     let base = root.as_path().to_path_buf();
     let mut files: Vec<(String, Option<FileStamp>)> = Vec::new();
     let mut over = false;
-    let admit = |entry: &Entry<'_>| {
-        !DEFAULT_IGNORE.contains(&entry.name) && !entry.name.starts_with('.')
-    };
+    let admit =
+        |entry: &Entry<'_>| !DEFAULT_IGNORE.contains(&entry.name) && !entry.name.starts_with('.');
     let mut visit = |entry: &Entry<'_>| {
         if entry.kind != EntryKind::File {
             return Flow::Continue;
@@ -230,7 +229,13 @@ fn stamped_files_below(
         files.push((nfc(&parts.join("/")), root.repository_file_stamp(&borrowed)));
         Flow::Continue
     };
-    walk_sorted(source, folder, WalkLimits::UNBOUNDED_NAMES, &admit, &mut visit);
+    walk_sorted(
+        source,
+        folder,
+        WalkLimits::UNBOUNDED_NAMES,
+        &admit,
+        &mut visit,
+    );
     (!over).then_some(files)
 }
 
@@ -316,8 +321,9 @@ impl SurveyCache {
             }
         }
         let reuse = match (&kept, &now) {
-            (Some((before, survey)), Some(now)) => files_to_read_again(before, now)
-                .map(|changed| (Arc::clone(survey), changed)),
+            (Some((before, survey)), Some(now)) => {
+                files_to_read_again(before, now).map(|changed| (Arc::clone(survey), changed))
+            }
             _ => None,
         };
         let ignored = listing(root.as_path());
@@ -407,6 +413,9 @@ mod tests {
         assert!(!Arc::ptr_eq(&first, &second), "nothing was kept");
 
         let third = cache.survey_with(&root, &files, &asked, &known);
-        assert!(Arc::ptr_eq(&third, &cache.survey_with(&root, &files, &asked, &known)));
+        assert!(Arc::ptr_eq(
+            &third,
+            &cache.survey_with(&root, &files, &asked, &known)
+        ));
     }
 }

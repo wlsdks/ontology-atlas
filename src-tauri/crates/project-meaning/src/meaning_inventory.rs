@@ -100,7 +100,10 @@ pub struct InventoryInput<'a> {
 
 /// The receipt of a stored view, when the view itself may be trusted: it is the one binding of this
 /// project, in a status and currentness the contract names.
-pub fn trusted_view_receipt<'a>(source: &'a SourceView, project_slug: &str) -> Option<&'a SourceReceipt> {
+pub fn trusted_view_receipt<'a>(
+    source: &'a SourceView,
+    project_slug: &str,
+) -> Option<&'a SourceReceipt> {
     let trusted = source.contract_version == 1
         && source.project_slug == project_slug
         && source.binding_cardinality == 1
@@ -156,7 +159,9 @@ pub fn build_meaning_inventory(
         .ok_or(InventoryUnavailable::IncompleteProjectScope)?;
     let distinct: HashSet<&str> = concepts.iter().map(String::as_str).collect();
     if concepts.is_empty()
-        || !concepts.iter().all(|slug| safe_vault_slug(slug, SLUG_MAX_UNITS))
+        || !concepts
+            .iter()
+            .all(|slug| safe_vault_slug(slug, SLUG_MAX_UNITS))
         || distinct.len() != concepts.len()
         || !distinct.contains(input.project_slug)
     {
@@ -178,7 +183,11 @@ pub fn build_meaning_inventory(
     let mut relations: HashSet<InventoryRelation> = HashSet::new();
     for edge in input.graph.edges() {
         let Some(to) = edge.to() else { continue };
-        let kind = if edge.via == "dependencies" { "depends_on" } else { edge.via };
+        let kind = if edge.via == "dependencies" {
+            "depends_on"
+        } else {
+            edge.via
+        };
         let from = input.graph.node(edge.from).slug();
         let to = input.graph.node(to).slug();
         if edge.is_resolved()
@@ -251,9 +260,7 @@ pub fn build_meaning_inventory(
     let mut sorted_concepts = concepts.to_vec();
     sorted_concepts.sort_by(|left, right| compare_text(left, right));
     let mut sorted_relations: Vec<InventoryRelation> = relations.into_iter().collect();
-    sorted_relations.sort_by(|left, right| {
-        compare_text(&relation_key(left), &relation_key(right))
-    });
+    sorted_relations.sort_by(|left, right| compare_text(&relation_key(left), &relation_key(right)));
     let sorted = |values: Vec<String>| {
         let mut values = values;
         values.sort_by(|left, right| compare_text(left, right));

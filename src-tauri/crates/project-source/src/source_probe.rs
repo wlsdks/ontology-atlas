@@ -123,7 +123,11 @@ mod tests {
     fn a_folder_without_git_is_fingerprinted_by_one_walk_and_the_vault_inside_it_does_not_count() {
         let root = tempfile::tempdir().expect("temp dir");
         write(root.path(), "src/main.go", "package main");
-        write(root.path(), "atlas/projects/app.md", "---\nkind: project\n---\n");
+        write(
+            root.path(),
+            "atlas/projects/app.md",
+            "---\nkind: project\n---\n",
+        );
         let vault = root.path().join("atlas");
         let before = inspect_project_source(root.path(), Some(&vault)).expect("probes");
         assert_eq!(before.kind, SourceKind::Folder);
@@ -132,7 +136,11 @@ mod tests {
         assert_eq!(before.dirty, None);
         assert!(before.fingerprint.starts_with("sha256:"));
 
-        write(root.path(), "atlas/domains/new.md", "---\nkind: domain\n---\n");
+        write(
+            root.path(),
+            "atlas/domains/new.md",
+            "---\nkind: domain\n---\n",
+        );
         let after_vault_write = inspect_project_source(root.path(), Some(&vault)).expect("probes");
         assert_eq!(before.fingerprint, after_vault_write.fingerprint);
 

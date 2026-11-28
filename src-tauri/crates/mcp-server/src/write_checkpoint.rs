@@ -22,8 +22,8 @@
 use std::sync::MutexGuard;
 
 use confined_files::{
-    apply_all_or_nothing, AbsorbedFile, AbsorbedPlace, Applied, ApplyOptions, ConfinedPath, PlanEntry, Reservations, SlugError,
-    VaultRoot, WritablePath, WriteError, WriteErrorClass,
+    apply_all_or_nothing, AbsorbedFile, AbsorbedPlace, Applied, ApplyOptions, ConfinedPath,
+    PlanEntry, Reservations, SlugError, VaultRoot, WritablePath, WriteError, WriteErrorClass,
 };
 
 use crate::arguments::Arguments;

@@ -127,7 +127,15 @@ pub(crate) fn place_abilities(
     let bodies: Vec<(&LoadedDocument, String)> = documents
         .iter()
         .filter(|document| matches!(kind_of(document), "capability" | "element"))
-        .map(|document| (document, document.body().map(|body| body.into_owned()).unwrap_or_default()))
+        .map(|document| {
+            (
+                document,
+                document
+                    .body()
+                    .map(|body| body.into_owned())
+                    .unwrap_or_default(),
+            )
+        })
         .collect();
     let nodes: Vec<NamingNode<'_>> = bodies
         .into_iter()

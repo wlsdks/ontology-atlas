@@ -116,7 +116,8 @@ mod tests {
 
     #[test]
     fn a_heading_inside_a_fence_is_code_and_deeper_headings_stay_in_their_section() {
-        let text = "# Title\nintro\n## Rules\n```sh\n## not a heading\n```\n### Deeper\nbody\n## Other\nx";
+        let text =
+            "# Title\nintro\n## Rules\n```sh\n## not a heading\n```\n### Deeper\nbody\n## Other\nx";
         let split = split_document(text);
         assert_eq!(split.title.as_deref(), Some("Title"));
         assert_eq!(split.intro, "intro");
@@ -135,10 +136,20 @@ mod tests {
         );
         assert_eq!(split.title.as_deref(), Some("Demo Guide"));
         assert_eq!(split.intro, "> One-line intro.");
-        let pairs: Vec<(&str, &str)> = split.sections.iter().map(|s| (s.heading.as_str(), s.body.as_str())).collect();
+        let pairs: Vec<(&str, &str)> = split
+            .sections
+            .iter()
+            .map(|s| (s.heading.as_str(), s.body.as_str()))
+            .collect();
         assert_eq!(
             pairs,
-            [("Git workflow", "Commit messages must follow the convention."), ("Quick start", "Run `pnpm install`.")]
+            [
+                (
+                    "Git workflow",
+                    "Commit messages must follow the convention."
+                ),
+                ("Quick start", "Run `pnpm install`.")
+            ]
         );
 
         let headless = split_document("Just a paragraph with no headings at all.\n");
@@ -148,7 +159,10 @@ mod tests {
 
         let fenced = split_document("```sh\n# install with a curl one-liner\necho skip\n```\n\n# Actual Title\n\n## Rules\n\nbody\n");
         assert_eq!(fenced.title.as_deref(), Some("Actual Title"));
-        assert_eq!(fenced.intro, "```sh\n# install with a curl one-liner\necho skip\n```");
+        assert_eq!(
+            fenced.intro,
+            "```sh\n# install with a curl one-liner\necho skip\n```"
+        );
         assert_eq!(fenced.sections.len(), 1);
         assert_eq!(fenced.sections[0].body, "body");
     }

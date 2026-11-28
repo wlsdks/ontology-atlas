@@ -1,14 +1,14 @@
 //! A move of references, as a write tool answers and applies it: what the answer says about the
 //! referrers, and the plan entries that rewrite them.
 
-use confined_files::{PlanEntry, ModifiedTime};
+use confined_files::{ModifiedTime, PlanEntry};
 use vault_edit::{KeptEntry, RedirectPlan, Setting};
 
 use super::answer_fields::Fields;
+use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use crate::error::ToolError;
 use crate::write_checkpoint::Permit;
-use super::slug_refusal::slug_refusal;
 
 /// The referrers a move touches, as `{ updates, totalUpdated }`: which file, which keys, and whether
 /// its body changed. A referrer's whole before and after is in the Git diff.
