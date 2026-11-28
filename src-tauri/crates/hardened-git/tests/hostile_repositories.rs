@@ -534,18 +534,24 @@ fn a_config_read_that_reaches_its_limit_is_refused_not_trusted() {
     clear_filter_cache();
     let repo = new_repository(&base, "repo");
     support::plain_git(&repo, &["config", "filter.a.clean", "cat"]);
-    // `local\tfilter.a.clean\n` is twenty-one bytes, and git exits zero after writing it.
+    // The repository's own `local\tfilter.a.clean\n` is twenty-one bytes. The machine's global and
+    // system configs may name filters too (a CI runner's Git LFS does), so the size that fits is
+    // measured: the smallest limit the read accepts, which must hold at least the planted line.
     assert_eq!(
         discover_filter_overrides_with_limit(&repo, 8),
         Err(HardeningError::ConfigReadUnfinished)
     );
+    let fits = (1..=64 * 1024)
+        .find(|&limit| discover_filter_overrides_with_limit(&repo, limit).is_ok())
+        .expect("a read with room for every filter key is trusted");
+    assert!(fits >= 21, "the planted key alone is twenty-one bytes");
     assert_eq!(
-        discover_filter_overrides_with_limit(&repo, 20),
+        discover_filter_overrides_with_limit(&repo, fits - 1),
         Err(HardeningError::ConfigReadUnfinished),
         "one byte short"
     );
     let overrides =
-        discover_filter_overrides_with_limit(&repo, 21).expect("a read that fits is trusted");
+        discover_filter_overrides_with_limit(&repo, fits).expect("a read that fits is trusted");
     assert!(overrides.contains(&"filter.a.clean=cat".to_string()));
 }
 
