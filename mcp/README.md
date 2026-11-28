@@ -58,34 +58,19 @@ unless the patch explicitly replaces or deletes their identifiable complete
 field. Correct an unidentifiable key in the original text. Existing write and
 currentness checks still apply; decoding a rationale does not approve it.
 
-## SDK and protocol baseline
+## Protocol baseline
 
-As of 2026-10-24, this package targets the **v2 SDK** —
-`@modelcontextprotocol/server@2.3.0`, the one SDK package the server imports. It
-pins `@modelcontextprotocol/core@2.3.0` itself, so `core` is not declared here.
-Upstream split the monolithic `@modelcontextprotocol/sdk` into `core` / `server` / `node`
-on 2026-07-27 alongside the `2026-07-28` specification, and v2 is now the stable
-release line. v1 moved to a long-lived `v1.x` branch receiving bug and security
-fixes for at least six months.
+The server is the compiled Rust program `ontology-atlas-mcp` (crate
+`src-tauri/crates/mcp-server`); it uses no MCP SDK. It speaks JSON-RPC lines over
+stdio and negotiates the protocol version from
+`["2025-11-25","2025-06-18","2025-03-26","2024-11-05","2024-10-07"]`
+(`SUPPORTED_PROTOCOL_VERSIONS` in `src/protocol/methods.rs`). A client that asks
+for a version not in the list is answered with the first, `2025-11-25`, and
+older clients keep working.
 
-**Atlas keeps its legacy stdio negotiation.** Its low-level `Server` and
-`StdioServerTransport` wiring uses the measured supported-version list:
-`["2025-11-25","2025-06-18","2025-03-26","2024-11-05","2024-10-07"]`,
-`LATEST = 2025-11-25`. SDK 2.3.0 also implements newer discovery and stateless
-interfaces; this dependency update does not switch Atlas to those interfaces.
-
-**Old clients still connect** — verified by driving a v2 server over stdio with a
-`2024-11-05` `initialize`: it negotiates that version and answers `tools/list`
-and `tools/call` normally. Claude Code and Codex are unaffected.
-
-Keep the dependency exact, not a broad range, so release builds do not drift
-across SDK behavior during install.
-
-This server currently exposes a local stdio MCP surface, not a local HTTP
-server. That keeps it outside the SDK DNS-rebinding advisory scope for
-unauthenticated localhost HTTP transports, while still using the standard
-JSON-RPC lifecycle expected by Claude Code, Cursor, Codex, and other MCP
-clients.
+This server exposes a local stdio MCP surface, not a local HTTP server, so it
+has no localhost port for a web page to reach (the DNS-rebinding case of
+unauthenticated localhost HTTP transports).
 
 MCP design contracts this package treats as release-critical:
 
@@ -123,7 +108,7 @@ publishing plan is retired (`docs/DECISIONS.md`, 2026-07-27), so there is no
 | Channel | Who it is for | What it needs |
 |---|---|---|
 | **App-bundled** (primary) | anyone on macOS or Windows | nothing — the download carries a compiled copy of this server |
-| **Source checkout** | Linux, contributors | Node 24 and pnpm; `pnpm --dir mcp install --frozen-lockfile` in a clone |
+| **Source checkout** | Linux, contributors | Node 24 to run `mcp/src/index.js`, which starts the compiled program; the Rust toolchain in `rust-toolchain.toml` builds it (`pnpm mcp:build-binary`, or the Git hooks do it after a pull) |
 | **MCPB bundle** | a host that installs `.mcpb` files in one click | the bundle from the [latest release](https://github.com/wlsdks/ontology-atlas/releases); it asks for your vault folder |
 | **Container image** | a client that would rather run a container | `docker run --rm -i --user "$(id -u):$(id -g)" -v /path/to/atlas:/vault ghcr.io/wlsdks/ontology-atlas-mcp` |
 
@@ -156,10 +141,8 @@ yourself with `docker build -f mcp/Dockerfile -t ontology-atlas-mcp .` from the
 repository root, which is the context an outside directory uses when it builds a
 server from its Dockerfile. `pnpm mcp:registry` therefore leaves the OCI entry out unless you
 pass `--with-image`, so a published entry cannot name an image nobody pushed. And
-the bundle runs under whatever Node its host supplies: `>=20` is measured by hand
-today (Node 20, 22, 24 and 25 all answered with every tool), and
-`pnpm mcp:build-bundle -- --also-node=<path>` is how a build witnesses a second
-runtime rather than assuming one.
+the bundle is a `binary` server: it carries the compiled program for each
+platform it names and needs no Node on the host.
 
 **App-bundled (primary).** Open your vault folder in the app and press the
 connect button. It writes exactly this, with your vault's real absolute path
@@ -184,7 +167,12 @@ The binary keeps serving while the app is closed. It lives on disk, and the
 agent client spawns it once per session.
 
 **Source checkout (fallback).** Where the app is not installed — a Linux box, a
-CI runner, or a clone you are developing in — point `node` at the checkout:
+CI runner, or a clone you are developing in — point `node` at the checkout.
+`mcp/src/index.js` starts the program `pnpm mcp:build-binary` placed in
+`src-tauri/binaries/`; the first build after a pull happens on its own (the
+`post-merge` and `post-checkout` Git hooks start it in the background), and until
+it finishes the launcher says so on standard error instead of starting a stale
+program:
 
 ```json
 {
@@ -375,96 +363,33 @@ Steps for a fourth client:
 
 ### Source-checkout verification
 
-When editing this MCP package from the monorepo, prefer the focused root checks
-before escalating to the full integration suite:
+When editing the server from the monorepo, run the focused checks for what
+changed before escalating:
 
 ```bash
+cargo test -p mcp-server --manifest-path src-tauri/Cargo.toml   # the program's own tests
+pnpm test:mcp:unit                 # the launcher, the stdio clients and the after-pull build hook
+pnpm mcp:verify-binary             # the built program boots and answers a read and a survey
+pnpm mcp:differential              # every corpus case against the recorded goldens
+pnpm mcp:differential:check        # the corpus files match their definitions
+pnpm mcp:program-size:check        # the release program stays under its 20 MiB ceiling
 pnpm test:contracts
-pnpm test:mcp:unit
-pnpm integration:mcp:surface
-pnpm integration:mcp:repo-analysis
-pnpm integration:mcp:graph
-pnpm integration:mcp:vault-read
-pnpm integration:mcp:read
-pnpm integration:mcp:write
-pnpm integration:mcp:readme
 pnpm test:mcp:docs
 pnpm test:mcp:registration
-pnpm test:mcp:dogfood
-pnpm test:mcp:dogfood:timeout
-pnpm test:mcp:maintenance
-pnpm test:mcp:package
-pnpm test:mcp:suggestions
-pnpm test:mcp:verify
-pnpm test:mcp:verify:first-contact
-pnpm test:mcp:verify:timeout
-pnpm dogfood:compile
-pnpm test:dogfood:args
-pnpm test:dogfood:script-refs
-pnpm dogfood:health
-pnpm dogfood:agent
-pnpm dogfood:brief
-pnpm dogfood:growth
-pnpm dogfood:maintenance
 pnpm dogfood:status
-pnpm test:dogfood:status
 pnpm dogfood:verify
-pnpm dogfood:test
 ```
 
-`integration:mcp:surface` narrows the JSON-RPC `tools/list`, `initialize`, and
-`tools/call` server surface. `integration:mcp:repo-analysis` narrows code-to-vault analysis
-handler contracts. `integration:mcp:graph` narrows graph artifact/query handler contracts.
-`integration:mcp:vault-read` narrows list/get/find/path/validate vault read contracts.
-`integration:mcp:read` narrows the `list_concepts` filter and shared read/query validation
-contracts without duplicating graph or repo-analysis subsets.
-`integration:mcp:write` narrows write tool handler contracts.
-`integration:mcp:readme` runs the documented
-first-contact read-only MCP flow only. `test:mcp:unit` runs the MCP core parser, vault, compiler, query,
-import-analysis, ignore-file, and JSON-RPC line helper unit contracts without
-spawning the full integration suite; when `pnpm checks:changed` prints a direct
-`pnpm exec node --test mcp/src/<name>.test.mjs` command, run that first for the
-smallest matching MCP core check. `test:mcp:docs` checks README and dogfood ontology documentation drift.
-`test:mcp:registration` checks only the tracked source-checkout `.mcp.json`,
-`.mcp.json.example`, and `.codex/config.toml` templates.
-`test:mcp:dogfood` covers the dogfood helper's structuredContent output,
-indexed `compile_ontology` gate, tools/list inventory names + annotation coverage, batch writer
-row-label guidance summary, vault warning / `validate_vault` problem gates,
-first-contact health summary / advisory / next-action gates, `workspace_brief.nextActions[].sample`
-shape drift, maintenance_plan malformed payload and work-queue formatter drift,
-initialize tool-inventory + safety/recovery guidance gate, destructive dry-run request/gate
-contract, help output, unsupported-argument rejection, strict relation filter
-rejection, strict closest-value summary, stderr warning filtering, and gate
-contract without running the live MCP walk.
-`test:mcp:dogfood:timeout` narrows that to dogfood argument rejection,
-timeout parsing, missing response labels, and retry help.
-`test:mcp:maintenance` narrows maintenance_plan filter enums, ready/missing
-cursor handling, resume-cursor behavior, dogfood work-queue shape gates, and
-bucket / next-action formatter checks.
-`test:mcp:package` checks package-script, init entrypoint, and
-tarball contract drift without running unrelated UI or E2E gates.
-`test:mcp:suggestions` covers strict enum / argument suggestion behavior.
-Near-name matching stops edit-distance work outside the existing acceptance
-cutoff; exact-tail, typo-distance and substring priority, tie order and returned
-limits remain unchanged. Long impossible inputs are rejected by length before
-allocating edit-distance rows.
-`test:mcp:verify` covers the MCP verify helper contract, including
-missing/extra/duplicate/invalid `tools/list` names, without spawning the
-full integration suite. `test:mcp:verify:first-contact` narrows that to
-initialize tool-inventory + safety/recovery guidance, unknown-tool recovery, read-smoke request
-inventory, destructive dry-run / `patch_concept` conflict guard helper gates,
-vault warning / `validate_vault`, first-contact health summary / advisory / next-action gates, and
-`workspace_brief.nextActions[].sample` shape drift.
-`test:mcp:verify:timeout` narrows verify timeout parsing, startup failure
-retry guidance, usage, empty-vault fail-fast, and retry diagnostics.
-`dogfood:compile` prints the dogfood vault `compile_ontology` summary JSON
-snapshot without running the full installed-style MCP verify walk.
-`dogfood:health` prints the dogfood vault fail-closed `health` JSON gate
-without running the full installed-style MCP verify walk.
-`dogfood:brief` prints the dogfood vault `workspace_brief` JSON snapshot
-without running the full installed-style MCP verify walk.
-`dogfood:growth` prints the dogfood vault `growth_plan` JSON snapshot
-without running the full installed-style MCP verify walk.
+`mcp:differential` needs the program built with the `differential-inputs`
+feature (`pnpm mcp:differential:build`); the harness and its goldens are
+described in
+[`scripts/mcp/differential/README.md`](../scripts/mcp/differential/README.md).
+`test:mcp:unit` runs `mcp/src/index.test.mjs`, the stdio clients' tests in
+`mcp/scripts/`, and the build hook's tests. `test:mcp:docs` checks README and
+dogfood ontology documentation drift. `test:mcp:registration` checks only the
+tracked source-checkout `.mcp.json`, `.mcp.json.example`, and
+`.codex/config.toml` templates. `test:mcp:dogfood` covers the dogfood walk's
+output and gates without running the live MCP walk.
 
 `growth_plan` also returns `nextReads`, the reads this vault's own nodes asked
 for. Every node records what its author did not open, did not finish, or took on
@@ -495,22 +420,6 @@ repository's own vault answers 107 next reads against 0 write actions.
 without running the full installed-style MCP verify walk.
 `dogfood:status` always runs health + workspace-brief + agent-brief + maintenance, prints `[dogfood:status] health:N · workspace-brief:N · agent-brief:N · maintenance:N`, preserves the first failing exit before escalating, and prints failed-child focused follow-ups (`pnpm dogfood:health`, `pnpm dogfood:brief`, `pnpm dogfood:agent`, or `pnpm dogfood:maintenance` + `pnpm test:mcp:maintenance`) before the `pnpm dogfood:verify` follow-up hint on failure.
 `test:dogfood:status` checks that always-run shortcut contract without the full dogfood suite.
-Use `OATLAS_TEST_NAME_PATTERN` with `pnpm integration:mcp` when the touched MCP
-integration case has a different name. For Node's `--test-name-pattern`, use
-`pnpm exec node --test --test-name-pattern "..." mcp/src/integration.test.mjs`
-instead of appending the flag after `pnpm integration:mcp --`. From the repo root,
-focused integration subset and `test:mcp:*` shortcuts use
-`scripts/ci/run-focused-node-test.mjs` so typoed patterns fail when they match 0
-tests instead of silently passing as all skipped, and signal-killed `node --test`
-subprocesses report the signal plus target path. The wrapper requires an
-explicit pattern and at least one test target; use `node --test` directly for an
-intentional full run. Node test option values such as `--test-concurrency 1`
-or `--test-timeout 1000` are not counted as targets, and a missing split option
-value cannot leak the following option value into the target list. Focused runs
-with TAP summaries end with `matched=N` before file-level `tests=N`, even when a
-matched test fails, so the exact scoped test count is visible without
-subtracting skipped tests. File setup/import failures are reported separately as
-`setupFailures=N` instead of inflating the matched-test count.
 `pnpm dogfood:compile` is the shortest dogfood vault compiler snapshot.
 `pnpm test:dogfood:args` checks shared dogfood shortcut argument helpers without invoking any gate.
 `pnpm test:dogfood:script-refs` checks help text and package script body `pnpm ...` references against root package scripts, source-checkout dependency availability and exact-pin parity, plus focused filter parsing and wrapper summaries.
@@ -773,7 +682,7 @@ when the vault sits inside a known repository — `folder-only-evidence` and
 `dependency-unwitnessed` (`dependency-unjudged` when a cited file is over 2 MiB and was not read) — plus `starter-example-node`, which needs no
 repository at all. These are the same eight findings the write door
 returns from `add_concepts` / `patch_concept`, produced by the
-same module (`src/meaning/meaning-findings.mjs`), and every one is a **warning**: the
+same crate (`src-tauri/crates/meaning-findings`), and every one is a **warning**: the
 document is valid Markdown the graph reads correctly, and what is missing is the
 half a reader needs and code cannot supply, so `ok` stays true and nothing
 blocks. They are here because an agent used to be the only reader who could see
@@ -782,7 +691,7 @@ and no surface the person could run disagreed. `summary.byCode` counts them per
 file like every other code, so a first-contact call now states how much of the
 vault says nothing.
 
-Six build-depth warnings sit beside them (`src/construction/build-depth.mjs`;
+Six build-depth warnings sit beside them (`src-tauri/crates/build-depth`;
 the path and area checks and the cited lines run when `OATLAS_REPO_ROOT` is set).
 `relation-note-on-unread` flags a relation note that describes a node never
 read: in `validate_vault`, a node whose `path:` file this server process never
@@ -884,7 +793,7 @@ integer / minimum / maximum constraints that the runtime enforces for
 limit/depth/iteration/health controls, so MCP clients and agents can correct invalid
 arguments before the tool call instead of relying on silent fallback. The
 top-level `tools/call.arguments` value defaults to `{}` when omitted; null,
-arrays, and scalar values are rejected by the MCP SDK or the server before tool
+arrays, and scalar values are rejected by the server before tool
 dispatch. Unknown top-level argument keys are rejected too, and `tools/list`
 marks each input schema with `additionalProperties:false`, so typos like
 `lmit` do not silently fall back to default behavior. Query limits above 500
@@ -1118,7 +1027,7 @@ different facts; repository completeness is never inferred. An oversized line
 has no false full-line citation or no-progress continuation. Input paths are
 limited to 1,024 Unicode characters and reject ambiguous delimiters and malformed
 Unicode. Source extensions and conventional package manifests are defined by
-`mcp/src/evidence-search/source-evidence.mjs`; arbitrary text/data formats are not implicitly
+`SOURCE_EXTENSIONS` in `src-tauri/crates/source-reads/src/path_policy.rs`; arbitrary text/data formats are not implicitly
 admitted.
 
 A selector may instead ask for an outline: `{ "path": "command.go", "mode":
@@ -1136,9 +1045,9 @@ the same root, symlink, sensitive-path, binary and `expectedSha256` checks, and
 refuses with the same reasons. The row carries `status: "outlined"`,
 `language`, `declarationCount`, and `truncated` (a line read's pinned citation carries the hash)
 when the 400-declaration ceiling or the 16 KiB outline budget cut the list
-short. Declarations are found by a deterministic line scanner
-(`mcp/src/evidence-search/source-outline.mjs`) for JavaScript/TypeScript, Python, Go, Rust,
-Java/Kotlin/C#, Ruby and Markdown headings, in time linear in the file (a line over 1,000 characters, minified or generated code, is skipped and the row says `truncated`); a missing declaration is not
+short. Declarations come from the file's syntax tree for JavaScript/TypeScript, Python, Go, Rust,
+Java and Kotlin, from headings for Markdown, and from a deterministic line scan for Ruby and C#
+(`src-tauri/crates/source-reads/src/file_outline.rs`), in time linear in the file (a line over 1,000 characters, minified or generated code, is skipped and the row says `truncated`); a missing declaration is not
 evidence of absence, an unscanned language returns an empty list, and an outline
 mints no citation, so it supports no claim.
 
@@ -1210,7 +1119,7 @@ example with no code connected.
 ## Frontmatter shape per kind (R14)
 
 When `add_concepts` writes a new `.md`, the frontmatter is normalized by
-`mcp/src/schema.mjs` so every write tool emits the same shape.
+`src-tauri/crates/vault-document/src/schema.rs` and `vault-edit` so every write tool emits the same shape.
 Empty arrays are kept (not stripped) so a human can see the slot and fill it
 later.
 
@@ -1358,8 +1267,8 @@ A slug is the node's **name**, flat under its kind folder: `elements/<role-name>
 (`elements/jwt-token`, `elements/ontology-map`). The file's location lives in
 `path:`, never in the slug. Path-style slugs (`elements/src/features/auth`) are
 **rejected at every write door** (`add_concepts` /
-`rename_concept`, with or without `newKind`) by `flatSlugIssue()` in
-`schema.mjs`.
+`rename_concept`, with or without `newKind`) by `flat_slug_issue` in
+`src-tauri/crates/vault-document/src/schema.rs`.
 
 Why the R15 stance ("pick flat or path-style per what the element is") was
 overturned (2026-08-01, `docs/DECISIONS.md` "Slugs are flat identifiers"): node
@@ -1387,7 +1296,6 @@ dictionary to the same required fields.
 ### One-line verify
 
 ```bash
-cd mcp && npm install
 # From the repo root, the dogfood vault gates:
 pnpm dogfood:compile
 pnpm test:dogfood:script-refs
@@ -1398,7 +1306,7 @@ pnpm dogfood:growth
 pnpm dogfood:maintenance
 pnpm dogfood:status
 pnpm dogfood:verify
-# Inside mcp/, the package-local verifier has the same smoke scope:
+# Inside mcp/ (it has no dependencies to install), the package-local verifier has the same smoke scope:
 OATLAS_VAULT=../docs/ontology npm run verify
 npm run verify -- ../docs/ontology
 npm run verify -- --vault ../docs/ontology
@@ -1694,9 +1602,6 @@ separately from timeout and startup failures.
 ### Manual verification (reference)
 
 ```bash
-# parser smoke
-node src/parser.test.mjs
-
 # Real server over stdin/stdout JSON-RPC
 printf '%s\n' \
   '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}}' \
@@ -1724,91 +1629,32 @@ graph health. Once an agent starts *committing* its analysis of your codebase
 through the server's verified runtime inventory, the human + AI co-authoring
 loop is officially open.
 
-## Source layout
+## Where things live
 
-`src/index.js` is the entry point and nothing else: it attaches the two request
-handlers, routes a tool name to the module that owns it, and connects the stdio
-transport. Everything a change would actually touch lives beside it.
+The server is a Rust program; this folder holds only what starts it and what
+talks to it. The first build after a pull happens on its own: the `post-merge`
+and `post-checkout` Git hooks rebuild the program in the background when a pull
+or a branch switch changed a file it is built from (`OATLAS_MCP_AUTO_BUILD=0`
+turns that off).
 
-| File | What it owns |
+| Where | What lives there |
 |---|---|
-| `src/server/registry.mjs` | the `TOOLS` table of contents, the annotation sets, and the read-only, profile and consent modes behind `tools/list`. **This is the public surface**, and what `pnpm docs:surface:check` measures |
-| `src/server/tool-definitions/*.mjs` | every tool's name, description, input and output schema, one file per tool family (the large tools have their own file) |
-| `src/server/tool-schemas/*.mjs` | the JSON Schema fragments `tools/list` is assembled from, one file per subject: field primitives, limits, enum descriptions, repository evidence, meaning construction, vault node shapes, project source, post-write maintenance, git results, destructive preview. Pure data: nothing here reads the disk or the environment, so `registry.mjs` and these files alone decide the surface a client negotiates. Nested `tools/list` objects are closed by default and kept beside the registry so wire shape and runtime values cannot drift; only maps with runtime-chosen keys (frontmatter, example-call arguments) are open |
-| `src/server/instructions.mjs` | the `initialize` instructions template |
-| `src/server/instance.mjs` | the one `Server` object |
-| `src/server/runtime.mjs` | vault and repository roots, how each was resolved, the compiled-ontology cache |
-| `src/server/rpc.mjs` | the result and error envelope, including the nearest-value hints |
-| `src/server/validate.mjs` | argument validation for every call |
-| `src/server/write-log.mjs` | the local audit line each write contributes, and its map analysis line |
-| `src/server/map-analysis-measure.mjs` | the share a map analysis line records: `validate_vault`'s coverage of the connected code, and its commit |
-| `src/tools/read.mjs` | the side-effect-free vault reads |
-| `src/tools/graph.mjs` | `compile_ontology` and every `query_ontology` operation |
-| `src/tools/query-ontology-args.mjs` | the argument rules of `query_ontology`, checked before any query runs |
-| `src/tools/agent-brief/agent-brief-scope.mjs` | which project and documents an agent brief covers |
-| `src/tools/agent-brief/meaning-readiness.mjs` | the meaning-readiness and project-meaning facts a brief carries, and the next-action hint table |
-| `src/tools/validate-vault.mjs` | `validate_vault`, `validate_wiki` |
-| `src/tools/repo-analysis/analyze-structure.mjs` | `analyze_repo_structure`: the breadth map and source reads |
-| `src/tools/repo-analysis/inspect-architecture.mjs` | `inspect_architecture`, with `architecture-profile-selection.mjs` choosing the profile |
-| `src/tools/repo-analysis/infer-imports.mjs` | `infer_imports`, with `import-review-rules.mjs` (review mode, delivery limit, drift summary) and `vault-reconciliation.mjs` (the vault diff) |
-| `src/tools/project-source.mjs` | connect / disconnect / finalize a project binding |
-| `src/tools/writes/write-concepts.mjs` | `add_concepts`, `patch_concept`, and the retired `add_concept` |
-| `src/tools/writes/write-relations.mjs` | the edge writes: `add_relations`, and `remove_relation` with its `replaceWith` |
-| `src/tools/lifecycle.mjs` | `rename_concept` (and its `newKind` reclassification), `merge_concepts`, `delete_concept` |
-| `src/tools/absorb.mjs` | `absorb_document` |
-| `src/tools/vault-nodes.mjs` | node identity, not-found errors, the review summary and authorship stamp, and the whole-vault issue finders |
-| `src/tools/writes/write-gates.mjs` | the refusals every write passes: a forbidden frontmatter patch, a node reserved for a person, a relation endpoint without a kind, and when a preview may be confirmed |
-| `src/tools/relation-keys.mjs` | which frontmatter key holds which relation, and how a stored ref matches |
-| `src/tools/result-attachments.mjs` | what a result carries rather than being asked for |
-| `src/vault/documents/slug-paths.mjs` | slug ↔ path mapping, the containment check every disk path passes, raw-source slugs, on-disk spelling, similar-slug suggestions, vault-root check |
-| `src/vault/documents/document-cache.mjs` | the per-vault parse cache, cached document text, and the read and write snapshot scopes |
-| `src/vault/documents/file-snapshot.mjs` | one `.md` read as bytes plus the stamp they were read under |
-| `src/vault/documents/body-delivery.mjs` | body excerpts, the full-body cap, and what a response reports about a cut body |
-| `src/vault/documents/text-read-pacing.mjs` | collection pacing for the text a load pass reads, under bun |
-| `src/vault/graph/relation-refs.mjs` | the relation keys that become graph edges, their aliases, and how a document's refs and relation notes are read |
-| `src/vault/graph/graph-queries.mjs` | kinds, orphans, shortest path and backlinks over one reference index, and the duplicate-title warning |
-| `src/vault/writes/eligibility-gate.mjs` | the node-eligibility gate: its session memory and the advisory findings every committed write produces |
-| `src/vault/writes/atomic-writes.mjs` | the stale-write conflict error, single-file atomic writes, and all-or-nothing multi-file plans |
-| `src/vault/writes/doc-writes.mjs` | the single write point for create, patch, update and delete, with uid minting and identity checks |
-| `src/vault/writes/backlink-rewrite.mjs` | rewriting every reference to a renamed, merged or reclassified node |
-| `src/infer-imports.mjs` + `src/infer-imports/` | the import-graph entry; `languages/` holds one reader per language (TypeScript, Python, Java and Kotlin, Rust, Go, Autotools C), `confinement/` the scan-root guard every read passes, and the folder itself the shared stages: workspace discovery, grouping, impact focus |
-| `src/ontology-engine.mjs` | public exports and explicit query-family composition |
-| `src/ontology-engine/graph-context/artifact-context.mjs` | graph indexes and reference resolution |
-| `src/ontology-engine/graph-context/context-operations.mjs` | shared graph lookups and scope helpers |
-| `src/ontology-engine/query-operation/query-planner.mjs` | bounded query planning |
-| `src/ontology-engine/traversal/traversal-analysis.mjs` | reachability and impact |
-| `src/ontology-engine/selection/graph-summary-queries.mjs` | `overview`, `schema`, `facets`: what the whole graph holds |
-| `src/ontology-engine/selection/match-queries.mjs` | `match_nodes`, `relation_check`, `similar_nodes`, with `match-rules.mjs` (node filters, the relation verdict and approval gate) |
-| `src/ontology-engine/selection/profile-queries.mjs` | `node_profile`, `project_scope`, `project_map` |
-| `src/ontology-engine/selection/cluster-queries.mjs` | `components`, `communities`, with `cluster-rules.mjs` (connected groups, community grouping) |
-| `src/ontology-engine/traversal/scope-lookups.mjs` | the nodes under a project or domain, a node's nearest domain, and project and domain roots |
-| `src/ontology-engine/traversal/containment-queries.mjs` | `lineage` and `containment_tree` |
-| `src/ontology-engine/traversal/dependency-order-queries.mjs` | `cycles`, with `dependency-order-rules.mjs` (bounded cycle search) |
-| `src/ontology-engine/traversal/growth-queries.mjs` | `recommend_relations`, `growth_plan` and the candidate groups behind it |
-| `src/ontology-engine/maintenance/maintenance-queries.mjs` | repair and review action planning |
-| `src/ontology-engine/briefs/brief-queries.mjs` | evidence-aware agent and workspace briefs |
-| `src/ontology-engine/maintenance/health-query.mjs` | structural health reporting |
-| `src/ontology-engine/query-operation/query-arguments.mjs` | validates and normalizes the arguments of the query operations |
-| `src/ontology-engine/traversal/graph-measures.mjs` | page rank, community labels and node similarity over the compiled graph |
-| `src/ontology-engine/selection/node-ranking.mjs` | degree buckets, hubs and the order of node and lineage rows |
-| `src/ontology-engine/maintenance/reference-repair.mjs` | the node a dangling reference most likely meant, and the slug and title to create for it |
-| `src/ontology-engine/traversal/topology-shape.mjs` | a cycle in canonical form and topological layers cut at a limit |
-| `src/ontology-engine/traversal/dependency-qualification.mjs` | whether declared dependency edges carry a rationale |
-| `src/ontology-engine/maintenance/maintenance-actions.mjs` | the order of maintenance actions and the stable id each gets |
-| `src/ontology-engine/query-operation/query-dispatch.mjs` | operation-to-query dispatch |
-| `src/ontology-engine/traversal/traversal-queries.mjs` | neighbor enumeration, shortest paths, and bounded all-path searches |
-| `src/ontology-engine/query-operation/query-values.mjs` | shared node/relation vocabulary and default limits |
-| `src/ontology-engine/query-operation/query-primitives.mjs` | shared input normalization and node/edge result shaping |
-| `src/ontology-engine/briefs/agent-responses.mjs` | agent handoff prompts and follow-up formatting |
+| `mcp/src/index.js` | The source launcher: starts `src-tauri/binaries/ontology-atlas-mcp-<triple>`, passes arguments, environment and the standard streams through, and refuses with the reason when the program is missing, older than the checkout, or being built. It holds no server logic, so every config that names `node <checkout>/mcp/src/index.js` keeps working |
+| `mcp/scripts/` | The stdio clients: `verify.mjs` (with `verify/`) walks the server through `initialize`, `tools/list` and first-contact reads, `call-tool.mjs` makes one tool call from a script, `json-rpc-lines.mjs` reads the lines |
+| `src-tauri/crates/mcp-server/` | The program. `src/protocol/` is one session, `src/dispatch.rs` the checks every call passes, `src/tools/` the handlers, `src/tools/writes/` the writers; its own README maps the rest |
+| `src-tauri/crates/mcp-server/surface/` | The tool surface the program advertises: `tools.json` (every name, description, schema and annotation), `registry.json` (which tools each mode shows, and the retired names), `instructions.txt`, `guides.json`. These files are the authored source and are edited by hand; `pnpm docs:surface:check` is red when the documents stop matching what the program lists |
+| `src-tauri/crates/` (the other crates) | One responsibility each, named for it: `vault-document` (documents, kinds, validation), `vault-edit` (the exact new text of a write), `ontology-graph` (`compile_ontology`, `query_ontology`), `repository-survey`, `source-reads` and `source-scan` (reading code), `confined-files` (every file operation), `hardened-git`, and the rest the crate README names |
+| `scripts/mcp/server-build/` | The after-pull build hook and the build it starts |
+| `scripts/mcp/differential/`, `tests/differential/` | The harness, the corpus and the goldens: answers the deleted JavaScript server gave, which the program must still equal |
+| `scripts/mcp/program-size/` | The 20 MiB ceiling on the release program |
+| `scripts/packaging/` | `mcp:build-binary`, the `.mcpb` bundle, the registry entry |
 
-Adding a module means adding it to `files` in `mcp/package.json` — the bundle and
-the MCPB artifact copy that list, so an undeclared import ships a server that
-cannot boot.
+Adding a file to the launcher or the clients means adding it to `files` in
+`mcp/package.json`.
 
 ## Design principles
 
 - **stdin/stdout JSON-RPC** — Claude Code spawns the server as a child process. stdout is *protocol-only*; logs go to stderr.
-- **Synchronous fs** — MCP call frequency is low enough that async overhead isn't worth it.
 - **Frontmatter preservation** — `add_relations` keeps the existing frontmatter intact and only patches the relevant array key (idempotent — duplicates respond with `alreadyExists: true`).
 - **Vault-node sandbox** — every ontology `slug` write is vault-relative, and no
   write tool names a slug with a
