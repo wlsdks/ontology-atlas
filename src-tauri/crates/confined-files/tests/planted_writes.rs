@@ -8,8 +8,8 @@ use std::path::Path;
 
 use confined_files::{
     apply_all_or_nothing, check_current_text, check_modified_time, write_atomically, ApplyOptions,
-    AtomicWrite, ConflictReport, Expectation, IoFailure, ModifiedTime, OsErrorCode, PlanEntry,
-    Reservations, ReservedForPerson, VaultRoot, WritablePath, WriteError, WriteErrorClass,
+    AtomicWrite, ConflictReport, Expectation, IoFailure, ModifiedTime, PlanEntry, Reservations,
+    ReservedForPerson, VaultRoot, WritablePath, WriteError, WriteErrorClass,
 };
 
 /// How a test reads a reservation: a `review_state: human_decides` line in the text.
@@ -696,7 +696,7 @@ mod permissions {
         };
         assert_eq!(blocked.len(), 1);
         assert!(blocked[0].0.ends_with("locked.md"));
-        assert_eq!(blocked[0].1, OsErrorCode::PermissionDenied);
+        assert_eq!(blocked[0].1, confined_files::OsErrorCode::PermissionDenied);
         let text = error.to_string();
         assert!(text.starts_with("Refused before writing anything: 1 file(s) are not writable, so this operation could not finish as one unit:\n  "));
         assert!(text.contains("locked.md (EACCES)"));

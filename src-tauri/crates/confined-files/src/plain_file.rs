@@ -304,7 +304,10 @@ mod platform {
                 buffer.resize(length + 1, 0);
                 continue;
             }
-            let path = PathBuf::from(std::ffi::OsString::from_wide(&buffer[..length]));
+            let Some(wide) = buffer.get(..length) else {
+                return Err(io::Error::from(io::ErrorKind::InvalidData));
+            };
+            let path = PathBuf::from(std::ffi::OsString::from_wide(wide));
             return Ok(dunce::simplified(&path).to_path_buf());
         }
     }
