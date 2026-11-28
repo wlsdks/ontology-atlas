@@ -20,7 +20,7 @@
 import { existsSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-export const WORK_TOKEN = '$WORK';
+const WORK_TOKEN = '$WORK';
 const RECORDING_LINK = `/private${WORK_TOKEN}`;
 const LINK_NAME = 'through-a-link';
 const FOLDER_NAME = 'folders';
@@ -71,7 +71,7 @@ const escapedOnce = (text) => JSON.stringify(text).slice(1, -1);
  * escape level 0 (as on disk). `resolve` gives the spellings of the folder itself.
  * @returns {{ text: string, separator: string }[]}
  */
-export function plainSpellings(workDir, { platform = process.platform, resolve = resolvedSpellings } = {}) {
+function plainSpellings(workDir, { platform = process.platform, resolve = resolvedSpellings } = {}) {
   const spellings = new Map();
   for (const found of resolve(workDir)) {
     if (platform !== 'win32') {
@@ -115,7 +115,7 @@ const JSON_ESCAPE = /^["\\/bfnrtu]/;
  * separator (`\`, `\\` escaped once, `\\\\` escaped twice) is the text's escape level, and only
  * separators of that width continue the path, so `\n` after a path in a JSON string stays an escape.
  */
-export function slashesAfterWork(text) {
+function slashesAfterWork(text) {
   let result = '';
   let from = 0;
   for (let at = text.indexOf(WORK_TOKEN); at !== -1; at = text.indexOf(WORK_TOKEN, from)) {

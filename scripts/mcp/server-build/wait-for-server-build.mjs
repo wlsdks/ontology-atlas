@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 import { runningBuildLog } from '../../../mcp/src/index.js';
 
-export const WAIT_LIMIT_MS = 10 * 60 * 1000;
+const WAIT_LIMIT_MS = 10 * 60 * 1000;
 const POLL_MS = 1000;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

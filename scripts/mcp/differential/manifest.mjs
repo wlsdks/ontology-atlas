@@ -25,7 +25,7 @@ export function loadManifest(repoRoot) {
 }
 
 /** The file systems an entry can name: the goldens were recorded on one that does not tell `a` from `A`. */
-export const FILE_SYSTEMS = Object.freeze(['case-sensitive']);
+const FILE_SYSTEMS = Object.freeze(['case-sensitive']);
 
 /**
  * The differences from the goldens the specification declares. An entry with a `platform`
