@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 import { binaryFileNameForTriple, hostTargetTriple, SUPPORTED_TARGET_TRIPLES } from './mcp-binary.mjs';
 
