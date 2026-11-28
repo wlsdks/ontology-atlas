@@ -375,6 +375,7 @@ fn leave_audit_line(permit: &Permit<'_>, slug: &str) -> Result<(), ToolError> {
         share: ShareMeasure::Measure(Box::new(move || counts)),
     };
     if let Err(error) = context.audit().record(
+        permit,
         WriteTool::FinalizeProjectMeaning,
         &context.client_name(),
         record,
@@ -591,6 +592,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         leave_audit_line(permit, &slug)?;
     }
     if let Some(measured) = &remeasured {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "`call` holds this write's Permit"
+        )]
         write_source_binding(vault, &measured.binding(&slug), false)
             .map_err(|failure| binding_failure(TOOL, failure))?;
     }
@@ -601,6 +606,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         })
         .to_string();
     let measured_at = answer_format::iso_time::to_iso_string(crate::audit::now_ms());
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "`call` holds this write's Permit"
+    )]
     let receipt = finalize_meaning_receipt(
         vault,
         &ReceiptSubject {

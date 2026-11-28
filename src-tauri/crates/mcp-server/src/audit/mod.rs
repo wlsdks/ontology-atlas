@@ -16,6 +16,7 @@ use std::sync::{Mutex, PoisonError};
 use confined_files::{SidecarError, VaultSidecar};
 use thiserror::Error;
 
+use crate::write_checkpoint::Permit;
 use crate::write_tool::WriteTool;
 
 pub use map_analysis_record::{MapAnalysisRecorder, Recorded, RecorderInputs};
@@ -70,9 +71,11 @@ impl AuditLog {
     }
 
     /// Adds what a finished write did to both files. Both are tried even if the first fails; the
-    /// first failure is returned.
+    /// first failure is returned. The write's `Permit` is asked for so that only a write that holds
+    /// one, and still holds the write lock, adds a line.
     pub fn record(
         &self,
+        _permit: &Permit<'_>,
         tool: WriteTool,
         client_name: &str,
         record: WriteRecord,

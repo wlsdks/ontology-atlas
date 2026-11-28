@@ -224,6 +224,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     }
 
     let vault = &context.config().vault_root;
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "`call` holds this write's Permit"
+    )]
     write_source_binding(vault, &measured.binding(slug), repair)
         .map_err(|failure| binding_failure("connect_project_source", failure))?;
     let written = read_source_view(vault, slug, Some(graph_hash), None);
