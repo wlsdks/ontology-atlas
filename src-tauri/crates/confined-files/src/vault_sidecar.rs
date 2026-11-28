@@ -24,8 +24,8 @@
 //! So lines from several local writers arrive whole and in some order. A writer killed mid-write can
 //! leave a last line with no newline; the next append ends it first, so that line is never glued to
 //! a new one and lost. Locks are not used: a Windows byte-range lock is mandatory, so it would make
-//! the app's own read of a log fail while an append is in flight, and the JavaScript server, which
-//! shares these files for as long as both exist, takes none.
+//! the app's own read of a log fail while an append is in flight, and no other writer of these files
+//! takes one.
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
