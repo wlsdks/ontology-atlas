@@ -700,7 +700,11 @@ mod tests {
         sidecar
             .replace_text("log.jsonl", "two\n", None)
             .expect("replaces");
-        let mode = std::fs::metadata(&file).expect("metadata").permissions().mode() & 0o777;
+        let mode = std::fs::metadata(&file)
+            .expect("metadata")
+            .permissions()
+            .mode()
+            & 0o777;
         assert_eq!(mode, 0o644);
     }
 

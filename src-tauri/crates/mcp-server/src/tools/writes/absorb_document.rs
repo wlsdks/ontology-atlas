@@ -14,15 +14,15 @@ use serde::Serialize;
 use vault_edit::{check_node_identity, new_file, new_node_fields, NewNode, NodeUids, Setting};
 
 use super::answer_fields::Answer;
+use super::concept_effect::effect;
+use super::node_identity::{created_by, identity_refusal, SessionUids};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{counts_after, post_write_maintenance};
 use super::write_gates::PreviewState;
-use super::concept_effect::effect;
-use super::node_identity::{created_by, identity_refusal, SessionUids};
+use crate::answer::ToolOutput;
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
-use crate::answer::ToolOutput;
 use crate::error::{ErrorCode, ToolError};
 use crate::tools::argument_checks::{optional_boolean, required_non_blank_text};
 use crate::write_checkpoint::Permit;
@@ -186,7 +186,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let confirm = optional_boolean(arguments, "confirm")?.unwrap_or(false);
     let allow_outside_repo = optional_boolean(arguments, "allowOutsideRepo")?.unwrap_or(false);
     let context = permit.context();
-    let place = AbsorbedPlace::locate(&file_path, context.config().absorb_repository()).map_err(refusal)?;
+    let place =
+        AbsorbedPlace::locate(&file_path, context.config().absorb_repository()).map_err(refusal)?;
     permit.ensure_card_named(&place)?;
     let source = place.read().map_err(refusal)?;
     let view = VaultView::read(permit)?;
@@ -202,11 +203,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     );
     let backup_exists = source.backup_exists();
 
-    let plan = plan_absorption(
-        source.text(),
-        trim(&file_stem(&source)),
-        &|slug| view.root().read_path(slug).is_ok_and(|path| path.exists()),
-    );
+    let plan = plan_absorption(source.text(), trim(&file_stem(&source)), &|slug| {
+        view.root().read_path(slug).is_ok_and(|path| path.exists())
+    });
 
     if !confirm {
         let mut blocked = Vec::new();
@@ -231,7 +230,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     }
 
     if let Some(issue) = reserved {
-        return Err(ToolError::failed(format!("absorb_document blocked: {issue}")));
+        return Err(ToolError::failed(format!(
+            "absorb_document blocked: {issue}"
+        )));
     }
     if outside && !allow_outside_repo {
         return Err(ToolError::failed(format!(
@@ -256,7 +257,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         let Some(slug) = section.target_slug.as_deref() else {
             continue;
         };
-        let target = permit.write_path(slug).map_err(|error| slug_refusal(&error))?;
+        let target = permit
+            .write_path(slug)
+            .map_err(|error| slug_refusal(&error))?;
         if target.as_confined().exists() {
             return Err(ToolError::failed(format!(
                 "absorb_document refused before writing anything: \"{slug}\" already exists (created since the dry-run). The vault is unchanged \u{2014} run the dry-run again and re-confirm."
@@ -279,7 +282,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             fields.entries(),
             &format!("# {}\n\n{}\n", section.heading, section.body),
         );
-        written.push((slug.to_string(), target.as_path().to_string_lossy().into_owned()));
+        written.push((
+            slug.to_string(),
+            target.as_path().to_string_lossy().into_owned(),
+        ));
         entries.push(PlanEntry::write(target, text).expecting_absent());
     }
     entries.push(

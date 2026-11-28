@@ -24,8 +24,7 @@ pub(crate) const UNIT_SOURCE_EXTENSIONS: [&str; 31] = [
 pub(crate) fn pattern(source: &str) -> Regex {
     // Every pattern is a literal of this file, and the tests below run each; a path from a vault
     // never becomes part of a pattern.
-    Regex::new(source)
-        .expect("a line-cite pattern of this module is a valid literal")
+    Regex::new(source).expect("a line-cite pattern of this module is a valid literal")
 }
 
 static LINE_CITE: LazyLock<Regex> = LazyLock::new(|| {

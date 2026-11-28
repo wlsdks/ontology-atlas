@@ -124,7 +124,10 @@ fn remove_relation(sent: &Sent<'_>) -> String {
 /// the one it had, and a body left out is regenerated when it is still the generated starter.
 fn rename_concept(sent: &Sent<'_>) -> String {
     if sent.0.get("newKind").is_none() {
-        let overwrites = sent.0.get("overwrite").is_some_and(|raw| raw.get() == "true");
+        let overwrites = sent
+            .0
+            .get("overwrite")
+            .is_some_and(|raw| raw.get() == "true");
         return match (sent.text("oldSlug"), sent.text("newSlug")) {
             (Some(old), Some(new)) if overwrites => {
                 format!("Rename {old} \u{2192} {new}, replacing {new} if it exists")
@@ -315,7 +318,11 @@ mod tests {
 
     fn absorb_card(repository: &std::path::Path, typed: &std::path::Path) -> String {
         let call = format!(r#"{{"filePath":{}}}"#, quote(&typed.to_string_lossy()));
-        let place = AbsorbedPlace::locate(&typed.to_string_lossy(), AbsorbRepository::Grounded(repository)).ok();
+        let place = AbsorbedPlace::locate(
+            &typed.to_string_lossy(),
+            AbsorbRepository::Grounded(repository),
+        )
+        .ok();
         summary(WriteTool::AbsorbDocument, &arguments(&call), place.as_ref())
     }
 
@@ -328,7 +335,11 @@ mod tests {
         std::fs::write(&inside, "# A\n").expect("fixture");
         std::fs::write(&outside, "# N\n").expect("fixture");
         let real = |path: &std::path::Path| {
-            quote(&confined_files::real_path(path).expect("real path").to_string_lossy())
+            quote(
+                &confined_files::real_path(path)
+                    .expect("real path")
+                    .to_string_lossy(),
+            )
         };
         assert_eq!(
             absorb_card(repository.path(), &inside),
@@ -336,7 +347,10 @@ mod tests {
         );
         assert_eq!(
             absorb_card(repository.path(), &outside),
-            format!("Absorb {} (outside the repository) into typed nodes", real(&outside))
+            format!(
+                "Absorb {} (outside the repository) into typed nodes",
+                real(&outside)
+            )
         );
         #[cfg(unix)]
         {
@@ -344,7 +358,10 @@ mod tests {
             std::os::unix::fs::symlink(&outside, &link).expect("link");
             assert_eq!(
                 absorb_card(repository.path(), &link),
-                format!("Absorb {} (outside the repository) into typed nodes", real(&outside)),
+                format!(
+                    "Absorb {} (outside the repository) into typed nodes",
+                    real(&outside)
+                ),
                 "a link in the repository is shown as the file it leads to"
             );
         }

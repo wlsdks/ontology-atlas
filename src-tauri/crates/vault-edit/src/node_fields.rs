@@ -31,7 +31,10 @@ impl NodeFields {
     }
 
     pub fn get(&self, key: &str) -> Option<&Setting> {
-        self.0.iter().find(|(held, _)| held == key).map(|(_, value)| value)
+        self.0
+            .iter()
+            .find(|(held, _)| held == key)
+            .map(|(_, value)| value)
     }
 
     pub fn text(&self, key: &str) -> Option<&str> {
@@ -77,13 +80,7 @@ pub fn normalized_references(items: &[Setting]) -> Setting {
         }
     }
     names.sort_by(|left, right| compare_text(left, right));
-    Setting::List(
-        names
-            .into_iter()
-            .map(Setting::Text)
-            .chain(others)
-            .collect(),
-    )
+    Setting::List(names.into_iter().map(Setting::Text).chain(others).collect())
 }
 
 /// What a patch value is once stored: a graph relation list is normalized, anything else is as

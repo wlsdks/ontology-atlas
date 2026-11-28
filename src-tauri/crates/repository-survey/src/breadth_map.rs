@@ -529,11 +529,7 @@ fn omitted_rows(found: &[AbilityRow], listed: &[usize]) -> (usize, IndexMap<&'st
 
 /// A repository too large for one flat map, listed by area: every area with its size, main files
 /// and the ability rows it holds, and the rows shared between areas.
-fn area_map(
-    map: &BreadthMap,
-    collection: &Collection,
-    found: &[AbilityRow],
-) -> BreadthMap {
+fn area_map(map: &BreadthMap, collection: &Collection, found: &[AbilityRow]) -> BreadthMap {
     let product: Vec<TreeFile> = collection
         .files
         .iter()
@@ -634,11 +630,7 @@ fn bytes_of(map: &BreadthMap) -> usize {
     render_breadth_map(map).len()
 }
 
-fn fit_breadth_map(
-    map: BreadthMap,
-    collection: &Collection,
-    found: &[AbilityRow],
-) -> BreadthMap {
+fn fit_breadth_map(map: BreadthMap, collection: &Collection, found: &[AbilityRow]) -> BreadthMap {
     let budget = bytes_of(&BreadthMap {
         abilities: Vec::new(),
         abilities_omitted: 0,

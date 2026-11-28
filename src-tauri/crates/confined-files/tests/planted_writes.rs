@@ -233,17 +233,27 @@ fn a_copy_over_an_existing_file_is_as_closed_as_the_more_private_of_the_two() {
         &options(),
     )
     .expect("a private file copied over an open one");
-    assert_eq!(mode_of(&wide_target), 0o600, "the open target is not left open");
+    assert_eq!(
+        mode_of(&wide_target),
+        0o600,
+        "the open target is not left open"
+    );
 
     let open_source = open_file("source.md");
     let private_target = root.path().join("closed.md");
     made_private(&private_target, "secret");
     apply_all_or_nothing(
-        vec![PlanEntry::write(target(&root, "closed"), "open".to_string()).as_open_as(&open_source)],
+        vec![
+            PlanEntry::write(target(&root, "closed"), "open".to_string()).as_open_as(&open_source),
+        ],
         &options(),
     )
     .expect("an open file copied over a private one");
-    assert_eq!(mode_of(&private_target), 0o600, "the private target is not opened");
+    assert_eq!(
+        mode_of(&private_target),
+        0o600,
+        "the private target is not opened"
+    );
 
     let trap = root.path().join("trap.md");
     fs::create_dir(&trap).expect("trap");
@@ -257,7 +267,11 @@ fn a_copy_over_an_existing_file_is_as_closed_as_the_more_private_of_the_two() {
     )
     .expect_err("the trap fails the second step");
     assert_eq!(fs::read_to_string(&again).expect("read"), "open");
-    assert_eq!(mode_of(&again), 0o644, "a rollback gives back the bits the file had");
+    assert_eq!(
+        mode_of(&again),
+        0o644,
+        "a rollback gives back the bits the file had"
+    );
 }
 
 #[cfg(unix)]
@@ -591,12 +605,24 @@ fn a_case_only_rename_drops_the_delete_only_where_the_disk_ignores_case() {
     ];
     let applied = apply_all_or_nothing(plan, &options()).expect("applied");
     if disk_ignores_letter_case(root.path()) {
-        assert_eq!(applied.steps, 1, "one file: the delete would erase what was written");
-        assert_eq!(fs::read_to_string(root.path().join("Auth.md")).expect("read"), "new");
+        assert_eq!(
+            applied.steps, 1,
+            "one file: the delete would erase what was written"
+        );
+        assert_eq!(
+            fs::read_to_string(root.path().join("Auth.md")).expect("read"),
+            "new"
+        );
     } else {
         assert_eq!(applied.steps, 2, "two names, two files");
-        assert!(!root.path().join("Auth.md").exists(), "the old spelling is gone");
-        assert_eq!(fs::read_to_string(root.path().join("auth.md")).expect("read"), "new");
+        assert!(
+            !root.path().join("Auth.md").exists(),
+            "the old spelling is gone"
+        );
+        assert_eq!(
+            fs::read_to_string(root.path().join("auth.md")).expect("read"),
+            "new"
+        );
     }
 }
 
@@ -619,7 +645,10 @@ fn two_files_that_differ_only_by_case_stay_two_files() {
     )
     .expect("applied");
     assert_eq!(applied.steps, 2);
-    assert!(!root.path().join("Auth.md").exists(), "the other file was deleted as asked");
+    assert!(
+        !root.path().join("Auth.md").exists(),
+        "the other file was deleted as asked"
+    );
     assert_eq!(
         fs::read_to_string(root.path().join("auth.md")).expect("read"),
         "lower, rewritten"

@@ -180,7 +180,10 @@ mod tests {
     fn the_app_reads_a_summary_line_only_when_its_counts_can_be_true() {
         let body = "## Uncertainty\n\n- Not mapped yet: 3 of 10 areas, 5 of 20 abilities.\n";
         let (line, counts) = read_summary(body);
-        assert_eq!(line.as_deref(), Some("- Not mapped yet: 3 of 10 areas, 5 of 20 abilities."));
+        assert_eq!(
+            line.as_deref(),
+            Some("- Not mapped yet: 3 of 10 areas, 5 of 20 abilities.")
+        );
         assert_eq!(
             counts,
             Some(Counts {
@@ -190,12 +193,15 @@ mod tests {
                 abilities_total: 20
             })
         );
-        let more_than_exist = "## Uncertainty\nNot mapped yet: 11 of 10 areas, 5 of 20 abilities.\n";
+        let more_than_exist =
+            "## Uncertainty\nNot mapped yet: 11 of 10 areas, 5 of 20 abilities.\n";
         assert_eq!(read_summary(more_than_exist).1, None);
         let earlier_form = "## Uncertainty\nNot mapped yet: 3 of 10 areas.\n";
         let (line, counts) = read_summary(earlier_form);
         assert!(line.is_some() && counts.is_none());
-        assert!(keeps_lines("## Uncertainty\n* Not mapped yet: src (1 of 2 abilities not on the map)\n"));
+        assert!(keeps_lines(
+            "## Uncertainty\n* Not mapped yet: src (1 of 2 abilities not on the map)\n"
+        ));
         assert!(!keeps_lines("## Uncertainty\nNothing mapped yet.\n"));
     }
 }

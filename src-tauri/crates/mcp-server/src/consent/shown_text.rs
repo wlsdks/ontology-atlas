@@ -6,7 +6,8 @@ use regex::Regex;
 
 /// A control, invisible-format or line-separating character, which would break or hide a line.
 static HIDDEN_CHARACTER: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"[\p{Cc}\p{Cf}\u{2028}\u{2029}]").expect("the hidden-character pattern is a valid literal")
+    Regex::new(r"[\p{Cc}\p{Cf}\u{2028}\u{2029}]")
+        .expect("the hidden-character pattern is a valid literal")
 });
 
 /// `value` as the card shows it: a line break or invisible character is spelled out as

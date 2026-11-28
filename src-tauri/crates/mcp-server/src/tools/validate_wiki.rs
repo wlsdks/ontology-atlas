@@ -13,13 +13,11 @@ use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
 use wiki_pages::{
-    check_page, is_advisory_code, is_wiki_furniture_slug, judge_folder, ConceptEntry,
-    ConceptIndex, Detail, FolderPage, PageCheck, Problem, Values, WIKI_DIR,
+    check_page, is_advisory_code, is_wiki_furniture_slug, judge_folder, ConceptEntry, ConceptIndex,
+    Detail, FolderPage, PageCheck, Problem, Values, WIKI_DIR,
 };
 
-use super::argument_checks::{
-    argument, optional_non_negative_integer, optional_positive_integer,
-};
+use super::argument_checks::{argument, optional_non_negative_integer, optional_positive_integer};
 use super::read_vault::read_vault;
 use super::reply_bytes::reply_bytes;
 use crate::answer::ToolOutput;
@@ -60,7 +58,9 @@ impl Verdict {
 
     /// Whether any finding is more than advisory.
     fn blocking(&self) -> bool {
-        self.problems.iter().any(|problem| !is_advisory_code(&problem.code))
+        self.problems
+            .iter()
+            .any(|problem| !is_advisory_code(&problem.code))
     }
 }
 
@@ -308,10 +308,11 @@ fn judge_pages(
         alias: document.frontmatter().text("slug"),
     }));
     let wiki_prefix = format!("{WIKI_DIR}/");
-    let read_page = |slug: &str, file: &confined_files::ConfinedPath| -> Result<PageCheck, ToolError> {
-        let raw = page_text(slug, file)?;
-        Ok(check_page(&raw, Some(&known_sources), Some(&concepts)))
-    };
+    let read_page =
+        |slug: &str, file: &confined_files::ConfinedPath| -> Result<PageCheck, ToolError> {
+            let raw = page_text(slug, file)?;
+            Ok(check_page(&raw, Some(&known_sources), Some(&concepts)))
+        };
 
     let mut folder: Vec<(String, PageCheck)> = Vec::new();
     for document in documents {
@@ -410,7 +411,11 @@ fn page_failures(judged: &[Verdict], request: &Request) -> Result<Paged, ToolErr
             let at = match rows.iter().position(|(held, _)| held == code) {
                 Some(at) => at,
                 None => {
-                    let severity = if is_advisory_code(code) { "warning" } else { "error" };
+                    let severity = if is_advisory_code(code) {
+                        "warning"
+                    } else {
+                        "error"
+                    };
                     rows.push((
                         code.to_string(),
                         CodeRow {
@@ -449,8 +454,16 @@ fn page_failures(judged: &[Verdict], request: &Request) -> Result<Paged, ToolErr
             .unwrap_or(total),
         None => request.offset.min(total),
     };
-    let window: Vec<&Verdict> = failing.iter().copied().skip(start).take(request.limit).collect();
-    let slice: Vec<ShownPage> = window.iter().map(|page| shown_page(page, PROBLEMS_PER_PAGE)).collect();
+    let window: Vec<&Verdict> = failing
+        .iter()
+        .copied()
+        .skip(start)
+        .take(request.limit)
+        .collect();
+    let slice: Vec<ShownPage> = window
+        .iter()
+        .map(|page| shown_page(page, PROBLEMS_PER_PAGE))
+        .collect();
 
     let build = |count: usize, replaced: Option<ShownPage>, summary: Summary| -> Paged {
         let end = start + count;

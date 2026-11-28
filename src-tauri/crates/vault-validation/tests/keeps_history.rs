@@ -100,7 +100,11 @@ fn what_the_history_said_is_kept_until_a_commit_lands_and_then_read_again() {
     };
     let before = dated(&kept);
     assert_eq!(
-        before[0].as_ref().expect("a commit touched it").commit.as_str(),
+        before[0]
+            .as_ref()
+            .expect("a commit touched it")
+            .commit
+            .as_str(),
         first
     );
     assert!(
@@ -112,7 +116,11 @@ fn what_the_history_said_is_kept_until_a_commit_lands_and_then_read_again() {
     let after = dated(&kept);
     assert!(!Arc::ptr_eq(&before, &after), "the new commit is read");
     assert_eq!(
-        after[0].as_ref().expect("a commit touched it").commit.as_str(),
+        after[0]
+            .as_ref()
+            .expect("a commit touched it")
+            .commit
+            .as_str(),
         second
     );
 }
@@ -129,8 +137,9 @@ fn the_revisions_of_a_node_are_kept_until_a_commit_lands_and_then_read_again() {
     );
     let repository = Repository::at(&folder);
     let kept = KeptHistory::default();
-    let revisions =
-        |kept: &KeptHistory| kept.node_revisions(&repository, &RepoPath::root(), &["domains/billing"]);
+    let revisions = |kept: &KeptHistory| {
+        kept.node_revisions(&repository, &RepoPath::root(), &["domains/billing"])
+    };
     let first = revisions(&kept);
     assert_eq!(first.by_slug["domains/billing"].len(), 1);
     assert!(Arc::ptr_eq(&first, &revisions(&kept)));
@@ -157,14 +166,18 @@ fn an_answer_with_a_node_git_could_not_be_asked_about_is_never_kept() {
     );
     let repository = Repository::at(&folder);
     let kept = KeptHistory::default();
-    let revisions =
-        |kept: &KeptHistory| kept.node_revisions(&repository, &RepoPath::root(), &["domains/billing"]);
+    let revisions = |kept: &KeptHistory| {
+        kept.node_revisions(&repository, &RepoPath::root(), &["domains/billing"])
+    };
     assert!(revisions(&kept).is_complete());
 
     // The history still names a commit, but its object is gone: `git log` fails where the cheap
     // state check does not.
     let (folder_of_object, name) = head.split_at(2);
-    let object = folder.join(".git/objects").join(folder_of_object).join(name);
+    let object = folder
+        .join(".git/objects")
+        .join(folder_of_object)
+        .join(name);
     std::fs::remove_file(&object).expect("the commit object is loose");
     let fresh = KeptHistory::default();
     let broken = revisions(&fresh);
@@ -189,7 +202,10 @@ fn a_cosmetic_verdict_is_kept_under_the_stamp_it_was_judged_at_and_not_for_a_rew
     };
     let kept = KeptHistory::default();
     let judged_at = stamp(&root);
-    assert_eq!(kept.cosmetic_verdict(&folder, "abc", "a.ts", judged_at), None);
+    assert_eq!(
+        kept.cosmetic_verdict(&folder, "abc", "a.ts", judged_at),
+        None
+    );
 
     kept.keep_cosmetic_verdict(&folder, "abc", "a.ts", judged_at, true);
     assert_eq!(

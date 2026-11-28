@@ -3,22 +3,24 @@
 
 use answer_format::whitespace::trim;
 use vault_edit::{
-    exists, key_patch, matching_note_keys, normalized_references, refs_for, without_target,
-    typed_containment, NodeFields, Setting, SourceDocument,
+    exists, key_patch, matching_note_keys, normalized_references, refs_for, typed_containment,
+    without_target, NodeFields, Setting, SourceDocument,
 };
 
 use super::answer_fields::{output, Fields};
+use super::concept_effect::effect;
+use super::expected_mtime::require_current;
 use super::object_checks::{allowed_keys, member, non_blank, plain_object};
 use super::patch_document::{patch_document, source_refusal};
 use super::relation_notes::{notes_of, notes_value, set_note};
-use super::relation_types::{containment_notice, key_of, kind_of, relation_type, stored_containment_type};
+use super::relation_types::{
+    containment_notice, key_of, kind_of, relation_type, stored_containment_type,
+};
 use super::sent_setting::Sent;
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::post_write_maintenance;
 use super::write_gates::{require_not_reserved, PreviewState};
-use super::concept_effect::effect;
-use super::expected_mtime::require_current;
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::ToolError;
@@ -59,7 +61,9 @@ fn record(
 }
 
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
-    let replace_with = arguments.read::<Sent>("replaceWith")?.map(|Sent(sent)| sent);
+    let replace_with = arguments
+        .read::<Sent>("replaceWith")?
+        .map(|Sent(sent)| sent);
     if let Some(replacement) = replace_with {
         return replace_relation(permit, arguments, &replacement);
     }
@@ -91,9 +95,20 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let fields = NodeFields::from_frontmatter(source.document.frontmatter());
     let resolver = view.references();
     let to_kind = kind_of(&view, Some(&canonical_to));
-    let relation = stored_containment_type(&fields, requested, to_kind.as_deref(), &canonical_to, &resolver);
+    let relation = stored_containment_type(
+        &fields,
+        requested,
+        to_kind.as_deref(),
+        &canonical_to,
+        &resolver,
+    );
     let key = key_of(&relation);
-    let notice = containment_notice(requested, &relation, fields.text("kind"), to_kind.as_deref());
+    let notice = containment_notice(
+        requested,
+        &relation,
+        fields.text("kind"),
+        to_kind.as_deref(),
+    );
     let present = exists(&fields, key, &canonical_to, &resolver);
     let mut notes = notes_of(&fields);
     let note_keys = matching_note_keys(&notes, &canonical_to, &resolver);
@@ -118,23 +133,28 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     );
     let summary = format!("remove {canonical_from} --{requested_text}--> {canonical_to}");
     let summary_of = |changed| record(&canonical_from, summary.clone(), None, changed, None);
-    let build = |ok: bool, dry: bool, changed: bool, state: PreviewState, after: Option<Setting>| {
-        preview_fields(state)
-            .with_bool("exists", present)
-            .with_text("from", &canonical_from)
-            .with_text("to", &canonical_to)
-            .with_text("type", &relation)
-            .with_text("key", key)
-            .with_some("notice", notice.as_deref().map(Setting::text))
-            .with_some("removedRationale", rationale.as_deref().map(Setting::text))
-            .with_some("postWriteMaintenance", after)
-            .prefixed(ok, dry, changed)
-    };
+    let build =
+        |ok: bool, dry: bool, changed: bool, state: PreviewState, after: Option<Setting>| {
+            preview_fields(state)
+                .with_bool("exists", present)
+                .with_text("from", &canonical_from)
+                .with_text("to", &canonical_to)
+                .with_text("type", &relation)
+                .with_text("key", key)
+                .with_some("notice", notice.as_deref().map(Setting::text))
+                .with_some("removedRationale", rationale.as_deref().map(Setting::text))
+                .with_some("postWriteMaintenance", after)
+                .prefixed(ok, dry, changed)
+        };
     if !present || !confirm {
         let answer = build(present, dry_run, false, state, None);
         return Ok(WriteDone {
             output: output(answer)?,
-            record: if dry_run { WriteRecord::Nothing } else { summary_of(false) },
+            record: if dry_run {
+                WriteRecord::Nothing
+            } else {
+                summary_of(false)
+            },
         });
     }
     let patch_key = if key == "domain" {
@@ -148,7 +168,13 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     patch.push(("relation_notes".to_string(), notes_value(notes)));
     patch_document(permit, &view, &canonical_from, &patch, None, expected)?;
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&canonical_from));
-    let answer = build(true, false, true, PreviewState::of(false, false, Vec::new()), Some(after));
+    let answer = build(
+        true,
+        false,
+        true,
+        PreviewState::of(false, false, Vec::new()),
+        Some(after),
+    );
     Ok(WriteDone {
         output: output(answer)?,
         record: summary_of(true),
@@ -189,7 +215,11 @@ fn replace_relation(
         return Err(view.not_found("Old target slug does not exist in vault", &old_to, false));
     };
     let Some(canonical_new) = canonical_new else {
-        return Err(view.not_found("New target slug does not exist in vault", &new_to_text, false));
+        return Err(view.not_found(
+            "New target slug does not exist in vault",
+            &new_to_text,
+            false,
+        ));
     };
     let writable = permit
         .write_path(&canonical_from)
@@ -202,7 +232,13 @@ fn replace_relation(
     let from_kind = fields.text("kind").map(str::to_string);
     let new_kind = kind_of(&view, Some(&canonical_new));
     let old_kind = kind_of(&view, Some(&canonical_old));
-    let old_type = stored_containment_type(&fields, old_requested, old_kind.as_deref(), &canonical_old, &resolver);
+    let old_type = stored_containment_type(
+        &fields,
+        old_requested,
+        old_kind.as_deref(),
+        &canonical_old,
+        &resolver,
+    );
     let new_type = (new_requested == "contains")
         .then(|| typed_containment(from_kind.as_deref(), new_kind.as_deref()))
         .flatten()
@@ -210,7 +246,12 @@ fn replace_relation(
         .to_string();
     let old_key = key_of(&old_type);
     let new_key = key_of(&new_type);
-    let notice = containment_notice(new_requested, &new_type, from_kind.as_deref(), new_kind.as_deref());
+    let notice = containment_notice(
+        new_requested,
+        &new_type,
+        from_kind.as_deref(),
+        new_kind.as_deref(),
+    );
     if !exists(&fields, old_key, &canonical_old, &resolver) {
         return Err(ToolError::new(
             crate::error::ErrorCode::NotFound,
@@ -252,19 +293,27 @@ fn replace_relation(
     let build = |ok: bool, dry: bool, changed: bool, after: Option<Setting>| {
         preview_fields(PreviewState::of(dry, true, Vec::new()))
             .with_text("from", &canonical_from)
-            .with("oldRelation", relation_row(&canonical_old, &old_type, old_key))
-            .with("newRelation", relation_row(&canonical_new, &new_type, new_key))
+            .with(
+                "oldRelation",
+                relation_row(&canonical_old, &old_type, old_key),
+            )
+            .with(
+                "newRelation",
+                relation_row(&canonical_new, &new_type, new_key),
+            )
             .with_some("notice", notice.as_deref().map(Setting::text))
             .with_some("postWriteMaintenance", after)
             .prefixed(ok, dry, changed)
     };
-    let kept = || record(
-        &canonical_from,
-        activity_summary.clone(),
-        sent_why.clone(),
-        true,
-        Some("replace_relation"),
-    );
+    let kept = || {
+        record(
+            &canonical_from,
+            activity_summary.clone(),
+            sent_why.clone(),
+            true,
+            Some("replace_relation"),
+        )
+    };
     if !confirm {
         return Ok(WriteDone {
             output: output(build(false, true, false, None))?,

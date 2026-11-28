@@ -153,13 +153,11 @@ fn count_lines(text: &str) -> usize {
 /// while a macOS disk may keep it decomposed, and a survey's paths are compared with Git's.
 fn relative_below(root: &Path, path: &Path) -> Option<String> {
     let below = path.strip_prefix(root).ok()?;
-    Some(nfc(
-        &below
-            .components()
-            .map(|part| part.as_os_str().to_string_lossy().into_owned())
-            .collect::<Vec<_>>()
-            .join("/"),
-    ))
+    Some(nfc(&below
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join("/")))
 }
 
 fn has_source_extension(name: &str) -> bool {
@@ -287,10 +285,12 @@ pub fn collect_source_units(files: &SurveyFiles<'_>, options: &CollectOptions<'_
     let (walked, truncated) = walk_source_files(source, options);
     let surveyed: Vec<SurveyedFile> = walked
         .into_par_iter()
-        .map(|(path, absolute)| match options.kept_files.get(path.as_str()) {
-            Some(kept) => (*kept).clone(),
-            None => survey_file(source, path, &absolute),
-        })
+        .map(
+            |(path, absolute)| match options.kept_files.get(path.as_str()) {
+                Some(kept) => (*kept).clone(),
+                None => survey_file(source, path, &absolute),
+            },
+        )
         .collect();
     let extra_ignore: Vec<String> = DEFAULT_IGNORE
         .iter()

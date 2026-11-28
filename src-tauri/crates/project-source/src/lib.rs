@@ -41,16 +41,14 @@ pub use source_inventory_limits::{
 };
 pub use source_probe::{inspect_project_source, SourceKind, SourceProbe};
 pub use source_range_citation::{
-    is_persistable_evidence_reference, is_persistable_path_witness,
-    is_persistable_relative_path, parse_source_range_citation, SourceRangeCitation,
+    is_persistable_evidence_reference, is_persistable_path_witness, is_persistable_relative_path,
+    parse_source_range_citation, SourceRangeCitation,
 };
 pub use source_receipt::{
     mint_source_receipt, witness_inventory_paths, ActionRef, Diagnostics, GapRef, MintInput,
     SourceReceipt, Witness, WitnessSummary, SOURCE_RECEIPT_VERSION,
 };
-pub use source_receipt_view::{
-    read_source_view, sanitize_receipt, LiveWitnessCheck, SourceView,
-};
+pub use source_receipt_view::{read_source_view, sanitize_receipt, LiveWitnessCheck, SourceView};
 pub use source_vocabulary::{is_action_id, is_gap_id, SOURCE_ACTION_IDS, SOURCE_GAP_IDS};
 pub use source_witnesses::{
     derive_witness_claims, derive_witness_claims_with_body, normalized_witness_path, WitnessClaim,

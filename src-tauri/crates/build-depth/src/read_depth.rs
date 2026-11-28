@@ -97,7 +97,10 @@ pub(crate) fn measure_rules(
     let judged = reads.filter(|reads| !reads.reads.is_empty());
     let mut texts = CitedText::default();
     let mut uncited = Vec::new();
-    for document in documents.iter().filter(|document| kind_of(document) == "capability") {
+    for document in documents
+        .iter()
+        .filter(|document| kind_of(document) == "capability")
+    {
         let body = body_of(document);
         let states = pre_section_paragraphs(&body)
             .iter()
@@ -145,7 +148,11 @@ pub(crate) fn read_call(rows: &[&CapabilityRow]) -> String {
 
 /// The read and patch that give each listed rule its exact cite.
 pub(crate) fn cite_repair(rows: &[&CapabilityRow]) -> String {
-    let readable: Vec<&CapabilityRow> = rows.iter().copied().filter(|row| row.path.is_some()).collect();
+    let readable: Vec<&CapabilityRow> = rows
+        .iter()
+        .copied()
+        .filter(|row| row.path.is_some())
+        .collect();
     let read = if readable.is_empty() {
         String::new()
     } else {

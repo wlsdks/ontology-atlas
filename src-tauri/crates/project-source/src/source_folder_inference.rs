@@ -52,7 +52,9 @@ pub struct InferredFolder {
 }
 
 fn real_folder(path: &Path) -> Option<PathBuf> {
-    ProbeFolder::open(path).ok().map(|folder| folder.path().to_path_buf())
+    ProbeFolder::open(path)
+        .ok()
+        .map(|folder| folder.path().to_path_buf())
 }
 
 fn home_folder() -> Option<PathBuf> {

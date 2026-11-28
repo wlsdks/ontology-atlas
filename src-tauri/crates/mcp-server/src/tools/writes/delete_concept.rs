@@ -3,18 +3,20 @@
 //! it only says what it would do.
 
 use confined_files::PlanEntry;
-use vault_document::{find_backlinks, summary_excerpt, AmbiguousReferences, Backlink, ReferenceIndex};
+use vault_document::{
+    find_backlinks, summary_excerpt, AmbiguousReferences, Backlink, ReferenceIndex,
+};
 use vault_edit::{NodeFields, Setting, SourceDocument};
 
 use super::answer_fields::{output, Fields};
+use super::concept_effect::effect;
+use super::expected_mtime::require_current;
 use super::patch_document::source_refusal;
 use super::referrer_rewrites::entered;
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{counts_after, post_write_maintenance};
 use super::write_gates::{require_not_reserved, PreviewState};
-use super::concept_effect::effect;
-use super::expected_mtime::require_current;
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::ToolError;
@@ -47,12 +49,16 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let confirm = optional_boolean(arguments, "confirm")?.unwrap_or(false);
     let force = optional_boolean(arguments, "force")?.unwrap_or(false);
     let expected = optional_non_negative_number(arguments, "expected_mtime")?;
-    permit.write_path(&name).map_err(|error| slug_refusal(&error))?;
+    permit
+        .write_path(&name)
+        .map_err(|error| slug_refusal(&error))?;
     let view = VaultView::read(permit)?;
     let Some(slug) = view.disk_slug(&name) else {
         return Err(view.not_found("Doc not found", &name, false));
     };
-    let path = permit.write_path(&slug).map_err(|error| slug_refusal(&error))?;
+    let path = permit
+        .write_path(&slug)
+        .map_err(|error| slug_refusal(&error))?;
     let source = SourceDocument::read(path.as_confined(), &slug)
         .map_err(|refusal| source_refusal(&view, &slug, refusal))?;
     require_not_reserved(view.document(&slug), "delete_concept")?;
@@ -70,7 +76,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             .with_bool("previewReady", state.preview_ready)
             .with_bool("canConfirm", state.can_confirm)
             .with_bool("wouldChange", state.would_change)
-            .with("blockedReasons", Setting::texts(state.blocked_reasons.clone()))
+            .with(
+                "blockedReasons",
+                Setting::texts(state.blocked_reasons.clone()),
+            )
             .with_some("uid", uid.clone())
             .with_text("slug", &slug)
             .with_text("filePath", &file_path)
@@ -78,7 +87,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let count = backlinks.len();
     if !confirm {
         let blocked = if count > 0 && !force {
-            vec![format!("{count} backlink(s) require force:true before confirmation")]
+            vec![format!(
+                "{count} backlink(s) require force:true before confirmation"
+            )]
         } else {
             Vec::new()
         };
@@ -104,7 +115,11 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     }
     require_current(&slug, expected, source.modified)?;
     permit.apply(
-        vec![entered(PlanEntry::delete(path.clone()), &source.raw, source.modified)],
+        vec![entered(
+            PlanEntry::delete(path.clone()),
+            &source.raw,
+            source.modified,
+        )],
         confined_files::Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
     )?;
     let after = post_write_maintenance(permit.context(), &[]);

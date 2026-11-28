@@ -60,7 +60,8 @@ pub enum UnwritableReason {
 
 // A constant pattern: the tests below compile and run it on every build.
 static INVISIBLE_CHARACTER: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"[\p{Cc}\p{Cf}\u{2028}\u{2029}]").expect("the invisible-character pattern is a valid literal")
+    Regex::new(r"[\p{Cc}\p{Cf}\u{2028}\u{2029}]")
+        .expect("the invisible-character pattern is a valid literal")
 });
 
 /// A slug is a vault-relative name; the raw-source folder is not a place for nodes.
@@ -200,7 +201,14 @@ mod tests {
     /// LPT9 are reserved, "also avoid these names followed immediately by an extension".
     #[test]
     fn a_windows_device_name_bars_a_new_file_in_any_segment_on_every_system_and_no_edit() {
-        for slug in ["nul", "domains/con", "con/notes", "elements/AUX.v2", "notes/com1", "lpt9.txt"] {
+        for slug in [
+            "nul",
+            "domains/con",
+            "con/notes",
+            "elements/AUX.v2",
+            "notes/com1",
+            "lpt9.txt",
+        ] {
             assert!(
                 matches!(
                     device_name_reason(slug),
@@ -208,9 +216,19 @@ mod tests {
                 ),
                 "{slug}"
             );
-            assert_eq!(unwritable_slug_reason(slug), None, "{slug}: a file that exists stays editable");
+            assert_eq!(
+                unwritable_slug_reason(slug),
+                None,
+                "{slug}: a file that exists stays editable"
+            );
         }
-        for slug in ["domains/console", "elements/nulls", "notes/com10", "domains/icon", "axis/aux-tool"] {
+        for slug in [
+            "domains/console",
+            "elements/nulls",
+            "notes/com10",
+            "domains/icon",
+            "axis/aux-tool",
+        ] {
             assert_eq!(device_name_reason(slug), None, "{slug}");
         }
     }

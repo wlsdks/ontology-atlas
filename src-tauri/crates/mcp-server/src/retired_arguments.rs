@@ -18,7 +18,8 @@ const DEGREE_FILTER: &str = "the degree filters are retired: match_nodes with so
 const NODE_LIMIT: &str = "nodeLimit is retired: limit sizes every section of the answer.";
 const COMPONENT_LIMIT: &str = "componentLimit is retired: limit sizes every section of the answer.";
 const CYCLE_LIMIT: &str = "cycleLimit is retired: limit sizes every section of the answer.";
-const RECOMMENDATION_LIMIT: &str = "recommendationLimit is retired: limit sizes every section of the answer.";
+const RECOMMENDATION_LIMIT: &str =
+    "recommendationLimit is retired: limit sizes every section of the answer.";
 const ORDER_LIMIT: &str = "orderLimit is retired: limit sizes every section of the answer.";
 
 const DEPENDENCY_TYPES: &str = "dependencyTypes is retired: types scopes the component groups; cycles and the dependency order always follow the dependency relations.";

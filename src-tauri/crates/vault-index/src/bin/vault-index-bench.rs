@@ -308,9 +308,7 @@ fn vectors_prepare(root: &Path, files: &[String], options: &Options) {
         if let Some(log) = log.as_mut() {
             let line: String = texts
                 .iter()
-                .map(|text| {
-                    confined_files::sha256_hex(text.as_bytes()) + "\n"
-                })
+                .map(|text| confined_files::sha256_hex(text.as_bytes()) + "\n")
                 .collect();
             log.write_all(line.as_bytes()).expect("log");
             log.flush().expect("log");

@@ -78,7 +78,12 @@ fn ref_matches(resolver: &dyn NameResolver, stored: &Setting, canonical: &str) -
     candidate == canonical || resolver.resolve(candidate).as_deref() == Some(canonical)
 }
 
-pub fn exists(fields: &NodeFields, key: &str, canonical: &str, resolver: &dyn NameResolver) -> bool {
+pub fn exists(
+    fields: &NodeFields,
+    key: &str,
+    canonical: &str,
+    resolver: &dyn NameResolver,
+) -> bool {
     if key == "domain" {
         return fields
             .get("domain")
@@ -90,7 +95,11 @@ pub fn exists(fields: &NodeFields, key: &str, canonical: &str, resolver: &dyn Na
 }
 
 /// `refs` without the entries that name `canonical`.
-pub fn without_target(refs: Vec<Setting>, canonical: &str, resolver: &dyn NameResolver) -> Vec<Setting> {
+pub fn without_target(
+    refs: Vec<Setting>,
+    canonical: &str,
+    resolver: &dyn NameResolver,
+) -> Vec<Setting> {
     refs.into_iter()
         .filter(|stored| !ref_matches(resolver, stored, canonical))
         .collect()
@@ -155,9 +164,18 @@ mod tests {
 
     #[test]
     fn contains_between_kinds_with_a_typed_list_is_stored_in_that_list() {
-        assert_eq!(typed_containment(Some("project"), Some("domain")), Some("domains"));
-        assert_eq!(typed_containment(Some("domain"), Some("capability")), Some("capabilities"));
-        assert_eq!(typed_containment(Some("capability"), Some("element")), Some("elements"));
+        assert_eq!(
+            typed_containment(Some("project"), Some("domain")),
+            Some("domains")
+        );
+        assert_eq!(
+            typed_containment(Some("domain"), Some("capability")),
+            Some("capabilities")
+        );
+        assert_eq!(
+            typed_containment(Some("capability"), Some("element")),
+            Some("elements")
+        );
         assert_eq!(typed_containment(Some("element"), Some("domain")), None);
         assert_eq!(typed_containment(Some("domain"), Some("document")), None);
         assert_eq!(typed_containment(None, Some("domain")), None);
@@ -178,6 +196,9 @@ mod tests {
             ]
         );
         let capabilities = key_patch(&fields, "capabilities", Vec::new());
-        assert_eq!(capabilities, vec![("capabilities".to_string(), Setting::List(Vec::new()))]);
+        assert_eq!(
+            capabilities,
+            vec![("capabilities".to_string(), Setting::List(Vec::new()))]
+        );
     }
 }

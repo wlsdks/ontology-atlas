@@ -14,7 +14,9 @@ use vault_document::LoadedDocument;
 use crate::competency_evidence::competency_evidence_paths;
 
 static KNOWN_CODE_EXTENSION: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(r"(?i)\.(ts|tsx|js|jsx|mjs|cjs|mts|cts|md|mdx|css|scss|json|ya?ml|py|rs|go|java|rb|swift|kt|vue|svelte|html|sql|sh)$")
+    pattern(
+        r"(?i)\.(ts|tsx|js|jsx|mjs|cjs|mts|cts|md|mdx|css|scss|json|ya?ml|py|rs|go|java|rb|swift|kt|vue|svelte|html|sql|sh)$",
+    )
 });
 static CODE_PATH_PREFIX: LazyLock<Regex> = LazyLock::new(|| {
     pattern(r"^(src|app|cli|mcp|tests?|scripts?|docs|packages?|lib|apps?|internal|pkg)/")
@@ -49,7 +51,9 @@ fn looks_like_code_path(title: &str) -> bool {
 }
 
 fn has_control_character(value: &str) -> bool {
-    value.chars().any(|character| character <= '\u{1f}' || character == '\u{7f}')
+    value
+        .chars()
+        .any(|character| character <= '\u{1f}' || character == '\u{7f}')
 }
 
 fn looks_like_witness_path(value: &str) -> bool {
@@ -91,8 +95,16 @@ fn graph_node_id(document: &LoadedDocument) -> String {
     let frontmatter = document.frontmatter();
     let kind = frontmatter.text("kind").map(trim).unwrap_or("");
     let declared = frontmatter.text("slug").map(trim).unwrap_or("");
-    let tail = document.slug().rsplit('/').next().unwrap_or(document.slug());
-    let tail = if tail.is_empty() { document.slug() } else { tail };
+    let tail = document
+        .slug()
+        .rsplit('/')
+        .next()
+        .unwrap_or(document.slug());
+    let tail = if tail.is_empty() {
+        document.slug()
+    } else {
+        tail
+    };
     let id_slug = if kind == "project" && !declared.is_empty() {
         declared
     } else {
@@ -128,7 +140,10 @@ impl Claims {
 
 /// Every claim the documents make: a node's `path:`, the code paths of its `elements:`, the paths
 /// the project's competency answers cite, and an element whose title is a raw code path.
-pub fn derive_witness_claims(project_slug: &str, documents: &[&LoadedDocument]) -> Vec<WitnessClaim> {
+pub fn derive_witness_claims(
+    project_slug: &str,
+    documents: &[&LoadedDocument],
+) -> Vec<WitnessClaim> {
     derive_witness_claims_with_body(project_slug, documents, None)
 }
 
@@ -146,7 +161,10 @@ pub fn derive_witness_claims_with_body(
     for document in documents {
         let frontmatter = document.frontmatter();
         let slug = document.slug();
-        if let Some(path) = frontmatter.text("path").filter(|path| !trim(path).is_empty()) {
+        if let Some(path) = frontmatter
+            .text("path")
+            .filter(|path| !trim(path).is_empty())
+        {
             let kind = frontmatter.text("kind").unwrap_or("");
             claims.add(format!("{slug}:path"), slug, role_for_kind(kind), path);
         }
@@ -170,7 +188,9 @@ pub fn derive_witness_claims_with_body(
     });
     if let Some(project) = project {
         let file_body = project.body();
-        let body = project_body.map(std::borrow::Cow::Borrowed).or_else(|| file_body.ok());
+        let body = project_body
+            .map(std::borrow::Cow::Borrowed)
+            .or_else(|| file_body.ok());
         if let Some(body) = body {
             for (index, path) in competency_evidence_paths(&body).iter().enumerate() {
                 claims.add(
@@ -187,7 +207,10 @@ pub fn derive_witness_claims_with_body(
         if frontmatter.text("kind") != Some("element") {
             continue;
         }
-        let Some(title) = frontmatter.text("title").filter(|title| !trim(title).is_empty()) else {
+        let Some(title) = frontmatter
+            .text("title")
+            .filter(|title| !trim(title).is_empty())
+        else {
             continue;
         };
         if looks_like_code_path(title) {
@@ -214,7 +237,9 @@ mod tests {
         for good in [".", "src/a.ts", "src/dir", "./src/a.ts"] {
             assert!(looks_like_witness_path(good), "{good}");
         }
-        for bad in ["", "/etc/x", "C:\\x", "src/../x", "a//b", " a", "a\\b", "a\u{0}b"] {
+        for bad in [
+            "", "/etc/x", "C:\\x", "src/../x", "a//b", " a", "a\\b", "a\u{0}b",
+        ] {
             assert!(!looks_like_witness_path(bad), "{bad:?}");
         }
         assert_eq!(normalized_witness_path("./src\\a.ts"), "src/a.ts");

@@ -42,7 +42,9 @@ pub fn competency_section_end(body: &str, after_heading: usize) -> usize {
     after_heading
         + remainder
             .match_indices("\n## ")
-            .find(|(position, marker)| remainder.as_bytes().get(position + marker.len()) != Some(&b'#'))
+            .find(|(position, marker)| {
+                remainder.as_bytes().get(position + marker.len()) != Some(&b'#')
+            })
             .map_or(remainder.len(), |(position, _)| position)
 }
 
@@ -109,7 +111,12 @@ fn sorted_unique(mut values: Vec<String>) -> Vec<String> {
 
 /// The paths the section cites, once each, in collation order.
 pub fn competency_evidence_paths(body: &str) -> Vec<String> {
-    sorted_unique(evidence_values(body).into_iter().map(|value| value.path).collect())
+    sorted_unique(
+        evidence_values(body)
+            .into_iter()
+            .map(|value| value.path)
+            .collect(),
+    )
 }
 
 /// The pinned `source:` citations among the section's evidence values, once each.
@@ -133,7 +140,10 @@ mod tests {
         let body = format!(
             "# P\n\n- Evidence: `not/this.ts`\n\n## Competency answers\n\n### scope: answered\n\n- Evidence: `src/a.ts`, `source:src/b.ts#L1-L2@sha256:{DIGEST}`\n- Paths: `src/c`\n\n## Uncertainty\n\n- Paths: `elsewhere.ts`\n"
         );
-        assert_eq!(competency_evidence_paths(&body), ["src/a.ts", "src/b.ts", "src/c"]);
+        assert_eq!(
+            competency_evidence_paths(&body),
+            ["src/a.ts", "src/b.ts", "src/c"]
+        );
         assert_eq!(
             competency_evidence_citations(&body),
             [format!("source:src/b.ts#L1-L2@sha256:{DIGEST}")]

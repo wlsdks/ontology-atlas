@@ -10,15 +10,15 @@ use vault_edit::{
 };
 
 use super::answer_fields::{output, Fields};
+use super::concept_effect::effect;
+use super::expected_mtime::require_current;
 use super::object_checks::one_of;
+use super::patch_document::source_refusal;
 use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warnings};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{counts_after, post_write_maintenance};
 use super::write_gates::{require_not_reserved, PreviewState};
-use super::concept_effect::effect;
-use super::expected_mtime::require_current;
-use super::patch_document::source_refusal;
 use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::{ConflictDetails, ToolError};
@@ -37,7 +37,10 @@ fn preview_fields(state: &PreviewState) -> Fields {
         .with_bool("previewReady", state.preview_ready)
         .with_bool("canConfirm", state.can_confirm)
         .with_bool("wouldChange", state.would_change)
-        .with("blockedReasons", Setting::texts(state.blocked_reasons.clone()))
+        .with(
+            "blockedReasons",
+            Setting::texts(state.blocked_reasons.clone()),
+        )
 }
 
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
@@ -83,7 +86,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         return Err(view.not_found("Source slug does not exist in vault", &old_slug, false));
     };
     require_not_reserved(view.document(&disk_old), "rename_concept")?;
-    if let Some(target) = view.disk_slug(&new_slug).filter(|target| *target != new_slug) {
+    if let Some(target) = view
+        .disk_slug(&new_slug)
+        .filter(|target| *target != new_slug)
+    {
         return Err(ToolError::failed(format!(
             "Target slug \"{new_slug}\" collides with existing \"{target}\" — the names differ only in letter case, which is the same file on macOS and Windows. Choose a different name or rename that document out of the way first."
         )));
@@ -91,7 +97,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let target_exists = view.root().slug_exists(&new_slug);
     if !overwrite && target_exists {
         return Err(ToolError::conflict_with(
-            format!("Target slug already exists: \"{new_slug}\". Pass overwrite: true to replace it."),
+            format!(
+                "Target slug already exists: \"{new_slug}\". Pass overwrite: true to replace it."
+            ),
             ConflictDetails {
                 subject: "Target slug already exists",
                 slug: new_slug.clone(),
@@ -104,8 +112,12 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     if target_exists {
         require_not_reserved(view.document(&new_slug), "rename_concept")?;
     }
-    let source_path = permit.write_path(&disk_old).map_err(|error| slug_refusal(&error))?;
-    let target_path = permit.write_path(&new_slug).map_err(|error| slug_refusal(&error))?;
+    let source_path = permit
+        .write_path(&disk_old)
+        .map_err(|error| slug_refusal(&error))?;
+    let target_path = permit
+        .write_path(&new_slug)
+        .map_err(|error| slug_refusal(&error))?;
     let source = SourceDocument::read(source_path.as_confined(), &disk_old)
         .map_err(|refusal| source_refusal(&view, &disk_old, refusal))?;
     let target = if overwrite && target_exists {
@@ -116,11 +128,22 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     } else {
         None
     };
-    if let Some(issue) = flat_slug_issue(source.document.frontmatter().text("kind").unwrap_or_default(), &new_slug) {
+    if let Some(issue) = flat_slug_issue(
+        source
+            .document
+            .frontmatter()
+            .text("kind")
+            .unwrap_or_default(),
+        &new_slug,
+    ) {
         return Err(ToolError::failed(issue));
     }
     require_current(&disk_old, expected, source.modified)?;
-    let replaced: Vec<String> = if overwrite { vec![new_slug.clone()] } else { Vec::new() };
+    let replaced: Vec<String> = if overwrite {
+        vec![new_slug.clone()]
+    } else {
+        Vec::new()
+    };
     let plan = plan_redirect(
         view.documents(),
         &Redirect {
@@ -136,11 +159,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let total = plan.updates.len();
     let notes = warnings(&plan, None, &disk_old);
     let state = PreviewState::of(!confirm, true, Vec::new());
-    let head = |dry: bool| {
-        Fields::new()
-            .with_bool("ok", !dry)
-            .with_bool("dryRun", dry)
-    };
+    let head = |dry: bool| Fields::new().with_bool("ok", !dry).with_bool("dryRun", dry);
     let body_fields = |fields: Fields| {
         fields
             .with_some("uid", uid.clone())
@@ -177,11 +196,15 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .text("slug")
         .is_some_and(|held| answer_format::whitespace::trim(held) == disk_old)
     {
-        next_text = edit_frontmatter(&next_text, &[KeyChange::set("slug", Setting::text(&new_slug))])
-            .map_err(|refusal| ToolError::failed(refusal.to_string()))?;
+        next_text = edit_frontmatter(
+            &next_text,
+            &[KeyChange::set("slug", Setting::text(&new_slug))],
+        )
+        .map_err(|refusal| ToolError::failed(refusal.to_string()))?;
     }
     let mut entries: Vec<PlanEntry> = Vec::new();
-    let target_entry = PlanEntry::write(target_path.clone(), next_text).as_open_as(source_path.as_path());
+    let target_entry =
+        PlanEntry::write(target_path.clone(), next_text).as_open_as(source_path.as_path());
     entries.push(match &target {
         Some(target) => entered(target_entry, &target.raw, target.modified),
         None => target_entry.expecting_absent(),
@@ -199,7 +222,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&new_slug));
     let counts = counts_after(permit)?;
     let mut answer = head(false);
-    let Setting::Map(preview) = preview_fields(&PreviewState::of(false, false, Vec::new())).into_setting() else {
+    let Setting::Map(preview) =
+        preview_fields(&PreviewState::of(false, false, Vec::new())).into_setting()
+    else {
         return Err(ToolError::failed("an answer could not be built"));
     };
     for (key, value) in preview {
@@ -241,7 +266,10 @@ fn looks_like_generated_starter(body: &str, kind: &str) -> bool {
             "describe the observable, implementation-independent ability",
             "a *capability* is one user-visible feature",
         ],
-        "element" => &["describe the distinct implementation role", "implementation element"],
+        "element" => &[
+            "describe the distinct implementation role",
+            "implementation element",
+        ],
         "document" => &[
             "state what this narrative or reference artifact explains",
             "source document",
@@ -261,7 +289,8 @@ fn change_kind(
         serde_json::Value::String(text) => Setting::text(text),
         _ => Setting::Null,
     });
-    if !matches!(new_kind_setting, Some(Setting::Text(ref text)) if !answer_format::whitespace::trim(text).is_empty()) {
+    if !matches!(new_kind_setting, Some(Setting::Text(ref text)) if !answer_format::whitespace::trim(text).is_empty())
+    {
         return Err(ToolError::invalid("newKind must be a non-empty string."));
     }
     let new_kind = one_of(new_kind_setting.as_ref(), "newKind", &CREATABLE_KINDS)?.to_string();
@@ -271,7 +300,9 @@ fn change_kind(
     let domain_arg = argument(arguments, "domain")?;
     let domain = match &domain_arg {
         None | Some(serde_json::Value::Null) => None,
-        Some(value) => Some(crate::tools::argument_checks::non_blank_text(value, "domain")?),
+        Some(value) => Some(crate::tools::argument_checks::non_blank_text(
+            value, "domain",
+        )?),
     };
     let body = match argument(arguments, "body")? {
         None => None,
@@ -285,7 +316,10 @@ fn change_kind(
     }
     let view = VaultView::read(permit)?;
     let canonical_old = view.resolve(slug)?;
-    require_not_reserved(view.document(canonical_old.as_deref().unwrap_or(slug)), "rename_concept")?;
+    require_not_reserved(
+        view.document(canonical_old.as_deref().unwrap_or(slug)),
+        "rename_concept",
+    )?;
     let Some(canonical_old) = canonical_old else {
         return Err(view.not_found("Source slug does not exist in vault", slug, false));
     };
@@ -296,8 +330,12 @@ fn change_kind(
             format!("Target slug already exists: \"{canonical_new}\"."),
         ));
     }
-    let source_path = permit.write_path(&canonical_old).map_err(|error| slug_refusal(&error))?;
-    let target_path = permit.write_path(&canonical_new).map_err(|error| slug_refusal(&error))?;
+    let source_path = permit
+        .write_path(&canonical_old)
+        .map_err(|error| slug_refusal(&error))?;
+    let target_path = permit
+        .write_path(&canonical_new)
+        .map_err(|error| slug_refusal(&error))?;
     let source = SourceDocument::read(source_path.as_confined(), &canonical_old)
         .map_err(|refusal| source_refusal(&view, &canonical_old, refusal))?;
     require_current(&canonical_old, expected, source.modified)?;
@@ -310,16 +348,28 @@ fn change_kind(
         .text("title")
         .filter(|title| !title.is_empty())
         .map_or_else(
-            || canonical_new.rsplit('/').next().unwrap_or(&canonical_new).to_string(),
+            || {
+                canonical_new
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or(&canonical_new)
+                    .to_string()
+            },
             str::to_string,
         );
     let source_body = source.body();
     let (next_body, body_action) = match &body {
         Some(body) => (Some(body.clone()), "replaced_explicitly"),
-        None if looks_like_generated_starter(&source_body, old_kind.as_deref().unwrap_or_default()) => (
-            vault_document::starter_body::starter_body(&new_kind, &title),
-            "regenerated_starter",
-        ),
+        None if looks_like_generated_starter(
+            &source_body,
+            old_kind.as_deref().unwrap_or_default(),
+        ) =>
+        {
+            (
+                vault_document::starter_body::starter_body(&new_kind, &title),
+                "regenerated_starter",
+            )
+        }
         None => (None, "preserved"),
     };
     let kind_changes = old_kind.as_deref() != Some(new_kind.as_str());
@@ -393,7 +443,8 @@ fn change_kind(
             .map_err(|refusal| ToolError::failed(refusal.to_string()))?;
     }
     let mut entries: Vec<PlanEntry> = Vec::new();
-    let write_entry = PlanEntry::write(target_path.clone(), next_text).as_open_as(source_path.as_path());
+    let write_entry =
+        PlanEntry::write(target_path.clone(), next_text).as_open_as(source_path.as_path());
     entries.push(if source_path == target_path {
         entered(write_entry, &source.raw, source.modified)
     } else {
@@ -401,7 +452,11 @@ fn change_kind(
     });
     entries.extend(rewrite_entries(permit, &view, &plan, &[])?);
     if source_path != target_path {
-        entries.push(entered(PlanEntry::delete(source_path.clone()), &source.raw, source.modified));
+        entries.push(entered(
+            PlanEntry::delete(source_path.clone()),
+            &source.raw,
+            source.modified,
+        ));
     }
     permit.apply_requiring_revisions(
         entries,

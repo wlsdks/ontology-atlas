@@ -19,7 +19,9 @@ pub fn is_advisory_code(code: &str) -> bool {
 /// A file under `wiki/` whose name starts with `_` (`_template.md`, `_log.md`) is furniture, not a
 /// page: never judged, listed, compiled or linked.
 pub fn is_wiki_furniture_slug(slug: &str) -> bool {
-    slug.rsplit('/').next().is_some_and(|name| name.starts_with('_'))
+    slug.rsplit('/')
+        .next()
+        .is_some_and(|name| name.starts_with('_'))
 }
 
 /// A frontmatter key every page must carry, in template order.
@@ -39,8 +41,13 @@ pub(crate) const REQUIRED_FIELDS: [Field; 7] = [
 ];
 
 /// The five level-2 sections, always all five in this order.
-pub(crate) const SECTION_ORDER: [&str; 5] =
-    ["Summary", "Facts", "Decisions", "Open questions", "Not in sources"];
+pub(crate) const SECTION_ORDER: [&str; 5] = [
+    "Summary",
+    "Facts",
+    "Decisions",
+    "Open questions",
+    "Not in sources",
+];
 
 const ANCHOR: &str = "p[0-9]+|s[0-9]+(?:r[0-9]+)?|r[0-9]+|l[0-9]+|h:[a-z0-9][a-z0-9-]*";
 

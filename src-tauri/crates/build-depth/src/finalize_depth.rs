@@ -69,7 +69,13 @@ pub fn measure_build_depth<'a>(input: &BuildDepthInput<'a>) -> BuildDepth<'a> {
                 .iter()
                 .map(|file| (file.path.as_str(), file.lines))
                 .collect();
-            measure_areas(documents, survey.map.areas.as_deref(), &file_lines, input.reads, source)
+            measure_areas(
+                documents,
+                survey.map.areas.as_deref(),
+                &file_lines,
+                input.reads,
+                source,
+            )
         }
         _ => None,
     };
@@ -104,12 +110,24 @@ fn listed<T>(rows: &[T], render: impl Fn(&T) -> String) -> String {
 
 fn ability_label(row: &AbilityRow) -> String {
     let members = row.members.as_ref().map_or_else(String::new, |members| {
-        let shown: Vec<String> = members.iter().take(4).map(|name| repo_text(name, 80)).collect();
-        format!(": {}{}", shown.join(", "), if members.len() > 4 { ", ..." } else { "" })
+        let shown: Vec<String> = members
+            .iter()
+            .take(4)
+            .map(|name| repo_text(name, 80))
+            .collect();
+        format!(
+            ": {}{}",
+            shown.join(", "),
+            if members.len() > 4 { ", ..." } else { "" }
+        )
     });
     if row.kind == AbilityKind::Family {
         let named = if !row.name.is_empty() && row.name != row.path {
-            format!("{} family in {}", repo_text(&row.name, 160), repo_text(&row.path, 160))
+            format!(
+                "{} family in {}",
+                repo_text(&row.name, 160),
+                repo_text(&row.path, 160)
+            )
         } else {
             format!("{} family", repo_text(&row.path, 160))
         };
@@ -165,11 +183,11 @@ fn fallback(id: &str, gap: &str) -> String {
 pub fn competency_depth_refusals(answered: &[&str], depth: &BuildDepth<'_>) -> Vec<String> {
     let is_answered = |id: &str| answered.contains(&id);
     let mut reasons: Vec<String> = Vec::new();
-    if let Some(reads) = depth
-        .reads
-        .as_ref()
-        .filter(|reads| is_answered("evidence") && reads.capabilities > 0 && reads.unread.len() * 3 > reads.capabilities)
-    {
+    if let Some(reads) = depth.reads.as_ref().filter(|reads| {
+        is_answered("evidence")
+            && reads.capabilities > 0
+            && reads.unread.len() * 3 > reads.capabilities
+    }) {
         let unread: Vec<&CapabilityRow> = reads.unread.iter().collect();
         let served = if reads.served == 0 {
             " (this server process has served no reads; a restarted server keeps none)"
@@ -185,7 +203,11 @@ pub fn competency_depth_refusals(answered: &[&str], depth: &BuildDepth<'_>) -> V
             fallback("evidence", "these abilities were outlined, not read"),
         ));
     }
-    if is_answered("evidence") && reasons.is_empty() && depth.rules.judged_against_reads && !depth.rules.uncited.is_empty() {
+    if is_answered("evidence")
+        && reasons.is_empty()
+        && depth.rules.judged_against_reads
+        && !depth.rules.uncited.is_empty()
+    {
         let uncited: Vec<&CapabilityRow> = depth.rules.uncited.iter().collect();
         reasons.push(format!(
             "- evidence: {} capabilities state a rule without citing read lines that hold its condition: {}. Next call: {}, and finalize again. {}",
@@ -233,7 +255,9 @@ pub fn competency_depth_refusals(answered: &[&str], depth: &BuildDepth<'_>) -> V
                 depth.capabilities,
                 fallback("impact", "dependencies are recorded for only part of the map"),
             ));
-        } else if depth.capabilities >= 3 && edges.edges * ABILITY_EDGES_PER_CAPABILITY < depth.capabilities {
+        } else if depth.capabilities >= 3
+            && edges.edges * ABILITY_EDGES_PER_CAPABILITY < depth.capabilities
+        {
             reasons.push(format!(
                 "- impact: {} depends_on edges run from one capability to another for {} capabilities, so \"what else stops working\" ends at shared roles. Next call: add_relations for each ability that needs another to have run, be configured or be present (none touch {}), each why citing the read lines that show it. {}",
                 edges.edges,
@@ -250,7 +274,10 @@ pub fn competency_depth_refusals(answered: &[&str], depth: &BuildDepth<'_>) -> V
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum FinalizeBlock {
-    Abilities { row: &'static str, unplaced: usize },
+    Abilities {
+        row: &'static str,
+        unplaced: usize,
+    },
     ReadsMissing {
         row: &'static str,
         #[serde(rename = "capabilitiesNotRead")]
@@ -279,7 +306,9 @@ pub enum FinalizeBlock {
         ability_edges: usize,
         capabilities: usize,
     },
-    NotMappedLines { row: &'static str },
+    NotMappedLines {
+        row: &'static str,
+    },
 }
 
 /// The gate `finalize_project_meaning` applies to a row it is given as `answered`, and to the
@@ -287,7 +316,11 @@ pub enum FinalizeBlock {
 /// row through.
 pub fn finalize_gate(documents: &[LoadedDocument], depth: &BuildDepth<'_>) -> Vec<FinalizeBlock> {
     let mut blocks = Vec::new();
-    if let Some((_, unplaced)) = depth.abilities.as_ref().filter(|(_, unplaced)| !unplaced.is_empty()) {
+    if let Some((_, unplaced)) = depth
+        .abilities
+        .as_ref()
+        .filter(|(_, unplaced)| !unplaced.is_empty())
+    {
         blocks.push(FinalizeBlock::Abilities {
             row: "abilities",
             unplaced: unplaced.len(),
@@ -309,12 +342,17 @@ pub fn finalize_gate(documents: &[LoadedDocument], depth: &BuildDepth<'_>) -> Ve
             rules_without_read_lines: depth.rules.uncited.len(),
         });
     }
-    if let Some(roles) = depth.roles.as_ref().filter(|roles| !roles.unplaced.is_empty()) {
+    if let Some(roles) = depth
+        .roles
+        .as_ref()
+        .filter(|roles| !roles.unplaced.is_empty())
+    {
         blocks.push(FinalizeBlock::RolesUnplaced {
             row: "impact",
             roles_without_element: roles.unplaced.len(),
         });
-    } else if depth.capabilities > 0 && depth.depends_on * EDGES_PER_CAPABILITY < depth.capabilities {
+    } else if depth.capabilities > 0 && depth.depends_on * EDGES_PER_CAPABILITY < depth.capabilities
+    {
         blocks.push(FinalizeBlock::Dependencies {
             row: "impact",
             depends_on: depth.depends_on,
@@ -330,7 +368,10 @@ pub fn finalize_gate(documents: &[LoadedDocument], depth: &BuildDepth<'_>) -> Ve
         });
     }
     if let (Some(project), Some(areas)) = (project_of(documents), depth.areas.as_ref()) {
-        let body = project.body().map(std::borrow::Cow::into_owned).unwrap_or_default();
+        let body = project
+            .body()
+            .map(std::borrow::Cow::into_owned)
+            .unwrap_or_default();
         if line_gap(&body, areas).is_some() {
             blocks.push(FinalizeBlock::NotMappedLines {
                 row: "not-mapped-lines",

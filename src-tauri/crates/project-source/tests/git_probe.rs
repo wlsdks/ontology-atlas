@@ -17,8 +17,14 @@ fn git(folder: &Path, arguments: &[&str]) {
         .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
         .args(arguments)
         .current_dir(folder)
-        .env("GIT_CONFIG_GLOBAL", if cfg!(windows) { "NUL" } else { "/dev/null" })
-        .env("GIT_CONFIG_SYSTEM", if cfg!(windows) { "NUL" } else { "/dev/null" })
+        .env(
+            "GIT_CONFIG_GLOBAL",
+            if cfg!(windows) { "NUL" } else { "/dev/null" },
+        )
+        .env(
+            "GIT_CONFIG_SYSTEM",
+            if cfg!(windows) { "NUL" } else { "/dev/null" },
+        )
         .status()
         .expect("git runs");
     assert!(status.success(), "git {arguments:?}");
@@ -41,7 +47,9 @@ fn the_fingerprint_is_stable_until_a_file_changes_and_then_follows_its_bytes() {
     assert_eq!(clean.kind, SourceKind::Git);
     assert_eq!(clean.dirty, Some(false));
     assert_eq!(
-        inspect_project_source(folder.path(), None).expect("again").fingerprint,
+        inspect_project_source(folder.path(), None)
+            .expect("again")
+            .fingerprint,
         clean.fingerprint
     );
 
@@ -52,7 +60,10 @@ fn the_fingerprint_is_stable_until_a_file_changes_and_then_follows_its_bytes() {
 
     std::fs::write(folder.path().join("src/a.go"), "package c\n").expect("edit again");
     let other_bytes = inspect_project_source(folder.path(), None).expect("probe");
-    assert_ne!(other_bytes.fingerprint, edited.fingerprint, "same size, other bytes");
+    assert_ne!(
+        other_bytes.fingerprint, edited.fingerprint,
+        "same size, other bytes"
+    );
 }
 
 #[test]
@@ -64,7 +75,10 @@ fn a_vault_folder_inside_the_source_leaves_the_fingerprint_alone() {
     std::fs::write(vault.join("node.md"), "---\nkind: domain\n---\n").expect("note");
     let after = inspect_project_source(folder.path(), Some(&vault)).expect("probe");
     assert_eq!(after.fingerprint, before.fingerprint);
-    assert!(!after.files.iter().any(|file| file.starts_with("docs/ontology/")));
+    assert!(!after
+        .files
+        .iter()
+        .any(|file| file.starts_with("docs/ontology/")));
 }
 
 #[test]

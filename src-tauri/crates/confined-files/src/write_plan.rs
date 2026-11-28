@@ -14,7 +14,8 @@ use std::path::{Path, PathBuf};
 use icu_normalizer::ComposingNormalizerBorrowed;
 
 use crate::atomic_write::{
-    file_holds_text, modified_time_of, permission_bits_of, write_atomically, AtomicWrite, Expectation, WriteError,
+    file_holds_text, modified_time_of, permission_bits_of, write_atomically, AtomicWrite,
+    Expectation, WriteError,
 };
 use crate::modified_time::ModifiedTime;
 use crate::os_error::{IoFailure, OsErrorCode};
@@ -261,7 +262,10 @@ fn without_deletes_of_written_files(plan: Vec<PlanEntry>) -> Vec<PlanEntry> {
         .collect();
     plan.into_iter()
         .filter(|entry| {
-            entry.is_write() || !writes.iter().any(|written| names_one_file(written, entry.path()))
+            entry.is_write()
+                || !writes
+                    .iter()
+                    .any(|written| names_one_file(written, entry.path()))
         })
         .collect()
 }
@@ -503,7 +507,12 @@ fn restore_step(step: &Step) -> Result<(), WriteError> {
                 return refuse();
             }
             if let (true, Some(before)) = (step.existed, &step.before) {
-                put_back(&step.path, before, Expectation::Text(after), step.bits_before)
+                put_back(
+                    &step.path,
+                    before,
+                    Expectation::Text(after),
+                    step.bits_before,
+                )
             } else if path.exists() {
                 std::fs::remove_file(path)
                     .map_err(|source| WriteError::Io(IoFailure::new("unlink", path, source)))
@@ -551,7 +560,8 @@ mod tests {
     /// two files), and the plan must agree with it either way, so a case-only rename on one never
     /// deletes the file it just wrote and two files on the other are never merged.
     #[test]
-    fn two_names_that_differ_only_in_unicode_normalization_are_one_file_exactly_when_the_disk_says() {
+    fn two_names_that_differ_only_in_unicode_normalization_are_one_file_exactly_when_the_disk_says()
+    {
         let folder = tempfile::tempdir().expect("folder");
         let composed = folder.path().join("caf\u{e9}.md");
         let decomposed = folder.path().join("cafe\u{301}.md");

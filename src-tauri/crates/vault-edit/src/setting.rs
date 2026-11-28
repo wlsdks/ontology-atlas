@@ -21,7 +21,12 @@ impl Setting {
     }
 
     pub fn texts<S: Into<String>>(items: impl IntoIterator<Item = S>) -> Self {
-        Self::List(items.into_iter().map(|item| Self::Text(item.into())).collect())
+        Self::List(
+            items
+                .into_iter()
+                .map(|item| Self::Text(item.into()))
+                .collect(),
+        )
     }
 
     pub fn as_text(&self) -> Option<&str> {

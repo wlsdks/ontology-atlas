@@ -31,7 +31,10 @@ pub struct GitState {
 }
 
 fn run(root: &Path, args: &[&str]) -> Result<Vec<u8>, ProbeError> {
-    let owned: Vec<String> = args.iter().map(|argument| (*argument).to_string()).collect();
+    let owned: Vec<String> = args
+        .iter()
+        .map(|argument| (*argument).to_string())
+        .collect();
     let mut invocation = GitInvocation::new(root, &owned);
     invocation.max_output = GIT_MAX_OUTPUT;
     let output = run_git(invocation)?;
@@ -45,7 +48,9 @@ fn run(root: &Path, args: &[&str]) -> Result<Vec<u8>, ProbeError> {
         .unwrap_or("unknown git error")
         .trim()
         .to_string();
-    Err(ProbeError::Git(format!("git source inspection failed: {detail}")))
+    Err(ProbeError::Git(format!(
+        "git source inspection failed: {detail}"
+    )))
 }
 
 /// The top folder of the repository holding `root`, or `None` when `root` is in none, `git` is not
@@ -62,7 +67,9 @@ struct IndexLines {
 }
 
 fn path_of(record: &str) -> &str {
-    record.find('\t').map_or("", |at| record.get(at + 1..).unwrap_or(""))
+    record
+        .find('\t')
+        .map_or("", |at| record.get(at + 1..).unwrap_or(""))
 }
 
 fn stage_of(record: &str) -> char {
@@ -93,7 +100,10 @@ fn index_lines(root: &Path, excluded: Option<&str>) -> Result<IndexLines, ProbeE
             record.to_string()
         } else {
             as_listed = false;
-            format!("{}{normalized}", record.get(..record.len() - path.len()).unwrap_or(""))
+            format!(
+                "{}{normalized}",
+                record.get(..record.len() - path.len()).unwrap_or("")
+            )
         };
         if previous.as_str() > normalized.as_str() {
             ordered = false;
@@ -217,7 +227,10 @@ pub fn inspect_git_state(
     let index = index_lines(root, excluded)?;
     let revision = head_commit(root);
     let status = filter_status(
-        &run(root, &["status", "--porcelain=v1", "-z", "--untracked-files=all"])?,
+        &run(
+            root,
+            &["status", "--porcelain=v1", "-z", "--untracked-files=all"],
+        )?,
         excluded,
     );
     let changes = status_entries(&status);
@@ -302,9 +315,15 @@ mod tests {
         let entries = status_entries(status);
         let paths: Vec<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
         assert_eq!(paths, ["new.go", "gone.go", "fresh.go", "kept.go"]);
-        assert!(entries.get(1).is_some_and(|entry| entry.lost && !entry.changed_in_work_tree));
-        assert!(entries.get(2).is_some_and(|entry| entry.untracked && entry.changed_in_work_tree));
-        assert!(entries.first().is_some_and(|entry| !entry.changed_in_work_tree));
+        assert!(entries
+            .get(1)
+            .is_some_and(|entry| entry.lost && !entry.changed_in_work_tree));
+        assert!(entries
+            .get(2)
+            .is_some_and(|entry| entry.untracked && entry.changed_in_work_tree));
+        assert!(entries
+            .first()
+            .is_some_and(|entry| !entry.changed_in_work_tree));
     }
 
     #[test]

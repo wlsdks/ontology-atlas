@@ -101,11 +101,9 @@ fn fail<T>(message: impl AsRef<str>) -> Result<T, MarkdownFault> {
     )))
 }
 
-static RELATION_TYPE: LazyLock<Regex> =
-    LazyLock::new(|| pattern(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$"));
-static RELATION_ITEM: LazyLock<Regex> = LazyLock::new(|| {
-    pattern(r"^`([^`]+)` --([A-Za-z0-9][A-Za-z0-9._:-]*)--> `([^`]+)`$")
-});
+static RELATION_TYPE: LazyLock<Regex> = LazyLock::new(|| pattern(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$"));
+static RELATION_ITEM: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"^`([^`]+)` --([A-Za-z0-9][A-Za-z0-9._:-]*)--> `([^`]+)`$"));
 static WITNESS_START: LazyLock<Regex> = LazyLock::new(|| pattern(r"^- [A-Z][A-Za-z ]*:"));
 
 pub fn is_relation_type(value: &str) -> bool {
@@ -122,9 +120,9 @@ fn backticked(values: &[String]) -> String {
 
 fn gap_is_one_clean_line(gap: &str) -> bool {
     !gap.is_empty()
-        && !gap
-            .chars()
-            .any(|character| matches!(character, '\r' | '\n') || character <= '\u{1f}' || character == '\u{7f}')
+        && !gap.chars().any(|character| {
+            matches!(character, '\r' | '\n') || character <= '\u{1f}' || character == '\u{7f}'
+        })
 }
 
 /// A row that breaks one of the rules the layout relies on, as the sentence says it.
@@ -193,7 +191,12 @@ pub fn render_competency_markdown(rows: &[AnswerRow]) -> Result<String, Markdown
             let rendered: Vec<String> = witnesses
                 .relations
                 .iter()
-                .map(|relation| format!("`{}` --{}--> `{}`", relation.from, relation.kind, relation.to))
+                .map(|relation| {
+                    format!(
+                        "`{}` --{}--> `{}`",
+                        relation.from, relation.kind, relation.to
+                    )
+                })
                 .collect();
             lines.push(format!("- Relations: {}", rendered.join(", ")));
         }
@@ -219,7 +222,10 @@ pub fn render_competency_markdown(rows: &[AnswerRow]) -> Result<String, Markdown
         }
         sections.push(section);
     }
-    Ok(format!("{COMPETENCY_HEADING}\n\n{}\n", sections.join("\n\n")))
+    Ok(format!(
+        "{COMPETENCY_HEADING}\n\n{}\n",
+        sections.join("\n\n")
+    ))
 }
 
 /// The section of the body, trailing space removed; fails unless there is exactly one.
@@ -247,7 +253,10 @@ fn headings(content: &str) -> Vec<(usize, usize, &str)> {
             .get(..start)
             .and_then(|before| before.chars().next_back())
             .is_none_or(is_line_terminator);
-        let line_end = content.get(start..).and_then(|rest| rest.find('\n')).map_or(content.len(), |end| start + end);
+        let line_end = content
+            .get(start..)
+            .and_then(|rest| rest.find('\n'))
+            .map_or(content.len(), |end| start + end);
         let text = content.get(start + 4..line_end).unwrap_or("");
         if at_line_start && !text.is_empty() {
             found.push((start, line_end, text));
@@ -309,7 +318,13 @@ fn relation_values(value: &str, label: &str) -> Result<Vec<RelationWitness>, Mar
     }
     let keys: HashSet<(&str, &str, &str)> = parsed
         .iter()
-        .map(|relation| (relation.from.as_str(), relation.kind.as_str(), relation.to.as_str()))
+        .map(|relation| {
+            (
+                relation.from.as_str(),
+                relation.kind.as_str(),
+                relation.to.as_str(),
+            )
+        })
         .collect();
     if keys.len() != parsed.len() {
         return fail(format!("{label} contains duplicates"));
@@ -319,7 +334,12 @@ fn relation_values(value: &str, label: &str) -> Result<Vec<RelationWitness>, Mar
 
 const WITNESS_ROW_ORDER: [&str; 5] = ["Concepts", "Relations", "Evidence", "Paths", "Gap"];
 
-fn parse_row(id: &'static str, question: &str, status: AnswerStatus, block: &str) -> Result<AnswerRow, MarkdownFault> {
+fn parse_row(
+    id: &'static str,
+    question: &str,
+    status: AnswerStatus,
+    block: &str,
+) -> Result<AnswerRow, MarkdownFault> {
     let prefix = format!("\n\n{question}\n\n");
     let Some(answer_and_witnesses) = block.strip_prefix(prefix.as_str()) else {
         return fail(format!("{id} question or spacing is malformed"));
@@ -329,9 +349,14 @@ fn parse_row(id: &'static str, question: &str, status: AnswerStatus, block: &str
     }
     let lines: Vec<&str> = answer_and_witnesses.split('\n').collect();
     let witness_start = (1..lines.len()).find(|&at| {
-        lines.get(at - 1) == Some(&"") && lines.get(at).is_some_and(|line| WITNESS_START.is_match(line))
+        lines.get(at - 1) == Some(&"")
+            && lines
+                .get(at)
+                .is_some_and(|line| WITNESS_START.is_match(line))
     });
-    let answer_lines = lines.get(..witness_start.map_or(lines.len(), |at| at - 1)).unwrap_or(&[]);
+    let answer_lines = lines
+        .get(..witness_start.map_or(lines.len(), |at| at - 1))
+        .unwrap_or(&[]);
     let witness_lines = witness_start.map_or(&[][..], |at| lines.get(at..).unwrap_or(&[]));
     let answer = answer_lines.join("\n");
     if trim(&answer).is_empty() || trim(&answer) != answer {
@@ -364,9 +389,12 @@ fn parse_row(id: &'static str, question: &str, status: AnswerStatus, block: &str
             }
             "Relations" => witnesses.relations = relation_values(value, label)?,
             "Evidence" => {
-                witnesses.evidence = backtick_values(value, label, is_persistable_evidence_reference)?;
+                witnesses.evidence =
+                    backtick_values(value, label, is_persistable_evidence_reference)?;
             }
-            "Paths" => witnesses.paths = backtick_values(value, label, is_persistable_path_witness)?,
+            "Paths" => {
+                witnesses.paths = backtick_values(value, label, is_persistable_path_witness)?
+            }
             _ => {
                 if trim(value).is_empty() || trim(value) != value {
                     return fail(format!("{id} Gap is malformed"));
@@ -399,8 +427,12 @@ fn parse_row(id: &'static str, question: &str, status: AnswerStatus, block: &str
 fn witness_row(line: &str) -> Option<(&str, &str)> {
     let rest = line.strip_prefix("- ")?;
     let (label, value) = rest.split_once(": ")?;
-    let label_ok = !label.is_empty() && label.chars().all(|character| character.is_ascii_alphabetic());
-    (label_ok && !value.is_empty() && !value.chars().any(is_line_terminator)).then_some((label, value))
+    let label_ok = !label.is_empty()
+        && label
+            .chars()
+            .all(|character| character.is_ascii_alphabetic());
+    (label_ok && !value.is_empty() && !value.chars().any(is_line_terminator))
+        .then_some((label, value))
 }
 
 /// The five rows of the body's section, in question order; fails unless it is in the exact layout
@@ -476,7 +508,10 @@ mod tests {
         assert!(text.starts_with("## Competency answers\n\n### scope: answered\n\n"));
         let body = format!("# Shop\n\nIntro.\n\n{text}\n## Uncertainty\n\nNone.\n");
         assert_eq!(parse_competency_markdown(&body).expect("parses"), rows);
-        let edited = body.replace("The scope answer.", "The scope answer, edited.\n\n- Note: x");
+        let edited = body.replace(
+            "The scope answer.",
+            "The scope answer, edited.\n\n- Note: x",
+        );
         assert!(parse_competency_markdown(&edited).is_err());
         let windows = body.replace('\n', "\r\n");
         assert!(parse_competency_markdown(&windows).is_err());

@@ -18,7 +18,10 @@ const SEED_VARIABLE: &str = "ATLAS_DIFF_UID_SEED";
 pub fn clock_ms() -> Option<i64> {
     let text = std::env::var(CLOCK_VARIABLE).ok()?;
     let milliseconds: f64 = text.trim().parse().ok()?;
-    #[allow(clippy::cast_possible_truncation, reason = "an epoch time in milliseconds")]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "an epoch time in milliseconds"
+    )]
     milliseconds.is_finite().then_some(milliseconds as i64)
 }
 

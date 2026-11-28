@@ -117,7 +117,9 @@ fn ask_within(
     let absorbed_place = (tool == WriteTool::AbsorbDocument)
         .then(|| arguments.string("filePath"))
         .flatten()
-        .and_then(|requested| AbsorbedPlace::locate(&requested, context.config().absorb_repository()).ok());
+        .and_then(|requested| {
+            AbsorbedPlace::locate(&requested, context.config().absorb_repository()).ok()
+        });
     let summary = write_question::summary(tool, shown_arguments, absorbed_place.as_ref());
     let message = format!("{summary}. Apply this change to the vault?");
     let question = Question {

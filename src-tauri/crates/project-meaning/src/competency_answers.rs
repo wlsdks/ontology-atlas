@@ -20,7 +20,14 @@ use crate::meaning_questions::question_ids;
 use crate::stored_name_shapes::{pattern, safe_vault_slug, SLUG_MAX_UNITS};
 
 const ROW_FIELDS: [&str; 8] = [
-    "id", "status", "answer", "concepts", "relations", "evidence", "paths", "gap",
+    "id",
+    "status",
+    "answer",
+    "concepts",
+    "relations",
+    "evidence",
+    "paths",
+    "gap",
 ];
 /// Witnesses one row may list per field; a row needing more names its family node instead.
 pub const COMPETENCY_ROW_WITNESSES_MAX: usize = 50;
@@ -54,7 +61,9 @@ fn keys_in_script_order(members: &indexmap::IndexMap<String, OrderedJson>) -> Ve
         let is_index = !key.is_empty()
             && key.bytes().all(|byte| byte.is_ascii_digit())
             && (key == "0" || !key.starts_with('0'))
-            && key.parse::<u64>().is_ok_and(|number| number < u64::from(u32::MAX));
+            && key
+                .parse::<u64>()
+                .is_ok_and(|number| number < u64::from(u32::MAX));
         match (is_index, key.parse::<u64>()) {
             (true, Ok(number)) => numbered.push((number, key)),
             _ => named.push(key),
@@ -87,7 +96,10 @@ fn evidence_problem(value: &OrderedJson) -> Option<String> {
             ));
         }
     }
-    Some(format!("{} is not a repository-relative file path", json_text(value)))
+    Some(format!(
+        "{} is not a repository-relative file path",
+        json_text(value)
+    ))
 }
 
 fn relation_problem(value: &OrderedJson) -> Option<String> {
@@ -103,7 +115,10 @@ fn relation_problem(value: &OrderedJson) -> Option<String> {
     if !slug("from") || !slug("to") {
         return Some("`from` and `to` must be vault slugs".to_string());
     }
-    let stored = members.get("type").and_then(text_of).is_some_and(is_relation_type);
+    let stored = members
+        .get("type")
+        .and_then(text_of)
+        .is_some_and(is_relation_type);
     (!stored).then(|| {
         "`type` must be the stored relation key, such as `domains`, `capabilities` or `depends_on`"
             .to_string()
@@ -138,7 +153,10 @@ fn list_problems(
 }
 
 fn answer_problem(answer: Option<&OrderedJson>, label: &str) -> Vec<String> {
-    let Some(text) = answer.and_then(text_of).filter(|text| !trim(text).is_empty()) else {
+    let Some(text) = answer
+        .and_then(text_of)
+        .filter(|text| !trim(text).is_empty())
+    else {
         return vec![format!("{label}.answer is empty")];
     };
     let structural = text
@@ -164,7 +182,9 @@ fn gap_problems(
         return if gap.is_none() {
             Vec::new()
         } else {
-            vec![format!("{label} is answered, so drop `gap` or set status \"partial\"")]
+            vec![format!(
+                "{label} is answered, so drop `gap` or set status \"partial\""
+            )]
         };
     }
     let Some(text) = gap.and_then(text_of).filter(|text| !trim(text).is_empty()) else {
@@ -221,7 +241,10 @@ fn row_problems(row: &OrderedJson, label: &str) -> Vec<String> {
         text_of(value)
             .is_some_and(|slug| safe_vault_slug(slug, SLUG_MAX_UNITS))
             .then_some(())
-            .map_or_else(|| Some(format!("{} is not a vault slug", json_text(value))), |()| None)
+            .map_or_else(
+                || Some(format!("{} is not a vault slug", json_text(value))),
+                |()| None,
+            )
     }));
     problems.extend(list_problems(members, "relations", label, relation_problem));
     problems.extend(list_problems(members, "evidence", label, evidence_problem));
@@ -230,7 +253,12 @@ fn row_problems(row: &OrderedJson, label: &str) -> Vec<String> {
             .is_some_and(is_persistable_path_witness)
             .then_some(())
             .map_or_else(
-                || Some(format!("{} is not a repository-relative path", json_text(value))),
+                || {
+                    Some(format!(
+                        "{} is not a repository-relative path",
+                        json_text(value)
+                    ))
+                },
                 |()| None,
             )
     }));
@@ -258,7 +286,13 @@ fn relations_once(members: &indexmap::IndexMap<String, OrderedJson>) -> Vec<Rela
             let OrderedJson::Object(fields) = value else {
                 continue;
             };
-            let text = |key: &str| fields.get(key).and_then(text_of).unwrap_or_default().to_string();
+            let text = |key: &str| {
+                fields
+                    .get(key)
+                    .and_then(text_of)
+                    .unwrap_or_default()
+                    .to_string()
+            };
             let relation = RelationWitness {
                 from: text("from"),
                 to: text("to"),
@@ -292,7 +326,12 @@ fn row_of(members: &indexmap::IndexMap<String, OrderedJson>) -> Option<AnswerRow
             paths: texts_once(members, "paths"),
         },
         gap: (status != AnswerStatus::Answered)
-            .then(|| members.get("gap").and_then(text_of).map(|gap| trim(gap).to_string()))
+            .then(|| {
+                members
+                    .get("gap")
+                    .and_then(text_of)
+                    .map(|gap| trim(gap).to_string())
+            })
             .flatten(),
     })
 }
@@ -324,11 +363,18 @@ pub fn render_competency_answers(answers: &OrderedJson) -> Result<RenderedAnswer
         _ => None,
     };
     let held: Vec<Option<String>> = rows.iter().map(id_of).collect();
-    let count = |id: &str| held.iter().filter(|value| value.as_deref() == Some(id)).count();
+    let count = |id: &str| {
+        held.iter()
+            .filter(|value| value.as_deref() == Some(id))
+            .count()
+    };
     let repeated: Vec<&str> = ids.iter().copied().filter(|id| count(id) > 1).collect();
     let missing: Vec<&str> = ids.iter().copied().filter(|id| count(id) == 0).collect();
     if !repeated.is_empty() {
-        problems.push(format!("answers holds more than one row for {}", repeated.join(", ")));
+        problems.push(format!(
+            "answers holds more than one row for {}",
+            repeated.join(", ")
+        ));
     }
     if !missing.is_empty() {
         problems.push(format!("answers has no row for {}", missing.join(", ")));
@@ -403,7 +449,9 @@ mod tests {
         .err()
         .expect("refused");
         assert!(refused.starts_with("finalize_project_meaning refused `answers`; nothing was written:\n- answers[0] has unknown field(s) extra; a row takes id, status, answer"));
-        assert!(refused.contains("- answers[1] is \"partial\", so `gap` must say in one line what is missing."));
+        assert!(refused.contains(
+            "- answers[1] is \"partial\", so `gap` must say in one line what is missing."
+        ));
         assert!(refused.contains("- answers holds more than one row for scope."));
         assert!(refused.ends_with("- answers has no row for domains, abilities, evidence, impact."));
     }
@@ -433,7 +481,10 @@ mod tests {
             with_competency_section(old, section),
             "# P\n\n## Competency answers\n\nnew\n\n## Uncertainty\n\nu\n"
         );
-        assert_eq!(with_competency_section("# P\n\n", section), "# P\n\n## Competency answers\n\nnew\n");
+        assert_eq!(
+            with_competency_section("# P\n\n", section),
+            "# P\n\n## Competency answers\n\nnew\n"
+        );
         assert_eq!(with_competency_section("", section), section);
     }
 }

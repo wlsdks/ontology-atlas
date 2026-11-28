@@ -156,7 +156,8 @@ fn leaves_out_path(text: &str, path: &str) -> bool {
             continue;
         }
         let head = text.get(..mention.at).unwrap_or("");
-        let in_code = head.ends_with('`') && text.get(mention.end..).is_some_and(|t| t.starts_with('`'));
+        let in_code =
+            head.ends_with('`') && text.get(mention.end..).is_some_and(|t| t.starts_with('`'));
         if !one_name || mention.folder_suffix || in_code {
             return true;
         }
@@ -168,11 +169,7 @@ fn leaves_out_path(text: &str, path: &str) -> bool {
     false
 }
 
-fn area_named_by(
-    names: fn(&str, &str) -> bool,
-    text: &str,
-    area: &AreaRow,
-) -> bool {
+fn area_named_by(names: fn(&str, &str) -> bool, text: &str, area: &AreaRow) -> bool {
     if area.rest {
         area.members.iter().all(|member| names(text, member))
     } else {
@@ -189,7 +186,9 @@ fn exclusion_text(documents: &[LoadedDocument]) -> String {
     let left_out: Vec<&str> = section_of(&body, "Uncertainty")
         .split('\n')
         .filter(|line| {
-            !NOT_MAPPED_LINE.is_match(line) && LEFT_OUT.is_match(line) && !STILL_TO_MAP.is_match(line)
+            !NOT_MAPPED_LINE.is_match(line)
+                && LEFT_OUT.is_match(line)
+                && !STILL_TO_MAP.is_match(line)
         })
         .collect();
     let mut text = section_of(&body, "Excludes").to_string();
@@ -244,12 +243,12 @@ fn pointed_at(
         if !matches!(kind_of(document), "capability" | "element") {
             continue;
         }
-        let path = node_path(document).map(|path| {
-            normalize_path(&path)
-                .trim_end_matches('/')
-                .to_string()
-        });
-        let body = document.body().map(std::borrow::Cow::into_owned).unwrap_or_default();
+        let path =
+            node_path(document).map(|path| normalize_path(&path).trim_end_matches('/').to_string());
+        let body = document
+            .body()
+            .map(std::borrow::Cow::into_owned)
+            .unwrap_or_default();
         let cited: Vec<String> = line_cites(&body, Some(source))
             .into_iter()
             .map(|mut cite| {
@@ -303,7 +302,12 @@ pub(crate) fn measure_areas<'a>(
     let domains: String = documents
         .iter()
         .filter(|document| kind_of(document) == "domain")
-        .map(|document| document.body().map(std::borrow::Cow::into_owned).unwrap_or_default())
+        .map(|document| {
+            document
+                .body()
+                .map(std::borrow::Cow::into_owned)
+                .unwrap_or_default()
+        })
         .collect::<Vec<_>>()
         .join("\n");
     let excludes = exclusion_text(documents);
@@ -337,9 +341,10 @@ pub(crate) fn measure_areas<'a>(
             .filter(|file| !on_the_map.holds(&file.path))
             .collect();
         uncovered_files.sort_by(|left, right| {
-            right.abilities.cmp(&left.abilities).then_with(|| {
-                answer_format::collation::compare_text(&left.path, &right.path)
-            })
+            right
+                .abilities
+                .cmp(&left.abilities)
+                .then_with(|| answer_format::collation::compare_text(&left.path, &right.path))
         });
         counted.push(Counted {
             area,
@@ -400,7 +405,10 @@ mod tests {
         assert!(leaves_out_path("api/ is generated", "api"));
         assert!(leaves_out_path("- api is generated", "api"));
         assert!(leaves_out_path("see tools/gen is generated", "tools/gen"));
-        assert!(!leaves_out_path("see tools/gen:L12 for the entry", "tools/gen"));
+        assert!(!leaves_out_path(
+            "see tools/gen:L12 for the entry",
+            "tools/gen"
+        ));
         assert!(!leaves_out_path("src/apis is generated", "src/api"));
     }
 }

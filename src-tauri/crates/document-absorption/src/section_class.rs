@@ -8,7 +8,8 @@ use regex::Regex;
 use crate::sections::RawSection;
 
 const POLICY_WORDS: &str = r"(?i-u:(?-u:\b)(rules?|polic(?:y|ies)|conventions?|guide(?:line)?s?|governance|principles?|practices?|workflows?|forbidden|do[-\s]?not|verification|test(?:s|ing)?|commit(?:s|ted|ting)?|contributing|security)(?-u:\b))";
-const POLICY_WORDS_KO: &str = "(규칙|정책|가이드|원칙|규율|금지|워크플로우|절차|관례|컨벤션|커밋|테스트|검증|보안)";
+const POLICY_WORDS_KO: &str =
+    "(규칙|정책|가이드|원칙|규율|금지|워크플로우|절차|관례|컨벤션|커밋|테스트|검증|보안)";
 const ARCHITECTURE_WORDS: &str = r"(?i-u:(?-u:\b)(architecture|components?|modules?|folder|structure|routes?|tech\s*stack|stack|layers?|schemas?|api)(?-u:\b))";
 const ARCHITECTURE_WORDS_KO: &str = "(아키텍처|구조|폴더|모듈|컴포넌트|스택|라우트|레이어|스키마)";
 const ELEMENT_WORDS: &str = r"(?i-u:(?-u:\b)(components?|modules?|schemas?|routes?)(?-u:\b))";
@@ -59,7 +60,10 @@ fn any_matches(patterns: &[Regex; 2], text: &str) -> bool {
 }
 
 fn count_matches(patterns: &[Regex; 2], text: &str) -> usize {
-    patterns.iter().map(|regex| regex.find_iter(text).count()).sum()
+    patterns
+        .iter()
+        .map(|regex| regex.find_iter(text).count())
+        .sum()
 }
 
 fn confidence(base: f64, hits: usize, ceiling: f64) -> f64 {
@@ -117,7 +121,11 @@ mod tests {
         let class = classify_section(&section("Git rules", "Follow the commit rules."));
         assert_eq!(class.category, Category::Policy);
         assert_eq!(class.role, Some("policy"));
-        assert!((class.confidence - 0.9).abs() < 1e-9, "{}", class.confidence);
+        assert!(
+            (class.confidence - 0.9).abs() < 1e-9,
+            "{}",
+            class.confidence
+        );
     }
 
     #[test]
@@ -137,20 +145,90 @@ mod tests {
     #[test]
     fn headings_from_real_agent_files_are_classed_as_their_readers_mean_them() {
         let cases: [(&str, &str, Category, Option<&str>); 14] = [
-            ("Git workflow", "Commit messages must follow conventional prefixes.", Category::Policy, Some("document")),
-            ("Forbidden patterns", "Never introduce a second brand color.", Category::Policy, Some("document")),
-            ("Testing & verification", "Write a failing test before the fix.", Category::Policy, Some("document")),
-            ("커밋 규칙", "커밋 메시지는 conventional prefix 를 따른다.", Category::Policy, Some("document")),
-            ("TUI code conventions", "Prefer stylize helpers over raw ANSI.", Category::Policy, Some("document")),
-            ("Commits and PR Titles", "Use conventional-commit prefixes.", Category::Policy, Some("document")),
-            ("Tests", "Run the snapshot suite before pushing.", Category::Policy, Some("document")),
-            ("Style Guide", "Two-space indentation, no semicolons.", Category::Policy, Some("document")),
-            ("App-server API Development Best Practices", "Version endpoints; never break the wire format.", Category::Policy, Some("document")),
-            ("Folder map", "src/ has features, entities, widgets, shared.", Category::Architecture, Some("capability")),
-            ("Tech stack", "Next.js, TypeScript, Tailwind.", Category::Architecture, Some("capability")),
-            ("Component registry", "Button, Modal, Toast live under shared/ui.", Category::Architecture, Some("element")),
-            ("Quick start", "Run `pnpm install` then `pnpm dev`.", Category::Unclassified, None),
-            ("Project overview", "This project helps teams understand their codebase.", Category::Unclassified, None),
+            (
+                "Git workflow",
+                "Commit messages must follow conventional prefixes.",
+                Category::Policy,
+                Some("document"),
+            ),
+            (
+                "Forbidden patterns",
+                "Never introduce a second brand color.",
+                Category::Policy,
+                Some("document"),
+            ),
+            (
+                "Testing & verification",
+                "Write a failing test before the fix.",
+                Category::Policy,
+                Some("document"),
+            ),
+            (
+                "커밋 규칙",
+                "커밋 메시지는 conventional prefix 를 따른다.",
+                Category::Policy,
+                Some("document"),
+            ),
+            (
+                "TUI code conventions",
+                "Prefer stylize helpers over raw ANSI.",
+                Category::Policy,
+                Some("document"),
+            ),
+            (
+                "Commits and PR Titles",
+                "Use conventional-commit prefixes.",
+                Category::Policy,
+                Some("document"),
+            ),
+            (
+                "Tests",
+                "Run the snapshot suite before pushing.",
+                Category::Policy,
+                Some("document"),
+            ),
+            (
+                "Style Guide",
+                "Two-space indentation, no semicolons.",
+                Category::Policy,
+                Some("document"),
+            ),
+            (
+                "App-server API Development Best Practices",
+                "Version endpoints; never break the wire format.",
+                Category::Policy,
+                Some("document"),
+            ),
+            (
+                "Folder map",
+                "src/ has features, entities, widgets, shared.",
+                Category::Architecture,
+                Some("capability"),
+            ),
+            (
+                "Tech stack",
+                "Next.js, TypeScript, Tailwind.",
+                Category::Architecture,
+                Some("capability"),
+            ),
+            (
+                "Component registry",
+                "Button, Modal, Toast live under shared/ui.",
+                Category::Architecture,
+                Some("element"),
+            ),
+            (
+                "Quick start",
+                "Run `pnpm install` then `pnpm dev`.",
+                Category::Unclassified,
+                None,
+            ),
+            (
+                "Project overview",
+                "This project helps teams understand their codebase.",
+                Category::Unclassified,
+                None,
+            ),
         ];
         for (heading, body, category, kind) in cases {
             let class = classify_section(&section(heading, body));
@@ -167,7 +245,10 @@ mod tests {
     #[test]
     fn a_component_heading_is_suggested_as_an_element_and_a_layer_as_a_capability() {
         let element = classify_section(&section("Components", ""));
-        assert_eq!((element.category, element.kind), (Category::Architecture, Some("element")));
+        assert_eq!(
+            (element.category, element.kind),
+            (Category::Architecture, Some("element"))
+        );
         let layer = classify_section(&section("Layers", ""));
         assert_eq!(layer.kind, Some("capability"));
     }
