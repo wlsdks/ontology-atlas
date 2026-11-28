@@ -1,5 +1,5 @@
-//! Planted hostile source trees, from the cases the JavaScript suite
-//! (`mcp/src/infer-imports/confinement/confined-source-fs.test.mjs`) planted and more: a link out,
+//! Planted hostile source trees, from the cases the deleted JavaScript server
+//! suite planted for its confined source reads, and more: a link out,
 //! a replaced tree, an incomplete census, and the limits.
 
 #![cfg(unix)]

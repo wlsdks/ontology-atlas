@@ -14,7 +14,7 @@ mod tests {
     use super::*;
 
     const SCRIPT_RECORD_MODULE: &str =
-        include_str!("../../../../mcp/src/analysis-history/analysis-record.mts");
+        include_str!("../../../../src/entities/analysis-record/model/analysis-record.mts");
 
     #[test]
     fn the_folder_and_the_byte_limit_are_the_ones_the_script_twin_holds() {

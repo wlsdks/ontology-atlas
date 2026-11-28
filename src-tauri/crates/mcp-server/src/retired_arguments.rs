@@ -2,9 +2,9 @@
 //! `connection_info` guide this server stopped accepting. The refusal names what replaced it, so an
 //! agent whose notes predate the removal learns the current call from the answer instead of from a
 //! bare "unknown argument". Each refusal is `invalid_arguments`, and each sentence is the one the
-//! script server gives (`mcp/src/server/retired-arguments.mjs`); the differential corpus
-//! (`graph/retired-query-operations`, `survey/analyze-repo-structure-retired-parts`,
-//! `shell/connection-info-guides`) compares them byte for byte.
+//! script server gave; the goldens of `graph/retired-query-operations`,
+//! `survey/analyze-repo-structure-retired-parts` and `shell/connection-info-guides` hold them byte
+//! for byte.
 
 use crate::arguments::Arguments;
 use crate::error::ToolError;
