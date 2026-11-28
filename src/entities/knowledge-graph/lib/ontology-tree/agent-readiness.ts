@@ -27,7 +27,7 @@ export interface AgentReadinessToolCall {
   arguments: Record<string, unknown>;
 }
 
-/** The dogfood vault's MCP walk: one request per entry in `scripts/lib/dogfood-walk/rpc-client.mjs`. */
+/** The dogfood vault's MCP walk: one request per entry in `scripts/lib/dogfood-walk/walk-requests.mjs`. */
 export const DOGFOOD_MCP_WALK_COMMAND = "pnpm dogfood:walk";
 export const DOGFOOD_MCP_WALK_CHECK_COUNT = 86;
 

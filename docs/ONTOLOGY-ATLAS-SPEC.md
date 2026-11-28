@@ -732,13 +732,14 @@ There is no separate spec-only test suite — the reference suite *is* this
 repository's existing contract-test layer, because the spec is a
 transcription of already-tested behavior:
 
-- **`tests/contract/vault-format/vault-schema.contract.test.ts`** — verifies
-  the recorded `buildFrontmatter` output, `missingExpectedFields` decisions and
-  `folderForKind` mappings of `src-tauri/crates/vault-document/src/schema.rs` against one fixture matrix
-  (`tests/fixtures/vault-schema-cases.mjs`), and additionally cross-checks
-  that the UI's `KIND_EXPECTED_EXTRAS` dictionary agrees with the schema's
-  `requiredExtras` for every kind. This is the direct test of §3 and §4
+- **The schema's own tests** in `src-tauri/crates/vault-document/src/schema.rs`
+  and `src-tauri/crates/vault-edit/src/new_node.rs` — the frontmatter a new
+  node is written with, the expected-field decisions, the folder for each
+  kind and flat slugs. This is the direct test of §3 and §4
   (uniqueness/`requiredExtras` behavior) of this spec.
+- **`tests/contract/vault-format/vault-schema.contract.test.ts`** — cross-checks
+  that the app's own copies (containment keys, `KIND_EXPECTED_EXTRAS`) agree
+  with the server's schema and with the recorded containment golden.
 - **`tests/contract/vault-format/validate-vault-document.contract.test.ts`** — runs the
   same 8-fixture matrix through both `src/shared/lib/vault-document/validate-vault-document.ts`
   and the MCP `validate_vault` answer, asserting they agree on issue *codes* and
@@ -753,8 +754,9 @@ transcription of already-tested behavior:
   validator described in §6 and is itself run in this repository's CI.
 
 An independent implementation claiming conformance to this spec SHOULD run
-its own reader/writer against the same fixture files
-(`tests/fixtures/vault-schema-cases.mjs`) and produce matching results —
+its own reader/writer against the same cases (the schema tests named
+above and the recorded golden `tests/fixtures/containment-golden.json`) and
+produce matching results —
 that is the practical meaning of "conformant" until a spec-only, package-
 independent fixture bundle is published separately (not yet done as of
 v2.0-rc; tracked as a possible N1+ follow-up, not a v2.0-rc requirement).
