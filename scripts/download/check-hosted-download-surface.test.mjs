@@ -80,7 +80,7 @@ const koDownloadCopy = JSON.parse(
 const alignedDownload = `<!doctype html>
 <main>
   <p>${koDownloadCopy.eyebrow}</p>
-  <a href="https://github.com/wlsdks/ontology-atlas/releases">${koDownloadCopy.webCta}</a>
+  <a href="https://github.com/wlsdks/ontology-atlas/releases">${koDownloadCopy.sampleCta}</a>
   <p>${koDownloadCopy.trustLine}</p>
   <h2>${koDownloadCopy.build.title}</h2>
   <h2>${koDownloadCopy.screens.title}</h2>
@@ -110,7 +110,7 @@ test("hosted download surface check passes for promo/download-aligned pages", as
 
 test("hosted download surface check accepts the published release branch", async () => {
   const publishedDownload = alignedDownload.replace(
-    `<a href="https://github.com/wlsdks/ontology-atlas/releases">${koDownloadCopy.webCta}</a>`,
+    `<a href="https://github.com/wlsdks/ontology-atlas/releases">${koDownloadCopy.sampleCta}</a>`,
     `<a href="https://github.com/wlsdks/ontology-atlas/releases/download/v1/ontology-atlas_1_aarch64.dmg">${koDownloadCopy.primaryCtaPublished}</a>`,
   );
   const server = await startServer({
@@ -208,7 +208,7 @@ test("hosted download surface check rejects a download page with no release-stat
       // Do not copy the string here: deleting by literal removes nothing once the copy changes, leaving
       // the fixture intact. Read it from the messages and delete that.
       body: alignedDownload.replace(
-        `<a href="https://github.com/wlsdks/ontology-atlas/releases">${koDownloadCopy.webCta}</a>`,
+        `<a href="https://github.com/wlsdks/ontology-atlas/releases">${koDownloadCopy.sampleCta}</a>`,
         `<a href="https://github.com/wlsdks/ontology-atlas/releases"></a>`,
       ),
     },

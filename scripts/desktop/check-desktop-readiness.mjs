@@ -576,7 +576,7 @@ if (
   hostedDownloadSurfaceScript.includes("downloadCopy.trustLine") &&
   hostedDownloadSurfaceScript.includes("downloadCopy.faq?.items?.privacy?.a") &&
   hostedDownloadSurfaceScript.includes("downloadCopy.primaryCtaPublished") &&
-  hostedDownloadSurfaceScript.includes("downloadCopy.webCta") &&
+  hostedDownloadSurfaceScript.includes("downloadCopy.sampleCta") &&
   hostedDownloadSurfaceScript.includes("releases/latest") &&
   hostedDownloadSurfaceScript.includes("assertIncludes(download.body, downloadPath") &&
   hostedDownloadSurfaceScript.includes("deploy-pages.yml") &&

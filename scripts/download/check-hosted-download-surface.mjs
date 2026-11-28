@@ -276,10 +276,10 @@ export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEO
     downloadCopy.faq?.items?.privacy?.a,
   ]);
   // A deploy can sit on either side of the release-facts commit: published offers the real file,
-  // pending offers the browser map.
+  // pending offers the sample map.
   assertIncludesOneOf(downloadText, downloadPath, [
     downloadCopy.primaryCtaPublished,
-    downloadCopy.webCta,
+    downloadCopy.sampleCta,
   ]);
   assertIncludes(download.body, downloadPath, [releasesUrl]);
   assertExcludes(`${root.body}\n${download.body}`, "hosted pages", [
