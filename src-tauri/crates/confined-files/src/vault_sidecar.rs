@@ -161,6 +161,7 @@ impl VaultSidecar {
 
     /// The folder `name` directly below `.ontology-atlas`, held to the same rules as the folder
     /// above it: a real folder, not a link or junction, whose real parent is the real folder above.
+    #[must_use]
     pub fn below(&self, name: &'static str) -> Self {
         Self {
             vault: self.vault.clone(),

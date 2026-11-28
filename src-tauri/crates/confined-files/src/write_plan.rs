@@ -71,16 +71,19 @@ impl PlanEntry {
         }
     }
 
+    #[must_use]
     pub fn expecting_text(mut self, text: String) -> Self {
         self.expected_text = Some(text);
         self
     }
 
+    #[must_use]
     pub fn expecting_absent(mut self) -> Self {
         self.expected_absent = true;
         self
     }
 
+    #[must_use]
     pub fn expecting_modified(mut self, modified: Option<ModifiedTime>) -> Self {
         self.expected_modified = modified;
         self
@@ -88,11 +91,13 @@ impl PlanEntry {
 
     /// A file this entry creates gets the permission bits `original` has now (a private file's copy
     /// stays private). Without bits to read, the new file gets the system's default.
+    #[must_use]
     pub fn as_open_as(mut self, original: &Path) -> Self {
         self.new_file_bits = permission_bits_of(original);
         self
     }
 
+    #[must_use]
     pub fn expecting_identity(mut self, identity: FileIdentity) -> Self {
         self.expected_identity = Some(identity);
         self
@@ -175,6 +180,7 @@ impl<'a> ApplyOptions<'a> {
         }
     }
 
+    #[must_use]
     pub fn requiring_revisions(mut self) -> Self {
         self.require_revisions = true;
         self
