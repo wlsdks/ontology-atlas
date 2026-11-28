@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import {
   chmodSync,
   existsSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -942,7 +943,8 @@ export function windowsFileTimeTicks(ms) {
  * `utimesSync` hands libuv a double of seconds, and libuv on Windows adds the 1601 epoch in a double
  * before truncating to ticks. A double that large holds every sixteenth tick only, so
  * `1_700_000_001_000.3125` lands at `1_700_000_001_000.312` although NTFS keeps the exact tick. On
- * Windows a time `utimesSync` misses is set again from its tick count through .NET.
+ * Windows a time `utimesSync` misses is set again from its tick count through .NET; `futimesSync`
+ * takes the same conversion.
  */
 export function setFileTimes(times) {
   const missed = [];
@@ -959,36 +961,89 @@ export function setFileTimes(times) {
   }
 }
 
-/** Sets each file's write and access time from its tick count in one PowerShell run. */
+/**
+ * Sets each file's write and access time from its tick count in one PowerShell run.
+ *
+ * .NET reaches a file by a Win32 path, which drops a trailing dot or space and cannot name `CON`, so
+ * the corpus's hostile names (`trailing-dot.md.`) would be missed or another file hit. PowerShell
+ * is handed a hard link with a plain name instead: the times belong to the file, not to the name,
+ * and the link is gone before anything reads the folder. A link is made in a scratch folder, or
+ * beside the file when the scratch folder is on another volume.
+ */
 function setWindowsFileTimes(times) {
   const scratch = mkdtempSync(path.join(tmpdir(), 'atlas-file-times-'));
+  const besides = [];
   try {
-    // A tick count and the file's UTF-8 path in base64 on each line, so no name needs quoting.
-    const list = path.join(scratch, 'times.txt');
-    const lines = times.map(([file, ms]) => {
+    const links = times.map(([file, ms], index) => {
       const ticks = windowsFileTimeTicks(ms);
       if (ticks === null) throw new Error(`no Windows file time holds ${ms} exactly (${file})`);
-      return `${ticks}\t${Buffer.from(file, 'utf8').toString('base64')}`;
+      let link = path.join(scratch, `${index}.link`);
+      try {
+        linkSync(file, link);
+      } catch (error) {
+        if (error.code !== 'EXDEV') throw error;
+        const beside = mkdtempSync(path.join(path.dirname(file), '.atlas-file-times-'));
+        besides.push(beside);
+        link = path.join(beside, 'file.link');
+        linkSync(file, link);
+      }
+      return { file, ticks, link };
     });
-    writeFileSync(list, `${lines.join('\n')}\n`, 'ascii');
+    // A tick count and the link's UTF-8 path in base64 on each line, so no name needs quoting.
+    const list = path.join(scratch, 'times.txt');
+    writeFileSync(list, links.map(({ ticks, link }) => `${ticks}\t${Buffer.from(link, 'utf8').toString('base64')}\n`).join(''), 'ascii');
     const script = [
       "$ErrorActionPreference = 'Stop'",
-      `$list = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(list, 'utf8').toString('base64')}'))`,
-      'foreach ($line in [IO.File]::ReadAllLines($list)) {',
-      '  if (-not $line) { continue }',
-      '  $ticks, $name = $line.Split("`t")',
-      '  $file = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($name))',
-      '  $time = [DateTime]::FromFileTimeUtc([long]$ticks)',
-      '  [IO.File]::SetLastWriteTimeUtc($file, $time)',
-      '  [IO.File]::SetLastAccessTimeUtc($file, $time)',
+      '$index = -1',
+      'try {',
+      `  $list = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(list, 'utf8').toString('base64')}'))`,
+      '  foreach ($line in [IO.File]::ReadAllLines($list)) {',
+      '    $index++',
+      '    $ticks, $name = $line.Split("`t")',
+      '    $info = New-Object IO.FileInfo ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($name)))',
+      '    $time = [DateTime]::FromFileTimeUtc([long]$ticks)',
+      // .NET Framework opens the file for writing to set a time, which a read-only file refuses.
+      '    $readOnly = $info.IsReadOnly',
+      '    if ($readOnly) { $info.IsReadOnly = $false }',
+      '    $info.LastWriteTimeUtc = $time',
+      '    $info.LastAccessTimeUtc = $time',
+      '    if ($readOnly) { $info.IsReadOnly = $true }',
+      '  }',
+      '} catch {',
+      // Plain text on stderr: an uncaught error would arrive wrapped in CLIXML.
+      '  [Console]::Error.WriteLine("$index`t$($_.Exception.Message)")',
+      '  exit 1',
       '}',
     ].join('\n');
-    execFileSync(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
-      { stdio: ['ignore', 'ignore', 'pipe'] },
-    );
+    try {
+      execFileSync(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
+        { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' },
+      );
+    } catch (error) {
+      const said = plainPowerShellError(String(error.stderr ?? error.message));
+      const failed = links[Number.parseInt(said, 10)];
+      throw new Error(`PowerShell could not set the time of ${failed ? failed.file : 'a planted file'}: ${said.replace(/^-?\d+\t/, '')}`);
+    }
   } finally {
     rmSync(scratch, { recursive: true, force: true });
+    for (const beside of besides) rmSync(beside, { recursive: true, force: true });
   }
+}
+
+/** A PowerShell error as text: the CLIXML it wraps an uncaught error in is unwrapped. */
+export function plainPowerShellError(text) {
+  if (!text.startsWith('#< CLIXML')) return text.trim();
+  return [...text.matchAll(/<S S="Error">([\s\S]*?)<\/S>/g)]
+    .map((match) => match[1])
+    .join('')
+    .replace(/_x000D_/g, '')
+    .replace(/_x000A_/g, '\n')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+    .trim();
 }

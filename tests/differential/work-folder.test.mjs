@@ -22,7 +22,7 @@ import {
   replaceWorkFolder,
   workFolderLiterals,
 } from '../../scripts/mcp/differential/work-folder.mjs';
-import { setFileTimes, windowsFileTimeTicks } from './support/vault-fixtures.mjs';
+import { plainPowerShellError, setFileTimes, windowsFileTimeTicks } from './support/vault-fixtures.mjs';
 
 const scratch = mkdtempSync(path.join(os.tmpdir(), 'oatlas-work-folder-'));
 test.after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -177,4 +177,16 @@ test('a planted time lands exactly, and a file that already has it is left alone
   const before = statSync(file).atimeMs;
   setFileTimes([[file, 1_700_000_500_000.5]]);
   assert.equal(statSync(file).atimeMs, before);
+});
+
+test('a PowerShell error wrapped in CLIXML reads as its lines of text, wrapped where the console wrapped them', () => {
+  // What Windows PowerShell wrote on stderr when `[IO.File]::SetLastWriteTimeUtc` missed a file.
+  const clixml = '#< CLIXML\r\n<Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04">'
+    + '<S S="Error">Exception calling "SetLastWriteTimeUtc" with "2" argument(s): "Could not find file \'C:\\Temp\\_x000D__x000A_</S>'
+    + '<S S="Error">w\\trailing-dot.md\'."_x000D__x000A_</S><S S="Error">At line:8 char:3_x000D__x000A_</S></Objs>';
+  assert.equal(
+    plainPowerShellError(clixml),
+    'Exception calling "SetLastWriteTimeUtc" with "2" argument(s): "Could not find file \'C:\\Temp\\\nw\\trailing-dot.md\'."\nAt line:8 char:3',
+  );
+  assert.equal(plainPowerShellError('3\tAccess is denied.\r\n'), '3\tAccess is denied.');
 });
