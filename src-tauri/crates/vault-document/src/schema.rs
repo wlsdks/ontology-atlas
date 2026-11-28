@@ -252,6 +252,69 @@ mod tests {
     }
 
     #[test]
+    fn each_kind_has_its_folder_and_a_slug_may_not_nest_a_path_inside_it() {
+        for (kind, folder) in [
+            ("project", ""),
+            ("domain", "domains/"),
+            ("capability", "capabilities/"),
+            ("element", "elements/"),
+            ("document", ""),
+            ("no-such", ""),
+        ] {
+            assert_eq!(folder_for_kind(kind), folder, "{kind}");
+        }
+        let flat = [
+            ("element", "elements/jwt-token"),
+            ("capability", "capabilities/token-issue"),
+            ("domain", "domains/auth"),
+            // Outside a kind folder is the person's own convention, not this rule's business.
+            ("element", "services/auth/api"),
+            ("element", "jwt-token"),
+            // A kind with no folder is not measured at the root.
+            ("project", "projects/auth-platform"),
+            ("document", "notes/2026/plan"),
+            ("no-such", "elements/a/b"),
+            ("", "elements/a/b"),
+        ];
+        for (kind, slug) in flat {
+            assert_eq!(flat_slug_issue(kind, slug), None, "{kind} {slug}");
+        }
+        // The nested shapes a regenerated vault really produced.
+        let nested = [
+            ("element", "elements/src/views/home", "elements/home"),
+            ("element", "elements/scripts/build-vault.mjs", "elements/build-vault.mjs"),
+            ("capability", "capabilities/auth/token-issue", "capabilities/token-issue"),
+            ("domain", "domains/a/b", "domains/b"),
+            ("element", "elements/src\\views\\home", "elements/home"),
+        ];
+        for (kind, slug, suggested) in nested {
+            let issue = flat_slug_issue(kind, slug).unwrap_or_default();
+            assert!(issue.starts_with(&format!("slug \"{slug}\" nests a path under")), "{issue}");
+            assert!(issue.contains(&format!("(e.g. \"{suggested}\")")), "{issue}");
+        }
+    }
+
+    #[test]
+    fn a_capability_or_element_without_a_domain_is_told_so() {
+        let frontmatter = |lines: &str| {
+            crate::Document::from_text(&format!("---\n{lines}---\n"))
+                .frontmatter()
+                .clone()
+        };
+        let cases: [(&str, &str, &[&str]); 6] = [
+            ("capability", "slug: capabilities/x\nelements: []\n", &["domain"]),
+            ("capability", "slug: capabilities/x\ndomain: domains/auth\n", &[]),
+            ("element", "slug: elements/x\n", &["domain"]),
+            ("element", "slug: elements/x\ndomain: '   '\n", &["domain"]),
+            ("project", "slug: demo\n", &[]),
+            ("no-such", "slug: x\n", &[]),
+        ];
+        for (kind, lines, expected) in cases {
+            assert_eq!(missing_expected_fields(kind, &frontmatter(lines)), expected, "{kind}: {lines}");
+        }
+    }
+
+    #[test]
     fn merged_identities_must_be_other_nodes_and_ascending() {
         let uid = "01890f3e-7b5d-4c0a-8f14-123456789abc";
         let list =

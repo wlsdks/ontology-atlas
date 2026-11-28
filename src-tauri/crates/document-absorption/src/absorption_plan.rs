@@ -155,4 +155,15 @@ mod tests {
         let slugs: Vec<_> = plan.sections.iter().filter_map(|s| s.target_slug.clone()).collect();
         assert_eq!(slugs, ["x-rules", "x-rules-2"]);
     }
+
+    #[test]
+    fn a_slug_the_vault_already_holds_gets_the_next_number() {
+        let plan = plan_absorption(
+            "# AGENTS\n\n## Git workflow\n\nCommit messages must follow conventional prefixes.\n",
+            "AGENTS",
+            &|slug| slug == "agents-git-workflow",
+        );
+        assert_eq!(plan.sections[0].action, Action::Absorb);
+        assert_eq!(plan.sections[0].target_slug.as_deref(), Some("agents-git-workflow-2"));
+    }
 }
