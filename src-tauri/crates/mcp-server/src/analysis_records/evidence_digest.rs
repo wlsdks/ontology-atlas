@@ -8,19 +8,14 @@
 //! when it adds the sorted keys), written as `JSON.stringify` writes it. It has to be the writer's
 //! bytes exactly, so this is the one place that writes JSON by hand.
 
-use sha2::{Digest, Sha256};
+use confined_files::sha256_hex;
 
 use super::analysis_record::AnalysisRecord;
 use super::field_checks::field;
 use super::record_value::RecordValue;
 
 fn hex_digest(bytes: &[u8]) -> String {
-    let mut text = String::with_capacity(7 + 64);
-    text.push_str("sha256:");
-    for byte in Sha256::digest(bytes) {
-        text.push_str(&format!("{byte:02x}"));
-    }
-    text
+    format!("sha256:{}", sha256_hex(bytes))
 }
 
 /// The digest of the raw text, as a profile snapshot is stamped.

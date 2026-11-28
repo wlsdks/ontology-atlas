@@ -6,7 +6,6 @@
 use std::collections::HashMap;
 
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 
 use answer_format::collation::compare_text;
 
@@ -115,8 +114,7 @@ fn identity_of(edge: &ImportEdge) -> String {
 }
 
 fn edge_id(identity: &str, duplicate_index: usize) -> String {
-    let digest = Sha256::digest(format!("{identity}:{duplicate_index}").as_bytes());
-    let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    let hex = confined_files::sha256_hex(format!("{identity}:{duplicate_index}").as_bytes());
     format!("import-impact:{}", hex.get(..20).unwrap_or(&hex))
 }
 

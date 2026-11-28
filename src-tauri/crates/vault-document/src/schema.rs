@@ -3,7 +3,6 @@
 
 use answer_format::collation::compare_text;
 use answer_format::whitespace::trim;
-use sha2::{Digest, Sha256};
 
 use crate::frontmatter::{Frontmatter, Value};
 
@@ -212,11 +211,7 @@ fn review_digest(frontmatter: &Frontmatter, body: &str) -> String {
         .collect();
     meaning.sort_by(|(left, _), (right, _)| compare_text(left, right));
     let payload = answer_format::json::to_string(&(meaning, trim(body))).unwrap_or_default();
-    let digest = Sha256::digest(payload.as_bytes());
-    let mut hex = String::with_capacity(64);
-    for byte in digest {
-        hex.push_str(&format!("{byte:02x}"));
-    }
+    let mut hex = confined_files::sha256_hex(payload.as_bytes());
     hex.truncate(32);
     hex
 }

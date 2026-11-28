@@ -309,11 +309,7 @@ fn vectors_prepare(root: &Path, files: &[String], options: &Options) {
             let line: String = texts
                 .iter()
                 .map(|text| {
-                    let hex: String = Sha256::digest(text.as_bytes())
-                        .iter()
-                        .map(|byte| format!("{byte:02x}"))
-                        .collect();
-                    hex + "\n"
+                    confined_files::sha256_hex(text.as_bytes()) + "\n"
                 })
                 .collect();
             log.write_all(line.as_bytes()).expect("log");
