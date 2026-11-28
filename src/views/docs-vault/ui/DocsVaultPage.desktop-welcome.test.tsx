@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
-import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../messages/en.json";
 import { DesktopVaultWelcome } from "./welcome/DesktopVaultWelcome";

@@ -1,5 +1,4 @@
 import { act, render, screen, within } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { IntlProvider } from "use-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../messages/en.json";

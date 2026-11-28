@@ -1,6 +1,5 @@
 import { render, screen } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
-import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import koMessages from "../../../../messages/ko.json";
 import { TopologyEmptyState } from "./TopologyEmptyState";

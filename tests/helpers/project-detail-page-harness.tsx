@@ -3,7 +3,6 @@
  * mocks are registered before the page and its dependencies load.
  */
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { IntlProvider } from "use-intl";
 
 import { LocalVaultProvider } from "@/entities/vault-session";
