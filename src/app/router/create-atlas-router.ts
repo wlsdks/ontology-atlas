@@ -22,11 +22,7 @@ export function createAtlasRouter({ history, buildFacts }: { history?: RouterHis
     scrollRestoration: true,
     defaultPreload: false,
   });
-  setRouterHistory({
-    push: (url) => router.history.push(url),
-    replace: (url) => router.history.replace(url),
-    flush: () => router.history.flush(),
-  });
+  setRouterHistory(router.history);
   return router;
 }
 
