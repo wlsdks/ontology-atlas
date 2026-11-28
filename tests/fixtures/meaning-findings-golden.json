@@ -1,5 +1,5 @@
 {
-  "recordedFrom": "the script server (mcp/src/schema.mjs, construction/construction-rules.mjs) on 2026-11-28",
+  "recordedFrom": "the script server (schema.mjs, construction/construction-rules.mjs) on 2026-11-28",
   "starterBodies": {
     "project": "# Sample Title\n\nOne- or two-line summary of this project: *what / for whom / why*.\n\n## How it grows\n\n- Fill `domains: [...]` in the frontmatter and the domain nodes hang\n  off the project tree automatically.\n- Each domain's capabilities and elements follow the same pattern.\n\nKind and relation contract: https://github.com/wlsdks/ontology-atlas/blob/main/docs/ONTOLOGY-ATLAS-SPEC.md#2-the-five-authorable-node-kinds-and-reserved-reader-kind\n",
     "domain": "# Sample Title\n\nDescribe the stable responsibility or problem boundary, what it includes, what it excludes, and the evidence that makes it more than a folder or team.\n\n## Includes\n\n- <one responsibility this domain owns>\n\n## Excludes\n\n- <one neighbouring responsibility this domain does not own>\n\n## Evidence\n\n- <what makes this more than a folder or a team name>\n\n## Uncertainty\n\n- <what you did not read or could not check>\n\nKind and relation contract: https://github.com/wlsdks/ontology-atlas/blob/main/docs/ONTOLOGY-ATLAS-SPEC.md#2-the-five-authorable-node-kinds-and-reserved-reader-kind\n",

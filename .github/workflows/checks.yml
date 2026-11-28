@@ -140,10 +140,6 @@ jobs:
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
 
-      - name: Install MCP dependencies
-        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
-        run: pnpm --dir mcp install --frozen-lockfile
-
       # Contract tests start the server through `mcp/src/index.js`, which starts this Rust program.
       - name: Cache Rust build
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
@@ -260,10 +256,6 @@ jobs:
       - name: Install dependencies
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
-
-      - name: Install MCP dependencies
-        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
-        run: pnpm --dir mcp install --frozen-lockfile
 
       # Contract tests start the server through `mcp/src/index.js`, which starts this Rust program.
       - name: Cache Rust build
@@ -497,10 +489,6 @@ jobs:
       - name: Install dependencies
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
-
-      - name: Install MCP dependencies
-        if: env.ACTIVE == 'true'
-        run: pnpm --dir mcp install --frozen-lockfile
 
       # Contract tests start the server through `mcp/src/index.js`, which starts this Rust program.
       - name: Cache Rust build

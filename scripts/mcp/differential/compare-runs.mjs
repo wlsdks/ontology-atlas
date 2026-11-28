@@ -16,9 +16,9 @@ const OWN_TIME = '<own-file-time>';
  * Replaces, in text, each number that is the time of a file this run wrote, wherever it sits: a
  * JSON number, or inside a message such as `currentMtime=1795780090155.0745`.
  */
-export function maskOwnTimesInText(text, ownTimes) {
+export function maskOwnTimesInText(text, ownTimes, token = OWN_TIME) {
   if (ownTimes.size === 0) return text;
-  return text.replace(NUMBER, (token) => (ownTimes.has(Number(token)) ? OWN_TIME : token));
+  return text.replace(NUMBER, (found) => (ownTimes.has(Number(found)) ? token : found));
 }
 
 function maskOwnTimesInTree(node, ownTimes) {

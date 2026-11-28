@@ -1,5 +1,5 @@
 {
-  "recordedFrom": "the script server (mcp/src/architecture/) on 2026-11-28",
+  "recordedFrom": "the script server (architecture/) on 2026-11-28",
   "profiles": {
     "fsd": {
       "contract": "architecture-profile/v1",

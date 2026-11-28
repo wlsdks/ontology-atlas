@@ -42,20 +42,11 @@ ${TEMPLATE.split("\n").map((line) => `[decisions]   ${line}`).join("\n")}
 const ROUTE_PATTERN = /^app\/\[locale\]\/.*\/page\.tsx$/;
 
 /**
- * Single sources of truth for the two public contracts. The MCP tool table is
- * `server/registry.mjs` plus `server/tool-definitions/` while the script server exists, and the
- * surface the Rust server embeds, which becomes the one source when it is deleted; the entry point
- * stays listed because it still decides the dispatch and the read-only guard.
+ * Single sources of truth for the two public contracts: the init command list, and the surface
+ * the Rust MCP server embeds (its tool table, registry and instructions).
  */
-const CONTRACT_FILES = [
-  "cli/src/commands.mjs",
-  "mcp/src/index.js",
-  "mcp/src/server/registry.mjs",
-];
-const CONTRACT_PREFIXES = [
-  "mcp/src/server/tool-definitions/",
-  "src-tauri/crates/mcp-server/surface/",
-];
+const CONTRACT_FILES = ["cli/src/commands.mjs"];
+const CONTRACT_PREFIXES = ["src-tauri/crates/mcp-server/surface/"];
 
 function isContractFile(path) {
   return CONTRACT_FILES.includes(path) || CONTRACT_PREFIXES.some((prefix) => path.startsWith(prefix));
@@ -148,22 +139,6 @@ const surfaceChanges = entries
   .filter((entry) => (entry.status === "A" || entry.status === "D") && ROUTE_PATTERN.test(entry.path))
   .map((entry) => `${entry.status === "A" ? "new surface" : "surface removed"}: ${entry.path}`);
 
-/**
- * The entry point is watched only where it decides the contract. The tool table under `server/` is
- * watched whole; in the entry point only changed lines naming request handlers or
- * read-only/consent filters change what a client can call.
- */
-const ENTRY_POINT = "mcp/src/index.js";
-const ENTRY_POINT_CONTRACT = /setRequestHandler|TOOLS_FOR_LIST|TOOL_BY_NAME|READ_TOOL_NAMES|READ_ONLY_MODE|WRITE_CONSENT_MODE/;
-
-function entryPointMovesContract(status) {
-  if (status !== "M") return true;
-  const diff = git(["diff", "-U0", `${base}...HEAD`, "--", ENTRY_POINT]);
-  return diff
-    .split("\n")
-    .some((line) => /^[+-](?![+-])/.test(line) && ENTRY_POINT_CONTRACT.test(line));
-}
-
 function contractCodeChanged({ path, status }) {
   if (status !== "M") return true;
   return !isCommentOnlyChange(path, git(["show", `${base}:${path}`]), readFileSync(path, "utf8"));
@@ -172,7 +147,6 @@ function contractCodeChanged({ path, status }) {
 const contractChanges = entries
   .filter((entry) => isContractFile(entry.path))
   .filter(contractCodeChanged)
-  .filter((entry) => entry.path !== ENTRY_POINT || entryPointMovesContract(entry.status))
   .map((entry) => `public contract changed: ${entry.path}`);
 
 const triggers = [...surfaceChanges, ...contractChanges];

@@ -386,7 +386,6 @@ function main() {
   // even when the order is correct.
   const tools = [
     ["pnpm", ["--version"]],
-    ["bun", ["--version"]],
     ["cargo", ["--version"]],
     ["rustc", ["--version"]],
   ];

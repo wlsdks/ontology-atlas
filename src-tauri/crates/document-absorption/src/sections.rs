@@ -129,6 +129,31 @@ mod tests {
     }
 
     #[test]
+    fn blank_lines_around_a_body_are_trimmed_and_a_title_in_a_preamble_fence_is_code() {
+        let split = split_document(
+            "# Demo Guide\n\n> One-line intro.\n\n## Git workflow\n\nCommit messages must follow the convention.\n\n## Quick start\n\nRun `pnpm install`.\n",
+        );
+        assert_eq!(split.title.as_deref(), Some("Demo Guide"));
+        assert_eq!(split.intro, "> One-line intro.");
+        let pairs: Vec<(&str, &str)> = split.sections.iter().map(|s| (s.heading.as_str(), s.body.as_str())).collect();
+        assert_eq!(
+            pairs,
+            [("Git workflow", "Commit messages must follow the convention."), ("Quick start", "Run `pnpm install`.")]
+        );
+
+        let headless = split_document("Just a paragraph with no headings at all.\n");
+        assert_eq!(headless.title, None);
+        assert_eq!(headless.intro, "Just a paragraph with no headings at all.");
+        assert!(headless.sections.is_empty());
+
+        let fenced = split_document("```sh\n# install with a curl one-liner\necho skip\n```\n\n# Actual Title\n\n## Rules\n\nbody\n");
+        assert_eq!(fenced.title.as_deref(), Some("Actual Title"));
+        assert_eq!(fenced.intro, "```sh\n# install with a curl one-liner\necho skip\n```");
+        assert_eq!(fenced.sections.len(), 1);
+        assert_eq!(fenced.sections[0].body, "body");
+    }
+
+    #[test]
     fn carriage_returns_before_line_breaks_do_not_end_up_in_headings() {
         let split = split_document("## Rules\r\nbody\r\n");
         assert_eq!(split.sections[0].heading, "Rules");

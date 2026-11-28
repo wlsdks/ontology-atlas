@@ -104,6 +104,25 @@ test('a program older than a crate it is built from is not started', (t) => {
   assert.equal(result.stdout, '');
 });
 
+test('while a build after a pull runs, the launcher says so and names its log; a dead build is ignored', (t) => {
+  const checkout = makeCheckout(t, { builtAtMs: Date.now() - hour });
+  write(path.join(checkout.crates, 'shared-rules', 'src', 'lib.rs'), 'pub fn changed() {}\n', Date.now());
+  const marker = path.join(checkout.workspace, 'binaries', '.ontology-atlas-mcp-build.json');
+  writeFileSync(marker, JSON.stringify({ pid: process.pid, log: '/checkout/.git/mcp-server-build.log' }));
+  const building = launch(checkout);
+  assert.equal(building.status, 1);
+  assert.equal(
+    building.stderr,
+    [
+      '[ontology-atlas-mcp] The MCP server is being built after a pull, so it was not started.',
+      '[ontology-atlas-mcp] Restart your agent when the build finishes (log: /checkout/.git/mcp-server-build.log).',
+      '',
+    ].join('\n'),
+  );
+  writeFileSync(marker, JSON.stringify({ pid: 2 ** 30, log: 'gone.log' }));
+  assert.equal(launch(checkout).stderr, STALE);
+});
+
 test('a newer lockfile or workspace manifest also makes the program stale', (t) => {
   const checkout = makeCheckout(t, { builtAtMs: Date.now() - hour });
   touch(path.join(checkout.workspace, 'Cargo.lock'), Date.now());

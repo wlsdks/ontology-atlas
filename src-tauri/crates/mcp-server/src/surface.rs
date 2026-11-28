@@ -1,10 +1,10 @@
 //! The tool surface the server advertises: every tool's name, description, input and output
 //! schema and annotations, the `initialize` instructions, and which tools each mode shows.
 //!
-//! During the port the JavaScript registry (`mcp/src/server/registry.mjs`) is the one authored
-//! source. `scripts/mcp/surface/generate-surface.mjs` writes a copy into `surface/`, which this
-//! module embeds; `pnpm mcp:surface:check` is red when the registry changed and the copy did not.
-//! Each tool is sent to the agent as the text the generator wrote, never read and written again.
+//! The files in `surface/` are the authored source; they began as the JavaScript registry's output
+//! and are now edited by hand. Each tool is sent to the agent as the text those files hold, never
+//! read and written again. `pnpm docs:surface:check` is red when the documents stop matching
+//! what this program lists.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;

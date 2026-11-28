@@ -18,7 +18,7 @@ its Connect a coding agent dialog writes the agent config.
 # Keep the tool outside the project you are describing.
 git clone https://github.com/wlsdks/ontology-atlas ~/tools/ontology-atlas
 cd ~/tools/ontology-atlas && pnpm install
-pnpm --dir mcp install --frozen-lockfile   # mcp/ has its own lockfile
+pnpm mcp:build-binary                    # builds the MCP server program the init config starts
 
 cd /path/to/your/repo
 node ~/tools/ontology-atlas/cli init ./atlas

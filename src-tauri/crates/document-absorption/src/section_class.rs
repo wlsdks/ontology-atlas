@@ -133,6 +133,38 @@ mod tests {
         );
     }
 
+    /// Headings real agent files use, each with the class it must get; a best-practice heading is a
+    /// rule even when it names an API, and plain narrative stays in the pointer.
+    #[test]
+    fn headings_from_real_agent_files_are_classed_as_their_readers_mean_them() {
+        let cases: [(&str, &str, Category, Option<&str>); 14] = [
+            ("Git workflow", "Commit messages must follow conventional prefixes.", Category::Policy, Some("document")),
+            ("Forbidden patterns", "Never introduce a second brand color.", Category::Policy, Some("document")),
+            ("Testing & verification", "Write a failing test before the fix.", Category::Policy, Some("document")),
+            ("커밋 규칙", "커밋 메시지는 conventional prefix 를 따른다.", Category::Policy, Some("document")),
+            ("TUI code conventions", "Prefer stylize helpers over raw ANSI.", Category::Policy, Some("document")),
+            ("Commits and PR Titles", "Use conventional-commit prefixes.", Category::Policy, Some("document")),
+            ("Tests", "Run the snapshot suite before pushing.", Category::Policy, Some("document")),
+            ("Style Guide", "Two-space indentation, no semicolons.", Category::Policy, Some("document")),
+            ("App-server API Development Best Practices", "Version endpoints; never break the wire format.", Category::Policy, Some("document")),
+            ("Folder map", "src/ has features, entities, widgets, shared.", Category::Architecture, Some("capability")),
+            ("Tech stack", "Next.js, TypeScript, Tailwind.", Category::Architecture, Some("capability")),
+            ("Component registry", "Button, Modal, Toast live under shared/ui.", Category::Architecture, Some("element")),
+            ("Quick start", "Run `pnpm install` then `pnpm dev`.", Category::Unclassified, None),
+            ("Project overview", "This project helps teams understand their codebase.", Category::Unclassified, None),
+        ];
+        for (heading, body, category, kind) in cases {
+            let class = classify_section(&section(heading, body));
+            assert_eq!((class.category, class.kind), (category, kind), "{heading}");
+            if category == Category::Policy {
+                assert_eq!(class.role, Some("policy"), "{heading}");
+            }
+            if category != Category::Unclassified {
+                assert!(class.confidence >= 0.5, "{heading}: {}", class.confidence);
+            }
+        }
+    }
+
     #[test]
     fn a_component_heading_is_suggested_as_an_element_and_a_layer_as_a_capability() {
         let element = classify_section(&section("Components", ""));

@@ -1,6 +1,5 @@
 //! What the process knows before it reads a request: which tools it exposes, and the vault it was
-//! opened for. The environment variables are those of `mcp/src/server/registry.mjs` and
-//! `runtime.mjs`; this slice reads the three modes and the vault root.
+//! opened for: the three modes and the vault root, named as the JavaScript server named them.
 
 use std::path::PathBuf;
 

@@ -1,8 +1,9 @@
 // A harness that cannot see a difference proves nothing. Each case here runs the real harness on one
-// corpus case with the JavaScript server as A and, as B, the same server behind a proxy that plants
-// exactly one difference (`support/planted-difference-server.mjs`), then asserts that the harness
-// exits 1 and names the case and the place of the difference. A control run with nothing planted
-// must exit 0, so a harness that fails everything does not pass either.
+// corpus case against its golden, with the Rust server behind a proxy that plants exactly one
+// difference (`support/planted-difference-server.mjs`), then asserts that the harness exits 1 and
+// names the case and the place of the difference. A control run with nothing planted must exit 0,
+// so a harness that fails everything does not pass either. The Rust program must be built with the
+// `differential-inputs` feature (`RUST_BUILD_COMMAND`); without it these tests fail and say so.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,7 +13,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { compareRuns } from '../../scripts/mcp/differential/compare-runs.mjs';
-import { describeWholeAnswerEntries, entryExcuses } from '../../scripts/mcp/differential/declared-entries.mjs';
+import { describeWholeAnswerEntries, entryExcuses, judgeResults } from '../../scripts/mcp/differential/declared-entries.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..');
@@ -25,17 +26,15 @@ test.after(() => rmSync(workRoot, { recursive: true, force: true }));
 const plantedServer = (planted) =>
   `cmd:${process.execPath} ${planter} ${Object.entries(planted).map(([k, v]) => `--${k}=${v}`).join(' ')}`;
 
-function runHarness({ family, caseName, planted, bothPlanted, corpusDir }) {
-  const b = planted ? plantedServer(planted) : 'node';
-  const a = bothPlanted ? b : 'node';
+function runHarness({ family, caseName, planted, corpusDir }) {
+  const server = planted ? plantedServer(planted) : 'rust';
   const result = spawnSync(
     process.execPath,
     [
       harness,
       `--family=${family}`,
       `--case=${caseName}`,
-      `--a=${a}`,
-      `--b=${b}`,
+      `--a=${server}`,
       '--base-ref=',
       `--work-dir=${workRoot}`,
       ...(corpusDir ? [`--corpus-dir=${corpusDir}`] : []),
@@ -45,7 +44,7 @@ function runHarness({ family, caseName, planted, bothPlanted, corpusDir }) {
   return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
 }
 
-/** `writes/add-concepts-single` with a one-and-a-half-second wait for its first answer. */
+/** `writes/add-concepts-single` with a one-and-a-half-second wait for its first answer, beside its golden. */
 function corpusWithShortWait() {
   const directory = path.join(workRoot, 'short-wait-corpus', 'writes');
   mkdirSync(directory, { recursive: true });
@@ -67,7 +66,7 @@ const PLANTED = [
   { kind: 'number formatting', family: 'vault-read', caseName: 'list-concepts-storefront', planted: { kind: 'number-format', id: '1' }, where: /structuredContent/ },
   { kind: 'missing field', ...ADD, planted: { kind: 'missing-field', id: '1' }, where: /structuredContent/ },
   { kind: 'extra field', ...ADD, planted: { kind: 'extra-field', id: '1' }, where: /structuredContent/ },
-  { kind: 'error code', family: 'evidence', caseName: 'read-source-bytes', planted: { kind: 'error-code', id: '1' }, where: /errorCode/ },
+  { kind: 'error code', family: 'safety', caseName: 'expected-mtime-boolean', planted: { kind: 'error-code', id: '1' }, where: /errorCode/ },
   { kind: 'string escape that decodes to the same text', ...ADD, planted: { kind: 'string-escape', id: '2' }, where: /bytes/ },
   { kind: 'jsonrpc version', ...ADD, planted: { kind: 'jsonrpc-version', id: '1' }, where: /jsonrpc/ },
   { kind: 'id written as 1.0', ...ADD, planted: { kind: 'id-text', id: '1' }, where: /\bid\b/ },
@@ -88,7 +87,6 @@ const PLANTED = [
     kind: 'secret marker in an answer when both servers do it',
     ...ADD,
     planted: { kind: 'secret-leak', id: '1' },
-    bothPlanted: true,
     where: /secret/,
   },
   {
@@ -96,18 +94,17 @@ const PLANTED = [
     family: 'writes',
     caseName: 'patch-concept-frontmatter-and-body',
     planted: { kind: 'stale-mtime', id: '3' },
-    bothPlanted: true,
     where: /own-time/,
   },
 ];
 
-test('a run with nothing planted is equal', () => {
+test('a run with nothing planted equals its golden', () => {
   const run = runHarness(ADD);
   assert.equal(run.status, 0, run.output);
 });
 
 for (const entry of PLANTED) {
-  test(`the harness reports a planted ${entry.kind} and exits 1`, () => {
+  test(`the harness reports a planted ${entry.kind} against the golden and exits 1`, () => {
     const run = runHarness({ ...entry, corpusDir: entry.corpusDir?.() });
     assert.equal(run.status, 1, `expected exit 1\n${run.output}`);
     assert.match(run.output, new RegExp(`DIFFERENCE\\s+${entry.family}/${entry.caseName}`), run.output);
@@ -189,4 +186,15 @@ test('the time of a file the run wrote is masked inside the text, not compared',
   const a = runWithPayloads([{ ok: true, mtime: 1795820594938.561 }], { ownTimes: new Set([1795820594938.561]) });
   const b = runWithPayloads([{ ok: true, mtime: 1795820595014.9258 }], { ownTimes: new Set([1795820595014.9258]) });
   assert.deepEqual(compareRuns(a, b), []);
+});
+
+test('a declared entry whose difference no longer appears fails the run, and one for a case that did not run does not', () => {
+  const differences = compareRuns(runWithPayloads([checks('pass')]), runWithPayloads([checks('fail')]));
+  const results = [{ family: 'graph', name: 'planted', differences }];
+  const ran = [{ family: 'graph', name: 'planted' }];
+  const fixed = entry(`${TEXT}#/checks/9`);
+  const elsewhere = { ...entry(`${TEXT}#/checks/0`), case: 'graph/other' };
+  const verdict = judgeResults(results, [entry(`${TEXT}#/checks/0/status`), fixed, elsewhere], ran);
+  assert.equal(verdict.failures, 0);
+  assert.deepEqual(verdict.stale, [fixed]);
 });

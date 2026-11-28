@@ -3,7 +3,7 @@
 What the app that writes the analysis records and the server that reads them must agree on, written
 once: the folder the records are kept in, the most bytes a record file may hold, and the name of a
 record file. It opens no file. The app (`src-tauri/src/analysis_archive.rs`) and `mcp-server`
-(`src/analysis_records/`) both link it; the TypeScript twin in `mcp/src/analysis-history/` cannot,
+(`src/analysis_records/`) both link it; the TypeScript twin in `src/entities/analysis-record/` cannot,
 so a test here holds its folder and byte limit equal to these.
 
 | File | What it gives |

@@ -228,9 +228,8 @@ function openSnapshotDescriptor(header, caseDir, scratch) {
  * @param {import('./servers.mjs').ServerSpec} options.server
  * @param {string} options.locale
  * @param {string} options.workerDir
- * @param {string} [options.coverageDir]
  */
-export async function runCaseOnServer({ context, caseDef, server, locale, workerDir, coverageDir }) {
+export async function runCaseOnServer({ context, caseDef, server, locale, workerDir }) {
   const { header, steps } = caseDef;
   emptyWorkerFolder(workerDir);
   const caseDir = path.join(workerDir, 'case');
@@ -245,8 +244,6 @@ export async function runCaseOnServer({ context, caseDef, server, locale, worker
     vaultPath,
     homeDir,
     extra: resolveTokens(header.env, tokens),
-    coverageDir,
-    deterministic: server.deterministic,
     clockMs: header.clockMs ?? FIXED_CLOCK_MS,
   });
   for (const [key, value] of Object.entries(environment)) if (value === null || value === undefined) delete environment[key];

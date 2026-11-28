@@ -5,12 +5,12 @@
 import { spawn } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { initializeInstructionsFailure } from "../../../mcp/scripts/verify/checks/initialize.mjs";
-import { structuredContentFailure } from "../../../mcp/scripts/verify/checks/structured-content.mjs";
+import { initializeInstructionsFailure } from "./server-contract/checks/initialize.mjs";
+import { structuredContentFailure } from "./server-contract/checks/structured-content.mjs";
 import { parseJsonRpcResponses } from "../../../mcp/scripts/json-rpc-lines.mjs";
-import { toolsListInventoryFailure } from "../../../mcp/scripts/verify/tools-list/inventory.mjs";
-import { advertisedOutputSchemaFailure, withOutputContracts } from "../../../mcp/scripts/verify/tools-list/output-contracts.mjs";
-import { toolsListSchemaFailure } from "../../../mcp/scripts/verify/tools-list/schema.mjs";
+import { toolsListInventoryFailure } from "./server-contract/tools-list/inventory.mjs";
+import { advertisedOutputSchemaFailure, withOutputContracts } from "./server-contract/tools-list/output-contracts.mjs";
+import { toolsListSchemaFailure } from "./server-contract/tools-list/schema.mjs";
 import { COLORS } from "./colors.mjs";
 import {
   dogfoodTimeoutErrorMessage,

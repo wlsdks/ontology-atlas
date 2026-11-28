@@ -106,11 +106,11 @@ fragment. `/ontology`, `/ontology/edit`, `/ontology/studio`, `/ontology/insights
 
 ## Source authority and ontology loop
 
-Before unfamiliar meaningful work, read the `list_concepts` census, narrow it,
+Before unfamiliar work, read the `list_concepts` census, narrow it,
 then `get_concepts`; use `find_backlinks` before renames and `query_ontology`
 `path` for an existing relation. Avoid full-vault dumps.
 
-`mcp/src/schema.mjs` owns schema. UID is immutable and writer-minted; slug may
+`vault-document/src/schema.rs` owns schema. UID is immutable and writer-minted; slug may
 change. Canonical names use `title`; localization uses `display_<locale>`.
 Project containment is implicit; do not add `project:`. Vault writes go through
 `/ontology-sync` and its MCP write contract. A code rename does not authorize a

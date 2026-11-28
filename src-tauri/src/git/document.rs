@@ -147,7 +147,7 @@ pub struct GitRestoreResult {
     previous_status: Option<String>,
 }
 
-/// The identity fields owned by `mcp/src/schema.mjs`: immutable `uid`, linked `slug`,
+/// The identity fields owned by `crates/vault-document/src/schema.rs`: immutable `uid`, linked `slug`,
 /// and `merged_uids`.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct DocumentIdentity {

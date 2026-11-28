@@ -1,15 +1,16 @@
-// The committed facts the harness checks the corpus against, in four files under
-// `tests/differential/`:
-//   manifest.json            each family's tools, "equal except" rules and whether it counts as proven;
+// The committed facts the harness checks the corpus against, under `tests/differential/`:
+//   manifest.json             each family's tools and "equal except" rules;
 //   equal-except-ceiling.json the most those rules may hold (a list that may only shrink);
-//   tool-functions.json      per tool, the functions its calls execute (`--coverage --write-manifest`);
-//   unrun-functions.json     per family, the functions its corpus never runs, each with a reason.
+//   declared-changes.json     the differences from the goldens the specification declares.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-export const DIFFERENTIAL_DIRECTORY = ['tests', 'differential'];
+import { entryKey } from './declared-entries.mjs';
+
+const DIFFERENTIAL_DIRECTORY = ['tests', 'differential'];
 export const DEFAULT_BASE_REF = 'origin/main';
+const DECLARED_CHANGES = 'declared-changes.json';
 
 function filePath(repoRoot, name) {
   return path.join(repoRoot, ...DIFFERENTIAL_DIRECTORY, name);
@@ -23,67 +24,13 @@ export function loadManifest(repoRoot) {
   return readJson(repoRoot, 'manifest.json');
 }
 
-function loadEqualExceptCeiling(repoRoot) {
-  return readJson(repoRoot, 'equal-except-ceiling.json');
-}
-
-export function loadFamilies(repoRoot) {
-  return readJson(repoRoot, 'families.json');
-}
-
 /**
- * `tool-functions.json` keeps each function key once (`functions`) and, per tool, the positions of
- * the functions its calls run, which keeps the file a third of its plain size.
- * @returns {{ tools: Record<string, string[]> }} tool -> function keys
+ * The differences from the goldens the specification declares. An entry with a `platform`
+ * (`process.platform`, such as `win32`) is a difference only there; on another platform it is not
+ * looked for, unless `everyPlatform` asks for the whole list.
  */
-export function loadToolFunctions(repoRoot) {
-  if (!existsSync(filePath(repoRoot, 'tool-functions.json'))) return { tools: {} };
-  const { functions, tools } = readJson(repoRoot, 'tool-functions.json');
-  return { tools: Object.fromEntries(Object.entries(tools).map(([tool, positions]) => [tool, positions.map((position) => functions[position])])) };
-}
-
-/** The text of `tool-functions.json` for a map of tool -> function keys, one tool and one key per line. */
-export function formatToolFunctions(tools, about) {
-  const functions = [...new Set(Object.values(tools).flat())].sort((a, b) => a.localeCompare(b, 'en'));
-  const positionOf = new Map(functions.map((key, position) => [key, position]));
-  const names = Object.keys(tools).sort((a, b) => a.localeCompare(b, 'en'));
-  const functionLines = functions.map((key) => `    ${JSON.stringify(key)}`).join(',\n');
-  const toolLines = names
-    .map((tool) => `    ${JSON.stringify(tool)}: [${tools[tool].map((key) => positionOf.get(key)).sort((a, b) => a - b).join(',')}]`)
-    .join(',\n');
-  return `{\n  "about": ${JSON.stringify(about)},\n  "functions": [\n${functionLines}\n  ],\n  "tools": {\n${toolLines}\n  }\n}\n`;
-}
-
-export function loadUnrunFunctions(repoRoot) {
-  return existsSync(filePath(repoRoot, 'unrun-functions.json')) ? readJson(repoRoot, 'unrun-functions.json') : { families: {} };
-}
-
-/** The text of `unrun-functions.json`, one function per line. */
-export function formatUnrunFunctions(families, about) {
-  const familyLines = Object.entries(families)
-    .map(([family, entries]) => {
-      const lines = entries.map((entry) => `      ${JSON.stringify(entry)}`).join(',\n');
-      return `    ${JSON.stringify(family)}: [${entries.length > 0 ? `\n${lines}\n    ` : ''}]`;
-    })
-    .join(',\n');
-  return `{\n  "about": ${JSON.stringify(about)},\n  "families": {\n${familyLines}\n  }\n}\n`;
-}
-
-/** The two lists of differences a green run already knows about; each entry is one request or one path. */
-const EXPECTED_DIFFERENCE_FILES = Object.freeze({
-  locale: 'expect-locale-diff.json',
-  'node-vs-bun': 'node-vs-bun-differences.json',
-  'node-vs-rust': 'declared-changes.json',
-});
-
-/** The lists that may only shrink; the declared changes grow as the specification's table does. */
-const SHRINKING_LISTS = new Set(['locale', 'node-vs-bun']);
-
-export function loadExpectedDifferences(repoRoot, which, { everyPlatform = false } = {}) {
-  const name = EXPECTED_DIFFERENCE_FILES[which];
-  const entries = existsSync(filePath(repoRoot, name)) ? (readJson(repoRoot, name).differences ?? []) : [];
-  // An entry with a `platform` is a difference only there (a Windows path rule the Node server
-  // gets wrong); on another platform the case is equal and the entry is not looked for.
+export function loadDeclaredChanges(repoRoot, { everyPlatform = false } = {}) {
+  const entries = existsSync(filePath(repoRoot, DECLARED_CHANGES)) ? (readJson(repoRoot, DECLARED_CHANGES).differences ?? []) : [];
   return everyPlatform ? entries : entries.filter((entry) => entry.platform === undefined || entry.platform === process.platform);
 }
 
@@ -140,13 +87,6 @@ function refExists(repoRoot, ref) {
   }
 }
 
-const differenceKey = (entry) => `${entry.case}|${entry.where}|${JSON.stringify(entry.id ?? null)}|${entry.path}`;
-
-/**
- * Problems with the manifest itself, each a sentence; empty when it holds. Against `baseRef` (the
- * branch this one merges into) no list may have grown: the ceiling, and the two lists of known
- * differences. A base that does not exist here (a shallow clone) is said so and not an error.
- */
 /** The numbers of the rows of the specification's table of declared changes. */
 function specificationRows(repoRoot) {
   const text = readFileSync(path.join(repoRoot, 'docs', 'specs', '2026-11-27-mcp-server-in-rust.md'), 'utf8');
@@ -160,10 +100,15 @@ function specificationRows(repoRoot) {
   return rows;
 }
 
+/**
+ * Problems with the manifest itself, each a sentence; empty when it holds. Against `baseRef` (the
+ * branch this one merges into) the ceiling may not have grown. A base that does not exist here (a
+ * shallow clone) is said so and not an error.
+ */
 export function checkManifest(repoRoot, { baseRef } = {}) {
   const problems = [];
   const manifest = loadManifest(repoRoot);
-  const ceiling = loadEqualExceptCeiling(repoRoot);
+  const ceiling = readJson(repoRoot, 'equal-except-ceiling.json');
   const owners = new Map();
   for (const [family, entry] of Object.entries(manifest.families)) {
     for (const tool of entry.tools) {
@@ -186,17 +131,11 @@ export function checkManifest(repoRoot, { baseRef } = {}) {
     }
   }
   const specRows = specificationRows(repoRoot);
-  for (const entry of loadExpectedDifferences(repoRoot, 'node-vs-rust')) {
+  for (const entry of loadDeclaredChanges(repoRoot, { everyPlatform: true })) {
     if (!Number.isInteger(entry.change) || typeof entry.reason !== 'string' || entry.reason === '') {
-      problems.push(`declared-changes.json: ${differenceKey(entry)} names no row of the specification's table (change) or no reason`);
+      problems.push(`${DECLARED_CHANGES}: ${entryKey(entry)} names no row of the specification's table (change) or no reason`);
     } else if (!specRows.has(entry.change)) {
-      problems.push(`declared-changes.json: ${differenceKey(entry)} names row ${entry.change}, which the specification's table does not have`);
-    }
-  }
-  const unrun = loadUnrunFunctions(repoRoot).families;
-  for (const [family, entries] of Object.entries(unrun)) {
-    for (const entry of entries) {
-      if (!entry.reason) problems.push(`family ${family}: unrun function ${entry.key} has no reason`);
+      problems.push(`${DECLARED_CHANGES}: ${entryKey(entry)} names row ${entry.change}, which the specification's table does not have`);
     }
   }
   const surface = surfaceToolNames(repoRoot);
@@ -208,7 +147,7 @@ export function checkManifest(repoRoot, { baseRef } = {}) {
   }
   if (baseRef) {
     if (!refExists(repoRoot, baseRef)) {
-      console.warn(`manifest: ${baseRef} is not here, so growth of the ceiling and of the known-difference lists was not checked`);
+      console.warn(`manifest: ${baseRef} is not here, so growth of the ceiling was not checked`);
     } else {
       const before = fileAtRef(repoRoot, baseRef, 'equal-except-ceiling.json');
       if (before) {
@@ -219,18 +158,7 @@ export function checkManifest(repoRoot, { baseRef } = {}) {
           }
         }
       }
-      for (const [which, name] of Object.entries(EXPECTED_DIFFERENCE_FILES)) {
-        if (!SHRINKING_LISTS.has(which)) continue;
-        const earlier = fileAtRef(repoRoot, baseRef, name);
-        if (!earlier) continue;
-        const was = new Set((earlier.differences ?? []).map(differenceKey));
-        for (const entry of loadExpectedDifferences(repoRoot, which)) {
-          if (!was.has(differenceKey(entry))) problems.push(`${name} grew: ${differenceKey(entry)} is new against ${baseRef}`);
-        }
-      }
     }
   }
   return problems;
 }
-
-export { differenceKey };

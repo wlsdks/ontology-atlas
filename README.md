@@ -99,7 +99,7 @@ slug: capabilities/vault-graph-query
 kind: capability
 title: Vault graph query
 domain: domains/meaning-layer
-path: mcp/src/tools/graph.mjs
+path: src-tauri/crates/mcp-server/src/tools/query_ontology.rs
 dependencies: [elements/graph-compiler, elements/graph-engine, elements/vault-file-store]
 ---
 

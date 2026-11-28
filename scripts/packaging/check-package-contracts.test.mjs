@@ -10,14 +10,14 @@ import { tmpdir } from 'node:os';
 import { describe, it } from 'node:test';
 
 
-import { expectedToolsListAnnotationSummary } from '../../mcp/scripts/verify/tools-list/inventory.mjs';
+import { expectedToolsListAnnotationSummary } from '../lib/dogfood-walk/server-contract/tools-list/inventory.mjs';
 import {
   MAINTENANCE_KIND_VALUES,
   MAINTENANCE_PHASE_VALUES,
   MAINTENANCE_SEVERITY_VALUES,
   RELATION_TYPE_VALUES,
   WRITE_RELATION_TYPE_VALUES,
-} from '../../mcp/scripts/verify/server-vocabularies.mjs';
+} from '../lib/dogfood-walk/server-contract/server-vocabularies.mjs';
 import { parseMcpToolMetadataFromDescription } from '../../mcp/scripts/package-metadata.mjs';
 import {
   checkPackage,
@@ -179,14 +179,6 @@ describe('package contract helpers', () => {
     assert.match(source, /process\.exitCode\s*=\s*await main\(argv\.slice\(2\)\)/);
   });
 
-  it('keeps the MCP npm test verify entrypoint on natural exit so large stdout can flush', () => {
-    const source = readFileSync('mcp/scripts/verify.mjs', 'utf-8');
-
-    assert.doesNotMatch(source, /import\s*\{[^}]*\bexit\b[^}]*\}\s+from ['"]node:process['"]/);
-    assert.doesNotMatch(source, /\bprocess\.exit\s*\(/);
-    assert.match(source, /process\.exitCode\s*=\s*await main\(\)/);
-  });
-
   /**
    * **An enum is exactly the values the code holds.** The expected string is built
    * from the engine's array, so adding a value fails here unless the docs follow —
@@ -292,15 +284,15 @@ describe('package contract helpers', () => {
     assert.equal(surface.serverVersion, pkg.version);
   });
 
-  it('keeps MCP npm test runnable from the lean published tarball', () => {
+  it('keeps the MCP package test script naming test files that exist', () => {
     const pkg = JSON.parse(readFileSync('mcp/package.json', 'utf-8'));
+    const [, launcherTest] = /^node --test (\S+) scripts\/\*\.test\.mjs$/.exec(pkg.scripts?.test ?? '') ?? [];
 
-    assert.equal(pkg.scripts?.test, 'node --test src/parser.test.mjs');
-    assert.equal(isCoveredByFiles('src/parser.test.mjs', pkg.files), true);
-    assert.equal(isCoveredByFiles('scripts/verify.mjs', pkg.files), true);
+    assert.ok(launcherTest, `mcp test script is not "node --test <launcher test> scripts/*.test.mjs": ${pkg.scripts?.test}`);
+    assert.equal(existsSync(join('mcp', launcherTest)), true, `${launcherTest} must exist`);
+    assert.ok(readdirSync('mcp/scripts').some((name) => name.endsWith('.test.mjs')), 'mcp/scripts holds no tests');
+    assert.equal(isCoveredByFiles('scripts/call-tool.mjs', pkg.files), true);
     assert.equal(isCoveredByFiles('scripts/json-rpc-lines.mjs', pkg.files), true);
-    assert.equal(isCoveredByFiles('src/suggestions.test.mjs', pkg.files), false);
-    assert.equal(isCoveredByFiles('src/verify-script.test.mjs', pkg.files), false);
   });
 
   it('keeps the init package test runnable from its files list', () => {

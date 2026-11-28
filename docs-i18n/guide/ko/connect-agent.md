@@ -51,12 +51,12 @@ Context Protocol)로 온톨로지 폴더에 연결해요. 연결하고 나면 �
 ## 소스 체크아웃에서 연결하기
 
 Linux처럼 앱이 없는 환경에서는 저장소를 클론해서 서버를 실행해요. Git,
-Node.js 24, pnpm이 필요해요.
+Node.js 24, pnpm, Rust 툴체인이 필요하고, `pnpm mcp:build-binary`가 서버 프로그램을 빌드해요.
 
 ```bash
 git clone https://github.com/wlsdks/ontology-atlas ~/tools/ontology-atlas
 cd ~/tools/ontology-atlas && pnpm install
-pnpm --dir mcp install --frozen-lockfile
+pnpm mcp:build-binary
 ```
 
 그다음 에이전트에 서버를 등록해요. Claude Code는 내 저장소 루트의 `.mcp.json`에서

@@ -1,6 +1,6 @@
 //! The protocol behaviour table of the port specification, driven against the built program over
 //! standard input and output. Each expectation was recorded from the JavaScript server; the
-//! `oracle` tests run both programs and compare them.
+//! differential goldens (`tests/differential/goldens/shell`) hold its whole answers.
 
 #![allow(
     clippy::disallowed_methods,
@@ -12,10 +12,10 @@ mod support;
 
 use std::time::Duration;
 
-use support::{call, initialize, ping, request, run_to_end, Live, Program};
+use support::{call, initialize, ping, request, run_to_end, Live};
 
 fn rust(environment: &[(&str, &str)], input: &str) -> support::Run {
-    run_to_end(Program::Rust, environment, input.as_bytes())
+    run_to_end(environment, input.as_bytes())
 }
 
 const PING_9: &str = "{\"result\":{},\"jsonrpc\":\"2.0\",\"id\":9}";
@@ -473,8 +473,8 @@ fn a_retired_tool_is_still_known_and_a_blank_argument_is_refused_before_the_hand
     );
 }
 
-/// The expected text names a Unix path; on Windows the oracle test compares the same words with
-/// the JavaScript server's.
+/// The expected text names a Unix path; the Windows test below holds the same two lines around a
+/// drive path.
 #[cfg(unix)]
 #[test]
 fn a_missing_vault_root_prints_two_lines_and_exits_one() {
@@ -486,6 +486,19 @@ fn a_missing_vault_root_prints_two_lines_and_exits_one() {
             "[ontology-atlas-mcp] Point the OATLAS_VAULT environment variable at a markdown vault directory. (currently: /definitely/not/here)\n"
         )
     );
+    assert!(run.lines.is_empty());
+    assert_eq!(run.code, Some(1));
+}
+
+#[cfg(windows)]
+#[test]
+fn a_missing_vault_root_on_a_drive_prints_the_same_two_lines_and_exits_one() {
+    let run = rust(&[("OATLAS_VAULT", r"C:\definitely\not\here")], "");
+    let lines: Vec<&str> = run.stderr.lines().collect();
+    assert_eq!(lines.len(), 2, "{}", run.stderr);
+    assert!(lines[0].starts_with("[ontology-atlas-mcp] vault root validation failed: Vault root not found: "), "{}", run.stderr);
+    assert!(lines[0].contains("definitely"), "{}", run.stderr);
+    assert!(lines[1].starts_with("[ontology-atlas-mcp] Point the OATLAS_VAULT environment variable at a markdown vault directory. (currently: "), "{}", run.stderr);
     assert!(run.lines.is_empty());
     assert_eq!(run.code, Some(1));
 }

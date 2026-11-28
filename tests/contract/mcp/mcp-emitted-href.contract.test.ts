@@ -55,7 +55,7 @@ describe('addresses handed to agents point at live surfaces', () => {
     // scan nothing at all and report a clean sweep. The anchor must be present by name.
     expect(scanned.length).toBeGreaterThan(10);
     const names = scanned.map((path) => relative(repoRoot, path));
-    expect(names).toContain('mcp/src/ontology-engine.mjs');
+    expect(names).toContain('mcp/src/index.js');
     expect(names).toContain(join('src-tauri', 'crates', 'mcp-server', 'surface', 'instructions.txt'));
   });
 

@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde_json::Value;
-use support::{call, run_to_end, Program};
+use support::{call, run_to_end};
 
 fn git(folder: &Path, args: &[&str]) {
     let null_device = if cfg!(windows) { "NUL" } else { "/dev/null" };
@@ -58,7 +58,6 @@ fn real_path(path: &Path) -> PathBuf {
 fn survey(repository: &Path, arguments: &str) -> Value {
     let vault = repository.join("ontology");
     let run = run_to_end(
-        Program::Rust,
         &[("OATLAS_VAULT", &vault.to_string_lossy())],
         call(1, "analyze_repo_structure", arguments).as_bytes(),
     );

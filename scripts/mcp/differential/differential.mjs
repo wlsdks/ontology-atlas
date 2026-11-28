@@ -1,42 +1,34 @@
 #!/usr/bin/env node
 /**
- * The differential harness: starts two MCP servers, sends both the same corpus of requests and
- * compares every answer line, the written folders, the server's own messages, stderr and exit.
+ * The differential harness: sends a server the corpus of requests and compares every answer line,
+ * the written folders, the server's own messages, stderr and exit with the goldens the JavaScript
+ * server recorded before it was deleted, or with a second live server.
  *
- *   node scripts/mcp/differential/differential.mjs [--a=node] [--b=<server>] [--family=<name>]
- *   ... --case=<name>               one case
+ *   node scripts/mcp/differential/differential.mjs [--a=rust] [--family=<name>] [--case=<name>]
+ *   ... --goldens=write             store the server's answers as the goldens
+ *   ... --b=<server>                compare two live servers instead of the goldens
+ *   ... --ko-vs-en                  one live server under ko_KR against itself under en_US
  *   ... --corpus-dir=<folder>       replay another corpus than tests/differential/corpus
- *   ... --ko-vs-en                  one server under ko_KR against itself under en_US
- *   ... --coverage                  run A under V8 coverage and report reach per family and tool
- *   ... --drift --days=14           replay against the JavaScript tree as it was 14 days ago
- *   ... --goldens[=write|compare]   freeze or check the answers
+ *   ... --goldens-dir=<folder>      read or write the goldens elsewhere
  *   ... --stats                     corpus size per family
- *   ... --record-expected=<file>    write every difference found as known-difference entries
+ *   ... --record-expected=<file>    write every difference found as declared-entry stubs
  *   ... --record-leaves=<file>      write every differing leaf with both values and whether an entry excuses it
- *   ... --base-ref=<ref>            the branch the lists may only shrink against (default origin/main)
+ *   ... --base-ref=<ref>            the branch the ceiling may only shrink against (default origin/main)
  *
- * Servers: node, node:<checkout>, bun (the twin), bun-shipped, rust, cmd:<command line>.
- * Exit 1 on any difference outside a family's "equal except" list (`tests/differential/manifest.json`)
- * and outside the known-difference list of the mode (`--ko-vs-en`, `--a=node --b=bun`).
+ * Servers: rust (the program built with the `differential-inputs` feature), cmd:<command line>.
+ * Against the goldens a difference passes only where `declared-changes.json` names it; two live
+ * servers must be equal. Exit 1 on any other difference, and on a declared entry that no longer
+ * differs.
  */
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { formatDifference } from './compare-runs.mjs';
 import { loadCorpus, requestCount } from './corpus.mjs';
-import { runCoverage } from './coverage.mjs';
-import { entryExcuses } from './declared-entries.mjs';
-import { runDrift } from './drift.mjs';
+import { judgeResults, printVerdict } from './declared-entries.mjs';
 import { runGoldens } from './goldens.mjs';
-import {
-  DEFAULT_BASE_REF,
-  checkManifest,
-  differenceKey,
-  exceptRulesByFamily,
-  loadExpectedDifferences,
-} from './manifest.mjs';
+import { DEFAULT_BASE_REF, checkManifest, exceptRulesByFamily } from './manifest.mjs';
 import { runPairs } from './run-pairs.mjs';
 import { LOCALES, resolveServer } from './servers.mjs';
 
@@ -55,38 +47,45 @@ export function parseArguments(argv) {
   return options;
 }
 
-function summarise(results) {
+function printSummary(results) {
   const byFamily = new Map();
   for (const result of results) {
-    const row = byFamily.get(result.family) ?? { cases: 0, requests: 0, different: 0, skipped: 0 };
+    const row = byFamily.get(result.family) ?? { cases: 0, requests: 0, different: 0 };
     row.cases += 1;
     row.requests += result.requests;
     if (result.differences.length > 0) row.different += 1;
-    if (result.skipped) row.skipped += 1;
     byFamily.set(result.family, row);
   }
-  return byFamily;
-}
-
-function printSummary(byFamily) {
-  console.log('\nfamily                 cases  requests  differing cases  skipped');
+  console.log('\nfamily                 cases  requests  differing cases');
   for (const [family, row] of [...byFamily].sort()) {
-    console.log(`${family.padEnd(22)} ${String(row.cases).padStart(5)} ${String(row.requests).padStart(9)} ${String(row.different).padStart(16)} ${String(row.skipped).padStart(8)}`);
+    console.log(`${family.padEnd(22)} ${String(row.cases).padStart(5)} ${String(row.requests).padStart(9)} ${String(row.different).padStart(16)}`);
   }
 }
 
-function clipValue(text) {
-  const value = String(text ?? '');
-  return value.length > 400 ? `${value.slice(0, 400)}... (${value.length} chars)` : value;
-}
-
-function entryOf(caseName, difference) {
-  return {
-    case: caseName,
-    where: difference.where,
-    ...(difference.where === 'answer' ? { id: difference.id } : {}),
-    path: difference.path ?? '',
-  };
+/** Two live servers, or one under two locales: every difference fails. */
+async function comparePair(common, values, flags) {
+  const koVsEn = flags.has('ko-vs-en');
+  const serverA = resolveServer(values.a ?? 'rust', common);
+  const serverB = resolveServer(values.b ?? values.a ?? 'rust', common);
+  const results = await runPairs({
+    ...common,
+    serverA,
+    serverB,
+    localeA: koVsEn ? LOCALES[0] : LOCALES[1],
+    localeB: LOCALES[1],
+    except: exceptRulesByFamily(repoRoot),
+    onResult: (result) => {
+      const name = `${result.family}/${result.name}`;
+      console.log(result.differences.length === 0 ? `  same      ${name} (${result.requests} requests, ${result.ms} ms)` : `  DIFFERENT ${name}`);
+    },
+  });
+  const verdict = judgeResults(results, [], common.cases);
+  printVerdict(verdict, { reason: '' });
+  printSummary(results);
+  console.log(`\n${results.length} cases, ${verdict.failures} differing, A=${serverA.label} B=${serverB.label}`);
+  if (values['record-expected']) writeFileSync(values['record-expected'], `${JSON.stringify({ differences: verdict.recorded }, null, 2)}\n`);
+  if (values['record-leaves']) writeFileSync(values['record-leaves'], `${JSON.stringify({ differences: verdict.leaves }, null, 2)}\n`);
+  return verdict.failures > 0 ? 1 : 0;
 }
 
 async function main() {
@@ -114,84 +113,10 @@ async function main() {
     process.exit(manifestProblems.length > 0 ? 1 : 0);
   }
 
-  const concurrency = Number(values.concurrency ?? 4);
-  const common = { repoRoot, workRoot, cases, values, flags, concurrency, baseRef: baseRef || undefined };
-  if (flags.has('coverage')) process.exit(await runCoverage(common));
-  if (flags.has('drift')) process.exit(await runDrift(common));
-  if (flags.has('goldens') || values.goldens !== undefined) process.exit(await runGoldens(common));
-
-  const koVsEn = flags.has('ko-vs-en');
-  const serverA = resolveServer(values.a ?? 'node', { repoRoot, workRoot });
-  const serverB = resolveServer(values.b ?? values.a ?? 'node', { repoRoot, workRoot });
-  const localeA = koVsEn ? LOCALES[0] : (values['locale-a'] ?? LOCALES[1]);
-  const localeB = values['locale-b'] ?? LOCALES[1];
-  const nodeVsBun = serverA.label.startsWith('node') && serverB.label === 'bun';
-  const nodeVsRust = serverA.label.startsWith('node') && serverB.label === 'rust';
-  const listName = koVsEn ? 'locale' : nodeVsBun ? 'node-vs-bun' : nodeVsRust ? 'node-vs-rust' : null;
-  const known = listName ? loadExpectedDifferences(repoRoot, listName) : [];
-  const knownReason = koVsEn
-    ? 'differs by locale until the sort order is pinned'
-    : nodeVsRust
-      ? 'differs as the specification declares (declared-changes.json)'
-      : 'differs between Node and Bun (the Bun binary is the reference)';
-
-  const results = await runPairs({
-    repoRoot,
-    workRoot,
-    cases,
-    serverA,
-    serverB,
-    localeA,
-    localeB,
-    except: exceptRulesByFamily(repoRoot),
-    concurrency,
-    onResult: (result) => {
-      const name = `${result.family}/${result.name}`;
-      if (result.skipped) console.log(`  skipped   ${name}: ${result.skipped}`);
-      else if (result.differences.length === 0) console.log(`  same      ${name} (${result.requests} requests, ${result.ms} ms)`);
-      else if (result.differences.every((d) => known.some((entry) => entryExcuses(entry, name, d)))) console.log(`  expected  ${name} ${knownReason}`);
-      else console.log(`  DIFFERENT ${name}`);
-    },
-  });
-
-  let failures = 0;
-  let expectedCount = 0;
-  const used = new Set();
-  const recorded = [];
-  const leaves = [];
-  for (const result of results) {
-    const name = `${result.family}/${result.name}`;
-    const unexpected = [];
-    for (const difference of result.differences) {
-      recorded.push(entryOf(name, difference));
-      const excusedBy = known.flatMap((entry, index) => (entryExcuses(entry, name, difference) ? [index] : []));
-      leaves.push({ ...entryOf(name, difference), kind: difference.kind, a: clipValue(difference.a), b: clipValue(difference.b), excused: excusedBy.length > 0 });
-      for (const index of excusedBy) used.add(index);
-      if (excusedBy.length > 0) expectedCount += 1;
-      else unexpected.push(difference);
-    }
-    if (unexpected.length === 0) continue;
-    failures += 1;
-    for (const difference of unexpected) {
-      console.log(`\n${formatDifference(difference, { family: result.family, caseName: result.name, labelA: result.labelA, labelB: result.labelB })}`);
-    }
-  }
-  const stale = known.filter((_, index) => !used.has(index) && cases.some((c) => `${c.family}/${c.name}` === known[index].case));
-  for (const entry of stale) {
-    console.error(`known-difference list: ${differenceKey(entry)} no longer differs; remove it (the list may only shrink)`);
-  }
-  printSummary(summarise(results));
-  const skipped = results.filter((r) => r.skipped).length;
-  console.log(`\n${results.length} cases, ${failures} differing, ${expectedCount} known differences, ${skipped} skipped, A=${serverA.label} B=${serverB.label}`);
-  if (values['record-expected']) {
-    const sorted = recorded.sort((x, y) => differenceKey(x).localeCompare(differenceKey(y), 'en'));
-    writeFileSync(values['record-expected'], `${JSON.stringify({ differences: sorted }, null, 2)}\n`);
-  }
-  if (values['record-leaves']) writeFileSync(values['record-leaves'], `${JSON.stringify({ differences: leaves }, null, 2)}\n`);
-  if (values['summary-json']) {
-    writeFileSync(values['summary-json'], JSON.stringify(results.map((r) => ({ family: r.family, name: r.name, requests: r.requests, differences: r.differences.length })), null, 2));
-  }
-  process.exit(failures > 0 || manifestProblems.length > 0 || stale.length > 0 ? 1 : 0);
+  const common = { repoRoot, workRoot, cases, values, flags, concurrency: Number(values.concurrency ?? 4) };
+  const live = values.b !== undefined || flags.has('ko-vs-en');
+  const code = live ? await comparePair(common, values, flags) : await runGoldens(common);
+  process.exit(code > 0 || manifestProblems.length > 0 ? 1 : 0);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

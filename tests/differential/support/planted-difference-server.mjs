@@ -1,6 +1,7 @@
-// Test-only: a server that is the JavaScript server with one deliberate difference, so a test can
-// prove the harness notices it. It starts the real server as a child, passes standard input
-// through, and changes one thing about what the child answers, writes or leaves behind.
+// Test-only: a server that is the Rust server with one deliberate difference, so a test can prove
+// the harness notices it against the goldens. It starts the real program (`ATLAS_MCP_RUST`, or the
+// harness's default path) as a child, passes standard input through, and changes one thing about
+// what the child answers, writes or leaves behind.
 //
 //   node planted-difference-server.mjs --kind=<kind> [--id=<request id>] [--file=<path>]
 //
@@ -22,6 +23,8 @@ import { readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolveServer } from '../../../scripts/mcp/differential/servers.mjs';
+
 const options = Object.fromEntries(
   process.argv.slice(2).map((argument) => {
     const match = /^--([^=]+)=(.*)$/.exec(argument);
@@ -32,11 +35,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..', '..');
 const targetId = options.id === undefined ? undefined : JSON.parse(options.id);
 
-const child = spawn(
-  process.execPath,
-  ['--import', path.join(here, 'deterministic-preload.mjs'), path.join(repoRoot, 'mcp', 'src', 'javascript-server.mjs')],
-  { stdio: ['pipe', 'pipe', 'inherit'], env: process.env, cwd: process.cwd() },
-);
+const { command: program } = resolveServer('rust', { repoRoot });
+const child = spawn(program, [], { stdio: ['pipe', 'pipe', 'inherit'], env: process.env, cwd: process.cwd() });
 process.stdin.pipe(child.stdin);
 
 let lastReportedMtime = null;

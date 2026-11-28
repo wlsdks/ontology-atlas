@@ -1,5 +1,5 @@
 {
-  "recordedFrom": "the script server (mcp/src/library/wiki-schema.mjs, wiki-folder.mjs, wiki-judgement.mjs) on 2026-11-28",
+  "recordedFrom": "the script server (library/wiki-schema.mjs, wiki-folder.mjs, wiki-judgement.mjs) on 2026-11-28",
   "generatedFolder": {
     "count": 600,
     "folderVerdictsSha256": "4fb7d88c84289ab53d04f37279535f05e79cb37a2708b2c0b1c4a2160aedd3e7",

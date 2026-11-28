@@ -54,7 +54,7 @@ describe('Windows desktop beta release contract', () => {
     const cargo = read('src-tauri/Cargo.toml');
     const rustBridge = read('src-tauri/src/agent_setup.rs');
 
-    expect(sidecar).toContain("'x86_64-pc-windows-msvc': 'bun-windows-x64'");
+    expect(sidecar).toContain("'x86_64-pc-windows-msvc'");
     expect(cargo).toContain("[target.'cfg(target_os = \"windows\")'.dependencies]");
     expect(cargo).toContain('features = ["windows-native"]');
     expect(rustBridge).toContain('"ontology-atlas-mcp.exe"');

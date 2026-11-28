@@ -74,11 +74,8 @@ describe('focused check suggestions', () => {
   });
   it('selects the lane of a file that now lives in a folder split out of a command or a tool', () => {
     const subjects = [
-      ['mcp/src/tools/repo-analysis/analyze-structure.mjs', 'pnpm integration:mcp:repo-analysis'],
       ['cli/src/lib/init/run-init.mjs', 'pnpm test:cli'],
       ['cli/src/lib/status-lines.mjs', 'pnpm test:cli'],
-      ['mcp/src/ontology-engine/traversal/graph-measures.mjs', 'pnpm integration:mcp:graph'],
-      ['mcp/src/ontology-engine/query-operation/query-primitives.mjs', 'pnpm integration:mcp:graph'],
     ];
     for (const [path, command] of subjects) {
       assert.ok(existsSync(path), path);
@@ -87,18 +84,12 @@ describe('focused check suggestions', () => {
   });
   it('covers construction registry, replay delegation and rendered guide consumers', () => {
     const subjects = [
-      ['mcp/src/server/registry.mjs', 'pnpm test:mcp:unit'],
-      ['mcp/src/server/tool-definitions/read.mjs', 'pnpm test:mcp:unit'],
-      ['mcp/src/server/tool-definitions/read.mjs', 'pnpm docs:surface:check'],
-      ['mcp/src/server/tool-definitions/read.mjs', 'pnpm integration:mcp:surface'],
-      ['mcp/src/server/tool-schemas/vault-node-shapes.mjs', 'pnpm test:mcp:unit'],
-      ['mcp/src/server/tool-schemas/vault-node-shapes.mjs', 'pnpm docs:surface:check'],
-      ['mcp/src/server/tool-schemas/vault-node-shapes.mjs', 'pnpm integration:mcp:surface'],
-      ['mcp/src/server/tool-schemas/destructive-preview.mjs', 'pnpm integration:mcp:write'],
-      ['mcp/src/tools/repo-analysis/inspect-architecture.mjs', 'pnpm integration:mcp:repo-analysis'],
-      ['mcp/src/construction/construction-card.mjs', 'pnpm dogfood:verify'],
-      ['mcp/src/server/instructions.mjs', 'pnpm dogfood:verify'],
-      ['mcp/src/analyze/survey/breadth-map.mjs', 'pnpm integration:mcp:repo-analysis'],
+      ['src-tauri/crates/mcp-server/surface/tools.json', 'pnpm docs:surface:check'],
+      ['src-tauri/crates/mcp-server/surface/registry.json', 'pnpm docs:surface:check'],
+      ['src-tauri/crates/mcp-server/surface/instructions.txt', 'pnpm dogfood:walk'],
+      ['src-tauri/crates/mcp-server/surface/guides.json', 'pnpm dogfood:walk'],
+      ['mcp/src/index.js', 'pnpm test:mcp:unit'],
+      ['scripts/mcp/server-build/rebuild-after-pull.mjs', 'pnpm test:mcp:unit'],
       ['.claude/skills/ontology-field-trial/scripts/acp-replay.sh', 'pnpm exec vitest run tests/contract/agent-instructions/field-trial-replay-scripts.contract.test.ts'],
       ['scripts/lib/benchmark/construction-prompts.mjs', 'pnpm exec vitest run tests/contract/agent-instructions/field-trial-replay-scripts.contract.test.ts'],
       ['docs/guide/body-backed-construction.md', 'pnpm exec vitest run tests/contract/routes/guide-inbody-links.contract.test.ts'],
@@ -122,7 +113,7 @@ describe('focused check suggestions', () => {
   });
 
   it('normalizes paths for git and shell input', () => {
-    assert.equal(normalizeChangedPath('./mcp\\scripts\\verify.mjs'), 'mcp/scripts/verify.mjs');
+    assert.equal(normalizeChangedPath('./mcp\\scripts\\call-tool.mjs'), 'mcp/scripts/call-tool.mjs');
     assert.equal(normalizeChangedPath('  docs/ontology/project.md  '), 'docs/ontology/project.md');
   });
 
@@ -147,8 +138,6 @@ describe('focused check suggestions', () => {
       'pnpm vault:validate',
       'pnpm test:run tests/contract/copy/em-dash-ratchet.contract.test.ts',
       'pnpm test:run tests/contract/vault-data/vault-section-shape.contract.test.ts',
-      // Two MCP tests read the dogfood vault itself: the `path:` drift test and the project receipt.
-      'pnpm exec node --test mcp/src/drift/detect-drift.test.mjs mcp/src/project-meaning/project-meaning-receipt.test.mjs',
     ]);
   });
 
@@ -240,7 +229,7 @@ describe('focused check suggestions', () => {
       'tests/e2e/app-shell/rail-destinations.spec.ts',
       'tests/contract/ci-gates/test-title-language.contract.test.ts',
       'scripts/desktop/desktop-smoke.test.mjs',
-      'mcp/src/analyze.test.mjs',
+      'mcp/scripts/call-tool.test.mjs',
       'cli/src/main.test.mjs',
     ];
     assert.equal(
@@ -262,15 +251,14 @@ describe('focused check suggestions', () => {
       'scripts/quality/dead-code/baseline.json',
       'scripts/quality/dead-code/exceptions.json',
       'cli/src/lib/example.mjs',
-      'mcp/src/example.mjs',
-      'mcp/scripts/verify.mjs',
+      'mcp/src/index.js',
+      'mcp/scripts/call-tool.mjs',
       'package.json',
       'package-lock.json',
       'pnpm-lock.yaml',
       'cli/package.json',
       'cli/pnpm-lock.yaml',
       'mcp/package.json',
-      'mcp/pnpm-lock.yaml',
       'next.config.ts',
       'tsconfig.json',
       'vitest.config.ts',
@@ -384,293 +372,26 @@ describe('focused check suggestions', () => {
 
   it('suggests cross-package contracts for parser schema and validator drift', () => {
     const result = suggestFocusedChecks([
-      'mcp/src/schema.mjs',
       'src/shared/lib/vault-document/validate-vault-document.ts',
       'tests/fixtures/validate-vault-cases.mjs',
-      'tests/fixtures/vault-schema-cases.mjs',
     ]);
 
     assert.deepEqual(domainCommands(result), [
       'pnpm exec eslint --max-warnings 0 src/shared/lib/vault-document/validate-vault-document.ts',
       'pnpm test:contracts',
-      'pnpm test:mcp:unit',
       'pnpm typecheck',
-      'pnpm vault:validate',
     ]);
-  });
-
-  it('suggests MCP unit tests for core implementation drift', () => {
-    const result = suggestFocusedChecks([
-      'mcp/src/ontology-compiler.test.mjs',
-      'mcp/src/vault/documents/document-cache.mjs',
-      'mcp/scripts/json-rpc-lines.mjs',
-    ]);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test mcp/src/ontology-compiler.test.mjs',
-      'pnpm exec node --test mcp/src/vault/vault.test.mjs',
-      'pnpm exec node --test mcp/src/json-rpc-lines.test.mjs',
-      'pnpm test:mcp:unit',
-      'pnpm integration:mcp:vault-read',
-      'pnpm integration:mcp:write',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm dogfood:verify']);
-  });
-
-  it('treats a vault source one folder down as vault read and write surface, and its test as neither', () => {
-    const source = suggestFocusedChecks(['mcp/src/vault/writes/doc-writes.mjs']);
-    assert.ok(source.commands.some((row) => row.command === 'pnpm integration:mcp:vault-read'));
-    assert.ok(source.commands.some((row) => row.command === 'pnpm integration:mcp:write'));
-
-    const test = suggestFocusedChecks(['mcp/src/vault/writes/conflict-detection.test.mjs']);
-    assert.ok(!test.commands.some((row) => row.command === 'pnpm integration:mcp:vault-read'));
-    assert.ok(!test.commands.some((row) => row.command === 'pnpm integration:mcp:write'));
-  });
-
-  it('treats an infer-imports source one folder down as repo-analysis surface, and its test as not', () => {
-    const source = suggestFocusedChecks(['mcp/src/infer-imports/languages/go-imports.mjs']);
-    assert.ok(source.commands.some((row) => row.command === 'pnpm integration:mcp:repo-analysis'));
-
-    const test = suggestFocusedChecks(['mcp/src/infer-imports/languages/go-imports.test.mjs']);
-    assert.ok(!test.commands.some((row) => row.command === 'pnpm integration:mcp:repo-analysis'));
-  });
-
-  it('discovers a new MCP source and sibling test without a hand-maintained allowlist', () => {
-    const result = suggestFocusedChecks([
-      'mcp/src/compare-text.mjs',
-      'mcp/src/compare-text.test.mjs',
-    ]);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test mcp/src/compare-text.test.mjs',
-      'pnpm test:mcp:unit',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm dogfood:verify']);
-  });
-
-  it('suggests the source-hidden fixture contract for fixture or test changes', () => {
-    const result = suggestFocusedChecks([
-      'tests/fixtures/source-hidden-field-trial/v1.json',
-      'mcp/src/meaning/source-hidden-field-trial.test.mjs',
-    ]);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test mcp/src/meaning/source-hidden-field-trial.test.mjs',
-      'pnpm test:mcp:unit',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm dogfood:verify']);
-  });
-
-  it('suggests focused MCP surface integration for server entrypoint changes', () => {
-    const result = suggestFocusedChecks(['mcp/src/index.js']);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm docs:surface:check',
-      'pnpm exec node --test mcp/src/index.test.mjs',
-      'pnpm test:mcp:unit',
-      'pnpm integration:mcp:surface',
-      'pnpm integration:mcp:write',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm dogfood:verify']);
-  });
-
-  it('suggests broad MCP integration when the integration harness changes', () => {
-    const result = suggestFocusedChecks(['mcp/src/integration.test.mjs']);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm test:mcp:rpc',
-      'pnpm integration:mcp',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm dogfood:verify']);
-  });
-
-  it('suggests focused MCP read integration for read/query tool implementation changes', () => {
-    const result = suggestFocusedChecks([
-      'mcp/src/vault/documents/document-cache.mjs',
-      'mcp/src/query.mjs',
-      'mcp/src/ontology-engine.mjs',
-      'mcp/src/ontology-compiler.mjs',
-      'mcp/src/infer-imports.mjs',
-      'mcp/src/validate.mjs',
-    ]);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm test:contracts',
-      'pnpm exec node --test mcp/src/vault/vault.test.mjs',
-      'pnpm exec node --test mcp/src/query.test.mjs',
-      'pnpm exec node --test mcp/src/ontology-engine.test.mjs',
-      'pnpm exec node --test mcp/src/ontology-compiler.test.mjs',
-      'pnpm exec node --test mcp/src/infer-imports.test.mjs',
-      'pnpm exec node --test mcp/src/validate.test.mjs',
-      'pnpm test:mcp:unit',
-      'pnpm integration:mcp:graph',
-      'pnpm integration:mcp:repo-analysis',
-      'pnpm integration:mcp:vault-read',
-      'pnpm integration:mcp:read',
-      'pnpm integration:mcp:write',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm dogfood:verify']);
-  });
-
-  it('suggests focused MCP graph integration for graph artifact/query handlers', () => {
-    const result = suggestFocusedChecks([
-      'mcp/src/ontology-compiler.mjs',
-      'mcp/src/ontology-engine.mjs',
-    ]);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test mcp/src/ontology-compiler.test.mjs',
-      'pnpm exec node --test mcp/src/ontology-engine.test.mjs',
-      'pnpm test:mcp:unit',
-      'pnpm integration:mcp:graph',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm dogfood:verify']);
-  });
-
-  it('suggests read integration, not graph integration, for the list_concepts filter DSL parser', () => {
-    const result = suggestFocusedChecks(['mcp/src/query.mjs']);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test mcp/src/query.test.mjs',
-      'pnpm test:mcp:unit',
-      'pnpm integration:mcp:read',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm dogfood:verify']);
-  });
-
-  it('suggests focused MCP repo-analysis integration for code-to-vault handlers', () => {
-    const result = suggestFocusedChecks([
-      'mcp/src/analyze/survey/breadth-map.mjs',
-      'mcp/src/infer-imports.mjs',
-    ]);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test mcp/src/analyze/survey/breadth-map.test.mjs',
-      'pnpm exec node --test mcp/src/infer-imports.test.mjs',
-      'pnpm test:mcp:unit',
-      'pnpm integration:mcp:repo-analysis',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm dogfood:verify']);
   });
 
   it('routes architecture changes through the cross-surface gate and rendered workflow', () => {
-    const result = suggestFocusedChecks([
-      'mcp/src/architecture/architecture-profile.mjs',
-      'src/views/architecture/ui/ArchitectureWorkbench.tsx',
-    ]);
+    const result = suggestFocusedChecks(['src/views/architecture/ui/ArchitectureWorkbench.tsx']);
 
     assert.deepEqual(domainCommands(result), [
       'pnpm exec eslint --max-warnings 0 src/views/architecture/ui/ArchitectureWorkbench.tsx',
       'pnpm test:architecture',
       'pnpm exec playwright test tests/e2e/harness/architecture-workbench.spec.ts',
       'pnpm test:contracts',
-      'pnpm exec node --test mcp/src/architecture/architecture-profile.test.mjs',
-      'pnpm test:mcp:unit',
-      'pnpm integration:mcp:repo-analysis',
       'pnpm typecheck',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm dogfood:verify']);
-  });
-
-  it('suggests focused MCP write integration for server write handler changes', () => {
-    const result = suggestFocusedChecks([
-      'mcp/src/vault/documents/document-cache.mjs',
-      'mcp/src/index.js',
-      'mcp/src/vault/writes/redirect-backlinks.test.mjs',
-      'mcp/src/vault/writes/conflict-detection.test.mjs',
-    ]);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm docs:surface:check',
-      'pnpm exec node --test mcp/src/vault/vault.test.mjs',
-      'pnpm exec node --test mcp/src/index.test.mjs',
-      'pnpm exec node --test mcp/src/vault/writes/redirect-backlinks.test.mjs',
-      'pnpm exec node --test mcp/src/vault/writes/conflict-detection.test.mjs',
-      'pnpm test:mcp:unit',
-      'pnpm integration:mcp:surface',
-      'pnpm integration:mcp:vault-read',
-      'pnpm integration:mcp:write',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm dogfood:verify']);
-  });
-
-  it('suggests focused MCP vault-read integration for vault read handlers', () => {
-    const result = suggestFocusedChecks([
-      'mcp/src/vault/documents/document-cache.mjs',
-      'mcp/src/validate.mjs',
-    ]);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm test:contracts',
-      'pnpm exec node --test mcp/src/vault/vault.test.mjs',
-      'pnpm exec node --test mcp/src/validate.test.mjs',
-      'pnpm test:mcp:unit',
-      'pnpm integration:mcp:vault-read',
-      'pnpm integration:mcp:write',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm dogfood:verify']);
-  });
-
-  it('deduplicates direct MCP unit tests when source and test both changed', () => {
-    const result = suggestFocusedChecks([
-      'mcp/src/infer-imports.mjs',
-      'mcp/src/infer-imports.test.mjs',
-    ]);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test mcp/src/infer-imports.test.mjs',
-      'pnpm test:mcp:unit',
-      'pnpm integration:mcp:repo-analysis',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.commands[0].paths, [
-      'mcp/src/infer-imports.mjs',
-      'mcp/src/infer-imports.test.mjs',
-    ]);
-  });
-
-  it('routes each infer-imports family module to its own test and to repo-analysis integration', () => {
-    const result = suggestFocusedChecks([
-      'mcp/src/infer-imports/languages/go-imports.mjs',
-      'mcp/src/infer-imports/confinement/path-confinement.mjs',
-    ]);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test mcp/src/infer-imports/languages/go-imports.test.mjs',
-      'pnpm exec node --test mcp/src/infer-imports/confinement/confined-source-fs.test.mjs',
-      'pnpm test:mcp:unit',
-      'pnpm integration:mcp:repo-analysis',
-      'pnpm vault:validate',
-    ]);
-  });
-
-  it('suggests direct MCP suggestions tests before the broader suggestions gate', () => {
-    const result = suggestFocusedChecks([
-      'mcp/src/suggestions.mjs',
-      'mcp/src/suggestions.test.mjs',
-    ]);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test mcp/src/suggestions.test.mjs',
-      'pnpm test:mcp:unit',
-      'pnpm test:mcp:suggestions',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.commands[0].paths, [
-      'mcp/src/suggestions.mjs',
-      'mcp/src/suggestions.test.mjs',
     ]);
   });
 
@@ -1193,13 +914,10 @@ describe('focused check suggestions', () => {
     assert.deepEqual(domainCommands(result), ['pnpm lint']);
   });
 
-  it('suggests typecheck and repo-analysis gates when TS config changes', () => {
+  it('suggests typecheck when TS config changes', () => {
     const result = suggestFocusedChecks(['tsconfig.json']);
 
-    assert.deepEqual(domainCommands(result), [
-      'pnpm integration:mcp:repo-analysis',
-      'pnpm typecheck',
-    ]);
+    assert.deepEqual(domainCommands(result), ['pnpm typecheck']);
   });
 
   it('routes every E2E scope surface to the direct workflow contracts', () => {
@@ -1282,11 +1000,10 @@ describe('focused check suggestions', () => {
     assert.ok(script[1].command.split(' ').includes('tests/contract/release/release-preflight.contract.test.ts'));
     assert.deepEqual(script[1].paths, ['scripts/lib/desktop-release/release-secret-env.mjs']);
 
-    // Contracts start the launcher, which runs the compiled program, so no Vitest suite or contract
-    // reaches the script server's modules; its own node tests cover them.
-    const mcp = suggestFocusedChecks(['mcp/src/architecture/architecture-profile.mjs']).commands;
-    assert.equal(mcp.filter((item) => item.importGraph).length, 0);
-    assert.ok(mcp.some((item) => item.command.includes('mcp/src/architecture/architecture-profile.test.mjs')));
+    // Contracts start the launcher by its path, so they run beside its own node test.
+    const mcp = suggestFocusedChecks(['mcp/src/index.js']).commands;
+    assert.ok(mcp.some((item) => item.importGraph && item.command.includes('tests/contract/')));
+    assert.ok(mcp.some((item) => item.command.includes('mcp/src/index.test.mjs')));
 
     // A deleted file is gone from Vitest's graph; the suites still importing it run by name.
     const deleted = suggestFocusedChecks([], { deletedPaths: ['scripts/lib/desktop-release/release-secret-env.mjs'] }).commands;
@@ -1472,66 +1189,16 @@ describe('focused check suggestions', () => {
     ]);
   });
 
-  it('suggests focused MCP verify gates without jumping straight to full suites', () => {
-    const result = suggestFocusedChecks(['mcp/scripts/verify.mjs']);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm test:dogfood:script-refs',
-      'pnpm test:mcp:verify:first-contact',
-      'pnpm test:mcp:verify:timeout',
-      'pnpm test:mcp:verify',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm dogfood:verify']);
-  });
-
-  it('routes the split verify modules like the verify entry', () => {
-    assert.deepEqual(
-      domainCommands(suggestFocusedChecks(['mcp/scripts/verify/checks/compile.mjs'])),
-      domainCommands(suggestFocusedChecks(['mcp/scripts/verify.mjs'])),
-    );
-  });
-
-  it('runs source-checkout MCP dependency guard tests from every implementation path', () => {
-    assert.deepEqual(
-      domainCommands(
-        suggestFocusedChecks(['scripts/lib/dogfood-walk/check-mcp-source-dependencies.mjs']),
-      ),
-      [
-        'pnpm exec node --test scripts/lib/dogfood-walk/check-mcp-source-dependencies.test.mjs',
-        'pnpm test:dogfood:script-refs',
-      ],
-    );
-  });
-
   it('suggests package contracts for lockfile changes', () => {
     const rootLock = suggestFocusedChecks(['pnpm-lock.yaml']);
 
     assert.deepEqual(domainCommands(rootLock), ['pnpm test:mcp:package', 'pnpm licenses:check', 'pnpm notice:check']);
     assert.deepEqual(rootLock.escalations.map((row) => row.command), ['pnpm package:check']);
 
-    const mcpLock = suggestFocusedChecks(['mcp/pnpm-lock.yaml']);
+    const mcpPackage = suggestFocusedChecks(['mcp/package.json']);
 
-    assert.ok(domainCommands(mcpLock).includes('pnpm test:mcp:package'));
-    assert.deepEqual(mcpLock.escalations.map((row) => row.command), ['pnpm package:check', 'pnpm dogfood:verify']);
-  });
-
-  it('suggests narrow MCP verify tests before the full verify helper gate', () => {
-    const result = suggestFocusedChecks([
-      'mcp/scripts/verify.mjs',
-      'mcp/src/verify-script.test.mjs',
-    ]);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test mcp/src/verify-script.test.mjs',
-      'pnpm test:mcp:unit',
-      'pnpm test:dogfood:script-refs',
-      'pnpm test:mcp:verify:first-contact',
-      'pnpm test:mcp:verify:timeout',
-      'pnpm test:mcp:verify',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.escalations.map((row) => row.command), ['pnpm dogfood:verify']);
+    assert.ok(domainCommands(mcpPackage).includes('pnpm test:mcp:package'));
+    assert.deepEqual(mcpPackage.escalations.map((row) => row.command), ['pnpm package:check', 'pnpm dogfood:walk']);
   });
 
   it('suggests the advisor self-test when the focused-check advisor changes', () => {
@@ -1873,11 +1540,11 @@ describe('security surfaces', () => {
 
   it('asks for the security lens where untrusted input meets a capability', () => {
     for (const path of [
-      'mcp/src/vault/documents/document-cache.mjs',
+      'mcp/src/index.js',
+      'src-tauri/crates/mcp-server/src/runtime.rs',
       'src-tauri/src/lib.rs',
       '.github/workflows/checks.yml',
       'pnpm-lock.yaml',
-      'mcp/pnpm-lock.yaml',
       'src/shared/lib/desktop-shell/tauri-external-link.ts',
       'src/features/acp-session/model/acp-client.ts',
       'src/features/acp-session/model/permissions/permission-answer.ts',
@@ -1907,7 +1574,7 @@ describe('security surfaces', () => {
   });
 
   it('stays silent outside every security surface', () => {
-    for (const path of ['src/shared/lib/cn.ts', 'mcp/src/vault/vault.test.mjs', 'docs/README.md', 'cli/src/main.mjs']) {
+    for (const path of ['src/shared/lib/cn.ts', 'mcp/src/index.test.mjs', 'docs/README.md', 'cli/src/main.mjs']) {
       assert.equal(securityRow(path), undefined, path);
     }
   });

@@ -302,7 +302,7 @@ function validate(raw) {
 /**
  * Parser diagnostics that are vault issues in their own right. Both mean the
  * author wrote frontmatter the reader cannot honour, so both are errors — the
- * same set `mcp/src/validate.mjs` surfaces.
+ * same set the MCP server's `validate_vault` surfaces.
  */
 const SURFACED_DIAGNOSTIC_CODES = new Set([
   "malformed-frontmatter-line",

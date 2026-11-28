@@ -172,6 +172,77 @@ mod tests {
         assert_eq!(fields.get("elements"), Some(&Setting::List(Vec::new())));
     }
 
+    fn texts(items: &[&str]) -> Setting {
+        Setting::List(items.iter().map(|item| Setting::text(*item)).collect())
+    }
+
+    /// Each kind's file as `add_concepts` sends it: the lists the kind always carries, given lists
+    /// trimmed, without blanks, deduplicated and sorted, and a domain before the lists.
+    #[test]
+    fn every_kind_starts_with_its_own_lists_and_given_lists_are_a_sorted_set() {
+        let created = |node: NewNode| {
+            let fields = new_node_fields(&node, "u").expect("a kind");
+            fields
+                .entries()
+                .iter()
+                .filter(|(key, _)| key != "created_by")
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect::<Vec<_>>()
+        };
+        let base = |slug: &str, kind: &str| NewNode {
+            slug: slug.into(),
+            kind: kind.into(),
+            title: "T".into(),
+            ..NewNode::default()
+        };
+        let head = |slug: &str, kind: &str| {
+            vec![
+                ("uid".to_string(), Setting::text("u")),
+                ("slug".to_string(), Setting::text(slug)),
+                ("kind".to_string(), Setting::text(kind)),
+                ("title".to_string(), Setting::text("T")),
+            ]
+        };
+        let with = |slug: &str, kind: &str, rest: Vec<(&str, Setting)>| {
+            let mut entries = head(slug, kind);
+            entries.extend(rest.into_iter().map(|(key, value)| (key.to_string(), value)));
+            entries
+        };
+        assert_eq!(
+            created(base("demo", "project")),
+            with("demo", "project", vec![("domains", texts(&[])), ("capabilities", texts(&[])), ("elements", texts(&[]))])
+        );
+        assert_eq!(
+            created(NewNode {
+                capabilities: Some(vec![" cap-b ".into(), "cap-a".into(), "cap-b".into(), String::new()]),
+                domains: Some(vec!["domains/z".into(), "domains/a".into(), "domains/z".into()]),
+                ..base("demo", "project")
+            }),
+            with(
+                "demo",
+                "project",
+                vec![("domains", texts(&["domains/a", "domains/z"])), ("capabilities", texts(&["cap-a", "cap-b"])), ("elements", texts(&[]))]
+            )
+        );
+        assert_eq!(
+            created(base("domains/auth", "domain")),
+            with("domains/auth", "domain", vec![("capabilities", texts(&[]))])
+        );
+        assert_eq!(
+            created(NewNode { domain: Some("domains/auth".into()), ..base("capabilities/login", "capability") }),
+            with("capabilities/login", "capability", vec![("domain", Setting::text("domains/auth")), ("elements", texts(&[]))])
+        );
+        assert_eq!(
+            created(base("capabilities/checkout", "capability")),
+            with("capabilities/checkout", "capability", vec![("elements", texts(&[]))])
+        );
+        assert_eq!(
+            created(NewNode { domain: Some("domains/auth".into()), ..base("elements/jwt-token", "element") }),
+            with("elements/jwt-token", "element", vec![("domain", Setting::text("domains/auth"))])
+        );
+        assert_eq!(created(base("docs/decision-1", "document")), head("docs/decision-1", "document"));
+    }
+
     #[test]
     fn a_key_the_kind_has_no_place_for_goes_last_and_an_unknown_kind_is_refused() {
         let node = NewNode {

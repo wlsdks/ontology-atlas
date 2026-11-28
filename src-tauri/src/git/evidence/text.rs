@@ -1,7 +1,7 @@
 //! Each cited file at a commit and in the working tree, as text, so the screen can ask
 //! whether only comments, imports or layout changed since a concept's document was written.
 //! Reading, bounds and name refusals are `source-scan`'s, which the MCP server also uses; the
-//! comparison itself runs in the shared JS normalizer (`mcp/src/drift/comparable-code.mjs`).
+//! comparison itself is `source-scan`'s too (`crates/source-scan/src/comparable_code.rs`).
 //! This side adds the app's own refusal of names the code reader will not open.
 
 use std::fs;

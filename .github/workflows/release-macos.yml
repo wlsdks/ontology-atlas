@@ -136,9 +136,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Install bundled MCP server dependencies
-        run: pnpm --dir mcp install --frozen-lockfile
-
       # The release gate starts the server the way an agent does, through `mcp/src/index.js`,
       # which starts the Rust program this step builds.
       - name: Setup Rust
@@ -267,9 +264,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Install bundled MCP server dependencies
-        run: pnpm --dir mcp install --frozen-lockfile
-
       # Two cases in this file run `codesign` and skip themselves off macOS, so the Linux
       # run of the checker tests does not cover them.
       - name: Checker tests that need codesign
@@ -317,9 +311,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Install bundled MCP server dependencies
-        run: pnpm --dir mcp install --frozen-lockfile
 
       - name: Windows release contract tests
         run: node --test scripts/lib/packaging/mcp-binary.test.mjs scripts/download/stage-windows-release-assets.test.mjs scripts/packaging/verify-mcp-binary.test.mjs scripts/packaging/rust-mcp-program.test.mjs

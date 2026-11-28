@@ -78,7 +78,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   );
   assert.match(
     result.stdout,
-    /✓ MCP verify gate runs the server's own verifier over the dogfood vault/,
+    /✓ MCP release gate walks the running server over the dogfood vault/,
   );
   assert.match(result.stdout, /✓ desktop runtime doctor is available/);
   assert.match(result.stdout, /✓ desktop packaged-route smoke is available/);

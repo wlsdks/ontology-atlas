@@ -42,7 +42,6 @@ describe("normalizeLicense", () => {
 describe("buildOutputs", () => {
   const trees = {
     web: [pkg("zod", "MIT"), pkg("sharp", "Apache-2.0")],
-    mcp: [pkg("zod", "MIT", { scope: "mcp" })],
     rust: [pkg("selectors", "MPL-2.0", { ecosystem: "cargo" }), pkg("serde", "MIT OR Apache-2.0", { ecosystem: "cargo" })],
     adapted: [],
     readText,
@@ -64,12 +63,10 @@ describe("buildOutputs", () => {
     const output = buildNotice({
       rustCrates: [pkg("windows-sys", "MIT", { version: "0.52.0" }), pkg("windows-sys", "MIT", { version: "0.61.0" })],
       npmPackages: [pkg("zod", "MIT"), pkg("sharp", "Apache-2.0")],
-      mcpPackages: [pkg("zod", "MIT")],
       adapted: [],
     });
     assert.match(output, /## Rust crates \(1\)/);
     assert.match(output, /## npm packages \(2\)/);
-    assert.match(output, /## MCP sidecar npm packages \(1\)/);
   });
 
   it("lists adapted code with its source, license and holder", () => {
@@ -80,11 +77,6 @@ describe("buildOutputs", () => {
     }
   });
 
-  it("ships the full LGPL-2.1 text once for every library the sidecar links statically", () => {
-    const licenses = buildOutputs(trees)[LICENSES_FILE];
-    assert.equal(licenses.split("GNU LESSER GENERAL PUBLIC LICENSE\n\nVersion 2.1, February 1999").length - 1, 1);
-    for (const library of ["JavaScriptCore and WebKit", "TinyCC"]) assert.ok(licenses.includes(library), library);
-  });
 });
 
 describe("license texts", () => {
@@ -122,13 +114,6 @@ describe("NOTICE.md content", () => {
     assert.match(NOTICE, /bind the component, not\s+the program that links it/);
   });
 
-  it("carries the LGPL-2.1 relink path, which is the obligation the file exists for", () => {
-    assert.match(NOTICE, /JavaScriptCore and WebKit/);
-    assert.match(NOTICE, /LGPL-2\.1 section 6/);
-    assert.match(NOTICE, /github\.com\/oven-sh\/webkit/);
-    assert.match(NOTICE, /pnpm mcp:build-binary/);
-  });
-
   it("reproduces the OFL text the Pretendard package omits, in both shipped files", () => {
     for (const text of [NOTICE, LICENSES]) {
       assert.match(text, /SIL OPEN FONT LICENSE Version 1\.1/);
@@ -149,7 +134,7 @@ describe("NOTICE.md content", () => {
 
   it("separates hand-written prose from the generated inventory", () => {
     assert.ok(NOTICE.includes(INVENTORY_MARKER));
-    assert.ok(NOTICE.indexOf("LGPL-2.1 section 6") < NOTICE.indexOf(INVENTORY_MARKER));
+    assert.ok(NOTICE.indexOf("## Trademarks") < NOTICE.indexOf(INVENTORY_MARKER));
   });
 });
 
