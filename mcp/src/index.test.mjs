@@ -95,6 +95,23 @@ test('a checkout that has not built the program gets the three lines and exit 1,
   assert.equal(result.stdout, '');
 });
 
+test('a platform with no build target is told it is unsupported, with the supported ones, and not told to build', (t) => {
+  const checkout = makeCheckout(t);
+  const preload = path.join(checkout.workspace, 'pretend-platform.mjs');
+  write(preload, "Object.defineProperty(process, 'platform', { value: 'freebsd' });\n", Date.now());
+  const pretended = spawnSync(process.execPath, ['--import', preload, checkout.launcher], { encoding: 'utf8' });
+  assert.equal(pretended.status, 1);
+  assert.equal(
+    pretended.stderr,
+    [
+      '[ontology-atlas-mcp] The MCP server does not support freebsd ' + process.arch + ' yet.',
+      '[ontology-atlas-mcp] It runs on macOS (Apple silicon and Intel), Windows (x64) and Linux (x64 and arm64).',
+      '',
+    ].join('\n'),
+  );
+  assert.equal(pretended.stdout, '');
+});
+
 test('a program older than a crate it is built from is not started', (t) => {
   const checkout = makeCheckout(t, { builtAtMs: Date.now() - hour });
   write(path.join(checkout.crates, 'shared-rules', 'src', 'lib.rs'), 'pub fn changed() {}\n', Date.now());
