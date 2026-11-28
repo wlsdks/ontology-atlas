@@ -1,23 +1,24 @@
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { FileText, Star } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { useDocumentDetail } from "@/features/document-detail";
 import { cn } from "@/shared/lib/cn";
 import { IconButton, controlClass } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { FlatDoc } from "../../lib/doc-catalog";
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 export function DocRow({
   doc,
-  getDocHref,
+  getDocAddress,
   onClose,
   pinned,
   onTogglePin,
   trailingText,
 }: {
   doc: FlatDoc;
-  getDocHref: (slug?: string | null) => string;
+  getDocAddress: (slug?: string | null) => AppAddress;
   onClose: () => void;
   pinned: boolean;
   onTogglePin: (slug: string) => void;
@@ -35,7 +36,7 @@ export function DocRow({
     >
       <div className="flex items-center gap-1">
         <Link
-          href={getDocHref(doc.slug)}
+          {...getDocAddress(doc.slug)}
           onClick={onClose}
           className={controlClass({ hoverInk: 'strong', shape: "row", size: "sm", tone: "secondary", className: "min-w-0 flex-1 gap-2 group-" })}
         >

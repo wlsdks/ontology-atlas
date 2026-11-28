@@ -2,14 +2,14 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Settings } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
-import { useRouter } from '@/i18n/navigation';
+import { useNavigate } from '@tanstack/react-router';
 import { cn } from '@/shared/lib/cn';
 import { OPEN_SETTINGS_EVENT, useSurfaceRequest } from '@/shared/lib/keyboard/surface-requests';
 import { useDialogFocusTrap } from '@/shared/lib/overlays/use-dialog-focus-trap';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { CloseButton } from '@/shared/ui/controls/close-button';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { buildRouteFocusHref } from '@/shared/ui/routing/route-focus-manager';
+import { withRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
 import { SETTINGS_CATALOG } from '../model/catalog';
@@ -129,7 +129,7 @@ export function AppSettingsMenu({
   // A dismissed notice leaves this quiet sign until a check says the app is current.
   const { label: triggerLabel, pendingVersion } = useSettingsTriggerLabel();
   const locale = useLocale();
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const [internalOpen, setInternalOpen] = useState(false);
   const [animateSection, setAnimateSection] = useState(false);
   const [query, setQuery] = useState('');
@@ -250,10 +250,10 @@ export function AppSettingsMenu({
   };
 
   const openResult = (item: SettingsSearchItem) => {
-    const href = SETTINGS_CATALOG.find((entry) => entry.id === item.id)?.href;
-    if (href) {
+    const address = SETTINGS_CATALOG.find((entry) => entry.id === item.id)?.address;
+    if (address) {
       leave();
-      router.push(buildRouteFocusHref(href));
+      void navigate(withRouteFocus(address));
       return;
     }
     pendingSettingRef.current = item.id;

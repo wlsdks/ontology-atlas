@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { waitForAnimationsDone, waitForBoxStill } from '../settle';
 import { gotoOriginals, setBriefingMode } from './change-briefing-fixture';
 import { calls, enter, expectCoverage, openCoverage, prepare, readPrs, reviewSummary } from './git-pr-briefing-helpers';
+import { AXE_PATH } from "../axe-source-path";
 
 test('anchors modal choices during entry motion and dismisses them before the dialog', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -188,7 +189,7 @@ test('opens an accessible period preview and restores focus after closing it', a
     await expect(page.getByRole('dialog', { name: 'Summarize this period', exact: true })).toBeVisible();
     await waitForAnimationsDone(page.getByRole('dialog'));
     await waitForBoxStill(page.getByRole('dialog'));
-    await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
+    await page.addScriptTag({ path: AXE_PATH });
     const result = await page.evaluate(async () => {
       const axe = (window as unknown as { axe: { run(context: Document, options: unknown): Promise<{ passes: unknown[]; violations: { id: string; nodes: { target: string[]; failureSummary: string }[] }[] }> } }).axe;
       return axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });

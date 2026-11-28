@@ -31,7 +31,6 @@ import { TopologyUtilityOverlays } from "./map-overlays/TopologyUtilityOverlays"
 import { useChatSuggestions } from "@/features/acp-session";
 import { useFirstRunRestoreKnown, useFirstRunNoFolderSettled } from "@/features/first-run-starter";
 import { useProjects } from "@/features/project-data-source";
-import { useRouter } from "@/i18n/navigation";
 import { cancelMapNavigation, readMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { useAgentDockDefaultOpen } from "@/shared/lib/llm-connection/use-agent-dock-default";
@@ -44,7 +43,7 @@ import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { MapEntryLoadingVisual } from "@/shared/ui/fallbacks/map-entry-loading-visual";
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
 import { OPEN_SHORTCUTS_EVENT, useSurfaceRequest } from "@/shared/lib/keyboard/surface-requests";
-import { useNavRailContextHrefs, useNavRailSettingsSlot } from "@/widgets/app-nav-rail";
+import { useNavRailContextAddresses, useNavRailSettingsSlot } from "@/widgets/app-nav-rail";
 import { GestureHint } from "@/widgets/gesture-hint";
 import { useTranslations } from "use-intl";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -59,7 +58,7 @@ import { isDeeplinkRouteState, type HomeSearch } from "../model/route-state/url-
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { refreshIndexDependentTokens } from "@/widgets/ontology-map";
 import { type IndexPanelState } from "@/widgets/topology-index-panel";
-import { buildNavRailContextHrefs } from "../lib/selection/nav-rail-context-hrefs";
+import { navRailContextAddresses } from "../lib/selection/nav-rail-context-addresses";
 import { useFootprintTrail } from "../model/trail/use-footprint-trail";
 import { TopologyBlockingOverlays } from "./map-overlays/TopologyBlockingOverlays";
 
@@ -132,7 +131,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     nodes: number;
     relations: number;
   } | null>(null);
-  const router = useRouter();
   const projectsQuery = useProjects();
   const projects = projectsQuery.projects;
   const projectsError = projectsQuery.error;
@@ -358,15 +356,15 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   const topologySourceReadiness = useTopologySourceReadiness({ topologyVaultReadModel, topologyPreferences });
   const { projectSourceReadiness } = topologySourceReadiness;
-  // Reuses the datasheet's `documentHref` so the rail's documents entry opens the selection; null
+  // Reuses the datasheet's `documentAddress` so the rail's documents entry opens the selection; null
   // keeps the default.
-  const navRailContextHrefs = useMemo(
-    () => buildNavRailContextHrefs(v2DatasheetModel?.documentHref ?? null),
-    [v2DatasheetModel?.documentHref],
+  const railContextAddresses = useMemo(
+    () => navRailContextAddresses(v2DatasheetModel?.documentAddress ?? null),
+    [v2DatasheetModel?.documentAddress],
   );
   // Ambient chrome yields to a surface being read: the datasheet or either right dock.
   const readoutStepsAside = Boolean(v2DatasheetModel) || acpDockFrameOpen || meaningWorkbenchOpen;
-  useNavRailContextHrefs(navRailContextHrefs);
+  useNavRailContextAddresses(railContextAddresses);
   const codeReaderRoom = useCodeReaderRoom();
   const topologyIndexPresentation = useTopologyIndexPresentation({
     v2DatasheetModel, analysisMode, setRouteState, routeState, meaningEditorIntent, indexState,
@@ -479,7 +477,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const { drawerOpen } = topologySceneControls;
   useTopologyAssetPreload({ preloadedImageUrlsRef, selectedSlug, topologyGraphProjection });
   const topologyAnalysisReview = useTopologyAnalysisReview({
-    router, setExpandAllActive, setRouteState, topologyVaultReadModel, homeWorkbenchController,
+    setExpandAllActive, setRouteState, topologyVaultReadModel, homeWorkbenchController,
     topologyAuthoring, topologyPreferences, topologyCanvasFocus, topologyNavigationActions,
     investigationBasis: acpRuntimeController.investigationBasis,
   });
@@ -585,7 +583,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         <TopologyCanvasSurface
           localGraphRoot={localGraphRoot}
           acpRuntimeLabel={acpRuntimeLabel}
-          router={router}
           mapEntryTicket={mapEntryTicket}
           expandAllActive={expandAllActive}
           mapAssemblesOnOpen={!isDeeplinkRouteState(routeState)}

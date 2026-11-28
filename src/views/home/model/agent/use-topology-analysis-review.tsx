@@ -6,13 +6,13 @@ import type { useTopologyPreferences } from "../use-topology-preferences";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 import type { useAcpRuntimeController } from './use-acp-runtime-controller';
 
-import { buildDocsVaultHref } from "@/entities/docs-vault";
+import { docsVaultAddress } from "@/entities/docs-vault";
 import { isContainmentRelation, resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import type { AnalysisCaptureContext } from "@/features/acp-session";
 import { analysisGraphFromInsight, useAnalysisCapture } from "@/features/acp-session";
 import { investigationCaptureContext } from '../gray-area/investigation-context';
 import { isRecordedReviewRequest } from '@/widgets/analysis-workbench';
-import { useRouter } from "@/i18n/navigation";
+import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from "react";
 import { selectTopologyPathRouteState } from "../route-state/url-state";
 import { useTaskReviewBaseline } from "./use-task-review-baseline";
@@ -21,7 +21,6 @@ const everyRequestItReceives = () => true;
 
 interface Options {
   investigationBasis?:ReturnType<typeof useAcpRuntimeController>['investigationBasis'];
-  router: ReturnType<typeof useRouter>;
   setExpandAllActive: React.Dispatch<React.SetStateAction<boolean>>;
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect">;
@@ -45,9 +44,10 @@ interface Options {
   topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "vault" | "gitVaultPath" | "selectedOntologyNode">;
 }
 export function useTopologyAnalysisReview({
-  router, setExpandAllActive, setRouteState, topologyVaultReadModel, homeWorkbenchController,
+  setExpandAllActive, setRouteState, topologyVaultReadModel, homeWorkbenchController,
   topologyAuthoring, topologyPreferences, topologyCanvasFocus, topologyNavigationActions, investigationBasis
 }: Options) {
+  const navigate = useNavigate({ from: '/$locale' });
   const { ontologyInsight, vault, gitVaultPath, selectedOntologyNode } = topologyVaultReadModel;
   const { analysisParentRunId, analysisParentRequestText, meaningWorkbenchOpen, acpDockFrameOpen, analysisFindings } = homeWorkbenchController;
   const { selectedEdge, setMeaningEditorState, setSelectedEdge } = topologyAuthoring;
@@ -106,8 +106,8 @@ export function useTopologyAnalysisReview({
   const openAnalysisEvidence = useCallback((slug: string) => {
     const nodeId = chatNodeIndex.get(slug);
     if (nodeId) { setSelectedEdge(null); handleSelect(nodeId, { exitPath: true }); setFullDetailSlug(nodeId); }
-    else router.push(buildDocsVaultHref({ slug }));
-  }, [chatNodeIndex, handleSelect, router, setFullDetailSlug, setSelectedEdge]);
+    else void navigate(docsVaultAddress({ slug }));
+  }, [chatNodeIndex, handleSelect, navigate, setFullDetailSlug, setSelectedEdge]);
   const showAnalysisRelation = useCallback((edge: NonNullable<typeof selectedEdge>) => {
     interactionSelectedSlugRef.current = null;
     setExpandAllActive(false);

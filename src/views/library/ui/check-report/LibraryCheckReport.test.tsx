@@ -8,6 +8,9 @@ import { aggregateWikiFindings } from "@/shared/lib/library/wiki-report.mjs";
 import { advisoryReportSlugs, findingKey, reportOutline } from "../../model/check-report/check-report-outline";
 import { LibraryCheckReport } from "./LibraryCheckReport";
 
+// No router mounts here; the link is an anchor whose href names the address it opens.
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+
 /** One `PageDoors` per structural row, so its renders count the rows drawn. */
 const pageDoorRenders = vi.hoisted(() => ({ count: 0 }));
 vi.mock("./PageDoors", async (importOriginal) => {

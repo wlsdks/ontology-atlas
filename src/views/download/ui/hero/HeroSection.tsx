@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { GITHUB_REPO_URL } from '@/shared/config/site/social-links';
 import { cn } from '@/shared/lib/cn';
 import { useMotionPaused } from '@/shared/motion/motion-pause';
@@ -101,7 +101,7 @@ export function HeroSection({
             </a>
             {published ? (
               <Link
-                href="/changelog"
+                to="/$locale/changelog/"
                 data-testid="gateway-hero-news"
                 className={cn(controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' }), HERO_CHIP)}
               >

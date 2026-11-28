@@ -1,6 +1,6 @@
 import { useTranslations } from "use-intl";
 import { BookOpen, Clock, FileText, Link2, Star } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import { useLatinEyebrow } from "@/shared/lib/locale-text/latin-eyebrow";
 import { controlClass } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -11,16 +11,17 @@ import type {
 } from "../../model/use-docs-quick-drawer";
 import { DocRow } from "./DocRow";
 import { DocTreeBranch } from "./DocTreeBranch";
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 /** Related, pinned, recent and modified sections in normal mode, then the filtered tree or its empty state. */
 export function DocsDrawerBody({
   model,
-  getDocHref,
+  getDocAddress,
   contextProject,
   onClose,
 }: {
   model: DocsQuickDrawerModel;
-  getDocHref: (slug?: string | null) => string;
+  getDocAddress: (slug?: string | null) => AppAddress;
   contextProject?: DocsQuickDrawerContextProject | null;
   onClose: () => void;
 }) {
@@ -66,7 +67,7 @@ export function DocsDrawerBody({
                 {relatedDocs.map((match) => (
                   <Link
                     key={`rel-${match.doc.slug}`}
-                    href={getDocHref(match.doc.slug)}
+                    {...getDocAddress(match.doc.slug)}
                     onClick={onClose}
                     className={controlClass({ shape: "row", size: "sm", tone: "secondary", className: "group gap-2 hover:bg-[color:var(--color-indigo-a14)] hover:text-[color:var(--color-text-primary)]" })}
                   >
@@ -95,7 +96,7 @@ export function DocsDrawerBody({
                   <DocRow
                     key={`pin-${doc.slug}`}
                     doc={doc}
-                    getDocHref={getDocHref}
+                    getDocAddress={getDocAddress}
                     onClose={onClose}
                     pinned
                     onTogglePin={togglePin}
@@ -116,7 +117,7 @@ export function DocsDrawerBody({
                   <DocRow
                     key={`rv-${doc.slug}`}
                     doc={doc}
-                    getDocHref={getDocHref}
+                    getDocAddress={getDocAddress}
                     onClose={onClose}
                     pinned={pinnedSet.has(doc.slug)}
                     onTogglePin={togglePin}
@@ -136,7 +137,7 @@ export function DocsDrawerBody({
                 <DocRow
                   key={`mod-${doc.slug}`}
                   doc={doc}
-                  getDocHref={getDocHref}
+                  getDocAddress={getDocAddress}
                   onClose={onClose}
                   pinned={pinnedSet.has(doc.slug)}
                   onTogglePin={togglePin}
@@ -159,7 +160,7 @@ export function DocsDrawerBody({
         {filteredTree ? (
           <DocTreeBranch
             node={filteredTree}
-            getDocHref={getDocHref}
+            getDocAddress={getDocAddress}
             onPick={onClose}
             depth={0}
             forceOpen={trimmedQuery.length > 0 || activeTag !== null}
@@ -194,7 +195,7 @@ export function DocsDrawerBody({
                 </button>
               )}
               <Link
-                href={getDocHref()}
+                {...getDocAddress()}
                 onClick={onClose}
                 className={controlClass({ shape: "pill", size: "sm", className: "gap-1 border-[color:var(--color-indigo-a32)] bg-[color:var(--color-indigo-a10)] hover:border-[color:var(--color-indigo-a50)]" })}
               >

@@ -2,16 +2,13 @@ import { expect, test } from "@playwright/test";
 import { AUDITED_ROUTES } from "../audited-routes";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { waitForPageSettled } from "../settle";
+import { AXE_PATH } from "../axe-source-path";
 
 /**
  * Accessibility ratchet over axe-core WCAG 2.x A/AA rules. A ratchet rather than zero, so the gate is
  * not red from day one; new rules start at zero and counts never rise. Retake the inventory with
  * `node scripts/design/measure-a11y.mjs`.
  */
-
-// Playwright specs load as CJS — using `import.meta` stops the file loading at all,
-// and the symptom ("No tests found") is indistinguishable from having no checks.
-const AXE_PATH = require.resolve("axe-core/axe.min.js");
 
 /** The `best-practice` tag is advice, not spec — mixing it in merges spec violations and taste into one number. */
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];

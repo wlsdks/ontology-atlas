@@ -3,8 +3,9 @@ import { FileText } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 import type { RoundPassEntry } from '@/entities/library-round';
 import { type RoundUnrecorded, type RoundsRunnerValue, undoneReasonKey } from '@/features/library-rounds';
-import { Link } from '@/i18n/navigation';
-import { DESTINATION_HREF } from '@/shared/config/destinations';
+import { docsVaultAddress } from '@/entities/docs-vault';
+import { Link } from '@/shared/ui/routing/link';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { Chip, CloseButton, Dialog, DialogBody } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
@@ -155,7 +156,7 @@ function RunEntry({ entry, named, latest, landOn, ledger, onUndoRecheck }: {
       </dl> : null}
       {lead.noteText && !lead.note ? <p data-run-note={entry.note} className={cn('mt-2 break-words text-body', entry.note === 'no-agent' ? WARNING_INK : 'text-[color:var(--color-text-tertiary)]')}>{lead.noteText}</p> : null}
       {latest && entry.note === 'no-agent' ? <div className="mt-2">
-        <Link href={DESTINATION_HREF.agents} className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'atlas-touch-floor')}>{t('openAgents')}</Link>
+        <Link {...DESTINATION_ADDRESS.agents} className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'atlas-touch-floor')}>{t('openAgents')}</Link>
       </div> : null}
       {entry.refused.length > 0 ? <p className="mt-2 text-body text-[color:var(--color-text-secondary)]">{t('blockedActions', { count: entry.refused.length })}</p> : null}
       {tools ? <div className="mt-2">
@@ -198,7 +199,7 @@ function FileGroup({ label, paths, page }: { label: string; paths: readonly stri
         const slug = path.replace(/\.md$/, '');
         const name = slug.replace(/^wiki\//, '');
         return <dd key={path} className="min-w-0 max-w-full">
-          {page(path) ? <Link href={`/docs/?slug=${encodeURIComponent(slug)}`}
+          {page(path) ? <Link {...docsVaultAddress({ slug })}
             aria-label={pageText('openPage', { page: name })}
             className={controlClass({ shape: 'chip', size: 'lg', tone: 'secondary', hoverInk: 'strong', hoverSurface: 'lift', hoverBorder: 'strong', className: 'max-w-full break-all' })}>
             <FileText size={ICON_SIZE.sm} className="flex-none" aria-hidden />{name}

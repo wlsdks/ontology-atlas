@@ -1,5 +1,5 @@
 import { useTranslations } from 'use-intl';
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
 
 const INLINE_LINK_CLASS =
@@ -19,12 +19,12 @@ export function OtherComputers({ className }: { className?: string }) {
     >
       {t.rich('otherComputers', {
         sample: (chunks) => (
-          <Link href="/sample" data-testid="gateway-other-sample" className={INLINE_LINK_CLASS}>
+          <Link to="/$locale/sample/" data-testid="gateway-other-sample" className={INLINE_LINK_CLASS}>
             {chunks}
           </Link>
         ),
         guide: (chunks) => (
-          <Link href="/guide/connect-agent" data-testid="gateway-other-guide" className={INLINE_LINK_CLASS}>
+          <Link to="/$locale/guide/$segment/" params={{ segment: "connect-agent" }} data-testid="gateway-other-guide" className={INLINE_LINK_CLASS}>
             {chunks}
           </Link>
         ),

@@ -12,15 +12,7 @@ import { PublicQuickActions } from "./PublicQuickActions";
 let pathname = "/topology";
 let search = "";
 
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({ href, children, ...props }: React.ComponentProps<"a">) => (
-    <a href={String(href)} {...props}>
-      {children}
-    </a>
-  ),
-  usePathname: () => pathname,
-}));
-
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 vi.mock("@/shared/lib/navigation/use-committed-address", () => ({
   useCommittedAddress: () => ({ pathname, searchString: search === "" ? "" : `?${search}` }),
 }));

@@ -1,7 +1,7 @@
 import { useTranslations } from 'use-intl';
 
-import { Link } from '@/i18n/navigation';
-import { DESTINATION_HREF } from '@/shared/config/destinations';
+import { Link } from '@/shared/ui/routing/link';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { CloseButton, Dialog, ServiceMark, resolveServiceMark } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { controlClass } from '@/shared/ui/control-class';
@@ -102,7 +102,7 @@ export function ConnectorDetailDialog({
           >
             {t('runtimeNarrowing')}{' '}
             <Link
-              href={DESTINATION_HREF.agents}
+              {...DESTINATION_ADDRESS.agents}
               data-testid={`${testIdPrefix}-runtime-agents`}
               className={controlClass({ shape: 'link', tone: 'accent', className: 'text-label' })}
             >

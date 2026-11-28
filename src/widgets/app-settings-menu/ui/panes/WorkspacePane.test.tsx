@@ -48,14 +48,11 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => ({
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
   getTauriVaultRootPath: () => (env.desktop ? '/Users/probe/atlas-vault' : null),
 }));
-vi.mock('@/i18n/navigation', () => ({
-  Link: ({ children, href, ...rest }: { children: React.ReactNode; href: string }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-  useRouter: () => ({ push: env.push }),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: env.push }) };
+});
 vi.mock('@/shared/ui/toast/toast', () => ({ useToast: () => ({ show: vi.fn() }) }));
 
 function withScope(messages: typeof enMessages, scope: string) {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from '@/i18n/navigation';
+import { useNavigate } from '@tanstack/react-router';
 import type { VaultManifest } from '@/entities/docs-vault';
 import { pushRecentDoc } from '@/widgets/docs-vault';
 import {
@@ -41,7 +41,7 @@ export function useDocCollection({
   setSelectedSlug: (slug: string | null) => void;
   setActiveTag: (tag: string | null) => void;
 }) {
-  const { routePathname, replaceUrlState, generalDocsHref } = address;
+  const { routePathname, replaceUrlState, generalDocsAddress } = address;
   const {
     manifest,
     scopedDocs,
@@ -57,7 +57,7 @@ export function useDocCollection({
     rememberActiveSlug,
     closeDocTabInWorkingSet,
   } = tabs;
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const [docCollection, setDocCollection] = useState<DocsVaultCollection>(initialCollection);
   const [highlightQuery, setHighlightQuery] = useState<string | undefined>(undefined);
   const collectionDocs = useMemo(
@@ -210,7 +210,7 @@ export function useDocCollection({
   const handleSelect = useCallback(
     (slug: string, query?: string) => {
       if (documentScope === 'ontology' && !scopedDocSlugs.has(slug)) {
-        router.push(generalDocsHref(slug), { scroll: false });
+        void navigate({ ...generalDocsAddress(slug), resetScroll: false });
         return;
       }
       rememberActiveSlug(slug);
@@ -219,7 +219,7 @@ export function useDocCollection({
       setRecentSlugs(pushRecentDoc(recentKey, slug));
       replaceUrlState({ slug });
     },
-    [documentScope, generalDocsHref, recentKey, rememberActiveSlug, replaceUrlState, router, scopedDocSlugs, setRecentSlugs, setSelectedSlug],
+    [documentScope, generalDocsAddress, recentKey, rememberActiveSlug, replaceUrlState, navigate, scopedDocSlugs, setRecentSlugs, setSelectedSlug],
   );
 
   const handleCloseDocTab = useCallback(

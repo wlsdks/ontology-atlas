@@ -98,7 +98,8 @@ Read the named authority only for its subject:
 | Storage/surface boundaries | `.claude/rules/local-first.md`, `.claude/rules/surfaces.md` (exceptions: `surface-exceptions.md`), `.claude/rules/forbidden.md` |
 | Tests, docs, Git | `.claude/rules/testing.md`, `.claude/rules/documentation.md`, `.claude/rules/git.md` |
 
-Routes are locale-prefixed; use `@/i18n/navigation`. `/` is the gateway in a
+Routes are locale-prefixed: navigate with TanStack Router's typed `Link`
+(`src/shared/ui/routing/link.tsx`) and `useNavigate`. `/` is the gateway in a
 browser, the map/first-run in the app; a wiki without nodes opens `/library`.
 The app must not offer its own download. `/topology` owns map/relation review;
 ACP writes wait for `allow_once` or `reject_once`. Route additions/removals

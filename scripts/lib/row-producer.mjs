@@ -17,7 +17,7 @@ const EXTENSIONS = ['.ts', '.tsx', '.mts', '.mjs', '.js', '.json'];
 function readAliases(root) {
   let paths = {};
   try {
-    paths = JSON.parse(readFileSync(join(root, 'tsconfig.json'), 'utf8')).compilerOptions?.paths ?? {};
+    paths = JSON.parse(readFileSync(join(root, 'tsconfig.base.json'), 'utf8')).compilerOptions?.paths ?? {};
   } catch {
     return [];
   }

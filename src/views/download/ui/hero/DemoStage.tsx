@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { useLocale, useTranslations } from 'use-intl';
 import { Maximize2 } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { type DemoClip, availableDemoClips, demoPoster, demoSources } from '../../model/demo-clips';
 import { controlClass } from '@/shared/ui/control-class';
 import { useMotionPaused } from '@/shared/motion/motion-pause';
@@ -100,7 +99,7 @@ function DemoPlayer({ clip }: { clip: DemoClip }) {
           key={locale}
           ref={videoRef}
           data-testid={`demo-video-${clip.id}`}
-          poster={withBasePath(demoPoster(clip, locale))}
+          poster={demoPoster(clip, locale)}
           preload="none"
           width={clip.width}
           height={clip.height}
@@ -111,7 +110,7 @@ function DemoPlayer({ clip }: { clip: DemoClip }) {
           className="block h-auto w-full"
         >
           {demoSources(clip, locale).map((source) => (
-            <source key={source.src} src={withBasePath(source.src)} type={source.type} />
+            <source key={source.src} src={source.src} type={source.type} />
           ))}
         </video>
 

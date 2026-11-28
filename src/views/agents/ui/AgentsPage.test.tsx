@@ -6,9 +6,10 @@ import ko from '../../../../messages/ko.json';
 import { parseSearch } from '@/shared/lib/navigation/atlas-search';
 import { AgentsPage } from './AgentsPage';
 
-vi.mock('@/i18n/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
-}));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn() }) };
+});
 
 let search = '';
 

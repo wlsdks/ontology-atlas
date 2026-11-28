@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { useProjectSourceModel, type ProjectSourceRuntime } from '@/features/project-source-binding';
 import { useOntologyInsight } from '@/features/vault-ontology';
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
 import { Button, buttonVariants } from '@/shared/ui';
 
@@ -45,7 +45,7 @@ export function HarnessConnectSource({ vaultHandle, projectSlug, docs, onConnect
       title={t('noSource')}
       body={t('noSourceBody')}
       note={(source.view?.bindingCardinality ?? 0) > 1 ? t('noSourceNote') : undefined}
-      action={<Link href="/projects/" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), TOUCH)}>{t('connectSourceAction')}</Link>}
+      action={<Link to="/$locale/projects/" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), TOUCH)}>{t('connectSourceAction')}</Link>}
     />;
   }
 

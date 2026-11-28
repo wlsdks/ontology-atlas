@@ -5,7 +5,7 @@ import {
   type KnowledgeGraphEdge,
   type KnowledgeGraphNode,
 } from "@/entities/knowledge-graph";
-import { buildDocsVaultHref } from "@/entities/docs-vault";
+import { docsVaultAddress } from "@/entities/docs-vault";
 import { buildFullDetailGroups, buildFullDetailReachModel, type FullDetailGroups } from "@/widgets/full-detail";
 import type { DomainUsage } from "@/widgets/ontology-map";
 import { codeReaderTarget } from "@/widgets/code-reader";
@@ -68,11 +68,11 @@ export function useFullDetailModel({
       : null;
     // Without its own document the link is relabelled "the document that mentions it", not
     // dropped.
-    const documentHref = nodeFocus.ownDocumentSlug
-      ? buildDocsVaultHref({ slug: nodeFocus.ownDocumentSlug })
+    const documentAddress = nodeFocus.ownDocumentSlug
+      ? docsVaultAddress({ slug: nodeFocus.ownDocumentSlug })
       : null;
-    const mentionDocumentHref = nodeFocus.mentionedInSlug
-      ? buildDocsVaultHref({ slug: nodeFocus.mentionedInSlug })
+    const mentionDocumentAddress = nodeFocus.mentionedInSlug
+      ? docsVaultAddress({ slug: nodeFocus.mentionedInSlug })
       : null;
     const explanationEdit =
       nodeEditTarget &&
@@ -113,8 +113,8 @@ export function useFullDetailModel({
       codePath,
       bodyMarkdown,
       explanationEdit,
-      documentHref,
-      mentionDocumentHref,
+      documentAddress,
+      mentionDocumentAddress,
     };
   }, [
     open,

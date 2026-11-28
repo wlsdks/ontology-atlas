@@ -10,9 +10,7 @@ import { DocsVaultViewer } from "@/widgets/docs-vault";
 import { claimSentence } from "../../ui/questions/desk/DeskLeadRow";
 import { findClaimBlock } from "./reader-landing";
 
-vi.mock("@/i18n/navigation", () => ({
-  Link: ({ href, children, ...props }: React.ComponentProps<"a">) => <a href={String(href)} {...props}>{children}</a>,
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 const page: VaultDoc = {
   slug: "wiki/returns", path: "wiki/returns.md", title: "Returns", tags: [], frontmatter: {},

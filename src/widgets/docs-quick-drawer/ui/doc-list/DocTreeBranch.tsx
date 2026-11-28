@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, FileText, Folder } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
 import type { VaultTreeNode } from "@/entities/docs-vault";
 import { cn } from "@/shared/lib/cn";
 import { RowButton, controlClass } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 function highlightMatch(text: string, needle: string) {
   if (!needle) return text;
@@ -24,7 +25,7 @@ function highlightMatch(text: string, needle: string) {
 /** One folder or document of the filtered tree; a folder opens by press, or stays open while filtering. */
 export function DocTreeBranch({
   node,
-  getDocHref,
+  getDocAddress,
   onPick,
   depth,
   forceOpen,
@@ -32,7 +33,7 @@ export function DocTreeBranch({
   focusedSlug,
 }: {
   node: VaultTreeNode;
-  getDocHref: (slug?: string | null) => string;
+  getDocAddress: (slug?: string | null) => AppAddress;
   onPick: () => void;
   depth: number;
   forceOpen: boolean;
@@ -53,7 +54,7 @@ export function DocTreeBranch({
     return (
       <Link
         ref={linkRef}
-        href={getDocHref(node.slug)}
+        {...getDocAddress(node.slug)}
         onClick={onPick}
         className={controlClass({
           shape: "row",
@@ -104,7 +105,7 @@ export function DocTreeBranch({
             <DocTreeBranch
               key={child.path || child.name}
               node={child}
-              getDocHref={getDocHref}
+              getDocAddress={getDocAddress}
               onPick={onPick}
               depth={depth + 1}
               forceOpen={forceOpen}

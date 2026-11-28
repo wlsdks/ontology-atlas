@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { useRouter, usePathname } from '@/i18n/navigation';
+import { useNavigate } from '@tanstack/react-router';
+import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { cancelMapNavigation, useMapNavigationPending } from '@/shared/lib/navigation/map-navigation-pending';
-import { resolveActiveNavDestination } from '@/shared/lib/navigation/nav-destination';
+import { resolveActiveNavDestination, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { readCrossfadeBudgetMs } from '@/shared/lib/navigation/route-view-transition';
 import { SKELETON_DELAY_MS, useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { Button, Surface } from '@/shared/ui';
 import { MapEntryLoadingScene } from '@/shared/ui/fallbacks/map-entry-loading-visual';
+import { addressOfText } from '@/shared/lib/navigation/app-address';
 
 export function MapNavigationOverlay() {
   const pending = useMapNavigationPending();
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const t = useTranslations('mapEntry');
-  const pathname = usePathname() ?? '/';
+  const pathname = stripLocalePrefix(useCommittedAddress().pathname);
   const arrived = useRef<number | null>(null);
   const sceneDue = useDelayedVisible(pending !== null, readCrossfadeBudgetMs() + SKELETON_DELAY_MS);
   const [sceneVisible, setSceneVisible] = useState(false);
@@ -38,7 +40,7 @@ export function MapNavigationOverlay() {
               <Button variant="ghost" size="sm" className="atlas-touch-floor" onClick={() => {
                 const from = pending?.from;
                 cancelMapNavigation();
-                if (from) router.replace(from);
+                if (from) void navigate({ ...addressOfText(from), replace: true });
               }}>{t('returnToPrevious')}</Button>
             }
           />

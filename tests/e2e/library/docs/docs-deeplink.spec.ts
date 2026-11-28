@@ -61,7 +61,8 @@ test.describe("document box deep link: the URL wins", () => {
       w.__urlTrace = [];
       const orig = history.replaceState.bind(history);
       history.replaceState = (s, ti, url) => {
-        w.__urlTrace?.push(String(url));
+        // A call with no address (the router keying the entry it booted on) leaves the address as it is.
+        if (url != null) w.__urlTrace?.push(String(url));
         return orig(s, ti, url);
       };
     });

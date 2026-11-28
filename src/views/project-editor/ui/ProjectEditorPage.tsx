@@ -1,7 +1,8 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { PAGE_FRAME_FORM, PAGE_LEDE, PAGE_TITLE } from "@/shared/ui/tokens/page-frame";
-import { Link } from "@/i18n/navigation";
-import { useRouter } from "@/i18n/navigation";
+import { Link } from '@/shared/ui/routing/link';
+import { useNavigate } from '@tanstack/react-router';
+import { addressOfText, screenPathOf, type AppAddress } from "@/shared/lib/navigation/app-address";
 import { navigateWithViewTransition } from "@/shared/lib/navigation/route-view-transition";
 import { ArrowLeft, ArrowUpRight, CopyPlus } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -15,7 +16,7 @@ import {
 import { VaultConflictError } from "@/entities/vault-session";
 import { OpenVaultCta } from "@/features/docs-vault-local";
 import {
-  buildProjectRuntimeDetailHref,
+  projectDetailAddress,
   projectDisplayName,
   type Project,
   type ProjectInput,
@@ -68,7 +69,7 @@ function EditorContent({
 }: Props) {
   const t = useTranslations("projectPages.editor");
   const locale = useLocale();
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const toast = useToast();
   const projectMutations = useProjectMutations();
   const targetSlug = mode === "edit" ? slug : duplicateFromSlug;
@@ -76,8 +77,9 @@ function EditorContent({
     (mode === "edit" ? t("documentTitleEdit") : t("documentTitleNew")),
   );
   const safeReturnTo = normalizeReturnTo(returnTo);
+  const returnAddress = addressOfText(safeReturnTo);
   const safeReturnLabel = t(resolveReturnLabelKey(normalizeReturnTo(returnTo)));
-  const publicProjectHref = slug ? buildProjectRuntimeDetailHref(slug) : null;
+  const publicProjectAddress = slug ? projectDetailAddress(slug) : null;
   const [project, setProject] = useState<Project | null>(null);
   const projectName = project ? projectDisplayName(project, locale) : undefined;
   const { projects: allProjects, loaded: projectsLoaded } = useProjects();
@@ -85,11 +87,12 @@ function EditorContent({
   const [loading, setLoading] = useState(Boolean(targetSlug));
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const [pendingAddress, setPendingAddress] = useState<AppAddress | null>(null);
 
-  const navigate = (href: string) => {
-    if (isDirty) setPendingHref(href);
-    else router.push(href);
+  /** Unsaved edits ask before the move; the dialog below carries it out. */
+  const leaveTo = (address: AppAddress) => {
+    if (isDirty) setPendingAddress(address);
+    else void navigate(address);
   };
 
   useEffect(() => {
@@ -124,8 +127,8 @@ function EditorContent({
         await projectMutations.createProject(input);
         if (options.behavior === "stay") {
           toast.show(t("createdToast", { name: input.name }), "success");
-          const detailHref = buildProjectRuntimeDetailHref(input.slug);
-          navigateWithViewTransition(detailHref, () => router.replace(detailHref));
+          const detailAddress = projectDetailAddress(input.slug);
+          navigateWithViewTransition(screenPathOf(detailAddress), () => void navigate({ ...detailAddress, replace: true }));
           return;
         }
       } else {
@@ -137,9 +140,9 @@ function EditorContent({
       }
       toast.show(t(mode === "create" ? "createdToast" : "savedToast", { name: input.name }), "success", {
         label: t("openPublicLabel"),
-        onClick: () => router.push(buildProjectRuntimeDetailHref(input.slug)),
+        onClick: () => void navigate(projectDetailAddress(input.slug)),
       });
-      router.push(safeReturnTo);
+      void navigate(returnAddress);
     } catch (error) {
       if (error instanceof VaultConflictError) {
         throw new Error(t("vaultConflict"));
@@ -156,18 +159,18 @@ function EditorContent({
     if (!slug) return;
     await projectMutations.deleteProject(slug);
     toast.show(t("deleteToast"), "success");
-    router.push(safeReturnTo);
+    void navigate(returnAddress);
   };
 
-  const handleCancel = () => navigate(safeReturnTo);
+  const handleCancel = () => leaveTo(returnAddress);
 
   const handleNavigateWithGuard = (
     event: MouseEvent<HTMLAnchorElement>,
-    href: string,
+    address: AppAddress,
   ) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();
-    navigate(href);
+    leaveTo(address);
   };
 
   useEffect(() => {
@@ -204,7 +207,7 @@ function EditorContent({
             {t("missingSlug")}
           </p>
           <Link
-            href={safeReturnTo}
+            {...returnAddress}
             className={controlClass({ shape: "link", tone: "accent", className: "mt-4 underline" })}
           >
             {t("backToDashboard")}
@@ -226,7 +229,7 @@ function EditorContent({
             {loadError}
           </p>
           <Link
-            href={safeReturnTo}
+            {...returnAddress}
             className={controlClass({ shape: "link", tone: "accent", className: "mt-4 underline" })}
           >
             {t("backToDashboard")}
@@ -243,9 +246,9 @@ function EditorContent({
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 bg-[color:var(--color-canvas)] pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)] lg:pb-10">
       <div className={PAGE_FRAME_FORM}>
         <Link
-          href={safeReturnTo}
+          {...returnAddress}
           data-testid="project-editor-back-link"
-          onClick={(event) => handleNavigateWithGuard(event, safeReturnTo)}
+          onClick={(event) => handleNavigateWithGuard(event, returnAddress)}
           className={controlClass({
             shape: "link",
             size: "lg",
@@ -290,9 +293,9 @@ function EditorContent({
           </p>
           <div className={mode === "edit" ? "mt-4 flex justify-start" : "hidden"}>
             <div className="flex flex-wrap gap-2">
-              {mode === "edit" && slug && publicProjectHref && (
+              {mode === "edit" && slug && publicProjectAddress && (
                 <Link
-                  href={publicProjectHref}
+                  {...publicProjectAddress}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={t("openPublicAria")}
@@ -304,17 +307,14 @@ function EditorContent({
               )}
               {mode === "edit" && slug && (
                 <Link
-                  href={`/project/new/?from=${encodeURIComponent(
-                    slug,
-                  )}&returnTo=${encodeURIComponent(safeReturnTo)}`}
+                  to="/$locale/project/new/"
+                  search={{ from: slug, returnTo: safeReturnTo }}
                   data-testid="project-editor-duplicate"
                   onClick={(event) =>
-                    handleNavigateWithGuard(
-                      event,
-                      `/project/new/?from=${encodeURIComponent(
-                        slug,
-                      )}&returnTo=${encodeURIComponent(safeReturnTo)}`,
-                    )
+                    handleNavigateWithGuard(event, {
+                      to: "/$locale/project/new/",
+                      search: { from: slug, returnTo: safeReturnTo },
+                    })
                   }
                   className={controlClass({ shape: "chip", size: "lg", className: "h-9 gap-2 border-[color:var(--color-divider)] hover:border-[color:var(--color-indigo-brand)] hover:bg-[color:var(--color-overlay-1)]" })}
                 >
@@ -368,17 +368,17 @@ function EditorContent({
         </section>
       </div>
       </main>
-      <Dialog open={pendingHref !== null} onClose={() => setPendingHref(null)} labelledBy="project-discard-title" size="sm" testId="project-discard-dialog">
+      <Dialog open={pendingAddress !== null} onClose={() => setPendingAddress(null)} labelledBy="project-discard-title" size="sm" testId="project-discard-dialog">
         <h2 id="project-discard-title" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('discardTitle')}</h2>
         <p className="mt-3 text-body text-[color:var(--color-text-secondary)]">{t('confirmDiscardChanges')}</p>
         <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" className="atlas-touch-floor" onClick={() => setPendingHref(null)}>{t('keepEditing')}</Button>
+          <Button variant="ghost" className="atlas-touch-floor" onClick={() => setPendingAddress(null)}>{t('keepEditing')}</Button>
           <Button variant="primary" className="atlas-touch-floor" onClick={() => {
-            if (pendingHref === null) return;
-            const href = pendingHref;
-            setPendingHref(null);
+            if (pendingAddress === null) return;
+            const address = pendingAddress;
+            setPendingAddress(null);
             setIsDirty(false);
-            router.push(href);
+            void navigate(address);
           }}>{t('discardAndLeave')}</Button>
         </div>
       </Dialog>

@@ -1,7 +1,7 @@
 import { useTranslations } from 'use-intl';
 
-import { useRouter } from '@/i18n/navigation';
-import { AGENTS_MODELS_HREF } from '@/shared/config/destinations';
+import { useNavigate } from '@tanstack/react-router';
+import { AGENTS_MODELS_ADDRESS } from '@/shared/config/destinations';
 import type { LocalEndpointSettings } from '@/shared/lib/llm-connection/local-endpoint';
 import { AGENT_DOCK_INSET_SURFACE_CLASS, Chip, Surface } from '@/shared/ui';
 
@@ -37,7 +37,7 @@ export function AgentConstructionSource({
   onRun: () => void;
 }) {
   const t = useTranslations('vaultAgentPanel');
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   return (
     <>
       {hasVault ? (
@@ -53,7 +53,7 @@ export function AgentConstructionSource({
         {held?.status === 'preparing' ? <p role="status" className="text-label">{t('construction.preparing')}</p> : null}
         {held?.status === 'localRequired' ? <>
           <p role="status" className="text-label">{t('construction.localRequired')}</p>
-          <Chip onClick={() => router.push(AGENTS_MODELS_HREF)}>{t('construction.modelsAction')}</Chip>
+          <Chip onClick={() => void navigate(AGENTS_MODELS_ADDRESS)}>{t('construction.modelsAction')}</Chip>
         </> : null}
         {held?.status === 'sourceChanged' ? <p role="alert" className="text-label">{t('construction.sourceChanged')}</p> : null}
         {held?.status === 'preview' && held.preview ? <>

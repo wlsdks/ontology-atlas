@@ -4,14 +4,36 @@ import { join } from 'node:path';
 const ROUTES_FOLDER = 'src/app/routes';
 
 /**
- * The manifest key of the chunk a route's screen is split into, from the route's id. An id that ends in a slash
- * is the folder's index route; any other is its own file, or the folder's layout file (`route.tsx`).
+ * The route files a route id names. An id that ends in a slash is the folder's index route; any other is its own
+ * file, or the folder's layout file (`route.tsx`).
  */
-function routeChunkKeys(routeId) {
+function routeFiles(routeId) {
   const path = routeId.replace(/^\//, '');
   if (!path) return [];
   const files = routeId.endsWith('/') ? [`${path}index`] : [path, `${path}/route`];
-  return files.map((file) => `${ROUTES_FOLDER}/${file}.tsx?tsr-split=component`);
+  return files.map((file) => `${ROUTES_FOLDER}/${file}.tsx`);
+}
+
+/**
+ * The manifest keys of the chunks the router plugin splits a route file into: the file's path with the plugin's
+ * query after it (`?tsr-split=component` today). The query is the plugin's own, so any query on a route file
+ * counts; a build in which no route file has one has stopped splitting where this reads, and every page would lose
+ * its route stylesheets, so it fails instead.
+ */
+function routeChunkKeysOf(manifest) {
+  const keysByFile = new Map();
+  for (const key of Object.keys(manifest)) {
+    const query = key.indexOf('?');
+    if (query < 0 || !key.startsWith(`${ROUTES_FOLDER}/`)) continue;
+    const file = key.slice(0, query);
+    keysByFile.set(file, [...(keysByFile.get(file) ?? []), key]);
+  }
+  if (keysByFile.size === 0) {
+    throw new Error(
+      `no route file under ${ROUTES_FOLDER} has a split chunk in the manifest; the router plugin's chunk keys changed, so the pages would lose their route stylesheets`,
+    );
+  }
+  return (routeId) => routeFiles(routeId).flatMap((file) => keysByFile.get(file) ?? []);
 }
 
 /**
@@ -46,6 +68,7 @@ export function readSiteAssets(siteFolder) {
     return { stylesheets, scripts };
   };
 
+  const routeChunkKeys = routeChunkKeysOf(manifest);
   const base = closureOf(['index.html']);
   const baseAssets = {
     stylesheets: [...base.stylesheets],
@@ -58,7 +81,7 @@ export function readSiteAssets(siteFolder) {
     ...baseAssets,
     /** The page's assets: the base, then what its routes' chunks bring that the base does not. */
     forRoutes(routeIds) {
-      const keys = routeIds.flatMap(routeChunkKeys).filter((key) => manifest[key]);
+      const keys = routeIds.flatMap(routeChunkKeys);
       const routes = closureOf(keys);
       const scripts = new Set(baseAssets.preloadedModules);
       for (const key of keys) scripts.add(`/${manifest[key].file}`);

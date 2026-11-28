@@ -1,75 +1,58 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { addressOf, renderInAppRouter } from "@/tests/helpers/app-router";
 import enMessages from "../../../../messages/en.json";
 import { LocaleSwitch } from "./LocaleSwitch";
 
-const mocks = vi.hoisted(() => ({
-  href: "/en/",
-  replace: vi.fn(),
-  buildLocation: vi.fn(),
+// Inside the installed app the switch is a router move; in a plain browser it is a page load.
+vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-runtime", () => ({
+  isTauriVaultRuntime: () => true,
 }));
 
-vi.mock("@/i18n/navigation", () => ({
-  useRouter: () => ({ replace: mocks.replace }),
-}));
-
-// The router answers with the address of the screen on show in the language it is asked for.
-vi.mock("@tanstack/react-router", () => ({
-  useRouter: () => ({ buildLocation: mocks.buildLocation }),
-}));
-
-function renderSwitch(onSwitchStart?: (nextLocale: string) => void) {
-  return render(
+function renderSwitch(address: string, props: Parameters<typeof LocaleSwitch>[0] = {}) {
+  return renderInAppRouter(
     <IntlProvider locale="en" messages={enMessages}>
-      <LocaleSwitch onSwitchStart={onSwitchStart} />
+      <LocaleSwitch {...props} />
     </IntlProvider>,
+    { address },
   );
 }
 
 describe("LocaleSwitch", () => {
   beforeEach(() => {
-    mocks.replace.mockReset();
-    mocks.buildLocation.mockReset();
-    mocks.buildLocation.mockImplementation(({ params }: { params: (previous: object) => { locale: string } }) => ({
-      href: mocks.href.replace(/^\/en\//, `/${params({ locale: "en" }).locale}/`),
-    }));
     window.localStorage.clear();
-    mocks.href = "/en/";
   });
 
-  it("replaces only the locale while keeping the current review state", () => {
-    mocks.href = "/en/architecture/?tab=freshness&tag=a&tag=b#recent";
-    renderSwitch();
+  it("replaces only the locale while keeping the current review state", async () => {
+    const { router, history } = await renderSwitch("/en/architecture/?tab=freshness&tag=a&tag=b#recent");
+    const entries = history.length;
 
-    fireEvent.click(screen.getByRole("radio", { name: "KO 한국어" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("radio", { name: "KO 한국어" }));
+    });
 
-    expect(mocks.replace).toHaveBeenCalledWith(
-      "/architecture/?tab=freshness&tag=a&tag=b#recent",
-      { locale: "ko", scroll: false },
-    );
-    expect(mocks.buildLocation).toHaveBeenCalledWith(expect.objectContaining({ to: ".", search: true, hash: true }));
+    expect(addressOf(router)).toBe("/ko/architecture/?tab=freshness&tag=a&tag=b#recent");
+    // The other language replaces the entry, so Back does not return to the same screen in the old one.
+    expect(history.length).toBe(entries);
     expect(window.localStorage.getItem("ontology-atlas:locale")).toBe("ko");
   });
 
-  it("reports the target locale before navigation so the host can preserve focus continuity", () => {
-    const onSwitchStart = vi.fn();
-    renderSwitch(onSwitchStart);
+  it("reports the target locale before navigation so the host can preserve focus continuity", async () => {
+    const seen: string[] = [];
+    const { router } = await renderSwitch("/en/library/", {
+      onSwitchStart: (next) => seen.push(`${next} at ${addressOf(router)}`),
+    });
 
-    fireEvent.click(screen.getByRole("radio", { name: "KO 한국어" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("radio", { name: "KO 한국어" }));
+    });
 
-    expect(onSwitchStart).toHaveBeenCalledWith("ko");
-    expect(onSwitchStart.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.replace.mock.invocationCallOrder[0],
-    );
+    expect(seen).toEqual(["ko at /en/library/"]);
   });
 
-  it("skips locales that have no registered name", () => {
-    render(
-      <IntlProvider locale="en" messages={enMessages}>
-        <LocaleSwitch locales={["en", "ko", "fr"]} />
-      </IntlProvider>,
-    );
+  it("skips locales that have no registered name", async () => {
+    await renderSwitch("/en/", { locales: ["en", "ko", "fr"] });
     expect(screen.getAllByRole("radio").map((node) => node.textContent)).toEqual(["EN", "KO"]);
   });
 });

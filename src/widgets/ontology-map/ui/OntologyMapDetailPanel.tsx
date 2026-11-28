@@ -64,8 +64,8 @@ export function OntologyMapDetailPanel({
   updatedAtLabel = null,
   mtimeConflict = false,
   handoffText,
-  documentHref,
-  meaningEditHref,
+  documentAddress,
+  meaningEditAddress,
   labels,
   onSelectConnection,
   onHoverConnection,
@@ -150,8 +150,8 @@ export function OntologyMapDetailPanel({
   const showInlineHandoff = showHandoff && !handoffStandsBesideStatus;
   const [actionMenu, setActionMenu] = useState<"edit" | "more" | null>(null);
 
-  const openDocument: JudgmentAction | undefined = documentHref
-    ? { label: labels.actionDocument, emphasis: "open-document", href: documentHref }
+  const openDocument: JudgmentAction | undefined = documentAddress
+    ? { label: labels.actionDocument, emphasis: "open-document", address: documentAddress }
     : undefined;
   const reasonsMissing = countReasonsMissing(kind, reach, groups);
   const summaryLine = summaryHistoryUnavailable && labels.summaryHistoryUnavailable ? (
@@ -190,7 +190,7 @@ export function OntologyMapDetailPanel({
     ? "project-source"
     : lead
       ? lead.action && !suppressPrimaryAction ? lead.action.emphasis : "judgment"
-      : isDocument && documentHref && !suppressPrimaryAction
+      : isDocument && documentAddress && !suppressPrimaryAction
         ? "open-document"
         : "none";
 
@@ -206,7 +206,7 @@ export function OntologyMapDetailPanel({
           label: labels.actionEditRelations,
           icon: <GitBranch size={ICON_SIZE.sm} aria-hidden />,
           testId: "map-detail-panel-action-edit",
-          href: meaningEditHref,
+          address: meaningEditAddress,
         },
     ...(onCreateLinked && labels.actionCreateLinked
       ? [
@@ -238,8 +238,8 @@ export function OntologyMapDetailPanel({
     ...(discoveryAction
       ? [{ label: discoveryAction.label, icon: <CircleHelp size={ICON_SIZE.sm} aria-hidden />, testId: "map-detail-panel-action-gray-area", onSelect: discoveryAction.onOpen }]
       : []),
-    ...(documentHref && !isDocument
-      ? [{ label: labels.actionDocument, icon: <FileText size={ICON_SIZE.sm} aria-hidden />, testId: "map-detail-panel-action-document", href: documentHref }]
+    ...(documentAddress && !isDocument
+      ? [{ label: labels.actionDocument, icon: <FileText size={ICON_SIZE.sm} aria-hidden />, testId: "map-detail-panel-action-document", address: documentAddress }]
       : []),
     ...(onEnterRealm
       ? [{ label: labels.actionRealm, icon: <Orbit size={ICON_SIZE.sm} aria-hidden />, testId: "map-detail-panel-action-realm", onSelect: onEnterRealm }]
@@ -502,7 +502,7 @@ export function OntologyMapDetailPanel({
           slug={slug}
           labels={labels}
           onAskAgent={onAskAgent}
-          documentAction={isDocument && documentHref ? { href: documentHref, filled: !lead && emphasis === "open-document" } : null}
+          documentAction={isDocument && documentAddress ? { address: documentAddress, filled: !lead && emphasis === "open-document" } : null}
           onOpenFullDetail={onOpenFullDetail}
           menus={
             <>

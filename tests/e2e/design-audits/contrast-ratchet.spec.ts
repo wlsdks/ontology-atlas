@@ -2,11 +2,8 @@ import { expect, test } from '@playwright/test';
 import { AUDITED_ROUTES } from '../audited-routes';
 import { installDesktopRailRuntime, mountDesktopVault } from '../desktop-rail-arrival-harness';
 import { waitForPageSettled } from '../settle';
-
-// eslint-disable-next-line @typescript-eslint/no-require-imports -- Playwright specs load as CJS (using `import.meta` stops the file loading at all).
-const { judgeText, judgeAdjacentMarks } = require('../../../scripts/lib/design/contrast.mjs');
-// eslint-disable-next-line @typescript-eslint/no-require-imports -- Same reason.
-const { collectAdjacentMarks } = require('../../../scripts/lib/design/contrast-collect.mjs');
+import { collectAdjacentMarks } from '../../../scripts/lib/design/contrast-collect.mjs';
+import { judgeAdjacentMarks, judgeText } from '../../../scripts/lib/design/contrast.mjs';
 
 const ROUTES = AUDITED_ROUTES;
 
@@ -123,7 +120,7 @@ test('contrast ratchet: combinations below WCAG 1.4.3 do not grow', async ({ pag
         adjacentSeparated += 1;
         continue;
       }
-      const judged = judgeAdjacentMarks(m);
+      const judged = judgeAdjacentMarks({ a: m.a, b: m.b, over: m.over });
       if (!judged) continue; // An unreadable colour is not measured, not a pass
       adjacentTouching += 1;
       if (!judged.passes) {

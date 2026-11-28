@@ -8,6 +8,8 @@ import { AgentInboxPanel } from './AgentInboxPanel';
 import type { BellHistoryRow, BellInbox, BellResult } from '../model/bell-inbox';
 import type { AgentActivityFeed } from '../model/use-agent-activity-feed';
 
+vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+
 const NOW = new Date(2026, 8, 12, 12, 0, 0).getTime();
 const MINUTE = 60_000;
 
@@ -98,7 +100,7 @@ describe('things-to-fix doors', () => {
   it('opens the map list from the empty To do tab', () => {
     window.localStorage.clear();
     renderPanel(undefined, { todos: [], results: [], history: [], unreadResults: 0 });
-    expect(screen.getByTestId('agent-inbox-todo-empty-repair').getAttribute('href')).toMatch(/^\/ko\/topology\/?\?index=expanded$/);
+    expect(screen.getByTestId('agent-inbox-todo-empty-repair').getAttribute('href')).toBe('/topology/?index=expanded');
   });
 
   it('opens the map list from a folder-problem row', () => {
@@ -109,7 +111,7 @@ describe('things-to-fix doors', () => {
       history: [],
       unreadResults: 0,
     });
-    expect(screen.getByTestId('agent-inbox-problem-door').getAttribute('href')).toMatch(/^\/ko\/topology\/?\?index=expanded$/);
+    expect(screen.getByTestId('agent-inbox-problem-door').getAttribute('href')).toBe('/topology/?index=expanded');
   });
 });
 

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { usePathname } from "@/i18n/navigation";
+import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { settleRouteViewTransition } from "@/shared/lib/navigation/route-view-transition";
 import { useCommittedAddress } from "@/shared/lib/navigation/use-committed-address";
 import { installExternalLinkOpener } from "@/shared/lib/desktop-shell/tauri-external-link";
@@ -75,7 +75,7 @@ export function ShellFrame({
  * wants the new state to exist (`shared/lib/navigation/route-view-transition.ts`).
  */
 function RouteViewTransitionSettle() {
-  const pathname = usePathname();
+  const pathname = stripLocalePrefix(useCommittedAddress().pathname);
   useLayoutEffect(() => {
     settleRouteViewTransition();
   }, [pathname]);

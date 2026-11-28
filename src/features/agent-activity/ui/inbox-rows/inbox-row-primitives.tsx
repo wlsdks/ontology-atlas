@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 
-import { DESTINATION_HREF } from '@/shared/config/destinations';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { withSearch } from '@/shared/lib/navigation/app-address';
 
-export const MAP_TIDY_LIST_HREF = `${DESTINATION_HREF.map}?index=expanded`;
+export const MAP_TIDY_LIST_ADDRESS = withSearch(DESTINATION_ADDRESS.map, { index: 'expanded' });
 
 /** One line-1 box for every row kind: a row with a link is 8px taller (the link control carries the 24px WCAG 2.5.8 floor), so rows without one reserve the same box and the pitch stays equal in all three tabs. */
 export const ROW_HEADLINE_CLASS = 'flex min-h-6 min-w-0 items-center gap-1.5';

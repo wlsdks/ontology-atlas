@@ -2,14 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ChromeTile } from './chrome-tile';
 
-vi.mock('@/i18n/navigation', () => ({
-  Link: ({ href, children, ...props }: React.ComponentProps<'a'>) => (
-    <a href={String(href)} {...props}>
-      {children}
-    </a>
-  ),
-}));
-
 describe('ChromeTile', () => {
   it('renders as a native button named by its title, which a styled tooltip shows on focus', async () => {
     render(<ChromeTile icon={<svg data-testid="icon" />} title="문서함" />);
@@ -28,13 +20,6 @@ describe('ChromeTile', () => {
     expect(tile.className).toContain('rounded-[var(--chrome-radius)]');
     expect(tile.className).toContain('bg-[color:var(--chrome-surface)]');
     expect(tile.className).toContain('shadow-[var(--chrome-shadow)]');
-  });
-
-  it('renders as a Link when href is given', () => {
-    render(<ChromeTile icon={<svg />} title="공방" href="/ontology/studio/" />);
-    const tile = screen.getByRole('link', { name: '공방' });
-    expect(tile.tagName).toBe('A');
-    expect(tile).toHaveAttribute('href', '/ontology/studio/');
   });
 
   it('aria-label overrides title for the accessible name when provided', () => {

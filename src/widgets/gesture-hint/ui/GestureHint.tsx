@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { useMediaQuery } from "usehooks-ts";
 import { AnimatePresence, motion } from "framer-motion";
 import { useTranslations } from "use-intl";
 import { Hand, Pointer, X } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { EXIT_TRANSITION, MOTION, useExitLockout } from "@/shared/motion";
+import { useMediaQuery } from "@/shared/lib/use-media-query";
 import { IconButton } from "@/shared/ui";
 
 const STORAGE_KEY = "demo:gesture-hint:dismissed:v1";
@@ -12,9 +12,7 @@ const STORAGE_KEY = "demo:gesture-hint:dismissed:v1";
 export function GestureHint({ disabled = false }: { disabled?: boolean }) {
   const t = useTranslations("searchWidgets.gestureHint");
   const [visible, setVisible] = useState(false);
-  const isCoarsePointer = useMediaQuery("(pointer: coarse)", {
-    initializeWithValue: false,
-  });
+  const isCoarsePointer = useMediaQuery("(pointer: coarse)");
 
   useEffect(() => {
     if (disabled) return;

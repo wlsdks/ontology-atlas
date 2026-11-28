@@ -4,8 +4,8 @@ import type { useTopologyCanvasFocus } from "../use-topology-canvas-focus";
 import type { useTopologyIndexPresentation } from "../index-panel/use-topology-index-presentation";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
-import { buildDocsVaultHref } from "@/entities/docs-vault";
-import { buildTopologyMeaningEditorNodeHref, buildTopologyReturnMarker, resolveNodeAgentTarget, resolveNodeDocument } from "@/entities/knowledge-graph";
+import { docsVaultAddress } from "@/entities/docs-vault";
+import { topologyMeaningEditorNodeAddress, buildTopologyReturnMarker, resolveNodeAgentTarget, resolveNodeDocument } from "@/entities/knowledge-graph";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import { LG_BREAKPOINT_PX, useViewportBelow } from "@/shared/lib/use-viewport-below";
 import { buildV2ConnectionGroups, buildV2Connections, buildV2EvidenceRows, formatV2HandoffText, readDomainUsage } from "@/widgets/ontology-map";
@@ -119,16 +119,16 @@ export function useTopologyInspectorState({
       nodeId: node.id,
       title: node.display ?? node.title,
       slug,
-      documentHref: ownSlug
-        ? buildDocsVaultHref({ slug: ownSlug, via: buildTopologyReturnMarker(node.id) })
+      documentAddress: ownSlug
+        ? docsVaultAddress({ slug: ownSlug, via: buildTopologyReturnMarker(node.id) })
         : null,
-      mentionDocumentHref: mentionedInSlug
-        ? buildDocsVaultHref({
+      mentionDocumentAddress: mentionedInSlug
+        ? docsVaultAddress({
           slug: mentionedInSlug,
           via: buildTopologyReturnMarker(node.id),
         })
         : null,
-      meaningEditHref: buildTopologyMeaningEditorNodeHref(node.id),
+      meaningEditAddress: topologyMeaningEditorNodeAddress(node.id),
       handoffText,
     };
   }, [contextMenuNode, handoffSource, ontologyInsight, mapGraph]);

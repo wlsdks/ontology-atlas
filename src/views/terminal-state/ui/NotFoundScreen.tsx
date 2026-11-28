@@ -1,7 +1,10 @@
 import { useEffect } from 'react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 import { ArrowLeft, Search } from 'lucide-react';
-import { Link, useRouter } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
+import { useNavigate, useRouter } from '@tanstack/react-router';
+import { appLocaleOf } from '@/i18n/locales';
+import { isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { GatewayNav } from '@/widgets/gateway-chrome';
 import { controlClass } from '@/shared/ui/control-class';
 import { Button, buttonVariants } from '@/shared/ui/controls/button';
@@ -31,7 +34,12 @@ export function NotFoundScreen({
 }
 
 function NotFoundBody() {
+  const navigate = useNavigate();
   const router = useRouter();
+  // Named, not inherited: this page also answers an address outside any language's routes.
+  const params = { locale: appLocaleOf(useLocale()) };
+  // A public page is its own prerendered document, so in a plain browser the move is a page load.
+  const goHome = () => void navigate({ to: '/$locale/', params, reloadDocument: !isTauriVaultRuntime() });
   const t = useTranslations('notFound');
   const desktop = useIsDesktopShell();
   const answered = useClientAnswered();
@@ -49,12 +57,12 @@ function NotFoundBody() {
       window.sessionStorage.setItem('demo:open-search', '1');
     } catch {
     }
-    router.push('/');
+    goHome();
   };
 
   const goBack = () => {
-    if (window.history.length > 1) router.back();
-    else router.push('/');
+    if (window.history.length > 1) router.history.back();
+    else goHome();
   };
 
   const previous = (
@@ -94,14 +102,14 @@ function NotFoundBody() {
               {t('findByProject')}
             </Button>
             {/* Through `cn`, or the base transparent border wins over the variant's by CSS order. */}
-            <Link href="/" className={cn(buttonVariants({ variant: 'outline' }))}>
+            <Link to="/$locale/" params={params} className={cn(buttonVariants({ variant: 'outline' }))}>
               {t('home')}
             </Link>
             {previous}
           </>
         ) : (
           <>
-            <Link href="/" className={cn(buttonVariants({ variant: 'primary' }))}>
+            <Link to="/$locale/" params={params} className={cn(buttonVariants({ variant: 'primary' }))}>
               {t('home')}
             </Link>
             {previous}
@@ -119,19 +127,21 @@ function NotFoundBody() {
  * draws none of this: it must not offer its own download.
  */
 function WebDestinations() {
+  const params = { locale: appLocaleOf(useLocale()) };
   const tNav = useTranslations('gatewayNav');
   const tDownload = useTranslations('download');
   const items = [
-    { href: '/download', label: tDownload('downloadSectionLabel'), testId: 'not-found-download', narrowOnly: false },
-    { href: '/guide', label: tNav('guide'), testId: 'not-found-guide', narrowOnly: false },
-    { href: '/changelog', label: tNav('changelog'), testId: 'not-found-changelog', narrowOnly: true },
+    { to: '/$locale/download/', label: tDownload('downloadSectionLabel'), testId: 'not-found-download', narrowOnly: false },
+    { to: '/$locale/guide/', label: tNav('guide'), testId: 'not-found-guide', narrowOnly: false },
+    { to: '/$locale/changelog/', label: tNav('changelog'), testId: 'not-found-changelog', narrowOnly: true },
   ] as const;
   return (
     <nav data-testid="not-found-destinations" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
       {items.map((item) => (
         <Link
-          key={item.href}
-          href={item.href}
+          key={item.to}
+          to={item.to}
+          params={params}
           data-testid={item.testId}
           className={controlClass({
             shape: 'link',

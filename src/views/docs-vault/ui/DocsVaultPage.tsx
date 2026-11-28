@@ -1,12 +1,12 @@
 import { Suspense, useCallback, useMemo, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { useLocale, useTranslations } from 'use-intl';
 import { useLocalVault } from '@/entities/vault-session';
 import { useAdoptDocumentText, useDocumentDetail } from '@/features/document-detail';
 import { OntologyStarterCta } from '@/features/docs-vault-local';
 import { recentVaultRowKey } from '@/features/vault-switch';
-import { buildOntologyDeeplinkForDoc } from '@/entities/docs-vault';
+import { ontologyAddressForDoc } from '@/entities/docs-vault';
 import { useDocumentTitle } from '@/shared/lib/public-pages/use-document-title';
 import { firstHeading } from '@/shared/lib/vault-document/parse-frontmatter';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
@@ -79,9 +79,9 @@ function DocsVaultContent({
   const address = useDocsVaultAddress(search);
   const {
     view,
-    getDocHref,
-    getProjectHref,
-    libraryOntologyHref,
+    getDocAddress,
+    getProjectAddress,
+    libraryOntologyAddress,
   } = address;
   const [selectedSlug, setSelectedSlug] = useState<string | null>(address.querySlug);
   const { paletteQuery, setPaletteQuery, paletteOpen } = usePaletteState();
@@ -341,7 +341,7 @@ function DocsVaultContent({
       <DocsVaultHeader
         legacyDocumentMode={legacyDocumentMode}
         docListCollapsed={docListCollapsed}
-        libraryOntologyHref={libraryOntologyHref}
+        libraryOntologyAddress={libraryOntologyAddress}
         setSourceTreeOpen={setSourceTreeOpen}
         toggleDocListCollapsed={toggleDocListCollapsed}
         vaultChipIdentity={vaultChipIdentity}
@@ -374,10 +374,8 @@ function DocsVaultContent({
         manifest={manifest}
         nodeCount={ontologyDerivation.nodes.length}
         edgeCount={ontologyDerivation.edges.length}
-        graphHref={
-          selectedDoc
-            ? (buildOntologyDeeplinkForDoc(selectedDoc) ?? '/ontology/')
-            : '/ontology/'
+        graphAddress={
+          (selectedDoc ? ontologyAddressForDoc(selectedDoc) : null) ?? { to: '/$locale/ontology/' }
         }
         onClose={closeContract}
         t={t}
@@ -437,7 +435,7 @@ function DocsVaultContent({
           </span>
           {selectedDoc ? (
             <Link
-              href={getDocHref(selectedDoc.slug)}
+              {...getDocAddress(selectedDoc.slug)}
               data-testid="docs-missing-slug-fallback"
               className={controlClass({ shape: 'link', tone: 'secondary', className: 'shrink-0 text-label' })}
             >
@@ -549,8 +547,8 @@ function DocsVaultContent({
               reviewBusy={reviewBusy}
               handleReviewWrite={handleReviewWrite}
               vaultSlugs={vaultSlugs}
-              getDocHref={getDocHref}
-              getProjectHref={getProjectHref}
+              getDocAddress={getDocAddress}
+              getProjectAddress={getProjectAddress}
               highlightQuery={highlightQuery}
               resolveImage={resolveImage}
             />
@@ -597,7 +595,7 @@ function DocsVaultContent({
             onDocSelect={(slug, q) => handleSelect(slug, q)}
             onTagSelect={(tag) => setActiveTag(tag)}
             initialQuery={paletteQuery ?? ''}
-            getDocHref={getDocHref}
+            getDocAddress={getDocAddress}
             getDocContent={getDocContent}
           />
         ) : null}

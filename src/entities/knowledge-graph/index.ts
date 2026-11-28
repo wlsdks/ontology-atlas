@@ -5,22 +5,22 @@ export type {
 } from "./model";
 export { useRelationVocabulary } from "./model";
 export {
-  buildTopologyMeaningEditorNodeHref,
-  buildTopologyMeaningEditorEdgeHref,
-  buildTopologyMeaningCreateHref,
+  topologyMeaningEditorNodeAddress,
+  topologyMeaningEditorEdgeAddress,
+  topologyMeaningCreateAddress,
   BUSINESS_FLOW_ASK_VALUE,
-  buildOntologyNodeHref,
+  ontologyNodeAddress,
   edgeAuthoredByFromNode,
   meaningEditRelationForEdgeType,
   parseOntologyMeaningEditParam,
   ONTOLOGY_DEEPLINK_ASK_KEY,
   buildTopologyReturnMarker,
-  buildTopologyReturnHref,
+  topologyReturnAddress,
   parseTopologyReturnMarker,
   resolveOntologyBuilderNodeSlug,
   resolveOntologyBuilderNodeSlugFromGraphId,
-} from "./lib/ontology-node-href";
-export type { MeaningEditRelation } from "./lib/ontology-node-href";
+} from "./lib/ontology-node-address";
+export type { MeaningEditRelation } from "./lib/ontology-node-address";
 export {
   buildOntologyHealthActionTarget,
   PROMOTION_MIN_FAN_IN,

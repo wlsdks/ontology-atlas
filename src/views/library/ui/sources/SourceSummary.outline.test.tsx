@@ -8,6 +8,9 @@ import type { SourceOutline } from "@/shared/lib/library/source-outline";
 import type { SourceOutlineState } from "../../lib/sources/use-source-outline";
 import { SourceSummary } from "./SourceSummary";
 
+// No router mounts here; the link is an anchor whose href names the address it opens.
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+
 /**
  * **The outline section — and the number it may never print.**
  *

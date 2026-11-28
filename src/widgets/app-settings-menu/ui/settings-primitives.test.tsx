@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Choice, SettingsDoorRow, SettingsRow, Slider, ArmedChip } from './settings-primitives';
 
 const push = vi.fn();
-vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ push }) }));
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push }) };
+});
 
 afterEach(() => {
   push.mockReset();
@@ -32,7 +35,7 @@ describe('settings primitives', () => {
           testId="choice"
           settingId="view-mode"
         />
-        <SettingsDoorRow settingId="door-models" label="Models" href="/agents" onLeave={() => {}} />
+        <SettingsDoorRow settingId="door-models" label="Models" address={{ to: "/$locale/agents/" }} onLeave={() => {}} />
       </>,
     );
     const ids = [...container.querySelectorAll('[data-setting-id]')].map((element) =>
@@ -49,7 +52,7 @@ describe('settings primitives', () => {
         settingId="door-mcp"
         label="MCP"
         caption="2 connected"
-        href="/agents"
+        address={{ to: '/$locale/agents/' }}
         onLeave={() => order.push('leave')}
         testId="door"
       />,
@@ -61,7 +64,7 @@ describe('settings primitives', () => {
     expect(door).toHaveTextContent('2 connected');
     fireEvent.click(door);
     expect(order).toEqual(['leave', 'push']);
-    expect(push.mock.calls[0]?.[0]).toContain('/agents');
+    expect(push.mock.calls[0]?.[0]).toBe('/agents/?focus=main');
   });
 
   it('armed chip confirms only on the second press and disarms after a pause', async () => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
-import { buildProjectRuntimeDetailHref } from "@/entities/project";
+import { projectDetailAddress } from "@/entities/project";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { useVaultSessionIdentityScope } from "@/entities/vault-session";
 
 import { readSelectedProject, recordSelectedProject, resolveSelectedProjectSlug, subscribeSelectedProject } from "./selected-project";
@@ -20,9 +21,9 @@ export function useSelectedProjectSlug(): string | null {
  * Where the Projects door leads: the selected project's page, or null for the list. Every door reads
  * this hook.
  */
-export function useProjectsDoorHref(): string | null {
+export function useProjectsDoorAddress(): AppAddress | null {
   const slug = useSelectedProjectSlug();
-  return slug ? buildProjectRuntimeDetailHref(slug) : null;
+  return slug ? projectDetailAddress(slug) : null;
 }
 
 export function useRecordSelectedProject(slug: string | null): void {

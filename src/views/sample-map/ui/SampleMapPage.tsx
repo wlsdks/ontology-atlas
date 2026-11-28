@@ -1,7 +1,6 @@
 import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-frame';
-import { withBasePath } from '@/shared/lib/public-pages/base-path';
 import { buttonVariants } from '@/shared/ui/controls/button';
 import { GatewayNav } from '@/widgets/gateway-chrome';
 import { SampleMapStage } from './SampleMapStage';
@@ -42,7 +41,7 @@ export function SampleMapPage({ locale, census }: { locale: string; census?: Sam
               ) : null}
             </div>
             <a
-              href={withBasePath(`/${locale}/download/`)}
+              href={`/${locale}/download/`}
               data-testid="sample-map-download"
               className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'touch-hit-expand shrink-0 self-start')}
             >

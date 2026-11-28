@@ -4,8 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { installDesktopRailRuntime, type ModelsStubOptions } from "../desktop-rail-arrival-harness";
 import { waitForAnimationsDone, waitForBoxStill } from "../settle";
+import { AXE_PATH } from "../axe-source-path";
 
-const AXE_PATH = require.resolve("axe-core/axe.min.js");
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const CAPTURE_DIR = process.env.AGENTS_MODELS_CAPTURE_DIR ?? "";
 

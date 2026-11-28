@@ -1,5 +1,7 @@
-import { useTranslations } from 'use-intl';
-import { Link, usePathname } from '@/i18n/navigation';
+import { useLocale, useTranslations } from 'use-intl';
+import { appLocaleOf, type AppLocale } from '@/i18n/locales';
+import { Link } from '@/shared/ui/routing/link';
+import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { LocaleSwitch } from '@/features/locale-switch';
 import { cn } from '@/shared/lib/cn';
 import { PAGE_COLUMN, PAGE_GUTTER } from '@/shared/lib/public-pages/gateway-frame';
@@ -17,7 +19,9 @@ import { AtlasSymbol } from '@/shared/ui/marks/brand-mark';
 export function GatewayNav() {
   const t = useTranslations('download');
   const tNav = useTranslations('gatewayNav');
-  const path = stripLocalePrefix(usePathname() ?? '/');
+  const path = stripLocalePrefix(useCommittedAddress().pathname);
+  // Named, not inherited: the chrome also stands on the not-found page, outside any language's routes.
+  const params = { locale: appLocaleOf(useLocale()) };
   const atRoot = path === '/';
 
   /** The current node's name, derived from the address so it has one source; absent at the root. */
@@ -56,7 +60,8 @@ export function GatewayNav() {
         )}
       >
         <Link
-          href="/"
+          to="/$locale/"
+          params={params}
           className={controlClass({ hoverInk: 'strong', shape: "link", className: "touch-hit-expand gap-2" })}
         >
           <AtlasSymbol
@@ -98,7 +103,7 @@ export function GatewayNav() {
           className="ml-auto flex shrink-0 items-center gap-3"
         >
           <span className="hidden items-center gap-3 sm:flex">
-            <GatewayNavLink href="/guide" active={path.startsWith('/guide')}>
+            <GatewayNavLink page="guide" params={params} active={path.startsWith('/guide')}>
               {tNav('guide')}
             </GatewayNavLink>
             {/*
@@ -106,7 +111,7 @@ export function GatewayNav() {
              * repeat it; `/guide` and `/changelog` keep the chip.
              */}
             {atRoot || path.startsWith('/download') ? null : (
-              <GatewayNavLink href="/changelog" active={path.startsWith('/changelog')}>
+              <GatewayNavLink page="changelog" params={params} active={path.startsWith('/changelog')}>
                 {tNav('changelog')}
               </GatewayNavLink>
             )}
@@ -192,18 +197,21 @@ const GATEWAY_ICON_LINK = controlClass({
 });
 
 function GatewayNavLink({
-  href,
+  page,
+  params,
   active,
   children,
 }: {
-  href: '/guide' | '/changelog';
+  page: 'guide' | 'changelog';
+  params: { locale: AppLocale };
   active: boolean;
   children: React.ReactNode;
 }) {
   return (
     <Link
-      href={href}
-      data-testid={`gateway-nav-${href.slice(1)}`}
+      to={page === 'guide' ? '/$locale/guide/' : '/$locale/changelog/'}
+      params={params}
+      data-testid={`gateway-nav-${page}`}
       aria-current={active ? 'page' : undefined}
       className={controlClass({ shape: 'chip', size: 'md', className: cn(
         // `touch-hit-expand` widens the hit area to 44px on coarse pointers without moving the

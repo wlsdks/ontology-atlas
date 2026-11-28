@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import { Link } from '@/i18n/navigation';
+import { Link } from '@/shared/ui/routing/link';
 import { controlClass } from '@/shared/ui/control-class';
 import { TabBar } from '@/shared/ui/controls/tab-bar';
 import {
@@ -14,7 +14,7 @@ import type { BellFact } from '../model/inbox-row-copy';
 import { openingTab, readStoredTab, writeStoredTab } from '../model/inbox-tab';
 import type { AgentActivityFeed } from '../model/use-agent-activity-feed';
 import { HistoryRow } from './inbox-rows/HistoryRow';
-import { InboxEmpty, MAP_TIDY_LIST_HREF } from './inbox-rows/inbox-row-primitives';
+import { InboxEmpty, MAP_TIDY_LIST_ADDRESS } from './inbox-rows/inbox-row-primitives';
 import { ResultRow } from './inbox-rows/ResultRow';
 import { TodoRow } from './inbox-rows/TodoRow';
 
@@ -122,7 +122,7 @@ export function AgentInboxPanel({
             <InboxEmpty testId="agent-inbox-todo-empty">
               {t('todoEmpty')}
               <Link
-                href={MAP_TIDY_LIST_HREF}
+                {...MAP_TIDY_LIST_ADDRESS}
                 data-testid="agent-inbox-todo-empty-repair"
                 onClick={() => onClose?.()}
                 className={controlClass({

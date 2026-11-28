@@ -76,17 +76,7 @@ vi.mock('use-intl', () => ({
   useLocale: () => 'ko',
 }));
 
-vi.mock('@/i18n/navigation', () => ({
-  Link: ({
-    href,
-    children,
-    ...rest
-  }: { href: string; children: React.ReactNode } & Record<string, unknown>) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
 const NOT_OPENED = { opened: false, starterWritten: 0, starterError: null };
 

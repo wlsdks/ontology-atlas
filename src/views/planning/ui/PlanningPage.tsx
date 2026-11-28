@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useRouter } from '@/i18n/navigation';
+import { useNavigate } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
 import { ArrowLeft, CloudDownload, FilePlus, FileText, FileUp, FolderOpen, FolderPen, LockKeyhole, PenLine, RefreshCw } from 'lucide-react';
 import { useLocalVault } from '@/entities/vault-session';
@@ -30,6 +30,8 @@ import { PlanningDiscardDialog } from './PlanningDiscardDialog';
 import { firstPlanningDocument, isPlanningMarkdown } from '../model/file-groups';
 import { planningArrival } from '../model/arrival';
 import { planningAddSummary } from '../model/add-summary';
+import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
 /** Below `xl` the header chips keep the icon and an `aria-label`: four labels overflow the app's 1040 minimum window. */
 const ICON_ONLY_BELOW_XL = `${CHROME_CHIP_COMPACT_BELOW_XL} max-xl:[&_[data-chip-label]]:hidden`;
@@ -55,7 +57,7 @@ function homeSelection(root: FileSystemDirectoryHandle, directory: FileSystemDir
 
 export function PlanningPage() {
   const t = useTranslations('planning');
-  const router = useRouter();
+  const navigate = useNavigate({ from: '/$locale' });
   const toast = useToast();
   const vault = useLocalVault();
   const reducedMotion = usePrefersReducedMotion();
@@ -435,8 +437,8 @@ export function PlanningPage() {
       setEditing((current) => (current?.path === saved.path ? { ...current, notice } : current));
     } finally { setSaving(false); }
   };
-  const go = (path: string, focus: 'history' | 'map') => { writePlanningMemory({ ...readPlanningMemory(), returnFocus: focus }); beginPlanningReturn(); router.push(path); };
-  const importFromService = () => { requestLibraryImport('planning'); navigateWithViewTransition('/library/', () => router.push('/library/')); };
+  const go = (address: AppAddress, focus: 'history' | 'map') => { writePlanningMemory({ ...readPlanningMemory(), returnFocus: focus }); beginPlanningReturn(); void navigate(address); };
+  const importFromService = () => { requestLibraryImport('planning'); navigateWithViewTransition(DESTINATION_ADDRESS.library, () => void navigate(DESTINATION_ADDRESS.library)); };
   const observation = { revision: imageRevision, status: status === 'idle' ? 'checking' as const : status, checking: t('imageChecking'), unconfirmed: t('imageUnconfirmed'), checked: t('imageChecked'), attention: (name: string) => t('imageAttention', { image: name }), recovered: (name: string) => t('imageRecovered', { image: name }), blocked: (name: string, reason: string) => t('imageBlocked', { image: name, reason }), unnamed: (line: number, column: number) => t('imageUnnamed', { line, column }) };
   const files = inventory?.files.filter((file) => file.path.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map((file) => file.path) ?? [];
   const evidenceOpenable = status === 'ready' && !fileFailed && !fileChanged && Boolean(readPlanningMemory().identity);
@@ -506,8 +508,8 @@ export function PlanningPage() {
             {shownMarkdown && !editable && <span data-planning-not-editable className={`mr-2 ${QUIET_TEXT}`}>{t('notEditable')}</span>}
             {editable && <Button variant="ghost" size="sm" className="mr-2 max-[769px]:min-h-11" data-planning-edit onClick={startEdit}><PenLine size={ICON_SIZE.sm} aria-hidden />{t('edit')}</Button>}
             <span className={`mr-2 ${QUIET_TEXT}`}>{t('historyBrief')}</span>
-            <Button variant="ghost" size="sm" className="max-[769px]:min-h-11" disabled={!evidenceOpenable} data-return-focus="history" onClick={() => go('/changes/', 'history')}>{t('openHistory')}</Button>
-            <Button variant="ghost" size="sm" className="max-[769px]:min-h-11" disabled={!evidenceOpenable} data-return-focus="map" onClick={() => go('/topology/', 'map')}>{t('openMap')}</Button>
+            <Button variant="ghost" size="sm" className="max-[769px]:min-h-11" disabled={!evidenceOpenable} data-return-focus="history" onClick={() => go(DESTINATION_ADDRESS.changes, 'history')}>{t('openHistory')}</Button>
+            <Button variant="ghost" size="sm" className="max-[769px]:min-h-11" disabled={!evidenceOpenable} data-return-focus="map" onClick={() => go(DESTINATION_ADDRESS.map, 'map')}>{t('openMap')}</Button>
           </div>
         </div>}
         <div ref={reader} data-planning-reader onScroll={(event) => { if (pendingScroll.current === null) writePlanningMemory({ ...readPlanningMemory(), scroll: event.currentTarget.scrollTop }); }} className="min-h-0 flex-1 overflow-y-auto py-6 lg:px-10 lg:py-8">

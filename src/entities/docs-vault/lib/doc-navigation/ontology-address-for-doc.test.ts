@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { VaultDoc } from "../../model/vault-manifest";
-import { buildOntologyDeeplinkForDoc } from "./ontology-deeplink";
+import { ontologyAddressForDoc } from "./ontology-address-for-doc";
 
 function makeDoc(partial: Partial<VaultDoc>): VaultDoc {
   return {
@@ -15,11 +15,11 @@ function makeDoc(partial: Partial<VaultDoc>): VaultDoc {
   };
 }
 
-describe("buildOntologyDeeplinkForDoc", () => {
+describe("ontologyAddressForDoc", () => {
   it("returns null without kind", () => {
-    expect(buildOntologyDeeplinkForDoc(makeDoc({ slug: "foo" }))).toBeNull();
+    expect(ontologyAddressForDoc(makeDoc({ slug: "foo" }))).toBeNull();
     expect(
-      buildOntologyDeeplinkForDoc(
+      ontologyAddressForDoc(
         makeDoc({ slug: "foo", frontmatter: { kind: "" } }),
       ),
     ).toBeNull();
@@ -27,23 +27,23 @@ describe("buildOntologyDeeplinkForDoc", () => {
 
   it("builds the ontology id from kind and slug tail", () => {
     expect(
-      buildOntologyDeeplinkForDoc(
+      ontologyAddressForDoc(
         makeDoc({
           slug: "domains/ontology-core",
           frontmatter: { kind: "domain" },
         }),
       ),
-    ).toBe(`/ontology/?node=${encodeURIComponent("domain:ontology-core")}`);
+    ).toEqual({ to: "/$locale/ontology/", search: { node: "domain:ontology-core" } });
   });
 
   it("keeps the slug of a vault-root doc", () => {
     expect(
-      buildOntologyDeeplinkForDoc(
+      ontologyAddressForDoc(
         makeDoc({
           slug: "project",
           frontmatter: { kind: "project" },
         }),
       ),
-    ).toBe(`/ontology/?node=${encodeURIComponent("project:project")}`);
+    ).toEqual({ to: "/$locale/ontology/", search: { node: "project:project" } });
   });
 });

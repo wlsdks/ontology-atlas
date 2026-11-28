@@ -1,7 +1,7 @@
 import { RotateCcw, TriangleAlert } from 'lucide-react';
 
-import { Link } from '@/i18n/navigation';
-import { DESTINATION_HREF } from '@/shared/config/destinations';
+import { Link } from '@/shared/ui/routing/link';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { readAcpTrouble } from '@/features/acp-session';
 import type { useAgentDoctor } from '@/features/acp-doctor';
 import { Chip } from '@/shared/ui';
@@ -57,7 +57,7 @@ export function ErrorCard({
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         {trouble?.kind === 'launch' ? (
           <Link
-            href={DESTINATION_HREF.agents}
+            {...DESTINATION_ADDRESS.agents}
             data-testid="acp-chat-error-agents"
             className={controlClass({
               shape: 'chip',

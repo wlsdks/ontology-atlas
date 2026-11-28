@@ -1,12 +1,11 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
 import { detectLocale } from '@/i18n/detect-locale';
-
-const STORAGE_KEY = 'ontology-atlas:locale';
+import { LOCALE_STORAGE_KEY } from '@/i18n/locales';
 
 function storedLocale(): string | null {
   try {
-    return window.localStorage.getItem(STORAGE_KEY);
+    return window.localStorage.getItem(LOCALE_STORAGE_KEY);
   } catch {
     return null;
   }
