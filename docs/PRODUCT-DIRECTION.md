@@ -654,8 +654,8 @@ From a source checkout the same entry is `"command": "node"`,
 `"args": ["/absolute/path/to/ontology-atlas/mcp/src/index.js"]`.
 
 The running server advertises the current read/write inventory through
-`tools/list`. Run `mcp-verify` for exact set parity and live vault proof; use
-`mcp/README.md` for the per-tool contracts.
+`tools/list`. Call `connection_info` for the vault and inventory the server
+started with; use `mcp/README.md` for the per-tool contracts.
 
 With this in place, the agent can answer **"which concept is this file an element of?"** directly during code exploration. No re-inferring every conversation.
 
