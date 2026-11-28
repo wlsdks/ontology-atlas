@@ -87,6 +87,11 @@ export function loadExpectedDifferences(repoRoot, which, { everyPlatform = false
   return everyPlatform ? entries : entries.filter((entry) => entry.platform === undefined || entry.platform === process.platform);
 }
 
+/** The differences from the goldens the specification declares, for this platform. */
+export function loadDeclaredChanges(repoRoot) {
+  return loadExpectedDifferences(repoRoot, 'node-vs-rust');
+}
+
 export function exceptRulesByFamily(repoRoot) {
   const manifest = loadManifest(repoRoot);
   return Object.fromEntries(
