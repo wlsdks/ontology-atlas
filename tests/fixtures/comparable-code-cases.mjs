@@ -1,6 +1,6 @@
 /**
- * One table, two paths to one normalizer: `validate_vault` imports
- * `mcp/src/drift/comparable-code.mjs` and the map imports it through
+ * One table, two paths to one normalizer: `validate_vault` runs
+ * `src-tauri/crates/source-scan/src/comparable_code.rs` and the map imports its twin through
  * `src/shared/lib/git/comparable-code.mjs`. Each case names two revisions of one
  * cited file and whether they are the same code, which decides whether a concept
  * citing that file stays current. `same: true` hides a change from the owner, so a

@@ -1,7 +1,7 @@
 /**
  * The map analysis record, `.ontology-atlas/map-analysis.jsonl`, as the app reads
  * it (`docs/specs/2026-11-24-map-analysis-record.md`). Only the MCP server writes
- * it (`mcp/src/vault/sidecar/map-analysis-log.mjs`); the app never does.
+ * it (`src-tauri/crates/mcp-server/src/audit/map_analysis_record.rs`); the app never does.
  * `tests/fixtures/map-analysis-line-cases.mjs` holds both readers to one answer.
  */
 

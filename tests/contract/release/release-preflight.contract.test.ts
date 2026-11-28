@@ -84,50 +84,6 @@ describe("the checker tests that moved to Linux lose no case", () => {
   });
 });
 
-describe("the bundled MCP dependencies must be reproducible", () => {
-  /**
-   * `mcp/`'s `package-lock.json` is **npm's** and pnpm does not read it. Without a
-   * lockfile, `pnpm --dir mcp install` makes the runner resolve fresh from the
-   * registry on every release — the sidecar's dependency tree changes with no commit,
-   * and that binary ships in the app.
-   */
-  it("the workflow installs the mcp dependencies frozen", () => {
-    expect(workflow).toContain("pnpm --dir mcp install --frozen-lockfile");
-  });
-
-  it("the pnpm lockfile to be frozen exists in the repository", () => {
-    const lockfile = readFileSync(join(root, "mcp/pnpm-lock.yaml"), "utf8");
-    expect(lockfile).toContain("lockfileVersion");
-    // The name the app sidecar actually compiles in; this checks the lockfile freezes it.
-    expect(lockfile).toContain("@modelcontextprotocol/server");
-  });
-
-  /**
-   * npm reads top-level `overrides` and pnpm reads `pnpm.overrides`; writing only one gives npm
-   * consumers and the release runner different trees. There are currently no overrides, so the two
-   * tests compare empty sets and arm themselves when one reappears.
-   */
-  it("npm and pnpm see the same override", () => {
-    const mcpPkg = JSON.parse(readFileSync(join(root, "mcp/package.json"), "utf8")) as {
-      overrides?: Record<string, string>;
-      pnpm?: { overrides?: Record<string, string> };
-    };
-    expect(mcpPkg.pnpm?.overrides ?? {}).toEqual(mcpPkg.overrides ?? {});
-  });
-
-  it("the frozen lockfile really reflects that override", () => {
-    const mcpPkg = JSON.parse(readFileSync(join(root, "mcp/package.json"), "utf8")) as {
-      overrides?: Record<string, string>;
-    };
-    const lockfile = readFileSync(join(root, "mcp/pnpm-lock.yaml"), "utf8");
-    for (const [name, version] of Object.entries(mcpPkg.overrides ?? {})) {
-      expect(lockfile, `the ${name} override is not reflected in the lockfile`).toContain(
-        `${name}@${version}`,
-      );
-    }
-  });
-});
-
 describe("the updater archive must contain the signed app", () => {
   /**
    * `tauri build` emits `.app.tar.gz` with the unsigned app and signing happens afterwards, so only

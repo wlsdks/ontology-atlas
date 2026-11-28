@@ -6,10 +6,10 @@ title: Bounded source read
 display_en: Bounded source read
 display_ko: 제한된 소스 읽기
 domain: domains/code-evidence
-path: mcp/src/evidence-search/source-evidence.mjs
+path: src-tauri/crates/source-reads/src/source_evidence.rs
 created_by: "agent:claude-code"
 dependencies: [elements/source-declaration-outline]
-relation_notes: { elements/source-declaration-outline: "You asked me to witness the import: mcp/src/evidence-search/source-evidence.mjs imports `outlineSource` from source-outline.mjs, which is what mode outline returns." }
+relation_notes: { elements/source-declaration-outline: "You asked me to witness the import: src-tauri/crates/source-reads/src/read_one.rs, which source_evidence.rs calls for each selector, imports `OutlineDeclaration` from `crate::file_outline`, which is what mode outline returns." }
 ---
 
 Returns exact repository source lines or declaration outlines under fixed request, line, file and packet budgets so a builder can inspect actual implementation evidence.
@@ -17,7 +17,7 @@ Returns exact repository source lines or declaration outlines under fixed reques
 ## Includes
 - Range reads with complete-file hashes, actual ranges and continuation selectors.
 - Outline rows without source text or claim citations.
-- The same guarded evidence packet in full analysis and opt-in source-only continuations; the caller can avoid repeated candidate scans without changing the evidence.
+- One guarded packet per `sourceReads` call, answered as text without another survey.
 - Refusal and omission states for unsafe, missing, changed, unreadable or over-budget source, kept visible rather than reported as complete coverage.
 
 ## Excludes
@@ -26,5 +26,5 @@ Returns exact repository source lines or declaration outlines under fixed reques
 - Write plans, human approval or semantic qualification.
 
 ## Uncertainty
-- The limits, stable-read and selector implementation is in `mcp/src/evidence-search/source-evidence.mjs`; source-only dispatch is in `mcp/src/tools/repo-analysis/analyze-structure.mjs`. Sixteen existing source-evidence unit cases and MCP source-only parity/refusal cases ran on 2026-10-03.
+- In the Rust server the text one call may carry (32 KiB) is in `src-tauri/crates/source-reads/src/source_evidence.rs`, the per-read limits in `read_one.rs`, the selector checks (at most 16 selectors, at most 200 lines) in `selector.rs`, and the dispatch in `src-tauri/crates/mcp-server/src/tools/analyze_repo_structure.rs`; these were read at their headers and constants on 2026-11-29. The unit and parity cases of 2026-10-03 ran against the JavaScript server.
 - Exact evidence equality and smaller delivery were measured on one calibration range. General host token savings, runtime correctness and ontology quality do not follow from those measurements.

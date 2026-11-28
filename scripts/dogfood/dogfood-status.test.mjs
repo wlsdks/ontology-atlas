@@ -100,7 +100,7 @@ describe('dogfood status shortcut', () => {
     assert.deepEqual(output, ['[dogfood:status] health:1 · workspace-brief:0 · agent-brief:0 · maintenance:0\n']);
     assert.deepEqual(diagnostics, [
       '[dogfood:status] focused follow-up: pnpm dogfood:health\n',
-      '[dogfood:status] run pnpm dogfood:verify for the full installed-style dogfood vault gate\n',
+      '[dogfood:status] run pnpm dogfood:walk for the full dogfood vault walk\n',
     ]);
   });
 
@@ -140,7 +140,7 @@ describe('dogfood status shortcut', () => {
     assert.deepEqual(output, ['[dogfood:status] health:0 · workspace-brief:2 · agent-brief:0 · maintenance:0\n']);
     assert.deepEqual(diagnostics, [
       '[dogfood:status] focused follow-up: pnpm dogfood:brief\n',
-      '[dogfood:status] run pnpm dogfood:verify for the full installed-style dogfood vault gate\n',
+      '[dogfood:status] run pnpm dogfood:walk for the full dogfood vault walk\n',
     ]);
   });
 
@@ -162,7 +162,7 @@ describe('dogfood status shortcut', () => {
     assert.deepEqual(output, ['[dogfood:status] health:0 · workspace-brief:2 · agent-brief:0 · maintenance:0\n']);
     assert.deepEqual(diagnostics, [
       '[dogfood:status] focused follow-up: pnpm dogfood:brief\n',
-      '[dogfood:status] run pnpm dogfood:verify for the full installed-style dogfood vault gate\n',
+      '[dogfood:status] run pnpm dogfood:walk for the full dogfood vault walk\n',
     ]);
   });
 
@@ -189,7 +189,7 @@ describe('dogfood status shortcut', () => {
       '[dogfood:status] node scripts/dogfood/dogfood-query.mjs health terminated by SIGTERM\n',
       '[dogfood:status] node scripts/dogfood/dogfood-query.mjs workspace-brief failed to start: spawn failed\n',
       '[dogfood:status] focused follow-up: pnpm dogfood:health · pnpm dogfood:brief\n',
-      '[dogfood:status] run pnpm dogfood:verify for the full installed-style dogfood vault gate\n',
+      '[dogfood:status] run pnpm dogfood:walk for the full dogfood vault walk\n',
     ]);
   });
 
@@ -213,7 +213,7 @@ describe('dogfood status shortcut', () => {
     );
     assert.equal(
       dogfoodStatusFailureHint(),
-      '[dogfood:status] run pnpm dogfood:verify for the full installed-style dogfood vault gate',
+      '[dogfood:status] run pnpm dogfood:walk for the full dogfood vault walk',
     );
     assert.equal(
       dogfoodStatusFocusedFailureHint([

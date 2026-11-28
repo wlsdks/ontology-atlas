@@ -12,8 +12,8 @@ import type { WalkEntry } from './walk-vault';
 import type { VaultDoc } from '../../model/vault-manifest';
 
 /**
- * Frontmatter keys whose refs count as backlinks: the same set as `mcp/src/vault/`
- * NEIGHBOR_KEYS + INLINE_NEIGHBOR_KEYS and `scripts/docs-vault/build-docs-vault.mjs`.
+ * Frontmatter keys whose refs count as backlinks: the same set as `GRAPH_ARRAY_KEYS` in
+ * `src-tauri/crates/vault-document/src/schema.rs` and `scripts/docs-vault/build-docs-vault.mjs`.
  */
 const RELATION_REF_ARRAY_KEYS = [
   'domains',

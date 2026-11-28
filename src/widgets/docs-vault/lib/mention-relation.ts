@@ -38,7 +38,7 @@ export function detectMentionTrigger(source: string, caret: number): MentionTrig
 
 /**
  * Relation directions use the studio compass's vocabulary and frontmatter keys; the schema is owned
- * by `mcp/src/schema.mjs`.
+ * by `src-tauri/crates/vault-document/src/schema.rs`.
  */
 export const MENTION_RELATIONS = [
   { id: 'broader', frontmatterKey: 'broader' },

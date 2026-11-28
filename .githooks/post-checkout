@@ -1,8 +1,12 @@
 #!/bin/sh
 # Refresh ignored Docs Vault assets and message composites after a branch switch or
-# new worktree checkout.
+# new worktree checkout, and rebuild the MCP program in the background when a branch
+# switch changed its sources (that step never fails or delays the checkout).
 [ "$3" = "1" ] || exit 0
 root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+if [ -f "$root/scripts/mcp/server-build/rebuild-after-pull.mjs" ]; then
+  (cd "$root" && node scripts/mcp/server-build/rebuild-after-pull.mjs checkout "$1" "$2" "$3") || true
+fi
 if [ -f "$root/scripts/docs-vault/build-docs-vault.mjs" ] && ! out=$(cd "$root" && node scripts/docs-vault/build-docs-vault.mjs 2>&1); then
   printf '%s\n' "$out" >&2
   echo "[post-checkout] Docs Vault materialization failed; run pnpm docs-vault:build after fixing the error." >&2
