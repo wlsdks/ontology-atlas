@@ -105,7 +105,7 @@ const mismatches = versionMismatches(readAppVersions(root), tagVersion);
 
 if (mismatches.length > 0) {
   fail(
-    `release tag ${tag} does not match macOS app versions: ${mismatches.join(", ")}. Update ${APP_VERSION_FILE_LIST} together before tagging (mcp/src/server-version.mjs follows mcp/package.json); the download page follows package.json on its own.`,
+    `release tag ${tag} does not match macOS app versions: ${mismatches.join(", ")}. Update ${APP_VERSION_FILE_LIST} together before tagging; the download page follows package.json on its own.`,
   );
 }
 

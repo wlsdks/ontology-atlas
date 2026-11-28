@@ -11,3 +11,7 @@ public/third-party-licenses.txt linguist-generated=true
 # (gitattributes(5): `eol=lf` keeps the working tree's line endings equal to the index's).
 src/app/route-tree.gen.ts text eol=lf
 src/app/app-route-tree.gen.ts text eol=lf
+
+# Rust and Cargo read TOML with either line end, but tests compare the shared clippy files byte for
+# byte with the copies each crate carries, and Git for Windows would check them out as CRLF.
+*.toml text eol=lf

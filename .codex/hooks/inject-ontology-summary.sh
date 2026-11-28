@@ -91,20 +91,44 @@ if ! JSON=$(node "$CALL_TOOL" "$VAULT" query_ontology '{"operation":"overview"}'
   )
   [ -z "$REASON" ] && exit 0
 
-  # Missing packages can occur even when mcp/node_modules already exists.
-  # Install the locked dependencies before asking health to read the vault.
+  # A checkout that has not built the MCP program, built it before the last pull, or whose
+  # program would not start cannot answer; build it before asking health to read the vault.
+  # A build that is still running only needs time.
   FIX="$HEALTH_COMMAND"
+  WAIT=0
   HEADLINE="Vault will not compile — no ontology context this session."
   case "$REASON" in
-    *ERR_MODULE_NOT_FOUND*|*"Cannot find module"*|*package_json_reader*|*"Source-checkout MCP dependencies are missing"*)
+    *"being built after a pull"*)
+      HEADLINE="Ontology tools cannot start yet: the MCP program is being built — no ontology context this session."
+      WAIT=1
+      ;;
+    *"does not support"*)
+      HEADLINE="Ontology tools are not supported on this platform yet — no ontology context this session."
+      WAIT=2
+      ;;
+    *"Could not start"*)
       if [ -f "$(pwd)/mcp/package.json" ]; then
-        FIX="pnpm --dir mcp install --frozen-lockfile && $HEALTH_COMMAND"
+        FIX="pnpm mcp:build-binary && $HEALTH_COMMAND"
+      fi
+      HEADLINE="Ontology tools cannot start: the MCP program would not run — no ontology context this session."
+      ;;
+    *"has not built it"*|*"older than this checkout"*)
+      if [ -f "$(pwd)/mcp/package.json" ]; then
+        FIX="pnpm mcp:build-binary && $HEALTH_COMMAND"
       fi
       # The vault was never read, so saying it will not compile blames it for
-      # a missing install (observed 2026-09-26 on a vault that compiles).
-      HEADLINE="Ontology tools cannot start: MCP dependencies are missing — no ontology context this session."
+      # a missing build (observed 2026-09-26 on a vault that compiles).
+      HEADLINE="Ontology tools cannot start: the MCP program is not built — no ontology context this session."
       ;;
   esac
+  if [ "$WAIT" = 2 ]; then
+    # Nothing to run: neither a build nor the health command can help here.
+    ADVICE="The MCP server has no build for this platform, so there is nothing to fix in this checkout."
+  elif [ "$WAIT" = 1 ]; then
+    ADVICE="Wait for the build to finish and restart the agent, then check: \`$FIX\`."
+  else
+    ADVICE="Fix it before trusting any ontology answer: \`$FIX\`."
+  fi
 
   # The first output line is deliberately not bracketed. Codex reads a hook's
   # stdout as JSON when it looks like JSON, and a line starting with `[` looks
@@ -117,7 +141,7 @@ if ! JSON=$(node "$CALL_TOOL" "$VAULT" query_ontology '{"operation":"overview"}'
 ontology vault @ ${VAULT}
 $HEADLINE
 $REASON
-Fix it before trusting any ontology answer: \`$FIX\`.
+$ADVICE
 EOF
   exit 0
 fi

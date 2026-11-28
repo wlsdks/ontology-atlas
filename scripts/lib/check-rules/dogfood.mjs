@@ -9,7 +9,6 @@ export const rules = [
       /^package\.json$/,
       /^scripts\/lib\/pnpm-script-refs\.(?:mjs|test\.mjs)$/,
       /^scripts\/lib\/ci\/test-name-pattern\.(?:mjs|test\.mjs)$/,
-      /^scripts\/lib\/dogfood-walk\/check-mcp-source-dependencies\.(?:mjs|test\.mjs)$/,
       /^scripts\/ci\/run-focused-node-test\.(?:mjs|test\.mjs)$/,
       /^scripts\/dogfood\/dogfood-mcp-walk\.(?:mjs|test\.mjs)$/,
       /^mcp\/scripts\/verify(?:\.mjs|\/.+\.mjs)$/,
@@ -112,8 +111,6 @@ export const rules = [
 
 export const directTests = {
   script: [
-    ['scripts/lib/dogfood-walk/check-mcp-source-dependencies.mjs', 'scripts/lib/dogfood-walk/check-mcp-source-dependencies.test.mjs'],
-    ['scripts/lib/dogfood-walk/check-mcp-source-dependencies.test.mjs', 'scripts/lib/dogfood-walk/check-mcp-source-dependencies.test.mjs'],
     ['scripts/dogfood/dogfood-mcp-walk.mjs', 'scripts/dogfood/dogfood-mcp-walk.test.mjs'],
     ['scripts/dogfood/dogfood-mcp-walk.test.mjs', 'scripts/dogfood/dogfood-mcp-walk.test.mjs'],
     ['scripts/dogfood/dogfood-status.mjs', 'scripts/dogfood/dogfood-status.test.mjs'],

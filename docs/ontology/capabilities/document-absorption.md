@@ -7,10 +7,10 @@ display_en: Document absorption
 display_ko: 문서 흡수
 domain: domains/meaning-layer
 elements: []
-path: mcp/src/vault/absorb.mjs
+path: src-tauri/crates/document-absorption/src/absorption_plan.rs
 created_by: "agent:claude-code"
 dependencies: [elements/vault-kind-schema]
-relation_notes: { elements/vault-kind-schema: "You asked me to turn imports I actually witnessed into dependencies: the import scan shows absorb.mjs importing schema.mjs, its only internal import." }
+relation_notes: { elements/vault-kind-schema: "You asked me to turn imports I actually witnessed into dependencies: src-tauri/crates/document-absorption/src/absorption_plan.rs imports `folder_for_kind` from `vault_document::schema` to place each suggested node in its kind's folder." }
 ---
 
 Converts an existing agent-instruction document such as a CLAUDE.md or AGENTS.md into typed nodes and node suggestions, so the team stops maintaining the same knowledge twice.
@@ -24,4 +24,4 @@ Converts an existing agent-instruction document such as a CLAUDE.md or AGENTS.md
 - Auto-writing the structural suggestions it produces.
 
 ## Uncertainty
-- Read from the module header and its single import. How well the section classification holds on a document that does not follow the CLAUDE.md shape was not tested here.
+- Read from the crate header (`src-tauri/crates/document-absorption/src/lib.rs`) and the `vault_document::schema` import in `src-tauri/crates/document-absorption/src/absorption_plan.rs`. How well the section classification holds on a document that does not follow the CLAUDE.md shape was not tested here.

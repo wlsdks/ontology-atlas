@@ -17,7 +17,7 @@ export interface WikiVerdictLike {
 }
 
 /**
- * The folder and advisory code sets live in `mcp/src/library/wiki-report.mjs` so the app and MCP split
+ * The folder and advisory code sets live in `src-tauri/crates/wiki-pages/src/wiki_template.rs` and `src-tauri/crates/wiki-pages/src/folder_judgement.rs` so the app and MCP split
  * findings one way.
  */
 export { isWikiFolderCode };
