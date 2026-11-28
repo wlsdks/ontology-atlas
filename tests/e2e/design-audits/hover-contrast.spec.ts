@@ -1,9 +1,9 @@
-import { waitForDocumentPaint, waitForFiniteAnimations, waitForGatewayDrawn } from '../visual-ready';
+import { waitForDocumentPaint, waitForFiniteAnimations } from '../visual-ready';
 import { expect, test, type ElementHandle, type Page } from "@playwright/test";
 
 import { judgeText } from "../../../scripts/lib/design/contrast.mjs";
 import { AUDITED_ROUTES } from "../audited-routes";
-import { seedFirstRunSeen } from "../first-run-seed";
+import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 
 /**
  * Hover is measured by hovering and reading `getComputedStyle`; stylesheet inference picks the wrong
@@ -108,12 +108,6 @@ async function parkPointer(page: Page): Promise<void> {
   throw new Error("no empty spot to move the pointer to, so the resting state may be read while hovered");
 }
 
-/**
- * Next's dev overlay is tooling that exists only on the dev server and is not shipped UI,
- * so it is excluded from the audit.
- */
-const DEV_TOOLING_SELECTOR = "nextjs-portal, [data-nextjs-toast], [data-nextjs-dev-tools-button]";
-
 async function auditRoute(page: Page) {
   const offenders: string[] = [];
   let compared = 0;
@@ -131,11 +125,9 @@ async function auditRoute(page: Page) {
   for (const el of controls) resting.push(await readState(el));
   for (const [i, el] of controls.entries()) {
     const visible = await el
-      .evaluate((node, devTooling) => {
+      .evaluate((node) => {
         // A control the page removed since the resting pass cannot be hovered.
         if (!node.isConnected) return false;
-        // Tooling UI that exists only on the dev server is not ours — see the constant's comment above.
-        if (node.closest(devTooling)) return false;
         // An inert subtree, such as a film playing the real screen as a picture, takes no pointer: nobody can hover it.
         if (node.closest("[inert]")) return false;
         const c = getComputedStyle(node), r = node.getBoundingClientRect();
@@ -147,7 +139,7 @@ async function auditRoute(page: Page) {
           r.width > 6 && r.height > 6 && c.visibility !== "hidden" && Number(c.opacity) > 0.05 &&
           !(node as HTMLButtonElement).disabled && node.getAttribute("aria-disabled") !== "true"
         );
-      }, DEV_TOOLING_SELECTOR)
+      })
       .catch(() => false);
     if (!visible) continue;
 
@@ -180,8 +172,9 @@ const HOVER_ROUTES = AUDITED_ROUTES;
 
 for (const route of HOVER_ROUTES) {
   test(`hover contrast: ${route}`, async ({ page }) => {
-    await seedFirstRunSeen(page);
+    await installDesktopRailRuntime(page);
     await page.setViewportSize(VIEWPORT);
+    await mountDesktopVault(page, "ko");
     const destination = route === "/ko/docs/" ? "/ko/library/?tab=ontology" : route;
     await page.goto(`${destination}${destination.includes("?") ? "&" : "?"}guides=off`, {
       waitUntil: "domcontentloaded",
@@ -195,7 +188,8 @@ for (const route of HOVER_ROUTES) {
       ).toBeVisible();
     }
     await page.waitForSelector("main", { timeout: 20_000 });
-    if (route === "/ko/") await waitForGatewayDrawn(page);
+    // `/` exports a stand-in and chooses first run or the map in the browser, after `load`.
+    if (route === "/ko/") await expect(page.getByTestId("app-nav-rail")).toBeVisible();
     await waitForDocumentPaint(page);
     const { offenders, compared, colorChanged, mainCompared } = await auditRoute(page);
     console.info(JSON.stringify({ route, compared, colorChanged, mainCompared }));
@@ -222,11 +216,12 @@ for (const route of HOVER_ROUTES) {
  * failed silently exactly here.
  */
 test("the instrument does not spin idle: it has something to compare and catches a planted shortfall", async ({ page }) => {
-  await seedFirstRunSeen(page);
+  await installDesktopRailRuntime(page);
   await page.setViewportSize(VIEWPORT);
+  await mountDesktopVault(page, "ko");
   await page.goto("/ko/?guides=off", { waitUntil: "domcontentloaded" });
   await page.waitForSelector("main", { timeout: 20_000 });
-  await waitForGatewayDrawn(page);
+  await expect(page.getByTestId("app-nav-rail")).toBeVisible();
   await waitForDocumentPaint(page);
 
   const { colorChanged } = await auditRoute(page);

@@ -1,2 +1,2 @@
 export { HomePage } from './ui/HomePage';
-export { MapSampleHead } from './ui/MapSampleHead';
+export type { HomeSearch } from '@/shared/lib/navigation/screen-searches';

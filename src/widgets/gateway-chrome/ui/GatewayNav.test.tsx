@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render as rtlRender, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { IntlProvider } from "use-intl";
 import enMessages from "../../../../messages/en.json";
 import { GatewayNav } from "./GatewayNav";
 
@@ -18,19 +18,15 @@ vi.mock("@/i18n/navigation", () => ({
     </a>
   ),
   usePathname: () => pathname,
-}));
-
-vi.mock("next/navigation", () => ({
-  usePathname: () => pathname,
-  useRouter: () => ({ replace: () => {}, push: () => {} }),
+  useRouter: () => ({ replace: () => {} }),
 }));
 
 function renderAt(path: string) {
   pathname = path;
   return rtlRender(
-    <NextIntlClientProvider locale="en" messages={enMessages}>
+    <IntlProvider locale="en" messages={enMessages}>
       <GatewayNav />
-    </NextIntlClientProvider>,
+    </IntlProvider>,
   );
 }
 

@@ -1,4 +1,4 @@
-import { createTranslator } from "next-intl";
+import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
 
 import type { LibraryUiModel } from "@/features/library";
@@ -18,7 +18,7 @@ const folder = (states: readonly string[], pages = 0, needsCompileCount = 0, par
 
 const lines = (model: LibraryUiModel, over: Partial<Parameters<typeof libraryStageLines>[0]> = {}) =>
   libraryStageLines({
-    model, route: "agent", inApp: true, localModel: null, canCheck: true,
+    model, route: "agent", localModel: null, canCheck: true,
     lintBlockedReason: null, lintBlockedReasonId: null, answerSlugs: undefined, t, ...over,
   });
 

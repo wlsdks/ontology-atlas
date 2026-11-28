@@ -1,9 +1,9 @@
+import { parseSearch } from '@/shared/lib/navigation/atlas-search';
 import { describe, expect, it } from 'vitest';
 
 import {
   buildHarnessViewHref,
   DEFAULT_HARNESS_VIEW,
-  defaultViewForSurface,
   HARNESS_VIEW_ORDER,
   parseHarnessView,
   resolveAddressView,
@@ -21,6 +21,9 @@ describe('parseHarnessView', () => {
     expect(parseHarnessView(undefined)).toBe('overview');
     expect(parseHarnessView('')).toBe('overview');
     expect(parseHarnessView('not-a-view')).toBe('overview');
+    // A name every object inherits is not a retired view.
+    expect(parseHarnessView('constructor')).toBe('overview');
+    expect(rewriteRetiredView('?view=toString')).toBeNull();
     expect(parseHarnessView(null)).toBe(DEFAULT_HARNESS_VIEW);
   });
 
@@ -55,50 +58,23 @@ describe('rewriteRetiredView', () => {
 describe('resolveAddressView', () => {
   it('reads the blueprint out of an address that carries only its own parameters', () => {
     /* Deep links from before the overview became the default carry `?role=` without `?view=`. */
-    expect(resolveAddressView(new URLSearchParams('role=views'))).toBe('architecture');
-    expect(resolveAddressView(new URLSearchParams('stage=plan'))).toBe('architecture');
+    expect(resolveAddressView(parseSearch('role=views'))).toBe('architecture');
+    expect(resolveAddressView(parseSearch('stage=plan'))).toBe('architecture');
   });
 
   it('lets an explicit view win over that reading', () => {
-    expect(resolveAddressView(new URLSearchParams('view=overview&role=views'))).toBe('overview');
+    expect(resolveAddressView(parseSearch('view=overview&role=views'))).toBe('overview');
   });
 
   it('opens the arrival view for a plain address or none at all', () => {
-    expect(resolveAddressView(new URLSearchParams(''))).toBe('overview');
-    expect(resolveAddressView(new URLSearchParams('focus=main'))).toBe('overview');
-    expect(resolveAddressView(null)).toBe('overview');
-  });
-
-  it('sends a surface that cannot read the harness to the view it can answer', () => {
-    expect(resolveAddressView(new URLSearchParams(''), false)).toBe('architecture');
-    expect(resolveAddressView(null, false)).toBe('architecture');
-    expect(resolveAddressView(new URLSearchParams('view=overview'), false)).toBe('overview');
-  });
-});
-
-describe('defaultViewForSurface', () => {
-  it('gives the app the harness and the browser the blueprint', () => {
-    expect(defaultViewForSurface(true)).toBe('overview');
-    expect(defaultViewForSurface(false)).toBe('architecture');
+    expect(resolveAddressView(parseSearch(''))).toBe('overview');
+    expect(resolveAddressView(parseSearch('focus=main'))).toBe('overview');
   });
 });
 
 describe('buildHarnessViewHref', () => {
   it('leaves the default view at the plain address a person copies', () => {
     expect(buildHarnessViewHref('overview')).toBe('/architecture/');
-  });
-
-  it('writes the view a surface does not arrive on, so a refresh reopens what was pressed', () => {
-    /* On the web the plain address means the blueprint, so the overview must be written out. */
-    expect(buildHarnessViewHref('overview', '/architecture/', '', 'architecture')).toBe(
-      '/architecture/?view=overview',
-    );
-    expect(buildHarnessViewHref('overview', '/architecture/', '', 'overview')).toBe(
-      '/architecture/',
-    );
-    expect(buildHarnessViewHref('architecture', '/architecture/', '', 'architecture')).toBe(
-      '/architecture/',
-    );
   });
 
   it('names the other views in the query', () => {

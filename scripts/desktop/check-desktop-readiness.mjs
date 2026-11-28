@@ -4,8 +4,9 @@ import path from "node:path";
 import { evaluateDesktopReleasePreflight } from "../lib/desktop/release-script-contract.mjs";
 import { inspectCodexRunContract } from "../lib/desktop/codex-run-contract.mjs";
 import { connectSrcIsExact, DESKTOP_CONNECT_SRC_TOKENS } from "../lib/desktop/desktop-csp.mjs";
-import { matches, matchesAll } from "../lib/i18n/locale-vocabulary.mjs";
+import { matches } from "../lib/i18n/locale-vocabulary.mjs";
 import { blankComments } from "../quality/source-language/inventory.mjs";
+import { APP_FOLDER } from "../lib/web/built-folders.mjs";
 import { APP_VERSION_FILE_LIST, readAppVersions, versionMismatches } from "../lib/release-versions.mjs";
 
 const root = process.cwd();
@@ -70,7 +71,7 @@ function needsAdmission(jobSource) {
   return /needs:\s*(?:\[[^\]]*\badmit-release\b[^\]]*\]|admit-release\b)/.test(jobSource);
 }
 
-const nextConfig = readText("next.config.ts");
+const viteConfig = readText("vite.config.ts");
 const tsConfig = JSON.parse(readText("tsconfig.json"));
 const pkg = JSON.parse(readText("package.json"));
 // Every Corepack line in the workflows must activate the pnpm that `packageManager` pins.
@@ -78,8 +79,11 @@ const pinnedPnpm = String(pkg.packageManager ?? "pnpm@missing");
 const corepackPrepare = new RegExp(`corepack prepare ${pinnedPnpm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} --activate`, "g");
 const enMessages = JSON.parse(readText("messages/en.json"));
 const koMessages = JSON.parse(readText("messages/ko.json"));
-const rootLayout = readText("app/layout.tsx");
-// The site Organization and WebSite JSON-LD the root layout renders (`siteEntityGraph`).
+// The document every page shares carries the site entity (`siteEntityGraph`); each screen's head spreads the site metadata (`siteMetadata()`).
+const siteDocument = readText("src/app/document/SiteDocument.tsx");
+const screenMetadataSource = readText("src/app/routes/-site/screen-metadata.ts");
+const siteMetadataSource = readText("src/shared/lib/public-pages/site-metadata.ts");
+// The site Organization and WebSite JSON-LD the document renders (`siteEntityGraph`).
 const siteEntity = readText("src/shared/config/site/site-entity.ts");
 const webManifest = JSON.parse(readText("public/manifest.webmanifest"));
 const cargoToml = readText("src-tauri/Cargo.toml");
@@ -98,9 +102,7 @@ const downloadPage = [
 /** The gateway's top chrome, where the brand name is drawn. The brand gate reads page and chrome together, so it does not pin the brand to one file path. */
 const gatewayChrome = readText("src/widgets/gateway-chrome/ui/GatewayNav.tsx");
 const gatewaySurfaceSource = `${downloadPage}\n${gatewayChrome}`;
-const downloadRoute = readText("app/(gateway)/[locale]/download/page.tsx");
-const bottomTabBar = readText("src/widgets/bottom-tab-bar/ui/BottomTabBar.tsx");
-const bottomTabBarPolicy = readText("src/widgets/bottom-tab-bar/lib/is-tab-active.ts");
+const downloadRoute = readText("src/app/routes/$locale/_site/download.tsx");
 const tauriLib = readText("src-tauri/src/lib.rs");
 const tauriVaultScope = readText("src-tauri/src/vault/scope.rs");
 const tauriShim = readTypeScriptFolder("src/shared/lib/vault-folder/native-vault");
@@ -133,6 +135,7 @@ const macosReleaseNamesHelper = readText("scripts/lib/macos-release-names.mjs");
 const hostedDownloadSurfaceScript = readText("scripts/download/check-hosted-download-surface.mjs");
 const forbiddenFirebasePackages = ["firebase", "firebase-admin", "firebase-tools"];
 const rootEntryPage = readText("src/views/root-entry/ui/RootEntryPage.tsx");
+const bootScript = readText("src/i18n/boot-script.ts");
 const docsVaultPageFiles = [
   "src/views/docs-vault/ui/DocsVaultPage.tsx",
   "src/views/docs-vault/ui/DocsVaultHeader.tsx",
@@ -145,8 +148,6 @@ const docsVaultPageFiles = [
     .map((name) => `src/views/docs-vault/model/${name}`),
 ];
 const docsVaultPage = docsVaultPageFiles.map(readText).join("\n");
-// The docs surface's local-source control lives in the vault chip menu.
-const vaultChipSurface = readText("src/views/docs-vault/ui/header/DocsVaultVaultChip.tsx");
 const topologyEmptyState = readText("src/widgets/topology-controls/ui/TopologyEmptyState.tsx");
 const vaultAgentSetupPanel = readText("src/widgets/app-settings-menu/ui/agent-setup/VaultAgentSetupPanel.tsx");
 const vaultAgentSetupCopySources = [
@@ -188,37 +189,33 @@ if (unpinnedInstallRoots.length === 0) {
   fail(`${unpinnedInstallRoots.join(", ")} package.json must set packageManager to ${pinnedPnpm}, as the root does`);
 }
 
-if (/output\s*:\s*['"]export['"]/.test(nextConfig)) {
-  pass("Next.js uses static export output");
+// What the installed app's WebView can load: its policy answers 'self' alone, so no asset may become an inline
+// data address, and every asset is a file of the folder Tauri embeds.
+if (/assetsInlineLimit\s*:\s*0\b/.test(viteConfig)) {
+  pass("Vite writes every asset as a file the WebView's 'self' policy covers, none as an inline data address");
 } else {
-  fail("next.config.ts must keep output: 'export' before a Tauri shell can load out/");
+  fail("vite.config.ts must keep build.assetsInlineLimit: 0, so the installed app's policy covers every asset");
 }
 
-if (/images\s*:\s*{[\s\S]*unoptimized\s*:\s*true[\s\S]*}/.test(nextConfig)) {
-  pass("Next.js image optimization is disabled for static export");
+const buildScript = "node scripts/web/build-app-and-site.mjs";
+if (pkg.scripts?.build === buildScript && pkg.scripts?.["build:app"] === `${buildScript} --only=app`) {
+  pass("build writes the app folder and the site folder together, and build:app the app folder alone, through one script");
 } else {
-  fail("next.config.ts must keep images.unoptimized: true for static export packaging");
+  fail(`package.json must set build to "${buildScript}" and build:app to "${buildScript} --only=app"`);
 }
 
-if (/trailingSlash\s*:\s*true/.test(nextConfig)) {
-  pass("Next.js emits trailing-slash routes for file-backed desktop navigation");
+const devServer = "vite --host 127.0.0.1 --port 3000 --strictPort";
+if (pkg.scripts?.dev === devServer && tauriConfig?.build?.devUrl === "http://127.0.0.1:3000") {
+  pass("pnpm dev serves the address Tauri's devUrl waits for");
 } else {
-  fail("next.config.ts must keep trailingSlash: true for static out/ routes");
-}
-
-// The first-load report may follow the localized-lang step: it only reads the finished export.
-const buildSteps = "pnpm docs-vault:build && pnpm messages:build && node scripts/web/next-build.mjs && node scripts/web/localize-html-lang.mjs";
-if (pkg.scripts?.build === buildSteps || pkg.scripts?.build?.startsWith(`${buildSteps} && node scripts/web/first-load-report.mjs `)) {
-  pass("build script refreshes docs-vault and composes message catalogues before next build, then gives localized pages their own html lang");
-} else {
-  fail("package.json build script must refresh docs-vault and compose message catalogues before next build");
+  fail(`package.json dev must be "${devServer}" and src-tauri/tauri.conf.json devUrl "http://127.0.0.1:3000", the address that script serves`);
 }
 
 if (tsConfig?.exclude?.includes("src-tauri/target")) {
-  pass("TypeScript excludes Tauri target artifacts from Next.js type checks");
+  pass("TypeScript excludes Tauri target artifacts, the app folder among them, from type checks");
 } else {
   fail(
-    "tsconfig.json must exclude src-tauri/target so Tauri codegen artifacts cannot break Next.js type checks",
+    "tsconfig.json must exclude src-tauri/target so Tauri codegen artifacts and the built app folder cannot break type checks",
   );
 }
 
@@ -286,7 +283,7 @@ if (
   pkg.scripts?.["desktop:perf"] === "node scripts/desktop/check-desktop-performance.mjs" &&
   desktopPerformanceScript.includes("DESKTOP_PERFORMANCE_BUDGETS") &&
   desktopPerformanceScript.includes("maxStaticAssetBytes") &&
-  desktopPerformanceScript.includes("nextStaticBytes") &&
+  desktopPerformanceScript.includes("bundleBytes") &&
   desktopPerformanceScript.includes("DESKTOP_PERFORMANCE_EVIDENCE_BOUNDARY") &&
   desktopPerformanceScript.includes("desktop:verify-app") &&
   desktopPerformanceScript.includes("dogfood:verify") &&
@@ -295,7 +292,7 @@ if (
   pass("desktop performance gate keeps static asset hard limits, report-only artifact totals, and explicit runtime/MCP evidence boundaries");
 } else {
   fail(
-    "package.json must expose desktop:perf and include `pnpm desktop:perf -- --require-app` in desktop:release-preflight; the script must hard-gate Next static/chunk sizes while reporting total artifact sizes and naming desktop:verify-app plus dogfood:verify as separate startup evidence",
+    "package.json must expose desktop:perf and include `pnpm desktop:perf -- --require-app` in desktop:release-preflight; the script must hard-gate the app folder's bundled asset and chunk sizes while reporting total artifact sizes and naming desktop:verify-app plus dogfood:verify as separate startup evidence",
   );
 }
 
@@ -597,14 +594,14 @@ if (
   /push:\s*\n\s+branches:\s*\[main\]/.test(pagesDeployWorkflow) &&
   /workflow_dispatch:/.test(pagesDeployWorkflow) &&
   /PAGES_BASE_URL:\s*https:\/\/ontologyatlas\.com/.test(pagesDeployWorkflow) &&
-  !/NEXT_PUBLIC_BASE_PATH:\s*\/ontology-atlas/.test(pagesDeployWorkflow) &&
+  !/ATLAS_PUBLIC_BASE_PATH:\s*\/ontology-atlas/.test(pagesDeployWorkflow) &&
   /uses:\s*actions\/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38\b/.test(pagesDeployWorkflow) &&
   /node-version:\s*24/.test(pagesDeployWorkflow) &&
   /corepack enable/.test(pagesDeployWorkflow) &&
   (pagesDeployWorkflow.match(corepackPrepare)?.length ?? 0) >= 1 &&
   /pnpm --version/.test(pagesDeployWorkflow) &&
   !/uses:\s*pnpm\/action-setup@/.test(pagesDeployWorkflow) &&
-  /^\s*(?:-\s+)?run:\s*pnpm build\s*$/m.test(pagesDeployWorkflow) &&
+  /^\s*(?:-\s+)?run:\s*pnpm build:site\s*$/m.test(pagesDeployWorkflow) &&
   /actions\/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9\b/.test(pagesDeployWorkflow) &&
   /actions\/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e\b/.test(pagesDeployWorkflow) &&
   /pnpm desktop:verify-hosted -- --base-url="\$PAGES_BASE_URL"/.test(pagesDeployWorkflow) &&
@@ -721,73 +718,40 @@ if (
   );
 }
 
-// `/` renders the topology map directly and local vault work on the web root bypasses `/docs`, so this
-// only asserts that `/docs` keeps its own local-source tab desktop-gated.
-if (
-  !downloadPage.includes('/docs/?intent=local') &&
-  docsVaultPage.includes("shouldHonorLocalIntent(intent, isDesktopRuntime)") &&
-  docsVaultPage.includes("isDocsVaultLocalSourceDisabled") &&
-  // The visual signal is `disabled`; a screen reader hears why via aria-describedby: both are required.
-  // What is guarded is "it says why it is locked", not "it is in that spot": the requirement is the reason
-  // (`localSourceDisabled`) plus the wiring that reads it out, so moving the UI does not turn the gate red
-  // (.claude/rules/design-gates.md).
-  docsVaultPage.includes("vaultStatus.unsupportedTooltip") &&
-  docsVaultPage.includes("localSourceDisabled") &&
-  vaultChipSurface.includes("aria-describedby") &&
-  vaultChipSurface.includes("localDisabledReason")
-) {
-  pass("the hosted download page does not route into the browser workbench, and /docs's own local-source tab stays desktop-only");
+// The download page is the website's: it must send nobody into the workbench, which only the app opens.
+if (!downloadPage.includes('/docs/?intent=local')) {
+  pass("the hosted download page does not route into the workbench");
 } else {
-  fail(
-    "the hosted download page must stay promo/download-first, and src/views/docs-vault/ui/DocsVaultPage.tsx must only honor ?intent=local / local vault work in the Tauri desktop runtime",
-  );
+  fail("the hosted download page must stay promo/download-first and never link into the workbench: only the app opens a folder");
 }
 
 /*
  * Checks facts, not sentences: a sentence pin goes red when the copy improves, the failure direction
- * .claude/rules/documentation.md forbids. The one contract kept: guidance for local-folder work points
- * at the installed app, and browser File System Access is not advertised as a capability.
+ * .claude/rules/documentation.md forbids. The one contract kept: the shortcut description and the
+ * open label name the folder they open, and neither advertises browser File System Access as a
+ * capability.
  */
 const desktopRoutingCopy = [
   enMessages.searchWidgets.shortcuts.rows.localVault,
   koMessages.searchWidgets.shortcuts.rows.localVault,
-  enMessages.docsVault.vaultStatus.unsupportedTooltip,
-  koMessages.docsVault.vaultStatus.unsupportedTooltip,
-  enMessages.featuresMisc.localVaultPicker.unsupported,
-  koMessages.featuresMisc.localVaultPicker.unsupported,
+  enMessages.featuresMisc.localVaultPicker.openLabel,
+  koMessages.featuresMisc.localVaultPicker.openLabel,
 ];
-// Does each locale point at "the installed app" in its own words?
-const namesInstalledApp = (text, locale) => matchesAll("installedApp", locale, text);
-// Browser FSA must not be **advertised as a capability**. Naming it in an honest
-// degradation notice is fine, so only "you can do X" sentences are checked.
-const advertisesBrowserFsa = desktopRoutingCopy.some(
-  (text) => text.includes("File System Access") && !/desktop|설치/i.test(text),
-);
-/**
- * Two degradation notices (`unsupportedTooltip`, `localVaultPicker.unsupported`) tell a browser
- * without FSA "not here, but it works in the app", so they point at the installed app. The shortcut
- * description (`shortcuts.rows.localVault`) is true on the web too (`isDocsVaultLocalSourceDisabled`),
- * so it must name what it opens (a folder), not a runtime. FSA advertised as a capability is checked
- * across all six strings.
- */
+const advertisesBrowserFsa = desktopRoutingCopy.some((text) => text.includes("File System Access"));
 const namesTheFolder = (text, locale) => matches("folderWord", locale, text);
 
 if (
   namesTheFolder(enMessages.searchWidgets.shortcuts.rows.localVault, "en") &&
   namesTheFolder(koMessages.searchWidgets.shortcuts.rows.localVault, "ko") &&
-  namesInstalledApp(enMessages.docsVault.vaultStatus.unsupportedTooltip, "en") &&
-  namesInstalledApp(koMessages.docsVault.vaultStatus.unsupportedTooltip, "ko") &&
-  namesInstalledApp(enMessages.featuresMisc.localVaultPicker.unsupported, "en") &&
-  namesInstalledApp(koMessages.featuresMisc.localVaultPicker.unsupported, "ko") &&
   !advertisesBrowserFsa &&
   // An open label must name **what it opens**. Which word it uses is not pinned.
   namesTheFolder(enMessages.featuresMisc.localVaultPicker.openLabel, "en") &&
   namesTheFolder(koMessages.featuresMisc.localVaultPicker.openLabel, "ko")
 ) {
-  pass("the demotion notice names the installed app and the shortcut copy names the folder it opens — neither advertises FSA as a capability");
+  pass("the shortcut and open-label copy name the folder they open — neither advertises FSA as a capability");
 } else {
   fail(
-    "the demotion notice must point at the installed app, the shortcut copy must name what it opens (the folder), and neither may advertise browser File System Access as a capability",
+    "the shortcut copy and the open label must name what they open (the folder), and neither may advertise browser File System Access as a capability",
   );
 }
 
@@ -815,37 +779,38 @@ if (
  * docs prose is protected by generated-surface and referential-integrity checks.
  */
 if (
-  // The map and first-run views arrive as one fetched chunk (`views`), so a first-time web visitor
-  // on `/` downloads only the gateway.
+  // The map and first-run views arrive as one fetched chunk (`views`) once a folder is on its way.
   rootEntryPage.includes("const vaultOpen = Boolean(vault.manifest || vault.partialTotal)") &&
-  rootEntryPage.includes("if (views) return <views.HomePage />") &&
+  rootEntryPage.includes("if (views) return <views.HomePage search={search} />") &&
   rootEntryPage.includes("isDesktopShell()") &&
   rootEntryPage.includes("return vault.restoreAttempted && views ? <views.FirstRunPage /> : <DesktopVaultRedirect />") &&
   // The first-run branch is also reached when the launch stops for the person to choose between known
   // folders (`FirstRunPage` is the launch chooser): check that the runtime test is still there and that
   // the choosing state reaches the same screen.
   rootEntryPage.includes("vault.awaitingVaultChoice") &&
-  // The hosted branch may wrap the gateway with a lost-vault notice, so the fact checked is that an
-  // empty hosted session still renders the gateway, not the exact return shape.
-  rootEntryPage.includes("<GatewayLandingPage />")
+  // The page is the installed app's alone: a plain browser is sent to the download page from the
+  // document head (`src/i18n/boot-script.ts`) before any of it loads, so no gateway page renders here.
+  !rootEntryPage.includes("GatewayLandingPage") &&
+  bootScript.includes("location.replace") &&
+  bootScript.includes("window.isTauri")
 ) {
-  pass("root entry derives the loaded-vault map, desktop first run, the launch chooser, and hosted gateway from runtime state");
+  pass("root entry derives the loaded-vault map, desktop first run and the launch chooser from runtime state, and hands a plain browser to the download page");
 } else {
   fail(
-    "src/views/root-entry/ui/RootEntryPage.tsx must route a loaded vault to HomePage, an empty desktop shell to FirstRunPage, and an empty hosted web session to GatewayLandingPage",
+    "src/views/root-entry/ui/RootEntryPage.tsx must route a loaded vault to HomePage and an empty desktop shell to FirstRunPage, and src/i18n/boot-script.ts must send a browser (no window.isTauri) to /download",
   );
 }
 
 if (
   // The hub is the map: both `/` and `/ontology` converge on this empty state.
   // Measure the destination, not the formatting.
-  /showPickerPath\s*\?\s*['"]\/docs\/\?intent=local['"]\s*:\s*['"]\/download\/['"]/.test(topologyEmptyState) &&
-  /Install the desktop app/i.test(enMessages.topology?.empty?.bodyNoProjectsDownload ?? "")
+  /['"]\/docs\/['"]/.test(topologyEmptyState) &&
+  !topologyEmptyState.includes("/download")
 ) {
-  pass("the topology empty state routes hosted users to the app download while preserving desktop vault picking");
+  pass("the topology empty state sends folder work to /docs/ and never offers the app's own download");
 } else {
   fail(
-    "The hosted static topology empty state must route writable local work to /download/, while Tauri desktop keeps /docs/?intent=local",
+    "The topology empty state must route local folder work to /docs/ and must not link /download: the installed app never offers its own download",
   );
 }
 
@@ -860,7 +825,6 @@ const internalPipelineLeaks = [
   "releaseStatusPr",
   "releaseStatusSecrets",
   "desktop:release-status",
-  "NEXT_PUBLIC_OATLAS_FIRST_RELEASE_PENDING",
 ];
 
 if (
@@ -920,20 +884,6 @@ if (
 } else {
   fail(
     "the /download surface must derive size/checksum/download links from src/views/download/model/macos-release.generated.ts, say plainly that macOS is unpublished instead of showing placeholders, state the Windows build's unsigned status, state signing/notarization as facts about published builds, and carry no operator-only release-pipeline status",
-  );
-}
-
-// `/` is the map hub itself: hiding this bar below `lg` would leave no global nav (the desktop nav
-// rail is `lg:flex`), so only `/download`, which has its own header, hides it.
-if (
-  bottomTabBar.includes("shouldHideBottomTabBar(pathname") &&
-  /normalized === ['"]\/download['"]/.test(bottomTabBarPolicy) &&
-  !/normalized === ['"]\/['"] &&\s*!hasLoadedVault/.test(bottomTabBarPolicy)
-) {
-  pass("mobile bottom navigation hides only on the standalone download page, keeping global nav on the root map");
-} else {
-  fail(
-    "BottomTabBar must hide on /download only — root-first-open made `/` the topology hub, and hiding the bar there strands <lg first-run visitors with no global nav",
   );
 }
 
@@ -1350,16 +1300,16 @@ if (
   );
 }
 
-if (tauriConfig?.build?.frontendDist === "target/desktop-frontend") {
-  pass("Tauri embeds the staged desktop copy of the static export");
+if (tauriConfig?.build?.frontendDist === path.posix.relative("src-tauri", APP_FOLDER)) {
+  pass("Tauri embeds the app folder the build writes");
 } else {
-  fail("src-tauri/tauri.conf.json must set build.frontendDist to target/desktop-frontend, the folder scripts/desktop/stage-desktop-frontend.mjs writes");
+  fail(`src-tauri/tauri.conf.json must set build.frontendDist to ${path.posix.relative("src-tauri", APP_FOLDER)}, the app folder (scripts/lib/web/built-folders.mjs) that pnpm build:app writes`);
 }
 
-if (tauriConfig?.build?.beforeBuildCommand === "pnpm build && node scripts/desktop/stage-desktop-frontend.mjs") {
-  pass("Tauri build refreshes the static frontend through pnpm build, then stages the desktop copy");
+if (tauriConfig?.build?.beforeBuildCommand === "pnpm build:app") {
+  pass("Tauri build refreshes the app folder through pnpm build:app");
 } else {
-  fail("src-tauri/tauri.conf.json must set build.beforeBuildCommand to pnpm build && node scripts/desktop/stage-desktop-frontend.mjs");
+  fail("src-tauri/tauri.conf.json must set build.beforeBuildCommand to pnpm build:app");
 }
 
 if (tauriConfig?.bundle?.targets?.includes("app")) {
@@ -1390,10 +1340,12 @@ if (missingBundleIcons.length === 0) {
 }
 
 if (
-  rootLayout.includes("title: 'Ontology Atlas'") &&
+  screenMetadataSource.includes("siteMetadata()") &&
+  siteMetadataSource.includes("title: SITE_NAME") &&
+  siteEntity.includes("SITE_NAME = 'Ontology Atlas'") &&
   // Forks that deploy beneath a base path need the manifest helper.
-  rootLayout.includes("manifest: withBasePath('/manifest.webmanifest')") &&
-  rootLayout.includes("siteEntityGraph(") &&
+  siteMetadataSource.includes("manifest: withBasePath('/manifest.webmanifest')") &&
+  siteDocument.includes("siteEntityGraph(") &&
   siteEntity.includes("alternateName: 'ontology-atlas'") &&
   webManifest.name === "Ontology Atlas" &&
   webManifest.short_name === "Ontology Atlas" &&
@@ -1486,14 +1438,13 @@ if (
   !JSON.stringify(tauriCsp).includes("https://")
 ) {
   pass(
-    "Tauri CSP is enabled for local app assets, images, styles, own-origin route payloads, and IPC only",
+    "Tauri CSP is enabled for local app assets, images, styles, own-origin files, and IPC only",
   );
 } else {
   fail(
     "src-tauri/tauri.conf.json must enable a scoped CSP for local app assets, data/blob images, " +
       `styles, and Tauri IPC, with connect-src exactly ${DESKTOP_CONNECT_SRC_TOKENS.join(" ")} — ` +
-      "without 'self' the App Router cannot fetch the arriving route and every rail press " +
-      "becomes a full document load (inspection 122, B1/R1)",
+      "without 'self' the app cannot fetch its own bundled files",
   );
 }
 
@@ -1628,12 +1579,11 @@ if (
 if (
   docsVaultPage.includes("DesktopVaultWelcome") &&
   docsVaultPage.includes("shouldShowDesktopVaultWelcome") &&
-  docsVaultPage.includes("isTauriVaultRuntime()") &&
   docsVaultPage.includes("openLocalVault()")
 ) {
-  pass("desktop docs intent shows a vault setup welcome before opening the native picker");
+  pass("the app's docs screen shows a vault setup welcome while no folder is open, and opens the native picker only after an explicit press");
 } else {
-  fail("src/views/docs-vault/ui/DocsVaultPage.tsx must show an app-style vault setup welcome for Tauri ?intent=local and open the native picker only after an explicit user action");
+  fail("src/views/docs-vault/ui/DocsVaultPage.tsx must show the vault setup welcome (DesktopVaultWelcome, gated by shouldShowDesktopVaultWelcome) while no folder is open, and call openLocalVault() only from an explicit press");
 }
 
 if (
@@ -1700,9 +1650,6 @@ if (
 if (
   localFsHandleStore.includes("listRecentLocalFsHandles") &&
   localFsHandleStore.includes("forgetRecentLocalFsHandle") &&
-  localFsHandleStore.includes("canUseStoredRecord") &&
-  localFsHandleStore.includes("!record.desktopRootPath || isTauriVaultRuntime()") &&
-  localFsHandleStore.includes(".filter((record): record is LocalFsHandleRecord => Boolean(record))") &&
   vaultChoiceHook.includes("recentVaults") &&
   vaultSidecars.includes("mcpJsonValid: looksLikeOmotMcpJson(mcpJsonText, { expectedVault: '.' })") &&
   vaultSidecars.includes("codexConfigValid: looksLikeOmotCodexToml(codexConfigText, { expectedVault: '.' })") &&

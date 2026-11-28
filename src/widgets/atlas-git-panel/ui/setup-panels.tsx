@@ -1,5 +1,3 @@
-"use client";
-
 // Aliased: under HMR a bare `History` can resolve to the DOM's global `History` constructor
 // and throw "Illegal constructor"; an alias cannot collide with a global.
 import {
@@ -10,7 +8,7 @@ import {
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { Link } from "@/i18n/navigation";
 import type { OntologyChangeset } from "@/entities/knowledge-graph";
-import { buttonVariants, FeatureStage, GetAppLink } from "@/shared/ui";
+import { buttonVariants, FeatureStage } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";
 import type { Translator } from "../lib/translator";
 import { GitHistoryArtwork } from "./GitHistoryArtwork";
@@ -132,7 +130,7 @@ export function SetupFrame({
 
 /**
  * What changed this session, independent of git: `computeOntologyChangeset` against the
- * per-vault `change-baseline-store` baseline, which survives a reload. Shown on desktop and web.
+ * per-vault `change-baseline-store` baseline, which survives a reload.
  */
 export function SessionChangeSummary({
   t,
@@ -146,11 +144,11 @@ export function SessionChangeSummary({
   const rows = changeset
     ? (
         [
-          ["webNodesAdded", changeset.addedNodes.length],
-          ["webNodesChanged", changeset.changedNodes.length],
-          ["webNodesRemoved", changeset.removedNodes.length],
-          ["webEdgesAdded", changeset.addedEdges.length],
-          ["webEdgesRemoved", changeset.removedEdges.length],
+          ["sessionNodesAdded", changeset.addedNodes.length],
+          ["sessionNodesChanged", changeset.changedNodes.length],
+          ["sessionNodesRemoved", changeset.removedNodes.length],
+          ["sessionEdgesAdded", changeset.addedEdges.length],
+          ["sessionEdgesRemoved", changeset.removedEdges.length],
         ] as const
       ).filter(([, count]) => count > 0)
     : [];
@@ -172,38 +170,9 @@ export function SessionChangeSummary({
           ))}
         </ul>
       ) : (
-        <p className="text-body text-[color:var(--color-text-quaternary)]">{t("webNoChanges")}</p>
+        <p className="text-body text-[color:var(--color-text-quaternary)]">{t("sessionNoChanges")}</p>
       )}
     </div>
-  );
-}
-
-export function WebSetup({
-  t,
-  sessionChangeset,
-}: {
-  t: Translator;
-  sessionChangeset: OntologyChangeset | null;
-}) {
-  return (
-    <SetupFrame
-      t={t}
-      step={1}
-      state="web"
-      title={t("webTitle")}
-      body={t("webDesktopHint")}
-      note={t("scopeNotice")}
-    >
-      <GetAppLink data-testid="atlas-git-web-get-app" className="shrink-0">{t("webGetApp")}</GetAppLink>
-
-      <SessionChangeSummary t={t} changeset={sessionChangeset} title={t("webSummaryTitle")} />
-
-      {/*
-       * No CLI escape here: it needs a source checkout, and plain `git commit` already works.
-       * The degradation card (`surfaces.md`) is complete: why in the body, where in `/download`,
-       * what works here in the session summary below.
-       */}
-    </SetupFrame>
   );
 }
 

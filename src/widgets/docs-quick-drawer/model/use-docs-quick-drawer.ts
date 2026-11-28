@@ -1,16 +1,13 @@
-"use client";
-
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { useLocale } from "next-intl";
+import { useLocale } from "use-intl";
 import {
   findRelatedDocs,
   pinnedDocsStorageKey,
   recentDocsStorageKey,
   vaultScopeKey,
-  type VaultManifest,
   type VaultTreeNode,
 } from "@/entities/docs-vault";
-import { useDataSourceMode, useLocalVault, useStaticVaultSource } from "@/entities/vault-session";
+import { useLocalVault, useOpenFolderManifest } from "@/entities/vault-session";
 import { useBodyScrollLock } from "@/shared/lib/overlays/use-body-scroll-lock";
 import {
   buildFlatDocs,
@@ -71,15 +68,10 @@ export function useDocsQuickDrawer({
 }): DocsQuickDrawerModel {
   const locale = useLocale();
 
-  // Same rule as /docs: a loaded local vault's manifest and scoped pins, otherwise the chosen
-  // bundled sample.
-  const mode = useDataSourceMode();
+  // Same rule as /docs: the open folder's manifest and its scoped pins, or nothing while none is open.
   const localVault = useLocalVault();
-  const staticVault = useStaticVaultSource(undefined, { demand: open });
-  const isLocalLoaded =
-    mode === "local" && localVault.status === "loaded" && Boolean(localVault.manifest);
-  const activeManifest: VaultManifest =
-    isLocalLoaded && localVault.manifest ? localVault.manifest : staticVault.manifest;
+  const isLocalLoaded = localVault.status === "loaded" && Boolean(localVault.manifest);
+  const activeManifest = useOpenFolderManifest();
   const scope = vaultScopeKey({
     isLocalLoaded,
     handleName: localVault.handle?.name ?? null,

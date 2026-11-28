@@ -1,5 +1,6 @@
+import { parseSearch } from '@/shared/lib/navigation/atlas-search';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { NextIntlClientProvider } from 'next-intl';
+import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
@@ -9,17 +10,12 @@ import type { RoundsRunnerValue } from '@/features/library-rounds';
 import { AutomationsPage } from './AutomationsPage';
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), open: vi.fn() }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({ isTauriVaultRuntime: () => true }));
 vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => ({ status: 'idle', open: mocks.open }) }));
 let search = '';
 
 vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({ push: mocks.push }),
   Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>,
-}));
-
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(search),
 }));
 
 function runner(overrides: Partial<RoundsRunnerValue> = {}): RoundsRunnerValue {
@@ -58,9 +54,9 @@ function pass(overrides: Partial<RoundPassEntry> = {}): RoundPassEntry {
 
 function renderPage(value: RoundsRunnerValue | null = runner(), onOpenDocumentSchedule = vi.fn(), onEditDocumentSchedule = vi.fn()) {
   return render(
-    <NextIntlClientProvider locale="en" messages={en}>
-      <AutomationsPage runner={value} onOpenDocumentSchedule={onOpenDocumentSchedule} onEditDocumentSchedule={onEditDocumentSchedule} />
-    </NextIntlClientProvider>,
+    <IntlProvider locale="en" messages={en}>
+      <AutomationsPage search={parseSearch(search)} runner={value} onOpenDocumentSchedule={onOpenDocumentSchedule} onEditDocumentSchedule={onEditDocumentSchedule} />
+    </IntlProvider>,
   );
 }
 
@@ -194,9 +190,9 @@ describe('Automations manager', () => {
     const view = renderPage(runner({ storeStatus: 'missing' }));
     const button = screen.getByTestId('automations-new');
     view.rerender(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <AutomationsPage runner={runner({ rounds: [round], state: { v: 1, rounds: [round] } })} onOpenDocumentSchedule={vi.fn()} onEditDocumentSchedule={vi.fn()} />
-      </NextIntlClientProvider>,
+      <IntlProvider locale="en" messages={en}>
+        <AutomationsPage search={parseSearch(search)} runner={runner({ rounds: [round], state: { v: 1, rounds: [round] } })} onOpenDocumentSchedule={vi.fn()} onEditDocumentSchedule={vi.fn()} />
+      </IntlProvider>,
     );
     expect(screen.getByTestId('automations-new')).toBe(button);
     expect(screen.getByTestId('automations-list-count')).toHaveTextContent('1');
@@ -238,7 +234,7 @@ describe('Automations manager', () => {
     renderPage(runner({ storeStatus: 'no-vault' }));
     fireEvent.click(screen.getByTestId('automations-open-vault'));
     expect(mocks.open).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('link', { name: en.automations.getApp })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /get the app/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId('automations-new')).not.toBeInTheDocument();
   });
 
