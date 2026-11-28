@@ -1400,3 +1400,4 @@ None — the owner delegated the open points and the lead decided them on 2026-1
   capture and the construction preview's file list take `tsconfig*.json` and `jsconfig*.json` (one rule,
   `source_scan::is_script_config_name`), within the existing size caps, so a census scan follows `extends`
   and `references` as a disk scan does.
+- 2026-11-29 (slice `fix/mcp-git-hardening-and-write-fence`): the app's `git/runner.rs` copy of the hardening table is gone; every app run starts from `hardened_git::hardened_command`, which keeps the app's deadline and process group, uses the `commit` exception for the snapshot, keeps transports for a run marked network, and refuses a run whose config cannot be read or does not finish reading. The paragraph above that says the copy remains no longer holds. `mcp-server/clippy.toml` also fences the source binding, meaning receipt and sidecar writers and `hardened_git::run_git`, each allowed only by `#[expect]` where a Permit is held.
