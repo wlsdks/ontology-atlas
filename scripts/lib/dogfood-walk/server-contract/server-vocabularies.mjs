@@ -2,7 +2,7 @@
  * The words the server is checked against: operation names, kinds, relation types, issue codes and
  * the uid pattern. Recorded from the script server before it was deleted; the checks compare what a
  * running server advertises and answers with these lists, so a server that renames or drops a word
- * fails `npm run verify` instead of being believed. Change a list here only with a decision that
+ * fails `pnpm dogfood:walk` instead of being believed. Change a list here only with a decision that
  * changes the public vocabulary.
  */
 
