@@ -210,7 +210,7 @@ pub fn dangling_references(
             };
             let reason = match near {
                 Some(slug) => format!(
-                    "Graph reference \"{reference}\" from \"{from}\" via \"{via}\" does not resolve, but \"{slug}\" is an existing node with a matching name: likely a missing folder prefix or typo. Fix the \"{via}\" reference on \"{from}\" (e.g. `replace_relation` from \"{from}\", oldTo \"{reference}\", newTo \"{slug}\", oldType and newType \"{relation}\", or edit the \"domain:\" field directly for a scalar reference) instead of creating a duplicate node.",
+                    "Graph reference \"{reference}\" from \"{from}\" via \"{via}\" does not resolve, but \"{slug}\" is an existing node with a matching name: likely a missing folder prefix or typo. Fix the \"{via}\" reference on \"{from}\" (e.g. `remove_relation` from \"{from}\", to \"{reference}\", type \"{relation}\", replaceWith {{ to: \"{slug}\", type: \"{relation}\" }}, or edit the \"domain:\" field directly for a scalar reference) instead of creating a duplicate node.",
                     reference = edge.reference,
                     via = edge.via,
                     relation = writable_relation(edge.via),
