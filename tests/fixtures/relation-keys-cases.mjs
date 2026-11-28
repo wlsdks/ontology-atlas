@@ -1,5 +1,5 @@
 /**
- * The full set of frontmatter keys MCP reads as graph edges (`GRAPH_ARRAY_KEYS` in `mcp/src/vault/`)
+ * The full set of frontmatter keys MCP reads as graph edges (`GRAPH_ARRAY_KEYS` in `src-tauri/crates/vault-document/src/schema.rs`)
  * and the edge type each must produce in the web derive. A new MCP key fails
  * `tests/contract/analysis/derive-relation-keys.contract.test.ts` until it is added here.
  */
@@ -31,7 +31,7 @@ export const RELATION_KEY_CASES = [
     expectedEdgeType: 'depends_on',
   },
   {
-    // The canonical schema key (`mcp/src/schema.mjs`): MCP folds it into dependencies as an alias, and the
+    // The canonical schema key (`src-tauri/crates/vault-document/src/schema.rs`): MCP folds it into dependencies as an alias, and the
     // web derive must read it at the same place.
     key: 'depends_on',
     frontmatter: { kind: 'capability', depends_on: ['key-store'] },

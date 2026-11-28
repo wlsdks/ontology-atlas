@@ -1,4 +1,4 @@
-// Contract fixture: the `src/shared/lib` validator and `mcp/src/validate.mjs` must return the same
+// Contract fixture: the `src/shared/lib` validator and `src-tauri/crates/vault-document/src/validation.rs` must return the same
 // issue-code set for the same input. Use `CLEAN_CAPABILITY_BODY` or `CLEAN_ELEMENT_BODY` so a case
 // elicits only its frontmatter code; `options` is `{ slug }`.
 

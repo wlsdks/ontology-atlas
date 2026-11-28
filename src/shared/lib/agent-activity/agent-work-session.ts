@@ -32,8 +32,8 @@ const WRITE_KIND_BY_TOOL: Readonly<Record<string, AgentWriteKind>> = {
   patch_concept: "edited",
   rename_concept: "edited",
   reclassify_concept: "edited",
-  merge_concepts: "edited",
   replace_relation: "edited",
+  merge_concepts: "edited",
   delete_concept: "removed",
   remove_relation: "removed",
 };
@@ -66,7 +66,7 @@ export interface AgentWorkSession {
   lastTarget: string | null;
   lastTool: string | null;
   /**
-   * The last agent to identify itself (`resolveAgentName` in `mcp/src/vault/sidecar/activity-log.mjs`);
+   * The last agent to identify itself (`src-tauri/crates/mcp-server/src/audit/agent_heartbeat.rs`);
    * an anonymous line does not erase it. Null if never heard.
    */
   agent: string | null;

@@ -1,247 +1,181 @@
 #!/usr/bin/env node
 /**
- * ontology-atlas-mcp: the local ontology read/write server. This file is wiring:
- * it attaches the two request handlers to the transport and routes each tool
- * name to the `tools/*` workflow that owns it. `TOOLS_FOR_LIST`
- * in `server/registry.mjs` is the authority on the tool surface.
+ * ontology-atlas-mcp from a source checkout. The server is the Rust program `pnpm mcp:build-binary`
+ * builds into `src-tauri/binaries/`; this file only starts it, so every agent config that names
+ * `node <checkout>/mcp/src/index.js` keeps working. It holds no server logic and imports nothing
+ * from this package: a checkout that has not built the program must still be able to say so.
  *
- * Environment: OATLAS_VAULT (vault root, default cwd); OATLAS_REPO_ROOT
- * (repository root, default the vault's git top-level, else cwd).
- * Run: node /absolute/path/to/ontology-atlas/mcp/src/index.js, or register the
- * app's bundled server in `.mcp.json` (see README).
+ * "Older than the checkout" is the program's modification time against the newest file of the
+ * crates it is built from (the `mcp-server` crate and every crate it names by path), the workspace
+ * manifest and the lockfile. An embedded source hash would need the build to record it and this
+ * file to read every source on each start; the modification time costs one stat per file, needs
+ * nothing from the build, and errs toward asking for a rebuild, which `cargo` makes a no-op when
+ * nothing changed. A pull, a branch switch or an edit all move a source's time past the program's.
+ *
+ * The Git hooks that rebuild the program after a pull ask this file which files are build inputs
+ * (`serverBuildInputs`), so the hook and the staleness check cannot disagree; while that build runs
+ * it leaves a marker (`BUILD_MARKER`) naming its process and log, and this file says so instead of
+ * asking for a build that is already under way.
+ *
+ * Arguments, environment and the standard streams pass through unchanged. The program exits when
+ * its input closes, so an agent that dies without signalling this file still ends it.
  */
+import { spawn } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-/**
- * MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) supports the same protocol versions as
- * its predecessor, so older clients still negotiate; pinned in `integration.test.mjs`.
- */
+const PROGRAM = 'ontology-atlas-mcp';
+const SERVER_CRATE = 'mcp-server';
 
-import { server } from './server/instance.mjs';
-import {
-  READ_ONLY_MODE,
-  READ_TOOL_NAMES,
-  RETIRED_TOOL_REPLACEMENTS,
-  TOOLS_FOR_LIST,
-  TOOL_BY_NAME,
-  WRITE_CONSENT_MODE,
-} from './server/registry.mjs';
-import {
-  error,
-  formatUnknownToolError,
-  ok,
-} from './server/rpc.mjs';
-import { VAULT_ROOT } from './server/runtime.mjs';
-import { normalizeToolArguments } from './server/validate.mjs';
-import { withVaultReadSnapshot, withVaultWriteSnapshot } from './vault/documents/document-cache.mjs';
-import { logWrite } from './server/write-log.mjs';
-import { absorbDocumentTool } from './tools/absorb.mjs';
-import {
-  gitHistoryTool,
-  gitSnapshotTool,
-  gitStatusTool,
-} from './tools/git.mjs';
-import {
-  getConstellationTool,
-  listConstellationsTool,
-} from './tools/constellations.mjs';
-import {
-  compileOntologyTool,
-  queryOntologyTool,
-} from './tools/graph.mjs';
-import {
-  deleteConcept,
-  mergeConcepts,
-  reclassifyConcept,
-  renameConcept,
-} from './tools/lifecycle.mjs';
-import {
-  connectProjectSourceTool,
-  disconnectProjectSourceTool,
-  finalizeProjectMeaningTool,
-} from './tools/project-source.mjs';
-import {
-  connectionInfoTool,
-  findBacklinksTool,
-  findEvidence,
-  findNeighborsTool,
-  findOrphansTool,
-  findPathTool,
-  getConcept,
-  getConceptsBatch,
-  listConcepts,
-  listKindsTool,
-  queryConceptsTool,
-  readSourceTool,
-} from './tools/read.mjs';
-import { analyzeRepoStructureTool } from './tools/repo-analysis/analyze-structure.mjs';
-import { indexProjectTool } from './tools/repo-analysis/index-project.mjs';
-import { inferImportsTool } from './tools/repo-analysis/infer-imports.mjs';
-import { inspectArchitectureTool } from './tools/repo-analysis/inspect-architecture.mjs';
-import {
-  validateVaultTool,
-  validateWikiTool,
-} from './tools/validate-vault.mjs';
-import {
-  addConcept,
-  addConceptsBatch,
-  patchConcept,
-} from './tools/writes/write-concepts.mjs';
-import {
-  addRelation,
-  addRelationsBatch,
-  removeRelation,
-  replaceRelation,
-} from './tools/writes/write-relations.mjs';
-import {
-  CONSENT_DECLINED,
-  requestWriteConsent,
-} from './server/write-consent.mjs';
-import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
+/** Beside the program: `{ "pid": <build process>, "log": "<file>" }` while a build after a pull runs. */
+export const BUILD_MARKER = `.${PROGRAM}-build.json`;
 
-// v2 takes a method string, not a schema object (a schema throws at startup).
-server.setRequestHandler('tools/list', async () => ({ tools: TOOLS_FOR_LIST }));
+const TRIPLES = {
+  'darwin arm64': 'aarch64-apple-darwin',
+  'darwin x64': 'x86_64-apple-darwin',
+  'win32 x64': 'x86_64-pc-windows-msvc',
+  'linux x64': 'x86_64-unknown-linux-gnu',
+  'linux arm64': 'aarch64-unknown-linux-gnu',
+};
 
-
-// A read tool sees one snapshot of the vault: its helpers share one stamp pass. Any
-// other call reads every file fresh once, on its first load, and stamp-checks after.
-server.setRequestHandler('tools/call', async (request) => withRetiredToolNote(
-  request.params.name,
-  await (READ_TOOL_NAMES.has(request.params.name)
-    ? withVaultReadSnapshot(() => callTool(request))
-    : withVaultWriteSnapshot(() => callTool(request))),
-));
-
-function withRetiredToolNote(name, response) {
-  const replacement = RETIRED_TOOL_REPLACEMENTS.get(name);
-  if (!replacement || response.isError) return response;
-  const note = { type: 'text', text: `${name} is retired from tools/list and will be removed; its replacement is ${replacement}.` };
-  return { ...response, content: [...(response.content ?? []), note] };
+function say(...lines) {
+  for (const line of lines) process.stderr.write(`[${PROGRAM}] ${line}\n`);
 }
 
-async function callTool(request) {
-  const { name } = request.params;
-  try {
-    // Reject a known write tool even when the caller's cached tools/list still shows
-    // it; unknown names reach the unknown-tool error below.
-    if (READ_ONLY_MODE && TOOL_BY_NAME.has(name) && !READ_TOOL_NAMES.has(name)) {
-      throw new Error(
-        `Tool "${name}" is unavailable: server is in read-only mode (OATLAS_READ_ONLY). Only read tools are exposed.`,
-      );
-    }
-    const args = normalizeToolArguments(request.params.arguments, name);
+const BUILD_ADVICE = 'Run `pnpm mcp:build-binary` in the checkout, then restart your agent.';
 
-    // The write checkpoint sits before the switch, so a tool added later is covered
-    // by not being in the read set, not by someone remembering to guard it.
-    if (WRITE_CONSENT_MODE && TOOL_BY_NAME.has(name) && !READ_TOOL_NAMES.has(name)) {
-      const consent = await requestWriteConsent({
-        server,
-        toolName: name,
-        args,
-        enabled: true,
-      });
-      if (!consent.allowed) {
-        // A refusal is a normal outcome: the agent is told nothing changed and why, so
-        // it reports back instead of retrying.
-        const error = new Error(consent.message);
-        error.code = consent.reason;
-        error.declinedByHuman = consent.reason === CONSENT_DECLINED;
-        throw error;
-      }
-    }
+/** The crate folders `crate` is built from: itself and every crate its manifests name by `path`. */
+function crateFolders(workspace, crate, found = new Set()) {
+  const folder = path.join(workspace, 'crates', crate);
+  if (found.has(folder) || !existsSync(path.join(folder, 'Cargo.toml'))) return found;
+  found.add(folder);
+  const manifest = readFileSync(path.join(folder, 'Cargo.toml'), 'utf8');
+  for (const [, dependency] of manifest.matchAll(/\bpath\s*=\s*"\.\.\/([^"/]+)"/g)) {
+    crateFolders(workspace, dependency, found);
+  }
+  return found;
+}
 
-    switch (name) {
-      case 'connection_info':
-        return ok(connectionInfoTool(args));
-      case 'git_status':
-        return ok(gitStatusTool());
-      case 'git_history':
-        return ok(gitHistoryTool(args));
-      case 'git_snapshot':
-        // The commit is the audit record; logging activity after it would dirty the
-        // vault again.
-        return ok(gitSnapshotTool(args));
-      case 'list_concepts':
-        return ok(listConcepts(args));
-      case 'list_constellations':
-        return ok(listConstellationsTool(args));
-      case 'get_constellation':
-        return ok(getConstellationTool(args));
-      case 'get_concept':
-        return ok(getConcept(args));
-      case 'get_concepts':
-        return ok(getConceptsBatch(args));
-      case 'find_evidence':
-        return ok(findEvidence(args));
-      case 'finalize_project_meaning':
-        // The handler logs the body it writes; the receipt itself gets no activity line.
-        return ok(finalizeProjectMeaningTool(args));
-      case 'connect_project_source':
-        return ok(logWrite(name, args, connectProjectSourceTool(args)));
-      case 'disconnect_project_source':
-        return ok(logWrite(name, args, disconnectProjectSourceTool(args)));
-      case 'add_concept':
-        return ok(logWrite(name, args, addConcept(args)));
-      case 'add_concepts':
-        return ok(logWrite(name, args, addConceptsBatch(args)));
-      case 'add_relation':
-        return ok(logWrite(name, args, addRelation(args)));
-      case 'remove_relation':
-        return ok(logWrite(name, args, removeRelation(args)));
-      case 'replace_relation':
-        return ok(logWrite(name, args, replaceRelation(args)));
-      case 'add_relations':
-        return ok(logWrite(name, args, addRelationsBatch(args)));
-      case 'patch_concept':
-        return ok(logWrite(name, args, patchConcept(args)));
-      case 'find_backlinks':
-        return ok(findBacklinksTool(args));
-      case 'find_neighbors':
-        return ok(findNeighborsTool(args));
-      case 'find_path':
-        return ok(findPathTool(args));
-      case 'list_kinds':
-        return ok(listKindsTool());
-      case 'find_orphans':
-        return ok(findOrphansTool(args));
-      case 'query_concepts':
-        return ok(queryConceptsTool(args));
-      case 'compile_ontology':
-        return ok(compileOntologyTool(args));
-      case 'query_ontology':
-        return ok(await queryOntologyTool(args));
-      case 'validate_vault':
-        return ok(validateVaultTool(args));
-      case 'read_source':
-        return ok(readSourceTool(args));
-      case 'validate_wiki':
-        return ok(validateWikiTool(args));
-      case 'inspect_architecture':
-        return ok(inspectArchitectureTool(args));
-      case 'analyze_repo_structure':
-        return ok(analyzeRepoStructureTool(args));
-      case 'infer_imports':
-        return ok(inferImportsTool(args));
-      case 'index_project':
-        return ok(indexProjectTool(args));
-      case 'rename_concept':
-        return ok(logWrite(name, args, renameConcept(args)));
-      case 'reclassify_concept':
-        return ok(logWrite(name, args, reclassifyConcept(args)));
-      case 'merge_concepts':
-        return ok(logWrite(name, args, mergeConcepts(args)));
-      case 'delete_concept':
-        return ok(logWrite(name, args, deleteConcept(args)));
-      case 'absorb_document':
-        return ok(logWrite(name, args, absorbDocumentTool(args)));
-      default:
-        throw new Error(formatUnknownToolError(name));
-    }
-  } catch (err) {
-    return error(err);
+/** Every file of `folder` that can change what is built; a crate's own tests and notes cannot. */
+function* filesBuiltFrom(folder) {
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    if (entry.isDirectory() && (entry.name === 'tests' || entry.name === 'target')) continue;
+    if (entry.isFile() && entry.name.endsWith('.md')) continue;
+    const full = path.join(folder, entry.name);
+    if (entry.isDirectory()) yield* filesBuiltFrom(full);
+    else yield full;
   }
 }
 
+/**
+ * Whether `relative` (a path from the checkout root, `/`-separated as Git writes it) can change the
+ * built program, judged by the same rule as the files `serverBuildInputs` lists. A file that is
+ * gone counts by where it was, so a pull that deletes a source still asks for a build.
+ */
+export function isServerBuildInput(checkout, relative) {
+  const workspace = path.join(checkout, 'src-tauri');
+  const parts = relative.split('/');
+  if (parts[0] !== 'src-tauri') return false;
+  if (parts.length === 2) return parts[1] === 'Cargo.toml' || parts[1] === 'Cargo.lock';
+  if (parts[1] !== 'crates' || parts.length < 4) return false;
+  if (!crateFolders(workspace, SERVER_CRATE).has(path.join(workspace, 'crates', parts[2]))) return false;
+  const inside = parts.slice(3);
+  if (inside[0] === 'tests' || inside[0] === 'target') return false;
+  return !(inside.length === 1 && inside[0].endsWith('.md'));
+}
 
-const transport = new StdioServerTransport();
-await server.connect(transport);
-console.error(`[ontology-atlas-mcp] connected. vault=${VAULT_ROOT}`);
+/** Every file the program is built from, or an empty list when this is not a full checkout. */
+export function serverBuildInputs(checkout) {
+  const workspace = path.join(checkout, 'src-tauri');
+  const folders = crateFolders(workspace, SERVER_CRATE);
+  if (folders.size === 0) return [];
+  const files = [path.join(workspace, 'Cargo.toml'), path.join(workspace, 'Cargo.lock')];
+  for (const folder of folders) files.push(...filesBuiltFrom(folder));
+  return files.filter(existsSync);
+}
+
+/** Where this platform's built program is, or null on a platform Atlas does not build for. */
+export function programPath(checkout) {
+  const triple = TRIPLES[`${process.platform} ${process.arch}`];
+  if (!triple) return null;
+  return path.join(checkout, 'src-tauri', 'binaries', `${PROGRAM}-${triple}${process.platform === 'win32' ? '.exe' : ''}`);
+}
+
+/** The log of a build after a pull that is still running, or null. */
+export function runningBuildLog(checkout) {
+  const marker = path.join(checkout, 'src-tauri', 'binaries', BUILD_MARKER);
+  try {
+    const { pid, log } = JSON.parse(readFileSync(marker, 'utf8'));
+    process.kill(pid, 0);
+    return typeof log === 'string' ? log : '';
+  } catch (error) {
+    // No marker, an unreadable one, or a build that ended without removing it. A process that
+    // exists but belongs to someone else (EPERM) still counts as running.
+    return error?.code === 'EPERM' ? '' : null;
+  }
+}
+
+function refuseWhileBuilding(log) {
+  say(
+    'The MCP server is being built after a pull, so it was not started.',
+    log ? `Restart your agent when the build finishes (log: ${log}).` : 'Restart your agent when the build finishes.',
+  );
+  process.exit(1);
+}
+
+function refuseNotBuilt() {
+  say(
+    'The MCP server is now a compiled program, and this checkout has not built it.',
+    BUILD_ADVICE,
+    'Your agent config is unchanged and will work after the build.',
+  );
+  process.exit(1);
+}
+
+function refuseUnsupported() {
+  say(
+    `The MCP server does not support ${process.platform} ${process.arch} yet.`,
+    'It runs on macOS (Apple silicon and Intel), Windows (x64) and Linux (x64 and arm64).',
+  );
+  process.exit(1);
+}
+
+function refuseStale() {
+  say('The built MCP server is older than this checkout, so it was not started.', BUILD_ADVICE);
+  process.exit(1);
+}
+
+function launch(checkout) {
+  const program = programPath(checkout);
+  if (program === null) refuseUnsupported();
+  const builtMs = existsSync(program) ? statSync(program).mtimeMs : null;
+  const inputs = serverBuildInputs(checkout);
+  const newestMs = inputs.length === 0 ? null : Math.max(...inputs.map((file) => statSync(file).mtimeMs));
+  const current = builtMs !== null && (newestMs === null || builtMs >= newestMs);
+  if (!current) {
+    const log = runningBuildLog(checkout);
+    if (log !== null) refuseWhileBuilding(log);
+    if (builtMs === null) refuseNotBuilt();
+    refuseStale();
+  }
+
+  const child = spawn(program, process.argv.slice(2), { stdio: 'inherit' });
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => child.kill(signal));
+  child.on('error', (error) => {
+    say(`Could not start ${program}: ${error.message}`, BUILD_ADVICE);
+    process.exit(1);
+  });
+  child.on('exit', (code, signal) => {
+    if (signal) {
+      process.removeAllListeners(signal);
+      process.kill(process.pid, signal);
+    } else {
+      process.exit(code ?? 1);
+    }
+  });
+}
+
+const self = fileURLToPath(import.meta.url);
+const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : null;
+if (entry === realpathSync(self)) launch(path.resolve(path.dirname(self), '..', '..'));

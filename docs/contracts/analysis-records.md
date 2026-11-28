@@ -5,7 +5,7 @@ status: current
 area: analysis
 stores: ".ontology-atlas/analyses/"
 contract_version: 1
-enforced_by: [src/entities/analysis-record/lib/analysis-store.ts, mcp/src/analysis-history/analysis-records.mjs]
+enforced_by: [src/entities/analysis-record/lib/analysis-store.ts, src-tauri/crates/mcp-server/src/analysis_records/analysis_archive.rs]
 ---
 
 # Analysis records
@@ -87,7 +87,7 @@ formats.
 ## Format and ownership
 
 The shared, framework-free validator and codec are
-`mcp/src/analysis-history/analysis-record.mts`; the app reads them through
+`src-tauri/crates/mcp-server/src/analysis_records/analysis_record.rs`; the app reads them through
 `src/entities/analysis-record/model/analysis-record.mts`. App code and the
 Node 24 MCP reader both consume that contract. A filename is an exact UTC
 timestamp followed by a writer-minted UUIDv4, for example:
@@ -159,8 +159,6 @@ export. These are record/operation budgets, not project or ontology limits.
 ## Agent access
 
 ```json
-{"operation":"analysis_history","analysisMode":"architecture","limit":30}
-{"operation":"analysis_history","analysisCursor":"<previous nextCursor>","limit":30}
 {"operation":"analysis_record","recordId":"<UUID>"}
 ```
 
