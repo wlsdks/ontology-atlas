@@ -2,9 +2,9 @@
   "_generatedBy": "pnpm docs:surface:build",
   "_contract": "Derived from the MCP tool registry and the CLI command registry. Never hand-edit — run `pnpm docs:surface:build` and commit the diff.",
   "mcp": {
-    "toolCount": 33,
-    "readToolCount": 19,
-    "writeToolCount": 14,
+    "toolCount": 24,
+    "readToolCount": 13,
+    "writeToolCount": 11,
     "tools": [
       {
         "name": "absorb_document",
@@ -43,13 +43,9 @@
         "mode": "read",
         "arguments": [
           "ignore",
-          "maxDepth",
-          "proposal",
-          "qualification",
           "rootPath",
           "sourceOnly",
-          "sourceReads",
-          "view"
+          "sourceReads"
         ],
         "required": []
       },
@@ -136,27 +132,6 @@
         ]
       },
       {
-        "name": "find_evidence",
-        "mode": "read",
-        "arguments": [
-          "limit",
-          "nodesOnly",
-          "title"
-        ],
-        "required": [
-          "title"
-        ]
-      },
-      {
-        "name": "find_orphans",
-        "mode": "read",
-        "arguments": [
-          "excludeKinds",
-          "kind"
-        ],
-        "required": []
-      },
-      {
         "name": "get_concepts",
         "mode": "read",
         "arguments": [
@@ -176,32 +151,6 @@
           "offset",
           "relationLimit"
         ],
-        "required": [
-          "id"
-        ]
-      },
-      {
-        "name": "git_history",
-        "mode": "read",
-        "arguments": [
-          "limit"
-        ],
-        "required": []
-      },
-      {
-        "name": "git_snapshot",
-        "mode": "write",
-        "arguments": [
-          "confirm",
-          "expectedHead",
-          "message"
-        ],
-        "required": []
-      },
-      {
-        "name": "git_status",
-        "mode": "read",
-        "arguments": [],
         "required": []
       },
       {
@@ -238,20 +187,13 @@
         "mode": "read",
         "arguments": [
           "domain",
+          "filter",
           "kind",
           "limit",
+          "mentions",
           "offset",
           "since",
           "summary"
-        ],
-        "required": []
-      },
-      {
-        "name": "list_constellations",
-        "mode": "read",
-        "arguments": [
-          "limit",
-          "offset"
         ],
         "required": []
       },
@@ -277,82 +219,46 @@
           "body",
           "expected_mtime",
           "frontmatter",
+          "patches",
           "slug"
         ],
-        "required": [
-          "slug"
-        ]
-      },
-      {
-        "name": "query_concepts",
-        "mode": "read",
-        "arguments": [
-          "filter",
-          "limit"
-        ],
-        "required": [
-          "filter"
-        ]
+        "required": []
       },
       {
         "name": "query_ontology",
         "mode": "read",
         "arguments": [
           "afterActionId",
-          "analysisCursor",
-          "analysisMode",
           "candidateSlug",
-          "componentLimit",
-          "componentTypes",
-          "cursor",
-          "cycleLimit",
-          "dependencyTypes",
           "depth",
-          "detail",
           "direction",
           "domain",
+          "excludeKinds",
           "executableOnly",
-          "expectedGraphHash",
-          "expectedSourceFingerprint",
           "from",
-          "fromKind",
           "hasIncoming",
           "hasOutgoing",
           "includeExternal",
-          "includeIsolated",
           "includeOrphans",
           "includeUnresolved",
           "itemLimit",
-          "iterations",
           "kind",
           "kinds",
           "limit",
-          "maxDegree",
           "maxHops",
-          "minDegree",
-          "minInDegree",
-          "minOutDegree",
-          "nodeLimit",
+          "offset",
           "operation",
-          "orderLimit",
           "pattern",
           "phases",
           "project",
-          "recommendationLimit",
           "recordId",
-          "relation",
-          "reviewRevision",
           "searchBudget",
-          "seed",
           "severities",
           "slug",
-          "slugContains",
           "sort",
           "targetOperation",
-          "task",
           "title",
           "to",
-          "toKind",
           "type",
           "types"
         ],
@@ -374,29 +280,13 @@
         ]
       },
       {
-        "name": "reclassify_concept",
-        "mode": "write",
-        "arguments": [
-          "body",
-          "confirm",
-          "domain",
-          "expected_mtime",
-          "newKind",
-          "newSlug",
-          "slug"
-        ],
-        "required": [
-          "newKind",
-          "slug"
-        ]
-      },
-      {
         "name": "remove_relation",
         "mode": "write",
         "arguments": [
           "confirm",
           "expected_mtime",
           "from",
+          "replaceWith",
           "to",
           "type"
         ],
@@ -410,36 +300,17 @@
         "name": "rename_concept",
         "mode": "write",
         "arguments": [
+          "body",
           "confirm",
+          "domain",
           "expected_mtime",
+          "newKind",
           "newSlug",
           "oldSlug",
           "overwrite"
         ],
         "required": [
-          "newSlug",
           "oldSlug"
-        ]
-      },
-      {
-        "name": "replace_relation",
-        "mode": "write",
-        "arguments": [
-          "confirm",
-          "expected_mtime",
-          "from",
-          "newTo",
-          "newType",
-          "oldTo",
-          "oldType",
-          "why"
-        ],
-        "required": [
-          "from",
-          "newTo",
-          "newType",
-          "oldTo",
-          "oldType"
         ]
       },
       {
@@ -448,7 +319,8 @@
         "arguments": [
           "limit",
           "offset",
-          "repoRoot"
+          "repoRoot",
+          "unplacedOffset"
         ],
         "required": []
       },

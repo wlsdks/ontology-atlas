@@ -184,7 +184,7 @@ function view(
   };
 }
 
-/** Mint a receipt. The implementation (`mcp/src/project-source/project-source-mint.mjs`) is shared verbatim with every MCP agent: a receipt that means different things depending on who wrote it is worse than none. */
+/** Mint a receipt. The implementation (`src-tauri/crates/project-source/src/source_receipt.rs`) is the one every MCP agent uses: a receipt that means different things depending on who wrote it is worse than none. */
 export function buildProjectSourceReceipt(input: {
   projectSlug: string;
   graphHash: string;

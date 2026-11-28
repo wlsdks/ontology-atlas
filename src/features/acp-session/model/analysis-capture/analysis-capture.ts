@@ -62,7 +62,7 @@ export type AnalysisSaveState = {
   rawAnswer?: string;
 };
 
-const READ_TOOLS = new Set(['connection_info', 'list_kinds', 'list_concepts', 'get_concept', 'get_concepts', 'find_evidence', 'find_backlinks', 'find_neighbors', 'find_path', 'find_orphans', 'query_concepts', 'query_ontology', 'compile_ontology', 'validate_vault', 'inspect_architecture']);
+const READ_TOOLS = new Set(['connection_info', 'list_kinds', 'list_concepts', 'get_concept', 'get_concepts', 'find_backlinks', 'find_neighbors', 'find_path', 'query_ontology', 'compile_ontology', 'validate_vault', 'inspect_architecture']);
 const CATEGORIES = new Set(['definition', 'boundary', 'relation', 'evidence', 'architecture']);
 const MAX_EVIDENCE = 200;
 
@@ -72,8 +72,8 @@ function object(value: unknown): Record<string, unknown> | null {
 
 export async function analysisGraphDigest(graph: AnalysisGraphSnapshot): Promise<string> {
   return analysisDigest({
-    nodes: graph.nodes.map(({ id, title, kind, uid }) => ({ id, title, kind, uid: uid ?? null })).sort((a, b) => a.id.localeCompare(b.id)),
-    edges: graph.edges.map(({ from, to, type, label }) => ({ from, to, type, label: label ?? null })).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+    nodes: graph.nodes.map(({ id, title, kind, uid }) => ({ id, title, kind, uid: uid ?? null })).sort((a, b) => a.id.localeCompare(b.id, 'en')),
+    edges: graph.edges.map(({ from, to, type, label }) => ({ from, to, type, label: label ?? null })).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b), 'en')),
   });
 }
 

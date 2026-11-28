@@ -6,7 +6,7 @@ title: Frontmatter parser
 display_en: Frontmatter parser
 display_ko: 프론트매터 파서
 domain: domains/meaning-layer
-path: mcp/src/parser.mjs
+path: src-tauri/crates/vault-document/src/frontmatter/mod.rs
 created_by: "agent:claude-code"
 ---
 
@@ -15,11 +15,11 @@ Turns the block at the top of a Markdown file into keys and values, and knows wh
 ## Includes
 - Scalars, inline lists, inline objects, block lists and block objects, without a YAML library.
 - A fixed set of keys treated as graph arrays, so a scalar written at one of them is caught rather than silently dropped later.
-- Rebuilding a file's text from parsed values, which is how an edit preserves everything it did not touch.
+- Keeping where every part of the file sits in its bytes, so an edit (`src-tauri/crates/vault-edit/src/document_edit.rs`) changes only the lines it means to and leaves every other byte as it was.
 
 ## Excludes
 - Judging whether the parsed values form a valid node; that verdict belongs to validation.
 - Reading or writing the file on disk.
 
 ## Uncertainty
-- Read from the module's own header and its graph-array key list. The repository keeps it capability-synced with `src/shared/lib/vault-document/parse-frontmatter.ts`, a separate implementation of about 680 lines whose header and graph-key set were read on 2026-11-19. `tests/contract/vault-format/parse-frontmatter.contract.test.ts` runs one fixture matrix through all three parsers (app, MCP and scripts); it passed on 2026-11-19, when a fourth copy in the old CLI still existed, so agreement rests on that matrix, not on a line-by-line comparison.
+- Read from the header of the server's reader (`src-tauri/crates/vault-document/src/frontmatter/mod.rs`); the graph-array key list now sits in `src-tauri/crates/vault-document/src/schema.rs` (`GRAPH_ARRAY_KEYS`). The app keeps a separate implementation, `src/shared/lib/vault-document/parse-frontmatter.ts`, whose header and graph-key set were read on 2026-11-19. One fixture matrix, `tests/fixtures/frontmatter-cases.json`, runs through the app's parser, its codec and the scripts' parser in `tests/contract/vault-format/parse-frontmatter.contract.test.ts`, and through the Rust reader in `src-tauri/crates/vault-document/tests/frontmatter_cases.rs`; agreement rests on that matrix, not on a line-by-line comparison, and neither was run in this change.

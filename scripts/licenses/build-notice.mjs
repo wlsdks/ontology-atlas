@@ -148,15 +148,6 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.`;
 
-const LGPL_2_1_TEXT = fs.readFileSync(path.join(REPO_ROOT, "scripts/data/licenses/LGPL-2.1.txt"), "utf8");
-const SIDECAR = "the ontology-atlas-mcp sidecar";
-
-/** LGPL libraries Bun compiles into the sidecar; section 6 asks for the license text with every copy. */
-const STATICALLY_LINKED = [
-  { name: "JavaScriptCore and WebKit", holder: "Apple Inc. and the WebKit contributors", license: "LGPL-2.1", binary: SIDECAR, source: "https://github.com/oven-sh/webkit", text: LGPL_2_1_TEXT },
-  { name: "TinyCC", holder: "Fabrice Bellard and the TinyCC contributors", license: "LGPL-2.1", binary: SIDECAR, source: "https://github.com/oven-sh/tinycc", text: LGPL_2_1_TEXT },
-];
-
 const SUPPLIED_LICENSE_TEXTS = new Map([["npm pretendard", PRETENDARD_LICENSE]]);
 
 /** The font package carries its own license text, copyright line included, so it is read, not copied. */
@@ -189,9 +180,8 @@ Windows installer published on the releases page, which contain the static web
 export, the \`ontology-atlas\` application binary, and
 the \`ontology-atlas-mcp\` sidecar binary; plus the two artifacts that carry the MCP
 server on its own — the \`.mcpb\` bundle attached to each release and the
-\`ghcr.io/wlsdks/ontology-atlas-mcp\` image. Those two vendor three MIT packages
-(\`@modelcontextprotocol/core\`, \`@modelcontextprotocol/server\`, \`zod\`), each keeping
-its own \`LICENSE\` inside the artifact beside Atlas's, and carry no native binaries.
+\`ghcr.io/wlsdks/ontology-atlas-mcp\` image. Both carry the same Rust program as the
+sidecar, built from the \`mcp-server\` crate, so its crates are the Rust crates below.
 A new distributed artifact belongs in this sentence: a notice that under-lists is a
 compliance failure.
 
@@ -221,42 +211,6 @@ distributed. That is deliberate. A notice that under-lists is a compliance failu
 that over-lists is only noise, and no obligation is created by appearing here.
 
 ---
-
-## JavaScriptCore, WebKit and TinyCC (LGPL-2.1)
-
-The \`ontology-atlas-mcp\` sidecar is compiled with [Bun](https://bun.sh) using
-\`bun build --compile\`. Bun statically links JavaScriptCore and WebKit, and the
-TinyCC compiler, which are licensed under the GNU Lesser General Public License,
-version 2.1. The full license text is reproduced under "Statically linked
-libraries" in \`public/third-party-licenses.txt\`, which the desktop app shows in
-Settings, About, Third-party licences.
-
-Because the linking is static rather than dynamic, LGPL-2.1 section 6 applies: a
-recipient must be able to modify the library and relink the application against
-their modified version. That is possible here, and this is how:
-
-- The WebKit source Bun links is published at <https://github.com/oven-sh/webkit>,
-  pinned by \`WEBKIT_VERSION\` in Bun's build scripts. Bun links TinyCC from its
-  published fork at <https://github.com/oven-sh/tinycc>. Bun documents the relink
-  procedure in its [\`LICENSE.md\`](https://github.com/oven-sh/bun/blob/main/LICENSE.md).
-- The sidecar's own source is this repository's \`mcp/\` directory, published under
-  the MIT License with no additional restriction.
-- The sidecar is rebuilt from that source by \`pnpm mcp:build-binary\`, which runs
-  \`bun build --compile\` with the Bun release named in \`.bun-version\`.
-  Substituting a Bun built against a modified WebKit or TinyCC, with \`.bun-version\`
-  set to the version it reports, reproduces the sidecar with the modified library.
-- The terms for the sidecar permit modifying it for your own use and reverse
-  engineering to debug such modifications, as LGPL-2.1 section 6 requires; the MIT
-  License already grants both.
-
-No part of JavaScriptCore, WebKit or TinyCC was modified for this distribution.
-
-## Bun runtime (MIT)
-
-The compiled sidecar embeds the Bun runtime, which is MIT licensed, together with
-the libraries Bun statically links. Apart from the LGPL libraries above, Bun's
-complete third-party inventory, including BoringSSL, brotli, libarchive, lol-html,
-ls-hpack, mimalloc, zlib and zstd, is published in its [\`LICENSE.md\`](https://github.com/oven-sh/bun/blob/main/LICENSE.md).
 
 ## SQLite (public domain)
 
@@ -342,13 +296,13 @@ function adaptedSection(adapted) {
     .join("\n");
 }
 
-export function buildNotice({ rustCrates, npmPackages, mcpPackages, adapted }) {
+export function buildNotice({ rustCrates, npmPackages, adapted }) {
   const sections = [
     PREAMBLE.trimEnd(),
     "",
     `## Rust crates (${distinctNames(rustCrates).length})`,
     "",
-    "In the Cargo dependency graph of the `ontology-atlas` application binary, including\nbuild and proc-macro crates that are not linked into the shipped binary.",
+    "In the Cargo dependency graph of the `ontology-atlas` application binary and the\n`ontology-atlas-mcp` sidecar, including build and proc-macro crates that are not\nlinked into a shipped binary.",
     "",
     renderGroups(groupByLicense(rustCrates)).trimEnd(),
     "",
@@ -357,12 +311,6 @@ export function buildNotice({ rustCrates, npmPackages, mcpPackages, adapted }) {
     "Present in the production dependency tree that builds the static web export.\nPlatform-specific native build tools, which differ per build machine and never\nship, are held to the license policy but not listed.",
     "",
     renderGroups(groupByLicense(npmPackages)).trimEnd(),
-    "",
-    `## MCP sidecar npm packages (${distinctNames(mcpPackages).length})`,
-    "",
-    "The production dependency tree of `mcp/`, which the sidecar binary compiles in.",
-    "",
-    renderGroups(groupByLicense(mcpPackages)).trimEnd(),
     "",
     `## Adapted code (${adapted.length})`,
     "",
@@ -373,7 +321,7 @@ export function buildNotice({ rustCrates, npmPackages, mcpPackages, adapted }) {
 }
 
 /** Both generated files, keyed by repository path, from one reading of the trees. */
-export function buildOutputs({ web, mcp, rust, adapted, readText }) {
+export function buildOutputs({ web, rust, adapted, readText }) {
   const npmPackages = web.filter((pkg) => !pkg.platformSpecific);
   const sections = [
     {
@@ -382,21 +330,15 @@ export function buildOutputs({ web, mcp, rust, adapted, readText }) {
       packages: npmPackages,
     },
     {
-      title: "npm packages in the MCP sidecar",
-      intro: "The production dependency tree of mcp/, compiled into the ontology-atlas-mcp binary.",
-      packages: mcp,
-    },
-    {
       title: "Rust crates in the desktop app",
-      intro: "The Cargo dependency graph of the ontology-atlas application binary, for every\ntarget, so it also lists build-only and other-platform crates.",
+      intro: "The Cargo dependency graph of the ontology-atlas application binary and the\nontology-atlas-mcp sidecar, for every target, so it also lists build-only and\nother-platform crates.",
       packages: rust,
     },
   ];
   return {
-    [NOTICE_FILE]: buildNotice({ rustCrates: rust, npmPackages, mcpPackages: mcp, adapted }),
+    [NOTICE_FILE]: buildNotice({ rustCrates: rust, npmPackages, adapted }),
     [LICENSES_FILE]: renderThirdPartyLicenses({
       sections,
-      linked: STATICALLY_LINKED,
       adapted,
       readText: readText ?? ((pkg) => packageLicenseText(pkg, SUPPLIED_LICENSE_TEXTS)),
     }),
@@ -410,7 +352,7 @@ function readCommitted(file) {
 
 function main(argv, env = process.env) {
   const check = argv.includes("--check");
-  const { web, mcp, rust } = collectInventories({ root: REPO_ROOT, env });
+  const { web, rust } = collectInventories({ root: REPO_ROOT, env });
   if (!rust) {
     if (check) {
       console.log("[notice] cargo is not installed here, so the notice files are checked in CI.");
@@ -420,9 +362,9 @@ function main(argv, env = process.env) {
     return 1;
   }
   const adapted = collectAttributionMarkers(REPO_ROOT).filter((marker) => !marker.malformed);
-  const outputs = buildOutputs({ web, mcp, rust, adapted });
+  const outputs = buildOutputs({ web, rust, adapted });
   const shipped = web.filter((pkg) => !pkg.platformSpecific);
-  const counts = `${distinctNames(rust).length} crates, ${distinctNames(shipped).length} web and ${distinctNames(mcp).length} MCP npm packages, ${adapted.length} adapted functions`;
+  const counts = `${distinctNames(rust).length} crates, ${distinctNames(shipped).length} web npm packages, ${adapted.length} adapted functions`;
 
   if (check) {
     const stale = Object.keys(outputs).filter((file) => readCommitted(file) !== outputs[file]);

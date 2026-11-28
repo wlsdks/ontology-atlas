@@ -12,10 +12,11 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
+import { callMcpTool } from '../../mcp/scripts/call-tool.mjs';
+
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 // `node <checkout>/cli` runs init through the `main` of cli/package.json.
 const INIT_PACKAGE = join(ROOT, 'cli');
-const VERIFY = join(ROOT, 'mcp', 'scripts', 'verify.mjs');
 
 function run(cmd, args, options = {}) {
   const result = spawnSync(cmd, args, {
@@ -79,10 +80,11 @@ assert.match(codexConfig, /OATLAS_VAULT = "\.\/ontology"/);
 const vaultCodexConfig = readFileSync(join(project, 'ontology', '.codex', 'config.toml'), 'utf-8');
 assert.match(vaultCodexConfig, /OATLAS_VAULT = "\."/);
 
-run('node', [VERIFY], {
-  cwd: ROOT,
-  env: { ...process.env, OATLAS_VAULT: join(project, 'ontology') },
-});
+// First contact as an agent has it: the built server opens the fresh vault and finds the four
+// starter nodes with no error.
+const firstContact = await callMcpTool(join(project, 'ontology'), 'validate_vault', {});
+assert.equal(firstContact.summary.errorFiles, 0, 'a fresh init vault must validate without errors');
+assert.ok(firstContact.scanned >= 4, `the server scanned ${firstContact.scanned} files of the fresh vault`);
 
 assert.equal(existsSync(join(project, 'ontology', 'project.md')), true);
 assert.equal(existsSync(join(project, 'ontology', 'domains', 'example-domain.md')), true);
