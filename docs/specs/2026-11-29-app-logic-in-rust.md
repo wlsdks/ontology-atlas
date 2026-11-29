@@ -30,8 +30,10 @@ and the two copies already disagree. After this change:
 - The website keeps its two maps (`/sample` and the `/download` stage). The same Rust code turns
   them into JSON when the site is built, so the site carries no layout code and needs no
   WebAssembly.
-- Six slices, ordered by what the person gets back, each deleting its TypeScript copy. They meet
-  on one integration branch and reach `main` in one merge.
+- A shared slice 0, merged first, then six slices ordered by what the person gets back, each
+  deleting its TypeScript copy. They meet on one integration branch and reach `main` in one merge.
+- This spec merges after the walk-rule record `c523326c-af45-45e9-a731-679e9971c8f9` reaches
+  `main` (declared change 1).
 
 Words used below. **Vault-size work**: a pass over every note, node, relation or file whose result
 does not depend on what is on screen. A pass over a bounded set (one page of 200 rows, the
@@ -85,7 +87,19 @@ Measured at `origin/main` `afc4cbb28e`.
   (`src/entities/docs-vault/lib/derive-ontology-from-vault.ts`), copying aliases from the Rust
   compiler (`:248`, `:415`). The app crate links `vault-index`, `confined-files`, `project-source`
   and others but not `vault-document` or `ontology-graph` (`src-tauri/Cargo.toml:104-115`).
-  WebView steady memory at 20,000 was 396 to 471 MB (`docs/specs/2026-11-20-performance-strategy.md:327`).
+  WebView steady memory at 20,000 was 396 to 471 MB in three runs on `e33dfb597`, 2026-11-21
+  (`docs/specs/2026-11-20-performance-strategy.md:327`); not measured since.
+  `vault-document` reads on `rayon::current_num_threads()` and `rayon::in_place_scope`, which is
+  rayon's global pool unless the caller enters another
+  (`src-tauri/crates/vault-document/src/reader_threads.rs:103`, `:150`). The derived index's rows
+  are named by a hash of every file the TypeScript parser loads plus each imported package's
+  version (`scripts/lib/row-producer.mjs:1-5`).
+- **Scripts.** The inventory below did not scan `scripts/`. Read for this spec: `vault:validate`
+  imports the app's `meaning-findings.ts` (`scripts/vault/validate-vault.mjs:24`); the site's
+  vault generator imports it too and only warns when the import fails
+  (`scripts/docs-vault/generator/vault-scan.mjs:124-135`); `scripts/lib/parse-frontmatter.mjs`
+  claims to behave as the TypeScript parser (`:9`); `markdown-fields.mjs:98` keeps an excerpt
+  "in sync" with it.
 - **Standing decisions**, as worded at `afc4cbb28e` (this change rewords both lines).
   `AGENTS.md:20-22`: "Graphology supplies ForceAtlas2 only." Record 183a2c12 and
   `docs/ARCHITECTURE.md:210-213`: parsing, the graph and validation stay in TypeScript and MCP.
@@ -97,11 +111,11 @@ Measured at `origin/main` `afc4cbb28e`.
   - Mapping share: TypeScript floors (`src/shared/lib/vault-document/mapping-share.ts:18`); Rust
     rounds half up and caps at 99 while any ability is uncovered
     (`src-tauri/crates/build-depth/src/coverage.rs:225-238`).
-  - Note walk, three lists: the app skips dot entries, `node_modules`, folders holding
-    `CACHEDIR.TAG`, below depth 12 and past 100,000 entries
+  - Note walk, three lists: the app skips hidden names, `node_modules`, folders holding
+    `CACHEDIR.TAG`, below depth 12 and past 100,000 files
     (`src/entities/docs-vault/lib/local-manifest/walk-vault.ts:28-40`, mirrored in
-    `src-tauri/src/vault/walk.rs:116-134`); the MCP walk skips dot entries and
-    `node_modules`, `out`, `build` and `dist`, with no depth or entry limit and no `CACHEDIR.TAG`
+    `src-tauri/src/vault/walk.rs:116-134`); the MCP walk skips hidden names and
+    `node_modules`, `out`, `build` and `dist`, with no depth or file limit and no `CACHEDIR.TAG`
     (`src-tauri/crates/confined-files/src/markdown_walk.rs:14-22`, `:37-48`, `:154`); agent undo
     keeps a third copy (`src-tauri/crates/agent-undo/src/vault_scan.rs:27-30`).
   - Twins that say so in their header: `vault-health.ts:2` ("Browser mirror of the MCP
@@ -116,7 +130,10 @@ Measured at `origin/main` `afc4cbb28e`.
   (`.github/workflows/deploy-pages.yml:62`).
 - **API-key agent.** The loop runs in TypeScript: rounds capped at 6, 6,000 characters per tool
   reply, 40,000 vault characters per turn (`src/features/vault-agent/model/agent-turn.ts:147-152`),
-  provider bodies composed in the WebView (`agent-loop.ts:28-36`). PR #4056, open, moves its tools
+  provider bodies composed in the WebView (`agent-loop.ts:28-36`). Rust already logs the body it
+  sends: it hashes that body into the reserved audit line and sends only after the reservation
+  (`src-tauri/src/llm/chat.rs:176`, `:180-182`), but the line's scope (nodes, characters, tools)
+  is what the WebView declares (`chat.rs:151`, `:168-174`). PR #4056, open, moves its tools
   to the bundled MCP server and has Rust log every remembered reply found in a body "whatever the
   WebView declared" (its record `babe4baa`).
 - Unknown: the cost of one Tauri invoke and of a 2,000-node JSON message in WKWebView on this
@@ -161,12 +178,12 @@ one; criterion 3 and criterion 8 answer that.
 | TypeScript Web Workers (the 2026-11-20 plan) | No main-thread stall | CPU and battery unchanged, a third copy of each rule, WebView memory grows | Fine | Lost: fixes the stall, not the cost or the drift |
 | Rust compiled to WebAssembly in the WebView | One code for app and site | No threads without isolation headers, memory stays in the WebView, a second build target | Fine | Lost: the website no longer opens a folder, so nothing needs it |
 | The app asks the MCP program for everything | One process answers app and agent | Every answer crosses two process boundaries; MCP has no binary replies or cancellation | Fine | Lost: the crates already give one answer without one process |
-| **Rust in the app process behind one typed command surface** | Map in 1 s, search in 5 ms, one rule | Six slices; the WebView reads results, not files | Fine: nothing leaves the machine | **Chosen** |
+| **Rust in the app process behind one typed command surface** | Map in 1 s, search in 5 ms, one rule | Seven slices; the WebView reads results, not files | Fine: nothing leaves the machine | **Chosen** |
 
 Ranked by value returned against cost: (1) the layout, a 12 s wait on every open; (2) search, felt
 on every keystroke; (3) reading and the graph build, a second on open and the WebView's memory;
-(4) the drifted rules, wrong numbers in front of a person or an agent; (5) the agent loop, where
-what leaves the machine is composed in the WebView; (6) the other views and the drag, used less.
+(4) the drifted rules, wrong numbers in front of a person or an agent; (5) the agent loop, whose
+audit line records the scope the WebView declares rather than one Rust counted; (6) the other views and the drag, used less.
 The layout comes first because it is the longest wait and its proof (goldens) is the hardest part.
 
 ### The boundary
@@ -177,19 +194,31 @@ The layout comes first because it is the longest wait and its proof (goldens) is
   `src/shared/lib/open-vault/` is the only TypeScript that calls it. Request and reply types are
   written once in Rust and generated as TypeScript with `ts-rs` (MIT); a test fails when the
   committed bindings differ from the Rust types.
+- **Identity.** Every message carries `(open_id, revision)`: `open_id` names one open of one
+  folder in one window. A new open or a closed window cancels the previous open at its next file
+  batch, and the WebView drops every message whose `open_id` is not its own.
 - **Commands.** `open_vault_start` streams over a Tauri channel
   ([calling the frontend](https://v2.tauri.app/develop/calling-frontend/)): progress, then nodes
-  and relations in messages of at most 2,000 nodes, node folders first as today
-  (`partial-publisher.ts:1`), then `ready`, then `changed` deltas and findings.
+  and relations, node folders first as today (`partial-publisher.ts:1`), then `ready`, then
+  `changed` deltas and findings. A message holds at most 2,000 nodes and at most 8,000 relations
+  or findings; a larger `changed` is split into numbered parts the WebView applies together once
+  the last arrives. A watcher batch past `VAULT_CHANGE_MAX_PATHS` (10,000,
+  `src-tauri/src/vault/watch.rs:16`, `:143`) is not sent as a delta: Rust sends `reset` and
+  streams the folder again under a new revision.
   `open_vault_layout` takes the revision, the view, the area, the measured title blocks, the pins
   and a request number, and replies with raw little-endian `f32` positions in snapshot order
   (8 bytes a node, 160 KB at 20,000). `open_vault_search` takes the revision, the query, the
-  filters, a limit of at most 200 and a request number. `open_vault_document` returns one note's
-  text when a screen shows it. Errors are codes, as the MCP server's are.
+  filters, a limit of at most 200 and a request number. Body search reads the derived index
+  (`search.sqlite`) and returns at most 200 snippets. `open_vault_document` takes a vault-relative
+  path, resolves it through `confined-files` against a granted root, and returns one note's text
+  when a screen shows it; it refuses a path outside the root, a link leading out of it, and a note
+  over 32 MiB. Errors are codes, as the MCP server's are.
 - **Cancellation.** Rust keeps the latest request number per kind. A layout checks it after every
   FA2 iteration and every separation round, a search every 1,024 names; an outdated job returns
-  `cancelled` and frees its memory. The WebView drops any reply whose revision or request number
-  is older than its own.
+  `cancelled` and frees its memory. A `changed` batch never cancels a running layout: Rust
+  finishes it, lays out again only the domains the batch touched, on the newest revision with the
+  rest pinned, and replies once. The WebView drops any reply whose revision or request number is
+  older than its own.
 - **Incremental updates.** The existing watcher (`src-tauri/src/vault/watch.rs`) hands each
   debounced batch to the open folder: changed files are read again through the document cache,
   the graph is compiled again, the revision goes up once, and a `changed` message carries only the
@@ -199,40 +228,53 @@ The layout comes first because it is the longest wait and its proof (goldens) is
   the map keeps its wait stage (`mapEntry.mapComing`) until the settled layout arrives and then
   draws it once, with today's arrival glide. No half-settled positions are drawn, so nothing
   jumps.
-- **Threads and memory.** Layouts run on a rayon pool of `available_parallelism − 2` threads
-  (at least 1, at most 6); search and findings on a separate pool of 2, so a layout never delays
-  a keystroke. Commands are `async` and await the pool through a oneshot; no tokio worker runs
-  vault-size work. A panic in a job becomes `layout-failed` or `search-failed`. Layout scratch is
-  at most 64 bytes a body plus 16 a spring and is freed with the reply; the walk's limit of 100,000
-  entries bounds everything else. Idle threads sleep.
+- **Threads and memory.** Three pools, none of them rayon's global pool: layouts on
+  `available_parallelism − 2` threads (at least 1, at most 6); search and findings on 2, so a
+  layout never delays a keystroke; reading and compiling on 3, the reader's own count
+  (`reader_threads.rs:31`), entered through `install` so `vault-document`'s scope runs there.
+  Commands are `async` and await the pool through a oneshot; no tokio worker runs vault-size
+  work. Every job runs inside `catch_unwind`; a panic becomes `layout-failed`, `search-failed` or
+  `read-failed` and the app keeps running. Layout scratch is at most 64 bytes a body plus 16 a
+  spring and is freed with the reply; the walk's limit of 100,000 files bounds everything else.
+  Idle threads sleep.
 - **The look.** Same seeds (`seedUnit` quantised to 1/1024, the golden angle), same constants and
-  settings, Barnes-Hut from 800 bodies, the same iteration budgets and fit passes. Trigonometry
-  comes from the `libm` crate (MIT or Apache-2.0) and no operation is fused, so a layout is
-  byte-identical on macOS, Windows and Linux. Bitwise equality with JavaScript is not the bar,
-  because graphology's Barnes-Hut tree and float order are not Rust's; criterion 3's tolerance is.
-  The website's maps are laid out at build time for each frame size their page names, with title
-  blocks measured from the shipped Pretendard faces by `ttf-parser` (MIT or Apache-2.0); a
-  resized window rescales the map instead of arranging it again.
+  settings, Barnes-Hut from 800 bodies, the same iteration budgets and fit passes. Every
+  transcendental function comes from the `libm` crate (MIT or Apache-2.0), no operation is fused,
+  and no float sum is reduced in parallel, so a layout is byte-identical on macOS, Windows and
+  Linux and with any pool size. Bitwise equality with JavaScript is not the bar, because
+  graphology's Barnes-Hut tree and float order are not Rust's; criterion 3's tolerance is.
+  The website's maps are laid out at build time for every locale by every frame size their page
+  names, with title font sizes read from the tokens in `app/styles/` and title blocks measured
+  from the shipped Pretendard faces by `ttf-parser` (MIT or Apache-2.0); a resized window rescales
+  the map instead of arranging it again.
 - **The drag.** Dragging is interaction and stays in TypeScript, bounded: a relaxation over at
   most 512 bodies of the dragged node's neighbourhood within 4 ms a frame, the budget of
   `docs/specs/2026-11-20-performance-strategy.md:85`. The settle after release asks Rust for a
   layout with everything else pinned. Graphology leaves `package.json` with slice 6.
 - **The agent loop.** Rounds, caps, provider bodies and citation checks move to
-  `src-tauri/src/llm/`, where the audit line is written, so the body sent is the body logged. The
-  WebView sends the question and the screen context and renders the events; the notices stay copy
-  in TypeScript, chosen by code.
+  `src-tauri/src/llm/`. Rust already logs the body it sends; what changes is the line's scope:
+  Rust counts `vault_chars`, `prompt_chars`, `nodes` and `tools` from the body it composed, and
+  the WebView declares nothing. The WebView sends the question and the screen context and renders
+  the events; the notices stay copy in TypeScript, chosen by code.
+- **Edits and the reservation.** The editor's save calls only `vault-edit`'s `edit_frontmatter`,
+  `replace_body` and `new_file` (`src-tauri/crates/vault-edit/src/document_edit.rs:90`, `:100`,
+  `:120`). The `human_decides` reservation stays on the MCP write path only, so a person saves a
+  reserved note from the editor as today, and no agent path reaches the editor's command.
 
 ### Declared behaviour changes
 
-1. **One walk for the app, the MCP server and undo**, as the lead decided in the walk-rules
-   slice (branch `fix/one-walk-rule-for-app-and-agent`, which carries its decision record): one
-   rule set in `confined-files` that skips the union of today's lists (dot folders,
-   `node_modules`, folders holding `CACHEDIR.TAG`, `out`, `build`, `dist`), with depth 12 and one
-   entry budget for all three. The app stops showing notes under `build/`, `dist/` and `out/`;
-   agents still do not see them. This spec builds on that rule and does not decide it; reversing
-   it belongs to that slice's record.
+1. **One walk**, decided in record `c523326c-af45-45e9-a731-679e9971c8f9`; this spec merges after
+   that record reaches `main`. The walk skips hidden names, `node_modules`, `out`, `build`, `dist`
+   and folders holding `CACHEDIR.TAG`. It enters 12 folders deep and lists at most 100,000 files.
+   It is one rule, in `confined-files`, for the app, the MCP server, undo and the search index. A
+   note over 32 MiB is reported, not read. The app stops showing notes under `build/`, `dist/` and
+   `out/`, a reversal the record states; agents still do not see them. No note is dropped
+   silently: when a skipped folder holds notes or a limit cuts the walk, the app and the agent are
+   both told, as that record specifies. This spec builds on the rule and does not decide it.
 2. **Mapping share** is Rust's: half up, never 100 while any ability is uncovered; 49.5% reads 50%.
 3. **The website's maps** rescale on resize.
+4. **Korean order** comes from `icu_collator` with `ko` tables; any title pair it orders
+   differently from WebKit's `Intl.Collator('ko')` (criterion 6) is listed here by name.
 
 Any other difference slice 3 or 4 finds is added here, by name, before its TypeScript copy goes.
 
@@ -247,7 +289,10 @@ Any other difference slice 3 or 4 finds is added here, by name, before its TypeS
 4. When the person types in search, each keystroke sends the query with a new request number;
    older ones stop, and the list shows the newest answer, Hangul syllables in progress included.
 5. When a note changes on disk, by the person, an editor or an agent, Atlas applies the change,
-   moves only the domains it touched and updates counts and search.
+   moves only the domains it touched and updates counts and search. When the change arrives while
+   the map is being arranged, the running layout finishes and the map is drawn once, on the newest
+   revision. When more than 10,000 paths change at once, the lists start again from empty and fill
+   as on open.
 6. When a layout fails or a note cannot be read, the map keeps the last drawn map (or its wait
    stage) and shows `mapEntry.arrangeFailed` with `mapEntry.arrangeAgain`; an unreadable note is
    counted in the folder's errors as today (`settingsFolder.folderDocCountIssues`).
@@ -266,7 +311,9 @@ Any other difference slice 3 or 4 finds is added here, by name, before its TypeS
 | Loading | `/sample`: `mapEntry.mapComing`, `mapEntry.loadingDetail`; next: the map | Lists fill as nodes arrive; the map shows `mapEntry.mapComing` until its layout; next: browse or search |
 | Error | `/sample`: `sampleMap.loadFailed`; next: `sampleMap.retry` | `mapEntry.arrangeFailed` with the code over the last map; next: `mapEntry.arrangeAgain`. Folder gone: `rootEntry.lostVaultMissing` as today |
 | Partial | Out of scope — the sample arrives whole | Search answers over the nodes read so far; the map waits for `ready` |
-| Stale answer | Out of scope — the website sends no requests | Never shown: a reply older than the revision or request number is dropped |
+| Stale answer | Out of scope — the website sends no requests | Never shown: a reply older than the revision or request number, or of another open, is dropped |
+| Folder streamed again | Out of scope — the website has no watcher | After `reset`, lists fill as on open and the map shows `mapEntry.mapComing` over the last drawing; next: browse as nodes arrive |
+| Notes the walk left out | Out of scope — the website walks no folder | The notice record `c523326c` specifies; its key and next step belong to that record, and this spec adds no copy for it |
 | Largest measured vault | `/sample`: fixed at 125 concepts | 20,000 files: map within 1 s, search within 5 ms at p95; 50,000 measured and reported |
 
 ## Copy
@@ -282,16 +329,20 @@ string changes; the agent's notices keep their keys.
 ## Edge cases
 
 - **Zero, one, largest.** No notes: no layout is asked. A project alone: the hub only. 20,000 is
-  budgeted; 50,000 is measured and must neither freeze nor crash; over 100,000 entries the walk
-  stops as today (`src-tauri/src/vault/walk.rs:110-112`).
+  budgeted; 50,000 is measured and must neither freeze nor crash; past 100,000 files the walk
+  stops as today (`src-tauri/src/vault/walk.rs:110-112`) and says so (declared change 1).
 - **First run and a cold index.** No stored rows: Rust parses every file; nothing waits on the
   index.
 - **Hangul.** Search matches a syllable in progress and initial consonants as today; titles with
   Hangul are measured by the WebView in the app and from the Pretendard faces for the website.
 - **A moved, renamed or unreadable folder.** The open folder fails with today's folder errors; a
   root that disappears while open ends the watcher and shows `rootEntry.lostVaultMissing`.
-- **Two edits at once.** One debounced batch is one revision; a layout or search asked before it is
-  answered once more on the new revision.
+  Opening another folder or closing the window cancels the open at its next file batch.
+- **Two edits at once.** One debounced batch is one revision. A search asked before it is answered
+  again on the new revision; a running layout is not cancelled by it (The boundary,
+  Cancellation). A write every 300 ms still lets the map draw (criterion 8).
+- **A path that leaves the folder.** `open_vault_document` refuses "../outside.md", `/etc/hosts`
+  and a link `notes/x.md -> ../../secret.md` with a code, and reads nothing.
 - **Offline.** Nothing here uses the network. The agent loop's provider failure keeps its notice.
 - **Windows.** Every new crate is pure Rust with paths through `confined-files`; the Windows lane
   runs their tests and the Windows beta is walked by hand (criterion 8).
@@ -310,99 +361,156 @@ string changes; the agent's notices keep their keys.
 
 A script listed every non-test `.ts` module under `src/` in a `lib/` or `model/` folder or in the
 map's non-UI folders: 1,301 modules, 153,473 lines, each with its lines, importers and loops over
-whole collections, then classified by rule; lines are file lines, comments included. The script and
-its 160 move and duplicate rows are in this spec's pull request description, not committed;
-running it lists the rest.
+whole collections, then classified by rule; lines are file lines, comments included. It did not
+scan `scripts/`; the scripts that copy a vault rule are assigned below by hand. The script and
+its 154 move and duplicate rows are in this spec's pull request description.
+
+A module moves only if its input carries no screen size, font, `measureText`, attention, pointer,
+frame time or copy. By that rule `dial/ledger.ts`, `dial/far-counts.ts`, `dial/placement.ts`,
+`model/dome-view/strata/strata-lod.ts`, `model/board/hex-focus-plan.ts` and
+`changes/change-baseline-store.ts` stay. The change baseline stays in `localStorage`; Rust
+computes the diff against it and stores nothing.
 
 | Slice | Group | Files | Lines | Verdict |
 |---|---|---|---|---|
-| 1 | Flat layout, its input (dial model, order, placement, containment) and the site's map graph | 18 | 4,132 | Move |
+| 0 | Shared boundary: pools, module, request registry, bindings, one snapshot type | — | — | New |
+| 1 | Flat layout, its input (dial model, order, links, containment) and the site's map graph | 15 | 3,634 | Move |
 | 2 | Name search, Library and source search | 12 | 1,806 | Move |
 | 2 | Near-title check | 1 | 91 | Duplicate |
 | 3 | Walk, read, parse; tree, census, degrees, metrics | 35 | 4,883 | Move |
 | 3 | Frontmatter parser, graph derivation, project derivation | 4 | 1,391 | Duplicate |
-| 4 | Diffs, staleness, wiki and source rules, two folder walks | 20 | 3,811 | Move |
+| 4 | Diffs, staleness, wiki and source rules, two folder walks | 19 | 3,647 | Move |
 | 4 | Validation, health, findings, edits, review digest, wiki checks, receipts, path and impact queries | 36 | 7,747 | Duplicate |
 | 5 | Agent loop, provider adapters, citations | 10 | 1,522 | Move |
 | 5 | Agent tools (PR #4056 deletes them) | 8 | 2,251 | Duplicate |
-| 6 | Hex, tree and 3D layouts; drag relaxation | 16 | 5,545 | Move |
-| — | UI state, view math, copy, native bridges | 1,141 | 120,294 | Stays |
+| 6 | Hex, tree and 3D layouts; drag relaxation | 14 | 4,661 | Move |
+| — | UI state, view math, copy, native bridges | 1,147 | 121,840 | Stays |
 
-Moving: 111 modules, 21,699 lines. Deleted as duplicates: 49 modules, 11,480 lines. Staying:
-1,141 modules, 120,294 lines; many hooks among them shrink when their work moves.
+Moving: 105 modules, 20,153 lines. Deleted as duplicates: 49 modules, 11,480 lines. Staying:
+1,147 modules, 121,840 lines; many hooks among them shrink when their work moves. Slice 0 commits
+the 154 paths as `src/shared/lib/open-vault/moved-modules.json`.
 
 Each slice owns disjoint files, deletes its TypeScript copy and its tests in the same change, and
-passes `cargo test` on the macOS, Windows and Linux lanes. In `src-tauri/src/open_vault/`, slice 1
-owns `layout.rs` and `pool.rs`, slice 2 `search.rs`, slice 3 `session.rs` and `changes.rs`.
-Slices 1, 2 and 5 can run in parallel; 3 follows 1 and 2, because it switches their input from
-the WebView's graph to Rust's; 4 follows 3; 5 waits for PR #4056 on `main`; 6 follows 1.
+passes `cargo test` on the macOS, Windows and Linux lanes. Slice 0 merges first; then 1, 2 and 5
+can run in parallel; 3 follows 1 and 2, because it switches their input from the WebView's
+snapshot to Rust's own; 4 follows 3; 5 waits for PR #4056 on `main`; 6 follows 1.
 
-1. **The map settles in Rust.** New `src-tauri/crates/map-layout/`, `src-tauri/src/open_vault/`
-   (layout only), `src/shared/lib/open-vault/`; the world build asks for positions; the site build
-   writes both bundled maps with a small binary beside the crate, run by `pnpm build:site`
-   (`deploy-pages.yml` installs the pinned toolchain). Deletes `flat-graph/{layout,separate,seed,scene}.ts`,
-   the dial and `model/layout/` modules listed in the inventory, `run-steps-sliced.ts` and
-   `views/sample-map/lib/`. Until slice 3 the request carries the graph as indexes and
-   kind bytes. Criteria 2, 3, 4.
-2. **Search answers in Rust.** New `src-tauri/crates/name-match/`, `open_vault_search`; deletes
+0. **The shared boundary.** Owns `src-tauri/src/open_vault/pool.rs` (the three pools),
+   `open_vault/mod.rs`, the request registry, command registration, every `Cargo.toml` and
+   `Cargo.lock` change, `src/shared/lib/open-vault/`, the `ts-rs` binding test and one snapshot
+   type: the graph as indexes and kind bytes. Until slice 3 the WebView fills that snapshot with
+   one `open_vault_snapshot` bytes message per revision. Writes the `moved-modules` contract test.
+1. **The map settles in Rust.** New `src-tauri/crates/map-layout/` and `open_vault/layout.rs`;
+   the world build asks for positions from the snapshot. The site build writes both bundled maps
+   with a `site-data` binary beside the crate, run by `pnpm build:site`; `deploy-pages.yml`
+   installs the pinned toolchain with `--profile minimal` and caches with
+   `Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4` keyed on `src-tauri/Cargo.lock`.
+   The slice measures the job's cold and warm times and sets its budget and timeout from the cold
+   run within the 1.5× contract (`tests/contract/ci-gates/workflow-budgets.contract.test.ts:7-8`).
+   Deletes `flat-graph/{layout,separate,seed,scene}.ts`, the dial and `model/layout/` modules
+   listed in the inventory except `force-layout.ts`, `run-steps-sliced.ts` and
+   `views/sample-map/lib/`. Criteria 2, 3, 4.
+2. **Search answers in Rust.** New `src-tauri/crates/name-match/`, `open_vault/search.rs`; deletes
    the matchers and the near-title twin. Criterion 5.
-3. **Rust reads and compiles the folder.** The open folder in `open_vault/`; the derived index's
-   row producer becomes the Rust parser, named by crate version; lists arrive in the app's
-   display order (Korean collation, then code units, `collated-order.ts:1`) through
-   `icu_collator` (Unicode-3.0), which `answer-format` already uses with English tables for the
-   agent's lists; each surface keeps its order.
-   Deletes `local-manifest/`, the parser, the derivations. Criterion 6.
+3. **Rust reads and compiles the folder.** `open_vault/session.rs` and `changes.rs` hold the open
+   folder; `open_vault_snapshot` is deleted. The derived index's row producer becomes the Rust
+   parser, named by a hash a `build.rs` takes of the parser crates' sources and their locked
+   dependency versions in `Cargo.lock`, as `scripts/lib/row-producer.mjs` does today; no crate
+   version names it. Lists arrive in the app's display order (Korean collation, then code units,
+   `collated-order.ts:1`) through `icu_collator` (Unicode-3.0) with `ko` tables generated in
+   `answer-format` the way its English ones are (`collation_data/README.md`); each surface keeps
+   its order. Deletes `local-manifest/`, the parser, the derivations. Criteria 3, 6.
 4. **One rule each.** The screens read validation, health, findings, staleness, the walk, the
-   mapping share and the wiki checks from the crates; local edits go through `vault-edit`.
-   Deletes the 36 twins. Criterion 6.
+   mapping share and the wiki checks from the crates; the editor saves through `vault-edit`
+   (The boundary, Edits). `site-data` gains `validate` and `findings`: `vault:validate`
+   (`scripts/vault/validate-vault.mjs:24`) runs the Rust validator through it, the CI job that
+   runs it without an install gains slice 1's toolchain and cache steps, and the site's vault
+   generator (`vault-scan.mjs:124-135`) takes findings and excerpts from it and fails when the
+   binary is missing instead of warning. Deletes the 36 twins and the excerpt copy in
+   `scripts/docs-vault/generator/markdown-fields.mjs:98`. `scripts/lib/parse-frontmatter.mjs`
+   stays: the repository's doc, record and migration checks parse their own frontmatter with it
+   in plain `node`; its header stops claiming to match the deleted TypeScript parser. Criterion 6.
 5. **The agent loop runs beside its log.** New `src-tauri/src/llm/agent_turn/`; deletes
    `agent-loop.ts`, `providers/`, `citation.ts` and `next-step.ts`; the panel renders the events.
    Criterion 7.
 6. **Every view and the drag.** Hex, tree, 3D and Neural layouts in `map-layout`; the bounded
-   drag step; graphology leaves. Acceptance: each view's first frame at 20,000 within 300 ms of
-   its request; no drag frame over 4 ms of main-thread work; `package.json` names no graphology.
+   drag step replaces `force-layout.ts`; graphology leaves. Updates the docs that still describe
+   graphology as current: `docs/features/map/canvas.md:11`,
+   `docs/PRODUCT-DESIGN-OPERATING-SYSTEM.md:156`, `docs/design/topology-focus-and-scale.md:117`,
+   `:174`, and `docs/engineering/tech-stack.md:45`, `:93`. Criterion 2.
 
 ## Acceptance criteria
 
-1. **Baseline first.** Given `main` before slice 1, when `pnpm perf:app-open -- --files=2000
-   --files=20000 --shape=key --walk=map --walk=search` runs (the search walk is added first, a
-   keystroke script of Latin, Hangul syllable-by-syllable and initial consonants), then the pull
-   request carries layout settle time and CPU, search p95 and max, WebView and main memory and idle
-   CPU for both sizes. Fails if any figure is missing.
-2. **Layout.** Given the same run after slice 1 on an M-series Mac, then at 20,000 the settled map
-   arrives within 1.0 s of `ready` using at most 1,500 ms of CPU, no frame gap exceeds 50 ms, and
-   after settling the app and its WebView average at most 0.5% CPU over 60 s; at 2,000 it arrives
-   within 100 ms. New rows `flat-layout-settled`, `flat-layout-cpu` and `idle-cpu` in
-   `scripts/perf/budgets.json`.
+1. **Baseline first.** Given `main` before slice 0, `perf:app-open` first gains `layoutRequested`
+   and `layoutDrawn` marks for both the TypeScript and the Rust layout, CPU time per process (main
+   and WebContent), a 60 s idle window (today `settled` is a fixed wait,
+   `scripts/perf/lib/page-probe.js:414-415`) and a `search` walk, which does not exist today: a
+   keystroke script of Latin, Hangul syllable by syllable and initial consonants. When
+   `pnpm perf:app-open -- --files=2000 --files=20000 --shape=key --walk=map --walk=search` and
+   `pnpm perf:mcp:scale -- --files=20000` run, then the pull request carries layout time and CPU,
+   search p95 and max, WebView and main memory, idle CPU per process and the MCP figures for both
+   sizes. Fails if any figure is missing.
+2. **Layout, then every view.** Given the same run after slice 1 on an M-series Mac, then at
+   20,000 the map is drawn within 1.0 s of `layoutRequested` (of `ready` from slice 3 on) using at
+   most 1,500 ms of CPU, no frame gap exceeds 50 ms, and each process averages at most 0.5% CPU
+   over the idle window; at 2,000 it is drawn within 100 ms. New rows `flat-layout-settled`,
+   `flat-layout-cpu` and `idle-cpu` in `scripts/perf/budgets.json`. After slice 6, each view's
+   first frame at 20,000 arrives within 300 ms of its request (`perf:app-open` mark
+   `viewFirstFrame`), no drag frame takes over 4 ms of main-thread work
+   (`scripts/perf/perf-node-drag.mjs`), and `package.json` names no graphology.
 3. **Same look.** Given goldens written by the TypeScript layout on synth 2,000, synth 20,000 and
-   this repository's vault before its deletion, when `cargo test -p map-layout` runs on the three
-   lanes, then the 95th-percentile node displacement is at most 0.5% of the layout's diagonal and
-   the largest at most 2%, every domain keeps its angular order around the hub, and the output is
-   byte-identical on all three. Dark-mode stills of this repository's vault at 1512, before and
-   after, are attached to the pull request.
-4. **Site maps.** Given `pnpm build:site`, when `/sample` and `/download` load, then they draw from
-   the build's JSON (125 concepts on `/sample`), the site bundle holds no layout module or
-   graphology, and a build whose sample holds no concept fails (new `tests/e2e/gateway/sample-map-from-build.spec.ts`).
+   this repository's vault before its deletion, each storing its full input (graph, area, title
+   blocks, pins), and a noise floor from the TypeScript layout run against itself with every seed
+   moved by 1/1024, when `cargo test -p map-layout` runs on the three lanes, then node
+   displacement, in median nearest-neighbour distances, is at most 0.5 at p95 and 3 at the
+   largest and at most twice the floor; no two discs overlap; no member lies inside a title or hub
+   block (`flat-graph/flat-graph-shapes.ts:180-186`); every domain keeps its angular order around
+   the hub; and the output is byte-identical on all three lanes and with pools of 1 and 6 threads.
+   It runs again after slice 3, on Rust's graph. Dark-mode stills of this repository's vault at
+   1512, before and after, are attached to the pull request.
+4. **Site maps.** Given `pnpm build:site` after slice 1, when `/sample` and `/download` load, then
+   they draw from the build's JSON (125 concepts on `/sample`), the site bundle holds no
+   `flat-graph` layout module, and a build whose sample holds no concept fails (new
+   `tests/e2e/gateway/sample-map-from-build.spec.ts`).
 5. **Search.** Given 20,000 nodes and the keystroke script, then from keystroke to rows in the
-   WebView p95 is at most 5 ms and the maximum at most 16 ms (`name-search-p95`), and on a corpus of
+   WebView p95 is at most 5 ms and the maximum at most 16 ms (`name-search-p95`); on a corpus of
    2,000 queries captured from the TypeScript matcher, order, score and matched field are equal
-   (`src-tauri/crates/name-match/tests/parity.rs`).
-6. **One graph, one rule.** Given this repository's vault and synth 20,000, the app's graph hash,
-   findings, health, mapping share and note list equal the MCP server's answers
-   (`src-tauri/tests/app_agent_agree.rs`); no module under `src/` imports a frontmatter parser
-   (`src/shared/lib/open-vault/no-vault-parsing.contract.test.ts`);
-   first open at 20,000 loads within 3 s, WebView steady is at most 380 MB and main steady at most
-   250 MB, and their sum is below criterion 1's; the inventory script in this spec's pull request,
-   run again, lists no move or duplicate row.
-7. **Agent loop.** Given a recorded turn against a fixture provider, every body sent equals the
-   audit log's hash of it, the caps of 6 rounds, 6,000 and 40,000 characters hold, the panel shows
-   the recorded rows, Stop ends the turn within 200 ms, and no tool reply text reaches the WebView
-   (`src-tauri/src/llm/agent_turn/tests.rs`, new `tests/e2e/agents/vault-agent-turn-in-rust.spec.ts`).
-8. **Recovery.** Given a debug build told to fail one layout, and a note changed while a layout
-   runs, then the map keeps its last drawing, shows `mapEntry.arrangeFailed` with the code,
-   "Arrange again" succeeds, and no layout of an older revision is ever drawn
-   (new `tests/e2e/map/map-arrange-recovery.spec.ts`, `open_vault` cancellation tests). On the Windows beta,
-   by hand: synth 2,000 opens, the map settles, a Hangul search answers.
+   (`src-tauri/crates/name-match/tests/parity.rs`); body search returns at most 200 snippets from
+   `search.sqlite` (`open_vault/search.rs` tests).
+6. **One graph, one rule.** Given this repository's vault and synth 20,000, after 50 watcher
+   batches applied incrementally, the app's graph hash, findings, health and mapping share equal a
+   cold MCP read, and its set of notes equals the server's; a set, because the app sorts in Korean
+   collation (`src-tauri/tests/app_agent_agree.rs`). `icu_collator`'s `ko` order equals WebKit's
+   `Intl.Collator('ko')`, captured in the app's WebView, over 10,000 titles drawn from this vault,
+   `templates/starter-vault/ko` and synth 20,000, except the pairs listed as declared change 4
+   (`answer-format/tests/ko_collation_parity.rs`). Changing one byte of a `vault-document` source
+   gives a new row producer name (`src-tauri/build.rs` test). `vault:validate` and the site's
+   generator report the Rust validator's findings on this vault. No module under `src/` imports a
+   frontmatter parser (`src/shared/lib/open-vault/no-vault-parsing.contract.test.ts`), and
+   `src/shared/lib/open-vault/moved-modules.contract.test.ts` fails while any path in
+   `moved-modules.json` exists. In `scripts/perf/budgets.json` at 20,000: `loaded-first-open` from
+   6 to 3 s, `app-webview-steady` from 520 to 380 MB, `app-main-steady` from 150 to 250 MB
+   (the documents, graph and name index now live in the main process), and a new
+   `app-steady-sum` row set below criterion 1's measured sum; all four hold.
+   `perf:mcp:scale -- --files=20000` stays within its budget after slices 3 and 4.
+7. **Agent loop.** Given a recorded turn against a fixture provider, a fixture WebView that
+   declares zero vault characters changes no audit line; each line's `scope.vault_chars` and
+   `tools` equal a recount of the body sent; an audit file that cannot be written sends nothing;
+   Stop during a send leaves the reserved line, finalized, within 200 ms; the caps of 6 rounds,
+   6,000 and 40,000 characters hold; the panel shows the recorded rows; and no tool reply text
+   reaches the WebView (`src-tauri/src/llm/agent_turn/tests.rs`, new
+   `tests/e2e/agents/vault-agent-turn-in-rust.spec.ts`).
+8. **Recovery and refusal.** Given a debug build told to fail one layout, a debug build that
+   panics inside one layout job, and a note changed while a layout runs, then the app keeps
+   running, the map keeps its last drawing, shows `mapEntry.arrangeFailed` with the code,
+   "Arrange again" succeeds, and no layout of an older revision or another open is ever drawn;
+   with a write every 300 ms, the 20,000-note map is drawn within 2 s of `ready`; a watcher batch
+   past 10,000 paths arrives as `reset` and a new revision (new
+   `tests/e2e/map/map-arrange-recovery.spec.ts`, `open_vault` cancellation tests).
+   `open_vault_document` refuses planted "../outside.md", `/etc/hosts` and a link
+   `notes/x.md -> ../../secret.md`, and a note over 32 MiB (`open_vault` path tests); a
+   `human_decides` note saves from the editor (`vault-edit` editor test). On the Windows beta, by
+   hand: synth 2,000 opens, the map settles, a Hangul search answers.
 
 ## Risks
 
@@ -410,7 +518,7 @@ the WebView's graph to Rust's; 4 follows 3; 5 waits for PR #4056 on `main`; 6 fo
    from graphology's. Answered by goldens and tolerances before any deletion (criterion 3), stills
    for the owner's eye, and the same budgets; a better layout is a later, declared change.
 2. **The boundary eats the gain.** A large JSON message or a slow invoke in WKWebView makes a long
-   task. Probe in slice 1's first day: time an invoke round trip and a 2,000-node message on the
+   task. Probe in slice 0's first day: time an invoke round trip and a 2,000-node message on the
    perf app; positions travel as bytes, nodes in bounded messages, and search pages hold at most
    200 rows.
 3. **Memory moves instead of shrinking, or CPU never rests.** Answered by the per-process rows and
@@ -427,9 +535,9 @@ the WebView's graph to Rust's; 4 follows 3; 5 waits for PR #4056 on `main`; 6 fo
 
 ## Owner question
 
-None. The walk rule (declared change 1) is the lead's decision in its own slice, not this spec's.
-The agent loop moves because the body sent
-should be composed where it is logged; reverse by keeping slice 5 out of the merge.
+None. The walk rule (declared change 1) is record `c523326c`'s decision, not this spec's. The
+agent loop moves because the audit line's scope should be counted by Rust from the body it
+composed, not declared by the WebView; reverse by keeping slice 5 out of the merge.
 
 ## Revisions
 
@@ -437,3 +545,13 @@ should be composed where it is logged; reverse by keeping slice 5 out of the mer
 - 2026-11-29: declared change 1 now points at the lead's walk rule (the union of both skip lists,
   in `confined-files`, decided in the walk-rules slice) instead of deciding the app's rule here;
   the app stops showing notes under `build/`, `dist/` and `out/`.
+- 2026-11-29: applied the independent review's 22 findings at `e082814cf1`: the walk rule cites
+  record `c523326c` and this spec merges after it; a shared slice 0; `(open_id, revision)` on
+  every message, three pools, message caps, `reset`, and layouts a write never cancels; the move
+  rule and six modules re-filed as Stays (105 moving, 20,153 lines); a hashed row producer name;
+  the `scripts/` copies assigned; the agent loop's reason restated as Rust counting the scope;
+  path confinement, `catch_unwind`, the editor's write calls and the reservation; Korean
+  collation tables and parity; layout tolerances in nearest-neighbour distances with a noise
+  floor; the harness marks, named budget rows and site-build cache; slice 6's criteria and doc
+  updates; the dated memory figure. `AGENTS.md` and `docs/ARCHITECTURE.md` state the rule for new
+  work.

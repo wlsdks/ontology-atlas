@@ -186,7 +186,7 @@ file, and write tools save confirmed changes back into the markdown.
 
 ### Where computation runs (installed app)
 
-Rust owns three kinds of work: every computation whose cost grows with the
+The rule for new work: Rust takes every computation whose cost grows with the
 vault (reading and parsing notes, the graph, layout, search, validation),
 every rule the app and an agent must agree on, and every file access.
 TypeScript keeps rendering (canvas 2D, the WebGL2 light layer, three.js
