@@ -30356,6 +30356,230 @@
       "path": "result.structuredContent.growthHint.exampleCall.args.slugs",
       "change": 141,
       "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "graph/query-ontology-communities-ties",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/compiledSummary/graphHash",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "graph/query-ontology-communities-ties",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/compiledSummary/issues",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "graph/query-ontology-communities-ties",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.compiledSummary.graphHash",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "graph/query-ontology-communities-ties",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.compiledSummary.issues",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "graph/query-ontology-communities-ties",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/compiledSummary/graphHash",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "graph/query-ontology-communities-ties",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/compiledSummary/issues",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "graph/query-ontology-communities-ties",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.compiledSummary.graphHash",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "graph/query-ontology-communities-ties",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.compiledSummary.issues",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "graph/query-ontology-communities-ties",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text#/compiledSummary/graphHash",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "graph/query-ontology-communities-ties",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text#/compiledSummary/issues",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "graph/query-ontology-communities-ties",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.compiledSummary.graphHash",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "graph/query-ontology-communities-ties",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.compiledSummary.issues",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault-late-clock",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text#/graphHash",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault-late-clock",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text#/aliasCount",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault-late-clock",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text#/ambiguousAliasCount",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault-late-clock",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text#/issueCount",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault-late-clock",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.graphHash",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault-late-clock",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.aliasCount",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault-late-clock",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.ambiguousAliasCount",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault-late-clock",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.issueCount",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text#/graphHash",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text#/aliasCount",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text#/ambiguousAliasCount",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text#/issueCount",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.graphHash",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.aliasCount",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.ambiguousAliasCount",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.issueCount",
+      "change": 142,
+      "reason": "Row 142: every reader resolves a reference by one rule, in which a full slug answers before a last segment, so a node's slug that is also another node's last segment is no longer an ambiguous alias of the compiled graph; the alias and issue counts and the graph hash follow."
     }
   ]
 }

@@ -51,7 +51,7 @@ pub use query_filter::{FilterError, QueryFilter};
 pub use read_hints::{
     evidence_zero_hits_hint, query_zero_rows_hint, slug_not_found_hint, GrowthHint, Reference,
 };
-pub use reference_index::ReferenceIndex;
+pub use reference_index::{MatchedBy, Names, ReferenceIndex, Resolution};
 pub use relations::{
     dependency_refs, neighbor_refs, normalized_refs, relation_note_for, NeighborRef,
 };
@@ -59,7 +59,7 @@ pub use review::{describe_review, Review};
 pub use search_text::title_terms;
 pub use slug_list::SlugList;
 pub use slug_resolution::{
-    find_graph_references, resolve_uid, suggest_similar_slugs, AmbiguousName, SlugLookup,
+    find_graph_references, resolve_uid, suggest_similar_slugs, AmbiguousName,
 };
 pub use validation::{validate_document, Issue, Severity};
 pub use vault_issues::{count_vault_issues, VaultIssues};

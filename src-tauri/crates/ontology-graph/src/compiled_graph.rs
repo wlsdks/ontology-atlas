@@ -9,7 +9,7 @@ use answer_format::collation::compare_text;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 use vault_document::frontmatter::{Scalar, Value};
-use vault_document::LoadedDocument;
+use vault_document::{LoadedDocument, ReferenceIndex, Resolution};
 
 use crate::adjacency::Adjacency;
 use crate::compile_issue::CompileIssue;
@@ -384,6 +384,8 @@ pub struct EdgeCounts {
 #[derive(Debug)]
 pub struct CompiledGraph {
     pub(crate) nodes: Vec<Node>,
+    /// Every name a reference may give a node, by the rule every reader of a reference follows.
+    pub(crate) names: ReferenceIndex<'static, NodeId>,
     pub(crate) edges: Vec<Edge>,
     pub(crate) aliases: Vec<AliasEntry>,
     pub(crate) ambiguous_aliases: Vec<AmbiguousAlias>,
@@ -484,12 +486,13 @@ impl CompiledGraph {
         self.edge_counts
     }
 
-    /// The node a name reaches: its slug, else an alias that names one node only.
+    /// What a name a call gives names, by the rule the edges were resolved by.
+    pub fn lookup_name(&self, name: &str) -> Resolution<'_, NodeId> {
+        self.names.lookup(name)
+    }
+
+    /// The one node a name names.
     pub fn resolve_name(&self, name: &str) -> Option<NodeId> {
-        self.node_by_slug(name).or_else(|| {
-            find_exact(&self.aliases, name, |entry| &entry.alias)
-                .and_then(|at| self.aliases.get(at))
-                .map(|entry| entry.node)
-        })
+        self.names.resolve(name)
     }
 }
