@@ -25,7 +25,6 @@ pub(crate) struct Registry {
     /// what the content commands can read. A binding may name any folder inside one,
     /// so `harness_source::authorized_source_root` refuses a dot or secret folder below it.
     sources: HashSet<PathBuf>,
-    selected_sources: HashSet<PathBuf>,
     /// The subset of `vaults` granted for this launch only. `persist` leaves them out,
     /// so a verification run leaves the person's grant list as it found it.
     launch_only: HashSet<PathBuf>,
@@ -173,8 +172,7 @@ pub(crate) fn grant_source_root(root: &Path) {
         return;
     };
     with_registry(|registry| {
-        registry.sources.insert(canonical.clone());
-        registry.selected_sources.insert(canonical);
+        registry.sources.insert(canonical);
     });
 }
 
@@ -214,13 +212,6 @@ pub(crate) fn holds_a_vault_root(path: &Path) -> bool {
         return answer;
     }
     holds(&lock())
-}
-
-pub(crate) fn is_selected_source(path: &Path) -> bool {
-    if let Some(answer) = thread_override(|reg| reg.selected_sources.contains(path)) {
-        return answer;
-    }
-    lock().selected_sources.contains(path)
 }
 
 /// Gate for project-source inspection, which may target the repo a granted vault

@@ -1,6 +1,6 @@
 /** Where the three vendors take one form; Rust only handles secrets, transport and auditing. */
 
-import type { AgentJsonSchema, AgentToolDefinition } from '../agent-tools/tool-catalog';
+import type { AgentJsonSchema, AgentToolDefinition } from '../agent-tools/agent-tool';
 
 export interface ToolResultPayload {
   id: string;

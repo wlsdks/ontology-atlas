@@ -44,13 +44,13 @@ press **Send** yourself. Otherwise, **Copy prompt** copies the same request for
 the agent you run in your terminal. Later steps connect an agent and then
 either create starter documents or let you start by hand.
 
-**Build from code with a local model.** In the macOS app, the agent panel
-beside the map has **Build from code**. It needs a local model server, such as
-Ollama, LM Studio or llama.cpp, set up under **Agents** › **Models**. Pick a
-code folder. A preview shows the code folder, where reviewed changes will be
-saved, the model, its address and how many eligible files it found. **Run** sends
-code excerpts only to that local address. The result is a list of proposed
-document changes. Select the ones you want and apply them.
+**Build from code with an API key or a local model.** In the macOS app, the
+agent panel beside the map has **Build from code**. It needs a model set up under
+**Agents** › **Models** and code connected to the folder: keep the folder inside
+your project as `atlas/`, or connect the code from the project on the map.
+Press it and the agent maps the code in the conversation, using the same tools a
+coding agent gets. What the tools read goes to the model you chose. Each change
+is listed in the conversation and can be undone.
 
 ## What to ask the agent
 

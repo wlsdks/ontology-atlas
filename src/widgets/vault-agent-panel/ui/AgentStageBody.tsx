@@ -16,7 +16,6 @@ import { AgentScopeSheet } from './AgentScopeSheet';
 export function AgentStageBody({
   stage,
   agent,
-  canWrite,
   vaultPath,
   providerHost,
   firstWordsChips,
@@ -27,7 +26,6 @@ export function AgentStageBody({
 }: {
   stage: AgentPanelStage;
   agent: ReturnType<typeof useVaultAgent>;
-  canWrite: boolean;
   vaultPath: string | null;
   providerHost: string;
   firstWordsChips: readonly FirstWordsChip[];
@@ -76,7 +74,6 @@ export function AgentStageBody({
         <AgentChatThread
           agent={agent}
           provider={stage.provider}
-          canWrite={canWrite}
           vaultPath={vaultPath}
           firstWordsChips={firstWordsChips}
           onFocusNode={onFocusNode}
