@@ -131,6 +131,7 @@ describe('a write applies without a card only inside its bounded scope', () => {
     ['absorbing a concept file, which drops it from the map', atlasWrite('absorb_document', { rawInput: { filePath: '/Users/me/shop/atlas/capabilities/refund.md', confirm: true } }), IN_PROJECT],
     ['a retired Git tool, which no list names any more', atlasWrite('git_snapshot', { rawInput: { confirm: true, expectedHead: 'abc' } }), ON],
     ['a patch that empties the body', atlasWrite('patch_concept', { rawInput: { slug: 'a', body: '  ' } }), ON],
+    ['a batch patch that empties one body', atlasWrite('patch_concept', { rawInput: { patches: [{ slug: 'a', body: 'kept' }, { slug: 'b', body: ' ' }] } }), ON],
     ['a binding proposal naming a folder outside', atlasWrite('connect_project_source', { rawInput: { projectSlug: 'projects/shop', rootPath: '/Users/me/.ssh' } }), IN_PROJECT],
     ['a shell command titled like an Atlas tool', atlasWrite('git_snapshot', { reviewKind: 'permission', toolKind: 'execute', rawInput: { command: 'mcp__atlas-vault__git_snapshot' } }), ON],
     ['a shell command titled like an Atlas read', { ...atlasRead('analyze_repo_structure', {}), toolKind: 'execute' }, ON],

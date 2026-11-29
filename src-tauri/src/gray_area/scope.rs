@@ -321,33 +321,6 @@ fn observe_with_exclusions(
     result.fingerprint = format!("sha256:{}", lower_hex(&hash.finalize()));
     Ok(result)
 }
-pub(crate) fn observe_construction_source(
-    root: &Path,
-    destination: &Path,
-) -> Result<SourceObservation, String> {
-    if root.starts_with(destination) {
-        return Err("construction_source_is_vault".into());
-    }
-    let excluded = destination.strip_prefix(root).ok().map(Path::to_path_buf);
-    observe_with_exclusions(
-        root,
-        &[".".into()],
-        excluded.into_iter().collect(),
-        false,
-        SourceLimits {
-            #[cfg(unix)]
-            entries: 500,
-            #[cfg(unix)]
-            depth: 8,
-            #[cfg(unix)]
-            file_bytes: 256 * 1024,
-            #[cfg(unix)]
-            text_bytes: 0,
-            #[cfg(unix)]
-            capture_text: false,
-        },
-    )
-}
 #[cfg(unix)]
 fn text_input(path: &Path, code_roots: &[String]) -> bool {
     let file = path.to_string_lossy();
@@ -739,10 +712,6 @@ pub(crate) fn verify_identity(binding: &BoundSource) -> Result<(), String> {
     }
     Ok(())
 }
-
-#[cfg(test)]
-#[path = "scope_construction_tests.rs"]
-mod construction_tests;
 
 #[cfg(test)]
 mod tests {

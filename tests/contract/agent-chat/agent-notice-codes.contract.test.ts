@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   AUDIT_BLOCKED_PREFIX,
+  CLOUD_MODEL_REFUSED,
+  CLOUD_MODEL_UNCONFIRMED,
   TIMED_OUT_PREFIX,
 } from '@/features/vault-agent/model/agent-loop';
 
@@ -38,6 +40,8 @@ describe('the agent notice codes mean the same thing on both sides', () => {
     // string is fine, and a same-named constant holding a different string is the actual hazard.
     expect(llmSource).toContain(`"${AUDIT_BLOCKED_PREFIX}"`);
     expect(llmSource).toContain(`"${TIMED_OUT_PREFIX}"`);
+    expect(llmSource).toContain(`"${CLOUD_MODEL_REFUSED}"`);
+    expect(llmSource).toContain(`"${CLOUD_MODEL_UNCONFIRMED}"`);
   });
 
   it('puts the audit code on every path that can refuse to write the ledger', () => {
