@@ -1,5 +1,5 @@
-//! Which document a name from an agent means, by the rule of [`ReferenceIndex`] with the disk's
-//! spelling of a slug between a slug and the rest; and, when it means none, the slugs it may have
+//! Which document a name from an agent means: a slug exactly as typed, then the disk's spelling of
+//! the name, then the rule of [`ReferenceIndex`]; and, when it means none, the slugs it may have
 //! meant. A name that means two documents is refused rather than guessed.
 
 use answer_format::whitespace::trim;
@@ -16,10 +16,12 @@ use crate::reference_index::{tail_of, MatchedBy, ReferenceIndex, Resolution};
 pub struct AmbiguousName(pub String);
 
 impl ReferenceIndex<'_> {
-    /// The slug a name an agent typed means, or `None` when it means no document: the rule every
-    /// reference follows, with one step between a slug and the rest. A disk that ignores case opens
-    /// a wrong-case name while every match downstream is case-sensitive, so the disk's own spelling
-    /// of the name answers before a declared `slug:` or an ending does.
+    /// The slug a name an agent typed means, or `None` when it means no document. The answer is
+    /// the name the file is then opened by, so the disk's own spelling of the name answers before
+    /// the rule every reference follows, and only a slug spelled exactly as typed answers before
+    /// that. The rule puts a name in NFC while the disk may hold the file decomposed: a disk that
+    /// tells the two forms apart (Linux, NTFS) opens no file at the composed slug. A disk that
+    /// ignores case opens a wrong-case name while every match downstream is case-sensitive.
     pub fn resolve_typed(
         &self,
         root: &VaultRoot,
@@ -28,14 +30,13 @@ impl ReferenceIndex<'_> {
         if trim(name).is_empty() {
             return Ok(None);
         }
-        let found = self.lookup(name);
-        if let Resolution::Named(slug, MatchedBy::Slug) = found {
-            return Ok(Some(slug.to_string()));
+        if self.has_slug(name) {
+            return Ok(Some(name.to_string()));
         }
         if let Some(on_disk) = root.canonical_disk_slug(name) {
             return Ok(Some(on_disk));
         }
-        match found {
+        match self.lookup(name) {
             Resolution::Named(slug, _) => Ok(Some(slug.to_string())),
             Resolution::Ambiguous(slugs, by) => {
                 let rule = match by {

@@ -28261,15 +28261,7 @@
       "id": 1,
       "path": "result.content[0].text#/concepts/3",
       "fileSystem": "normalization-sensitive",
-      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
-    },
-    {
-      "case": "vault-read/get-concepts-edge-names-late-clock",
-      "where": "answer",
-      "id": 1,
-      "path": "result.content[0].text#/concepts/6",
-      "fileSystem": "normalization-sensitive",
-      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds. On a normalization-sensitive one (Linux, NTFS) the composed slug names no file, so it is not found, as the script server answered there. A name typed decomposed is still found: it is the disk’s spelling, or its composed form is the slug of a composed file."
     },
     {
       "case": "vault-read/get-concepts-edge-names-late-clock",
@@ -28277,15 +28269,7 @@
       "id": 1,
       "path": "result.structuredContent.concepts[3]",
       "fileSystem": "normalization-sensitive",
-      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
-    },
-    {
-      "case": "vault-read/get-concepts-edge-names-late-clock",
-      "where": "answer",
-      "id": 1,
-      "path": "result.structuredContent.concepts[6]",
-      "fileSystem": "normalization-sensitive",
-      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds. On a normalization-sensitive one (Linux, NTFS) the composed slug names no file, so it is not found, as the script server answered there. A name typed decomposed is still found: it is the disk’s spelling, or its composed form is the slug of a composed file."
     },
     {
       "case": "vault-read/get-concepts-edge-names-late-clock",
@@ -28293,7 +28277,7 @@
       "id": 5,
       "path": "result.content[0].text#/concepts/0",
       "fileSystem": "normalization-sensitive",
-      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds. On a normalization-sensitive one (Linux, NTFS) the composed slug names no file, so it is not found, as the script server answered there. A name typed decomposed is still found: it is the disk’s spelling, or its composed form is the slug of a composed file."
     },
     {
       "case": "vault-read/get-concepts-edge-names-late-clock",
@@ -28301,23 +28285,7 @@
       "id": 5,
       "path": "result.structuredContent.concepts[0]",
       "fileSystem": "normalization-sensitive",
-      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
-    },
-    {
-      "case": "vault-read/get-concepts-edge-names-late-clock",
-      "where": "answer",
-      "id": 8,
-      "path": "result.content[0].text#/concepts/0",
-      "fileSystem": "normalization-sensitive",
-      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
-    },
-    {
-      "case": "vault-read/get-concepts-edge-names-late-clock",
-      "where": "answer",
-      "id": 8,
-      "path": "result.structuredContent.concepts[0]",
-      "fileSystem": "normalization-sensitive",
-      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds. On a normalization-sensitive one (Linux, NTFS) the composed slug names no file, so it is not found, as the script server answered there. A name typed decomposed is still found: it is the disk’s spelling, or its composed form is the slug of a composed file."
     },
     {
       "case": "vault-read/get-concepts-edge-names",
@@ -28325,15 +28293,7 @@
       "id": 1,
       "path": "result.content[0].text#/concepts/3",
       "fileSystem": "normalization-sensitive",
-      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
-    },
-    {
-      "case": "vault-read/get-concepts-edge-names",
-      "where": "answer",
-      "id": 1,
-      "path": "result.content[0].text#/concepts/6",
-      "fileSystem": "normalization-sensitive",
-      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds. On a normalization-sensitive one (Linux, NTFS) the composed slug names no file, so it is not found, as the script server answered there. A name typed decomposed is still found: it is the disk’s spelling, or its composed form is the slug of a composed file."
     },
     {
       "case": "vault-read/get-concepts-edge-names",
@@ -28341,15 +28301,7 @@
       "id": 1,
       "path": "result.structuredContent.concepts[3]",
       "fileSystem": "normalization-sensitive",
-      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
-    },
-    {
-      "case": "vault-read/get-concepts-edge-names",
-      "where": "answer",
-      "id": 1,
-      "path": "result.structuredContent.concepts[6]",
-      "fileSystem": "normalization-sensitive",
-      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds. On a normalization-sensitive one (Linux, NTFS) the composed slug names no file, so it is not found, as the script server answered there. A name typed decomposed is still found: it is the disk’s spelling, or its composed form is the slug of a composed file."
     },
     {
       "case": "vault-read/get-concepts-edge-names",
@@ -28357,7 +28309,7 @@
       "id": 5,
       "path": "result.content[0].text#/concepts/0",
       "fileSystem": "normalization-sensitive",
-      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds. On a normalization-sensitive one (Linux, NTFS) the composed slug names no file, so it is not found, as the script server answered there. A name typed decomposed is still found: it is the disk’s spelling, or its composed form is the slug of a composed file."
     },
     {
       "case": "vault-read/get-concepts-edge-names",
@@ -28365,23 +28317,7 @@
       "id": 5,
       "path": "result.structuredContent.concepts[0]",
       "fileSystem": "normalization-sensitive",
-      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
-    },
-    {
-      "case": "vault-read/get-concepts-edge-names",
-      "where": "answer",
-      "id": 8,
-      "path": "result.content[0].text#/concepts/0",
-      "fileSystem": "normalization-sensitive",
-      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
-    },
-    {
-      "case": "vault-read/get-concepts-edge-names",
-      "where": "answer",
-      "id": 8,
-      "path": "result.structuredContent.concepts[0]",
-      "fileSystem": "normalization-sensitive",
-      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds and `capabilities/Éclair` typed decomposed opens the composed one. On a normalization-sensitive one (Linux) the other spelling names no file, so that slug is not found, as the script server answered there."
+      "reason": "The goldens were recorded on a file system that opens a name in either Unicode form, where `domains/원장` typed composed opens the decomposed file the vault holds. On a normalization-sensitive one (Linux, NTFS) the composed slug names no file, so it is not found, as the script server answered there. A name typed decomposed is still found: it is the disk’s spelling, or its composed form is the slug of a composed file."
     },
     {
       "case": "writes/add-concepts-hangul-and-emoji-late-clock",

@@ -41,8 +41,8 @@ impl<'p> VaultView<'p> {
             .find(|document| document.slug() == slug)
     }
 
-    /// The slug `name` means, by the rule every reference follows with the disk's spelling after a
-    /// slug. A name that means two documents is refused rather than guessed.
+    /// The slug `name` means: a slug exactly as typed, then the disk's spelling of the name, then the
+    /// rule every reference follows. A name that means two documents is refused rather than guessed.
     pub fn resolve(&self, name: &str) -> Result<Option<String>, ToolError> {
         ReferenceIndex::new(self.documents())
             .resolve_typed(self.root, name)
