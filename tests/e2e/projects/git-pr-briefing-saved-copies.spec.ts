@@ -20,7 +20,7 @@ test('reopens saved originals after reload without network and keeps versions af
   await page.reload();
   await openOriginals(page);
   await page.getByTestId('briefing-mixed').click();
-  await expectCoverage(page, 'Opened 1 saved PR descriptions. GitHub has not been checked for newer versions.');
+  await expectCoverage(page, 'Opened 1 saved PR description. GitHub has not been checked for newer versions.');
   expect(await calls(page, 'git_briefing_pull_descriptions')).toHaveLength(0);
   expect(await calls(page, 'source_briefing_chat')).toHaveLength(0);
   await page.getByTestId('briefing-originals').click();
@@ -39,7 +39,7 @@ test('reopens saved originals after reload without network and keeps versions af
   await page.reload();
   await openOriginals(page);
   await page.getByTestId('briefing-mixed').click();
-  await expectCoverage(page, 'Opened 1 saved PR descriptions');
+  await expectCoverage(page, 'Opened 1 saved PR description');
   expect(await calls(page,'git_briefing_pull_descriptions')).toHaveLength(0);
 });
 
@@ -98,7 +98,7 @@ test('keeps measured empty results empty after restart and reports failed cleari
   await page.reload();
   await openOriginals(page);
   await page.getByTestId('briefing-mixed').click();
-  await expectCoverage(page, 'Opened 1 saved PR descriptions');
+  await expectCoverage(page, 'Opened 1 saved PR description');
   await setBriefingMode(page,'pr-empty');
   await readPrs(page);
   await expectCoverage(page, '0 PR descriptions read');

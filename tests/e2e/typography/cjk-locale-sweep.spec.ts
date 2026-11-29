@@ -8,6 +8,7 @@ import { CJK_LOCALES } from '../locales';
 import { installDesktopRailRuntime, mountDesktopVault } from '../desktop-rail-arrival-harness';
 import { seedFirstRunSeen } from '../first-run-seed';
 import { waitFrames } from '../settle';
+import { navigateInApp } from "../navigate-in-app";
 
 const VIEWPORTS = [
   { width: 1040, height: 720 },
@@ -21,7 +22,7 @@ const SHOTS = process.env.E2E_SWEEP_SHOTS;
 
 /** Moves to a screen inside the app, so the opened folder stays open as it does for a person. */
 async function openRoute(page: Page, url: string): Promise<void> {
-  await page.evaluate((to) => (window as unknown as { next: { router: { push: (u: string) => void } } }).next.router.push(to), url);
+  await navigateInApp(page, url);
   await page.waitForURL((current) => current.pathname === new URL(url, current).pathname);
 }
 

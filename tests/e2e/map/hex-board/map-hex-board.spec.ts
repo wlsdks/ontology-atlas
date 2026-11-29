@@ -311,10 +311,11 @@ for (const viewport of [{ width: 1512, height: 982 }]) {
     await expect.poll(async () => (await readBoard(page)).frame.dimT).toBe(0);
     await settled(page);
     board = await readBoard(page);
-    const initializer = board.tiles.find((t) => t.name.trim() === "볼트 초기화")!;
-    await page.mouse.move(board.canvas!.x + initializer.mark.x, board.canvas!.y + initializer.mark.y);
-    await expect(tip).toContainText("볼트 초기화");
-    await shot("g-hover-initializer");
+    // Chosen by place, not by name, so the vault's own edits cannot remove the tile the hover needs.
+    const capability = board.tiles.filter((t) => t.kind === "capability").sort((a, b) => a.mark.x - b.mark.x)[0]!;
+    await page.mouse.move(board.canvas!.x + capability.mark.x, board.canvas!.y + capability.mark.y);
+    await expect(tip).toContainText(capability.name.trim());
+    await shot("g-hover-capability");
     await page.mouse.move(2, H - 2);
     await expect(tip).toBeHidden();
 

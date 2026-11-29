@@ -4,6 +4,7 @@ import "../../atlas-map-probe";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { waitForMapStill } from "../../settle";
 import type { DialProbe } from "../../../../src/widgets/ontology-map/dial/dial-shapes";
+import { navigateInApp } from "../../navigate-in-app";
 
 const DOMAINS = ["orders", "payments", "catalog", "shipping"] as const;
 const CAPABILITIES_PER_DOMAIN = 4;
@@ -67,11 +68,9 @@ async function openVault(page: Page): Promise<void> {
 
 /** Selects through the URL the map already reads, without reloading the picked folder. */
 async function select(page: Page, id: string): Promise<void> {
-  await page.evaluate((nodeId) => {
-    const url = new URL(window.location.href);
-    url.searchParams.set("p", nodeId);
-    (window as unknown as { next: { router: { push: (href: string) => void } } }).next.router.push(`${url.pathname}${url.search}`);
-  }, id);
+  const url = new URL(page.url());
+  url.searchParams.set("p", id);
+  await navigateInApp(page, `${url.pathname}${url.search}`);
   await expect(page.getByTestId("map-detail-panel")).toHaveAttribute("data-selected-node-id", id);
   await page.waitForFunction((nodeId) => window.__atlasMap!.selection().nodeId === nodeId, id);
   await waitForMapStill(page);

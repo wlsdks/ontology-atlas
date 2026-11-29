@@ -80,10 +80,10 @@ test.describe("rail destinations", () => {
     const start = await readIndicator(page);
     expect(start, "indicator not found; a rotten selector voids this gate").not.toBeNull();
     expect(start!.count, "several indicators make the 'it moves' claim false").toBe(1);
-    expect(start!.offsetY).toBe(0);
-    expect(start!.offsetHeight).toBe(0);
-    expect(start!.offsetX).toBe(0);
-    expect(start!.offsetWidth).toBe(0);
+    // The indicator settles onto its tile as the folder's screen arrives; the claim is where it rests.
+    await expect
+      .poll(() => readIndicator(page))
+      .toMatchObject({ offsetY: 0, offsetHeight: 0, offsetX: 0, offsetWidth: 0 });
 
     const first = await readChrome(page);
     expect(first.railItems, "no rail destination found").toBeGreaterThan(3);

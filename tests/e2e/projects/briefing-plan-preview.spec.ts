@@ -43,7 +43,7 @@ test('discloses the extra overview request and keeps oversized originals inspect
   const parts = Number(await page.getByTestId('briefing-plan-requests').getAttribute('data-reading-parts'));
   expect(parts).toBeGreaterThan(1);
   await expect(page.getByTestId('briefing-plan-requests')).toContainText(String(parts + 1));
-  await expect(page.getByTestId('briefing-plan-requests')).toContainText('1800');
+  await expect(page.getByTestId('briefing-plan-requests')).toContainText('1,800');
   await dialog.getByRole('button', { name: 'Preview what will be sent', exact: true }).click();
   const part = dialog.getByRole('combobox', { name: 'Choose a request to preview', exact: true });
   await part.click();
@@ -54,7 +54,7 @@ test('discloses the extra overview request and keeps oversized originals inspect
   await setBriefingMode(page, 'long-original');
   await page.evaluate(() => { (window as unknown as { __briefingProbe: { capacity: number } }).__briefingProbe.capacity = 1000; });
   await prepare(page);
-  const gap = dialog.getByRole('button', { name: /commits or PRs cannot be sent/ });
+  const gap = dialog.getByRole('button', { name: /(?:commit or PR|commits or PRs) cannot be sent/ });
   await expect(gap).toBeVisible();
   await gap.click();
   await dialog.getByRole('button', { name: 'Keep map navigation readable', exact: true }).click();
@@ -70,7 +70,7 @@ test('wraps a long unbroken source title in the expanded request preview', async
   await page.setViewportSize({ width: 390, height: 900 });
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: /commits or PRs cannot be sent/ }).click();
+  await dialog.getByRole('button', { name: /(?:commit or PR|commits or PRs) cannot be sent/ }).click();
   const title = dialog.getByRole('button', { name: /LongUnbrokenPullRequestTitle/ });
   await expect(title).toBeVisible();
   const geometry = await title.evaluate(element => ({ width: element.getBoundingClientRect().width, scrollWidth: element.scrollWidth, parentWidth: element.parentElement!.getBoundingClientRect().width }));

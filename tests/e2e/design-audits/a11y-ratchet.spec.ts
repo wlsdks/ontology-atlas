@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { AUDITED_ROUTES } from "../audited-routes";
+import { APP_AUDITED_ROUTES } from "../audited-routes";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { waitForPageSettled } from "../settle";
 import { AXE_PATH } from "../axe-source-path";
@@ -18,7 +18,7 @@ const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 // The route list is shared with the contrast ratchet; exclusion reasons and contract-test wiring are
 // in that file's doc-block.
-const ROUTES = AUDITED_ROUTES;
+const ROUTES = APP_AUDITED_ROUTES;
 
 /**
  * Baseline for the audited routes: 15 of the 17 canonical routes plus both 404 pages. The two excluded
@@ -43,16 +43,6 @@ const MIN_RULES_PASSED_PER_ROUTE = 15;
  * why a screen is empty before lowering it.
  */
 const MIN_MAIN_ELEMENTS_PER_ROUTE = 13;
-
-/**
- * Screens whose finished body is small by design, each with the element only its finished state
- * renders. The sample map draws its graph on one canvas, so the page is a heading, two sentences,
- * the download link and that canvas: 11 elements (measured 2026-11-29), and its loading and failed
- * states hold no canvas.
- */
-const SPARSE_ROUTES: Readonly<Record<string, { floor: number; finished: string }>> = {
-  "/ko/sample/": { floor: 11, finished: '[data-testid="ontology-map-canvas"]' },
-};
 
 test("accessibility ratchet: zero new rule violations and no growth in existing counts", async ({ page }) => {
   // Routes went 8 → 17. At 2.5s of settle time per route plus the axe run, this
@@ -109,10 +99,8 @@ test("accessibility ratchet: zero new rule violations and no growth in existing 
     const mainElements = await page.evaluate(
       () => document.querySelectorAll("main *").length,
     );
-    const sparse = SPARSE_ROUTES[route];
-    const finished = !sparse || (await page.locator(`main ${sparse.finished}`).count()) > 0;
-    if (mainElements < (sparse?.floor ?? MIN_MAIN_ELEMENTS_PER_ROUTE) || !finished) {
-      emptyBodies.push(`  ${route}: elements in <main>: ${mainElements}${finished ? "" : `, no ${sparse?.finished}`}`);
+    if (mainElements < MIN_MAIN_ELEMENTS_PER_ROUTE) {
+      emptyBodies.push(`  ${route}: elements in <main>: ${mainElements}`);
     }
 
     if (result.rulesPassed < MIN_RULES_PASSED_PER_ROUTE) {

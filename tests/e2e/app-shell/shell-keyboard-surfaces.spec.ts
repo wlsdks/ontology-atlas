@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { waitForPageSettled } from "../settle";
 
 /** The shortcut sheet lists cmd-K and `?`, so the shell must answer them on every rail screen. */
 const SCREENS = ["library", "git", "automations", "agents", "architecture"] as const;
@@ -35,6 +36,9 @@ test("? opens the shortcut sheet and ⌘K opens the search on every rail screen"
     const tile = page.getByTestId(`app-nav-rail-item-${id}`);
     await tile.click();
     await expect(tile, `${id}: the rail did not arrive`).toHaveAttribute("aria-current", "page");
+    // The rail marks the screen at once while the previous one stays drawn until it has loaded; a key
+    // pressed then lands on the screen that is leaving.
+    await waitForPageSettled(page);
 
     await focusContent(page);
     await page.keyboard.press("?");

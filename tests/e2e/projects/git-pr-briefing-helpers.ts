@@ -54,4 +54,7 @@ export async function chooseModel(page: import('@playwright/test').Page) {
   const link = page.getByRole('link', { name: 'Choose model', exact: true });
   if (!await link.isVisible()) await page.getByTestId('briefing-settings').click();
   await link.click();
+  // The address changes at once while Changes stays drawn until Models has loaded; a person leaves
+  // from the Models screen, so the round trip starts there.
+  await expect(page.getByTestId('agents-page')).toBeVisible();
 }

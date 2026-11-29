@@ -10,6 +10,8 @@ test.use({ viewport: { width: 1920, height: 1080 } });
 async function leaveAndReturn(page: import('@playwright/test').Page) {
   await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Map', exact: true }).click();
   await expect(page).toHaveURL(/topology/);
+  // The address changes at once while Changes stays drawn until the map has loaded; a return needs it gone.
+  await expect(page.getByTestId('briefing-narrative')).toHaveCount(0);
   await openChangesFromRail(page);
   await expect(page.getByTestId('briefing-narrative')).toBeVisible();
 }

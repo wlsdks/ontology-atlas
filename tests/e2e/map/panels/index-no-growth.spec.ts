@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import "../../atlas-map-probe";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { waitForMapStill } from "../../settle";
+import { navigateInApp } from "../../navigate-in-app";
 
 /**
  * The INDEX has one job, getting to a concept, so a selection made on the map must not change its
@@ -77,13 +78,7 @@ async function nodeIdByTitle(page: Page, title: string): Promise<string> {
 }
 
 async function select(page: Page, id: string) {
-  await page.evaluate(
-    (nodeId) =>
-      (window as unknown as { next: { router: { push: (url: string) => void } } }).next.router.push(
-        `/en/topology/?e2e=1&guides=off&p=${encodeURIComponent(nodeId)}`,
-      ),
-    id,
-  );
+  await navigateInApp(page, `/en/topology/?e2e=1&guides=off&p=${encodeURIComponent(id)}`);
   await expect(page.getByTestId("map-detail-panel")).toHaveAttribute("data-selected-node-id", id);
   await waitForMapStill(page);
 }

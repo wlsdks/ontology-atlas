@@ -361,9 +361,11 @@ export async function waitForPageSettled(page: Page, timeout = HANG_TIMEOUT_MS):
   await page.waitForLoadState("load", { timeout });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   // A loading view (a route's Suspense fallback) says so with
-  // `aria-busy`, and it can hold still for longer than the quiet window while it reads.
+  // `aria-busy`, and it can hold still for longer than the quiet window while it reads. One that is
+  // not rendered loads nothing on screen: a website app address keeps the app's loading picture in
+  // its hidden face.
   const notBusy = () =>
-    page.waitForFunction(() => document.querySelector('[aria-busy="true"]') === null, undefined, {
+    page.waitForFunction(() => ![...document.querySelectorAll('[aria-busy="true"]')].some((view) => view.checkVisibility()), undefined, {
       polling: "raf",
       timeout,
     });
