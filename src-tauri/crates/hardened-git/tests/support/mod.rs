@@ -20,6 +20,13 @@ impl TempDir {
         Self(std::fs::canonicalize(&path).expect("canonicalize temp dir"))
     }
 
+    #[cfg_attr(
+        not(unix),
+        allow(
+            dead_code,
+            reason = "only the Unix-only executing-config tests ask for the folder itself"
+        )
+    )]
     pub fn path(&self) -> &Path {
         &self.0
     }
