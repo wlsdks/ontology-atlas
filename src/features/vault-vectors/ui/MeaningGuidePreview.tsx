@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { FileText, Search } from 'lucide-react';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { formatSize } from '@/shared/lib/format-size';
+import { progressPercent } from '@/shared/lib/locale-text/progress-format';
 import { MOTION, OVERLAY_RISE, OVERLAY_SETTLED } from '@/shared/motion';
 import { useGuideClock } from '../lib/use-guide-clock';
 import { GUIDE_FILES, GUIDE_LOOP_MS, GUIDE_RESULTS, GUIDE_MODEL_BYTES, GUIDE_STILL_MS, guideFrame, type GuideFrame } from '../model/guide-script';
@@ -17,7 +18,7 @@ function SampleFacts({ frame }: { frame: GuideFrame }) {
   const locale = useLocale();
   const sentence = frame.scene === 'download'
     ? t('modelDownloading', {
-      percent: Math.floor((frame.downloadedBytes / GUIDE_MODEL_BYTES) * 100),
+      percent: progressPercent(frame.downloadedBytes, GUIDE_MODEL_BYTES),
       done: formatSize(frame.downloadedBytes, locale),
       total: formatSize(GUIDE_MODEL_BYTES, locale),
     })

@@ -2,7 +2,7 @@
   "header": "Agent files",
   "headerHint": "Which AI tool reads which instruction file: read-only detection, nothing is rewritten",
   "driftBadge": "mismatch",
-  "driftCount": "{count} files out of sync",
+  "driftCount": "{count, plural, one {# file} other {# files}} out of sync",
   "listAria": "Agent instruction files",
   "drift": {
     "missing-agents-import": "CLAUDE.md does not import @AGENTS.md: Claude Code and AGENTS.md readers see different instructions",

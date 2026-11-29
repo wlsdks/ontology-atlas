@@ -1,17 +1,19 @@
+import { progressPercent } from '@/shared/lib/locale-text/progress-format';
 import type { DeskProgress } from '../model/desk-line';
 
 const RING_PX = 14;
 const RING_RADIUS = 6;
 
 /** A CSS transition, so no React state changes per frame and a hidden ring has nothing running. */
-export function ProgressRing({ fraction, label, measure, track }: { fraction: number; label: string; measure: DeskProgress['measure']; track: string }) {
+export function ProgressRing({ progress, label, track }: { progress: DeskProgress; label: string; track: string }) {
+  const { fraction, measure } = progress;
   return (
     <span
       role="progressbar"
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={Math.floor(fraction * 100)}
+      aria-valuenow={progressPercent(progress.done, progress.total)}
       data-testid="meaning-desk-ring"
       data-ring-measure={measure}
       data-ring-value={fraction.toFixed(4)}

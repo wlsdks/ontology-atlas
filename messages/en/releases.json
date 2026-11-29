@@ -34,7 +34,7 @@
     "title": "Recorded concepts whose files changed",
     "chip": "{concept}: {count, plural, one {# change} other {# changes}}",
     "none": "No recorded concept names a file that changed in this release.",
-    "more": "Show {count} more concepts"
+    "more": "Show {count, plural, one {# more concept} other {# more concepts}}"
   },
   "nothingUnreleased": "Nothing was merged into {branch} after {release}.",
   "empty": {
@@ -43,8 +43,8 @@
     "readAgain": "Read again"
   },
   "partial": {
-    "size": "Only the newest {count} changes of this release were read. Choose a later release under Since to read a shorter span in full.",
-    "depth": "Releases older than the newest {count} changes on {branch} are listed without counts. Select one and Atlas counts it.",
+    "size": "Only the newest {count, plural, one {# change of this release was} other {# changes of this release were}} read. Choose a later release under Since to read a shorter span in full.",
+    "depth": "Releases older than the newest {count, plural, one {# change} other {# changes}} on {branch} are listed without counts. Select one and Atlas counts it.",
     "shallow": "This copy of the repository is a shallow clone that holds only part of its history, so older releases are missing or incomplete. Fetch the full history in the repository, then press Read again.",
     "names": "{count, plural, one {# tag is not listed, because its name is not text Atlas can show.} other {# tags are not listed, because their names are not text Atlas can show.}}"
   },
