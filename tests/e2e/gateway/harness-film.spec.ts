@@ -80,9 +80,15 @@ for (const viewport of [
     await page.clock.install({ time: start });
     await page.clock.pauseAt(start);
     await page.goto("/en/download/?guides=off", { waitUntil: "load" });
-    await page.clock.runFor(1500);
     const film = page.getByTestId("gateway-harness");
-    await expect(film).toHaveAttribute("data-gateway-harness", "playing");
+    // The page can finish hydrating after `load`, and its first frame then waits on the paused clock,
+    // so the clock steps until the film plays rather than once.
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(100);
+        return film.getAttribute("data-gateway-harness");
+      }, { timeout: 30_000 })
+      .toBe("playing");
     const before = await page.evaluate(() => {
       const film = document.querySelector('[data-testid="gateway-harness"]')!;
       const pane = document.querySelector<HTMLElement>("[data-app-shell-pane]")!;

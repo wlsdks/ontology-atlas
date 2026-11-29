@@ -95,7 +95,7 @@ test('rejects invented citations and keeps a stopped late answer out of the curr
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect.poll(() => calls(page, 'llm_chat_cancel').then(calls => calls.length)).toBe(1);
   await page.evaluate(() => { (window as unknown as { __briefingProbe: { release: () => void } }).__briefingProbe.release(); });
-  await expectCoverage(page, 'Stopped after 0 of 1 parts.');
+  await expectCoverage(page, 'Stopped after 0 of 1 part.');
   await expect(page.getByTestId('briefing-theme')).toHaveCount(0);
 });
 

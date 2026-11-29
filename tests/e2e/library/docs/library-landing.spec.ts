@@ -159,8 +159,14 @@ test.describe("A folder of pages and no nodes opens on the Library", () => {
   });
 
   test("opening the folder lands on the Library with the page listed", async ({ page }) => {
-    // The map and its loader must never mount on the way, not even for the frame before the redirect.
-    await page.addInitScript(() => {
+    await page.goto("/en/");
+    await page.waitForLoadState("networkidle");
+    const door = page.getByRole("button", { name: /^Open (?:a|my) folder/ });
+    await door.first().waitFor({ timeout: 25_000 });
+    // From the press on, the map and its loader must never mount on the way, not even for the frame
+    // before the redirect. Armed at the press: the app's first paint is the map loader's picture, in
+    // `index.html` before any folder is chosen.
+    await page.evaluate(() => {
       const mapParts = '[data-testid="map-entry-fallback"], [data-testid="topology-command-chrome"], [data-testid="topology-map-surface"]';
       const seen = window as unknown as { mapMounted?: boolean };
       new MutationObserver((records) => {
@@ -171,10 +177,6 @@ test.describe("A folder of pages and no nodes opens on the Library", () => {
         }
       }).observe(document, { childList: true, subtree: true });
     });
-    await page.goto("/en/");
-    await page.waitForLoadState("networkidle");
-    const door = page.getByRole("button", { name: /^Open (?:a|my) folder/ });
-    await door.first().waitFor({ timeout: 25_000 });
     await door.first().click();
     /*
      * The index draws one list and the workspace tabs name every count, so the count that

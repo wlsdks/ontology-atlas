@@ -247,7 +247,7 @@ test.describe("the Library on its first day, with no agent", () => {
      * Markdown source is searched by the installed app's vault index, which the web does not
      * have, so here it is found by its name only.
      */
-    await expect(matches).toHaveText(/1 sources \(3 passages\) · 0 pages matched/);
+    await expect(matches).toHaveText(/1 source \(3 passages\) · 0 pages matched/);
     await expect(page.getByTestId("library-source-sources/settlement-policy.md")).toHaveCount(0);
 
     const hit = page.getByTestId("library-source-hit-sources/fee-schedule.csv");

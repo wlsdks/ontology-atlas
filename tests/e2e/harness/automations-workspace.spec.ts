@@ -37,6 +37,8 @@ test('schedule rows never unfold: the row carries the result, selection narrows 
   const history = page.getByTestId('automations-run-ledger');
   await history.locator("[data-outcome='stale']").getByRole('button', { name: /Design system/ }).click();
   await expect(page).toHaveURL(/\/en\/docs\/\?slug=wiki%2Fdesign-system/);
+  // The address changes at once while Automations stays drawn until the page has loaded.
+  await expect(history).toHaveCount(0);
   // The page's unlabelled citation reads as its file and place, not as the raw `src:` address.
   await expect(page.getByRole('article')).toContainText('Design system design-system.pdf · page 1.');
   await page.goBack();

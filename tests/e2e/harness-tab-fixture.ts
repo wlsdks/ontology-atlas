@@ -482,6 +482,14 @@ export async function installHarnessRuntime(
             return Promise.resolve({ provider: args.provider, stored: false, last4: null });
           case "llm_audit_tail":
             return Promise.resolve([]);
+          // An API-key agent turn opens the app's MCP bridge for its tools and lists the turn's undo
+          // after it; this folder's bridge offers none and the turn changes nothing.
+          case "vault_agent_tools":
+            return Promise.resolve([]);
+          case "vault_agent_tools_close":
+            return Promise.resolve(null);
+          case "agent_undo_changes":
+            return Promise.resolve({ conversationId: args.conversationId, groups: [], unrecorded: false });
           default:
             return null;
         }
