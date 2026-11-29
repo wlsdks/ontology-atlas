@@ -92,7 +92,7 @@
     "reasonPolicy": "저절로 적용되는 범위를 넘는 변경이라, 적용하기 전에는 아래 내용이 하나도 써지지 않아요.",
     "shownPreview": "도구가 할 일이라고 알려준 내용",
     "shownArguments": "보낼 내용 그대로",
-    "apply": "{count, plural, one {적용} other {#개 모두 적용}}",
+    "apply": "{count, plural, =1 {적용} other {#개 모두 적용}}",
     "applying": "적용하는 중…",
     "cancel": "취소",
     "applied": "적용했어요. 바뀐 것은 '이 대화에서 바뀐 파일'에 하나씩 있어요.",

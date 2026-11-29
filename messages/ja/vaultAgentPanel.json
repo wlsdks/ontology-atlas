@@ -92,7 +92,7 @@
     "reasonPolicy": "自動で反映される範囲を超える変更なので、適用するまで以下の内容は何も書き込まれません。",
     "shownPreview": "ツールが示した実行内容",
     "shownArguments": "送信される内容そのまま",
-    "apply": "{count, plural, one {適用} other {#件すべて適用}}",
+    "apply": "{count, plural, =1 {適用} other {#件すべて適用}}",
     "applying": "適用しています…",
     "cancel": "キャンセル",
     "applied": "適用しました。変更はひとつずつ「この会話で変わったファイル」にあります。",

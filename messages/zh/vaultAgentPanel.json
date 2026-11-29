@@ -92,7 +92,7 @@
     "reasonPolicy": "这项修改超出了自动生效的范围，在你应用之前，下面的内容都不会写入。",
     "shownPreview": "工具说明的将要执行的操作",
     "shownArguments": "将原样发送的内容",
-    "apply": "{count, plural, one {应用} other {全部应用（# 项）}}",
+    "apply": "{count, plural, =1 {应用} other {全部应用（# 项）}}",
     "applying": "正在应用…",
     "cancel": "取消",
     "applied": "已应用。每项修改都列在“本次对话改动的文件”中。",
