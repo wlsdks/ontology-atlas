@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { AUDITED_ROUTES } from '../audited-routes';
+import { APP_AUDITED_ROUTES } from '../audited-routes';
 import { installDesktopRailRuntime, mountDesktopVault } from '../desktop-rail-arrival-harness';
 import { waitForPageSettled } from '../settle';
 import { collectAdjacentMarks } from '../../../scripts/lib/design/contrast-collect.mjs';
 import { judgeAdjacentMarks, judgeText } from '../../../scripts/lib/design/contrast.mjs';
 
-const ROUTES = AUDITED_ROUTES;
+const ROUTES = APP_AUDITED_ROUTES;
 
 const BASELINE_FAILING_COMBINATIONS = 0;
 
