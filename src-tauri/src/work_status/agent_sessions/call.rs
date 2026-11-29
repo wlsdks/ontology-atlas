@@ -106,8 +106,11 @@ pub(crate) fn run_capped(
             _ => break Err(CallFailure::Failed),
         }
     };
-    // SAFETY: the group is the one `process_group(0)` made, named by the child's own pid.
-    unsafe { libc::killpg(child.id() as libc::pid_t, libc::SIGKILL) };
+    // The group is the one `process_group(0)` made, named by the child's own pid.
+    let _ = crate::child_process::signal::signal_group(
+        child.id(),
+        crate::child_process::signal::Signal::KILL,
+    );
     let _ = child.wait();
     outcome
 }

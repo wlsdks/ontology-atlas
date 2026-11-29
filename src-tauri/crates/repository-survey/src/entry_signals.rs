@@ -170,7 +170,12 @@ mod tests {
 
     #[test]
     fn a_file_names_at_most_twelve_routes() {
-        let text: String = (0..20).map(|n| format!("app.get('/r{n}', h);\n")).collect();
+        let mut text = String::new();
+        for n in 0..20 {
+            text.push_str("app.get('/r");
+            text.push_str(&n.to_string());
+            text.push_str("', h);\n");
+        }
         assert_eq!(read_entry_signals("a.ts", &text).routes.len(), ROUTE_LIMIT);
     }
 

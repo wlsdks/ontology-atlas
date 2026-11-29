@@ -156,7 +156,7 @@ pub(crate) fn cited_lines_exist(
     cite: &Cite,
 ) -> bool {
     texts.with_text(source, &cite.path, |text| {
-        text.is_some_and(|text| text.split('\n').count() >= cite.end_line)
+        text.is_some_and(|text| source_reads::line_count(text) >= cite.end_line)
     })
 }
 
@@ -266,5 +266,24 @@ mod tests {
                 .is_some_and(|text| text.contains("throw"))));
         }
         assert_eq!(source.opened.get(), 1);
+    }
+
+    #[test]
+    fn a_cite_of_the_line_after_the_last_terminator_names_no_line() {
+        let source = CountingSource {
+            root: std::path::PathBuf::from("/repository"),
+            opened: std::cell::Cell::new(0),
+        };
+        let cite = |end_line| Cite {
+            path: "a.ts".to_string(),
+            start_line: 1,
+            end_line,
+        };
+        let mut texts = CitedText::default();
+        assert!(cited_lines_exist(&source, &mut texts, &cite(1)));
+        assert!(
+            !cited_lines_exist(&source, &mut texts, &cite(2)),
+            "the file is one line ending in a newline, as read_source counts it"
+        );
     }
 }

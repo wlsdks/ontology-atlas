@@ -213,8 +213,7 @@ fn links_and_fifo_are_rejected_without_touching_external_data() {
     fs::hard_link(&outside, vault.log()).unwrap();
     assert!(Session::open(vault.root()).is_err());
     fs::remove_file(vault.log()).unwrap();
-    let path = std::ffi::CString::new(vault.log().to_str().unwrap()).unwrap();
-    assert_eq!(unsafe { libc::mkfifo(path.as_ptr(), 0o600) }, 0);
+    crate::directory_handles::make_fifo(&vault.log());
     assert!(Session::open(vault.root()).is_err());
     fs::remove_file(vault.log()).unwrap();
     assert_eq!(fs::read(outside).unwrap(), b"untouched");
@@ -225,7 +224,7 @@ fn links_and_fifo_are_rejected_without_touching_external_data() {
 #[cfg(unix)]
 #[test]
 fn reading_does_not_take_writer_lock_or_change_modes() {
-    use std::os::{fd::AsRawFd, unix::fs::PermissionsExt};
+    use std::os::unix::fs::PermissionsExt;
     let vault = Vault::new();
     let _grant = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault.0));
     fs::write(vault.log(), b"data").unwrap();
@@ -234,10 +233,7 @@ fn reading_does_not_take_writer_lock_or_change_modes() {
         .write(true)
         .open(vault.log())
         .unwrap();
-    assert_eq!(
-        unsafe { libc::flock(writer.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) },
-        0
-    );
+    crate::directory_handles::try_lock_exclusive(&writer).unwrap();
     let mode = writer.metadata().unwrap().permissions().mode();
     let mut session = Session::open(vault.root()).unwrap().unwrap();
     assert_eq!(session.pull(0).unwrap(), b"data");
@@ -284,15 +280,10 @@ fn repeated_terminal_paths_close_descriptors_and_release_slots() {
         }
         assert!(registry.0.lock().unwrap().entries.is_empty());
 
-        let mut meta = std::mem::MaybeUninit::<libc::stat>::uninit();
-        if unsafe { libc::fstat(fd, meta.as_mut_ptr()) } == 0 {
-            let meta = unsafe { meta.assume_init() };
-            assert_ne!((meta.st_dev as u64, meta.st_ino), original_id);
-        } else {
-            assert_eq!(
-                std::io::Error::last_os_error().raw_os_error(),
-                Some(libc::EBADF)
-            );
+        // `/dev/fd/N` names whatever descriptor N is now; a closed one names nothing.
+        if let Ok(meta) = fs::metadata(format!("/dev/fd/{fd}")) {
+            use std::os::unix::fs::MetadataExt;
+            assert_ne!((meta.dev(), meta.ino()), original_id);
         }
     }
 }

@@ -41,19 +41,7 @@ impl EvidenceReader {
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         #[cfg(unix)]
-        {
-            use std::os::fd::AsRawFd;
-            use std::os::unix::process::CommandExt;
-            let fd = snapshot_file.as_raw_fd();
-            unsafe {
-                command.pre_exec(move || {
-                    if libc::dup2(fd, 198) < 0 || libc::fcntl(198, libc::F_SETFD, 0) < 0 {
-                        return Err(std::io::Error::last_os_error());
-                    }
-                    Ok(())
-                });
-            }
-        }
+        crate::system_calls::unix::pass_descriptor_as(&mut command, snapshot_file, 198);
         let mut child = command
             .spawn()
             .map_err(|_| "reader_unavailable".to_string())?;

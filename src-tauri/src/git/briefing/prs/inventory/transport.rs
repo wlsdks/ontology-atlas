@@ -393,7 +393,7 @@ pub(super) fn parse_response(
     let mut framed = Vec::with_capacity(body.len() + tail.len() - http);
     framed.extend_from_slice(body);
     framed.extend_from_slice(tail.get(http..).ok_or(PageError::Unavailable)?);
-    match response::parse(&framed, max, success, chrono::Utc::now().timestamp()) {
+    match response::parse(&framed, max, success, crate::rfc3339::now_unix_seconds()) {
         Ok((value, size)) => Ok(Page {
             value,
             link: link.into(),

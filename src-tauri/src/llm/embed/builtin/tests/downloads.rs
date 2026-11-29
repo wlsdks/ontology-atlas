@@ -91,12 +91,10 @@ fn resumes_a_partial_file_from_where_it_stopped() {
 #[test]
 fn the_part_and_sync_handles_may_write_and_do_not_append() {
     use std::io::Seek;
-    use std::os::fd::AsRawFd;
     let dir = temp_dir("handles");
     let part = dir.join("pytorch_model.bin.part");
     fs::write(&part, b"abc").unwrap();
-    // SAFETY: F_GETFL only reads the flags of a descriptor the file keeps open.
-    let flags = |file: &fs::File| unsafe { libc::fcntl(file.as_raw_fd(), libc::F_GETFL) };
+    let flags = |file: &fs::File| rustix::fs::fcntl_getfl(file).unwrap().bits() as libc::c_int;
 
     let mut opened = super::super::download::open_part(&part).unwrap();
     assert_eq!(flags(&opened) & libc::O_APPEND, 0);

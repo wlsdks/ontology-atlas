@@ -53,17 +53,7 @@ fn texts() -> Texts {
 /// Monitor counts it.
 #[cfg(target_os = "macos")]
 fn footprint_of(pid: u32) -> (f64, f64) {
-    extern "C" {
-        fn proc_pid_rusage(pid: i32, flavor: i32, buffer: *mut u64) -> i32;
-    }
-    let mut info = [0u64; 64];
-    // SAFETY: flavor 4 is RUSAGE_INFO_V4, which fits in 64 u64 words.
-    let status = unsafe { proc_pid_rusage(pid as i32, 4, info.as_mut_ptr()) };
-    if status != 0 {
-        return (f64::NAN, f64::NAN);
-    }
-    let mib = |bytes: u64| bytes as f64 / 1_048_576.0;
-    (mib(info[9]), mib(info[30]))
+    crate::system_calls::macos::processes::footprint_mib(pid)
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -78,8 +68,8 @@ fn footprint() -> (f64, f64) {
 
 #[cfg(unix)]
 fn exists(pid: u32) -> bool {
-    // SAFETY: signal 0 only checks that the process exists.
-    unsafe { libc::kill(pid as i32, 0) == 0 }
+    // Signal 0 only checks that the process exists.
+    crate::child_process::signal::process_is_signallable(pid)
 }
 
 #[cfg(not(unix))]

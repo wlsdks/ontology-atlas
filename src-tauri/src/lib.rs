@@ -14,6 +14,8 @@ mod coded_error;
 #[cfg(unix)]
 mod confined_files;
 mod connectors;
+#[cfg(unix)]
+mod directory_handles;
 mod git;
 mod gray_area;
 mod harness_scopes;
@@ -26,7 +28,9 @@ mod lower_hex;
 mod meaning_transition_archive;
 mod planning;
 mod project_source;
+mod rfc3339;
 mod secrets;
+mod system_calls;
 mod update_offer;
 mod vault;
 mod webview_verify;

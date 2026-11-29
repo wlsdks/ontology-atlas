@@ -17,6 +17,7 @@ pub(crate) struct TauriVaultEntry {
     size: Option<u64>,
 }
 
+#[cfg(test)]
 pub(super) fn metadata_mtime_ms(path: &Path) -> Result<u128, String> {
     let metadata = fs::metadata(path).map_err(|err| err.to_string())?;
     let modified = metadata.modified().map_err(|err| err.to_string())?;

@@ -1,0 +1,219 @@
+//! Win32 calls with no safe wrapper in the standard library or in a crate this app links:
+//! a handle's link count, volume and change time, its final path, a one-byte lock far past the
+//! data, the NTFS change-journal number, a process's creation time and the calling thread's
+//! background mode. Each function is safe to call; the `unsafe` stays inside it.
+
+use std::fs::File;
+use std::io;
+use std::os::windows::io::AsRawHandle;
+use windows_sys::Win32::Foundation::{
+    CloseHandle, GetLastError, ERROR_ACCESS_DENIED, ERROR_LOCK_VIOLATION, FILETIME,
+};
+use windows_sys::Win32::Storage::FileSystem::{
+    FileBasicInfo, GetFileInformationByHandle, GetFileInformationByHandleEx,
+    GetFinalPathNameByHandleW, LockFileEx, BY_HANDLE_FILE_INFORMATION, FILE_BASIC_INFO,
+    FILE_NAME_NORMALIZED, LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY,
+};
+use windows_sys::Win32::System::Threading::{
+    GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+};
+use windows_sys::Win32::System::IO::{DeviceIoControl, OVERLAPPED, OVERLAPPED_0, OVERLAPPED_0_0};
+
+/// `GetFileInformationByHandle`: volume serial, file index, link count and attributes.
+/// `MetadataExt` keeps these behind an unstable feature.
+pub(crate) fn file_information(file: &File) -> io::Result<BY_HANDLE_FILE_INFORMATION> {
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: the handle is open for the call (borrowed from `file`) and `info` is a live,
+    // writable out pointer of the type the call fills.
+    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(info)
+}
+
+/// `GetFileInformationByHandleEx(FileBasicInfo)`: the change time, which `Metadata` lacks.
+pub(crate) fn file_basic_information(file: &File) -> io::Result<FILE_BASIC_INFO> {
+    let mut basic = FILE_BASIC_INFO::default();
+    let size = u32::try_from(std::mem::size_of::<FILE_BASIC_INFO>()).unwrap_or(u32::MAX);
+    // SAFETY: `basic` is one FILE_BASIC_INFO of `size` bytes, the class the call is asked for,
+    // and the handle is open for the call.
+    let read = unsafe {
+        GetFileInformationByHandleEx(
+            file.as_raw_handle(),
+            FileBasicInfo,
+            (&mut basic as *mut FILE_BASIC_INFO).cast(),
+            size,
+        )
+    };
+    if read == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(basic)
+}
+
+/// Where the handle really is (`GetFinalPathNameByHandleW`, normalized), as UTF-16 decoded
+/// lossily. A path longer than 32,767 units is an error.
+pub(crate) fn final_path_name(file: &File) -> io::Result<String> {
+    let mut buffer = vec![0u16; 1024];
+    loop {
+        let capacity = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
+        // SAFETY: the buffer holds `capacity` u16s, the size the call is told, and the handle
+        // is open for the call.
+        let written = unsafe {
+            GetFinalPathNameByHandleW(
+                file.as_raw_handle(),
+                buffer.as_mut_ptr(),
+                capacity,
+                FILE_NAME_NORMALIZED,
+            )
+        };
+        if written == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let written = written as usize;
+        if written < buffer.len() {
+            return Ok(String::from_utf16_lossy(
+                buffer.get(..written).unwrap_or(&[]),
+            ));
+        }
+        if buffer.len() >= 32_768 {
+            return Err(io::Error::other("path too long"));
+        }
+        buffer.resize(written + 1, 0);
+    }
+}
+
+/// Takes an exclusive lock on the one byte at `offset` without waiting: `Ok(false)` when
+/// another handle holds it. `File::try_lock` locks the whole file, which would stop readers.
+pub(crate) fn try_lock_byte(file: &File, offset: u64) -> io::Result<bool> {
+    let mut overlapped = OVERLAPPED {
+        Anonymous: OVERLAPPED_0 {
+            Anonymous: OVERLAPPED_0_0 {
+                Offset: offset as u32,
+                OffsetHigh: (offset >> 32) as u32,
+            },
+        },
+        ..Default::default()
+    };
+    // SAFETY: a synchronous handle open for the call and a live OVERLAPPED that names the
+    // range; the lock ends when the handle closes.
+    let locked = unsafe {
+        LockFileEx(
+            file.as_raw_handle(),
+            LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
+            0,
+            1,
+            0,
+            &mut overlapped,
+        )
+    };
+    if locked != 0 {
+        return Ok(true);
+    }
+    let error = io::Error::last_os_error();
+    if error.raw_os_error() == Some(ERROR_LOCK_VIOLATION as i32) {
+        Ok(false)
+    } else {
+        Err(error)
+    }
+}
+
+/// `FSCTL_READ_FILE_USN_DATA`, spelled out to avoid a second `windows-sys` feature.
+const FSCTL_READ_FILE_USN_DATA: u32 = 0x0009_00EB;
+
+/// The file's USN record as 64 little-endian words and the number of bytes the call wrote, or
+/// `None` where the volume keeps no journal.
+pub(crate) fn usn_record(file: &File) -> Option<([u64; 64], usize)> {
+    let mut record = [0u64; 64];
+    let mut returned = 0u32;
+    let capacity = u32::try_from(std::mem::size_of_val(&record)).unwrap_or(0);
+    // SAFETY: the handle is open for the call, there is no input buffer, and the output buffer
+    // holds `capacity` bytes, the size the call is told.
+    let ok = unsafe {
+        DeviceIoControl(
+            file.as_raw_handle(),
+            FSCTL_READ_FILE_USN_DATA,
+            std::ptr::null(),
+            0,
+            record.as_mut_ptr().cast(),
+            capacity,
+            &mut returned,
+            std::ptr::null_mut(),
+        )
+    };
+    (ok != 0).then_some((record, returned as usize))
+}
+
+/// What `GetProcessTimes` says of one pid.
+pub(crate) enum ProcessCreation {
+    /// FILETIME ticks (100 ns) since 1601-01-01.
+    At(u64),
+    /// The process exists but this user may not query it.
+    Denied,
+    Gone,
+    Unknown,
+}
+
+/// The creation time of `pid`, through a handle that may only query.
+pub(crate) fn process_creation(pid: u32) -> ProcessCreation {
+    // SAFETY: plain FFI call with plain values; a null handle is checked before any use.
+    let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if handle.is_null() {
+        // SAFETY: reads this thread's last error, which `OpenProcess` just set.
+        return if unsafe { GetLastError() } == ERROR_ACCESS_DENIED {
+            ProcessCreation::Denied
+        } else {
+            ProcessCreation::Gone
+        };
+    }
+    let mut created = FILETIME::default();
+    let mut exited = FILETIME::default();
+    let mut kernel = FILETIME::default();
+    let mut user = FILETIME::default();
+    // SAFETY: the handle is open and every out pointer is a live, writable FILETIME.
+    let read =
+        unsafe { GetProcessTimes(handle, &mut created, &mut exited, &mut kernel, &mut user) };
+    // SAFETY: the handle came from `OpenProcess` above and is closed exactly once.
+    unsafe { CloseHandle(handle) };
+    if read == 0 {
+        return ProcessCreation::Unknown;
+    }
+    ProcessCreation::At(
+        (u64::from(created.dwHighDateTime) << 32) | u64::from(created.dwLowDateTime),
+    )
+}
+
+/// Puts the calling thread in background mode (lower CPU and I/O priority). False when the
+/// system refused.
+pub(crate) fn lower_current_thread_priority() -> bool {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentThread() -> *mut std::ffi::c_void;
+        fn SetThreadPriority(thread: *mut std::ffi::c_void, priority: i32) -> i32;
+    }
+    const THREAD_MODE_BACKGROUND_BEGIN: i32 = 0x0001_0000;
+    // SAFETY: the pseudo-handle names the calling thread and needs no closing; the priority is
+    // a documented constant.
+    unsafe { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN) != 0 }
+}
+
+/// Bytes the current user may still write on the volume holding `path`.
+pub(crate) fn free_disk_space(path: &std::path::Path) -> io::Result<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut available = 0u64;
+    // SAFETY: `wide` is NUL-terminated and `available` outlives the call; the two totals the
+    // call may also fill are null, which it accepts.
+    let ok = unsafe {
+        windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(
+            wide.as_ptr(),
+            &mut available,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+    if ok == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(available)
+}

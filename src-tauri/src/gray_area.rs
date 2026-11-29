@@ -305,10 +305,16 @@ pub fn read_gray_area_evidence(
     let mut identity = serde_json::to_vec(&basis).map_err(|_| "scope_invalid")?;
     identity.extend(serde_json::to_vec(&witnesses).map_err(|_| "scope_invalid")?);
     Ok(json!({
-        "contract":"grayAreaEvidence:v1","snapshotId":digest(&identity),"measuredAt":chrono::Utc::now().to_rfc3339(),"basis":basis,
+        "contract":"grayAreaEvidence:v1","snapshotId":digest(&identity),"measuredAt":crate::rfc3339::now_text(),"basis":basis,
         "nodes":documents,"edges":edges,"imports":imports,"drift":drift,"recordedReads":recorded_reads,"witnesses":witnesses,
-        "coverage":{"filesScanned":files_scanned,"inventoryFiles":source.files.len(),"sourceFolders":source_folders,"maxFiles":MAX_FILES,"importsAvailable":imports_available,"importsLimited":files_scanned >= MAX_FILES as u64,"unresolvedImports":rows(&import_result,"unresolved").len(),"unsupported":["runtime dispatch","unsupported languages"],"readsLimited":next_reads.get("limited").and_then(Value::as_bool).unwrap_or(true),"recordedReadsTotal":next_reads.get("total").and_then(Value::as_u64).unwrap_or(0),"limits":limits}
+        "coverage":{"filesScanned":files_scanned,"inventoryFiles":source.files.len(),"sourceFolders":source_folders,"maxFiles":MAX_FILES,"importsAvailable":imports_available,"importsLimited":imports_limited(files_scanned, source.files.len()),"unresolvedImports":rows(&import_result,"unresolved").len(),"unsupported":["runtime dispatch","unsupported languages"],"readsLimited":next_reads.get("limited").and_then(Value::as_bool).unwrap_or(true),"recordedReadsTotal":next_reads.get("total").and_then(Value::as_u64).unwrap_or(0),"limits":limits}
     }))
+}
+
+/// Whether the import scan left files out: it stopped at the cap while the inventory holds more
+/// than the cap. A repository of exactly `MAX_FILES` files, all scanned, is not limited.
+fn imports_limited(files_scanned: u64, inventory_files: usize) -> bool {
+    files_scanned >= MAX_FILES as u64 && inventory_files > MAX_FILES
 }
 
 fn read_drift(vault: &str, source: &str, docs: &[Value]) -> Vec<Value> {
@@ -340,7 +346,7 @@ fn read_drift(vault: &str, source: &str, docs: &[Value]) -> Vec<Value> {
     docs.iter().filter_map(|doc| {
         let slug = string(doc,"slug"); let path = string(doc,"path");
         let before = doc_dates.get(&format!("{slug}.md"))?; let after = source_dates.get(path)?;
-        let before_date = chrono::DateTime::parse_from_rfc3339(before).ok()?; let after_date = chrono::DateTime::parse_from_rfc3339(after).ok()?;
+        let before_date = crate::rfc3339::Timestamp::parse(before)?; let after_date = crate::rfc3339::Timestamp::parse(after)?;
         (after_date > before_date).then(|| json!({"slug":slug,"path":path,"documentChangedAt":before,"sourceChangedAt":after}))
     }).collect()
 }

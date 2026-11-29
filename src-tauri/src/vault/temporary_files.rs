@@ -1,5 +1,4 @@
-//! The names Atlas gives a file while it is being written, and the sweep that removes the ones a
-//! crash left behind.
+//! The sweep that removes the temporaries a crash left behind; their names are
+//! `confined_files::temporary_name`'s.
 
-pub(crate) mod names;
 pub(crate) mod sweep;

@@ -3,7 +3,7 @@
 //! or shallower, trailing blank lines left off.
 
 use crate::file_outline::{OutlineDeclaration, OutlineKind};
-use crate::source_lines::indent_at;
+use crate::source_lines::{indent_at, Lines};
 
 /// Which neighbours end a declaration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,7 +16,7 @@ pub enum Ends {
 
 /// The last line of `declaration`.
 pub fn declaration_end(
-    lines: &[String],
+    lines: Lines<'_>,
     declarations: &[OutlineDeclaration],
     declaration: &OutlineDeclaration,
     ends: Ends,
@@ -53,7 +53,7 @@ pub fn declares(declaration: &OutlineDeclaration, name: &str) -> bool {
 /// method declared on any receiver. Among several (typing overloads before the implementation),
 /// the one with the longest body.
 pub fn find_declaration<'a>(
-    lines: &[String],
+    lines: Lines<'_>,
     declarations: &'a [OutlineDeclaration],
     symbol: &str,
 ) -> Option<&'a OutlineDeclaration> {
@@ -119,7 +119,7 @@ pub fn find_declaration<'a>(
 
 /// The class a member is declared in by indentation (Python, TypeScript), or `None`.
 pub fn enclosing_class<'a>(
-    lines: &[String],
+    lines: Lines<'_>,
     declarations: &'a [OutlineDeclaration],
     declaration: &OutlineDeclaration,
 ) -> Option<&'a OutlineDeclaration> {
@@ -149,27 +149,23 @@ pub fn enclosing_class<'a>(
 mod tests {
     use super::*;
     use crate::file_outline::outline_file;
-    use crate::source_lines::complete_lines;
+    use crate::source_lines::SourceLines;
 
     #[test]
     fn a_symbol_finds_its_longest_declaration_and_a_member_is_found_inside_its_owner() {
         let text = "class Cart:\n    def total(self):\n        return 1\n\n    def add(self):\n        pass\n\ndef total():\n    a = 1\n    return a\n";
-        let lines = complete_lines(text);
+        let cut = SourceLines::new(text);
+        let lines = cut.lines();
         let outline = outline_file(text, "cart.py");
-        let top = find_declaration(&lines, &outline.declarations, "total").expect("total");
+        let top = find_declaration(lines, &outline.declarations, "total").expect("total");
         assert_eq!(top.line, 8);
-        let member = find_declaration(&lines, &outline.declarations, "Cart.total").expect("member");
+        let member = find_declaration(lines, &outline.declarations, "Cart.total").expect("member");
         assert_eq!(member.line, 2);
         assert_eq!(
-            declaration_end(
-                &lines,
-                &outline.declarations,
-                member,
-                Ends::AtAnyDeclaration
-            ),
+            declaration_end(lines, &outline.declarations, member, Ends::AtAnyDeclaration),
             3,
             "the blank line after the body is not part of it"
         );
-        assert!(find_declaration(&lines, &outline.declarations, "missing").is_none());
+        assert!(find_declaration(lines, &outline.declarations, "missing").is_none());
     }
 }

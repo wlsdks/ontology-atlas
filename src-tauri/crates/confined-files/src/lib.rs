@@ -7,9 +7,25 @@
 //! [`WritablePath`] is one a write tool may change; a [`SourceRoot`] only comes from
 //! [`ScanRoots::allow`]. A function that takes one needs no check of its own.
 
+// Lints that catch a wasted copy, a needless allocation or a value built when it is not used;
+// kept on here for good.
+#![warn(
+    clippy::redundant_clone,
+    clippy::assigning_clones,
+    clippy::needless_collect,
+    clippy::format_push_string,
+    clippy::format_collect,
+    clippy::or_fun_call,
+    clippy::large_stack_arrays,
+    clippy::implicit_clone,
+    clippy::option_option,
+    clippy::needless_pass_by_ref_mut
+)]
 mod absorbed_file;
 mod atomic_write;
+mod background_workers;
 mod confined_file_read;
+mod durable_write;
 // Public only because `mcp-server` imports `confined_files::confined_root::...` by this path;
 // the same names are re-exported at the root below, and the module closes once it moves there.
 pub mod confined_root;
@@ -46,7 +62,9 @@ pub use atomic_write::{
     check_current_text, check_modified_time, write_atomically, AtomicWrite, ConflictReport,
     Expectation, VaultConflict, WriteError, WriteErrorClass,
 };
+pub use background_workers::background_worker_count;
 pub use confined_root::{ensure_vault_root, resolve_path, VaultRootError};
+pub use durable_write::{write_file_durably, write_file_durably_with, FolderFlush};
 pub use markdown_walk::utf16_order;
 pub use modified_time::ModifiedTime;
 pub use os_error::{IoFailure, OsErrorCode};
@@ -73,11 +91,16 @@ pub use source_disk::{
 };
 pub use source_probes::{ProbedSource, SourceProbes};
 pub use source_snapshot::{
-    confined_source_reads_enabled, sha256_hex, ListedDirectory, Lookup, ReadBoundary, ReadFile,
-    SnapshotError, SnapshotSource, SourceSnapshot, MAX_ENTRIES, MAX_FILE_TEXT_BYTES,
-    MAX_TEXT_BYTES, MAX_TRANSPORT_BYTES, SNAPSHOT_CONTRACT, SNAPSHOT_DESCRIPTOR,
+    confined_source_reads_enabled, hex_digest, sha256_digest, sha256_hex, ListedDirectory, Lookup,
+    ReadBoundary, ReadFile, SnapshotError, SnapshotSource, SourceSnapshot, MAX_ENTRIES,
+    MAX_FILE_TEXT_BYTES, MAX_TEXT_BYTES, MAX_TRANSPORT_BYTES, SNAPSHOT_CONTRACT,
+    SNAPSHOT_DESCRIPTOR,
 };
 pub use stable_read::{FileSnapshot, FileStamp, StableReadError, MAX_ATTEMPTS};
+pub use temporary_name::{
+    atomic_temporary_name, create_temporary_name, is_atlas_temporary, next_atomic_temporary_name,
+    next_create_temporary_name,
+};
 pub use vault_root::{
     ConfinedPath, MarkdownListing, SlugError, VaultRoot, WritablePath, TOP_FILE_MAX_BYTES,
 };
