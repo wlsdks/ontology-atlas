@@ -405,7 +405,7 @@ export class HexRouter {
     if (stub) {
       // A stub must end at least one cell radius nearer the target than it started.
       const start = path[0]!;
-      const end = path[path.length - 1]!;
+      const end = path.at(-1)!;
       const d0 = Math.hypot(L.xs[start]! - toward.x, L.ys[start]! - toward.y);
       const d1 = Math.hypot(L.xs[end]! - toward.x, L.ys[end]! - toward.y);
       if (path.length < 3 || d0 - d1 < 1) return null;
@@ -415,7 +415,7 @@ export class HexRouter {
       nodes: path,
       points: path.map((i) => ({ x: L.xs[i]!, y: L.ys[i]! })),
       sourceId: L.terminalOwners[path[0]!]?.find((id) => fromIds.has(id)) ?? "",
-      targetId: stub ? ([...toIds][0] ?? "") : (L.terminalOwners[path[path.length - 1]!]?.find((id) => toIds.has(id)) ?? ""),
+      targetId: stub ? ([...toIds][0] ?? "") : (L.terminalOwners[path.at(-1)!]?.find((id) => toIds.has(id)) ?? ""),
       ...(stub ? { stub: true } : {}),
     };
   }

@@ -13,6 +13,13 @@ vi.mock('@/shared/lib/desktop-shell/desktop-shell', () => ({
   isDesktopShell: () => desktop,
 }));
 
+/** The app's Rust side, absent unless a test stands one up. */
+let nativeCommand: ((command: string, args?: Record<string, unknown>) => Promise<unknown>) | null = null;
+
+vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({
+  nativeInvoke: () => nativeCommand,
+}));
+
 vi.mock('@tauri-apps/plugin-updater', () => ({
   check: (...args: unknown[]) => check(...args),
 }));
@@ -34,6 +41,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-11-16T09:00:00Z'));
   check.mockReset();
+  nativeCommand = null;
   desktop = true;
   platform = 'MacIntel';
   vi.spyOn(window.navigator, 'platform', 'get').mockImplementation(() => platform);
@@ -48,7 +56,7 @@ afterEach(() => {
 });
 
 function found(version: string, downloadAndInstall = vi.fn().mockResolvedValue(undefined)) {
-  return { version, body: null, downloadAndInstall };
+  return { version, body: null, rawJson: { version, platforms: {} }, downloadAndInstall };
 }
 
 const hang = () => new Promise<never>(() => {});
@@ -356,6 +364,34 @@ describe('automatic checks while the app stays open', () => {
     });
     await advance(0);
     expect(download).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips a version this macOS cannot open, says so, and never downloads it', async () => {
+    const update = found('2.8.0+0123456789ab');
+    check.mockResolvedValue(update);
+    const askRust = vi.fn().mockResolvedValue('14');
+    nativeCommand = askRust;
+    const { result } = mount();
+    await advance(FIRST_CHECK_MS);
+    expect(askRust).toHaveBeenCalledWith('update_required_system_version', { release: update.rawJson });
+    expect(result.current.phase).toEqual({ kind: 'unsupported', version: '2.8.0', requiredSystemVersion: '14' });
+    expect(result.current.pendingVersion, 'settings would offer to install a build that cannot open').toBeNull();
+    await act(async () => {
+      await result.current.install();
+    });
+    expect(update.downloadAndInstall).not.toHaveBeenCalled();
+    expect(result.current.phase).toMatchObject({ kind: 'unsupported' });
+    act(() => result.current.dismiss());
+    expect(window.localStorage.getItem('app-update:dismissed-version')).toBe('2.8.0');
+  });
+
+  it('offers the version when this macOS meets its floor', async () => {
+    check.mockResolvedValue(found('2.8.0'));
+    nativeCommand = vi.fn().mockResolvedValue(null);
+    const { result } = mount();
+    await advance(FIRST_CHECK_MS);
+    expect(result.current.phase).toMatchObject({ kind: 'available', version: '2.8.0' });
+    expect(result.current.pendingVersion).toBe('2.8.0');
   });
 
   it('shows a newer version on the card already offering an older one', async () => {

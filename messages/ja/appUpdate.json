@@ -1,6 +1,8 @@
 {
   "availableTitle": "バージョン{version}を利用できます",
   "availableBody": "今すぐ入手しても、作業を終えてからでも大丈夫です。",
+  "unsupportedTitle": "{version}にはmacOS {system}以降が必要です",
+  "unsupportedBody": "今のバージョンはそのまま使い続けられます。",
   "install": "アップデートをインストール",
   "downloadingTitle": "{version}をダウンロード中",
   "downloadingProgress": "{percent} · {received} / {total} MB",

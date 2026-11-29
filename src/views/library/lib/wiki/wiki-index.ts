@@ -231,7 +231,7 @@ class GroupBucket {
 
   private offerPreview(entry: Placed): void {
     const preview = this.preview;
-    if (preview.length === WIKI_INDEX_PREVIEW_ROWS && this.compare(entry, preview[preview.length - 1]!) >= 0) return;
+    if (preview.length === WIKI_INDEX_PREVIEW_ROWS && this.compare(entry, preview.at(-1)!) >= 0) return;
     let at = preview.length;
     while (at > 0 && this.compare(entry, preview[at - 1]!) < 0) at -= 1;
     preview.splice(at, 0, entry);

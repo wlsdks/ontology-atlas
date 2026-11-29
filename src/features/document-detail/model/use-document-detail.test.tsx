@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { DocumentRef } from '@/entities/docs-vault';
-import { LocalVaultContext, type LocalVaultValue } from '@/entities/vault-session/model/vault-provider/local-vault-context';
+import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
 import { useAdoptDocumentText, useDocumentDetail } from './use-document-detail';
 
 /** A file whose read resolves when the test says so, to observe what shows while it is pending. */
@@ -22,12 +22,12 @@ function folder(files: Record<string, FileSystemFileHandle>) {
     isReloadingSameVault: false,
     handle: {} as FileSystemDirectoryHandle,
     fileHandles: new Map(Object.entries(files)),
-  } as unknown as LocalVaultValue;
+  } as unknown as FixedVault;
 }
 
-function withFolder(get: () => LocalVaultValue) {
+function withFolder(get: () => FixedVault) {
   return function FolderProvider({ children }: { children: ReactNode }) {
-    return <LocalVaultContext.Provider value={get()}>{children}</LocalVaultContext.Provider>;
+    return <FixedLocalVault vault={get()}>{children}</FixedLocalVault>;
   };
 }
 

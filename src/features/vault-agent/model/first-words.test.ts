@@ -6,7 +6,6 @@ import type { ConceptDocFacts } from '@/entities/knowledge-graph';
 import {
   buildFirstWords,
   nodeIntent,
-  parseNodeIntentKind,
   screenIntentFor,
   sentenceForIntent,
   type FirstWordsLabels,
@@ -149,13 +148,6 @@ describe('buildFirstWords', () => {
 });
 
 describe('shared generator for queue rows and first chips', () => {
-  it('passes only intent kinds carried by the URL', () => {
-    expect(parseNodeIntentKind('missing-definition')).toBe('missing-definition');
-    expect(parseNodeIntentKind('map-review')).toBeNull();
-    expect(parseNodeIntentKind('drop database')).toBeNull();
-    expect(parseNodeIntentKind(null)).toBeNull();
-  });
-
   it('produces the same sentence for a queue row and the first chip of an empty chat', () => {
     const target = node({ title: 'pay' });
     const docFacts = facts({ 'capabilities/pay': { findings: ['definition-missing'] } });

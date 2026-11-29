@@ -9,7 +9,6 @@ import {
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseSearch, stringifySearch } from "@/shared/lib/navigation/atlas-search";
-import { setRouterHistory } from "@/shared/lib/navigation/history-write-guard";
 import { homeSearch } from "@/shared/lib/navigation/screen-searches";
 import type { HomeRouteState } from "./url-state";
 import { useHomeRouteState } from "./use-home-route-state";
@@ -33,7 +32,7 @@ afterEach(() => {
   destroy = null;
 });
 
-/** The map's route under a router as the app builds it: text queries, trailing slashes, and the guard writing its history. */
+/** The map's route under a router as the app builds it: text queries and trailing slashes. */
 async function mountMap(address: string): Promise<Probe> {
   window.history.replaceState({}, "", address);
   const probe = { renders: [] } as unknown as Probe;
@@ -59,11 +58,7 @@ async function mountMap(address: string): Promise<Probe> {
     stringifySearch,
     trailingSlash: "always",
   });
-  setRouterHistory(router.history);
-  destroy = () => {
-    setRouterHistory(null);
-    history.destroy();
-  };
+  destroy = () => history.destroy();
   await act(async () => {
     render(<RouterProvider router={router} />);
   });

@@ -7,7 +7,7 @@ import {
   recheckUndonePaths,
 } from '@/entities/library-round';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import type { RecheckUndoOutcome, RoundsRunnerValue } from '@/features/library-rounds';
 import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
@@ -91,7 +91,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
   const t = useTranslations('automations.recheck');
   const close = useTranslations('automations');
   const locale = useLocale();
-  const vault = useLocalVault();
+  const vault = useLocalVaultState('manifest');
   const titleId = useId();
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<string | null>(recheck.concepts[0]?.path ?? null);

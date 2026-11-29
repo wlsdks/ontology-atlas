@@ -10,7 +10,7 @@ import {
 import { IntlProvider } from "use-intl";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Project } from "@/entities/project";
-import { LocalVaultContext, type LocalVaultValue } from "@/entities/vault-session/model/vault-provider/local-vault-context";
+import { FixedLocalVault, type FixedVault } from "@/tests/helpers/fixed-local-vault";
 import enMessages from "../../../../messages/en.json";
 import { SearchPalette } from "./SearchPalette";
 
@@ -36,11 +36,11 @@ beforeAll(() => {
 
 function render(ui: React.ReactElement) {
   return rtlRender(
-    <LocalVaultContext.Provider value={{ status: "idle", manifest: null } as unknown as LocalVaultValue}>
+    <FixedLocalVault vault={{ status: "idle", manifest: null } as unknown as FixedVault}>
       <IntlProvider locale="en" messages={enMessages}>
         {ui}
       </IntlProvider>
-    </LocalVaultContext.Provider>,
+    </FixedLocalVault>,
   );
 }
 

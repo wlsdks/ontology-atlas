@@ -50,13 +50,27 @@ command -v node >/dev/null 2>&1 || die "node is not on PATH"
 
 vault="$target/atlas"
 # The app's "build from code" door creates an EMPTY atlas folder (it writes no
-# starter nodes; `use-build-from-code.ts` only mkdirs). Running `init` here
-# planted the starter example domain, capability and element, and two Opus
-# builds on unfamiliar repositories (2026-09-22) left them in the finished map
-# without a word. Pass --starter to reproduce the "start fresh" door instead.
+# starter nodes; `use-build-from-code.ts` only mkdirs). Planting the starter
+# example domain, capability and element here let two Opus builds on unfamiliar
+# repositories (2026-09-22) leave them in the finished map without a word.
+# Pass --starter to reproduce the "start fresh" door instead: the app's starter
+# files, each node given a fresh uid as the app does.
 if [ ! -d "$vault" ]; then
   if [ "$starter" = "1" ]; then
-    node "$repo_root/cli" init "$vault" >/dev/null
+    node --input-type=module -e '
+      import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+      import { dirname, join } from "node:path";
+      import { randomUUID } from "node:crypto";
+      const [from, to] = process.argv.slice(1);
+      for (const relative of readdirSync(from, { recursive: true })) {
+        const source = join(from, relative);
+        if (!statSync(source).isFile()) continue;
+        const text = readFileSync(source, "utf8");
+        const target = join(to, relative);
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, /^kind:\s*\S/m.test(text) ? text.replace(/^---\n/, `---\nuid: ${randomUUID()}\n`) : text);
+      }
+    ' "$repo_root/templates/starter-vault/en" "$vault"
   else
     mkdir -p "$vault"
   fi

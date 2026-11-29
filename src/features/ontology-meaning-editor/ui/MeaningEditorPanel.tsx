@@ -139,7 +139,7 @@ export function MeaningEditorPanel({
   const canApply = Boolean(draft && target) && (!whyRequired || Boolean(draft?.why.trim()));
   const sortedRows = useMemo(
     () =>
-      [...relations].sort(
+      relations.toSorted(
         (a, b) =>
           (a.direction === b.direction ? 0 : a.direction === 'out' ? -1 : 1) ||
           RELATION_ORDER.indexOf(a.relation) - RELATION_ORDER.indexOf(b.relation) ||

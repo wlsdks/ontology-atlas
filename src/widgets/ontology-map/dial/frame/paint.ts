@@ -214,7 +214,7 @@ export function knockoutRects(boxes: readonly Box[]): { x: number; y: number; w:
     const spans = cells.filter((c) => c.x0 <= left && c.x1 >= right).map((c) => [c.y0, c.y1] as const).sort((a, b) => a[0] - b[0]);
     const merged: [number, number][] = [];
     for (const [y0, y1] of spans) {
-      const last = merged[merged.length - 1];
+      const last = merged.at(-1);
       if (last && y0 <= last[1]) last[1] = Math.max(last[1], y1);
       else merged.push([y0, y1]);
     }
@@ -224,7 +224,7 @@ export function knockoutRects(boxes: readonly Box[]): { x: number; y: number; w:
       const run = open.get(key);
       if (run) run.w = right - run.x;
       else out.push({ x: left, y: y0, w: right - left, h: y1 - y0 });
-      next.set(key, run ?? out[out.length - 1]!);
+      next.set(key, run ?? out.at(-1)!);
     }
     open = next;
   }

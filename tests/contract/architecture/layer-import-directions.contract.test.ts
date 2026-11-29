@@ -38,7 +38,7 @@ describe("FSD layer import directions", () => {
 
     expect(options?.policies).toBeDefined();
     expect(options?.rules).toBeUndefined();
-    expect(options?.policies).toHaveLength(7);
+    expect(options?.policies).toHaveLength(10);
     for (const policy of options?.policies ?? []) {
       expect(policy.from?.element).toBeDefined();
       expect(policy.allow?.to?.element).toBeDefined();
@@ -70,6 +70,16 @@ describe("FSD layer import directions", () => {
       "entities → features",
       "src/entities/__boundaries-probe__.ts",
       "import { BlockImportModule } from '@/features/ontology-blocks';\nexport const probe = BlockImportModule;\n",
+    ],
+    [
+      "feature → sibling feature",
+      "src/features/acp-session/__boundaries-probe__.ts",
+      "import { useVaultHealth } from '@/features/vault-ontology';\nexport const probe = useVaultHealth;\n",
+    ],
+    [
+      "entity → sibling entity",
+      "src/entities/project/__boundaries-probe__.ts",
+      "import { computeVaultHealth } from '@/entities/knowledge-graph';\nexport const probe = computeVaultHealth;\n",
     ],
     [
       "views → app-layer",

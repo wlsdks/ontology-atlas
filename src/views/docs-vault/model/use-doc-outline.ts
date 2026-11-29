@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { shouldShowOutlineRail } from '@/widgets/doc-reading-pane';
 import type { VaultDocDetail } from '@/entities/docs-vault';
-import { currentAddress, guardedHistoryWrite } from '@/shared/lib/navigation/history-write-guard';
+import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 
 type VaultHeading = VaultDocDetail['headings'][number];
 
@@ -16,6 +16,7 @@ export function useDocOutline({
   setActiveHeadingSlug: (slug: string | null) => void;
 }) {
   const reducedMotion = usePrefersReducedMotion();
+  const replaceSearch = useReplaceSearch();
   const outlineHeadings = useMemo(() => {
     const headings = docHeadings.filter((h) => h.depth >= 2 && h.depth <= 3);
     const totals = new Map<string, number>();
@@ -43,10 +44,9 @@ export function useDocOutline({
           block: 'start',
         });
       setActiveHeadingSlug(slug);
-      const written = currentAddress();
-      guardedHistoryWrite('replace', `${written.pathname}${written.search}#${slug}`);
+      replaceSearch((previous) => previous, { hash: slug });
     },
-    [reducedMotion, setActiveHeadingSlug],
+    [reducedMotion, replaceSearch, setActiveHeadingSlug],
   );
   return { outlineHeadings, showOutlineRail, handleHeadingNavigate };
 }

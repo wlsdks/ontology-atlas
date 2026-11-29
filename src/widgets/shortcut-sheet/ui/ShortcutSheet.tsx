@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useTranslations } from "use-intl";
-import { firstSearchText } from '@/shared/lib/navigation/search-text';
-import { useCommittedSearch } from '@/shared/lib/navigation/use-committed-address';
 import {
   DESTINATION_IDS,
   DESTINATION_KEY,
@@ -20,7 +18,7 @@ import {
 } from '@/shared/motion';
 import { mergeRefs } from "@/shared/lib/merge-refs";
 import { useBodyScrollLock } from "@/shared/lib/overlays/use-body-scroll-lock";
-import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
+import { useCommittedAddress, useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { cn } from "@/shared/lib/cn";
 import { controlClass } from "@/shared/ui/control-class";
@@ -262,7 +260,7 @@ const SECTIONS: ShortcutSection[] = [
 export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
   const t = useTranslations("searchWidgets.shortcuts");
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
-  const currentSurface = surfaceForPathname(pathname, firstSearchText(useCommittedSearch().tab) ?? null);
+  const currentSurface = surfaceForPathname(pathname, useCommittedSearchText('tab') ?? null);
   const [scope, setScope] = useState<ShortcutScope>("current");
   const [wasOpen, setWasOpen] = useState(open);
   // Read once as the sheet opens: a section is on the current-screen tab only when its control is

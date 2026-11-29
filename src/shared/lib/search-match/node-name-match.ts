@@ -4,7 +4,7 @@
  * arrives decomposed from macOS file names and the clipboard.
  */
 
-import { chosungKey, hangulIncludes, hangulStartsWith, isChosungQuery } from "./hangul-match";
+import { chosungKey, containsHangul, findHangulMatch, isChosungQuery } from "./hangul-match";
 
 /** Pre-match normalisation — the same function runs over the query and the haystack. */
 export function normalizeForMatch(value: string): string {
@@ -16,11 +16,12 @@ export interface NodeNameSource {
   display?: string;
   /** Every raw `display_<locale>` — all searchable regardless of screen language. */
   displayLocales?: Readonly<Record<string, string>>;
+  summary?: string;
 }
 
 /**
- * Cached per node in a `WeakMap` so a keystroke re-normalises no name (12,000 nodes cost hundreds
- * of ms per character otherwise). Assumes a reload replaces nodes rather than mutating them.
+ * Cached per node in a `WeakMap` so a keystroke re-normalises no name or summary (12,000 nodes cost
+ * hundreds of ms per character otherwise). Assumes a reload replaces nodes rather than mutating them.
  */
 interface NodeNameIndex {
   /** Normalised names, canonical title first. */
@@ -29,6 +30,8 @@ interface NodeNameIndex {
   readonly raw: readonly string[];
   /** The same names reduced to syllable initials, spaces dropped — what a chosung query is compared against. */
   readonly chosung: readonly string[];
+  /** The summary normalised, filled the first time a query reaches it. */
+  summary?: string;
 }
 
 const NAME_INDEX = new WeakMap<NodeNameSource, NodeNameIndex>();
@@ -90,6 +93,7 @@ export function findNameMatch(node: NodeNameSource, normalizedQuery: string): Na
   const { names, raw, chosung } = nodeNameIndex(node);
   const chosungMode = isChosungQuery(normalizedQuery);
   const chosungNeedle = chosungMode ? normalizedQuery.replace(/ /g, "") : "";
+  const hangulQuery = !chosungMode && containsHangul(normalizedQuery);
   let best: NameMatch | null = null;
   let bestRank: number = NAME_MATCH_TIERS.length;
 
@@ -120,11 +124,19 @@ export function findNameMatch(node: NodeNameSource, normalizedQuery: string): Na
       else if (initials.includes(chosungNeedle)) consider(i, "hangul-includes");
       continue;
     }
-    if (hangulStartsWith(name, normalizedQuery)) consider(i, "hangul-prefix");
-    else if (hangulIncludes(name, normalizedQuery)) consider(i, "hangul-includes");
+    const hangul = hangulQuery ? findHangulMatch(name, normalizedQuery) : null;
+    if (hangul) consider(i, hangul.start === 0 ? "hangul-prefix" : "hangul-includes");
   }
 
   return best;
+}
+
+/** Whether the node's summary contains a `normalizeForMatch` query. */
+export function summaryIncludes(node: NodeNameSource, normalizedQuery: string): boolean {
+  if (!node.summary) return false;
+  const index = nodeNameIndex(node);
+  index.summary ??= normalizeForMatch(node.summary);
+  return index.summary.includes(normalizedQuery);
 }
 
 /**

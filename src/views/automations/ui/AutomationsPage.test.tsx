@@ -10,7 +10,12 @@ import type { RoundsRunnerValue } from '@/features/library-rounds';
 import { AutomationsPage } from './AutomationsPage';
 
 const mocks = vi.hoisted(() => ({ push: vi.fn(), open: vi.fn() }));
-vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => ({ status: 'idle', open: mocks.open }) }));
+vi.mock('@/entities/vault-session', () => {
+ const readVault = () => ({ status: 'idle', open: mocks.open });
+ return { useLocalVault: readVault,
+ useLocalVaultState: readVault,
+ useLocalVaultActions: readVault };
+});
 let search = '';
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));

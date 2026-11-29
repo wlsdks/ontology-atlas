@@ -9,7 +9,6 @@ import {
   resolveDocsVaultSlugAlias,
   resolveDocsVaultCollection,
   resolveInitialDocsCollection,
-  shouldDeferDocsVaultDefaultSelection,
 } from './docs-vault-collection';
 
 function doc(
@@ -110,44 +109,6 @@ describe('docs vault collections', () => {
         'ANALYSIS-RECORDS': 'contracts/analysis-records',
       }),
     ).toEqual(['contracts/analysis-records', 'FEATURES']);
-  });
-
-  it('defers default selection while a query slug alias is being applied', () => {
-    expect(
-      shouldDeferDocsVaultDefaultSelection({
-        normalizedQuerySlug: 'documents/agent-practice-research',
-        selectedSlug: 'ontology/documents/agent-practice-research',
-      }),
-    ).toBe(true);
-    expect(
-      shouldDeferDocsVaultDefaultSelection({
-        normalizedQuerySlug: 'documents/agent-practice-research',
-        selectedSlug: 'documents/agent-practice-research',
-      }),
-    ).toBe(false);
-    expect(
-      shouldDeferDocsVaultDefaultSelection({
-        normalizedQuerySlug: null,
-        selectedSlug: null,
-      }),
-    ).toBe(false);
-  });
-
-  it('defers the first default until the persisted source and local manifest are ready', () => {
-    expect(
-      shouldDeferDocsVaultDefaultSelection({
-        normalizedQuerySlug: 'capabilities/audit-sample',
-        selectedSlug: 'capabilities/audit-sample',
-        selectionReady: false,
-      }),
-    ).toBe(true);
-    expect(
-      shouldDeferDocsVaultDefaultSelection({
-        normalizedQuerySlug: null,
-        selectedSlug: null,
-        selectionReady: false,
-      }),
-    ).toBe(true);
   });
 });
 

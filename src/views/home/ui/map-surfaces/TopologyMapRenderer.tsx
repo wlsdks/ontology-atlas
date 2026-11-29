@@ -16,6 +16,7 @@ import type { MapLayoutView } from "@/shared/lib/map-canvas/map-layout-morph-sto
 import { cancelMapNavigation } from "@/shared/lib/navigation/map-navigation-pending";
 import { WidgetErrorFallback } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
+import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import {
   MapLayoutMorphOverlay,
   OntologyMap,
@@ -27,7 +28,7 @@ import {
   predictTreeTarget,
   type FlatDialState,
 } from "@/widgets/ontology-map";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { lazy, useCallback, useMemo, useRef, useState } from "react";
 import { useVaultLoadProgress } from "@/entities/vault-session";
 import { mapLabelText, useBodyLabelFont } from "../../model/map-canvas/use-body-label-font";
 import { useFlatRingMemory } from "../../model/map-canvas/use-flat-ring-memory";
@@ -35,11 +36,12 @@ import { readHexRelief } from "@/shared/lib/preferences/map-view-preferences";
 import { readHexPlacement } from "../../model/map-canvas/hex-board-placement-store";
 import { useMapEvidenceStates } from "@/features/vault-ontology";
 import { useMapLayoutMorph } from "../../model/map-canvas/use-map-layout-morph";
-import { TopologyHexBoardSurface } from "./TopologyHexBoardSurface";
-import { TopologyTreeSurface } from "./TopologyTreeSurface";
 import { TopologyNeuralLegend, useNeuralLabels } from "../map-readouts/TopologyNeuralLegend";
 import { neuralImpactOfMapEdges } from "@/widgets/ontology-map";
 import { TopologyFlatKey } from "../map-readouts/TopologyScopeReadout";
+
+const TopologyHexBoardSurface = lazy(() => import("./TopologyHexBoardSurface").then((module) => ({ default: module.TopologyHexBoardSurface })));
+const TopologyTreeSurface = lazy(() => import("./TopologyTreeSurface").then((module) => ({ default: module.TopologyTreeSurface })));
 
 export interface TopologyMapRendererProps {
   localGraphRoot: string | null;
@@ -227,39 +229,43 @@ export function TopologyMapRenderer({
         <div key={morph.surface} ref={frameRef} data-testid="topology-map-view" data-map-view={morph.surface} className="absolute inset-0">
           {morph.surface === "hex" ? (
             <ErrorBoundary onError={() => setHexFailed(true)} fallback={() => null}>
-            <TopologyHexBoardSurface
-              nodes={nodes}
-              edges={edges}
-              insightNodes={ontologyInsight?.nodes}
-              vaultKey={vaultIdentity}
-              selectedId={canvasSelectedSlug}
-              onSelect={select}
-              onPaneClick={clear}
-              onDrawnCountChange={onDrawnCountChange}
-              reducedMotion={reducedMotion}
-              arrivedByMorph={morph.arrivedByMorph}
-              synthEvidence={topologyGraphProjection.synthEvidence}
-              navigationSpeed={navigationSpeed}
-            />
+              <SilentSuspense>
+                <TopologyHexBoardSurface
+                  nodes={nodes}
+                  edges={edges}
+                  insightNodes={ontologyInsight?.nodes}
+                  vaultKey={vaultIdentity}
+                  selectedId={canvasSelectedSlug}
+                  onSelect={select}
+                  onPaneClick={clear}
+                  onDrawnCountChange={onDrawnCountChange}
+                  reducedMotion={reducedMotion}
+                  arrivedByMorph={morph.arrivedByMorph}
+                  synthEvidence={topologyGraphProjection.synthEvidence}
+                  navigationSpeed={navigationSpeed}
+                />
+              </SilentSuspense>
             </ErrorBoundary>
           ) : morph.surface === "tree" ? (
-            <TopologyTreeSurface
-              nodes={nodes}
-              edges={edges}
-              insightNodes={ontologyInsight?.nodes}
-              vaultKey={vaultIdentity}
-              selectedId={canvasSelectedSlug}
-              onSelect={select}
-              onPaneClick={clear}
-              onDrawnCountChange={onDrawnCountChange}
-              reducedMotion={reducedMotion}
-              arrivedByMorph={morph.arrivedByMorph}
-              synthEvidence={topologyGraphProjection.synthEvidence}
-              navigationSpeed={navigationSpeed}
-              fitToken={combinedFitToken}
-              growthReplayToken={growthReplayToken}
-              onGrowthReplayingChange={setGrowthReplaying}
-            />
+            <SilentSuspense>
+              <TopologyTreeSurface
+                nodes={nodes}
+                edges={edges}
+                insightNodes={ontologyInsight?.nodes}
+                vaultKey={vaultIdentity}
+                selectedId={canvasSelectedSlug}
+                onSelect={select}
+                onPaneClick={clear}
+                onDrawnCountChange={onDrawnCountChange}
+                reducedMotion={reducedMotion}
+                arrivedByMorph={morph.arrivedByMorph}
+                synthEvidence={topologyGraphProjection.synthEvidence}
+                navigationSpeed={navigationSpeed}
+                fitToken={combinedFitToken}
+                growthReplayToken={growthReplayToken}
+                onGrowthReplayingChange={setGrowthReplaying}
+              />
+            </SilentSuspense>
           ) : !labelFont.ready ? null : (
           <OntologyMap
             nodes={nodes}

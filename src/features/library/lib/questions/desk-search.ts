@@ -45,7 +45,7 @@ export function deskPages(docs: readonly VaultDoc[]): VaultDoc[] {
 export function planDeskSourceReads<T extends { path: string; bytes: number }>(sources: readonly T[]): T[] {
   const planned: T[] = [];
   let bytes = 0;
-  for (const source of [...sources].sort((a, b) => a.path.localeCompare(b.path))) {
+  for (const source of sources.toSorted((a, b) => a.path.localeCompare(b.path))) {
     if (planned.length >= MAX_FILES) break;
     if (bytes + source.bytes > MAX_BYTES) continue;
     planned.push(source);
@@ -133,7 +133,7 @@ export interface DeskPageClaims {
 
 /**
  * The claims of a page before any question scores them: list items under Facts or Decisions that
- * are not questions. Copied out by `JSON`, so what is kept holds none of the page text. O(page bytes).
+ * are not questions. Copied out by `structuredClone`, so what is kept holds none of the page text. O(page bytes).
  */
 export function deskPageClaims(raw: string): DeskPageClaims {
   const parsed = parseFrontmatter(raw);
@@ -151,7 +151,7 @@ export function deskPageClaims(raw: string): DeskPageClaims {
     claims.push({ text, line: index + 1 });
   }
   const hashes = recordedHashes(parsed.frontmatter);
-  return JSON.parse(JSON.stringify({ bodyOffset, recordedHashes: hashes, claims })) as DeskPageClaims;
+  return structuredClone({ bodyOffset, recordedHashes: hashes, claims });
 }
 
 function deskClaim(doc: VaultDoc, page: DeskPageClaims, claim: DeskPageClaims['claims'][number], score: number): DeskClaim {

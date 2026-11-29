@@ -143,8 +143,8 @@ describe("layoutFlatGraph", () => {
 });
 
 describe("steppedForceAtlas2", () => {
-  it("lands every body where one synchronous ForceAtlas2 run puts it, one step per iteration", () => {
-    const bodies = crowd(120, 3);
+  it.each([[120], [900]])("lands each of %i bodies where one synchronous ForceAtlas2 run puts it, one step per iteration", (count) => {
+    const bodies = crowd(count, 3);
     const springs = bodies.slice(1).map((b, k) => ({ a: bodies[k % 9]!.id, b: b.id, weight: 1 + (k % 3) }));
     const once = runForceAtlas2(bodies, springs, 40);
     const steps = steppedForceAtlas2(bodies, springs, 40);
@@ -156,6 +156,17 @@ describe("steppedForceAtlas2", () => {
       }
     }
     expect(taken).toBe(40);
+  });
+});
+
+describe("runForceAtlas2", () => {
+  it.each([[799, false], [800, true]])("at %i bodies approximates repulsion by Barnes–Hut: %s", (count, approximated) => {
+    const bodies = crowd(count, 5);
+    const assign = vi.spyOn(forceAtlas2, "assign");
+    runForceAtlas2(bodies, bodies.slice(1).map((b) => ({ a: bodies[0]!.id, b: b.id, weight: 1 })), 1);
+    const settings = assign.mock.calls[0]?.[1]?.settings;
+    assign.mockRestore();
+    expect(settings?.barnesHutOptimize).toBe(approximated);
   });
 });
 

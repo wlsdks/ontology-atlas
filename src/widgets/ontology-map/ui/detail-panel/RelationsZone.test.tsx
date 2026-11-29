@@ -4,7 +4,8 @@ import type React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import enMessages from "../../../../../messages/en.json";
 import type { ConceptReach, ReachRow } from "../../model/concept-reach";
-import { buildV2ConnectionGroups, type V2DatasheetConnection } from "./map-datasheet";
+import type { DatasheetConnection } from "@/entities/knowledge-graph";
+import { buildConnectionGroups } from "./map-datasheet";
 import { RelationsZone } from "./RelationsZone";
 import type { OntologyMapDetailPanelLabels } from "./detail-panel-props";
 
@@ -17,7 +18,7 @@ const labels = {
 const reachRow = (id: string, line: ReachRow["line"], extra: Partial<ReachRow> = {}): ReachRow => ({
   id, label: id.split(":")[1]!, kind: id.split(":")[0]!, line, links: null, neededBy: 0, ...extra,
 });
-const conn = (id: string, relationType: string, direction: "incoming" | "outgoing", extra: Partial<V2DatasheetConnection> = {}): V2DatasheetConnection => ({
+const conn = (id: string, relationType: string, direction: "incoming" | "outgoing", extra: Partial<DatasheetConnection> = {}): DatasheetConnection => ({
   id, title: id.split(":")[1]!, kind: id.split(":")[0]!, relationType, direction, ...extra,
 });
 const noReach: ConceptReach = { needs: [], neededBy: [], other: [] };
@@ -31,7 +32,7 @@ function renderZone(props: Partial<React.ComponentProps<typeof RelationsZone>> &
         <RelationsZone
           kind={props.kind ?? "capability"}
           reach={props.reach === undefined ? noReach : props.reach}
-          groups={props.groups ?? buildV2ConnectionGroups([])}
+          groups={props.groups ?? buildConnectionGroups([])}
           labels={labels}
           onSelectConnection={onSelectConnection}
           onHoverConnection={onHoverConnection}
@@ -133,7 +134,7 @@ describe("RelationsZone reasons", () => {
     other: [],
   };
   const reason = "Payment must clear before an order exists, because a failed charge would leave a shipped order nobody paid for.";
-  const groups = buildV2ConnectionGroups([conn("capability:pay", "depends_on", "outgoing", { reason }), conn("capability:tax", "depends_on", "outgoing")]);
+  const groups = buildConnectionGroups([conn("capability:pay", "depends_on", "outgoing", { reason }), conn("capability:tax", "depends_on", "outgoing")]);
 
   it("keeps the reason out of the list: the row describes itself with it, and a row without one reads no reason", () => {
     const { container } = renderZone({ reach, groups });
@@ -209,7 +210,7 @@ describe("RelationsZone keyboard", () => {
 
 describe("RelationsZone counts line", () => {
   const twoOther = [reachRow("capability:search", "relates"), reachRow("capability:commerce", "broader")];
-  const elements = buildV2ConnectionGroups([conn("element:form", "contains", "outgoing")]);
+  const elements = buildConnectionGroups([conn("element:form", "contains", "outgoing")]);
 
   it("counts other links and what the concept contains on one line that opens full detail", () => {
     const onOpenFullDetail = vi.fn();
@@ -232,14 +233,14 @@ describe("RelationsZone counts line", () => {
     ["domain", [conn("capability:cart", "contains", "outgoing"), conn("element:store", "contains", "outgoing"), conn("element:form", "contains", "outgoing")], "1 capability · 2 elements"],
     ["project", [conn("domain:orders", "contains", "outgoing")], "Domains 1"],
   ])("names what a %s contains by count", (kind, rows, text) => {
-    renderZone({ kind, groups: buildV2ConnectionGroups(rows) });
+    renderZone({ kind, groups: buildConnectionGroups(rows) });
     expect(screen.getByTestId("map-detail-panel-reach-counts")).toHaveTextContent(text);
   });
 
   it("never holds an evidence or code-location group", () => {
     const { container } = renderZone({
       reach: { needs: [reachRow("capability:pay", "needs")], neededBy: [], other: [reachRow("capability:search", "relates")] },
-      groups: buildV2ConnectionGroups([conn("element:form", "contains", "outgoing"), conn("domain:orders", "contains", "incoming")]),
+      groups: buildConnectionGroups([conn("element:form", "contains", "outgoing"), conn("domain:orders", "contains", "incoming")]),
     });
     expect([...container.querySelectorAll("[data-datasheet-group]")].map((g) => g.getAttribute("data-datasheet-group"))).toEqual(["needs", "neededBy"]);
   });
@@ -250,7 +251,7 @@ describe("RelationsZone for a document", () => {
     const { container } = renderZone({
       kind: "document",
       reach: null,
-      groups: buildV2ConnectionGroups([
+      groups: buildConnectionGroups([
         conn("capability:checkout", "describes", "outgoing"),
         conn("element:guard", "describes", "outgoing"),
         conn("capability:checkout", "related_to", "outgoing"),

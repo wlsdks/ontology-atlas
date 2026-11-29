@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 /**
  * Guidance must not resurrect the retired npm channel (`docs/DECISIONS.md`). The gate is an allowlist,
  * so history is untouched. Tier A bans any `npx` outright, Tier B only inside code blocks, and Tier C
- * bare invocations in source. An agent reaches Atlas through MCP; `init` runs from a source checkout.
+ * bare invocations in source. An agent reaches Atlas through MCP.
  */
 
 /**
@@ -66,10 +66,9 @@ const TIER_A_GLOBS = [
   ".github/**/*.yml",
   ".github/**/*.yaml",
   "CONTRIBUTING.md",
-  "cli/templates/vault/README.md",
-  "cli/templates/vault-ko/README.md",
-  // The web starter, which must stay byte-identical to the CLI template (starter-templates.contract).
-  "src/entities/vault-session/lib/ontology-starter.ts",
+  // The starter README the app writes into every new vault.
+  "templates/starter-vault/en/README.md",
+  "templates/starter-vault/ko/README.md",
   // The MCP launch builders the app writes into `.mcp.json` and `.codex/config.toml`.
   "src/entities/vault-session/lib/agent-mcp-config.ts",
 ];
@@ -88,7 +87,6 @@ const TIER_B_FILES = [
     .sort(),
   "docs/TROUBLESHOOTING.md",
   "docs/PRODUCT-DIRECTION.md",
-  "cli/README.md",
   "mcp/README.md",
 ];
 
@@ -114,11 +112,7 @@ function offencesIn(text: string, file: string, fencedOnly: boolean): Offence[] 
   let insideFence = false;
 
   text.split("\n").forEach((line, index) => {
-    // `ontology-starter.ts` holds markdown in a template literal and escapes the
-    // backticks. Stripping backslashes before the fence test lets .md and .ts take
-    // the same rule.
-    const bare = line.replace(/\\/g, "");
-    if (/^\s*(```|~~~)/.test(bare)) {
+    if (/^\s*(```|~~~)/.test(line)) {
       insideFence = !insideFence;
       return;
     }

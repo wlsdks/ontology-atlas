@@ -38,7 +38,7 @@ export function selectRecentPages(
     const day = recordedLocalDay(page.compiledAt, offsetMinutes);
     if (day === null || day > today) continue;
     const candidate = { page, day };
-    if (top.length === RECENT_PAGE_COUNT && !newer(candidate, top[top.length - 1]!)) continue;
+    if (top.length === RECENT_PAGE_COUNT && !newer(candidate, top.at(-1)!)) continue;
     let at = top.length;
     while (at > 0 && newer(candidate, top[at - 1]!)) at -= 1;
     top.splice(at, 0, candidate);

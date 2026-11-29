@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { Bot, HardDrive, Network } from "lucide-react";
 import { useTranslations } from "use-intl";
-import { useLocalVault } from "@/entities/vault-session";
+import { useLocalVaultState } from "@/entities/vault-session";
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
 import { isDesktopShell } from "@/shared/lib/desktop-shell/desktop-shell";
 import type { HomeSearch } from "@/shared/lib/navigation/screen-searches";
@@ -15,7 +15,7 @@ import { requestRootWorkbench, useRootWorkbenchViews } from "../model/root-workb
  * rail hidden on the same signal.
  */
 export function RootEntryPage({ search }: { search: HomeSearch }) {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState("awaitingVaultChoice", "handle", "manifest", "partialTotal", "restoreAttempted", "status");
   const views = useRootWorkbenchViews();
   const clientReady = useSyncExternalStore(
     () => () => undefined,

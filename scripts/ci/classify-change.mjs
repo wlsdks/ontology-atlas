@@ -33,8 +33,8 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'pnpm check:tokens',
     'pnpm test:check:tokens',
     'pnpm test:i18n:messages',
-    // `package:check` runs every test under `cli/src/`, and the MCP lane's
-    // `test:mcp:unit` every MCP unit test, so their single-file wrappers are not listed here.
+    // The MCP lane's `test:mcp:unit` runs every MCP unit test, so its single-file wrappers are not
+    // listed here.
     'pnpm package:check',
     'pnpm licenses:check',
     'pnpm notice:check',
@@ -162,7 +162,7 @@ let browserBuild;
 const isBrowserBuildFile = (path) => (browserBuild ??= new Set(browserBuildFiles())).has(path);
 
 const KNOWN_PATHS = [
-  /^(?:app|assets|cli|docs|docs-i18n|examples|mcp|messages|patches|public|samples|script|scripts|src|src-tauri|tests)\//,
+  /^(?:app|assets|docs|docs-i18n|examples|mcp|messages|patches|public|samples|script|scripts|src|src-tauri|templates|tests)\//,
   /^\.(?:agents|claude|codex|github|githooks)\//,
   /^\.(?:env\.example|gitattributes|gitignore|mcp\.json(?:\.example)?|nvmrc)$/,
   /^(?:AGENTS|CLAUDE|CODE_OF_CONDUCT|CONTRIBUTING|NOTICE|README(?:\.(?:ja|ko|zh))?|SECURITY)\.md$/,
@@ -175,6 +175,8 @@ const KNOWN_PATHS = [
 
 const ROOT_VITEST_INPUTS = [
   /^(?:app|src)\//,
+  // The app bundles the starter vault templates through `ontology-starter.ts`.
+  /^templates\//,
   /^tests\/fixtures\//,
 ];
 
@@ -186,6 +188,7 @@ const BROWSER_INPUTS = [
    */
   /^app\//,
   /^src\//,
+  /^templates\//,
   /^messages\//,
   /^public\//,
   /^assets\//,
@@ -528,10 +531,10 @@ function gatesPlan({ suggestions, full }) {
   // refuses them (checks.yml builds it on this flag). A script test whose imports enter mcp/ needs the
   // same program, so any command whose files' import closure enters mcp/ raises it too, and so does
   // the program-size check, which measures that release program and would otherwise build it cold.
-  const commandFiles = commands.flatMap((command) => command.split(/\s+/).filter((token) => /^(?:scripts|cli|tests)\/.+\.[cm]?js$/.test(token)));
+  const commandFiles = commands.flatMap((command) => command.split(/\s+/).filter((token) => /^(?:scripts|tests)\/.+\.[cm]?js$/.test(token)));
   const needsMcp =
     commands.some((command) =>
-      /^pnpm (?:licenses:check|notice:check|test:(?:architecture|claude:hooks)|dogfood:(?:agent|brief|compile|growth|health|maintenance|status|verify|walk)|smoke:(?:onboarding|memory-loop))\b/.test(
+      /^pnpm (?:licenses:check|notice:check|test:(?:architecture|claude:hooks)|dogfood:(?:agent|brief|compile|growth|health|maintenance|status|verify|walk))\b/.test(
         command,
       ),
     ) ||

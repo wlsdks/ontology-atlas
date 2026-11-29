@@ -1,6 +1,6 @@
 import { vaultIdentityScope, type VaultIdentityScope } from '@/entities/docs-vault';
 import { useDataSourceMode } from './use-data-source-mode';
-import { useLocalVault } from '../vault-provider/LocalVaultProvider';
+import { useLocalVaultState } from '../vault-provider/LocalVaultProvider';
 
 const localHandleIdentity = new WeakMap<FileSystemDirectoryHandle, string>();
 let nextLocalHandleIdentity = 1;
@@ -21,7 +21,7 @@ function localHandleIdentityName(handle: FileSystemDirectoryHandle): string {
  */
 export function useVaultIdentityScope(): VaultIdentityScope {
   const mode = useDataSourceMode();
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState('handle', 'partialTotal', 'status');
 
   return vaultIdentityScope({
     isLocalLoaded: mode === 'local' && localVault.status === 'loaded',
@@ -32,7 +32,7 @@ export function useVaultIdentityScope(): VaultIdentityScope {
 /** Session-only identity for transient state (route cleanup, camera, an open editor baseline). A folder name is display text, not identity (two parents can both hold `ontology/`), so each directory handle gets an in-memory token; never a persisted storage key. */
 export function useVaultSessionIdentityScope(): VaultIdentityScope {
   const mode = useDataSourceMode();
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState('handle', 'partialTotal', 'status');
 
   return vaultIdentityScope({
     // A file watcher rescan keeps the open handle. It is not a switch to no folder,
@@ -44,7 +44,7 @@ export function useVaultSessionIdentityScope(): VaultIdentityScope {
 }
 
 export function useArrivingVaultIdentityScope(): VaultIdentityScope | null {
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState('handle', 'partialTotal', 'status');
   if (!localVault.partialTotal || !localVault.handle) return null;
   return vaultIdentityScope({
     isLocalLoaded: true,

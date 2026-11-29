@@ -10,7 +10,7 @@ import {
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { ensureDefaultVaultParentDir } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { buildDefaultVaultDisplayPath, resolveUniqueVaultDirName } from '../lib/default-vault-naming';
-import type { CreationReport } from './use-vault-create-flow';
+import type { CreationReport } from '@/entities/vault-session';
 
 export interface JustStartReport extends CreationReport {
   created?: (displayPath: string) => void;

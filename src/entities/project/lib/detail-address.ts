@@ -62,20 +62,25 @@ export function projectEditAddress(
   };
 }
 
+/** The keys a fallback address carries, as its route reads them. */
+export interface ProjectFallbackQuery {
+  slug?: string;
+  mode?: "edit";
+  returnTo?: string;
+  saved?: "1";
+}
+
 /** Reads the fallback address's query into one state; a query that names no project returns to the list. */
 export function resolveProjectFallbackRoute(
-  search: string,
+  query: ProjectFallbackQuery,
 ): ProjectFallbackRoute | null {
-  const params = new URLSearchParams(
-    search.startsWith("?") ? search.slice(1) : search,
-  );
-  const slug = params.get("slug");
+  const { slug } = query;
   if (!slug || slug === "fallback") return null;
 
   return {
-    mode: params.get("mode") === "edit" ? "edit" : "detail",
+    mode: query.mode === "edit" ? "edit" : "detail",
     slug,
-    returnTo: params.get("returnTo") ?? undefined,
-    savedNotice: params.get("saved") === "1",
+    returnTo: query.returnTo,
+    savedNotice: query.saved === "1",
   };
 }

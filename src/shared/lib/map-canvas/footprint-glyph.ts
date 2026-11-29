@@ -89,7 +89,7 @@ export function formatStepNumbers(steps: readonly number[], totalLabel = "총 %d
   if (steps.length === 0) return "";
   if (steps.length <= 3) return steps.join("·");
   const total = totalLabel.replace("%d", String(steps.length));
-  return `${steps[0]}·…·${steps[steps.length - 1]} (${total})`;
+  return `${steps[0]}·…·${steps.at(-1)} (${total})`;
 }
 
 export function drawFootprintSteps(

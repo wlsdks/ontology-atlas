@@ -3,10 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { CLI_COMMANDS } from '../../cli/src/commands.mjs';
 import {
   buildSurface,
-  cliCommandsMissingFromDoc,
   diffSurface,
   mcpSurfaceCounts,
   namesMissingFromDoc,
@@ -64,8 +62,8 @@ describe('docs surface derivation', () => {
   });
 
   it('serializes deterministically — same input, same bytes', () => {
-    const first = serializeSurface(buildSurface({ tools: SAMPLE_TOOLS, cliCommands: ['b', 'a'] }));
-    const second = serializeSurface(buildSurface({ tools: [...SAMPLE_TOOLS].reverse(), cliCommands: ['a', 'b'] }));
+    const first = serializeSurface(buildSurface({ tools: SAMPLE_TOOLS }));
+    const second = serializeSurface(buildSurface({ tools: [...SAMPLE_TOOLS].reverse() }));
 
     assert.equal(first, second);
     assert.ok(first.endsWith('\n'));
@@ -82,21 +80,12 @@ describe('docs surface coverage', () => {
     assert.deepEqual(namesMissingFromDoc(['add_concepts', 'ghost_tool'], '| `add_concepts` | writes |'), ['ghost_tool']);
   });
 
-  it('matches CLI commands by their documented invocation, not by bare word', () => {
-    // `export` is a normal English word — a bare `includes` check passes on prose
-    // that never documents the command. The invocation form is what a reader needs.
-    const readme = 'You can export things. `ontology-atlas list [vault]` lists nodes.';
+  it('reports the tools the MCP README never names', () => {
+    const surface = buildSurface({ tools: SAMPLE_TOOLS });
+    const problems = docCoverageProblems({ surface, mcpReadme: '' });
 
-    assert.deepEqual(cliCommandsMissingFromDoc(['export', 'list'], readme), ['export']);
-  });
-
-  it('reports both surfaces in one pass', () => {
-    const surface = buildSurface({ tools: SAMPLE_TOOLS, cliCommands: ['ghost'] });
-    const problems = docCoverageProblems({ surface, mcpReadme: '', cliReadme: '' });
-
-    assert.equal(problems.length, 2);
+    assert.equal(problems.length, 1);
     assert.match(problems[0], /mcp\/README\.md never names 2 registered tool/);
-    assert.match(problems[1], /cli\/README\.md never names 1 registered command/);
   });
 });
 
@@ -112,11 +101,6 @@ describe('docs surface CLI', () => {
 
 describe('committed surface artifact', () => {
   const surface = JSON.parse(readFileSync('docs/.generated/mcp-surface.json', 'utf-8'));
-
-  it('carries the CLI command registry as the single source of the command list', () => {
-    assert.deepEqual(surface.cli.commands, [...CLI_COMMANDS].sort());
-    assert.equal(surface.cli.commandCount, CLI_COMMANDS.length);
-  });
 
   it('keeps the public tool split internally consistent', () => {
     assert.equal(surface.mcp.tools.length, surface.mcp.toolCount);

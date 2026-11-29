@@ -21,8 +21,8 @@ export const MARKDOWN_LANGUAGE_BASELINES = Object.freeze({
     quotedEvidenceLines: 0,
   }),
   historical: Object.freeze({
-    unexpectedFiles: 2,
-    unexpectedLanguageCodePoints: 2_056,
+    unexpectedFiles: 1,
+    unexpectedLanguageCodePoints: 1_141,
     quotedEvidenceLines: 0,
   }),
 });

@@ -1,5 +1,5 @@
 /**
- * Full-detail agent handoff: one suggested MCP/CLI call chain, the same string the copy button
+ * Full-detail agent handoff: one suggested MCP call chain, the same string the copy button
  * copies.
  */
 import type { FullDetailReachDepth } from "./full-detail-reach";

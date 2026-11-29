@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { useNavigate } from '@tanstack/react-router';
-import { useLocalVault, useVaultSessionIdentityScope } from "@/entities/vault-session";
+import { useLocalVaultState, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { deskSentence, useVectorRun, useVectorRunStageShown, type VectorRun } from "@/features/vault-vectors";
 import { workRuns, type MeaningRunObservation } from "@/features/work-run";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
@@ -51,7 +51,7 @@ function focusDeskFieldWhenDrawn() {
 }
 
 export function MeaningRunSeat() {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState("handle");
   const folder = useVaultSessionIdentityScope();
   const rootPath = vault.handle ? (getTauriVaultRootPath(vault.handle) ?? null) : null;
   const run = useVectorRun(rootPath);

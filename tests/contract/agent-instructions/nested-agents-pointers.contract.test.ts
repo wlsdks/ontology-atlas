@@ -79,7 +79,7 @@ describe("nested AGENTS.md pointers", () => {
   });
 
   it("leaves the starter-vault templates alone — they are product data", () => {
-    for (const template of ["cli/templates/vault/AGENTS.md", "cli/templates/vault-ko/AGENTS.md"]) {
+    for (const template of ["templates/starter-vault/en/AGENTS.md", "templates/starter-vault/ko/AGENTS.md"]) {
       const path = join(process.cwd(), template);
       if (!existsSync(path)) continue;
       expect(readFileSync(path, "utf8")).not.toContain(".claude/rules/");

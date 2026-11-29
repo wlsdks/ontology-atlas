@@ -57,77 +57,82 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/features/app-update', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/app-update')>();
   return {
-    ...actual,
-    useAppUpdateContext: () => null,
-    usePendingUpdate: () => ({ pendingVersion: mocks.updatePendingVersion, readyVersion: null }),
+      ...actual,
+      useAppUpdateContext: () => null,
+      usePendingUpdate: () => ({ pendingVersion: mocks.updatePendingVersion, readyVersion: null }),
+    };
+  });
+
+  vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => ({
+    openTauriVaultInFinder: (...args: unknown[]) => mocks.revealInFinder(...args),
+  }));
+  vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime')>()),
+    getTauriVaultRootPath: () => mocks.vaultRootPath,
+  }));
+
+  vi.mock('@/shared/lib/clipboard/use-copy-feedback', () => ({
+    useCopyFeedback: () => ({ state: 'idle' as const, copy: mocks.copyPath }),
+  }));
+
+  vi.mock('@/shared/ui/routing/route-focus-manager', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/shared/ui/routing/route-focus-manager')>()),
+    rememberRouteFocusIntent: mocks.rememberRouteFocusIntent,
+  }));
+
+  vi.mock('@/features/locale-switch', () => ({
+    LocaleSwitch: ({
+      onSwitchStart,
+    }: {
+      onSwitchStart?: (nextLocale: string) => void;
+    }) => (
+      <button
+        type="button"
+        data-testid="locale-switch"
+        onClick={() => onSwitchStart?.('ko')}
+      >
+        locale
+      </button>
+    ),
+  }));
+
+  // Rendered without a LocalVaultProvider, so an idle vault is mocked; VaultAgentSetupPanel.test.tsx
+  // covers the loaded case.
+  vi.mock('@/entities/vault-session/model/use-agent-server', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/entities/vault-session/model/use-agent-server')>()),
+    useAgentServer: () => ({
+      kind: 'unavailable',
+      launch: null,
+      binaryPath: null,
+      reason: 'The bundled MCP server is only available in the installed app.',
+    }),
+  }));
+  vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', async (importOriginal) => {
+    const readVault = () => ({
+      status: mocks.vaultStatus,
+      handle: mocks.vaultHandleName ? { name: mocks.vaultHandleName } : null,
+      manifest: null,
+      agentConfigStatus: null,
+      errorMessage: mocks.vaultErrorMessage,
+      errorCode: mocks.vaultErrorCode,
+      lastLoadedAt: null,
+      recentVaults: [],
+      open: vi.fn(),
+      openRecent: vi.fn(),
+      forgetRecent: vi.fn(),
+      close: vi.fn(),
+      refresh: vi.fn(),
+      requestPermission: vi.fn(),
+      ensureAgentConfigs: vi.fn(),
+      scaffoldOntology: vi.fn(),
+    });
+    return {
+    ...(await importOriginal<typeof import('@/entities/vault-session/model/vault-provider/LocalVaultProvider')>()),
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
   };
 });
-
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => ({
-  openTauriVaultInFinder: (...args: unknown[]) => mocks.revealInFinder(...args),
-}));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime')>()),
-  getTauriVaultRootPath: () => mocks.vaultRootPath,
-}));
-
-vi.mock('@/shared/lib/clipboard/use-copy-feedback', () => ({
-  useCopyFeedback: () => ({ state: 'idle' as const, copy: mocks.copyPath }),
-}));
-
-vi.mock('@/shared/ui/routing/route-focus-manager', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/shared/ui/routing/route-focus-manager')>()),
-  rememberRouteFocusIntent: mocks.rememberRouteFocusIntent,
-}));
-
-vi.mock('@/features/locale-switch', () => ({
-  LocaleSwitch: ({
-    onSwitchStart,
-  }: {
-    onSwitchStart?: (nextLocale: string) => void;
-  }) => (
-    <button
-      type="button"
-      data-testid="locale-switch"
-      onClick={() => onSwitchStart?.('ko')}
-    >
-      locale
-    </button>
-  ),
-}));
-
-// Rendered without a LocalVaultProvider, so an idle vault is mocked; VaultAgentSetupPanel.test.tsx
-// covers the loaded case.
-vi.mock('@/entities/vault-session/model/use-agent-server', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/entities/vault-session/model/use-agent-server')>()),
-  useAgentServer: () => ({
-    kind: 'unavailable',
-    launch: null,
-    binaryPath: null,
-    reason: 'The bundled MCP server is only available in the installed app.',
-  }),
-}));
-vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/entities/vault-session/model/vault-provider/LocalVaultProvider')>()),
-  useLocalVault: () => ({
-    status: mocks.vaultStatus,
-    handle: mocks.vaultHandleName ? { name: mocks.vaultHandleName } : null,
-    manifest: null,
-    agentConfigStatus: null,
-    errorMessage: mocks.vaultErrorMessage,
-    errorCode: mocks.vaultErrorCode,
-    lastLoadedAt: null,
-    recentVaults: [],
-    open: vi.fn(),
-    openRecent: vi.fn(),
-    forgetRecent: vi.fn(),
-    close: vi.fn(),
-    refresh: vi.fn(),
-    requestPermission: vi.fn(),
-    ensureAgentConfigs: vi.fn(),
-    scaffoldOntology: vi.fn(),
-  }),
-}));
 
 const routerPush = vi.fn();
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));

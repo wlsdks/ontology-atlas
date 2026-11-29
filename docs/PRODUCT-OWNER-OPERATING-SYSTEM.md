@@ -222,7 +222,7 @@ fits its commit message needs no record. Overturning is a new record whose
 `Prior` names the old one; `pnpm decisions:find` lists who cites a record, so
 status is derived, never edited in place.
 
-Route and public MCP/CLI contract changes still trip
+Route and public MCP contract changes still trip
 `pnpm decisions:check`. That gate proves a durable record exists and fits the
 template; it does not claim the judgment was good.
 

@@ -32,7 +32,7 @@ export function slotOrder(vault: FilmVault, first: string | null): string[] {
   const ring = [head];
   const left = new Set(rest);
   while (left.size) {
-    const last = ring[ring.length - 1]!;
+    const last = ring.at(-1)!;
     const next = [...left].sort((a, b) => pair(last, b) - pair(last, a) || (a < b ? -1 : 1))[0]!;
     ring.push(next);
     left.delete(next);

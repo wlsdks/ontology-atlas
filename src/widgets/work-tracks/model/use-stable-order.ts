@@ -20,5 +20,5 @@ export function useStableOrder<T>(items: readonly T[], keyOf: (item: T) => strin
   const next = stableOrder(order, keys);
   if (next !== order) setOrder(next);
   const rank = new Map(next.map((key, index) => [key, index]));
-  return [...items].sort((a, b) => (rank.get(keyOf(a)) ?? 0) - (rank.get(keyOf(b)) ?? 0));
+  return items.toSorted((a, b) => (rank.get(keyOf(a)) ?? 0) - (rank.get(keyOf(b)) ?? 0));
 }

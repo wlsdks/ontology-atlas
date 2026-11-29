@@ -40,7 +40,7 @@ export const rules = [
      */
     command: 'pnpm vault:validate',
     reason: 'dogfood ontology or MCP dogfood surface changed',
-    matches: [/^docs\/ontology\//, /^mcp\//, /^cli\//, /^scripts\/dogfood\/dogfood/],
+    matches: [/^docs\/ontology\//, /^mcp\//, /^scripts\/dogfood\/dogfood/],
   },
   {
     order: 1340,

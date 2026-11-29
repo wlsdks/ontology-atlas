@@ -4,6 +4,9 @@ import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-ar
 import { waitForPageSettled } from "../settle";
 import { AXE_PATH } from "../axe-source-path";
 
+// The installed app's content security policy refuses the inline axe script this spec injects.
+test.use({ bypassCSP: true });
+
 /**
  * Accessibility ratchet over axe-core WCAG 2.x A/AA rules. A ratchet rather than zero, so the gate is
  * not red from day one; new rules start at zero and counts never rise. Retake the inventory with

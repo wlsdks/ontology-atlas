@@ -174,7 +174,7 @@ describe("pre-push hook — a fast mirror of CI", () => {
       ts: /\.tsx?$|\.mjs$|tsconfig.*\.json$/,
       app: /^src\/|^app\//,
       docs: /^docs\/|^[A-Z0-9_-]+\.md$|^\.claude\/|^\.agents\//,
-      mcpCli: /^mcp\/|^cli\//,
+      mcp: /^mcp\//,
       messages: /^messages\/|^scripts\/i18n\/validate-messages/,
     };
     /*
@@ -195,8 +195,8 @@ describe("pre-push hook — a fast mirror of CI", () => {
     // the docs lane covering it is correct and cheap.
     expect(patterns.docs.test("docs/ontology/ontology-atlas.md")).toBe(true);
     expect(patterns.docs.test("src/shared/ui/toast/toast.tsx")).toBe(false);
-    expect(patterns.mcpCli.test("mcp/src/index.js")).toBe(true);
-    expect(patterns.mcpCli.test("src/mcp-thing.ts")).toBe(false);
+    expect(patterns.mcp.test("mcp/src/index.js")).toBe(true);
+    expect(patterns.mcp.test("src/mcp-thing.ts")).toBe(false);
     expect(patterns.messages.test("messages/ko.json")).toBe(true);
     expect(patterns.ts.test("vite.config.ts")).toBe(true);
     expect(patterns.ts.test("README.md")).toBe(false);

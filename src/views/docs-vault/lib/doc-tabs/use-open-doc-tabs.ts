@@ -10,7 +10,6 @@ import {
   storeDocTabs,
   type DocTab,
 } from "./doc-tabs";
-import { scheduleStateSync } from "../persistence";
 
 export interface UseOpenDocTabsArgs {
   sourceKey: string;
@@ -40,18 +39,14 @@ export function useOpenDocTabs({
   } | null>(null);
   const sourceKeyRef = useRef(sourceKey);
 
-  // Replace the tab set wholesale on a vault change so tabs never leak between vaults. Read
-  // storage inside the updater, or an `openTab` update queued in the same batch is overwritten.
+  // Replace the tab set wholesale on a vault change, during render, so tabs never leak between vaults.
+  if (hydratedSourceKey !== sourceKey) {
+    setHydratedSourceKey(sourceKey);
+    setTabs(readStoredDocTabs(sourceKey));
+    setStoredActive({ sourceKey, slug: readStoredActiveDocSlug(sourceKey) });
+  }
   useEffect(() => {
     sourceKeyRef.current = sourceKey;
-    scheduleStateSync(() => {
-      setTabs(() => readStoredDocTabs(sourceKey));
-      setStoredActive({
-        sourceKey,
-        slug: readStoredActiveDocSlug(sourceKey),
-      });
-      setHydratedSourceKey(sourceKey);
-    });
   }, [sourceKey]);
 
   // Guarded so an empty `validSlugs` while loading does not clear everything.

@@ -5,10 +5,10 @@ import type { useTopologyIndexPresentation } from "../index-panel/use-topology-i
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
 import { docsVaultAddress } from "@/entities/docs-vault";
-import { topologyMeaningEditorNodeAddress, buildTopologyReturnMarker, resolveNodeAgentTarget, resolveNodeDocument } from "@/entities/knowledge-graph";
+import { topologyMeaningEditorNodeAddress, buildConnections, buildTopologyReturnMarker, resolveNodeAgentTarget, resolveNodeDocument } from "@/entities/knowledge-graph";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import { LG_BREAKPOINT_PX, useViewportBelow } from "@/shared/lib/use-viewport-below";
-import { buildV2ConnectionGroups, buildV2Connections, buildV2EvidenceRows, formatV2HandoffText, readDomainUsage } from "@/widgets/ontology-map";
+import { buildConnectionGroups, buildEvidenceDocumentRows, formatNodeHandoffText, readDomainUsage } from "@/widgets/ontology-map";
 import type { OntologyMapGraph } from "../../lib/map-canvas/map-adapter";
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { isSearchLaneCrowded, SEARCH_LANE_CROWDED_BELOW_PX } from "./search-lane-density";
@@ -21,7 +21,7 @@ interface Options {
   setExpandAllActive: React.Dispatch<React.SetStateAction<boolean>>;
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
   nodeFocus: import("@/views/home/lib/inspector/topology-node-focus").TopologyNodeFocusModel | null;
-  v2DatasheetModel: NodeDatasheetDerivation["v2DatasheetModel"];
+  datasheetModel: NodeDatasheetDerivation["datasheetModel"];
   mapGraph: OntologyMapGraph;
   analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
   selectedSlug: string | null;
@@ -53,7 +53,7 @@ interface Options {
   >;
 }
 export function useTopologyInspectorState({
-  setExpandAllActive, setRouteState, nodeFocus, v2DatasheetModel, mapGraph, analysisMode, selectedSlug,
+  setExpandAllActive, setRouteState, nodeFocus, datasheetModel, mapGraph, analysisMode, selectedSlug,
   topologyCanvasFocus, topologyVaultReadModel, topologyAuthoring, homeWorkbenchController,
   topologyIndexPresentation
 }: Options) {
@@ -82,7 +82,7 @@ export function useTopologyInspectorState({
     },
     [setExpandAllActive, interactionSelectedSlugRef, setFullDetailSlug, setSelectedRelationActive, setRouteState],
   );
-  // Built like `v2DatasheetModel` but for the right-clicked node, which need not be selected.
+  // Built like `datasheetModel` but for the right-clicked node, which need not be selected.
   // `domainTitle: null` skips the drawer model; the payload degrades to `domain: -`.
   const contextMenuModel = useMemo(() => {
     if (!contextMenuNode || !ontologyInsight) return null;
@@ -93,10 +93,10 @@ export function useTopologyInspectorState({
     const { ownSlug, mentionedInSlug } = resolveNodeDocument(node);
     const agentTarget = resolveNodeAgentTarget(node);
     const slug = agentTarget.ref ?? sourceSlug ?? node.id;
-    const connections = buildV2Connections(node.id, ontologyInsight.nodes, ontologyInsight.edges);
-    const groups = buildV2ConnectionGroups(connections);
-    const evidenceRows = buildV2EvidenceRows(node.evidenceIds);
-    const handoffText = formatV2HandoffText({
+    const connections = buildConnections(node.id, ontologyInsight.nodes, ontologyInsight.edges);
+    const groups = buildConnectionGroups(connections);
+    const evidenceRows = buildEvidenceDocumentRows(node.evidenceIds);
+    const handoffText = formatNodeHandoffText({
       source: handoffSource,
       slug,
       documented: agentTarget.documented,
@@ -153,7 +153,7 @@ export function useTopologyInspectorState({
     nodeEditTarget,
     vaultLoaded: vault.manifest !== null,
     onSaveExplanation: saveNodeExplanation,
-    datasheet: v2DatasheetModel,
+    datasheet: datasheetModel,
   });
   // The model turns null on close, so the exit window holds it. Keyed by slug: an unkeyed
   // per-render `useMemo` value crashes the map with React #301.
@@ -184,14 +184,14 @@ export function useTopologyInspectorState({
     !createNodeOpen &&
     !nodePopoverDismissed;
   // The panel owns its exit window (`<Surface>` in `OntologyMapDetailPanel`); this only takes the
-  // positioner down on its `onExited`. The helper holds the last snapshot while `v2DatasheetModel`
+  // positioner down on its `onExited`. The helper holds the last snapshot while `datasheetModel`
   // is null; another node never inherits it.
-  const panelOpen = nodePopoverVisible && Boolean(v2DatasheetModel) && !meaningEditorOpen;
+  const panelOpen = nodePopoverVisible && Boolean(datasheetModel) && !meaningEditorOpen;
   const [nodePanelMounted, setNodePanelMounted] = useState(false);
   // Set during render: an effect would drop the positioner on the first open frame.
   if ((panelOpen || meaningEditorOpen) && !nodePanelMounted) setNodePanelMounted(true);
   const panelDatasheetModel = useRetainedDatasheetModel(
-    v2DatasheetModel,
+    datasheetModel,
     selectedOntologyNode?.id ?? null,
   );
   useLayoutEffect(() => {

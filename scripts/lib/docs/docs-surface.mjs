@@ -1,9 +1,8 @@
 // The single test for a documentation check: **only check what a machine can
 // generate.**
 //
-// Everything here derives from code (the MCP tool registry and the CLI command
-// registry). Sentences a person wrote are unknown to this module, and need to
-// stay that way. `scripts/docs/build-docs-surface.mjs` builds
+// Everything here derives from code (the MCP tool registry). Sentences a person
+// wrote are unknown to this module, and need to stay that way. `scripts/docs/build-docs-surface.mjs` builds
 // `docs/.generated/mcp-surface.json` with these functions and re-generates with
 // the same ones to diff.
 
@@ -46,15 +45,14 @@ export function mcpSurfaceCounts(tools) {
   return { toolCount: tools.length, readToolCount: read, writeToolCount: tools.length - read };
 }
 
-export function buildSurface({ tools, cliCommands }) {
+export function buildSurface({ tools }) {
   const normalized = normalizeMcpTools(tools);
   return {
     _generatedBy: 'pnpm docs:surface:build',
     _contract:
-      'Derived from the MCP tool registry and the CLI command registry. ' +
+      'Derived from the MCP tool registry. ' +
       'Never hand-edit — run `pnpm docs:surface:build` and commit the diff.',
     mcp: { ...mcpSurfaceCounts(normalized), tools: normalized },
-    cli: { commandCount: cliCommands.length, commands: [...cliCommands].sort() },
   };
 }
 
@@ -64,22 +62,13 @@ export function serializeSurface(surface) {
 }
 
 /**
- * Checks that the documentation **covers** the surface. Tool and command names
- * come from code, so this is also code-vs-code: it does not inspect prose, only
- * whether every registered name appears in the document. Registering a new tool
+ * Checks that the documentation **covers** the surface. Tool names come from
+ * code, so this is also code-vs-code: it does not inspect prose, only whether
+ * every registered name appears in the document. Registering a new tool
  * without documenting it is caught here.
  */
 export function namesMissingFromDoc(names, markdown) {
   return names.filter((name) => !markdown.includes(name));
-}
-
-/**
- * CLI commands include ordinary words like `export`, so a plain substring check
- * passes spuriously. Match the form the README's command table uses
- * (`ontology-atlas <command>`) instead.
- */
-export function cliCommandsMissingFromDoc(commands, markdown) {
-  return commands.filter((command) => !markdown.includes(`ontology-atlas ${command}`));
 }
 
 export function diffSurface(expected, actual) {

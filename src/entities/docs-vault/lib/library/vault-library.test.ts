@@ -345,7 +345,7 @@ describe('a source only part of which reached a page', () => {
 
 describe('the shipped template is not a page', () => {
   it('leaves wiki/_template.md out of the list, as the validators leave it out of judgement', () => {
-    // The template is the shape `init` writes, not a page.
+    // The template is the shape the starter writes, not a page.
     const pages = selectWikiPages([
       wiki('wiki/_template', { title: '<the page name>', created_by: 'agent:claude' }),
       wiki('wiki/a', { created_by: 'agent:claude' }),
@@ -366,7 +366,7 @@ describe('countWikiPages', () => {
     expect(countWikiPages(docs)).toBe(selectWikiPages(docs).length);
   });
 
-  it('does not count the template `init` writes, or any other furniture', () => {
+  it('does not count the template the starter writes, or any other furniture', () => {
     const docs = [wiki('wiki/a', {}), wiki('wiki/_template', {}), wiki('wiki/_log', {})];
     expect(countWikiPages(docs)).toBe(1);
     expect(countWikiPages(docs)).toBe(selectWikiPages(docs).length);

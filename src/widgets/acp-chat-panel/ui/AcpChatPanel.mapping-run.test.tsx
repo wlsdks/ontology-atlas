@@ -41,10 +41,8 @@ vi.mock('@/shared/lib/vault-folder/vault-text-reader', () => ({
 
 const GRANTED = { root: { rootPath: '/vault' }, fileHandles: new Map() };
 
-vi.mock('@/entities/vault-session', async (original) => ({
-  ...(await original<typeof import('@/entities/vault-session')>()),
-  useGrantedVaultFiles: () => GRANTED,
-  useLocalVault: () => ({
+vi.mock('@/entities/vault-session', async (original) => {
+  const readVault = () => ({
     manifest: {
       docs: [{
         slug: 'project',
@@ -53,8 +51,15 @@ vi.mock('@/entities/vault-session', async (original) => ({
         ...(vault.uncovered === null ? {} : { notMappedAreas: { remaining: 3, total: 9, abilitiesUncovered: vault.uncovered, abilitiesTotal: 120 } }),
       }],
     },
-  }),
-}));
+  });
+  return {
+    ...(await original<typeof import('@/entities/vault-session')>()),
+    useGrantedVaultFiles: () => GRANTED,
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+  };
+});
 
 import { keepStandingChoice } from '@/features/acp-session/model/permissions/standing-choice';
 import { workRuns } from '@/features/work-run';

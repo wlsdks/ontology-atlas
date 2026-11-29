@@ -59,12 +59,12 @@ export function parseInvestigationPacket(request: string): InvestigationPacket |
 }
 
 function targets(packet: InvestigationPacket): string {
-  return JSON.stringify([packet.nodes.map((node) => node.uid).sort(), [...packet.basis.selectedUids].sort()]);
+  return JSON.stringify([packet.nodes.map((node) => node.uid).sort(), packet.basis.selectedUids.toSorted()]);
 }
 function question(packet: InvestigationPacket): string {
   return JSON.stringify([packet.candidate.kind, packet.nodes.find((node) => node.slug === packet.candidate.slug)?.uid,
     packet.nodes.find((node) => node.slug === packet.candidate.relatedSlug)?.uid ?? null,
-    [...packet.candidate.sourcePaths].sort(), packet.candidate.kind === 'recorded-gap' ? packet.candidate.statement : null]);
+    packet.candidate.sourcePaths.toSorted(), packet.candidate.kind === 'recorded-gap' ? packet.candidate.statement : null]);
 }
 function witnesses(packet: InvestigationPacket): string {
   return JSON.stringify(packet.witnesses.map((witness) => [witness.path, witness.status, witness.text ?? null,
@@ -82,14 +82,14 @@ export function matchInvestigationRun(run: AnalysisRun, current: InvestigationPa
   if (!saved || run.mode !== 'meaning' || run.origin.surface !== 'map'
     || saved.projectUid !== current.projectUid || saved.basis.projectSlug !== current.basis.projectSlug || question(saved) !== question(current)
     || targets(saved) !== targets(current)) return null;
-  const slugs = [...saved.nodes.map((node) => node.slug)].sort();
+  const slugs = saved.nodes.map((node) => node.slug).toSorted();
   if (run.scope.projectSlug !== saved.basis.projectSlug || run.scope.projectUid !== saved.projectUid
-    || JSON.stringify([...run.scope.targetSlugs].sort()) !== JSON.stringify(slugs)
+    || JSON.stringify(run.scope.targetSlugs.toSorted()) !== JSON.stringify(slugs)
     || !run.origin.sessionId || !run.origin.runtimeId || run.request.id !== run.origin.userEventId
     || !run.answer.trim() || run.basis.sourceFingerprint !== saved.basis.sourceFingerprint) return { status: 'unknown', run };
   const unchanged = ['sourceId', 'sourceFingerprint', 'graphDigest', 'bodyDigest', 'bindingDigest']
     .every((key) => saved.basis[key as keyof typeof saved.basis] === current.basis[key as keyof typeof current.basis])
-    && JSON.stringify([...(saved.basis.sourceRoots ?? [])].sort()) === JSON.stringify([...(current.basis.sourceRoots ?? [])].sort())
+    && JSON.stringify((saved.basis.sourceRoots ?? []).toSorted()) === JSON.stringify((current.basis.sourceRoots ?? []).toSorted())
     && bodies(saved) === bodies(current);
   return { status: unchanged && witnesses(saved) === witnesses(current) ? 'current' : 'stale', run };
 }
@@ -104,11 +104,11 @@ export function latestScopedInvestigation(
   runs: readonly AnalysisRun[],
   scope: { projectUid: string; projectSlug: string; uids: readonly string[] },
 ): AnalysisRun | null {
-  const selected = JSON.stringify([...scope.uids].sort());
+  const selected = JSON.stringify(scope.uids.toSorted());
   return runs.filter((run) => {
     const packet = parseInvestigationPacket(run.request.text);
     return packet?.projectUid === scope.projectUid && packet.basis.projectSlug === scope.projectSlug
-      && JSON.stringify([...packet.basis.selectedUids].sort()) === selected
+      && JSON.stringify(packet.basis.selectedUids.toSorted()) === selected
       && matchInvestigationRun(run, packet)?.status === 'current';
   }).sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id))[0] ?? null;
 }

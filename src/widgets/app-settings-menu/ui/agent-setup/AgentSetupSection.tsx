@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 
-import { useAgentServer, useLocalVault } from '@/entities/vault-session';
+import { useAgentServer, useLocalVault, type LocalVaultState } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { vaultValidationCounts } from '../../model/vault-validation-counts';
@@ -16,7 +16,7 @@ import { VaultAgentSetupPanel } from './VaultAgentSetupPanel';
  */
 export function AgentSetupSection({ onBeforeNavigate }: { onBeforeNavigate?: () => void } = {}) {
   const t = useTranslations('nav.settingsMenu');
-  const localVault = useLocalVault();
+  const localVault = useLocalVault('agentConfigStatus', 'handle', 'manifest', 'recentVaults', 'status');
   const serverAvailability = useAgentServer();
   const isLoaded = localVault.status === 'loaded';
 
@@ -76,7 +76,7 @@ export function AgentSetupSection({ onBeforeNavigate }: { onBeforeNavigate?: () 
 }
 
 function deriveValidationSummary(
-  localVault: ReturnType<typeof useLocalVault>,
+  localVault: Pick<LocalVaultState, 'status' | 'manifest'>,
 ): { errorCount: number; warningCount: number } | null {
   if (localVault.status !== 'loaded' || !localVault.manifest) return null;
   return vaultValidationCounts(localVault.manifest);

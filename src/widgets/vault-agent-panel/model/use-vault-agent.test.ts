@@ -17,8 +17,8 @@ vi.mock('@/features/vault-agent', async (importOriginal) => ({
   buildProposal,
 }));
 
-vi.mock('@/entities/vault-session', () => ({
-  useLocalVault: () => ({
+vi.mock('@/entities/vault-session', () => {
+  const readVault = () => ({
     fileHandles: new Map(),
     manifest: null,
     status: 'loaded',
@@ -27,8 +27,13 @@ vi.mock('@/entities/vault-session', () => ({
     saveDoc: writes.saveDoc,
     refresh: writes.refresh,
     open: vi.fn(),
-  }),
-}));
+  });
+  return {
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+  };
+});
 
 vi.mock('@/shared/lib/llm-connection/tauri-llm', () => ({
   llmChat: vi.fn(async () => ({ text: '' })),

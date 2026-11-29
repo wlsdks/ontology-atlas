@@ -59,7 +59,7 @@ export function evaluateDeadCode({ report, baseline, exceptions, scope = 'all', 
   if (exceptions.version !== 1) errors.push(`exceptions version must be 1, found ${exceptions.version}`);
   const rawBaselineKeys = (baseline.findings ?? []).filter(key => active(key, scope));
   if (new Set(rawBaselineKeys).size !== rawBaselineKeys.length) errors.push('baseline contains duplicate keys');
-  if (rawBaselineKeys.some(key => !/^(frontend|scripts|cli|mcp):(runtime|verification):(exports|types|nsExports|nsTypes|enumMembers|namespaceMembers|duplicates):/.test(key))) errors.push('baseline contains non-ratchet key');
+  if (rawBaselineKeys.some(key => !/^(frontend|scripts|mcp):(runtime|verification):(exports|types|nsExports|nsTypes|enumMembers|namespaceMembers|duplicates):/.test(key))) errors.push('baseline contains non-ratchet key');
   const allExceptions = exceptions.exceptions ?? [];
   if (new Set(allExceptions.map(item => item.key)).size !== allExceptions.length) errors.push('exceptions contain duplicate keys');
   for (const exception of allExceptions) {

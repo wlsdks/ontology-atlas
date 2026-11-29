@@ -14,5 +14,7 @@ the website's pages from these routes is `scripts/web/site/`.
 `-redirects/` answers the retired addresses (`/mcp`, `/ontology`, `/ontology/edit`, `/ontology/studio`,
 `/ontology/insights`, and the Library's `?tab=rounds` and `?tab=collections`) from `beforeLoad`, before
 any screen renders. A screen that reads a query declares
-it as `validateSearch` (`screenSearch` in `@/shared/lib/navigation/search-text`) and hands the typed value
-to its view as `search`.
+it as `validateSearch` (its fields in `@/shared/lib/navigation/screen-searches`, built with `screenSearch`
+from `search-text`) and hands the typed value to its view as `search`. A value outside a field's list reads
+as absent, and the router drops it from the address on arrival; a retired value is rewritten to the one
+that replaced it.

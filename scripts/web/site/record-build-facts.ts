@@ -1,5 +1,5 @@
-import { loadWorkbenchCatalog } from '@/i18n/workbench-catalog';
-import { pickMessagePaths } from '@/i18n/gateway-messages';
+import { loadWorkbenchMessages } from '@/i18n/workbench-catalog';
+import { messageNamespacesOf, pickMessagePaths } from '@/i18n/gateway-messages';
 import { firstCommitDateAsync, lastCommitDateAsync } from './source-dates';
 import { readGatewayDocument, readSampleCensus } from '@/views/build-time-readers';
 
@@ -23,7 +23,7 @@ export function recordBuildFacts(): { facts: BuildFacts; recorded: RecordedFacts
   };
   const facts: BuildFacts = {
     async siteMessages(locale) {
-      return keep(factKey('siteMessages', locale), pickMessagePaths(await loadWorkbenchCatalog(locale), SITE_MESSAGE_PATHS));
+      return keep(factKey('siteMessages', locale), pickMessagePaths(await loadWorkbenchMessages(locale, messageNamespacesOf(SITE_MESSAGE_PATHS)), SITE_MESSAGE_PATHS));
     },
     async sourceDates(sourcePath, publishedPath = sourcePath) {
       const [modified, published] = await Promise.all([lastCommitDateAsync([sourcePath]), firstCommitDateAsync(publishedPath)]);

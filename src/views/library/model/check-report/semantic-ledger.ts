@@ -15,7 +15,7 @@ export function groupFindings(findings: readonly LintFinding[]): Array<{ code: L
 
 /** Candidate names with the map kinds first, each side keeping the agent's order. */
 export function orderCandidates(candidates: readonly LintNodeCandidate[]): LintNodeCandidate[] {
-  return [...candidates].sort((a, b) => Number(isMapKind(b.kind)) - Number(isMapKind(a.kind)));
+  return candidates.toSorted((a, b) => Number(isMapKind(b.kind)) - Number(isMapKind(a.kind)));
 }
 
 /** The names drawn, and how many hide behind the fold count. */

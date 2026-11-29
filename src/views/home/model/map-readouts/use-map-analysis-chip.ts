@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 
-import type { useLocalVault } from "@/entities/vault-session";
+import type { LocalVaultState } from "@/entities/vault-session";
 import { isMappingActive, useFolderMappingRun } from "@/features/work-run";
 import { widestProjectLine } from "@/shared/lib/vault-document/mapping-share";
 import { mapAnalysisChipModel, type MapAnalysisChipModel } from "../../lib/map-analysis/map-analysis-chip";
 
-type LocalVault = Pick<ReturnType<typeof useLocalVault>, "status" | "manifest" | "mapAnalysisRecord">;
+type LocalVault = Pick<LocalVaultState, "status" | "manifest" | "mapAnalysisRecord">;
 
 function nextLocalMidnightMs(nowMs: number): number {
   const next = new Date(nowMs);

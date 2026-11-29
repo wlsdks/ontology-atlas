@@ -1,10 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import { Profiler, useEffect, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * Risk path — `LocalVaultProvider`'s "single source of truth" contract.
  *
- * A real bug before this provider existed: calling `useLocalVault()` directly from eight places left
+ * A real bug before this provider existed: calling the vault hook directly from eight places left
  * two or three hook instances alive per page mount, rehydrating the same IDB key N times and running a
  * full FS walk over the same vault N times. The provider is the only thing preventing that, so "the
  * inner hook mounts exactly once no matter how many consumers there are" is this layer's structural
@@ -30,7 +31,7 @@ vi.mock('../local-vault/use-local-vault', async (importOriginal) => {
 vi.mock('./VaultDiffToaster', () => ({ VaultDiffToaster: () => null }));
 vi.mock('./TauriVaultWatchBridge', () => ({ TauriVaultWatchBridge: () => null }));
 
-import { LocalVaultProvider, useLocalVault } from './LocalVaultProvider';
+import { LocalVaultProvider, useLocalVault, useLocalVaultActions, useLocalVaultState } from './LocalVaultProvider';
 
 function mockVaultValue(overrides: Record<string, unknown> = {}) {
   return {
@@ -63,7 +64,7 @@ function mockVaultValue(overrides: Record<string, unknown> = {}) {
 }
 
 function Consumer({ testId }: { testId: string }) {
-  const vault = useLocalVault();
+  const vault = useLocalVault('status');
   return <div data-testid={testId}>{vault.status}</div>;
 }
 
@@ -72,11 +73,11 @@ afterEach(() => {
 });
 
 describe('LocalVaultProvider / useLocalVault', () => {
-  it('throws immediately, with no silent fallback, when useLocalVault() is called outside the Provider', () => {
+  it('throws immediately, with no silent fallback, when the vault is read outside the Provider', () => {
     // Suppress console error noise (React logs render errors) — it does not affect the assertion.
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => render(<Consumer testId="lone" />)).toThrow(
-      /useLocalVault must be called inside <LocalVaultProvider>/,
+      /read outside <LocalVaultProvider>/,
     );
     consoleSpy.mockRestore();
   });
@@ -110,5 +111,51 @@ describe('LocalVaultProvider / useLocalVault', () => {
 
     expect(screen.getByTestId('x')).toHaveTextContent('permission-needed');
     expect(screen.getByTestId('y')).toHaveTextContent('permission-needed');
+  });
+
+  it('renders a consumer again only when a field it names changes, and keeps every action the same', () => {
+    let tick: (next: number) => void = () => {};
+    internalMocks.useLocalVaultInternal.mockImplementation(() => {
+      const [log, setLog] = useState(0);
+      tick = setLog;
+      return mockVaultValue({ status: 'loaded', handle: null, agentActivityLog: [log] });
+    });
+    const renders = { handle: 0, log: 0 };
+    const countRender = (id: string) => {
+      renders[id as keyof typeof renders] += 1;
+    };
+    const opens = new Set<unknown>();
+    function HandleReader() {
+      const { handle } = useLocalVaultState('handle');
+      const { open } = useLocalVaultActions();
+      useEffect(() => {
+        opens.add(open);
+      });
+      return <div data-testid="handle">{String(handle)}</div>;
+    }
+    function LogReader() {
+      const { agentActivityLog } = useLocalVaultState('agentActivityLog');
+      return <div data-testid="log">{agentActivityLog.join(',')}</div>;
+    }
+
+    render(
+      <LocalVaultProvider>
+        <Profiler id="handle" onRender={countRender}>
+          <HandleReader />
+        </Profiler>
+        <Profiler id="log" onRender={countRender}>
+          <LogReader />
+        </Profiler>
+      </LocalVaultProvider>,
+    );
+    act(() => tick(1));
+    act(() => tick(2));
+
+    expect(screen.getByTestId('log')).toHaveTextContent('2');
+    expect(renders).toEqual({ handle: 1, log: 3 });
+    expect(opens.size).toBe(1);
+    const latestOpen = internalMocks.useLocalVaultInternal.mock.results.at(-1)!.value.open;
+    void ([...opens][0] as () => void)();
+    expect(latestOpen).toHaveBeenCalledTimes(1);
   });
 });

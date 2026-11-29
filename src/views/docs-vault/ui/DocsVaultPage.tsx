@@ -2,11 +2,11 @@ import { Suspense, useCallback, useMemo, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { Link } from '@/shared/ui/routing/link';
 import { useLocale, useTranslations } from 'use-intl';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { useAdoptDocumentText, useDocumentDetail } from '@/features/document-detail';
 import { OntologyStarterCta } from '@/features/docs-vault-local';
 import { recentVaultRowKey } from '@/features/vault-switch';
-import { ontologyAddressForDoc } from '@/entities/docs-vault';
+import { ontologyAddressForDoc } from '../lib/doc-addresses/ontology-address-for-doc';
 import { useDocumentTitle } from '@/shared/lib/public-pages/use-document-title';
 import { firstHeading } from '@/shared/lib/vault-document/parse-frontmatter';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
@@ -32,7 +32,7 @@ import { useDocReview } from '../model/use-doc-review';
 import { useDocTabs } from '../model/use-doc-tabs';
 import { useQuerySlugVerdict } from '../model/use-query-slug-verdict';
 import { useDocWriteActions } from '../model/use-doc-write-actions';
-import { useDocsVaultAddress, useDocsVaultUrlSync } from '../model/use-docs-vault-url';
+import { useDocsVaultAddress, useDocsVaultRedirects } from '../model/use-docs-vault-url';
 import { useDocsVaultCommands } from '../model/use-docs-vault-commands';
 import { useDocsVaultFolder } from '../model/use-docs-vault-folder';
 import { useVaultManifest } from '../model/use-vault-manifest';
@@ -74,16 +74,25 @@ function DocsVaultContent({
   const siteT = useTranslations('metadata');
   const tSkillParity = useTranslations('skillParity');
   const toast = useToast();
-  const localVault = useLocalVault();
-  const openLocalVault = localVault.open;
+  const localVault = useLocalVaultState('awaitingVaultChoice', 'errorCode', 'errorMessage', 'fileHandles', 'handle', 'recentVaults', 'status', 'storedVaultRecord');
+  const localVaultActions = useLocalVaultActions();
+  const openLocalVault = localVaultActions.open;
   const address = useDocsVaultAddress(search);
   const {
-    view,
     getDocAddress,
     getProjectAddress,
     libraryOntologyAddress,
+    treeSort,
+    treeGroup,
+    handleTreeSortChange,
+    handleTreeGroupChange,
   } = address;
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(address.querySlug);
+  const vault = useVaultManifest({
+    querySlug: address.querySlug,
+    legacyEntry,
+    documentScope,
+  });
+  const { selectedSlug } = vault;
   const { paletteQuery, setPaletteQuery, paletteOpen } = usePaletteState();
   const { setOpen: setAdvancedOpen } = useAdvancedMenu();
   const { open: vaultChipOpen, setOpen: setVaultChipOpen, ref: vaultChipMenuRef } =
@@ -129,12 +138,6 @@ function DocsVaultContent({
   const { articleScrollRef, activeHeadingSlug, setActiveHeadingSlug } =
     useDocReadingScrollSpy(selectedSlug, src.recentKey);
   const backToTop = useBackToTop(articleScrollRef, selectedSlug);
-  const vault = useVaultManifest({
-    querySlug: address.querySlug,
-    selectedSlug,
-    legacyEntry,
-    documentScope,
-  });
   const {
     manifest,
     legacyDocumentMode,
@@ -163,16 +166,8 @@ function DocsVaultContent({
       }),
     [getDocContent, latestAdopt, latestDocsBySlug],
   );
-  const { treeSort, treeGroup, handleViewChange, handleTreeSortChange, handleTreeGroupChange } =
-    useDocsVaultUrlSync({
-      address,
-      vault,
-      selectedSlug,
-      setSelectedSlug,
-      setAdvancedOpen,
-      vaultScopeSettled,
-    });
-  const tabs = useDocTabs({ address, vault, src, selectedSlug, setSelectedSlug });
+  useDocsVaultRedirects({ address, vault, vaultScopeSettled });
+  const tabs = useDocTabs({ address, vault, src });
   const { openDocTabs } = tabs;
   const { missingQuerySlug, vaultScope, appTouchedSlugsRef } = useQuerySlugVerdict({
     address,
@@ -188,8 +183,6 @@ function DocsVaultContent({
     src,
     appTouchedSlugsRef,
     access,
-    selectedSlug,
-    setSelectedSlug,
     setAdvancedOpen,
     closePopovers,
   });
@@ -246,8 +239,6 @@ function DocsVaultContent({
     tabs,
     documentScope,
     initialCollection,
-    selectedSlug,
-    setSelectedSlug,
     setActiveTag,
   });
   const handleSelectFromSidebar = useCallback(
@@ -294,7 +285,6 @@ function DocsVaultContent({
     activeTag,
     setActiveTag,
     setPaletteQuery,
-    handleViewChange,
     legacyDocumentMode,
   });
   const agentFiles = useAgentFilesModel(manifest, localVault.fileHandles);
@@ -356,7 +346,6 @@ function DocsVaultContent({
         setAdvancedOpen={setAdvancedOpen}
         handleVaultPillSwap={handleVaultPillSwap}
         openContract={openContract}
-        view={view}
         openDocTabs={openDocTabs}
         selectedSlug={selectedSlug}
         handleSelect={handleSelect}
@@ -410,7 +399,7 @@ function DocsVaultContent({
             type="button"
             onClick={() =>
               localVault.status === 'permission-needed'
-                ? localVault.requestPermission()
+                ? localVaultActions.requestPermission()
                 : void openLocalVault()
             }
             className={controlClass({
@@ -451,8 +440,8 @@ function DocsVaultContent({
           recentVaults={localVault.recentVaults}
           onOpen={() => void openLocalVault()}
           onOpenDogfoodPath={handleOpenDogfoodVault}
-          onOpenRecent={(record) => void localVault.openRecent(record)}
-          onForgetRecent={(record) => void localVault.forgetRecent(record)}
+          onOpenRecent={(record) => void localVaultActions.openRecent(record)}
+          onForgetRecent={(record) => void localVaultActions.forgetRecent(record)}
           currentVaultKey={
             localVault.storedVaultRecord
               ? recentVaultRowKey(localVault.storedVaultRecord)

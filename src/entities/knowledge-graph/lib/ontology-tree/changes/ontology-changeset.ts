@@ -3,7 +3,7 @@ import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "../../../model";
 
 /**
  * Nodes and relations changed against a session snapshot; the browser runtimes have no Git, so
- * a Git diff comes from MCP/CLI instead. Pure.
+ * a Git diff comes from MCP instead. Pure.
  */
 
 // U+0001 never occurs in a slug, title or type, so joined fields cannot collide (a+bc vs ab+c).

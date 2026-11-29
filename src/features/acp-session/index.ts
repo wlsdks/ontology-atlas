@@ -3,7 +3,7 @@ export type { AcpTurnActivity, AcpTurnToolActivity } from "./model/tool-calls/ac
 export { isGuardedRuntime, runtimeOwnsWriteGate } from "./model/runtime-wiring/runtime-gate";
 export { vaultMcpServers, vaultSelfReadSlot, VAULT_MCP_SERVER_NAME } from "./model/runtime-wiring/vault-mcp-server";
 export { connectorAcpServers } from "./model/runtime-wiring/connector-servers";
-export { useChatSuggestions } from "./model/chat-suggestions/use-chat-suggestions";
+export { vaultChatSuggestions, type ChatSuggestionSourceState } from "./model/chat-suggestions/vault-chat-suggestions";
 export type { ChatSuggestion } from "./model/chat-suggestions/chat-suggestions";
 export { isPressableSuggestion, isSendableSuggestion, subjectSuggestions } from "./model/chat-suggestions/chat-suggestions";
 export { useAcpSession } from "./model/use-acp-session";

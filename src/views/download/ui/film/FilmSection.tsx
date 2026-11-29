@@ -392,7 +392,7 @@ export function FilmSection({ graph }: { graph: StageGraph }) {
     };
   }, [film, vault, pick, locale, copy]);
 
-  const lastAct = ACTS[ACTS.length - 1];
+  const lastAct = ACTS.at(-1);
 
   return (
     <div

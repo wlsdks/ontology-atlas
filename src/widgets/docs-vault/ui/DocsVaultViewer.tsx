@@ -12,6 +12,7 @@ import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-
 import { normalizeOriginalPaths, rewriteWikilinks } from '@/shared/lib/library/source-citation';
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 import { readerTree } from '../lib/viewer/reader-tree';
+import { remarkHeadingAnchors } from '../lib/viewer/remark-heading-anchors';
 import { topologyProjectAddress } from '@/entities/project';
 import { createMatchHighlighter } from './viewer/create-match-highlighter';
 import { createMarkdownComponents } from './viewer/create-markdown-components';
@@ -196,7 +197,7 @@ export function DocsVaultViewer({
   /* Only the Library reader reshapes the tree; every other surface parses exactly as before. */
   const remarkPlugins = useMemo(
     () => (linkTargets
-      ? [remarkGfm, () => readerTree(namedSource, (counts) => { drawnCitations.current = counts; })]
+      ? [remarkGfm, remarkHeadingAnchors, () => readerTree(namedSource, (counts) => { drawnCitations.current = counts; })]
       : REMARK_PLUGINS),
     [linkTargets, namedSource],
   );
@@ -250,6 +251,6 @@ function defaultDocAddress(slug: string, hash?: string): AppAddress {
   return docsVaultAddress({ slug, hash });
 }
 
-const REMARK_PLUGINS = [remarkGfm];
+const REMARK_PLUGINS = [remarkGfm, remarkHeadingAnchors];
 
 const NO_CITATIONS: ReadonlyMap<string, number> = new Map();

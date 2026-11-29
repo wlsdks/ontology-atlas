@@ -54,7 +54,7 @@ export function useVaultDocWrites(
       await requireWritePermission(root);
       const parts = slug.split('/').filter(Boolean);
       if (parts.length === 0) throw new Error('Empty slug');
-      const fileName = `${parts[parts.length - 1]}.md`;
+      const fileName = `${parts.at(-1)}.md`;
       let parent: FileSystemDirectoryHandle = root;
       for (let i = 0; i < parts.length - 1; i += 1) {
         parent = await parent.getDirectoryHandle(parts[i], {

@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
@@ -101,6 +101,8 @@ export function GlobalSearch({
     if (holder instanceof HTMLElement && contentRef.current?.contains(holder)) holder.blur();
   }, [open]);
   const [query, setQuery] = useState("");
+  // The field echoes every keystroke at once; the matchers and the rows they feed follow when idle.
+  const searchedQuery = useDeferredValue(query);
   const [selectedKinds, setSelectedKinds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -121,15 +123,15 @@ export function GlobalSearch({
   const drawnNodes = useMemo(() => nodes.filter((node) => isGraphDrawnKind(node.kind)), [nodes]);
   const ontologyPage = useMemo(
     () =>
-      matchOntologyNodes(query, drawnNodes, RESULT_LIMIT, {
+      matchOntologyNodes(searchedQuery, drawnNodes, RESULT_LIMIT, {
         kinds: selectedKinds,
         projectIds: selectedProjectIds,
       }),
-    [query, drawnNodes, selectedKinds, selectedProjectIds],
+    [searchedQuery, drawnNodes, selectedKinds, selectedProjectIds],
   );
   const projectPage = useMemo(
-    () => (projects ? matchProjects(query, projects, RESULT_LIMIT) : EMPTY_PROJECT_PAGE),
-    [query, projects],
+    () => (projects ? matchProjects(searchedQuery, projects, RESULT_LIMIT) : EMPTY_PROJECT_PAGE),
+    [searchedQuery, projects],
   );
   const projectResults = projectPage.results;
   // A project node and its card are one entity; when the card is listed, the node row would repeat it.
@@ -140,13 +142,12 @@ export function GlobalSearch({
   }, [ontologyPage.results, projectResults, onSelectProject]);
   const hiddenProjectRows = ontologyPage.results.length - ontologyResults.length;
 
-  const isEmptyQuery = query.trim() === "";
+  const isEmptyQuery = searchedQuery.trim() === "";
   const ontologySize = drawnNodes.length;
   const projectSize = projects?.length ?? 0;
   // A project card is the same entity as its kind:project node, so projects already counted as
   // nodes are subtracted.
-  const projectNodes = useMemo(() => drawnNodes.filter((node) => node.kind === "project"), [drawnNodes]);
-  const projectNodeCount = projectNodes.length;
+  const projectNodeCount = useMemo(() => drawnNodes.filter((node) => node.kind === "project").length, [drawnNodes]);
   const totalCorpus = ontologySize + Math.max(0, projectSize - projectNodeCount);
   const locale = useLocale();
   const scopeName = useMemo(() => {
@@ -159,16 +160,8 @@ export function GlobalSearch({
     return localized || project.name.trim() || null;
   }, [projects, drawnNodes, locale]);
   const scope = scopeName ?? t(placed("scopeFallback"));
-  // The footer number is what was found, with the same card-and-node subtraction as `totalCorpus`;
-  // re-running the matcher over project nodes finds the overlap.
-  const projectNodeMatches = useMemo(
-    () =>
-      matchOntologyNodes(query, projectNodes, 0, {
-        kinds: selectedKinds,
-        projectIds: selectedProjectIds,
-      }).total,
-    [query, projectNodes, selectedKinds, selectedProjectIds],
-  );
+  // The footer number is what was found, with the same card-and-node subtraction as `totalCorpus`.
+  const projectNodeMatches = ontologyPage.totalByKind.project ?? 0;
   const totalMatches = ontologyPage.total + Math.max(0, projectPage.total - projectNodeMatches);
   const hasFilter = selectedKinds.size > 0 || selectedProjectIds.size > 0;
 
@@ -439,8 +432,8 @@ export function GlobalSearch({
                 ? t(placed("emptyNoCorpus"))
                 : t('emptyIndexed', { count: totalCorpus })
               : hasFilter
-                ? t('emptyNoMatchFiltered', { query })
-                : t(placed("emptyNoMatch"), { query, scope })}
+                ? t('emptyNoMatchFiltered', { query: searchedQuery })
+                : t(placed("emptyNoMatch"), { query: searchedQuery, scope })}
           </Command.Empty>
 
           {ontologyResults.length > 0 ? (
@@ -458,7 +451,7 @@ export function GlobalSearch({
                 // Results use the name the map and INDEX draw.
                 const label = node.display ?? node.title;
                 const pathLike = node.kind === "element" && isPathLikeTitle(label);
-                const reason = describeMatchReason({ matched, label, summary: node.summary, query });
+                const reason = describeMatchReason({ matched, label, summary: node.summary, query: searchedQuery });
                 return (
                   <Command.Item
                     key={`ontology:${node.id}`}
@@ -483,7 +476,7 @@ export function GlobalSearch({
                             : "text-[color:var(--color-text-primary)]",
                         )}
                       >
-                        <HighlightedText text={label} query={isEmptyQuery ? undefined : query} />
+                        <HighlightedText text={label} query={isEmptyQuery ? undefined : searchedQuery} />
                       </span>
                       {reason ? (
                         <span
@@ -513,7 +506,7 @@ export function GlobalSearch({
               }
             >
               {projectResults.map(({ project, matched }) => {
-                const reason = describeMatchReason({ matched, label: project.name, summary: project.slug, query });
+                const reason = describeMatchReason({ matched, label: project.name, summary: project.slug, query: searchedQuery });
                 return (
                 <Command.Item
                   key={`project:${project.slug}`}
@@ -533,7 +526,7 @@ export function GlobalSearch({
                     <span className="min-w-0 truncate text-[color:var(--color-text-primary)] md:flex-1">
                       <HighlightedText
                         text={projectDisplayName(project, locale)}
-                        query={isEmptyQuery ? undefined : query}
+                        query={isEmptyQuery ? undefined : searchedQuery}
                       />
                     </span>
                     {reason ? (

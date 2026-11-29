@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import { useLocalVault } from "@/entities/vault-session";
+import { useLocalVaultState } from "@/entities/vault-session";
 import { useOntologyInsight } from "@/features/vault-ontology";
 import { computeOntologyChangeset, useChangeBaseline } from "@/entities/knowledge-graph";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
@@ -10,7 +10,7 @@ import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/ta
  * the same value; it lives in the widget, the lowest layer both can import.
  */
 export function useAtlasGitContext() {
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState("handle");
   const { insight } = useOntologyInsight();
   const changeBaseline = useChangeBaseline();
 

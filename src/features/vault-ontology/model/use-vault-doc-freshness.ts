@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import type { VaultDoc, VaultManifest } from '@/entities/docs-vault';
 import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
 import { gitDiff, gitPathsLastChange } from '@/shared/lib/git/tauri-git';
@@ -112,7 +112,7 @@ export interface VaultDocDates {
 }
 
 export function useVaultDocDates(): VaultDocDates {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState('handle', 'manifest', 'status');
   const manifest = vault.status === 'loaded' ? vault.manifest : null;
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
   const root = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
@@ -137,7 +137,7 @@ export function useVaultDocDates(): VaultDocDates {
 
 /** The manifest's own file dates, for "was this file written since I opened it", which a commit must not answer. */
 export function useVaultDocFileDates(): ReadonlyMap<string, string> {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState('handle', 'manifest', 'status');
 
   return useMemo(() => {
     if (vault.status !== 'loaded' || !vault.manifest) return EMPTY_FRESHNESS_INDEX;

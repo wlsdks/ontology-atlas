@@ -216,7 +216,7 @@ export function buildWorkTracks(snapshot: WorkStatusSnapshot): WorkTracks {
     .map((session, index) => {
       const ordinal = (sessionsPerTool.get(session.tool) ?? 0) + 1;
       sessionsPerTool.set(session.tool, ordinal);
-      return { ...session, ordinal, ink: index % SESSION_INK_COUNT, tracks: [...session.tracks].sort(byLockTime) };
+      return { ...session, ordinal, ink: index % SESSION_INK_COUNT, tracks: session.tracks.toSorted(byLockTime) };
     });
   return {
     stuck: tracks.filter(track => track.place === 'stuck'),
@@ -521,7 +521,7 @@ export function planRooms(
     floors,
     workingBelow: floors.reduce((sum, floor) => sum + floor.rooms.filter(room => room.tier === 'working').length, 0),
     shelf: {
-      merged: [...tracks.merged].sort((a, b) => (b.lastCommitAt ?? 0) - (a.lastCommitAt ?? 0)),
+      merged: tracks.merged.toSorted((a, b) => (b.lastCommitAt ?? 0) - (a.lastCommitAt ?? 0)),
       untouched: tracks.unheld.filter(untouched),
     },
     worktreeCount: tracks.worktreeCount,

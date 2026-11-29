@@ -26,6 +26,8 @@ vi.mock('use-intl', async (importOriginal) => ({
 vi.mock('@/entities/vault-session/model/vault-provider/local-vault-context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/vault-session/model/vault-provider/local-vault-context')>()),
   useLocalVault: () => mocks.vault,
+  useLocalVaultState: () => mocks.vault,
+  useLocalVaultActions: () => mocks.vault,
 }));
 
 import { useArrivingOntologyInsight, useOntologyInsight } from './use-ontology-insight';

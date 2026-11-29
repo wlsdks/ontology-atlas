@@ -315,7 +315,6 @@
   "commands": {
     "openPalette": "팔레트 열기 (검색 · 명령 · 태그)",
     "findTags": "태그 찾기",
-    "viewDoc": "뷰 · 문서 보기",
     "pinDoc": "이 문서 고정",
     "unpinDoc": "고정 해제",
     "copyUrl": "현재 문서 URL 복사",

@@ -5,6 +5,7 @@ import {
   idSearchText,
   NAME_TIER_SCORE,
   normalizeForMatch,
+  summaryIncludes,
 } from "@/shared/lib/search-match/node-name-match";
 
 /**
@@ -28,15 +29,14 @@ export interface SearchMatchEvidence {
 export interface OntologySearchPage {
   results: OntologySearchResult[];
   total: number;
+  /** `total` split by node kind, so a caller can subtract an overlap without matching again. */
+  totalByKind: Readonly<Record<string, number>>;
 }
 
 export interface OntologySearchResult {
   node: KnowledgeGraphNode;
   score: number;
-  /**
-   * Which field carried the match. Absent for an empty query, where nothing was
-   * matched and the row is a recency sample.
-   */
+  /** Which field carried the match. Absent for an empty query, where nothing was matched. */
   matched?: SearchMatchEvidence;
 }
 
@@ -51,13 +51,13 @@ export interface MatchOntologyOptions {
 
 /**
  * Ontology node search. One pass: per filtered node up to k cached names, each an
- * O(|name|·|query|) literal or Hangul check, plus summary and id normalised per query; then
- * O(m log m) over the m matches.
+ * O(|name|·|query|) literal or Hangul check, then the cached summary and the id normalised per
+ * query; then O(m log m) over the m matches.
  * Scores: 7 exact name, 6 name prefix, 5 name substring, 4 Hangul-aware prefix, 3 Hangul-aware
  * substring (`shared/lib/search-match/hangul-match`), 2 summary, 1 id slug, 0 excluded. Names are the title and
  * every display name (`shared/lib/search-match/node-name-match`). The id matches its slug unless the query has a
- * colon. Every hit carries `matched`. An empty query returns the most recent nodes; ties sort by
- * lastApprovedAt desc. Filters apply before scoring.
+ * colon. Every hit carries `matched`; equal scores keep the input order. An empty query returns the
+ * first nodes in input order. Filters apply before scoring.
  */
 export function matchOntologyNodes(
   query: string,
@@ -76,25 +76,22 @@ export function matchOntologyNodes(
   };
 
   const trimmed = normalizeForMatch(query);
-  if (trimmed === "") {
-    const candidates = nodes.filter(passesFilter);
-    return {
-      total: candidates.length,
-      results: candidates
-        .slice()
-        .sort((a, b) => b.lastApprovedAt.getTime() - a.lastApprovedAt.getTime())
-        .slice(0, limit)
-        .map((node) => ({ node, score: 0 })),
-    };
-  }
-
   const matches: OntologySearchResult[] = [];
+  const totalByKind: Record<string, number> = {};
+  const keep = (match: OntologySearchResult) => {
+    matches.push(match);
+    totalByKind[match.node.kind] = (totalByKind[match.node.kind] ?? 0) + 1;
+  };
   for (const node of nodes) {
     if (!passesFilter(node)) continue;
+    if (trimmed === "") {
+      keep({ node, score: 0 });
+      continue;
+    }
 
     const nameMatch = findNameMatch(node, trimmed);
     if (nameMatch) {
-      matches.push({
+      keep({
         node,
         score: NAME_TIER_SCORE[nameMatch.tier],
         matched: { field: "name", text: nameMatch.name },
@@ -102,24 +99,20 @@ export function matchOntologyNodes(
       continue;
     }
 
-    const summary = normalizeForMatch(node.summary ?? "");
-    if (node.summary && summary.includes(trimmed)) {
-      matches.push({ node, score: 2, matched: { field: "summary", text: node.summary } });
+    if (node.summary && summaryIncludes(node, trimmed)) {
+      keep({ node, score: 2, matched: { field: "summary", text: node.summary } });
       continue;
     }
 
     const idText = idSearchText(node.id, trimmed);
     if (idText !== null && normalizeForMatch(idText).includes(trimmed)) {
-      matches.push({ node, score: 1, matched: { field: "id", text: idText } });
+      keep({ node, score: 1, matched: { field: "id", text: idText } });
     }
   }
 
-  matches.sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
-    return b.node.lastApprovedAt.getTime() - a.node.lastApprovedAt.getTime();
-  });
+  matches.sort((a, b) => b.score - a.score);
 
-  return { results: matches.slice(0, limit), total: matches.length };
+  return { results: matches.slice(0, limit), total: matches.length, totalByKind };
 }
 
 export interface ProjectSearchPage {

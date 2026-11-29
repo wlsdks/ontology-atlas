@@ -26,7 +26,7 @@ import type { useDocsVaultAddress } from './use-docs-vault-url';
  */
 export function useDocsVaultFolder({ address }: { address: ReturnType<typeof useDocsVaultAddress> }) {
   const { queryDogfood } = address;
-  const localVault = useLocalVault();
+  const localVault = useLocalVault('handle', 'isReloadingSameVault', 'manifest', 'restoreAttempted', 'status');
   const navRailSettingsSlot = useMemo(
     () => <AppSettingsMenu mode="local" triggerVariant="rail-tile" />,
     [],

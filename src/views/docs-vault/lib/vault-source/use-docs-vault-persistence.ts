@@ -2,9 +2,7 @@ import {
   type Dispatch,
   type SetStateAction,
   useCallback,
-  useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import {
@@ -13,7 +11,6 @@ import {
   togglePinnedDoc,
 } from '@/widgets/docs-vault';
 import type { VaultRecentKey } from '@/widgets/docs-vault';
-import { scheduleStateSync } from '../persistence';
 
 interface LocalVaultLike {
   handle: FileSystemDirectoryHandle | null;
@@ -43,7 +40,13 @@ export function useDocsVaultPersistence({
 
   const [recentSlugs, setRecentSlugsInternal] = useState<string[]>(() => readRecentDocs(recentKey));
   const [pinnedSlugs, setPinnedSlugsInternal] = useState<string[]>(() => readPinnedDocs(recentKey));
-  const readKey = useRef(recentKey);
+  // Another folder's lists are read during render, so its tree never paints under the last one's pins.
+  const [readKey, setReadKey] = useState(recentKey);
+  if (readKey !== recentKey) {
+    setReadKey(recentKey);
+    setRecentSlugsInternal(readRecentDocs(recentKey));
+    setPinnedSlugsInternal(readPinnedDocs(recentKey));
+  }
 
   const setRecentSlugs = useCallback<typeof setRecentSlugsInternal>(
     (next) => setRecentSlugsInternal(next),
@@ -53,15 +56,6 @@ export function useDocsVaultPersistence({
     (next) => setPinnedSlugsInternal(next),
     [],
   );
-
-  useEffect(() => {
-    if (readKey.current === recentKey) return;
-    readKey.current = recentKey;
-    scheduleStateSync(() => {
-      setRecentSlugsInternal(readRecentDocs(recentKey));
-      setPinnedSlugsInternal(readPinnedDocs(recentKey));
-    });
-  }, [recentKey]);
 
   const togglePin = useCallback(
     (slug: string) => {

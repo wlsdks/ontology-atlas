@@ -7,7 +7,7 @@ import { framerSpring, SPRING } from "@/shared/motion/spring";
 import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
 import { projectDetailAddress, topologyProjectNodeAddress, projectDisplayName, type Project } from "@/entities/project";
 import { OpenVaultCta } from "@/features/docs-vault-local";
-import { useDataSourceMode, useLocalVault, useVaultIdentityScope } from "@/entities/vault-session";
+import { useDataSourceMode, useLocalVaultState, useVaultIdentityScope } from "@/entities/vault-session";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
 import { Link } from '@/shared/ui/routing/link';
@@ -64,7 +64,7 @@ function ProjectSelectorContent() {
   const selectedSlug = dataSourceMode === "no-folder" ? null : selection;
   const orderedProjects = useMemo(() => selectedFirst(projects, selectedSlug), [projects, selectedSlug]);
   const docs = useVaultDocs();
-  const vault = useLocalVault();
+  const vault = useLocalVaultState("handle", "status");
   const tSwitch = useTranslations("vaultSwitch");
   const navRailSettingsSlot = useMemo(
     () => <AppSettingsMenu mode={dataSourceMode} triggerVariant="rail-tile" />,

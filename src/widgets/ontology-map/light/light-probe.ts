@@ -91,7 +91,7 @@ function peakAt(values: readonly number[], offsets: readonly number[]): number {
 
 function isolated(values: readonly number[]): boolean {
   const half = 0.5 * Math.max(...values);
-  return values[0]! < half && values[values.length - 1]! < half;
+  return values[0]! < half && values.at(-1)! < half;
 }
 
 function strokeCentre(values: readonly number[], offsets: readonly number[]): number {

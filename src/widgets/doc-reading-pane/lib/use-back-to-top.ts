@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState, type RefObject } from "react";
-import { scheduleStateSync } from "@/shared/lib/render-timing/schedule-state-sync";
 
 /**
  * Back-to-top visibility and click for the article scroll container. A new `dependencyKey` is a new
@@ -21,9 +20,14 @@ export function useBackToTop(
   threshold: number = BACK_TO_TOP_SCROLL_THRESHOLD,
 ): { visible: boolean; scrollToTop: () => void } {
   const [visible, setVisible] = useState(false);
+  // A new document starts at its top; reset during render, not a frame later.
+  const [shownKey, setShownKey] = useState(dependencyKey);
+  if (shownKey !== dependencyKey) {
+    setShownKey(dependencyKey);
+    setVisible(false);
+  }
 
   useEffect(() => {
-    scheduleStateSync(() => setVisible(false));
     const htmlElement = scrollRef.current;
     if (!htmlElement) return;
     const onScroll = () => {
