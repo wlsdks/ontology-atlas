@@ -110,7 +110,8 @@ pub(crate) fn write_vault_bytes_blocking(
     write_vault_bytes_after_validation(root_path, relative_path, bytes, mode, || {})
 }
 
-#[cfg(test)]
+// Only the Unix symlink-race tests call it.
+#[cfg(all(test, unix))]
 fn write_vault_text_file_after_validation(
     root_path: String,
     relative_path: String,
