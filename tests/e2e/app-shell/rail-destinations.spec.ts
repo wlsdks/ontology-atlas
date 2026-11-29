@@ -36,12 +36,15 @@ async function readIndicator(page: Page) {
     if (!tile) return null;
     const i = indicator.getBoundingClientRect();
     const t = tile.getBoundingClientRect();
+    // Whole pixels; `|| 0` folds the -0 that rounding a gap under half a pixel above yields,
+    // which `toBe(0)` would otherwise read as a different number.
+    const px = (value: number) => Math.round(value) || 0;
     return {
       count: document.querySelectorAll('[data-testid="app-nav-rail-active-indicator"]').length,
-      offsetY: Math.round(i.top - t.top),
-      offsetHeight: Math.round(i.height - t.height),
-      offsetX: Math.round(i.left - t.left),
-      offsetWidth: Math.round(i.width - t.width),
+      offsetY: px(i.top - t.top),
+      offsetHeight: px(i.height - t.height),
+      offsetX: px(i.left - t.left),
+      offsetWidth: px(i.width - t.width),
     };
   });
 }
@@ -122,6 +125,8 @@ test.describe("rail destinations", () => {
   });
 
   test("every rail destination's title stands at one x and y at 1920, 1512 and 1040", async ({ page }) => {
+    // 24 full loads, each reopening the remembered folder over the faked bridge's latency.
+    test.setTimeout(180_000);
     await installDesktopRailRuntime(page);
     await mountDesktopVault(page, "ko");
     for (const width of [1920, 1512, 1040]) {
