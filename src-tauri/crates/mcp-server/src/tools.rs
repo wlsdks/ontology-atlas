@@ -26,6 +26,8 @@ mod import_answers;
 mod import_scan_target;
 mod infer_imports;
 mod inspect_architecture;
+mod kept_checks;
+mod kept_for_reads;
 mod kept_survey;
 mod list_concepts;
 mod meaning_readiness_facts;
@@ -47,6 +49,9 @@ mod vault_validation_report;
 mod writes;
 
 pub use compiled_graph::KeptGraph;
+pub use kept_checks::KeptChecks;
+pub use kept_for_reads::KeptForReads;
+pub use list_concepts::VaultCounts;
 pub use writes::connect_consent_root;
 
 /// A write tool's handler. It receives the proof that the checkpoint passed, and answers with what

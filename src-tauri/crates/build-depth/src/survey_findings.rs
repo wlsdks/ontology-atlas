@@ -4,19 +4,18 @@
 //! files; what to do is the code's remedy, stated once per answer.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 
 use confined_files::SourceFiles;
 use repository_survey::Collection;
 use source_reads::ReadsUnder;
 use vault_document::frontmatter::Value;
-use vault_document::{Issue, LoadedDocument};
+use vault_document::{Issue, LoadedDocument, ReferenceIndex};
 
 use crate::area_coverage::AreaCoverage;
 use crate::code_in_text::has_code;
 use crate::line_cites::{cited_symbol, read_small_source};
-use crate::node_fields::{
-    kind_of, node_path, project_of, refs_of, says_outlined_only, SlugResolver,
-};
+use crate::node_fields::{kind_of, node_path, project_of, refs_of, says_outlined_only};
 use crate::not_mapped_lines::line_gap;
 
 /// Nodes sharing one `path:` beyond this many are told apart by their file.
@@ -80,7 +79,7 @@ fn relation_note_findings(
     documents: &[LoadedDocument],
     reads: &ReadsUnder,
 ) -> Vec<(String, Issue)> {
-    let resolver = SlugResolver::of(documents);
+    let resolver = ReferenceIndex::new(documents);
     let by_slug: HashMap<&str, &LoadedDocument> = documents
         .iter()
         .map(|document| (document.slug(), document))
@@ -216,7 +215,7 @@ fn entry_path_findings(
             .collect::<Vec<_>>()
             .join(", ");
         if more > 0 {
-            listed.push_str(&format!(" and {more} more"));
+            let _ = write!(listed, " and {more} more");
         }
         let message = format!(
             "{} nodes share path: {path} ({listed}){}",

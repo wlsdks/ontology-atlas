@@ -451,6 +451,10 @@ fn only_a_file_the_scan_copies_counts_as_tracked() {
     assert!(!tracks(root, "target/doc/notes.md"));
     assert!(!tracks(root, "target/new.md"));
     assert!(!tracks(root, "pkg/node_modules/readme.md"));
+    // The one vault walk skips build output as the app's map and the agent's program do.
+    assert!(!tracks(root, "build/notes.md"));
+    assert!(!tracks(root, "dist/notes.md"));
+    assert!(!tracks(root, "out/notes.md"));
     assert!(!tracks(root, "capabilities\\.github\\x.md"));
     assert!(!tracks(root, ".ontology-atlas/library-collections.json"));
     assert!(tracks(root, ".ontology-atlas/project-sources.json"));
@@ -661,4 +665,94 @@ fn a_damaged_copy_is_kept_again_by_the_next_put() {
     assert_eq!(store.get(&hash).unwrap(), bytes);
     let reopened = content_store::ContentStore::open(dir.path().to_path_buf());
     assert_eq!(reopened.get(&hash).unwrap(), bytes);
+}
+
+/// A person's save runs while a turn's start is scanning the vault: the scan holds no lock across
+/// its reads. The scan is parked between two waits of one barrier, so the save either finishes
+/// while it is parked or the test fails; the channel's timeout only keeps a regression from
+/// hanging the run.
+#[test]
+fn a_person_s_save_is_not_blocked_by_a_turn_s_start_scanning() {
+    let fixture = Fixture::new(&[("a.md", "a before\n")]);
+    let store = std::sync::Arc::new(fixture.store());
+    let parked = std::sync::Arc::new(std::sync::Barrier::new(2));
+    *vault_scan::SCAN_PAUSE.lock().unwrap() = Some((fixture.vault.clone(), parked.clone()));
+    let starting = {
+        let store = store.clone();
+        std::thread::spawn(move || store.begin_turn("parked", false))
+    };
+    parked.wait();
+    let (saved, done) = std::sync::mpsc::channel();
+    let saving = {
+        let store = store.clone();
+        let path = fixture.vault.join("a.md");
+        std::thread::spawn(move || {
+            let written = store.person_write("a.md", || fs::write(&path, "a by the person\n"));
+            let _ = saved.send(written.is_ok());
+        })
+    };
+    let finished_while_scanning = done.recv_timeout(Duration::from_secs(30));
+    parked.wait();
+    let turn = starting.join().unwrap().unwrap().turn_id;
+    saving.join().unwrap();
+    assert_eq!(finished_while_scanning, Ok(true));
+    // The save landed during the snapshot, so it is the person's, not the turn's.
+    write(&fixture.vault, "b.md", "b by the agent\n");
+    store.end_turn("parked", &turn, false).unwrap();
+    store.undo("parked", None, &fixture.writer()).unwrap();
+    assert_eq!(fixture.read("a.md").unwrap(), "a by the person\n");
+    assert_eq!(fixture.read("b.md"), None);
+}
+
+/// A write cut short by a crash leaves its temporary file; the store removes every one another
+/// process left when it is first used, and keeps the files it names.
+#[test]
+fn temporary_files_a_crash_left_in_the_store_are_swept_at_open() {
+    let fixture = Fixture::new(&[("a.md", "a\n")]);
+    let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
+    let left = [
+        dir.join("vault-scan.partial-1"),
+        dir.join("vault-scan.json.partial-1-0"),
+        dir.join("conversations/0123456789abcdef.json.partial-1-3"),
+        dir.join("content/index.txt.partial"),
+    ];
+    for path in &left {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "half").unwrap();
+    }
+    let kept = dir.join("content/index.txt");
+    fs::write(&kept, "").unwrap();
+    let store = fixture.store();
+    store.changes("nobody").unwrap();
+    for path in &left {
+        assert!(!path.exists(), "{path:?}");
+    }
+    assert!(kept.exists());
+    // What the store writes from now on leaves no temporary file behind.
+    let turn = store.begin_turn("swept", false).unwrap().turn_id;
+    store.end_turn("swept", &turn, false).unwrap();
+    let names: Vec<String> = fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    assert!(
+        names.iter().all(|name| !name.contains(".partial")),
+        "{names:?}"
+    );
+}
+
+/// A note past the size a walk reads is not copied and not tracked, so no group names it and an
+/// undo never writes over it.
+#[test]
+fn a_file_past_the_size_cap_is_left_uncopied_and_untracked() {
+    let fixture = Fixture::new(&[("a.md", "a\n")]);
+    let big = fs::File::create(fixture.vault.join("huge.md")).unwrap();
+    big.set_len(confined_files::VAULT_NOTE_MAX_BYTES + 1)
+        .unwrap();
+    assert!(!tracks(&fixture.vault, "huge.md"));
+    let begun = fixture.store().begin_turn("big", false).unwrap();
+    assert_eq!(begun.cost.oversized_files, 1);
+    assert_eq!(begun.cost.files, 1);
+    assert!(begun.cost.read_bytes < 1024, "{}", begun.cost.read_bytes);
 }

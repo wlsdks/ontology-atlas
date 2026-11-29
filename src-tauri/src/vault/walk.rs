@@ -12,11 +12,12 @@ pub(crate) struct TauriVaultEntry {
     /// Files only, with `with_stamps`: the directory entry's mtime (ms) and length, so a caller
     /// can tell a changed file from an unchanged one without reading it.
     #[serde(skip_serializing_if = "Option::is_none")]
-    last_modified: Option<u128>,
+    last_modified: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     size: Option<u64>,
 }
 
+#[cfg(test)]
 pub(super) fn metadata_mtime_ms(path: &Path) -> Result<u128, String> {
     let metadata = fs::metadata(path).map_err(|err| err.to_string())?;
     let modified = metadata.modified().map_err(|err| err.to_string())?;
@@ -24,17 +25,6 @@ pub(super) fn metadata_mtime_ms(path: &Path) -> Result<u128, String> {
         .duration_since(UNIX_EPOCH)
         .map_err(|err| err.to_string())?
         .as_millis())
-}
-
-/// One `stat` instead of two per file.
-fn metadata_stamp(path: &Path) -> Result<(u128, u64), String> {
-    let metadata = fs::metadata(path).map_err(|err| err.to_string())?;
-    let modified = metadata.modified().map_err(|err| err.to_string())?;
-    let millis = modified
-        .duration_since(UNIX_EPOCH)
-        .map_err(|err| err.to_string())?
-        .as_millis();
-    Ok((millis, metadata.len()))
 }
 
 #[tauri::command(async)]
@@ -67,12 +57,7 @@ pub(crate) fn list_vault_directory(
             let Ok(metadata) = entry.metadata() else {
                 continue;
             };
-            let millis = metadata
-                .modified()
-                .ok()
-                .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-                .map(|since| since.as_millis());
-            (millis, Some(metadata.len()))
+            (signed_millis(&metadata), Some(metadata.len()))
         } else {
             (None, None)
         };
@@ -92,7 +77,8 @@ pub(crate) fn list_vault_directory(
 #[serde(rename_all = "camelCase")]
 pub(super) struct VaultStamp {
     pub(super) relative_path: String,
-    last_modified: u128,
+    /// Milliseconds since the epoch, negative before it, as JavaScript's `File.lastModified`.
+    last_modified: i64,
     /// From directory metadata; reading the file would undo this command's purpose.
     size: u64,
 }
@@ -104,50 +90,20 @@ pub(crate) struct VaultFingerprint {
     pub(super) entries: Vec<VaultStamp>,
     truncated: bool,
     pruned_dirs: Vec<String>,
+    /// Build output folders the walk skipped that hold notes, so the page can say so.
+    skipped_note_dirs: Vec<String>,
 }
 
-impl VaultFingerprint {
-    /// The walk stopped at its entry or depth limit, so `entries` is part of the folder.
-    pub(super) fn truncated(&self) -> bool {
-        self.truncated
-    }
-}
-
-/// Must equal TS `VAULT_WALK_MAX_DEPTH`; a contract test watches it.
-pub(super) const VAULT_WALK_MAX_DEPTH: usize = 12;
-/// Same value as TS `VAULT_WALK_MAX_ENTRIES`.
-const VAULT_WALK_MAX_ENTRIES: usize = 100000;
-/// Same list as TS `PRUNE_BY_NAME`.
-const VAULT_PRUNE_DIR_NAMES: &[&str] = &["node_modules"];
-/// Same value as TS `CACHE_DIR_TAG`.
-pub(super) const VAULT_CACHE_DIR_TAG: &str = "CACHEDIR.TAG";
-/// Same extension set as TS `IMAGE_EXT` (lowercase comparison).
-const VAULT_IMAGE_EXTS: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "bmp"];
-/// Same value as TS `VAULT_SOURCES_DIR`. Raw sources are listed by name, size and
-/// mtime but never parsed, so any format can sit in the vault (`docs/DECISIONS.md`).
-const VAULT_SOURCES_DIR: &str = "sources";
-
-/// Folders no vault walk enters: hidden ones and `PRUNE_BY_NAME`. A folder holding
-/// `VAULT_CACHE_DIR_TAG` is pruned too, which needs its listing.
-pub(super) fn vault_walk_skips_directory(name: &str) -> bool {
-    name.starts_with('.') || VAULT_PRUNE_DIR_NAMES.contains(&name)
-}
+/// The vault walk's rule lives in `confined-files`, shared with the agent's program and undo; the
+/// sweep of temporary files names it from here.
+pub(super) use confined_files::{
+    vault_walk_skips_folder as vault_walk_skips_directory, VAULT_CACHE_DIR_TAG,
+    VAULT_WALK_MAX_DEPTH,
+};
 
 /// Anchored at the top level: `notes/sources/a.pdf` is not a raw source.
 fn vault_relative_is_source(relative: &str) -> bool {
-    relative
-        .strip_prefix(VAULT_SOURCES_DIR)
-        .is_some_and(|rest| rest.starts_with('/'))
-}
-
-fn vault_entry_is_tracked(name: &str) -> bool {
-    if name.ends_with(".md") {
-        return true;
-    }
-    match name.rsplit_once('.') {
-        Some((_, ext)) => VAULT_IMAGE_EXTS.contains(&ext.to_ascii_lowercase().as_str()),
-        None => false,
-    }
+    confined_files::is_vault_source_path(relative)
 }
 
 const VAULT_AGENT_CONFIG_FILES: &[&str] = &[".mcp.json", ".mcp.json.example", ".codex/config.toml"];
@@ -169,83 +125,78 @@ pub(super) fn vault_change_is_visible(root: &Path, path: &Path) -> bool {
     }
     let mut parts = relative.split('/');
     let name = parts.next_back().unwrap_or_default();
-    let walked = parts.all(|part| !part.starts_with('.') && !VAULT_PRUNE_DIR_NAMES.contains(&part));
-    if !walked || name.starts_with('.') || VAULT_PRUNE_DIR_NAMES.contains(&name) {
+    if parts.any(confined_files::vault_walk_skips_folder)
+        || confined_files::vault_walk_skips_folder(name)
+    {
         return false;
     }
     // The cache tag prunes or un-prunes its folder, which only a walk can apply.
-    vault_entry_is_tracked(name)
+    confined_files::walked_kind(&relative, name).is_some()
         || name == VAULT_CACHE_DIR_TAG
         || vault_relative_is_source(&relative)
         || !fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file())
 }
 
-fn walk_vault_stamps(
-    dir: &Path,
-    prefix: &str,
-    depth: usize,
-    acc: &mut VaultFingerprint,
-) -> Result<(), String> {
-    if acc.truncated {
-        return Ok(());
-    }
-    if depth > VAULT_WALK_MAX_DEPTH {
-        acc.truncated = true;
-        return Ok(());
+/// How many `stat` calls the walks of this thread made; a test counts a pass's file system work.
+#[cfg(test)]
+pub(super) mod stat_count {
+    use std::cell::Cell;
+
+    thread_local! {
+        static STATS: Cell<usize> = const { Cell::new(0) };
     }
 
-    // The cache-tag judgment needs the whole listing.
-    let mut children: Vec<(String, bool)> = Vec::new();
-    for entry in fs::read_dir(dir).map_err(|err| err.to_string())? {
-        let entry = entry.map_err(|err| err.to_string())?;
-        let file_type = entry.file_type().map_err(|err| err.to_string())?;
-        if !file_type.is_dir() && !file_type.is_file() {
-            continue;
-        }
-        children.push((
-            entry.file_name().to_string_lossy().to_string(),
-            file_type.is_dir(),
-        ));
+    pub(crate) fn add() {
+        STATS.with(|stats| stats.set(stats.get() + 1));
     }
 
-    if children.iter().any(|(name, _)| name == VAULT_CACHE_DIR_TAG) {
-        acc.pruned_dirs.push(if prefix.is_empty() {
-            ".".into()
-        } else {
-            prefix.into()
-        });
-        return Ok(());
+    pub(crate) fn take() -> usize {
+        STATS.with(|stats| stats.replace(0))
     }
+}
 
-    for (name, is_dir) in children {
-        if acc.entries.len() >= VAULT_WALK_MAX_ENTRIES {
-            acc.truncated = true;
-            return Ok(());
+/// One `lstat` of a listed file, relative to its open folder on Unix and free on Windows.
+pub(super) fn listed_metadata(file: &confined_files::WalkedFile<'_>) -> Option<fs::Metadata> {
+    #[cfg(test)]
+    stat_count::add();
+    file.entry.metadata().ok()
+}
+
+/// The modified time in whole milliseconds since the epoch, rounded down, so a file from before
+/// 1970 has a negative time instead of failing the walk. `None` where the system keeps none.
+pub(super) fn signed_millis(metadata: &fs::Metadata) -> Option<i64> {
+    let time = metadata.modified().ok()?;
+    let millis = match time.duration_since(UNIX_EPOCH) {
+        Ok(after) => i128::try_from(after.as_millis()).ok()?,
+        Err(before) => {
+            let nanoseconds = i128::try_from(before.duration().as_nanos()).ok()?;
+            (-nanoseconds).div_euclid(1_000_000)
         }
-        if name.starts_with('.') {
-            continue;
-        }
-        let relative = if prefix.is_empty() {
-            name.clone()
-        } else {
-            format!("{prefix}/{name}")
+    };
+    i64::try_from(millis).ok()
+}
+
+/// Walks the vault at the canonical `root` by the one vault walk, stamping each listed file. A file
+/// gone between the listing and its stamp is left out, as the next walk would leave it.
+pub(super) fn walk_vault_stamps(root: &Path) -> Result<VaultFingerprint, String> {
+    let mut entries = Vec::new();
+    let outcome = confined_files::walk_vault_files(root, &mut |file| {
+        let Some(metadata) = listed_metadata(&file) else {
+            return;
         };
-        if is_dir {
-            if vault_walk_skips_directory(&name) {
-                acc.pruned_dirs.push(relative);
-                continue;
-            }
-            walk_vault_stamps(&dir.join(&name), &relative, depth + 1, acc)?;
-        } else if vault_entry_is_tracked(&name) || vault_relative_is_source(&relative) {
-            let (last_modified, size) = metadata_stamp(&dir.join(&name))?;
-            acc.entries.push(VaultStamp {
-                relative_path: relative,
-                last_modified,
-                size,
-            });
-        }
-    }
-    Ok(())
+        entries.push(VaultStamp {
+            relative_path: file.relative.to_string(),
+            last_modified: signed_millis(&metadata).unwrap_or(0),
+            size: metadata.len(),
+        });
+    })
+    .map_err(|err| err.to_string())?;
+    Ok(VaultFingerprint {
+        entries,
+        truncated: outcome.partial.is_some(),
+        pruned_dirs: outcome.pruned,
+        skipped_note_dirs: outcome.skipped_with_notes,
+    })
 }
 
 /// Paths and mtimes only, in one call instead of reading every body across IPC. The
@@ -254,13 +205,7 @@ fn walk_vault_stamps(
 #[tauri::command(async)]
 pub(crate) fn vault_fingerprint(root_path: String) -> Result<VaultFingerprint, String> {
     let root = resolve_existing_inside(&root_path, "")?;
-    let mut acc = VaultFingerprint {
-        entries: Vec::new(),
-        truncated: false,
-        pruned_dirs: Vec::new(),
-    };
-    walk_vault_stamps(&root, "", 0, &mut acc)?;
-    Ok(acc)
+    walk_vault_stamps(&root)
 }
 
 #[cfg(test)]
@@ -286,7 +231,7 @@ mod tests {
         assert_eq!(brief.size, Some(4));
         assert_eq!(
             brief.last_modified,
-            Some(super::metadata_mtime_ms(&root.join("sources/brief.pdf")).unwrap())
+            i64::try_from(super::metadata_mtime_ms(&root.join("sources/brief.pdf")).unwrap()).ok()
         );
         let deck = stamped.iter().find(|entry| entry.name == "deck").unwrap();
         assert_eq!((deck.last_modified, deck.size), (None, None));
@@ -298,30 +243,153 @@ mod tests {
         std::fs::remove_dir_all(root).ok();
     }
 
+    /// The falsifier of the one walk rule: a note one of the three walks lists and another does
+    /// not. The app's walk, the agent's program (`VaultRoot::markdown_files`) and undo's tracked
+    /// check are asked about the same planted vault.
     #[test]
-    fn vault_walk_keeps_the_last_entry_at_the_ceiling_and_reports_overflow() {
-        let dir = std::env::temp_dir().join(format!("atlas-walk-boundary-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("a.md"), "# A").unwrap();
-        let mut acc = super::VaultFingerprint {
-            entries: (0..super::VAULT_WALK_MAX_ENTRIES - 1)
-                .map(|i| super::VaultStamp {
-                    relative_path: format!("n{i}.md"),
-                    last_modified: 0,
-                    size: 0,
-                })
-                .collect(),
-            truncated: false,
-            pruned_dirs: Vec::new(),
-        };
-        super::walk_vault_stamps(&dir, "", 0, &mut acc).unwrap();
-        assert_eq!(acc.entries.len(), 100000);
-        assert_eq!(acc.entries.last().unwrap().relative_path, "a.md");
-        assert!(!acc.truncated);
-        super::walk_vault_stamps(&dir, "", 0, &mut acc).unwrap();
-        assert!(acc.truncated);
-        assert_eq!(acc.entries.len(), 100000);
-        std::fs::remove_dir_all(&dir).unwrap();
+    fn the_app_the_agent_and_undo_see_the_same_notes() {
+        let root = std::env::temp_dir().join(format!("atlas-one-walk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let deep = (0..super::VAULT_WALK_MAX_DEPTH)
+            .map(|level| format!("d{level}"))
+            .collect::<Vec<_>>()
+            .join("/");
+        let planted = [
+            "a.md".to_string(),
+            "notes/b.md".into(),
+            "build/notes.md".into(),
+            "dist/c.md".into(),
+            "out/d.md".into(),
+            "node_modules/pkg/e.md".into(),
+            ".hidden/f.md".into(),
+            "cache/CACHEDIR.TAG".into(),
+            "cache/g.md".into(),
+            format!("{deep}/kept.md"),
+            format!("{deep}/deeper/left.md"),
+        ];
+        for relative in &planted {
+            let path = root.join(relative);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "# note").unwrap();
+        }
+        let root = std::fs::canonicalize(&root).unwrap();
+        let fingerprint = super::walk_vault_stamps(&root).unwrap();
+        // No note is left out unsaid: the app and the agent both name the build output folders
+        // that hold notes, and both say the walk stopped short of the deepest folder.
+        let told = ["build".to_string(), "dist".into(), "out".into()];
+        assert_eq!(fingerprint.skipped_note_dirs, told, "the app's notice");
+        assert!(fingerprint.truncated, "the app's notice");
+        let listing = confined_files::VaultRoot::open(&root)
+            .unwrap()
+            .markdown_listing();
+        assert_eq!(
+            listing.notice().skipped_folders_with_notes,
+            told,
+            "the agent's notice"
+        );
+        assert_eq!(
+            listing.notice().partial,
+            Some(confined_files::WalkPartial::Depth),
+            "the agent's notice"
+        );
+        let app: Vec<String> = fingerprint
+            .entries
+            .into_iter()
+            .map(|stamp| stamp.relative_path)
+            .filter(|path| path.ends_with(".md"))
+            .collect();
+        let vault = confined_files::VaultRoot::open(&root).unwrap();
+        let mut agent: Vec<String> = vault
+            .markdown_files()
+            .iter()
+            .map(|file| {
+                // Both sides canonical: on Windows the listing and `canonicalize` spell the same
+                // folder differently (a `\\?\` prefix), so only canonical forms compare.
+                std::fs::canonicalize(file.as_path())
+                    .unwrap()
+                    .strip_prefix(&root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/")
+            })
+            .collect();
+        agent.sort();
+        let mut undo: Vec<String> = planted
+            .iter()
+            .filter(|path| path.ends_with(".md") && agent_undo::tracks(&root, path))
+            .cloned()
+            .collect();
+        undo.sort();
+        let mut expected = vec![
+            "a.md".to_string(),
+            "notes/b.md".into(),
+            format!("{deep}/kept.md"),
+        ];
+        expected.sort();
+        let mut app_sorted = app.clone();
+        app_sorted.sort();
+        assert_eq!(app_sorted, expected, "the app's walk");
+        assert_eq!(agent, expected, "the agent's walk");
+        assert_eq!(undo, expected, "undo's tracked check");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// A file from before 1970 has a negative time, and a file gone between the listing and its
+    /// stamp is left out; neither fails the fingerprint.
+    #[test]
+    fn a_file_from_before_1970_is_stamped_and_the_walk_goes_on() {
+        let root = std::env::temp_dir().join(format!("atlas-walk-1960-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("notes")).unwrap();
+        std::fs::write(root.join("notes/a.md"), "# A").unwrap();
+        std::fs::write(root.join("b.md"), "# B").unwrap();
+        let old = std::time::UNIX_EPOCH - std::time::Duration::from_millis(315_619_200_000 + 1);
+        std::fs::File::options()
+            .write(true)
+            .open(root.join("notes/a.md"))
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        let root = std::fs::canonicalize(&root).unwrap();
+        let stamps = super::walk_vault_stamps(&root).unwrap();
+        let stamp = stamps
+            .entries
+            .iter()
+            .find(|stamp| stamp.relative_path == "notes/a.md")
+            .unwrap();
+        assert_eq!(stamp.last_modified, -315_619_200_001);
+        assert_eq!(stamps.entries.len(), 2);
+        let listed = super::list_vault_directory(
+            root.to_string_lossy().into(),
+            "notes".into(),
+            None,
+            Some(true),
+        )
+        .unwrap();
+        assert_eq!(listed[0].last_modified, Some(-315_619_200_001));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_gone_between_the_listing_and_its_stamp_is_left_out() {
+        let root = std::env::temp_dir().join(format!("atlas-walk-gone-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("a.md"), "# A").unwrap();
+        std::fs::write(root.join("b.md"), "# B").unwrap();
+        let mut entries = Vec::new();
+        confined_files::walk_vault_files(&root, &mut |file| {
+            if file.relative == "a.md" {
+                std::fs::remove_file(root.join("b.md")).unwrap();
+            }
+            if let Some(metadata) = super::listed_metadata(&file) {
+                entries.push((file.relative.to_string(), metadata.len()));
+            }
+        })
+        .unwrap();
+        assert_eq!(entries, [("a.md".to_string(), 3)]);
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]

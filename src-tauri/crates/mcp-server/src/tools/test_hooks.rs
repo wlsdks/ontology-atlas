@@ -37,8 +37,38 @@ pub fn call(
         "__test_write_marker" => Some(write_marker(arguments)),
         "__test_echo" => Some(ToolOutput::json(&Echo { echo: arguments })),
         "__test_large_answer" => Some(large_answer(arguments)),
+        "__test_read_counts" => Some(read_counts(context)),
         _ => None,
     }
+}
+
+/// What the reads have cost this session so far, counted where the work is done.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ReadCounts {
+    /// Walks of the vault's folders for the names of its files.
+    vault_walks: usize,
+    /// Vault files whose stamps the document cache looked at.
+    vault_file_looks: usize,
+    /// Vault files the document cache read.
+    vault_file_reads: usize,
+    /// Vault files read again for their bodies, by this process.
+    body_reads: usize,
+    /// Times `list_concepts`'s whole-vault counts were made rather than reused.
+    vault_counts_made: usize,
+    /// Times the validation's checks were made rather than reused.
+    checks_made: usize,
+}
+
+fn read_counts(context: &CallContext<'_>) -> Result<ToolOutput, ToolError> {
+    ToolOutput::json(&ReadCounts {
+        vault_walks: context.documents().counts().walks,
+        vault_file_looks: context.documents().counts().looks,
+        vault_file_reads: context.documents().counts().reads,
+        body_reads: vault_document::body_reads(),
+        checks_made: context.kept_checks().made(),
+        vault_counts_made: context.vault_counts().made(),
+    })
 }
 
 #[derive(Serialize)]

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { remainingMinutes } from '@/shared/lib/vault-document/mapping-estimate';
+import { mappingShare } from '@/shared/lib/vault-document/mapping-share';
 
 import { mappingFraction, type MappingRun } from '../model/mapping-run';
 import type { TurnRunLine } from '../model/turn-run';
@@ -38,13 +39,7 @@ export interface MappingRunCopy {
 
 /** On the map out of found, by the run's project line, as the card states it; null without a line that can be true. */
 export function mappingCounts(run: MappingRun): { mapped: number; total: number; percent: number } | null {
-  const fraction = mappingFraction({ ...run, phase: 'running' });
-  const figures = run.now ?? run.start;
-  if (fraction === null || figures === null) return null;
-  const total = figures.abilitiesTotal;
-  const mapped = Math.round(fraction * total);
-  // Floored, so one ability off the map never reads as 100%.
-  return { mapped, total, percent: Math.floor(fraction * 100) };
+  return mappingShare(run.now ?? run.start);
 }
 
 export function mappingTint(run: MappingRun): SeatTint {

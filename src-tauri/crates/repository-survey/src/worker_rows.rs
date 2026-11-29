@@ -269,7 +269,7 @@ pub fn worker_rows(
         }
         let symbol = match &class {
             Some(class) => format!("{class}.{name}"),
-            None => name.clone(),
+            None => name,
         };
         rows.push(
             AbilityRow::at(AbilityKind::Worker, &row_name, path, index + 1).with_symbol(&symbol),

@@ -1,5 +1,19 @@
 //! What a first map still lacks against the code it describes. See `README.md`.
 
+// Lints that catch a wasted copy, a needless allocation or a value built when it is not used;
+// kept on here for good.
+#![warn(
+    clippy::redundant_clone,
+    clippy::assigning_clones,
+    clippy::needless_collect,
+    clippy::format_push_string,
+    clippy::format_collect,
+    clippy::or_fun_call,
+    clippy::large_stack_arrays,
+    clippy::implicit_clone,
+    clippy::option_option,
+    clippy::needless_pass_by_ref_mut
+)]
 mod ability_placement;
 mod area_coverage;
 mod capability_links;
@@ -19,8 +33,8 @@ mod session_cites;
 mod survey_findings;
 
 pub use coverage::{
-    measure_against_survey, AbilityEdgeSummary, AreaSummary, Breadth, Coverage, CoverageCounts,
-    CoveragePage, MapNext, Measured, ReadSummary, UnplacedRow, UNPLACED_PAGE_ROWS,
+    measure_against_survey, measure_with_gate, AbilityEdgeSummary, AreaSummary, Breadth, Coverage,
+    CoverageCounts, CoveragePage, MapNext, Measured, ReadSummary, UnplacedRow, UNPLACED_PAGE_ROWS,
 };
 pub use dependency_both_ways::two_way_dependency_findings;
 pub use finalize_depth::{

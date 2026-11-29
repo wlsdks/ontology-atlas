@@ -3,4 +3,6 @@
 
 pub(crate) mod command_output;
 pub(crate) mod no_console;
+#[cfg(unix)]
+pub(crate) mod signal;
 pub(crate) mod working_dir;

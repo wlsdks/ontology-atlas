@@ -61,16 +61,15 @@ const GRACEFUL_EXIT_WAIT: std::time::Duration = std::time::Duration::from_millis
 #[cfg(unix)]
 fn process_is_running(pid: u32) -> bool {
     // Signal 0 only checks deliverability.
-    unsafe { libc::kill(pid as i32, 0) == 0 }
+    crate::child_process::signal::process_is_signallable(pid)
 }
 
-/// A negative PID covers the whole group, so a TERM-ignoring grandchild is seen.
+/// The whole group is probed, so a TERM-ignoring grandchild is seen.
 #[cfg(unix)]
 fn process_group_is_running(pgid: u32) -> Result<bool, String> {
-    if unsafe { libc::kill(-(pgid as i32), 0) } == 0 {
+    let Err(err) = crate::child_process::signal::probe_group(pgid) else {
         return Ok(true);
-    }
-    let err = std::io::Error::last_os_error();
+    };
     match err.raw_os_error() {
         Some(libc::ESRCH) => Ok(false),
         // EPERM can appear while a TERMed group is reaped, so it counts as alive until the final signal.
@@ -82,19 +81,20 @@ fn process_group_is_running(pgid: u32) -> Result<bool, String> {
 /// Group first: the adapter spawns CLIs, MCP servers and subagents that would outlive
 /// the app. EPERM is not hidden as success, since the leader alone is not the tree.
 #[cfg(unix)]
-fn signal_group_or_leader(pid: u32, signal: i32) -> Result<(), String> {
-    let group = -(pid as i32);
-    if unsafe { libc::kill(group, signal) } == 0 {
+fn signal_group_or_leader(
+    pid: u32,
+    signal: crate::child_process::signal::Signal,
+) -> Result<(), String> {
+    use crate::child_process::signal::{signal_group, signal_process};
+    let Err(group_err) = signal_group(pid, signal) else {
         return Ok(());
-    }
-    let group_err = std::io::Error::last_os_error();
+    };
     match group_err.raw_os_error() {
         Some(libc::ESRCH) if !process_is_running(pid) => Ok(()),
         Some(libc::ESRCH) => {
-            if unsafe { libc::kill(pid as i32, signal) } == 0 {
+            let Err(leader_err) = signal_process(pid, signal) else {
                 return Ok(());
-            }
-            let leader_err = std::io::Error::last_os_error();
+            };
             if leader_err.raw_os_error() == Some(libc::ESRCH) || !process_is_running(pid) {
                 return Ok(());
             }
@@ -103,9 +103,7 @@ fn signal_group_or_leader(pid: u32, signal: i32) -> Result<(), String> {
         Some(libc::EPERM) => {
             // Keep the error: nothing proves the grandchildren ended.
             if process_is_running(pid) {
-                unsafe {
-                    libc::kill(pid as i32, signal);
-                }
+                let _ = signal_process(pid, signal);
             }
             Err(format!("failed to signal process group {pid}: {group_err}"))
         }
@@ -118,7 +116,7 @@ fn signal_group_or_leader(pid: u32, signal: i32) -> Result<(), String> {
 pub(crate) fn terminate_tree(pid: u32) -> Result<(), String> {
     #[cfg(unix)]
     {
-        signal_group_or_leader(pid, libc::SIGTERM)?;
+        signal_group_or_leader(pid, crate::child_process::signal::Signal::TERM)?;
         let deadline = std::time::Instant::now() + GRACEFUL_EXIT_WAIT;
         while std::time::Instant::now() < deadline {
             if !process_group_is_running(pid)? {
@@ -126,7 +124,7 @@ pub(crate) fn terminate_tree(pid: u32) -> Result<(), String> {
             }
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
-        signal_group_or_leader(pid, libc::SIGKILL)
+        signal_group_or_leader(pid, crate::child_process::signal::Signal::KILL)
     }
     #[cfg(windows)]
     {

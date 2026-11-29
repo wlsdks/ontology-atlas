@@ -140,89 +140,29 @@ pub(crate) fn list_meaning_transition_history(
 
 #[cfg(unix)]
 fn directory_entry_names(directory: &fs::File) -> Result<Vec<String>, String> {
-    use std::os::fd::AsRawFd;
-    let duplicated = unsafe { libc::dup(directory.as_raw_fd()) };
-    if duplicated < 0 {
-        return Err(std::io::Error::last_os_error().to_string());
-    }
-    let stream = unsafe { libc::fdopendir(duplicated) };
-    if stream.is_null() {
-        unsafe {
-            libc::close(duplicated);
+    let mut names = Vec::new();
+    for name in
+        crate::directory_handles::entry_names(directory).map_err(|error| error.to_string())?
+    {
+        let name = name
+            .map_err(|error| error.to_string())?
+            .into_string()
+            .map_err(|_| "meaning transition history contains a non-UTF-8 member".to_string())?;
+        if names.len() > MAX_HISTORY_MEMBERS {
+            return Err("meaning transition history exceeds the supported member budget".into());
         }
-        return Err(std::io::Error::last_os_error().to_string());
+        names.push(name);
     }
-    let result = (|| {
-        let mut names = Vec::new();
-        loop {
-            set_errno_zero();
-            let entry = unsafe { libc::readdir(stream) };
-            if entry.is_null() {
-                let errno = current_errno();
-                if errno != 0 {
-                    return Err(std::io::Error::from_raw_os_error(errno).to_string());
-                }
-                break;
-            }
-            let name = unsafe { std::ffi::CStr::from_ptr((*entry).d_name.as_ptr()) }
-                .to_str()
-                .map_err(|_| {
-                    "meaning transition history contains a non-UTF-8 member".to_string()
-                })?;
-            if name != "." && name != ".." {
-                if names.len() > MAX_HISTORY_MEMBERS {
-                    return Err(
-                        "meaning transition history exceeds the supported member budget".into(),
-                    );
-                }
-                names.push(name.to_string());
-            }
-        }
-        Ok(names)
-    })();
-    if unsafe { libc::closedir(stream) } != 0 && result.is_ok() {
-        return Err(std::io::Error::last_os_error().to_string());
-    }
-    result
-}
-
-#[cfg(all(unix, target_os = "macos"))]
-fn set_errno_zero() {
-    unsafe { *libc::__error() = 0 }
-}
-
-#[cfg(all(unix, target_os = "macos"))]
-fn current_errno() -> i32 {
-    unsafe { *libc::__error() }
-}
-
-#[cfg(all(unix, not(target_os = "macos")))]
-fn set_errno_zero() {
-    unsafe { *libc::__errno_location() = 0 }
-}
-
-#[cfg(all(unix, not(target_os = "macos")))]
-fn current_errno() -> i32 {
-    unsafe { *libc::__errno_location() }
+    Ok(names)
 }
 
 #[cfg(unix)]
 fn read_history_member(parent: &fs::File, name: &str) -> Result<Vec<u8>, String> {
     #[cfg(test)]
     HISTORY_MEMBER_READS.with(|reads| reads.set(reads.get() + 1));
-    use std::os::fd::{AsRawFd, FromRawFd};
     let name = std::ffi::CString::new(name).map_err(|error| error.to_string())?;
-    let fd = unsafe {
-        libc::openat(
-            parent.as_raw_fd(),
-            name.as_ptr(),
-            libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NONBLOCK,
-        )
-    };
-    if fd < 0 {
-        return Err(std::io::Error::last_os_error().to_string());
-    }
-    let mut file = unsafe { fs::File::from_raw_fd(fd) };
+    let mut file = crate::directory_handles::open_file_at(parent, name.as_c_str())
+        .map_err(|(_, error)| error.to_string())?;
     let before = file.metadata().map_err(|error| error.to_string())?;
     use std::os::unix::fs::MetadataExt;
     if !before.is_file() || before.nlink() != 1 || before.len() > RECORD_LIMIT as u64 {

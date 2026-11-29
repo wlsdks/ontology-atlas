@@ -63,6 +63,16 @@ impl<'a> CallContext<'a> {
         self.session.graph()
     }
 
+    /// What `list_concepts` counts of the whole vault, kept beside the document cache.
+    pub fn vault_counts(&self) -> &crate::tools::KeptForReads<crate::tools::VaultCounts> {
+        self.session.vault_counts()
+    }
+
+    /// The validation's checks kept beside the document cache.
+    pub fn kept_checks(&self) -> &crate::tools::KeptChecks {
+        self.session.kept_checks()
+    }
+
     pub fn config(&self) -> &Config {
         self.session.config()
     }

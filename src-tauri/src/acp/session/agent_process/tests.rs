@@ -142,15 +142,18 @@ fn terminate_tree_escalates_after_the_group_leader_is_reaped() {
         .parse()
         .expect("failed to read the TERM-ignoring grandchild pid");
     assert_eq!(
-        unsafe { libc::getpgid(grandchild as i32) },
-        leader_pid as i32,
+        rustix::process::getpgid(rustix::process::Pid::from_raw(grandchild as i32))
+            .ok()
+            .map(|pid| pid.as_raw_nonzero().get()),
+        Some(leader_pid as i32),
         "the grandchild must stay in the leader process group"
     );
 
-    assert_eq!(
-        unsafe { libc::kill(-(leader_pid as i32), libc::SIGTERM) },
-        0
-    );
+    crate::child_process::signal::signal_group(
+        leader_pid,
+        crate::child_process::signal::Signal::TERM,
+    )
+    .unwrap();
     let _ = leader.wait();
     assert!(
         process_is_running(grandchild),
@@ -161,9 +164,10 @@ fn terminate_tree_escalates_after_the_group_leader_is_reaped() {
     let gone_before_cleanup = wait_until_gone(grandchild, std::time::Duration::from_millis(250));
     // Clean up the whole group before failing, so a red run leaves no processes.
     if !gone_before_cleanup {
-        unsafe {
-            libc::kill(-(leader_pid as i32), libc::SIGKILL);
-        }
+        let _ = crate::child_process::signal::signal_group(
+            leader_pid,
+            crate::child_process::signal::Signal::KILL,
+        );
         let _ = wait_until_gone(grandchild, std::time::Duration::from_secs(3));
     }
 

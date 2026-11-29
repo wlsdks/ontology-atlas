@@ -11,7 +11,6 @@ use project_source::LiveWitnessCheck;
 use vault_document::LoadedDocument;
 
 use super::project_meaning_context::project_meaning_context;
-use super::read_vault::read_vault;
 use crate::dispatch::CallContext;
 use crate::error::ToolError;
 
@@ -84,6 +83,7 @@ fn project_facts(
 pub fn meaning_readiness_facts(
     call: &CallContext<'_>,
     graph: &CompiledGraph,
+    documents: &[LoadedDocument],
 ) -> Result<Vec<ProjectMeaningFacts>, ToolError> {
     let mut slugs: Vec<&str> = graph
         .nodes()
@@ -95,9 +95,8 @@ pub fn meaning_readiness_facts(
         return Ok(Vec::new());
     }
     slugs.sort_by(|left, right| compare_text(left, right));
-    let read = read_vault(call)?;
     Ok(slugs
         .into_iter()
-        .map(|slug| project_facts(call, graph, read.vault.documents(), slug))
+        .map(|slug| project_facts(call, graph, documents, slug))
         .collect())
 }

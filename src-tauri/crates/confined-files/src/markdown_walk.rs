@@ -1,25 +1,15 @@
-//! Every Markdown file of a vault, listed once in an order that does not depend on the file
-//! system.
+//! Every Markdown file of a vault, listed once by the vault walk in an order that does not depend
+//! on the file system.
 
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 
-use walkdir::WalkDir;
-
-use crate::literal_path::{literal_path, plain_path, verbatim_path};
+use crate::literal_path::{literal_path, plain_path};
 use crate::real_paths::real_path;
 use crate::slug_rules::VAULT_SOURCES_DIR;
+use crate::source_probes::{SourceProbes, WalkNotes};
 use crate::vault_root::ConfinedPath;
-
-const SKIPPED_FOLDERS: [&str; 7] = [
-    "node_modules",
-    ".next",
-    ".git",
-    "out",
-    "build",
-    "dist",
-    ".serena",
-];
+use crate::vault_walk::{walk_vault, walk_vault_files, walk_vault_sources, WalkNotice, WalkedKind};
 
 /// Compares as JavaScript's default `Array.prototype.sort` does: by UTF-16 code unit. It differs
 /// from the byte order of UTF-8 for characters beyond U+FFFF against those from U+E000 up.
@@ -27,30 +17,48 @@ pub fn utf16_order(left: &str, right: &str) -> Ordering {
     left.encode_utf16().cmp(right.encode_utf16())
 }
 
-/// The absolute path of every `.md` file below `root`, except dotfiles, dot folders, build
-/// folders, and `sources/` at the root, sorted by UTF-16 code unit of the whole path.
+/// The absolute path of every note of the vault, as the one vault walk lists them
+/// ([`walk_vault`]): no hidden name, no skipped or cache-tagged folder, nothing deeper than its
+/// limit and nothing under `sources/`, sorted by UTF-16 code unit of the whole path.
 ///
-/// A link is neither followed nor listed. A folder that cannot be read is skipped without an
-/// error, as the file below it cannot be named anyway. Directory order differs between file
-/// systems, and every consumer (the document cache, the breadth-first path search, list order)
-/// inherits this order, so it is fixed here once.
+/// Every consumer (the document cache, the breadth-first path search, list order) inherits this
+/// order, so it is fixed here once. A root that cannot be listed lists nothing.
 pub(crate) fn list_markdown_files(root: &Path) -> Vec<ConfinedPath> {
-    let mut found: Vec<PathBuf> = WalkDir::new(verbatim_path(root))
-        .follow_links(false)
-        .into_iter()
-        .filter_entry(keeps_entry)
-        .filter_map(Result::ok)
-        .filter(|entry| entry.file_type().is_file())
-        .filter(|entry| entry.file_name().to_string_lossy().ends_with(".md"))
-        .map(|entry| plain_path(entry.path()).into_owned())
-        .collect();
+    let mut found: Vec<PathBuf> = Vec::new();
+    let _ = walk_vault_files(root, &mut |file| {
+        if file.kind == WalkedKind::Note {
+            found.push(file.path.to_path_buf());
+        }
+    });
     sort_utf16(&mut found);
     found.into_iter().map(ConfinedPath::new).collect()
 }
 
+/// [`list_markdown_files`], with every folder the walk read noted as it was before it was read,
+/// and what the walk left out that its reader must be told of. A folder's times move when a name in it comes, goes
+/// or is renamed, so while every noted folder is as it was the listing is too: which files a folder
+/// holds is all the walk reads of it.
+pub(crate) fn list_markdown_files_noting_folders(
+    root: &Path,
+) -> (Vec<ConfinedPath>, SourceProbes, WalkNotice) {
+    let mut folders = WalkNotes::new();
+    let mut found: Vec<PathBuf> = Vec::new();
+    let notice = walk_vault(root, &mut |folder| folders.note(folder), &mut |file| {
+        if file.kind == WalkedKind::Note {
+            found.push(file.path.to_path_buf());
+        }
+    })
+    .map_or_else(|_| WalkNotice::default(), |outcome| outcome.notice());
+    sort_utf16(&mut found);
+    (
+        found.into_iter().map(ConfinedPath::new).collect(),
+        folders.into_probes(),
+        notice,
+    )
+}
+
 /// The absolute path of every `.md` file below the vault's `sources/` folder, for a check that
-/// asks what a raw source claims to be. A name that starts with a dot is skipped, a link is
-/// neither followed nor listed, and a folder that cannot be read is skipped.
+/// asks what a raw source claims to be, walked by the vault walk's own rule.
 ///
 /// `sources` itself must be a real folder of the vault: a vault whose `sources` is a link (to `/`,
 /// to `../..`) lists nothing, because the walk would otherwise leave the vault and the caller would
@@ -63,19 +71,12 @@ pub(crate) fn list_raw_source_markdown(root: &Path) -> Vec<ConfinedPath> {
 }
 
 /// The vault-relative path (`sources/...`, `/` separators) of every file under `sources/`, in
-/// UTF-16 order, by the same walk: dot names skipped, links neither followed nor listed.
+/// UTF-16 order, by the same walk.
 pub(crate) fn list_raw_source_paths(root: &Path) -> Vec<String> {
-    let mut paths: Vec<String> = list_raw_source_files(root, |_| true)
-        .into_iter()
-        .filter_map(|path| {
-            let below = path.strip_prefix(root).ok()?;
-            let parts: Vec<String> = below
-                .components()
-                .map(|part| part.as_os_str().to_string_lossy().into_owned())
-                .collect();
-            Some(parts.join("/"))
-        })
-        .collect();
+    let mut paths: Vec<String> = Vec::new();
+    if is_real_folder_of(root, &root.join(VAULT_SOURCES_DIR)) {
+        let _ = walk_vault_sources(root, &mut |file| paths.push(file.relative.to_string()));
+    }
     paths.sort_by(|left, right| utf16_order(left, right));
     paths
 }
@@ -85,18 +86,13 @@ fn list_raw_source_files(root: &Path, keeps_name: impl Fn(&str) -> bool) -> Vec<
     if !is_real_folder_of(root, &sources) {
         return Vec::new();
     }
-    let mut found: Vec<PathBuf> = WalkDir::new(verbatim_path(&sources))
-        .follow_links(false)
-        .follow_root_links(false)
-        .into_iter()
-        .filter_entry(|entry| {
-            entry.depth() == 0 || !entry.file_name().to_string_lossy().starts_with('.')
-        })
-        .filter_map(Result::ok)
-        .filter(|entry| entry.file_type().is_file())
-        .filter(|entry| keeps_name(&entry.file_name().to_string_lossy()))
-        .map(|entry| plain_path(entry.path()).into_owned())
-        .collect();
+    let mut found: Vec<PathBuf> = Vec::new();
+    let _ = walk_vault_sources(root, &mut |file| {
+        let name = file.relative.rsplit('/').next().unwrap_or(file.relative);
+        if keeps_name(name) {
+            found.push(file.path.to_path_buf());
+        }
+    });
     sort_utf16(&mut found);
     found
 }
@@ -139,26 +135,6 @@ fn sort_utf16(paths: &mut [PathBuf]) {
                 .cmp(right.as_os_str().as_encoded_bytes())
         });
     }
-}
-
-fn keeps_entry(entry: &walkdir::DirEntry) -> bool {
-    // The root is the folder the person chose, whatever it is called.
-    if entry.depth() == 0 {
-        return true;
-    }
-    let name = entry.file_name().to_string_lossy();
-    if name.starts_with('.') {
-        return false;
-    }
-    if entry.file_type().is_dir() {
-        if SKIPPED_FOLDERS.contains(&name.as_ref()) {
-            return false;
-        }
-        if entry.depth() == 1 && name == VAULT_SOURCES_DIR {
-            return false;
-        }
-    }
-    true
 }
 
 #[cfg(test)]

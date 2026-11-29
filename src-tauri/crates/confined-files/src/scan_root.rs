@@ -158,7 +158,7 @@ This server only reads the folder it was opened for.",
     #[test]
     fn a_sibling_whose_name_starts_like_the_repository_is_not_inside_it() {
         let (directory, repo, vault) = folders();
-        let roots = ScanRoots::new(vault, repo.clone()).expect("roots");
+        let roots = ScanRoots::new(vault, repo).expect("roots");
         let sibling = real_path(directory.path())
             .expect("real")
             .join("repo-backup");

@@ -21,14 +21,14 @@ fn path_key(path: &Path) -> Option<PathBuf> {
     }
 }
 #[derive(Default)]
-pub(super) struct PickerBinding {
+pub(crate) struct PickerBinding {
     candidate: Option<Candidate>,
     validated: bool,
     rejected: HashSet<PathBuf>,
 }
 impl PickerBinding {
     // Repeated events at the same path must not adopt a replacement descriptor.
-    pub(super) fn observe(&mut self, path: Option<&Path>) -> Result<(), String> {
+    pub(crate) fn observe(&mut self, path: Option<&Path>) -> Result<(), String> {
         let key = path.and_then(path_key);
         if path.is_some_and(|p| self.rejected.contains(p))
             || key.as_ref().is_some_and(|p| self.rejected.contains(p))
@@ -98,7 +98,7 @@ impl PickerBinding {
                     .is_some()
         })
     }
-    pub(super) fn validate(&mut self, path: &Path) -> bool {
+    pub(crate) fn validate(&mut self, path: &Path) -> bool {
         self.validated = self.matches(path);
         if !self.validated {
             if let Some(candidate) = self.candidate.as_ref() {
@@ -115,7 +115,7 @@ impl PickerBinding {
         self.validated
     }
     // A cancelled panel can still retain URLs; only its response authorizes.
-    pub(super) fn finish(
+    pub(crate) fn finish(
         &mut self,
         accepted: bool,
         path: Option<&Path>,

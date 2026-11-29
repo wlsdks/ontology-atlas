@@ -1,0 +1,530 @@
+//! The one walk of a vault: which folders it enters, which files it lists, how deep it goes and
+//! how many files it lists before it stops. The app's map, the program an agent talks to, undo's
+//! copy of the vault and the search index all list a vault through [`walk_vault`] or judge one path
+//! with [`vault_walk_lists`], so a note one of them lists is a note every one of them lists.
+//! The WebView's walk (`walk-vault.ts`) keeps the same constants, which
+//! `vault-walk-rules.contract.test.ts` compares with these.
+
+use std::fs::{self, DirEntry, FileType};
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+
+use crate::literal_path::{plain_path, verbatim_path};
+use crate::slug_rules::{is_vault_source_path, VAULT_SOURCES_DIR};
+
+/// How many folders below the root a walk enters: a file at `a/b/.../l/note.md` with twelve
+/// folders above it is listed, one a folder deeper is not. Deeper usually means someone else's
+/// tree, such as a dependency or a build copied into the vault.
+pub const VAULT_WALK_MAX_DEPTH: usize = 12;
+/// How many files a walk lists before it stops; far above any document folder.
+pub const VAULT_WALK_MAX_ENTRIES: usize = 100_000;
+/// Folders a walk never enters, besides every hidden one: what a package manager or a build
+/// writes. Notes kept under one of these names are not notes of the vault.
+pub const VAULT_SKIPPED_FOLDERS: [&str; 4] = ["node_modules", "out", "build", "dist"];
+/// The skipped folders a build writes, as opposed to a package manager. Someone may still have
+/// kept notes in one, so a walk looks inside it for a `.md` file and names it when it finds one
+/// (`WalkOutcome::skipped_with_notes`): a note is never left out without anyone being told.
+pub const VAULT_BUILD_OUTPUT_FOLDERS: [&str; 3] = ["out", "build", "dist"];
+/// How many names one walk reads, across every build output folder, looking for a note. A folder
+/// still unanswered when they run out is named: the walk cannot say it holds none.
+pub const VAULT_SKIPPED_PROBE_MAX_ENTRIES: usize = 2_000;
+/// A folder holding a file of this name declares itself a cache (bford.info/cachedir) and is not
+/// entered; the walk has to read its names to know.
+pub const VAULT_CACHE_DIR_TAG: &str = "CACHEDIR.TAG";
+/// Image files a walk lists beside the notes, compared lower-cased.
+pub const VAULT_IMAGE_EXTENSIONS: [&str; 8] =
+    ["png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "bmp"];
+/// The largest note a walk's reader opens. A larger one is reported as an issue rather than read:
+/// its words would cost more memory than every other note together, and no person wrote it.
+pub const VAULT_NOTE_MAX_BYTES: u64 = 32 * 1024 * 1024;
+
+/// What a listed file is to the vault.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WalkedKind {
+    /// A `.md` file outside `sources/`: a note.
+    Note,
+    /// A picture a note can show.
+    Image,
+    /// Any file below the root's `sources/` folder, listed by name and never parsed.
+    Source,
+}
+
+/// Why a walk listed part of the vault. A walk that stopped for both reasons says `Entries`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WalkPartial {
+    /// A folder deeper than [`VAULT_WALK_MAX_DEPTH`] was not entered; the rest was walked.
+    Depth,
+    /// The walk listed [`VAULT_WALK_MAX_ENTRIES`] files and stopped.
+    Entries,
+}
+
+/// Whether a name is hidden. A walk lists no hidden file and enters no hidden folder.
+pub fn vault_walk_skips_name(name: &str) -> bool {
+    name.starts_with('.')
+}
+
+/// Whether a walk leaves the folder named `name` unentered, whatever it holds.
+pub fn vault_walk_skips_folder(name: &str) -> bool {
+    vault_walk_skips_name(name) || VAULT_SKIPPED_FOLDERS.contains(&name)
+}
+
+/// What the file at `relative` (`/` separators, below the root) named `name` is to a walk that
+/// reaches it, or `None` for a file it does not list.
+pub fn walked_kind(relative: &str, name: &str) -> Option<WalkedKind> {
+    if is_vault_source_path(relative) {
+        return Some(WalkedKind::Source);
+    }
+    if name.ends_with(".md") {
+        return Some(WalkedKind::Note);
+    }
+    let (_, extension) = name.rsplit_once('.')?;
+    VAULT_IMAGE_EXTENSIONS
+        .contains(&extension.to_ascii_lowercase().as_str())
+        .then_some(WalkedKind::Image)
+}
+
+/// What a walk would make of `relative` (below `root`, `/` or `\` separated): the kind it lists the
+/// file as, or `None` when it would not list it. A file that does not exist yet is judged as the
+/// walk would list it once it is written: every folder on the way that exists is a real folder
+/// (never a link) with no cache tag, and one not made yet is made by the write as a plain folder.
+/// The entry budget is not judged; a walk that stops at it says so itself.
+pub fn vault_walk_lists(root: &Path, relative: &str) -> Option<WalkedKind> {
+    let segments: Vec<&str> = relative.split(['/', '\\']).collect();
+    let (file, folders) = segments.split_last()?;
+    if folders.len() > VAULT_WALK_MAX_DEPTH
+        || segments
+            .iter()
+            .any(|segment| segment.is_empty() || vault_walk_skips_name(segment))
+        || folders.iter().any(|folder| vault_walk_skips_folder(folder))
+    {
+        return None;
+    }
+    let kind = walked_kind(&segments.join("/"), file)?;
+    let mut dir = root.to_path_buf();
+    for folder in std::iter::once(None).chain(folders.iter().map(Some)) {
+        if let Some(folder) = folder {
+            dir.push(folder);
+        }
+        match fs::symlink_metadata(&dir) {
+            Ok(metadata) if !metadata.is_dir() => return None,
+            // The walk prunes a folder holding an entry of that name, whatever kind it is.
+            Ok(_) if fs::symlink_metadata(dir.join(VAULT_CACHE_DIR_TAG)).is_ok() => return None,
+            Ok(_) => {}
+            Err(_) => return Some(kind),
+        }
+    }
+    match fs::symlink_metadata(dir.join(file)) {
+        Ok(metadata) if !metadata.is_file() => None,
+        _ => Some(kind),
+    }
+}
+
+/// One file a walk lists.
+pub struct WalkedFile<'a> {
+    /// Below the root, `/` separated.
+    pub relative: &'a str,
+    pub kind: WalkedKind,
+    /// The absolute path, spelled as the root was given (no `\\?\` added).
+    pub path: &'a Path,
+    /// The listing's entry: [`DirEntry::metadata`] costs one `lstat` relative to the open folder
+    /// on Unix and nothing on Windows, where the listing carries it.
+    pub entry: &'a DirEntry,
+}
+
+/// What a walk found besides its files.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WalkOutcome {
+    /// `None` when every file the rule admits was listed.
+    pub partial: Option<WalkPartial>,
+    /// Folders left unentered by name or by their cache tag, below the root and `/` separated;
+    /// `.` for a root that is itself tagged. Hidden folders are not named.
+    pub pruned: Vec<String>,
+    /// How many files the walk listed.
+    pub listed: usize,
+    /// Build output folders left unentered that hold a `.md` file, or that the walk ran out of
+    /// [`VAULT_SKIPPED_PROBE_MAX_ENTRIES`] before it could tell; below the root, `/` separated.
+    pub skipped_with_notes: Vec<String>,
+}
+
+/// What a walk left out that a person or an agent must be told of: why it listed part of the
+/// vault, and which build output folders it skipped hold notes. Empty when nothing was lost.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WalkNotice {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub partial: Option<WalkPartial>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub skipped_folders_with_notes: Vec<String>,
+}
+
+impl WalkNotice {
+    pub fn is_empty(&self) -> bool {
+        self.partial.is_none() && self.skipped_folders_with_notes.is_empty()
+    }
+}
+
+impl WalkOutcome {
+    pub fn notice(&self) -> WalkNotice {
+        WalkNotice {
+            partial: self.partial,
+            skipped_folders_with_notes: self.skipped_with_notes.clone(),
+        }
+    }
+}
+
+struct Walker<'v> {
+    on_folder: &'v mut dyn FnMut(&Path),
+    on_file: &'v mut dyn FnMut(WalkedFile<'_>),
+    outcome: WalkOutcome,
+    /// Names the look into build output folders may still read.
+    probe_budget: usize,
+}
+
+/// Lists every file of the vault at `root` the rule admits, handing each to `on_file`, and each
+/// folder the walk reads to `on_folder` before it reads it. Siblings are visited in byte order of
+/// their names, so the files a partial walk lists do not depend on the file system. A link is
+/// neither followed nor listed, and a name that is not UTF-8 is skipped: no note could be named by
+/// it. A folder below the root that cannot be listed is skipped; the root failing is an error.
+pub fn walk_vault(
+    root: &Path,
+    on_folder: &mut dyn FnMut(&Path),
+    on_file: &mut dyn FnMut(WalkedFile<'_>),
+) -> io::Result<WalkOutcome> {
+    let mut walker = Walker::new(on_folder, on_file);
+    walker.folder(&verbatim_path(root), "", 0)?;
+    Ok(walker.outcome)
+}
+
+/// [`walk_vault`] without the folders.
+pub fn walk_vault_files(
+    root: &Path,
+    on_file: &mut dyn FnMut(WalkedFile<'_>),
+) -> io::Result<WalkOutcome> {
+    walk_vault(root, &mut |_| {}, on_file)
+}
+
+/// The walk of `sources/` alone, as [`walk_vault`] walks it inside the vault: the same rule, depth
+/// counted from the root. The caller has made sure `sources` is a real folder of the vault.
+pub(crate) fn walk_vault_sources(
+    root: &Path,
+    on_file: &mut dyn FnMut(WalkedFile<'_>),
+) -> io::Result<WalkOutcome> {
+    let mut on_folder = |_: &Path| {};
+    let mut walker = Walker::new(&mut on_folder, on_file);
+    walker.folder(
+        &verbatim_path(&root.join(VAULT_SOURCES_DIR)),
+        VAULT_SOURCES_DIR,
+        1,
+    )?;
+    Ok(walker.outcome)
+}
+
+impl<'v> Walker<'v> {
+    fn new(
+        on_folder: &'v mut dyn FnMut(&Path),
+        on_file: &'v mut dyn FnMut(WalkedFile<'_>),
+    ) -> Self {
+        Self {
+            on_folder,
+            on_file,
+            outcome: WalkOutcome::default(),
+            probe_budget: VAULT_SKIPPED_PROBE_MAX_ENTRIES,
+        }
+    }
+
+    /// Whether the build output folder `dir` holds a `.md` file anywhere below it, by the walk's
+    /// own reading of names (hidden names and links skipped), or might: `true` once the budget is
+    /// spent. Each folder read is handed to `on_folder` first, so a listing kept while its folders
+    /// are unchanged also keeps this answer. Iterative, so no depth of nesting costs the stack.
+    fn holds_a_note(&mut self, dir: &Path) -> bool {
+        let mut pending = vec![dir.to_path_buf()];
+        while let Some(dir) = pending.pop() {
+            (self.on_folder)(&plain_path(&dir));
+            let Ok(entries) = fs::read_dir(&dir) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                if self.probe_budget == 0 {
+                    return true;
+                }
+                self.probe_budget -= 1;
+                let (Ok(kind), Ok(name)) = (entry.file_type(), entry.file_name().into_string())
+                else {
+                    continue;
+                };
+                if vault_walk_skips_name(&name) {
+                    continue;
+                }
+                if kind.is_file() && name.ends_with(".md") {
+                    return true;
+                }
+                if kind.is_dir() {
+                    pending.push(dir.join(&name));
+                }
+            }
+        }
+        false
+    }
+
+    /// `dir` is `depth` folders below the root and `prefix` is its path there.
+    fn folder(&mut self, dir: &Path, prefix: &str, depth: usize) -> io::Result<()> {
+        (self.on_folder)(&plain_path(dir));
+        let entries = match fs::read_dir(dir) {
+            Ok(entries) => entries,
+            Err(error) if depth == 0 => return Err(error),
+            // A folder that cannot be listed holds no file anyone can name.
+            Err(_) => return Ok(()),
+        };
+        let mut children: Vec<(String, DirEntry, FileType)> = Vec::new();
+        // The tag prunes its folder whatever kind of entry it is, as `vault_walk_lists` judges.
+        let mut tagged = false;
+        for entry in entries.flatten() {
+            if entry.file_name() == VAULT_CACHE_DIR_TAG {
+                tagged = true;
+            }
+            let (Ok(kind), Ok(name)) = (entry.file_type(), entry.file_name().into_string()) else {
+                continue;
+            };
+            // `DirEntry::file_type` does not follow a link, so a link is neither.
+            if kind.is_dir() || kind.is_file() {
+                children.push((name, entry, kind));
+            }
+        }
+        if tagged {
+            self.outcome.pruned.push(if prefix.is_empty() {
+                ".".into()
+            } else {
+                prefix.into()
+            });
+            return Ok(());
+        }
+        children.sort_unstable_by(|left, right| left.0.cmp(&right.0));
+        for (name, entry, kind) in children {
+            if self.outcome.listed >= VAULT_WALK_MAX_ENTRIES {
+                self.outcome.partial = Some(WalkPartial::Entries);
+                return Ok(());
+            }
+            if vault_walk_skips_name(&name) {
+                continue;
+            }
+            let relative = if prefix.is_empty() {
+                name.clone()
+            } else {
+                format!("{prefix}/{name}")
+            };
+            if kind.is_dir() {
+                if vault_walk_skips_folder(&name) {
+                    if VAULT_BUILD_OUTPUT_FOLDERS.contains(&name.as_str())
+                        && self.holds_a_note(&dir.join(&name))
+                    {
+                        self.outcome.skipped_with_notes.push(relative.clone());
+                    }
+                    self.outcome.pruned.push(relative);
+                } else if depth >= VAULT_WALK_MAX_DEPTH {
+                    self.outcome.partial.get_or_insert(WalkPartial::Depth);
+                } else {
+                    self.folder(&dir.join(&name), &relative, depth + 1)?;
+                    if self.outcome.partial == Some(WalkPartial::Entries) {
+                        return Ok(());
+                    }
+                }
+            } else if let Some(kind) = walked_kind(&relative, &name) {
+                let path: PathBuf = plain_path(&dir.join(&name)).into_owned();
+                self.outcome.listed += 1;
+                (self.on_file)(WalkedFile {
+                    relative: &relative,
+                    kind,
+                    path: &path,
+                    entry: &entry,
+                });
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn listed(root: &Path) -> (Vec<String>, WalkOutcome) {
+        let mut found = Vec::new();
+        let outcome = walk_vault_files(root, &mut |file| found.push(file.relative.to_string()))
+            .expect("walk");
+        (found, outcome)
+    }
+
+    fn plant(root: &Path, relative: &str) {
+        let path = root.join(relative);
+        fs::create_dir_all(path.parent().expect("parent")).expect("folder");
+        fs::write(path, "x").expect("file");
+    }
+
+    #[test]
+    fn every_skipped_folder_hidden_name_and_cache_tagged_folder_is_left_out_and_named() {
+        let vault = tempfile::tempdir().expect("vault");
+        let root = vault.path();
+        for relative in [
+            "a.md",
+            "notes/b.md",
+            "notes/diagram.PNG",
+            "notes/todo.txt",
+            "sources/deck.pdf",
+            "sources/brief.md",
+            "build/c.md",
+            "dist/d.md",
+            "out/e.md",
+            "node_modules/pkg/f.md",
+            ".git/g.md",
+            "notes/.draft.md",
+            "cache/CACHEDIR.TAG",
+            "cache/h.md",
+        ] {
+            plant(root, relative);
+        }
+        let (found, outcome) = listed(root);
+        assert_eq!(
+            found,
+            [
+                "a.md",
+                "notes/b.md",
+                "notes/diagram.PNG",
+                "sources/brief.md",
+                "sources/deck.pdf"
+            ]
+        );
+        assert_eq!(outcome.partial, None);
+        assert_eq!(
+            outcome.pruned,
+            ["build", "cache", "dist", "node_modules", "out"]
+        );
+        // Each build output folder here holds a note, and is named for it; `node_modules` is not
+        // looked into.
+        assert_eq!(outcome.skipped_with_notes, ["build", "dist", "out"]);
+        for relative in &found {
+            assert!(vault_walk_lists(root, relative).is_some(), "{relative}");
+        }
+        for relative in [
+            "build/c.md",
+            "dist/d.md",
+            "out/e.md",
+            "node_modules/pkg/f.md",
+            ".git/g.md",
+            "notes/.draft.md",
+            "cache/h.md",
+            "notes/todo.txt",
+        ] {
+            assert_eq!(vault_walk_lists(root, relative), None, "{relative}");
+        }
+    }
+
+    #[test]
+    fn a_folder_past_the_depth_limit_is_left_out_and_the_walk_says_it_is_partial() {
+        let vault = tempfile::tempdir().expect("vault");
+        let root = vault.path();
+        let deepest = (0..VAULT_WALK_MAX_DEPTH)
+            .map(|level| format!("d{level}"))
+            .collect::<Vec<_>>()
+            .join("/");
+        plant(root, &format!("{deepest}/kept.md"));
+        plant(root, &format!("{deepest}/too-deep/left.md"));
+        plant(root, "z.md");
+        let (found, outcome) = listed(root);
+        assert_eq!(found, [format!("{deepest}/kept.md"), "z.md".to_string()]);
+        assert_eq!(outcome.partial, Some(WalkPartial::Depth));
+        assert_eq!(
+            vault_walk_lists(root, &format!("{deepest}/kept.md")),
+            Some(WalkedKind::Note)
+        );
+        assert_eq!(
+            vault_walk_lists(root, &format!("{deepest}/too-deep/left.md")),
+            None
+        );
+    }
+
+    #[test]
+    fn a_walk_at_its_entry_budget_stops_at_the_same_file_every_time() {
+        let vault = tempfile::tempdir().expect("vault");
+        let root = vault.path();
+        let mut walker_outcome = WalkOutcome {
+            listed: VAULT_WALK_MAX_ENTRIES - 1,
+            ..WalkOutcome::default()
+        };
+        plant(root, "b.md");
+        plant(root, "a.md");
+        let mut found = Vec::new();
+        let mut on_folder = |_: &Path| {};
+        let mut on_file = |file: WalkedFile<'_>| found.push(file.relative.to_string());
+        let mut walker = Walker::new(&mut on_folder, &mut on_file);
+        walker.outcome = std::mem::take(&mut walker_outcome);
+        walker.folder(root, "", 0).expect("walk");
+        let outcome = walker.outcome;
+        assert_eq!(found, ["a.md"]);
+        assert_eq!(outcome.partial, Some(WalkPartial::Entries));
+        assert_eq!(outcome.listed, VAULT_WALK_MAX_ENTRIES);
+    }
+
+    #[test]
+    fn a_build_output_folder_is_named_only_when_a_note_is_inside_it() {
+        let vault = tempfile::tempdir().expect("vault");
+        let root = vault.path();
+        plant(root, "build/assets/app.js");
+        plant(root, "dist/.cache/hidden.md");
+        plant(root, "out/deep/er/still/notes.md");
+        plant(root, "notes/build/kept-out.md");
+        plant(root, "node_modules/pkg/README.md");
+        let (_, outcome) = listed(root);
+        assert_eq!(outcome.skipped_with_notes, ["notes/build", "out"]);
+        assert_eq!(outcome.partial, None);
+    }
+
+    #[test]
+    fn a_build_output_folder_too_large_to_look_through_is_named() {
+        let vault = tempfile::tempdir().expect("vault");
+        let root = vault.path();
+        for index in 0..=VAULT_SKIPPED_PROBE_MAX_ENTRIES {
+            plant(root, &format!("dist/chunk-{index}.js"));
+        }
+        let (_, outcome) = listed(root);
+        assert_eq!(outcome.skipped_with_notes, ["dist"]);
+    }
+
+    #[test]
+    fn the_skipped_list_is_the_package_manager_s_folder_and_the_build_output_folders() {
+        let mut union = vec!["node_modules"];
+        union.extend(VAULT_BUILD_OUTPUT_FOLDERS);
+        assert_eq!(union, VAULT_SKIPPED_FOLDERS);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_is_neither_followed_nor_listed_and_a_path_through_one_is_not_listed() {
+        let vault = tempfile::tempdir().expect("vault");
+        let outside = tempfile::tempdir().expect("outside");
+        let root = vault.path();
+        plant(outside.path(), "secret.md");
+        std::os::unix::fs::symlink(outside.path(), root.join("linked")).expect("link");
+        std::os::unix::fs::symlink(outside.path().join("secret.md"), root.join("note.md"))
+            .expect("file link");
+        // A tag that is itself a link still prunes its folder, as the path check judges it.
+        plant(root, "tagged/x.md");
+        std::os::unix::fs::symlink(
+            outside.path().join("secret.md"),
+            root.join("tagged/CACHEDIR.TAG"),
+        )
+        .expect("tag link");
+        let (found, outcome) = listed(root);
+        assert_eq!(outcome.pruned, ["tagged"]);
+        assert_eq!(vault_walk_lists(root, "tagged/x.md"), None);
+        assert!(found.is_empty(), "{found:?}");
+        assert_eq!(vault_walk_lists(root, "linked/secret.md"), None);
+        assert_eq!(vault_walk_lists(root, "note.md"), None);
+        assert_eq!(
+            vault_walk_lists(root, "new/folder/note.md"),
+            Some(WalkedKind::Note)
+        );
+    }
+}

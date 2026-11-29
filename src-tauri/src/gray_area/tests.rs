@@ -434,3 +434,10 @@ fn a_census_of_a_split_tsconfig_layout_resolves_alias_imports_through_the_base_c
     // No read the census could not answer: the run stands.
     run.finish().unwrap();
 }
+
+#[test]
+fn a_repository_of_exactly_the_cap_scanned_whole_is_not_limited() {
+    assert!(!imports_limited(MAX_FILES as u64, MAX_FILES));
+    assert!(imports_limited(MAX_FILES as u64, MAX_FILES + 1));
+    assert!(!imports_limited(10, 10));
+}

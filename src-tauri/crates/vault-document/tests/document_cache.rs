@@ -238,3 +238,35 @@ fn a_file_another_program_holds_locked_fails_the_call() {
         "{refused}"
     );
 }
+
+#[test]
+fn the_vault_is_walked_again_only_when_a_folder_it_read_gains_or_loses_a_name() {
+    let vault = vault(&[("a.md", &note("A"))]);
+    fs::create_dir_all(vault.root.path().join("domains/deep")).expect("folders");
+    fs::write(vault.root.path().join("domains/deep/b.md"), note("B")).expect("b");
+    sleep(PAST_THE_RACY_WINDOW);
+    let cache = DocumentCache::new();
+    LoadedVault::load(&vault.root, &cache).expect("first load");
+    LoadedVault::load(&vault.root, &cache).expect("repeat");
+    assert_eq!(
+        cache.counts().walks,
+        1,
+        "no folder changed, so no folder is read"
+    );
+
+    // An edit in place moves no folder: the walk is kept and the edit is still read.
+    fs::write(
+        vault.root.path().join("domains/deep/b.md"),
+        note("B changed"),
+    )
+    .expect("edit");
+    let edited = LoadedVault::load(&vault.root, &cache).expect("after the edit");
+    assert_eq!(titles(&edited), ["A", "B changed"]);
+    assert_eq!(cache.counts().walks, 1);
+
+    // A name added two folders down is listed by a new walk.
+    fs::write(vault.root.path().join("domains/deep/c.md"), note("C")).expect("c");
+    let grown = LoadedVault::load(&vault.root, &cache).expect("after the new file");
+    assert_eq!(titles(&grown), ["A", "B changed", "C"]);
+    assert_eq!(cache.counts().walks, 2);
+}

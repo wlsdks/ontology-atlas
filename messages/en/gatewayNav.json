@@ -9,7 +9,7 @@
   "guideLead": "From one folder to a map your coding agent can read.",
   "guideUnknownSegment": "We couldn't find the chapter you asked for, so this is the guide's first chapter. Pick the one you want from the contents.",
   "bodyLanguageNote": "The body is shown in its English original.",
-  "truncatedNote": "{count} older entries are hidden; this list shows only recent ones.",
+  "truncatedNote": "{count, plural, one {# older entry is} other {# older entries are}} hidden; this list shows only recent ones.",
   "emptyBody": "This build does not carry this document. The original is in the repository.",
   "readFullSource": "Read the full file on GitHub",
   "updatedOn": "Updated {date}",

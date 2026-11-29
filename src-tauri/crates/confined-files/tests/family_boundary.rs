@@ -133,6 +133,7 @@ const FAMILY: [(&str, &[&str]); 18] = [
         &[
             "answer-format",
             "confined-files",
+            "memchr",
             "regex",
             "repository-survey",
             "serde_json",

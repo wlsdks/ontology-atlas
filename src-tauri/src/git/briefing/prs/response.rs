@@ -79,8 +79,8 @@ pub(super) fn parse(
             .chain(retry_after.and_then(|v| now.checked_add(v)))
             .filter(|v| *v > now && *v <= now.saturating_add(86_400))
             .max()
-            .and_then(|v| chrono::DateTime::from_timestamp(v, 0))
-            .map(|v| v.to_rfc3339());
+            .and_then(crate::rfc3339::Timestamp::from_unix_seconds)
+            .map(|v| v.to_text());
         return Err(FetchError::RateLimited(retry_at));
     }
     if !success || !(200..300).contains(&status) {
@@ -109,9 +109,9 @@ mod tests {
             };
             assert_eq!(
                 at,
-                chrono::DateTime::from_timestamp(NOW + 60, 0)
+                crate::rfc3339::Timestamp::from_unix_seconds(NOW + 60)
                     .unwrap()
-                    .to_rfc3339()
+                    .to_text()
             );
         }
         for trailer in [

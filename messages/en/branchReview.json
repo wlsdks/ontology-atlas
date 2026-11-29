@@ -14,7 +14,7 @@
     "other": "{count, plural, one {# other file (a test, a document or a setting) is in the Git tab} other {# other files (tests, documents, settings) are in the Git tab}}"
   },
   "gate": {
-    "title": "{count, plural, one {# of {total} changed code files is not on the map yet} other {# of {total} changed code files are not on the map yet}}",
+    "title": "{count, plural, one {# of {total, plural, one {# changed code file} other {# changed code files}} is not on the map yet} other {# of {total, plural, one {# changed code file} other {# changed code files}} are not on the map yet}}",
     "body": "No concept names these files, cites their lines or is one import away from them, so Atlas cannot say which part of the product they change.",
     "matched": "What Atlas could match"
   },
@@ -45,7 +45,7 @@
   "mapFiles": {
     "action": "Map these files",
     "help": "{count, plural, one {Opens the map's conversation and asks the agent there to read # of these files in the connected code folder and write a concept for it.} other {Opens the map's conversation and asks the agent there to read # of these files in the connected code folder and write concepts for them.}} The request is sent as soon as the agent is connected. Each change to the map waits for your answer unless Auto-approve is on for this folder.",
-    "rest": "{count, plural, one {One request names at most {limit} files, so # is left for the next one.} other {One request names at most {limit} files, so # are left for the next one.}}",
+    "rest": "{count, plural, one {One request names at most {limit, plural, one {# file} other {# files}}, so # is left for the next one.} other {One request names at most {limit, plural, one {# file} other {# files}}, so # are left for the next one.}}",
     "newInBranch": "{count, plural, one {# of them is new in this branch and not in the connected code folder yet, so the request leaves it out.} other {# of them are new in this branch and not in the connected code folder yet, so the request leaves them out.}}",
     "noneInFolder": "These files are new in this branch and not in the connected code folder yet, so the agent there cannot read them. They can be mapped once that folder holds them.",
     "noCodeFolder": "No code folder is connected to this project, so an agent cannot read these files from the map's conversation.",
@@ -59,7 +59,7 @@
     "noBase": "Atlas could not find the branch this folder started from, so there is nothing to compare it with.",
     "noFolder": "No folder is open, so there is no map to match these files to. The Git tab lists them.",
     "otherRepository": "The map of the open folder does not describe {repo}, so Atlas cannot name concepts here. The Git tab lists the files.",
-    "partial": "Atlas read the first {shown} changed files and stopped. This branch has more, and they are not matched to concepts.",
+    "partial": "Atlas read the first {shown, plural, one {# changed file} other {# changed files}} and stopped. This branch has more, and they are not matched to concepts.",
     "working": "{who} is still changing this folder. Last read: {ago}.",
     "unreadable": "Atlas could not read what this folder changed, because Git did not answer.",
     "readAgain": "Read again",
