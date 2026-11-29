@@ -37,7 +37,7 @@ env:
 jobs:
   audit-js:
     name: Audit JavaScript production dependencies
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
     runs-on: ubuntu-latest
     # budget: 40s
     timeout-minutes: 2

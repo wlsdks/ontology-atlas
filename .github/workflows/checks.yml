@@ -60,7 +60,7 @@ jobs:
       contents: read
       checks: read
       pull-requests: read
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
     runs-on: ubuntu-latest
     # budget: 25s
     timeout-minutes: 2
@@ -101,7 +101,7 @@ jobs:
   gates:
     name: Types · Lint · Docs
     needs: plan
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: ubuntu-latest
     # budget: 600s (260 s before the MCP program was built here; the cold build is not timed yet)
     timeout-minutes: 12
@@ -225,7 +225,7 @@ jobs:
   unit:
     name: Unit · Contract ${{ matrix.shard }}/3
     needs: plan
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: ubuntu-latest
     # budget: 600s (310 s before the MCP program was built here; a full run's shard 1 also carries the
     # whole-graph commands; the cold build is not timed yet)
@@ -354,7 +354,7 @@ jobs:
   perf:
     name: Perf · Ratios
     needs: plan
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: ubuntu-latest
     # budget: 120s
     timeout-minutes: 3
@@ -427,7 +427,7 @@ jobs:
   unit-required:
     name: Unit · Contract
     needs: [plan, unit, perf]
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: ubuntu-latest
     # budget: 10s
     timeout-minutes: 2
@@ -461,7 +461,7 @@ jobs:
   required:
     name: Required checks
     needs: [plan, gates, unit-required, mcp]
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: ubuntu-latest
     # budget: 10s
     timeout-minutes: 2
@@ -486,7 +486,7 @@ jobs:
   mcp:
     name: MCP
     needs: plan
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: ubuntu-latest
     # budget: 700s (390 s before the MCP program was built here; the cold build is not timed yet)
     timeout-minutes: 14

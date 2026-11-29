@@ -116,7 +116,10 @@ intermittent failure, not evidence that its cause was fixed.
 ## Merging
 
 `pnpm pr:land <number>` merges a reviewed pull request and keeps its original
-commits; `.claude/rules/git.md` owns the rest of the merge workflow. While
+commits; `.claude/rules/git.md` owns the rest of the merge workflow. A pull
+request carrying the `landing-queue` label runs no workflow of its own: the
+train it joins runs the same checks on the tree that lands, so a queued push
+would pay for them twice. While
 `main`'s latest nightly browser run is red, or older than 48 hours, it prints
 one line naming that run and its failing spec files, and the pull request body
 carries the same line. It still merges: whoever cuts the next stable release
