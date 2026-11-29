@@ -1,4 +1,5 @@
-export { LocalVaultProvider, useLocalVault } from './model/vault-provider/LocalVaultProvider';
+export { LocalVaultProvider, useLocalVault, useLocalVaultActions, useLocalVaultState } from './model/vault-provider/LocalVaultProvider';
+export type { LocalVaultActions, LocalVaultState } from './model/vault-provider/local-vault-context';
 export { VaultConflictError } from './model/local-vault/vault-identity-guards';
 export type { VaultOpenOptions, VaultOpenResult } from './model/local-vault/vault-starter';
 export type { ReferrerRewriteReport } from './model/local-vault/referrer-rewrite';

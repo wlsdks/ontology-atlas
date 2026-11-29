@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import { vaultImageUrl } from '@/shared/lib/library/vault-image-url';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { scheduleStateSync } from '../lib/persistence';
@@ -21,7 +21,7 @@ export function useDocAccess({
   isLocalSourceLoaded: boolean;
   selectedSlug: string | null;
 }) {
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState('fileHandles', 'imageHandles');
   const [editing, setEditing] = useState(false);
   const getDocContent = useMemo<
     ((slug: string) => Promise<string>) | undefined

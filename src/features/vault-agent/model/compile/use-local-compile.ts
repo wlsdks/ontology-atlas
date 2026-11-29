@@ -91,7 +91,7 @@ export function useLocalCompile({
   wikiPages,
   labels,
 }: UseLocalCompileArgs): LocalCompileSession {
-  const vault = useLocalVault();
+  const vault = useLocalVault("fileHandles", "manifest", "sourceHandles");
   const vaultSessionScope = useVaultSessionIdentityScope();
   const [status, setStatus] = useState<LocalCompileStatus>("idle");
   const [originVaultScope, setOriginVaultScope] = useState<string | null>(null);

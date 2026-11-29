@@ -3,7 +3,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from 'use-intl';
 import { ArrowLeft, Menu, PanelLeft, Search } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import { AppSettingsMenu } from '@/widgets/app-settings-menu';
 import { cn } from '@/shared/lib/cn';
 import { Chip, controlClass } from '@/shared/ui';
@@ -69,7 +69,7 @@ export function DocsVaultHeader({
   showPageHeading: boolean;
 }) {
   const t = useTranslations('docsVault');
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState('handle');
   // The path of the open folder; before one opens, the chip says so.
   const vaultPillPath =
     isLocalSourceLoaded && localVaultRootPath

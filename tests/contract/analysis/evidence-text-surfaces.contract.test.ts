@@ -30,10 +30,15 @@ const readEvidenceTextPairs = gitTools.readEvidenceTextPairs as unknown as (inpu
 
 const repo = vi.hoisted(() => ({ root: "", vault: "", docs: [] as { slug: string; frontmatter: Record<string, unknown> }[] }));
 
-vi.mock("@/entities/vault-session", () => ({
-  useDataSourceMode: () => "local",
-  useLocalVault: () => ({ status: "ready", handle: { name: "vault" }, manifest: { docs: repo.docs }, lastLoadedAt: 1 }),
-}));
+vi.mock("@/entities/vault-session", () => {
+  const readVault = () => ({ status: "ready", handle: { name: "vault" }, manifest: { docs: repo.docs }, lastLoadedAt: 1 });
+  return {
+    useDataSourceMode: () => "local",
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+  };
+});
 vi.mock("@/shared/lib/vault-folder/select-open-vault-handle", () => ({
   selectOpenVaultHandle: (_status: string, handle: unknown) => handle,
 }));

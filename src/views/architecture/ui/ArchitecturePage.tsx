@@ -12,7 +12,7 @@ import {
   type ArchitectureHandoffContext,
   type ArchitectureProfile,
 } from '@/entities/architecture-profile';
-import { useAgentServer, useDataSourceMode, useLocalVault, useOpenFolderManifest } from '@/entities/vault-session';
+import { useAgentServer, useDataSourceMode, useLocalVaultState, useOpenFolderManifest } from '@/entities/vault-session';
 import { createVaultFileProjectSourceStore } from '@/shared/lib/project-source/project-source-store';
 import {
   type AcpTurnActivity,
@@ -81,7 +81,7 @@ export function ArchitecturePage({
   const navigate = useNavigate({ from: '/$locale' });
   const mode = useDataSourceMode();
   const hydrated = useHydrated();
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState('agentConfigStatus', 'fileHandles', 'handle', 'status');
   const { insight } = useOntologyInsight();
   const agentServer = useAgentServer();
   const docs = useOpenFolderManifest().docs;

@@ -40,6 +40,8 @@ vi.mock("@/entities/vault-session/model/use-agent-server", async (importOriginal
 vi.mock("@/entities/vault-session/model/vault-provider/LocalVaultProvider", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/entities/vault-session/model/vault-provider/LocalVaultProvider")>()),
   useLocalVault: () => shellMocks.vault,
+  useLocalVaultState: () => shellMocks.vault,
+  useLocalVaultActions: () => shellMocks.vault,
 }));
 vi.mock("@/entities/vault-session/model/vault-opening/vault-arrival", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/entities/vault-session/model/vault-opening/vault-arrival")>()),

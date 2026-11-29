@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import { useVaultHealth } from '@/features/vault-ontology';
 
 import { chatSuggestions, type ChatSuggestion } from './chat-suggestions';
@@ -17,7 +17,7 @@ export function useChatSuggestions(
   changedSource: readonly string[] | null = null,
 ): ChatSuggestion[] {
   const health = useVaultHealth();
-  const vault = useLocalVault();
+  const vault = useLocalVaultState('manifest');
 
   // The manifest's presence, not `status`, so rows do not vanish during the re-read after a save
   // (as in `use-vault-concept-facts`).

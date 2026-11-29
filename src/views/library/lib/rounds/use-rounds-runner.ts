@@ -129,7 +129,7 @@ function newId(): string {
 }
 
 export function useRoundsRunner(): RoundsRunnerValue {
-  const vault = useLocalVault();
+  const vault = useLocalVault("agentConfigStatus", "handle", "manifest", "status");
   const locale = useLocale();
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
   const rootPath = handle ? getTauriVaultRootPath(handle) ?? null : null;

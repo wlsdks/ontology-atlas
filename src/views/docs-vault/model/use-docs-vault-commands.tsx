@@ -58,7 +58,7 @@ export function useDocsVaultCommands({
     handleInsertToc,
     handleRenameCurrent,
   } = writes;
-  const localVault = useLocalVault();
+  const localVault = useLocalVault('handle', 'status');
   const t = useTranslations('docsVault');
   const navigate = useNavigate({ from: '/$locale' });
   const toast = useToast();

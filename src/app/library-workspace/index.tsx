@@ -3,7 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 
 import { LibraryConstellations, LibraryPage } from '@/views/library';
 import type { DocsVaultPage } from '@/views/docs-vault';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import { selectWikiPages } from '@/entities/docs-vault';
 import { useNavigate } from '@tanstack/react-router';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
@@ -46,7 +46,7 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const t = useTranslations('library');
   const format = useFormatter();
   const navigate = useNavigate({ from: '/$locale' });
-  const vault = useLocalVault();
+  const vault = useLocalVaultState('handle', 'manifest', 'status');
   const wikiCount = useMemo(() => selectWikiPages(vault.manifest?.docs ?? []).length, [vault.manifest?.docs]);
   const preferredSegment = useLibraryIndexSegment();
   const requested = firstSearchText(search.tab);

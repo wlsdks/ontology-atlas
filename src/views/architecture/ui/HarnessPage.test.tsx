@@ -27,11 +27,16 @@ const state = {
   },
 };
 
-vi.mock('@/entities/vault-session', () => ({
-  useDataSourceMode: () => state.mode,
-  useLocalVault: () => ({ status: 'loaded', handle: {}, manifest: { docs: state.docs } }),
-  useOpenFolderManifest: () => ({ docs: state.docs }),
-}));
+vi.mock('@/entities/vault-session', () => {
+  const readVault = () => ({ status: 'loaded', handle: {}, manifest: { docs: state.docs } });
+  return {
+    useDataSourceMode: () => state.mode,
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+    useOpenFolderManifest: () => ({ docs: state.docs }),
+  };
+});
 // The report sits behind its feature's public API, so this mock names the slice, not the file.
 vi.mock('@/features/harness-report', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/harness-report')>()),

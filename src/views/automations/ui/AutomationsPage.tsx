@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties
 
 import { OpenVaultCta } from "@/features/docs-vault-local";
 import { isOntologyRoundKind, type RoundPassEntry, type RoundRecord } from "@/entities/library-round";
-import { useLocalVault } from "@/entities/vault-session";
+import { useLocalVaultState } from "@/entities/vault-session";
 import type { RoundsRunnerValue } from "@/features/library-rounds";
 import { isScheduledActive, useAutomationsStage, useScheduledRuns } from "@/features/work-run";
 import { useNavigate } from '@tanstack/react-router';
@@ -256,7 +256,7 @@ export function AutomationsPage({
 }
 
 function useLaneHistory(runner: RoundsRunnerValue | null, lane: AutomationLane, rounds: readonly RoundRecord[], selected: RoundRecord | null) {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState("manifest");
   const ledger = runner?.ledger ?? EMPTY_LEDGER;
   // An undo line belongs to the run it undid, which shows it; it is not a run of its own.
   const laneEntries = useMemo(() => ledger.filter((entry) => (lane === "ontology") === isOntologyRoundKind(entry.kind) && !entry.recheck?.undoOf), [ledger, lane]);

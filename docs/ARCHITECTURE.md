@@ -785,7 +785,15 @@ partial artifact.
 
 ### Vault mode (user picked a markdown folder)
 
-1. `useLocalVault()` returns `{ status: 'loaded', handle, manifest }`.
+`LocalVaultProvider` holds the one vault of the app. Its state lives in a
+store read through `useLocalVaultState(...fields)`, which renders a consumer
+again only when a field it names changes; its actions come from
+`useLocalVaultActions()` and keep their identity while the provider is
+mounted. `useLocalVault(...fields)` returns the named fields beside every
+action, for code that hands one vault object on to helpers.
+
+1. `useLocalVaultState('status', 'handle', 'manifest')` returns
+   `{ status: 'loaded', handle, manifest }`.
 2. `useDataSourceMode()` returns `'local'`.
 3. `useProjects()` derives projects from `manifest.docs` (filter `kind: project`).
 4. `useOntologyInsight()` derives ontology nodes/edges from vault frontmatter.
@@ -821,7 +829,7 @@ filesystem (Node.js `fs`), not the WebView bridge. AI agents and the installed a
 
 ### No folder loaded
 
-1. `useLocalVault()` returns `{ status: 'closed' }`.
+1. `useLocalVaultState('status')` returns `{ status: 'closed' }`.
 2. `useDataSourceMode()` reports the app's own "no folder loaded" state, which
    holds no bundled data.
 3. The app is in this state on first run, during a cold restore or a folder

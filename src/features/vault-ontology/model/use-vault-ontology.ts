@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import {
   deriveOntologyFromVault,
   type VaultOntologyDerivation,
 } from '@/entities/docs-vault';
 
 export function useVaultOntology(): VaultOntologyDerivation {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState('isReloadingSameVault', 'manifest', 'status');
   // A same-folder re-read keeps the last graph, or every save blanks the screen; false while
   // switching folders, so another folder's graph is never drawn.
   const usable = vault.status === 'loaded' || vault.isReloadingSameVault;

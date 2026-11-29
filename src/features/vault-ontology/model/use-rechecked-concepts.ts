@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useDataSourceMode, useLocalVault } from '@/entities/vault-session';
+import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import { gitRecheckMarksHold } from '@/shared/lib/git/tauri-recheck';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -23,7 +23,7 @@ export function useRecheckedConcepts({
   current: (id: string) => boolean;
 }): Set<string> {
   const mode = useDataSourceMode();
-  const vault = useLocalVault();
+  const vault = useLocalVaultState('handle', 'manifest', 'status');
   const handle = mode === 'local' ? selectOpenVaultHandle(vault.status, vault.handle) : null;
   const rootPath = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
   const docs = mode === 'local' ? vault.manifest?.docs : null;

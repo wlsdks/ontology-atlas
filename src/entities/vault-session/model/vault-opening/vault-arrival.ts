@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { useLocalVault } from '../vault-provider/local-vault-context';
+import { useLocalVaultState } from '../vault-provider/local-vault-context';
 
 export interface VaultArrivalStore<Part> {
   get: () => Part | null;
@@ -31,7 +31,7 @@ export function createVaultArrivalStore<Part>(): VaultArrivalStore<Part> {
 const IDLE_STORE = createVaultArrivalStore<never>();
 
 export function useArrivingManifest() {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState('arrivalStore', 'partialTotal');
   const store = vault.arrivalStore ?? IDLE_STORE;
   useSyncExternalStore(store.subscribe, store.version, () => 0);
   return vault.partialTotal > 0 ? store.get() : null;

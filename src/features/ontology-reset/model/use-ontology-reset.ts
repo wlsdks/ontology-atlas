@@ -29,7 +29,7 @@ async function writableRoot(handle: FileSystemDirectoryHandle | null): Promise<F
  * them back. The session reloads once per action, after the last file, not per file.
  */
 export function useOntologyReset() {
-  const localVault = useLocalVault();
+  const localVault = useLocalVault('handle', 'manifest', 'status');
   const loaded = localVault.status === 'loaded' && localVault.manifest !== null;
   const handle = loaded ? localVault.handle : null;
   const manifest = loaded ? localVault.manifest : null;

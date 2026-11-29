@@ -42,7 +42,7 @@ import {
   useVaultManifest,
 } from "@/features/project-data-source";
 import { docsVaultAddress, countWikiPages, findProjectDocInList } from "@/entities/docs-vault";
-import { VaultConflictError, useLocalVault } from "@/entities/vault-session";
+import { VaultConflictError, useLocalVaultState } from "@/entities/vault-session";
 import { buildProjectOntologyMetrics, resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useChatWidth } from "@/widgets/acp-chat-panel";
@@ -303,7 +303,7 @@ export function ProjectDetailPage({
   const bodyPending = insightPending || (project?.detail == null && bodySettled === false);
   const insightNodes = insight?.nodes ?? [];
   const insightEdges = insight?.edges ?? [];
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState("handle");
   const nativeVaultRootPath = localVault.handle ? (getTauriVaultRootPath(localVault.handle) ?? null) : null;
   const agent = useProjectAgent(nativeVaultRootPath);
   const chatWidth = useChatWidth();

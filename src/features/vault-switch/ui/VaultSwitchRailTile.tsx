@@ -54,7 +54,7 @@ const POPOVER_MAX_HEIGHT_PX = 640;
 /** Renders only while a folder is open: the chooser and the sample have no folder to name. */
 export function VaultSwitchRailTile() {
   const t = useTranslations('vaultSwitch');
-  const vault = useLocalVault();
+  const vault = useLocalVault('handle', 'recentVaults', 'status');
   const { open: pickFolder, openRecent, forgetRecent, status: vaultStatus } = vault;
   const { open, setOpen, ref, surfaceRef } = useDismissibleMenu();
   const triggerRef = useRef<HTMLButtonElement | null>(null);

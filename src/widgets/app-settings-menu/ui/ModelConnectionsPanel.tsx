@@ -7,7 +7,7 @@ import {
   type LocalEndpointSettings,
 } from '@/shared/lib/llm-connection/local-endpoint';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import { LOCAL_RUNNERS, runnerForBaseUrl, type LocalRunnerId } from '../model/local-runners';
 import { useAiConnection, type AiConnectionState } from '../model/use-ai-connection';
 import { AuditSection } from './model-connections/AuditSection';
@@ -142,7 +142,7 @@ export function ModelConnectionsPanel({
  * queried silently from another tab.
  */
 export function ModelConnections() {
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState('handle', 'status');
   const handle = localVault.status === 'loaded' ? (localVault.handle ?? null) : null;
   const vaultRootPath = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
   const connection = useAiConnection({ vaultHandle: handle });

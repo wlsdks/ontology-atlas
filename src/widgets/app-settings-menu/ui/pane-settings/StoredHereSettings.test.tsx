@@ -23,9 +23,14 @@ const vectors = vi.hoisted(() => ({
   forget: vi.fn(async () => undefined),
 }));
 
-vi.mock('@/entities/vault-session', () => ({
-  useLocalVault: () => ({ handle: bridge.rootPath === null ? null : { rootPath: bridge.rootPath } }),
-}));
+vi.mock('@/entities/vault-session', () => {
+  const readVault = () => ({ handle: bridge.rootPath === null ? null : { rootPath: bridge.rootPath } });
+  return {
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+  };
+});
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
   getTauriVaultRootPath: (handle: { rootPath: string }) => handle.rootPath,
 }));

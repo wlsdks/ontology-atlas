@@ -2,7 +2,7 @@ import { Suspense, useCallback, useMemo, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { Link } from '@/shared/ui/routing/link';
 import { useLocale, useTranslations } from 'use-intl';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { useAdoptDocumentText, useDocumentDetail } from '@/features/document-detail';
 import { OntologyStarterCta } from '@/features/docs-vault-local';
 import { recentVaultRowKey } from '@/features/vault-switch';
@@ -74,8 +74,9 @@ function DocsVaultContent({
   const siteT = useTranslations('metadata');
   const tSkillParity = useTranslations('skillParity');
   const toast = useToast();
-  const localVault = useLocalVault();
-  const openLocalVault = localVault.open;
+  const localVault = useLocalVaultState('awaitingVaultChoice', 'errorCode', 'errorMessage', 'fileHandles', 'handle', 'recentVaults', 'status', 'storedVaultRecord');
+  const localVaultActions = useLocalVaultActions();
+  const openLocalVault = localVaultActions.open;
   const address = useDocsVaultAddress(search);
   const {
     view,
@@ -410,7 +411,7 @@ function DocsVaultContent({
             type="button"
             onClick={() =>
               localVault.status === 'permission-needed'
-                ? localVault.requestPermission()
+                ? localVaultActions.requestPermission()
                 : void openLocalVault()
             }
             className={controlClass({
@@ -451,8 +452,8 @@ function DocsVaultContent({
           recentVaults={localVault.recentVaults}
           onOpen={() => void openLocalVault()}
           onOpenDogfoodPath={handleOpenDogfoodVault}
-          onOpenRecent={(record) => void localVault.openRecent(record)}
-          onForgetRecent={(record) => void localVault.forgetRecent(record)}
+          onOpenRecent={(record) => void localVaultActions.openRecent(record)}
+          onForgetRecent={(record) => void localVaultActions.forgetRecent(record)}
           currentVaultKey={
             localVault.storedVaultRecord
               ? recentVaultRowKey(localVault.storedVaultRecord)

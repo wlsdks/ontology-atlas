@@ -5,7 +5,7 @@ import { useTranslations } from 'use-intl';
 import { AgentSetupSection, SettingsGroupHeading } from '@/widgets/app-settings-menu';
 import { ConnectorsPanel, useVaultConnectors, type VaultConnectorsState } from '@/features/mcp-connectors';
 import { OpenVaultCta } from '@/features/docs-vault-local';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
 import { Chip } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -25,7 +25,7 @@ export function McpPage({
 }) {
   const t = useTranslations('mcp');
   const tConnectors = useTranslations('connectors');
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState('handle', 'status');
   // Kept across a rescan, or connectors are re-read from nothing each time.
   const ownHandle = selectOpenVaultHandle(localVault.status, localVault.handle);
   const handle = providedHandle === undefined ? ownHandle : providedHandle;
