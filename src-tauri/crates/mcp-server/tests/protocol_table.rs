@@ -255,6 +255,38 @@ fn a_cancelled_request_still_runs_its_handler_and_only_its_answer_is_dropped() {
     let _ = std::fs::remove_file(&marker);
 }
 
+/// The JavaScript server read a cancellation only after a running handler had answered, so a call
+/// cancelled while it runs on its own is answered in full, and the session goes on; the goldens'
+/// `shell/cancel-during-a-tool-call` holds that answer.
+#[test]
+fn a_call_cancelled_while_it_runs_on_its_own_is_still_answered_in_full() {
+    let mut live = Live::start(&[]);
+    // The server is reading before the call is sent, so the cancellation cannot share its chunk.
+    live.send(&ping(1));
+    assert!(
+        live.next_line(Duration::from_secs(10)).is_some(),
+        "the server is up"
+    );
+    live.send(&call(2, "__test_busy", "{\"ms\":600}"));
+    std::thread::sleep(Duration::from_millis(150));
+    live.send("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":2}}\n");
+    let answer = live
+        .next_line(Duration::from_secs(10))
+        .expect("the running call is answered");
+    assert!(answer.contains("\"id\":2"), "{answer}");
+    assert!(
+        answer.contains("\\\"cancelled\\\":false"),
+        "the handler never saw the cancellation: {answer}"
+    );
+    live.send(&ping(3));
+    assert_eq!(
+        live.next_line(Duration::from_secs(10))
+            .expect("the session goes on"),
+        "{\"result\":{},\"jsonrpc\":\"2.0\",\"id\":3}"
+    );
+    assert_eq!(live.finish(), Some(0));
+}
+
 #[test]
 fn a_cancellation_naming_no_request_in_flight_changes_nothing() {
     let cancel = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":99}}\n";

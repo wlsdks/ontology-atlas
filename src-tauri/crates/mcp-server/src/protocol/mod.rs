@@ -9,10 +9,13 @@
 //!
 //! A cancelled request is not abandoned: its handler still runs, as the SDK's does, because the
 //! cancellation reaches a handler only through a flag it may read, and only the answer is dropped.
+//! A cancellation takes effect when the JavaScript server's one thread would have read it in time
+//! ([`Cancellation`]): before the handler starts or while its call waits, not while it runs.
 //! A handler that panics is caught where the call is dispatched ([`crate::dispatch`]), and anything
 //! that panics outside a handler is caught here, so one bad request is one error answer and the
 //! session goes on.
 
+mod cancellation;
 mod capabilities;
 mod id;
 mod message;
@@ -25,9 +28,9 @@ mod surrogates;
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
+pub use cancellation::Cancellation;
 pub use capabilities::ClientCapabilities;
 pub use id::Id;
 pub use message::{ClientReply, Params, Request};
@@ -55,7 +58,7 @@ const READ_CHUNK_BYTES: usize = 64 * 1024;
 
 struct Job {
     request: Request,
-    cancelled: Arc<AtomicBool>,
+    cancelled: Arc<Cancellation>,
 }
 
 #[derive(Default)]
@@ -68,9 +71,9 @@ struct State {
     running: usize,
     /// Worker threads that may be alive: one, plus one for each call waiting off the queue.
     allowed: usize,
-    /// The cancel flag of each request being answered, by id; a later request with the same id
+    /// The cancellation of each request being answered, by id; a later request with the same id
     /// replaces it, as the SDK's abort controllers do.
-    in_flight: HashMap<Id, Arc<AtomicBool>>,
+    in_flight: HashMap<Id, Arc<Cancellation>>,
     client_capabilities: ClientCapabilities,
     /// `clientInfo.name` of the latest valid `initialize`.
     client_name: String,
@@ -233,12 +236,14 @@ impl Session {
     }
 
     /// Runs `wait` (a call that blocks until a person answers) without holding up the queue: a
-    /// second worker takes the next request meanwhile.
-    pub fn wait_off_queue<R>(self: &Arc<Self>, wait: impl FnOnce() -> R) -> R {
+    /// second worker takes the next request meanwhile. While it waits, the call's cancellation
+    /// takes effect, and one that arrived while it ran does too.
+    pub fn wait_off_queue<R>(self: &Arc<Self>, call: &Cancellation, wait: impl FnOnce() -> R) -> R {
         {
             let mut state = lock(&self.state);
             state.allowed += 1;
             state.running += 1;
+            call.begin_wait();
         }
         let replaced = self.spawn_worker().is_ok();
         if !replaced {
@@ -249,6 +254,7 @@ impl Session {
         // Dropped when the wait ends, however it ends: a wait that panics gives the place back too.
         let _place = OffQueuePlace {
             session: self,
+            call,
             replaced,
         };
         wait()
@@ -284,8 +290,8 @@ impl Session {
         for message in messages {
             match message {
                 Inbound::Cancel(id) => {
-                    if let Some(flag) = state.in_flight.get(&id) {
-                        flag.store(true, Ordering::SeqCst);
+                    if let Some(call) = state.in_flight.get(&id) {
+                        call.cancel();
                     }
                 }
                 Inbound::Answer { id, reply } => {
@@ -296,7 +302,7 @@ impl Session {
                     }
                 }
                 Inbound::Request(request) => {
-                    let cancelled = Arc::new(AtomicBool::new(false));
+                    let cancelled = Arc::new(Cancellation::default());
                     state
                         .in_flight
                         .insert(request.id.clone(), Arc::clone(&cancelled));
@@ -322,6 +328,7 @@ impl Session {
                 break;
             }
             if let Some(job) = state.queue.pop_front() {
+                job.cancelled.start();
                 return Some(job);
             }
             if state.closed {
@@ -365,7 +372,7 @@ impl Session {
             )
         }))
         .unwrap_or(Err(RpcError::Unexpected));
-        if job.cancelled.load(Ordering::SeqCst) {
+        if job.cancelled.took_effect() {
             return;
         }
         self.send(&request.id, &outcome);
@@ -375,13 +382,18 @@ impl Session {
 /// The place a call waiting off the queue holds: while it lives, one more worker may run.
 struct OffQueuePlace<'a> {
     session: &'a Session,
+    call: &'a Cancellation,
     replaced: bool,
 }
 
 impl Drop for OffQueuePlace<'_> {
     fn drop(&mut self) {
-        if self.replaced {
-            lock(&self.session.state).allowed -= 1;
+        {
+            let mut state = lock(&self.session.state);
+            if self.replaced {
+                state.allowed -= 1;
+            }
+            self.call.end_wait();
         }
         self.session.wakeup.notify_all();
     }
@@ -464,7 +476,7 @@ mod tests {
             state.allowed = 1;
         }
         let stopped = catch_unwind(AssertUnwindSafe(|| {
-            session.wait_off_queue(|| panic!("the wait stopped"));
+            session.wait_off_queue(&Cancellation::default(), || panic!("the wait stopped"));
         }));
         assert!(stopped.is_err());
         let started = Instant::now();

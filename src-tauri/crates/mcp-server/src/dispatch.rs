@@ -7,7 +7,6 @@
 //! handler that panics is caught here: the call is one failed answer and the session goes on.
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use answer_format::json::quote;
@@ -18,7 +17,7 @@ use crate::answer::{CallToolResult, ToolOutput};
 use crate::arguments::Arguments;
 use crate::audit::WriteRecord;
 use crate::error::{ToolError, UnknownField};
-use crate::protocol::{ClientAnswer, ServerRequestWait, Session};
+use crate::protocol::{Cancellation, ClientAnswer, ServerRequestWait, Session};
 use crate::retired_arguments::refuse_retired_argument;
 use crate::runtime::Config;
 use crate::suggestions::closest_allowed_value;
@@ -30,13 +29,13 @@ use crate::write_tool::WriteTool;
 /// What a handler can see of the call it answers.
 pub struct CallContext<'a> {
     session: &'a Arc<Session>,
-    /// Set when the client cancels the request or ends the session.
-    cancelled: &'a AtomicBool,
+    /// The request's cancellation, once it takes effect (`Cancellation`).
+    cancelled: &'a Cancellation,
     can_ask_client: bool,
 }
 
 impl<'a> CallContext<'a> {
-    pub(crate) fn new(session: &'a Arc<Session>, cancelled: &'a AtomicBool) -> Self {
+    pub(crate) fn new(session: &'a Arc<Session>, cancelled: &'a Cancellation) -> Self {
         Self {
             session,
             cancelled,
@@ -91,7 +90,7 @@ impl<'a> CallContext<'a> {
     /// Whether the client cancelled this request. A client that sent it and closed its input (a
     /// pipe) still waits for the answer, so this one does not count the end of the session.
     pub fn was_cancelled(&self) -> bool {
-        self.cancelled.load(Ordering::SeqCst)
+        self.cancelled.took_effect()
     }
 
     /// Whether the client announced it can put a question to a person, as it did at `initialize`.
@@ -102,7 +101,7 @@ impl<'a> CallContext<'a> {
     /// Runs `wait`, a call that blocks until a person answers, without holding up the other
     /// requests: another worker answers them meanwhile.
     pub fn wait_off_queue<R>(&self, wait: impl FnOnce() -> R) -> R {
-        self.session.wait_off_queue(wait)
+        self.session.wait_off_queue(self.cancelled, wait)
     }
 
     /// Puts a request to the client and waits off the queue for its answer, for at most `limit`;
@@ -115,7 +114,7 @@ impl<'a> CallContext<'a> {
     ) -> ClientAnswer {
         let wait = ServerRequestWait {
             limit,
-            cancelled: self.cancelled,
+            cancelled: self.cancelled.flag(),
         };
         self.wait_off_queue(|| self.session.ask_client(method, params, wait))
     }

@@ -33,6 +33,7 @@ pub fn call(
     match name {
         "__test_panic" => Some(stop_unexpectedly()),
         "__test_hold" => Some(hold(context)),
+        "__test_busy" => Some(busy(context, arguments)),
         "__test_write_marker" => Some(write_marker(arguments)),
         "__test_echo" => Some(ToolOutput::json(&Echo { echo: arguments })),
         "__test_large_answer" => Some(large_answer(arguments)),
@@ -85,6 +86,20 @@ fn hold(context: &CallContext<'_>) -> Result<ToolOutput, ToolError> {
     ToolOutput::json(&Held {
         held: true,
         cancelled,
+    })
+}
+
+/// Works for `ms` milliseconds (400 unless named) without waiting off the queue, as a read that
+/// takes a while does, and says whether it saw its call cancelled.
+fn busy(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutput, ToolError> {
+    let ms: u64 = arguments.read("ms")?.unwrap_or(400);
+    let started = Instant::now();
+    while !context.was_cancelled() && started.elapsed() < Duration::from_millis(ms) {
+        std::thread::sleep(HOLD_POLL);
+    }
+    ToolOutput::json(&Held {
+        held: false,
+        cancelled: context.was_cancelled(),
     })
 }
 

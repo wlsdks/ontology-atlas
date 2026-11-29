@@ -3,7 +3,7 @@
 //! offer (`resources/list`, `logging/setLevel`, `server/discover`, `tasks/list`). Cancellation is a
 //! notification and belongs to the session.
 
-use std::sync::atomic::AtomicBool;
+use super::Cancellation;
 use std::sync::Arc;
 
 use super::message::Params;
@@ -68,7 +68,7 @@ pub fn handle_request(
     session: &Arc<Session>,
     method: &str,
     params: Option<&Params>,
-    cancelled: &AtomicBool,
+    cancelled: &Cancellation,
 ) -> Result<Answer, RpcError> {
     let surface = Surface::embedded();
     match method {
