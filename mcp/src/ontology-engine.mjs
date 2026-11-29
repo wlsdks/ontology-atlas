@@ -190,7 +190,7 @@ export const MAINTENANCE_KIND_VALUES = Object.freeze([
   'folder_only_evidence',
   'slug_outside_kind_folder',
   'uncertainty_missing',
-  // An `init` starter beside real nodes. review/info and never executable: the
+  // A starter example beside real nodes. review/info and never executable: the
   // repair deletes somebody's file. Needs no bodies or root, so it always answers.
   'retire_starter_example',
 ]);

@@ -1,4 +1,4 @@
-// "Not written yet" and "broken" are different statements: a fresh `init` vault
+// "Not written yet" and "broken" are different statements: a fresh starter vault
 // has no competency block, and must say what to do rather than call itself invalid.
 
 import assert from 'node:assert/strict';

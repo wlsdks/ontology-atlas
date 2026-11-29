@@ -26,7 +26,7 @@ export function isFrozenRepoPath(repoPath) {
   const p = repoPath.split('\\').join('/');
   return (
     isFrozenDocPath(p) ||
-    p.startsWith('cli/templates/') ||
+    p.startsWith('templates/starter-vault/') ||
     p.startsWith('src/entities/docs-vault/data/') ||
     p.startsWith('public/docs-vault/')
   );

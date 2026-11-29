@@ -98,7 +98,6 @@ describe('package contract helpers', () => {
       'README.md',
       'docs/DEVELOPMENT-CHECKS.md',
       'mcp/README.md',
-      'cli/README.md',
       'docs/benchmark/README.md',
       'scripts/migrations/README.md',
       ...agentFiles,
@@ -162,22 +161,6 @@ describe('package contract helpers', () => {
     assert.match(codexConfig, /args\s*=\s*\["\.\/mcp\/src\/index\.js"\]/);
     assert.match(codexConfig, /\[mcp_servers\.ontology-atlas\.env\]/);
     assert.match(codexConfig, /OATLAS_VAULT\s*=\s*"\.\/docs\/ontology"/);
-  });
-
-  it('keeps the init entrypoint on natural exit so large stdout can flush', () => {
-    const entry = join('cli', 'src', 'main.mjs');
-    const source = readFileSync(entry, 'utf-8');
-    // The entry delegates init and its status lines to these modules; any of them could end the process.
-    const delegated = readdirSync(join('cli', 'src', 'lib', 'init'))
-      .filter((name) => name.endsWith('.mjs') && !name.endsWith('.test.mjs'))
-      .map((name) => join('cli', 'src', 'lib', 'init', name))
-      .concat(join('cli', 'src', 'lib', 'status-lines.mjs'));
-
-    for (const [file, text] of [[entry, source], ...delegated.map((file) => [file, readFileSync(file, 'utf-8')])]) {
-      assert.doesNotMatch(text, /import\s*\{[^}]*\bexit\b[^}]*\}\s+from ['"]node:process['"]/, file);
-      assert.doesNotMatch(text, /\bexit\s*\(/, file);
-    }
-    assert.match(source, /process\.exitCode\s*=\s*await main\(argv\.slice\(2\)\)/);
   });
 
   it('keeps the MCP npm test verify entrypoint on natural exit so large stdout can flush', () => {
@@ -308,21 +291,6 @@ describe('package contract helpers', () => {
     assert.equal(isCoveredByFiles('scripts/json-rpc-lines.mjs', pkg.files), true);
     assert.equal(isCoveredByFiles('src/suggestions.test.mjs', pkg.files), false);
     assert.equal(isCoveredByFiles('src/verify-script.test.mjs', pkg.files), false);
-  });
-
-  it('keeps the init package test runnable from its files list', () => {
-    const pkg = JSON.parse(readFileSync('cli/package.json', 'utf-8'));
-    const cliLibTests = readdirSync('cli/src/lib', { recursive: true })
-      .filter((file) => file.endsWith('.test.mjs'))
-      .sort();
-
-    assert.ok(cliLibTests.length > 0, 'CLI test script must have concrete lib test subjects');
-    for (const testFile of cliLibTests) {
-      assert.equal(existsSync(join('cli/src/lib', testFile)), true, `${testFile} must still exist`);
-      assert.equal(isCoveredByFiles(`src/lib/${testFile}`, pkg.files), true, `${testFile} must ship for CLI npm test`);
-    }
-    assert.equal(isCoveredByFiles('src/main.mjs', pkg.files), true);
-    assert.equal(isCoveredByFiles('templates/vault/project.md', pkg.files), true);
   });
 
   it('parses package script file references', () => {

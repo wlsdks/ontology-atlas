@@ -591,7 +591,7 @@ describe('node-eligibility gate — the three write doors inherit one gate', () 
   });
 
   /*
-   * An `init` writing its own scaffold: nothing is wrong yet.
+   * The starter writing its own scaffold: nothing is wrong yet.
    */
   it('stays silent while the starter is still the only node of its kind', () => {
     writeFileSync(

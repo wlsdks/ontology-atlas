@@ -49,19 +49,18 @@ machine and has no public report on the Wry or Tauri trackers, so the work is to
 dim case and file it upstream. Until then the product defends itself rather than waiting: dim
 means hidden or an opaque token, low alpha is prohibited, and unit tests enforce it.
 
-### CLI, MCP, and testing
+### MCP and testing
 
 | Layer | Version | What would overturn "keep" |
 |---|---|---|
 | Module format | plain `.mjs` ESM, documented with JSDoc | A TypeScript conversion paying for the build pipeline it adds. If types are ever needed downstream, the cheaper path is `tsc --emit-declaration-only` |
-| Node | `>=24 <25` | Nothing pending. Root, CLI and MCP manifests share this one contract |
-| Argument parsing | hand-written, `cli-args.mjs` | The flat registry of 54 commands growing flags complex enough to need a framework. `citty` and its peers were rejected because `--help` automation alone did not pay for them |
+| Node | `>=24 <25` | Nothing pending. Root and MCP manifests share this one contract |
 | MCP SDK | `@modelcontextprotocol/server` 2.3.0, which pins `core` 2.3.0 itself | Stdio transport is settled. Re-check the registry and tool schemas whenever a published contract changes |
 | Vitest, Playwright | 4.1.12, 1.62.0 | Nothing pending. Take major upgrades opportunistically, after reading the release notes |
 
 **npm publish preparation was retired on 2026-07-27.** npm is not a delivery channel for this
-product: the source checkout and the installed macOS app carry the CLI and the MCP server, and
-nothing else needs to.
+product: the source checkout and the installed macOS app carry the MCP server, and nothing else
+needs to.
 
 ## Layer 2 and LLM connections, decided but not built
 
@@ -83,8 +82,7 @@ choice is not made hastily on the day the gate opens.
 - **Electron** instead of Tauri — the cost exceeded the benefit, and the diagnosis it rested on
   was wrong.
 - **Astro** instead of Vite and TanStack Router — a replatform with no measured return after the move to Vite.
-- **A CLI framework** instead of hand-written argument parsing.
-- **TypeScript** for `cli/` and `mcp/`.
+- **TypeScript** for `mcp/`.
 - **Bun** instead of pnpm — roadmap unpublished.
 - **D3, Cosmograph, or G6** for the graph.
 
@@ -100,7 +98,7 @@ true then, not a description of the code today.
 These four items are here because a decision record should show what it expected to happen next,
 not because any of them is an instruction. Two are already contradicted by the tables above.
 
-1. Move the `engines` field to `>=22` across root, CLI and MCP. **Superseded** — the contract is
+1. Move the `engines` field to `>=22` across root and MCP. **Superseded** — the contract is
    `>=24 <25`.
 2. Write a Wry low-alpha reproduction case and report it upstream. Still open, and still the one
    real desktop task.

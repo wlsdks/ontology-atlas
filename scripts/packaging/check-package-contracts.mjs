@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const DEFAULT_PACKAGES = [
   { label: 'mcp', dir: join(ROOT, 'mcp') },
-  { label: 'cli', dir: join(ROOT, 'cli') },
 ];
 
 function readJson(path) {

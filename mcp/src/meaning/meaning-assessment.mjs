@@ -179,7 +179,7 @@ function normalizeInventory(value) {
 
 function normalizeQuestions(competency) {
   /*
-   * An absent competency block (a fresh `init` vault) is not malformed: same result, but the name
+   * An absent competency block (a fresh starter vault) is not malformed: same result, but the name
    * and remedy say "not written yet".
    */
   const absent = competency === null || competency === undefined;

@@ -88,13 +88,11 @@ export const rules = [
   {
     order: 250,
     command: 'pnpm docs:surface:check',
-    reason: 'MCP tool registry, the init command list, or their READMEs changed',
+    reason: 'MCP tool registry or its README changed',
     matches: [
       /^mcp\/src\/index\.js$/,
       /^mcp\/src\/server\/(?:registry\.mjs|tool-definitions\/[^/]+\.mjs|tool-schemas\/[^/]+\.mjs)$/,
-      /^cli\/src\/commands\.mjs$/,
       /^mcp\/README\.md$/,
-      /^cli\/README\.md$/,
       /^docs\/\.generated\/mcp-surface\.json$/,
     ],
   },
@@ -132,7 +130,6 @@ export const rules = [
       /^docs\/CHANGELOG\.md$/,
       /^docs\/ontology\//,
       /^mcp\/README\.md$/,
-      /^cli\/README\.md$/,
       /^scripts\/packaging\/check-package-contracts\.test\.mjs$/,
     ],
   },

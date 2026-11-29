@@ -194,7 +194,6 @@ test("a comment marker inside a string literal is still not a comment", () => {
 test('scopes the printed-string scan to programs whose strings are output', () => {
   assert.equal(classifyStringScanPath('scripts/desktop-release/release-rehearsal.mjs'), 'scripts');
   assert.equal(classifyStringScanPath('mcp/src/index.js'), 'mcpServer');
-  assert.equal(classifyStringScanPath('cli/src/commands/local-vault/validate.mjs'), 'cliCommands');
   // Test names are Korean by convention here, fixtures must hold Korean input, and the product's
   // own locale data is not this ratchet's business.
   assert.equal(classifyStringScanPath('scripts/release-rehearsal.test.mjs'), null);
@@ -261,7 +260,6 @@ test('the printed-string gate ratchets in both directions', () => {
   const audit = auditSourceStringEntries([
     { path: 'scripts/example.mjs', content: 'throw new Error("실패했다");\n' },
     { path: 'mcp/src/example.mjs', content: 'const ok = "English";\n' },
-    { path: 'cli/src/example.mjs', content: 'const ok = "English";\n' },
   ]);
   const exact = Object.fromEntries(
     Object.entries(audit.scopes).map(([scope, value]) => [
@@ -291,7 +289,6 @@ test('gate probe: one planted Korean error string turns the live baselines red',
   const plant = (message) => [
     { path: 'mcp/src/example.mjs', content: `throw new Error("${message}");\n` },
     { path: 'scripts/example.mjs', content: 'const ok = "English";\n' },
-    { path: 'cli/src/example.mjs', content: 'const ok = "English";\n' },
   ];
   const red = evaluateSourceStringLanguageGate(
     auditSourceStringEntries(plant('태그를 찍으면 여기서 멈춘다'), SOURCE_STRING_LANGUAGE_ALLOWLIST),
@@ -306,7 +303,6 @@ test('gate probe: one planted Korean error string turns the live baselines red',
     [],
   );
   assert.deepEqual(green.filter((error) => error.startsWith('mcpServer')), []);
-  assert.deepEqual(green.filter((error) => error.startsWith('cliCommands')), []);
 });
 
 test('every allowlist row states why the Korean is data', () => {

@@ -18,13 +18,9 @@ import {
   walkMd as mcpWalkMd,
 } from "../../../mcp/src/vault/documents/slug-paths.mjs";
 import { loadVaultDocs } from "../../../mcp/src/vault/documents/document-cache.mjs";
-import {
-  writeFileAtomically as mcpWriteFileAtomically,
-} from "../../../mcp/src/vault/writes/atomic-writes.mjs";
+import { writeFileAtomically } from "../../../mcp/src/vault/writes/atomic-writes.mjs";
 import { patchFrontmatter } from "../../../mcp/src/vault/writes/doc-writes.mjs";
 import { compileOntology } from "../../../mcp/src/ontology-compiler.mjs";
-// `init` writes agent configs through this copy; the app's Rust layer embeds it too.
-import { writeFileAtomically as initWriteFileAtomically } from "../../../cli/src/lib/vault-files/atomic-write.mjs";
 
 /**
  * Cases that look valid in one file and so escape a per-file check. The pure functions are called
@@ -139,22 +135,13 @@ describe("reads outside the vault: symbolic links", () => {
 
 /** An atomic replace must not relax a private document to the default 0644 temp-file permissions. */
 describe("vault file permissions: atomic update", () => {
-  const writers = [
-    ["mcp", mcpWriteFileAtomically],
-    ["init", initWriteFileAtomically],
-  ] as const;
-
-  it("probe: checks both the MCP and the init writer", () => {
-    expect(writers).toHaveLength(2);
-  });
-
-  it.each(writers)("%s: updating a 0600 document keeps it 0600", (_name, write) => {
+  it("updating a 0600 document keeps it 0600", () => {
     const root = vault();
     const target = join(root, "private.md");
     writeFileSync(target, "before\n");
     chmodSync(target, 0o600);
 
-    write(target, "after\n");
+    writeFileAtomically(target, "after\n");
 
     expect(readFileSync(target, "utf8")).toBe("after\n");
     expect(statSync(target).mode & 0o777).toBe(0o600);

@@ -24,12 +24,12 @@ the current host's `code-reviewer` brief, in parallel. Each gets
 its area below, this skill, `SECURITY.md`, and the report shape in §3, and
 builds its inventory with commands, never from memory.
 
-- **MCP and CLI.** Input: tool arguments an agent sends after reading injected
+- **MCP server.** Input: tool arguments an agent sends after reading injected
   text, vault and repository file content, `absorb_document` input. Reach: a
   path outside the granted root (`..`, a symlink, an absolute path), a process
   or shell string, a write without approval or an `expected_mtime` guard, the
   network. Inventory: every path-typed tool argument, and every `spawn`,
-  `exec`, `fetch`, `realpath` and `resolve` call under `mcp/src` and `cli/src`.
+  `exec`, `fetch`, `realpath` and `resolve` call under `mcp/src`.
 - **Tauri desktop.** Input: anything the WebView can send to a command, deep
   links, the update feed. Reach: a command acting past the vault, a capability
   grant, the CSP, a secret leaving Rust, an unsigned update. Inventory: every

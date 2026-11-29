@@ -22,10 +22,10 @@ test('scans independent harness files and skips only generated docs', () => {
 });
 
 test('allows the intentionally Korean vault template as locale content', () => {
-  assert.equal(classifyMarkdownPath('cli/templates/vault-ko/README.md').kind, 'locale-template');
+  assert.equal(classifyMarkdownPath('templates/starter-vault/ko/README.md').kind, 'locale-template');
 
   const result = auditMarkdownEntries([
-    { path: 'cli/templates/vault-ko/README.md', content: '# 내 온톨로지 문서함\n' },
+    { path: 'templates/starter-vault/ko/README.md', content: '# 내 온톨로지 문서함\n' },
   ]);
 
   assert.equal(result.unexpectedLanguageCodePoints, 0);
@@ -36,7 +36,7 @@ test('allows the three localized root READMEs as locale content, and no other pa
   for (const path of ['README.ko.md', 'README.ja.md', 'README.zh.md']) {
     assert.equal(classifyMarkdownPath(path).kind, 'localized-readme', path);
   }
-  for (const path of ['README.md', 'README.kr.md', 'docs/README.ko.md', 'cli/README.ko.md']) {
+  for (const path of ['README.md', 'README.kr.md', 'docs/README.ko.md', 'mcp/README.ko.md']) {
     assert.equal(classifyMarkdownPath(path).kind, 'canonical', path);
   }
 
@@ -167,7 +167,7 @@ test('ratchets each migration scope in both directions', () => {
       path: 'docs/ontology/example.md',
       content: '---\ndisplay_ko: 예시\n---\n# Example\n',
     },
-    { path: 'cli/templates/vault-ko/README.md', content: '# 한국어 템플릿\n' },
+    { path: 'templates/starter-vault/ko/README.md', content: '# 한국어 템플릿\n' },
     { path: '.agents/agents/example.md', content: '# Codex\n' },
     { path: '.claude/agents/example.md', content: '# Claude\n' },
   ]);
@@ -214,7 +214,7 @@ test('treats Han, kana and Hangul alike for every locale, in prose and in typed 
   ];
   for (const [locale, text] of locales) {
     const template = auditMarkdownEntries([
-      { path: `cli/templates/vault-${locale}/README.md`, content: `# ${text}\n` },
+      { path: `templates/starter-vault/${locale}/README.md`, content: `# ${text}\n` },
     ]);
     assert.equal(template.localeTemplateFiles, 1, locale);
     assert.equal(template.unexpectedLanguageCodePoints, 0, locale);
@@ -228,7 +228,8 @@ test('treats Han, kana and Hangul alike for every locale, in prose and in typed 
     const prose = auditMarkdownEntries([{ path: 'docs/GUIDE.md', content: `${text}\n` }]);
     assert.equal(prose.unexpectedLanguageCodePoints, [...text].length, locale);
   }
-  assert.equal(classifyMarkdownPath('cli/templates/vault-english/README.md').kind, 'canonical');
+  assert.equal(classifyMarkdownPath('templates/starter-vault/en/README.md').kind, 'canonical');
+  assert.equal(classifyMarkdownPath('templates/starter-vault/english/README.md').kind, 'canonical');
 });
 
 test('allows guide chapters in the three reader languages, and no other path beside them', () => {

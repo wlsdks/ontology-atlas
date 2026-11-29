@@ -89,7 +89,7 @@ export function createMaintenanceQueries({
   }
 
   /**
-   * `init` starter examples the vault has outgrown. Needs only slug, kind and title
+   * Starter examples the vault has outgrown. Needs only slug, kind and title
    * from the compiled artifact, so it answers on every `maintenance_plan` call,
    * with or without bodies.
    */

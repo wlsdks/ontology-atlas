@@ -3,8 +3,8 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The agent-facing packages must not hand out retired addresses. Only `mcp/` and `cli/` are scanned:
- * they give addresses to someone who cannot see the app, while `app/` and `src/` host the redirects.
+ * The agent-facing package must not hand out retired addresses. Only `mcp/` is scanned: it gives
+ * addresses to someone who cannot see the app, while `app/` and `src/` host the redirects.
  */
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
@@ -40,7 +40,7 @@ function sourceFiles(packageDir: string): string[] {
     .filter((path) => /\.(mjs|js)$/.test(path) && !/\.test\.mjs$/.test(path));
 }
 
-const scanned = [...sourceFiles('mcp'), ...sourceFiles('cli')];
+const scanned = sourceFiles('mcp');
 
 describe('addresses handed to agents point at live surfaces', () => {
   it('scans a real file set that still contains the emitting module', () => {

@@ -665,7 +665,7 @@ const eslintConfig = defineConfig([
   },
   {
     name: 'node-tooling',
-    files: ['*.{js,mjs,cjs,ts,mts,cts}', 'scripts/**/*.{js,mjs,cjs,ts,mts,cts,tsx}', 'mcp/**/*.{js,mjs,cjs,ts,mts}', 'cli/**/*.{js,mjs,cjs,ts,mts}'],
+    files: ['*.{js,mjs,cjs,ts,mts,cts}', 'scripts/**/*.{js,mjs,cjs,ts,mts,cts,tsx}', 'mcp/**/*.{js,mjs,cjs,ts,mts}'],
     languageOptions: { globals: globals.node },
   },
   {

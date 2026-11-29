@@ -505,9 +505,6 @@ test('token, toc, and package gates reach the PRs that touch their inputs', () =
 
   const toc = buildImpactPlan({ files: ['docs/DESIGN-SYSTEM.md'] });
   assert.ok(toc.lanes.gates.commands.includes('pnpm design:toc:check'));
-
-  const init = buildImpactPlan({ files: ['cli/src/lib/init/run-init.mjs'] });
-  assert.ok(init.lanes.gates.commands.includes('pnpm test:cli'));
 });
 
 test('per-file lint carries the warning ratchet', () => {
@@ -532,12 +529,12 @@ test('every non-test source file reaches the browser; its own tests do not', () 
   }
 });
 
-test('MCP-spawning smokes raise the needsMcp flag', () => {
-  const plan = buildImpactPlan({ files: ['scripts/dogfood/smoke-clean-onboarding.mjs'] });
-  if (plan.lanes.gates.commands.includes('pnpm smoke:onboarding')) {
+test('commands that spawn the source MCP server raise the needsMcp flag', () => {
+  const plan = buildImpactPlan({ files: ['docs/ontology/architecture/ontology-atlas-web.md'] });
+  if (plan.lanes.gates.commands.includes('pnpm test:architecture')) {
     assert.equal(plan.lanes.gates.needsMcp, true);
   } else {
-    assert.fail('smoke:onboarding must stay planned for its own script');
+    assert.fail('test:architecture must stay planned for an architecture profile');
   }
 });
 

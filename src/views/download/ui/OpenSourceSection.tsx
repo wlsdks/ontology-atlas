@@ -18,7 +18,6 @@ const FOLDERS = [
   { key: 'app', path: 'src/' },
   { key: 'desktop', path: 'src-tauri/' },
   { key: 'mcp', path: 'mcp/' },
-  { key: 'cli', path: 'cli/' },
   { key: 'vault', path: 'docs/ontology/' },
 ] as const;
 

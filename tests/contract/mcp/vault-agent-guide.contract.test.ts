@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import surface from "../../../docs/.generated/mcp-surface.json";
@@ -15,13 +13,9 @@ import { analyzeAgentFiles } from "@/entities/agent-files";
 import { runHealthCheck } from "../../helpers/run-health-check";
 
 /**
- * Contract for the agent guide placed in the vault: `init` and the app produce the same file, and
- * every `snake_case` name in backticks is a registered MCP tool, read from
- * `docs/.generated/mcp-surface.json` rather than a hand-kept list.
+ * Contract for the agent guide placed in the vault: every `snake_case` name in backticks is a
+ * registered MCP tool, read from `docs/.generated/mcp-surface.json` rather than a hand-kept list.
  */
-
-const templatePath = (locale: "en" | "ko", relPath: string) =>
-  join(process.cwd(), "cli", "templates", locale === "ko" ? "vault-ko" : "vault", relPath);
 
 type SurfaceTool = { name: string; arguments?: string[] };
 const surfaceTools = (surface as { mcp?: { tools?: SurfaceTool[] } }).mcp?.tools ?? [];
@@ -92,15 +86,6 @@ describe("vault agent guide", () => {
       const guide = vaultAgentGuideForLocale(locale);
 
       const bridge = vaultClaudeBridgeForLocale(locale);
-
-      it("is byte-identical to the init template", () => {
-        expect(guide.content).toBe(
-          readFileSync(templatePath(locale, VAULT_AGENT_GUIDE_PATH), "utf8"),
-        );
-        expect(bridge.content).toBe(
-          readFileSync(templatePath(locale, VAULT_CLAUDE_BRIDGE_PATH), "utf8"),
-        );
-      });
 
       /*
        * A single guide file leaves one runtime with nothing: Codex reads `AGENTS.md` directly, Claude Code

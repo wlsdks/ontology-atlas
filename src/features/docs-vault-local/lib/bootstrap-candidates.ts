@@ -68,7 +68,7 @@ function isRuntimeOwnedSkill(slug: string, fm: Record<string, unknown>): boolean
 
 /**
  * Agent pointer documents: the starter writes `AGENTS.md` and its `CLAUDE.md` bridge
- * (`entities/vault-session/lib/ontology-starter.ts`, mirroring `cli/templates/vault/`) and the
+ * (`entities/vault-session/lib/ontology-starter.ts`, from `templates/starter-vault/`) and the
  * next starter run rewrites them, so a `kind:` stamped there means nothing. The rule stays narrow
  * so a user's own writing is never swallowed: the three root pointer names plus agent runtime dirs.
  */

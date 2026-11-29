@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -14,42 +14,37 @@ import {
 } from "@/entities/vault-session/lib/ontology-starter";
 import { runHealthCheck } from "../../helpers/run-health-check";
 
+const TEMPLATE_ROOT = join(process.cwd(), "templates", "starter-vault");
+
+function shippedPaths(locale: "en" | "ko"): string[] {
+  return [
+    ...starterFilesForLocale(locale),
+    vaultAgentGuideForLocale(locale),
+    vaultClaudeBridgeForLocale(locale),
+    ...vaultSkillFilesForLocale(locale),
+  ]
+    .map((file) => file.relPath)
+    .sort();
+}
+
 /**
- * `init` template ↔ app starter **byte-identical** contract (#73).
- *
- * `cli/templates/vault/` (what `init` copies) and `ontology-starter.ts` (what the app
- * writes) must produce the same starter files, or users reaching the same product by
- * two routes read different documents.
+ * The app writes the starter from `templates/starter-vault/<locale>/`. A file added there and not
+ * wired into `ontology-starter.ts` would never reach a vault, so the two sets must stay equal.
  */
-
-const CLI_TEMPLATE_ROOTS = {
-  en: join(process.cwd(), "cli", "templates", "vault"),
-  ko: join(process.cwd(), "cli", "templates", "vault-ko"),
-} as const;
-
-describe("starter templates — init ↔ app parity (#73)", () => {
+describe("starter templates: every template file reaches a new vault", () => {
   for (const locale of ["en", "ko"] as const) {
-    describe(`locale: ${locale}`, () => {
-      const files = starterFilesForLocale(locale);
-
-      it("the file set equals the CLI templates", () => {
-        expect(files.map((f) => f.relPath).sort()).toEqual([
-          "README.md",
-          "capabilities/example-capability.md",
-          "domains/example-domain.md",
-          "elements/example-element.md",
-          "project.md",
-        ]);
-      });
-
-      for (const file of files) {
-        it(`the body of ${file.relPath} is byte-identical to the CLI template`, () => {
-          const onDisk = readFileSync(join(CLI_TEMPLATE_ROOTS[locale], file.relPath), "utf8");
-          expect(file.content).toBe(onDisk);
-        });
-      }
+    it(`${locale}: the starter writes exactly the files in the template folder`, () => {
+      const onDisk = readdirSync(join(TEMPLATE_ROOT, locale), { recursive: true, encoding: "utf8" })
+        .filter((entry) => statSync(join(TEMPLATE_ROOT, locale, entry)).isFile())
+        .map((entry) => entry.split(sep).join("/"))
+        .sort();
+      expect(shippedPaths(locale)).toEqual(onDisk);
     });
   }
+
+  it("both locales ship the same file set", () => {
+    expect(shippedPaths("ko")).toEqual(shippedPaths("en"));
+  });
 
   it("frontmatter is the same across locales, since the same graph must come out", () => {
     const en = starterFilesForLocale("en");
@@ -109,41 +104,6 @@ describe("starter templates: the product's own quality bar", () => {
         rmSync(dir, { recursive: true, force: true });
       }
     });
-  }
-});
-
-/**
- * Starter files that are **not** concept nodes must match across both routes too.
- *
- * The contract above covered only the five in `starterFilesForLocale`. Since then
- * two guidance documents (`AGENTS.md`, `CLAUDE.md`) and three procedural skills
- * arrived, each with **two copies** — the CLI template and the TS constant — and no
- * check at all. With two copies and no gate, the diverging one is the default.
- */
-describe("starter templates: files that are not concepts are also CLI to web byte-identical", () => {
-  for (const locale of ["en", "ko"] as const) {
-    const extras = [
-      vaultAgentGuideForLocale(locale),
-      vaultClaudeBridgeForLocale(locale),
-      ...vaultSkillFilesForLocale(locale),
-    ];
-
-    it(`${locale}: the file set equals the CLI templates`, () => {
-      expect(extras.map((f) => f.relPath).sort()).toEqual([
-        ".claude/skills/atlas-absorb/SKILL.md",
-        ".claude/skills/atlas-grow/SKILL.md",
-        ".claude/skills/atlas-review/SKILL.md",
-        "AGENTS.md",
-        "CLAUDE.md",
-      ]);
-    });
-
-    for (const file of extras) {
-      it(`${locale}: the body of ${file.relPath} is byte-identical to the CLI template`, () => {
-        const onDisk = readFileSync(join(CLI_TEMPLATE_ROOTS[locale], file.relPath), "utf8");
-        expect(file.content).toBe(onDisk);
-      });
-    }
   }
 });
 

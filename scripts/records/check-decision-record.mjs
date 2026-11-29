@@ -42,12 +42,11 @@ ${TEMPLATE.split("\n").map((line) => `[decisions]   ${line}`).join("\n")}
 const ROUTE_PATTERN = /^src\/app\/routes\/(?:[^/-][^/]*\/)*[^/-][^/]*(?<!\.test)\.tsx$/;
 
 /**
- * Single sources of truth for the two public contracts. The MCP tool table is
+ * Single source of truth for the public MCP contract. The tool table is
  * `server/registry.mjs` plus `server/tool-definitions/`; the entry point stays
  * listed because it still decides the dispatch and the read-only guard.
  */
 const CONTRACT_FILES = [
-  "cli/src/commands.mjs",
   "mcp/src/index.js",
   "mcp/src/server/registry.mjs",
 ];

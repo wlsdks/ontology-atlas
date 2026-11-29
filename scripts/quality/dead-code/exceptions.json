@@ -526,30 +526,6 @@
       "reason": "A Moru cast measuring script run by hand from the command line; preview.mjs lists how to run it.",
       "consumer": "scripts/brand/moru-cast/preview.mjs",
       "witness": "scripts/brand/moru-cast/life/pose-variety.mjs"
-    },
-    {
-      "key": "frontend:runtime:unlisted:cli/src/lib/agent-setup/agent-config.test.mjs:smol-toml",
-      "reason": "The root scopes read the cli tests as entry files because the test:cli script names them; the package that declares smol-toml is cli/package.json, which the cli scope checks.",
-      "consumer": "cli/src/lib/agent-setup/agent-config.test.mjs",
-      "witness": "from 'smol-toml'"
-    },
-    {
-      "key": "frontend:verification:unlisted:cli/src/lib/agent-setup/agent-config.test.mjs:smol-toml",
-      "reason": "The root scopes read the cli tests as entry files because the test:cli script names them; the package that declares smol-toml is cli/package.json, which the cli scope checks.",
-      "consumer": "cli/src/lib/agent-setup/agent-config.test.mjs",
-      "witness": "from 'smol-toml'"
-    },
-    {
-      "key": "scripts:runtime:unlisted:cli/src/lib/agent-setup/agent-config.test.mjs:smol-toml",
-      "reason": "The root scopes read the cli tests as entry files because the test:cli script names them; the package that declares smol-toml is cli/package.json, which the cli scope checks.",
-      "consumer": "cli/src/lib/agent-setup/agent-config.test.mjs",
-      "witness": "from 'smol-toml'"
-    },
-    {
-      "key": "scripts:verification:unlisted:cli/src/lib/agent-setup/agent-config.test.mjs:smol-toml",
-      "reason": "The root scopes read the cli tests as entry files because the test:cli script names them; the package that declares smol-toml is cli/package.json, which the cli scope checks.",
-      "consumer": "cli/src/lib/agent-setup/agent-config.test.mjs",
-      "witness": "from 'smol-toml'"
     }
   ]
 }

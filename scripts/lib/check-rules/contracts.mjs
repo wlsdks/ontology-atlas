@@ -23,7 +23,9 @@ export const rules = [
       // Several gates in `tests/contract/` read the file system directly (ramp coverage, ratchets,
       // forbidden classes, `audited-route-coverage`), so a newly created UI file is their input.
       /^(?:src|app)\/.*\.tsx$/,
-      /^tests\/contract\/(?:vault-format|design-tokens|agent-chat|security|desktop|control-adoption|layout|routes|controls|harness|agent-instructions|mcp|analysis|architecture|brand|vault-data|map|typography|messages|ci-gates|cli|library|copy|motion|settings|release\/)?/,
+      // The starter vault the app writes; its contracts read the folder from disk.
+      /^templates\/starter-vault\//,
+      /^tests\/contract\/(?:vault-format|design-tokens|agent-chat|security|desktop|control-adoption|layout|routes|controls|harness|agent-instructions|mcp|analysis|architecture|brand|vault-data|map|typography|messages|ci-gates|library|copy|motion|settings|release\/)?/,
       /^tests\/fixtures\/(?:frontmatter|frontmatter-writer|validate-vault|vault-schema)-cases\.mjs$/,
       /^mcp\/src\/(?:parser|schema|validate)\.mjs$/,
       /^scripts\/lib\/parse-frontmatter\.mjs$/,

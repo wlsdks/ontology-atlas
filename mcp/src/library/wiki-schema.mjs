@@ -156,7 +156,7 @@ export function extractWikiCitations(text) {
 }
 
 /**
- * The copy-ready page: what `init` writes, the Compile brief embeds and a local
+ * The copy-ready page: what the starter writes, the Compile brief embeds and a local
  * model receives, so no writer is told a different shape than the validator enforces.
  */
 export const WIKI_PAGE_TEMPLATE = `---

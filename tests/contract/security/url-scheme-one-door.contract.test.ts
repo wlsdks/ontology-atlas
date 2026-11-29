@@ -117,9 +117,9 @@ describe('the ontology-atlas:// scheme has exactly one door', () => {
   });
 
   it('keeps the agent surfaces free of a second address vocabulary', () => {
-    // `mcp/` and `cli/` are what hand an address to an agent, so a uid or node link would land there
-    // first; they mint no second address vocabulary.
-    for (const file of [...sourceFiles('mcp/src'), ...sourceFiles('cli/src')]) {
+    // `mcp/` is what hands an address to an agent, so a uid or node link would land there first;
+    // it mints no second address vocabulary.
+    for (const file of sourceFiles('mcp/src')) {
       expect(
         readFileSync(file, 'utf8'),
         `${file.slice(repoRoot.length + 1)} must not mint an ontology-atlas:// address`,

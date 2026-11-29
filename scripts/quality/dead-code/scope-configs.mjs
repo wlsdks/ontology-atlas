@@ -26,11 +26,6 @@ export const SCOPE_CONFIGS = Object.freeze({
     runtime: source(['app/globals.css', 'app/styles/*.css', 'scripts/lib/check-rules/*.mjs', 'scripts/web/site/prerender-site.mjs'], ['scripts/**/*.mjs', '!scripts/**/*.test.mjs', '!scripts/quality/dead-code/**', 'app/**/*.css'], WITHOUT_MANIFEST),
     verification: source(['scripts/**/*.test.mjs', 'app/globals.css', 'app/styles/*.css'], ['scripts/**/*.test.mjs', 'app/**/*.css'], WITHOUT_MANIFEST),
   }),
-  cli: Object.freeze({
-    cwd: 'cli',
-    runtime: source([], ['src/**/*.mjs', '!src/**/*.test.mjs']),
-    verification: source(['src/**/*.test.mjs'], ['src/**/*.test.mjs'], WITHOUT_MANIFEST),
-  }),
   mcp: Object.freeze({
     cwd: 'mcp',
     runtime: source([], ['src/**/*.{js,mjs}', 'scripts/**/*.mjs', '!src/**/*.test.mjs']),
@@ -41,7 +36,7 @@ export const SCOPE_CONFIGS = Object.freeze({
 export function scopesFor(scope) {
   if (scope === 'all') return Object.keys(SCOPE_CONFIGS);
   if (scope in SCOPE_CONFIGS) return [scope];
-  throw new Error(`unknown --scope ${scope}; expected frontend, scripts, cli, mcp, or all`);
+  throw new Error(`unknown --scope ${scope}; expected frontend, scripts, mcp, or all`);
 }
 
 export function parseArguments(argv) {

@@ -124,9 +124,9 @@ website separately".
 ## Two distribution channels only
 
 The app bundle, whose connect button writes absolute paths, or a source checkout
-whose MCP server runs as `node <checkout>/mcp/src/index.js` and whose only
-command, `node <checkout>/cli init`, scaffolds a vault. Neither `ontology-atlas` nor
-`ontology-atlas-mcp` exists on npm; `npx ontology-atlas init` is a 404. Code
+whose MCP server runs as `node <checkout>/mcp/src/index.js`. Neither
+`ontology-atlas` nor `ontology-atlas-mcp` exists on npm; `npx ontology-atlas` is a
+404. Code
 authority: `src/shared/config/mcp/mcp-server-launch.ts`. Gate:
 `tests/contract/release/npm-channel-retired.contract.test.ts`.
 

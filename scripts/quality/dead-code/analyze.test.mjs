@@ -14,12 +14,12 @@ const report = lanes => ({ knipVersion: '6.29.0', errors: [], exitCode: 0, lanes
 const finding = (type, key) => ({ type, key, scope: 'frontend', lane: 'runtime', file: 'src/a.ts', symbol: 'a' });
 
 test('parses scopes and refuses a scoped baseline update', () => {
-  assert.deepEqual(parseArguments(['--scope=cli', '--json']), { scope: 'cli', json: true, updateBaseline: false });
-  assert.throws(() => parseArguments(['--scope', 'cli', '--update-baseline']), /requires --scope all/);
+  assert.deepEqual(parseArguments(['--scope=mcp', '--json']), { scope: 'mcp', json: true, updateBaseline: false });
+  assert.throws(() => parseArguments(['--scope', 'mcp', '--update-baseline']), /requires --scope all/);
 });
 
 test('a package entry leaves an orphan module detectable in project', () => {
-  assert.deepEqual(matchedEntries(process.cwd(), 'cli', ['src/main.mjs'], ['cli/src/main.mjs', 'cli/src/lib/orphan.mjs']), ['src/main.mjs']);
+  assert.deepEqual(matchedEntries(process.cwd(), 'mcp', ['src/index.js'], ['mcp/src/index.js', 'mcp/src/lib/orphan.mjs']), ['src/index.js']);
 });
 
 test('reporter preserves parent identity, counters, and a stable config path', () => {
@@ -41,8 +41,8 @@ test('fails closed for configuration hints, zero matched entries, zero processed
 });
 
 test('filters baseline and exceptions for a partial scope and rejects outside-repository exception consumers', () => {
-  const key = 'cli:runtime:exports:src/a.mjs:a';
-  const partial = evaluateDeadCode({ report: report([lane('cli', 'runtime', [{ ...finding('exports', key), scope: 'cli', file: 'cli/src/a.mjs' }]), lane('cli', 'verification')]), baseline: { ...empty(), findings: [key, 'mcp:runtime:exports:src/x.js:x'] }, exceptions: { version: 1, exceptions: [{ key: 'mcp:runtime:files:x:x', reason: 'x', consumer: '../outside', witness: 'x' }] }, scope: 'cli' });
+  const key = 'mcp:runtime:exports:src/a.mjs:a';
+  const partial = evaluateDeadCode({ report: report([lane('mcp', 'runtime', [{ ...finding('exports', key), scope: 'mcp', file: 'mcp/src/a.mjs' }]), lane('mcp', 'verification')]), baseline: { ...empty(), findings: [key, 'scripts:runtime:exports:scripts/x.mjs:x'] }, exceptions: { version: 1, exceptions: [{ key: 'scripts:runtime:files:x:x', reason: 'x', consumer: '../outside', witness: 'x' }] }, scope: 'mcp' });
   assert.equal(partial.errors.length, 0);
   const bad = evaluateDeadCode({ report: report([lane('frontend', 'runtime', [finding('files', 'frontend:runtime:files:src/a.ts:src/a.ts')]), lane('frontend', 'verification')]), baseline: empty(), exceptions: { version: 1, exceptions: [{ key: 'frontend:runtime:files:src/a.ts:src/a.ts', reason: 'manual', consumer: '../outside', witness: 'src/a.ts' }] }, scope: 'frontend' });
   assert.match(bad.errors.join('\n'), /repository-relative/);
@@ -134,7 +134,7 @@ test('check returns exit 0, 1, and 2 through injected analysis', async () => {
   const broken = await runDeadCodeCheck({ argv: ['--scope', 'frontend'], analyze: async () => ({ exitCode: 2, errors: ['injected'] }) });
   assert.equal(broken.exitCode, 2);
   const key = 'frontend:runtime:exports:src/a.ts:a';
-  const allLanes = ['frontend', 'scripts', 'cli', 'mcp'].flatMap(scope => [lane(scope, 'runtime'), lane(scope, 'verification')]);
+  const allLanes = ['frontend', 'scripts', 'mcp'].flatMap(scope => [lane(scope, 'runtime'), lane(scope, 'verification')]);
   const shrink = await runDeadCodeCheck({ argv: ['--update-baseline'], baselineData: { ...empty(), findings: [key] }, exceptionsData: { version: 1, exceptions: [] }, analyze: async () => report(allLanes), writeBaseline: () => {} });
   assert.equal(shrink.exitCode, 0);
   assert.deepEqual(shrink.errors, []);

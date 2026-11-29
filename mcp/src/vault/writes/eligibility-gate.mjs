@@ -142,7 +142,7 @@ function gateTargetPath(rootPath, ref) {
 }
 
 /**
- * The `init` starter example for one kind, if still present: one existsSync and
+ * The starter example for one kind, if still present: one existsSync and
  * at most one readDoc at its known address. A renamed starter is the finished
  * state; the whole-vault pass covers a copy under another name.
  */

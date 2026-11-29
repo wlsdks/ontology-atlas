@@ -56,8 +56,6 @@ release-assets/
 *.p12
 *.key
 .local-credentials/
-# Written by CLI tests that run `agent-setup`; holds this machine's absolute paths.
-cli/.mcp.json.example
 
 # OS and editors
 .DS_Store
