@@ -61,8 +61,9 @@ pub struct SessionReads {
 }
 
 /// Repository-relative `/` path to the ranges read inside a root whose lines are unchanged, and
-/// the file a path cited below a sub-root names.
-#[derive(Debug, Default)]
+/// the file a path cited below a sub-root names. Equal records hold the same reads, so a judgement
+/// made from one is the judgement of the other.
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct ReadsUnder {
     pub reads: HashMap<String, Vec<ReadRange>>,
     pub cited: HashMap<String, String>,
