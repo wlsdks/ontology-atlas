@@ -128,7 +128,7 @@ function sharedCodeList(codes: string[]): readonly string[] {
 
 /** `values` copied out of the page text in one pass, so kept facts keep none of it alive. */
 function detachedList<T>(values: readonly T[]): readonly T[] {
-  return values.length === 0 ? NONE : (JSON.parse(JSON.stringify(values)) as T[]);
+  return values.length === 0 ? NONE : structuredClone(values);
 }
 
 /**

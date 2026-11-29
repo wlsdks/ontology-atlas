@@ -45,6 +45,17 @@ describe('interop-format contract', () => {
     });
   }
 
+  it('orders nodes by code unit, so the file reads the same under every system locale', () => {
+    const nodes = ['é', 'b', 'B', 'a', 'z'].map((slug, at) => ({
+      uid: `0${at}890f3e-7b5d-4c0a-8f14-123456789abc`,
+      slug,
+      kind: 'capability',
+      title: slug,
+    }));
+    const graph = JSON.parse(jsonldTs({ nodes, edges: [] }))['@graph'] as Array<{ slug: string }>;
+    expect(graph.map((node) => node.slug)).toEqual(['B', 'a', 'b', 'z', 'é']);
+  });
+
   it('JSON-LD is valid RDF-ish JSON with @context + @graph', () => {
     const doc = JSON.parse(
       jsonldTs({

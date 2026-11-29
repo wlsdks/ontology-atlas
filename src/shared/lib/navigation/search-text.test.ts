@@ -1,55 +1,41 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-import { firstSearchText } from './search-text';
+import { parseSearch, stringifySearch } from './atlas-search';
+import { anyText, oneOf, oneOfOrRetired, screenSearch } from './search-text';
 
-const SOURCE = path.join(process.cwd(), 'src/shared/lib/navigation/search-text.ts');
+const validate = screenSearch({
+  tab: oneOf(['agents', 'mcp']),
+  view: oneOfOrRetired(['overview', 'architecture'], { coverage: 'overview' }),
+  role: anyText,
+});
 
-/** Runs `search-text.ts` itself in a fresh realm whose `Object.prototype` is frozen, as the installed app's window is. */
-function validateInFrozenRealm(search: string): { prototype: unknown; entries: [string, unknown][] } {
-  const { outputText } = ts.transpileModule(readFileSync(SOURCE, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  });
-  return JSON.parse(
-    vm.runInNewContext(`
-      Object.freeze(Object.prototype);
-      const exports = {};
-      (function (exports) { ${outputText} })(exports);
-      const result = exports.screenSearch()(${search});
-      JSON.stringify({ prototype: Object.getPrototypeOf(result), entries: Object.entries(result) });
-    `),
-  );
+/** The query a screen reads, as the router builds it: the raw keys with the route's typed ones laid over them. */
+function routerSearch(query: string) {
+  const raw = parseSearch(query);
+  return { ...raw, ...validate(raw) };
 }
 
 describe('screenSearch', () => {
-  it('keeps a key named like an Object.prototype member as a plain key when the prototype is frozen', () => {
-    const { prototype, entries } = validateInFrozenRealm(`{ constructor: '1', toString: '2', tab: 'mcp' }`);
-    expect(prototype).toBeNull();
-    expect(entries).toEqual([
-      ['constructor', '1'],
-      ['toString', '2'],
-      ['tab', 'mcp'],
-    ]);
+  it('reads a known value as itself and anything else as absent', () => {
+    expect(validate({ tab: 'mcp', view: 'architecture', role: 'views' })).toEqual({ tab: 'mcp', view: 'architecture', role: 'views' });
+    expect(validate({ tab: 'connectors', view: 'flat', role: 3 })).toEqual({ tab: undefined, view: undefined, role: undefined });
   });
 
-  it('keeps text and lists of text, whatever the screen reads, and drops anything else', () => {
-    const { entries } = validateInFrozenRealm(`{ tab: 'a', tag: ['x', 'y'], other: 'z', count: 3, mixed: ['x', 1] }`);
-    expect(entries).toEqual([
-      ['tab', 'a'],
-      ['tag', ['x', 'y']],
-      ['other', 'z'],
-    ]);
-  });
-});
-
-describe('firstSearchText', () => {
   it('takes the first of a key written twice', () => {
-    expect(firstSearchText(['a', 'b'])).toBe('a');
-    expect(firstSearchText('c')).toBe('c');
-    expect(firstSearchText(undefined)).toBeUndefined();
+    expect(validate({ tab: ['mcp', 'agents'] }).tab).toBe('mcp');
+  });
+
+  it('answers a retired value with the value that replaced it, and no inherited name as one', () => {
+    expect(validate({ view: 'coverage' }).view).toBe('overview');
+    expect(validate({ view: 'constructor' }).view).toBeUndefined();
+  });
+
+  it('drops a value the screen cannot read from the address it writes, and keeps every key it does not own', () => {
+    expect(stringifySearch(routerSearch('tab=connectors&guides=off&tag=a&tag=b'))).toBe('?guides=off&tag=a&tag=b');
+    expect(stringifySearch(routerSearch('view=coverage&role=views'))).toBe('?view=overview&role=views');
+  });
+
+  it('leaves an address it can read as it arrived', () => {
+    expect(stringifySearch(routerSearch('tag=a&tab=mcp&tag=b&note=a%20b'))).toBe('?tag=a&tab=mcp&tag=b&note=a%20b');
   });
 });

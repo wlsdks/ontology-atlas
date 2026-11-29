@@ -113,7 +113,7 @@ export function layoutCone(nodes: readonly ConeInputNode[]): { coords: Map<strin
 
   const rest = (parent: ConeCoord, outward: number, children: readonly ConeInputNode[], r: number): void => {
     const n = children.length;
-    const ordered = [...children].sort((a, b) => {
+    const ordered = children.toSorted((a, b) => {
       const dw = weightOf(b.id, new Set()) - weightOf(a.id, new Set());
       return dw !== 0 ? dw : byIdAsc(a, b);
     });

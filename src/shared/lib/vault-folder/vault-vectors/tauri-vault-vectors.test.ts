@@ -106,8 +106,8 @@ describe('tauri-vault-vectors in the app', () => {
       ['vault_vectors_search', { rootPath: '/vault', source: runner, question: '물가의 식물', limit: 8, prefixes: [] }],
       ['vault_vectors_search', { rootPath: '/vault', source: runner, question: '물가의 식물', limit: 8, prefixes: ['wiki/', 'sources/'] }],
       ['vault_vectors_delete', { rootPath: '/vault' }],
-      ['vault_vectors_delete_model', undefined],
-      ['vault_vectors_reveal_model', undefined],
+      ['vault_vectors_delete_model'],
+      ['vault_vectors_reveal_model'],
     ]);
   });
 

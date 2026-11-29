@@ -68,7 +68,7 @@ export function buildOntologyMapGraph(
     }
   }
 
-  const v2Nodes: OntologyMapNode[] = includedNodes.map((node) => ({
+  const mapNodes: OntologyMapNode[] = includedNodes.map((node) => ({
     id: node.id,
     // The full title with its parenthetical aside draws messy and truncates.
     label: node.display ?? node.title,
@@ -86,7 +86,7 @@ export function buildOntologyMapGraph(
     descendantCount: censusById.get(node.id)?.total ?? subtreeWeightBySlug.get(node.id) ?? 0,
   }));
 
-  const v2Edges: OntologyMapEdge[] = includedEdges.map((edge) => {
+  const mapEdges: OntologyMapEdge[] = includedEdges.map((edge) => {
     const quality = classifyTopologyRelationQuality(edge);
     return {
       id: edge.id,
@@ -100,5 +100,5 @@ export function buildOntologyMapGraph(
     };
   });
 
-  return { nodes: v2Nodes, edges: v2Edges };
+  return { nodes: mapNodes, edges: mapEdges };
 }

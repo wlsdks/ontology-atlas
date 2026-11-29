@@ -1,9 +1,8 @@
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
-import { currentAddress, guardedHistoryWrite } from '@/shared/lib/navigation/history-write-guard';
-import { firstSearchText } from '@/shared/lib/navigation/search-text';
-import { useCommittedAddress, useCommittedSearch } from '@/shared/lib/navigation/use-committed-address';
+import { useCommittedAddress, useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
 
 const ROUTE_FOCUS_INTENT_KEY = 'ontology-atlas:route-focus-intent';
 const ROUTE_FOCUS_INTENT_MAX_AGE_MS = 10_000;
@@ -26,13 +25,20 @@ export function withRouteFocus(address: AppAddress): AppAddress {
   return withSearch(address, { [ROUTE_FOCUS_QUERY_KEY]: ROUTE_FOCUS_QUERY_VALUE });
 }
 
-function clearRouteFocusQueryMarker() {
-  const written = currentAddress();
-  const query = new URLSearchParams(written.search);
-  if (query.get(ROUTE_FOCUS_QUERY_KEY) !== ROUTE_FOCUS_QUERY_VALUE) return;
-  query.delete(ROUTE_FOCUS_QUERY_KEY);
-  const search = query.toString();
-  guardedHistoryWrite('replace', `${written.pathname}${search === '' ? '' : `?${search}`}${written.hash}`);
+function clearRouteFocusQueryMarker(router: AnyRouter) {
+  if (router.latestLocation.search[ROUTE_FOCUS_QUERY_KEY] !== ROUTE_FOCUS_QUERY_VALUE) return;
+  void router.navigate({
+    to: './',
+    params: (current) => current,
+    search: (current) => {
+      const { [ROUTE_FOCUS_QUERY_KEY]: _marker, ...rest } = current as Record<string, unknown>;
+      return rest;
+    },
+    hash: true,
+    replace: true,
+    resetScroll: false,
+    hashScrollIntoView: false,
+  });
 }
 
 /**
@@ -87,7 +93,7 @@ export function RouteFocusManager() {
   const surfacePath = normalizeRouteSurfacePath(pathname);
   const previousSurfaceRef = useRef<string | null>(null);
   // Read from the screen on show: a destination may replace the query in its own mount effect.
-  const hasUrlFocusIntent = firstSearchText(useCommittedSearch()[ROUTE_FOCUS_QUERY_KEY]) === ROUTE_FOCUS_QUERY_VALUE;
+  const hasUrlFocusIntent = useCommittedSearchText(ROUTE_FOCUS_QUERY_KEY) === ROUTE_FOCUS_QUERY_VALUE;
   /*
    * The arrival re-runs when a marker appears, never when one goes: a destination clears the marker
    * once it has taken focus, and re-running then would cancel the arrival in progress.
@@ -100,6 +106,8 @@ export function RouteFocusManager() {
     });
   }
   const readUrlFocusIntent = useEffectEvent(() => hasUrlFocusIntent);
+  const router = useRouter();
+  const clearUrlFocusIntent = useEffectEvent(() => clearRouteFocusQueryMarker(router));
 
   useEffect(() => {
     const previousSurface = previousSurfaceRef.current;
@@ -142,7 +150,7 @@ export function RouteFocusManager() {
           main.contains(active) ||
           active.closest('[role="dialog"][aria-modal="true"]'))
       ) {
-        clearRouteFocusQueryMarker();
+        clearUrlFocusIntent();
         return true;
       }
 
@@ -162,7 +170,7 @@ export function RouteFocusManager() {
       const target = heading && !headingIsControl ? heading : main;
       target.tabIndex = -1;
       target.focus({ preventScroll: true });
-      clearRouteFocusQueryMarker();
+      clearUrlFocusIntent();
       return true;
     };
 

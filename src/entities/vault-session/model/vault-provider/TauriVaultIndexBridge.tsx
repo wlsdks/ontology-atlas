@@ -4,7 +4,7 @@ import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/ta
 import { syncVaultIndex, vaultIndexPreference } from "@/shared/lib/vault-folder/vault-index/tauri-vault-index";
 import { vectorStatus } from "@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors";
 import { vaultVectorSource } from "@/shared/lib/vault-folder/vault-vectors/vault-vector-source";
-import { useLocalVault } from "./local-vault-context";
+import { useLocalVaultState } from "./local-vault-context";
 
 /** Rust remembers a folder's source for the launch, so each folder is told once per page life. */
 const armedVectorRoots = new Set<string>();
@@ -17,7 +17,7 @@ const armedVectorRoots = new Set<string>();
  * without the Library being visited, and keeps a job the person stopped stopped.
  */
 export function TauriVaultIndexBridge() {
-  const { status, handle, lastLoadedAt } = useLocalVault();
+  const { status, handle, lastLoadedAt } = useLocalVaultState("status", "handle", "lastLoadedAt");
   const rootPath = handle ? getTauriVaultRootPath(handle) ?? null : null;
   const indexSwitch = vaultIndexPreference.use();
   const active = status === "loaded" && rootPath !== null;

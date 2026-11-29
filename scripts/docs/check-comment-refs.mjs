@@ -10,7 +10,7 @@ import path from "node:path";
 
 const ROOT = process.cwd();
 
-const SCAN_DIRS = ["src", "mcp/src", "cli/src", "scripts", "tests"];
+const SCAN_DIRS = ["src", "mcp/src", "scripts", "tests"];
 const CODE_EXT = new Set([".ts", ".tsx", ".mjs", ".js", ".cjs"]);
 const SKIP_DIR = new Set(["node_modules", "dist", "build", ".next", "data"]);
 

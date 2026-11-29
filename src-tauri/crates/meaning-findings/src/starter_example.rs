@@ -1,4 +1,4 @@
-//! The starter examples `init` wrote into a new vault, once the vault has real nodes of the same
+//! The starter examples the app wrote into a new vault, once the vault has real nodes of the same
 //! kind: until then a starter is the product's own instructions, beside real nodes it is a fake
 //! concept on the map.
 
@@ -8,7 +8,7 @@ use vault_document::LoadedDocument;
 
 use crate::finding::Finding;
 
-/// The three nodes `init` writes into a new vault, by kind. The vault templates use the same
+/// The three nodes the app's starter writes into a new vault, by kind. The vault templates use the same
 /// addresses.
 const STARTER_EXAMPLE_SLUGS: [(&str, &str); 3] = [
     ("domain", "domains/example-domain"),
@@ -30,7 +30,7 @@ fn starter_slug_of(kind: &str) -> Option<&'static str> {
         .map(|(_, slug)| *slug)
 }
 
-/// Is this one of the examples `init` wrote to be copied? The three template addresses match
+/// Is this one of the examples the starter wrote to be copied? The three template addresses match
 /// outright. Otherwise both an `example-` slug tail and a title that starts with "Example" are
 /// required, since either alone would accuse a real node. The body is not consulted, so rewriting
 /// the prose but keeping the name still counts.
@@ -65,7 +65,7 @@ fn message(starter: &str, kind: &str, real: &str, untouched_body: bool) -> Strin
     } else {
         String::new()
     };
-    format!("\"{starter}\" is the {kind} the `init` starter wrote as a shape to copy, and \"{real}\" is now a real {kind} beside it{body_note}")
+    format!("\"{starter}\" is the {kind} the starter wrote as a shape to copy, and \"{real}\" is now a real {kind} beside it{body_note}")
 }
 
 struct Candidate<'a> {

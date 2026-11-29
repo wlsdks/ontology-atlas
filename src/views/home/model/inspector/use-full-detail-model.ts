@@ -23,7 +23,7 @@ export interface UseFullDetailModelArgs {
   nodeEditTarget: { vaultSlug: string } | null;
   vaultLoaded: boolean;
   onSaveExplanation: (next: string) => void | Promise<void>;
-  datasheet: NodeDatasheetDerivation["v2DatasheetModel"];
+  datasheet: NodeDatasheetDerivation["datasheetModel"];
 }
 
 export function useFullDetailModel({

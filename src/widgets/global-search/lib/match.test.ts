@@ -67,18 +67,12 @@ describe("matchOntologyNodes", () => {
     expect(r[0]?.score).toBe(1);
   });
 
-  it('breaks ties by lastApprovedAt descending', () => {
-    const earlier = new Date("2026-04-26T00:00:00Z");
-    const later = new Date("2026-04-27T00:00:00Z");
+  it('keeps the input order among equal scores', () => {
     const same = [
-      node({ id: "a", title: "베타 가능", lastApprovedAt: earlier }),
-      node({ id: "b", title: "알파 가능", lastApprovedAt: later }),
+      node({ id: "a", title: "베타 가능" }),
+      node({ id: "b", title: "알파 가능" }),
     ];
-    const { results: r } = matchOntologyNodes("가능", same);
-    expect(r).toHaveLength(2);
-    // Same score (both literal substring matches) — the more recent (alpha) comes first.
-    expect(r[0]?.node.id).toBe("b");
-    expect(r[1]?.node.id).toBe("a");
+    expect(matchOntologyNodes("가능", same).results.map((m) => m.node.id)).toEqual(["a", "b"]);
   });
 
   it('returns nothing when nothing matches', () => {
@@ -360,14 +354,18 @@ describe("matchOntologyNodes", () => {
     });
   });
 
-  it("counts every filtered match without returning rows when the limit is 0", () => {
-    const projectNodes = [
+  it("counts every filtered match by kind, beyond the rows the limit returns", () => {
+    const mixed = [
       node({ id: "project:shop", title: "Online Store", kind: "project" }),
       node({ id: "project:blog", title: "Store Blog", kind: "project" }),
+      node({ id: "domain:store", title: "Store", kind: "domain" }),
       node({ id: "project:docs", title: "Docs", kind: "project" }),
     ];
-    expect(matchOntologyNodes("store", projectNodes, 0)).toEqual({ results: [], total: 2 });
-    expect(matchOntologyNodes("store", projectNodes, 0, { kinds: new Set(["domain"]) }).total).toBe(0);
+    const page = matchOntologyNodes("store", mixed, 1);
+    expect(page.results).toHaveLength(1);
+    expect(page.total).toBe(3);
+    expect(page.totalByKind).toEqual({ project: 2, domain: 1 });
+    expect(matchOntologyNodes("store", mixed, 0, { kinds: new Set(["domain"]) }).totalByKind).toEqual({ domain: 1 });
   });
 });
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import type { VaultManifest } from '@/entities/docs-vault';
 import { pushRecentDoc } from '@/widgets/docs-vault';
@@ -9,12 +9,9 @@ import {
   followMovedSlugs,
   resolveDocsVaultCollection,
   resolveInitialDocsCollection,
-  shouldDeferDocsVaultDefaultSelection,
   type DocsVaultCollection,
   type DocsVaultDocCollection,
 } from '../lib/docs-vault-collection';
-import { scheduleStateSync } from '../lib/persistence';
-import { settleDocsVaultAddress } from '../lib/url-state';
 import type { useDocsVaultAddress } from './use-docs-vault-url';
 import type { useDocsVaultFolder } from './use-docs-vault-folder';
 import type { useDocTabs } from './use-doc-tabs';
@@ -27,8 +24,6 @@ export function useDocCollection({
   tabs,
   documentScope,
   initialCollection,
-  selectedSlug,
-  setSelectedSlug,
   setActiveTag,
 }: {
   address: ReturnType<typeof useDocsVaultAddress>;
@@ -37,18 +32,16 @@ export function useDocCollection({
   tabs: ReturnType<typeof useDocTabs>;
   documentScope: 'all' | 'ontology';
   initialCollection: DocsVaultDocCollection;
-  selectedSlug: string | null;
-  setSelectedSlug: (slug: string | null) => void;
   setActiveTag: (tag: string | null) => void;
 }) {
-  const { routePathname, replaceUrlState, generalDocsAddress } = address;
+  const { writeAddress, generalDocsAddress } = address;
   const {
     manifest,
     scopedDocs,
     scopedDocSlugs,
+    selectedSlug,
     selectedDoc,
     outOfScopeQuerySlug,
-    normalizedQuerySlug,
   } = vault;
   const { recentKey, recentSlugs, setRecentSlugs, pinnedSlugs, vaultScopeSettled } = src;
   const {
@@ -113,27 +106,20 @@ export function useDocCollection({
   );
   // Reinterpret the default collection once, when documents first land, so the first screen
   // is not empty; repeating it would undo a deliberately chosen empty collection.
-  const initialCollectionResolvedRef = useRef(false);
-  useEffect(() => {
-    if (documentScope === 'ontology') return;
-    if (initialCollectionResolvedRef.current) return;
-    if (manifest.docs.length === 0) return;
-    initialCollectionResolvedRef.current = true;
-    const resolved = resolveInitialDocsCollection(manifest.docs, initialCollection);
-    if (resolved !== docCollection) {
-      scheduleStateSync(() => setDocCollection(resolved));
-    }
-  }, [docCollection, documentScope, initialCollection, manifest.docs]);
+  const [initialCollectionResolved, setInitialCollectionResolved] = useState(false);
+  if (documentScope !== 'ontology' && !initialCollectionResolved && manifest.docs.length > 0) {
+    setInitialCollectionResolved(true);
+    setDocCollection(resolveInitialDocsCollection(manifest.docs, initialCollection));
+  }
 
-  useEffect(() => {
-    if (documentScope === 'ontology') return;
-    if (!selectedDoc) return;
-    if (docCollection === 'all') return;
-    const nextCollection = resolveDocsVaultCollection(selectedDoc);
-    if (nextCollection !== docCollection) {
-      scheduleStateSync(() => setDocCollection(nextCollection));
+  // A newly opened document moves the list to its collection, unless the list shows them all.
+  const [collectionFollowedDoc, setCollectionFollowedDoc] = useState<typeof selectedDoc>(null);
+  if (selectedDoc !== collectionFollowedDoc) {
+    setCollectionFollowedDoc(selectedDoc);
+    if (documentScope !== 'ontology' && selectedDoc && docCollection !== 'all') {
+      setDocCollection(resolveDocsVaultCollection(selectedDoc));
     }
-  }, [docCollection, documentScope, selectedDoc]);
+  }
 
   const pickDefaultDocForCollection = useCallback(
     (collection: DocsVaultCollection): string | null => {
@@ -168,26 +154,16 @@ export function useDocCollection({
       );
       if (selectedSlug && nextSlugs.has(selectedSlug)) return;
 
-      const nextSlug = pickDefaultDocForCollection(next);
-      setSelectedSlug(nextSlug);
-      replaceUrlState({ slug: nextSlug });
+      writeAddress({ slug: pickDefaultDocForCollection(next) });
     },
-    [documentScope, manifest.docs, pickDefaultDocForCollection, replaceUrlState, selectedSlug, setActiveTag, setSelectedSlug],
+    [documentScope, manifest.docs, pickDefaultDocForCollection, writeAddress, selectedSlug, setActiveTag],
   );
 
   useEffect(() => {
     if (!openDocTabsHydrated || pendingRestoredActiveSlug) return;
     if (outOfScopeQuerySlug) return;
     if (selectedSlug && scopedDocSlugs.has(selectedSlug)) return;
-    if (
-      shouldDeferDocsVaultDefaultSelection({
-        normalizedQuerySlug,
-        selectedSlug,
-        selectionReady: vaultScopeSettled,
-      })
-    ) {
-      return;
-    }
+    if (!vaultScopeSettled) return;
 
     const candidates = [
       ...collectionPinnedSlugs,
@@ -203,9 +179,8 @@ export function useDocCollection({
     );
     if (!nextSlug) return;
 
-    settleDocsVaultAddress(routePathname, nextSlug);
-    scheduleStateSync(() => setSelectedSlug(nextSlug));
-  }, [collectionDocSlugs, collectionDocs, collectionPinnedSlugs, collectionRecentSlugs, normalizedQuerySlug, openDocTabsHydrated, outOfScopeQuerySlug, pendingRestoredActiveSlug, routePathname, scopedDocSlugs, selectedSlug, vaultScopeSettled, setSelectedSlug]);
+    writeAddress({ slug: nextSlug });
+  }, [collectionDocSlugs, collectionDocs, collectionPinnedSlugs, collectionRecentSlugs, openDocTabsHydrated, outOfScopeQuerySlug, pendingRestoredActiveSlug, scopedDocSlugs, selectedSlug, vaultScopeSettled, writeAddress]);
 
   const handleSelect = useCallback(
     (slug: string, query?: string) => {
@@ -214,12 +189,11 @@ export function useDocCollection({
         return;
       }
       rememberActiveSlug(slug);
-      setSelectedSlug(slug);
       setHighlightQuery(query);
       setRecentSlugs(pushRecentDoc(recentKey, slug));
-      replaceUrlState({ slug });
+      writeAddress({ slug });
     },
-    [documentScope, generalDocsAddress, recentKey, rememberActiveSlug, replaceUrlState, navigate, scopedDocSlugs, setRecentSlugs, setSelectedSlug],
+    [documentScope, generalDocsAddress, recentKey, rememberActiveSlug, writeAddress, navigate, scopedDocSlugs, setRecentSlugs],
   );
 
   const handleCloseDocTab = useCallback(
@@ -235,8 +209,7 @@ export function useDocCollection({
       if (fallbackSlug) {
         handleSelect(fallbackSlug);
       } else {
-        setSelectedSlug(null);
-        replaceUrlState({ slug: null });
+        writeAddress({ slug: null });
       }
     },
     [
@@ -245,8 +218,7 @@ export function useDocCollection({
       handleSelect,
       collectionDocSlugs,
       collectionDocs,
-      replaceUrlState,
-      setSelectedSlug,
+      writeAddress,
     ],
   );
   return {

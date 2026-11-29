@@ -97,8 +97,8 @@ export function parseUnifiedDiff(diffText: string): AtlasGitDiffFile[] {
   for (const file of files) {
     while (
       file.lines.length > 0 &&
-      file.lines[file.lines.length - 1]!.kind === "context" &&
-      file.lines[file.lines.length - 1]!.text === ""
+      file.lines.at(-1)!.kind === "context" &&
+      file.lines.at(-1)!.text === ""
     ) {
       file.lines.pop();
     }

@@ -182,7 +182,7 @@ export function useMapEvidenceStates({
   enabled: boolean;
 }): MapEvidence {
   const mode = useDataSourceMode();
-  const vault = useLocalVault();
+  const vault = useLocalVault('handle', 'lastLoadedAt', 'manifest', 'status');
   const handle = mode === 'local' ? selectOpenVaultHandle(vault.status, vault.handle) : null;
   const docs = (mode === 'local' ? vault.manifest?.docs : null) ?? EMPTY_DOCS;
   const nativeRootPath = handle ? (getTauriVaultRootPath(handle) ?? null) : null;

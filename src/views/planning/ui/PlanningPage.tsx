@@ -59,7 +59,7 @@ export function PlanningPage() {
   const t = useTranslations('planning');
   const navigate = useNavigate({ from: '/$locale' });
   const toast = useToast();
-  const vault = useLocalVault();
+  const vault = useLocalVault('handle', 'isReloadingSameVault', 'restoreAttempted', 'status');
   const reducedMotion = usePrefersReducedMotion();
   const pathId = useId();
   const [selection, setSelection] = useState<PlanningSelection | null>(() => readPlanningMemory().selection);

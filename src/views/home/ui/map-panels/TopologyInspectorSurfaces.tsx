@@ -58,7 +58,7 @@ interface TopologyInspectorSurfacesProps {
   topologySourceActions: Pick<
     ReturnType<typeof useTopologySourceActions>,
     | "projectSourceLabels"
-    | "copyV2NodeHandoff"
+    | "copyNodeHandoff"
     | "projectSourceErrorLabel"
     | "projectSourceProposal"
     | "handleProjectSourceConfirmProposal"
@@ -175,7 +175,7 @@ export function TopologyInspectorSurfaces({
   const { summaryFreshness, summaryHistoryUnavailable, setNeedsVaultReason, selectedOntologyNode, vault, gitVaultPath, ontologyInsight } = topologyVaultReadModel;
   const { projectSource } = topologySourceReadiness;
   const {
-    projectSourceLabels, copyV2NodeHandoff, projectSourceErrorLabel,
+    projectSourceLabels, copyNodeHandoff, projectSourceErrorLabel,
     projectSourceProposal, handleProjectSourceConfirmProposal, projectSourceNextActionAvailable,
     handleProjectSourceAction
   } = topologySourceActions;
@@ -462,7 +462,7 @@ export function TopologyInspectorSurfaces({
               }}
               onHoverConnection={handleDatasheetHoverConnection}
               onHoverEvidence={handleDatasheetHoverEvidence}
-              onCopyHandoff={copyV2NodeHandoff}
+              onCopyHandoff={copyNodeHandoff}
               onEditRelations={
                 () => {
                   if (meaningEditorSource) {
@@ -666,7 +666,7 @@ export function TopologyInspectorSurfaces({
           openFullDetail: t("nodeDatasheet.openFullDetail"),
         }}
         onCopyHandoff={() => {
-          copyV2NodeHandoff(heldContextMenu.model.handoffText);
+          copyNodeHandoff(heldContextMenu.model.handoffText);
           closeContextMenu();
         }}
         onSetPathSource={() => {

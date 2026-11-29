@@ -20,7 +20,7 @@ export function wallRows(vault: FilmVault): WallRow[] {
   ] as const;
   for (const [dir, concepts] of groups) {
     rows.push({ key: `dir:${dir}`, text: dir, id: null, count: concepts.length, indent: 1 });
-    const sorted = [...concepts].sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
+    const sorted = concepts.toSorted((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
     for (const c of sorted) rows.push({ key: c.id, text: `${c.slug}.md`, id: c.id, count: null, indent: 2 });
   }
   return rows;

@@ -73,7 +73,7 @@ export function timelineColumns(changes: readonly DigestChange[], range: Briefin
     column.end = date;
     columnOf.set(date, columns.length - 1);
   }
-  const newest = [...changes].sort((a, b) => (Date.parse(b.commit.committedAt) || 0) - (Date.parse(a.commit.committedAt) || 0));
+  const newest = changes.toSorted((a, b) => (Date.parse(b.commit.committedAt) || 0) - (Date.parse(a.commit.committedAt) || 0));
   for (const change of newest) {
     const at = new Date(change.commit.committedAt);
     const index = Number.isNaN(at.getTime()) ? undefined : columnOf.get(localDate(at));

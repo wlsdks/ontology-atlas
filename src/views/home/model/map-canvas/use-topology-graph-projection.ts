@@ -5,7 +5,6 @@ import { buildOntologyMapGraph } from "../../lib/map-canvas/map-adapter";
 import { resolveCanvasSelectedSlug } from "../../lib/selection/resolve-canvas-selection";
 import { clampSynthSize, type SynthShape, synthesizeEvidenceStates, synthesizeVaultGraph } from "../../lib/synth-vault/synth-vault";
 import type { MapEvidence } from "@/features/vault-ontology";
-import { firstSearchText } from "@/shared/lib/navigation/search-text";
 import { resolveRealmNodeId, type HomeSearch } from "../route-state/url-state";
 
 export function useTopologyGraphProjection({
@@ -83,12 +82,10 @@ export function useTopologyGraphProjection({
     }
     return projects.filter((project) => visited.has(project.slug));
   }, [localGraphRoot, projectBySlug, projects, reverseDeps]);
-  const rawSynthSize = firstSearchText(search.synth);
-  const synthSize = rawSynthSize === undefined ? null : clampSynthSize(Number(rawSynthSize));
-  const synthDependencies = firstSearchText(search.synthDeps) === "1";
-  const synthShape: SynthShape = firstSearchText(search.synthShape) === "layered" ? "layered" : "uniform";
-  const rawStalePercent = firstSearchText(search.synthEvidence);
-  const stalePercent = rawStalePercent === undefined ? Number.NaN : Number(rawStalePercent);
+  const synthSize = search.synth === undefined ? null : clampSynthSize(Number(search.synth));
+  const synthDependencies = search.synthDeps === "1";
+  const synthShape: SynthShape = search.synthShape ?? "uniform";
+  const stalePercent = search.synthEvidence === undefined ? Number.NaN : Number(search.synthEvidence);
   const synthStaleShare = Number.isFinite(stalePercent) ? Math.min(1, Math.max(0, stalePercent / 100)) : null;
   const spotlightIds = spotlightOn ? recentNodeIds : null;
   const freshChannelSlugs = spotlightOn ? recentNodeIds : changedSlugs;

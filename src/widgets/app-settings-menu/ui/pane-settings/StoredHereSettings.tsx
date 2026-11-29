@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { forgetChoices, remove as removeVectors, removeModel, useVectorStatus } from '@/features/vault-vectors';
 import { formatSize } from '@/shared/lib/format-size';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import {
   clearVaultIndex,
@@ -125,7 +125,7 @@ function ModelRow({ rootPath }: { rootPath: string | null }) {
 export function StoredHereSettings() {
   const t = useTranslations('settingsPrivacy.storedHere');
   const locale = useLocale();
-  const { handle } = useLocalVault();
+  const { handle } = useLocalVaultState('handle');
   const rootPath = handle ? getTauriVaultRootPath(handle) ?? null : null;
   const indexSwitch = vaultIndexPreference.use();
   const [status, setStatus] = useState<VaultIndexStatus | null>(null);

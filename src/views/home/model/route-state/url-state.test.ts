@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyHomeRouteState,
+  applyHomeRouteState as applyHomeSearch,
   buildContainmentParentMap,
   DEFAULT_HOME_ROUTE_STATE,
   deriveDeeplinkAncestorExpansion,
@@ -18,13 +18,25 @@ import {
   isDeeplinkRouteState,
   VAULT_SCOPED_HOME_QUERY_KEYS,
 } from "./url-state";
-import { HOME_QUERY_KEYS } from "@/shared/lib/navigation/screen-searches";
+import { HOME_QUERY_KEYS, homeSearch } from "@/shared/lib/navigation/screen-searches";
 import { ONTOLOGY_DEEPLINK_ASK_KEY } from "@/entities/knowledge-graph";
-import { parseSearch } from "@/shared/lib/navigation/atlas-search";
+import { parseSearch, stringifySearch } from "@/shared/lib/navigation/atlas-search";
+import type { HomeRouteState } from "./url-state";
 
-/** The rules read what the router hands a screen, so the tests write queries and pass them through its serializer. */
+/** What the router hands the screen for a query: the raw keys with the route's typed ones laid over them. */
+function routerSearch(params: URLSearchParams) {
+  const raw = parseSearch(params.toString());
+  return { ...raw, ...homeSearch(raw) };
+}
+
+/** The rules read what the router hands a screen, so the tests write queries and pass them through its parser. */
 function parseHomeRouteState(params: URLSearchParams) {
-  return parseHomeSearch(parseSearch(params.toString()));
+  return parseHomeSearch(routerSearch(params));
+}
+
+/** The query the map writes for `state` over `params`, as the router serializes it. */
+function applyHomeRouteState(params: URLSearchParams, state: HomeRouteState) {
+  return new URLSearchParams(stringifySearch(applyHomeSearch(routerSearch(params), state)));
 }
 
 describe("the map's query keys", () => {
@@ -92,6 +104,14 @@ describe("parseHomeRouteState", () => {
     expect(state.mapView).toBe(view);
     expect(applyHomeRouteState(new URLSearchParams(`view=${retired}`), state).get("view")).toBe(view);
   });
+
+  it.each(["strata", "coupling", "territories", "structure"])(
+    "arriving on an address naming the retired %s view leaves the address as it arrived",
+    (retired) => {
+      const query = `guides=off&view=${retired}`;
+      expect(stringifySearch(routerSearch(new URLSearchParams(query)))).toBe(`?${query}`);
+    },
+  );
 
   it("round-trips the contextual editor and legacy create workbench intents", () => {
     const edit = parseHomeRouteState(
@@ -1026,6 +1046,14 @@ describe("business-flow ask value", () => {
 
     expect(state.askIntent).toBe("missing-definition");
     expect(state.askBusinessFlow).toBe(false);
+  });
+
+  it("reads only the kinds the address may carry, never a sentence", () => {
+    for (const ask of ["map-review", "drop database"]) {
+      const state = parseHomeRouteState(new URLSearchParams({ ask }));
+      expect(state.askIntent).toBeNull();
+      expect(state.askBusinessFlow).toBe(false);
+    }
   });
 });
 

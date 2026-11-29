@@ -25,7 +25,7 @@ export type { HoverAvoidRect } from './ui/input/topology-pointer-types';
 export { OntologyMapClusterHoverCard } from './ui/OntologyMapClusterHoverCard';
 export { OntologyMapContextMenu } from './ui/OntologyMapContextMenu';
 export { requestOntologyMapFrame } from './ui/frame-loop/use-topology-frame-loop';
-export { buildV2Connections, buildV2ConnectionGroups, buildV2EvidenceRows, formatV2HandoffText, } from './ui/detail-panel/map-datasheet';
+export { buildConnectionGroups, buildEvidenceDocumentRows, formatNodeHandoffText } from './ui/detail-panel/map-datasheet';
 /** Forces the camera fit to re-read `--map-safe-inset-left`, which the INDEX panel toggles through `data-topology-index`. */
 export { refreshIndexDependentTokens } from './tokens/read-map-tokens';
 export { ambientSleepFactor, isAmbientAsleep } from './model/ambient/ambient-sleep';

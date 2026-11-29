@@ -30,13 +30,11 @@ afterEach(() => {
 });
 
 describe("useOpenDocTabs", () => {
-  it("restores the previous session's tabs for the vault", async () => {
+  it("restores the previous session's tabs for the vault on its first render", () => {
     seed(["a", "b", "c"]);
     const { result } = renderHook(() =>
       useOpenDocTabs({ sourceKey: SOURCE, validSlugs: new Set(["a", "b", "c"]) }),
     );
-    expect(result.current.hydrated).toBe(false);
-    await act(async () => {});
     expect(result.current.tabs.map((tab) => tab.slug)).toEqual(["a", "b", "c"]);
     expect(result.current.hydrated).toBe(true);
     expect(result.current.restoredActiveSlug).toBe("c");
@@ -65,44 +63,22 @@ describe("useOpenDocTabs", () => {
     expect(result.current.restoredActiveSlug).toBe("b");
   });
 
-  it("keeps the stored tabs when a document opens before hydration settles", () => {
-    // At mount `openTab` runs before hydration; saving against empty state would wipe the
-    // previous session's tabs.
+  it("keeps the stored tabs when a document opens right after mount", () => {
+    // `openTab` merges into storage, never into state, so the previous session's tabs survive it.
     seed(["a", "b", "c"]);
-    const deferred: Array<() => void> = [];
-    vi.spyOn(globalThis, "queueMicrotask").mockImplementation((callback) => {
-      deferred.push(callback as () => void);
-    });
-
     const { result } = renderHook(() =>
       useOpenDocTabs({
         sourceKey: SOURCE,
         validSlugs: new Set(["a", "b", "c", "d"]),
       }),
     );
-    expect(result.current.tabs).toEqual([]);
 
     act(() => {
       result.current.openTab("d", "D");
     });
 
-    expect(readStoredDocTabs(SOURCE).map((tab) => tab.slug)).toEqual([
-      "a",
-      "b",
-      "c",
-      "d",
-    ]);
-
-    act(() => {
-      deferred.forEach((callback) => callback());
-    });
-
-    expect(result.current.tabs.map((tab) => tab.slug)).toEqual([
-      "a",
-      "b",
-      "c",
-      "d",
-    ]);
+    expect(readStoredDocTabs(SOURCE).map((tab) => tab.slug)).toEqual(["a", "b", "c", "d"]);
+    expect(result.current.tabs.map((tab) => tab.slug)).toEqual(["a", "b", "c", "d"]);
   });
 
   it("does not leak the previous vault's tabs after a source switch", async () => {

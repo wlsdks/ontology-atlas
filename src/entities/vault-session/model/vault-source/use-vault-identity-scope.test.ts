@@ -10,9 +10,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock('./use-data-source-mode', () => ({
   useDataSourceMode: () => mocks.mode,
 }));
-vi.mock('../vault-provider/LocalVaultProvider', () => ({
-  useLocalVault: () => ({ status: mocks.status, handle: mocks.handle }),
-}));
+vi.mock('../vault-provider/LocalVaultProvider', () => {
+  const readVault = () => ({ status: mocks.status, handle: mocks.handle });
+  return {
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+  };
+});
 
 
 

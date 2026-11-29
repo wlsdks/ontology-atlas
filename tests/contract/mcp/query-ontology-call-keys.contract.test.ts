@@ -12,7 +12,7 @@ const repoRoot = resolve(__dirname, "../../..");
  * accepts. A cut argument left in a packet is a call the server refuses the first
  * time an agent copies it.
  */
-const ROOTS = ["src", "cli/templates", "cli/src", ".agents/skills", ".claude/skills"];
+const ROOTS = ["src", "templates", ".agents/skills", ".claude/skills"];
 const TEXT_FILE = /\.(ts|tsx|mjs|md)$/;
 const NOT_A_PACKET = /\.(test|spec)\.(ts|tsx|mjs)$/;
 

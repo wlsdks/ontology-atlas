@@ -1,4 +1,3 @@
-export { useVaultCreateFlow } from './model/use-vault-create-flow';
 export { useJustStartVault } from './model/use-just-start-vault';
 export { buildCursorMcpDeeplink } from './lib/mcp-deeplinks';
 export { RowStateBadge } from './ui/RowStateBadge';
@@ -19,5 +18,4 @@ export {
   type BootstrapVaultWriter,
   type ExecuteBootstrapResult,
 } from './lib/execute-bootstrap-plan';
-export { VaultOpenGuideSheet } from './ui/VaultOpenGuideSheet';
 export { OpenVaultCta } from './ui/OpenVaultCta';

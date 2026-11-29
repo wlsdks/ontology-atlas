@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * and grep silently skips it. Use `JSON.stringify([...])` for composite keys; compare fields to sort.
  */
 
-const ROOTS = ["src", "app", "cli", "mcp", "scripts", "tests"] as const;
+const ROOTS = ["src", "app", "mcp", "scripts", "tests"] as const;
 const EXTENSIONS = new Set([".ts", ".tsx", ".mjs", ".js", ".json", ".css", ".md"]);
 const SKIP_DIRS = new Set(["node_modules", ".next", "dist", "output", ".codegraph"]);
 

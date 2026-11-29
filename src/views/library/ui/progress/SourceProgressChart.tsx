@@ -41,7 +41,7 @@ function stepPaths(shares: readonly number[], width: number): { line: string; fi
     line += `H${((i + 1) * step).toFixed(2)}`;
   });
   const bottom = CHART_HEIGHT - INSET_BOTTOM;
-  return { line, fill: `${line}V${bottom}H0Z`, lastY: y(shares[shares.length - 1] ?? 0) };
+  return { line, fill: `${line}V${bottom}H0Z`, lastY: y(shares.at(-1) ?? 0) };
 }
 
 /**
@@ -85,7 +85,7 @@ export function SourceProgressChart({
 
   const { series, total, today } = progress;
   // Drawn against its own latest count, not the folder's total, so each day's step is tall enough to read.
-  const latest = series[series.length - 1]?.count ?? 0;
+  const latest = series.at(-1)?.count ?? 0;
   const shares = useMemo(() => series.map((point) => (latest === 0 ? 0 : point.count / latest)), [series, latest]);
   // The chart reveals on a first open, and again when it had nothing to draw and now has.
   const [revealed] = useState(() => intro && !reduced && series.length > 0);

@@ -180,14 +180,6 @@ const tauriCapability = fs.existsSync(tauriCapabilityPath)
 console.log("[desktop-check] macOS desktop Tauri-shell readiness");
 
 const cargoPackageName = cargoToml.match(/\[package\][\s\S]*?\nname\s*=\s*"([^"]+)"/)?.[1];
-// cli/ is a separate install root; without the same pin it runs whatever pnpm is installed
-// globally, and an older one ignores its supply-chain settings. mcp/ has no dependencies to install.
-if (JSON.parse(readText("cli/package.json")).packageManager === pinnedPnpm) {
-  pass(`cli/ pins the same pnpm as the root (${pinnedPnpm})`);
-} else {
-  fail(`cli package.json must set packageManager to ${pinnedPnpm}, as the root does`);
-}
-
 // What the installed app's WebView can load: its policy answers 'self' alone, so no asset may become an inline
 // data address, and every asset is a file of the folder Tauri embeds.
 if (/assetsInlineLimit\s*:\s*0\b/.test(viteConfig)) {
@@ -1655,8 +1647,8 @@ if (
   vaultChoiceHook.includes("forgetRecent") &&
   appSettingsMenu.includes("<WorkspacePane") &&
   workspacePane.includes("localVault.recentVaults") &&
-  workspacePane.includes("localVault.openRecent(record)") &&
-  workspacePane.includes("localVault.forgetRecent(record)") &&
+  workspacePane.includes("void openRecent(record)") &&
+  workspacePane.includes("forgetRecent(record).catch") &&
   workspacePane.includes("record.desktopRootPath") &&
   // See, copy and open in Finder the selected vault's absolute path, the value a user pastes into an agent.
   workspacePane.includes("getTauriVaultRootPath(loadedHandle)") &&

@@ -36,6 +36,11 @@ export const GATEWAY_MESSAGE_PATHS = [
 
 type MessageTree = Record<string, unknown>;
 
+/** The namespace files `paths` reach into, one per top-level name. */
+export function messageNamespacesOf(paths: readonly string[]): string[] {
+  return [...new Set(paths.map((dotted) => dotted.split('.')[0]!))];
+}
+
 /**
  * Copies only the subtrees `paths` name. A path missing from `messages` is skipped, so a locale
  * that lacks a key falls back exactly as it does with the full catalog.
@@ -57,7 +62,7 @@ export function pickMessagePaths(messages: MessageTree, paths: readonly string[]
       const next = target[part];
       target = (target[part] = next && typeof next === 'object' ? next : {}) as MessageTree;
     }
-    target[parts[parts.length - 1]!] = source;
+    target[parts.at(-1)!] = source;
   }
   return out;
 }

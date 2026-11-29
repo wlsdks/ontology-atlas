@@ -1,4 +1,4 @@
-import { invoke as tauriInvoke, isTauri } from '@tauri-apps/api/core';
+import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { listen } from '@tauri-apps/api/event';
 import { vaultIndexPreference } from '../vault-index/tauri-vault-index';
 
@@ -144,13 +144,6 @@ export const OFF_VECTOR_STATUS: Readonly<VectorStatus> = Object.freeze({
   busy: false,
 });
 
-type Invoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
-
-function getInvoke(): Invoke | null {
-  if (typeof window === 'undefined' || !isTauri()) return null;
-  return (command, args) => tauriInvoke(command, args);
-}
-
 const indexEnabled = () => vaultIndexPreference.read() === 'on';
 
 function offStatus(): VectorStatus {
@@ -185,7 +178,7 @@ function notFound(): VectorFound {
  * reads only what the model holds. Rejects with the command's coded error for a folder not chosen.
  */
 export async function probeVectors(rootPath: string | null, runnerBaseUrl: string | null): Promise<VectorProbe> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return emptyProbe();
   return invoke('vault_vectors_probe', { rootPath, runnerBaseUrl });
 }
@@ -196,7 +189,7 @@ export async function vectorStatus(
   source: VectorSource | null,
   paused = false,
 ): Promise<VectorStatus> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return offStatus();
   return invoke('vault_vectors_status', { rootPath, enabled: indexEnabled(), source, paused });
 }
@@ -213,7 +206,7 @@ export async function prepareVectors(
   source: VectorSource,
   download = false,
 ): Promise<VectorStatus> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return offStatus();
   return invoke('vault_vectors_prepare', { rootPath, enabled: indexEnabled(), source, download });
 }
@@ -223,14 +216,14 @@ export async function prepareVectors(
  * stays. Rejects with the command's coded error for a folder not chosen.
  */
 export async function stopVectors(rootPath: string): Promise<VectorStatus> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return offStatus();
   return invoke('vault_vectors_stop', { rootPath });
 }
 
 /** Loads the built-in model for a question about to be asked; returns at once, never downloads. */
 export async function warmVectors(source: VectorSource): Promise<void> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return;
   await invoke('vault_vectors_warm', { source });
 }
@@ -247,7 +240,7 @@ export async function searchVectors(
   limit: number,
   prefixes: readonly string[] = [],
 ): Promise<VectorFound> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return notFound();
   const kept = Number.isFinite(limit) ? Math.max(0, Math.min(MAX_VECTOR_HITS, Math.floor(limit))) : 0;
   try {
@@ -262,7 +255,7 @@ export async function searchVectors(
  * the command's coded error for a folder not chosen.
  */
 export async function deleteVectors(rootPath: string): Promise<VectorStatus> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return offStatus();
   return invoke('vault_vectors_delete', { rootPath });
 }
@@ -272,14 +265,14 @@ export async function deleteVectors(rootPath: string): Promise<VectorStatus> {
  * with a coded error while a job still holds the model.
  */
 export async function deleteVectorModel(): Promise<void> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return;
   await invoke('vault_vectors_delete_model');
 }
 
 /** Shows the built-in model's folder in Finder or Explorer; rejects when the model holds no folder. */
 export async function revealVectorModel(): Promise<void> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return;
   await invoke('vault_vectors_reveal_model');
 }
@@ -290,7 +283,7 @@ export async function revealVectorModel(): Promise<void> {
  * web nothing fires.
  */
 export function subscribeVectorStatus(listener: (event: VectorStatusEvent) => void): () => void {
-  if (!getInvoke()) return () => undefined;
+  if (!nativeInvoke()) return () => undefined;
   let unsubscribed = false;
   let unlisten: (() => void) | null = null;
   listen<VectorStatusEvent>(STATUS_EVENT, (event) => {

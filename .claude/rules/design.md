@@ -96,7 +96,7 @@ One accurate word per thing. Canonical spellings live in
 | One node | the concept term; never "node" |
 | A node's kind | its real name, only where kind is the point |
 
-`vault` stays in code, CLI, MCP and docs identifiers; a name such as
+`vault` stays in code, MCP and docs identifiers; a name such as
 `validate_vault` is never reworded inside copy.
 
 ## Map and canvas

@@ -73,8 +73,7 @@ export function LibraryConstellations({
   );
   const availableConcepts = useMemo(() => documents.filter(doc => ['domain', 'capability', 'element'].includes(documentKind(doc))), [documents]);
   // Domains first, then capabilities, then elements: the order the map nests them in.
-  const startingConcepts = useMemo(() => [...availableConcepts]
-    .sort((a, b) => KIND_ORDER.indexOf(documentKind(a)) - KIND_ORDER.indexOf(documentKind(b)))
+  const startingConcepts = useMemo(() => availableConcepts.toSorted((a, b) => KIND_ORDER.indexOf(documentKind(a)) - KIND_ORDER.indexOf(documentKind(b)))
     .slice(0, STARTING_ROWS)
     .map(doc => ({ id: doc.slug, name: resolveLocaleDisplayName(doc.frontmatter, locale, doc.title),
       kind: documentKind(doc),

@@ -8,6 +8,9 @@ import {
 import { waitForAnimationsDone } from "../settle";
 import { AXE_PATH } from "../axe-source-path";
 
+// The installed app's content security policy refuses the inline axe script this spec injects.
+test.use({ bypassCSP: true });
+
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const MIN_AXE_RULES_PASSED = 15;
 

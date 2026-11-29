@@ -32,7 +32,9 @@ const vault = vi.hoisted(() => ({
   scaffoldOntology: vi.fn(),
 }));
 
-vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => vault }));
+vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => vault,
+ useLocalVaultState: () => vault,
+ useLocalVaultActions: () => vault }));
 vi.mock('@/features/mcp-connectors', () => ({ useVaultConnectors: () => env.connectors }));
 vi.mock('@/features/ontology-blocks', () => ({ BlockImportModule: () => null }));
 vi.mock('@/entities/library-round', () => ({

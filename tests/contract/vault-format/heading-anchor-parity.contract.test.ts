@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+
+import { extractHeadings as extractScripts } from "../../../scripts/docs-vault/generator/markdown-fields.mjs";
+import { extractHeadings as extractApp } from "../../../src/shared/lib/vault-document/parse-frontmatter";
+
+/**
+ * The bundling script writes the bundled samples' outlines and the app derives an opened folder's;
+ * both must give the ids the viewer renders (`remarkHeadingAnchors`), so neither copy may drift.
+ */
+const BODIES: readonly string[] = [
+  ["## Setup", "## Setup", "## Setup 1", "## Setup"].join("\n"),
+  ["# 検索", "## 搜索设置", "## 검색 설정", "## Café"].join("\n"),
+  ["## Use `pnpm` — **fast**", "## [Linked](https://example.com) title", "## snake_case   gaps"].join("\n"),
+  ["```", "## Not a heading", "```", "## After the fence", "## !!!"].join("\n"),
+  ["## Café decomposed", "### Café decomposed"].join("\n"),
+];
+
+describe("heading anchor parity", () => {
+  it("the bundling script and the app give every heading the same anchor", () => {
+    for (const body of BODIES) expect(extractScripts(body), body).toEqual(extractApp(body));
+  });
+
+  it("counts repeats per document and keeps letters of every script", () => {
+    expect(extractApp(BODIES[0]!).map((heading) => heading.slug)).toEqual(["setup", "setup-1", "setup-1-1", "setup-2"]);
+    expect(extractApp(BODIES[1]!).map((heading) => heading.slug)).toEqual(["検索", "搜索设置", "검색-설정", "café"]);
+  });
+});

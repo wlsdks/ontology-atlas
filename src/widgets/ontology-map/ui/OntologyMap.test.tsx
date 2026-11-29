@@ -24,11 +24,11 @@ afterEach(() => {
 });
 
 describe("OntologyMap", () => {
-  it("mounts a canvas inside a data-map-engine=v2 container without throwing", () => {
+  it("mounts a canvas inside a data-map-engine=canvas-2d container without throwing", () => {
     render(<OntologyMap {...baseProps} />);
 
     const container = screen.getByTestId("ontology-map");
-    expect(container).toHaveAttribute("data-map-engine", "v2");
+    expect(container).toHaveAttribute("data-map-engine", "canvas-2d");
     expect(screen.getByTestId("ontology-map-canvas").tagName).toBe("CANVAS");
   });
 

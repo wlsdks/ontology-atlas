@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * `ontology-atlas init` rewrites `.mcp.json` and `.codex/config.toml` with the current vault path, so
+ * Connect agent rewrites `.mcp.json` and `.codex/config.toml` with the current vault path, so
  * committing them here would leave one person absolute path. Nothing may point outside the repository.
  */
 
@@ -31,7 +31,7 @@ describe('connection settings the repository commits — work on anyone\'s compu
       expect(
         hits,
         `${file} holds values that only work on this computer:\n  ${hits.join('\n  ')}\n` +
-          '`init` and Connect agent rewrite this file automatically. If you ran them inside this repository, ' +
+          'Connect agent rewrites this file automatically. If you ran it inside this repository, ' +
           'revert it before committing: `.mcp.json.example` is the canonical copy.',
       ).toEqual([]);
     });

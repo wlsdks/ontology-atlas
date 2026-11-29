@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocale } from 'use-intl';
 
-import { useLocalVault, useVaultIdentityScope } from '@/entities/vault-session';
+import { useLocalVaultState, useVaultIdentityScope } from '@/entities/vault-session';
 import {
   forgetLegacyUnscopedReadAt,
   readReadAt,
@@ -93,7 +93,7 @@ export interface AgentActivityFeed {
 }
 
 export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null): AgentActivityFeed {
-  const { agentActivityLog, agentActivityStatus, acpWorkReceipts, manifest, status } = useLocalVault();
+  const { agentActivityLog, agentActivityStatus, acpWorkReceipts, manifest, status } = useLocalVaultState('agentActivityLog', 'agentActivityStatus', 'acpWorkReceipts', 'manifest', 'status');
   const locale = useLocale();
   const statusEnabled = useAgentActivityStatusEnabled();
   const notificationsEnabled = useAgentNotificationsEnabled();
@@ -124,7 +124,7 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
     () => deriveAgentWorkProjection(agentActivityStatus, sessions, nowMs, liveWork),
     [agentActivityStatus, liveWork, sessions, nowMs],
   );
-  const last = sessions[sessions.length - 1] ?? null;
+  const last = sessions.at(-1) ?? null;
   const busy = Boolean(activeSession(sessions));
   /** The id of the work that just **finished** — the moment this value changes is where shape and health are measured. */
   const settledId = last && last.done ? last.id : null;

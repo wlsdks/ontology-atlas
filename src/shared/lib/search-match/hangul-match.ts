@@ -131,7 +131,7 @@ function prefixReach(target: string, next: string, prefix: string): 0 | 1 | 2 {
   return prefixJamo.length > ownKeys ? 2 : 1;
 }
 
-function containsHangul(value: string): boolean {
+export function containsHangul(value: string): boolean {
   for (const char of value) {
     const code = char.codePointAt(0) ?? 0;
     // Syllables, plus the compatibility-jamo block an IME emits mid-syllable.

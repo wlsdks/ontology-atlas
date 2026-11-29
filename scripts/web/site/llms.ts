@@ -32,9 +32,8 @@ ${guide}
 
 ## Source
 
-- [Repository](${REPO}): the app, the MCP server and the CLI
+- [Repository](${REPO}): the app and the MCP server
 - [MCP server](${REPO}/blob/main/mcp/README.md): the tools an agent calls
-- [CLI](${REPO}/blob/main/cli/README.md)
 - [License (MIT)](${REPO}/blob/main/LICENSE)
 
 ## Optional

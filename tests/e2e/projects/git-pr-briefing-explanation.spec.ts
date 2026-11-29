@@ -4,6 +4,9 @@ import { gotoOriginals, setBriefingMode } from './change-briefing-fixture';
 import { calls, enter, expectCoverage, openCoverage, prepare, readPrs, reviewSummary } from './git-pr-briefing-helpers';
 import { AXE_PATH } from "../axe-source-path";
 
+// The installed app's content security policy refuses the inline axe script this spec injects.
+test.use({ bypassCSP: true });
+
 test('anchors modal choices during entry motion and dismisses them before the dialog', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await enter(page); await prepare(page);

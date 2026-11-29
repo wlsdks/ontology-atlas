@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { useDataSourceMode, useLocalVault, useOpenFolderManifest } from '@/entities/vault-session';
+import { useDataSourceMode, useLocalVaultState, useOpenFolderManifest } from '@/entities/vault-session';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { RefreshCw } from 'lucide-react';
 
@@ -10,14 +10,10 @@ import { BrandPortrait } from '@/shared/ui/marks/moru/brand-portrait';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { cn } from '@/shared/lib/cn';
 
-import {
-  buildHarnessViewHref,
-  HARNESS_VIEW_ORDER,
-  parseHarnessView,
-  resolveAddressView,
-  type HarnessSearch,
-  type HarnessView,
-} from '../lib/harness-view-state';
+import { HARNESS_VIEWS, harnessSearch } from '@/shared/lib/navigation/screen-searches';
+import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
+import { useScreenSearch } from '@/shared/lib/navigation/use-screen-search';
+import { resolveAddressView, withHarnessView, type HarnessSearch } from '../lib/harness-view-state';
 import { useHarnessReport } from '@/features/harness-report';
 import { HarnessScanProgressPanel, HarnessSetupView } from '@/widgets/harness-setup';
 import {
@@ -29,7 +25,6 @@ import {
 import { ArchitecturePage } from './ArchitecturePage';
 import { HarnessConnectSource } from './HarnessConnectSource';
 import { HARNESS_FRAME_CONTAINER, HARNESS_GUTTER_X } from './harness-frame';
-import { currentAddress, guardedHistoryWrite } from '@/shared/lib/navigation/history-write-guard';
 
 /**
  * How long a read may take before the progress screen is shown: the app's anti-flash delay, the
@@ -47,13 +42,6 @@ function failedReasonKey(code: string | null) {
 
 function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const t = useTranslations('harness');
-  /* A press shows its view at once and wins until the address next moves; the router hands the address back a moment later. */
-  const [viewOverride, setViewOverride] = useState<HarnessView | null>(null);
-  const [seenSearch, setSeenSearch] = useState(search);
-  if (search !== seenSearch) {
-    setSeenSearch(search);
-    setViewOverride(null);
-  }
   const [reloadNonce, setReloadNonce] = useState(0);
   const tabpanelRef = useRef<HTMLDivElement>(null);
   const rereadHarness = useCallback(() => {
@@ -61,7 +49,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     setReloadNonce((n) => n + 1);
   }, []);
   const mode = useDataSourceMode();
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState('handle', 'manifest', 'status');
   const docs = useOpenFolderManifest().docs;
   const projectSlugs = useMemo(
     () =>
@@ -90,20 +78,10 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     const name = reportState.sourceRoot.split(/[\\/]+/).filter(Boolean).pop();
     return name ? { name, folders: reportState.report.topLevelFolders } : null;
   }, [reportState]);
-  const view: HarnessView = viewOverride ?? resolveAddressView(search);
-
-  const setView = useCallback(
-    (next: HarnessView) => {
-      setViewOverride(next);
-      /*
-       * A replace through the history door, not a router push: a view switch is not a new place, and Back should
-       * leave the screen.
-       */
-      const written = currentAddress();
-      guardedHistoryWrite('replace', buildHarnessViewHref(next, written.pathname, written.search) + written.hash);
-    },
-    [],
-  );
+  // Read as of the router's latest navigation: a tab chosen by keyboard is focused and selected in one render.
+  const view = resolveAddressView(useScreenSearch(search, harnessSearch));
+  // A replace, not a push: a view switch is not a new place, and Back should leave the screen.
+  const replaceSearch = useReplaceSearch<HarnessSearch>();
 
   /* `loading` stays true for the whole read, so this starts one timer per read; the panel appears only if the read outlasts it. */
   const loading = reportState.status === 'loading';
@@ -125,8 +103,11 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       variant="segmented"
       idPrefix="harness"
       activeKey={view}
-      onSelect={(key) => setView(parseHarnessView(key))}
-      items={HARNESS_VIEW_ORDER.map((id) => ({ key: id, label: t(`views.${id}`) }))}
+      onSelect={(key) => {
+        const next = HARNESS_VIEWS.find((candidate) => candidate === key);
+        if (next) replaceSearch((previous) => withHarnessView(previous, next));
+      }}
+      items={HARNESS_VIEWS.map((id) => ({ key: id, label: t(`views.${id}`) }))}
     />
   );
 

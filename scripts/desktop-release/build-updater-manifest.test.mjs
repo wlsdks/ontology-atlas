@@ -9,8 +9,10 @@ import {
   PLATFORM_BY_ARCH,
   resolveArchDir,
   REQUIRED_ARCHES,
+  TAURI_CONFIG_PATH,
   buildManifest,
   findUpdaterArtifacts,
+  readMinimumSystemVersion,
 } from "./build-updater-manifest.mjs";
 
 test("platform keys are Tauri's Rust target names, not our arch labels", () => {
@@ -249,7 +251,11 @@ test("the stable cut writes the release commit into the manifest version, and re
 
     const written = run("--tag=v1.0.1", "--commit=0123456789abcdef0123456789abcdef01234567");
     assert.equal(written.status, 0, written.stderr);
-    assert.equal(JSON.parse(readFileSync(out, "utf8")).version, "1.0.1+0123456789ab");
+    const manifest = JSON.parse(readFileSync(out, "utf8"));
+    assert.equal(manifest.version, "1.0.1+0123456789ab");
+    // An older Mac skips a build it could not open only if the feed names the bundle's own floor.
+    const configured = JSON.parse(readFileSync(TAURI_CONFIG_PATH, "utf8")).bundle.macOS.minimumSystemVersion;
+    assert.equal(manifest.platforms["darwin-aarch64"].minimum_system_version, configured);
 
     rmSync(out);
     for (const args of [["--tag=v1.0.1"], ["--tag=v1.0.1", "--commit=0123456789ab"], ["--tag=v1.0.1-beta.1", "--commit=0123456789abcdef0123456789abcdef01234567"]]) {
@@ -260,4 +266,31 @@ test("the stable cut writes the release commit into the manifest version, and re
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a config without a readable macOS floor is refused rather than shipped as no floor", () => {
+  const root = mkdtempSync(join(tmpdir(), "updater-manifest-floor-"));
+  const originalExit = process.exit;
+  const originalError = console.error;
+  let message = "";
+  process.exit = () => {
+    throw new Error("exit");
+  };
+  console.error = (text) => {
+    message += text;
+  };
+  try {
+    const config = join(root, "tauri.conf.json");
+    writeFileSync(config, JSON.stringify({ bundle: { macOS: { minimumSystemVersion: "13.5" } } }));
+    assert.equal(readMinimumSystemVersion(config), "13.5");
+    for (const macOS of [{}, { minimumSystemVersion: "latest" }, { minimumSystemVersion: 14 }]) {
+      writeFileSync(config, JSON.stringify({ bundle: { macOS } }));
+      assert.throws(() => readMinimumSystemVersion(config), JSON.stringify(macOS));
+    }
+  } finally {
+    process.exit = originalExit;
+    console.error = originalError;
+    rmSync(root, { recursive: true, force: true });
+  }
+  assert.match(message, /minimumSystemVersion/);
 });

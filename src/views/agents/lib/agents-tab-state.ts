@@ -1,43 +1,25 @@
+import { AGENTS_TABS, type AgentsSearch } from '@/shared/lib/navigation/screen-searches';
 
 /**
  * The `?tab=` query is the source of truth: a refresh, a shared link and the app's deep link
  * (`ontology-atlas://mcp?install=…`, forwarded by `/mcp/`) must all open the same tab.
- * The array order is the strip's order.
  */
-const AGENTS_TABS = ['agents', 'models', 'mcp'] as const;
-
 export type AgentsTab = (typeof AGENTS_TABS)[number];
-
-const DEFAULT_AGENTS_TAB: AgentsTab = 'agents';
-
-export const AGENTS_TAB_PARAM = 'tab';
 
 export type { AgentsSearch } from '@/shared/lib/navigation/screen-searches';
 
-function isAgentsTab(value: string): value is AgentsTab {
-  return (AGENTS_TABS as readonly string[]).includes(value);
-}
+const DEFAULT_AGENTS_TAB: AgentsTab = AGENTS_TABS[0];
 
-export function parseAgentsTab(raw: string | null | undefined): AgentsTab {
-  if (!raw) return DEFAULT_AGENTS_TAB;
-  return isAgentsTab(raw) ? raw : DEFAULT_AGENTS_TAB;
+export function agentsTabOf(search: AgentsSearch): AgentsTab {
+  return search.tab ?? DEFAULT_AGENTS_TAB;
 }
 
 /**
- * The default tab omits `?tab=` so the plain URL is the one a person copies. Leaving MCP drops
- * both `?mcp=` and a consumed `?install=`, or a stale `install` reopens the connectors dialog.
+ * The query with `tab` shown. The default tab omits `?tab=` so the plain URL is the one a person
+ * copies. Leaving MCP drops both `?mcp=` and a consumed `?install=`, or a stale `install` reopens the
+ * connectors dialog.
  */
-export function buildAgentsTabHref(tab: AgentsTab, current: { pathname: string; search: string }): string {
-  const query = new URLSearchParams(current.search);
-  if (tab !== 'mcp') {
-    query.delete('mcp');
-    query.delete('install');
-  }
-  if (tab === DEFAULT_AGENTS_TAB) {
-    query.delete(AGENTS_TAB_PARAM);
-  } else {
-    query.set(AGENTS_TAB_PARAM, tab);
-  }
-  const search = query.toString();
-  return search ? `${current.pathname}?${search}` : current.pathname;
+export function withAgentsTab(search: AgentsSearch, tab: AgentsTab): AgentsSearch {
+  const mcpKeys = tab === 'mcp' ? {} : { mcp: undefined, install: undefined };
+  return { ...search, ...mcpKeys, tab: tab === DEFAULT_AGENTS_TAB ? undefined : tab };
 }

@@ -81,7 +81,6 @@
       "app": "화면과 지도 렌더러",
       "desktop": "macOS·Windows 앱",
       "mcp": "에이전트가 부르는 MCP 서버",
-      "cli": "명령줄 도구",
       "vault": "이 저장소 자신의 온톨로지"
     },
     "star": "GitHub에서 스타 주기",

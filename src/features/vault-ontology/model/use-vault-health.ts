@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import type { VaultManifest } from '@/entities/docs-vault';
 import { computeVaultHealth, type VaultHealthResult } from '@/entities/knowledge-graph';
 
@@ -14,7 +14,7 @@ function manifestHealth(manifest: VaultManifest): VaultHealthResult {
 }
 
 function useHealthManifest(): VaultManifest | null {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState('isReloadingSameVault', 'manifest', 'status');
   // A same-folder refresh keeps its manifest, or ACP would recommend bootstrap after a write;
   // the flag is false while switching folders, so another vault's health never leaks.
   const localManifestUsable = vault.status === 'loaded' || vault.isReloadingSameVault;

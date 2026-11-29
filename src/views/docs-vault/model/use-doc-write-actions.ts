@@ -94,8 +94,6 @@ export function useDocWriteActions({
   src,
   appTouchedSlugsRef,
   access,
-  selectedSlug,
-  setSelectedSlug,
   setAdvancedOpen,
   closePopovers,
 }: {
@@ -104,16 +102,14 @@ export function useDocWriteActions({
   src: ReturnType<typeof useDocsVaultFolder>;
   appTouchedSlugsRef: ReturnType<typeof useQuerySlugVerdict>['appTouchedSlugsRef'];
   access: ReturnType<typeof useDocAccess>;
-  selectedSlug: string | null;
-  setSelectedSlug: (slug: string | null) => void;
   setAdvancedOpen: (open: boolean) => void;
   closePopovers: () => void;
 }) {
-  const { replaceUrlState, generalDocsAddress, setView } = address;
-  const { manifest, docsBySlug, selectedDoc } = vault;
+  const { writeAddress, generalDocsAddress } = address;
+  const { manifest, docsBySlug, selectedSlug, selectedDoc } = vault;
   const { recentKey, setRecentSlugs, setPinnedSlugs } = src;
-  const { canEditCurrent, setEditing } = access;
-  const localVault = useLocalVault();
+  const { canEditCurrent } = access;
+  const localVault = useLocalVault('fileHandles');
   const referrerListName = useReferrerListName();
   const t = useTranslations('docsVault');
   const locale = useLocale();
@@ -143,8 +139,7 @@ export function useDocWriteActions({
       }
       const report = await localVault.renameDoc(fromSlug, toSlug, { rewriteBacklinks: true, ...options });
       appTouchedSlugsRef.current = new Set([fromSlug, toSlug]);
-      setSelectedSlug(toSlug);
-      replaceUrlState({ slug: toSlug });
+      writeAddress({ slug: toSlug });
       setRecentSlugs((list) => {
         const mapped = list.map((s) => (s === fromSlug ? toSlug : s));
         storeSlugListSoon(`${RECENT_DOCS_STORAGE_PREFIX}${recentKey}`, mapped);
@@ -157,7 +152,7 @@ export function useDocWriteActions({
       });
       return report;
     },
-    [manifest, localVault, recentKey, replaceUrlState, setPinnedSlugs, setRecentSlugs, appTouchedSlugsRef, setSelectedSlug],
+    [manifest, localVault, recentKey, writeAddress, setPinnedSlugs, setRecentSlugs, appTouchedSlugsRef],
   );
 
   const [deleteTarget, setDeleteTarget] = useState<DeleteDocTarget | null>(null);
@@ -179,9 +174,7 @@ export function useDocWriteActions({
     await localVault.deleteDoc(slug, { expectedMtime });
     setDeleteTarget(null);
     appTouchedSlugsRef.current = new Set([slug]);
-    setSelectedSlug(null);
-    replaceUrlState({ slug: null });
-    setEditing(false);
+    writeAddress({ slug: null });
     setRecentSlugs((list) => list.filter((s) => s !== slug));
     setPinnedSlugs((list) => {
       const next = list.filter((s) => s !== slug);
@@ -190,7 +183,7 @@ export function useDocWriteActions({
       }
       return next;
     });
-  }, [deleteTarget, manifest, localVault, recentKey, replaceUrlState, setPinnedSlugs, setRecentSlugs, appTouchedSlugsRef, setEditing, setSelectedSlug]);
+  }, [deleteTarget, manifest, localVault, recentKey, writeAddress, setPinnedSlugs, setRecentSlugs, appTouchedSlugsRef]);
 
   const [renameTarget, setRenameTarget] = useState<RenameDocTarget | null>(null);
   const handleRenameCurrent = useCallback(() => {
@@ -225,7 +218,6 @@ export function useDocWriteActions({
   const handleScaffoldOntologyStarter = useCallback(async () => {
     const result = await localVault.scaffoldOntology(locale);
     setRecentSlugs(pushRecentDoc(recentKey, 'README'));
-    setView('doc');
     setAdvancedOpen(false);
     toast.show(
       t('dialog.ontologyStarterDone', {
@@ -247,7 +239,6 @@ export function useDocWriteActions({
     setRecentSlugs,
     t,
     toast,
-    setView,
   ]);
 
   const [newDocKindDialogOpen, setNewDocKindDialogOpen] = useState(false);
@@ -264,12 +255,10 @@ export function useDocWriteActions({
   const commitCreateDoc = useCallback(
     async (slug: string, markdown: string) => {
       await localVault.createDoc(slug, markdown);
-      setSelectedSlug(slug);
       setRecentSlugs(pushRecentDoc(recentKey, slug));
-      setEditing(true);
-      replaceUrlState({ slug, view: 'doc' });
+      writeAddress({ slug });
     },
-    [localVault, recentKey, replaceUrlState, setRecentSlugs, setEditing, setSelectedSlug],
+    [localVault, recentKey, writeAddress, setRecentSlugs],
   );
   const handleCreateNewDocWithKind = useCallback(
     async (kind: NewDocKind, title: string): Promise<string | undefined> => {
@@ -306,10 +295,8 @@ export function useDocWriteActions({
     if (!pendingSimilarDoc) return;
     const targetSlug = pendingSimilarDoc.match.slug;
     setPendingSimilarDoc(null);
-    setSelectedSlug(targetSlug);
-    setEditing(false);
-    replaceUrlState({ slug: targetSlug, view: 'doc' });
-  }, [pendingSimilarDoc, replaceUrlState, setEditing, setSelectedSlug]);
+    writeAddress({ slug: targetSlug });
+  }, [pendingSimilarDoc, writeAddress]);
   const createPendingDocAnyway = useCallback(() => {
     if (!pendingSimilarDoc) return;
     const { slug, markdown } = pendingSimilarDoc;

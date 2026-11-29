@@ -81,7 +81,6 @@
       "app": "界面和地图渲染器",
       "desktop": "macOS 与 Windows 应用",
       "mcp": "智能体调用的 MCP 服务器",
-      "cli": "命令行工具",
       "vault": "这个仓库自己的本体"
     },
     "star": "在 GitHub 上点 Star",

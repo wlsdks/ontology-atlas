@@ -211,7 +211,7 @@ describe('heading anchors', () => {
   });
 
   it('reads the fragment of a target, decoded, and nothing when there is none', () => {
-    assert.equal(linkFragment('cli/README.md#set-up-from-a-source-checkout'), 'set-up-from-a-source-checkout');
+    assert.equal(linkFragment('mcp/README.md#set-up-from-a-source-checkout'), 'set-up-from-a-source-checkout');
     assert.equal(linkFragment('#%ED%95%9C%EA%B8%80'), '한글');
     assert.equal(linkFragment('./plain.md'), null);
     assert.equal(linkFragment('./trailing.md#'), null);

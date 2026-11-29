@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocalVault } from "@/entities/vault-session";
+import { type LocalVaultState } from "@/entities/vault-session";
 import { useAdoptDocumentText, useDocumentDetail } from "@/features/document-detail";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import type { LibraryOriginalLink, VaultDoc, VaultManifest } from "@/entities/docs-vault";
@@ -18,7 +18,7 @@ export function useLibraryReader({
 }: {
   reducedMotion: boolean;
   locale: string;
-  localVault: ReturnType<typeof useLocalVault>;
+  localVault: Pick<LocalVaultState, 'fileHandles' | 'imageHandles' | 'sourceHandles'>;
   manifest: VaultManifest | null;
   hasFolder: boolean;
   selected: LibrarySelection;

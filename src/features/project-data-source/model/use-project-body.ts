@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import { extractProjectBody, findProjectVaultDoc } from '@/entities/docs-vault';
 
 export interface UseProjectBodyState {
@@ -8,7 +8,7 @@ export interface UseProjectBodyState {
 }
 
 export function useProjectBody(slug: string | null): UseProjectBodyState {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState('fileHandles', 'manifest');
   const [resolved, setResolved] = useState<{ slug: string; body: string | null } | null>(
     null,
   );

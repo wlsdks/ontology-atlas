@@ -37,6 +37,8 @@ const localVaultMocks = vi.hoisted(() => ({
 
 vi.mock('./local-vault-context', () => ({
   useLocalVault: localVaultMocks.useLocalVault,
+  useLocalVaultState: localVaultMocks.useLocalVault,
+  useLocalVaultActions: localVaultMocks.useLocalVault,
 }));
 
 import { TauriVaultWatchBridge } from './TauriVaultWatchBridge';

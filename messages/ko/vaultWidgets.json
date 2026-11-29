@@ -192,7 +192,6 @@
     },
     "canonicalDocsLabel": "대표 안내 문서로 이동",
     "canonicalMcp": "MCP 설정 안내",
-    "canonicalCli": "CLI 레퍼런스",
     "canonicalReadme": "프로젝트 개요 (README)",
     "resultsAnnounce": "결과 {count}개",
     "secPinned": "고정",

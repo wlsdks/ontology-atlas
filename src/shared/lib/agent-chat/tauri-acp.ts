@@ -1,18 +1,11 @@
-import { Channel, invoke as tauriInvoke, isTauri } from '@tauri-apps/api/core';
+import { Channel } from '@tauri-apps/api/core';
+import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 /**
  * Tauri IPC bridge for ACP (`src-tauri/src/acp/`); the Rust code is the source of truth. Outside
  * Tauri, detection and start return null, send and stop are no-ops, path permissions return ask. The
  * path permission policy lives only in Rust; a second copy would drift.
  */
-
-type TauriInvoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
-
-function getInvoke(): TauriInvoke | null {
-  if (typeof window === 'undefined') return null;
-  if (!isTauri()) return null;
-  return (command, args) => tauriInvoke(command, args);
-}
 
 /** Rust `AcpRuntimeStatus` (serde camelCase). */
 export interface AcpRuntimeStatus {
@@ -65,7 +58,7 @@ let lastLoginCheck: { startedAt: number; answer: Promise<AcpRuntimeStatus[]> } |
 export async function detectAcpRuntimes(
   options?: { probeLogin?: boolean; force?: boolean },
 ): Promise<AcpRuntimeStatus[] | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   if (!options?.probeLogin) return invoke<AcpRuntimeStatus[]>('acp_detect_runtimes', { probeLogin: false });
   const now = Date.now();
@@ -109,7 +102,7 @@ export async function prepareAcpAdapter(
   runtimeId: string,
   onProgress: (bytes: number | null) => void,
 ): Promise<AcpAdapterReadiness | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   let unlisten: () => void = () => undefined;
   try {
@@ -136,7 +129,7 @@ export async function startAcpSession(
   runtimeId: string,
   cwd: string,
 ): Promise<string | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   const stream: AcpSessionStream = { early: [], earlyChars: 0, overflowed: false, closed: false, listeners: new Set() };
   const onEvent = new Channel<AcpStreamEvent>((event) => deliver(stream, event));
@@ -153,13 +146,13 @@ export async function startAcpSession(
 }
 
 export async function sendAcpLine(sessionId: string, line: string): Promise<void> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return;
   await invoke<void>('acp_send', { sessionId, line });
 }
 
 export async function stopAcpSession(sessionId: string): Promise<void> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return;
   const stream = sessionStreams.get(sessionId);
   if (stream) closeStream(stream);
@@ -193,7 +186,7 @@ export async function acpPermissionVerdict(
   sessionId: string,
   filePath: string | null,
 ): Promise<AcpPermissionVerdict> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return 'ask';
   const verdict = await invoke<unknown>('acp_permission_verdict', {
     sessionId,
@@ -240,7 +233,7 @@ async function refuseOverflow(sessionId: string, stream: AcpSessionStream): Prom
   closeStream(stream);
   sessionStreams.delete(sessionId);
   try {
-    await getInvoke()?.('acp_stop', { sessionId });
+    await nativeInvoke()?.('acp_stop', { sessionId });
   } catch {
     // Refuse a partial replay even if stop fails.
   }

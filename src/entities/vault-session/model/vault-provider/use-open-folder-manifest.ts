@@ -1,5 +1,5 @@
 import type { VaultManifest } from '@/entities/docs-vault';
-import { useLocalVault } from './LocalVaultProvider';
+import { useLocalVaultState } from './LocalVaultProvider';
 
 /** What a screen reads while no folder is open: no documents, never a stand-in. One object, so a memo keyed on it holds. */
 const NO_FOLDER_MANIFEST: VaultManifest = {
@@ -17,7 +17,7 @@ const NO_FOLDER_MANIFEST: VaultManifest = {
  * as none; while the same folder reloads, or the picker is open over a loaded folder, it stays.
  */
 export function useOpenFolderManifest(): VaultManifest {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState('isReloadingSameVault', 'manifest', 'status');
   const granted =
     vault.status === 'loaded' ||
     vault.isReloadingSameVault ||

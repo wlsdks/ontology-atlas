@@ -17,23 +17,10 @@ describe('quoted mapping updates', () => {
     expect(updated).not.toContain('Last');
   });
 
-  for (const { target, key } of [
-    { target: String.prototype, key: 'at' },
-    { target: Object, key: 'hasOwn' },
-  ]) {
-    it(`edits quoted frontmatter without the newer ${key} method`, () => {
-      const descriptor = Object.getOwnPropertyDescriptor(target, key)!;
-      let parsed;
-      try {
-        Object.defineProperty(target, key, { ...descriptor, value: undefined });
-        const updated = applyFrontmatterUpdates('---\n"title": "Old"\nlabels: { value: "001" }\n---\n\nBody', { title: 'New' });
-        parsed = parseFrontmatter(updated);
-      } finally {
-        Object.defineProperty(target, key, descriptor);
-      }
-      expect(parsed).toEqual({ frontmatter: { title: 'New', labels: { value: '001' } }, body: '\nBody' });
-    });
-  }
+  it('edits a quoted key beside a flow mapping', () => {
+    const updated = applyFrontmatterUpdates('---\n"title": "Old"\nlabels: { value: "001" }\n---\n\nBody', { title: 'New' });
+    expect(parseFrontmatter(updated)).toEqual({ frontmatter: { title: 'New', labels: { value: '001' } }, body: '\nBody' });
+  });
 
   it('replaces a decoded key once and preserves unrelated malformed source', () => {
     const source = '---\n"title": Old\n"bad\\q": kept\n---\n\nBody';

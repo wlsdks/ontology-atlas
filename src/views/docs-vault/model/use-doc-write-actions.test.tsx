@@ -10,6 +10,8 @@ const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }));
 vi.mock('@/entities/vault-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/vault-session')>()),
   useLocalVault: () => localVault,
+  useLocalVaultState: () => localVault,
+  useLocalVaultActions: () => localVault,
 }));
 vi.mock('use-intl', () => ({
   useLocale: () => 'en',
@@ -34,13 +36,11 @@ function renderActions() {
   const doc = { slug: SLUG, path: `${SLUG}.md`, title: 'Legacy', frontmatter: {}, mtime: 1000 };
   return renderHook(() =>
     useDocWriteActions({
-      address: { replaceUrlState: vi.fn(), generalDocsAddress: '/docs/', setView: vi.fn() } as never,
-      vault: { manifest: { docs: [doc], backlinkSources: {} }, docsBySlug: new Map([[SLUG, doc]]), selectedDoc: doc } as never,
+      address: { writeAddress: vi.fn(), generalDocsAddress: '/docs/' } as never,
+      vault: { manifest: { docs: [doc], backlinkSources: {} }, docsBySlug: new Map([[SLUG, doc]]), selectedSlug: SLUG, selectedDoc: doc } as never,
       src: { recentKey: 'local', setRecentSlugs: vi.fn(), setPinnedSlugs: vi.fn() } as never,
       appTouchedSlugsRef: { current: new Set<string>() } as never,
-      access: { canEditCurrent: true, setEditing: vi.fn() } as never,
-      selectedSlug: SLUG,
-      setSelectedSlug: vi.fn(),
+      access: { canEditCurrent: true } as never,
       setAdvancedOpen: vi.fn(),
       closePopovers: vi.fn(),
     }),

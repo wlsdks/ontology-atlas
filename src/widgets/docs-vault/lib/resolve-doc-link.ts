@@ -60,7 +60,7 @@ export function resolveDocLink({
   for (const seg of joined.split('/')) {
     if (seg === '' || seg === '.') continue;
     if (seg === '..') {
-      if (stack.length === 0 || stack[stack.length - 1] === '..') {
+      if (stack.length === 0 || stack.at(-1) === '..') {
         escaped = true;
         stack.push('..');
       } else {

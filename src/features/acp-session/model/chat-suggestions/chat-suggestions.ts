@@ -53,7 +53,7 @@ export interface SuggestionInput {
   changedSource: readonly string[] | null;
 }
 
-// `init` plants five starter nodes, so at or below that nobody has built this map yet.
+// The starter plants five nodes, so at or below that nobody has built this map yet.
 const STARTER_NODE_CEILING = 5;
 
 /**

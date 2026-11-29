@@ -111,7 +111,7 @@ export function layoutLocalCluster(
       if (left <= r - l) return l + left;
       left -= r - l;
     }
-    return free[free.length - 1]?.[1] ?? 0;
+    return free.at(-1)?.[1] ?? 0;
   };
 
   const nameFont = fontOf(650, S.fDomain, sans);
@@ -134,7 +134,7 @@ export function layoutLocalCluster(
   ];
 
   /* Heaviest third on the outer ring, the middle third inside, the lightest between. */
-  const ranked = [...caps].sort((a, b) => b.elements.length - a.elements.length || (a.id < b.id ? -1 : 1));
+  const ranked = caps.toSorted((a, b) => b.elements.length - a.elements.length || (a.id < b.id ? -1 : 1));
   const band = new Map(ranked.map((c, i) => [c.id, i < n / 3 ? 2 : i < (2 * n) / 3 ? 0 : 1]));
   const pools = [0, 1, 2].map((b) =>
     caps.filter((c) => band.get(c.id) === b).sort((x, y) => hash(x.id) - hash(y.id)),
