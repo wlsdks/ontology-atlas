@@ -38,6 +38,7 @@ fn verify_draft() -> AuditDraft {
             vault_chars: 0,
         },
         tools: None,
+        tool_replies: Vec::new(),
         payload_sha256: sha256_hex(""),
         embed: None,
         download: None,

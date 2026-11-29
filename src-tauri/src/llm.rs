@@ -3,6 +3,7 @@
 // reserved before every send, and nothing runs without a user click.
 
 pub(crate) mod chat;
+mod cloud_model;
 pub(crate) mod curl;
 pub(crate) mod embed;
 mod http_output;

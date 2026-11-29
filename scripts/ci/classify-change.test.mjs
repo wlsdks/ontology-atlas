@@ -580,24 +580,10 @@ test('every non-test source file reaches the browser; its own tests do not', () 
   }
 });
 
-test('commands that spawn the source MCP server raise the needsMcp flag', () => {
-  const plan = buildImpactPlan({ files: ['docs/ontology/architecture/ontology-atlas-web.md'] });
-  if (plan.lanes.gates.commands.includes('pnpm test:architecture')) {
-    assert.equal(plan.lanes.gates.needsMcp, true);
-  } else {
-    assert.fail('test:architecture must stay planned for an architecture profile');
-  }
-});
-
-test('a script test whose imports reach mcp/ raises the needsMcp flag', () => {
-  // walk.test.mjs imports the verifier's vocabularies under mcp/scripts/, so the lane
-  // prepares the MCP server for it as it does for every script that enters mcp/.
-  const plan = buildImpactPlan({ files: ['scripts/lib/dogfood-walk/walk.test.mjs'] });
-  assert.ok(plan.lanes.gates.commands.includes('pnpm exec node --test scripts/lib/dogfood-walk/walk.test.mjs'));
-  assert.equal(plan.lanes.gates.needsMcp, true);
-
+test('the standing vault audit asks the compiled MCP program, so every gates lane builds it', () => {
   const unrelated = buildImpactPlan({ files: ['scripts/ci/run-with-retry.mjs'] });
-  assert.equal(unrelated.lanes.gates.needsMcp, false);
+  assert.ok(unrelated.lanes.gates.commands.includes('pnpm vault:audit'));
+  assert.equal(unrelated.lanes.gates.needsMcp, true);
 });
 
 test('the Playwright setup action is planner surface and forces the full plan', () => {

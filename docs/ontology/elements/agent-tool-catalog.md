@@ -6,19 +6,22 @@ title: Vault agent tool catalog
 display_en: Vault agent tool catalog
 display_ko: 볼트 에이전트 도구 목록
 domain: domains/agent-access
-path: src/features/vault-agent/model/agent-tools/tool-catalog.ts
+path: src/shared/lib/llm-connection/tauri-vault-agent-tools.ts
 created_by: "agent:claude-code"
 ---
 
-The tool list handed to Atlas's own agent, with names, arguments and effects taken to be exactly the server's, so the screen and the agent surface cannot describe different abilities.
+The tools the app hands its own API-key agent: the bundled MCP server's construction profile plus `get_constellation`, so the agent and the server cannot describe different abilities.
+
+A tool off that list, or a folder that is not a granted vault, is refused before any server process starts (`src-tauri/src/vault_agent_tools.rs:L391-L420`).
 
 ## Includes
-- The catalog itself, and the deliberate omission of tools the in-app agent is not given.
-- A contract test that extracts names and arguments from the server entry point and compares, so an invented name fails immediately.
+- The app's allowlist and its one server per conversation, with a cleared environment and replies cut at 6,000 characters.
+- The WebView client that lists and calls these tools.
+- The remembered replies the sent log names.
 
 ## Excludes
-- Executing a tool.
-- Being an independent authority; the server's surface is the source and this is held to it.
+- Whether a write needs a card; the ACP chat's write rule decides.
+- Delete, merge and rename.
 
 ## Uncertainty
-- Read from the module header and its statement about the comparison test. Which tools are deliberately withheld was named as a section but not read, and the test was not run here.
+- Tested with a stand-in server; the installed app with the real one was not run here.
