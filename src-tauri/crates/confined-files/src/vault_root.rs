@@ -175,8 +175,8 @@ impl MarkdownListing {
     }
 
     /// Whether a walk of `root` now would list the same files: it is the root this was listed
-    /// from and no folder the walk read has gained, lost or renamed a name. Never off Unix, and
-    /// never for a listing that read a folder inside the racy window.
+    /// from and no folder the walk read has gained, lost or renamed a name. Never on a Windows volume
+    /// other than NTFS or ReFS, and never for a listing that read a folder inside the racy window.
     pub fn still_lists(&self, root: &VaultRoot) -> bool {
         self.root == root.root && self.folders.still_hold()
     }
