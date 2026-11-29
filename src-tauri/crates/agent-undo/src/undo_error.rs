@@ -1,0 +1,60 @@
+//! Why the store could not do what it was asked. The text is a code the app maps to a sentence.
+
+use std::fmt;
+use std::io;
+
+#[derive(Debug)]
+pub enum UndoError {
+    /// Another conversation's turn is open in this vault, so its writes and this one's could not
+    /// be told apart.
+    TurnOpenElsewhere,
+    /// The turn named is not the one open.
+    NoOpenTurn,
+    /// A turn is open in this vault: an undo now would be counted as that turn's write.
+    TurnRunning,
+    /// More Markdown files than the store copies.
+    VaultTooLarge,
+    /// A file changed every time it was read.
+    FileKeptChanging(String),
+    UnknownConversation,
+    UnknownGroup,
+    /// A kept copy is missing or no longer hashes to its name.
+    CopyDamaged,
+    /// Putting a file back failed; the files already put back were returned to the turn's bytes.
+    Write {
+        path: String,
+        message: String,
+    },
+    Io(io::Error),
+}
+
+impl fmt::Display for UndoError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::TurnOpenElsewhere => formatter.write_str("turn-open-elsewhere"),
+            Self::NoOpenTurn => formatter.write_str("no-open-turn"),
+            Self::TurnRunning => formatter.write_str("turn-running"),
+            Self::VaultTooLarge => formatter.write_str("vault-too-large"),
+            Self::FileKeptChanging(path) => write!(formatter, "file-kept-changing: {path}"),
+            Self::UnknownConversation => formatter.write_str("unknown-conversation"),
+            Self::UnknownGroup => formatter.write_str("unknown-group"),
+            Self::CopyDamaged => formatter.write_str("copy-damaged"),
+            Self::Write { path, message } => write!(formatter, "write-failed: {path}: {message}"),
+            Self::Io(error) => write!(formatter, "store-unavailable: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for UndoError {}
+
+impl From<io::Error> for UndoError {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+impl From<serde_json::Error> for UndoError {
+    fn from(error: serde_json::Error) -> Self {
+        Self::Io(io::Error::other(error))
+    }
+}

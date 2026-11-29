@@ -1,0 +1,138 @@
+//! What one conversation's turns changed, kept as the write groups an undo puts back whole.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::vault_scan::VaultScan;
+
+/// One file of a write group: its hash before the group and after it, `None` where the file did
+/// not exist.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct GroupFile {
+    pub(crate) path: String,
+    pub(crate) before: Option<String>,
+    pub(crate) after: Option<String>,
+}
+
+/// The files one write changed together. A rename rewrites its referrers in the same write, so
+/// putting back one file of a group puts back all of them, or none.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct WriteGroup {
+    pub(crate) id: String,
+    pub(crate) turn: u32,
+    pub(crate) closed_at_ms: i64,
+    pub(crate) undone_at_ms: Option<i64>,
+    pub(crate) files: Vec<GroupFile>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ConversationRecord {
+    pub(crate) conversation_id: String,
+    pub(crate) updated_at_ms: i64,
+    /// Turns begun so far; the open turn's number.
+    pub(crate) turns: u32,
+    pub(crate) groups: Vec<WriteGroup>,
+}
+
+impl ConversationRecord {
+    pub(crate) fn new(conversation_id: &str) -> Self {
+        Self {
+            conversation_id: conversation_id.to_string(),
+            updated_at_ms: 0,
+            turns: 0,
+            groups: Vec::new(),
+        }
+    }
+
+    /// Adds `files` as a new group of `turn`, or, with `join_latest`, into the turn's latest group
+    /// still standing: a write that began while the last group was being scanned may have landed
+    /// partly in it.
+    pub(crate) fn record(
+        &mut self,
+        turn: u32,
+        files: Vec<GroupFile>,
+        join_latest: bool,
+        now_ms: i64,
+    ) {
+        if files.is_empty() {
+            return;
+        }
+        let latest = self
+            .groups
+            .last_mut()
+            .filter(|group| join_latest && group.turn == turn && group.undone_at_ms.is_none());
+        if let Some(group) = latest {
+            group.files = joined(&group.files, files);
+            group.closed_at_ms = now_ms;
+            return;
+        }
+        let id = format!("{turn}-{}", self.groups.len() + 1);
+        self.groups.push(WriteGroup {
+            id,
+            turn,
+            closed_at_ms: now_ms,
+            undone_at_ms: None,
+            files,
+        });
+    }
+
+    /// Every hash a group still refers to, so the store keeps its copy.
+    pub(crate) fn hashes(&self) -> impl Iterator<Item = &str> {
+        self.groups
+            .iter()
+            .flat_map(|group| group.files.iter())
+            .flat_map(|file| [file.before.as_deref(), file.after.as_deref()])
+            .flatten()
+    }
+}
+
+/// The files whose hash differs between two scans, in path order.
+pub(crate) fn changed_files(before: &VaultScan, after: &VaultScan) -> Vec<GroupFile> {
+    let mut changed = Vec::new();
+    for (path, version) in &before.files {
+        let now = after.files.get(path).map(|version| version.hash.as_str());
+        if now != Some(version.hash.as_str()) {
+            changed.push(GroupFile {
+                path: path.clone(),
+                before: Some(version.hash.clone()),
+                after: now.map(str::to_string),
+            });
+        }
+    }
+    for (path, version) in &after.files {
+        if !before.files.contains_key(path) {
+            changed.push(GroupFile {
+                path: path.clone(),
+                before: None,
+                after: Some(version.hash.clone()),
+            });
+        }
+    }
+    changed.sort_by(|left, right| left.path.cmp(&right.path));
+    changed
+}
+
+/// One group from two in a row: each file keeps its first `before` and its last `after`, and a
+/// file the two put back where it began is no change at all.
+fn joined(earlier: &[GroupFile], later: Vec<GroupFile>) -> Vec<GroupFile> {
+    let mut by_path: BTreeMap<String, GroupFile> = earlier
+        .iter()
+        .map(|file| (file.path.clone(), file.clone()))
+        .collect();
+    for file in later {
+        match by_path.get_mut(&file.path) {
+            Some(known) => known.after = file.after,
+            None => {
+                by_path.insert(file.path.clone(), file);
+            }
+        }
+    }
+    by_path
+        .into_values()
+        .filter(|file| file.before != file.after)
+        .collect()
+}

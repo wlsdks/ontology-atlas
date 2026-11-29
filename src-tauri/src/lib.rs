@@ -3,6 +3,7 @@ use tauri::{Manager, RunEvent};
 
 mod acp;
 mod agent_setup;
+mod agent_undo;
 mod analysis_archive;
 mod app_shell;
 mod audit_read;
@@ -187,6 +188,7 @@ pub fn run() {
         .on_page_load(|_, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
                 library::dropped::disarm_source_drop();
+                agent_undo::end_open_turns();
             }
         })
         .setup(move |app| {
@@ -198,6 +200,7 @@ pub fn run() {
                     .ok()
                     .map(|home| default_vault_parent_dir(&home));
                 vault::grants::initialize(store.join("granted-vault-roots.json"), container);
+                agent_undo::initialize(store.join("agent-undo"));
             }
 
             #[cfg(target_os = "macos")]
@@ -331,6 +334,11 @@ pub fn run() {
             audit_read::audit_read_finish,
             audit_read::audit_read_cancel,
             vault::write::write_vault_text_file,
+            agent_undo::agent_undo_begin_turn,
+            agent_undo::agent_undo_close_group,
+            agent_undo::agent_undo_end_turn,
+            agent_undo::agent_undo_changes,
+            agent_undo::agent_undo_undo,
             vault::library_collections::read_library_collections,
             vault::library_collections::write_library_collections,
             vault::create::create_vault_text_file,
