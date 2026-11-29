@@ -1,0 +1,30 @@
+{
+  "heading": "이 대화에서 바뀐 파일",
+  "fileCount": "{count}개 파일",
+  "undoAll": "모두 되돌리기",
+  "undo": "되돌리기",
+  "undoing": "되돌리는 중…",
+  "undone": "되돌림",
+  "undoTogether": "이 쓰기가 함께 바꾼 파일 {count}개를 모두 되돌려요",
+  "unrecorded": "마지막 턴의 변경은 아직 목록에 없어요. 다음 턴이 시작되거나 모두 되돌리기를 누르면 나타나요.",
+  "editedSince": "이후 수정됨",
+  "keptEdit": "이 쓰기의 파일을 그 뒤에 직접 고쳐서, 되돌리기가 고친 내용을 그대로 둬요",
+  "change": {
+    "created": "추가",
+    "modified": "변경",
+    "deleted": "삭제"
+  },
+  "refused": "그대로 둠: {paths}. 에이전트 뒤에 직접 고친 파일이라 그 쓰기는 되돌리지 않았어요.",
+  "failed": "되돌리기가 멈췄어요: {reason}. 파일은 누르기 전 그대로예요.",
+  "turnUnavailable": "이 턴은 되돌릴 수 없어요: {reason}. 바꿀 때마다 먼저 물어요.",
+  "applyUnavailable": "방금 바꾼 내용은 되돌릴 수 없어요: {reason}.",
+  "reason": {
+    "otherConversation": "다른 대화가 지금 이 폴더를 바꾸는 중이에요",
+    "turnRunning": "에이전트가 아직 작업 중이에요. 턴이 끝나면 다시 시도하세요",
+    "tooLarge": "폴더의 Markdown 파일이 되돌리기가 복사할 수 있는 수보다 많아요",
+    "keptChanging": "복사하는 동안 파일이 계속 바뀌었어요",
+    "copyDamaged": "보관한 사본이 없거나 손상되었어요",
+    "notGranted": "이 폴더는 더 이상 Atlas에서 열려 있지 않아요",
+    "storeUnavailable": "앱 데이터 폴더에 되돌리기 저장소를 쓸 수 없었어요"
+  }
+}

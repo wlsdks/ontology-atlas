@@ -20,9 +20,15 @@ use std::process::Command;
 use serde_json::{json, Value};
 
 /// Crates that may name the standard library's disk and process items: the two this rule
-/// protects, and the app's index crate, which carries its own confinement
-/// (`vault-index/src/confine.rs`).
-const OWNERS: [&str; 3] = ["confined-files", "hardened-git", "vault-index"];
+/// protects, the app's index crate, which carries its own confinement
+/// (`vault-index/src/confine.rs`), and the undo store, which reads the vault and writes only its
+/// own folder in the app's data.
+const OWNERS: [&str; 4] = [
+    "agent-undo",
+    "confined-files",
+    "hardened-git",
+    "vault-index",
+];
 
 /// The app itself, which is not a family crate.
 const APP: &str = "ontology-atlas";

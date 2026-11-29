@@ -17,7 +17,7 @@ export function AgentStageBody({
   stage,
   agent,
   canWrite,
-  vaultIsGit,
+  vaultPath,
   providerHost,
   firstWordsChips,
   onFocusNode,
@@ -28,7 +28,7 @@ export function AgentStageBody({
   stage: AgentPanelStage;
   agent: ReturnType<typeof useVaultAgent>;
   canWrite: boolean;
-  vaultIsGit: boolean;
+  vaultPath: string | null;
   providerHost: string;
   firstWordsChips: readonly FirstWordsChip[];
   onFocusNode: (slug: string) => void;
@@ -77,7 +77,7 @@ export function AgentStageBody({
           agent={agent}
           provider={stage.provider}
           canWrite={canWrite}
-          vaultIsGit={vaultIsGit}
+          vaultPath={vaultPath}
           firstWordsChips={firstWordsChips}
           onFocusNode={onFocusNode}
           onPrefill={onPrefill}

@@ -16,6 +16,11 @@ use std::time::UNIX_EPOCH;
 /// truncated file.
 #[cfg(any(not(unix), test))]
 pub(super) fn write_text_atomically(path: &std::path::Path, content: &str) -> Result<(), String> {
+    write_bytes_atomically(path, content.as_bytes())
+}
+
+#[cfg(any(not(unix), test))]
+fn write_bytes_atomically(path: &std::path::Path, content: &[u8]) -> Result<(), String> {
     use std::io::Write;
 
     static TEMP_SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -57,7 +62,7 @@ pub(super) fn write_text_atomically(path: &std::path::Path, content: &str) -> Re
         "could not create a private temporary file for the atomic write".to_string()
     })?;
     let result = (|| -> std::io::Result<()> {
-        file.write_all(content.as_bytes())?;
+        file.write_all(content)?;
         // Sync first, or power loss can leave the new name with cached content.
         file.sync_all()?;
         drop(file);
@@ -70,13 +75,20 @@ pub(super) fn write_text_atomically(path: &std::path::Path, content: &str) -> Re
     result.map_err(|err| err.to_string())
 }
 
+/// A person's save. While an agent turn is open the undo store notes it, so undoing the turn never
+/// takes it back.
 #[tauri::command]
 pub(crate) async fn write_vault_text_file(
     root_path: String,
     relative_path: String,
     content: String,
 ) -> Result<(), String> {
-    run_blocking(move || write_vault_text_file_blocking(root_path, relative_path, content)).await
+    run_blocking(move || {
+        crate::agent_undo::person_write(&root_path, &relative_path, || {
+            write_vault_text_file_blocking(root_path.clone(), relative_path.clone(), content)
+        })
+    })
+    .await
 }
 
 pub(crate) fn write_vault_text_file_blocking(
@@ -84,13 +96,42 @@ pub(crate) fn write_vault_text_file_blocking(
     relative_path: String,
     content: String,
 ) -> Result<(), String> {
-    write_vault_text_file_after_validation(root_path, relative_path, content, || {})
+    write_vault_bytes_after_validation(root_path, relative_path, content.as_bytes(), None, || {})
 }
 
+/// Writes exactly `bytes`, for an undo putting back a version that need not be UTF-8. With `mode`
+/// the file gets those permission bits (Unix); without, a replaced file keeps its own.
+pub(crate) fn write_vault_bytes_blocking(
+    root_path: String,
+    relative_path: String,
+    bytes: &[u8],
+    mode: Option<u32>,
+) -> Result<(), String> {
+    write_vault_bytes_after_validation(root_path, relative_path, bytes, mode, || {})
+}
+
+// Only the Unix symlink-race tests call it.
+#[cfg(all(test, unix))]
 fn write_vault_text_file_after_validation(
     root_path: String,
     relative_path: String,
     content: String,
+    after_validation: impl FnOnce(),
+) -> Result<(), String> {
+    write_vault_bytes_after_validation(
+        root_path,
+        relative_path,
+        content.as_bytes(),
+        None,
+        after_validation,
+    )
+}
+
+fn write_vault_bytes_after_validation(
+    root_path: String,
+    relative_path: String,
+    content: &[u8],
+    mode: Option<u32>,
     after_validation: impl FnOnce(),
 ) -> Result<(), String> {
     #[cfg(unix)]
@@ -114,10 +155,11 @@ fn write_vault_text_file_after_validation(
         let (parent, file_name) = confined_files::open_entry_parent(&root_handle, &relative_path)?;
         after_validation();
         // A replaced file keeps its mode, so Git sees no mode change beside the new text.
+        let mode = mode.or(existing_mode);
         confined_files::write_entry_atomically_with(&parent, &file_name, 0o666, |file| {
             use std::io::Write;
-            file.write_all(content.as_bytes())?;
-            if let Some(mode) = existing_mode {
+            file.write_all(content)?;
+            if let Some(mode) = mode {
                 file.set_permissions(fs::Permissions::from_mode(mode))?;
             }
             Ok(())
@@ -126,9 +168,10 @@ fn write_vault_text_file_after_validation(
 
     #[cfg(not(unix))]
     {
+        let _ = mode;
         let path = resolve_write_target_inside(&root_path, &relative_path)?;
         after_validation();
-        write_text_atomically(&path, &content)
+        write_bytes_atomically(&path, content)
     }
 }
 
@@ -138,7 +181,12 @@ pub(crate) async fn remove_vault_entry(
     relative_path: String,
     recursive: Option<bool>,
 ) -> Result<(), String> {
-    run_blocking(move || remove_vault_entry_blocking(root_path, relative_path, recursive)).await
+    run_blocking(move || {
+        crate::agent_undo::person_write(&root_path, &relative_path, || {
+            remove_vault_entry_blocking(root_path.clone(), relative_path.clone(), recursive)
+        })
+    })
+    .await
 }
 
 pub(crate) fn remove_vault_entry_blocking(

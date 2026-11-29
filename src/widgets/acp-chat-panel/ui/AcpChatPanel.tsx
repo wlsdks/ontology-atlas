@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useTranslations } from 'use-intl';
 
 import { useAgentDoctor } from '@/features/acp-doctor';
+import { ChangedThisConversation } from '@/features/agent-undo';
 import { authRepairOf, isSendableSuggestion, readAcpTrouble, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
@@ -177,6 +178,7 @@ export function AcpChatPanelBody({
   const {
     status,
     lastTurnUpdateAt,
+    sessionId,
     events,
     activeTurnReadOnly,
     activeTurnOutlivesScreen,
@@ -190,8 +192,7 @@ export function AcpChatPanelBody({
     sessions,
     choices,
     reportedPlan,
-    autoApprove,
-    setAutoApprove,
+    writesWithoutCard,
     chooseModel,
     chooseMode,
     start,
@@ -211,6 +212,7 @@ export function AcpChatPanelBody({
     onWorkReceipt: captureWorkReceipt,
     onTurnStarted: captureTurnStart,
     captureTaskBaseline,
+    undoableTurns: true,
     autoDecide,
     turnReadOnly,
     turnOutlivesScreen,
@@ -420,9 +422,7 @@ export function AcpChatPanelBody({
       choices={choices}
       busy={busy}
       toolIsPicker={toolIsPicker}
-      autoApprove={autoApprove}
       onChooseMode={(value) => void chooseMode(value)}
-      onChooseAutoApprove={setAutoApprove}
     />
   );
 
@@ -760,14 +760,17 @@ export function AcpChatPanelBody({
 
       {meaningTransitions.terminalSaveFailed ? <p role="status" className="px-3 text-caption text-[color:var(--color-text-secondary)]">{t('permission.taskReview.terminalSaveFailed')}</p> : null}
 
+      <div className="shrink-0 empty:hidden">
+        <ChangedThisConversation rootPath={vaultRoot} conversationId={sessionId} turnRunning={busy} />
+      </div>
+
       {mapsTheRest && vaultRoot ? (
         <MapConversationMapping
           folder={vaultRoot}
           runtimeId={runtimeId}
           mapping={mapping}
           figuresRef={figuresRef}
-          // A run sends in new conversations, which open in the tool's opening mode: the kept choice answers there.
-          autoApprove={autoApprove}
+          writesWithoutCard={writesWithoutCard}
           canStart={!busy && pending === null && !folderBusy && heldRequest === null && !openingWaiting}
           seated={!putAway}
         />
@@ -947,12 +950,12 @@ function useMappingWork(
 }
 
 /** The row and the folder's figures; only the map conversation renders it, inside the folder's provider. */
-function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, autoApprove, canStart, seated }: {
+function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writesWithoutCard, canStart, seated }: {
   folder: string;
   runtimeId: string;
   mapping: MappingRunDriver;
   figuresRef: RefObject<MappingFiguresReader>;
-  autoApprove: boolean;
+  writesWithoutCard: boolean;
   canStart: boolean;
   seated: boolean;
 }) {
@@ -970,7 +973,7 @@ function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, autoAp
     <MappingRunRow
       run={run}
       resting={figures.resting?.figures ?? null}
-      autoApprove={autoApprove}
+      writesWithoutCard={writesWithoutCard}
       canStart={canStart}
       limitAhead={limitAhead}
       collapsed={collapsed}

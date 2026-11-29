@@ -2,6 +2,7 @@
   "writesHeading": "에이전트가 쓸 때",
   "doorsHeading": "에이전트에서 관리",
   "wikiWriteModeKeywords": "위키 페이지 정리 고치기 제안 허락 묻기 자동 쓰기",
+  "askBeforeEveryWriteKeywords": "묻기 승인 허락 권한 카드 쓰기 되돌리기 에이전트",
   "codingToolsLabel": "코딩 에이전트",
   "codingToolsCaption": "이 컴퓨터의 코딩 에이전트를 설치하고 연결해요",
   "codingToolsKeywords": "에이전트 설치 연결 터미널 대화",

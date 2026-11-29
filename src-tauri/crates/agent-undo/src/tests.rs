@@ -1,0 +1,664 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{Duration, Instant, SystemTime};
+
+use super::*;
+
+/// A person's plain writer, standing in for the app's confined one.
+struct PlainWriter(PathBuf);
+
+impl VaultWriter for PlainWriter {
+    fn write(&self, path: &str, bytes: &[u8], mode: Option<u32>) -> Result<(), String> {
+        let target = self.0.join(path);
+        if let Some(folder) = target.parent() {
+            fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+        }
+        fs::write(&target, bytes).map_err(|error| error.to_string())?;
+        #[cfg(unix)]
+        if let Some(mode) = mode {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&target, fs::Permissions::from_mode(mode))
+                .map_err(|error| error.to_string())?;
+        }
+        #[cfg(not(unix))]
+        let _ = mode;
+        Ok(())
+    }
+
+    fn remove(&self, path: &str) -> Result<(), String> {
+        match fs::remove_file(self.0.join(path)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.to_string()),
+            _ => Ok(()),
+        }
+    }
+}
+
+struct Fixture {
+    _dirs: (tempfile::TempDir, tempfile::TempDir),
+    vault: PathBuf,
+    stores: PathBuf,
+}
+
+impl Fixture {
+    fn new(files: &[(&str, &str)]) -> Self {
+        let vault_dir = tempfile::tempdir().unwrap();
+        let stores_dir = tempfile::tempdir().unwrap();
+        let vault = fs::canonicalize(vault_dir.path()).unwrap();
+        for (path, text) in files {
+            write(&vault, path, text);
+        }
+        Self {
+            stores: stores_dir.path().to_path_buf(),
+            _dirs: (vault_dir, stores_dir),
+            vault,
+        }
+    }
+
+    fn store(&self) -> UndoStore {
+        UndoStore::new(&self.stores, &self.vault)
+    }
+
+    fn writer(&self) -> PlainWriter {
+        PlainWriter(self.vault.clone())
+    }
+
+    fn read(&self, path: &str) -> Option<String> {
+        fs::read_to_string(self.vault.join(path)).ok()
+    }
+}
+
+fn write(root: &Path, path: &str, text: &str) {
+    let target = root.join(path);
+    fs::create_dir_all(target.parent().unwrap()).unwrap();
+    fs::write(target, text).unwrap();
+}
+
+fn git(root: &Path, args: &[&str]) -> String {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "git {args:?} failed");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn a_rename_is_one_group_put_back_whole_or_refused_whole() {
+    let fixture = Fixture::new(&[
+        ("capabilities/old.md", "---\ntitle: Old\n---\n"),
+        ("capabilities/user.md", "uses [[capabilities/old]]\n"),
+        ("capabilities/other.md", "untouched\n"),
+    ]);
+    let store = fixture.store();
+    let turn = store.begin_turn("conversation-a", false).unwrap().turn_id;
+    // One rename: the file moves and its referrer is rewritten in the same write.
+    fs::remove_file(fixture.vault.join("capabilities/old.md")).unwrap();
+    write(
+        &fixture.vault,
+        "capabilities/new.md",
+        "---\ntitle: New\n---\n",
+    );
+    write(
+        &fixture.vault,
+        "capabilities/user.md",
+        "uses [[capabilities/new]]\n",
+    );
+    assert_eq!(
+        store.close_group("conversation-a", &turn, false).unwrap(),
+        3
+    );
+    // A second write of the same turn is a group of its own.
+    write(
+        &fixture.vault,
+        "capabilities/other.md",
+        "edited by the agent\n",
+    );
+    store.end_turn("conversation-a", &turn, false).unwrap();
+
+    let changes = store.changes("conversation-a").unwrap();
+    assert_eq!(changes.groups.len(), 2);
+    let rename = changes.groups.first().unwrap();
+    let kinds: Vec<(&str, FileChange)> = rename
+        .files
+        .iter()
+        .map(|file| (file.path.as_str(), file.change))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("capabilities/new.md", FileChange::Created),
+            ("capabilities/old.md", FileChange::Deleted),
+            ("capabilities/user.md", FileChange::Modified),
+        ]
+    );
+
+    // A person edits one file of the rename: the whole group is refused and nothing moves.
+    write(
+        &fixture.vault,
+        "capabilities/new.md",
+        "---\ntitle: New, by hand\n---\n",
+    );
+    let refused = store
+        .undo("conversation-a", Some(&rename.id), &fixture.writer())
+        .unwrap();
+    assert!(refused.restored.is_empty());
+    assert_eq!(
+        refused.refused.first().unwrap().edited,
+        ["capabilities/new.md"]
+    );
+    assert_eq!(
+        fixture.read("capabilities/user.md").unwrap(),
+        "uses [[capabilities/new]]\n"
+    );
+    assert!(fixture.read("capabilities/old.md").is_none());
+
+    // Once the person's edit is gone the group goes back whole, and the other group stays.
+    write(
+        &fixture.vault,
+        "capabilities/new.md",
+        "---\ntitle: New\n---\n",
+    );
+    let undone = store
+        .undo("conversation-a", Some(&rename.id), &fixture.writer())
+        .unwrap();
+    assert_eq!(undone.restored, std::slice::from_ref(&rename.id));
+    assert_eq!(
+        fixture.read("capabilities/old.md").unwrap(),
+        "---\ntitle: Old\n---\n"
+    );
+    assert_eq!(
+        fixture.read("capabilities/user.md").unwrap(),
+        "uses [[capabilities/old]]\n"
+    );
+    assert!(fixture.read("capabilities/new.md").is_none());
+    assert_eq!(
+        fixture.read("capabilities/other.md").unwrap(),
+        "edited by the agent\n"
+    );
+}
+
+#[test]
+fn a_folder_that_is_not_a_repository_is_undone_and_no_repository_appears() {
+    let fixture = Fixture::new(&[("notes/a.md", "first\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("plain", false).unwrap().turn_id;
+    write(&fixture.vault, "notes/a.md", "agent\n");
+    write(&fixture.vault, "notes/b.md", "created\n");
+    store.end_turn("plain", &turn, false).unwrap();
+
+    let outcome = store.undo("plain", None, &fixture.writer()).unwrap();
+    assert_eq!(outcome.restored.len(), 1);
+    assert_eq!(fixture.read("notes/a.md").unwrap(), "first\n");
+    assert!(fixture.read("notes/b.md").is_none());
+    assert!(outcome.changes.groups.iter().all(|group| group.undone));
+    for root in [&fixture.vault, &fixture.stores] {
+        let repository = walk_names(root)
+            .into_iter()
+            .find(|name| name.contains(".git"));
+        assert_eq!(repository, None, "{}", root.display());
+    }
+}
+
+fn walk_names(root: &Path) -> Vec<String> {
+    let mut names = Vec::new();
+    for entry in fs::read_dir(root).unwrap().flatten() {
+        names.push(entry.path().to_string_lossy().into_owned());
+        if entry.file_type().unwrap().is_dir() {
+            names.extend(walk_names(&entry.path()));
+        }
+    }
+    names
+}
+
+#[test]
+fn a_dirty_repository_shows_the_same_git_status_before_the_turn_and_after_its_undo() {
+    let fixture = Fixture::new(&[("tracked.md", "committed\n")]);
+    git(&fixture.vault, &["init", "--quiet"]);
+    for (key, value) in [
+        ("user.name", "atlas test"),
+        ("user.email", "test@example.invalid"),
+        ("commit.gpgsign", "false"),
+        ("core.autocrlf", "false"),
+        ("core.hooksPath", ".no-hooks"),
+    ] {
+        git(&fixture.vault, &["config", key, value]);
+    }
+    git(&fixture.vault, &["add", "tracked.md"]);
+    git(&fixture.vault, &["commit", "--quiet", "-m", "one"]);
+    // The person's own unfinished work: a modified tracked file and an untracked note.
+    write(&fixture.vault, "tracked.md", "the person's edit\n");
+    write(&fixture.vault, "draft.md", "untracked\n");
+    let status = || {
+        git(
+            &fixture.vault,
+            &["status", "--porcelain=v1", "--untracked-files=all"],
+        )
+    };
+    let head = || git(&fixture.vault, &["rev-parse", "HEAD"]);
+    let before = (status(), head());
+
+    let store = fixture.store();
+    let turn = store.begin_turn("dirty", false).unwrap().turn_id;
+    assert_eq!(
+        (status(), head()),
+        before,
+        "the snapshot itself changes nothing Git sees"
+    );
+    write(&fixture.vault, "tracked.md", "the agent's edit\n");
+    write(&fixture.vault, "agent.md", "new\n");
+    store.end_turn("dirty", &turn, false).unwrap();
+    assert_ne!(status(), before.0);
+
+    store.undo("dirty", None, &fixture.writer()).unwrap();
+    assert_eq!((status(), head()), before);
+    assert_eq!(fixture.read("tracked.md").unwrap(), "the person's edit\n");
+}
+
+#[test]
+fn a_file_the_person_edited_after_the_turn_is_refused_and_keeps_their_bytes() {
+    let fixture = Fixture::new(&[("a.md", "before\n"), ("b.md", "before b\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("later-edit", false).unwrap().turn_id;
+    write(&fixture.vault, "a.md", "agent\n");
+    store.close_group("later-edit", &turn, false).unwrap();
+    write(&fixture.vault, "b.md", "agent b\n");
+    store.end_turn("later-edit", &turn, false).unwrap();
+    write(&fixture.vault, "a.md", "the person's later edit\n");
+
+    let listed = store.changes("later-edit").unwrap();
+    let edited: Vec<bool> = listed
+        .groups
+        .iter()
+        .flat_map(|group| group.files.iter().map(|file| file.edited_since))
+        .collect();
+    assert_eq!(edited, [true, false]);
+
+    let outcome = store.undo("later-edit", None, &fixture.writer()).unwrap();
+    assert_eq!(outcome.refused.len(), 1);
+    assert_eq!(outcome.refused.first().unwrap().edited, ["a.md"]);
+    assert_eq!(outcome.restored.len(), 1);
+    assert_eq!(fixture.read("a.md").unwrap(), "the person's later edit\n");
+    assert_eq!(fixture.read("b.md").unwrap(), "before b\n");
+}
+
+#[test]
+fn undo_puts_back_the_binding_files_and_never_the_audit_logs() {
+    let logs = [
+        ".ontology-atlas/activity.jsonl",
+        ".ontology-atlas/llm-audit.jsonl",
+        ".ontology-atlas/agent-activity.json",
+        ".ontology-atlas/map-analysis.jsonl",
+    ];
+    let mut files: Vec<(&str, &str)> = logs.iter().map(|log| (*log, "{\"line\":1}\n")).collect();
+    files.push(("a.md", "before\n"));
+    files.push((BINDING_FILES[0], "{\"projects\":{}}\n"));
+    let fixture = Fixture::new(&files);
+    let store = fixture.store();
+    let turn = store.begin_turn("audit", false).unwrap().turn_id;
+    write(&fixture.vault, "a.md", "agent\n");
+    write(
+        &fixture.vault,
+        BINDING_FILES[0],
+        "{\"projects\":{\"p\":\"/code\"}}\n",
+    );
+    write(&fixture.vault, BINDING_FILES[1], "{\"receipt\":1}\n");
+    for log in logs {
+        write(&fixture.vault, log, "{\"line\":1}\n{\"line\":2}\n");
+    }
+    store.end_turn("audit", &turn, false).unwrap();
+
+    store.undo("audit", None, &fixture.writer()).unwrap();
+    assert_eq!(fixture.read("a.md").unwrap(), "before\n");
+    assert_eq!(
+        fixture.read(BINDING_FILES[0]).unwrap(),
+        "{\"projects\":{}}\n"
+    );
+    assert!(fixture.read(BINDING_FILES[1]).is_none());
+    for log in logs {
+        assert_eq!(
+            fixture.read(log).unwrap(),
+            "{\"line\":1}\n{\"line\":2}\n",
+            "{log}"
+        );
+    }
+}
+
+/// Measures the snapshot on 20,000 notes. A cold store reads and copies every note once; after
+/// that a turn reads only files whose stamp moved.
+#[test]
+fn a_twenty_thousand_note_vault_is_read_once_and_then_only_where_stamps_moved() {
+    const NOTES: usize = 20_000;
+    let fixture = Fixture::new(&[]);
+    let settled = SystemTime::now() - Duration::from_secs(60);
+    let mut vault_bytes = 0;
+    for index in 0..NOTES {
+        let text = format!(
+            "---\ntitle: Note {index}\nkind: capability\n---\n\n{}\n",
+            "Body text of a typical note, a few sentences long. ".repeat(30)
+        );
+        vault_bytes += text.len() as u64;
+        let path = fixture
+            .vault
+            .join(format!("folder-{}/note-{index}.md", index % 200));
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, text).unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(settled)
+            .unwrap();
+    }
+    let store = fixture.store();
+
+    let cold = store.begin_turn("large", false).unwrap();
+    assert_eq!(cold.cost.files, NOTES);
+    assert_eq!(cold.cost.read_files, NOTES);
+    assert_eq!(cold.cost.stored_bytes, vault_bytes);
+    store.end_turn("large", &cold.turn_id, false).unwrap();
+
+    let warm = store.begin_turn("large", false).unwrap();
+    assert_eq!(
+        warm.cost.read_files, 0,
+        "a settled note with an unmoved stamp is not read again"
+    );
+    write(&fixture.vault, "folder-7/note-7.md", "the agent's edit\n");
+    let group_started = Instant::now();
+    assert_eq!(store.close_group("large", &warm.turn_id, false).unwrap(), 1);
+    let group_ms = group_started.elapsed().as_millis();
+    store.end_turn("large", &warm.turn_id, false).unwrap();
+
+    println!(
+        "agent-undo {NOTES} notes, {vault_bytes} bytes: cold snapshot {} ms, warm snapshot {} ms, \
+         one group {group_ms} ms, store {} bytes",
+        cold.elapsed_ms, warm.elapsed_ms, warm.store_bytes
+    );
+}
+
+/// A person's save while an agent turn is open is theirs: undoing the turn leaves it, and a file the
+/// agent wrote after the person goes back to the person's bytes, not to the turn's start.
+#[test]
+fn a_person_s_write_during_an_open_turn_is_never_undone() {
+    let fixture = Fixture::new(&[("a.md", "a before\n"), ("c.md", "c before\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("together", false).unwrap().turn_id;
+    store
+        .person_write("a.md", || {
+            fs::write(fixture.vault.join("a.md"), "a by the person\n")
+        })
+        .unwrap();
+    store
+        .person_write("c.md", || {
+            fs::write(fixture.vault.join("c.md"), "c by the person\n")
+        })
+        .unwrap();
+    write(&fixture.vault, "b.md", "b by the agent\n");
+    write(&fixture.vault, "c.md", "c by the agent after the person\n");
+    store.end_turn("together", &turn, false).unwrap();
+
+    let outcome = store.undo("together", None, &fixture.writer()).unwrap();
+    assert_eq!(outcome.restored.len(), 1);
+    assert_eq!(fixture.read("a.md").unwrap(), "a by the person\n");
+    assert_eq!(fixture.read("b.md"), None);
+    assert_eq!(fixture.read("c.md").unwrap(), "c by the person\n");
+}
+
+/// The API-key agent writes through the app's own commands, so in its turn those writes are its
+/// own and come back on undo.
+#[test]
+fn a_turn_that_writes_through_the_app_keeps_those_writes_its_own() {
+    let fixture = Fixture::new(&[("a.md", "a before\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("api-key", true).unwrap().turn_id;
+    store
+        .person_write("a.md", || {
+            fs::write(fixture.vault.join("a.md"), "a by the agent\n")
+        })
+        .unwrap();
+    store.end_turn("api-key", &turn, false).unwrap();
+    store.undo("api-key", None, &fixture.writer()).unwrap();
+    assert_eq!(fixture.read("a.md").unwrap(), "a before\n");
+}
+
+/// The no-card rule asks this verdict, so a write the scan would never copy asks first.
+#[test]
+fn only_a_file_the_scan_copies_counts_as_tracked() {
+    let fixture = Fixture::new(&[
+        ("notes/plain.md", "kept\n"),
+        ("target/doc/notes.md", "generated\n"),
+        (
+            "target/CACHEDIR.TAG",
+            "Signature: 8a477f597d28d172789f06886806bc55\n",
+        ),
+    ]);
+    let root = &fixture.vault;
+    let deep = |levels: usize| {
+        let mut path: Vec<String> = (0..levels - 1).map(|level| format!("d{level}")).collect();
+        path.push("note.md".into());
+        path.join("/")
+    };
+    assert!(tracks(root, "notes/plain.md"));
+    assert!(tracks(root, "notes/not-yet/made.md"));
+    assert!(tracks(root, "notes\\plain.md"));
+    assert!(
+        tracks(root, &deep(13)),
+        "13 segments sit at the walk's last level"
+    );
+    assert!(!tracks(root, &deep(14)));
+    assert!(!tracks(root, "target/doc/notes.md"));
+    assert!(!tracks(root, "target/new.md"));
+    assert!(!tracks(root, "pkg/node_modules/readme.md"));
+    assert!(!tracks(root, "capabilities\\.github\\x.md"));
+    assert!(!tracks(root, ".ontology-atlas/library-collections.json"));
+    assert!(tracks(root, ".ontology-atlas/project-sources.json"));
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(root.join("notes"), root.join("linked")).unwrap();
+        assert!(!tracks(root, "linked/plain.md"));
+    }
+    // The verdict and the scan agree on every file that exists.
+    write(root, &deep(13), "deep\n");
+    write(root, &deep(14).replace("d0/", "e0/"), "too deep\n");
+    let copies = tempfile::tempdir().unwrap();
+    let content = content_store::ContentStore::open(copies.path().to_path_buf());
+    let (scanned, _) = vault_scan::scan(root, &vault_scan::VaultScan::default(), &content).unwrap();
+    let mut listed: Vec<&str> = scanned.files.keys().map(String::as_str).collect();
+    listed.sort_unstable();
+    assert_eq!(listed, [deep(13).as_str(), "notes/plain.md"]);
+}
+
+fn record_count(fixture: &Fixture) -> usize {
+    let key = vault_index::vault_key(&fixture.vault);
+    fs::read_dir(fixture.stores.join(key).join("conversations"))
+        .map_or(0, |entries| entries.flatten().count())
+}
+
+/// A mapping run spreads one job over many conversations, so a count would drop the run's oldest
+/// while it still runs. Records go by age and by the bytes their copies take.
+#[test]
+fn twenty_one_writing_conversations_all_still_undo_and_empty_ones_evict_nothing() {
+    let fixture = Fixture::new(&[]);
+    let store = fixture.store();
+    for conversation in 0..21 {
+        let id = format!("run-{conversation}");
+        let turn = store.begin_turn(&id, false).unwrap().turn_id;
+        write(
+            &fixture.vault,
+            &format!("note-{conversation}.md"),
+            "the agent's\n",
+        );
+        store.end_turn(&id, &turn, false).unwrap();
+    }
+    assert_eq!(record_count(&fixture), 21);
+    for conversation in 0..25 {
+        let id = format!("quiet-{conversation}");
+        let turn = store.begin_turn(&id, false).unwrap().turn_id;
+        store.end_turn(&id, &turn, false).unwrap();
+    }
+    assert_eq!(
+        record_count(&fixture),
+        21,
+        "a turn that writes nothing writes no record"
+    );
+    let outcome = store.undo("run-0", None, &fixture.writer()).unwrap();
+    assert_eq!(outcome.restored.len(), 1);
+    assert_eq!(fixture.read("note-0.md"), None);
+}
+
+#[test]
+fn a_record_past_its_days_or_the_byte_budget_goes_and_the_newest_stays() {
+    let fixture = Fixture::new(&[("a.md", "start\n")]);
+    let aged = fixture.store().with_retention(0, u64::MAX);
+    for conversation in 0..3 {
+        let id = format!("old-{conversation}");
+        let turn = aged.begin_turn(&id, false).unwrap().turn_id;
+        write(&fixture.vault, &format!("old-{conversation}.md"), "x\n");
+        aged.end_turn(&id, &turn, false).unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(
+        record_count(&fixture),
+        1,
+        "only the newest outlives a zero-day keep"
+    );
+
+    let budget = fixture.store().with_retention(i64::MAX, 30);
+    for conversation in 0..3 {
+        let id = format!("large-{conversation}");
+        let turn = budget.begin_turn(&id, false).unwrap().turn_id;
+        write(
+            &fixture.vault,
+            "a.md",
+            &format!("rewrite {conversation} {}\n", "x".repeat(20)),
+        );
+        budget.end_turn(&id, &turn, false).unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(budget.changes("large-2").unwrap().groups.len() == 1);
+    assert!(matches!(
+        budget.undo("large-0", None, &fixture.writer()),
+        Err(UndoError::UnknownConversation)
+    ));
+}
+
+/// A turn's last scan that fails keeps its writes: they are listed as not recorded yet, and the
+/// next undo records and puts them back.
+#[cfg(unix)]
+#[test]
+fn a_failed_final_scan_keeps_the_turn_s_writes_for_the_next_close() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = Fixture::new(&[("a.md", "before\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("failing", false).unwrap().turn_id;
+    write(&fixture.vault, "a.md", "the agent's\n");
+    fs::set_permissions(&fixture.vault, fs::Permissions::from_mode(0o000)).unwrap();
+    let ended = store.end_turn("failing", &turn, false);
+    fs::set_permissions(&fixture.vault, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(ended.is_err());
+    assert!(store.changes("failing").unwrap().unrecorded);
+
+    let outcome = store.undo("failing", None, &fixture.writer()).unwrap();
+    assert_eq!(outcome.restored.len(), 1);
+    assert_eq!(fixture.read("a.md").unwrap(), "before\n");
+    assert!(!outcome.changes.unrecorded);
+}
+
+/// Taking the folder off the list mid-turn lets the turn end; the store goes then.
+#[test]
+fn a_store_forgotten_during_a_turn_goes_when_the_turn_ends() {
+    let fixture = Fixture::new(&[("a.md", "before\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("leaving", false).unwrap().turn_id;
+    write(&fixture.vault, "a.md", "the agent's\n");
+    UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
+    let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
+    assert!(dir.exists(), "the open turn still has its baseline");
+    store.end_turn("leaving", &turn, false).unwrap();
+    assert!(!dir.exists());
+}
+
+/// One file being written as the scan reads it costs that file's change in this group, never the
+/// snapshot, and an undo counts it as the person's edit in progress.
+#[test]
+fn a_file_that_keeps_changing_is_marked_and_the_scan_goes_on() {
+    let fixture = Fixture::new(&[("busy.md", "busy\n"), ("a.md", "before\n")]);
+    let store = fixture.store();
+    let busy = fixture.vault.join("busy.md");
+    let first = store.begin_turn("busy", false).unwrap();
+    store.end_turn("busy", &first.turn_id, false).unwrap();
+
+    vault_scan::KEEPS_CHANGING
+        .lock()
+        .unwrap()
+        .insert(busy.clone());
+    let turn = store.begin_turn("busy", false).unwrap();
+    assert_eq!(turn.cost.unstable_files, 1);
+    write(&fixture.vault, "a.md", "the agent's\n");
+    let closed = store.end_turn("busy", &turn.turn_id, false);
+    vault_scan::KEEPS_CHANGING.lock().unwrap().remove(&busy);
+    closed.unwrap();
+    let changes = store.changes("busy").unwrap();
+    assert_eq!(changes.groups.len(), 1);
+    assert_eq!(changes.groups[0].files.len(), 1);
+
+    let edit = store.begin_turn("busy-edit", false).unwrap().turn_id;
+    write(&fixture.vault, "busy.md", "the agent's busy\n");
+    store.end_turn("busy-edit", &edit, false).unwrap();
+    vault_scan::KEEPS_CHANGING
+        .lock()
+        .unwrap()
+        .insert(busy.clone());
+    let outcome = store.undo("busy-edit", None, &fixture.writer());
+    vault_scan::KEEPS_CHANGING.lock().unwrap().remove(&busy);
+    assert_eq!(outcome.unwrap().refused.len(), 1);
+}
+
+/// A deleted `0600` file comes back `0600`, with bytes that are not UTF-8 left exactly as they were.
+#[cfg(unix)]
+#[test]
+fn a_put_back_file_has_its_bytes_and_its_mode() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = Fixture::new(&[]);
+    let secret = fixture.vault.join("private.md");
+    fs::write(&secret, [0x23, 0x20, 0xff, 0xfe, 0x0a]).unwrap();
+    fs::set_permissions(&secret, fs::Permissions::from_mode(0o600)).unwrap();
+    let store = fixture.store();
+    let turn = store.begin_turn("mode", false).unwrap().turn_id;
+    fs::remove_file(&secret).unwrap();
+    store.end_turn("mode", &turn, false).unwrap();
+    store.undo("mode", None, &fixture.writer()).unwrap();
+    assert_eq!(fs::read(&secret).unwrap(), [0x23, 0x20, 0xff, 0xfe, 0x0a]);
+    assert_eq!(
+        fs::metadata(&secret).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+}
+
+/// A copy whose bytes a crash cut short is refused once, and the next scan of the same bytes keeps
+/// it again, so the following undo works; a reopened store reads the new copy.
+#[test]
+fn a_damaged_copy_is_kept_again_by_the_next_put() {
+    let dir = tempfile::tempdir().unwrap();
+    let bytes = b"the version a turn started from\n";
+    let hash = content_store::content_hash(bytes);
+    content_store::ContentStore::open(dir.path().to_path_buf())
+        .put(&hash, bytes)
+        .unwrap();
+    let pack = dir.path().join("00000000.pack");
+    let mut damaged = fs::read(&pack).unwrap();
+    damaged.truncate(damaged.len() - 4);
+    fs::write(&pack, damaged).unwrap();
+
+    let store = content_store::ContentStore::open(dir.path().to_path_buf());
+    assert!(matches!(store.get(&hash), Err(UndoError::CopyDamaged)));
+    assert!(
+        store.put(&hash, bytes).unwrap() > 0,
+        "the damaged copy left the index"
+    );
+    assert_eq!(store.get(&hash).unwrap(), bytes);
+    let reopened = content_store::ContentStore::open(dir.path().to_path_buf());
+    assert_eq!(reopened.get(&hash).unwrap(), bytes);
+}

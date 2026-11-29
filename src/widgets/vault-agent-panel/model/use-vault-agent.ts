@@ -23,6 +23,9 @@ import {
   proposalToClipboardPacket,
   buildProposal,
 } from '@/features/vault-agent';
+import { beginUndoTurn, endUndoTurn, isAgentUndoAvailable, isTrackedByUndo, isUndoReady, type UndoTurnStart } from '@/shared/lib/agent-undo';
+import { isPlainVaultMarkdown } from '@/shared/lib/agent-writes/plain-vault-markdown';
+import { readAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { previewConstructionSource, readConstructionSource, type ConstructionSourcePreview, type ConstructionSourceRange } from '@/shared/lib/llm-connection/tauri-local-construction';
 import { llmChat, llmChatErrorMessage } from '@/shared/lib/llm-connection/tauri-llm';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
@@ -31,7 +34,13 @@ import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secre
 /**
  * At most one proposal is live: sending a new turn marks the previous pending one `cancelled`.
  * No queue of unapplied proposals exists; it would be a second source of truth outside the vault.
+ * A proposal of plain vault Markdown applies at once unless Ask before every write is on, or this
+ * conversation's undo is not ready, which keeps it on its card with one line saying so.
  */
+
+function appliesWithoutCard(proposal: AgentProposal): boolean {
+  return proposal.changes.every((change) => change.files.every((file) => isPlainVaultMarkdown(file.path.split(/[\\/]/))));
+}
 
 /**
  * This conversation's progress in the header's subtitle slot. Both numbers are always shown, so
@@ -112,6 +121,12 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
   const copyLockRef = useRef(false);
   const sourceProofRef = useRef<ConstructionProof | null>(null);
   const [construction, setConstruction] = useState<ConstructionTrace | null>(null);
+  // The undo store keys its restore points by conversation; Clear starts a new one.
+  const [conversationId, setConversationId] = useState(() => crypto.randomUUID());
+  /** The live proposal waits on its card only because undo is not ready. */
+  const [undoNotReadyFor, setUndoNotReadyFor] = useState<string | null>(null);
+  /** Why the last apply has no undo, when its snapshot could not be taken. */
+  const [undoUnavailable, setUndoUnavailable] = useState<string | null>(null);
   const resourceKey = JSON.stringify([args.vaultPath, args.provider, args.localEndpoint?.model, args.localEndpoint?.baseUrl]);
   const resourceRef = useRef(resourceKey);
   useLayoutEffect(() => { resourceRef.current = resourceKey; }, [resourceKey]);
@@ -203,6 +218,96 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     } catch { return false; }
   }, []);
 
+  /**
+   * Applies a proposal as one undo turn. `begun` is the snapshot a proposal applied without a card
+   * already took to learn that undo is ready; a manual apply takes its own. Either way the undo
+   * turn ends with the apply, whatever it found.
+   */
+  const applyNow = useCallback(async (proposal: AgentProposal, withoutReview: boolean, begun: UndoTurnStart | null = null) => {
+    const undo: { turn: UndoTurnStart | null } = { turn: begun };
+    const endUndo = async () => {
+      if (undo.turn?.ready) await endUndoTurn(conversationId).catch(() => undefined);
+    };
+    if (proposal.status !== 'pending' || applyLockRef.current || abortRef.current) {
+      await endUndo();
+      return;
+    }
+    applyLockRef.current = true;
+    const proof = sourceProofRef.current;
+    const capturedResource = resourceKey;
+    const generation = generationRef.current;
+    const applyCurrent = () => resourceRef.current === capturedResource && generationRef.current === generation;
+    // **Lock first, then write.** Without moving the state before the `await`, that
+    // gap is a re-entrancy window outright — one double-click meant two vault writes.
+    setProposal((current) =>
+      current && current.status === 'pending' ? { ...current, status: 'applying' } : current,
+    );
+    try {
+      if (proof && (proof.proposalId !== proposal.id || proof.resourceKey !== capturedResource || proof.generation !== generation || !await sourceCurrent(proof.preview, proof.reads))) {
+        setConstruction((current) => current ? { ...current, issues: [...current.issues, { code: 'source_changed', target: proof.preview.sourcePath }], status: 'sourceChanged' } : current);
+        setProposal((current) => current?.id === proposal.id && current.status === 'applying' ? { ...current, status: 'conflict' } : current);
+        return;
+      }
+      if (!applyCurrent()) {
+        setProposal((current) => current?.id === proposal.id && current.status === 'applying' ? { ...current, status: 'cancelled' } : current);
+        return;
+      }
+      const guardWrite = () => { if (!applyCurrent()) throw new Error('construction_scope_changed'); };
+      const vaultPath = isAgentUndoAvailable() ? args.vaultPath : null;
+      // Every apply is an undo turn, so its snapshot is always taken; the person already chose to
+      // apply, so one that cannot be taken still applies and says why.
+      const outcome = await applyProposal(
+        { ...proposal, snapshotRequested: vaultPath !== null },
+        {
+          createDoc: (slug, content) => { guardWrite(); return vault.createDoc(slug, content); },
+          saveDoc: (slug, content, options) => { guardWrite(); return vault.saveDoc(slug, content, options ?? {}); },
+          currentMtime: (slug) =>
+            args.manifest?.docs.find((doc) => doc.slug === slug)?.mtime,
+          refresh: () => vault.refresh(),
+          snapshot: async () => {
+            if (vaultPath && !undo.turn) undo.turn = await beginUndoTurn(vaultPath, conversationId, { writesThroughApp: true });
+            return null;
+          },
+        },
+        { snapshotLabel: args.snapshotLabel },
+      );
+      setUndoUnavailable(undo.turn && !undo.turn.ready ? undo.turn.reason : null);
+      setHasAppliedOnce(true);
+      if (outcome.status === 'applied') {
+        // Only the selected changes, counted by tool kind, in concepts and connections: the unit the user counts in.
+        const applied = proposal.changes.filter((change) => change.selected);
+        const concepts = applied.filter((change) => change.tool !== 'add_relation' && change.tool !== 'add_relations').length;
+        const relations = applied.length - concepts;
+        setSessionSummary((current) => ({
+          concepts: current.concepts + concepts,
+          relations: current.relations + relations,
+        }));
+      }
+      setProposal((current) =>
+        current?.id === proposal.id
+          ? {
+              ...current,
+              // `failed` stays `failed`: mapping it back to `pending` would discard the error and make a failed
+              // write look not yet applied while files may have changed.
+              status:
+                outcome.status === 'applied'
+                  ? 'applied'
+                  : outcome.status === 'conflict'
+                    ? 'conflict'
+                    : 'failed',
+              applyErrorMessage: outcome.status === 'failed' ? outcome.message : undefined,
+              writtenPaths: outcome.status === 'conflict' ? [] : outcome.writtenPaths,
+              refreshErrorMessage: outcome.status === 'failed' ? outcome.refreshError : undefined,
+              ...(withoutReview && outcome.status === 'applied' ? { appliedWithoutReview: true as const } : {}),
+            }
+          : current,
+      );
+    } finally {
+      applyLockRef.current = false;
+      await endUndo();
+    }
+  }, [args.manifest, args.snapshotLabel, args.vaultPath, conversationId, vault, resourceKey, sourceCurrent]);
+
   const sendTurn = useCallback(
     async (text: string, sourcePreview?: ConstructionSourcePreview) => {
       const provider = args.provider;
@@ -215,6 +320,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       const capturedResource = resourceKey;
       const generation = generationRef.current;
       sourceProofRef.current = null;
+      setUndoNotReadyFor(null);
       setConstruction(sourcePreview ? { preview: sourcePreview, reads: [], sourceBytes: 0, issues: [], status: 'running' } : null);
 
       setProposal((current) =>
@@ -231,6 +337,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       setRunStartedAt(Date.now());
 
       const controller = new AbortController();
+      let appliesUnasked: AgentProposal | null = null;
       let constructionRequests = 0;
       let requestIssue: string | null = null;
       abortRef.current = controller;
@@ -334,6 +441,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
               sourceProofRef.current = { proposalId: built.id, resourceKey: capturedResource, generation, preview: sourcePreview, reads: [...constructionExecutor.reads] };
             }
             setProposal(built);
+            if (!readAskBeforeEveryWrite() && appliesWithoutCard(built)) appliesUnasked = built;
           }
         }
         if (sourcePreview && constructionExecutor && active()) {
@@ -366,8 +474,22 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
           abortRef.current = null;
         }
       }
+      // After the turn lets go of the lock the apply checks for. The snapshot comes first: only a
+      // conversation whose undo is ready applies without a card; any other keeps it and says why.
+      if (appliesUnasked) {
+        const undoRoot = isAgentUndoAvailable() ? args.vaultPath : null;
+        const begun = undoRoot ? await beginUndoTurn(undoRoot, conversationId, { writesThroughApp: true }) : null;
+        // Only files the store copies apply unasked; it decides by its own walk rules, not a copy here.
+        const paths = appliesUnasked.changes.flatMap((change) => change.files.map((file) => file.path));
+        const tracked = begun?.ready && undoRoot ? await isTrackedByUndo(undoRoot, paths) : false;
+        if (begun?.ready && tracked && isUndoReady(conversationId)) await applyNow(appliesUnasked, true, begun);
+        else {
+          if (begun?.ready) await endUndoTurn(conversationId).catch(() => undefined);
+          setUndoNotReadyFor(appliesUnasked.id);
+        }
+      }
     },
-    [args, port, systemPrompt, resourceKey, sourceCurrent],
+    [args, port, systemPrompt, resourceKey, sourceCurrent, applyNow, conversationId],
   );
   const send = useCallback((text: string) => sendTurn(text), [sendTurn]);
   const sendConstruction = useCallback((preview: ConstructionSourcePreview, text: string) => sendTurn(text, preview), [sendTurn]);
@@ -385,84 +507,13 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     );
   }, []);
 
-  const toggleSnapshot = useCallback((snapshotRequested: boolean) => {
-    setProposal((current) => (current ? { ...current, snapshotRequested } : current));
-  }, []);
-
   const cancelProposal = useCallback(() => {
     setProposal((current) => (current ? { ...current, status: 'cancelled' } : current));
   }, []);
 
   const apply = useCallback(async () => {
-    if (!proposal || proposal.status !== 'pending' || applyLockRef.current || abortRef.current) return;
-    applyLockRef.current = true;
-    const proof = sourceProofRef.current;
-    const capturedResource = resourceKey;
-    const generation = generationRef.current;
-    const applyCurrent = () => resourceRef.current === capturedResource && generationRef.current === generation;
-    // **Lock first, then write.** Without moving the state before the `await`, that
-    // gap is a re-entrancy window outright — one double-click meant two vault writes.
-    setProposal((current) =>
-      current && current.status === 'pending' ? { ...current, status: 'applying' } : current,
-    );
-    try {
-      if (proof && (proof.proposalId !== proposal.id || proof.resourceKey !== capturedResource || proof.generation !== generation || !await sourceCurrent(proof.preview, proof.reads))) {
-        setConstruction((current) => current ? { ...current, issues: [...current.issues, { code: 'source_changed', target: proof.preview.sourcePath }], status: 'sourceChanged' } : current);
-        setProposal((current) => current?.id === proposal.id && current.status === 'applying' ? { ...current, status: 'conflict' } : current);
-        return;
-      }
-      if (!applyCurrent()) {
-        setProposal((current) => current?.id === proposal.id && current.status === 'applying' ? { ...current, status: 'cancelled' } : current);
-        return;
-      }
-      const guardWrite = () => { if (!applyCurrent()) throw new Error('construction_scope_changed'); };
-      const outcome = await applyProposal(
-        proposal,
-        {
-          createDoc: (slug, content) => { guardWrite(); return vault.createDoc(slug, content); },
-          saveDoc: (slug, content, options) => { guardWrite(); return vault.saveDoc(slug, content, options ?? {}); },
-          currentMtime: (slug) =>
-            args.manifest?.docs.find((doc) => doc.slug === slug)?.mtime,
-          refresh: () => vault.refresh(),
-        // A git save point is the business of surfaces outside this widget (settings,
-        // Atlas Git), so v1 does not take one — when it cannot be taken, it says so.
-          snapshot: async () => null,
-        },
-        { snapshotLabel: args.snapshotLabel },
-      );
-      setHasAppliedOnce(true);
-      if (outcome.status === 'applied') {
-        // Only the selected changes, counted by tool kind, in concepts and connections: the unit the user counts in.
-        const applied = proposal.changes.filter((change) => change.selected);
-        const concepts = applied.filter((change) => change.tool !== 'add_relation' && change.tool !== 'add_relations').length;
-        const relations = applied.length - concepts;
-        setSessionSummary((current) => ({
-          concepts: current.concepts + concepts,
-          relations: current.relations + relations,
-        }));
-      }
-      setProposal((current) =>
-        current?.id === proposal.id
-          ? {
-              ...current,
-              // `failed` stays `failed`: mapping it back to `pending` would discard the error and make a failed
-              // write look not yet applied while files may have changed.
-              status:
-                outcome.status === 'applied'
-                  ? 'applied'
-                  : outcome.status === 'conflict'
-                    ? 'conflict'
-                    : 'failed',
-              appliedSnapshotSha:
-                outcome.status === 'applied' ? (outcome.snapshotSha ?? undefined) : undefined,
-              applyErrorMessage: outcome.status === 'failed' ? outcome.message : undefined,
-              writtenPaths: outcome.status === 'conflict' ? [] : outcome.writtenPaths,
-              refreshErrorMessage: outcome.status === 'failed' ? outcome.refreshError : undefined,
-            }
-          : current,
-      );
-    } finally { applyLockRef.current = false; }
-  }, [args.manifest, args.snapshotLabel, proposal, vault, resourceKey, sourceCurrent]);
+    if (proposal) await applyNow(proposal, false);
+  }, [applyNow, proposal]);
 
   const copyProposal = useCallback(async (): Promise<boolean> => {
     if (!proposal || proposal.status !== 'pending' || copyLockRef.current) return false;
@@ -479,18 +530,24 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     setTurns([]);
     setProposal(null);
     setConstruction(null);
+    setUndoNotReadyFor(null);
+    setUndoUnavailable(null);
+    setConversationId(crypto.randomUUID());
     setSessionSummary({ concepts: 0, relations: 0 });
   }, [stop]);
 
   return {
     turns,
     proposal,
+    undoNotReady: proposal !== null && proposal.id === undoNotReadyFor && proposal.status === 'pending',
     construction,
     running,
     elapsedSeconds,
     systemPrompt: construction ? CONSTRUCTION_SYSTEM : systemPrompt,
     hasAppliedOnce,
     sessionSummary,
+    conversationId,
+    undoUnavailable,
     send,
     sendConstruction,
     stop,
@@ -499,7 +556,6 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     cancelProposal,
     copyProposal,
     toggleChange,
-    toggleSnapshot,
     errorMessage: llmChatErrorMessage,
   };
 }

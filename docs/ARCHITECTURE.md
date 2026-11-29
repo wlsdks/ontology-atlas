@@ -292,6 +292,25 @@ open folder's job into the long-work store (`src/features/work-run/`) as a
 `work-run` never imports `vault-vectors` and the card and rail ring redraw at
 most four times a second.
 
+### Agent undo store (installed app)
+
+`src-tauri/crates/agent-undo` keeps, per vault, copies of the user's own files
+so an agent's writes can be put back. It lives under the app's data folder
+(`agent-undo/<hash of the canonical vault path>/`), uses no Git and is never
+read as the ontology. As an ACP turn or an API-key agent's apply starts,
+`agent_undo_begin_turn` scans the vault's Markdown and the two binding files
+(`.ontology-atlas/project-sources.json`, `project-meaning.json`), re-reading
+only files whose stamp moved, and keeps each new version once by SHA-256 in
+pack files. When the turn's tools go quiet the app closes a write group
+(`agent_undo_close_group`) from the scan's difference; the turn's end closes
+the last one. `agent_undo_undo` puts a group, or the whole conversation, back
+through the person's writer, and refuses a group whole when any of its files
+no longer holds the bytes the turn left. The audit and activity logs are never
+tracked. One turn is open per vault at a time; the last 20 conversations per
+vault are kept, and copies only dropped records named are swept. Taking the
+folder off the app's list deletes the store. On 20,000 notes (31 MB, release
+build) the first snapshot took 669 ms and later ones 56 ms.
+
 Architecture intent uses a parallel, non-ontology record. A Markdown file with
 `architecture_schema: architecture-profile/v1` has no `kind:` and therefore
 never becomes a Map node. It declares pattern axes, scoped implementation roles,
@@ -535,7 +554,7 @@ option, when its turn ends, the conversation is closed or unmounted, or the
 agent process exits; when the person cancels or stops the turn it is answered
 `cancelled`, as the protocol requires of `session/cancel`, and so is every
 request that arrives afterwards. A queued request whose turn has ended is
-refused and never auto-approved.
+refused and never applied without a card.
 
 The internal `task-meaning-review` model binds the exact proposal and keeps
 historical comparison evidence separate from current decision reuse. Complete

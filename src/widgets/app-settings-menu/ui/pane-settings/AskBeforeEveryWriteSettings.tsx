@@ -1,0 +1,33 @@
+import { useTranslations } from 'use-intl';
+
+import {
+  useAskBeforeEveryWrite,
+  writeAskBeforeEveryWrite,
+} from '@/shared/lib/preferences/agent-write-preferences';
+
+import { SegmentSwitch, SettingsRow } from '../settings-primitives';
+
+export function AskBeforeEveryWriteSettings() {
+  const t = useTranslations('settings');
+  const ask = useAskBeforeEveryWrite();
+  return (
+    <SettingsRow
+      settingId="ask-before-every-write"
+      testId="app-settings-ask-before-every-write"
+      label={t('askBeforeEveryWriteLabel')}
+      caption={ask ? t('askBeforeEveryWriteOnCaption') : t('askBeforeEveryWriteOffCaption')}
+      control={
+        <SegmentSwitch
+          ariaLabel={t('askBeforeEveryWriteLabel')}
+          value={ask}
+          options={[
+            { value: true, label: t('askBeforeEveryWriteOn') },
+            { value: false, label: t('askBeforeEveryWriteOff') },
+          ]}
+          onChange={writeAskBeforeEveryWrite}
+          testId="app-settings-ask-before-every-write-switch"
+        />
+      }
+    />
+  );
+}

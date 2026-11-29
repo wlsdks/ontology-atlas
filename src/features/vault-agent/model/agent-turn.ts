@@ -76,10 +76,11 @@ export interface AgentProposal {
   changes: ProposalChange[];
   /** Defaults to true when the vault is a git repository. */
   snapshotRequested: boolean;
-  appliedSnapshotSha?: string;
   applyErrorMessage?: string;
   writtenPaths?: string[];
   refreshErrorMessage?: string;
+  /** It applied as soon as it was built, with no card; nobody is named as having approved it. */
+  appliedWithoutReview?: true;
   /** Nodes read this turn; a proposal editing another file gets a warning row, narrowing injection-laundered consent. */
   readNodesThisTurn: string[];
 }

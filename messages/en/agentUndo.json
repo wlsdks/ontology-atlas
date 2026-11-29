@@ -1,0 +1,30 @@
+{
+  "heading": "Changed this conversation",
+  "fileCount": "{count, plural, one {# file} other {# files}}",
+  "undoAll": "Undo all",
+  "undo": "Undo",
+  "undoing": "Undoing…",
+  "undone": "Undone",
+  "undoTogether": "Puts back all {count} files this write changed together",
+  "unrecorded": "The last turn's changes are not listed yet. They appear when the next turn starts, or when you press Undo all.",
+  "editedSince": "edited since",
+  "keptEdit": "You edited a file of this write afterwards, so Undo keeps your edit",
+  "change": {
+    "created": "Added",
+    "modified": "Changed",
+    "deleted": "Deleted"
+  },
+  "refused": "Kept as you left them: {paths}. You edited them after the agent, so that write was not undone.",
+  "failed": "Undo stopped: {reason}. The files are as they were before you pressed it.",
+  "turnUnavailable": "This turn has no undo: {reason}. Each change it makes asks you first.",
+  "applyUnavailable": "The last change has no undo: {reason}.",
+  "reason": {
+    "otherConversation": "another conversation is changing this folder right now",
+    "turnRunning": "the agent is still working; try again when its turn ends",
+    "tooLarge": "the folder holds more Markdown files than undo copies",
+    "keptChanging": "a file kept changing while it was copied",
+    "copyDamaged": "a kept copy is missing or damaged",
+    "notGranted": "this folder is no longer open in Atlas",
+    "storeUnavailable": "the undo store in the app's data folder could not be written"
+  }
+}

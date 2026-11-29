@@ -3,6 +3,12 @@ import type { SettingsCatalogEntry } from './settings-catalog-entry';
 
 export const AGENTS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
+    id: 'ask-before-every-write',
+    section: 'agents',
+    labelKey: 'settings.askBeforeEveryWriteLabel',
+    keywordsKey: 'settingsAgents.askBeforeEveryWriteKeywords',
+  },
+  {
     id: 'wiki-write-mode',
     section: 'agents',
     labelKey: 'settings.wikiWriteModeLabel',

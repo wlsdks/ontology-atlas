@@ -256,6 +256,22 @@ export function AcpPermissionCard({
             </p>
           ) : null}
 
+          {pending.removals ? (
+            <div data-testid="acp-permission-removals" className="grid gap-1 rounded-chip bg-[color:var(--color-overlay-1)] px-3 py-2.5">
+              <p className="text-label leading-label text-[color:var(--color-text-primary)]">
+                {t('removals.title', { count: pending.removals.slugs.length })}
+              </p>
+              <p className="text-label leading-label text-[color:var(--color-text-secondary)]">{t('removals.body')}</p>
+              <ul className="grid list-none gap-0.5">
+                {pending.removals.slugs.map((slug) => (
+                  <li key={slug} data-testid="acp-permission-removal" className="break-all font-mono text-label leading-label text-[color:var(--color-text-primary)]">
+                    {slug}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
           {writeVerdict ? <PermissionWriteVerdict verdict={writeVerdict} /> : null}
           </div>
         </div>
@@ -273,6 +289,7 @@ export function AcpPermissionCard({
           allowOnce={allowOnce}
           rejectOnce={rejectOnce}
           allowAlways={allowAlways}
+          allowRestOfTurn={pending.removals?.allowRest}
           ontologyWrite={ontologyWrite}
           scope={scope}
           resolve={resolve}

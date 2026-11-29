@@ -2,6 +2,8 @@ import { memo } from 'react';
 import type { Components } from 'react-markdown';
 import { useTranslations } from 'use-intl';
 
+import { UndoUnavailableNotice } from '@/features/agent-undo';
+
 import {
   readToolCommandArgument,
   readToolFallbackTarget,
@@ -290,13 +292,17 @@ export const TranscriptEntry = memo(function TranscriptEntry({
         ? t(event.serverGate ? 'notice.modeMovedServerGate' : 'notice.modeMoved', {
             mode: event.mode ?? '',
           })
+        : event.text === 'undo-unavailable'
+          ? <UndoUnavailableNotice reason={event.detail ?? ''} />
         : event.text === 'auto-allowed'
           ? t('notice.autoAllowed', { detail: event.detail ?? '' })
           : event.text === 'auto-refused'
             ? t('notice.autoRefused', { detail: event.detail ?? '' })
-            : event.text === 'auto-approved'
-              ? t('notice.autoApproved', { target: event.detail ?? '' })
-              : t(event.text === 'died-mid-turn' ? 'notice.diedMidTurn' : 'notice.gateOff')}
+            : event.text === 'applied-without-review'
+              ? t('notice.appliedWithoutReview', { target: event.detail ?? '' })
+              : event.text === 'undo-not-ready'
+                ? t('notice.undoNotReady')
+                : t(event.text === 'died-mid-turn' ? 'notice.diedMidTurn' : 'notice.gateOff')}
       {event.text === 'auto-allowed' && noticeActions && event.detail ? (
         <span className="ml-2 inline-flex flex-wrap items-center gap-x-2 align-baseline">
           <button

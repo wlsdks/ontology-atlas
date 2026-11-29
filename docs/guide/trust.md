@@ -84,10 +84,20 @@ appear in Atlas's log.
 
 Who approves a write depends on where the agent runs:
 
-- **In the app's agent chat**, each file edit and each Atlas write waits for you
-  to press **Allow once** or **Deny**, unless you turn on **Auto-approve** for
-  that folder. Shell commands, deletions and paths outside the folder always
-  ask first, except reading a file of the folder's connected code folder.
+- **In the app's agent chat**, a Markdown edit in the folder and each Atlas
+  write go ahead without asking, and you can undo them. These still wait for
+  **Allow once** or **Deny**:
+  - shell commands and paths outside the folder;
+  - hidden files, agent instruction files and other kinds of file;
+  - a file undo does not copy: inside more than 12 nested folders, under `node_modules`,
+    or in a cache folder marked with `CACHEDIR.TAG`;
+  - more than five removals in one turn;
+  - every write while the conversation's undo is not ready.
+
+  With **Ask before every write** on in Settings, every write waits. Undo
+  leaves out what you save through Atlas during the turn. It cannot tell
+  apart a change from a program Atlas does not see, such as a sync client or
+  `git pull`, so undo takes that back with the turn.
 - **An agent connected over MCP** in its own terminal or editor writes under
   that tool's permission rules, not Atlas's.
 

@@ -171,6 +171,11 @@
     "allowAlwaysUnknown": "이번 대화 내내 허용",
     "scopeHint": "허용 범위: {names}",
     "scopeUnknownHint": "이 도구가 허용 범위를 알려 주지 않았어요. 한 번만 허용하는 쪽이 안전해요.",
+    "removals": {
+      "title": "이번 요청에서 이것까지 개념 {count}개를 지워요",
+      "body": "에이전트가 폴더를 비우라는 지시를 받았을 수도 있어서, 한 번의 요청에서 다섯 개를 넘는 삭제는 답을 기다려요.",
+      "allowRest": "이번 요청은 나머지도 허용"
+    },
     "pageFits": "문서 모양이 맞아요. 사실마다 인용이 있고 다섯 절이 순서대로예요.",
     "pageFails": "문서 모양에 어긋나는 문제 {count}건. 허용하면 이대로 저장되고 위키 목록에 표시돼요.",
     "pageFailsRest": "그 밖에 {count}건이 더 있어요. 위키 목록에서 전부 볼 수 있어요.",
@@ -195,12 +200,6 @@
   "model": "모델",
   "mode": "작업 방식",
   "modeUnverified": "{name} · 확인 안 됨",
-  "approvalOption": {
-    "auto": "자동 승인"
-  },
-  "approvalHint": {
-    "auto": "이 폴더 안 파일 수정, 개념·관계 변경, Atlas가 지도를 만든 코드 폴더 읽기와 그 폴더 연결, 지도 마무리는 묻지 않고 진행해요. 셸 명령, 커밋, 폴더 밖 변경, 개념 삭제와 병합은 계속 물어요. 이 폴더에서는 끌 때까지 켜져 있어요."
-  },
   "modeUnverifiedHint": "이 방식은 아직 확인 안 했어요.",
   "runtimePicker": "대화할 에이전트",
   "tool": {
@@ -340,12 +339,13 @@
     "gateOff": "이 대화에서는 폴더 밖 파일에 접근할 때 Atlas가 대신 물어볼 수 없어요. 에이전트에 직접 해 둔 설정대로 동작해요.",
     "diedMidTurn": "답하는 도중에 에이전트가 멈췄어요. 여기까지가 받은 전부예요. 위의 「새 대화」로 다시 물어봐 주세요.",
     "profileModeMoved": "에이전트가 이 대화를 로컬에 설정된 권한 프로필 {mode}(으)로 옮겼어요. 이 프로필이 파일 수정 전에 승인을 묻는지는 Atlas가 확인하지 못했어요.",
-    "profileModeMovedServerGate": "에이전트가 이 대화를 로컬에 설정된 권한 프로필 {mode}(으)로 옮겼어요. 이 프로필이 파일 수정 전에 승인을 묻는지는 Atlas가 확인하지 못했어요. Atlas 도구를 거치는 변경은 서버에서 그대로 승인을 받아요.",
+    "profileModeMovedServerGate": "에이전트가 이 대화를 로컬에 설정된 권한 프로필 {mode}(으)로 옮겼어요. 이 프로필이 파일 수정 전에 승인을 묻는지는 Atlas가 확인하지 못했어요. Atlas 도구를 거치는 변경은 그대로 Atlas의 쓰기 규칙을 따라요.",
     "modeMoved": "에이전트가 이 대화를 {mode} 방식으로 옮겼어요. 이 방식은 파일 수정을 먼저 묻지 않고 받아들여요.",
-    "modeMovedServerGate": "에이전트가 이 대화를 {mode} 방식으로 옮겼어요. 이 방식은 파일 수정을 먼저 묻지 않고 받아들여요. Atlas 도구를 거치는 변경은 서버에서 그대로 승인을 받아요.",
+    "modeMovedServerGate": "에이전트가 이 대화를 {mode} 방식으로 옮겼어요. 이 방식은 파일 수정을 먼저 묻지 않고 받아들여요. Atlas 도구를 거치는 변경은 그대로 Atlas의 쓰기 규칙을 따라요.",
     "autoAllowed": "묻지 않고 {detail}에 썼어요. 위키 서식에 맞아서요.",
     "autoRefused": "묻지 않고 거절했어요 · {detail}. 이 대화에 허용된 범위 밖이라서요.",
-    "autoApproved": "자동 승인: {target}",
+    "appliedWithoutReview": "검토 없이 반영했어요: {target}",
+    "undoNotReady": "이 대화는 아직 되돌리기 준비가 안 돼서, 쓸 때마다 먼저 물어요.",
     "openPage": "열기",
     "askNext": "다음엔 묻기"
   },

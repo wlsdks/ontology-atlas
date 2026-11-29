@@ -1,0 +1,55 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { beginUndoTurn, closeUndoGroup, endUndoTurn, isUndoReady, noteUndoToolStarted } from './undo-turns';
+
+const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn(() => true) }));
+vi.mock('@tauri-apps/api/core', () => tauri);
+
+const begun = { turnId: '1', cost: { files: 1, readFiles: 1, readBytes: 1, storedBytes: 1 }, elapsedMs: 1, storeBytes: 1 };
+
+function deferred() {
+  let resolve: (value: number) => void = () => undefined;
+  const promise = new Promise<number>((settle) => { resolve = settle; });
+  return { promise, resolve };
+}
+
+describe('undo turns', () => {
+  afterEach(() => {
+    tauri.invoke.mockReset();
+  });
+
+  it('is ready from a taken snapshot until the turn ends, and never after a refused one', async () => {
+    tauri.invoke.mockResolvedValueOnce(begun);
+    expect(await beginUndoTurn('/vault', 'chat-a')).toEqual({ ready: true, turnId: '1' });
+    expect(isUndoReady('chat-a')).toBe(true);
+    expect(isUndoReady('chat-b')).toBe(false);
+
+    tauri.invoke.mockResolvedValueOnce(undefined);
+    await endUndoTurn('chat-a');
+    expect(isUndoReady('chat-a')).toBe(false);
+    expect(tauri.invoke).toHaveBeenLastCalledWith('agent_undo_end_turn', { rootPath: '/vault', conversationId: 'chat-a', turnId: '1', joinLatest: false });
+
+    tauri.invoke.mockRejectedValueOnce('turn-open-elsewhere');
+    expect(await beginUndoTurn('/vault', 'chat-a')).toEqual({ ready: false, reason: 'turn-open-elsewhere' });
+    expect(isUndoReady('chat-a')).toBe(false);
+  });
+
+  it('folds closes asked during a scan into one more scan, which joins a group a tool started in', async () => {
+    tauri.invoke.mockResolvedValueOnce(begun);
+    await beginUndoTurn('/vault', 'chat-c');
+    const first = deferred();
+    tauri.invoke.mockReturnValueOnce(first.promise).mockResolvedValue(0);
+
+    closeUndoGroup('chat-c');
+    await vi.waitFor(() => expect(tauri.invoke).toHaveBeenCalledTimes(2));
+    noteUndoToolStarted('chat-c');
+    closeUndoGroup('chat-c');
+    closeUndoGroup('chat-c');
+    first.resolve(1);
+    await endUndoTurn('chat-c');
+
+    const closes = tauri.invoke.mock.calls.filter(([command]) => command === 'agent_undo_close_group');
+    expect(closes.map(([, args]) => (args as { joinLatest: boolean }).joinLatest)).toEqual([false, true]);
+    expect(tauri.invoke.mock.calls.at(-1)?.[0]).toBe('agent_undo_end_turn');
+  });
+});

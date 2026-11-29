@@ -31,6 +31,7 @@ export function PermissionDecisions({
   allowOnce,
   rejectOnce,
   allowAlways,
+  allowRestOfTurn,
   ontologyWrite,
   scope,
   resolve,
@@ -47,6 +48,8 @@ export function PermissionDecisions({
   allowOnce: PermissionOption | undefined;
   rejectOnce: PermissionOption | undefined;
   allowAlways: PermissionOption | undefined;
+  /** Offered on the card the turn's removal budget raised: it also lets the turn's later removals pass. */
+  allowRestOfTurn?: () => void;
   ontologyWrite: boolean;
   scope: ReturnType<typeof permissionScope>;
   resolve: PendingPermission['resolve'];
@@ -68,7 +71,7 @@ export function PermissionDecisions({
   return (
     <div
       data-testid="acp-permission-decisions"
-      className={cn('grid shrink-0 gap-2', (taskBound || allowAlways) && 'border-t border-[color:var(--color-divider)] pt-3')}
+      className={cn('grid shrink-0 gap-2', (taskBound || allowAlways || allowRestOfTurn) && 'border-t border-[color:var(--color-divider)] pt-3')}
     >
       {taskBound && meaningAuthority !== 'unknown' ? (
         <p data-testid="task-review-authority-meaning" className="flex items-center justify-between gap-2 text-label leading-label">
@@ -145,6 +148,24 @@ export function PermissionDecisions({
         </div>
         {receiptReady ? <div className="col-start-1 row-start-1">{receipt}</div> : null}
       </div>
+      {allowRestOfTurn ? (
+        <button
+          type="button"
+          data-testid="acp-permission-allow-rest"
+          disabled={allowDisabled}
+          onClick={() => answerWith('allow', allowRestOfTurn)}
+          className={controlClass({
+            shape: 'card',
+            size: 'sm',
+            tone: 'muted',
+            hoverBorder: 'strong',
+            hoverInk: 'secondary',
+            className: 'justify-self-start',
+          })}
+        >
+          {t('removals.allowRest')}
+        </button>
+      ) : null}
       {allowAlways && !ontologyWrite ? (
         <div className="grid gap-1">
           <button

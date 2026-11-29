@@ -34,7 +34,7 @@ reject each change as a Markdown diff.
 
 - **Your agent starts with context.** Claude Code, Codex, Cursor and Antigravity read the concepts, code paths, dependencies and open questions a task touches, over MCP.
 - **You own the record.** One Markdown file per concept in an `atlas/` folder, versioned and reviewed in Git like the code.
-- **You decide what is true.** Every agent edit is a Markdown diff you keep, correct or revert; in the app's own chat each write waits for you.
+- **You decide what is true.** Every agent edit is a Markdown diff you keep, correct or revert; in the app's own chat a Markdown edit applies at once and Undo takes it back, while commands and riskier writes wait for you.
 - **It says what it does not know.** A line on the map is a declared relationship, not proof of runtime impact; missing evidence shows as unknown, never as safe.
 
 How is this different from a code graph, a wiki, Obsidian or `CLAUDE.md`? See
@@ -146,7 +146,7 @@ Your agent reaches the folder two ways:
 
 ## Limits
 
-- **Atlas asks before an agent writes only in the app's chat.** There each file edit and Atlas write waits for you, unless you turn on Auto-approve for that folder; shell commands, deleting or merging concepts, commits, and paths outside the folder always ask, except Atlas reading the code folder the map was made in and reading a file of its connected code folder. An agent connected over MCP writes under its own tool's permission rules. [Agents](docs/features/agents.md)
+- **In the app's chat, agents write the folder's Markdown directly, and you can undo it.** Shell commands, commits, paths outside the folder, hidden files, agent instruction files, other kinds of file, files undo does not copy, more than five removals in one turn and every write while the conversation's undo is not ready still ask; turn on **Ask before every write** in Settings to be asked for every write. An agent connected over MCP writes under its own tool's permission rules. [Agents](docs/features/agents.md)
 - **Atlas works only in the installed app,** which exists for Apple Silicon Macs and, as a beta, Windows x64. A browser opens no folder; the website shows a read-only sample map. [Download](docs/features/download.md)
 - **Changes reads public GitHub pull requests only,** after you ask, and the list may be incomplete; private pull requests are not read. [Change briefing](docs/features/change-briefing.md)
 - **Git's Pull can change files anywhere in the repository,** not only in the open folder. [Git](docs/features/git.md)

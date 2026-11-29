@@ -8,12 +8,15 @@ import { investigationPermissionVerified, type InvestigationSendGuard } from '..
 import type { ReportedPlan } from '../investigation/reported-plan';
 import { unavailableTaskBaseline, type TaskBaselineCaptureResult } from '../task-baseline';
 import type { AcpTurnCompletion, AcpTurnStart, ActiveTurn } from './acp-turn';
+import { startTurnUndo, turnTakesUndo } from './turn-undo';
 
 export interface TurnSendSession {
   runtimeId: string;
   vaultRoot: string | null;
   onTurnStarted: ((turn: AcpTurnStart) => ((turn: AcpTurnCompletion) => void | Promise<void>) | null) | undefined;
   captureTaskBaseline: ((turn: AcpTurnStart) => Promise<TaskBaselineCaptureResult>) | undefined;
+  /** Each turn starts with a snapshot its writes can be undone to. */
+  undoableTurns: boolean;
   clientRef: RefObject<AcpClient | null>;
   sessionIdRef: RefObject<string | null>;
   activeTurnRef: RefObject<ActiveTurn | null>;
@@ -42,7 +45,8 @@ export interface TurnSendSession {
 }
 
 /**
- * Opens a turn, captures its baseline, and prompts the agent only if nothing changed meanwhile:
+ * Opens a turn, captures its baseline and undo snapshot, and prompts the agent only if nothing
+ * changed meanwhile:
  * the session, the screen's runtime and folder, and, for an investigation, its permission state.
  * False when the turn never reached the agent.
  */
@@ -57,6 +61,7 @@ export async function sendTurn(
     vaultRoot,
     onTurnStarted,
     captureTaskBaseline,
+    undoableTurns,
     clientRef,
     sessionIdRef,
     activeTurnRef,
@@ -102,6 +107,7 @@ export async function sendTurn(
   const outlivesScreen = turnOutlivesScreenRef.current?.(start) === true;
   activeTurnRef.current = {
     start, observer, cancelRequested: false, taskBaseline: null, investigation: Boolean(guard), readOnly, outlivesScreen, stopping: false,
+    removedConcepts: [], removalsAllowed: false, undoNoticeShown: false,
   };
   setActiveTurnReadOnly(readOnly);
   setActiveTurnOutlivesScreen(outlivesScreen);
@@ -122,6 +128,11 @@ export async function sendTurn(
         );
       }
     }
+  }
+  if (undoableTurns && turnTakesUndo(start)) {
+    const toldWhy = await startTurnUndo(start, () => activeTurnRef.current?.start === start, push);
+    // The reason already stands in the transcript, so the first write that asks does not say it again.
+    if (toldWhy && activeTurnRef.current?.start === start) activeTurnRef.current.undoNoticeShown = true;
   }
   const active = activeTurnRef.current;
   const capturedBaseline = active?.start === start ? active.taskBaseline : null;

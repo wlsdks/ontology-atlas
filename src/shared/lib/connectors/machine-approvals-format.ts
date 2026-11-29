@@ -3,8 +3,9 @@
 export const MACHINE_APPROVALS_STORAGE_KEY = 'ontology-atlas:machine-approvals';
 const VERSION = 1;
 
-export type ApprovalSubject = 'connector' | 'round' | 'auto-approve';
-const SUBJECTS: readonly ApprovalSubject[] = ['connector', 'round', 'auto-approve'];
+/** A chat's `auto-approve` row, kept before 2026-11-29, is dropped on read: no chat choice is kept here now. */
+export type ApprovalSubject = 'connector' | 'round';
+const SUBJECTS: readonly ApprovalSubject[] = ['connector', 'round'];
 
 /** `[subject, absolute folder, id, the definition allowed]`. */
 export type ApprovalEntry = readonly [ApprovalSubject, string, string, string];

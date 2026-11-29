@@ -1063,3 +1063,45 @@ describe('permission card: one answer per ask', () => {
     expect(resolve).toHaveBeenCalledWith('allow');
   });
 });
+
+describe('permission card: the removal that passes the turn budget', () => {
+  const SLUGS = ['capabilities/a', 'capabilities/b', 'capabilities/c', 'capabilities/d', 'capabilities/e', 'capabilities/f'];
+
+  function removalCard(allowRest: () => void, resolve: (optionId: string | null) => void) {
+    return (
+      <IntlProvider locale="en" messages={enMessages}>
+        <AcpPermissionCard
+          pending={{
+            request: {
+              requestId: 806, sessionId: 's-1', title: 'mcp__atlas-vault__delete_concept', toolCallId: 'write-806',
+              toolName: 'mcp__atlas-vault__delete_concept', toolKind: 'other', filePath: null,
+              rawInput: { slug: 'capabilities/f', confirm: true }, reviewKind: 'ontology-write',
+              options: [{ optionId: 'reject', kind: 'reject_once', name: 'No' }, { optionId: 'allow', kind: 'allow_once', name: 'Yes' }],
+            },
+            removals: { slugs: SLUGS, allowRest },
+            resolve,
+          }}
+          vaultPath="/vault"
+        />
+      </IntlProvider>
+    );
+  }
+
+  it('lists every concept the turn removed with this one, and offers the rest of the turn beside Allow once', () => {
+    const allowRest = vi.fn();
+    const resolve = vi.fn();
+    render(removalCard(allowRest, resolve));
+    expect(screen.getAllByTestId('acp-permission-removal').map((row) => row.textContent)).toEqual(SLUGS);
+    expect(screen.getByTestId('acp-permission-removals')).toHaveTextContent('This turn has removed 6 concepts with this one');
+
+    fireEvent.click(screen.getByTestId('acp-permission-allow-rest'));
+    expect(allowRest).toHaveBeenCalledTimes(1);
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it('offers no rest-of-turn answer on an ordinary card', () => {
+    render(card('edit', '/vault/notes/a.md', [], '/vault'));
+    expect(screen.queryByTestId('acp-permission-allow-rest')).toBeNull();
+    expect(screen.queryByTestId('acp-permission-removals')).toBeNull();
+  });
+});

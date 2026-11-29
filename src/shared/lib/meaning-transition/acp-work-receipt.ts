@@ -1,8 +1,8 @@
 import { openVaultSidecar } from '../vault-folder/vault-sidecar';
 
 /**
- * A bounded, local receipt for one human decision in the in-app ACP workbench: request, reviewed
- * shape, allow/reject, result. It excludes chat transcripts, thoughts, tool output and absolute paths;
+ * A bounded, local receipt for one write decision in the in-app ACP workbench, a person's or the
+ * write rules': request, reviewed shape, allow/reject, result. It excludes chat transcripts, thoughts, tool output and absolute paths;
  * execution facts stay in activity.jsonl.
  */
 export const ACP_WORK_RECEIPT_FILE = 'acp-work.jsonl';
@@ -51,12 +51,15 @@ export interface AcpWorkReceipt {
   /** Absent on legacy rows. Presence means every field must validate; malformed data is not legacy. */
   origin?: AcpWorkReceiptOrigin;
   writerCorrelation?: AcpWriterCorrelation;
-  /** Present only when the conversation's auto-approve choice answered; absent means a person pressed. */
-  approvedBy?: AcpStandingApprover;
+  /**
+   * Present when the write applied without a card; absent means a person pressed. It names no
+   * approver, because nobody acted.
+   */
+  appliedWithoutReview?: true;
 }
 
-export const ACP_STANDING_APPROVER = 'auto-approve';
-type AcpStandingApprover = typeof ACP_STANDING_APPROVER;
+/** Rows written before 2026-11-29 said `approvedBy: "auto-approve"` for the same fact. */
+const LEGACY_APPROVED_BY = 'auto-approve';
 
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -141,7 +144,10 @@ function readReceipt(value: unknown): AcpWorkReceipt | null {
   const origin = row.origin === undefined ? undefined : readOrigin(row.origin);
   const writerCorrelation = row.writerCorrelation === undefined ? undefined : readWriterCorrelation(row.writerCorrelation);
   if (origin === null || writerCorrelation === null) return null;
-  if (row.approvedBy !== undefined && (row.approvedBy !== ACP_STANDING_APPROVER || row.decision !== 'allowed')) return null;
+  if (row.approvedBy !== undefined && row.approvedBy !== LEGACY_APPROVED_BY) return null;
+  const appliedWithoutReview = row.appliedWithoutReview === true || row.approvedBy === LEGACY_APPROVED_BY;
+  if (row.appliedWithoutReview !== undefined && row.appliedWithoutReview !== true) return null;
+  if (appliedWithoutReview && row.decision !== 'allowed') return null;
   if (row.decision === 'rejected' ? row.result !== 'not-run' : row.result === 'not-run') return null;
   if (writerCorrelation) {
     if (!origin) return null;
@@ -161,7 +167,7 @@ function readReceipt(value: unknown): AcpWorkReceipt | null {
     items: items as AcpWorkReceiptItem[],
     ...(origin ? { origin } : {}),
     ...(writerCorrelation ? { writerCorrelation } : {}),
-    ...(row.approvedBy === ACP_STANDING_APPROVER ? { approvedBy: ACP_STANDING_APPROVER } : {}),
+    ...(appliedWithoutReview ? { appliedWithoutReview: true as const } : {}),
   };
 }
 

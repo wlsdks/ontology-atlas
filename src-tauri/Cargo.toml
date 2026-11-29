@@ -11,6 +11,7 @@ license = "MIT"
 # link them; `mcp-server` alone builds the `ontology-atlas-mcp` program.
 members = [
   "crates/vault-index",
+  "crates/agent-undo",
   "crates/analysis-archive-format",
   "crates/answer-format",
   "crates/confined-files",
@@ -101,6 +102,8 @@ tauri-plugin-window-state = "2.4.1"
 # directly adds zero new supply-chain surface (same rationale as objc2).
 log = "0.4"
 vault-index = { path = "crates/vault-index" }
+# What an agent turn changed, kept so the person can put it back without Git.
+agent-undo = { path = "crates/agent-undo" }
 # The one implementation of what the MCP server also answers: git reads and the dating of cited
 # paths and files (`src/git/evidence/`). Neither depends on tauri or an async runtime.
 hardened-git = { path = "crates/hardened-git" }

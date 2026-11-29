@@ -47,10 +47,10 @@ export function ResultFactLine({
       </span>,
     );
   }
-  if (facts.autoApproved > 0) {
+  if (facts.appliedWithoutReview > 0) {
     parts.push(
-      <span key="auto-approved" className="shrink-0 tabular-nums">
-        {t('decidedAutoApproved', { count: facts.autoApproved })}
+      <span key="applied-without-review" className="shrink-0 tabular-nums">
+        {t('decidedWithoutReview', { count: facts.appliedWithoutReview })}
       </span>,
     );
   }
