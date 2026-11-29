@@ -13,7 +13,6 @@ const DOGFOOD_VERIFICATION_LOOP = [
   "# Ontology Atlas dogfood verification loop",
   "pnpm dogfood:status",
   "pnpm dogfood:walk",
-  "pnpm dogfood:verify",
 ].join("\n");
 
 export function DesktopVaultWelcome({

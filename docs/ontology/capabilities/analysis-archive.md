@@ -7,7 +7,7 @@ display_en: Analysis archive
 display_ko: 분석 기록 보관소
 domain: domains/code-evidence
 elements: []
-path: mcp/src/analysis-history/analysis-records.mjs
+path: src-tauri/crates/mcp-server/src/analysis_records/analysis_archive.rs
 created_by: "agent:claude-code"
 ---
 
@@ -22,4 +22,4 @@ Keeps every analysis and inspection run as a dated immutable record that can be 
 - Editing a record once written.
 
 ## Uncertainty
-- Read from the module header, its consumer in the graph tool layer, and the archive operations that tool advertises. No records exist in this vault yet, so nothing was listed or read back during this scan.
+- Read in the JavaScript server from the module header, its consumer in the graph tool layer, and the archive operations that tool advertises. In the Rust server the reader is `src-tauri/crates/mcp-server/src/analysis_records/analysis_archive.rs` and its consumer is `query_ontology` (`src-tauri/crates/mcp-server/src/tools/query_ontology.rs`), seen on 2026-11-29 at their headers and imports only. No records exist in this vault yet, so nothing was listed or read back during this scan.

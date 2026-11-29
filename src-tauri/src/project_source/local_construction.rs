@@ -38,10 +38,13 @@ fn eligible(path: &Path) -> bool {
         && (matches!(
             path.extension().and_then(|x| x.to_str()),
             Some("ts" | "tsx" | "js" | "jsx" | "mjs" | "cjs" | "mts" | "cts" | "py" | "rs" | "go")
-        ) || matches!(
-            path.file_name().and_then(|x| x.to_str()),
-            Some("package.json" | "tsconfig.json" | "Cargo.toml" | "go.mod" | "README.md")
-        ))
+        ) || path
+            .file_name()
+            .and_then(|x| x.to_str())
+            .is_some_and(|name| {
+                source_scan::is_script_config_name(name)
+                    || matches!(name, "package.json" | "Cargo.toml" | "go.mod" | "README.md")
+            }))
 }
 pub(crate) fn preview(root: &Path, destination: &Path) -> Result<SourcePreview, String> {
     let observed = crate::gray_area::scope::observe_construction_source(root, destination)?;

@@ -5,8 +5,11 @@
 //! |---|---|
 //! | app atomic write | `.<name>.oatlas-tmp-<pid>-<hex>-<hex>` |
 //! | app create-only write | `.oatlas-create-<pid>-<hex>-<hex>.tmp` |
-//! | MCP sidecar write (`mcp/src/vault/sidecar/vault-sidecar.mjs`) | `.<name>.oatlas-tmp-<pid>-<uuid>` |
-//! | MCP and CLI atomic write (`atomic-writes.mjs`, `atomic-write.mjs`) | `<name>.oatlas-tmp-<pid>` |
+//! | the JavaScript MCP server's sidecar write, before the Rust server | `.<name>.oatlas-tmp-<pid>-<uuid>` |
+//! | CLI atomic write (`atomic-write.mjs`), and the JavaScript MCP server's before the Rust server | `<name>.oatlas-tmp-<pid>` |
+//!
+//! The Rust MCP server writes through `confined-files`, in the app's shape. The two JavaScript
+//! shapes stay recognised: a vault an older server wrote can still hold its debris.
 
 const TEMPORARY_MARKER: &str = ".oatlas-tmp-";
 const CREATE_PREFIX: &str = ".oatlas-create-";
@@ -111,21 +114,16 @@ mod tests {
         assert_ne!(first, next_create_temporary_name());
     }
 
-    /// The JS writers cannot call this module, so their source must still spell the shape
-    /// this module accepts; a change there fails here instead of leaving debris or worse.
+    /// The CLI writer cannot call this module, so its source must still spell the shape this
+    /// module accepts; a change there fails here instead of leaving debris or worse. The
+    /// JavaScript MCP server's two shapes are gone from the source and still cleared.
     #[test]
-    fn the_mcp_and_cli_writers_still_use_the_recognised_shapes() {
-        let sidecar = include_str!("../../../../mcp/src/vault/sidecar/vault-sidecar.mjs");
-        assert!(sidecar.contains("`.${filename}.oatlas-tmp-${process.pid}-${randomUUID()}`"));
+    fn the_cli_writer_and_the_javascript_server_debris_use_the_recognised_shapes() {
         assert!(is_atlas_temporary(
             ".library-collections.json.oatlas-tmp-912-3b241101-e2bb-4255-8caf-4136c566a962"
         ));
-        for source in [
-            include_str!("../../../../mcp/src/vault/writes/atomic-writes.mjs"),
-            include_str!("../../../../cli/src/lib/vault-files/atomic-write.mjs"),
-        ] {
-            assert!(source.contains("`${filePath}.oatlas-tmp-${process.pid}`"));
-        }
+        let cli = include_str!("../../../../cli/src/lib/vault-files/atomic-write.mjs");
+        assert!(cli.contains("`${filePath}.oatlas-tmp-${process.pid}`"));
         assert!(is_atlas_temporary("note.md.oatlas-tmp-912"));
     }
 

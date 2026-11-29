@@ -28,11 +28,11 @@ export function judgeLicenses({ packages, exceptions, markers, judged }) {
 }
 
 function main({ env = process.env } = {}) {
-  const { web, mcp, rust } = collectInventories({ root: REPO_ROOT, env });
+  const { web, rust } = collectInventories({ root: REPO_ROOT, env });
   const exceptions = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, EXCEPTIONS), 'utf8'));
   const markers = collectAttributionMarkers(REPO_ROOT);
   const { refused, problems } = judgeLicenses({
-    packages: [...web, ...mcp, ...(rust ?? [])],
+    packages: [...web, ...(rust ?? [])],
     exceptions,
     markers,
     judged: rust ? ['npm', 'cargo'] : ['npm'],
@@ -50,7 +50,7 @@ function main({ env = process.env } = {}) {
   const names = (packages) => new Set(packages.map((entry) => entry.name)).size;
   const crates = rust ? `${names(rust)} Rust crates` : 'no Rust crates (cargo is not installed here; CI checks them)';
   console.log(
-    `[licenses] ${names(web)} web and ${names(mcp)} MCP npm packages, ${crates} and ${markers.length} adapted functions ` +
+    `[licenses] ${names(web)} web npm packages, ${crates} and ${markers.length} adapted functions ` +
       `pass the license policy, every installed version judged (${exceptions.exceptions.length} recorded exceptions).`,
   );
   return 0;

@@ -6,7 +6,7 @@ import { IMPACT_RELATION_TYPES } from './ontology-tree/reachability';
 import type { OntologyChangeSet } from './ontology-change-set';
 
 /**
- * The key the MCP writer (`RELATION_KEY` in `mcp/src/tools/relation-keys.mjs`) stores each relation
+ * The key the MCP writer (`src-tauri/crates/vault-edit/src/relation_keys.rs`) stores each relation
  * under. `contains` gives way to the typed list when the endpoint kinds have one
  * (`relationFrontmatterKey`); `broader` has no MCP writer and keeps the schema's key.
  */
@@ -17,12 +17,12 @@ const RELATION_FRONTMATTER_KEY: Record<MeaningEditRelation, string> = {
   relates: 'relates',
 };
 
-/** Spellings the read layer folds into a key (`NEIGHBOR_KEY_ALIASES` in `mcp/src/vault/graph/relation-refs.mjs`). */
+/** Spellings the read layer folds into a key (`GRAPH_ARRAY_KEYS` in `src-tauri/crates/vault-document/src/schema.rs`). */
 const KEY_ALIASES: Readonly<Record<string, readonly string[]>> = {
   dependencies: ['depends_on'],
 };
 
-/** The lists `add_concepts` always writes per kind (`arrayDefaults` in `mcp/src/schema.mjs`). */
+/** The lists `add_concepts` always writes per kind (`src-tauri/crates/vault-edit/src/new_node.rs`). */
 const SCAFFOLD_LISTS: Readonly<Record<string, readonly string[]>> = {
   project: ['domains', 'capabilities', 'elements'],
   domain: ['capabilities'],
