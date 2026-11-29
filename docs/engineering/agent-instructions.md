@@ -47,8 +47,8 @@ by itself. Claude discovers skills in `.claude/skills/`, Codex in
 `.claude/settings.json` owns Claude permissions and hooks, `.codex/hooks.json`
 Codex hooks; Codex skips a new or changed entry until a person trusts it in
 `/hooks`. Hooks block irreversible commands, report lint and language findings
-at edit time, and inject the vault census at session start; each header says
-why. Each has a `.codex/hooks/` adaptation (a Codex edit is an `apply_patch`
+at edit time, and inject the vault census and main's health (`pnpm main:health`)
+at session start; each header says why. Each has a `.codex/hooks/` adaptation (a Codex edit is an `apply_patch`
 envelope), not a copy, except Codex-only
 `block-secret-read.sh` (Claude uses `permissions.deny`) and Claude-only
 `session-length.sh` (it reads Claude's transcript). `pnpm test:claude:hooks`
