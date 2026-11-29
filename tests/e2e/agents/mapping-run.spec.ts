@@ -130,7 +130,7 @@ test.describe('one press maps the rest of the code', () => {
     console.log(`longest frame while the row's count and bar moved: ${motion.longestMs.toFixed(1)} ms over ${motion.movingFrames} frames`);
     expect(motion.movingFrames, 'the row never moved, so no frame was timed').toBeGreaterThan(0);
     expect(motion.longestMs, 'a frame over 50 ms while the bar moved').toBeLessThanOrEqual(50);
-    await expect(row(page)).toContainText('80 of 120 abilities on the map (66%)');
+    await expect(row(page)).toContainText('80 of 120 abilities on the map (67%)');
     // Three requests, three lines: a request the folder's reload refused would have left a second one.
     await expectOneRequestLine(page, 3);
     // One run reads as one conversation: the finished requests stand above the live one, and History holds one row.

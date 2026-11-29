@@ -141,6 +141,16 @@ export function GlobalSearch({
     return ontologyPage.results.filter(({ node }) => node.kind !== "project" || !listed.has(node.id));
   }, [ontologyPage.results, projectResults, onSelectProject]);
   const hiddenProjectRows = ontologyPage.results.length - ontologyResults.length;
+  const listsProjects = Boolean(projects && projectResults.length > 0 && onSelectProject);
+  const firstRowValue = ontologyResults[0]
+    ? `ontology:${ontologyResults[0].node.id}`
+    : listsProjects && projectResults[0] ? `project:${projectResults[0].project.slug}` : "";
+  // cmdk picks its first row as the field changes, but the rows follow the field a render later, so
+  // that pick names a row of the previous list and Enter would then choose nothing. A pick holds
+  // only on the list it was made on; each new list starts on its own first row.
+  const [pick, setPick] = useState<{ ontologyPage: typeof ontologyPage; projectPage: typeof projectPage; value: string } | null>(null);
+  const selectedRowValue =
+    pick && pick.ontologyPage === ontologyPage && pick.projectPage === projectPage ? pick.value : firstRowValue;
 
   const isEmptyQuery = searchedQuery.trim() === "";
   const ontologySize = drawnNodes.length;
@@ -287,6 +297,8 @@ export function GlobalSearch({
           <Command
             label={t(placed("commandLabel"))}
             shouldFilter={false}
+            value={selectedRowValue}
+            onValueChange={(value) => setPick({ ontologyPage, projectPage, value })}
             className="flex h-[calc(100dvh-var(--topology-mobile-bottom-tab-reserve))] w-full flex-col overflow-hidden border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-2)] md:h-auto md:max-w-[var(--topology-search-sheet-floating-width)] md:rounded-sheet"
             onClick={(event) => event.stopPropagation()}
           >

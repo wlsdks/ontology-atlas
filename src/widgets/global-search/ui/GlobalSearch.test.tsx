@@ -124,6 +124,22 @@ describe("GlobalSearch", () => {
     expect(document.querySelector('[cmdk-item][data-value="project:storefront"]')).not.toBeNull();
   });
 
+  it("selects the first row of the list a query brings, so Enter at once chooses it", async () => {
+    const onSelectNode = vi.fn();
+    render(<GlobalSearch open onOpenChange={() => {}} nodes={nodes} onSelectNode={onSelectNode} />);
+    const field = screen.getByRole("combobox", { name: COMMAND_LABEL });
+
+    fireEvent.change(field, { target: { value: "agent" } });
+
+    await waitFor(() =>
+      expect(document.querySelector('[cmdk-item][aria-selected="true"]')?.getAttribute("data-value")).toBe(
+        "ontology:domain:ai-agent-partner",
+      ),
+    );
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(onSelectNode).toHaveBeenCalledWith(expect.objectContaining({ id: "domain:ai-agent-partner" }));
+  });
+
   it('calls onSelectNode with the exact node when a node result is chosen', () => {
     const onSelectNode = vi.fn();
     render(

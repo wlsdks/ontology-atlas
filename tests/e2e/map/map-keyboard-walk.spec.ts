@@ -6,7 +6,7 @@ import { openMapOnApp } from "./open-map-on-app";
 import { storefrontSampleFiles } from "./storefront-sample-files";
 // The `window.__atlasMap` type is declared in exactly one place — two copies raise TS2717.
 import "../atlas-map-probe";
-import { waitForMapStill, waitFrames } from "../settle";
+import { waitForMapStill, waitForPageSettled, waitFrames } from "../settle";
 
 /**
  * **Walking the map by keyboard.**
@@ -117,6 +117,8 @@ test.describe("ways to focus the map", () => {
    */
   test("pressing G M from another screen focuses the map canvas", async ({ page }) => {
     await openMapOnApp(page, "/ko/projects/?guides=off&e2e=1");
+    // The folder reopens after the page loads; until then the opening pane holds the screen.
+    await waitForPageSettled(page);
     await page.locator("main").first().click({ position: { x: 5, y: 5 } });
     await page.keyboard.press("g");
     await page.keyboard.press("m");
@@ -136,6 +138,7 @@ test.describe("ways to focus the map", () => {
   test("after G M, the arrow keys can walk the map", async ({ page }) => {
     await page.addInitScript((key) => window.sessionStorage.setItem(key, "1"), FIRST_RUN_STARTER_DISMISSED_KEY);
     await openMapOnApp(page, "/ko/topology/?guides=off&e2e=1");
+    await waitForPageSettled(page);
     await page.locator("main").first().click({ position: { x: 5, y: 5 } });
     await page.keyboard.press("g");
     await page.keyboard.press("m");

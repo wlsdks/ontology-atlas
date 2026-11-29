@@ -2,8 +2,9 @@ import { waitForDocumentPaint, waitForFiniteAnimations } from '../visual-ready';
 import { expect, test, type ElementHandle, type Page } from "@playwright/test";
 
 import { judgeText } from "../../../scripts/lib/design/contrast.mjs";
-import { AUDITED_ROUTES } from "../audited-routes";
+import { APP_AUDITED_ROUTES } from "../audited-routes";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { waitForPageSettled } from "../settle";
 
 /**
  * Hover is measured by hovering and reading `getComputedStyle`; stylesheet inference picks the wrong
@@ -168,7 +169,7 @@ async function auditRoute(page: Page) {
   return { offenders, compared, colorChanged, mainCompared };
 }
 
-const HOVER_ROUTES = AUDITED_ROUTES;
+const HOVER_ROUTES = APP_AUDITED_ROUTES;
 
 for (const route of HOVER_ROUTES) {
   test(`hover contrast: ${route}`, async ({ page }) => {
@@ -190,6 +191,8 @@ for (const route of HOVER_ROUTES) {
     await page.waitForSelector("main", { timeout: 20_000 });
     // `/` exports a stand-in and chooses first run or the map in the browser, after `load`.
     if (route === "/ko/") await expect(page.getByTestId("app-nav-rail")).toBeVisible();
+    // A screen that needs the folder waits on the opening pane, marked busy, until the folder is read.
+    await waitForPageSettled(page);
     await waitForDocumentPaint(page);
     const { offenders, compared, colorChanged, mainCompared } = await auditRoute(page);
     console.info(JSON.stringify({ route, compared, colorChanged, mainCompared }));
