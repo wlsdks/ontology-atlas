@@ -354,7 +354,8 @@ jobs:
       - name: Build bundled MCP sidecar
         run: pnpm mcp:build-binary
 
-      # Pull requests run the same workspace tests in `lint-rust-macos`; this reruns them on the tag.
+      # Pull requests split these tests by OS (`windows-beta-check.yml`: the portable crates on Linux, the
+      # app and platform crates on macOS and Windows); the tag reruns the whole workspace here.
       - name: Native vault bridge tests
         run: pnpm test:desktop:bridge
 

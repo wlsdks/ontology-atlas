@@ -6,6 +6,12 @@
  *   node scripts/packaging/build-mcp-binary.mjs                     # host target
  *   node scripts/packaging/build-mcp-binary.mjs --target x86_64-apple-darwin
  *   node scripts/packaging/build-mcp-binary.mjs --skip-verify       # build only
+ *   node scripts/packaging/build-mcp-binary.mjs --debug             # CI test jobs only, see below
+ *
+ * `--debug` places a debug build instead. A CI job that only runs `cargo test` or `cargo clippy`
+ * needs the file to exist, because Tauri's `externalBin` makes every cargo call on the app check for
+ * it, and a debug build reuses the dependencies `cargo test` compiles anyway where a release build
+ * (one codegen unit, thin LTO) compiles all of them a second time. Nothing ships a debug program.
  *
  * Fail-closed: right after the build, the placed program is spawned for an `initialize`,
  * `tools/list` and `get_concepts` round trip, so a program that cannot boot is caught here.
@@ -46,10 +52,11 @@ function flagValue(name) {
 if (argv.includes('--help') || argv.includes('-h')) {
   console.log(
     [
-      'Usage: node scripts/packaging/build-mcp-binary.mjs [--target <triple>] [--skip-verify]',
+      'Usage: node scripts/packaging/build-mcp-binary.mjs [--target <triple>] [--skip-verify] [--debug]',
       '',
       `  --target        ${PROGRAM_TARGET_TRIPLES.join(' | ')} (default: host)`,
       '  --skip-verify   build without spawning the result',
+      '  --debug         place a debug build, for CI jobs that only run cargo test or clippy',
     ].join('\n'),
   );
   process.exit(0);
@@ -75,9 +82,10 @@ const notice = toolchainNotice(
 );
 if (notice) console.warn(`⚠ ${notice}`);
 
+const profile = argv.includes('--debug') ? 'debug' : 'release';
 const cargoArgs = [
   'build',
-  '--release',
+  ...(profile === 'release' ? ['--release'] : []),
   '--locked',
   '-p',
   CARGO_PACKAGE,
@@ -89,7 +97,7 @@ console.log(`▸ cargo ${cargoArgs.join(' ')}`);
 const built = spawnSync('cargo', cargoArgs, { stdio: 'inherit', cwd: root });
 if (built.status !== 0) fail(`cargo build failed with exit ${built.status}`);
 
-const compiled = cargoProgramPath(root, triple, hostTriple);
+const compiled = cargoProgramPath(root, triple, hostTriple, profile);
 if (!existsSync(compiled)) fail(`cargo reported success but ${compiled} is missing`);
 
 /*

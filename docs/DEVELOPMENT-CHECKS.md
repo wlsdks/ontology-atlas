@@ -47,7 +47,23 @@ relevant cheap checks. Message-part changes use
 their composed catalogue once; cross-package imports also select their frontend
 tests. Relevant documentation-registry and workflow-security checks run locally.
 The whole hook includes preparation in its reported duration. Full contract,
-Knip and browser suites remain CI work.
+Knip and browser suites remain CI work. The hook builds a stale MCP program only
+when a lane will start it (an `mcp/` or `cli/` change, or a selected script
+test whose imports enter `mcp/`); a Rust-only change runs no Rust in the hook,
+because CI compiles, lints and tests it on every OS it ships on.
+
+Rust runs in `windows-beta-check.yml`, on a pull request or push that touches
+native inputs. `node scripts/ci/rust-test-crates.mjs` splits the workspace: a
+crate with no OS branch (`cfg(windows)`, `cfg(unix)`, `cfg(target_os)`,
+`cfg(target_family)`, `std::os::*`) and no file system or process in its
+sources tests once, on Linux; the app and every other crate test on macOS and on
+Windows. Clippy runs per OS, because it lints only the `cfg` branches its host
+compiles: macOS lints the whole workspace and checks formatting, Windows lints
+the platform crates. The goldens comparison runs on Windows in two shards. Test
+and lint jobs place a debug sidecar (`pnpm mcp:build-binary -- --debug`) for
+Tauri's `externalBin`, so no pull-request job compiles the release profile it
+does not ship; the release sidecar, the installer, its Defender scan and the
+install smoke run after merge on `main` and from the release tag.
 
 Before merge, a pull request's Checks run what its change can affect plus a fixed
 core: changed-file lint, the typecheck, the contracts whose import graph
@@ -116,7 +132,7 @@ before relying on it.
 
 | Lane | Budget | Measured | What it guards |
 |---|---|---|---|
-| **pre-push, whole hook** | 90 s | **10-15 s** (2026-11-18, a UI and an MCP change replayed; was 80 s, then 367 s) | the common failure, found before CI |
+| **pre-push, whole hook** | 90 s | **54 s** for one web file, mostly the unit lane; **6 s** for one Rust file, which built the release MCP program for 36 s of 42 s until 2026-11-29 (both measured 2026-11-29 on the MCP-in-Rust branch; 10-15 s on 2026-11-18) | the common failure, found before CI |
 | PR CI `contract` | — | formerly 80 s locally | full ratchets stay in CI; removed from pre-push |
 | PR CI `dead_code` | — | formerly 33 s locally | whole-graph Knip stays in CI; removed from pre-push |
 | pre-push `unit` | — | 6-19 s; skipped when every change since the merge base passed `checks:changed -- --run` on the same content | the tests that import the change |
@@ -133,7 +149,13 @@ before relying on it.
 | Browser surfaces (macOS) | 180 s | 159 s (run 45020130503, 2026-11-22: setup 46 s, static 27 s, web 49 s) | static-export-only behaviour, the unattended gateway; nightly and before a stable release |
 | Browser suite (macOS x3) | 1400 s | 16.3, 21.3 and 23.3 min per shard before rebalancing, 25 min end to end, no queue; 6,605 test-seconds against 4,071 on Linux (run 45020130503, 2026-11-22) | rendered journeys and measurements; nightly and before a stable release, never before merge |
 | Vault freshness | 30 s | 24 s avg | frontmatter integrity and node drift (FYI, never fails the PR) |
-| Windows beta · verify | 700 s | 582 s avg | Windows-only bundle facts |
+| **Native Rust, wall clock** | — | 15-19 min before 2026-11-29 (macOS cut at its 15-minute limit; Windows 961-1,326 s in the train runs of 2026-11-29) | — |
+| Native · portable Rust crates on Linux | 360 s | estimated; ontology-graph's adversarial vaults ran 74 s on an M-series laptop | the crates whose answer is the same on every OS |
+| Native · lint Rust on macOS | 300 s | estimated; clippy took 1m48s | `unix` and macOS-only lint findings, rustfmt |
+| Native · test Rust on macOS | 480 s | estimated; the whole workspace's debug test build took 3m52s | the app and the platform crates on the shipped OS |
+| Native · goldens on Windows (x2) | 600 s | estimated; the unsharded comparison took 5m24s after a 1m21s build | the port answers the goldens on Windows |
+| Native · test and lint Rust on Windows | 600 s | estimated; the whole workspace's bridge tests took 4m11s | the app and the platform crates on Windows, `windows` lint findings |
+| Windows beta · installer (after merge) | 1800 s | 1,976 s on the last green push (installer 999 s) | the unsigned installer installs, launches and is clean |
 | Windows beta · Rust audit (also in the release) | 40 s | not yet measured alone; its steps took 10 s inside the Windows job | Rust advisories and unsoundness, from a lockfile-only checkout |
 | Dependency audit (manifests, lockfiles, weekly) | 40 s | not yet measured; reads lockfiles, installs nothing | a high production advisory in the app or the bundled MCP server |
 | Checks · Windows install canary | 100 s | derived from the release job's 57 s of shared steps | that **any** change can break `pnpm install` on Windows, which is why it carries no path filter |
@@ -167,6 +189,7 @@ What each contributor command answers, sorted by command.
 |---|---|
 | `node scripts/ci/quarantine.mjs run-browser` · `run-unit` · `check-expiry [--today=YYYY-MM-DD]` · `prove <file>` | Run the quarantined Playwright specs or Vitest files and print passed or failed per file; fail when an entry in `tests/quarantine.json` is past its `expires` day; repeat one file 65 times in batches of 5, 10 and 50, stopping at the first failure, as the evidence that a fix holds |
 | `node scripts/ci/run-playwright-ci.mjs --help` | Browser shard options, including `--only` for a named set of spec files, without discovering or running tests; unknown options fail before execution |
+| `node scripts/ci/rust-test-crates.mjs --set=portable` · `--set=platform` | The `-p <crate>` arguments for the Rust crates that test once on Linux (no OS branch, no file system or process in their sources) and for the app and the crates that test on macOS and Windows |
 | `pnpm agents:check` | Each harness's instruction files are valid; Codex and Claude files need not match |
 | `pnpm brand:cast` | Redraw the Work status rows for each Moru cast character (body palette and head piece) into `public/brand/mascot-<row>-row-128-<character>.png`; run after `pnpm brand:sprites` |
 | `pnpm brand:cast-preview` | Regenerate the whole Moru cast preview from `scripts/brand/moru-cast/` (every clip as strips and GIFs, measurements, contact sheets, the life prototype page and the farm page) into git-ignored `output/moru-cast/`; nothing it writes ships. Plan: `docs/specs/2026-11-22-moru-cast.md` |
@@ -206,7 +229,7 @@ What each contributor command answers, sorted by command.
 | `pnpm integration:start <topic>` | Create `integration/<topic>-<yyyy-mm-dd>` from `origin/main` in `.claude/worktrees/integration-<topic>`, push it, and install that worktree offline; no CI runs |
 | `pnpm knip` | Dead files, exports and types |
 | `pnpm licenses:check` · `pnpm notice:build` · `pnpm notice:check` | Shipped packages are on the license allow-list, and `NOTICE.md` is current ([rules](engineering/third-party-code.md)) |
-| `pnpm mcp:differential -- [--a=rust] [--b=<server>] [--family=<name>] [--case=<name>] [--ko-vs-en] [--goldens[=write]]` | Runs the Rust program over the corpus of requests (`tests/differential/corpus/`) and compares every answer line byte for byte with the goldens in `tests/differential/goldens/`, the answers the deleted JavaScript server gave (a text that holds JSON leaf by leaf, every differing leaf named as `result.content[0].text#/checks/2/status`), the folders it wrote, its own messages, stderr, exit code and repository state; exit 1 on a difference that `declared-changes.json` does not name, and on a declared entry that no longer differs. `--b=<server>` (`rust` or `cmd:<command>`) compares two live servers instead, which must be equal; `--ko-vs-en` runs one server under two locales; `--goldens=write` replaces the stored answers with the chosen server's, so a case it rewrites stops being the JavaScript server's reference. Needs the program `pnpm mcp:differential:build` makes. The two repository vaults it replays are frozen as the goldens' commit held them (`tests/differential/fixtures/`), so an edit of `docs/ontology` or `samples/storefront` changes no case. `scripts/mcp/differential/README.md` has the pinned clock and UUID streams |
+| `pnpm mcp:differential -- [--a=rust] [--b=<server>] [--family=<name>] [--case=<name>] [--shard=<i>/<n>] [--ko-vs-en] [--goldens[=write]]` | Runs the Rust program over the corpus of requests (`tests/differential/corpus/`) and compares every answer line byte for byte with the goldens in `tests/differential/goldens/`, the answers the deleted JavaScript server gave (a text that holds JSON leaf by leaf, every differing leaf named as `result.content[0].text#/checks/2/status`), the folders it wrote, its own messages, stderr, exit code and repository state; exit 1 on a difference that `declared-changes.json` does not name, and on a declared entry that no longer differs. `--shard=1/2` replays every second case, so CI jobs split the corpus and each judges only its own cases. `--b=<server>` (`rust` or `cmd:<command>`) compares two live servers instead, which must be equal; `--ko-vs-en` runs one server under two locales; `--goldens=write` replaces the stored answers with the chosen server's, so a case it rewrites stops being the JavaScript server's reference. Needs the program `pnpm mcp:differential:build` makes. The two repository vaults it replays are frozen as the goldens' commit held them (`tests/differential/fixtures/`), so an edit of `docs/ontology` or `samples/storefront` changes no case. `scripts/mcp/differential/README.md` has the pinned clock and UUID streams |
 | `pnpm mcp:differential:build` | The release program with the `differential-inputs` feature, which reads the pinned clock and UID seed the harness sends; the shipped build lacks the feature |
 | `pnpm mcp:differential:check` · `pnpm test:mcp:differential` | The corpus files are exactly what `corpus-definitions.mjs` generates and every case names a family of `manifest.json`; the check prints how many declared entries in `declared-changes.json` name a whole answer (`result.content[0].text` and its kin: they excuse every leaf inside it, so narrow them to the leaf a row is about). The test runs the harness against the goldens with the Rust program behind a proxy that plants one difference of each kind, and fails when the harness misses one or fails a control run with nothing planted |
 | `pnpm mcp:differential:freeze-vault -- --name=<fixture> --folder=<path> --from=<commit>` | Writes `tests/differential/fixtures/<fixture>.json.gz`, the vault folder as that commit's Git objects hold it, which the harness replays instead of the live folder; the same commit writes the same bytes. Freeze a vault only from the commit its cases' goldens were recorded on |
