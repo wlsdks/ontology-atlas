@@ -76,10 +76,19 @@ fn a_loopback_request_names_no_proxy_and_inherits_no_proxy_variable() {
             "{url}: {args:?}"
         );
         for key in PROXY_VARIABLES {
+            // Windows names are case-insensitive, so `http_proxy` and `HTTP_PROXY` are one entry
+            // there, kept under the first spelling removed.
+            let same_name = |name: &std::ffi::OsStr| {
+                if cfg!(windows) {
+                    name.eq_ignore_ascii_case(key)
+                } else {
+                    name == key
+                }
+            };
             assert!(
                 command
                     .get_envs()
-                    .any(|(name, value)| name == key && value.is_none()),
+                    .any(|(name, value)| same_name(name) && value.is_none()),
                 "{url} lets curl inherit {key}"
             );
         }
