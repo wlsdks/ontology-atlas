@@ -10,6 +10,7 @@
 mod absorbed_file;
 mod atomic_write;
 mod confined_file_read;
+mod durable_write;
 // Public only because `mcp-server` imports `confined_files::confined_root::...` by this path;
 // the same names are re-exported at the root below, and the module closes once it moves there.
 pub mod confined_root;
@@ -47,6 +48,7 @@ pub use atomic_write::{
     Expectation, VaultConflict, WriteError, WriteErrorClass,
 };
 pub use confined_root::{ensure_vault_root, resolve_path, VaultRootError};
+pub use durable_write::{write_file_durably, write_file_durably_with, FolderFlush};
 pub use markdown_walk::utf16_order;
 pub use modified_time::ModifiedTime;
 pub use os_error::{IoFailure, OsErrorCode};
@@ -78,6 +80,10 @@ pub use source_snapshot::{
     MAX_TEXT_BYTES, MAX_TRANSPORT_BYTES, SNAPSHOT_CONTRACT, SNAPSHOT_DESCRIPTOR,
 };
 pub use stable_read::{FileSnapshot, FileStamp, StableReadError, MAX_ATTEMPTS};
+pub use temporary_name::{
+    atomic_temporary_name, create_temporary_name, is_atlas_temporary, next_atomic_temporary_name,
+    next_create_temporary_name,
+};
 pub use vault_root::{
     ConfinedPath, MarkdownListing, SlugError, VaultRoot, WritablePath, TOP_FILE_MAX_BYTES,
 };

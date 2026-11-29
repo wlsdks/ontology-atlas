@@ -67,6 +67,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
 
 import { useLocalVaultInternal } from './use-local-vault';
 import { VaultConflictError } from './vault-identity-guards';
+import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 
 function emptyManifest() {
   return {
@@ -348,6 +349,23 @@ describe('useLocalVaultInternal: saveDoc conflict contract (regression guard aga
     expect(fh.state.text).toBe('disk content after external edit');
     expect(entitiesMocks.rebuildLocalManifestIncremental).not.toHaveBeenCalled();
     expect(entitiesMocks.buildLocalManifestWithEntries).toHaveBeenCalledTimes(1); // the initial mount load only
+  });
+
+  it('reports a write that landed after its own check as the same VaultConflictError', async () => {
+    const fh = fakeFileHandle({ text: 'old', lastModified: 1000 });
+    fh.close.mockRejectedValueOnce(new ChangedOnDiskError('note.md', 1000, 3000, 'Vault conflict'));
+    const result = await loadedHookWithDoc(fh);
+
+    const refusal = await act(async () =>
+      result.current.saveDoc('note', 'my edit', { expectedMtime: 1000 }).then(
+        () => null,
+        (error: unknown) => error,
+      ),
+    );
+
+    expect(refusal).toBeInstanceOf(VaultConflictError);
+    expect(refusal).toMatchObject({ slug: 'note', expectedMtime: 1000, currentMtime: 3000 });
+    expect(entitiesMocks.rebuildLocalManifestIncremental).not.toHaveBeenCalled();
   });
 
   it('throws and writes nothing when saving a slug that has no handle', async () => {

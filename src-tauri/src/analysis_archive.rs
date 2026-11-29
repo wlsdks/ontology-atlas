@@ -322,7 +322,7 @@ fn publish_exclusively(
 
 /// The vault-open sweep removes a leftover only under a name it recognises.
 fn temporary_name() -> String {
-    crate::vault::temporary_files::names::next_create_temporary_name()
+    ::confined_files::next_create_temporary_name()
 }
 
 #[cfg(not(unix))]

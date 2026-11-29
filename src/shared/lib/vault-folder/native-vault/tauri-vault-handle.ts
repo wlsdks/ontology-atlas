@@ -1,5 +1,6 @@
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import { readStrictUtf8Text } from '../strict-utf8-text';
+import { changedOnDiskErrorOf } from './changed-on-disk';
 import { unstampTauriVaultBytes, type TauriTextFile, type TauriVaultEntry } from './tauri-vault-files';
 import { getTauriInvoke, type TauriInvoke } from './tauri-vault-runtime';
 
@@ -40,23 +41,37 @@ class TauriWritableFileStream {
   private readonly rootPath: string;
   private readonly relativePath: string;
   private readonly invoke: TauriInvoke;
+  private readonly file: TauriFileHandle;
 
-  constructor(rootPath: string, relativePath: string, invoke: TauriInvoke) {
+  constructor(rootPath: string, relativePath: string, invoke: TauriInvoke, file: TauriFileHandle) {
     this.rootPath = rootPath;
     this.relativePath = relativePath;
     this.invoke = invoke;
+    this.file = file;
   }
 
   async write(chunk: WritableChunk): Promise<void> {
     this.content += await chunkToText(chunk, this.relativePath);
   }
 
+  /**
+   * After a read through the same handle, the save carries that read's `lastModified`, and Rust
+   * refuses it when the file is another version at the moment of the rename: a writer's own check
+   * of the time before it writes cannot see a write that lands in between. A refusal throws
+   * `ChangedOnDiskError`.
+   */
   async close(): Promise<void> {
-    await this.invoke('write_vault_text_file', {
-      rootPath: this.rootPath,
-      relativePath: this.relativePath,
-      content: this.content,
-    });
+    const expectedLastModified = this.file.takeReadStamp();
+    try {
+      await this.invoke('write_vault_text_file', {
+        rootPath: this.rootPath,
+        relativePath: this.relativePath,
+        content: this.content,
+        ...(expectedLastModified === null ? {} : { expectedLastModified }),
+      });
+    } catch (error) {
+      throw changedOnDiskErrorOf(error, this.relativePath) ?? error;
+    }
   }
 }
 
@@ -66,12 +81,21 @@ class TauriFileHandle {
   private readonly rootPath: string;
   private readonly relativePath: string;
   private readonly invoke: TauriInvoke;
+  /** The `lastModified` of this handle's latest read, until a save made from it uses it. */
+  private readStamp: number | null = null;
 
   constructor(rootPath: string, relativePath: string, invoke: TauriInvoke) {
     this.rootPath = rootPath;
     this.relativePath = relativePath;
     this.invoke = invoke;
     this.name = basename(relativePath);
+  }
+
+  /** The stamp a save checks, once: the save replaces the version it names. */
+  takeReadStamp(): number | null {
+    const stamp = this.readStamp;
+    this.readStamp = null;
+    return stamp;
   }
 
   /**
@@ -92,6 +116,7 @@ class TauriFileHandle {
       if (failureCodeOf(textError) !== 'not-utf8') throw textError;
       return this.readBytes('text/markdown');
     }
+    this.readStamp = file.lastModified;
     return new File([file.text], this.name, {
       type: 'text/markdown',
       lastModified: file.lastModified,
@@ -105,11 +130,12 @@ class TauriFileHandle {
         relativePath: this.relativePath,
       }),
     );
+    this.readStamp = lastModified;
     return new File([bytes], this.name, { type, lastModified });
   }
 
   async createWritable(): Promise<TauriWritableFileStream> {
-    return new TauriWritableFileStream(this.rootPath, this.relativePath, this.invoke);
+    return new TauriWritableFileStream(this.rootPath, this.relativePath, this.invoke, this);
   }
 
   async queryPermission(): Promise<PermissionState> {
