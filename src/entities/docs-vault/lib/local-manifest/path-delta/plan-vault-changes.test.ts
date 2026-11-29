@@ -77,6 +77,15 @@ describe('planVaultChanges: which reported paths are acted on', () => {
     expect(result!.upserts.size).toBe(0);
   });
 
+  it('walks again when a note comes into a build output folder the page does not yet name, or leaves a named one', async () => {
+    expect(await plan([], [file('build/notes.md')])).toBeNull();
+    expect(await plan([], [file('build/notes.md')], { manifest: { skippedNoteDirs: ['build'] } })).not.toBeNull();
+    expect(await plan([], [{ path: 'dist/a.md', kind: 'missing' }], { manifest: { skippedNoteDirs: ['dist'] } })).toBeNull();
+    expect(await plan([], [{ path: 'dist/a.md', kind: 'missing' }])).not.toBeNull();
+    // A picture, or a note under node_modules, names no folder.
+    expect(await plan([], [file('build/logo.png'), file('node_modules/pkg/readme.md')])).not.toBeNull();
+  });
+
   it('gives up when a source-code file is reported, because only a walk recounts those', async () => {
     expect(await plan([], [file('src/main.ts')])).toBeNull();
   });

@@ -574,9 +574,9 @@ impl Vault {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
         let text = serde_json::to_string(pending).map_err(|error| error.to_string())?;
-        let temporary = journal.with_extension("json.tmp");
-        std::fs::write(&temporary, text).map_err(|error| error.to_string())?;
-        std::fs::rename(&temporary, journal).map_err(|error| error.to_string())
+        ::confined_files::write_file_durably(journal, text.as_bytes())
+            .map(|_flushed| ())
+            .map_err(|error| error.to_string())
     }
 
     fn read_pending(&self) -> Option<String> {

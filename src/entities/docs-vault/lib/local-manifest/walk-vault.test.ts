@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  VAULT_SKIPPED_PROBE_MAX_ENTRIES,
   VAULT_WALK_MAX_DEPTH,
   VAULT_WALK_MAX_ENTRIES,
   walkVault,
@@ -114,16 +115,6 @@ describe('walkVault boundaries', () => {
     expect(result.prunedDirs).toEqual(['node_modules']);
   });
 
-  /** Prune-by-name stays narrow: `build`, `dist`, `out` can hold documents. */
-  it('keeps ordinary folders whose names merely look like build output', async () => {
-    const build = dir('build', [file('process.md')]);
-    const result = await run(dir('vault', [build]));
-
-    expect(build.visited).toBe(true);
-    expect(result.entries.map((e) => e.relativePath)).toEqual(['build/process.md']);
-    expect(result.prunedDirs).toEqual([]);
-  });
-
   it('stops at the entry cap and says it stopped', async () => {
     const many = Array.from({ length: VAULT_WALK_MAX_ENTRIES + 50 }, (_, i) => file(`n${i}.md`));
     const result = await run(dir('vault', many));
@@ -179,6 +170,47 @@ describe('walkVault boundaries', () => {
       'b/n0.md',
     ]);
     expect(result.entries.at(-1)?.relativePath).toBe(`b/n${VAULT_WALK_MAX_ENTRIES - 11}.md`);
+  });
+
+  it('leaves build output out, as the app, the agent and undo do', async () => {
+    const built = dir('build', [file('notes.md')]);
+    const result = await run(
+      dir('vault', [file('a.md'), built, dir('dist', [file('b.md')]), dir('out', [file('c.md')])]),
+    );
+    expect(result.entries.map((e) => e.relativePath)).toEqual(['a.md']);
+    expect(result.prunedDirs.sort()).toEqual(['build', 'dist', 'out']);
+    // Looked into only to say the notes there are not shown.
+    expect(result.skippedNoteDirs).toEqual(['build', 'dist', 'out']);
+    expect(built.visited).toBe(true);
+  });
+
+  it('names a build output folder that holds a note, and only such a folder', async () => {
+    const result = await run(
+      dir('vault', [
+        dir('build', [dir('site', [file('guide.md')])]),
+        dir('dist', [file('app.js'), dir('.cache', [file('hidden.md')])]),
+        dir('node_modules', [dir('pkg', [file('README.md')])]),
+        dir('notes', [dir('out', [file('kept.md')])]),
+      ]),
+    );
+    expect(result.skippedNoteDirs).toEqual(['build', 'notes/out']);
+    expect(result.entries).toEqual([]);
+  });
+
+  it('names a build output folder too large to look through', async () => {
+    const chunks = Array.from({ length: VAULT_SKIPPED_PROBE_MAX_ENTRIES + 1 }, (_, i) => file(`chunk-${i}.js`));
+    const result = await run(dir('vault', [dir('dist', chunks)]));
+    expect(result.skippedNoteDirs).toEqual(['dist']);
+  });
+
+  it('skips only the folder past the depth cap and walks the rest', async () => {
+    let deepest = dir('leaf', [file('deep.md')]);
+    for (let i = VAULT_WALK_MAX_DEPTH; i > 0; i -= 1) {
+      deepest = dir(`d${i}`, [deepest]);
+    }
+    const result = await run(dir('vault', [deepest, file('z.md')]));
+    expect(result.truncated).toBe(true);
+    expect(result.entries.map((e) => e.relativePath)).toEqual(['z.md']);
   });
 
   it('stops at the depth cap and says it stopped', async () => {

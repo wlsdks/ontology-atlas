@@ -134,6 +134,68 @@ fn a_containment_ring_and_chain_ten_thousand_long_stop_at_the_depth() {
     assert_eq!(len(&tree["cycles"]), 0);
 }
 
+fn cycles(
+    graph: &CompiledGraph,
+    search_budget: Option<usize>,
+    max_hops: Option<usize>,
+) -> serde_json::Value {
+    answer(
+        graph,
+        &QueryRequest {
+            search_budget,
+            max_hops,
+            ..call("cycles")
+        },
+    )
+}
+
+#[test]
+fn a_fan_through_a_hub_costs_the_search_budget_not_the_hub_degree() {
+    // Twenty-five thousand nodes lean on a hub that leans on forty thousand others: every state
+    // at the hub scanned its forty thousand edges, so the widest search took 17.6 seconds in a
+    // test build to find no cycle. It now takes a few milliseconds.
+    let (low, middle) = (40_000, 25_000);
+    let hub = low + middle;
+    let acyclic = |number: usize| match number {
+        _ if number == hub => (0..low).collect(),
+        _ if number >= low => vec![hub],
+        _ => Vec::new(),
+    };
+    let fan = vault(hub + 1, "dependencies", acyclic);
+    let started = Instant::now();
+    let found = cycles(&fan, Some(ontology_graph::SEARCH_BUDGET_MAX), Some(20));
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "took {:?}",
+        started.elapsed()
+    );
+    assert_eq!(found["totalCycles"], 0);
+    assert_eq!(found["exhaustive"], true);
+
+    // With every low node leaning back on the hub the graph is one tangle of forty thousand
+    // two-node cycles: the budget runs out, and the answer says its count is a lower bound.
+    let tangle = vault(hub + 1, "dependencies", |number| {
+        if number < low {
+            vec![hub]
+        } else {
+            acyclic(number)
+        }
+    });
+    let started = Instant::now();
+    let found = cycles(&tangle, Some(ontology_graph::SEARCH_BUDGET_MAX), Some(20));
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "took {:?}",
+        started.elapsed()
+    );
+    assert_eq!(found["truncatedByBudget"], true);
+    assert_eq!(found["totalCyclesExact"], false);
+    assert_eq!(found["evidence"]["reason"], "search_budget");
+    // The first start spends forty thousand states on the low nodes it can step to and back.
+    assert_eq!(found["cycles"][0]["length"], 2);
+    assert_eq!(found["limited"], true);
+}
+
 #[test]
 fn a_hub_fifty_thousand_nodes_lean_on_is_counted_exactly_and_listed_within_limit() {
     let graph = vault(MANY, "dependencies", |number| {

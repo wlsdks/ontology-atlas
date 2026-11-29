@@ -154,44 +154,28 @@ impl Session {
         let root = super::canonical_root(root)?;
         #[cfg(unix)]
         {
-            use std::os::fd::{AsRawFd, FromRawFd};
+            use crate::directory_handles::{open_file_at, open_folder_at, FolderOpening, Refusal};
             let root_fd = crate::confined_files::open_absolute_directory_no_follow(&root)?;
             let root_id = identity(&entry_of(&root_fd).map_err(|_| FAILED)?);
-            let side_fd = unsafe {
-                libc::openat(
-                    root_fd.as_raw_fd(),
-                    c".ontology-atlas".as_ptr(),
-                    libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NOFOLLOW,
-                )
-            };
-            if side_fd < 0 {
-                return if std::io::Error::last_os_error().kind() == std::io::ErrorKind::NotFound {
+            let side = match open_folder_at(&root_fd, c".ontology-atlas", FolderOpening::Listable) {
+                Ok(side) => side,
+                Err((Refusal::Missing, _)) => {
                     before_absence();
                     validate_absence(&root, root_id, None)?;
-                    Ok(None)
-                } else {
-                    Err(FAILED.into())
-                };
-            }
-            let side = unsafe { fs::File::from_raw_fd(side_fd) };
-            let side_id = identity(&entry_of(&side).map_err(|_| FAILED)?);
-            let fd = unsafe {
-                libc::openat(
-                    side.as_raw_fd(),
-                    c"llm-audit.jsonl".as_ptr(),
-                    libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NONBLOCK,
-                )
+                    return Ok(None);
+                }
+                Err(_) => return Err(FAILED.into()),
             };
-            if fd < 0 {
-                return if std::io::Error::last_os_error().kind() == std::io::ErrorKind::NotFound {
+            let side_id = identity(&entry_of(&side).map_err(|_| FAILED)?);
+            let file = match open_file_at(&side, c"llm-audit.jsonl") {
+                Ok(file) => file,
+                Err((Refusal::Missing, _)) => {
                     before_absence();
                     validate_absence(&root, root_id, Some(side_id))?;
-                    Ok(None)
-                } else {
-                    Err(FAILED.into())
-                };
-            }
-            let file = unsafe { fs::File::from_raw_fd(fd) };
+                    return Ok(None);
+                }
+                Err(_) => return Err(FAILED.into()),
+            };
             Self::admit(root, root_id, side_id, file)
         }
         #[cfg(windows)]

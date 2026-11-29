@@ -34,7 +34,7 @@ test('reopens saved originals after reload without network and keeps versions af
   await expect(row).toBeFocused();
   await setBriefingMode(page,'pr-rate-limited');
   await readPrs(page);
-  await expectCoverage(page, '1 PR descriptions read');
+  await expectCoverage(page, '1 PR description read');
   await expect(row).toContainText('Saved PR description');
   await page.reload();
   await openOriginals(page);
@@ -48,7 +48,7 @@ test('clears copies without a usable source and keeps open originals session-onl
   await page.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
   await page.getByTestId('briefing-settings').click();
   await page.getByRole('button',{name:'Delete all saved PR descriptions',exact:true}).click();
-  await expectCoverage(page, '1 PR descriptions read');
+  await expectCoverage(page, '1 PR description read');
   await page.getByTestId('briefing-originals').click();
   await expect(page.getByRole('button',{name:/Keep map navigation readable PR #2925/})).toContainText('Kept until you close the app');
   await setBriefingMode(page,'ungranted');
@@ -63,7 +63,7 @@ test('clears copies without a usable source and keeps open originals session-onl
   await openOriginals(page);
   await page.getByTestId('briefing-mixed').click();
   await expect(page.getByTestId('briefing-narrative')).toBeVisible();
-  await expectCoverage(page, '1 PR descriptions read', true);
+  await expectCoverage(page, '1 PR description read', true);
   expect(await calls(page,'git_briefing_pull_descriptions')).toHaveLength(0);
 });
 
@@ -74,7 +74,7 @@ for (const mode of ['cache-unavailable', 'cache-unsupported', 'cache-save-failed
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
     await expect(page.getByTestId('briefing-narrative')).toBeVisible();
     await readPrs(page);
-    await expectCoverage(page, '1 PR descriptions read');
+    await expectCoverage(page, '1 PR description read');
     if (mode === 'cache-save-failed') {
       for (const view of ['briefing-summary-mode', 'briefing-originals']) {
         await page.getByTestId(view).click();
@@ -107,7 +107,7 @@ test('keeps measured empty results empty after restart and reports failed cleari
   await page.getByTestId('briefing-mixed').click();
   await page.getByTestId('briefing-originals').click();
   await expect(page.getByRole('button', { name: 'Read GitHub PR descriptions', exact: true })).toBeVisible();
-  await expectCoverage(page, '1 PR descriptions read', true);
+  await expectCoverage(page, '1 PR description read', true);
   expect(await calls(page,'git_briefing_pull_descriptions')).toHaveLength(0);
 });
 
@@ -138,7 +138,7 @@ for (const action of ['manual-read', 'clear'] as const) {
     await expect.poll(() => page.evaluate(() => (window as unknown as { __savedHeld: boolean }).__savedHeld)).toBe(true);
     if (action === 'manual-read') {
       await readPrs(page);
-      await expectCoverage(page, '1 PR descriptions read');
+      await expectCoverage(page, '1 PR description read');
     } else {
       await page.getByTestId('briefing-settings').click();
       await page.getByRole('button', { name: 'Delete all saved PR descriptions', exact: true }).click();
@@ -154,7 +154,7 @@ for (const action of ['manual-read', 'clear'] as const) {
     await page.getByTestId('briefing-originals').click();
     await expect(page.getByTestId('briefing-narrative')).not.toContainText('Older saved original');
     if (action === 'manual-read') await expect(page.getByRole('button', { name: /Keep map navigation readable PR #2925/ })).toBeVisible();
-    else await expectCoverage(page, '1 PR descriptions read', true);
+    else await expectCoverage(page, '1 PR description read', true);
     expect(await calls(page, 'source_briefing_chat')).toHaveLength(0);
   });
 }

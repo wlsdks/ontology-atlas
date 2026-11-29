@@ -26,6 +26,17 @@ import {
 /** Rule 135 of `scripts/lib/check-rules/mcp.mjs`: the release MCP program within its size ceiling. */
 export const PROGRAM_SIZE_COMMAND = 'cargo build --release -p mcp-server --manifest-path src-tauri/Cargo.toml && pnpm mcp:program-size:check';
 
+/**
+ * Whether one of a lane's commands compiles Rust itself (the program-size check, the differential
+ * build), beyond the MCP program its job places first. A job restores that program from a cache keyed
+ * by its inputs, and keeps the cargo cache only when such a command will compile after it.
+ */
+export function compilesRust(commands) {
+  return commands.some((command) =>
+    command.split('&&').some((part) => /^\s*(?:cargo |pnpm mcp:differential:build\b)/.test(part)),
+  );
+}
+
 export const FULL_LANE_COMMANDS = Object.freeze({
   gates: Object.freeze([
     'pnpm typecheck',
@@ -826,6 +837,7 @@ function emit(plan, base = null) {
     plan: encodeLanePlan(plan),
     gates: gates.run,
     gates_needs_mcp: gates.needsMcp,
+    gates_compiles_rust: compilesRust(gates.commands),
     unit: unit.mode,
     unit_needs_mcp: unit.needsMcp,
     unit_sharded: unitUsesAllShards(unit),
@@ -833,6 +845,7 @@ function emit(plan, base = null) {
     base: base && /^[a-f0-9]{40}$/.test(base) ? base : '',
     perf: perf.mode,
     mcp: mcp.mode,
+    mcp_compiles_rust: compilesRust(mcp.commands),
     playwright: e2e.mode,
     static: e2e.staticExport,
     web: e2e.webSurface,

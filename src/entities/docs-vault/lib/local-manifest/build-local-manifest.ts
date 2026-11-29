@@ -127,7 +127,7 @@ export async function computeLocalVaultFingerprint(
 function aggregateBuild(
   entries: BuiltVaultEntry[],
   rootName: string,
-  walkInfo?: { truncated: boolean; prunedDirs: string[]; sourceFileCount?: number },
+  walkInfo?: WalkInfo,
 ): LocalVaultBuild {
   const docs: VaultDoc[] = [];
   const sources: VaultSourceFile[] = [];
@@ -198,6 +198,7 @@ function aggregateBuild(
     ...(walkInfo?.truncated ? { walkTruncated: true } : {}),
     // Sorted, so the list depends on what is pruned, not on the order a folder was listed in.
     ...(walkInfo?.prunedDirs.length ? { prunedDirs: walkInfo.prunedDirs.toSorted() } : {}),
+    ...(walkInfo?.skippedNoteDirs?.length ? { skippedNoteDirs: walkInfo.skippedNoteDirs.toSorted() } : {}),
     ...(walkInfo?.sourceFileCount ? { sourceFileCount: walkInfo.sourceFileCount } : {}),
     docs,
     ...(sources.length ? { sources } : {}),
@@ -226,7 +227,7 @@ export interface VaultBuildObserver {
   partialIntervalMs?: number;
 }
 
-type WalkInfo = { truncated: boolean; prunedDirs: string[]; sourceFileCount?: number };
+type WalkInfo = { truncated: boolean; prunedDirs: string[]; skippedNoteDirs?: string[]; sourceFileCount?: number };
 
 async function stampedEntry(entry: WalkEntry, stamps: VaultStampIndex | null): Promise<BuiltVaultEntry> {
   const stamp = stamps?.get(entry.relativePath);
@@ -249,6 +250,7 @@ async function collectEntries(
   const walked = await walkVault(root);
   walkInfo.truncated = walked.truncated;
   walkInfo.prunedDirs = walked.prunedDirs;
+  walkInfo.skippedNoteDirs = walked.skippedNoteDirs;
   walkInfo.sourceFileCount = walked.sourceFileCount;
   const files = walked.entries;
   const nativeRoot = nativeRootPath(root);
@@ -345,6 +347,7 @@ export async function rebuildLocalManifestIncremental(
   const walkInfo = {
     truncated: walked.truncated,
     prunedDirs: walked.prunedDirs,
+    skippedNoteDirs: walked.skippedNoteDirs,
     sourceFileCount: walked.sourceFileCount,
   };
   const nativeRoot = nativeRootPath(root);

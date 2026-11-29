@@ -84,101 +84,42 @@ fn read_bounded(file: fs::File) -> Result<SettingsBytes, OpenFailure> {
     })
 }
 
-/// Opens a folder only to walk through it, so a folder that grants search but not read (`0311`)
-/// is still passed. Where no such flag exists the folder must also be readable.
-#[cfg(any(target_os = "macos", target_os = "ios"))]
-const WALK_FOLDER: libc::c_int = libc::O_SEARCH;
-#[cfg(any(target_os = "linux", target_os = "android"))]
-const WALK_FOLDER: libc::c_int = libc::O_PATH | libc::O_DIRECTORY;
-#[cfg(all(
-    unix,
-    not(any(
-        target_os = "macos",
-        target_os = "ios",
-        target_os = "linux",
-        target_os = "android"
-    ))
-))]
-const WALK_FOLDER: libc::c_int = libc::O_DIRECTORY;
-
+/// Folders are opened only to walk through them (`FolderOpening::PassThrough`), so a folder that
+/// grants search but not read (`0311`) is still passed.
 #[cfg(unix)]
 fn open_below(base: &Path, relative: &[&str]) -> Result<fs::File, OpenFailure> {
-    use std::ffi::CString;
-    use std::os::fd::FromRawFd;
-    use std::os::unix::ffi::OsStrExt;
+    use crate::directory_handles::{
+        open_file_at, open_folder_no_follow, FolderOpening, Refusal, WalkError,
+    };
 
-    let root = unsafe { libc::open(c"/".as_ptr(), WALK_FOLDER | libc::O_CLOEXEC) };
-    if root < 0 {
-        return Err(OpenFailure::Io);
-    }
-    let mut current = unsafe { fs::File::from_raw_fd(root) };
-    let mut names = Vec::new();
-    for component in base.components() {
-        match component {
-            std::path::Component::RootDir => {}
-            std::path::Component::Normal(part) => names.push(part.as_bytes().to_vec()),
-            _ => return Err(OpenFailure::Io),
-        }
-    }
-    names.extend(relative.iter().map(|part| part.as_bytes().to_vec()));
-    let Some((file_name, folders)) = names.split_last() else {
+    let Some((file_name, folders)) = relative.split_last() else {
         return Err(OpenFailure::Io);
     };
-    for folder in folders {
-        let name = CString::new(folder.as_slice()).map_err(|_| OpenFailure::Io)?;
-        current = open_at(&current, &name, WALK_FOLDER)?;
-        // `O_PATH | O_NOFOLLOW` can hold a link itself instead of failing on it.
-        let kind = current
-            .metadata()
-            .map_err(|error| io_failure(&error))?
-            .file_type();
-        if kind.is_symlink() {
-            return Err(OpenFailure::Link);
+    let mut folder = base.to_path_buf();
+    for name in folders {
+        if name.contains('/') {
+            return Err(OpenFailure::Io);
         }
-        if !kind.is_dir() {
-            return Err(OpenFailure::NotAFolder);
-        }
+        folder.push(name);
     }
-    let name = CString::new(file_name.as_slice()).map_err(|_| OpenFailure::Io)?;
-    open_at(&current, &name, libc::O_NONBLOCK)
-}
-
-#[cfg(unix)]
-fn open_at(
-    folder: &fs::File,
-    name: &std::ffi::CStr,
-    flags: libc::c_int,
-) -> Result<fs::File, OpenFailure> {
-    use std::os::fd::{AsRawFd, FromRawFd};
-
-    let fd = unsafe {
-        libc::openat(
-            folder.as_raw_fd(),
-            name.as_ptr(),
-            libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | flags,
-        )
+    if file_name.contains('/') || file_name.as_bytes().contains(&0) {
+        return Err(OpenFailure::Io);
+    }
+    let failure = |refusal: Refusal, error: &std::io::Error| match refusal {
+        Refusal::Link => OpenFailure::Link,
+        Refusal::NotAFolder => OpenFailure::NotAFolder,
+        Refusal::Missing | Refusal::PermissionDenied | Refusal::Other => io_failure(error),
     };
-    if fd >= 0 {
-        return Ok(unsafe { fs::File::from_raw_fd(fd) });
-    }
-    let error = std::io::Error::last_os_error();
-    let mut entry: libc::stat = unsafe { std::mem::zeroed() };
-    let found = unsafe {
-        libc::fstatat(
-            folder.as_raw_fd(),
-            name.as_ptr(),
-            &mut entry,
-            libc::AT_SYMLINK_NOFOLLOW,
-        )
-    } == 0;
-    if found && entry.st_mode & libc::S_IFMT == libc::S_IFLNK {
-        return Err(OpenFailure::Link);
-    }
-    Err(match error.raw_os_error() {
-        Some(libc::ELOOP) => OpenFailure::Link,
-        Some(libc::ENOTDIR) => OpenFailure::NotAFolder,
-        _ => io_failure(&error),
-    })
+    let parent =
+        open_folder_no_follow(&folder, FolderOpening::PassThrough).map_err(
+            |error| match error {
+                WalkError::NotAbsolute | WalkError::UnsupportedComponent | WalkError::Root(_) => {
+                    OpenFailure::Io
+                }
+                WalkError::Folder { refusal, error } => failure(refusal, &error),
+            },
+        )?;
+    open_file_at(&parent, *file_name).map_err(|(refusal, error)| failure(refusal, &error))
 }
 
 #[cfg(windows)]

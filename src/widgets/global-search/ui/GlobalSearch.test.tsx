@@ -506,7 +506,7 @@ describe("GlobalSearch — footer names the searched scope", () => {
       target: { value: "mcp server" },
     });
 
-    expect(footerText()).toBe("1 matches · Online Store");
+    expect(footerText()).toBe("1 match · Online Store");
   });
 
   /* A project card and its `kind:project` node are one thing and count once in matches. */
@@ -529,7 +529,7 @@ describe("GlobalSearch — footer names the searched scope", () => {
       target: { value: "Online Store" },
     });
 
-    expect(footerText()).toBe("1 matches · Online Store");
+    expect(footerText()).toBe("1 match · Online Store");
   });
 
   it("falls back to the folder, or on the map to the map, when no single project names the scope", () => {

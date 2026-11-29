@@ -645,8 +645,8 @@ mod the_call {
     /// Waits for the process to be gone; a process still there after ten seconds was never killed.
     fn assert_ended(pid: libc::pid_t) {
         let hang = Instant::now() + Duration::from_secs(10);
-        // SAFETY: signal 0 sends nothing; it only asks whether the pid names a process.
-        while unsafe { libc::kill(pid, 0) } == 0 {
+        // Signal 0 sends nothing; it only asks whether the pid names a process.
+        while crate::child_process::signal::process_is_signallable(pid as u32) {
             assert!(Instant::now() < hang, "process {pid} is still running");
             std::thread::sleep(Duration::from_millis(20));
         }

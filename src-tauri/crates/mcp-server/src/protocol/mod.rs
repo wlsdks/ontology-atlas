@@ -90,6 +90,10 @@ pub struct Session {
     documents: DocumentCache,
     /// The compiled graph of the documents as they were last read.
     graph: KeptGraph,
+    /// The validation's checks of the documents and the repository as they were last read.
+    checks: crate::tools::KeptChecks,
+    /// What `list_concepts` counts of the whole vault, as it was last read.
+    vault_counts: crate::tools::KeptForReads<crate::tools::VaultCounts>,
     /// The source lines served through `sourceReads` so far; the process is the session.
     source_reads: source_reads::SessionReads,
     /// The surveys of the repositories asked about, kept until a repository changes.
@@ -114,6 +118,8 @@ impl Session {
             audit: AuditLog::new(config.vault_root.clone()),
             documents: DocumentCache::new(),
             graph: KeptGraph::new(),
+            checks: crate::tools::KeptChecks::default(),
+            vault_counts: crate::tools::KeptForReads::default(),
             source_reads: source_reads::SessionReads::new(),
             survey: repository_survey::SurveyCache::default(),
             history: vault_validation::KeptHistory::default(),
@@ -179,6 +185,14 @@ impl Session {
 
     pub fn graph(&self) -> &KeptGraph {
         &self.graph
+    }
+
+    pub fn kept_checks(&self) -> &crate::tools::KeptChecks {
+        &self.checks
+    }
+
+    pub fn vault_counts(&self) -> &crate::tools::KeptForReads<crate::tools::VaultCounts> {
+        &self.vault_counts
     }
 
     pub fn source_reads(&self) -> &source_reads::SessionReads {

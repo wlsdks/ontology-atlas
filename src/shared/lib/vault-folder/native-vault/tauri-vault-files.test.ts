@@ -19,6 +19,7 @@ import {
   listTauriDirectoryNames,
   readTauriVaultTextFiles,
   tauriVaultPathExists,
+  unstampTauriVaultBytes,
 } from './tauri-vault-files';
 
 const installInvoke = (handler: Parameters<typeof installInvokeCalls>[1]) =>
@@ -27,6 +28,17 @@ const installInvoke = (handler: Parameters<typeof installInvokeCalls>[1]) =>
 afterEach(() => resetTauriApiMock(tauriApiMock));
 
 describe('tauri vault files', () => {
+  it('reads a binary stamp before 1970 as a negative time', () => {
+    const stamped = new Uint8Array(9);
+    new DataView(stamped.buffer).setBigInt64(0, BigInt(-315_532_800_251), true);
+    stamped[8] = 7;
+
+    const { bytes, lastModified } = unstampTauriVaultBytes(stamped.buffer);
+
+    expect(lastModified).toBe(-315_532_800_251);
+    expect([...bytes]).toEqual([7]);
+  });
+
   it('uses the exclusive native command and preserves an existing-target verdict without falling back', async () => {
     let created = true;
     const calls = installInvoke(({ command }) => {

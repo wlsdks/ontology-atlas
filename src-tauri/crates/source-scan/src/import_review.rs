@@ -2,6 +2,8 @@
 //! order. The order is a review cursor, never a confidence ranking: nothing here says a
 //! candidate is semantically stronger than the next.
 
+use std::fmt::Write as _;
+
 use serde::Serialize;
 
 use answer_format::utf16;
@@ -192,7 +194,7 @@ fn encode_uri_component(text: &str) -> String {
         if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
             encoded.push(char::from(byte));
         } else {
-            encoded.push_str(&format!("%{byte:02X}"));
+            let _ = write!(encoded, "%{byte:02X}");
         }
     }
     encoded

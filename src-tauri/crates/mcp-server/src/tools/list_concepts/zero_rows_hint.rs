@@ -8,7 +8,7 @@ use answer_format::collation::compare_text;
 use answer_format::whitespace::trim;
 use serde::Serialize;
 use vault_document::frontmatter::Value;
-use vault_document::{DisplayTitle, LoadedDocument, QueryFilter};
+use vault_document::{title_terms, DisplayTitle, LoadedDocument, QueryFilter};
 
 const NEAR_TITLES_LISTED: usize = 3;
 /// The share of the words of two titles that must be common for one to be named near the other.
@@ -165,7 +165,7 @@ struct NearTitle<'a> {
 
 /// Up to three titles that share at least a third of their words with `query`, closest first.
 fn near_titles<'a>(query: &str, candidates: &[&'a LoadedDocument]) -> Vec<NearTitle<'a>> {
-    let query_words = words(query);
+    let query_words = title_terms(query);
     if query_words.is_empty() {
         return Vec::new();
     }
@@ -173,7 +173,7 @@ fn near_titles<'a>(query: &str, candidates: &[&'a LoadedDocument]) -> Vec<NearTi
         .iter()
         .filter_map(|document| {
             let title = listed_title(document);
-            let title_words = words(&title);
+            let title_words = title_terms(&title);
             let shared = query_words.intersection(&title_words).count();
             if shared == 0 {
                 return None;
@@ -202,15 +202,6 @@ fn listed_title(document: &LoadedDocument) -> String {
         DisplayTitle::Value(value) => value.display_text(),
         DisplayTitle::Slug(slug) => slug.to_string(),
     }
-}
-
-/// The lowercase runs of ASCII letters and digits.
-fn words(text: &str) -> HashSet<String> {
-    text.to_lowercase()
-        .split(|character: char| !character.is_ascii_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .map(str::to_string)
-        .collect()
 }
 
 /// A slug an agent could add the missing concept under: lowercase letters, digits and Hangul
@@ -252,13 +243,5 @@ mod tests {
             "\u{c8fc}\u{bb38}-\u{ccb4}\u{d06c}"
         );
         assert_eq!(slug_of_words("!!!"), "untitled");
-    }
-
-    #[test]
-    fn words_are_the_ascii_runs_of_the_lowercased_text() {
-        let found = words("Order-Cancel v2 \u{c8fc}\u{bb38}");
-        let mut sorted: Vec<&str> = found.iter().map(String::as_str).collect();
-        sorted.sort_unstable();
-        assert_eq!(sorted, ["cancel", "order", "v2"]);
     }
 }

@@ -1,4 +1,5 @@
 import type { MapAnalysis, MapAnalysisRecordState } from '@/shared/lib/vault-document/map-analysis-record';
+import { calendarDaysBetween } from '@/shared/lib/locale-text/calendar-days';
 import { mappingShare, type MappingShareFigures } from '@/shared/lib/vault-document/mapping-share';
 
 /**
@@ -16,8 +17,6 @@ export const MAP_ANALYSIS_ROWS_SHOWN = 5;
  * press to watch.
  */
 export const MAP_ANALYSIS_RUNNING_WINDOW_MS = 10 * 60_000;
-
-const DAY_MS = 24 * 60 * 60_000;
 
 export type MapAnalysisWhen = { kind: 'today' } | { kind: 'yesterday' } | { kind: 'days'; days: number };
 
@@ -67,11 +66,7 @@ export interface MapAnalysisChipInput {
 
 /** Calendar days in local time from `atMs` to `nowMs`; a time in the future reads as today. */
 export function analysisWhen(atMs: number, nowMs: number): MapAnalysisWhen {
-  const at = new Date(atMs);
-  at.setHours(0, 0, 0, 0);
-  const now = new Date(nowMs);
-  now.setHours(0, 0, 0, 0);
-  const days = Math.round((now.getTime() - at.getTime()) / DAY_MS);
+  const days = calendarDaysBetween(atMs, nowMs);
   if (!Number.isFinite(days) || days <= 0) return { kind: 'today' };
   if (days === 1) return { kind: 'yesterday' };
   return { kind: 'days', days };

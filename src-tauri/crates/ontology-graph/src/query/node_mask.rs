@@ -30,6 +30,13 @@ impl NodeMask {
         }
     }
 
+    /// Takes `node` out; nothing happens when it was not there.
+    pub fn remove(&mut self, node: NodeId) {
+        if let Some(slot) = self.0.get_mut(node.index()) {
+            *slot = false;
+        }
+    }
+
     pub fn contains(&self, node: NodeId) -> bool {
         self.0.get(node.index()).copied().unwrap_or(false)
     }

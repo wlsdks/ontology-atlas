@@ -134,7 +134,7 @@ fn package_entry_points(files: &SurveyFiles<'_>, collection: &Collection) -> Vec
             },
         };
         if let (Some(main), false) = (main, is_plugin) {
-            push(&main, symbol.clone(), AbilityKind::Library);
+            push(&main, symbol, AbilityKind::Library);
         }
     }
     rows

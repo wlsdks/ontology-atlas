@@ -18,8 +18,13 @@ meaning to source evidence. Structural health is not accepted meaning.
 - `src/` follows app → views → widgets → features → entities → shared; root
   `app/` holds only the stylesheet.
 - The renderer is custom canvas-2D `ontology-map`; one WebGL2 light layer
-  draws light only; three.js paints Neural alone, canvas 2D its fallback;
-  Graphology supplies ForceAtlas2 only. Another renderer needs a decision.
+  draws light only; three.js paints Neural alone, canvas 2D its fallback.
+  Another renderer needs a decision.
+- New work that grows with the vault, a rule the app and agents share, or a
+  file access goes in Rust; TypeScript keeps rendering, interaction, UI
+  state, routing and copy. The WebView still parses, lays out and searches
+  until `docs/specs/2026-11-29-app-logic-in-rust.md` moves them; add no new
+  TypeScript copy, nor a new graphology use.
 - MCP internals split by responsibility.
 - State is React/URL/in-memory; IndexedDB stores only the vault handle. The
   app's derived index (OS cache) is rebuildable and never canonical.

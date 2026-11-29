@@ -1,10 +1,14 @@
-//! Which document a reference names. A reference is a full slug, a slug's last segment, a declared
-//! `slug:` alias, or the end of a longer slug; one that names two documents is ambiguous, and an
-//! ambiguous reference asserts no edge though it may be a referrer of every candidate.
+//! Which document a reference names: the one rule by which the graph's edges, the names a query
+//! is given, validation, backlinks and the names an agent types all read a reference. A
+//! reference is trimmed and put in NFC, then it is, in this order: a full slug; the `slug:` a
+//! document declares; an ending of a slug after a `/`, its last segment or a longer one. The first
+//! of these that any document answers to decides. When it names several documents the reference
+//! is ambiguous: it names none of them, though it may be a referrer of each.
 
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
+use answer_format::whitespace::trim;
 use icu_normalizer::ComposingNormalizerBorrowed;
 
 use crate::loaded_document::LoadedDocument;
@@ -21,85 +25,233 @@ pub fn tail_of(slug: &str) -> &str {
     slug.rsplit('/').next().unwrap_or(slug)
 }
 
-#[derive(Debug)]
-pub struct ReferenceIndex<'a> {
-    slugs: HashSet<&'a str>,
-    /// The first document to declare each `slug:` that is not itself a slug, NFC: the file's own
-    /// text when it is NFC. An alias that is a slug is never asked for here: the slug answers first.
-    by_declared_slug: HashMap<Cow<'a, str>, &'a str>,
-    /// Slugs by each of the endings that follow a `/`, in vault order. An ending with no `/` in it
-    /// is a last segment, so this answers for last segments too.
-    by_suffix: HashMap<&'a str, SlugList<'a>>,
+/// Which of a document's names a reference matched.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MatchedBy {
+    Slug,
+    DeclaredSlug,
+    /// The end of a slug after a `/`: its last segment or a longer ending.
+    Ending,
 }
 
-impl<'a> ReferenceIndex<'a> {
-    pub fn new(documents: &'a [LoadedDocument]) -> Self {
-        let mut slugs = HashSet::with_capacity(documents.len());
-        let mut by_suffix: HashMap<&str, SlugList<'a>> = HashMap::with_capacity(documents.len());
-        let mut by_declared_slug: HashMap<Cow<'a, str>, &str> = HashMap::new();
-        for document in documents {
-            let slug = document.slug();
-            slugs.insert(slug);
-            for (position, _) in slug.match_indices('/') {
-                if let Some(suffix) = slug.get(position + 1..) {
-                    by_suffix
-                        .entry(suffix)
-                        .and_modify(|slugs| slugs.push(slug))
-                        .or_insert(SlugList::One(slug));
-                }
-            }
+/// What a reference names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Resolution<'i, T> {
+    Named(T, MatchedBy),
+    /// Every document the name it matched first belongs to, in the order they were indexed.
+    Ambiguous(&'i [T], MatchedBy),
+    Unnamed,
+}
+
+/// The names one document answers to, and what a reference to it resolves to.
+pub struct Names<'a, T> {
+    pub slug: Cow<'a, str>,
+    /// The `slug:` it declares, as written.
+    pub declared: Option<Cow<'a, str>>,
+    pub target: T,
+}
+
+/// A declared name as it is looked up: trimmed and in NFC.
+fn normalized(name: Cow<'_, str>) -> Cow<'_, str> {
+    match name {
+        Cow::Borrowed(name) => nfc(trim(name)),
+        Cow::Owned(name) => Cow::Owned(nfc(trim(&name)).into_owned()),
+    }
+}
+
+/// The endings of `slug` that follow a `/`, the longest first.
+fn endings<'a>(slug: &Cow<'a, str>) -> Vec<Cow<'a, str>> {
+    let starts = |text: &str| -> Vec<usize> {
+        text.match_indices('/')
+            .map(|(position, _)| position + 1)
+            .filter(|start| *start < text.len())
+            .collect()
+    };
+    match slug {
+        Cow::Borrowed(text) => starts(text)
+            .into_iter()
+            .filter_map(|start| text.get(start..))
+            .map(Cow::Borrowed)
+            .collect(),
+        Cow::Owned(text) => starts(text)
+            .into_iter()
+            .filter_map(|start| text.get(start..))
+            .map(|ending| Cow::Owned(ending.to_string()))
+            .collect(),
+    }
+}
+
+fn add<'a, T: Copy>(map: &mut HashMap<Cow<'a, str>, SlugList<T>>, name: Cow<'a, str>, target: T) {
+    match map.get_mut(name.as_ref()) {
+        Some(targets) => targets.push(target),
+        None => {
+            map.insert(name, SlugList::One(target));
         }
-        for document in documents {
-            if let Some(declared) = document.frontmatter().text("slug") {
-                let alias = nfc(declared);
-                if !answer_format::whitespace::trim(&alias).is_empty()
-                    && !slugs.contains(alias.as_ref())
-                {
-                    by_declared_slug.entry(alias).or_insert(document.slug());
-                }
+    }
+}
+
+/// The documents of a vault by every name a reference may give them. `T` is what a name
+/// resolves to: a slug, or a node of a compiled graph, which owns its names.
+#[derive(Debug)]
+pub struct ReferenceIndex<'a, T = &'a str> {
+    by_slug: HashMap<Cow<'a, str>, T>,
+    /// The documents declaring each `slug:`. One that is a slug is never asked for here: the slug
+    /// answers first.
+    by_declared_slug: HashMap<Cow<'a, str>, SlugList<T>>,
+    by_ending: HashMap<Cow<'a, str>, SlugList<T>>,
+}
+
+impl<'a, T: Copy> ReferenceIndex<'a, T> {
+    pub fn of_names(names: impl IntoIterator<Item = Names<'a, T>>) -> Self {
+        let names = names.into_iter();
+        let capacity = names.size_hint().0;
+        let mut by_slug = HashMap::with_capacity(capacity);
+        let mut by_declared_slug = HashMap::new();
+        let mut by_ending = HashMap::with_capacity(capacity);
+        for Names {
+            slug,
+            declared,
+            target,
+        } in names
+        {
+            for ending in endings(&slug) {
+                add(&mut by_ending, ending, target);
             }
+            if let Some(declared) = declared.map(normalized).filter(|name| !name.is_empty()) {
+                add(&mut by_declared_slug, declared, target);
+            }
+            by_slug.entry(slug).or_insert(target);
         }
         Self {
-            slugs,
+            by_slug,
             by_declared_slug,
-            by_suffix,
+            by_ending,
         }
     }
 
-    /// Whether `slug` is the slug of a document, exactly.
-    pub fn has_slug(&self, slug: &str) -> bool {
-        self.slugs.contains(slug)
-    }
-
-    /// Every document `reference` may name: the one it spells exactly, else the one that declares
-    /// it, else every slug that ends in it after a `/`, as a last segment or a longer ending.
-    pub fn candidates(&self, reference: &str) -> Vec<&'a str> {
-        let reference = nfc(reference);
-        if let Some(slug) = self.slugs.get(reference.as_ref()) {
-            return vec![slug];
+    /// What `reference` names.
+    pub fn lookup(&self, reference: &str) -> Resolution<'_, T> {
+        let name = nfc(trim(reference));
+        if name.is_empty() {
+            return Resolution::Unnamed;
         }
-        if let Some(slug) = self.by_declared_slug.get(reference.as_ref()) {
-            return vec![slug];
+        if let Some(target) = self.by_slug.get(name.as_ref()) {
+            return Resolution::Named(*target, MatchedBy::Slug);
         }
-        self.by_suffix
-            .get(reference.as_ref())
-            .map(|slugs| slugs.as_slice().to_vec())
-            .unwrap_or_default()
+        for (names, by) in [
+            (&self.by_declared_slug, MatchedBy::DeclaredSlug),
+            (&self.by_ending, MatchedBy::Ending),
+        ] {
+            match names.get(name.as_ref()).map(SlugList::as_slice) {
+                Some([only]) => return Resolution::Named(*only, by),
+                Some(several) => return Resolution::Ambiguous(several, by),
+                None => {}
+            }
+        }
+        Resolution::Unnamed
     }
 
     /// The one document `reference` names, or `None` when it names none or several.
-    pub fn resolve(&self, reference: &str) -> Option<&'a str> {
-        match self.candidates(reference).as_slice() {
-            [only] => Some(*only),
+    pub fn resolve(&self, reference: &str) -> Option<T> {
+        match self.lookup(reference) {
+            Resolution::Named(target, _) => Some(target),
             _ => None,
         }
     }
 
-    /// Whether `reference` names any document.
+    /// Every document `reference` may name: the one it names, or each it is ambiguous between.
+    pub fn candidates(&self, reference: &str) -> Vec<T> {
+        match self.lookup(reference) {
+            Resolution::Named(target, _) => vec![target],
+            Resolution::Ambiguous(targets, _) => targets.to_vec(),
+            Resolution::Unnamed => Vec::new(),
+        }
+    }
+
+    /// Whether `reference` names any document, alone or with others.
     pub fn resolves(&self, reference: &str) -> bool {
-        let reference = nfc(reference);
-        self.slugs.contains(reference.as_ref())
-            || self.by_declared_slug.contains_key(reference.as_ref())
-            || self.by_suffix.contains_key(reference.as_ref())
+        !matches!(self.lookup(reference), Resolution::Unnamed)
+    }
+
+    /// Whether `slug` is the slug of a document, exactly.
+    pub fn has_slug(&self, slug: &str) -> bool {
+        self.by_slug.contains_key(slug)
+    }
+}
+
+impl<'a> ReferenceIndex<'a> {
+    pub fn new(documents: &'a [LoadedDocument]) -> Self {
+        Self::of_documents(documents)
+    }
+
+    pub fn of_documents(documents: impl IntoIterator<Item = &'a LoadedDocument>) -> Self {
+        Self::of_names(documents.into_iter().map(|document| Names {
+            slug: Cow::Borrowed(document.slug()),
+            declared: document.frontmatter().text("slug").map(Cow::Borrowed),
+            target: document.slug(),
+        }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn index<'a>(documents: &[(&'a str, Option<&'a str>)]) -> ReferenceIndex<'a> {
+        ReferenceIndex::of_names(documents.iter().map(|(slug, declared)| Names {
+            slug: Cow::Borrowed(*slug),
+            declared: declared.map(Cow::Borrowed),
+            target: *slug,
+        }))
+    }
+
+    #[test]
+    fn a_slug_answers_before_a_declared_slug_and_a_declared_slug_before_an_ending() {
+        let names = index(&[
+            ("login", None),
+            ("capabilities/login", Some("auth")),
+            ("capabilities/auth", None),
+            ("domains/auth/session", None),
+        ]);
+        assert_eq!(
+            names.lookup("login"),
+            Resolution::Named("login", MatchedBy::Slug)
+        );
+        assert_eq!(
+            names.lookup(" auth "),
+            Resolution::Named("capabilities/login", MatchedBy::DeclaredSlug)
+        );
+        assert_eq!(
+            names.lookup("auth/session"),
+            Resolution::Named("domains/auth/session", MatchedBy::Ending)
+        );
+        assert_eq!(
+            names.lookup("session"),
+            Resolution::Named("domains/auth/session", MatchedBy::Ending)
+        );
+    }
+
+    #[test]
+    fn a_name_two_documents_share_is_ambiguous_at_the_first_rule_it_matches() {
+        let names = index(&[
+            ("capabilities/pay", Some("money")),
+            ("domains/pay", Some("money")),
+        ]);
+        assert_eq!(
+            names.lookup("pay"),
+            Resolution::Ambiguous(&["capabilities/pay", "domains/pay"], MatchedBy::Ending)
+        );
+        assert_eq!(names.resolve("money"), None);
+        assert_eq!(names.candidates("money").len(), 2);
+        assert!(names.resolves("money"));
+    }
+
+    #[test]
+    fn a_decomposed_reference_names_the_composed_slug() {
+        let names = index(&[("capabilities/\u{c9}clair", None)]);
+        assert_eq!(
+            names.resolve("capabilities/E\u{301}clair"),
+            Some("capabilities/\u{c9}clair")
+        );
     }
 }

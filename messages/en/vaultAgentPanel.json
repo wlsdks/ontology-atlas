@@ -10,7 +10,7 @@
   "thinking": "Thinking",
   "thinkingSeconds": "Thinking · {seconds}s",
   "unsupported": "This answer was made without reading the folder. Do not take it as fact.",
-  "charsLabel": "{chars} chars",
+  "charsLabel": "{chars, plural, one {# char} other {# chars}}",
   "footer": "{provider} · {rounds} recorded",
   "boundary": "Here the agent reads your document folder and the code repository it belongs to, and writes only the folder's Markdown. It cannot run commands; work that needs them is better done by the AI in your own terminal.",
   "handoffSummary": "Continue in your terminal",
@@ -66,7 +66,7 @@
     "examplesTitle": "What you can ask for",
     "consentPromise": "Edits apply as the agent makes them, and you can undo each one. Turn on Ask before every write to approve each edit first."
   },
-  "sessionSummary": "This conversation: {concepts} concepts · {relations} links",
+  "sessionSummary": "This conversation: {concepts, plural, one {# concept} other {# concepts}} · {relations, plural, one {# link} other {# links}}",
   "firstWords": {
     "title": "Where would you like to start?",
     "hint": "Tap one and the sentence lands in the box below. Edit it before sending",
@@ -83,7 +83,7 @@
     "title": "Try again"
   },
   "uncited": "Read this turn:",
-  "footerDetail": "{chars} characters were exchanged this turn. Most of it is instructions you never see.",
+  "footerDetail": "{chars, plural, one {# character was} other {# characters were}} exchanged this turn. Most of it is instructions you never see.",
   "reground": {
     "title": "Stopped at attempt {round} of {cap}. Have it re-read this folder and answer again"
   },

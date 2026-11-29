@@ -3,7 +3,7 @@
 //! file is as it was, so a file changed behind the server is seen by the next call, and nothing
 //! kept can stand in for the file a write is about to replace.
 
-use confined_files::{SlugError, VaultRoot};
+use confined_files::{SlugError, VaultRoot, WalkNotice};
 
 use crate::document_cache::DocumentCache;
 use crate::loaded_document::{FileReadError, LoadedDocument};
@@ -12,15 +12,18 @@ use crate::loaded_document::{FileReadError, LoadedDocument};
 #[derive(Debug, Default)]
 pub struct LoadedVault {
     documents: Vec<LoadedDocument>,
+    /// What the vault walk left out that the agent must be told of.
+    notice: WalkNotice,
 }
 
 impl LoadedVault {
     /// Reads every Markdown file the vault walk lists, through `cache`. A file that is gone by the
     /// time it is read is left out; one that is there and cannot be read fails the call.
     pub fn load(root: &VaultRoot, cache: &DocumentCache) -> Result<Self, FileReadError> {
-        let files = root.markdown_files();
+        let listing = cache.listing(root);
         Ok(Self {
-            documents: cache.documents_of(root, &files)?,
+            documents: cache.documents_of(root, listing.files())?,
+            notice: listing.notice().clone(),
         })
     }
 
@@ -40,6 +43,12 @@ impl LoadedVault {
             Ok(None) => Ok(None),
             Err(error) => Err(FileReadError::of(&spelled, error).into()),
         }
+    }
+
+    /// Why the walk listed part of the vault and which skipped build output folders hold notes;
+    /// empty when every note of the vault was read.
+    pub fn walk_notice(&self) -> &WalkNotice {
+        &self.notice
     }
 
     pub fn documents(&self) -> &[LoadedDocument] {

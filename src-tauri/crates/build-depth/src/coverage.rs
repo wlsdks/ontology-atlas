@@ -4,8 +4,6 @@
 //! and the next files to map. A reader who wants the rest asks for the next page; a full list in
 //! every answer was about 7,000 tokens a call.
 
-use std::collections::HashMap;
-
 use confined_files::SourceFiles;
 use repository_survey::{AbilityRow, Survey};
 use serde::Serialize;
@@ -15,6 +13,9 @@ use vault_document::{Issue, LoadedDocument};
 use crate::ability_placement::{place_abilities, Placement};
 use crate::area_coverage::{measure_areas, AreaCoverage};
 use crate::capability_links::capability_links;
+use crate::finalize_depth::{
+    depth_from, file_lines_of, finalize_gate, BuildDepthInput, FinalizeBlock,
+};
 use crate::line_cites::{cited_lines_exist, line_cites, served_lines, CitedText};
 use crate::node_fields::{kind_of, node_path};
 use crate::not_mapped_lines::lines_to_keep;
@@ -365,21 +366,8 @@ pub fn measure_against_survey(
     reads: &ReadsUnder,
     source: &dyn SourceFiles,
 ) -> Measured {
-    let abilities = &survey.map.abilities;
-    let placements = place_abilities(documents, abilities);
-    let count = |wanted: Placement| placements.iter().filter(|held| **held == wanted).count();
-    let unplaced: Vec<UnplacedRow> = abilities
-        .iter()
-        .zip(&placements)
-        .filter(|(_, placement)| **placement == Placement::Unplaced)
-        .map(|(row, _)| unplaced_row(row))
-        .collect();
-    let file_lines: HashMap<&str, usize> = survey
-        .collection
-        .files
-        .iter()
-        .map(|file| (file.path.as_str(), file.lines))
-        .collect();
+    let placements = place_abilities(documents, &survey.map.abilities);
+    let file_lines = file_lines_of(survey);
     let areas = measure_areas(
         documents,
         survey.map.areas.as_deref(),
@@ -387,6 +375,75 @@ pub fn measure_against_survey(
         Some(reads),
         source,
     );
+    measured_from(
+        documents,
+        survey,
+        reads,
+        source,
+        &placements,
+        areas.as_ref(),
+    )
+}
+
+/// [`measure_against_survey`] and the gate `finalize_project_meaning` would hold the map to
+/// ([`finalize_gate`] of [`measure_build_depth`] with the same survey, reads and source), from one
+/// placement of the abilities and one measure of the areas: each reads every capability and
+/// element body, and `validate_vault` reports both.
+pub fn measure_with_gate(
+    documents: &[LoadedDocument],
+    survey: &Survey,
+    reads: &ReadsUnder,
+    source: &dyn SourceFiles,
+) -> (Measured, Vec<FinalizeBlock>) {
+    let placements = place_abilities(documents, &survey.map.abilities);
+    let file_lines = file_lines_of(survey);
+    let areas = measure_areas(
+        documents,
+        survey.map.areas.as_deref(),
+        &file_lines,
+        Some(reads),
+        source,
+    );
+    let measured = measured_from(
+        documents,
+        survey,
+        reads,
+        source,
+        &placements,
+        areas.as_ref(),
+    );
+    // The gate holds a map to a survey only when the survey found product units.
+    let surveyed = !survey.collection.units.is_empty();
+    let input = BuildDepthInput {
+        documents,
+        survey: surveyed.then_some(survey),
+        reads: Some(reads),
+        source: surveyed.then_some(source),
+    };
+    let depth = depth_from(
+        &input,
+        surveyed.then_some(placements.as_slice()),
+        areas.filter(|_| surveyed),
+    );
+    (measured, finalize_gate(documents, &depth))
+}
+
+fn measured_from(
+    documents: &[LoadedDocument],
+    survey: &Survey,
+    reads: &ReadsUnder,
+    source: &dyn SourceFiles,
+    placements: &[Placement],
+    areas: Option<&AreaCoverage<'_>>,
+) -> Measured {
+    let abilities = &survey.map.abilities;
+    let count = |wanted: Placement| placements.iter().filter(|held| **held == wanted).count();
+    let unplaced: Vec<UnplacedRow> = abilities
+        .iter()
+        .zip(placements)
+        .filter(|(_, placement)| **placement == Placement::Unplaced)
+        .map(|(row, _)| unplaced_row(row))
+        .collect();
     let findings = survey_findings(
         documents,
         &SurveyEvidence {
@@ -394,7 +451,7 @@ pub fn measure_against_survey(
             collection: &survey.collection,
             reads,
         },
-        areas.as_ref(),
+        areas,
     );
     let coverage = Coverage {
         breadth: Breadth {
@@ -404,7 +461,7 @@ pub fn measure_against_survey(
             excluded: count(Placement::Excluded),
             unplaced,
         },
-        areas: areas.as_ref().map(area_summary),
+        areas: areas.map(area_summary),
         reads: read_summary(documents, reads, source),
         ability_edges: ability_edges(documents),
     };

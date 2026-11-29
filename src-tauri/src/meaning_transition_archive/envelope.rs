@@ -133,9 +133,9 @@ pub(super) fn validate_record_envelope(name: &str, content: &str) -> Result<(), 
     }
     let id = header_string(content, "event_id")?;
     let created_at = header_string(content, "created_at")?;
-    let parsed = chrono::DateTime::parse_from_rfc3339(&created_at)
-        .map_err(|_| "invalid meaning transition creation time".to_string())?;
-    if parsed.to_rfc3339_opts(chrono::SecondsFormat::Millis, true) != created_at {
+    let parsed = crate::rfc3339::Timestamp::parse(&created_at)
+        .ok_or_else(|| "invalid meaning transition creation time".to_string())?;
+    if parsed.to_millis_text() != created_at {
         return Err("meaning transition creation time must be an exact UTC timestamp".into());
     }
     let expected = format!("{}-{id}.md", created_at.replace([':', '.'], "-"));

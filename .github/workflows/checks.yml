@@ -68,11 +68,13 @@ jobs:
       plan: ${{ steps.impact.outputs.plan }}
       gates: ${{ steps.impact.outputs.gates }}
       gates_needs_mcp: ${{ steps.impact.outputs.gates_needs_mcp }}
+      gates_compiles_rust: ${{ steps.impact.outputs.gates_compiles_rust }}
       unit: ${{ steps.impact.outputs.unit }}
       unit_needs_mcp: ${{ steps.impact.outputs.unit_needs_mcp }}
       unit_sharded: ${{ steps.impact.outputs.unit_sharded }}
       perf: ${{ steps.impact.outputs.perf }}
       mcp: ${{ steps.impact.outputs.mcp }}
+      mcp_compiles_rust: ${{ steps.impact.outputs.mcp_compiles_rust }}
       base: ${{ steps.impact.outputs.base }}
     steps:
       - name: Checkout
@@ -140,9 +142,27 @@ jobs:
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
 
-      # Contract tests start the server through `mcp/src/index.js`, which starts this Rust program.
-      - name: Cache Rust build
+      # Contract tests start the server through `mcp/src/index.js`, which starts this Rust program. The
+      # placed program is cached under a hash of every file it is built from, one key for the gates,
+      # unit and MCP jobs; an exact match only, so a restored program is always the one these sources
+      # build. `main` saves it, and a pull request reads `main`'s entries.
+      - name: Restore the built MCP program
+        id: mcp-program
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+          key: mcp-program-${{ runner.os }}-${{ runner.arch }}-lto-false-cgu-16-${{ hashFiles('src-tauri/crates/**', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'rust-toolchain.toml', 'scripts/mcp/server-build/**', 'scripts/packaging/build-mcp-binary.mjs', 'scripts/packaging/rust-mcp-program.mjs', 'scripts/packaging/replace-placed-program.mjs', 'scripts/lib/packaging/mcp-binary.mjs') }}
+
+      # The launcher refuses a program older than the newest file it is built from, and the checkout
+      # just wrote every source. The key above is the hash of those sources, so the restored program is
+      # current and takes the checkout's time.
+      - name: Date the restored MCP program after the checkout
+        if: steps.mcp-program.outputs.cache-hit == 'true'
+        run: touch src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+
+      - name: Cache Rust build
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true' && (steps.mcp-program.outputs.cache-hit != 'true' || needs.plan.outputs.gates_compiles_rust == 'true')
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
@@ -150,7 +170,7 @@ jobs:
           shared-key: mcp-program-linux
 
       - name: Build the MCP program
-        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true' && steps.mcp-program.outputs.cache-hit != 'true'
         run: pnpm mcp:build-binary -- --skip-verify
         # Tests ask this program questions; none measures it, so it is built with the release optimisation
         # but sixteen codegen units and no LTO, which the shipped program needs and a test does not. The
@@ -161,6 +181,14 @@ jobs:
         env:
           CARGO_PROFILE_RELEASE_LTO: "false"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+
+      # Saved at once, not at the job's end, so a red test after the build still leaves the program.
+      - name: Save the built MCP program
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true' && steps.mcp-program.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+          key: ${{ steps.mcp-program.outputs.cache-primary-key }}
 
       # `licenses:check` and `notice:check` run `cargo metadata` side by side; without this step both
       # auto-install the `rust-toolchain.toml` channel at once and one fails renaming the other's download.
@@ -268,9 +296,27 @@ jobs:
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
 
-      # Contract tests start the server through `mcp/src/index.js`, which starts this Rust program.
-      - name: Cache Rust build
+      # Contract tests start the server through `mcp/src/index.js`, which starts this Rust program. The
+      # placed program is cached under a hash of every file it is built from, one key for the gates,
+      # unit and MCP jobs; an exact match only, so a restored program is always the one these sources
+      # build. `main` saves it, and a pull request reads `main`'s entries.
+      - name: Restore the built MCP program
+        id: mcp-program
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+          key: mcp-program-${{ runner.os }}-${{ runner.arch }}-lto-false-cgu-16-${{ hashFiles('src-tauri/crates/**', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'rust-toolchain.toml', 'scripts/mcp/server-build/**', 'scripts/packaging/build-mcp-binary.mjs', 'scripts/packaging/rust-mcp-program.mjs', 'scripts/packaging/replace-placed-program.mjs', 'scripts/lib/packaging/mcp-binary.mjs') }}
+
+      # The launcher refuses a program older than the newest file it is built from, and the checkout
+      # just wrote every source. The key above is the hash of those sources, so the restored program is
+      # current and takes the checkout's time.
+      - name: Date the restored MCP program after the checkout
+        if: steps.mcp-program.outputs.cache-hit == 'true'
+        run: touch src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+
+      - name: Cache Rust build
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true' && steps.mcp-program.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
@@ -278,7 +324,7 @@ jobs:
           shared-key: mcp-program-linux
 
       - name: Build the MCP program
-        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true' && steps.mcp-program.outputs.cache-hit != 'true'
         run: pnpm mcp:build-binary -- --skip-verify
         # Tests ask this program questions; none measures it, so it is built with the release optimisation
         # but sixteen codegen units and no LTO, which the shipped program needs and a test does not. The
@@ -289,6 +335,14 @@ jobs:
         env:
           CARGO_PROFILE_RELEASE_LTO: "false"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+
+      # Saved at once, not at the job's end, so a red test after the build still leaves the program.
+      - name: Save the built MCP program
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true' && steps.mcp-program.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+          key: ${{ steps.mcp-program.outputs.cache-primary-key }}
 
       - name: Run affected unit and contract evidence (shard ${{ matrix.shard }}/3)
         if: env.ACTIVE == 'true'
@@ -512,9 +566,27 @@ jobs:
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
 
-      # Contract tests start the server through `mcp/src/index.js`, which starts this Rust program.
-      - name: Cache Rust build
+      # Contract tests start the server through `mcp/src/index.js`, which starts this Rust program. The
+      # placed program is cached under a hash of every file it is built from, one key for the gates,
+      # unit and MCP jobs; an exact match only, so a restored program is always the one these sources
+      # build. `main` saves it, and a pull request reads `main`'s entries.
+      - name: Restore the built MCP program
+        id: mcp-program
         if: env.ACTIVE == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+          key: mcp-program-${{ runner.os }}-${{ runner.arch }}-lto-false-cgu-16-${{ hashFiles('src-tauri/crates/**', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'rust-toolchain.toml', 'scripts/mcp/server-build/**', 'scripts/packaging/build-mcp-binary.mjs', 'scripts/packaging/rust-mcp-program.mjs', 'scripts/packaging/replace-placed-program.mjs', 'scripts/lib/packaging/mcp-binary.mjs') }}
+
+      # The launcher refuses a program older than the newest file it is built from, and the checkout
+      # just wrote every source. The key above is the hash of those sources, so the restored program is
+      # current and takes the checkout's time.
+      - name: Date the restored MCP program after the checkout
+        if: steps.mcp-program.outputs.cache-hit == 'true'
+        run: touch src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+
+      - name: Cache Rust build
+        if: env.ACTIVE == 'true' && (steps.mcp-program.outputs.cache-hit != 'true' || needs.plan.outputs.mcp_compiles_rust == 'true')
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           workspaces: src-tauri
@@ -522,7 +594,7 @@ jobs:
           shared-key: mcp-program-linux
 
       - name: Build the MCP program
-        if: env.ACTIVE == 'true'
+        if: env.ACTIVE == 'true' && steps.mcp-program.outputs.cache-hit != 'true'
         run: pnpm mcp:build-binary -- --skip-verify
         # Tests ask this program questions; none measures it, so it is built with the release optimisation
         # but sixteen codegen units and no LTO, which the shipped program needs and a test does not. The
@@ -533,6 +605,14 @@ jobs:
         env:
           CARGO_PROFILE_RELEASE_LTO: "false"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+
+      # Saved at once, not at the job's end, so a red test after the build still leaves the program.
+      - name: Save the built MCP program
+        if: env.ACTIVE == 'true' && steps.mcp-program.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu
+          key: ${{ steps.mcp-program.outputs.cache-primary-key }}
 
       - name: Run affected MCP boundary evidence
         if: env.ACTIVE == 'true'

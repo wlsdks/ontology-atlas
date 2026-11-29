@@ -146,7 +146,7 @@ for (const mode of ['pr-unavailable', 'pr-error', 'pr-rate-limited', 'pr-partial
     if (mode === 'pr-rate-limited') await expect(retry).toBeDisabled();
     else await expect(retry).toBeEnabled();
     await page.getByTestId('briefing-summary-mode').click();
-    await expectCoverage(page, '1 PR descriptions read');
+    await expectCoverage(page, '1 PR description read');
     await expectCoverage(page, 'Prepare a new plan to continue.', true);
     const citation = theme.getByRole('button', { name: 'Read source Keep map navigation readable', exact: true }).first();
     await citation.click();

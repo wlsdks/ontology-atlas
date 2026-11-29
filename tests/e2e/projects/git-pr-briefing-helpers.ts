@@ -12,7 +12,7 @@ export async function enter(page: import('@playwright/test').Page) {
 }
 export async function prepare(page: import('@playwright/test').Page) {
   await readPrs(page);
-  await expectCoverage(page, '1 PR descriptions read');
+  await expectCoverage(page, '1 PR description read');
   await reviewSummary(page);
   await expect(page.getByRole('dialog')).toBeVisible();
 }

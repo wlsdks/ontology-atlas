@@ -104,7 +104,7 @@ export async function readTauriVaultTextFile(
 
 /** `read_vault_binary_file` answers a little-endian u64 mtime, then the file's bytes. */
 export function unstampTauriVaultBytes(stamped: ArrayBuffer): { bytes: Uint8Array<ArrayBuffer>; lastModified: number } {
-  return { bytes: new Uint8Array(stamped, 8), lastModified: Number(new DataView(stamped).getBigUint64(0, true)) };
+  return { bytes: new Uint8Array(stamped, 8), lastModified: Number(new DataView(stamped).getBigInt64(0, true)) };
 }
 
 /** A file's bytes as they are on disk, whatever their encoding; `null` without the bridge. */

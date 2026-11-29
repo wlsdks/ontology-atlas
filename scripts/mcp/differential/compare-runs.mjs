@@ -1,8 +1,8 @@
 // Compares two recorded runs of one corpus case: per request id the whole answer line (the JSON-RPC
 // envelope, text bytes, structured keys in emitted order, number text, `isError`, escapes and
 // spacing), then the written folders, the server's own messages, stderr, exit and the repository.
-// Nothing is masked except the times of files this run wrote and what a family lists as "equal
-// except".
+// Nothing is masked except the times of files this run wrote, the program's own release version
+// and what a family lists as "equal except".
 import { Buffer } from 'node:buffer';
 
 import { diffSnapshots } from './folder-snapshot.mjs';
@@ -11,6 +11,18 @@ import { parseOrdered, withJsonTexts } from './ordered-json.mjs';
 
 const NUMBER = /-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
 const OWN_TIME = '<own-file-time>';
+const OWN_VERSION = '<own-version>';
+/**
+ * The program's own release version where it names itself (`serverInfo`, `connection_info`'s
+ * `server`, an architecture export's `tool`), quotes escaped to any depth. Goldens keep the
+ * version they were recorded at; `protocol_table.rs` checks the version against the registry.
+ */
+const OWN_VERSION_FIELD = /(\\*"name\\*":\\*"ontology-atlas(?:-mcp)?\\*",\\*"version\\*":\\*")[^"\\]+/g;
+
+/** Replaces the program's own release version in an answer line by one token. */
+function maskOwnVersion(text) {
+  return text.replace(OWN_VERSION_FIELD, `$1${OWN_VERSION}`);
+}
 
 /**
  * Replaces, in text, each number that is the time of a file this run wrote, wherever it sits: a
@@ -97,11 +109,14 @@ function bytesOf(text, bytes) {
  * A text that holds JSON is compared as that tree (`leaf-differences.mjs`). `except` are the family's
  * named fields (`{ tool, path }`, the path from the response root).
  */
-function compareAnswerLines({ request, a, b, bytesA, bytesB, ownTimesA, ownTimesB, except = [] }) {
-  if (a === null || b === null) {
-    if (a === b) return [];
-    return [{ kind: 'no-answer', path: '', a: a === null ? 'no answer' : 'answered', b: b === null ? 'no answer' : 'answered' }];
+function compareAnswerLines({ request, a: answerA, b: answerB, bytesA: rawBytesA, bytesB: rawBytesB, ownTimesA, ownTimesB, except = [] }) {
+  if (answerA === null || answerB === null) {
+    if (answerA === answerB) return [];
+    return [{ kind: 'no-answer', path: '', a: answerA === null ? 'no answer' : 'answered', b: answerB === null ? 'no answer' : 'answered' }];
   }
+  const [a, b] = [maskOwnVersion(answerA), maskOwnVersion(answerB)];
+  const bytesA = rawBytesA && maskOwnVersion(rawBytesA);
+  const bytesB = rawBytesB && maskOwnVersion(rawBytesB);
   const toolName = request?.params?.name;
   const rules = except.filter((rule) => rule.tool === toolName).map((rule) => rule.path);
   const rawA = maskOwnTimesInText(bytesOf(a, bytesA), ownTimesA);

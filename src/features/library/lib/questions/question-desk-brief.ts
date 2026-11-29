@@ -2,6 +2,7 @@ import { withAnswerLanguage } from '@/i18n/answer-language';
 import type { DeskClaim, DeskSourceHit } from './desk-search';
 import { WIKI_CITATION_ANCHOR_PATTERN, WIKI_CITATION_PATTERN } from '@/shared/lib/library/wiki-page-schema';
 import { normalizeOriginalPaths, resolveSourceCitation } from '@/shared/lib/library/source-citation';
+import { localIsoDay } from '@/shared/lib/locale-text/format-date';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import { unified } from 'unified';
@@ -251,7 +252,7 @@ export function serializeQuestionDeskReport(report: QuestionDeskReportContent, l
 export function questionDeskReportFilename(report: QuestionDeskReportContent): string {
   const name = Array.from(report.question.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-'))
     .slice(0, 48).join('').replace(/^-+|-+$/g, '') || 'question';
-  const date = report.generatedAt.slice(0, 10).replace(/[^0-9]/g, '') || 'undated';
+  const date = localIsoDay(report.generatedAt).replaceAll('-', '') || 'undated';
   return `atlas-question-report-${name}-${date}.md`;
 }
 

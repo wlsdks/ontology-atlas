@@ -6,24 +6,21 @@
 use std::sync::Arc;
 
 use ontology_graph::{compile, project_holdings, CompiledGraph};
+use vault_document::LoadedDocument;
 
-use super::read_vault::read_vault;
-use crate::dispatch::CallContext;
 use crate::error::ToolError;
 
 /// The graph of the project `named` means (the only one when none is named), with the slug of that
 /// project. A vault with no project node is answered whole and names none.
 pub fn project_graph(
-    context: &CallContext<'_>,
     whole: Arc<CompiledGraph>,
     named: Option<&str>,
+    documents: &[LoadedDocument],
     refuse: impl Fn(ontology_graph::QueryError) -> ToolError,
 ) -> Result<(Arc<CompiledGraph>, Option<String>), ToolError> {
     let Some(holdings) = project_holdings(&whole, named).map_err(refuse)? else {
         return Ok((whole, None));
     };
-    let read = read_vault(context)?;
-    let documents = read.vault.documents();
     let held: Vec<_> = documents
         .iter()
         .filter(|document| holdings.holds(document.slug()))
