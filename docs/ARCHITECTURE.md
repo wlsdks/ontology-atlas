@@ -184,6 +184,20 @@ in memory — the same vault always produces byte-identical output, which is wha
 "deterministic" means here. `query_ontology` runs its graph operations over that
 file, and write tools save confirmed changes back into the markdown.
 
+### Where computation runs (installed app)
+
+Rust owns three kinds of work: every computation whose cost grows with the
+vault (reading and parsing notes, the graph, layout, search, validation),
+every rule the app and an agent must agree on, and every file access.
+TypeScript keeps rendering (canvas 2D, the WebGL2 light layer, three.js
+Neural), interaction, UI state, routing and copy. Today the app still parses,
+builds the graph, lays out the map and matches searches in the WebView;
+`docs/specs/2026-11-29-app-logic-in-rust.md` moves that work, slice by slice,
+to the crates the MCP server uses and to two new ones, `map-layout` and
+`name-match`, behind one typed command surface (`src-tauri/src/open_vault/`),
+and deletes each TypeScript copy as it moves (decision
+`docs/records/decisions/2026-11-29-app-logic-in-rust-70acd733-6536-4bc6-9547-7b13aa167f38.md`).
+
 ### Derived index (installed app)
 
 `src-tauri/crates/vault-index` keeps one SQLite file per vault, `search.sqlite`,
@@ -208,9 +222,9 @@ derived index holds only what can be recomputed from vault files: no user state,
 edits, approvals or drafts. It lives in the OS cache directory, never in the
 vault or Git, is private to the user account, and never leaves the computer;
 with it off the app still opens and edits every vault. The crate never
-interprets frontmatter: parsing, the graph and validation stay in the
-TypeScript and MCP code that already own them, and graph queries stay in
-memory.
+interprets frontmatter; graph queries stay in memory. Parsing, the graph and
+validation run in TypeScript in the app and in Rust in the MCP server until
+the move above gives the app the same Rust crates.
 
 The crate decides what it reads: only `.md` files under the canonical vault
 root, reached through real folders, never through a symlink or a component
