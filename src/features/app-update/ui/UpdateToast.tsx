@@ -25,12 +25,13 @@ export interface UpdateToastProps {
   readonly onReturnFocus?: () => void;
 }
 
-type DrawnPhase = Extract<UpdatePhase, { kind: 'available' | 'downloading' | 'ready' | 'failed' }>;
+type DrawnPhase = Extract<UpdatePhase, { kind: 'available' | 'unsupported' | 'downloading' | 'ready' | 'failed' }>;
 
 type MoruClip = 'greeting' | 'waiting' | 'success' | 'flipper-groove' | 'pondering';
 
 const MORU_CLIPS: Record<DrawnPhase['kind'], { intro: MoruClip | null; loop: MoruClip }> = {
   available: { intro: 'greeting', loop: 'waiting' },
+  unsupported: { intro: null, loop: 'waiting' },
   downloading: { intro: null, loop: 'flipper-groove' },
   ready: { intro: 'success', loop: 'waiting' },
   failed: { intro: null, loop: 'pondering' },
@@ -43,7 +44,9 @@ const FADE_OUT_MS = Math.round(MOTION.base.duration * 1_000);
 
 function isDrawn(phase: UpdatePhase): phase is DrawnPhase {
   if (phase.kind === 'failed') return phase.operation === 'install';
-  return phase.kind === 'available' || phase.kind === 'downloading' || phase.kind === 'ready';
+  return (
+    phase.kind === 'available' || phase.kind === 'unsupported' || phase.kind === 'downloading' || phase.kind === 'ready'
+  );
 }
 
 interface Layers {
@@ -168,6 +171,8 @@ function PhaseLayer({
     switch (phase.kind) {
       case 'available':
         return t('availableTitle', { version: phase.version });
+      case 'unsupported':
+        return t('unsupportedTitle', { version: phase.version, system: phase.requiredSystemVersion });
       case 'downloading':
         return t('downloadingTitle', { version: phase.version });
       case 'ready':
@@ -181,6 +186,8 @@ function PhaseLayer({
     switch (phase.kind) {
       case 'available':
         return summarizeNotes(phase.notes) ?? t('availableBody');
+      case 'unsupported':
+        return t('unsupportedBody');
       case 'downloading':
         return <DownloadFigures phase={phase} />;
       case 'ready':
@@ -202,7 +209,7 @@ function PhaseLayer({
   const quiet =
     phase.kind === 'downloading'
       ? { label: t('hide'), onClick: onHide }
-      : { label: phase.kind === 'failed' ? t('close') : t('dismiss'), onClick: onDismiss };
+      : { label: phase.kind === 'available' ? t('dismiss') : t('close'), onClick: onDismiss };
 
   return (
     <div

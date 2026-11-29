@@ -140,6 +140,22 @@ only when the commits differ (`src-tauri/src/update_offer.rs`), so someone on
 an earlier beta of that version is offered the stable. The update card shows
 `X.Y.Z` alone.
 
+Each platform entry in `latest.json` also names `minimum_system_version`, the
+oldest macOS its build opens on. Both stable paths copy it from
+`bundle.macOS.minimumSystemVersion` in `src-tauri/tauri.conf.json`
+(`scripts/desktop-release/build-updater-manifest.mjs`), which refuses a config
+without one; nobody types it. The updater plugin ignores fields it does not
+know, so the app reads the field from the feed's raw JSON and compares it with
+the macOS version it reads from the system, never from the WebView's user agent
+(`update_required_system_version` in `src-tauri/src/update_offer.rs`). A Mac
+below the floor downloads nothing: the update card and the Settings result line
+say that the version needs macOS N or later and that the installed version keeps
+working, and Later holds that notice as it holds an offer. An entry without the
+field, as in every feed before it existed, sets no floor. Raising
+`minimumSystemVersion` therefore needs a `Changed` record under
+`docs/records/changes/` naming the new floor, the release notes' source,
+because older Macs stop receiving updates at that release.
+
 Four places keep a beta off the updater feed and the download page, each with a
 test that fails when it is removed: `stage-macos` builds no manifest for a beta
 and fails if one appears (`tests/contract/release/beta-release-channel.contract.test.ts`);
