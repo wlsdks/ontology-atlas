@@ -180,16 +180,28 @@ impl ContentStore {
         Ok(bytes)
     }
 
-    /// The bytes kept under `hash`, refused when they are missing or no longer hash to it.
+    /// The bytes kept under `hash`, refused when they are missing or no longer hash to it. A copy
+    /// that fails its check (a crash wrote the index line but not every byte) leaves the index, so
+    /// the next `put` of the same bytes keeps them again; its new line is the one a reopen reads.
     pub(crate) fn get(&self, hash: &str) -> Result<Vec<u8>, UndoError> {
-        let location = self.packs().index.get(hash).copied();
-        let bytes = location
-            .and_then(|location| self.read_at(location).ok())
+        let location = self
+            .packs()
+            .index
+            .get(hash)
+            .copied()
             .ok_or(UndoError::CopyDamaged)?;
-        if content_hash(&bytes) != hash {
-            return Err(UndoError::CopyDamaged);
+        match self.read_at(location) {
+            Ok(bytes) if content_hash(&bytes) == hash => Ok(bytes),
+            _ => {
+                self.packs().index.remove(hash);
+                Err(UndoError::CopyDamaged)
+            }
         }
-        Ok(bytes)
+    }
+
+    /// How many bytes the copy under `hash` takes, `None` when none is kept.
+    pub(crate) fn length_of(&self, hash: &str) -> Option<u64> {
+        self.packs().index.get(hash).map(|location| location.length)
     }
 
     /// Keeps only the copies named in `keep`: they are written to a new pack and every older pack

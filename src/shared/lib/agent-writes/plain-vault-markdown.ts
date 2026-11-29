@@ -16,8 +16,11 @@ function isAgentInstructionFile(fileName: string): boolean {
  * Whether the path below the vault root, as segments, names a Markdown file an agent may write
  * without a card: never `..`, a dot-prefixed or hidden-character segment, another extension (in a
  * code repository opened as a vault a Makefile is in the folder too), or an agent instruction file.
+ * A segment is split again at `\` as well as `/`: Windows reads `capabilities\CLAUDE.md` as a
+ * folder and a file, whichever separator the caller split on.
  */
-export function isPlainVaultMarkdown(segments: readonly string[]): boolean {
+export function isPlainVaultMarkdown(pathSegments: readonly string[]): boolean {
+  const segments = pathSegments.flatMap((segment) => segment.split(/[\\/]/));
   if (segments.length === 0) return false;
   if (segments.some((segment) => segment === '' || segment === '..' || segment.startsWith('.') || HIDDEN_OR_CONTROL_CHARACTER.test(segment))) {
     return false;

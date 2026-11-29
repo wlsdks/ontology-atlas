@@ -336,6 +336,7 @@ pub fn run() {
             audit_read::audit_read_cancel,
             vault::write::write_vault_text_file,
             agent_undo::agent_undo_begin_turn,
+            agent_undo::agent_undo_tracks,
             agent_undo::agent_undo_close_group,
             agent_undo::agent_undo_end_turn,
             agent_undo::agent_undo_changes,

@@ -1,6 +1,6 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
-import { isUndoReady } from '@/shared/lib/agent-undo';
+import { isTrackedByUndo, isUndoReady } from '@/shared/lib/agent-undo';
 import type { AcpWorkDecision, AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
 import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
@@ -164,10 +164,14 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
         decided = null;
       }
     }
+    // A file edit applies unasked only where the undo store copies it, by the store's own walk rules.
+    const editedPath = decided === null && withoutCardAtArrival && request.reviewKind === 'permission'
+      && request.toolKind === 'edit' ? request.filePath : null;
+    const tracked = editedPath && vaultRoot ? await isTrackedByUndo(vaultRoot, [editedPath]) : true;
     if (closed()) return null;
-    return presentDecided(decided);
+    return presentDecided(decided, tracked);
   };
-  const presentDecided = (decided: AcpAutoDecision) => new Promise<string | null>((resolve) => {
+  const presentDecided = (decided: AcpAutoDecision, tracked: boolean) => new Promise<string | null>((resolve) => {
     if (decided !== null && typeof decided === 'object' && 'reject' in decided) {
       push({ kind: 'notice', id: nextEventId(), text: 'auto-refused', detail: decided.reject });
       resolve(null);
@@ -189,7 +193,7 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       return;
     }
     // Only a turn the person sent applies writes without a card; a plan-mode turn runs nothing to apply.
-    const withoutCard = decided === null && origin.turn && !readOnlyTurn
+    const withoutCard = decided === null && origin.turn && !readOnlyTurn && tracked
       ? standingApproval(request, {
           enabled: withoutCardAtArrival && writesWithoutCardNow() && modeCopyKey(choicesRef.current.currentModeId) !== 'plan',
           vaultRoot,
