@@ -164,7 +164,7 @@ describe('connector store', () => {
     await store.save([record()]);
     expect(CONNECTORS_RELATIVE_PATH).toBe(`${VAULT_SIDECAR_DIR}/${CONNECTORS_VAULT_FILE}`);
     expect(vault.files.get(`${VAULT_SIDECAR_DIR}/.gitignore`)).toBe(
-      '# Ontology Atlas local runtime state — not for commit.\n*\n',
+      '# Ontology Atlas local runtime state: not for commit.\n*\n',
     );
     expect(vault.files.get(CONNECTORS_RELATIVE_PATH)).toContain('notion');
     expect(vault.files.get(CONNECTORS_RELATIVE_PATH)).toContain('connector:c1:NOTION_TOKEN');

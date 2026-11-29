@@ -2,7 +2,7 @@
  * One table, two readers of `.ontology-atlas/map-analysis.jsonl`.
  *
  * The MCP server writes the record and reads it to number the next analysis
- * (`mcp/src/vault/sidecar/map-analysis-log.mjs`, `readMapAnalyses`); the app
+ * (`src-tauri/crates/mcp-server/src/audit/map_analysis_lines.rs`); the app
  * reads it to draw the map's analysis chip
  * (`src/shared/lib/vault-document/map-analysis-record.ts`). They share no
  * module, so this table keeps them reading the same lines as the same analyses.

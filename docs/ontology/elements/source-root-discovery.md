@@ -6,7 +6,7 @@ title: Source root discovery
 display_en: Source root discovery
 display_ko: 소스 루트 탐색
 domain: domains/code-evidence
-path: mcp/src/project-source/project-source-discovery.mjs
+path: src-tauri/crates/project-source/src/source_folder_inference.rs
 created_by: "agent:claude-code"
 ---
 
@@ -21,4 +21,4 @@ Collects the candidate folders a project could be bound to when nobody named one
 - Binding anything without an explicit confirmation.
 
 ## Uncertainty
-- Read from the module header. It was never exercised in this vault because both bindings named the root explicitly, so the ranking that follows discovery is unobserved here.
+- Read from the header of `src-tauri/crates/project-source/src/source_folder_inference.rs` on 2026-11-29. It was never exercised in this vault because both bindings named the root explicitly, so the ranking that follows discovery is unobserved here.

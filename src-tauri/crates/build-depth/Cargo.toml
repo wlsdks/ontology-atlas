@@ -1,0 +1,26 @@
+[package]
+name = "build-depth"
+version = "0.1.0"
+description = "What a first map still lacks against the code it describes: rules without read lines, dependencies both ways, and the cites a node makes"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+answer-format = { path = "../answer-format" }
+confined-files = { path = "../confined-files" }
+repository-survey = { path = "../repository-survey" }
+source-reads = { path = "../source-reads" }
+source-scan = { path = "../source-scan" }
+vault-document = { path = "../vault-document" }
+# Typed answers: the field order of a struct is the key order the agent reads.
+serde = { version = "1", features = ["derive"] }
+# Cites are found with patterns written in this crate; a path from a vault never becomes one.
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
+
+[dev-dependencies]
+serde_json = "1"
+tempfile = "3"
+
+[lints]
+workspace = true

@@ -6,14 +6,14 @@ title: MCP initialize instructions
 display_en: MCP initialize instructions
 display_ko: MCP 초기화 안내문
 domain: domains/agent-access
-path: mcp/src/server/instructions.mjs
+path: src-tauri/crates/mcp-server/surface/instructions.txt
 created_by: "agent:claude-code"
 ---
 
 Composes the guidance an agent receives the moment it connects, ordered so that a host which keeps only the first part still gets the identity line and the construction card.
 
 ## Includes
-- The ordered sections, with the live tool inventory left as a placeholder the registry fills.
+- The ordered sections: the identity line, the construction card and the pointer to `connection_info({guide})`. They carry no tool inventory; `tools/list` is the inventory.
 - The design that anything a truncating host drops stays reachable through the guide topics.
 
 ## Excludes
@@ -21,4 +21,4 @@ Composes the guidance an agent receives the moment it connects, ordered so that 
 - Enforcing that a host reads any of it.
 
 ## Uncertainty
-- Read from the module header, which records a live session where these instructions were cut mid-sentence at roughly 2,048 characters. Whether the current ordering survives every host was not tested, and this session did receive a truncated copy.
+- The JavaScript module's header recorded a live session where these instructions were cut mid-sentence at roughly 2,048 characters. The Rust server sends `src-tauri/crates/mcp-server/surface/instructions.txt` as written (1,913 bytes on 2026-11-29), and a unit test in `src-tauri/crates/mcp-server/src/surface.rs` holds it to 2,048 characters with the card and the guide pointer and without an inventory. Whether every host keeps all of it was not tested.
