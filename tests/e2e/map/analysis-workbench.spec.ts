@@ -5,7 +5,7 @@ import { atlasSampleFiles, installDesktopRailRuntime } from '../desktop-rail-arr
 import { openMapOnApp, READY_AGENT } from './open-map-on-app';
 import { storefrontSampleFiles } from './storefront-sample-files';
 import { waitForAnimationsDone, waitForMapSettled } from '../settle';
-import reviewRecord from '../../fixtures/review-record-four-findings.json';
+import reviewRecord from '../../fixtures/review-record-four-findings.json' with { type: 'json' };
 
 /** The folder is the Online Store sample unless a spec plants its own files over the shared fixture folder. */
 async function openOnApp(page: Page, address: string, planted?: Record<string, string>) {
