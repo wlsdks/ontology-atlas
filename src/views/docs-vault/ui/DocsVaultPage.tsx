@@ -32,7 +32,7 @@ import { useDocReview } from '../model/use-doc-review';
 import { useDocTabs } from '../model/use-doc-tabs';
 import { useQuerySlugVerdict } from '../model/use-query-slug-verdict';
 import { useDocWriteActions } from '../model/use-doc-write-actions';
-import { useDocsVaultAddress, useDocsVaultUrlSync } from '../model/use-docs-vault-url';
+import { useDocsVaultAddress, useDocsVaultRedirects } from '../model/use-docs-vault-url';
 import { useDocsVaultCommands } from '../model/use-docs-vault-commands';
 import { useDocsVaultFolder } from '../model/use-docs-vault-folder';
 import { useVaultManifest } from '../model/use-vault-manifest';
@@ -78,12 +78,20 @@ function DocsVaultContent({
   const openLocalVault = localVault.open;
   const address = useDocsVaultAddress(search);
   const {
-    view,
     getDocAddress,
     getProjectAddress,
     libraryOntologyAddress,
+    treeSort,
+    treeGroup,
+    handleTreeSortChange,
+    handleTreeGroupChange,
   } = address;
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(address.querySlug);
+  const vault = useVaultManifest({
+    querySlug: address.querySlug,
+    legacyEntry,
+    documentScope,
+  });
+  const { selectedSlug } = vault;
   const { paletteQuery, setPaletteQuery, paletteOpen } = usePaletteState();
   const { setOpen: setAdvancedOpen } = useAdvancedMenu();
   const { open: vaultChipOpen, setOpen: setVaultChipOpen, ref: vaultChipMenuRef } =
@@ -129,12 +137,6 @@ function DocsVaultContent({
   const { articleScrollRef, activeHeadingSlug, setActiveHeadingSlug } =
     useDocReadingScrollSpy(selectedSlug, src.recentKey);
   const backToTop = useBackToTop(articleScrollRef, selectedSlug);
-  const vault = useVaultManifest({
-    querySlug: address.querySlug,
-    selectedSlug,
-    legacyEntry,
-    documentScope,
-  });
   const {
     manifest,
     legacyDocumentMode,
@@ -163,16 +165,8 @@ function DocsVaultContent({
       }),
     [getDocContent, latestAdopt, latestDocsBySlug],
   );
-  const { treeSort, treeGroup, handleViewChange, handleTreeSortChange, handleTreeGroupChange } =
-    useDocsVaultUrlSync({
-      address,
-      vault,
-      selectedSlug,
-      setSelectedSlug,
-      setAdvancedOpen,
-      vaultScopeSettled,
-    });
-  const tabs = useDocTabs({ address, vault, src, selectedSlug, setSelectedSlug });
+  useDocsVaultRedirects({ address, vault, vaultScopeSettled });
+  const tabs = useDocTabs({ address, vault, src });
   const { openDocTabs } = tabs;
   const { missingQuerySlug, vaultScope, appTouchedSlugsRef } = useQuerySlugVerdict({
     address,
@@ -188,8 +182,6 @@ function DocsVaultContent({
     src,
     appTouchedSlugsRef,
     access,
-    selectedSlug,
-    setSelectedSlug,
     setAdvancedOpen,
     closePopovers,
   });
@@ -246,8 +238,6 @@ function DocsVaultContent({
     tabs,
     documentScope,
     initialCollection,
-    selectedSlug,
-    setSelectedSlug,
     setActiveTag,
   });
   const handleSelectFromSidebar = useCallback(
@@ -294,7 +284,6 @@ function DocsVaultContent({
     activeTag,
     setActiveTag,
     setPaletteQuery,
-    handleViewChange,
     legacyDocumentMode,
   });
   const agentFiles = useAgentFilesModel(manifest, localVault.fileHandles);
@@ -356,7 +345,6 @@ function DocsVaultContent({
         setAdvancedOpen={setAdvancedOpen}
         handleVaultPillSwap={handleVaultPillSwap}
         openContract={openContract}
-        view={view}
         openDocTabs={openDocTabs}
         selectedSlug={selectedSlug}
         handleSelect={handleSelect}

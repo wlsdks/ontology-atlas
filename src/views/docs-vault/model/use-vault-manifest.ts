@@ -6,14 +6,16 @@ import {
   resolveDocsVaultSlugAlias,
 } from '../lib/docs-vault-collection';
 
+/**
+ * The open folder's documents as this reader scopes them, and the document its address names: the
+ * selected document is the address's `?slug=`, resolved through moves and the packaged prefix.
+ */
 export function useVaultManifest({
   querySlug,
-  selectedSlug,
   legacyEntry,
   documentScope,
 }: {
   querySlug: string | null;
-  selectedSlug: string | null;
   legacyEntry: boolean;
   documentScope: 'all' | 'ontology';
 }) {
@@ -63,6 +65,7 @@ export function useVaultManifest({
     for (const d of manifest.docs) map.set(d.slug, d);
     return map;
   }, [manifest]);
+  const selectedSlug = normalizedQuerySlug;
   const selectedDoc = selectedSlug && scopedDocSlugs.has(selectedSlug)
     ? (docsBySlug.get(selectedSlug) ?? null)
     : null;
@@ -89,6 +92,7 @@ export function useVaultManifest({
   return {
     manifest,
     normalizedQuerySlug,
+    selectedSlug,
     legacyDocumentMode,
     legacyRedirectToLibrary,
     scopedDocs,

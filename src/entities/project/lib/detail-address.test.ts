@@ -33,7 +33,7 @@ describe("static-export-safe project routes", () => {
 describe("resolveProjectFallbackRoute", () => {
   it("parses the query detail path", () => {
     expect(
-      resolveProjectFallbackRoute("?slug=%ED%95%9C%EA%B8%80+%ED%94%84%EB%A1%9C%EC%A0%9D%ED%8A%B8"),
+      resolveProjectFallbackRoute({ slug: "한글 프로젝트" }),
     ).toEqual({
       mode: "detail",
       slug: "한글 프로젝트",
@@ -44,7 +44,7 @@ describe("resolveProjectFallbackRoute", () => {
 
   it("parses the query full-edit state", () => {
     expect(
-      resolveProjectFallbackRoute("?slug=foo&mode=edit&returnTo=%2Fprojects%2F&saved=1"),
+      resolveProjectFallbackRoute({ slug: "foo", mode: "edit", returnTo: "/projects/", saved: "1" }),
     ).toEqual({
       mode: "edit",
       slug: "foo",
@@ -54,8 +54,8 @@ describe("resolveProjectFallbackRoute", () => {
   });
 
   it("rejects a query with no slug, an empty slug or the fallback's own name", () => {
-    expect(resolveProjectFallbackRoute("")).toBeNull();
-    expect(resolveProjectFallbackRoute("?slug=")).toBeNull();
-    expect(resolveProjectFallbackRoute("?slug=fallback")).toBeNull();
+    expect(resolveProjectFallbackRoute({})).toBeNull();
+    expect(resolveProjectFallbackRoute({ slug: "" })).toBeNull();
+    expect(resolveProjectFallbackRoute({ slug: "fallback" })).toBeNull();
   });
 });

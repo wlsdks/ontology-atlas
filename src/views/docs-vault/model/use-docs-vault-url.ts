@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { topologyProjectAddress } from '@/entities/project';
 import {
@@ -8,36 +8,28 @@ import {
 import { docsVaultAddress } from '@/entities/docs-vault';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
-import { firstSearchText } from '@/shared/lib/navigation/search-text';
-import { stringifySearch } from '@/shared/lib/navigation/atlas-search';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
-import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
-import { usePrevious } from '@/shared/lib/use-previous';
+import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import {
-  parseDocsTreeGroup,
-  parseDocsTreeSort,
+  DEFAULT_DOCS_TREE_GROUP,
+  DEFAULT_DOCS_TREE_SORT,
   type DocsTreeGroup,
   type DocsTreeSort,
 } from '@/widgets/docs-vault';
-import { replaceDocsVaultUrlState } from '../lib/url-state';
-import {
-  parseDocsVaultView as parseView,
-  scheduleStateSync,
-  type DocsVaultView,
-} from '../lib/persistence';
+import { nextDocsVaultSearch, type DocsVaultAddressChange } from '../lib/docs-vault-search';
 import type { useVaultManifest } from './use-vault-manifest';
 
+/**
+ * The reader's state as its address holds it: the open document and the list order are read from the
+ * route's query and written back to it, never copied into React state.
+ */
 export function useDocsVaultAddress(search: LibrarySearch) {
-  const { pathname: routePathname } = useCommittedAddress();
-  const searchString = useMemo(() => stringifySearch(search), [search]);
-  const searchParams = useMemo(() => new URLSearchParams(searchString), [searchString]);
-  const querySlug = firstSearchText(search.slug) ?? null;
-  const queryView = parseView(firstSearchText(search.view));
-  const queryDogfood = firstSearchText(search.dogfood) ?? null;
-  const queryTreeSort = parseDocsTreeSort(firstSearchText(search.sort));
-  const queryTreeGroup = parseDocsTreeGroup(firstSearchText(search.group));
+  const querySlug = search.slug ?? null;
+  const queryDogfood = search.dogfood ?? null;
+  const treeSort: DocsTreeSort = search.sort ?? DEFAULT_DOCS_TREE_SORT;
+  const treeGroup: DocsTreeGroup = search.group ?? DEFAULT_DOCS_TREE_GROUP;
   // `via=topology:<nodeId>` sends the crumb back to that node, selected.
-  const topologyReturnNode = parseTopologyReturnMarker(firstSearchText(search.via));
+  const topologyReturnNode = parseTopologyReturnMarker(search.via);
   const projectsListAddress = DESTINATION_ADDRESS.projects;
   const getDocAddress = useCallback(
     (slug: string, hash?: string) =>
@@ -56,8 +48,13 @@ export function useDocsVaultAddress(search: LibrarySearch) {
     [],
   );
 
-  const replaceUrlState = replaceDocsVaultUrlState;
-  const [view, setView] = useState<DocsVaultView>(queryView);
+  const replaceSearch = useReplaceSearch<LibrarySearch>();
+  const writeAddress = useCallback(
+    (change: DocsVaultAddressChange) => replaceSearch((previous) => nextDocsVaultSearch(previous, change)),
+    [replaceSearch],
+  );
+  const handleTreeSortChange = useCallback((sort: DocsTreeSort) => writeAddress({ sort }), [writeAddress]);
+  const handleTreeGroupChange = useCallback((group: DocsTreeGroup) => writeAddress({ group }), [writeAddress]);
   // Both keep the hash on show (`hash: true`), so a section anchor survives the move.
   const generalDocsAddress = useCallback((slug: string): AppAddress => {
     const { tab: _tab, ...rest } = search;
@@ -68,68 +65,39 @@ export function useDocsVaultAddress(search: LibrarySearch) {
     [search],
   );
   const libraryOntologyAddress = useMemo((): AppAddress => {
-    const { slug: _slug, view: _view, ...rest } = search;
+    const { slug: _slug, ...rest } = search;
     return { to: '/$locale/library/', search: { ...rest, tab: 'ontology' } };
   }, [search]);
   return {
-    searchParams,
-    routePathname,
     querySlug,
-    queryView,
-    view,
-    setView,
     queryDogfood,
-    queryTreeSort,
-    queryTreeGroup,
+    treeSort,
+    treeGroup,
     getDocAddress,
     getProjectAddress,
     projectsListAddress,
-    replaceUrlState,
+    writeAddress,
+    handleTreeSortChange,
+    handleTreeGroupChange,
     generalDocsAddress,
     legacyLibraryRedirectAddress,
     libraryOntologyAddress,
   };
 }
 
-export function useDocsVaultUrlSync({
+/** An address the reader does not show here moves to the screen that does, once the folder has settled. */
+export function useDocsVaultRedirects({
   address,
   vault,
-  selectedSlug,
-  setSelectedSlug,
-  setAdvancedOpen,
   vaultScopeSettled,
 }: {
   address: ReturnType<typeof useDocsVaultAddress>;
   vault: ReturnType<typeof useVaultManifest>;
-  selectedSlug: string | null;
-  setSelectedSlug: (slug: string | null) => void;
-  setAdvancedOpen: (open: boolean) => void;
   vaultScopeSettled: boolean;
 }) {
-  const {
-    searchParams,
-    queryView,
-    queryTreeSort,
-    queryTreeGroup,
-    view,
-    setView,
-    replaceUrlState,
-    generalDocsAddress,
-    legacyLibraryRedirectAddress,
-  } = address;
-  const { normalizedQuerySlug, outOfScopeQuerySlug, legacyRedirectToLibrary } = vault;
+  const { generalDocsAddress, legacyLibraryRedirectAddress } = address;
+  const { outOfScopeQuerySlug, legacyRedirectToLibrary } = vault;
   const navigate = useNavigate({ from: '/$locale' });
-  const [treeSort, setTreeSort] = useState<DocsTreeSort>(queryTreeSort);
-  const [treeGroup, setTreeGroup] = useState<DocsTreeGroup>(queryTreeGroup);
-  const initialPrefsAppliedRef = useRef(false);
-  useEffect(() => {
-    if (initialPrefsAppliedRef.current) return;
-    initialPrefsAppliedRef.current = true;
-    scheduleStateSync(() => {
-      if (!searchParams.has('view')) setView(queryView);
-    });
-  }, [searchParams, queryView, setView]);
-
   useEffect(() => {
     if (!vaultScopeSettled || !outOfScopeQuerySlug) return;
     void navigate({ ...generalDocsAddress(outOfScopeQuerySlug), replace: true, resetScroll: false });
@@ -138,62 +106,4 @@ export function useDocsVaultUrlSync({
     if (!vaultScopeSettled || !legacyRedirectToLibrary) return;
     void navigate({ ...legacyLibraryRedirectAddress(), replace: true, resetScroll: false });
   }, [legacyLibraryRedirectAddress, legacyRedirectToLibrary, navigate, vaultScopeSettled]);
-  const previousQuerySlug = usePrevious(normalizedQuerySlug);
-  useEffect(() => {
-    if (outOfScopeQuerySlug) return;
-    if (previousQuerySlug !== normalizedQuerySlug && normalizedQuerySlug !== selectedSlug) {
-      scheduleStateSync(() => setSelectedSlug(normalizedQuerySlug));
-    }
-  }, [normalizedQuerySlug, outOfScopeQuerySlug, previousQuerySlug, selectedSlug, setSelectedSlug]);
-  const previousQueryView = usePrevious(queryView);
-  useEffect(() => {
-    if (previousQueryView !== queryView && queryView !== view) {
-      scheduleStateSync(() => setView(queryView));
-    }
-  }, [previousQueryView, queryView, view, setView]);
-  // Order also changes through back, shared links and agent URLs.
-  const previousQueryTreeSort = usePrevious(queryTreeSort);
-  useEffect(() => {
-    if (previousQueryTreeSort !== queryTreeSort && queryTreeSort !== treeSort) {
-      scheduleStateSync(() => setTreeSort(queryTreeSort));
-    }
-  }, [previousQueryTreeSort, queryTreeSort, treeSort]);
-  const previousQueryTreeGroup = usePrevious(queryTreeGroup);
-  useEffect(() => {
-    if (previousQueryTreeGroup !== queryTreeGroup && queryTreeGroup !== treeGroup) {
-      scheduleStateSync(() => setTreeGroup(queryTreeGroup));
-    }
-  }, [previousQueryTreeGroup, queryTreeGroup, treeGroup]);
-
-  const handleViewChange = useCallback(
-    (next: DocsVaultView) => {
-      setView(next);
-      replaceUrlState({ view: next });
-      setAdvancedOpen(false);
-    },
-    [replaceUrlState, setAdvancedOpen, setView],
-  );
-
-  const handleTreeSortChange = useCallback(
-    (next: DocsTreeSort) => {
-      setTreeSort(next);
-      replaceUrlState({ sort: next });
-    },
-    [replaceUrlState],
-  );
-
-  const handleTreeGroupChange = useCallback(
-    (next: DocsTreeGroup) => {
-      setTreeGroup(next);
-      replaceUrlState({ group: next });
-    },
-    [replaceUrlState],
-  );
-  return {
-    treeSort,
-    treeGroup,
-    handleViewChange,
-    handleTreeSortChange,
-    handleTreeGroupChange,
-  };
 }

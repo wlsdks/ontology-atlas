@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocale } from 'use-intl';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
-import { scheduleStateSync } from '../lib/persistence';
-import { settleDocsVaultAddress } from '../lib/url-state';
 import { useOpenDocTabs } from '../lib/doc-tabs/use-open-doc-tabs';
 import type { useDocsVaultAddress } from './use-docs-vault-url';
 import type { useDocsVaultFolder } from './use-docs-vault-folder';
@@ -12,17 +10,13 @@ export function useDocTabs({
   address,
   vault,
   src,
-  selectedSlug,
-  setSelectedSlug,
 }: {
   address: ReturnType<typeof useDocsVaultAddress>;
   vault: ReturnType<typeof useVaultManifest>;
   src: ReturnType<typeof useDocsVaultFolder>;
-  selectedSlug: string | null;
-  setSelectedSlug: (slug: string | null) => void;
 }) {
-  const { routePathname } = address;
-  const { vaultSlugs, scopedDocSlugs, normalizedQuerySlug, docsBySlug } = vault;
+  const { writeAddress } = address;
+  const { vaultSlugs, scopedDocSlugs, normalizedQuerySlug, selectedSlug, docsBySlug } = vault;
   const { recentKey } = src;
   const locale = useLocale();
   const {
@@ -38,43 +32,21 @@ export function useDocTabs({
     visibleSlugs: scopedDocSlugs,
   });
   // Restore the last active tab once per vault, only after hydration, so the default README
-  // does not open first and overwrite `lastActivatedAt`.
+  // does not open first and overwrite `lastActivatedAt`. The restore is settled once the address
+  // names a document, the restored one or one named before it, or once there is none to restore.
   const [restoredDocTabsSourceKey, setRestoredDocTabsSourceKey] =
     useState<string | null>(null);
+  const restoring = openDocTabsHydrated && restoredDocTabsSourceKey !== recentKey;
+  if (restoring && (normalizedQuerySlug || !restoredActiveSlug)) {
+    setRestoredDocTabsSourceKey(recentKey);
+  }
   const pendingRestoredActiveSlug =
-    openDocTabsHydrated &&
-    restoredDocTabsSourceKey !== recentKey &&
-    !normalizedQuerySlug
-      ? restoredActiveSlug
-      : null;
+    restoring && !normalizedQuerySlug ? restoredActiveSlug : null;
   useEffect(() => {
-    if (!openDocTabsHydrated || restoredDocTabsSourceKey === recentKey) {
-      return;
-    }
-    const restoredSlug = normalizedQuerySlug ? null : restoredActiveSlug;
-    if (restoredSlug) settleDocsVaultAddress(routePathname, restoredSlug);
-    scheduleStateSync(() => {
-      setRestoredDocTabsSourceKey(recentKey);
-      if (restoredSlug) setSelectedSlug(restoredSlug);
-    });
-  }, [
-    openDocTabsHydrated,
-    normalizedQuerySlug,
-    recentKey,
-    restoredActiveSlug,
-    restoredDocTabsSourceKey,
-    routePathname,
-    setSelectedSlug,
-  ]);
+    if (pendingRestoredActiveSlug) writeAddress({ slug: pendingRestoredActiveSlug });
+  }, [pendingRestoredActiveSlug, writeAddress]);
   useEffect(() => {
-    if (!openDocTabsHydrated) return;
-    if (
-      pendingRestoredActiveSlug &&
-      selectedSlug !== pendingRestoredActiveSlug
-    ) {
-      return;
-    }
-    if (!selectedSlug) return;
+    if (!openDocTabsHydrated || !selectedSlug) return;
     if (!scopedDocSlugs.has(selectedSlug)) return;
     const doc = docsBySlug.get(selectedSlug);
     if (!doc) return;
@@ -86,7 +58,6 @@ export function useDocTabs({
     locale,
     openDocTab,
     openDocTabsHydrated,
-    pendingRestoredActiveSlug,
   ]);
   return {
     openDocTabs,

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { scheduleStateSync } from "@/shared/lib/render-timing/schedule-state-sync";
 
 /**
  * Tracks the heading most recently passed by the 32px baseline, recomputed on each rAF-throttled
@@ -18,8 +17,13 @@ export function useDocReadingScrollSpy(
   const [activeHeadingSlug, setActiveHeadingSlug] = useState<string | null>(
     null,
   );
+  // Another document starts at its top, with no heading passed; reset during render, not a frame later.
+  const [spiedDocument, setSpiedDocument] = useState({ selectedSlug, vaultKey });
+  if (spiedDocument.selectedSlug !== selectedSlug || spiedDocument.vaultKey !== vaultKey) {
+    setSpiedDocument({ selectedSlug, vaultKey });
+    setActiveHeadingSlug(null);
+  }
   useEffect(() => {
-    scheduleStateSync(() => setActiveHeadingSlug(null));
     if (!selectedSlug) return;
     const root = articleScrollRef.current;
     if (!root) return;

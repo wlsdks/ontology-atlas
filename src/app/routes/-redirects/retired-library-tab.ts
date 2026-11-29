@@ -2,7 +2,6 @@ import { redirect } from '@tanstack/react-router';
 
 import type { AppLocale } from '@/i18n/locales';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
-import { firstSearchText } from '@/shared/lib/navigation/search-text';
 
 /**
  * The Library's retired tabs answer before the Library renders, replacing their own history entry:
@@ -11,9 +10,8 @@ import { firstSearchText } from '@/shared/lib/navigation/search-text';
  * other key and its hash, since it still opens the Library.
  */
 export function redirectRetiredLibraryTab(locale: AppLocale, search: LibrarySearch, hash: string): void {
-  const tab = firstSearchText(search.tab);
+  const { tab, round } = search;
   if (tab === 'rounds') {
-    const round = firstSearchText(search.round);
     throw redirect({
       to: '/$locale/automations/',
       params: { locale },

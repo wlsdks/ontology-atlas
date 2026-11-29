@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLocalVault } from '@/entities/vault-session';
 import { vaultImageUrl } from '@/shared/lib/library/vault-image-url';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
-import { scheduleStateSync } from '../lib/persistence';
 
 function readVaultFileText(handles: Pick<Map<string, { getFile(): Promise<File> }>, 'get'>) {
   return async (slug: string) => {
@@ -23,6 +22,13 @@ export function useDocAccess({
 }) {
   const localVault = useLocalVault();
   const [editing, setEditing] = useState(false);
+  // Opening another document, or losing write access, ends the edit; adjusted during render, so the
+  // editor never paints over the next document.
+  const [editScope, setEditScope] = useState({ selectedSlug, isLocalSourceLoaded });
+  if (editScope.selectedSlug !== selectedSlug || editScope.isLocalSourceLoaded !== isLocalSourceLoaded) {
+    setEditScope({ selectedSlug, isLocalSourceLoaded });
+    setEditing(false);
+  }
   const getDocContent = useMemo<
     ((slug: string) => Promise<string>) | undefined
   >(() => {
@@ -54,11 +60,5 @@ export function useDocAccess({
       return readStrictUtf8Text(await fh.getFile(), `${slug}.md`);
     };
   }, [canEditCurrent, localVault.fileHandles]);
-  useEffect(() => {
-    if (!canEditCurrent) scheduleStateSync(() => setEditing(false));
-  }, [canEditCurrent]);
-  useEffect(() => {
-    scheduleStateSync(() => setEditing(false));
-  }, [selectedSlug]);
   return { getDocContent, resolveImage, canEditCurrent, editResolver, editing, setEditing };
 }

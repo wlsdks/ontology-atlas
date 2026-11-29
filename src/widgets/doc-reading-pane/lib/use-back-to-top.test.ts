@@ -52,7 +52,7 @@ describe("useBackToTop", () => {
     document.body.removeChild(divElement);
   });
 
-  it("resets visible to false when the dependency key (selected doc) changes", async () => {
+  it("resets visible to false when the dependency key (selected doc) changes", () => {
     const divElement = makeScrollableDiv();
     const ref = createRef<HTMLDivElement | null>();
     ref.current = divElement;
@@ -68,11 +68,7 @@ describe("useBackToTop", () => {
     });
     expect(result.current.visible).toBe(true);
 
-    // The reset is deferred to a microtask (scheduleStateSync) — verify after the flush.
-    await act(async () => {
-      rerender({ key: "doc-b" });
-      await Promise.resolve();
-    });
+    rerender({ key: "doc-b" });
     expect(result.current.visible).toBe(false);
 
     document.body.removeChild(divElement);

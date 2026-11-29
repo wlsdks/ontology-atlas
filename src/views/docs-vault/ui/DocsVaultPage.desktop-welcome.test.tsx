@@ -9,7 +9,7 @@ vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link")
 
 vi.mock("@/shared/lib/navigation/use-committed-address", () => ({
   useCommittedAddress: () => ({ pathname: "/ko/docs/", searchString: "" }),
-  useCommittedSearch: () => ({}),
+  useCommittedSearchText: () => undefined,
 }));
 
 const messages: Record<string, string> = {

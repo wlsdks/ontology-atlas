@@ -10,9 +10,8 @@ import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vau
 import { Chip } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { firstSearchText } from '@/shared/lib/navigation/search-text';
+import type { AgentsSearch } from '@/shared/lib/navigation/screen-searches';
 
-import { MCP_SECTION_PARAM, parseMcpTab, type McpSearch } from '../lib/mcp-tab-state';
 
 export function McpPage({
   connectors: providedConnectors,
@@ -21,7 +20,8 @@ export function McpPage({
 }: {
   connectors?: VaultConnectorsState;
   handle?: FileSystemDirectoryHandle | null;
-  search: McpSearch;
+  /** The Agents page's query, whose `?mcp=` names the section a deep link lands on. */
+  search: Pick<AgentsSearch, 'mcp'>;
 }) {
   const t = useTranslations('mcp');
   const tConnectors = useTranslations('connectors');
@@ -42,7 +42,7 @@ export function McpPage({
   const connectorsListed =
     handle !== null && connectors.status === 'ready' && connectors.connectors.length > 0;
 
-  const section = parseMcpTab(firstSearchText(search[MCP_SECTION_PARAM]));
+  const section = search.mcp ?? 'share';
   /*
    * The ?mcp=connectors query scrolls only once the store settles, or the list renders afterwards and
    * pushes the group away. It moves `app-shell-body-slot`, not `scrollIntoView`, which also

@@ -1096,7 +1096,8 @@ The `docs-vault:build` step is automatic via `predev` and `prebuild` npm hooks. 
   both taking a typed address (`AppAddress` in `src/shared/lib/navigation/app-address.ts`) whose
   `$locale` is the screen's language unless `params` names another.
 - A screen reads its query from its route (`Route.useSearch()`, typed by `validateSearch`) and
-  hands it down as `search`; chrome beside a screen reads `useCommittedSearch`.
+  hands it down as `search`; it writes the query back with `useReplaceSearch`, a router navigation, and
+  keeps no state copy of it. Chrome beside a screen reads `useCommittedSearchText`.
 - Cross-locale pivot (LocaleSwitch): the router's `buildLocation` for the same screen with another
   `locale` param, `search` and `hash` carried.
 - Translation key namespaces: one file per namespace per locale,
