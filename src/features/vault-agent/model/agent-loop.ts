@@ -2,7 +2,7 @@ import type { LlmChatScope, LlmChatEcho } from '@/shared/lib/llm-connection/taur
 
 import { extractCitations } from './citation';
 import { splitNextStep } from './next-step';
-import type { AgentToolDefinition } from './agent-tools/tool-catalog';
+import type { AgentToolDefinition, ToolExecution } from './agent-tools/agent-tool';
 import type {
   NormalizedToolCall,
   ProviderAdapter,
@@ -10,9 +10,9 @@ import type {
   WireExchange,
 } from './providers/provider-adapter';
 import { formatScreenContextBlock } from './screen-context';
-import type { ToolExecution } from './agent-tools/tool-executor';
 import {
   AGENT_ROUND_CAP,
+  AGENT_TOOL_CALLS_PER_ROUND,
   AGENT_TURN_VAULT_CHAR_CAP,
   type AgentEvent,
   type AgentTurn,
@@ -50,6 +50,8 @@ export interface AgentLoopDeps {
     rateLimited: string;
     rejected: string;
     auditBlocked: string;
+    cloudModel: string;
+    cloudModelUnconfirmed: string;
     providerRefused: string;
     failed: string;
   };
@@ -63,7 +65,6 @@ export interface StartTurnInput {
 export interface TurnRunResult {
   turn: AgentTurn;
   readSlugs: string[];
-  writeIntents: Array<{ name: string; args: unknown }>;
 }
 
 let turnSeq = 0;
@@ -87,8 +88,30 @@ export function startTurn(input: StartTurnInput): AgentTurn {
  * Prefixes in `src-tauri/src/llm`, mirrored because Rust cannot export to TypeScript;
  * tests/contract/agent-chat/agent-notice-codes.contract.test.ts keeps the copies equal.
  */
+/**
+ * A call that threw goes back to the model as its code alone: the thrown text may hold what a
+ * server answered, which no audit line names, so none of it is sent.
+ */
+function failedExecution(call: NormalizedToolCall, error: unknown, code?: string): ToolExecution {
+  const message = error instanceof Error ? error.message : String(error);
+  const found = /^[a-z][a-z0-9_-]{0,48}(?=:|$)/.exec(message.trim())?.[0];
+  return {
+    content: JSON.stringify({ error: code ?? found ?? 'tool_call_failed' }),
+    isError: true,
+    outcome: 'error',
+    target: '',
+    summary: call.name,
+    readSlugs: [],
+    vaultChars: 0,
+  };
+}
+
 export const AUDIT_BLOCKED_PREFIX = 'audit-blocked:';
 export const TIMED_OUT_PREFIX = 'timed-out:';
+/** A loopback model that would forward to Ollama's servers; nothing was sent. */
+export const CLOUD_MODEL_REFUSED = 'cloud-model-refused';
+/** The runner did not confirm the model runs on this computer; nothing was sent. */
+export const CLOUD_MODEL_UNCONFIRMED = 'cloud-model-unconfirmed';
 
 function noticeFor(deps: AgentLoopDeps, status: number | null, message: string): AgentEvent {
   if (status === 429) return { kind: 'notice', code: 'rate-limited', text: deps.notices.rateLimited };
@@ -99,6 +122,12 @@ function noticeFor(deps: AgentLoopDeps, status: number | null, message: string):
   // tests/contract/agent-chat/agent-notice-codes.contract.test.ts holds both sides.
   if (message.includes(AUDIT_BLOCKED_PREFIX)) {
     return { kind: 'notice', code: 'audit-blocked', text: deps.notices.auditBlocked };
+  }
+  if (message.includes(CLOUD_MODEL_REFUSED)) {
+    return { kind: 'notice', code: 'cloud-model', text: deps.notices.cloudModel };
+  }
+  if (message.includes(CLOUD_MODEL_UNCONFIRMED)) {
+    return { kind: 'notice', code: 'cloud-model-unconfirmed', text: deps.notices.cloudModelUnconfirmed };
   }
   if (message.includes(TIMED_OUT_PREFIX) || /timed?\s*out/i.test(message)) {
     return { kind: 'notice', code: 'timed-out', text: deps.notices.timedOut };
@@ -122,7 +151,6 @@ export async function runTurn(
 
   const exchanges: WireExchange[] = [];
   const readSlugs: string[] = [];
-  const writeIntents: Array<{ name: string; args: unknown }> = [];
   const toolRefs: Array<{ name: string; target: string }> = [];
 
   let rounds = 0;
@@ -146,7 +174,7 @@ export async function runTurn(
     status = 'aborted';
     events.push({ kind: 'notice', code: 'aborted', text: deps.notices.aborted });
     emit();
-    return { turn: snapshot(), readSlugs, writeIntents };
+    return { turn: snapshot(), readSlugs };
   };
   emit();
 
@@ -184,7 +212,7 @@ export async function runTurn(
       status = 'failed';
       events.push(noticeFor(deps, null, String(error)));
       emit();
-      return { turn: snapshot(), readSlugs, writeIntents };
+      return { turn: snapshot(), readSlugs };
     }
 
     rounds += 1;
@@ -196,7 +224,7 @@ export async function runTurn(
       status = 'failed';
       events.push(noticeFor(deps, echo.status, echo.body));
       emit();
-      return { turn: snapshot(), readSlugs, writeIntents };
+      return { turn: snapshot(), readSlugs };
     }
 
     const parsed = deps.adapter.parseResponse(echo.body);
@@ -212,7 +240,7 @@ export async function runTurn(
             : deps.notices.failed,
       });
       emit();
-      return { turn: snapshot(), readSlugs, writeIntents };
+      return { turn: snapshot(), readSlugs };
     }
 
     const review = deps.adapter.reviewResponse?.(assembly, parsed) ?? { action: 'accept' as const };
@@ -232,7 +260,7 @@ export async function runTurn(
         text: `${deps.notices.failed} (${review.message})`,
       });
       emit();
-      return { turn: snapshot(), readSlugs, writeIntents };
+      return { turn: snapshot(), readSlugs };
     }
 
     if (parsed.toolCalls.length === 0) {
@@ -247,16 +275,18 @@ export async function runTurn(
       }
       status = 'done';
       emit();
-      return { turn: snapshot(), readSlugs, writeIntents };
+      return { turn: snapshot(), readSlugs };
     }
 
     if (parsed.text.trim()) pushAssistant(parsed.text);
 
     const results: ToolResultPayload[] = [];
     // Parallel tool calls run sequentially so the rows show what went out when.
-    for (const call of parsed.toolCalls) {
+    for (const [index, call] of parsed.toolCalls.entries()) {
       if (options.signal.aborted) break;
-      const execution = await deps.execute(call);
+      const execution = index >= AGENT_TOOL_CALLS_PER_ROUND
+        ? failedExecution(call, null, 'too_many_tool_calls_this_round')
+        : await deps.execute(call).catch((error: unknown) => failedExecution(call, error));
       const record: ToolCallRecord = {
         id: call.id,
         name: call.name,
@@ -274,7 +304,6 @@ export async function runTurn(
       }
       vaultChars += execution.vaultChars;
       toolRefs.push({ name: call.name, target: execution.target });
-      if (execution.writeIntent) writeIntents.push(execution.writeIntent);
       results.push({
         id: call.id,
         name: call.name,
@@ -291,7 +320,7 @@ export async function runTurn(
       status = 'done';
       events.push({ kind: 'notice', code: 'round-cap', text: deps.notices.roundCap });
       emit();
-      return { turn: snapshot(), readSlugs, writeIntents };
+      return { turn: snapshot(), readSlugs };
     }
   }
 
@@ -320,7 +349,7 @@ export async function runTurn(
           text: `${deps.notices.failed} (${review.message})`,
         });
         emit();
-        return { turn: snapshot(), readSlugs, writeIntents };
+        return { turn: snapshot(), readSlugs };
       }
       if (parsed.text.trim()) pushAssistant(parsed.text);
     } catch {
@@ -332,7 +361,7 @@ export async function runTurn(
   status = 'done';
   events.push({ kind: 'notice', code: 'round-cap', text: deps.notices.roundCap });
   emit();
-  return { turn: snapshot(), readSlugs, writeIntents };
+  return { turn: snapshot(), readSlugs };
 
   function pushAssistant(text: string) {
     // Split off the next-step line first, or citation validation draws it as a paragraph.

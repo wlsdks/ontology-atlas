@@ -26,6 +26,8 @@
   "request-failed": "This computer could not send the request. Try again.",
   "model-empty": "Pick a model first.",
   "model-invalid": "That model name holds characters this app cannot send. Pick a name from the list.",
+  "cloud-model-refused": "This model runs on Ollama's servers, not on this computer, so nothing was sent. Choose a model installed on this computer in Agents, then Models.",
+  "cloud-model-unconfirmed": "The runner did not confirm that this model runs on this computer, so nothing was sent. Try again, or choose another model.",
   "audit-blocked": "Nothing was sent, because the record of the call could not be written into the folder. Make sure the folder can be written to, then try again.",
   "audit-vault-unreadable": "Could not open the folder the call is recorded in. Choose the folder again.",
   "audit-log-write-failed": "Could not write the record of this call, so nothing was sent. Make sure the folder can be written to.",

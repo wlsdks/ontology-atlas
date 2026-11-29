@@ -40,6 +40,16 @@ pub struct AuditToolRef {
     pub target: String,
 }
 
+/// A tool reply of the API-key agent that the request body carries, found by the app in the body
+/// itself rather than declared by the WebView (`vault_agent_tools`). Its text is never recorded.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuditToolReply {
+    pub tool: String,
+    pub chars: usize,
+    pub sha256: String,
+}
+
 /// Committed before transmission; this is the whole reservation line.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -59,6 +69,9 @@ pub struct AuditDraft {
     /// Absent on connection-check lines.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tools: Option<Vec<AuditToolRef>>,
+    /// Absent when the body carries no tool reply.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tool_replies: Vec<AuditToolReply>,
     /// Lets a person check the payload matches the preview.
     pub payload_sha256: String,
     /// Absent on every line but an embedding run's two lines.
@@ -154,7 +167,7 @@ pub fn sha256_hex(payload: &str) -> String {
 
 /// Same ISO-8601 shape as `activity.jsonl`.
 pub fn now_iso() -> String {
-    chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+    crate::rfc3339::now_millis_text()
 }
 
 /// Refuses a second in-process reservation before any syscall, because `flock`

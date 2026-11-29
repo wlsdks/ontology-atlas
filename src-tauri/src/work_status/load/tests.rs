@@ -582,12 +582,18 @@ mod on_this_mac {
     impl Drop for Killed {
         fn drop(&mut self) {
             for child in &mut self.0 {
-                // SAFETY: the group `process_group(0)` made for this child, named by its pid.
-                unsafe { libc::killpg(child.id() as libc::pid_t, libc::SIGKILL) };
+                // The group `process_group(0)` made for this child, named by its pid.
+                let _ = crate::child_process::signal::signal_group(
+                    child.id(),
+                    crate::child_process::signal::Signal::KILL,
+                );
                 let _ = child.wait();
             }
-            // SAFETY: a pid this test started and printed; SIGKILL needs no cleanup.
-            unsafe { libc::kill(self.1, libc::SIGKILL) };
+            // A pid this test started and printed; SIGKILL needs no cleanup.
+            let _ = crate::child_process::signal::signal_process(
+                self.1 as u32,
+                crate::child_process::signal::Signal::KILL,
+            );
         }
     }
 

@@ -150,8 +150,7 @@ mod tests {
                 }
             })
             .collect();
-        let components = strong_components(&chain, |to| *to);
-        let mut distinct = components.clone();
+        let mut distinct = strong_components(&chain, |to| *to);
         distinct.sort_unstable();
         distinct.dedup();
         assert_eq!(distinct.len(), count);

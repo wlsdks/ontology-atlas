@@ -19,7 +19,7 @@ fn io_failure(relative: &Path, error: &std::io::Error) -> String {
 // fails here rather than being followed.
 #[cfg(unix)]
 pub(crate) fn open_no_follow(root: &Path, relative: &Path) -> Result<fs::File, String> {
-    use std::os::fd::{AsRawFd, FromRawFd};
+    use crate::directory_handles::{open_file_at, Refusal};
 
     let changed = || "harness-path-changed".to_string();
     let root_fd =
@@ -32,26 +32,10 @@ pub(crate) fn open_no_follow(root: &Path, relative: &Path) -> Result<fs::File, S
     .ok_or_else(changed)?;
     let name = std::ffi::CString::new(relative.file_name().ok_or_else(changed)?.as_encoded_bytes())
         .map_err(|_| changed())?;
-    let fd = unsafe {
-        libc::openat(
-            parent.as_raw_fd(),
-            name.as_ptr(),
-            libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NONBLOCK,
-        )
-    };
-    if fd < 0 {
-        let error = std::io::Error::last_os_error();
-        return Err(
-            if error.kind() == std::io::ErrorKind::NotFound
-                || error.raw_os_error() == Some(libc::ELOOP)
-            {
-                changed()
-            } else {
-                io_failure(relative, &error)
-            },
-        );
-    }
-    Ok(unsafe { fs::File::from_raw_fd(fd) })
+    open_file_at(&parent, name.as_c_str()).map_err(|(refusal, error)| match refusal {
+        Refusal::Missing | Refusal::Link => changed(),
+        _ => io_failure(relative, &error),
+    })
 }
 
 /// Without `openat` and `O_NOFOLLOW` a link swapped in after the check would be followed.

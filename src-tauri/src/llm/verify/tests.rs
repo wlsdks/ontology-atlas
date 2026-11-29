@@ -270,6 +270,46 @@ fn the_address_branch_carries_no_authorization_header_at_all() {
 }
 
 #[cfg(unix)]
+fn listed_after_check(base_url: &str, listing: &'static str) -> Vec<String> {
+    let vault = temp_vault("local-cloud-list");
+    let result = verify_with(
+        LOCAL_PROVIDER,
+        &vault,
+        &Target::Address { base_url },
+        |_| {
+            Ok(HttpEcho {
+                status: 200,
+                body_chars: listing.chars().count(),
+                body: Some(listing.to_string()),
+            })
+        },
+    )
+    .unwrap();
+    fs::remove_dir_all(&vault).ok();
+    let list: serde_json::Value = serde_json::from_str(&result.body.unwrap()).unwrap();
+    list["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["id"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[cfg(unix)]
+#[test]
+fn a_loopback_picker_never_offers_a_cloud_model_and_a_remote_one_offers_all() {
+    let listing = r#"{"object":"list","data":[{"id":"qwen3:8b"},{"id":"gpt-oss:120b-cloud"}]}"#;
+    assert_eq!(
+        listed_after_check("http://localhost:11434", listing),
+        ["qwen3:8b"]
+    );
+    assert_eq!(
+        listed_after_check("https://box.example.com:8080", listing),
+        ["qwen3:8b", "gpt-oss:120b-cloud"]
+    );
+}
+
+#[cfg(unix)]
 #[test]
 fn a_local_check_records_localhost_and_hands_back_the_model_list() {
     // The host in the log is the evidence nothing left the machine.

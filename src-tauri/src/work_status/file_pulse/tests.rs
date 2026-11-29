@@ -566,10 +566,7 @@ mod with_the_watcher {
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).expect("repo folder");
         git(&base, &["init", "-q", "-b", "main"]);
-        let pipe = std::ffi::CString::new(base.join(".gitignore").to_string_lossy().as_bytes())
-            .expect("a path without NUL");
-        // SAFETY: a NUL-terminated path; mkfifo only creates the pipe.
-        assert_eq!(unsafe { libc::mkfifo(pipe.as_ptr(), 0o600) }, 0);
+        crate::directory_handles::make_fifo(&base.join(".gitignore"));
         let verdict = super::super::ignore_check::ignored_paths(&base, ["a.rs"].into_iter());
         let _ = std::fs::remove_dir_all(&base);
         assert_eq!(verdict, None);

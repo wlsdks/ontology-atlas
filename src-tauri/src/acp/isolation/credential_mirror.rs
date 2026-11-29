@@ -99,11 +99,25 @@ fn parse_keychain_account(attributes: &str) -> Option<String> {
     (!account.is_empty()).then(|| account.to_string())
 }
 
+/// `%Y%m%d%H%M%S` in UTC, the form the keychain's modification date takes.
+#[cfg(any(target_os = "macos", test))]
+fn compact_utc_stamp(at: time::OffsetDateTime) -> String {
+    let at = at.to_offset(time::UtcOffset::UTC);
+    format!(
+        "{:04}{:02}{:02}{:02}{:02}{:02}",
+        at.year(),
+        u8::from(at.month()),
+        at.day(),
+        at.hour(),
+        at.minute(),
+        at.second()
+    )
+}
+
 #[cfg(target_os = "macos")]
 fn file_written(path: &Path) -> Option<String> {
     let modified = std::fs::metadata(path).ok()?.modified().ok()?;
-    let stamp: chrono::DateTime<chrono::Utc> = modified.into();
-    Some(stamp.format("%Y%m%d%H%M%S").to_string())
+    Some(compact_utc_stamp(time::OffsetDateTime::from(modified)))
 }
 
 #[cfg(any(target_os = "macos", test))]
@@ -265,7 +279,7 @@ pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
                 .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
             if let Some(merged) = merge_oauth_account(app_document, &terminal_document) {
                 if let Ok(text) = serde_json::to_string_pretty(&merged) {
-                    let _ = std::fs::write(&app_path, text);
+                    let _ = ::confined_files::write_file_durably(&app_path, text.as_bytes());
                 }
             }
         }

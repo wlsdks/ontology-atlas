@@ -152,7 +152,10 @@ fn collect_markdown(
         let item = item.map_err(|_| "vault_unavailable")?;
         let name = item.file_name();
         let name = name.to_string_lossy();
-        if name.starts_with('.') || matches!(name.as_ref(), "node_modules" | "sources") {
+        // The vault walk's own skips, and the raw sources no note is.
+        if confined_files::vault_walk_skips_folder(&name)
+            || name == confined_files::VAULT_SOURCES_DIR
+        {
             continue;
         }
         let kind = item.file_type().map_err(|_| "vault_unavailable")?;
@@ -222,6 +225,7 @@ pub(crate) struct SourceObservation {
     pub limited: bool,
     pub ignored_names: Vec<String>,
     pub entries: Vec<SnapshotEntry>,
+    #[cfg(unix)]
     pub excluded: Vec<String>,
     #[cfg(unix)]
     text_bytes: usize,
@@ -242,6 +246,7 @@ impl SourceObservation {
             limited: false,
             ignored_names: vec!["target".into()],
             entries: Vec::new(),
+            #[cfg(unix)]
             excluded: Vec::new(),
             #[cfg(unix)]
             text_bytes: 0,
@@ -321,33 +326,6 @@ fn observe_with_exclusions(
     result.fingerprint = format!("sha256:{}", lower_hex(&hash.finalize()));
     Ok(result)
 }
-pub(crate) fn observe_construction_source(
-    root: &Path,
-    destination: &Path,
-) -> Result<SourceObservation, String> {
-    if root.starts_with(destination) {
-        return Err("construction_source_is_vault".into());
-    }
-    let excluded = destination.strip_prefix(root).ok().map(Path::to_path_buf);
-    observe_with_exclusions(
-        root,
-        &[".".into()],
-        excluded.into_iter().collect(),
-        false,
-        SourceLimits {
-            #[cfg(unix)]
-            entries: 500,
-            #[cfg(unix)]
-            depth: 8,
-            #[cfg(unix)]
-            file_bytes: 256 * 1024,
-            #[cfg(unix)]
-            text_bytes: 0,
-            #[cfg(unix)]
-            capture_text: false,
-        },
-    )
-}
 #[cfg(unix)]
 fn text_input(path: &Path, code_roots: &[String]) -> bool {
     let file = path.to_string_lossy();
@@ -368,39 +346,20 @@ fn text_input(path: &Path, code_roots: &[String]) -> bool {
                     )
             })
 }
+/// The names of one folder the snapshot keeps, in listing order. A listing that fails part
+/// way fails the snapshot: a scope cut short would be fingerprinted as if it were whole.
 #[cfg(unix)]
-fn capture_directory(
-    handle: &fs::File,
+fn admitted_names(
+    listing: impl Iterator<Item = std::io::Result<std::ffi::CString>>,
     relative: &Path,
-    depth: usize,
     result: &mut SourceObservation,
-) -> Result<(), String> {
-    use std::io::Read;
-    use std::os::fd::{AsRawFd, FromRawFd};
-    use std::os::unix::fs::MetadataExt;
-    if depth > result.limits.depth || result.entries.len() >= result.limits.entries {
-        result.limited = true;
-        return Ok(());
-    }
-    let meta = handle.metadata().map_err(|_| "source_unavailable")?;
+) -> Result<Vec<String>, String> {
     let mut names = Vec::new();
-    let stream = unsafe { libc::fdopendir(libc::dup(handle.as_raw_fd())) };
-    if stream.is_null() {
-        return Err("source_unavailable".into());
-    }
-    loop {
-        let entry = unsafe { libc::readdir(stream) };
-        if entry.is_null() {
-            break;
-        }
-        let raw = unsafe { std::ffi::CStr::from_ptr((*entry).d_name.as_ptr()) };
+    for raw in listing {
+        let raw = raw.map_err(|_| "source_unavailable")?;
         let Ok(name) = raw.to_str() else {
-            unsafe { libc::closedir(stream) };
             return Err("source_filename_unsupported".into());
         };
-        if name == "." || name == ".." {
-            continue;
-        }
         if !result.limits.capture_text {
             if result.scanned_entries >= result.limits.entries {
                 result.limited = true;
@@ -449,7 +408,25 @@ fn capture_directory(
             break;
         }
     }
-    unsafe { libc::closedir(stream) };
+    Ok(names)
+}
+#[cfg(unix)]
+fn capture_directory(
+    handle: &fs::File,
+    relative: &Path,
+    depth: usize,
+    result: &mut SourceObservation,
+) -> Result<(), String> {
+    use std::io::Read;
+    use std::os::unix::fs::MetadataExt;
+    if depth > result.limits.depth || result.entries.len() >= result.limits.entries {
+        result.limited = true;
+        return Ok(());
+    }
+    let meta = handle.metadata().map_err(|_| "source_unavailable")?;
+    let listing =
+        crate::directory_handles::entry_names(handle).map_err(|_| "source_unavailable")?;
+    let mut names = admitted_names(listing, relative, result)?;
     names.sort();
     result.entries.push(SnapshotEntry {
         path: if relative.as_os_str().is_empty() {
@@ -469,28 +446,13 @@ fn capture_directory(
             break;
         }
         let name_c = std::ffi::CString::new(name.as_bytes()).map_err(|_| "unsafe_path")?;
-        let mut info = std::mem::MaybeUninit::<libc::stat>::uninit();
-        if unsafe {
-            libc::fstatat(
-                handle.as_raw_fd(),
-                name_c.as_ptr(),
-                info.as_mut_ptr(),
-                libc::AT_SYMLINK_NOFOLLOW,
-            )
-        } != 0
-        {
-            return Err("source_changed_during_read".into());
-        }
-        let info = unsafe { info.assume_init() };
-        let mode = info.st_mode & libc::S_IFMT;
-        let kind = if mode == libc::S_IFDIR {
-            "directory"
-        } else if mode == libc::S_IFREG {
-            "file"
-        } else if mode == libc::S_IFLNK {
-            "symlink"
-        } else {
-            "other"
+        let info = crate::directory_handles::entry_facts_at(handle, name_c.as_c_str())
+            .map_err(|_| "source_changed_during_read")?;
+        let kind = match info.kind {
+            rustix::fs::FileType::Directory => "directory",
+            rustix::fs::FileType::RegularFile => "file",
+            rustix::fs::FileType::Symlink => "symlink",
+            _ => "other",
         };
         let path = relative.join(&name);
         if kind == "file" && result.limits.capture_text && !text_input(&path, &result.code_roots) {
@@ -498,30 +460,23 @@ fn capture_directory(
             result.entries.push(SnapshotEntry {
                 path: path.to_string_lossy().into_owned(),
                 kind: kind.into(),
-                size: info.st_size.max(0) as u64,
-                identity: format!("{}:{}", info.st_dev, info.st_ino),
+                size: info.size,
+                identity: format!("{}:{}", info.device, info.inode),
                 text: None,
                 children: None,
             });
             continue;
         }
         if kind == "directory" || kind == "file" {
-            let flags = libc::O_RDONLY
-                | libc::O_NOFOLLOW
-                | libc::O_NONBLOCK
-                | libc::O_CLOEXEC
-                | if kind == "directory" {
-                    libc::O_DIRECTORY
-                } else {
-                    0
-                };
-            let fd = unsafe { libc::openat(handle.as_raw_fd(), name_c.as_ptr(), flags) };
-            if fd < 0 {
-                return Err("source_changed_during_read".into());
+            use crate::directory_handles::{open_file_at, open_folder_at, FolderOpening};
+            let file = if kind == "directory" {
+                open_folder_at(handle, name_c.as_c_str(), FolderOpening::Listable)
+            } else {
+                open_file_at(handle, name_c.as_c_str())
             }
-            let file = unsafe { fs::File::from_raw_fd(fd) };
+            .map_err(|_| "source_changed_during_read")?;
             let opened = file.metadata().map_err(|_| "source_unavailable")?;
-            if opened.dev() != info.st_dev as u64 || opened.ino() != info.st_ino {
+            if opened.dev() != info.device || opened.ino() != info.inode {
                 return Err("source_changed_during_read".into());
             }
             if kind == "directory" {
@@ -581,8 +536,8 @@ fn capture_directory(
             result.entries.push(SnapshotEntry {
                 path: path.to_string_lossy().into_owned(),
                 kind: kind.into(),
-                size: info.st_size.max(0) as u64,
-                identity: format!("{}:{}", info.st_dev, info.st_ino),
+                size: info.size,
+                identity: format!("{}:{}", info.device, info.inode),
                 text: None,
                 children: None,
             });
@@ -741,10 +696,6 @@ pub(crate) fn verify_identity(binding: &BoundSource) -> Result<(), String> {
 }
 
 #[cfg(test)]
-#[path = "scope_construction_tests.rs"]
-mod construction_tests;
-
-#[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
@@ -763,6 +714,29 @@ mod tests {
         assert_ne!(
             digest(b"## Uncertainty\nnot read"),
             digest(b"## Uncertainty\nnow read")
+        );
+    }
+    /// A listing that fails after some names were read must not pass as a short folder.
+    #[cfg(unix)]
+    #[test]
+    fn a_listing_that_fails_part_way_fails_the_snapshot_instead_of_truncating_it() {
+        let listing = vec![
+            Ok(std::ffi::CString::new("first.ts").unwrap()),
+            Err(std::io::Error::from_raw_os_error(libc::EIO)),
+            Ok(std::ffi::CString::new("second.ts").unwrap()),
+        ];
+        let mut result = SourceObservation::empty();
+        assert_eq!(
+            admitted_names(listing.into_iter(), Path::new(""), &mut result),
+            Err("source_unavailable".to_string())
+        );
+        let whole = vec![
+            Ok(std::ffi::CString::new("first.ts").unwrap()),
+            Ok(std::ffi::CString::new("second.ts").unwrap()),
+        ];
+        assert_eq!(
+            admitted_names(whole.into_iter(), Path::new(""), &mut result).unwrap(),
+            ["first.ts", "second.ts"]
         );
     }
     #[test]

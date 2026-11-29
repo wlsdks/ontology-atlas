@@ -14,6 +14,8 @@ mod coded_error;
 #[cfg(unix)]
 mod confined_files;
 mod connectors;
+#[cfg(unix)]
+mod directory_handles;
 mod git;
 mod gray_area;
 mod harness_scopes;
@@ -26,9 +28,12 @@ mod lower_hex;
 mod meaning_transition_archive;
 mod planning;
 mod project_source;
+mod rfc3339;
 mod secrets;
+mod system_calls;
 mod update_offer;
 mod vault;
+mod vault_agent_tools;
 mod webview_verify;
 mod work_status;
 
@@ -185,10 +190,12 @@ pub fn run() {
         .manage(AcpSessions::default())
         .manage(planning::PlanningSession::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
-        .on_page_load(|_, payload| {
+        .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
                 library::dropped::disarm_source_drop();
                 agent_undo::end_open_turns();
+                // A reload forgets its conversations, so their tool children go with them.
+                vault_agent_tools::close_window(Some(webview.label()));
             }
         })
         .setup(move |app| {
@@ -296,8 +303,6 @@ pub fn run() {
             planning::commands::planning_read_file,
             planning::commands::planning_open_document,
             planning::commands::planning_revoke,
-            project_source::local_construction::preview_local_construction_source,
-            project_source::local_construction::read_local_construction_source,
             harness_source::list_harness_source_directory,
             harness_source::read_harness_source_text,
             harness_source::harness_source_path_exists,
@@ -335,6 +340,9 @@ pub fn run() {
             audit_read::audit_read_finish,
             audit_read::audit_read_cancel,
             vault::write::write_vault_text_file,
+            vault_agent_tools::vault_agent_tools,
+            vault_agent_tools::vault_agent_tool_call,
+            vault_agent_tools::vault_agent_tools_close,
             agent_undo::agent_undo_begin_turn,
             agent_undo::agent_undo_tracks,
             agent_undo::agent_undo_close_group,
@@ -454,6 +462,7 @@ pub fn run() {
                 audit_read::cancel_owner(None);
                 vault::vectors::stop_all_on_exit();
                 terminate_all_acp_sessions(app_handle);
+                vault_agent_tools::close_window(None);
                 if let Some(fetches) =
                     app_handle.try_state::<acp::install::adapter::AdapterFetches>()
                 {
@@ -518,6 +527,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
         } => {
             llm::requests::cancel_owner(Some(&label));
             audit_read::cancel_owner(Some(&label));
+            vault_agent_tools::close_window(Some(&label));
         }
         RunEvent::WindowEvent {
             event: tauri::WindowEvent::DragDrop(drop),

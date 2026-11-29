@@ -78,7 +78,7 @@ impl<'facts, 'files> ScriptResolver<'facts, 'files> {
             return;
         }
         if spec.starts_with('.') || is_absolute_specifier(spec) {
-            let directory = file.parent().unwrap_or(self.facts.root());
+            let directory = file.parent().unwrap_or_else(|| self.facts.root());
             match self.relative_target(spec, directory) {
                 Some(target) => self.edge(findings, ignore, from, &target, import),
                 None => findings.could_not_place(from, spec, UnresolvedReason::RelativeNotFound),

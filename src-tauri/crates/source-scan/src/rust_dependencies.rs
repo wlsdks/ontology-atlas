@@ -336,13 +336,18 @@ fn use_paths(parsed: &ParsedSource<'_>, argument: Node<'_>) -> Result<Vec<UsePat
         match node.kind() {
             "use_list" => {
                 let mut cursor = node.walk();
+                #[allow(
+                    clippy::needless_collect,
+                    reason = "the children iterator cannot run backwards, and asking for each \
+                              child by index costs its index"
+                )]
                 let items: Vec<Node<'_>> = node.named_children(&mut cursor).collect();
                 for item in items.into_iter().rev() {
                     pending.push((item, prefix.clone()));
                 }
             }
             "scoped_use_list" => {
-                let mut next = prefix.clone();
+                let mut next = prefix;
                 if let Some(path) = node.child_by_field_name("path") {
                     match segments_of(parsed, path) {
                         Some(segments) => next.extend(segments),

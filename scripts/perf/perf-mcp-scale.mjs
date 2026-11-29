@@ -6,7 +6,8 @@
 //   --server: a compiled program; default the one `pnpm mcp:build-binary` placed.
 //   --dir: where generated vaults are kept and reused; default the OS temp folder.
 //   --check: at 50,000 files and both flows unless given, gates the compiled program the app ships (--server, or the one `pnpm mcp:build-binary`
-//     placed): exit 1 when a second call exceeds --max-cpu-ms (600) or, on macOS, the physical
+//     placed): exit 1 when a second call, or the first graph call after one file is edited (which
+//     compiles every node again), exceeds --max-cpu-ms (600) or, on macOS, the physical
 //     footprint after 20 calls exceeds --max-footprint-mb (185) or its peak --max-peak-footprint-mb
 //     (470): the most two runs measured on either flow (159 and 410 MB) with about 15% added, so a
 //     regression of a few dozen MB fails. The footprint is what Activity Monitor shows and what the user pays. RSS is printed,
@@ -247,8 +248,11 @@ async function measureFlow(serverPath, flow) {
   const original = readFileSync(touched, 'utf8');
   appendFileSync(touched, '\n- perf touch\n');
   let afterEdit;
+  let graphAfterEdit;
   try {
     afterEdit = await call('get_concepts', { slugs: ['capabilities/cap-7'] });
+    // The first graph call after the edit: any changed file compiles the whole graph again.
+    graphAfterEdit = await call(...READS[2].slice(0, 2));
   } finally {
     writeFileSync(touched, original);
   }
@@ -259,7 +263,7 @@ async function measureFlow(serverPath, flow) {
   const rss = rssMb(child.pid);
   const footprint = footprintMb(child.pid);
   child.kill();
-  return { flow, files, rows, afterEdit, calls, rss, footprint };
+  return { flow, files, rows, afterEdit, graphAfterEdit, calls, rss, footprint };
 }
 
 function printTable(serverPath, results, note = '') {
@@ -269,6 +273,7 @@ function printTable(serverPath, results, note = '') {
     console.log(`${(READS[index][2] ?? READS[index][0]).padEnd(18)}${results.map((result) => `${result.rows[index].first} / ${result.rows[index].second}`.padStart(24)).join('')}`);
   }
   console.log(`${'after 1-file edit'.padEnd(18)}${results.map((result) => `get_concepts ${result.afterEdit}`.padStart(24)).join('')}`);
+  console.log(`${'graph after edit'.padEnd(18)}${results.map((result) => `path ${result.graphAfterEdit}`.padStart(24)).join('')}`);
   if (results.some((result) => result.footprint)) {
     console.log(`${`footprint after ${TOTAL_CALLS}`.padEnd(18)}${results.map((result) => `${result.footprint?.now ?? '?'} MB`.padStart(24)).join('')}`);
     console.log(`${'footprint peak'.padEnd(18)}${results.map((result) => `${result.footprint?.peak ?? '?'} MB`.padStart(24)).join('')}`);
@@ -298,6 +303,7 @@ if (check) {
     for (const row of result.rows) {
       if (row.second > maxCpuMs) failures.push(`flow ${result.flow} ${row.name} second call ${row.second} ms > ${maxCpuMs} ms`);
     }
+    if (result.graphAfterEdit > maxCpuMs) failures.push(`flow ${result.flow} first graph call after a 1-file edit ${result.graphAfterEdit} ms > ${maxCpuMs} ms`);
     if (process.platform !== 'darwin') continue;
     const footprint = result.footprint;
     if (footprint?.now == null || footprint?.peak == null) {

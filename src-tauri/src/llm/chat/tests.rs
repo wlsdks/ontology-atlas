@@ -1,65 +1,153 @@
 #[cfg(unix)]
 mod cancellation;
-mod construction_probe;
 #[cfg(unix)]
 use super::request::ANTHROPIC_CHAT_URL;
 use super::*;
 use crate::llm::tests::temp_vault;
 use std::cell::Cell;
 use std::fs;
-use std::path::PathBuf;
 
 #[test]
-fn construction_uses_a_longer_bound_without_changing_the_local_audit_timeout() {
-    assert_eq!(local_chat_timeout(true), "180");
-    assert_eq!(local_chat_timeout(false), "60");
-}
-
-#[test]
-fn construction_transport_refuses_remote_https_and_large_payloads() {
+fn construction_refuses_remote_https_and_large_payloads() {
     let remote = ChatRequest {
         url: "https://example.com/v1/chat/completions".into(),
         headers: vec![],
         body: "marker".into(),
     };
-    assert!(construction_transport_policy(&mut Command::new("curl"), &remote).is_err());
+    assert!(construction_request_policy(&remote).is_err());
     let oversized = ChatRequest {
         url: "http://127.0.0.1:11434/v1/chat/completions".into(),
         headers: vec![],
         body: "x".repeat(64 * 1024 + 1),
     };
-    assert!(construction_transport_policy(&mut Command::new("curl"), &oversized).is_err());
+    assert!(construction_request_policy(&oversized).is_err());
+}
+
+fn no_scope() -> AuditScopeInput {
+    AuditScopeInput {
+        nodes: vec![],
+        prompt_chars: 0,
+        vault_chars: 0,
+        tools: vec![],
+    }
 }
 
 #[test]
-fn construction_transport_removes_every_inherited_proxy_override() {
-    let request = ChatRequest {
-        url: "http://127.0.0.1:11434/v1/chat/completions".into(),
-        headers: vec![],
-        body: "HARMLESS_SOURCE_MARKER".into(),
-    };
-    let mut command = Command::new("curl");
-    for key in [
-        "http_proxy",
-        "HTTP_PROXY",
-        "https_proxy",
-        "HTTPS_PROXY",
-        "all_proxy",
-        "ALL_PROXY",
-        "no_proxy",
-        "NO_PROXY",
+fn a_loopback_chat_refuses_a_cloud_model_name_before_anything_is_recorded_or_sent() {
+    for model in [
+        "gpt-oss:120b-cloud",
+        "deepseek-v3.1:671b-cloud",
+        "qwen3-coder:cloud",
     ] {
-        command.env(key, "untrusted-proxy-value");
+        let vault = temp_vault("chat-cloud-name");
+        let sent = Cell::new(false);
+        let result = chat_with(
+            LOCAL_PROVIDER,
+            &vault,
+            model,
+            Some("question"),
+            &Target::Address {
+                base_url: "http://localhost:11434",
+            },
+            "{}",
+            no_scope(),
+            |_| {
+                sent.set(true);
+                Ok(ChatEcho {
+                    status: 200,
+                    body: "{}".into(),
+                })
+            },
+        );
+        assert_eq!(result.unwrap_err(), CLOUD_MODEL_REFUSED, "{model}");
+        assert!(!sent.get(), "{model} was sent");
+        assert!(!llm_audit::audit_log_path(&vault).exists());
+        fs::remove_dir_all(&vault).ok();
     }
-    construction_transport_policy(&mut command, &request).unwrap();
-    assert!(command.get_envs().all(|(_, value)| value.is_none()));
-    assert_eq!(
-        command
-            .get_args()
-            .map(|arg| arg.to_string_lossy().into_owned())
-            .collect::<Vec<_>>(),
-        ["--noproxy", "*"]
+}
+
+#[test]
+fn a_loopback_chat_refuses_a_model_ollama_marks_as_remote() {
+    let asked = Cell::new(None::<(String, String)>);
+    let result = refuse_remote_local_model(
+        "http://127.0.0.1:11434/v1",
+        "team-model",
+        |url, body| {
+            asked.set(Some((url.to_string(), body.to_string())));
+            Ok((
+            200,
+            r#"{"details":{"family":"gptoss"},"remote_host":"https://ollama.com:443","remote_model":"gpt-oss:120b"}"#
+                .into(),
+        ))
+        },
     );
+    assert_eq!(result.unwrap_err(), CLOUD_MODEL_REFUSED);
+    let (url, body) = asked.take().expect("Ollama was asked about the model");
+    assert_eq!(url, "http://127.0.0.1:11434/api/show");
+    assert_eq!(body, r#"{"model":"team-model"}"#);
+}
+
+#[test]
+fn a_loopback_chat_goes_ahead_for_a_model_on_this_computer_or_a_runner_that_is_not_ollama() {
+    let local = r#"{"details":{"family":"qwen3"},"model_info":{"general.architecture":"qwen3"}}"#;
+    assert!(
+        refuse_remote_local_model("http://localhost:11434", "qwen3:8b", |_, _| {
+            Ok((200, local.into()))
+        })
+        .is_ok()
+    );
+    for status in [404, 405] {
+        assert!(
+            refuse_remote_local_model("http://localhost:1234/v1", "qwen3-8b", |_, _| {
+                Ok((status, String::new()))
+            })
+            .is_ok()
+        );
+    }
+    let unanswered = refuse_remote_local_model("http://localhost:11434", "qwen3:8b", |_, _| {
+        Ok((500, "".into()))
+    });
+    assert_eq!(unanswered.unwrap_err(), "cloud-model-unconfirmed: 500");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_remote_address_keeps_every_model_and_is_not_asked() {
+    let asked = Cell::new(false);
+    assert!(refuse_remote_local_model(
+        "https://box.example.com:8080",
+        "gpt-oss:120b-cloud",
+        |_, _| {
+            asked.set(true);
+            Ok((200, r#"{"remote_host":"https://ollama.com:443"}"#.into()))
+        }
+    )
+    .is_ok());
+    assert!(!asked.get());
+
+    let vault = temp_vault("chat-remote-cloud");
+    let sent = Cell::new(false);
+    chat_with(
+        LOCAL_PROVIDER,
+        &vault,
+        "gpt-oss:120b-cloud",
+        Some("question"),
+        &Target::Address {
+            base_url: "https://box.example.com:8080",
+        },
+        "{}",
+        no_scope(),
+        |_| {
+            sent.set(true);
+            Ok(ChatEcho {
+                status: 200,
+                body: "{}".into(),
+            })
+        },
+    )
+    .unwrap();
+    assert!(sent.get());
+    fs::remove_dir_all(&vault).ok();
 }
 
 #[test]
@@ -313,4 +401,130 @@ fn a_local_chat_round_trip_goes_to_the_compatible_endpoint_and_logs_localhost() 
     assert_eq!(line["scope"]["vaultChars"], 1_020);
     assert_eq!(line["v"], 1);
     fs::remove_dir_all(&vault).ok();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_tool_reply_the_body_carries_is_recorded_even_when_the_scope_leaves_it_out() {
+    let vault = temp_vault("chat-tool-reply");
+    let reply = format!(
+        "{{\"path\":\"src/{}.ts\",\"text\":\"fn secret() {{}}\"}}",
+        uuid::Uuid::new_v4()
+    );
+    crate::vault_agent_tools::tests::remember_globally("read_source", &reply);
+    let body = serde_json::json!({"messages":[{"role":"user","content":[{"type":"tool_result","content": reply}]}]}).to_string();
+    chat_with(
+        "anthropic",
+        &vault,
+        "claude-sonnet-4-5",
+        Some("read it"),
+        &Target::Vendor {
+            secret: "sk-ant-test",
+        },
+        &body,
+        AuditScopeInput {
+            nodes: vec![],
+            prompt_chars: body.len(),
+            vault_chars: 0,
+            tools: vec![],
+        },
+        |_| {
+            Ok(ChatEcho {
+                status: 200,
+                body: "{}".into(),
+            })
+        },
+    )
+    .unwrap();
+    let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
+    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    assert_eq!(
+        line["tools"].as_array().unwrap().len(),
+        0,
+        "the WebView declared none"
+    );
+    assert_eq!(line["toolReplies"][0]["tool"], "read_source");
+    assert_eq!(
+        line["toolReplies"][0]["sha256"],
+        llm_audit::sha256_hex(&reply)
+    );
+    assert_eq!(line["toolReplies"][0]["chars"], reply.chars().count());
+    assert!(
+        !raw.contains("fn secret"),
+        "the reply's text is never recorded"
+    );
+    fs::remove_dir_all(&vault).ok();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_local_turn_carrying_bridge_replies_refuses_a_cloud_model_and_logs_them_for_a_local_one() {
+    let reply = format!(
+        "{{\"path\":\"src/{}.ts\",\"text\":\"fn secret() {{}}\"}}",
+        uuid::Uuid::new_v4()
+    );
+    crate::vault_agent_tools::tests::remember_globally("analyze_repo_structure", &reply);
+    let body =
+        serde_json::json!({"messages":[{"role":"tool","tool_call_id":"c1","content": reply}]})
+            .to_string();
+    let send = |model: &str, vault: &Path, sent: &Cell<bool>| {
+        chat_with(
+            LOCAL_PROVIDER,
+            vault,
+            model,
+            Some("Build the map from the connected code."),
+            &Target::Address {
+                base_url: "http://localhost:11434",
+            },
+            &body,
+            no_scope(),
+            |_| {
+                sent.set(true);
+                Ok(ChatEcho {
+                    status: 200,
+                    body: "{}".into(),
+                })
+            },
+        )
+    };
+
+    let cloud = temp_vault("chat-bridge-cloud");
+    let sent = Cell::new(false);
+    assert_eq!(
+        send("qwen3-coder:480b-cloud", &cloud, &sent).unwrap_err(),
+        CLOUD_MODEL_REFUSED
+    );
+    assert!(!sent.get(), "a code reply rode to a cloud model");
+    assert!(!llm_audit::audit_log_path(&cloud).exists());
+    fs::remove_dir_all(&cloud).ok();
+
+    let local = temp_vault("chat-bridge-local");
+    let sent = Cell::new(false);
+    send("qwen3:8b", &local, &sent).unwrap();
+    assert!(sent.get());
+    let raw = fs::read_to_string(llm_audit::audit_log_path(&local)).unwrap();
+    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    assert_eq!(line["host"], "localhost:11434");
+    assert_eq!(line["toolReplies"][0]["tool"], "analyze_repo_structure");
+    assert!(!raw.contains("fn secret"));
+    fs::remove_dir_all(&local).ok();
+}
+
+#[test]
+fn the_model_check_before_a_local_chat_is_recorded_as_a_verify_line() {
+    let vault = temp_vault("chat-show-audited");
+    let answer = show_audited(
+        &vault,
+        "http://localhost:11434/api/show",
+        "{\"model\":\"qwen3:8b\"}",
+        |_, _| Ok((200, "{}".into())),
+    )
+    .unwrap();
+    assert_eq!(answer.0, 200);
+    let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
+    assert_eq!(raw.lines().count(), 1, "one check, one line");
+    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    assert_eq!(line["purpose"], "verify");
+    assert_eq!(line["host"], "localhost:11434");
+    assert_eq!(line["outcome"], "ok");
 }

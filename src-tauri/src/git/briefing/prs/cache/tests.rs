@@ -114,9 +114,10 @@ fn bounded_store_evicts_old_reads_keeps_whole_entries_and_rejects_excess_deseria
     let entries: Vec<_> = (1..=401)
         .map(|n| {
             let mut value = original(n, "원문");
-            value.fetched_at = chrono::DateTime::from_timestamp(1_790_000_000 + n as i64, 0)
-                .unwrap()
-                .to_rfc3339();
+            value.fetched_at =
+                crate::rfc3339::Timestamp::from_unix_seconds(1_790_000_000 + n as i64)
+                    .unwrap()
+                    .to_text();
             value
         })
         .collect();
@@ -204,8 +205,7 @@ fn links_special_files_corruption_and_nonprivate_files_fail_closed() {
             "symlink" => symlink(&outside, f.file()).unwrap(),
             "hardlink" => fs::hard_link(&outside, f.file()).unwrap(),
             "fifo" => {
-                let path = std::ffi::CString::new(f.file().as_os_str().as_encoded_bytes()).unwrap();
-                assert_eq!(unsafe { libc::mkfifo(path.as_ptr(), 0o600) }, 0);
+                crate::directory_handles::make_fifo(&f.file());
             }
             "oversize" => {
                 let file = fs::File::create(f.file()).unwrap();

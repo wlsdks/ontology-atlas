@@ -1,6 +1,6 @@
 //! The rows a call of `sourceReads` answers with, one per selector, in the order asked.
 
-use confined_files::{sha256_hex, FileStamp};
+use confined_files::{sha256_digest, FileStamp};
 
 use crate::file_outline::OutlineDeclaration;
 use crate::kept_files::is_settled;
@@ -70,7 +70,7 @@ impl ContextRole {
 /// the same, asking the disk only when the stamp has moved.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServedVersion {
-    pub text_sha256: String,
+    pub text_sha256: [u8; 32],
     pub file_stamp: FileStamp,
     /// Whether the file was already older than the racy window when it was read: only then does a
     /// stamp that still matches prove the file was not written again.
@@ -81,7 +81,7 @@ impl ServedVersion {
     /// The version of `file` that `text`, some of its lines, was served from.
     pub fn of(text: &str, file: &OpenedFile) -> Self {
         Self {
-            text_sha256: sha256_hex(text.as_bytes()),
+            text_sha256: sha256_digest(text.as_bytes()),
             file_stamp: file.stamp,
             file_settled: is_settled(file.stamp),
         }

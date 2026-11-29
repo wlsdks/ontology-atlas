@@ -25,7 +25,6 @@ pub(crate) struct Registry {
     /// what the content commands can read. A binding may name any folder inside one,
     /// so `harness_source::authorized_source_root` refuses a dot or secret folder below it.
     sources: HashSet<PathBuf>,
-    selected_sources: HashSet<PathBuf>,
     /// The subset of `vaults` granted for this launch only. `persist` leaves them out,
     /// so a verification run leaves the person's grant list as it found it.
     launch_only: HashSet<PathBuf>,
@@ -90,11 +89,23 @@ impl Registry {
             .map(|p| p.to_string_lossy().to_string())
             .collect();
         roots.sort();
-        if let Some(parent) = store.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        if let Ok(json) = serde_json::to_string_pretty(&roots) {
-            let _ = std::fs::write(store, json);
+        // A plain `fs::write` truncates the record first: a crash in between leaves an empty or
+        // half-written list, and the next launch forgets every folder the person chose.
+        let written = store
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| serde_json::to_vec_pretty(&roots).map_err(std::io::Error::from))
+            .and_then(|json| ::confined_files::write_file_durably(store, &json));
+        match written {
+            Ok(::confined_files::FolderFlush::Failed(error)) => log::warn!(
+                "saved the granted vault folders to {} but could not flush its folder: {error}",
+                store.display()
+            ),
+            Ok(_) => {}
+            Err(error) => log::error!(
+                "could not save the granted vault folders to {}: {error}",
+                store.display()
+            ),
         }
     }
 }
@@ -116,11 +127,49 @@ fn repo_root_of(path: &Path) -> Option<PathBuf> {
 
 /// Reads the roots a prior launch persisted. A record written only by a genuine grant
 /// is the Rust-owned proof of the user's earlier choice that restore re-grants from.
+///
+/// A record that is not a list of paths (cut short by a crash, or edited by hand) is set aside as
+/// `<name>.damaged-<seconds>` and logged, and the launch goes on with no restored roots: the person
+/// picks the folder again, and the next save cannot overwrite what was there.
 fn read_persisted(store: &Path) -> Vec<String> {
-    let Ok(text) = std::fs::read_to_string(store) else {
-        return Vec::new();
+    let bytes = match std::fs::read(store) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
+        Err(error) => {
+            log::error!(
+                "could not read the granted vault folders from {}: {error}",
+                store.display()
+            );
+            return Vec::new();
+        }
     };
-    serde_json::from_str::<Vec<String>>(&text).unwrap_or_default()
+    match serde_json::from_slice::<Vec<String>>(&bytes) {
+        Ok(roots) => roots,
+        Err(error) => {
+            set_aside_damaged(store, &error);
+            Vec::new()
+        }
+    }
+}
+
+fn set_aside_damaged(store: &Path, error: &serde_json::Error) {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs());
+    let mut aside = store.as_os_str().to_owned();
+    aside.push(format!(".damaged-{seconds}"));
+    let aside = PathBuf::from(aside);
+    match std::fs::rename(store, &aside) {
+        Ok(()) => log::error!(
+            "the granted vault folders in {} could not be read ({error}); kept as {}",
+            store.display(),
+            aside.display()
+        ),
+        Err(rename_error) => log::error!(
+            "the granted vault folders in {} could not be read ({error}) nor set aside: {rename_error}",
+            store.display()
+        ),
+    }
 }
 
 /// Production startup: turn enforcement on, remember where to persist, re-grant the
@@ -173,8 +222,7 @@ pub(crate) fn grant_source_root(root: &Path) {
         return;
     };
     with_registry(|registry| {
-        registry.sources.insert(canonical.clone());
-        registry.selected_sources.insert(canonical);
+        registry.sources.insert(canonical);
     });
 }
 
@@ -214,13 +262,6 @@ pub(crate) fn holds_a_vault_root(path: &Path) -> bool {
         return answer;
     }
     holds(&lock())
-}
-
-pub(crate) fn is_selected_source(path: &Path) -> bool {
-    if let Some(answer) = thread_override(|reg| reg.selected_sources.contains(path)) {
-        return answer;
-    }
-    lock().selected_sources.contains(path)
 }
 
 /// Gate for project-source inspection, which may target the repo a granted vault
@@ -374,6 +415,67 @@ mod tests {
             reloaded[0].ends_with("vault"),
             "the canonical vault path is what a later launch re-grants"
         );
+    }
+
+    /// A record cut short is set aside, not read as an empty list the next save writes over.
+    #[test]
+    fn a_damaged_record_is_set_aside_and_kept() {
+        let base = tmp("damaged");
+        let store = base.join("granted-vault-roots.json");
+        let truncated = "[\n  \"/Users/me/notes\",\n  \"/Users/me/wo";
+        std::fs::write(&store, truncated).unwrap();
+
+        assert!(read_persisted(&store).is_empty());
+
+        assert!(
+            !store.exists(),
+            "the damaged record is still where the next save writes"
+        );
+        let aside: Vec<PathBuf> = std::fs::read_dir(&base)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| {
+                path.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with("granted-vault-roots.json.damaged-")
+            })
+            .collect();
+        assert_eq!(aside.len(), 1, "{aside:?}");
+        assert_eq!(std::fs::read_to_string(&aside[0]).unwrap(), truncated);
+        assert!(
+            read_persisted(&store).is_empty(),
+            "a missing record is simply empty"
+        );
+    }
+
+    /// The record is replaced by a rename, never truncated in place: a hard link to the old record
+    /// keeps the old list, where an in-place write would change both.
+    #[cfg(unix)]
+    #[test]
+    fn persist_replaces_the_record_without_truncating_it() {
+        let base = tmp("persist-atomic");
+        let store = base.join("granted-vault-roots.json");
+        let earlier = base.join("earlier.json");
+        let vault = base.join("vault");
+        std::fs::create_dir_all(&vault).unwrap();
+        std::fs::write(&store, "[]").unwrap();
+        std::fs::hard_link(&store, &earlier).unwrap();
+        let mut reg = Registry {
+            store: Some(store.clone()),
+            ..Registry::default()
+        };
+        reg.grant(std::fs::canonicalize(&vault).unwrap(), None);
+        reg.persist();
+
+        assert_eq!(read_persisted(&store).len(), 1);
+        assert_eq!(std::fs::read_to_string(&earlier).unwrap(), "[]");
+        let names: Vec<String> = std::fs::read_dir(&base)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name.contains("oatlas-tmp"))
+            .collect();
+        assert!(names.is_empty(), "{names:?}");
     }
 
     #[test]

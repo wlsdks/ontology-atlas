@@ -238,6 +238,7 @@ where
                 vault_chars: 0,
             },
             tools: None,
+            tool_replies: Vec::new(),
             payload_sha256: llm_audit::sha256_hex(payload),
             embed: None,
             download: None,
@@ -302,7 +303,7 @@ pub fn jev_judge(vault_path: String, payload: String) -> Result<JevJudgment, Str
         return Err(coded("secret-has-newline", ""));
     }
     judge_with(&vault, &payload, &secret, |config| {
-        run_curl(curl_argv_with_timeout("30"), config)
+        run_curl(curl_argv_with_timeout("30"), URL, config)
     })
 }
 

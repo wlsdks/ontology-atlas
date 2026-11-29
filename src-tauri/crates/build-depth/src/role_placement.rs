@@ -7,7 +7,7 @@
 //! constructor or implementation one of those reads returned, grouped by its type. Without this
 //! session's reads a restarted server cannot tell, so nothing is measured.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use answer_format::collation::compare_text;
 use repository_survey::{repo_text, AbilityKind, AbilityRow};
@@ -16,7 +16,8 @@ use vault_document::LoadedDocument;
 
 use crate::line_cites::cited_symbol;
 use crate::name_matching::{
-    code_tokens, exactly_named, gives_reason, is_generic, named_in_code, names_word, spoken_forms,
+    code_tokens, exactly_named, gives_reason, is_generic, named_in_code, says, spoken_forms,
+    FoldedText, FoldedWord, RowNames,
 };
 use crate::node_fields::{kind_of, node_path, project_of, section_of};
 use crate::session_cites::session_cites;
@@ -92,7 +93,7 @@ struct Element {
     path: Option<String>,
     symbol: Option<String>,
     cites: Vec<(usize, usize)>,
-    title: String,
+    title: FoldedText<'static>,
 }
 
 /// Whether `line` holds `evidence` and no digit follows it, so `a.ts:L1` does not point at `L12`.
@@ -122,7 +123,8 @@ pub(crate) fn measure_roles(
         .filter(|document| kind_of(document) == "capability")
         .collect();
     let mut users_of: HashMap<&str, BTreeSet<&str>> = HashMap::new();
-    let mut entries: BTreeSet<(String, String)> = BTreeSet::new();
+    // Each entry file with the symbol tails its capabilities cite there.
+    let mut entries: HashMap<String, HashSet<String>> = HashMap::new();
     // The lines a capability cites in its own entry file: code there is that ability, not a role.
     let mut own: Vec<(String, usize, usize)> = Vec::new();
     for document in &capabilities {
@@ -133,7 +135,10 @@ pub(crate) fn measure_roles(
         let path = node_path(document);
         if let Some(symbol) = path.as_deref().and_then(|path| cited_symbol(&body, path)) {
             let tail = symbol.rsplit('.').next().unwrap_or(&symbol).to_string();
-            entries.insert((path.clone().unwrap_or_default(), tail));
+            entries
+                .entry(path.clone().unwrap_or_default())
+                .or_default()
+                .insert(tail);
         }
         for cite in session_cites(&body, Some(reads), source) {
             if Some(&cite.path) == path.as_ref() {
@@ -174,8 +179,10 @@ pub(crate) fn measure_roles(
             if !is_role_part(range.role) || range.by_name {
                 continue;
             }
-            let tail = symbol.rsplit('.').next().unwrap_or(symbol).to_string();
-            if entries.contains(&(path.clone(), tail))
+            let tail = symbol.rsplit('.').next().unwrap_or(symbol);
+            if entries
+                .get(path.as_str())
+                .is_some_and(|tails| tails.contains(tail))
                 || own.iter().any(|(own_path, start, end)| {
                     own_path == path && *start <= range.end_line && *end >= range.start_line
                 })
@@ -246,11 +253,13 @@ pub(crate) fn measure_roles(
                 path,
                 symbol,
                 cites,
-                title: document
-                    .frontmatter()
-                    .text("title")
-                    .unwrap_or("")
-                    .to_string(),
+                title: FoldedText::new(
+                    document
+                        .frontmatter()
+                        .text("title")
+                        .unwrap_or("")
+                        .to_string(),
+                ),
             }
         })
         .collect();
@@ -273,12 +282,48 @@ pub(crate) fn measure_roles(
         .unwrap_or_default();
 
     // A title is a name a reader sees; a body that mentions a role places nothing.
-    let titled = |element: &Element, group: &Group| {
-        !is_generic(&group.name)
-            && spoken_forms(&group.name)
-                .iter()
-                .any(|form| names_word(&element.title, form))
+    let spoken: Vec<Vec<FoldedWord>> = candidates
+        .iter()
+        .map(|group| {
+            if is_generic(&group.name) {
+                Vec::new()
+            } else {
+                spoken_forms(&group.name)
+                    .iter()
+                    .map(|form| FoldedWord::new(form))
+                    .collect()
+            }
+        })
+        .collect();
+    let titled = |element: &Element, index: usize| {
+        spoken
+            .get(index)
+            .is_some_and(|forms| forms.iter().any(|form| says(&element.title, form)))
     };
+    // The one role each exclusion line points at and gives a reason for, found once per line.
+    let row_names: Vec<RowNames<'_>> = rows.iter().map(RowNames::of).collect();
+    let excluded: HashSet<usize> = exclusion_lines
+        .iter()
+        .filter_map(|line| {
+            let tokens = code_tokens(line);
+            let folded = FoldedText::new(line.as_str());
+            let pointed: Vec<usize> = row_names
+                .iter()
+                .enumerate()
+                .filter(|(_, other)| {
+                    cites_exact_line(line, &other.row.evidence)
+                        || named_in_code(&folded, other, &tokens)
+                        || exactly_named(line, other.row)
+                })
+                .map(|(at, _)| at)
+                .collect();
+            let [only] = pointed.as_slice() else {
+                return None;
+            };
+            let row = rows.get(*only)?;
+            gives_reason(line, &[row]).then_some(*only)
+        })
+        .collect();
     let is_placed = |index: usize, group: &Group| {
         let same_file = candidates
             .iter()
@@ -294,26 +339,11 @@ pub(crate) fn measure_roles(
         if elements.iter().any(|element| {
             (element.path.as_deref() == Some(group.path.as_str())
                 && (same_file == 1 || names(element)))
-                || titled(element, group)
+                || titled(element, index)
         }) {
             return true;
         }
-        exclusion_lines.iter().any(|line| {
-            let tokens = code_tokens(line);
-            let pointed: Vec<usize> = rows
-                .iter()
-                .enumerate()
-                .filter(|(_, other)| {
-                    cites_exact_line(line, &other.evidence)
-                        || named_in_code(line, other, &tokens)
-                        || exactly_named(line, other)
-                })
-                .map(|(at, _)| at)
-                .collect();
-            let pointed_rows: Vec<&AbilityRow> =
-                pointed.iter().filter_map(|at| rows.get(*at)).collect();
-            pointed == [index] && gives_reason(line, &pointed_rows)
-        })
+        excluded.contains(&index)
     };
     let unplaced = candidates
         .iter()

@@ -198,8 +198,9 @@
     "copyFailed": "コピーできませんでした",
     "modalSubtitle": "このオントロジーフォルダのファイル、グラフ、エージェントが通すべきチェック",
     "closeTitle": "閉じる(Esc)",
-    "filesTruncated": "フォルダが大きすぎて全体を読み取れませんでした。範囲の狭い文書フォルダを選んでください。",
-    "filesPruned": "ビルド・依存関係のフォルダを{count}個スキップしました({names})。"
+    "filesTruncated": "フォルダの一部を読み取っていません。12階層より深いか、ファイルが100,000個を超えています。範囲の狭い文書フォルダを選んでください。",
+    "filesPruned": "ビルド・依存関係のフォルダを{count}個スキップしました({names})。",
+    "filesSkippedNotes": "ビルド出力フォルダ{count}個({names})にある文書は表示されません。表示するには別のフォルダへ移してください。"
   },
   "agentSetup": {
     "ariaLabel": "MCP接続",

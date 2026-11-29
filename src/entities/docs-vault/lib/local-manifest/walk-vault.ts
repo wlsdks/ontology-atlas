@@ -24,26 +24,73 @@ export function isVaultSourcePath(relativePath: string): boolean {
 const SOURCE_EXT =
   /\.(m?[jt]sx?|vue|svelte|dart|py|go|rs|java|kt|swift|rb|php|cs|c|cc|cpp|h|hpp|scala|ex|exs|sh)$/i;
 
-/** Only names that never hold documents; `build`, `dist` and `out` can, so do not extend. */
-const PRUNE_BY_NAME = new Set(['node_modules']);
+/**
+ * Folders no vault walk enters besides hidden ones: what a package manager or a build writes. The
+ * app's walk, the agent's program and undo keep the same list in `confined-files`
+ * (`vault_walk.rs`), so a note one of them lists is a note every one of them lists
+ * (`vault-walk-rules.contract.test.ts`).
+ */
+const PRUNE_BY_NAME = new Set(['node_modules', 'out', 'build', 'dist']);
+
+/**
+ * The pruned folders a build writes. Someone may still keep notes in one, so the walk looks inside
+ * for a `.md` file and names the folder when it finds one (`skippedNoteDirs`): a note is never left
+ * out without the person being told. Same list as `VAULT_BUILD_OUTPUT_FOLDERS` in `vault_walk.rs`.
+ */
+export const BUILD_OUTPUT_DIRS = new Set(['out', 'build', 'dist']);
+/** Names one walk reads, across every build output folder, looking for a note; a folder still
+ * unanswered when they run out is named. Same value as `VAULT_SKIPPED_PROBE_MAX_ENTRIES`. */
+export const VAULT_SKIPPED_PROBE_MAX_ENTRIES = 2000;
 
 export function isPrunedDirName(name: string): boolean {
   return PRUNE_BY_NAME.has(name);
 }
 
+/** Whether a vault walk leaves the folder named `name` unentered: hidden, or pruned by name. */
+export function vaultWalkSkipsFolder(name: string): boolean {
+  return name.startsWith('.') || PRUNE_BY_NAME.has(name);
+}
+
 /** A directory that declares itself a cache (bford.info/cachedir) is pruned whole. */
 export const CACHE_DIR_TAG = 'CACHEDIR.TAG';
 
-/** Far above any document folder; past it the walk truncates and the manifest says so. */
+/** Far above any document folder; past it the walk stops and the manifest says it is truncated. */
 export const VAULT_WALK_MAX_ENTRIES = 100000;
-/** A realistic ceiling for a document folder. Deeper usually means someone else's tree. */
+/**
+ * Folders below the root a walk enters. A deeper folder is skipped and the manifest says it is
+ * truncated; the rest of the vault is still walked.
+ */
 export const VAULT_WALK_MAX_DEPTH = 12;
 
 export interface WalkResult {
   entries: WalkEntry[];
   truncated: boolean;
   prunedDirs: string[];
+  /** Build output folders left unentered that hold a note, or might (the look ran out). */
+  skippedNoteDirs: string[];
   sourceFileCount: number;
+}
+
+/** Whether a build output folder holds a `.md` file below it, hidden names skipped; `true` once
+ * the shared budget is spent. Iterative, as the native walk is. */
+async function holdsANote(directory: FileSystemDirectoryHandle, budget: { left: number }): Promise<boolean> {
+  const pending = [directory];
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    let children: DirectoryListing;
+    try {
+      children = await listDirectory(next);
+    } catch {
+      continue;
+    }
+    for (const [name, handle] of children) {
+      if (budget.left <= 0) return true;
+      budget.left -= 1;
+      if (name.startsWith('.')) continue;
+      if (handle.kind === 'directory') pending.push(handle as FileSystemDirectoryHandle);
+      else if (name.endsWith('.md')) return true;
+    }
+  }
+  return false;
 }
 
 type DirectoryListing = Array<[string, FileSystemHandle]>;
@@ -113,8 +160,9 @@ async function walkInto(
   depth: number,
   acc: WalkResult,
   listings: Map<FileSystemDirectoryHandle, DirectoryListing>,
+  probe: { left: number },
 ): Promise<void> {
-  if (acc.truncated) return;
+  if (acc.entries.length >= VAULT_WALK_MAX_ENTRIES) return;
   if (depth > VAULT_WALK_MAX_DEPTH) {
     acc.truncated = true;
     return;
@@ -133,10 +181,13 @@ async function walkInto(
     const relative = prefix ? `${prefix}/${name.normalize('NFC')}` : name.normalize('NFC');
     if (handle.kind === 'directory') {
       if (PRUNE_BY_NAME.has(name)) {
+        if (BUILD_OUTPUT_DIRS.has(name) && (await holdsANote(handle as FileSystemDirectoryHandle, probe))) {
+          acc.skippedNoteDirs.push(relative);
+        }
         acc.prunedDirs.push(relative);
         continue;
       }
-      await walkInto(handle as FileSystemDirectoryHandle, relative, depth + 1, acc, listings);
+      await walkInto(handle as FileSystemDirectoryHandle, relative, depth + 1, acc, listings, probe);
       continue;
     }
     const kind = walkedKind(relative, name);
@@ -146,7 +197,7 @@ async function walkInto(
 }
 
 export async function walkVault(root: FileSystemDirectoryHandle): Promise<WalkResult> {
-  const acc: WalkResult = { entries: [], truncated: false, prunedDirs: [], sourceFileCount: 0 };
-  await walkInto(root, '', 0, acc, await prefetchListings(root));
+  const acc: WalkResult = { entries: [], truncated: false, prunedDirs: [], skippedNoteDirs: [], sourceFileCount: 0 };
+  await walkInto(root, '', 0, acc, await prefetchListings(root), { left: VAULT_SKIPPED_PROBE_MAX_ENTRIES });
   return acc;
 }

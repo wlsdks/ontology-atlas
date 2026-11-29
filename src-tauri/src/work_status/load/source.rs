@@ -78,18 +78,10 @@ mod mac {
     use super::{CpuTicks, LoadSource, MacMemory, Pressure, Usage};
     use crate::work_status::agent_processes::{listed_processes, mac_working_folder, ProcessFacts};
 
-    /// `mach_timebase_info_data_t` in `<mach/mach_time.h>`.
-    #[repr(C)]
-    struct Timebase {
-        numer: u32,
-        denom: u32,
-    }
-
-    // Declared here because `libc` marks its copies as moved to another crate.
-    extern "C" {
-        fn mach_host_self() -> libc::mach_port_t;
-        fn mach_timebase_info(info: *mut Timebase) -> libc::kern_return_t;
-    }
+    use crate::system_calls::macos::host::{
+        cpu_load_ticks, sysctl_number, timebase, vm_statistics,
+    };
+    use crate::system_calls::macos::processes::resource_usage_v2;
 
     /// `kern.memorystatus_vm_pressure_level` in `<sys/kern_memorystatus.h>`.
     const PRESSURE_NORMAL: i32 = 1;
@@ -97,43 +89,6 @@ mod mac {
     const PRESSURE_CRITICAL: i32 = 4;
 
     pub(crate) struct MacSource;
-
-    /// The host port is a send right that each call adds a reference to, so it is asked once.
-    fn host() -> libc::mach_port_t {
-        static HOST: OnceLock<libc::mach_port_t> = OnceLock::new();
-        // SAFETY: takes no argument and cannot fail.
-        *HOST.get_or_init(|| unsafe { mach_host_self() })
-    }
-
-    /// Nanoseconds per CPU-time unit: 1/1 on Intel, 125/3 on Apple silicon.
-    fn timebase() -> (u64, u64) {
-        static TIMEBASE: OnceLock<(u64, u64)> = OnceLock::new();
-        *TIMEBASE.get_or_init(|| {
-            let mut info = Timebase { numer: 0, denom: 0 };
-            // SAFETY: the struct is the one the call fills.
-            let status = unsafe { mach_timebase_info(&mut info) };
-            if status != libc::KERN_SUCCESS || info.denom == 0 {
-                return (1, 1);
-            }
-            (u64::from(info.numer), u64::from(info.denom))
-        })
-    }
-
-    fn sysctl_number<T: Copy + Default>(name: &std::ffi::CStr) -> Option<T> {
-        let mut value = T::default();
-        let mut size = std::mem::size_of::<T>();
-        // SAFETY: the buffer is one `T` and the call is told its size; it writes no more.
-        let status = unsafe {
-            libc::sysctlbyname(
-                name.as_ptr(),
-                (&mut value as *mut T).cast(),
-                &mut size,
-                std::ptr::null_mut(),
-                0,
-            )
-        };
-        (status == 0 && size == std::mem::size_of::<T>()).then_some(value)
-    }
 
     /// Constant while the app runs, so read once.
     fn memory_total_bytes() -> Option<u64> {
@@ -152,10 +107,7 @@ mod mac {
 
     fn page_size() -> u64 {
         static PAGE: OnceLock<u64> = OnceLock::new();
-        // SAFETY: sysconf has no failure mode that touches memory.
-        *PAGE.get_or_init(|| {
-            u64::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).unwrap_or(16_384)
-        })
+        *PAGE.get_or_init(|| u64::try_from(rustix::param::page_size()).unwrap_or(16_384))
     }
 
     impl LoadSource for MacSource {
@@ -164,20 +116,7 @@ mod mac {
         }
 
         fn usage(&mut self, pid: u32) -> Option<Usage> {
-            let mut info = std::mem::MaybeUninit::<libc::rusage_info_v2>::zeroed();
-            // SAFETY: the buffer is one `rusage_info_v2`, the flavor the call is asked for.
-            let status = unsafe {
-                libc::proc_pid_rusage(
-                    pid as libc::c_int,
-                    libc::RUSAGE_INFO_V2,
-                    info.as_mut_ptr().cast(),
-                )
-            };
-            if status != 0 {
-                return None;
-            }
-            // SAFETY: the kernel filled the struct.
-            let info = unsafe { info.assume_init() };
+            let info = resource_usage_v2(libc::c_int::try_from(pid).ok()?)?;
             let (numer, denom) = timebase();
             let units = info.ri_user_time.saturating_add(info.ri_system_time);
             Some(Usage {
@@ -191,22 +130,7 @@ mod mac {
         }
 
         fn memory(&mut self) -> Option<MacMemory> {
-            let mut stats = std::mem::MaybeUninit::<libc::vm_statistics64>::zeroed();
-            let mut count = libc::HOST_VM_INFO64_COUNT;
-            // SAFETY: the buffer is one `vm_statistics64`, and `count` says so in its units.
-            let status = unsafe {
-                libc::host_statistics64(
-                    host(),
-                    libc::HOST_VM_INFO64,
-                    stats.as_mut_ptr().cast(),
-                    &mut count,
-                )
-            };
-            if status != libc::KERN_SUCCESS {
-                return None;
-            }
-            // SAFETY: the kernel filled the struct.
-            let stats = unsafe { stats.assume_init() };
+            let stats = vm_statistics()?;
             // Activity Monitor's Memory Used: app memory, wired and compressed.
             let app = u64::from(stats.internal_page_count)
                 .saturating_sub(u64::from(stats.purgeable_count));
@@ -225,22 +149,7 @@ mod mac {
         }
 
         fn cpu(&mut self) -> Option<CpuTicks> {
-            let mut load = std::mem::MaybeUninit::<libc::host_cpu_load_info>::zeroed();
-            let mut count = libc::HOST_CPU_LOAD_INFO_COUNT;
-            // SAFETY: the buffer is one `host_cpu_load_info`, and `count` says so in its units.
-            let status = unsafe {
-                libc::host_statistics(
-                    host(),
-                    libc::HOST_CPU_LOAD_INFO,
-                    load.as_mut_ptr().cast(),
-                    &mut count,
-                )
-            };
-            if status != libc::KERN_SUCCESS {
-                return None;
-            }
-            // SAFETY: the kernel filled the struct.
-            let ticks = unsafe { load.assume_init() }.cpu_ticks;
+            let ticks = cpu_load_ticks()?;
             let tick = |state: libc::c_int| {
                 usize::try_from(state)
                     .ok()
@@ -260,7 +169,7 @@ mod mac {
         }
 
         fn gpu_percent(&mut self) -> Option<u8> {
-            super::super::gpu::device_utilization_percent()
+            crate::system_calls::macos::accelerator::device_utilization_percent()
         }
     }
 }

@@ -149,8 +149,8 @@ fn a_question_the_worker_never_answers_ends_at_its_limit_and_the_next_gets_a_fre
 /// Whether a process with this id still exists, a zombie included.
 #[cfg(unix)]
 fn exists(pid: u32) -> bool {
-    // SAFETY: signal 0 only checks that the process exists.
-    unsafe { libc::kill(pid as i32, 0) == 0 }
+    // Signal 0 only checks that the process exists.
+    crate::child_process::signal::process_is_signallable(pid)
 }
 
 fn assert_gone(pid: u32) {

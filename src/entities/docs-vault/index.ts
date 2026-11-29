@@ -34,7 +34,7 @@ export type {
   VaultStampIndex,
 } from './lib/local-manifest/build-local-manifest';
 export type { BuiltVaultEntry } from './lib/local-manifest/md-entry';
-export { VAULT_SOURCES_DIR } from './lib/local-manifest/walk-vault';
+export { VAULT_SOURCES_DIR, vaultWalkSkipsFolder } from './lib/local-manifest/walk-vault';
 export { buildLibraryModel, createLibraryModelBuilder, sourceNeedsCompile } from './lib/library/vault-library';
 export type { LibraryModel, LibraryOriginalLink, LibrarySourceRow, LibraryWriteUpLink } from './lib/library/vault-library';
 export { countWikiPages, isWikiPage, newestWikiPage, selectWikiPages } from './lib/library/wiki-page-facts';
@@ -59,12 +59,9 @@ export {
   isStarterProjectDescription,
 } from './lib/projects/project-frontmatter';
 export {
-  buildVaultMarkdown,
   buildNewNodeDoc,
   generateNodeUid,
-  vaultFolderForKind,
   VAULT_CREATED_BY_HUMAN,
-  vaultAgentCreatedBy,
 } from './lib/authoring/build-vault-markdown';
 export {
   deriveArrivedOntology,
