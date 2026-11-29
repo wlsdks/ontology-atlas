@@ -20,7 +20,7 @@ const OWN_VERSION = '<own-version>';
 const OWN_VERSION_FIELD = /(\\*"name\\*":\\*"ontology-atlas(?:-mcp)?\\*",\\*"version\\*":\\*")[^"\\]+/g;
 
 /** Replaces the program's own release version in an answer line by one token. */
-export function maskOwnVersion(text) {
+function maskOwnVersion(text) {
   return text.replace(OWN_VERSION_FIELD, `$1${OWN_VERSION}`);
 }
 
