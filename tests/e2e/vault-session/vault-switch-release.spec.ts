@@ -5,6 +5,7 @@ import { chooseDesktopFolder, holdDesktopReads, installDesktopRailRuntime, relea
 import { liveInstances } from "../heap-census";
 import { syntheticVault } from "../hex-board-vaults";
 import { waitForDomQuiet, waitForMapStill } from "../settle";
+import { navigateInApp } from "../navigate-in-app";
 
 const DOCS = syntheticVault(990, 10);
 const LARGE = 900;
@@ -51,7 +52,7 @@ async function openArrivingInParts(page: Page, open: () => Promise<void>): Promi
 }
 
 async function routerPush(page: Page, url: string): Promise<void> {
-  await page.evaluate((to) => (window as unknown as { next: { router: { push: (u: string) => void } } }).next.router.push(to), url);
+  await navigateInApp(page, url);
 }
 
 /** Opens one document, so the document store reads through this folder's handles, then returns to the map. */

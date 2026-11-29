@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
+import { navigateInApp } from "../../navigate-in-app";
 
 const TREE = '[data-testid="topology-index-tree"]';
 const LOOSE_CONCEPTS = 120;
@@ -66,10 +67,7 @@ test("the INDEX renders the rows in view and still reaches every row", async ({ 
     .toBe(1);
 
   await page.locator(TREE).evaluate((tree) => tree.scrollTo({ top: 0 }));
-  await page.evaluate(
-    (id) => (window as unknown as { next: { router: { push: (url: string) => void } } }).next.router.push(`/en/topology/?e2e=1&guides=off&p=${encodeURIComponent(id)}`),
-    last.id!,
-  );
+  await navigateInApp(page, `/en/topology/?e2e=1&guides=off&p=${encodeURIComponent(last.id!)}`);
   await expect(page.getByTestId("map-detail-panel")).toHaveAttribute("data-selected-node-id", last.id!);
   expect(await page.locator(TREE).evaluate((tree) => tree.scrollTop), "a selection scrolled the tree").toBe(0);
 
