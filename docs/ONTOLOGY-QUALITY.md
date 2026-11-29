@@ -11,27 +11,11 @@ This document is not the place to create new ontology rules. It is an authoritat
 
 ## Reading quality evidence
 
-`pnpm eval:meaning-extraction` measures candidate retrieval against a fixed
-corpus and checks an oracle proposal built from the expected data. Its candidate
-projection omits definitions and competency answers; the runner explicitly sets
-the definition, citation-recall, and competency-coverage thresholds to zero.
-Read the separate metrics with `node scripts/benchmark/evaluate-meaning-corpus.mjs --json`.
-A candidate PASS is not a completed construction or a semantic quality score.
-The owners are `scripts/benchmark/evaluate-meaning-corpus.mjs` and
-`mcp/src/meaning/golden-corpus-scoring.mjs`; the oracle checks the evaluator contract, not
-an independent agent's construction ability.
-
-The JSON result's `measurementScope` distinguishes `candidateDiscovery` and
-`goldenOracleConsistency` (measured) from `independentConstruction`
-(`not_measured`). Measured identifies a diagnostic's scope; its existing row
-result still decides whether that diagnostic passed. The readable command output
-reports the same separation. Effective thresholds come from the actual evaluator
-results: `relaxedMinimumCoverage` identifies zero minimum coverage requirements,
-while `maximumForbiddenLeakage: 0` remains a strict upper bound. Raw coverage
-metrics can still be calculated even when their minimum requirement is relaxed.
-None of these fields evaluates the correctness of an independent construction.
-This is a reporting contract that keeps evaluation scope apart from
-construction quality, not completion of the source-first construction program.
+No command scores candidate retrieval or oracle proposals any more: the
+proposal and qualification route it measured was retired, so a construction is
+judged by the vault it wrote. `pnpm benchmark:construction` reports the artifact
+and its cost from recorded runs; it grades nothing and is not a measure of an
+independent agent's construction ability.
 
 Whole-vault validation establishes scanned shape, reference, and path facts.
 `health` also reports meaning currentness; neither a resolvable path nor a fresh
@@ -54,11 +38,10 @@ listed in [Architecture](ARCHITECTURE.md#agent-instruction-ownership).
 
 | Question | Classification | Execution/Canonical Source | Verification |
 |---|---|---|---|
-| Which kinds and frontmatter are valid? | hard · code-enforced | `mcp/src/schema.mjs` (`VAULT_KIND_SCHEMA`, `NODE_UID_PATTERN`) · public format `docs/ONTOLOGY-ATLAS-SPEC.md` | `tests/contract/vault-format/vault-schema.contract.test.ts` · `tests/contract/vault-format/validate-vault-document.contract.test.ts` |
-| Element names, slugs, and boundaries between `path:` and `elements:` | hard shape + advisory meaning | `mcp/src/construction/construction-rules.mjs` (`ELEMENT_NAMING_RULE_EN`, `CONSTRUCTION_RULES_EN`) · write path `mcp/src/vault/writes/eligibility-gate.mjs` · human explanation `docs/guide/what-becomes-a-node.md` | `mcp/src/vault/writes/write-path-gate.test.mjs` · `tests/contract/mcp/construction-rules.contract.test.ts` |
-| Total node count and direct fan-out | no hard cap · advisory review | Value `NODE_ELIGIBILITY_GATE` in `mcp/src/schema.mjs` · procedure/phrasing `mcp/src/construction/construction-rules.mjs` · rationale and refutation `docs/DECISIONS.md` | `mcp/src/vault/writes/write-path-gate.test.mjs` · `tests/contract/vault-format/vault-schema.contract.test.ts` |
+| Which kinds and frontmatter are valid? | hard · code-enforced | `src-tauri/crates/vault-document/src/schema.rs` (`KNOWN_KINDS`, `is_node_uid`) · public format `docs/ONTOLOGY-ATLAS-SPEC.md` | `tests/contract/vault-format/vault-schema.contract.test.ts` · `tests/contract/vault-format/validate-vault-document.contract.test.ts` |
+| Element names, slugs, and boundaries between `path:` and `elements:` | hard shape + advisory meaning | the construction guides in `src-tauri/crates/mcp-server/surface/guides.json` · write path `src-tauri/crates/mcp-server/src/tools/writes/write_gates.rs` · human explanation `docs/guide/what-becomes-a-node.md` | `src-tauri/crates/mcp-server/tests/vault_writes.rs` · `tests/contract/mcp/construction-rules.contract.test.ts` |
+| Total node count and direct fan-out | no hard cap · advisory review | Procedure and phrasing in the construction guides, `src-tauri/crates/mcp-server/surface/guides.json` · rationale and refutation `docs/DECISIONS.md` | `tests/contract/mcp/construction-rules.contract.test.ts` · `tests/contract/vault-format/vault-schema.contract.test.ts` |
 | Whether to maintain a wide hub or create a bridge | human judgment · tool-assisted | Four bridge conditions and non-exclusive questions in `CONSTRUCTION_RULES_EN` · user guide `docs/guide/what-becomes-a-node.md` | Review write warning/maintenance results alongside the actual parent's `get_concepts` row and `facets` |
-| Current width of language-specific repository analysis packets | evidence protocol · code-owned | Python auto/risk candidates are `PYTHON_IMPORT_ELEMENT_LIMIT`·`PYTHON_IMPORT_RISK_ELEMENT_LIMIT` in `mcp/src/analyze/scan-limits.mjs`; additional exact endpoint is `PYTHON_SELECTED_IMPORT_ELEMENT_LIMIT` in `mcp/src/meaning/meaning-evaluation.mjs`; public behavior is `mcp/README.md` | `mcp/src/analyze.test.mjs` · `mcp/src/meaning/meaning-evaluation.test.mjs` · `mcp/src/integration.test.mjs` |
 | Boundary between field trial data and product dogfood | evidence protocol | `.agents/skills/ontology-field-trial/SKILL.md` and similar content in `.claude` mirror · prohibition rules `.claude/rules/forbidden.md` | Verify scratch paths, source-hidden handoff, and citation path verification in trial records; external outputs must not be in the repo diff |
 | How to draw many children on the map | rendering only · not ontology policy | Dense-group contract and topology renderer in `docs/features/map/canvas.md` | Relevant UI/contract/performance checks; do not reuse this value for ontology quality judgments |
 

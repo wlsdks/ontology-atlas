@@ -6,14 +6,14 @@ title: Source declaration outline
 display_en: Source declaration outline
 display_ko: 소스 선언 목차
 domain: domains/code-evidence
-path: mcp/src/evidence-search/source-outline.mjs
+path: src-tauri/crates/source-reads/src/file_outline.rs
 created_by: "agent:claude-code"
 ---
 
 Lists a file's declarations with the line each one starts at, so the next bounded read lands on the range that answers the question instead of the head of a long file.
 
 ## Includes
-- A line scan chosen by file extension that names declarations with their line numbers and a shortened signature.
+- Declarations with their line numbers and a shortened signature: from the syntax tree for the languages `source-scan` parses (`src-tauri/crates/source-scan/src/source_outline.rs`), from headings for Markdown, and from a line scan for Ruby and C#. A language with none of these says `unknown`, never "no declarations".
 - A ceiling of 400 declarations per file, with the truncation said out loud rather than silently dropped.
 
 ## Excludes
@@ -21,4 +21,4 @@ Lists a file's declarations with the line each one starts at, so the next bounde
 - Opening a file itself, and proving absence: a declaration it misses is not evidence there is none.
 
 ## Uncertainty
-- Read the module header and its exports (`mcp/src/evidence-search/source-outline.mjs`: the header comment, the `OUTLINE_*` limits and `outlineSource`). The per-language scanning rules between them were not read, so which declaration shapes each of the listed languages actually matches is unverified here.
+- Read on 2026-11-29: the headers of `src-tauri/crates/source-reads/src/file_outline.rs` and `src-tauri/crates/source-scan/src/source_outline.rs`, and `OUTLINE_DECLARATION_LIMIT` (400). The per-language rules were not read, so which declaration shapes each language actually matches is unverified here.

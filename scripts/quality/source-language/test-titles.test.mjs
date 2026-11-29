@@ -114,7 +114,7 @@ test('flags Hangul in titles and messages but not in test bodies or each tables'
 test('recognises test and spec files only', () => {
   assert.equal(isTestSourcePath('src/a.test.ts'), true);
   assert.equal(isTestSourcePath('tests/e2e/a.spec.ts'), true);
-  assert.equal(isTestSourcePath('mcp/src/a.test.mjs'), true);
+  assert.equal(isTestSourcePath('mcp/scripts/a.test.mjs'), true);
   assert.equal(isTestSourcePath('src/a.ts'), false);
 });
 

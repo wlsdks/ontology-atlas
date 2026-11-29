@@ -1,7 +1,7 @@
 /** Third-party licenses: the allow-list over every shipped dependency tree, and the notices generated from those trees. */
 
 const SHIPPED_TREES = [
-  /^(?:mcp\/)?(?:package\.json|pnpm-lock\.yaml)$/,
+  /^(?:package\.json|pnpm-lock\.yaml)$/,
   /^src-tauri\/Cargo\.(?:toml|lock)$/,
 ];
 

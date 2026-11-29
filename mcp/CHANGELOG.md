@@ -2,6 +2,48 @@
 
 ## Unreleased
 
+### Changed — a write names one next step (2026-11-28)
+
+- `rename_concept`, `merge_concepts`, `delete_concept` and `absorb_document` answer
+  `postWriteMaintenance` as `{ nextAction, stepsAboutTouched }`: the first step the
+  maintenance plan has about the nodes the write touched that a call settles, else
+  the first judgement left, and how many steps there are about those nodes. It was
+  the head of the whole vault's plan (`summary`, `filters`, `cursor`, three bucket
+  maps and up to five full actions). `query_ontology({operation:'maintenance_plan'})`
+  still answers the whole queue.
+
+### Changed — a project source is fingerprinted from its index (2026-11-28)
+
+- `connect_project_source`, `validate_vault` and `finalize_project_meaning` compare a
+  source as `inventory-v3`: for a repository, the blob ids of `git ls-files --stage`
+  plus the bytes of only the files `git status` reports changed; for a folder with no
+  repository, one walk of sizes and modification times. File names are NFC and sorted
+  by code point. No file count bounds the probe, so a source of more than 16,000 files
+  is no longer reported truncated. A second `connect_project_source` on 50,000 tracked
+  files takes 329 ms, not 727. A binding minted by an earlier server, or by the app,
+  reads as changed once: connect again to rebind.
+
+### Changed — 33 tools become 23 (2026-11-28)
+
+- `tools/list` advertises 23 tools (13 read, 10 write), and its answer shrank from
+  76,282 to 65,710 bytes. Ten names no longer run: a call answers `tool_retired`
+  (`retiredTool`, `replacement`) with the call that replaces it.
+- Cut: `git_status`, `git_history`, `git_snapshot`. The answer names the agent's own
+  `git` command; for `git_snapshot` it is `git -C <vaultRoot> add -- . && git -C
+  <vaultRoot> commit -m "<why>" -- .`, not during a merge or rebase, and never push.
+- Folded: `list_constellations` into `get_constellation` (no `id`), `find_evidence` into
+  `list_concepts({mentions})`, `find_orphans` into
+  `query_ontology({operation:'match_nodes',hasIncoming:false})`, `query_concepts` into
+  `list_concepts({filter})`, `disconnect_project_source` into
+  `connect_project_source({disconnect:true})`, `replace_relation` into
+  `remove_relation({replaceWith})`, and `reclassify_concept` into
+  `rename_concept({newKind})`. Each folded write keeps its dry run, `expected_mtime`,
+  consent, write log and audit line; the output schema of a merged tool is the union of
+  both former schemas.
+- `list_concepts({mentions})` answers graph nodes only. `find_evidence` also answered
+  ordinary Markdown pages.
+- `OATLAS_TOOL_PROFILE=construction` advertises 15 tools instead of 16.
+
 ### Changed — `validate_wiki` pages the whole folder (2026-11-19)
 
 - Without `paths`, `validate_wiki` now returns failing pages only, one page at a time,

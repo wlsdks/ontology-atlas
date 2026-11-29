@@ -127,7 +127,7 @@ describe('rooted MCP read runner', () => {
     });
     assert.deepEqual(ROOTED_READ_SCHEMA.requestExamples.analyze_repo_structure.args, {
       rootPath: '/absolute/repository',
-      proposal: '<complete proposal object>',
+      sourceReads: [{ path: 'src/index.ts', mode: 'outline' }],
     });
     assert.ok(ROOTED_READ_SCHEMA.example.requests.length > 0, 'schema example must not become an idle request list');
     assert.equal(ROOTED_READ_SCHEMA.example.requests.some(({ name }) => name === 'connection_info'), false);
@@ -197,7 +197,7 @@ describe('rooted MCP read runner', () => {
   });
 
   test('inventory is non-empty and excludes every write-capable bootstrap operation', () => {
-    assert.ok(READ_ONLY_TOOLS.length > 8, 'read-only inventory must not become an idle gate');
+    assert.ok(READ_ONLY_TOOLS.length > 5, 'read-only inventory must not become an idle gate');
     for (const name of [
       'add_concept', 'add_concepts', 'add_relation', 'add_relations',
       'patch_concept', 'connect_project_source', 'finalize_project_meaning',
