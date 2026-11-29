@@ -7,7 +7,9 @@ const vault = vi.hoisted(() => ({
   value: {} as { status: string; isReloadingSameVault: boolean; manifest: unknown },
 }));
 
-vi.mock('./LocalVaultProvider', () => ({ useLocalVault: () => vault.value }));
+vi.mock('./LocalVaultProvider', () => ({ useLocalVault: () => vault.value,
+ useLocalVaultState: () => vault.value,
+ useLocalVaultActions: () => vault.value }));
 
 import { useOpenFolderManifest } from './use-open-folder-manifest';
 

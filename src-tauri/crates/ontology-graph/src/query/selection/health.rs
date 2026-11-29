@@ -337,7 +337,7 @@ pub fn health<'a>(
 
     let checks = vec![
         if nodes == 0 {
-            check("vault_present", "fail", nodes, "This folder has no ontology nodes, so every other check below passed with nothing to count. Either the path is not a vault, or the vault is empty: check the folder you passed, or scaffold one with the first-run starter in the app or `node <checkout>/cli init`.")
+            check("vault_present", "fail", nodes, "This folder has no ontology nodes, so every other check below passed with nothing to count. Either the path is not a vault, or the vault is empty: check the folder you passed, or scaffold one with the first-run starter in the app.")
         } else {
             check(
                 "vault_present",

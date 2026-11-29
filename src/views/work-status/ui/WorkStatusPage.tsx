@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useTranslations } from 'use-intl';
 import { FolderGit2 } from 'lucide-react';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import { Link } from '@/shared/ui/routing/link';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
@@ -47,7 +47,7 @@ export function WorkStatusPage() {
   const t = useTranslations('workStatus');
   const git = useTranslations('atlasGit');
   const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
-  const vault = useLocalVault();
+  const vault = useLocalVaultState('handle');
   const [chosen, setChosen] = useArrivalMemory<string | null>('work-status:repository', null);
   const vaultRoot = native && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const root = native ? chosen ?? vaultRoot : null;

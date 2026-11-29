@@ -111,16 +111,3 @@ export function resolveDocsVaultSlugAlias(
 
   return slug;
 }
-
-export function shouldDeferDocsVaultDefaultSelection({
-  normalizedQuerySlug,
-  selectedSlug,
-  selectionReady = true,
-}: {
-  normalizedQuerySlug: string | null;
-  selectedSlug: string | null;
-  selectionReady?: boolean;
-}): boolean {
-  if (!selectionReady) return true;
-  return Boolean(normalizedQuerySlug && selectedSlug !== normalizedQuerySlug);
-}

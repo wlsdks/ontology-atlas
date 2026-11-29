@@ -131,6 +131,6 @@ export function deriveAgentWorkSessions(
 
 /** The session being written right now (the last one not yet finished), or null. */
 export function activeSession(sessions: readonly AgentWorkSession[]): AgentWorkSession | null {
-  const last = sessions[sessions.length - 1];
+  const last = sessions.at(-1);
   return last && !last.done ? last : null;
 }

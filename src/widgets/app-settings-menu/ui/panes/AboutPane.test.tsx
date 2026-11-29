@@ -32,8 +32,8 @@ vi.mock('@/shared/lib/clipboard/copy-text', () => ({
   copyText: (text: string) => copyText(text),
 }));
 
-vi.mock('@/entities/vault-session', () => ({
-  useLocalVault: () => ({
+vi.mock('@/entities/vault-session', () => {
+  const readVault = () => ({
     status: 'loaded',
     manifest: {
       docs: [
@@ -41,8 +41,13 @@ vi.mock('@/entities/vault-session', () => ({
         { slug: 'capabilities/search', frontmatter: { kind: 'capability' } },
       ],
     },
-  }),
-}));
+  });
+  return {
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+  };
+});
 
 vi.mock('@tauri-apps/api/app', () => ({
   getVersion: () => Promise.resolve('1.4.0'),

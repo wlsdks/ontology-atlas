@@ -9,9 +9,14 @@ const bridge = vi.hoisted(() => ({
   updated: [] as Array<() => void>,
 }));
 
-vi.mock('@/entities/vault-session', () => ({
-  useLocalVault: () => ({ handle: bridge.handle }),
-}));
+vi.mock('@/entities/vault-session', () => {
+  const readVault = () => ({ handle: bridge.handle });
+  return {
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+  };
+});
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
   getTauriVaultRootPath: (handle: { rootPath: string }) => handle.rootPath,
 }));

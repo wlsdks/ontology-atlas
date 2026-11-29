@@ -1,4 +1,4 @@
-import { invoke as tauriInvoke, isTauri } from '@tauri-apps/api/core';
+import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 import { type NativeErrorLookup, nativeErrorMessage } from '../desktop-shell/native-error';
 
@@ -7,14 +7,6 @@ import { type NativeErrorLookup, nativeErrorMessage } from '../desktop-shell/nat
  * source-reflection test in `secrets.rs` enforces it), so no type here holds one; the key passes
  * through `secretSet` once. Without Tauri every wrapper returns `null`.
  */
-
-type TauriInvoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
-
-function getInvoke(): TauriInvoke | null {
-  if (typeof window === 'undefined') return null;
-  if (!isTauri()) return null;
-  return (command, args) => tauriInvoke(command, args);
-}
 
 /**
  * Same order as the Rust `PROVIDERS` allow-list. Named vendors are frozen at three (see
@@ -43,7 +35,6 @@ export const LOCAL_PROVIDER = 'local';
 export const LOCAL_DEFAULT_BASE_URL = 'http://localhost:11434';
 
 export type ConnectionProvider = SecretProvider | typeof LOCAL_PROVIDER;
-
 
 /** Rust `SecretStatus` (serde camelCase). */
 export interface SecretStatus {
@@ -97,7 +88,7 @@ export async function secretSet(
   provider: SecretProvider,
   secret: string,
 ): Promise<SecretStatus | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   pendingStatuses.delete(provider);
   let status: SecretStatus;
@@ -110,7 +101,7 @@ export async function secretSet(
 export async function secretStatus(
   provider: SecretProvider,
 ): Promise<SecretStatus | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   if (!SECRET_PROVIDERS.includes(provider)) return invoke<SecretStatus>('secret_status', { provider });
   const existing = pendingStatuses.get(provider);
@@ -133,7 +124,7 @@ export async function secretStatus(
 export async function secretClear(
   provider: SecretProvider,
 ): Promise<SecretStatus | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   pendingStatuses.delete(provider);
   let status: SecretStatus;
@@ -153,7 +144,7 @@ export async function secretVerify(
   /** Address branch only: Rust rejects it beside a named vendor, whose key must not reach another host. */
   baseUrl?: string,
 ): Promise<LlmVerifyResult | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<LlmVerifyResult>('secret_verify', {
     provider,
@@ -171,6 +162,6 @@ export function secretErrorMessage(error: unknown, lookup?: NativeErrorLookup): 
 }
 
 export async function sourceModelVerify(baseUrl: string): Promise<LlmVerifyResult | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   return invoke ? invoke<LlmVerifyResult>('source_model_verify', { baseUrl }) : null;
 }

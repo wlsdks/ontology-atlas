@@ -8,7 +8,7 @@
 
 /* For tools that run outside the Vite build, where `vite.config.ts` defines nothing; never a version string, since a plausible wrong one goes unchecked. */
 export const RELEASE_VERSION = import.meta.env.ATLAS_PUBLIC_RELEASE_VERSION ?? 'unknown';
-export const RELEASE_MIN_MACOS = "macOS 12";
+export const RELEASE_MIN_MACOS = "macOS 14";
 export const RELEASE_ARCHES = ["aarch64"] as const;
 export type ReleaseArch = (typeof RELEASE_ARCHES)[number];
 

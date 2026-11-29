@@ -478,7 +478,7 @@ data prepared at build time. So there is no WebAssembly build and no browser cop
   command stay true and `inspectMcpServerLaunch`
   (`src/shared/config/mcp/mcp-server-launch.ts:57`) is untouched. The prerequisite, a Rust
   toolchain and one build, is stated in `.claude/rules/surfaces.md`, `mcp/README.md`,
-  `cli/README.md`, `docs/TROUBLESHOOTING.md`, `docs/guide/connect-agent.md` and its translations.
+  `docs/TROUBLESHOOTING.md`, `docs/guide/connect-agent.md` and its translations.
   - A stale build never answers. The built program records the commit of the server crates it
     came from; the launcher refuses a program older than the checkout (Copy).
   - A wrong toolchain is named. Cargo without `rustup` ignores `rust-toolchain.toml`; the crates
@@ -1402,3 +1402,5 @@ None — the owner delegated the open points and the lead decided them on 2026-1
   `source_scan::is_script_config_name`), within the existing size caps, so a census scan follows `extends`
   and `references` as a disk scan does.
 - 2026-11-29 (slice `fix/mcp-git-hardening-and-write-fence`): the app's `git/runner.rs` copy of the hardening table is gone; every app run starts from `hardened_git::hardened_command`, which keeps the app's deadline and process group, uses the `commit` exception for the snapshot, keeps transports for a run marked network, and refuses a run whose config cannot be read or does not finish reading. The paragraph above that says the copy remains no longer holds. `mcp-server/clippy.toml` also fences the source binding, meaning receipt and sidecar writers and `hardened_git::run_git`, each allowed only by `#[expect]` where a Permit is held.
+- 2026-11-29: `cli/` was deleted (decision ef19b0eb), so its README leaves the list of documents
+  that state the build prerequisite.

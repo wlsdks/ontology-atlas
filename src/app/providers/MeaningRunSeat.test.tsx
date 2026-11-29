@@ -12,10 +12,15 @@ const mocks = vi.hoisted(() => ({
   observeMeaning: vi.fn(),
 }));
 
-vi.mock("@/entities/vault-session", () => ({
-  useLocalVault: () => ({ handle: { rootPath: "/vaults/launch" } }),
-  useVaultSessionIdentityScope: () => "local:launch",
-}));
+vi.mock("@/entities/vault-session", () => {
+  const readVault = () => ({ handle: { rootPath: "/vaults/launch" } });
+  return {
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+    useVaultSessionIdentityScope: () => "local:launch",
+  };
+});
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
   return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: vi.fn() }) };

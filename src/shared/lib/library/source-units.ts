@@ -207,7 +207,7 @@ function xlsxUnits(bytes: Uint8Array, { sheet }: { sheet?: number } = {}): Sourc
         }
         cells.push(value.replace(/\s+/g, ' ').trim());
       }
-      while (cells.length > 0 && cells[cells.length - 1] === '') cells.pop();
+      while (cells.length > 0 && cells.at(-1) === '') cells.pop();
       const text = cells.join(' | ').trim();
       if (!text) continue;
       units.push({ anchor: `s${meta.index}r${row.number}`, sheet: meta.name, text, kind: 'row' });

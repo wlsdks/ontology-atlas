@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { Newspaper } from 'lucide-react';
 
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import { GITHUB_REPO_URL } from '@/shared/config/site/social-links';
 import { revealAppLogFolder } from '@/shared/lib/desktop-shell/tauri-app-logs';
 import { requestShortcutSheet } from '@/shared/lib/keyboard/surface-requests';
@@ -248,7 +248,7 @@ function useDiagnosticsText(): string {
   const locale = useLocale();
   const reducedMotion = usePrefersReducedMotion();
   const { version } = useRunningVersion();
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState('manifest', 'status');
 
   const build = t('buildApp', { version: version || t('buildUnknown') });
   const docs = localVault.status === 'loaded' ? localVault.manifest?.docs : undefined;

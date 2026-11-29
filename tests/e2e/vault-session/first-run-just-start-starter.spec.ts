@@ -20,6 +20,9 @@ test("just start writes the chosen starter into the new folder and says where", 
   );
   expect(files).toEqual(
     expect.arrayContaining([
+      ".claude/skills/atlas-absorb/SKILL.md",
+      ".claude/skills/atlas-grow/SKILL.md",
+      ".claude/skills/atlas-review/SKILL.md",
       "AGENTS.md",
       "CLAUDE.md",
       "README.md",

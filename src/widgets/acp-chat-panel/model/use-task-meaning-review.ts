@@ -54,7 +54,6 @@ interface Input {
 }
 
 const EMPTY_COVERAGE = { total: 0, inspected: 0, omitted: 0, complete: false };
-const own = (value: object, key: PropertyKey) => Object.prototype.hasOwnProperty.call(value, key);
 const freeze = <T,>(value: T): T => {
   if (value && typeof value === 'object') {
     for (const child of Object.values(value as Record<string, unknown>)) freeze(child);
@@ -100,13 +99,13 @@ function fieldsOf(raw: string): Record<string, { present: boolean; value?: unkno
 
 function proposalClaims(rawInput: Record<string, unknown>) {
   const claims: Array<{ claimId: string; facet: 'definition' | 'condition' | 'exception' | 'unit' | 'actor' | 'scope' | 'relation' | 'evidence' | 'unknown'; field: string; after: { present: boolean; value?: unknown } }> = [];
-  if (own(rawInput, 'frontmatter') && rawInput.frontmatter && typeof rawInput.frontmatter === 'object' && !Array.isArray(rawInput.frontmatter)) {
+  if (Object.hasOwn(rawInput, 'frontmatter') && rawInput.frontmatter && typeof rawInput.frontmatter === 'object' && !Array.isArray(rawInput.frontmatter)) {
     for (const [field, value] of Object.entries(rawInput.frontmatter as Record<string, unknown>)) {
       const facet = field === 'relation_notes' ? 'relation' : field.includes('condition') ? 'condition' : field.includes('exception') ? 'exception' : field.includes('unit') ? 'unit' : field.includes('actor') ? 'actor' : field.includes('scope') ? 'scope' : field.includes('evidence') ? 'evidence' : field === 'description' || field === 'title' ? 'definition' : 'unknown';
       claims.push({ claimId: `frontmatter:${field}`, facet, field, after: value === null ? { present: false } : { present: true, value } });
     }
   }
-  if (own(rawInput, 'body')) claims.push({ claimId: 'body', facet: 'definition', field: 'body', after: { present: true, value: rawInput.body } });
+  if (Object.hasOwn(rawInput, 'body')) claims.push({ claimId: 'body', facet: 'definition', field: 'body', after: { present: true, value: rawInput.body } });
   return claims;
 }
 

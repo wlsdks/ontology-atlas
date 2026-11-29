@@ -127,7 +127,7 @@ export function registerGatedFrameClient(
     typeof IntersectionObserver === 'function'
       ? new IntersectionObserver(
           (entries) => {
-            const entry = entries[entries.length - 1];
+            const entry = entries.at(-1);
             if (!entry) return;
             inView = entry.isIntersecting && entry.intersectionRatio >= GATEWAY_VISIBLE_RATIO;
             sync();

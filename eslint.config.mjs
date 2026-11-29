@@ -588,6 +588,45 @@ export const rampDebtExemptions = [
 // Tests assert rendered className strings, so exclude from ramp rules.
 const codexTestIgnores = ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}'];
 
+/**
+ * The layers, each slice of `features` and `entities` its own element: an import between two slices of one of
+ * those layers is reported unless `sliceEdgePolicies` names the edge. Within a slice imports stay free. Tests
+ * read whole layers, so they may compose collaborators from sibling slices.
+ */
+function layerElements({ sliced }) {
+  const layer = (type) => ({ type, pattern: `src/${type}/**` });
+  // A file loose in the layer folder belongs to no slice, so the whole-layer element still classifies it.
+  const slices = (type) => (sliced ? [{ type, pattern: `src/${type}/*`, capture: ['slice'] }, layer(type)] : [layer(type)]);
+  return [
+    { type: 'app-layer', pattern: 'src/app/**' },
+    layer('views'),
+    layer('widgets'),
+    ...slices('features'),
+    ...slices('entities'),
+    layer('shared'),
+  ];
+}
+
+/**
+ * The sibling-slice edges that remain, each with why it was not moved down a layer. Add none: move the shared
+ * piece down instead. `same-layer-cross-import-ratchet.contract.test.ts` counts the names each edge reads.
+ */
+const sliceEdges = [
+  // Taxonomy belongs beside `category` and `status` in one entity; its provider is mounted by the app layout,
+  // so the move waits for that file.
+  { layer: 'features', from: 'project-edit', to: ['taxonomy'] },
+  // `vault-session` is the open folder: it reads documents through `docs-vault`, asks `local-fs-handle` for
+  // permission, and names kinds in its change toast. Folding `local-fs-handle` in, and the toast up into a
+  // widget, are the moves.
+  { layer: 'entities', from: 'vault-session', to: ['docs-vault', 'local-fs-handle', 'ontology-class'] },
+  // Project derivation builds `Project` records, which `entities/project` defines.
+  { layer: 'entities', from: 'docs-vault', to: ['project'] },
+];
+const sliceEdgePolicies = sliceEdges.map(({ layer, from, to }) => ({
+  from: { element: { type: layer, captured: { slice: from } } },
+  allow: { to: { element: { type: layer, captured: { slice: to } } } },
+}));
+
 const eslintConfig = defineConfig([
   {
     name: 'react',
@@ -626,7 +665,7 @@ const eslintConfig = defineConfig([
   },
   {
     name: 'node-tooling',
-    files: ['*.{js,mjs,cjs,ts,mts,cts}', 'scripts/**/*.{js,mjs,cjs,ts,mts,cts,tsx}', 'mcp/**/*.{js,mjs,cjs,ts,mts}', 'cli/**/*.{js,mjs,cjs,ts,mts}'],
+    files: ['*.{js,mjs,cjs,ts,mts,cts}', 'scripts/**/*.{js,mjs,cjs,ts,mts,cts,tsx}', 'mcp/**/*.{js,mjs,cjs,ts,mts}'],
     languageOptions: { globals: globals.node },
   },
   {
@@ -657,14 +696,7 @@ const eslintConfig = defineConfig([
   {
     plugins: { boundaries },
     settings: {
-      'boundaries/elements': [
-        { type: 'app-layer', pattern: 'src/app/**' },
-        { type: 'views', pattern: 'src/views/**' },
-        { type: 'widgets', pattern: 'src/widgets/**' },
-        { type: 'features', pattern: 'src/features/**' },
-        { type: 'entities', pattern: 'src/entities/**' },
-        { type: 'shared', pattern: 'src/shared/**' },
-      ],
+      'boundaries/elements': layerElements({ sliced: true }),
       'boundaries/include': ['src/**/*'],
     },
     rules: {
@@ -698,6 +730,7 @@ const eslintConfig = defineConfig([
               from: { element: { type: 'entities' } },
               allow: { to: { element: { type: ['shared'] } } },
             },
+            ...sliceEdgePolicies,
             {
               from: { element: { type: 'shared' } },
               allow: { to: { element: { type: ['shared'] } } },
@@ -738,6 +771,10 @@ const eslintConfig = defineConfig([
         },
       ],
     },
+  },
+  {
+    files: ['src/**/*.{test,spec}.{ts,tsx}'],
+    settings: { 'boundaries/elements': layerElements({ sliced: false }) },
   },
   // Slice public API: import a slice through its `index.ts`, never through
   // `@/<layer>/<slice>/<segment>/...`. Tests keep deep access.

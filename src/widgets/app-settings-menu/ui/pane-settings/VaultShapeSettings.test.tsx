@@ -11,9 +11,14 @@ const state = vi.hoisted(() => ({
   scaffold: vi.fn(async () => ({ created: 1, skipped: 0 })),
 }));
 
-vi.mock('@/entities/vault-session', () => ({
-  useLocalVault: () => ({ status: state.status, manifest: { docs: state.docs }, scaffoldOntology: state.scaffold }),
-}));
+vi.mock('@/entities/vault-session', () => {
+  const readVault = () => ({ status: state.status, manifest: { docs: state.docs }, scaffoldOntology: state.scaffold });
+  return {
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+  };
+});
 vi.mock('@/shared/ui/toast/toast', () => ({ useToast: () => ({ show: vi.fn() }) }));
 
 function mount() {

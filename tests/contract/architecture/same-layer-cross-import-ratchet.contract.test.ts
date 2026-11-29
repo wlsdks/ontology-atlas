@@ -10,7 +10,9 @@ import { describe, expect, it } from "vitest";
  *
  * **Why.** `.claude/rules/architecture.md` says "avoid cross-imports within one
  * layer; move truly shared behaviour down one layer instead", but
- * `eslint-plugin-boundaries` only checks the layer *direction*.
+ * `eslint-plugin-boundaries` reports only a new edge between `features` or
+ * `entities` slices: not how many names an edge reads, and nothing between
+ * `views` or `widgets` slices.
  *
  * **What counts.** The distinct names a slice imports or re-exports from
  * `@/<layer>/<other-slice>`, tests excluded: named, type, dynamic and
@@ -30,12 +32,8 @@ const LEDGER: Record<string, number> = {
   "views:root-entry->first-run": 1,
   "views:root-entry->home": 1,
   "widgets:project-drawer->public-quick-actions": 1,
-  "features:acp-session->vault-ontology": 1,
-  "features:first-run-starter->docs-vault-local": 2,
   "features:project-edit->taxonomy": 1,
-  "features:project-quick-edit->project-data-source": 2,
-  "entities:docs-vault->knowledge-graph": 1,
-  "entities:docs-vault->project": 5,
+  "entities:docs-vault->project": 3,
   "entities:vault-session->docs-vault": 20,
   "entities:vault-session->local-fs-handle": 10,
   "entities:vault-session->ontology-class": 1,

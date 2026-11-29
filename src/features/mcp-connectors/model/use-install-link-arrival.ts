@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 
-import { firstSearchText } from '@/shared/lib/navigation/search-text';
-import { useCommittedSearch } from '@/shared/lib/navigation/use-committed-address';
+import { useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
 import { connectorSecretRef } from '@/shared/lib/connectors/tauri-connector-secrets';
 import { parseMcpInstallLink } from '@/shared/lib/connectors/mcp-install-link';
 
@@ -16,7 +15,7 @@ export function useInstallLinkArrival(): {
   incoming: CustomPrefill | null;
   linkNotice: InstallLinkNotice | null;
 } {
-  const installParam = firstSearchText(useCommittedSearch().install) ?? null;
+  const installParam = useCommittedSearchText('install') ?? null;
   const arrival = useMemo(() => {
     if (!installParam) return null;
     return parseMcpInstallLink(`?config=${encodeURIComponent(installParam)}`, {

@@ -16,7 +16,7 @@ import type { NodeDatasheetDerivation } from "../inspector/use-node-datasheet-mo
 import type { CodeReaderRoom } from "../inspector/use-code-reader-room";
 
 interface Options {
-  v2DatasheetModel: NodeDatasheetDerivation["v2DatasheetModel"];
+  datasheetModel: NodeDatasheetDerivation["datasheetModel"];
   analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
   routeState: import("@/views/home/model/route-state/url-state").HomeRouteState;
@@ -36,7 +36,7 @@ interface Options {
   codeReaderRoom: Pick<CodeReaderRoom, "state" | "withdraw">;
 }
 export function useTopologyIndexPresentation({
-  v2DatasheetModel, analysisMode, setRouteState, routeState, meaningEditorIntent, indexState,
+  datasheetModel, analysisMode, setRouteState, routeState, meaningEditorIntent, indexState,
   topologyCanvasFocus, topologyRouteControls, topologyVaultReadModel, homeWorkbenchController,
   topologyAuthoring, codeReaderRoom
 }: Options) {
@@ -48,7 +48,7 @@ export function useTopologyIndexPresentation({
 
   // Bound to the datasheet being shown, so after the first Esc (popover closed, selection kept)
   // INDEX returns. An open edge panel docks in the same slot, so INDEX yields to it too.
-  const topologySelectionActive = (Boolean(v2DatasheetModel) && !nodePopoverDismissed) || selectedEdge !== null;
+  const topologySelectionActive = (Boolean(datasheetModel) && !nodePopoverDismissed) || selectedEdge !== null;
   const flatMap = useFlatMapView();
   const belowFlatKeepWidth = useViewportBelow(FLAT_SELECTION_KEEPS_INDEX_FROM_PX);
   const {
@@ -76,7 +76,7 @@ export function useTopologyIndexPresentation({
   // Aligns the popover's growth origin with the clicked node: the panel remounts per slug, so the
   // origin is injected as a CSS variable before paint. Without a canvas pointer in the last 600 ms
   // it falls back to `center top`.
-  const nodePopoverSlug = v2DatasheetModel?.slug ?? null;
+  const nodePopoverSlug = datasheetModel?.slug ?? null;
   useLayoutEffect(() => {
     const positioner = nodePopoverPositionerRef.current;
     if (!positioner || nodePopoverSlug === null) return;

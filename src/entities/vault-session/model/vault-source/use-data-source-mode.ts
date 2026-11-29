@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { useLocalVault } from '../vault-provider/LocalVaultProvider';
+import { useLocalVaultState } from '../vault-provider/LocalVaultProvider';
 import {
   getDataSourceMode,
   publishDataSourceModeForDebug,
@@ -8,7 +8,7 @@ import {
 
 /** `'local'` when a folder is open and the user's disk is the source of truth, `'no-folder'` before one is. Publishes the mode on `window.__ohMyOntologyMode` (debug only). */
 export function useDataSourceMode(): DataSourceMode {
-  const { status: vaultStatus, manifest } = useLocalVault();
+  const { status: vaultStatus, manifest } = useLocalVaultState('status', 'manifest');
 
   const mode = useMemo<DataSourceMode>(
     () =>

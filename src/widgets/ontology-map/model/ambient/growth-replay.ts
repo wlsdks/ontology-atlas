@@ -60,7 +60,7 @@ export function growthReplayOrder(nodes: readonly GrowthReplayNode[]): string[] 
   };
   for (const p of nodes.filter((n) => n.kind === "project").sort(byIdAsc)) visit(p);
   for (const d of nodes.filter((n) => n.kind === "domain").sort(byIdAsc)) visit(d);
-  for (const n of [...nodes].sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind] || (a.id < b.id ? -1 : 1))) visit(n);
+  for (const n of nodes.toSorted((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind] || (a.id < b.id ? -1 : 1))) visit(n);
   return order;
 }
 

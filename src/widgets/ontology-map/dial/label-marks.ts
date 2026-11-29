@@ -390,8 +390,7 @@ function hubCaptions(ctx: Ctx, hub: Circle, name: Box | null): void {
 
 function clusterOrder(input: LabelMarksInput): DialCluster[] {
   const attended = input.attention.domainId;
-  return [...input.scene.clusters]
-    .sort((x, y) => Number(y.domainId === attended) - Number(x.domainId === attended) || x.step - y.step || y.items.length - x.items.length || (x.domainId < y.domainId ? -1 : 1));
+  return input.scene.clusters.toSorted((x, y) => Number(y.domainId === attended) - Number(x.domainId === attended) || x.step - y.step || y.items.length - x.items.length || (x.domainId < y.domainId ? -1 : 1));
 }
 
 function nameReach(ctx: Ctx, cluster: DialCluster, chip: Circle): number {

@@ -28,6 +28,15 @@ const ROUTES = { target: 'react', routesDirectory: './src/app/routes', quoteStyl
  */
 const WEBSITE_ONLY_ROUTES = '^(download|sample)\\.tsx$';
 
+const MESSAGE_FILE = /\/messages\/([a-z]{2})\/([A-Za-z]+)\.json$/;
+
+/** A chunk of one message namespace is named by its locale and namespace, so `download.json` is not mistaken for the download page. */
+function chunkFileName({ facadeModuleId, moduleIds }: { facadeModuleId: string | null; moduleIds: readonly string[] }): string {
+  const only = facadeModuleId ?? (moduleIds.length === 1 ? moduleIds[0]! : null);
+  const message = only ? MESSAGE_FILE.exec(only) : null;
+  return message ? `assets/messages-${message[1]}-${message[2]}-[hash].js` : 'assets/[name]-[hash].js';
+}
+
 export default defineConfig(({ command, mode }) => ({
   root,
   // Vitest reads this file in mode `test`: it needs the transform, and neither the route generators, the stylesheet nor an output folder.
@@ -60,10 +69,13 @@ export default defineConfig(({ command, mode }) => ({
     emptyOutDir: true,
     // The prerender links the entry's files, which the manifest names.
     manifest: mode === 'site',
-    // An app address in a browser runs no screen, only the small script that forgets an earlier website's folders.
-    ...(mode === 'site'
-      ? { rolldownOptions: { input: { index: path.join(root, 'index.html'), 'old-folder-cleanup': path.join(root, 'src/app/old-folder-cleanup.ts') } } }
-      : {}),
+    rolldownOptions: {
+      // An app address in a browser runs no screen, only the small script that forgets an earlier website's folders.
+      ...(mode === 'site'
+        ? { input: { index: path.join(root, 'index.html'), 'old-folder-cleanup': path.join(root, 'src/app/old-folder-cleanup.ts') } }
+        : {}),
+      output: { chunkFileNames: chunkFileName },
+    },
     // Every asset is a file the WebView's `'self'` policy covers; none becomes an inline `data:` address.
     assetsInlineLimit: 0,
     target: 'es2022',

@@ -141,16 +141,17 @@ never read as a vault. The picker, recent-project list, and app-start restore
 share that resolver and persist the canonical child before building its
 manifest. Rationale: `docs/DECISIONS.md`.
 
-**Vault-carried agent skills**: every scaffolded vault — CLI `init` and the
-in-app starter alike — ships `.claude/skills/atlas-{review,grow,absorb}/SKILL.md`.
+**Vault-carried agent skills**: every vault the in-app starter scaffolds ships
+`.claude/skills/atlas-{review,grow,absorb}/SKILL.md`.
 The app launches the coding agent with the vault as its working folder, so
 these appear in the composer's `/` menu tagged `(project)`. They encode order
 and stopping conditions the tool list alone cannot: review reads
 `validate_vault` + `health` and writes nothing, grow filters `growth_plan`
 candidates against evidence before proposing, absorb checks for duplicates
-before extracting. All three refuse to write until a person picks. Byte-parity
-between the CLI templates and the starter constants is gated by
-`tests/contract/vault-format/starter-templates.contract.test.ts`.
+before extracting. All three refuse to write until a person picks. The starter
+reads them from `templates/starter-vault/<locale>/`, and
+`tests/contract/vault-format/starter-templates.contract.test.ts` holds every file
+there to one the starter writes.
 
 ## 5. The website's first open
 

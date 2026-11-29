@@ -10,6 +10,8 @@ import { LibraryCheckReport } from "./LibraryCheckReport";
 
 // No router mounts here; the link is an anchor whose href names the address it opens.
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
+// With no router, no navigation can be leaving the stage's screen.
+vi.mock("@/shared/lib/navigation/use-is-screen-on-show", () => ({ useIsScreenOnShow: () => () => true }));
 
 /** One `PageDoors` per structural row, so its renders count the rows drawn. */
 const pageDoorRenders = vi.hoisted(() => ({ count: 0 }));

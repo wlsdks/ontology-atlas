@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   topologyMeaningEditorNodeAddress,
+  buildConnections,
   buildTopologyReturnMarker,
   deriveCodeLocations,
   resolveNodeAgentTarget,
@@ -18,10 +19,9 @@ import { buildTopologyOntologyDrawerModel } from "../../lib/inspector/topology-o
 import { buildTopologyNodeFocus, type TopologyNodeFocusModel } from "../../lib/inspector/topology-node-focus";
 import { buildNodeSignificance, type NodeSignificanceModel } from "../../lib/inspector/topology-node-significance";
 import {
-  buildV2ConnectionGroups,
-  buildV2Connections,
-  buildV2EvidenceRows,
-  formatV2HandoffText,
+  buildConnectionGroups,
+  buildEvidenceDocumentRows,
+  formatNodeHandoffText,
   readConceptReach,
   readDomainUsage,
   type ConceptReach,
@@ -74,7 +74,7 @@ export interface UseNodeDatasheetModelArgs {
 export interface NodeDatasheetDerivation {
   nodeFocus: TopologyNodeFocusModel | null;
   significance: NodeSignificanceModel | null;
-  v2DatasheetModel: {
+  datasheetModel: {
     slug: string;
     nodeId: string;
     title: string;
@@ -92,10 +92,10 @@ export interface NodeDatasheetDerivation {
       related: number;
       evidence: number;
     };
-    groups: ReturnType<typeof buildV2ConnectionGroups>;
+    groups: ReturnType<typeof buildConnectionGroups>;
     domainUsage: DomainUsage | null;
     reach: ConceptReach | null;
-    evidence: { rows: ReturnType<typeof buildV2EvidenceRows>; total: number };
+    evidence: { rows: ReturnType<typeof buildEvidenceDocumentRows>; total: number };
     /**
      * Real code paths from frontmatter `elements:`, kept apart from `evidence` (the source-doc
      * slug); see `deriveCodeLocations`.
@@ -199,16 +199,16 @@ export function useNodeDatasheetModel({
     [mapGraph, selectedOntologyNode],
   );
 
-  const v2DatasheetModel = useMemo(() => {
+  const datasheetModel = useMemo(() => {
     if (!nodeFocus || !selectedOntologyNode || !insight) return null;
     // A vault-root slug for a document node; the written reference for a derived node without one.
     const agentTarget = resolveNodeAgentTarget(selectedOntologyNode);
     const slug = agentTarget.ref ?? nodeFocus.sourceSlug ?? selectedOntologyNode.id;
     // Groups from the full connection set, or a hub's total folds into overflow and the handoff
     // contradicts the counts.
-    const connections = buildV2Connections(selectedOntologyNode.id, insight.nodes, insight.edges);
-    const groups = buildV2ConnectionGroups(connections);
-    const evidenceRows = buildV2EvidenceRows(selectedOntologyNode.evidenceIds);
+    const connections = buildConnections(selectedOntologyNode.id, insight.nodes, insight.edges);
+    const groups = buildConnectionGroups(connections);
+    const evidenceRows = buildEvidenceDocumentRows(selectedOntologyNode.evidenceIds);
     const codeLocations = deriveCodeLocations(selectedOntologyNode.id, insight.nodes, insight.edges);
     const metric = {
       contains: groups.contains.total,
@@ -218,7 +218,7 @@ export function useNodeDatasheetModel({
       related: groups.related.total,
       evidence: evidenceRows.length,
     };
-    const handoffText = formatV2HandoffText({
+    const handoffText = formatNodeHandoffText({
       source: handoffSource,
       slug,
       documented: agentTarget.documented,
@@ -322,13 +322,13 @@ export function useNodeDatasheetModel({
     activeBaseline,
   ]);
 
-  return { nodeFocus, significance: nodeFocusData?.significance ?? null, v2DatasheetModel };
+  return { nodeFocus, significance: nodeFocusData?.significance ?? null, datasheetModel };
 }
 
 function readOwner(
   kind: string,
   significance: NodeSignificanceModel | null,
-  groups: ReturnType<typeof buildV2ConnectionGroups>,
+  groups: ReturnType<typeof buildConnectionGroups>,
 ): { id: string; title: string } | null {
   if (kind === "capability") {
     return significance?.ownerDomainId

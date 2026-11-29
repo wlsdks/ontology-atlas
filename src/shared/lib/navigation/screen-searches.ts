@@ -1,9 +1,10 @@
-import { screenSearch, type ScreenSearch } from "./search-text";
+import { anyText, oneOf, oneOfOrRetired, screenSearch, type ScreenSearch } from "./search-text";
 
 /**
  * The query each screen reads, declared where a route module can import it without loading the screen: a
  * route's critical chunk carries its `validateSearch`, and a schema imported through a view's public
- * file would pull that whole view (and the map's graph) in with it. Each view re-exports its own.
+ * file would pull that whole view (and the map's graph) in with it. Each view reads the typed value its
+ * route hands it and parses nothing again.
  */
 
 /**
@@ -33,40 +34,113 @@ export const HOME_QUERY_KEYS = {
   view: "view",
 } as const;
 
-export type HomeQueryKey = (typeof HOME_QUERY_KEYS)[keyof typeof HOME_QUERY_KEYS];
+export const HOME_IMPACT_MODES = ["none", "upstream", "downstream", "network"] as const;
+export const HOME_PULSE_MODES = ["all", "7d", "30d"] as const;
+export const HOME_ANALYSIS_MODES = ["overview", "focus", "path", "health"] as const;
+export const HOME_MAP_VIEWS = ["hex", "3d", "neural"] as const;
+/**
+ * Views an older address may name, each with the view the map draws for it (`null`: the flat map). The
+ * map translates them where it reads, not here, because arriving on an address must leave its bytes.
+ */
+export const RETIRED_HOME_MAP_VIEWS = { strata: "3d", coupling: "neural", territories: null, structure: null } as const;
+/** The agent's opening lines that name one node, and the whole-graph business flow. */
+export const HOME_ASK_INTENTS = ["missing-definition", "missing-domain", "missing-relations", "business-flow"] as const;
 
-/** The keys that draw a synthetic vault for measurement (`synth-vault.ts`); they are not part of the address a person shares. */
-type HomeSynthKey = "synth" | "synthDeps" | "synthShape" | "synthEvidence";
+const homeFields = {
+  [HOME_QUERY_KEYS.project]: anyText,
+  [HOME_QUERY_KEYS.category]: anyText,
+  [HOME_QUERY_KEYS.hub]: anyText,
+  [HOME_QUERY_KEYS.impact]: oneOf(HOME_IMPACT_MODES),
+  [HOME_QUERY_KEYS.pulse]: oneOf(HOME_PULSE_MODES),
+  [HOME_QUERY_KEYS.mode]: oneOf(HOME_ANALYSIS_MODES),
+  [HOME_QUERY_KEYS.pathSource]: anyText,
+  [HOME_QUERY_KEYS.pathTarget]: anyText,
+  [HOME_QUERY_KEYS.pathSourceAlias]: anyText,
+  [HOME_QUERY_KEYS.pathTargetAlias]: anyText,
+  [HOME_QUERY_KEYS.create]: oneOf(["concept"]),
+  [HOME_QUERY_KEYS.workbench]: oneOf(["create", "edit"]),
+  [HOME_QUERY_KEYS.edit]: anyText,
+  [HOME_QUERY_KEYS.index]: oneOf(["expanded", "collapsed"]),
+  [HOME_QUERY_KEYS.open]: anyText,
+  [HOME_QUERY_KEYS.realm]: anyText,
+  [HOME_QUERY_KEYS.recent]: oneOf(["auto", "1", "7", "30"]),
+  [HOME_QUERY_KEYS.constellation]: anyText,
+  [HOME_QUERY_KEYS.ask]: oneOf(HOME_ASK_INTENTS),
+  [HOME_QUERY_KEYS.view]: oneOf([...HOME_MAP_VIEWS, "strata", "coupling", "territories", "structure"]),
+  // The keys that draw a synthetic vault for measurement (`synth-vault.ts`); they are not part of the address a person shares.
+  synth: anyText,
+  synthDeps: oneOf(["1"]),
+  synthShape: oneOf(["uniform", "layered"]),
+  synthEvidence: anyText,
+};
 
-export type HomeSearch = ScreenSearch<readonly (HomeQueryKey | HomeSynthKey)[]>;
+export type HomeSearch = ScreenSearch<typeof homeFields>;
 
-/** The map route's query: the keys the map reads are typed text, any other key passes through. */
-export const homeSearch = screenSearch<readonly (HomeQueryKey | HomeSynthKey)[]>();
+export const homeSearch = screenSearch(homeFields);
 
-/** The Agents page's tab, and beside it the page reads `returnTo`, and its MCP tab reads `mcp` and `install`. */
-export type AgentsSearch = ScreenSearch<readonly ["tab", "returnTo", "mcp", "install"]>;
+/** The order of the Agents page's tab strip; the first is the default and leaves `?tab=` off. */
+export const AGENTS_TABS = ["agents", "models", "mcp"] as const;
+/** The MCP tab's section a deep link lands on; the first is the default. */
+export const MCP_SECTIONS = ["share", "connectors"] as const;
 
-export const agentsSearch = screenSearch<readonly ["tab", "returnTo", "mcp", "install"]>();
+const agentsFields = {
+  tab: oneOf(AGENTS_TABS),
+  returnTo: oneOf(["changes"]),
+  mcp: oneOf(MCP_SECTIONS),
+  install: anyText,
+};
+
+export type AgentsSearch = ScreenSearch<typeof agentsFields>;
+
+export const agentsSearch = screenSearch(agentsFields);
+
+/** The Harness views in strip order; the first is the arrival view and leaves `?view=` off. */
+export const HARNESS_VIEWS = ["overview", "architecture"] as const;
+/** Views an older address may name, each answered with the view that replaced it; arrival writes the new name, as it always has. */
+export const RETIRED_HARNESS_VIEWS = { sensors: "overview", structure: "overview", coverage: "overview", guides: "overview" } as const;
+
+const harnessFields = {
+  view: oneOfOrRetired(HARNESS_VIEWS, RETIRED_HARNESS_VIEWS),
+  role: anyText,
+  stage: anyText,
+};
 
 /** The Harness route's query: `?role=` and `?stage=` exist only on the blueprint, so an address with one names it. */
-export type HarnessSearch = ScreenSearch<readonly ["view", "role", "stage"]>;
+export type HarnessSearch = ScreenSearch<typeof harnessFields>;
 
-export const harnessSearch = screenSearch<readonly ["view", "role", "stage"]>();
+export const harnessSearch = screenSearch(harnessFields);
+
+const automationsFields = {
+  kind: oneOf(["ontology", "documents"]),
+  round: anyText,
+  run: anyText,
+};
 
 /** The lane (`kind`), the round open in it and the run that just landed. */
-export type AutomationsSearch = ScreenSearch<readonly ["kind", "round", "run"]>;
+export type AutomationsSearch = ScreenSearch<typeof automationsFields>;
 
-export const automationsSearch = screenSearch<readonly ["kind", "round", "run"]>();
+export const automationsSearch = screenSearch(automationsFields);
+
+export const DOCS_TREE_SORTS = ["name", "recent"] as const;
+export const DOCS_TREE_GROUPS = ["folders", "docs"] as const;
+
+const libraryFields = {
+  // `rounds` and `collections` are retired tabs the route answers with a redirect before the Library renders.
+  tab: oneOf(["sources", "wiki", "ontology", "rounds", "collections"]),
+  ontologyView: oneOf(["documents", "sets"]),
+  round: anyText,
+  slug: anyText,
+  dogfood: oneOf(["1"]),
+  sort: oneOf(DOCS_TREE_SORTS),
+  group: oneOf(DOCS_TREE_GROUPS),
+  via: anyText,
+};
 
 /**
  * The Library's tab and ontology view, the round a retired link named, and the document reader's keys:
- * the open document (`slug`), its list (`view`, `sort`, `group`), the sample vault (`dogfood`) and the
+ * the open document (`slug`), its list order (`sort`, `group`), the sample vault (`dogfood`) and the
  * return marker (`via`). `/docs` reads the same keys, because the Library's Ontology tab embeds it.
  */
-export type LibrarySearch = ScreenSearch<
-  readonly ["tab", "ontologyView", "round", "slug", "view", "dogfood", "sort", "group", "via"]
->;
+export type LibrarySearch = ScreenSearch<typeof libraryFields>;
 
-export const librarySearch = screenSearch<
-  readonly ["tab", "ontologyView", "round", "slug", "view", "dogfood", "sort", "group", "via"]
->();
+export const librarySearch = screenSearch(libraryFields);

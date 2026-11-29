@@ -36,7 +36,7 @@ export interface RoomLoad {
 /** `null`: no process of the room's is under an agent program, so `load.none`. O(groups log groups). */
 export function roomLoadOf(load: WorktreeLoad | undefined): RoomLoad | null {
   if (!load || (load.groups.length === 0 && load.agentsElsewhere.length === 0)) return null;
-  const groups = [...load.groups].sort(byWeight);
+  const groups = load.groups.toSorted(byWeight);
   return {
     memoryBytes: load.memoryBytes,
     cpuCores: load.cpuCores,
@@ -75,7 +75,7 @@ export function showsLoadFact(load: WorktreeLoad | undefined): boolean {
 
 /** The groups running outside every room, heaviest first: `load.outside`. */
 export function outsideGroupsOf(read: LoadRead): LoadGroup[] {
-  return [...read.outside].sort(byWeight);
+  return read.outside.toSorted(byWeight);
 }
 
 /** The rooms using the most memory or CPU, heaviest first, for the header's memory and CPU words. */

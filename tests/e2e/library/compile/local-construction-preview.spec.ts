@@ -3,6 +3,9 @@ import { installLibraryWorkHarness } from '../../library-work-harness';
 import { waitForAnimationsDone } from '../../settle';
 import { AXE_PATH } from "../../axe-source-path";
 
+// The installed app's content security policy refuses the inline axe script this spec injects.
+test.use({ bypassCSP: true });
+
 test('opens a source disclosure before transfer and keeps its controls reachable', async ({ page }, testInfo) => {
   await installLibraryWorkHarness(page, { localResponses: [] });
   await page.addInitScript(() => {

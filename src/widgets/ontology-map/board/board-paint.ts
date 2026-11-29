@@ -135,8 +135,8 @@ export function drawBoard(
   const head = (route: HexDrawRoute, pts: { x: number; y: number }[], color: string) => {
     const target = layout.byId.get(route.targetId);
     if (!target) return;
-    if (route.stub) stubHead(ctx, pts[pts.length - 1]!, at(target), R, color);
-    else notch(ctx, pts[pts.length - 1]!, at(target), R, RI, color, T.canvas);
+    if (route.stub) stubHead(ctx, pts.at(-1)!, at(target), R, color);
+    else notch(ctx, pts.at(-1)!, at(target), R, RI, color, T.canvas);
   };
   const drawHeads = () => {
     if (canalAlpha > 0.01) {

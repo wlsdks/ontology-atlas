@@ -8,10 +8,15 @@ import { AgentSetupSection } from './AgentSetupSection';
 const vaultStatus = { current: 'idle' as 'idle' | 'loaded' };
 const serverState = { launch: null as null | { command: string; args: string[] } };
 
-vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/entities/vault-session/model/vault-provider/LocalVaultProvider')>()),
-  useLocalVault: () => ({ status: vaultStatus.current, manifest: null }),
-}));
+vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', async (importOriginal) => {
+  const readVault = () => ({ status: vaultStatus.current, manifest: null });
+  return {
+    ...(await importOriginal<typeof import('@/entities/vault-session/model/vault-provider/LocalVaultProvider')>()),
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+  };
+});
 vi.mock('@/entities/vault-session/model/use-agent-server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/vault-session/model/use-agent-server')>()),
   useAgentServer: () => ({ launch: serverState.launch }),

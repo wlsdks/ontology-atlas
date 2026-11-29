@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { VaultDoc, VaultTreeNode } from '@/entities/docs-vault';
 import {
-  DEFAULT_DOCS_TREE_GROUP,
-  DEFAULT_DOCS_TREE_SORT,
   buildDocsTreeRecencyIndex,
-  parseDocsTreeGroup,
-  parseDocsTreeSort,
-  serializeDocsTreeGroup,
-  serializeDocsTreeSort,
   sortDocsTreeNodes,
 } from './tree-order';
 
@@ -32,39 +26,6 @@ function vaultDoc(slug: string, updatedAt: string): VaultDoc {
 }
 
 const labels = (nodes: VaultTreeNode[]) => nodes.map((n) => n.title ?? n.name);
-
-describe('sort order URL contract', () => {
-  it('falls back to the default for empty or unknown values', () => {
-    expect(parseDocsTreeSort(null)).toBe(DEFAULT_DOCS_TREE_SORT);
-    expect(parseDocsTreeSort(undefined)).toBe(DEFAULT_DOCS_TREE_SORT);
-    expect(parseDocsTreeSort('')).toBe(DEFAULT_DOCS_TREE_SORT);
-    expect(parseDocsTreeSort('나중에-없앤-값')).toBe(DEFAULT_DOCS_TREE_SORT);
-    expect(parseDocsTreeGroup('typo')).toBe(DEFAULT_DOCS_TREE_GROUP);
-  });
-
-  it('reads known values as they are', () => {
-    expect(parseDocsTreeSort('recent')).toBe('recent');
-    expect(parseDocsTreeSort('name')).toBe('name');
-    expect(parseDocsTreeGroup('docs')).toBe('docs');
-    expect(parseDocsTreeGroup('folders')).toBe('folders');
-  });
-
-  it('omits the default from the URL to keep shared links short', () => {
-    expect(serializeDocsTreeSort('name')).toBeNull();
-    expect(serializeDocsTreeSort('recent')).toBe('recent');
-    expect(serializeDocsTreeGroup('folders')).toBeNull();
-    expect(serializeDocsTreeGroup('docs')).toBe('docs');
-  });
-
-  it('round-trips serialized values', () => {
-    for (const sort of ['name', 'recent'] as const) {
-      expect(parseDocsTreeSort(serializeDocsTreeSort(sort))).toBe(sort);
-    }
-    for (const group of ['folders', 'docs'] as const) {
-      expect(parseDocsTreeGroup(serializeDocsTreeGroup(group))).toBe(group);
-    }
-  });
-});
 
 describe('folder and doc grouping', () => {
   const nodes = [

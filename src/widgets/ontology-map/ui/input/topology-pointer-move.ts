@@ -186,7 +186,7 @@ export function createPointerMoveHandler(
       const dragSpeed = navigationSpeedRef.current.drag;
       if (dome && domeGripRef.current) {
         const history = dragHistoryRef.current;
-        const last = history[history.length - 1];
+        const last = history.at(-1);
         const dx = last ? point.x - last.x : 0;
         const dy = last ? point.y - last.y : 0;
         dome.yawTarget += dx * ORBIT_YAW_PER_PX * dragSpeed;
@@ -202,7 +202,7 @@ export function createPointerMoveHandler(
       if (dome) {
         commitDomeEntrySweep(dome);
       }
-      const previous = dragHistoryRef.current[dragHistoryRef.current.length - 1]
+      const previous = dragHistoryRef.current.at(-1)
         ?? next.downPoint
         ?? point;
       const scale = cameraRef.current.scale.value;

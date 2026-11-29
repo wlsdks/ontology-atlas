@@ -1,22 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  parseIndexPanelStateParam,
-  resolveIndexPanelState,
-} from "./index-panel-state";
-
-describe("parseIndexPanelStateParam", () => {
-  it("accepts the two valid literals", () => {
-    expect(parseIndexPanelStateParam("expanded")).toBe("expanded");
-    expect(parseIndexPanelStateParam("collapsed")).toBe("collapsed");
-  });
-
-  it("returns null for missing or invalid values", () => {
-    expect(parseIndexPanelStateParam(null)).toBeNull();
-    expect(parseIndexPanelStateParam(undefined)).toBeNull();
-    expect(parseIndexPanelStateParam("")).toBeNull();
-    expect(parseIndexPanelStateParam("open")).toBeNull();
-  });
-});
+import { resolveIndexPanelState } from "./index-panel-state";
 
 describe("resolveIndexPanelState", () => {
   it("prefers the URL state when present", () => {

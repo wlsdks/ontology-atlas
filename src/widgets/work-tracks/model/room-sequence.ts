@@ -334,7 +334,7 @@ function* waveOrders(count: number, most: number): Generator<number[]> {
 /** Each room's fade and return after the one before it in reading order; the stagger spans at most 160 ms. */
 function stagger(moves: Moves) {
   const step = moves.length > 1 ? Math.min(STAGGER_MS, STAGGER_SPAN_MS / (moves.length - 1)) : 0;
-  [...moves].sort(([, a], [, b]) => a.from.y - b.from.y || a.from.x - b.from.x).forEach(([, move], index) => { move.offsetMs = index * step; });
+  moves.toSorted(([, a], [, b]) => a.from.y - b.from.y || a.from.x - b.from.x).forEach(([, move], index) => { move.offsetMs = index * step; });
 }
 
 /**

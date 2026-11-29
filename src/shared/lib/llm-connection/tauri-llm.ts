@@ -1,16 +1,8 @@
-import { invoke as tauriInvoke, isTauri } from '@tauri-apps/api/core';
+import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 import { type NativeErrorLookup, nativeErrorMessage } from '../desktop-shell/native-error';
 
 /** Native model transport keeps credentials and audit writes in Rust; the web has no transport. */
-
-type TauriInvoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
-
-function getInvoke(): TauriInvoke | null {
-  if (typeof window === 'undefined') return null;
-  if (!isTauri()) return null;
-  return (command, args) => tauriInvoke(command, args);
-}
 
 interface LlmToolRef {
   name: string;
@@ -57,7 +49,7 @@ export async function llmChat(args: {
   baseUrl?: string | null;
   signal?: AbortSignal;
 }): Promise<LlmChatEcho | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   rejectAborted(args.signal);
   while (cancelledRequests.has(args.vaultPath)) {

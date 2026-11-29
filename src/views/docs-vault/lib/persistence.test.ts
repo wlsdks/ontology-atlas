@@ -3,26 +3,13 @@ import { VaultConflictError } from "@/entities/vault-session";
 import {
   DOCS_VAULT_LIST_COLLAPSED_KEY,
   escapeHtml,
-  parseDocsVaultView,
   persistEditorSave,
   readStoredListCollapsed,
-  scheduleStateSync,
   shouldShowDogfoodVaultHint,
   shouldShowDesktopVaultWelcome,
   shouldSwitchToDogfoodVault,
   storeListCollapsed,
 } from "./persistence";
-
-describe("parseDocsVaultView", () => {
-  // 'doc' is the only view; unknown values normalize to it.
-  it("always returns 'doc'", () => {
-    expect(parseDocsVaultView("doc")).toBe("doc");
-    expect(parseDocsVaultView(null)).toBe("doc");
-    expect(parseDocsVaultView(undefined)).toBe("doc");
-    expect(parseDocsVaultView("")).toBe("doc");
-    expect(parseDocsVaultView("alien")).toBe("doc");
-  });
-});
 
 describe("persistEditorSave", () => {
   // A swallowed `VaultConflictError` would mark the buffer clean and let the next poll overwrite
@@ -164,15 +151,5 @@ describe("the folder screen's dogfood and welcome rules", () => {
     expect(shouldShowDesktopVaultWelcome({ localVaultStatus: "error", hasLocalManifest: false })).toBe(true);
     // A folder already read stays on screen when a later refresh fails.
     expect(shouldShowDesktopVaultWelcome({ localVaultStatus: "error", hasLocalManifest: true })).toBe(false);
-  });
-});
-
-describe("scheduleStateSync", () => {
-  it("runs in a microtask rather than immediately", async () => {
-    const syncCallback = vi.fn();
-    scheduleStateSync(syncCallback);
-    expect(syncCallback).not.toHaveBeenCalled();
-    await Promise.resolve();
-    expect(syncCallback).toHaveBeenCalledOnce();
   });
 });

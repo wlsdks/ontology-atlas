@@ -40,6 +40,8 @@ vi.mock("@/entities/vault-session/model/use-agent-server", async (importOriginal
 vi.mock("@/entities/vault-session/model/vault-provider/LocalVaultProvider", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/entities/vault-session/model/vault-provider/LocalVaultProvider")>()),
   useLocalVault: () => shellMocks.vault,
+  useLocalVaultState: () => shellMocks.vault,
+  useLocalVaultActions: () => shellMocks.vault,
 }));
 vi.mock("@/entities/vault-session/model/vault-opening/vault-arrival", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/entities/vault-session/model/vault-opening/vault-arrival")>()),
@@ -66,13 +68,10 @@ vi.mock("@/features/vault-ontology", () => ({
 
 
 // No router mounts around the shell here; the screen on show is whatever the window's address names.
-vi.mock("@/shared/lib/navigation/use-committed-address", async () => {
-  const { parseSearch } = await import("@/shared/lib/navigation/atlas-search");
-  return {
+vi.mock("@/shared/lib/navigation/use-committed-address", () => ({
     useCommittedAddress: () => ({ pathname: shellMocks.pathname, searchString: window.location.search }),
-    useCommittedSearch: () => parseSearch(window.location.search),
-  };
-});
+    useCommittedSearchText: (key: string) => new URLSearchParams(window.location.search).get(key) ?? undefined,
+}));
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 vi.mock("@tanstack/react-router", async (importOriginal) => {

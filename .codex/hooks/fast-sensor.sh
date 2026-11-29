@@ -90,7 +90,7 @@ const rel = (p) => {
 const findings = [];
 
 const CODE_EXT = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
-const CODE_ROOTS = ["src/", "app/", "mcp/src/", "cli/src/", "scripts/", "tests/"];
+const CODE_ROOTS = ["src/", "app/", "mcp/src/", "scripts/", "tests/"];
 let ranLanguageGate = false;
 
 for (const p of paths) {

@@ -2,16 +2,22 @@ import { createFileRoute } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 
 import { AppLocaleLayout } from '@/app-providers/router/AppLocaleLayout';
-import { loadWorkbenchCatalog } from '@/i18n/workbench-catalog';
+import { workbenchNamespacesFor } from '@/i18n/workbench-namespaces';
 
 const StandaloneNotFound = lazy(() => import('@/app-providers/router/StandaloneNotFound'));
 
 /**
- * The installed app's screens: the shell, the vault and the workbench's catalog around each. The
- * catalog is loaded here, before the layout renders, so no screen shows a raw key.
+ * The installed app's screens: the shell, the vault and the workbench's messages around each. Every
+ * navigation runs this first: it fetches the layout's namespaces and the matched screen's in one go,
+ * before either renders, so no screen shows a raw key and no screen waits on two fetches in a row.
  */
 export const Route = createFileRoute('/$locale/_app')({
-  beforeLoad: async ({ params }) => ({ workbenchMessages: await loadWorkbenchCatalog(params.locale) }),
+  beforeLoad: async ({ params, matches }) => {
+    // Imported here, not at the top: the map of every locale's namespace files then rides with the layout's
+    // own chunk, which the router fetches beside this, instead of with the first script.
+    const { loadWorkbenchMessages } = await import('@/i18n/workbench-catalog');
+    await loadWorkbenchMessages(params.locale, workbenchNamespacesFor(matches.map((match) => match.routeId)));
+  },
   component: AppRoute,
   // TanStack renders this in the screen's place, outside the layout and its messages, so it carries
   // its own words (`StandaloneNotFound`) instead of reading the workbench's.
@@ -24,6 +30,5 @@ export const Route = createFileRoute('/$locale/_app')({
 
 function AppRoute() {
   const { locale } = Route.useParams();
-  const { workbenchMessages } = Route.useRouteContext();
-  return <AppLocaleLayout locale={locale} messages={workbenchMessages} />;
+  return <AppLocaleLayout locale={locale} />;
 }
