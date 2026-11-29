@@ -102,7 +102,9 @@ impl Timestamp {
         self.local.assume_offset(self.offset).unix_timestamp()
     }
 
-    /// Milliseconds since the Unix epoch; a leap second's milliseconds run on past 999.
+    /// Milliseconds since the Unix epoch; a leap second's milliseconds run on past 999. Only the
+    /// confined pull-request cache, which exists on Unix alone, orders by it.
+    #[cfg(any(unix, test))]
     pub(crate) fn unix_milliseconds(&self) -> i64 {
         self.unix_seconds() * 1000 + i64::from(self.nanosecond / 1_000_000)
     }
