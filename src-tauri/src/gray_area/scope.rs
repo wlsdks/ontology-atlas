@@ -152,7 +152,10 @@ fn collect_markdown(
         let item = item.map_err(|_| "vault_unavailable")?;
         let name = item.file_name();
         let name = name.to_string_lossy();
-        if name.starts_with('.') || matches!(name.as_ref(), "node_modules" | "sources") {
+        // The vault walk's own skips, and the raw sources no note is.
+        if confined_files::vault_walk_skips_folder(&name)
+            || name == confined_files::VAULT_SOURCES_DIR
+        {
             continue;
         }
         let kind = item.file_type().map_err(|_| "vault_unavailable")?;

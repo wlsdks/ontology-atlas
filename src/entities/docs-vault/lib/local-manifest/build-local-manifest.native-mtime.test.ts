@@ -108,6 +108,7 @@ const stampsFor = (files: Record<string, FakeFile>) => ({
   })),
   truncated: false,
   prunedDirs: [],
+  skippedNoteDirs: [],
 });
 
 beforeEach(() => {

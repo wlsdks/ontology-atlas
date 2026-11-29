@@ -36,6 +36,7 @@ mod stable_read;
 mod temporary_name;
 mod vault_root;
 mod vault_sidecar;
+mod vault_walk;
 mod write_plan;
 
 pub use absorbed_file::{
@@ -84,6 +85,13 @@ pub use vault_root::{
 pub use vault_sidecar::{
     FileNames, Revision, SidecarError, Stored, StoredTail, Unsafe, VaultSidecar,
     SIDECAR_IGNORE_TEXT,
+};
+pub use vault_walk::{
+    vault_walk_lists, vault_walk_skips_folder, vault_walk_skips_name, walk_vault, walk_vault_files,
+    walked_kind, WalkNotice, WalkOutcome, WalkPartial, WalkedFile, WalkedKind,
+    VAULT_BUILD_OUTPUT_FOLDERS, VAULT_CACHE_DIR_TAG, VAULT_IMAGE_EXTENSIONS, VAULT_NOTE_MAX_BYTES,
+    VAULT_SKIPPED_FOLDERS, VAULT_SKIPPED_PROBE_MAX_ENTRIES, VAULT_WALK_MAX_DEPTH,
+    VAULT_WALK_MAX_ENTRIES,
 };
 pub use write_plan::{
     apply_all_or_nothing, Applied, ApplyOptions, PlanEntry, PlannedOperation, Reservations,

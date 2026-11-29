@@ -459,7 +459,7 @@ impl Sources for FakeSources {
         if self.walk_fails.load(Ordering::SeqCst) {
             return Err("permission denied".into());
         }
-        crate::vault::index::markdown_files(root).map(|walked| walked.files)
+        crate::vault::index::markdown_files(root).map(crate::vault::index::Walked::paths)
     }
 }
 

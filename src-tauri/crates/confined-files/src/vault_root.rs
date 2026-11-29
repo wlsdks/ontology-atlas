@@ -18,6 +18,7 @@ use crate::slug_rules::{
 };
 use crate::source_probes::SourceProbes;
 use crate::stable_read::{FileSnapshot, FileStamp, StableReadError};
+use crate::vault_walk::WalkNotice;
 
 /// The most bytes of a top-level declarative file that is read: a few hundred lines of patterns.
 pub const TOP_FILE_MAX_BYTES: u64 = 64 * 1024;
@@ -160,11 +161,17 @@ pub struct MarkdownListing {
     root: PathBuf,
     files: Vec<ConfinedPath>,
     folders: SourceProbes,
+    notice: WalkNotice,
 }
 
 impl MarkdownListing {
     pub fn files(&self) -> &[ConfinedPath] {
         &self.files
+    }
+
+    /// What the walk left out that a reader must be told of, as every walk of the vault says it.
+    pub fn notice(&self) -> &WalkNotice {
+        &self.notice
     }
 
     /// Whether a walk of `root` now would list the same files: it is the root this was listed
@@ -256,11 +263,12 @@ impl VaultRoot {
     /// Every Markdown file of the vault, as [`Self::markdown_files`] lists them, with what proves
     /// the listing is still the vault's.
     pub fn markdown_listing(&self) -> MarkdownListing {
-        let (files, folders) = list_markdown_files_noting_folders(&self.root);
+        let (files, folders, notice) = list_markdown_files_noting_folders(&self.root);
         MarkdownListing {
             root: self.root.clone(),
             files,
             folders,
+            notice,
         }
     }
 

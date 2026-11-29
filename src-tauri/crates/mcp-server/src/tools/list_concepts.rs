@@ -13,8 +13,8 @@ use serde::Serialize;
 use vault_document::frontmatter::Value;
 use vault_document::schema::KNOWN_KINDS;
 use vault_document::{
-    count_vault_issues, kind_census, FilterError, KindCensus, LoadedDocument, QueryFilter,
-    ReferenceIndex, SUMMARY_MAX_CHARS,
+    count_vault_issues, kind_census, vault_walk, FilterError, KindCensus, LoadedDocument,
+    QueryFilter, ReferenceIndex, VaultWalk, SUMMARY_MAX_CHARS,
 };
 
 use self::mentions_ranking::Found;
@@ -64,7 +64,7 @@ impl VaultCounts {
 #[derive(Serialize)]
 struct Listing<'a> {
     total: usize,
-    census: &'a KindCensus,
+    census: Census<'a>,
     #[serde(rename = "vaultRoot")]
     vault_root: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -87,6 +87,15 @@ struct Listing<'a> {
     vault_warnings: Option<VaultWarnings>,
     #[serde(rename = "growthHint", skip_serializing_if = "Option::is_none")]
     growth_hint: Option<ZeroRowsHint>,
+}
+
+/// The census, and what the vault walk left out of it.
+#[derive(Serialize)]
+struct Census<'a> {
+    #[serde(flatten)]
+    counts: &'a KindCensus,
+    #[serde(rename = "vaultWalk", skip_serializing_if = "Option::is_none")]
+    vault_walk: Option<VaultWalk>,
 }
 
 /// Whether the document's `kind:` is `wanted`, for a document that has one.
@@ -252,7 +261,10 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
     };
     ToolOutput::json(&Listing {
         total: ranked.len(),
-        census: &counts.census,
+        census: Census {
+            counts: &counts.census,
+            vault_walk: vault_walk(read.vault.walk_notice()),
+        },
         vault_root: context.config().vault_root.to_string_lossy().into_owned(),
         filter: filter_text.as_deref(),
         parsed_as: filter.as_ref().map(QueryFilter::represented),
