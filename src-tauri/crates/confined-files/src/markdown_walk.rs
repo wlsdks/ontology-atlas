@@ -9,6 +9,7 @@ use walkdir::WalkDir;
 use crate::literal_path::{literal_path, plain_path, verbatim_path};
 use crate::real_paths::real_path;
 use crate::slug_rules::VAULT_SOURCES_DIR;
+use crate::source_probes::{SourceProbes, WalkNotes};
 use crate::vault_root::ConfinedPath;
 
 const SKIPPED_FOLDERS: [&str; 7] = [
@@ -46,6 +47,34 @@ pub(crate) fn list_markdown_files(root: &Path) -> Vec<ConfinedPath> {
         .collect();
     sort_utf16(&mut found);
     found.into_iter().map(ConfinedPath::new).collect()
+}
+
+/// [`list_markdown_files`], with every folder the walk read noted as it was before it was read. A
+/// folder's times move when a name in it comes, goes or is renamed, so while every noted folder is
+/// as it was the listing is too: which files a folder holds is all the walk reads of it.
+pub(crate) fn list_markdown_files_noting_folders(root: &Path) -> (Vec<ConfinedPath>, SourceProbes) {
+    let mut folders = WalkNotes::new();
+    let mut found: Vec<PathBuf> = Vec::new();
+    // The walk yields a folder before it reads the names in it, so each folder is noted first.
+    for entry in WalkDir::new(verbatim_path(root))
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(keeps_entry)
+        .filter_map(Result::ok)
+    {
+        if entry.file_type().is_dir() {
+            folders.note(&plain_path(entry.path()));
+        } else if entry.file_type().is_file()
+            && entry.file_name().to_string_lossy().ends_with(".md")
+        {
+            found.push(plain_path(entry.path()).into_owned());
+        }
+    }
+    sort_utf16(&mut found);
+    (
+        found.into_iter().map(ConfinedPath::new).collect(),
+        folders.into_probes(),
+    )
 }
 
 /// The absolute path of every `.md` file below the vault's `sources/` folder, for a check that

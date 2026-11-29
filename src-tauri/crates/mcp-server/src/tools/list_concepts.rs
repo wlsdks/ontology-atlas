@@ -41,10 +41,30 @@ struct VaultWarnings {
     warning_count: usize,
 }
 
+/// What `list_concepts` says of the whole vault whatever it lists: how many errors and warnings it
+/// holds and how many nodes of each kind. Made from the documents alone, so the session keeps it
+/// while the vault reads the same.
+pub struct VaultCounts {
+    errors: usize,
+    warnings: usize,
+    census: KindCensus,
+}
+
+impl VaultCounts {
+    fn of(documents: &[LoadedDocument]) -> Self {
+        let (errors, warnings) = count_vault_issues(documents, &ReferenceIndex::new(documents));
+        Self {
+            errors,
+            warnings,
+            census: kind_census(documents),
+        }
+    }
+}
+
 #[derive(Serialize)]
 struct Listing<'a> {
     total: usize,
-    census: KindCensus,
+    census: &'a KindCensus,
     #[serde(rename = "vaultRoot")]
     vault_root: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -121,8 +141,10 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
 
     let read = read_vault(context)?;
     let documents = read.vault.documents();
-    let index = ReferenceIndex::new(documents);
-    let (errors, warnings) = count_vault_issues(documents, &index);
+    let counts = context
+        .vault_counts()
+        .try_of(documents, || Ok::<_, ToolError>(VaultCounts::of(documents)))?;
+    let (errors, warnings) = (counts.errors, counts.warnings);
 
     let narrowed: Vec<&LoadedDocument> = documents
         .iter()
@@ -230,7 +252,7 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
     };
     ToolOutput::json(&Listing {
         total: ranked.len(),
-        census: kind_census(documents),
+        census: &counts.census,
         vault_root: context.config().vault_root.to_string_lossy().into_owned(),
         filter: filter_text.as_deref(),
         parsed_as: filter.as_ref().map(QueryFilter::represented),

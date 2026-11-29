@@ -4,17 +4,19 @@
 
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use icu_normalizer::ComposingNormalizerBorrowed;
 
 use crate::confined_root::{ensure_vault_root, resolve_path, VaultRootError};
 use crate::literal_path::literal_path;
-use crate::markdown_walk::list_markdown_files;
+use crate::markdown_walk::{list_markdown_files, list_markdown_files_noting_folders};
 use crate::plain_file;
 use crate::real_paths::{is_within, real_path, segments_below};
 use crate::slug_rules::{
     device_name_reason, unwritable_slug_reason, UnwritableReason, VAULT_SOURCES_DIR,
 };
+use crate::source_probes::SourceProbes;
 use crate::stable_read::{FileSnapshot, FileStamp, StableReadError};
 
 /// The most bytes of a top-level declarative file that is read: a few hundred lines of patterns.
@@ -61,14 +63,19 @@ pub enum SlugError {
 /// vault; or a file the vault walk listed, which is a regular file that no link was followed to.
 /// It does not prove the slug is one a write tool may name: that is [`WritablePath`]. Only a
 /// [`VaultRoot`] builds one.
+///
+/// The path is shared by its clones: the kept listing of a vault and the document read from each
+/// file hold one copy of it between them.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ConfinedPath {
-    path: PathBuf,
+    path: Arc<Path>,
 }
 
 impl ConfinedPath {
     pub(crate) fn new(path: PathBuf) -> Self {
-        Self { path }
+        Self {
+            path: Arc::from(path),
+        }
     }
 
     pub fn as_path(&self) -> &Path {
@@ -148,6 +155,26 @@ impl WritablePath {
     }
 }
 
+/// Every Markdown file of a vault and the folders the walk read, each as it was before it was read.
+pub struct MarkdownListing {
+    root: PathBuf,
+    files: Vec<ConfinedPath>,
+    folders: SourceProbes,
+}
+
+impl MarkdownListing {
+    pub fn files(&self) -> &[ConfinedPath] {
+        &self.files
+    }
+
+    /// Whether a walk of `root` now would list the same files: it is the root this was listed
+    /// from and no folder the walk read has gained, lost or renamed a name. Never off Unix, and
+    /// never for a listing that read a folder inside the racy window.
+    pub fn still_lists(&self, root: &VaultRoot) -> bool {
+        self.root == root.root && self.folders.still_hold()
+    }
+}
+
 /// The vault folder every file operation of the server is confined to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VaultRoot {
@@ -224,6 +251,17 @@ impl VaultRoot {
     /// Every Markdown file of the vault, in UTF-16 order (see [`list_markdown_files`]).
     pub fn markdown_files(&self) -> Vec<ConfinedPath> {
         list_markdown_files(&self.root)
+    }
+
+    /// Every Markdown file of the vault, as [`Self::markdown_files`] lists them, with what proves
+    /// the listing is still the vault's.
+    pub fn markdown_listing(&self) -> MarkdownListing {
+        let (files, folders) = list_markdown_files_noting_folders(&self.root);
+        MarkdownListing {
+            root: self.root.clone(),
+            files,
+            folders,
+        }
     }
 
     /// Every Markdown file under `sources/`, which the vault never reads as a node.

@@ -30,6 +30,7 @@ mod settle_rule;
 mod slug_rules;
 mod source_access;
 mod source_disk;
+mod source_probes;
 mod source_snapshot;
 mod stable_read;
 mod temporary_name;
@@ -70,13 +71,16 @@ pub use source_access::{
 pub use source_disk::{
     evidence_text, DiskSource, ReadBudget, MAX_EVIDENCE_READ_BYTES, MAX_EVIDENCE_TEXT_BYTES,
 };
+pub use source_probes::{ProbedSource, SourceProbes};
 pub use source_snapshot::{
     confined_source_reads_enabled, sha256_hex, ListedDirectory, Lookup, ReadBoundary, ReadFile,
     SnapshotError, SnapshotSource, SourceSnapshot, MAX_ENTRIES, MAX_FILE_TEXT_BYTES,
     MAX_TEXT_BYTES, MAX_TRANSPORT_BYTES, SNAPSHOT_CONTRACT, SNAPSHOT_DESCRIPTOR,
 };
 pub use stable_read::{FileSnapshot, FileStamp, StableReadError, MAX_ATTEMPTS};
-pub use vault_root::{ConfinedPath, SlugError, VaultRoot, WritablePath, TOP_FILE_MAX_BYTES};
+pub use vault_root::{
+    ConfinedPath, MarkdownListing, SlugError, VaultRoot, WritablePath, TOP_FILE_MAX_BYTES,
+};
 pub use vault_sidecar::{
     FileNames, Revision, SidecarError, Stored, StoredTail, Unsafe, VaultSidecar,
     SIDECAR_IGNORE_TEXT,
