@@ -303,10 +303,11 @@ mod tests {
             .markdown_files()
             .iter()
             .map(|file| {
-                // Relative to the root the agent resolved: on Windows `canonicalize` spells the
-                // same folder with a `\\?\` prefix the vault's paths do not carry.
-                file.as_path()
-                    .strip_prefix(vault.path())
+                // Both sides canonical: on Windows the listing and `canonicalize` spell the same
+                // folder differently (a `\\?\` prefix), so only canonical forms compare.
+                std::fs::canonicalize(file.as_path())
+                    .unwrap()
+                    .strip_prefix(&root)
                     .unwrap()
                     .to_string_lossy()
                     .replace('\\', "/")
