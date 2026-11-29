@@ -7,11 +7,11 @@ const EXCLUDED_PREFIXES = [
   'public/',
   'samples/',
   'src/entities/docs-vault/data/',
-  'cli/templates/vault-ko/',
+  'templates/starter-vault/ko/',
 ];
 
 const HARNESS_ROOTS = new Set(['.claude', '.agents', '.codex', '.githooks', '.github']);
-const PACKAGE_ROOTS = new Set(['app', 'mcp', 'cli', 'scripts', 'src-tauri']);
+const PACKAGE_ROOTS = new Set(['app', 'mcp', 'scripts', 'src-tauri']);
 
 export function sourceArea(path) {
   if (EXCLUDED_PREFIXES.some((prefix) => path.startsWith(prefix))) return null;
@@ -46,7 +46,7 @@ export function changedPaths(base, cwd = process.cwd()) {
 
 const AREA_GATE_PREFIXES = ['test-title-hangul'];
 
-const FIXED_AREAS = new Set(['src', 'app', 'tests', 'mcp', 'cli', 'scripts', 'src-tauri', 'harness', 'root']);
+const FIXED_AREAS = new Set(['src', 'app', 'tests', 'mcp', 'scripts', 'src-tauri', 'harness', 'root']);
 
 export function isAreaGate(gate, cwd = process.cwd()) {
   const prefix = AREA_GATE_PREFIXES.find((p) => gate.startsWith(`${p}.`));

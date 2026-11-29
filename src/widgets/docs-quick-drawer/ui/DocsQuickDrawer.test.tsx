@@ -16,14 +16,19 @@ vi.mock("@/entities/vault-session/model/vault-source/use-data-source-mode", asyn
   ...(await importOriginal<typeof import("@/entities/vault-session/model/vault-source/use-data-source-mode")>()),
   useDataSourceMode: () => mocks.mode,
 }));
-vi.mock("@/entities/vault-session/model/vault-provider/LocalVaultProvider", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/entities/vault-session/model/vault-provider/LocalVaultProvider")>()),
-  useLocalVault: () => ({
+vi.mock("@/entities/vault-session/model/vault-provider/LocalVaultProvider", async (importOriginal) => {
+  const readVault = () => ({
     status: mocks.vaultStatus,
     handle: mocks.handleName ? { name: mocks.handleName } : null,
     manifest: mocks.localManifest,
-  }),
-}));
+  });
+  return {
+    ...(await importOriginal<typeof import("@/entities/vault-session/model/vault-provider/LocalVaultProvider")>()),
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+  };
+});
 
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));

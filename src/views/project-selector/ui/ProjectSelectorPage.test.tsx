@@ -76,6 +76,8 @@ vi.mock("@/features/vault-ontology", () => ({
 vi.mock("@/entities/vault-session/model/vault-provider/LocalVaultProvider", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/entities/vault-session/model/vault-provider/LocalVaultProvider")>()),
   useLocalVault: () => page.vault,
+  useLocalVaultState: () => page.vault,
+  useLocalVaultActions: () => page.vault,
 }));
 vi.mock("@/entities/vault-session/model/vault-source/use-data-source-mode", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/entities/vault-session/model/vault-source/use-data-source-mode")>()),

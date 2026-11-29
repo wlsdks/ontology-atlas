@@ -42,20 +42,19 @@ ${TEMPLATE.split("\n").map((line) => `[decisions]   ${line}`).join("\n")}
 const ROUTE_PATTERN = /^src\/app\/routes\/(?:[^/-][^/]*\/)*[^/-][^/]*(?<!\.test)\.tsx$/;
 
 /**
- * Single sources of truth for the two public contracts: the init command list, and the surface
- * the Rust MCP server embeds (its tool table, registry and instructions).
+ * Single source of truth for the public MCP contract: the surface the Rust MCP server embeds (its
+ * tool table, registry and instructions).
  */
-const CONTRACT_FILES = ["cli/src/commands.mjs"];
 const CONTRACT_PREFIXES = ["src-tauri/crates/mcp-server/surface/"];
 
 function isContractFile(path) {
-  return CONTRACT_FILES.includes(path) || CONTRACT_PREFIXES.some((prefix) => path.startsWith(prefix));
+  return CONTRACT_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
 
 function printHelp() {
   console.log(`Usage: pnpm decisions:check [-- --base=<ref> | --template]
 
-Fails when a change adds or removes a user-facing route or edits the MCP/init
+Fails when a change adds or removes a user-facing route or edits the MCP
 public contract without adding a decision fragment in the same change.
 
 The record is where the next pass reads what was already decided and what the

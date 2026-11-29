@@ -183,8 +183,13 @@ export function compareRuns(a, b, { except = [], folderIgnore = () => false } = 
     if (folderIgnore(difference.path)) continue;
     differences.push({ where: 'folder', kind: difference.change, path: difference.path, folderA: difference.a, folderB: difference.b });
   }
-  if (a.git?.head !== b.git?.head || a.git?.status !== b.git?.status) {
-    differences.push({ where: 'git', kind: 'value', path: 'repository state', answerA: JSON.stringify(a.git), answerB: JSON.stringify(b.git) });
+  // The commit and the working-tree status are judged apart, so a declared status line never
+  // excuses a commit the server made.
+  if (a.git?.head !== b.git?.head) {
+    differences.push({ where: 'git', kind: 'value', path: 'repository head', answerA: a.git?.head ?? null, answerB: b.git?.head ?? null });
+  }
+  if (a.git?.status !== b.git?.status) {
+    differences.push({ where: 'git', kind: 'value', path: 'repository status', answerA: a.git?.status ?? null, answerB: b.git?.status ?? null });
   }
   if (a.stderr !== b.stderr) {
     differences.push({ where: 'stderr', kind: 'value', path: 'stderr', answerA: a.stderr, answerB: b.stderr, byte: firstDifferingByte(a.stderr, b.stderr) });

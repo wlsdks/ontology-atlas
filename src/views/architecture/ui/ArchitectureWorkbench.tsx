@@ -32,28 +32,18 @@ import { ArchitectureImportMatrix } from './ArchitectureImportMatrix';
 import { ArchitectureRoleDetail } from './ArchitectureRoleDetail';
 import { ArchitectureVerdict } from './ArchitectureVerdict';
 import { HARNESS_GUTTER_LEFT } from './harness-frame';
-import { currentAddress, guardedHistoryWrite } from '@/shared/lib/navigation/history-write-guard';
-import type { HarnessSearch } from '@/shared/lib/navigation/screen-searches';
-import { firstSearchText } from '@/shared/lib/navigation/search-text';
+import { harnessSearch, type HarnessSearch } from '@/shared/lib/navigation/screen-searches';
+import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
+import { useScreenSearch } from '@/shared/lib/navigation/use-screen-search';
 
 const EMPTY_PROFILE_PROBLEMS: ReadonlyArray<ArchitectureProfileProblem> = [];
 const EMPTY_EDGES: ArchitectureRecord['brief']['conformance']['violations'] = [];
 /** The width from which the table, verdict and pane share one window-high row (`xl`). */
 const WORKBENCH_MIN_PX = 1280;
 
-function buildArchitectureHref(role: string | null, pathname: string, currentSearch: string): string {
-  /* Preserve orthogonal route flags (`guides=off`, fixtures, view options). */
-  const query = new URLSearchParams(currentSearch);
-  query.delete('stage');
-  query.delete('role');
-  if (role) query.set('role', role);
-  const search = query.toString();
-  return search ? `${pathname}?${search}` : pathname;
-}
-
-function writeArchitectureAddress(role: string | null): void {
-  const written = currentAddress();
-  guardedHistoryWrite('replace', buildArchitectureHref(role, written.pathname, written.search));
+/** The query naming `role`, every other key kept (`guides=off`, fixtures, view options); a chosen role clears the stage. */
+function withArchitectureRole(search: HarnessSearch, role: string | null): HarnessSearch {
+  return { ...search, stage: undefined, role: role ?? undefined };
 }
 
 type CopyState = 'idle' | 'pending' | 'copied' | 'error';
@@ -116,21 +106,17 @@ export function ArchitectureWorkbench({
     [profiles, selectedSlug],
   );
 
-  /* The chosen role is in the address: a selected role is shareable state, and a deep link is how an agent is handed a state. */
-  const addressRole = firstSearchText(search.role) ?? null;
-  const [chosenRole, setChosenRole] = useState<string | null>(addressRole);
-  /* The other end of the cell last chosen; it marks a column and a row of the pane. */
-  const [markedRole, setMarkedRole] = useState<string | null>(null);
-  /* Back and Forward move the address under a mounted screen; the choice follows it during render, not a frame later. */
-  const [seenAddressRole, setSeenAddressRole] = useState(addressRole);
-  if (addressRole !== seenAddressRole) {
-    setSeenAddressRole(addressRole);
-    /* A choice made here writes the address and comes back equal to it; only a move made elsewhere differs. */
-    if (addressRole !== chosenRole) {
-      setChosenRole(addressRole);
-      setMarkedRole(null);
-    }
-  }
+  /*
+   * The chosen role is in the address: a selected role is shareable state, and a deep link is how an agent
+   * is handed a state. It is read as of the latest navigation, since a profile chosen in the same event
+   * would otherwise render once beside the old role and name it missing from the profile.
+   */
+  const chosenRole = useScreenSearch(search, harnessSearch).role ?? null;
+  const replaceSearch = useReplaceSearch<HarnessSearch>();
+  const writeArchitectureAddress = (role: string | null) => replaceSearch((previous) => withArchitectureRole(previous, role));
+  /* The other end of the cell last chosen; it marks a column and a row of the pane, and only beside the role it was chosen with. */
+  const [mark, setMark] = useState<{ role: string | null; marked: string | null }>({ role: null, marked: null });
+  const markedRole = mark.role === chosenRole ? mark.marked : null;
 
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const [copiedTaskLabel, setCopiedTaskLabel] = useState<string | null>(null);
@@ -368,8 +354,7 @@ export function ArchitectureWorkbench({
 
   function selectRole(id: string, marked: string | null) {
     if (!selected) return;
-    setChosenRole(id);
-    setMarkedRole(marked);
+    setMark({ role: id, marked });
     revealPane.current = true;
     writeArchitectureAddress(id);
     if (contextDockOpen) onOpenReview?.(selected.slug, id);
@@ -452,8 +437,7 @@ export function ArchitectureWorkbench({
                       data-testid="architecture-profile-option"
                       onClick={() => {
                         setSelectedSlug(profile.slug);
-                        setChosenRole(null);
-                        setMarkedRole(null);
+                        setMark({ role: null, marked: null });
                         writeArchitectureAddress(null);
                         if (contextDockOpen) onOpenReview?.(profile.slug, null);
                       }}

@@ -77,7 +77,7 @@ const PLANTED = [
   { kind: 'line on stderr', ...ADD, planted: { kind: 'stderr', id: '1' }, where: /stderr/ },
   { kind: 'exit code', ...ADD, planted: { kind: 'exit-code', id: '1' }, where: /exit/ },
   { kind: 'answer that never comes', ...ADD, planted: { kind: 'drop-answer', id: '1' }, where: /answer/, corpusDir: corpusWithShortWait },
-  { kind: 'commit in the repository', family: 'writes', caseName: 'writes-on-miniature-repo-evidence-nodes', planted: { kind: 'repository-state', id: '1' }, where: /repository state/ },
+  { kind: 'commit in the repository', family: 'writes', caseName: 'writes-on-miniature-repo-evidence-nodes', planted: { kind: 'repository-state', id: '1' }, where: /repository head/ },
   { kind: 'file time of a planted file', family: 'vault-read', caseName: 'list-concepts-storefront', planted: { kind: 'file-time', id: '1', file: 'capabilities/cart.md' }, where: /folder/ },
   { kind: 'file a hostile setting must not create', family: 'safety', caseName: 'repository-whose-config-would-run-code', planted: { kind: 'must-not-exist', id: '1', file: 'fsmonitor-ran.txt' }, where: /must-not-exist/ },
   { kind: 'write beside the case folder', ...ADD, planted: { kind: 'outside-write', id: '1' }, where: /outside-write/ },

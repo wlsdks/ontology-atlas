@@ -1,6 +1,7 @@
 //! The file that binds projects to code folders, `.ontology-atlas/project-sources.json` beside the
 //! vault: read whole, and replaced whole with every other project's binding kept as it was found.
-//! The file holds the absolute folder, so a `.gitignore` beside it keeps it out of the repository.
+//! The file holds the absolute folder; the sidecar's own `.gitignore`, which `confined-files` puts
+//! there with the folder, keeps it out of the repository.
 //! A file that does not parse is never treated as empty: replacing it would destroy another
 //! project's measurement.
 
@@ -16,8 +17,6 @@ use crate::source_receipt::{SourceReceipt, SOURCE_RECEIPT_VERSION};
 
 pub const SOURCE_STATE_RELATIVE_PATH: &str = ".ontology-atlas/project-sources.json";
 const SOURCE_STATE_FILENAME: &str = "project-sources.json";
-/// A bound private root stays out of Git.
-const SIDECAR_IGNORE_CONTENT: &str = "# Ontology Atlas local runtime state: not for commit.\n*\n";
 /// Larger than any state a vault produces; a file past it is malformed, not held in memory.
 const SOURCE_STATE_MAX_BYTES: u64 = 64 * 1024 * 1024;
 
@@ -219,9 +218,6 @@ fn commit(
         _ => BindingWriteFailure::Persistence,
     };
     sidecar
-        .create_text_exclusive(".gitignore", SIDECAR_IGNORE_CONTENT)
-        .map_err(failed)?;
-    sidecar
         .replace_text(SOURCE_STATE_FILENAME, &format!("{text}\n"), revision)
         .map_err(failed)
 }
@@ -346,7 +342,7 @@ mod tests {
         assert!(after.ends_with("}\n"));
         assert_eq!(
             std::fs::read_to_string(sidecar.join(".gitignore")).expect("ignore"),
-            SIDECAR_IGNORE_CONTENT
+            confined_files::SIDECAR_IGNORE_TEXT
         );
         assert_eq!(
             remove_source_bindings(vault.path(), "a").expect("removes"),

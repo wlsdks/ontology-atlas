@@ -91,6 +91,9 @@ fn write_library_collections_blocking(
     if content.len() > 1024 * 1024 {
         return Err("library collection preferences exceed the 1 MiB limit".into());
     }
+    ::confined_files::VaultSidecar::new(std::path::PathBuf::from(&root_path))
+        .create_folder()
+        .map_err(|error| error.to_string())?;
 
     #[cfg(unix)]
     {
@@ -113,9 +116,6 @@ fn write_library_collections_blocking(
 
     #[cfg(not(unix))]
     {
-        let sidecar = resolve_write_target_inside(&root_path, ".ontology-atlas")?;
-        fs::create_dir_all(&sidecar).map_err(|error| error.to_string())?;
-        ensure_inside_canonical(&root_path, &sidecar)?;
         let path = resolve_write_target_inside(&root_path, RELATIVE_PATH)?;
         let current = read_library_collections_file(&path)?;
         if current != expected_content {

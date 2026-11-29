@@ -42,7 +42,7 @@ export function placeRelationCaptions(
   const fits = (box: CaptionBox) => [box.minX, box.maxX, box.minY, box.maxY].every(Number.isFinite)
     && box.minX >= safe.left && box.maxX <= safe.right && box.minY >= safe.top && box.maxY <= safe.bottom
     && !reserved.some((item) => !item.sunk && overlaps(box, item)) && !placed.some((item) => overlaps(box, item));
-  for (const { normal, ...candidate } of [...candidates].sort((a, b) => b.priority - a.priority || (a.edgeId < b.edgeId ? -1 : a.edgeId > b.edgeId ? 1 : 0))) {
+  for (const { normal, ...candidate } of candidates.toSorted((a, b) => b.priority - a.priority || (a.edgeId < b.edgeId ? -1 : a.edgeId > b.edgeId ? 1 : 0))) {
     if (placed.length >= limit) break;
     const width = measure(candidate.text) + 8;
     for (const side of normal ? [0, 1, -1, 2, -2] : [0]) {

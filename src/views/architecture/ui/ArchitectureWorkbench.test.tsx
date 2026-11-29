@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -17,25 +17,27 @@ import {
   FSD_PROFILE_FRONTMATTER,
   HEXAGONAL_PROFILE_FRONTMATTER,
 } from '../../../../tests/fixtures/architecture-profile-cases.mjs';
-import { parseSearch } from '@/shared/lib/navigation/atlas-search';
+import { harnessSearch, type HarnessSearch } from '@/shared/lib/navigation/screen-searches';
+import { renderScreenInRouter } from '@/tests/helpers/app-router';
 import { ArchitectureWorkbench } from './ArchitectureWorkbench';
 
 vi.mock('@/entities/vault-session', () => ({ useVaultSessionIdentityScope: () => 'sample:test' }));
-// No router mounts around the screen here; the query handed down is whatever the test wrote to the window.
-const addressSearch = () => parseSearch(window.location.search);
+/** Renders the workbench at the address the window shows, its query read through the route as the app reads it. */
+const renderScreen = (screen: (search: HarnessSearch) => React.ReactNode) =>
+  renderScreenInRouter(screen, { validateSearch: harnessSearch });
 
 function renderWorkbench(handoffContext?: ArchitectureHandoffContext) {
   const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
-  return render(
+  return renderScreen((search) => (
     <IntlProvider locale="en" messages={en}>
       <ArchitectureWorkbench
-        search={addressSearch()}
+        search={search}
         profiles={[profile]}
         handoffContexts={handoffContext ? { [profile.slug]: handoffContext } : undefined}
         copyFeedbackMs={300}
       />
-    </IntlProvider>,
-  );
+    </IntlProvider>
+  ));
 }
 
 
@@ -84,11 +86,11 @@ function buildRecord({
 
 function renderWithRecord(record: ReturnType<typeof buildRecord>, frontmatter: unknown = FSD_PROFILE_FRONTMATTER) {
   const profile = parseArchitectureProfile(frontmatter as never);
-  return render(
+  return renderScreen((search) => (
     <IntlProvider locale="en" messages={en}>
-      <ArchitectureWorkbench search={addressSearch()} profiles={[profile]} recordsByProfile={{ [profile.slug]: record }} />
-    </IntlProvider>,
-  );
+      <ArchitectureWorkbench search={search} profiles={[profile]} recordsByProfile={{ [profile.slug]: record }} />
+    </IntlProvider>
+  ));
 }
 
 const FSD_TRAFFIC: ArchitectureRoleEdge[] = [
@@ -113,11 +115,11 @@ describe('ArchitectureWorkbench — nothing recorded yet', () => {
       'agentRoute' | 'agentLabel' | 'onAgentRequest' | 'draftHandoffContext'
     > = {},
   ) {
-    return render(
+    return renderScreen((search) => (
       <IntlProvider locale="en" messages={en}>
-        <ArchitectureWorkbench search={addressSearch()} profiles={[]} {...agent} />
-      </IntlProvider>,
-    );
+        <ArchitectureWorkbench search={search} profiles={[]} {...agent} />
+      </IntlProvider>
+    ));
   }
 
   beforeEach(() => {
@@ -126,7 +128,7 @@ describe('ArchitectureWorkbench — nothing recorded yet', () => {
 
   /* Without an agent the map discards the queued sentence, so the door must offer only the clipboard. */
   it('offers only the clipboard where a process cannot be spawned, and says why', async () => {
-    renderEmpty();
+    await renderEmpty();
     await waitFor(() =>
       expect(screen.getByTestId('architecture-copy-draft-handoff')).toBeInTheDocument(),
     );
@@ -134,9 +136,9 @@ describe('ArchitectureWorkbench — nothing recorded yet', () => {
     expect(screen.getByText(/No agent is connected/)).toBeInTheDocument();
   });
 
-  it('starts the drafting task inside Architecture when a guarded agent is available', () => {
+  it('starts the drafting task inside Architecture when a guarded agent is available', async () => {
     const onAgentRequest = vi.fn();
-    renderEmpty({
+    await renderEmpty({
       agentRoute: 'agent',
       agentLabel: 'Claude Code',
       onAgentRequest,
@@ -161,8 +163,8 @@ describe('ArchitectureWorkbench — nothing recorded yet', () => {
   });
 
   /* `login-needed` would fail with an authentication error once a conversation opens. */
-  it('keeps the guarded agent action inert while runtime verification is still pending', () => {
-    renderEmpty({ agentRoute: 'checking' });
+  it('keeps the guarded agent action inert while runtime verification is still pending', async () => {
+    await renderEmpty({ agentRoute: 'checking' });
     expect(screen.getByTestId('architecture-agent-checking')).toBeDisabled();
     expect(screen.queryByTestId('architecture-draft-with-agent')).toBeNull();
     expect(screen.getByTestId('architecture-copy-draft-handoff')).toBeInTheDocument();
@@ -170,7 +172,7 @@ describe('ArchitectureWorkbench — nothing recorded yet', () => {
 
   /* The copy may promise only what the click keeps: a proposal to review, from a connected agent. */
   it('promises a proposal from a connected agent, not a finished file', async () => {
-    renderEmpty();
+    await renderEmpty();
     await waitFor(() => expect(screen.getByText(/A connected agent/)).toBeInTheDocument());
     expect(screen.getByText(/proposes a draft/)).toBeInTheDocument();
   });
@@ -184,12 +186,12 @@ const VIOLATION = {
 };
 
 describe('ArchitectureWorkbench', () => {
-  it('names a live agent turn in the header', () => {
+  it('names a live agent turn in the header', async () => {
     const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
-    render(
+    await renderScreen((search) => (
       <IntlProvider locale="en" messages={en}>
         <ArchitectureWorkbench
-        search={addressSearch()}
+          search={search}
           profiles={[profile]}
           agentActivity={{
             state: 'verifying',
@@ -198,25 +200,25 @@ describe('ArchitectureWorkbench', () => {
             toolName: 'inspect_architecture',
           }}
         />
-      </IntlProvider>,
-    );
+      </IntlProvider>
+    ));
     expect(screen.getByTestId('architecture-agent-activity')).toHaveTextContent('Agent is inspecting source');
   });
 
-  it('starts an in-tab inspection from the header action instead of navigating to Map', () => {
+  it('starts an in-tab inspection from the header action instead of navigating to Map', async () => {
     const onAgentRequest = vi.fn();
     const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
-    render(
+    await renderScreen((search) => (
       <IntlProvider locale="en" messages={en}>
         <ArchitectureWorkbench
-        search={addressSearch()}
+          search={search}
           profiles={[profile]}
           agentRoute="agent"
           agentLabel="Claude Code"
           onAgentRequest={onAgentRequest}
         />
-      </IntlProvider>,
-    );
+      </IntlProvider>
+    ));
 
     fireEvent.click(screen.getByTestId('architecture-agent-action'));
     expect(onAgentRequest).toHaveBeenCalledWith({
@@ -230,15 +232,15 @@ describe('ArchitectureWorkbench', () => {
     expect(window.location.pathname).toBe('/ko/architecture/');
   });
 
-  it('writes the chosen role into the address without erasing unrelated route state', () => {
+  it('writes the chosen role into the address without erasing unrelated route state', async () => {
     window.history.replaceState({}, '', '/ko/architecture/?guides=off&fixture=storefront');
-    renderWorkbench();
+    await renderWorkbench();
     fireEvent.click(screen.getByTestId('architecture-role-views'));
-    expect(window.location.search).toBe('?guides=off&fixture=storefront&role=views');
+    await waitFor(() => expect(window.location.search).toBe('?guides=off&fixture=storefront&role=views'));
   });
 
-  it('draws the rule alone before a record: a dot where an import is allowed, nothing where it is not', () => {
-    renderWorkbench();
+  it('draws the rule alone before a record: a dot where an import is allowed, nothing where it is not', async () => {
+    await renderWorkbench();
     expect(screen.getByTestId('architecture-status')).toHaveTextContent('Not checked yet');
     expect(screen.getByTestId('architecture-cell-views-shared')).toHaveAttribute('data-cell-kind', 'allowed');
     expect(screen.getByTestId('architecture-cell-views-shared')).toHaveAccessibleName(
@@ -251,14 +253,14 @@ describe('ArchitectureWorkbench', () => {
     expect(document.querySelector('[aria-expanded]')).toBeNull();
   });
 
-  it('keeps only another profile actionable and turns the new current profile into a fact', () => {
+  it('keeps only another profile actionable and turns the new current profile into a fact', async () => {
     const fsd = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
     const hexagonal = parseArchitectureProfile(HEXAGONAL_PROFILE_FRONTMATTER);
-    render(
+    await renderScreen((search) => (
       <IntlProvider locale="en" messages={en}>
-        <ArchitectureWorkbench search={addressSearch()} profiles={[fsd, hexagonal]} />
-      </IntlProvider>,
-    );
+        <ArchitectureWorkbench search={search} profiles={[fsd, hexagonal]} />
+      </IntlProvider>
+    ));
 
     expect(screen.getAllByTestId('architecture-profile-current')).toHaveLength(1);
     const option = screen.getByTestId('architecture-profile-option');
@@ -268,8 +270,8 @@ describe('ArchitectureWorkbench', () => {
     expect(screen.getByTestId('architecture-role-adapter')).toBeInTheDocument();
   });
 
-  it('names the violation as its pair and count, and leads with the violation count', () => {
-    renderWithRecord(buildRecord({ violationCount: 1, observedRoleEdges: FSD_TRAFFIC, violations: [VIOLATION] }));
+  it('names the violation as its pair and count, and leads with the violation count', async () => {
+    await renderWithRecord(buildRecord({ violationCount: 1, observedRoleEdges: FSD_TRAFFIC, violations: [VIOLATION] }));
     expect(screen.getByTestId('architecture-violation-count')).toHaveTextContent('1');
     expect(screen.getByTestId('architecture-violation-count').className).toContain('--color-danger-text');
     const violation = screen.getByTestId('architecture-cell-shared-features');
@@ -284,8 +286,8 @@ describe('ArchitectureWorkbench', () => {
     ]);
   });
 
-  it('arrives on the role that broke the rules and shows its evidence in the pane', () => {
-    renderWithRecord(buildRecord({ violationCount: 1, observedRoleEdges: FSD_TRAFFIC, violations: [VIOLATION] }));
+  it('arrives on the role that broke the rules and shows its evidence in the pane', async () => {
+    await renderWithRecord(buildRecord({ violationCount: 1, observedRoleEdges: FSD_TRAFFIC, violations: [VIOLATION] }));
     expect(screen.getByTestId('architecture-role-detail')).toHaveAttribute('data-role', 'shared');
     expect(screen.getByTestId('architecture-role-shared')).toHaveAttribute('aria-pressed', 'true');
     const imports = screen.getByTestId('architecture-imports-shared');
@@ -297,8 +299,8 @@ describe('ArchitectureWorkbench', () => {
     expect(window.location.search).toBe('');
   });
 
-  it('states a clean record as zero with the success dot and nothing red', () => {
-    renderWithRecord(buildRecord({ status: 'conforms', violationCount: 0, observedRoleEdges: FSD_TRAFFIC.slice(0, 4) }));
+  it('states a clean record as zero with the success dot and nothing red', async () => {
+    await renderWithRecord(buildRecord({ status: 'conforms', violationCount: 0, observedRoleEdges: FSD_TRAFFIC.slice(0, 4) }));
     expect(screen.getByTestId('architecture-violation-count')).toHaveTextContent('0');
     expect(screen.getByTestId('architecture-violation-count').className).not.toContain('--color-danger');
     expect(screen.getByTestId('architecture-status').querySelector('[class*="--color-status-success"]')).not.toBeNull();
@@ -307,18 +309,18 @@ describe('ArchitectureWorkbench', () => {
     expect(screen.getByTestId('architecture-role-detail')).toHaveAttribute('data-role', 'views');
   });
 
-  it('says why an unknown result is unknown instead of a bare status', () => {
-    renderWithRecord(buildRecord({ status: 'unknown', violationCount: 0 }));
+  it('says why an unknown result is unknown instead of a bare status', async () => {
+    await renderWithRecord(buildRecord({ status: 'unknown', violationCount: 0 }));
     expect(screen.getByTestId('architecture-unknown-reasons')).toHaveTextContent(
       'Not conclusive: 2 imports from files in no layer',
     );
   });
 
-  it('moves the pane to a chosen row and marks the other end of a chosen cell', () => {
-    renderWithRecord(buildRecord({ violationCount: 1, observedRoleEdges: FSD_TRAFFIC, violations: [VIOLATION] }));
+  it('moves the pane to a chosen row and marks the other end of a chosen cell', async () => {
+    await renderWithRecord(buildRecord({ violationCount: 1, observedRoleEdges: FSD_TRAFFIC, violations: [VIOLATION] }));
     fireEvent.click(screen.getByTestId('architecture-role-views'));
     expect(screen.getByTestId('architecture-role-detail')).toHaveAttribute('data-role', 'views');
-    expect(window.location.search).toBe('?role=views');
+    await waitFor(() => expect(window.location.search).toBe('?role=views'));
 
     fireEvent.click(screen.getByTestId('architecture-cell-features-shared'));
     expect(screen.getByTestId('architecture-role-detail')).toHaveAttribute('data-role', 'features');
@@ -329,8 +331,8 @@ describe('ArchitectureWorkbench', () => {
     expect(screen.getByTestId('architecture-readout')).toHaveTextContent('Features → Shared foundation · 97 imports');
   });
 
-  it('moves between cells with the arrow keys, one tab stop for the whole table', () => {
-    renderWithRecord(buildRecord({ violationCount: 1, observedRoleEdges: FSD_TRAFFIC, violations: [VIOLATION] }));
+  it('moves between cells with the arrow keys, one tab stop for the whole table', async () => {
+    await renderWithRecord(buildRecord({ violationCount: 1, observedRoleEdges: FSD_TRAFFIC, violations: [VIOLATION] }));
     const tabbable = [...document.querySelectorAll('[data-cell-kind]')].filter(
       (cell) => cell.getAttribute('tabindex') === '0',
     );
@@ -344,8 +346,8 @@ describe('ArchitectureWorkbench', () => {
     expect(screen.getByTestId('architecture-readout')).toHaveTextContent('Widgets → Features');
   });
 
-  it("follows each role's declared reach under an explicit rule, and writes it in role names", () => {
-    renderWithRecord(
+  it("follows each role's declared reach under an explicit rule, and writes it in role names", async () => {
+    await renderWithRecord(
       buildRecord({ violationCount: 0, status: 'conforms', observedRoleEdges: [{ fromRole: 'adapter', toRole: 'application', count: 4 }] }),
       HEXAGONAL_PROFILE_FRONTMATTER,
     );
@@ -359,12 +361,12 @@ describe('ArchitectureWorkbench', () => {
   });
 
   /* Modules come from a read-only directory walk, never an import scan, so they exist only with a listing. */
-  it("lists every source module a role's globs contain, with the concepts recorded in each", () => {
+  it("lists every source module a role's globs contain, with the concepts recorded in each", async () => {
     const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
-    render(
+    await renderScreen((search) => (
       <IntlProvider locale="en" messages={en}>
         <ArchitectureWorkbench
-        search={addressSearch()}
+          search={search}
           profiles={[profile]}
           sourceListingCapable
           sourceModulesByProfile={{
@@ -384,8 +386,8 @@ describe('ArchitectureWorkbench', () => {
             },
           }}
         />
-      </IntlProvider>,
-    );
+      </IntlProvider>
+    ));
     expect(screen.getByTestId('architecture-role-views')).toHaveTextContent('2 modules');
     expect(screen.getByTestId('architecture-figure-modules')).toHaveTextContent('3');
     fireEvent.click(screen.getByTestId('architecture-role-views'));
@@ -397,12 +399,12 @@ describe('ArchitectureWorkbench', () => {
     expect(screen.queryByTestId('architecture-source-unavailable')).toBeNull();
   });
 
-  it('falls back to the modules recorded concepts sit in where source cannot be listed', () => {
+  it('falls back to the modules recorded concepts sit in where source cannot be listed', async () => {
     const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
-    render(
+    await renderScreen((search) => (
       <IntlProvider locale="en" messages={en}>
         <ArchitectureWorkbench
-        search={addressSearch()}
+          search={search}
           profiles={[profile]}
           conceptsByProfile={{
             [profile.slug]: {
@@ -412,29 +414,29 @@ describe('ArchitectureWorkbench', () => {
             },
           }}
         />
-      </IntlProvider>,
-    );
+      </IntlProvider>
+    ));
     fireEvent.click(screen.getByTestId('architecture-role-views'));
     expect(screen.getByTestId('architecture-modules-views')).toHaveTextContent('home');
     expect(screen.getByTestId('architecture-source-unavailable')).toBeInTheDocument();
   });
 
-  it('declines a linked role the profile lacks, and still answers with a role', () => {
+  it('declines a linked role the profile lacks, and still answers with a role', async () => {
     window.history.replaceState({}, '', '/ko/architecture/?role=not-a-real-role');
-    renderWorkbench();
+    await renderWorkbench();
     expect(screen.getByTestId('architecture-role-not-in-profile')).toHaveTextContent('not-a-real-role');
     expect(screen.getByTestId('architecture-role-detail')).toHaveAttribute('data-role', 'routing');
   });
 
-  it('honours a linked role on arrival', () => {
+  it('honours a linked role on arrival', async () => {
     window.history.replaceState({}, '', '/ko/architecture/?role=entities');
-    renderWithRecord(buildRecord({ violationCount: 1, observedRoleEdges: FSD_TRAFFIC, violations: [VIOLATION] }));
+    await renderWithRecord(buildRecord({ violationCount: 1, observedRoleEdges: FSD_TRAFFIC, violations: [VIOLATION] }));
     expect(screen.getByTestId('architecture-role-detail')).toHaveAttribute('data-role', 'entities');
     expect(screen.queryByTestId('architecture-role-not-in-profile')).toBeNull();
   });
 
-  it('keeps the workbench focused on architecture facts instead of demo playback or prose stages', () => {
-    renderWorkbench();
+  it('keeps the workbench focused on architecture facts instead of demo playback or prose stages', async () => {
+    await renderWorkbench();
     expect(screen.queryByTestId('architecture-graph-run')).not.toBeInTheDocument();
     expect(screen.queryByTestId('architecture-walk')).not.toBeInTheDocument();
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
@@ -443,7 +445,7 @@ describe('ArchitectureWorkbench', () => {
   it('copies an executable architecture handoff instead of a generic prompt', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
-    renderWorkbench({
+    await renderWorkbench({
       sourceRoot: '/Users/dana/Atlas Source',
       vaultRoot: '/Users/dana/Atlas Source/docs/ontology',
     });
@@ -469,7 +471,7 @@ describe('ArchitectureWorkbench', () => {
   it('offers the other agent tasks beside the derived one and copies the chosen sentence', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
-    renderWorkbench();
+    await renderWorkbench();
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Choose another agent task' }));
     const menu = screen.getByRole('menu');
@@ -503,7 +505,7 @@ describe('ArchitectureWorkbench', () => {
 
   it('keeps a retryable clipboard error on screen', async () => {
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
-    renderWorkbench();
+    await renderWorkbench();
     fireEvent.click(screen.getByRole('button', { name: 'Copy the “Inspect source” task' }));
     await waitFor(() => {
       const buttons = screen.getAllByRole('button', { name: 'Could not copy. Try again' });
@@ -517,22 +519,22 @@ describe('ArchitectureWorkbench', () => {
 
 /* A receipt is a snapshot, not a live claim: the stamp says when and from what it was taken. */
 describe('ArchitectureWorkbench — persisted conformance receipt', () => {
-  it('stamps a git receipt with its date, commit and the dependency rule', () => {
-    renderWithRecord(buildRecord());
+  it('stamps a git receipt with its date, commit and the dependency rule', async () => {
+    await renderWithRecord(buildRecord());
     expect(screen.getByTestId('architecture-record-stamp')).toHaveTextContent(
       'Checked 2026-08-27 at commit a8df66d · Each layer may import only the layers below it.',
     );
   });
 
-  it('marks a dirty git measurement as taken with uncommitted edits', () => {
-    renderWithRecord(buildRecord({ source: { kind: 'git', revision: 'a8df66d', dirty: true } }));
+  it('marks a dirty git measurement as taken with uncommitted edits', async () => {
+    await renderWithRecord(buildRecord({ source: { kind: 'git', revision: 'a8df66d', dirty: true } }));
     expect(screen.getByTestId('architecture-record-stamp')).toHaveTextContent(
       'Checked 2026-08-27 at commit a8df66d with uncommitted edits',
     );
   });
 
-  it('renders a folder receipt with the fingerprint sentence and no sha-looking token', () => {
-    renderWithRecord(
+  it('renders a folder receipt with the fingerprint sentence and no sha-looking token', async () => {
+    await renderWithRecord(
       buildRecord({
         source: { kind: 'folder', fingerprint: `sha256:${'cd'.repeat(32)}` },
         status: 'conforms',
@@ -545,21 +547,21 @@ describe('ArchitectureWorkbench — persisted conformance receipt', () => {
     expect(stamp.textContent).not.toMatch(/\b[0-9a-f]{7,}\b/);
   });
 
-  it('says what fills the table when no record exists yet', () => {
-    renderWorkbench();
+  it('says what fills the table when no record exists yet', async () => {
+    await renderWorkbench();
     expect(screen.getByTestId('architecture-verdict')).toHaveTextContent(
       'Check the source and the table fills with the imports between layers.',
     );
     expect(screen.getByTestId('architecture-agent-action')).toHaveTextContent('Copy the “Inspect source” task');
   });
 
-  it('says the record is still loading instead of drawing an empty table', () => {
+  it('says the record is still loading instead of drawing an empty table', async () => {
     const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
-    render(
+    await renderScreen((search) => (
       <IntlProvider locale="en" messages={en}>
-        <ArchitectureWorkbench search={addressSearch()} profiles={[profile]} recordsLoaded={false} />
-      </IntlProvider>,
-    );
+        <ArchitectureWorkbench search={search} profiles={[profile]} recordsLoaded={false} />
+      </IntlProvider>
+    ));
     expect(screen.getByTestId('architecture-record-loading')).toBeInTheDocument();
     expect(screen.queryByTestId('architecture-matrix')).toBeNull();
   });
@@ -574,21 +576,21 @@ describe("the role sentence in the reader's language", () => {
 
   function renderIn(locale: 'en' | 'ko') {
     const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
-    return render(
+    return renderScreen((search) => (
       <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en}>
-        <ArchitectureWorkbench search={addressSearch()} profiles={[profile]} />
-      </IntlProvider>,
-    );
+        <ArchitectureWorkbench search={search} profiles={[profile]} />
+      </IntlProvider>
+    ));
   }
 
-  it('prints the Korean sentence in the pane at ko', () => {
-    renderIn('ko');
+  it('prints the Korean sentence in the pane at ko', async () => {
+    await renderIn('ko');
     fireEvent.click(screen.getByTestId('architecture-role-views'));
     expect(screen.getByTestId('architecture-role-summary-views')).toHaveTextContent(KOREAN_VIEWS);
   });
 
-  it('prints the canonical English sentence at en', () => {
-    renderIn('en');
+  it('prints the canonical English sentence at en', async () => {
+    await renderIn('en');
     fireEvent.click(screen.getByTestId('architecture-role-views'));
     expect(screen.getByTestId('architecture-role-summary-views')).toHaveTextContent(
       'One module per route-level screen',
@@ -596,8 +598,8 @@ describe("the role sentence in the reader's language", () => {
   });
 
   /* A profile translated one role at a time shows reviewed English for the rest, never a blank. */
-  it('falls back to the canonical sentence for a role nobody translated', () => {
-    renderIn('ko');
+  it('falls back to the canonical sentence for a role nobody translated', async () => {
+    await renderIn('ko');
     expect(screen.getByTestId('architecture-role-summary-routing')).toHaveTextContent(
       'Locale-prefixed route entry wrappers.',
     );
@@ -606,12 +608,12 @@ describe("the role sentence in the reader's language", () => {
 
 /* An unreadable profile is named on the screen instead of failing the whole route. */
 describe('an unreadable architecture document', () => {
-  it('names the document and the parser sentence beside the profiles that did load', () => {
+  it('names the document and the parser sentence beside the profiles that did load', async () => {
     const profile = parseArchitectureProfile(FSD_PROFILE_FRONTMATTER);
-    render(
+    await renderScreen((search) => (
       <IntlProvider locale="en" messages={en}>
         <ArchitectureWorkbench
-        search={addressSearch()}
+          search={search}
           profiles={[profile]}
           profileProblems={[
             {
@@ -620,8 +622,8 @@ describe('an unreadable architecture document', () => {
             },
           ]}
         />
-      </IntlProvider>,
-    );
+      </IntlProvider>
+    ));
     const notice = screen.getByTestId('architecture-profile-problem');
     expect(notice).toHaveAttribute('role', 'status');
     expect(notice).toHaveTextContent('architecture/broken');

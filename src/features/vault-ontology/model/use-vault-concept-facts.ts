@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import type { VaultManifest } from '@/entities/docs-vault';
 
 export interface VaultConceptFacts {
@@ -40,7 +40,7 @@ function cachedFacts(manifest: VaultManifest): Map<string, VaultConceptFacts> {
 }
 
 export function useVaultConceptFacts(): ReadonlyMap<string, VaultConceptFacts> {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState('manifest', 'partialTotal');
 
   const arriving = vault.partialTotal > 0;
   return useMemo(() => {

@@ -109,7 +109,7 @@ export function isLocalConstructionEndpoint(baseUrl: string): boolean {
 }
 
 export function useVaultAgent(args: UseVaultAgentArgs) {
-  const vault = useLocalVault();
+  const vault = useLocalVault('fileHandles');
   const [turns, setTurns] = useState<AgentTurn[]>([]);
   const [proposal, setProposal] = useState<AgentProposal | null>(null);
   const [running, setRunning] = useState(false);

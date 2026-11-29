@@ -2,55 +2,50 @@
  * Pure view-model helpers for the component datasheet panel (`docs/design/ontology-map.md` section
  * 5): no React, i18n or DOM. Role groups feed the handoff and the rows' reasons; the reach lists
  * count as the map does (`model/concept-reach.ts`). Base derivation lives in
- * `entities/knowledge-graph`, re-exported here under `V2` names.
+ * `entities/knowledge-graph`.
  */
-export {
-  buildConnections as buildV2Connections,
-  type DatasheetConnection as V2DatasheetConnection,
-} from "@/entities/knowledge-graph";
-import { groupConnectionsByRole } from "@/entities/knowledge-graph";
-import type { DatasheetConnection as V2DatasheetConnection } from "@/entities/knowledge-graph";
+import { groupConnectionsByRole, type DatasheetConnection } from "@/entities/knowledge-graph";
 import type { DomainUsage } from "../../model/domain-usage";
 
 /** One relation-role group as the panel renders it: a capped preview of rows +
  * the group's TRUE total (so the header can say "Uses 23" while showing 6). */
-export interface V2ConnectionGroupView {
-  rows: V2DatasheetConnection[];
+export interface ConnectionGroupView {
+  rows: DatasheetConnection[];
   total: number;
   /**
    * The uncapped full rows, so "+N" is a door opened in place rather than a dead number.
    * It references the pre-cap array directly, so the extra cost is one reference.
    */
-  allRows?: V2DatasheetConnection[];
+  allRows?: DatasheetConnection[];
 }
-export interface V2ConnectionGroupsView {
+export interface ConnectionGroupsView {
   /** Outgoing containment — plain "Contains" (what this node contains). */
-  contains: V2ConnectionGroupView;
+  contains: ConnectionGroupView;
   /** Incoming directed relations — plain "Used by". */
-  usedBy: V2ConnectionGroupView;
+  usedBy: ConnectionGroupView;
   /** Outgoing directed relations — plain "Leans on". */
-  dependsOn: V2ConnectionGroupView;
+  dependsOn: ConnectionGroupView;
   /** Incoming containment, plain "Belongs To", so a node with only a parent is not "Connected 0". */
-  belongsTo: V2ConnectionGroupView;
+  belongsTo: ConnectionGroupView;
   /** `relates` either way, plain "Related": it names no direction, so it joins neither side. */
-  related: V2ConnectionGroupView;
+  related: ConnectionGroupView;
 }
 
 /** Default rows shown per group before the typed "+N" overflow. */
-const V2_CONNECTION_ROW_CAP = 6;
+const CONNECTION_ROW_CAP = 6;
 
 /**
  * The full connection set by role, each group capped to `perGroupCap` rows with its true total.
  * `groupConnectionsByRole` is the split full detail uses too, so the two surfaces cannot disagree,
  * and the handoff's counts are these totals.
  */
-export function buildV2ConnectionGroups(
-  connections: readonly V2DatasheetConnection[],
-  perGroupCap: number = V2_CONNECTION_ROW_CAP,
-): V2ConnectionGroupsView {
+export function buildConnectionGroups(
+  connections: readonly DatasheetConnection[],
+  perGroupCap: number = CONNECTION_ROW_CAP,
+): ConnectionGroupsView {
   const grouped = groupConnectionsByRole(connections);
   const cap = Math.max(0, perGroupCap);
-  const toView = (rows: readonly V2DatasheetConnection[]): V2ConnectionGroupView => ({
+  const toView = (rows: readonly DatasheetConnection[]): ConnectionGroupView => ({
     rows: rows.slice(0, cap),
     total: rows.length,
     allRows: rows.slice(),
@@ -76,7 +71,7 @@ export function shownReachRows(total: number, open: boolean): number {
  * The recorded reason of each direct relation, looked up by direction and far concept: `out:` for
  * what the concept points at, `in:` for what points at it. The first written reason wins. O(rows).
  */
-export function reasonsByRelation(groups: V2ConnectionGroupsView): ReadonlyMap<string, string> {
+export function reasonsByRelation(groups: ConnectionGroupsView): ReadonlyMap<string, string> {
   const reasons = new Map<string, string>();
   for (const view of [groups.dependsOn, groups.usedBy, groups.related]) {
     for (const row of view.allRows ?? view.rows) {
@@ -92,7 +87,7 @@ export function reasonsByRelation(groups: V2ConnectionGroupsView): ReadonlyMap<s
  * the node's backing `.md`), split into `title` (last segment) and `path` prefix. Read-only: vault
  * slugs are not canvas node ids, so rows are not wired to `onSelectConnection`.
  */
-export interface V2EvidenceRow {
+export interface EvidenceDocumentRow {
   id: string;
   title: string;
   path: string | null;
@@ -103,10 +98,10 @@ export interface V2EvidenceRow {
  * preserving input order. Pure/no dedup beyond blank-skipping — a node's
  * evidenceIds are already a short, mostly-single-entry list.
  */
-export function buildV2EvidenceRows(
+export function buildEvidenceDocumentRows(
   evidenceIds: readonly string[],
-): V2EvidenceRow[] {
-  const rows: V2EvidenceRow[] = [];
+): EvidenceDocumentRow[] {
+  const rows: EvidenceDocumentRow[] = [];
   for (const raw of evidenceIds) {
     const id = raw.trim();
     if (!id) continue;
@@ -122,7 +117,7 @@ export function buildV2EvidenceRows(
 
 /**
  * The last segment of a path-like string (a slug or vault path); with no `/` the source is
- * returned unchanged. Same last-slash split as `buildV2EvidenceRows`. The full source folds
+ * returned unchanged. Same last-slash split as `buildEvidenceDocumentRows`. The full source folds
  * into `title=`.
  */
 export function slugDisplaySegment(slug: string): string {
@@ -130,7 +125,7 @@ export function slugDisplaySegment(slug: string): string {
   return lastSlash === -1 ? slug : slug.slice(lastSlash + 1);
 }
 
-export interface V2HandoffInput {
+export interface NodeHandoffInput {
   /** The graph facts and the MCP write target must describe the same source. */
   source: "loaded-vault" | "read-only-sample";
   slug: string;
@@ -166,7 +161,7 @@ export interface V2HandoffInput {
  * so it pastes into a coding agent in any UI locale (the button label is localized, this is not).
  * Deterministic; carries the typed buckets, and a domain's partners as the panel lists them.
  */
-export function formatV2HandoffText(input: V2HandoffInput): string {
+export function formatNodeHandoffText(input: NodeHandoffInput): string {
   const list = (names: readonly string[]) =>
     names.length > 0 ? names.join(", ") : "-";
   const documented = input.documented !== false;

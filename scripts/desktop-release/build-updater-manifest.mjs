@@ -8,11 +8,14 @@
  * update package is ours; the app swaps the bundle only after verifying the `.sig` against `pubkey`.
  * A script because the `.sig` is one base64 line and a typo in the platform key (`darwin-aarch64`)
  * fails silently as "no update".
+ * Each platform entry names the oldest macOS its build opens on (`minimum_system_version`), read
+ * from `tauri.conf.json`; the app skips an update its macOS could not open
+ * (`src-tauri/src/update_offer.rs`). The updater plugin ignores fields it does not know.
  */
 
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { parseReleaseTag, updaterManifestVersion } from "../lib/release-tag.mjs";
 
@@ -22,6 +25,21 @@ export const PLATFORM_BY_ARCH = {
 };
 
 export const REQUIRED_ARCHES = ["aarch64"];
+
+/** The app's bundle configuration, which also sets the macOS floor its build is signed with. */
+export const TAURI_CONFIG_PATH = fileURLToPath(new URL("../../src-tauri/tauri.conf.json", import.meta.url));
+
+/** The oldest macOS the built bundle opens on, as `tauri.conf.json` sets it for the bundler. */
+export function readMinimumSystemVersion(configPath = TAURI_CONFIG_PATH) {
+  const minimum = JSON.parse(fs.readFileSync(configPath, "utf8"))?.bundle?.macOS?.minimumSystemVersion;
+  if (typeof minimum !== "string" || !/^\d+(?:\.\d+){0,2}$/.test(minimum)) {
+    fail(
+      `${configPath} bundle.macOS.minimumSystemVersion is ${JSON.stringify(minimum)}, not a version like "14.0". ` +
+        "Without it the feed cannot tell an older Mac to skip a build it could not open.",
+    );
+  }
+  return minimum;
+}
 
 function fail(message) {
   console.error(`[updater-manifest] ${message}`);
@@ -101,7 +119,15 @@ export function findUpdaterArtifacts(directory) {
  * Builds the manifest. The download URL is **pinned to the tag** — with `latest`,
  * the file this manifest points at changes the moment the next release ships.
  */
-export function buildManifest({ version, pubDate, notes, repo, tag, platforms }) {
+export function buildManifest({
+  version,
+  pubDate,
+  notes,
+  repo,
+  tag,
+  platforms,
+  minimumSystemVersion = readMinimumSystemVersion(),
+}) {
   const missing = REQUIRED_ARCHES.filter((arch) => !platforms[arch]);
   if (missing.length > 0) {
     fail(
@@ -120,6 +146,7 @@ export function buildManifest({ version, pubDate, notes, repo, tag, platforms })
         {
           signature: platforms[arch].signature,
           url: `https://github.com/${repo}/releases/download/${tag}/${platforms[arch].archiveName}`,
+          minimum_system_version: minimumSystemVersion,
         },
       ]),
     ),
@@ -178,7 +205,8 @@ function main() {
   fs.writeFileSync(options.out, `${JSON.stringify(manifest, null, 2)}\n`);
   console.log(`[updater-manifest] wrote ${options.out} for ${options.tag}`);
   for (const key of Object.keys(manifest.platforms)) {
-    console.log(`[updater-manifest]   ${key} → ${manifest.platforms[key].url}`);
+    const entry = manifest.platforms[key];
+    console.log(`[updater-manifest]   ${key} → ${entry.url} (macOS ${entry.minimum_system_version} or later)`);
   }
 }
 

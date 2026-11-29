@@ -110,6 +110,9 @@ fn append_bundle_after_artifacts(
         );
     }
     let root = checked_root(&root_path, &expected)?;
+    ::confined_files::VaultSidecar::new(root.to_path_buf())
+        .create_folder()
+        .map_err(|error| error.to_string())?;
     #[cfg(unix)]
     let archive_handle = {
         let root_handle = crate::confined_files::open_absolute_directory_no_follow(&root)?;

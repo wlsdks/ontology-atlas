@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import type { VaultManifest } from '@/entities/docs-vault';
 import {
   summarizeVaultValidation,
@@ -31,7 +31,7 @@ const EMPTY_SUMMARY: VaultValidationSummary = {
 };
 
 export function useVaultValidationSummary(): VaultValidationSummary {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState('manifest', 'status');
 
   return useMemo(() => {
     if (vault.status === 'loaded' && vault.manifest) {

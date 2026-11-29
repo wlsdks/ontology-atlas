@@ -56,8 +56,6 @@ release-assets/
 *.p12
 *.key
 .local-credentials/
-# Written by CLI tests that run `agent-setup`; holds this machine's absolute paths.
-cli/.mcp.json.example
 
 # OS and editors
 .DS_Store
@@ -83,8 +81,19 @@ blob-report/
 /.scratch-po/
 /sweep*/
 *.tmp
+*.tmp.*
 .tmp/
 .cache/
+.vite/
+.eslintcache
+# CI lane reports and test timings, written where the lane runs
+ci-lane-report.jsonl
+vitest-timings.jsonl
+# Rust coverage and profiling output
+*.profraw
+*.profdata
+flamegraph.svg
+perf.data*
 /references/
 
 # Images and video: only the product's own media is committed
@@ -100,7 +109,6 @@ blob-report/
 *.mp4
 *.webm
 *.mov
-!public/logo.png
 !docs/assets/readme/*
 !public/og-image.png
 !public/og/*.png

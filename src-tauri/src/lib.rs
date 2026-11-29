@@ -277,6 +277,7 @@ pub fn run() {
             acp::runtime::acp_repair,
             acp::runtime::acp_reset_connection,
             app_shell::open_external_url,
+            update_offer::update_required_system_version,
             acp::runtime::acp_node_plan,
             acp::runtime::acp_install_node,
             acp::runtime::acp_install_plan,

@@ -72,16 +72,6 @@ describe('focused check suggestions', () => {
       assert.ok(commands.includes(command), `${path} -> ${command}`);
     }
   });
-  it('selects the lane of a file that now lives in a folder split out of a command or a tool', () => {
-    const subjects = [
-      ['cli/src/lib/init/run-init.mjs', 'pnpm test:cli'],
-      ['cli/src/lib/status-lines.mjs', 'pnpm test:cli'],
-    ];
-    for (const [path, command] of subjects) {
-      assert.ok(existsSync(path), path);
-      assert.ok(commandNames(suggestFocusedChecks([path])).includes(command), `${path} -> ${command}`);
-    }
-  });
   it('covers construction registry, replay delegation and rendered guide consumers', () => {
     const subjects = [
       ['src-tauri/crates/mcp-server/surface/tools.json', 'pnpm docs:surface:check'],
@@ -230,7 +220,6 @@ describe('focused check suggestions', () => {
       'tests/contract/ci-gates/test-title-language.contract.test.ts',
       'scripts/desktop/desktop-smoke.test.mjs',
       'mcp/scripts/call-tool.test.mjs',
-      'cli/src/main.test.mjs',
     ];
     assert.equal(
       commandNames(suggestFocusedChecks(tests)).filter((command) => command === TEST_HYGIENE_COMMAND).length,
@@ -250,14 +239,11 @@ describe('focused check suggestions', () => {
       'scripts/quality/dead-code/check.mjs',
       'scripts/quality/dead-code/baseline.json',
       'scripts/quality/dead-code/exceptions.json',
-      'cli/src/lib/example.mjs',
       'mcp/src/index.js',
       'mcp/scripts/call-tool.mjs',
       'package.json',
       'package-lock.json',
       'pnpm-lock.yaml',
-      'cli/package.json',
-      'cli/pnpm-lock.yaml',
       'mcp/package.json',
       'tsconfig.json',
       'vitest.config.ts',
@@ -390,48 +376,6 @@ describe('focused check suggestions', () => {
       'pnpm exec playwright test tests/e2e/harness/architecture-workbench.spec.ts',
       'pnpm test:contracts',
       'pnpm typecheck',
-    ]);
-  });
-
-  it('suggests direct init unit tests before the whole init suite', () => {
-    const result = suggestFocusedChecks([
-      'cli/src/lib/cli-args.mjs',
-      'cli/src/lib/agent-setup/cwd-binding-scope.test.mjs',
-    ]);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test cli/src/lib/cli-args.test.mjs',
-      'pnpm exec node --test cli/src/lib/agent-setup/cwd-binding-scope.test.mjs',
-      'pnpm test:cli',
-      'pnpm vault:validate',
-    ]);
-  });
-
-  it('deduplicates direct init unit tests when source and test both changed', () => {
-    const result = suggestFocusedChecks([
-      'cli/src/lib/init/parse-args.mjs',
-      'cli/src/lib/init/parse-args.test.mjs',
-    ]);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm exec node --test cli/src/lib/init/parse-args.test.mjs',
-      'pnpm test:cli',
-      'pnpm vault:validate',
-    ]);
-    assert.deepEqual(result.commands.find((row) => row.command.endsWith('cli/src/lib/init/parse-args.test.mjs')).paths, [
-      'cli/src/lib/init/parse-args.mjs',
-      'cli/src/lib/init/parse-args.test.mjs',
-    ]);
-  });
-
-  it('runs the init entry test for dispatch and command list changes', () => {
-    const result = suggestFocusedChecks(['cli/src/main.mjs', 'cli/src/commands.mjs']);
-
-    assert.deepEqual(domainCommands(result), [
-      'pnpm docs:surface:check',
-      'pnpm exec node --test cli/src/main.test.mjs',
-      'pnpm test:cli',
-      'pnpm vault:validate',
     ]);
   });
 
@@ -1126,15 +1070,13 @@ describe('focused check suggestions', () => {
     ]);
   });
 
-  it('suggests focused benchmark and onboarding smoke checks', () => {
+  it('suggests focused benchmark checks', () => {
     const result = suggestFocusedChecks([
       'scripts/benchmark/benchmark.mjs',
       'scripts/benchmark/benchmark-change-flow.mjs',
       'scripts/benchmark/benchmark-scale.mjs',
       'scripts/perf/perf-vault.mjs',
       'scripts/perf/perf-graph.mjs',
-      'scripts/dogfood/smoke-clean-onboarding.mjs',
-      'scripts/dogfood/smoke-memory-loop.mjs',
     ]);
 
     assert.deepEqual(domainCommands(result), [
@@ -1146,8 +1088,6 @@ describe('focused check suggestions', () => {
       'node --test scripts/perf/perf-graph.test.mjs',
       'pnpm perf:graph:check',
       'pnpm perf:graph:scale',
-      'pnpm smoke:onboarding',
-      'pnpm smoke:memory-loop',
     ]);
   });
 
@@ -1157,7 +1097,6 @@ describe('focused check suggestions', () => {
       'docs/DEVELOPMENT-CHECKS.md',
       'docs/benchmark/README.md',
       'mcp/README.md',
-      'cli/README.md',
       'scripts/migrations/README.md',
       '.claude/rules/testing.md',
       '.claude/skills/ontology-bootstrap/SKILL.md',
@@ -1380,7 +1319,7 @@ describe('agent-file surface', () => {
   });
 
   it('leaves the starter-vault templates out — they are product data', () => {
-    for (const path of ['cli/templates/vault/AGENTS.md', 'cli/templates/vault-ko/AGENTS.md']) {
+    for (const path of ['templates/starter-vault/en/AGENTS.md', 'templates/starter-vault/ko/AGENTS.md']) {
       assert.ok(
         !domainCommands(suggestFocusedChecks([path])).includes('pnpm agents:check'),
         `${path} is a shipped starter vault, not this repository's agent surface`,
@@ -1567,7 +1506,7 @@ describe('security surfaces', () => {
   });
 
   it('stays silent outside every security surface', () => {
-    for (const path of ['src/shared/lib/cn.ts', 'mcp/src/index.test.mjs', 'docs/README.md', 'cli/src/main.mjs']) {
+    for (const path of ['src/shared/lib/cn.ts', 'mcp/src/index.test.mjs', 'docs/README.md', 'templates/starter-vault/en/README.md']) {
       assert.equal(securityRow(path), undefined, path);
     }
   });

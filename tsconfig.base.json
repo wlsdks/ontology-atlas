@@ -1,7 +1,16 @@
 {
   "compilerOptions": {
-    "target": "ES2017",
-    "lib": ["esnext"],
+    "target": "ES2022",
+    "lib": [
+      "es2023",
+      "es2024.arraybuffer",
+      "es2024.regexp",
+      "es2024.sharedmemory",
+      "es2024.string",
+      "es2025.collection",
+      "dom",
+      "dom.iterable"
+    ],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,

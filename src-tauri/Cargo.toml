@@ -146,11 +146,12 @@ tauri-plugin-single-instance = { version = "2.4.3", features = ["deep-link"] }
 tauri-plugin-deep-link = "2.4.10"
 
 # objc2 is a transitive dep already pulled by tauri — zero new supply-chain surface.
-# Used only for WKWebView's 60fps rAF release (ProMotion 120Hz).
+# Used for WKWebView's 60fps rAF release (ProMotion 120Hz), the native file panels and the running
+# macOS version an update's floor is compared with (`NSProcessInfo`, which tao and wry already enable).
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSOpenPanel", "NSSavePanel", "NSPanel", "NSResponder", "NSWindow"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSDictionary", "NSArray"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSDictionary", "NSArray", "NSProcessInfo"] }
 keyring = { version = "3", features = ["apple-native"] }
 # The built-in model's GPU (Metal) and CPU (Accelerate) paths; Windows and Linux run candle on the CPU.
 candle-core = { version = "=0.11.1", features = ["metal", "accelerate"] }

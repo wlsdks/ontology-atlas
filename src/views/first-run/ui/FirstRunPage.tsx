@@ -4,8 +4,8 @@ import type { VaultShape } from "@/shared/lib/vault-folder/vault-shape";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { Link } from '@/shared/ui/routing/link';
 import { useLocale, useTranslations } from "use-intl";
-import { useLocalVault } from "@/entities/vault-session";
-import { useJustStartVault, useVaultCreateFlow } from "@/features/docs-vault-local";
+import { useLocalVault, useVaultCreateFlow } from "@/entities/vault-session";
+import { useJustStartVault } from "@/features/docs-vault-local";
 import { RecentVaultList, recentVaultRowKey } from "@/features/vault-switch";
 import { BuildFromCodeConfirmDialog, useBuildFromCode } from "@/features/first-run-starter";
 import { useCodeProjectHandoff } from "../model/use-code-project-handoff";
@@ -33,7 +33,7 @@ export function FirstRunPage() {
   const tBriefing = useTranslations("gitBriefing");
   const tSwitch = useTranslations("vaultSwitch");
   const toast = useToast();
-  const vault = useLocalVault();
+  const vault = useLocalVault("awaitingVaultChoice", "errorCode", "errorMessage", "handle", "recentVaults", "status", "storedVaultRecord");
   const failureSentence = useFailureSentence();
   const locale = useLocale();
   /* After a folder opens this screen is already gone, so later words go through a toast. */

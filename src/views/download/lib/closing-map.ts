@@ -102,7 +102,7 @@ export function branchRoute(child: number, parent: number, at: readonly Point[],
 }
 
 export function pointAlong(route: Route, t: number, out: Point): Point {
-  const total = route.cumulativeLength[route.cumulativeLength.length - 1]!;
+  const total = route.cumulativeLength.at(-1)!;
   const want = Math.min(1, Math.max(0, t)) * total;
   let k = 1;
   while (k < route.cumulativeLength.length - 1 && route.cumulativeLength[k]! < want) k += 1;
@@ -116,7 +116,7 @@ export function pointAlong(route: Route, t: number, out: Point): Point {
 
 export function traceRoute(ctx: CanvasRenderingContext2D, route: Route, t0: number, t1: number, scratch: Point): void {
   if (t1 <= t0) return;
-  const total = route.cumulativeLength[route.cumulativeLength.length - 1]!;
+  const total = route.cumulativeLength.at(-1)!;
   const lo = t0 * total;
   const hi = t1 * total;
   pointAlong(route, t0, scratch);

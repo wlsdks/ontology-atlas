@@ -21,7 +21,7 @@ function mapVaultDocToProject(doc: VaultDoc): Project | null {
   const fileSlug = doc.slug.startsWith('projects/')
     ? doc.slug.replace(/^projects\//, '')
     : doc.slug.split('/').pop() || doc.slug;
-  const name = (fm.name as string) || (fm.title as string) || doc.title || fileSlug;
+  const name = nonBlankText(fm.name) ?? nonBlankText(fm.title) ?? (doc.title || fileSlug);
   // Undefined unless the frontmatter states it; no fabricated defaults.
   const category =
     typeof fm.category === 'string' && fm.category.trim()
@@ -66,6 +66,11 @@ function mapVaultDocToProject(doc: VaultDoc): Project | null {
     createdAt,
     updatedAt,
   };
+}
+
+/** A YAML scalar such as `name: 2048` parses as a number, which is not a name. */
+function nonBlankText(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value : undefined;
 }
 
 function coerceStringArray(v: unknown): string[] {

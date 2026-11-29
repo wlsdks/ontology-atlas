@@ -25,7 +25,7 @@ export function showsProgressChart(series: readonly { count: number }[]): boolea
 /** Where each state's segment of the bar ends, as a share of the whole, in the bar's order. */
 export function stateBoundaries(byState: Record<SourceState, number>, total: number): number[] {
   return SOURCE_STATE_ORDER.reduce<number[]>((acc, state) => {
-    acc.push(Math.min(1, (acc[acc.length - 1] ?? 0) + byState[state] / Math.max(1, total)));
+    acc.push(Math.min(1, (acc.at(-1) ?? 0) + byState[state] / Math.max(1, total)));
     return acc;
   }, []);
 }

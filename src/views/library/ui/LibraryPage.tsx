@@ -87,7 +87,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, showHo
   const locale = useLocale();
   const toast = useToast();
   const failureSentence = useFailureSentence();
-  const localVault = useLocalVault();
+  const localVault = useLocalVault("fileHandles", "handle", "imageHandles", "manifest", "partialTotal", "sourceHandles", "status");
   const { markSelfWrite, unmarkSelfWrite } = localVault;
   const workVaultScope = useVaultSessionIdentityScope();
   const latestWorkVaultScopeRef = useRef(workVaultScope);
@@ -493,7 +493,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, showHo
                   type="button"
                   onClick={backAlongTrail}
                   data-testid="library-reader-trail-back"
-                  title={activeTrail[activeTrail.length - 1]!.title}
+                  title={activeTrail.at(-1)!.title}
                   className={controlClass({ shape: "chip", tone: "default", className: "gap-1.5" })}
                 >
                   <ArrowLeft size={ICON_SIZE.sm} aria-hidden />

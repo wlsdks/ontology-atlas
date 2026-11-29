@@ -596,6 +596,9 @@ impl Vault {
         let parent = Path::new(&target)
             .parent()
             .map(|parent| parent.to_string_lossy().replace('\\', "/"))?;
+        ::confined_files::VaultSidecar::new(PathBuf::from(&self.root))
+            .create_folder()
+            .ok()?;
         ensure_vault_directory_blocking(self.root.clone(), parent).ok()?;
         self.write(&target, text).ok()?;
         Some(format!("{folder}/"))

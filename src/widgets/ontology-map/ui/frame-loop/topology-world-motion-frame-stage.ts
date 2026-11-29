@@ -85,6 +85,31 @@ export function collectActiveMotionIds(
   return new Set(ids.filter(id => id === draggedId || (!clusteredIds.has(id) && (dialAlphas === null || (dialAlphas.get(id) ?? 0) > 0))));
 }
 
+interface DragAffectedSet {
+  draggedId: string;
+  oneHop: ReadonlySet<string>;
+  twoHop: ReadonlySet<string>;
+}
+
+/** What one drag can move, built once per grab: the dragged node, then its 1- and 2-hop reach. */
+export interface DragReach {
+  affected: DragAffectedSet;
+  /** The dragged node and its reach, in that order. */
+  members: readonly string[];
+  memberSet: ReadonlySet<string>;
+  /** The reach without the dragged node: who the neighbour tug pulls. */
+  neighbours: ReadonlySet<string>;
+}
+
+/** The reach of `affected`, reusing `previous` while the same drag holds. O(reach) once per grab. */
+export function dragReachFor(affected: DragAffectedSet, previous: DragReach | null): DragReach {
+  if (previous?.affected === affected) return previous;
+  const members = [affected.draggedId, ...affected.oneHop, ...affected.twoHop];
+  const neighbours = new Set(members);
+  neighbours.delete(affected.draggedId);
+  return { affected, members, memberSet: new Set(members), neighbours };
+}
+
 function forceIterationsForDt(dt: number): number {
   return Math.min(3, Math.max(1, Math.round(dt * 60)));
 }
@@ -96,11 +121,7 @@ export interface WorldMotionFrameStageSources {
   nodeDragRef: SourceRef<NodeDragState | null>;
   heatRef: SourceRef<number>;
   homingActiveRef: SourceRef<boolean>;
-  dragAffectedSetRef: SourceRef<{
-    draggedId: string;
-    oneHop: ReadonlySet<string>;
-    twoHop: ReadonlySet<string>;
-  } | null>;
+  dragAffectedSetRef: SourceRef<DragAffectedSet | null>;
   dragStartPosRef: SourceRef<{ x: number; y: number; } | null>;
   dragTugOffsetsRef: SourceRef<Map<string, SpringOffset>>;
   dragVelRef: SourceRef<{ x: number; y: number; }>;
@@ -167,6 +188,9 @@ export function createWorldMotionFrameStage(sources: WorldMotionFrameStageSource
     wardingFitRef,
     reducedMotionRef, overviewScaleRef, overviewFitRef,
   } = sources;
+  let dragReach: DragReach | null = null;
+  /** The drawn reach of the last frame outside the dial, kept while the drag and the collapsed set hold. */
+  let drawnReach: { reach: DragReach; clustered: ReadonlySet<string>; ids: ReadonlySet<string> } | null = null;
 
   return function runWorldMotionFrameStage(
     now: number,
@@ -276,6 +300,7 @@ export function createWorldMotionFrameStage(sources: WorldMotionFrameStageSource
       // cluster (itself + 1-hop + 2-hop), so far nodes never drift via FA2
       // either (matching the explicit tug's own falloff below).
       const affected = dragAffectedSetRef.current;
+      const reach = affected ? (dragReach = dragReachFor(affected, dragReach)) : null;
       // **What can move, intersected with what is drawn.**
       // Dragging a hub makes 1-hop + 2-hop most of the graph, so the hop
       // limit alone filters nothing (measured: applying the active set alone
@@ -284,16 +309,21 @@ export function createWorldMotionFrameStage(sources: WorldMotionFrameStageSource
       const clustered = clusteredIdsRef.current;
       const dialAlphas = !view3dRef.current && world.dial && realmDataRef.current === null && realmTransitionRef.current.phase === "idle"
         ? lastDialFrame()?.alphas ?? null : null;
-      const restrictToIds = affected
-        ? collectActiveMotionIds([affected.draggedId, ...affected.oneHop, ...affected.twoHop], clustered, dialAlphas, affected.draggedId)
-        : null;
+      // Dial alphas change as the disclosure animates, so only the reach outside the dial is kept between frames.
+      let restrictToIds: ReadonlySet<string> | null = null;
+      if (reach && dialAlphas === null) {
+        if (drawnReach?.reach !== reach || drawnReach.clustered !== clustered) {
+          drawnReach = { reach, clustered, ids: collectActiveMotionIds(reach.members, clustered, null, reach.affected.draggedId) };
+        }
+        restrictToIds = drawnReach.ids;
+      } else if (reach) {
+        restrictToIds = collectActiveMotionIds(reach.members, clustered, dialAlphas, reach.affected.draggedId);
+      }
       const dialMotionIds = dialAlphas !== null ? restrictToIds : null;
       // Narrow only when the set is sparse: the neighbour tug pushes the whole 1-/2-hop set every frame,
       // so a large reach makes the index detour a net loss. Otherwise take the full path without a snapshot.
       const nodeCount = world.nodes.length;
-      const scoped =
-        affected !== null &&
-        (dialMotionIds?.size ?? (affected.oneHop.size + affected.twoHop.size + 1)) * SCOPED_FRAME_SPARSITY < nodeCount;
+      const scoped = reach !== null && (dialMotionIds ?? reach.memberSet).size * SCOPED_FRAME_SPARSITY < nodeCount;
       let previousX: Float64Array | null = null;
       let previousY: Float64Array | null = null;
       if (scoped) {
@@ -316,14 +346,12 @@ export function createWorldMotionFrameStage(sources: WorldMotionFrameStageSource
       // The write-back is restricted too: a restricted tick never touches coordinates outside the subgraph, so writing them back is a
       // 3,000-element round trip. It must include the tug neighbours and the previous frame's separation-displaced nodes, whose frame
       // displacement reverts to 0, or the tug offset accumulates every frame until neighbours fly away.
-      const applyOnly =
-        scoped && affected
-          ? new Set<string>([
-            ...(dialMotionIds ?? [affected.draggedId, ...affected.oneHop, ...affected.twoHop]),
-            ...dragTugOffsetsRef.current.keys(),
-            ...sepDisplacedIdsRef.current
-                ])
-          : null;
+      let applyOnly: Set<string> | null = null;
+      if (scoped && reach) {
+        applyOnly = new Set(dialMotionIds ?? reach.memberSet);
+        for (const id of dragTugOffsetsRef.current.keys()) applyOnly.add(id);
+        for (const id of sepDisplacedIdsRef.current) applyOnly.add(id);
+      }
       applyForcePositions(world, sim.positions(applyOnly));
 
       // Explicit neighbor tug: the dragged node's own per-frame
@@ -332,12 +360,16 @@ export function createWorldMotionFrameStage(sources: WorldMotionFrameStageSource
       // reads as springy lag-then-catch-up rather than a rigid rod. Also
       // runs (easing back toward 0) during the post-release settle so the
       // offset doesn't pop away the instant the pointer lifts.
-      if (affected) {
+      if (affected && reach) {
         const draggedNode = world.nodeById.get(affected.draggedId);
         const dragStart = dragStartPosRef.current;
         const factors = { oneHop: tokens.dragTug1Hop, twoHop: tokens.dragTug2Hop };
-        const tugIds = new Set<string>(dialMotionIds ?? [...affected.oneHop, ...affected.twoHop]);
-        tugIds.delete(affected.draggedId);
+        let tugIds = reach.neighbours;
+        if (dialMotionIds) {
+          const drawn = new Set(dialMotionIds);
+          drawn.delete(affected.draggedId);
+          tugIds = drawn;
+        }
         const massTokens = {
           heavyDegree: tokens.massHeavyDegree,
           angFreq: tokens.massAngFreq,
@@ -357,155 +389,152 @@ export function createWorldMotionFrameStage(sources: WorldMotionFrameStageSource
             dragTugOffsetsRef.current.set(
               affected.draggedId,
               seedDropOffset(dragVelRef.current.x, dragVelRef.current.y, springFor(affected.draggedId), tokens.massDropMaxPx));
-                    }
-                    dragVelRef.current = { x: 0, y: 0 };
-                    dragPreviousPosRef.current = null;
-                }
-                for (const id of tugIds) {
-                    const hop = affected.oneHop.has(id) ? 1 : 2;
-                    const tugged = world.nodeById.get(id);
-                    // Hop count says WHO may be tugged; world distance from the grab
-                    // point says HOW MUCH. Without the distance term a hub-and-spoke
-                    // vault (everything within 2 hops) drags the whole map along.
-                    // Measured from `dragStart`, not the dragged node's live position,
-                    // so the elastic neighborhood is fixed at grab time and neighbors
-                    // never fade in/out mid-drag.
-                    const falloff = tugged && dragStart
-                        ? tugFalloffForDistance(Math.hypot(tugged.x - dragStart.x, tugged.y - dragStart.y), tokens.dragTugRadius)
-                        : 0;
-                    const factor = tugFactorForHop(hop, factors) * falloff;
-                    let targetX = 0;
-                    let targetY = 0;
-                    if (pinned && draggedNode && dragStart) {
-                        targetX = (draggedNode.x - dragStart.x) * factor;
-                        targetY = (draggedNode.y - dragStart.y) * factor;
-                    }
-                    const previousOffset = dragTugOffsetsRef.current.get(id) ?? REST_OFFSET;
-                    // Reduced motion tracks the pointer 1:1; a live drag lags on the exponential as
-                    // before; a release springs home on this neighbour's own mass.
-                    const nextOffset = reducedMotionRef.current
-                        ? snapOffset(targetX, targetY)
-                        : pinned
-                            ? stepLagOffset(previousOffset, targetX, targetY, dt, DRAG_TUG_EASE_TAU)
-                            : stepHomeOffset(previousOffset, dt, springFor(id));
-                    dragTugOffsetsRef.current.set(id, nextOffset);
-                    if (tugged) {
-                        tugged.x += nextOffset.x;
-                        tugged.y += nextOffset.y;
-                    }
-                }
-                // The drop itself: step the released node's spring and add its excursion on
-                // top of the sim's position, until it is at rest.
-                const drop = !pinned && draggedNode ? dragTugOffsetsRef.current.get(affected.draggedId) : undefined;
-                if (drop && draggedNode) {
-                    const next = stepHomeOffset(drop, dt, springFor(affected.draggedId));
-                    if (isOffsetAtRest(next)) {
-                        dragTugOffsetsRef.current.delete(affected.draggedId);
-                    }
-                    else {
-                        dragTugOffsetsRef.current.set(affected.draggedId, next);
-                        draggedNode.x += next.x;
-                        draggedNode.y += next.y;
-                    }
-                }
-                /*
-                 * Grabbing a second node replaces `dragAffectedSetRef` while the first group's offsets are in flight; nothing else iterates
-                 * them, so those nodes would jump home in one frame (up to 21 px). They keep their spring until at rest
-                 * (`expressive/release-offsets.ts#orphanedOffsetIds`).
-                 */
-                const stepped = new Set<string>(tugIds);
-                stepped.add(affected.draggedId);
-                for (const id of orphanedOffsetIds(dragTugOffsetsRef.current, stepped)) {
-                    const previous = dragTugOffsetsRef.current.get(id);
-                    if (!previous)
-                        continue;
-                    const next = stepHomeOffset(previous, dt, springFor(id));
-                    if (isOffsetAtRest(next)) {
-                        dragTugOffsetsRef.current.delete(id);
-                        continue;
-                    }
-                    dragTugOffsetsRef.current.set(id, next);
-                    const orphan = world.nodeById.get(id);
-                    if (orphan) {
-                        orphan.x += next.x;
-                        orphan.y += next.y;
-                    }
-                }
-            }
-            // Relax the overlap a drag or settle created, in the same frame. This
-            // block is not reached while homing, so the first-map reveal's
-            // deliberate gathering is protected.
-            {
-                const { drawnIndex, sepNodes } = collectSeparationNodes(
-                    world, tokens, clusteredIdsRef.current,
-                    dialAlphas,
-                );
-                // Test only nodes that moved this frame: a still-still pair did not overlap last frame. With no set
-                // (after a settle ends) it falls back to every node.
-                const sepActive = affected
-                    ? new Set<string>([affected.draggedId, ...affected.oneHop, ...affected.twoHop])
-                    : null;
-                relaxNodeSeparation(sepNodes, {
-                    ratio: tokens.nodeMinSeparationRatio,
-                    iterations: 2,
-                    pinnedId: nodeDragRef.current?.nodeId ?? null,
-                    activeIds: sepActive,
-                });
-                // Record the displaced nodes here so the next frame's narrowed
-                // write-back does not omit their revert (see `applyOnly` above).
-                const sepDisplaced = sepDisplacedIdsRef.current;
-                sepDisplaced.clear();
-                for (let i = 0; i < sepNodes.length; i += 1) {
-                    const target = world.nodes[drawnIndex[i]];
-                    if (scoped && (target.x !== sepNodes[i].x || target.y !== sepNodes[i].y)) {
-                        sepDisplaced.add(target.id);
-                    }
-                    target.x = sepNodes[i].x;
-                    target.y = sepNodes[i].y;
-                }
-            }
-            // Only the nodes whose coordinates really changed this frame. Judging
-            // by result rather than by author means none of the three writers
-            // (force, tug, separation) can be missed.
-            let movedIds: Set<string> | null = null;
-            if (previousX && previousY) {
-                movedIds = new Set<string>();
-                for (let i = 0; i < nodeCount; i += 1) {
-                    const node = world.nodes[i];
-                    if (node.x !== previousX[i] || node.y !== previousY[i])
-                        movedIds.add(node.id);
-                }
-            }
-            recomputeWorldGeometry(world, tokens, movedIds);
-            // Heat is a TIME budget (ms), not a frame count, so the release
-            // settle lasts `--map-node-release-settle-ms` on every display.
-            if (!pinned && heatRef.current > 0)
-                heatRef.current = Math.max(0, heatRef.current - dt * 1000);
-            if (!pinned && heatRef.current <= 0) {
-                // Settle burst finished — release the affected-set restriction and
-                // drop any residual (by-now-decayed-near-0) tug offsets.
-                dragAffectedSetRef.current = null;
-                dragTugOffsetsRef.current.clear();
-                dropSeededRef.current = false;
-                dragPreviousPosRef.current = null;
-                sepDisplacedIdsRef.current.clear();
-                // During a drag the bbox only ever grew, because it feeds the pan
-                // clamp and erring generous is the safe direction. This one frame,
-                // where the settle ends, restores the exact value so a graph that
-                // gathered inward does not keep a looser clamp than before the drag.
-                recomputeWorldGeometry(world, tokens);
-            }
+          }
+          dragVelRef.current = { x: 0, y: 0 };
+          dragPreviousPosRef.current = null;
         }
-        // Auto-arrange homing: springs every node back to its own
-        // `homeX`/`homeY` over a short critically-damped transition, independent
-        // of the FA2/tug block above (relayout resets heat/pin, so the two never
-        // run in the same frame in practice).
-        if (homingActiveRef.current) {
-            // Reduced-motion users get the relayout RESULT, not the journey.
-            // Warding invariant: inside a realm the override (the realm's
-            // `insideTargets`) wins as the homing target; null keeps the global
-            // homeX/homeY contract.
-            const homeOverride = homeTargetOverrideRef.current;
+        for (const id of tugIds) {
+          const hop = affected.oneHop.has(id) ? 1 : 2;
+          const tugged = world.nodeById.get(id);
+          // Hop count says WHO may be tugged; world distance from the grab
+          // point says HOW MUCH. Without the distance term a hub-and-spoke
+          // vault (everything within 2 hops) drags the whole map along.
+          // Measured from `dragStart`, not the dragged node's live position,
+          // so the elastic neighborhood is fixed at grab time and neighbors
+          // never fade in/out mid-drag.
+          const falloff = tugged && dragStart
+            ? tugFalloffForDistance(Math.hypot(tugged.x - dragStart.x, tugged.y - dragStart.y), tokens.dragTugRadius)
+            : 0;
+          const factor = tugFactorForHop(hop, factors) * falloff;
+          let targetX = 0;
+          let targetY = 0;
+          if (pinned && draggedNode && dragStart) {
+            targetX = (draggedNode.x - dragStart.x) * factor;
+            targetY = (draggedNode.y - dragStart.y) * factor;
+          }
+          const previousOffset = dragTugOffsetsRef.current.get(id) ?? REST_OFFSET;
+          // Reduced motion tracks the pointer 1:1; a live drag lags on the exponential as
+          // before; a release springs home on this neighbour's own mass.
+          const nextOffset = reducedMotionRef.current
+            ? snapOffset(targetX, targetY)
+            : pinned
+              ? stepLagOffset(previousOffset, targetX, targetY, dt, DRAG_TUG_EASE_TAU)
+              : stepHomeOffset(previousOffset, dt, springFor(id));
+          dragTugOffsetsRef.current.set(id, nextOffset);
+          if (tugged) {
+            tugged.x += nextOffset.x;
+            tugged.y += nextOffset.y;
+          }
+        }
+        // The drop itself: step the released node's spring and add its excursion on
+        // top of the sim's position, until it is at rest.
+        const drop = !pinned && draggedNode ? dragTugOffsetsRef.current.get(affected.draggedId) : undefined;
+        if (drop && draggedNode) {
+          const next = stepHomeOffset(drop, dt, springFor(affected.draggedId));
+          if (isOffsetAtRest(next)) {
+            dragTugOffsetsRef.current.delete(affected.draggedId);
+          }
+          else {
+            dragTugOffsetsRef.current.set(affected.draggedId, next);
+            draggedNode.x += next.x;
+            draggedNode.y += next.y;
+          }
+        }
+        /*
+         * Grabbing a second node replaces `dragAffectedSetRef` while the first group's offsets are in flight; nothing else iterates
+         * them, so those nodes would jump home in one frame (up to 21 px). They keep their spring until at rest
+         * (`expressive/release-offsets.ts#orphanedOffsetIds`).
+         */
+        const stepped = dialMotionIds ?? reach.memberSet;
+        for (const id of orphanedOffsetIds(dragTugOffsetsRef.current, stepped)) {
+          const previous = dragTugOffsetsRef.current.get(id);
+          if (!previous)
+            continue;
+          const next = stepHomeOffset(previous, dt, springFor(id));
+          if (isOffsetAtRest(next)) {
+            dragTugOffsetsRef.current.delete(id);
+            continue;
+          }
+          dragTugOffsetsRef.current.set(id, next);
+          const orphan = world.nodeById.get(id);
+          if (orphan) {
+            orphan.x += next.x;
+            orphan.y += next.y;
+          }
+        }
+      }
+      // Relax the overlap a drag or settle created, in the same frame. This
+      // block is not reached while homing, so the first-map reveal's
+      // deliberate gathering is protected.
+      {
+        const { drawnIndex, sepNodes } = collectSeparationNodes(
+          world, tokens, clusteredIdsRef.current,
+          dialAlphas,
+        );
+        // Test only nodes that moved this frame: a still-still pair did not overlap last frame. With no set
+        // (after a settle ends) it falls back to every node.
+        const sepActive = reach?.memberSet ?? null;
+        relaxNodeSeparation(sepNodes, {
+          ratio: tokens.nodeMinSeparationRatio,
+          iterations: 2,
+          pinnedId: nodeDragRef.current?.nodeId ?? null,
+          activeIds: sepActive,
+        });
+        // Record the displaced nodes here so the next frame's narrowed
+        // write-back does not omit their revert (see `applyOnly` above).
+        const sepDisplaced = sepDisplacedIdsRef.current;
+        sepDisplaced.clear();
+        for (let i = 0; i < sepNodes.length; i += 1) {
+          const target = world.nodes[drawnIndex[i]];
+          if (scoped && (target.x !== sepNodes[i].x || target.y !== sepNodes[i].y)) {
+            sepDisplaced.add(target.id);
+          }
+          target.x = sepNodes[i].x;
+          target.y = sepNodes[i].y;
+        }
+      }
+      // Only the nodes whose coordinates really changed this frame. Judging
+      // by result rather than by author means none of the three writers
+      // (force, tug, separation) can be missed.
+      let movedIds: Set<string> | null = null;
+      if (previousX && previousY) {
+        movedIds = new Set<string>();
+        for (let i = 0; i < nodeCount; i += 1) {
+          const node = world.nodes[i];
+          if (node.x !== previousX[i] || node.y !== previousY[i])
+            movedIds.add(node.id);
+        }
+      }
+      recomputeWorldGeometry(world, tokens, movedIds);
+      // Heat is a TIME budget (ms), not a frame count, so the release
+      // settle lasts `--map-node-release-settle-ms` on every display.
+      if (!pinned && heatRef.current > 0)
+        heatRef.current = Math.max(0, heatRef.current - dt * 1000);
+      if (!pinned && heatRef.current <= 0) {
+        // Settle burst finished — release the affected-set restriction and
+        // drop any residual (by-now-decayed-near-0) tug offsets.
+        dragAffectedSetRef.current = null;
+        dragTugOffsetsRef.current.clear();
+        dropSeededRef.current = false;
+        dragPreviousPosRef.current = null;
+        sepDisplacedIdsRef.current.clear();
+        // During a drag the bbox only ever grew, because it feeds the pan
+        // clamp and erring generous is the safe direction. This one frame,
+        // where the settle ends, restores the exact value so a graph that
+        // gathered inward does not keep a looser clamp than before the drag.
+        recomputeWorldGeometry(world, tokens);
+      }
+    }
+    // Auto-arrange homing: springs every node back to its own
+    // `homeX`/`homeY` over a short critically-damped transition, independent
+    // of the FA2/tug block above (relayout resets heat/pin, so the two never
+    // run in the same frame in practice).
+    if (homingActiveRef.current) {
+      // Reduced-motion users get the relayout RESULT, not the journey.
+      // Warding invariant: inside a realm the override (the realm's
+      // `insideTargets`) wins as the homing target; null keeps the global
+      // homeX/homeY contract.
+      const homeOverride = homeTargetOverrideRef.current;
       if (reducedMotionRef.current) {
         for (const node of world.nodes) {
           if (!homeSpringsRef.current.has(node.id)) continue;
@@ -601,52 +630,52 @@ export function createWorldMotionFrameStage(sources: WorldMotionFrameStageSource
           simRef.current = createForceSimulation(
             world.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y })),
             world.edges.map((e) => ({ source: e.sourceId, target: e.targetId })));
-                    realmActiveHandedOffRef.current = true;
-                    recomputeWorldGeometry(world, tokens);
-                }
-            }
-            else if (data && rt.phase === "exiting" && !reducedMotionRef.current) {
-                // Return from the captured live frame, including an interrupted entry or a dragged member.
-                const elapsed = now - rt.startMs;
-                for (const node of world.nodes) {
-                    const target = data.insideTargets.get(node.id);
-                    if (target) {
-                        const home = data.returnPositions?.get(node.id) ?? data.insideFrom.get(node.id) ?? target;
-                        const delay = realmExitFlipDelayFor(data.depthById.get(node.id) ?? 1);
-                        const start = data.exitSnapshot?.positions.get(node.id) ?? target;
-                        const p = realmInsidePosition(start, home, elapsed - delay, REALM_EXIT_FLIP_MS);
-                        node.x = p.x;
-                        node.y = p.y;
-                    }
-                    else {
-                        const from = data.outsideFrom.get(node.id);
-                        if (from) {
-                            const p = realmOutsideReturnPosition(data.returnPositions?.get(node.id) ?? from, data.flingCenter, elapsed - REALM_EXIT_OUTSIDE_RETURN_DELAY_MS, {
-                                start: data.exitSnapshot?.positions.get(node.id),
-                                duration: REALM_EXIT_OUTSIDE_RETURN_MS,
-                                fallbackAngle: fallbackAngleFor(node.id),
-                            });
-                            node.x = p.x;
-                            node.y = p.y;
-                        }
-                    }
-                }
-                recomputeWorldGeometry(world, tokens);
-                // Recompute the overview anchor live on exit: frozen at the collapsed spine fit it would push the
-                // scale ceiling down and the camera could not climb back to the canonical overview.
-                overviewScaleRef.current = computeOverviewFitScale(overviewBoundsFor(overviewFitRef.current, world, tokens, expandedParentsRef.current, clusteredIdsRef.current), width, height, tokens, world.nodes.length, dialOverviewFit(world));
-            }
-            else if (rt.phase === "idle" && realmDataRef.current !== null) {
-                // A throttled frame can skip the entire exit; complete its coordinates before discarding the snapshot.
-                const completed = realmDataRef.current;
-                for (const node of world.nodes) {
-                  const home = completed.returnPositions?.get(node.id) ?? completed.insideFrom.get(node.id) ?? completed.outsideFrom.get(node.id);
-                  if (home) { node.x = home.x; node.y = home.y; }
-                }
-                recomputeWorldGeometry(world, tokens);
-                realmDataRef.current = null;
-                overviewScaleRef.current = computeOverviewFitScale(overviewBoundsFor(overviewFitRef.current, world, tokens, expandedParentsRef.current, clusteredIdsRef.current), width, height, tokens, world.nodes.length, dialOverviewFit(world));
-            }
+          realmActiveHandedOffRef.current = true;
+          recomputeWorldGeometry(world, tokens);
         }
-    };
+      }
+      else if (data && rt.phase === "exiting" && !reducedMotionRef.current) {
+        // Return from the captured live frame, including an interrupted entry or a dragged member.
+        const elapsed = now - rt.startMs;
+        for (const node of world.nodes) {
+          const target = data.insideTargets.get(node.id);
+          if (target) {
+            const home = data.returnPositions?.get(node.id) ?? data.insideFrom.get(node.id) ?? target;
+            const delay = realmExitFlipDelayFor(data.depthById.get(node.id) ?? 1);
+            const start = data.exitSnapshot?.positions.get(node.id) ?? target;
+            const p = realmInsidePosition(start, home, elapsed - delay, REALM_EXIT_FLIP_MS);
+            node.x = p.x;
+            node.y = p.y;
+          }
+          else {
+            const from = data.outsideFrom.get(node.id);
+            if (from) {
+              const p = realmOutsideReturnPosition(data.returnPositions?.get(node.id) ?? from, data.flingCenter, elapsed - REALM_EXIT_OUTSIDE_RETURN_DELAY_MS, {
+                start: data.exitSnapshot?.positions.get(node.id),
+                duration: REALM_EXIT_OUTSIDE_RETURN_MS,
+                fallbackAngle: fallbackAngleFor(node.id),
+              });
+              node.x = p.x;
+              node.y = p.y;
+            }
+          }
+        }
+        recomputeWorldGeometry(world, tokens);
+        // Recompute the overview anchor live on exit: frozen at the collapsed spine fit it would push the
+        // scale ceiling down and the camera could not climb back to the canonical overview.
+        overviewScaleRef.current = computeOverviewFitScale(overviewBoundsFor(overviewFitRef.current, world, tokens, expandedParentsRef.current, clusteredIdsRef.current), width, height, tokens, world.nodes.length, dialOverviewFit(world));
+      }
+      else if (rt.phase === "idle" && realmDataRef.current !== null) {
+        // A throttled frame can skip the entire exit; complete its coordinates before discarding the snapshot.
+        const completed = realmDataRef.current;
+        for (const node of world.nodes) {
+          const home = completed.returnPositions?.get(node.id) ?? completed.insideFrom.get(node.id) ?? completed.outsideFrom.get(node.id);
+          if (home) { node.x = home.x; node.y = home.y; }
+        }
+        recomputeWorldGeometry(world, tokens);
+        realmDataRef.current = null;
+        overviewScaleRef.current = computeOverviewFitScale(overviewBoundsFor(overviewFitRef.current, world, tokens, expandedParentsRef.current, clusteredIdsRef.current), width, height, tokens, world.nodes.length, dialOverviewFit(world));
+      }
+    }
+  };
 }

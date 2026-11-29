@@ -88,7 +88,7 @@ export function paintMap(ctx: CanvasRenderingContext2D, scene: FilmPaintScene, s
     const grown = easeOut(span(st.t3, plan.start, FLIGHT.arcMs));
     if (grown <= 0) return;
     const a = arc.pts[0]!;
-    const b = arc.pts[arc.pts.length - 1]!;
+    const b = arc.pts.at(-1)!;
     const g = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
     const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     g.addColorStop(0, rgba(inks.rest, 0));
@@ -141,7 +141,7 @@ export function paintMap(ctx: CanvasRenderingContext2D, scene: FilmPaintScene, s
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.moveTo(part[0]!.x, part[0]!.y);
-        ctx.lineTo(part[part.length - 1]!.x, part[part.length - 1]!.y);
+        ctx.lineTo(part.at(-1)!.x, part.at(-1)!.y);
         ctx.stroke();
       } else if (line.kind === 'relates') {
         ctx.globalAlpha = 0.8;
@@ -160,7 +160,7 @@ export function paintMap(ctx: CanvasRenderingContext2D, scene: FilmPaintScene, s
         ctx.fill(grown >= 1 && plan.path ? plan.path : ribbonPath(line.pts, line.width, 0, grown, !line.towardPick));
       }
       ctx.globalAlpha = 1;
-      scene.record?.set(`lit:${line.end}`, line.pts[line.pts.length - 1]!.x, line.pts[line.pts.length - 1]!.y, grown);
+      scene.record?.set(`lit:${line.end}`, line.pts.at(-1)!.x, line.pts.at(-1)!.y, grown);
     }
   }
 

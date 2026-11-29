@@ -18,7 +18,7 @@ import { readTestReach } from '../import-graph/test-reach.mjs';
  * - `rules`: `{ order?, command, reason, matches: RegExp[], additive? }[]`, the
  *   first checks. An `additive` rule never counts as a path's browser coverage.
  * - `escalations`: the same shape, printed as "escalate when needed".
- * - `directTests`: `{ mcp?, cli?, script?, focusedCheck?: [source, test][] }`,
+ * - `directTests`: `{ mcp?, script?, focusedCheck?: [source, test][] }`,
  *   sibling tests run directly when their source or the test itself changes.
  *
  * `order` decides the printed order across every file, and, when two rules
@@ -32,7 +32,7 @@ export const CHECK_RULES_DIRECTORY = new URL('../check-rules/', import.meta.url)
 
 export { BROWSER_EXECUTION_SURFACE_PATTERNS, CI_PLANNER_SURFACE_PATTERNS } from '../check-rules/ci.mjs';
 
-const DIRECT_TEST_KINDS = ['mcp', 'cli', 'script', 'focusedCheck'];
+const DIRECT_TEST_KINDS = ['mcp', 'script', 'focusedCheck'];
 
 /** Lists the rule files of `directory`, sorted by name; helpers and tests are not rule files. */
 function listCheckRuleFiles(directory = CHECK_RULES_DIRECTORY) {
@@ -149,13 +149,8 @@ export function suggestFocusedChecks(paths = [], { deletedPaths = [], commentOnl
     directMcpUnitTestSuggestions(behaviorPaths),
     'pnpm test:mcp:unit',
   );
-  const commands = insertBeforeCommand(
-    withMcpDirect,
-    directMappedTestSuggestions(behaviorPaths, 'cli', 'direct init unit test for changed helper'),
-    'pnpm test:cli',
-  );
   const withScriptDirect = insertBeforeCommand(
-    commands,
+    withMcpDirect,
     directMappedTestSuggestions(behaviorPaths, 'script', 'direct script helper unit test for changed helper'),
     'pnpm test:dogfood:script-refs',
   );

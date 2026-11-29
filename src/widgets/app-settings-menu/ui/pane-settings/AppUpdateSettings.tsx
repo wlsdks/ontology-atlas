@@ -60,6 +60,8 @@ export function AppUpdateSettings() {
         return t('appUpdate.resultCurrent');
       case 'available':
         return t('appUpdate.resultAvailable', { version: phase.version });
+      case 'unsupported':
+        return t('appUpdate.resultUnsupported', { version: phase.version, system: phase.requiredSystemVersion });
       case 'downloading':
         return t('appUpdate.resultDownloading', { version: phase.version });
       case 'ready':

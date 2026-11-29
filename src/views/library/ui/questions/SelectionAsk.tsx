@@ -67,7 +67,7 @@ export function SelectionAsk({
         ? range.getBoundingClientRect()
         : { top: 0, bottom: 0, left: 0 };
     const first = lines[0] ?? bounding;
-    const last = lines[lines.length - 1] ?? bounding;
+    const last = lines.at(-1) ?? bounding;
     const hostRect = container.getBoundingClientRect();
     const paneTop = scrollPaneOf(container)?.getBoundingClientRect().top ?? 0;
     const above = first.top - paneTop >= BAR_ROOM;

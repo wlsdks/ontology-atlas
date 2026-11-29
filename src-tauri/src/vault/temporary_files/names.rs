@@ -6,10 +6,10 @@
 //! | app atomic write | `.<name>.oatlas-tmp-<pid>-<hex>-<hex>` |
 //! | app create-only write | `.oatlas-create-<pid>-<hex>-<hex>.tmp` |
 //! | the JavaScript MCP server's sidecar write, before the Rust server | `.<name>.oatlas-tmp-<pid>-<uuid>` |
-//! | CLI atomic write (`atomic-write.mjs`), and the JavaScript MCP server's before the Rust server | `<name>.oatlas-tmp-<pid>` |
+//! | the JavaScript MCP server's and the removed CLI's atomic write | `<name>.oatlas-tmp-<pid>` |
 //!
 //! The Rust MCP server writes through `confined-files`, in the app's shape. The two JavaScript
-//! shapes stay recognised: a vault an older server wrote can still hold its debris.
+//! shapes stay recognised: a vault an older server or the CLI wrote can still hold its debris.
 
 const TEMPORARY_MARKER: &str = ".oatlas-tmp-";
 const CREATE_PREFIX: &str = ".oatlas-create-";
@@ -112,19 +112,6 @@ mod tests {
         let first = next_create_temporary_name();
         assert!(is_atlas_temporary(&first), "{first}");
         assert_ne!(first, next_create_temporary_name());
-    }
-
-    /// The CLI writer cannot call this module, so its source must still spell the shape this
-    /// module accepts; a change there fails here instead of leaving debris or worse. The
-    /// JavaScript MCP server's two shapes are gone from the source and still cleared.
-    #[test]
-    fn the_cli_writer_and_the_javascript_server_debris_use_the_recognised_shapes() {
-        assert!(is_atlas_temporary(
-            ".library-collections.json.oatlas-tmp-912-3b241101-e2bb-4255-8caf-4136c566a962"
-        ));
-        let cli = include_str!("../../../../cli/src/lib/vault-files/atomic-write.mjs");
-        assert!(cli.contains("`${filePath}.oatlas-tmp-${process.pid}`"));
-        assert!(is_atlas_temporary("note.md.oatlas-tmp-912"));
     }
 
     /// The app's path delta recognises temporaries in TypeScript (`atlas-temporary-names.ts`);

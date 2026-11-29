@@ -6,7 +6,7 @@
 import type { Project, ProjectInput } from '@/entities/project';
 import { generateNodeUid } from '../authoring/build-vault-markdown';
 
-/** Starter display names from the `init` template; only these follow a rename, never a user's own. */
+/** Starter display names from `templates/starter-vault/`; only these follow a rename, never a user's own. */
 const STARTER_PROJECT_DISPLAY_VALUES: ReadonlySet<string> = new Set([
   '내 프로젝트',
   'My project',

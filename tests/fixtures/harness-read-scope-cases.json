@@ -13,7 +13,7 @@
     { "path": "src/AGENTS.md", "read": "text", "list": "listable" },
     { "path": "api/AGENTS.md", "read": "text", "list": "listable" },
     { "path": ".hidden/AGENTS.md", "read": "not-allowed", "list": "not-allowed" },
-    { "path": "cli/templates/AGENTS.md", "read": "not-allowed", "list": "listable" },
+    { "path": "templates/starter-vault/AGENTS.md", "read": "not-allowed", "list": "listable" },
     { "path": ".claude/rules/forbidden.md", "read": "text", "list": "listable" },
     { "path": ".claude/hooks/block-unsafe-git.sh", "read": "text", "list": "listable" },
     { "path": ".claude/skills/review/SKILL.md", "read": "text", "list": "listable" },

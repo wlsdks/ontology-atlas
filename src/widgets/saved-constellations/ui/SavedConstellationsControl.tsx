@@ -262,16 +262,7 @@ export function SavedConstellationsControl({ handle, candidates, selectedSlug, i
       setPurpose(saved.folder.purpose ?? '');
       setMemberDrafts(constellationMemberDrafts(saved));
     } else {
-      let selected: ConstellationCandidate | undefined;
-      if (selectedSlug) {
-        // O(candidates), without requiring newer WebView array methods.
-        for (let index = candidates.length - 1; index >= 0; index -= 1) {
-          const candidate = candidates[index];
-          if (candidate.mapId !== selectedSlug) continue;
-          selected = candidate;
-          break;
-        }
-      }
+      const selected = selectedSlug ? candidates.findLast((candidate) => candidate.mapId === selectedSlug) : undefined;
       setEditingId(null);
       setName('');
       setPurpose('');

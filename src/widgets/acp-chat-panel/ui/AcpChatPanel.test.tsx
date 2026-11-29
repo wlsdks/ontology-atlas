@@ -214,25 +214,16 @@ afterEach(() => {
 });
 
 describe('chat panel: draws only what happened', () => {
-  it('renders an empty panel and a streamed turn without newer backward-search array methods', async () => {
-    const last = Object.getOwnPropertyDescriptor(Array.prototype, 'findLast')!;
-    const lastIndex = Object.getOwnPropertyDescriptor(Array.prototype, 'findLastIndex')!;
-    Object.defineProperty(Array.prototype, 'findLast', { ...last, value: undefined });
-    Object.defineProperty(Array.prototype, 'findLastIndex', { ...lastIndex, value: undefined });
-    try {
-      await bootSession();
-      await startUserTurn('A legacy-compatible request');
-      act(() => {
-        emit({ jsonrpc: '2.0', method: 'session/update', params: { update: { sessionUpdate: 'tool_call', toolCallId: 'read-1', title: 'Read node', kind: 'read', status: 'completed' } } });
-        emit({ jsonrpc: '2.0', method: 'session/update', params: { update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Legacy-compatible answer.' } } } });
-      });
-      expect(await screen.findByText('Legacy-compatible answer.')).toBeInTheDocument();
-      act(() => replyTo('session/prompt', { stopReason: 'end_turn' }));
-      await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
-    } finally {
-      Object.defineProperty(Array.prototype, 'findLast', last);
-      Object.defineProperty(Array.prototype, 'findLastIndex', lastIndex);
-    }
+  it('renders an empty panel and a streamed turn', async () => {
+    await bootSession();
+    await startUserTurn('A request');
+    act(() => {
+      emit({ jsonrpc: '2.0', method: 'session/update', params: { update: { sessionUpdate: 'tool_call', toolCallId: 'read-1', title: 'Read node', kind: 'read', status: 'completed' } } });
+      emit({ jsonrpc: '2.0', method: 'session/update', params: { update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'An answer.' } } } });
+    });
+    expect(await screen.findByText('An answer.')).toBeInTheDocument();
+    act(() => replyTo('session/prompt', { stopReason: 'end_turn' }));
+    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
   });
 
   it('forwards and awaits task baseline capture before prompting the agent', async () => {

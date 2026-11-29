@@ -63,6 +63,13 @@ describe('a wiki check held by the app session', () => {
     expect(run()).toMatchObject({ phase: 'found', card: 'closed', unseen: false });
   });
 
+  it('leaves a result to the card when its stage stands on a screen a navigation is leaving', () => {
+    const id = begin();
+    workRuns.enterStage(FOLDER, () => false);
+    workRuns.finish(id, report(3), 9_000);
+    expect(run()).toMatchObject({ phase: 'found', card: 'open', unseen: true });
+  });
+
   it('reads a report listing nothing as clean, which leaves no badge', () => {
     const id = begin();
     workRuns.finish(id, report(0), 9_000);

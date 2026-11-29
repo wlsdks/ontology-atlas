@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 import { Blocks, FolderKanban, Library, Map as MapIcon, NotebookPen } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import { useMapReadingContext } from '@/shared/lib/navigation/map-reading-context';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { useProjectsDoorAddress } from '@/features/project-data-source';
@@ -61,7 +61,7 @@ export function BottomTabBar() {
   const projectsDoorAddress = useProjectsDoorAddress();
   const t = useTranslations('nav');
   const tRail = useTranslations('navRail');
-  const vault = useLocalVault();
+  const vault = useLocalVaultState('handle', 'manifest', 'partialTotal');
   const readingContext = useMapReadingContext(vault.handle);
 
   /** Above the early return to keep hook order stable. */

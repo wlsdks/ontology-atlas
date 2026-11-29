@@ -50,7 +50,7 @@ export function patchSorted<T>(
     kept = list.filter((item) => !remove.has(keyOf(item)));
   }
   if (add.length === 0) return kept;
-  const sorted = [...add].sort(compare);
+  const sorted = add.toSorted(compare);
   if (sorted.length <= SPLICE_MAX) {
     for (const item of sorted) kept.splice(insertionIndex(kept, item, compare), 0, item);
     return kept;

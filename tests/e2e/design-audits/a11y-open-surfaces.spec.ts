@@ -5,6 +5,9 @@ import { openLibraryWorkScenario } from "../library-work-harness";
 import { waitForAnimationsDone, waitForBoxStill, waitForPageSettled } from "../settle";
 import { AXE_PATH } from "../axe-source-path";
 
+// The installed app's content security policy refuses the inline axe script this spec injects.
+test.use({ bypassCSP: true });
+
 /**
  * Accessibility ratchet for open surfaces. A closed screen that measures 0 says nothing about surfaces
  * that appear on a press, so each surface needs evidence it opened and a floor on rules axe applied
@@ -174,7 +177,7 @@ test("accessibility ratchet (open surfaces): zero new rule violations and no gro
 
   for (const o of OPENERS) {
     // Each surface opens in its own window of the app: a window remembers the folder it chose, and one holds Atlas's own vault.
-    const context = await browser.newContext({ baseURL, viewport: { width: 1512, height: 900 } });
+    const context = await browser.newContext({ baseURL, viewport: { width: 1512, height: 900 }, bypassCSP: true });
     const page = await context.newPage();
     const r = await openAndAudit(page, o).finally(() => context.close());
     if (r.rulesPassed < MIN_RULES_PASSED) {

@@ -652,7 +652,7 @@ function restCrossingGuard(lineOf: (l: DialLink) => readonly (readonly Point[])[
     }
   };
   const nearEnd = (p: Point, pts: readonly Point[]) =>
-    Math.hypot(p.x - pts[0]!.x, p.y - pts[0]!.y) < GUARD_END_CLEAR_PX || Math.hypot(p.x - pts[pts.length - 1]!.x, p.y - pts[pts.length - 1]!.y) < GUARD_END_CLEAR_PX;
+    Math.hypot(p.x - pts[0]!.x, p.y - pts[0]!.y) < GUARD_END_CLEAR_PX || Math.hypot(p.x - pts.at(-1)!.x, p.y - pts.at(-1)!.y) < GUARD_END_CLEAR_PX;
   const memo = new Map<string, readonly (readonly Point[])[] | null>();
   const lineFor = (link: DialLink): readonly (readonly Point[])[] | null => {
     const hit = memo.get(link.key);

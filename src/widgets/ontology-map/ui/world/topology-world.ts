@@ -334,7 +334,7 @@ export function* buildTopologyWorldSteps(
   yield;
   const rawMagnitude = (n: { size: number; fullDegree: number;
     }) => n.size + n.fullDegree * 18;
-  const ranked = [...nodes].sort((x, y) => rawMagnitude(y) - rawMagnitude(x));
+  const ranked = nodes.toSorted((x, y) => rawMagnitude(y) - rawMagnitude(x));
   const brightStarIds = new Set(ranked.slice(0, Math.max(0, Math.round(tokens.starCount))).map((n) => n.id));
 
     // Node → the index of the edges attached to it. Built once at build time, it makes

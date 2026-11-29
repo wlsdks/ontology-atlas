@@ -5,6 +5,9 @@ import { test, expect, type Page } from '@playwright/test';
 import type * as Kv from '../../../src/shared/lib/vault-folder/idb-kv';
 import type * as Handles from '../../../src/entities/local-fs-handle/api/store';
 
+// The installed app's content security policy refuses the inline script this spec injects.
+test.use({ bypassCSP: true });
+
 type Fixture = { kv: typeof Kv; handles: typeof Handles; done: boolean; aborted: number; settled: Promise<void>[]; opened: Set<IDBDatabase>; closes: Map<IDBDatabase, number> };
 declare global { interface Window { idbFixture: Fixture } }
 const compile = (path: string) => ts.transpileModule(readFileSync(resolve(path), 'utf8'), {

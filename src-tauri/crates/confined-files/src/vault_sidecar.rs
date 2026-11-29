@@ -7,6 +7,9 @@
 //! check and the open is noticed, though the file may already have been touched. Closing that gap
 //! needs `openat` on an open folder, which is not done here.
 //!
+//! Whatever creates or writes into the folder first puts its `.gitignore` there when none exists
+//! ([`VaultSidecar::create_folder`]); writers outside this crate call that before their own open.
+//!
 //! # What an append promises
 //!
 //! An append is one `write` on a handle opened for appending, and no lock is taken.
@@ -39,6 +42,11 @@ use crate::real_paths::real_path;
 use crate::temporary_name::next_atomic_temporary_name;
 
 const SIDECAR_FOLDER: &str = ".ontology-atlas";
+/// The folder's own ignore file. A vault is often its own repository, so without it the first
+/// `git add .` commits the audit logs, the undo copies and the absolute folders of bound projects.
+const SIDECAR_IGNORE_FILE: &str = ".gitignore";
+/// Everything in the folder is this machine's runtime state; nothing in it is meant to be shared.
+pub const SIDECAR_IGNORE_TEXT: &str = "# Ontology Atlas local runtime state: not for commit.\n*\n";
 /// How often an open that raced a delete or a create is tried again before the error is returned.
 const OPEN_ATTEMPTS: usize = 3;
 
@@ -205,11 +213,38 @@ impl VaultSidecar {
         let Some(sidecar) = Self::checked_child(&root, SIDECAR_FOLDER, create)? else {
             return Ok(None);
         };
+        if create {
+            Self::write_ignore_if_absent(&root, &sidecar)?;
+        }
         let Some(name) = self.below else {
             return Ok(Some(sidecar));
         };
         let real_sidecar = real_path(&sidecar).map_err(|_| Unsafe::FolderUnresolvable)?;
         Self::checked_child(&real_sidecar, name, create)
+    }
+
+    /// Puts the ignore file in the folder unless a file, folder or link of that name is already
+    /// there: one the person wrote is theirs, and an existing entry is never read or followed.
+    fn write_ignore_if_absent(root: &Path, sidecar: &Path) -> Result<(), SidecarError> {
+        let mut file = match plain_file::create_new(&sidecar.join(SIDECAR_IGNORE_FILE)) {
+            Ok(file) => file,
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => return Ok(()),
+            Err(error) => return Err(open_error(error)),
+        };
+        if Self::checked_child(root, SIDECAR_FOLDER, false)?.is_none() {
+            return Err(Unsafe::EntryChangedWhileOpened.into());
+        }
+        file.write_all(SIDECAR_IGNORE_TEXT.as_bytes())?;
+        file.sync_all()?;
+        Ok(())
+    }
+
+    /// Creates this folder, the sidecar folder above it and the sidecar's ignore file where any is
+    /// missing, and answers the checked folder. Every writer of a vault's runtime state starts
+    /// here, so no file lands in `.ontology-atlas/` without the rule that keeps it out of Git.
+    pub fn create_folder(&self) -> Result<PathBuf, SidecarError> {
+        self.folder(true)?
+            .ok_or_else(|| Unsafe::EntryChangedWhileOpened.into())
     }
 
     /// The folder is still the folder after a file was opened in it.
@@ -334,7 +369,7 @@ impl VaultSidecar {
     /// line another writer left without its newline is ended first.
     pub fn append_line(&self, filename: &str, line: &str) -> Result<(), SidecarError> {
         let filename = one_name(filename)?;
-        let folder = self.folder(true)?.ok_or(Unsafe::EntryChangedWhileOpened)?;
+        let folder = self.create_folder()?;
         let path = folder.join(filename);
         let mut attempt = 0;
         let mut file = loop {
@@ -376,7 +411,7 @@ impl VaultSidecar {
     /// existing file is never read, followed or changed.
     pub fn create_text_exclusive(&self, filename: &str, text: &str) -> Result<bool, SidecarError> {
         let filename = one_name(filename)?;
-        let folder = self.folder(true)?.ok_or(Unsafe::EntryChangedWhileOpened)?;
+        let folder = self.create_folder()?;
         let mut file = match plain_file::create_new(&folder.join(filename)) {
             Ok(file) => file,
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => return Ok(false),
@@ -399,7 +434,7 @@ impl VaultSidecar {
         expected: Option<Revision>,
     ) -> Result<(), SidecarError> {
         let filename = one_name(filename)?;
-        let folder = self.folder(true)?.ok_or(Unsafe::EntryChangedWhileOpened)?;
+        let folder = self.create_folder()?;
         let path = folder.join(filename);
         let initial = current_revision(&path)?;
         let required = expected.or(initial);
@@ -569,10 +604,22 @@ mod tests {
             .replace_text("log.jsonl", "folded\n", Some(read.revision))
             .expect("replaces");
         assert_eq!(file_text(&vault, "log.jsonl"), "folded\n");
-        let entries = std::fs::read_dir(vault.path().join(SIDECAR_FOLDER))
+        let mut entries: Vec<String> = std::fs::read_dir(vault.path().join(SIDECAR_FOLDER))
             .expect("folder")
-            .count();
-        assert_eq!(entries, 1, "no temporary file stays behind");
+            .map(|entry| {
+                entry
+                    .expect("entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        entries.sort();
+        assert_eq!(
+            entries,
+            [".gitignore", "log.jsonl"],
+            "no temporary file stays behind"
+        );
     }
 
     #[test]
@@ -706,6 +753,80 @@ mod tests {
             .mode()
             & 0o777;
         assert_eq!(mode, 0o644);
+    }
+
+    type Writer = fn(&VaultSidecar) -> Result<(), SidecarError>;
+
+    /// Every operation that may create the folder, the way each writer of runtime state reaches it.
+    const WRITERS: [(&str, Writer); 6] = [
+        ("create_folder", |s| s.create_folder().map(drop)),
+        ("append_line", |s| s.append_line("activity.jsonl", "{}")),
+        ("create_text_exclusive", |s| {
+            s.create_text_exclusive("receipt.json", "{}").map(drop)
+        }),
+        ("replace_text", |s| {
+            s.replace_text("rounds.json", "{}", None)
+        }),
+        ("below.create_folder", |s| {
+            s.below("undone").create_folder().map(drop)
+        }),
+        ("below.append_line", |s| {
+            s.below("analyses").append_line("a.md", "x")
+        }),
+    ];
+
+    #[test]
+    fn every_write_leaves_the_ignore_file_that_keeps_the_folder_out_of_git() {
+        for (name, write) in WRITERS {
+            let fresh = vault();
+            write(&sidecar(&fresh)).unwrap_or_else(|error| panic!("{name}: {error}"));
+            assert_eq!(
+                file_text(&fresh, ".gitignore"),
+                SIDECAR_IGNORE_TEXT,
+                "{name}"
+            );
+
+            // A folder an older build made without one gets it on the next write.
+            let older = vault();
+            std::fs::create_dir(older.path().join(SIDECAR_FOLDER)).expect("folder");
+            write(&sidecar(&older)).unwrap_or_else(|error| panic!("{name}: {error}"));
+            assert_eq!(
+                file_text(&older, ".gitignore"),
+                SIDECAR_IGNORE_TEXT,
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_ignore_file_the_person_wrote_is_left_as_it_was() {
+        let vault = vault();
+        let folder = vault.path().join(SIDECAR_FOLDER);
+        std::fs::create_dir(&folder).expect("folder");
+        std::fs::write(folder.join(".gitignore"), "activity.jsonl\n").expect("ignore");
+        for (name, write) in WRITERS {
+            write(&sidecar(&vault)).unwrap_or_else(|error| panic!("{name}: {error}"));
+            assert_eq!(
+                file_text(&vault, ".gitignore"),
+                "activity.jsonl\n",
+                "{name}"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_place_of_the_ignore_file_is_not_followed() {
+        let outside = tempfile::tempdir().expect("temp dir");
+        let target = outside.path().join("elsewhere");
+        let vault = vault();
+        let folder = vault.path().join(SIDECAR_FOLDER);
+        std::fs::create_dir(&folder).expect("folder");
+        std::os::unix::fs::symlink(&target, folder.join(".gitignore")).expect("link");
+        sidecar(&vault)
+            .append_line("activity.jsonl", "{}")
+            .expect("appends");
+        assert!(!target.exists(), "the dangling link was followed");
     }
 
     #[cfg(unix)]

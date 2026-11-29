@@ -16,7 +16,9 @@ const vault = vi.hoisted(() => ({
   forgetRecent: vi.fn(async () => {}),
 }));
 
-vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => vault }));
+vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => vault,
+ useLocalVaultState: () => vault,
+ useLocalVaultActions: () => vault }));
 
 function withScope(messages: typeof enMessages, scope: string) {
   return {

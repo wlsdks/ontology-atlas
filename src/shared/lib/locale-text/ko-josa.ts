@@ -46,7 +46,7 @@ interface Batchim {
 function readBatchim(word: string): Batchim {
   const trimmed = word.trim();
   if (trimmed === "") return { has: null, rieul: false };
-  const last = trimmed[trimmed.length - 1]!;
+  const last = trimmed.at(-1)!;
   const code = last.codePointAt(0)!;
   if (code >= HANGUL_FIRST && code <= HANGUL_LAST) {
     const jong = (code - HANGUL_FIRST) % 28;

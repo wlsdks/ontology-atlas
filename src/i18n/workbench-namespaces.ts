@@ -1,0 +1,91 @@
+/**
+ * The message namespaces each part of the installed app reads, one `messages/<locale>/<namespace>.json`
+ * file each: the layout's, and what each screen reads beyond them. The layout's route fetches its own and
+ * the matched screen's together, before either renders (`src/app/routes/$locale/_app/route.tsx`).
+ * `workbench-namespaces.test.ts` walks the import graph from the layout and from each screen route and
+ * fails when a list and the namespaces that code reads differ in either direction.
+ */
+export const LAYOUT_NAMESPACES = [
+  'acpChat',
+  'agentActivity',
+  'appOnly',
+  'appUpdate',
+  'edgeTypes',
+  'edgeTypesPlain',
+  'failures',
+  'featuresMisc',
+  'grayArea',
+  'kinds',
+  'library',
+  'locale',
+  'mapEntry',
+  'nav',
+  'navRail',
+  'ontologyBlocks',
+  'ontologyChangeReview',
+  'planning',
+  'searchWidgets',
+  'settings',
+  'settingsAbout',
+  'settingsAgents',
+  'settingsFolder',
+  'settingsPrivacy',
+  'settingsScreen',
+  'settingsSearch',
+  'topology',
+  'vaultSwitch',
+  'workCard',
+] as const;
+
+const MAP_NAMESPACES = [
+  'analysisWorkbench',
+  'atlasGit',
+  'codeReader',
+  'conceptIndex',
+  'conceptPanel',
+  'conceptReach',
+  'constellations',
+  'copyProjectLink',
+  'docsVault',
+  'editProvenance',
+  'firstRunStarter',
+  'fullDetail',
+  'mapAnalysis',
+  'mapDial',
+  'mapRelief',
+  'mapTree',
+  'meaningEditor',
+  'metadata',
+  'projectFreshness',
+  'publicQuickActions',
+  'summaryFreshness',
+  'topologyWidgets',
+  'vaultAgentPanel',
+  'vaultOpenGuide',
+  'vaultWidgets',
+] as const;
+
+/** Keyed by the screen's route id. */
+export const SCREEN_NAMESPACES = {
+  '/$locale/_app/agents': ['agentConnect', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'mcp', 'metadata', 'nativeErrors', 'openVaultCta', 'termHints'],
+  '/$locale/_app/architecture': ['analysisWorkbench', 'architecture', 'harness', 'metadata'],
+  '/$locale/_app/automations': ['automations', 'metadata', 'openVaultCta'],
+  '/$locale/_app/changes': ['changeBriefing', 'changeDigest', 'gitBriefing', 'metadata', 'prBriefing', 'releases'],
+  '/$locale/_app/docs': ['agentFiles', 'docsVault', 'editProvenance', 'metadata', 'ontologyRelations', 'skillParity', 'vaultWidgets'],
+  '/$locale/_app/git': ['atlasGit', 'metadata', 'nativeErrors'],
+  // The root address chooses between the first run and the map, so it reads both.
+  '/$locale/_app/': [...MAP_NAMESPACES, 'firstRun', 'gitBriefing', 'moru', 'rootEntry'],
+  '/$locale/_app/library': ['agentFiles', 'docsVault', 'editProvenance', 'libraryImport', 'metadata', 'ontologyRelations', 'openVaultCta', 'skillParity', 'vaultWidgets'],
+  '/$locale/_app/planning': ['metadata'],
+  '/$locale/_app/project/fallback': ['copyProjectLink', 'editProvenance', 'mapDial', 'metadata', 'openVaultCta', 'projectFreshness', 'projectPages', 'vaultWidgets'],
+  '/$locale/_app/project/new': ['metadata', 'openVaultCta', 'projectFreshness', 'projectPages'],
+  '/$locale/_app/projects': ['metadata', 'openVaultCta', 'projectPages'],
+  '/$locale/_app/topology': MAP_NAMESPACES,
+  '/$locale/_app/work-status': ['atlasGit', 'metadata', 'workStatus'],
+} as const satisfies Record<string, readonly string[]>;
+
+/** The layout's namespaces and those of every screen among the matched routes. */
+export function workbenchNamespacesFor(routeIds: readonly string[]): string[] {
+  const screens = routeIds.flatMap((routeId) => (Object.hasOwn(SCREEN_NAMESPACES, routeId) ? SCREEN_NAMESPACES[routeId as keyof typeof SCREEN_NAMESPACES] : []));
+  return [...new Set([...LAYOUT_NAMESPACES, ...screens])];
+}

@@ -81,7 +81,6 @@
       "app": "Screens and the map renderer",
       "desktop": "The macOS and Windows app",
       "mcp": "The MCP server agents call",
-      "cli": "The command-line tool",
       "vault": "This repository's own ontology"
     },
     "star": "Star it on GitHub",

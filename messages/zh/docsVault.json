@@ -315,7 +315,6 @@
   "commands": {
     "openPalette": "打开面板（搜索 · 命令 · 标签）",
     "findTags": "查找标签",
-    "viewDoc": "视图 · 文档",
     "pinDoc": "固定此文档",
     "unpinDoc": "取消固定",
     "copyUrl": "复制当前文档的链接",
