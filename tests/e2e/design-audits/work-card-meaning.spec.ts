@@ -47,8 +47,11 @@ async function goTo(page: Page, destination: "map" | "library" | "architecture" 
 /** The Library opens on its Wiki desk: the segment is chosen once and remembered. */
 async function goToDesk(page: Page) {
   await goTo(page, "library");
+  // The tab row arrives after the address does; asking once before it mounts skips the choice.
   const wiki = page.getByTestId("library-workspace-wiki");
-  if (await wiki.isVisible()) await wiki.click();
+  await expect(wiki).toBeVisible();
+  if ((await wiki.getAttribute("aria-selected")) !== "true") await wiki.click();
+  await expect(wiki).toHaveAttribute("aria-selected", "true");
   await expect(deskLine(page)).toBeVisible();
 }
 
