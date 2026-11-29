@@ -107,7 +107,7 @@ fn a_rename_is_one_group_put_back_whole_or_refused_whole() {
         "capabilities/other.md",
         "edited by the agent\n",
     );
-    store.end_turn("conversation-a", &turn).unwrap();
+    store.end_turn("conversation-a", &turn, false).unwrap();
 
     let changes = store.changes("conversation-a").unwrap();
     assert_eq!(changes.groups.len(), 2);
@@ -178,7 +178,7 @@ fn a_folder_that_is_not_a_repository_is_undone_and_no_repository_appears() {
     let turn = store.begin_turn("plain").unwrap().turn_id;
     write(&fixture.vault, "notes/a.md", "agent\n");
     write(&fixture.vault, "notes/b.md", "created\n");
-    store.end_turn("plain", &turn).unwrap();
+    store.end_turn("plain", &turn, false).unwrap();
 
     let outcome = store.undo("plain", None, &fixture.writer()).unwrap();
     assert_eq!(outcome.restored.len(), 1);
@@ -240,7 +240,7 @@ fn a_dirty_repository_shows_the_same_git_status_before_the_turn_and_after_its_un
     );
     write(&fixture.vault, "tracked.md", "the agent's edit\n");
     write(&fixture.vault, "agent.md", "new\n");
-    store.end_turn("dirty", &turn).unwrap();
+    store.end_turn("dirty", &turn, false).unwrap();
     assert_ne!(status(), before.0);
 
     store.undo("dirty", None, &fixture.writer()).unwrap();
@@ -256,7 +256,7 @@ fn a_file_the_person_edited_after_the_turn_is_refused_and_keeps_their_bytes() {
     write(&fixture.vault, "a.md", "agent\n");
     store.close_group("later-edit", &turn, false).unwrap();
     write(&fixture.vault, "b.md", "agent b\n");
-    store.end_turn("later-edit", &turn).unwrap();
+    store.end_turn("later-edit", &turn, false).unwrap();
     write(&fixture.vault, "a.md", "the person's later edit\n");
 
     let listed = store.changes("later-edit").unwrap();
@@ -299,7 +299,7 @@ fn undo_puts_back_the_binding_files_and_never_the_audit_logs() {
     for log in logs {
         write(&fixture.vault, log, "{\"line\":1}\n{\"line\":2}\n");
     }
-    store.end_turn("audit", &turn).unwrap();
+    store.end_turn("audit", &turn, false).unwrap();
 
     store.undo("audit", None, &fixture.writer()).unwrap();
     assert_eq!(fixture.read("a.md").unwrap(), "before\n");
@@ -349,7 +349,7 @@ fn a_twenty_thousand_note_vault_is_read_once_and_then_only_where_stamps_moved() 
     assert_eq!(cold.cost.files, NOTES);
     assert_eq!(cold.cost.read_files, NOTES);
     assert_eq!(cold.cost.stored_bytes, vault_bytes);
-    store.end_turn("large", &cold.turn_id).unwrap();
+    store.end_turn("large", &cold.turn_id, false).unwrap();
 
     let warm = store.begin_turn("large").unwrap();
     assert_eq!(
@@ -360,7 +360,7 @@ fn a_twenty_thousand_note_vault_is_read_once_and_then_only_where_stamps_moved() 
     let group_started = Instant::now();
     assert_eq!(store.close_group("large", &warm.turn_id, false).unwrap(), 1);
     let group_ms = group_started.elapsed().as_millis();
-    store.end_turn("large", &warm.turn_id).unwrap();
+    store.end_turn("large", &warm.turn_id, false).unwrap();
 
     println!(
         "agent-undo {NOTES} notes, {vault_bytes} bytes: cold snapshot {} ms, warm snapshot {} ms, \
@@ -381,7 +381,7 @@ fn past_the_kept_conversations_the_oldest_goes_and_the_rest_still_undo() {
             "a.md",
             &format!("version {}\n", conversation + 1),
         );
-        store.end_turn(&id, &turn).unwrap();
+        store.end_turn(&id, &turn, false).unwrap();
         // Records are ordered by their last change, which the clock must tell apart.
         std::thread::sleep(Duration::from_millis(2));
     }

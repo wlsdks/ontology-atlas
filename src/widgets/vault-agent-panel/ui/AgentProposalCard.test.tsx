@@ -46,9 +46,7 @@ const labels = {
   cancel: "취소",
   cancelled: "취소됨",
   conflict: "충돌",
-  applied: (sha: string) => `적용됨 ${sha}`,
-  appliedNoSnapshot: "적용됨",
-  snapshotLabel: "스냅샷",
+  applied: "적용됨",
 } as unknown as Parameters<typeof AgentProposalCard>[0]["labels"];
 
 function renderCard(status: AgentProposal["status"], overrides: Partial<AgentProposal> = {}) {
@@ -61,13 +59,11 @@ function renderCard(status: AgentProposal["status"], overrides: Partial<AgentPro
         partialWrites: (paths) => `Confirmed saved files: ${paths}`,
         refreshFailed: (message) => `Reload failed: ${message}` }}
       canWrite
-      vaultIsGit={false}
       expandedByDefault={false}
       onApply={onApply}
       onCancel={onCancel}
       onCopy={vi.fn()}
       onToggleChange={vi.fn()}
-      onToggleSnapshot={vi.fn()}
       onFocusNode={vi.fn()}
     />,
   );
@@ -135,8 +131,8 @@ const copyLabels = {
 
 function copyCard(target: AgentProposal, onCopy: () => Promise<boolean>, canWrite = false) {
   return <AgentProposalCard proposal={target} labels={copyLabels} canWrite={canWrite}
-    vaultIsGit={false} expandedByDefault onApply={vi.fn()} onCancel={vi.fn()} onCopy={onCopy}
-    onToggleChange={vi.fn()} onToggleSnapshot={vi.fn()} onFocusNode={vi.fn()} />;
+    expandedByDefault onApply={vi.fn()} onCancel={vi.fn()} onCopy={onCopy}
+    onToggleChange={vi.fn()} onFocusNode={vi.fn()} />;
 }
 
 function sameFileChain(): AgentProposal {

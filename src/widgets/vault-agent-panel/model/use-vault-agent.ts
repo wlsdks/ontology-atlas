@@ -25,6 +25,7 @@ import {
 } from '@/features/vault-agent';
 import { previewConstructionSource, readConstructionSource, type ConstructionSourcePreview, type ConstructionSourceRange } from '@/shared/lib/llm-connection/tauri-local-construction';
 import { llmChat, llmChatErrorMessage } from '@/shared/lib/llm-connection/tauri-llm';
+import { beginUndoTurn, endUndoTurn, isAgentUndoAvailable, type UndoTurnStart } from '@/shared/lib/agent-undo';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
 
@@ -122,6 +123,10 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     concepts: 0,
     relations: 0,
   });
+  /** The undo store's name for this conversation; a reset starts a new one. */
+  const [conversationId, setConversationId] = useState(() => crypto.randomUUID());
+  /** Why the last apply has no undo, when its snapshot could not be taken. */
+  const [undoUnavailable, setUndoUnavailable] = useState<string | null>(null);
 
   const systemPrompt = useMemo(
     () => buildSystemPrompt(args.projectInstructions),
@@ -385,10 +390,6 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     );
   }, []);
 
-  const toggleSnapshot = useCallback((snapshotRequested: boolean) => {
-    setProposal((current) => (current ? { ...current, snapshotRequested } : current));
-  }, []);
-
   const cancelProposal = useCallback(() => {
     setProposal((current) => (current ? { ...current, status: 'cancelled' } : current));
   }, []);
@@ -416,20 +417,28 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         return;
       }
       const guardWrite = () => { if (!applyCurrent()) throw new Error('construction_scope_changed'); };
+      const vaultPath = isAgentUndoAvailable() ? args.vaultPath : null;
+      const undo: { turn: UndoTurnStart | null } = { turn: null };
+      // Every apply is an undo turn, so its snapshot is always taken; the person already chose to
+      // apply, so one that cannot be taken still applies and says why.
       const outcome = await applyProposal(
-        proposal,
+        { ...proposal, snapshotRequested: vaultPath !== null },
         {
           createDoc: (slug, content) => { guardWrite(); return vault.createDoc(slug, content); },
           saveDoc: (slug, content, options) => { guardWrite(); return vault.saveDoc(slug, content, options ?? {}); },
           currentMtime: (slug) =>
             args.manifest?.docs.find((doc) => doc.slug === slug)?.mtime,
           refresh: () => vault.refresh(),
-        // A git save point is the business of surfaces outside this widget (settings,
-        // Atlas Git), so v1 does not take one — when it cannot be taken, it says so.
-          snapshot: async () => null,
+          snapshot: async () => {
+            if (vaultPath) undo.turn = await beginUndoTurn(vaultPath, conversationId);
+            return null;
+          },
         },
         { snapshotLabel: args.snapshotLabel },
-      );
+      ).finally(async () => {
+        if (undo.turn?.ready) await endUndoTurn(conversationId).catch(() => undefined);
+      });
+      setUndoUnavailable(undo.turn && !undo.turn.ready ? undo.turn.reason : null);
       setHasAppliedOnce(true);
       if (outcome.status === 'applied') {
         // Only the selected changes, counted by tool kind, in concepts and connections: the unit the user counts in.
@@ -453,8 +462,6 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
                   : outcome.status === 'conflict'
                     ? 'conflict'
                     : 'failed',
-              appliedSnapshotSha:
-                outcome.status === 'applied' ? (outcome.snapshotSha ?? undefined) : undefined,
               applyErrorMessage: outcome.status === 'failed' ? outcome.message : undefined,
               writtenPaths: outcome.status === 'conflict' ? [] : outcome.writtenPaths,
               refreshErrorMessage: outcome.status === 'failed' ? outcome.refreshError : undefined,
@@ -462,7 +469,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
           : current,
       );
     } finally { applyLockRef.current = false; }
-  }, [args.manifest, args.snapshotLabel, proposal, vault, resourceKey, sourceCurrent]);
+  }, [args.manifest, args.snapshotLabel, args.vaultPath, conversationId, proposal, vault, resourceKey, sourceCurrent]);
 
   const copyProposal = useCallback(async (): Promise<boolean> => {
     if (!proposal || proposal.status !== 'pending' || copyLockRef.current) return false;
@@ -480,6 +487,8 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     setProposal(null);
     setConstruction(null);
     setSessionSummary({ concepts: 0, relations: 0 });
+    setConversationId(crypto.randomUUID());
+    setUndoUnavailable(null);
   }, [stop]);
 
   return {
@@ -491,6 +500,8 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     systemPrompt: construction ? CONSTRUCTION_SYSTEM : systemPrompt,
     hasAppliedOnce,
     sessionSummary,
+    conversationId,
+    undoUnavailable,
     send,
     sendConstruction,
     stop,
@@ -499,7 +510,6 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     cancelProposal,
     copyProposal,
     toggleChange,
-    toggleSnapshot,
     errorMessage: llmChatErrorMessage,
   };
 }

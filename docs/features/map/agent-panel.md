@@ -17,6 +17,17 @@ that button as the return target, including pointer activation on macOS WebKit.
 Closing the dock restores focus there so Enter can reopen it without navigating
 from the start of the map.
 
+#### Changed this conversation (2026-11-29, desktop app only)
+Before an agent turn starts, the app copies the folder's Markdown and its two
+binding files into its own data folder (`src-tauri/crates/agent-undo`). After
+the turn, the conversation shows **Changed this conversation**: each write group
+the turn made, with Undo per group and for the whole conversation. A group goes
+back whole, so a rename takes its referrers with it. A group holding a file the
+person edited afterwards is refused, and their edit stays. Undo waits while a
+turn runs. When the copy could not be taken, the conversation says why. For the
+API-key agent this replaces the Git checkpoint checkbox, which never took a
+checkpoint.
+
 #### Agent Panel — From What to Say First to Next Steps (2026-07-27, Desktop App Only)
 - **Conversation and Review results share one context dock.** The agent tile is the
   map toolbar's one door to it, Conversation is its first tab, and a selected

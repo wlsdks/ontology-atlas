@@ -24,10 +24,7 @@ export interface AgentProposalLabels {
   copying: string;
   copyFailed: string;
   selectionConflict: (path: string) => string;
-  snapshot: string;
-  snapshotUnavailable: string;
-  applied: (sha: string) => string;
-  appliedNoSnapshot: string;
+  applied: string;
   cancelled: string;
   conflict: string;
   failed: (message: string) => string;
@@ -43,25 +40,21 @@ export function AgentProposalCard({
   proposal,
   labels,
   canWrite,
-  vaultIsGit,
   expandedByDefault,
   onApply,
   onCancel,
   onCopy,
   onToggleChange,
-  onToggleSnapshot,
   onFocusNode,
 }: {
   proposal: AgentProposal;
   labels: AgentProposalLabels;
   canWrite: boolean;
-  vaultIsGit: boolean;
   expandedByDefault: boolean;
   onApply: () => void;
   onCancel: () => void;
   onCopy: () => Promise<boolean>;
   onToggleChange: (changeId: string, selected: boolean) => void;
-  onToggleSnapshot: (requested: boolean) => void;
   onFocusNode: (slug: string) => void;
 }) {
   const selected = proposal.changes.filter((change) => change.selected);
@@ -148,26 +141,13 @@ export function AgentProposalCard({
         ))}
       </ul>
 
-      {canWrite && !settled ? (
-        <Checkbox
-          className="tracking-label"
-          data-testid="agent-proposal-snapshot"
-          checked={proposal.snapshotRequested}
-          disabled={!vaultIsGit}
-          onChange={(event) => onToggleSnapshot(event.target.checked)}
-          label={<span>{vaultIsGit ? labels.snapshot : labels.snapshotUnavailable}</span>}
-        />
-      ) : null}
-
       {settled ? (
         <p
           data-testid="agent-proposal-outcome"
           className="text-label tracking-label text-[color:var(--color-text-tertiary)]"
         >
           {proposal.status === 'applied'
-            ? proposal.appliedSnapshotSha
-              ? labels.applied(proposal.appliedSnapshotSha)
-              : labels.appliedNoSnapshot
+            ? labels.applied
             : proposal.status === 'conflict'
               ? labels.conflict
               : proposal.status === 'failed'

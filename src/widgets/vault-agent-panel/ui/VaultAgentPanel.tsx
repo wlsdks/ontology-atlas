@@ -326,7 +326,7 @@ export function VaultAgentPanel({
             stage={stage}
             agent={agent}
             canWrite={canWrite}
-            vaultIsGit={vaultIsGit}
+            vaultPath={readableVaultPath}
             providerHost={providerHost}
             firstWordsChips={firstWordsChips}
             onFocusNode={onFocusNode}

@@ -356,9 +356,14 @@ impl UndoStore {
         Ok(count)
     }
 
-    /// Ends the open turn: its last group closes, and old conversations and the copies only they
-    /// named are pruned.
-    pub fn end_turn(&self, conversation_id: &str, turn_id: &str) -> Result<(), UndoError> {
+    /// Ends the open turn: its last group closes, joining the latest with `join_latest` as
+    /// [`Self::close_group`] does, and old conversations and the copies only they named are pruned.
+    pub fn end_turn(
+        &self,
+        conversation_id: &str,
+        turn_id: &str,
+        join_latest: bool,
+    ) -> Result<(), UndoError> {
         let state = self.state();
         let mut state = lock(&state);
         let open = Self::open_turn(&state, conversation_id, turn_id)?;
@@ -366,7 +371,7 @@ impl UndoStore {
             conversation_id: open.conversation_id.clone(),
             turn: open.turn,
         };
-        let closed = self.close_group_locked(&mut state, &open, false);
+        let closed = self.close_group_locked(&mut state, &open, join_latest);
         state.open = None;
         closed?;
         self.save_scan(&state)?;

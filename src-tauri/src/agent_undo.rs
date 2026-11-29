@@ -119,11 +119,12 @@ pub(crate) async fn agent_undo_end_turn(
     root_path: String,
     conversation_id: String,
     turn_id: String,
+    join_latest: bool,
 ) -> Result<(), String> {
     run_blocking(move || {
         let (store, _) = store_of(&root_path)?;
         store
-            .end_turn(&conversation_id, &turn_id)
+            .end_turn(&conversation_id, &turn_id, join_latest)
             .map_err(|error| error.to_string())
     })
     .await
@@ -182,7 +183,7 @@ mod tests {
         let turn = store.begin_turn("writer").unwrap().turn_id;
         std::fs::remove_dir_all(vault.join("notes")).unwrap();
         std::fs::write(vault.join("a.md"), "before\n").unwrap();
-        store.end_turn("writer", &turn).unwrap();
+        store.end_turn("writer", &turn, false).unwrap();
 
         let writer = PersonWriter {
             root_path: vault.to_string_lossy().into_owned(),

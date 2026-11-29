@@ -1,0 +1,53 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { AcpEvent } from '../conversation/acp-events';
+import { settleTurnUndoTool, startTurnUndo } from './turn-undo';
+
+const undo = vi.hoisted(() => ({
+  beginUndoTurn: vi.fn(),
+  closeUndoGroup: vi.fn(),
+  endUndoTurn: vi.fn(() => Promise.resolve()),
+  isAgentUndoAvailable: vi.fn(() => true),
+  isUndoReady: vi.fn(() => false),
+  noteUndoToolStarted: vi.fn(),
+}));
+vi.mock('@/shared/lib/agent-undo', () => undo);
+
+const tool = (id: string, toolKind: string, status: string): AcpEvent => ({ kind: 'tool', id, title: id, toolKind, status });
+const start = { runtimeId: 'claude', sessionId: 's', vaultRoot: '/vault', userEventId: 'u', text: 'go', startedAt: '' };
+
+describe('turn undo', () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it('closes a group only once no tool of the turn still runs and one that may write settled', () => {
+    const events: AcpEvent[] = [
+      { kind: 'user', id: 'old', text: 'before' },
+      tool('stale', 'edit', 'pending'),
+      { kind: 'user', id: 'u', text: 'go' },
+      tool('edit-1', 'edit', 'completed'),
+      tool('read-1', 'read', 'in_progress'),
+    ];
+    settleTurnUndoTool('s', events, 'u', 'edit-1');
+    expect(undo.closeUndoGroup).not.toHaveBeenCalled();
+
+    events[4] = tool('read-1', 'read', 'completed');
+    settleTurnUndoTool('s', events, 'u', 'read-1');
+    expect(undo.closeUndoGroup).toHaveBeenCalledTimes(1);
+
+    events.push(tool('read-2', 'read', 'completed'));
+    settleTurnUndoTool('s', events, 'u', 'read-2');
+    expect(undo.closeUndoGroup).toHaveBeenCalledTimes(1);
+  });
+
+  it('says why a turn has no undo, and ends a snapshot whose turn is already gone', async () => {
+    const push = vi.fn();
+    undo.beginUndoTurn.mockResolvedValueOnce({ ready: false, reason: 'vault-too-large' });
+    await startTurnUndo(start, () => true, push);
+    expect(push).toHaveBeenCalledWith(expect.objectContaining({ kind: 'notice', text: 'undo-unavailable', detail: 'vault-too-large' }));
+
+    undo.beginUndoTurn.mockResolvedValueOnce({ ready: true, turnId: '2' });
+    await startTurnUndo(start, () => false, push);
+    expect(undo.endUndoTurn).toHaveBeenCalledWith('s');
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+});

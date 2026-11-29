@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useTranslations } from 'use-intl';
 
 import { useAgentDoctor } from '@/features/acp-doctor';
+import { ChangedThisConversation } from '@/features/agent-undo';
 import { authRepairOf, isSendableSuggestion, readAcpTrouble, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
@@ -177,6 +178,7 @@ export function AcpChatPanelBody({
   const {
     status,
     lastTurnUpdateAt,
+    sessionId,
     events,
     activeTurnReadOnly,
     activeTurnOutlivesScreen,
@@ -211,6 +213,7 @@ export function AcpChatPanelBody({
     onWorkReceipt: captureWorkReceipt,
     onTurnStarted: captureTurnStart,
     captureTaskBaseline,
+    undoableTurns: true,
     autoDecide,
     turnReadOnly,
     turnOutlivesScreen,
@@ -759,6 +762,10 @@ export function AcpChatPanelBody({
       />
 
       {meaningTransitions.terminalSaveFailed ? <p role="status" className="px-3 text-caption text-[color:var(--color-text-secondary)]">{t('permission.taskReview.terminalSaveFailed')}</p> : null}
+
+      <div className="shrink-0 empty:hidden">
+        <ChangedThisConversation rootPath={vaultRoot} conversationId={sessionId} turnRunning={busy} />
+      </div>
 
       {mapsTheRest && vaultRoot ? (
         <MapConversationMapping

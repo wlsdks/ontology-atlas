@@ -1,5 +1,6 @@
 import { useTranslations } from 'use-intl';
 
+import { ChangedThisConversation, UndoUnavailableNotice } from '@/features/agent-undo';
 import type { FirstWordsChip } from '@/features/vault-agent';
 import { josa } from '@/shared/lib/locale-text/ko-josa';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
@@ -17,7 +18,7 @@ export function AgentChatThread({
   agent,
   provider,
   canWrite,
-  vaultIsGit,
+  vaultPath,
   firstWordsChips,
   onFocusNode,
   onPrefill,
@@ -25,7 +26,7 @@ export function AgentChatThread({
   agent: ReturnType<typeof useVaultAgent>;
   provider: ConnectionProvider;
   canWrite: boolean;
-  vaultIsGit: boolean;
+  vaultPath: string | null;
   firstWordsChips: readonly FirstWordsChip[];
   onFocusNode: (slug: string) => void;
   onPrefill: (text: string) => void;
@@ -63,13 +64,11 @@ export function AgentChatThread({
         <AgentProposalCard
           proposal={agent.proposal}
           canWrite={canWrite}
-          vaultIsGit={vaultIsGit}
           expandedByDefault={!agent.hasAppliedOnce}
           onApply={() => void agent.apply()}
           onCancel={agent.cancelProposal}
           onCopy={agent.copyProposal}
           onToggleChange={agent.toggleChange}
-          onToggleSnapshot={agent.toggleSnapshot}
           onFocusNode={onFocusNode}
           labels={{
             title: (count) => t('proposal.title', { count }),
@@ -84,10 +83,7 @@ export function AgentChatThread({
             copying: t('proposal.copying'),
             copyFailed: t('proposal.copyFailed'),
             selectionConflict: (path) => t('proposal.selectionConflict', { path }),
-            snapshot: t('proposal.snapshot'),
-            snapshotUnavailable: t('proposal.snapshotUnavailable'),
-            applied: (sha) => t('proposal.applied', { sha }),
-            appliedNoSnapshot: t('proposal.appliedNoSnapshot'),
+            applied: t('proposal.applied'),
             cancelled: t('proposal.cancelled'),
             conflict: t(agent.construction?.status === 'sourceChanged' ? 'construction.sourceChanged' : 'proposal.conflict'),
             failed: (message) => t('proposal.failed', { message }),
@@ -99,6 +95,16 @@ export function AgentChatThread({
           }}
         />
       ) : null}
+      {agent.undoUnavailable ? (
+        <p data-testid="agent-undo-unavailable" className="mb-2 text-label tracking-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]">
+          <UndoUnavailableNotice reason={agent.undoUnavailable} applied />
+        </p>
+      ) : null}
+      <ChangedThisConversation
+        rootPath={vaultPath}
+        conversationId={agent.conversationId}
+        turnRunning={agent.running || agent.proposal?.status === 'applying'}
+      />
       {/* An empty conversation seats three sentences from this folder's real state, computed locally, so
           they arrive in the same frame as the skeleton. */}
       {agent.turns.length === 0 ? (
