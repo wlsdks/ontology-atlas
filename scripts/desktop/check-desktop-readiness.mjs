@@ -1647,8 +1647,8 @@ if (
   vaultChoiceHook.includes("forgetRecent") &&
   appSettingsMenu.includes("<WorkspacePane") &&
   workspacePane.includes("localVault.recentVaults") &&
-  workspacePane.includes("localVault.openRecent(record)") &&
-  workspacePane.includes("localVault.forgetRecent(record)") &&
+  workspacePane.includes("void openRecent(record)") &&
+  workspacePane.includes("forgetRecent(record).catch") &&
   workspacePane.includes("record.desktopRootPath") &&
   // See, copy and open in Finder the selected vault's absolute path, the value a user pastes into an agent.
   workspacePane.includes("getTauriVaultRootPath(loadedHandle)") &&
