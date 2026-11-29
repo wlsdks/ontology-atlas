@@ -27238,6 +27238,790 @@
       "reason": "The goldens were recorded on a file system that does not tell case apart, where `CAPABILITIES/NORMAL.md` is the file of `capabilities/normal`, so the add is a conflict, the patch a UID collision and the delete removes nothing new. On a case-sensitive one (Linux) it is another file: the add creates it, the patch writes it and the delete removes it, as the script server did there."
     },
     {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 7,
+      "path": "result.content[0].text#/concepts/0/changed",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 7,
+      "path": "result.content[0].text#/concepts/0/mtime",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 7,
+      "path": "result.content[0].text#/concepts/0/warnings",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 7,
+      "path": "result.content[0].text#/concepts/0/error",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 7,
+      "path": "result.content[0].text#/concepts/0/errorCode",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 7,
+      "path": "result.content[0].text#/concepts/0",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 7,
+      "path": "result.content[0].text#/concepts/0/ok",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 7,
+      "path": "result.structuredContent.concepts[0].changed",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 7,
+      "path": "result.structuredContent.concepts[0].mtime",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 7,
+      "path": "result.structuredContent.concepts[0].warnings",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 7,
+      "path": "result.structuredContent.concepts[0].error",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 7,
+      "path": "result.structuredContent.concepts[0].errorCode",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 7,
+      "path": "result.structuredContent.concepts[0]",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 7,
+      "path": "result.structuredContent.concepts[0].ok",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 8,
+      "path": "result.content[0].text#/concepts/0/changed",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 8,
+      "path": "result.content[0].text#/concepts/0/mtime",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 8,
+      "path": "result.content[0].text#/concepts/0/warnings",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 8,
+      "path": "result.content[0].text#/concepts/0/error",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 8,
+      "path": "result.content[0].text#/concepts/0/errorCode",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 8,
+      "path": "result.content[0].text#/concepts/0",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 8,
+      "path": "result.content[0].text#/concepts/0/ok",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 8,
+      "path": "result.structuredContent.concepts[0].changed",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 8,
+      "path": "result.structuredContent.concepts[0].mtime",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 8,
+      "path": "result.structuredContent.concepts[0].warnings",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 8,
+      "path": "result.structuredContent.concepts[0].error",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 8,
+      "path": "result.structuredContent.concepts[0].errorCode",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 8,
+      "path": "result.structuredContent.concepts[0]",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 8,
+      "path": "result.structuredContent.concepts[0].ok",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 16,
+      "path": "result.content[0].text#/concepts/0/changed",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 16,
+      "path": "result.content[0].text#/concepts/0/mtime",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 16,
+      "path": "result.content[0].text#/concepts/0/warnings",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 16,
+      "path": "result.content[0].text#/concepts/0/error",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 16,
+      "path": "result.content[0].text#/concepts/0/errorCode",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 16,
+      "path": "result.content[0].text#/concepts/0",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 16,
+      "path": "result.content[0].text#/concepts/0/ok",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 16,
+      "path": "result.structuredContent.concepts[0].changed",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 16,
+      "path": "result.structuredContent.concepts[0].mtime",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 16,
+      "path": "result.structuredContent.concepts[0].warnings",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 16,
+      "path": "result.structuredContent.concepts[0].error",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 16,
+      "path": "result.structuredContent.concepts[0].errorCode",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 16,
+      "path": "result.structuredContent.concepts[0]",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 16,
+      "path": "result.structuredContent.concepts[0].ok",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 48,
+      "path": "result.content[0].text",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 48,
+      "path": "result.structuredContent.error",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 49,
+      "path": "result.content[0].text",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 49,
+      "path": "result.structuredContent.error",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 57,
+      "path": "result.content[0].text",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 57,
+      "path": "result.structuredContent.error",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 89,
+      "path": "result.isError",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 89,
+      "path": "result.content[0].text",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 89,
+      "path": "result.structuredContent.dryRun",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 89,
+      "path": "result.structuredContent.previewReady",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 89,
+      "path": "result.structuredContent.canConfirm",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 89,
+      "path": "result.structuredContent.wouldChange",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 89,
+      "path": "result.structuredContent.blockedReasons",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 89,
+      "path": "result.structuredContent.uid",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 89,
+      "path": "result.structuredContent.slug",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 89,
+      "path": "result.structuredContent.filePath",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 89,
+      "path": "result.structuredContent.changed",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 89,
+      "path": "result.structuredContent.captured",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 89,
+      "path": "result.structuredContent.postWriteMaintenance",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 89,
+      "path": "result.structuredContent.errorCode",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 89,
+      "path": "result.structuredContent.error",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 89,
+      "path": "result.structuredContent.ok",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 90,
+      "path": "result.isError",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 90,
+      "path": "result.content[0].text",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 90,
+      "path": "result.structuredContent.dryRun",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 90,
+      "path": "result.structuredContent.previewReady",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 90,
+      "path": "result.structuredContent.canConfirm",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 90,
+      "path": "result.structuredContent.wouldChange",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 90,
+      "path": "result.structuredContent.blockedReasons",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 90,
+      "path": "result.structuredContent.uid",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 90,
+      "path": "result.structuredContent.slug",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 90,
+      "path": "result.structuredContent.filePath",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 90,
+      "path": "result.structuredContent.changed",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 90,
+      "path": "result.structuredContent.captured",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 90,
+      "path": "result.structuredContent.postWriteMaintenance",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 90,
+      "path": "result.structuredContent.errorCode",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 90,
+      "path": "result.structuredContent.error",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 90,
+      "path": "result.structuredContent.ok",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.isError",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.content[0].text",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.structuredContent.dryRun",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.structuredContent.previewReady",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.structuredContent.canConfirm",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.structuredContent.wouldChange",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.structuredContent.blockedReasons",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.structuredContent.uid",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.structuredContent.slug",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.structuredContent.filePath",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.structuredContent.forced",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.structuredContent.backlinksAtDelete",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.structuredContent.changed",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.structuredContent.captured",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.structuredContent.postWriteMaintenance",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.structuredContent.errorCode",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.structuredContent.error",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 98,
+      "path": "result.structuredContent.ok",
+      "fileSystem": "names-refuse-backslash",
+      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
+    },
+    {
       "case": "vault-read/get-concepts-edge-hostile-late-clock",
       "where": "answer",
       "id": 1,
