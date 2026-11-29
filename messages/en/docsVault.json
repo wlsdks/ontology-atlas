@@ -315,7 +315,6 @@
   "commands": {
     "openPalette": "Open palette (search · commands · tags)",
     "findTags": "Find tags",
-    "viewDoc": "View · Document",
     "pinDoc": "Pin this doc",
     "unpinDoc": "Unpin",
     "copyUrl": "Copy current document URL",

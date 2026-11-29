@@ -71,8 +71,9 @@ a vault is chosen, and a selected vault always wins. Server-runtime bans:
   checks; only text that arrives from outside becomes one through
   `addressOfText`. A screen reads its query through `Route.useSearch()`,
   typed by its route's `validateSearch`, never from `window.location` while it
-  renders, and a direct history write goes through `guardedHistoryWrite`
-  (`src/shared/lib/navigation/history-write-guard.ts`).
+  renders, and writes it back with `useReplaceSearch`
+  (`src/shared/lib/navigation/use-replace-search.ts`), a router navigation;
+  nothing writes `window.history` and no state copies the query.
 
 ## Do not compute data for a surface that is not rendered
 

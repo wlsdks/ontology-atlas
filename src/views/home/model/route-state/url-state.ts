@@ -2,25 +2,19 @@ import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
 import type { ProjectCategory } from "@/entities/project";
 import type { ProjectImpactMode } from "@/entities/project";
 import { BUSINESS_FLOW_ASK_VALUE } from "@/entities/knowledge-graph";
-import { firstSearchText } from "@/shared/lib/navigation/search-text";
-import { HOME_QUERY_KEYS, type HomeQueryKey, type HomeSearch } from "@/shared/lib/navigation/screen-searches";
+import {
+  HOME_QUERY_KEYS,
+  RETIRED_HOME_MAP_VIEWS,
+  type HOME_MAP_VIEWS,
+  type HomeSearch,
+} from "@/shared/lib/navigation/screen-searches";
+import type { FirstWordsNodeIntentKind } from "@/features/vault-agent";
+import type { IndexPanelState } from "@/widgets/topology-index-panel";
 
 export type { HomeSearch } from "@/shared/lib/navigation/screen-searches";
-import {
-  parseNodeIntentKind,
-  type FirstWordsNodeIntentKind,
-} from "@/features/vault-agent";
-import {
-  parseIndexPanelStateParam,
-  type IndexPanelState,
-} from "@/widgets/topology-index-panel";
 
-type HomePulseMode = "all" | "7d" | "30d";
-export type TopologyAnalysisMode =
-  | "overview"
-  | "focus"
-  | "path"
-  | "health";
+type HomePulseMode = NonNullable<HomeSearch["pulse"]>;
+export type TopologyAnalysisMode = NonNullable<HomeSearch["mode"]>;
 
 export interface HomeRouteState {
   selectedSlug: string | null;
@@ -58,18 +52,15 @@ export interface HomeRouteState {
   mapView: HomeMapView | null;
 }
 
-const HOME_MAP_VIEWS = ["hex", "3d", "neural"] as const;
 export type HomeMapView = (typeof HOME_MAP_VIEWS)[number];
 
-const RETIRED_HOME_MAP_VIEWS: Readonly<Record<string, HomeMapView>> = {
-  strata: "3d",
-  coupling: "neural",
-};
+function isRetiredMapView(view: string): view is keyof typeof RETIRED_HOME_MAP_VIEWS {
+  return Object.hasOwn(RETIRED_HOME_MAP_VIEWS, view);
+}
 
-function parseHomeMapView(value: string | null): HomeMapView | null {
-  if (value === null) return null;
-  if (Object.hasOwn(RETIRED_HOME_MAP_VIEWS, value)) return RETIRED_HOME_MAP_VIEWS[value];
-  return (HOME_MAP_VIEWS as readonly string[]).includes(value) ? (value as HomeMapView) : null;
+function mapViewOf(view: HomeSearch["view"]): HomeMapView | null {
+  if (view === undefined) return null;
+  return isRetiredMapView(view) ? RETIRED_HOME_MAP_VIEWS[view] : view;
 }
 
 type RecentSpotlightWindow = "auto" | 1 | 7 | 30;
@@ -129,20 +120,6 @@ export function isDeeplinkRouteState(state: HomeRouteState): boolean {
   );
 }
 
-const VALID_IMPACT: ProjectImpactMode[] = [
-  "none",
-  "upstream",
-  "downstream",
-  "network",
-];
-const VALID_PULSE: HomePulseMode[] = ["all", "7d", "30d"];
-const VALID_ANALYSIS_MODE: TopologyAnalysisMode[] = [
-  "overview",
-  "focus",
-  "path",
-  "health",
-];
-
 export const DEFAULT_HOME_ROUTE_STATE: HomeRouteState = {
   selectedSlug: null,
   activeCategory: null,
@@ -165,21 +142,18 @@ export const DEFAULT_HOME_ROUTE_STATE: HomeRouteState = {
   mapView: null,
 };
 
-function parseRecentWindowParam(raw: string | null): RecentSpotlightWindow | null {
-  if (raw === "auto") return "auto";
-  if (raw === "1") return 1;
-  if (raw === "7") return 7;
-  if (raw === "30") return 30;
-  return null;
+function parseRecentWindowParam(raw: HomeSearch["recent"]): RecentSpotlightWindow | null {
+  if (raw === undefined) return null;
+  return raw === "auto" ? "auto" : (Number(raw) as RecentSpotlightWindow);
 }
 
-function serializeRecentWindowParam(window: RecentSpotlightWindow | null): string | null {
-  if (window === null) return null;
-  return window === "auto" ? "auto" : String(window);
+function serializeRecentWindowParam(window: RecentSpotlightWindow | null): HomeSearch["recent"] {
+  if (window === null) return undefined;
+  return window === "auto" ? "auto" : (String(window) as HomeSearch["recent"]);
 }
 
 export function parseExpandedParentsParam(
-  raw: string | null,
+  raw: string | null | undefined,
   max: number = MAX_EXPANDED_PARENTS,
 ): string[] {
   if (!raw) return [];
@@ -324,66 +298,51 @@ export function resolveRealmNodeId(
 }
 
 export function parseHomeRouteState(search: HomeSearch): HomeRouteState {
-  const get = (key: HomeQueryKey): string | null => firstSearchText(search[key]) ?? null;
-  const impactParam = get(HOME_QUERY_KEYS.impact);
-  const pulseParam = get(HOME_QUERY_KEYS.pulse);
-  const modeParam = get(HOME_QUERY_KEYS.mode);
-  const rawSelectedSlug = get(HOME_QUERY_KEYS.project);
+  const rawSelectedSlug = search[HOME_QUERY_KEYS.project] ?? null;
   // A deep link honours its stated mode: selectedSlug never promotes to focus at parse time.
-  const analysisMode = VALID_ANALYSIS_MODE.includes(modeParam as TopologyAnalysisMode)
-    ? (modeParam as TopologyAnalysisMode)
-    : DEFAULT_HOME_ROUTE_STATE.analysisMode;
+  const analysisMode = search[HOME_QUERY_KEYS.mode] ?? DEFAULT_HOME_ROUTE_STATE.analysisMode;
   const pathSourceSlug =
-    get(HOME_QUERY_KEYS.pathSource) ??
-    get(HOME_QUERY_KEYS.pathSourceAlias) ??
+    search[HOME_QUERY_KEYS.pathSource] ??
+    search[HOME_QUERY_KEYS.pathSourceAlias] ??
     (analysisMode === "path" ? rawSelectedSlug : null);
   const pathTargetSlug =
-    get(HOME_QUERY_KEYS.pathTarget) ??
-    get(HOME_QUERY_KEYS.pathTargetAlias);
-  const selectedSlug =
-    analysisMode === "path" && pathSourceSlug && pathTargetSlug
-      ? null
-      : rawSelectedSlug;
+    search[HOME_QUERY_KEYS.pathTarget] ??
+    search[HOME_QUERY_KEYS.pathTargetAlias] ??
+    null;
   const pathResultComplete = Boolean(
     analysisMode === "path" && pathSourceSlug && pathTargetSlug,
   );
-  const impactMode = pathResultComplete
-    ? DEFAULT_HOME_ROUTE_STATE.impactMode
-    : VALID_IMPACT.includes(impactParam as ProjectImpactMode)
-      ? (impactParam as ProjectImpactMode)
-      : DEFAULT_HOME_ROUTE_STATE.impactMode;
-  const workbench = get(HOME_QUERY_KEYS.workbench);
+  const workbench = search[HOME_QUERY_KEYS.workbench];
   const meaningEditorIntent = workbench === "edit";
+  const ask = search[HOME_QUERY_KEYS.ask];
 
   return {
-    selectedSlug,
-    activeCategory: get(HOME_QUERY_KEYS.category),
+    selectedSlug: pathResultComplete ? null : rawSelectedSlug,
+    activeCategory: search[HOME_QUERY_KEYS.category] ?? null,
     focusedHubSlug: pathResultComplete
       ? null
-      : get(HOME_QUERY_KEYS.hub),
-    impactMode,
-    pulseMode: VALID_PULSE.includes(pulseParam as HomePulseMode)
-      ? (pulseParam as HomePulseMode)
-      : DEFAULT_HOME_ROUTE_STATE.pulseMode,
+      : search[HOME_QUERY_KEYS.hub] ?? null,
+    impactMode: pathResultComplete
+      ? DEFAULT_HOME_ROUTE_STATE.impactMode
+      : search[HOME_QUERY_KEYS.impact] ?? DEFAULT_HOME_ROUTE_STATE.impactMode,
+    pulseMode: search[HOME_QUERY_KEYS.pulse] ?? DEFAULT_HOME_ROUTE_STATE.pulseMode,
     analysisMode,
     pathSourceSlug,
     pathTargetSlug,
     createNodeIntent:
-      get(HOME_QUERY_KEYS.create) === "concept" || workbench === "create",
+      search[HOME_QUERY_KEYS.create] === "concept" || workbench === "create",
     meaningEditorIntent,
     meaningEditParam: meaningEditorIntent
-      ? get(HOME_QUERY_KEYS.edit)
+      ? search[HOME_QUERY_KEYS.edit] ?? null
       : null,
-    indexState: parseIndexPanelStateParam(get(HOME_QUERY_KEYS.index)),
-    askIntent: parseNodeIntentKind(get(HOME_QUERY_KEYS.ask)),
-    askBusinessFlow: get(HOME_QUERY_KEYS.ask) === BUSINESS_FLOW_ASK_VALUE,
-    expandedParents: parseExpandedParentsParam(
-      get(HOME_QUERY_KEYS.open),
-    ),
-    realmSlug: get(HOME_QUERY_KEYS.realm) || null,
-    recentWindow: parseRecentWindowParam(get(HOME_QUERY_KEYS.recent)),
-    constellationIntent: get(HOME_QUERY_KEYS.constellation) || null,
-    mapView: parseHomeMapView(get(HOME_QUERY_KEYS.view)),
+    indexState: search[HOME_QUERY_KEYS.index] ?? null,
+    askIntent: ask === undefined || ask === BUSINESS_FLOW_ASK_VALUE ? null : ask,
+    askBusinessFlow: ask === BUSINESS_FLOW_ASK_VALUE,
+    expandedParents: parseExpandedParentsParam(search[HOME_QUERY_KEYS.open]),
+    realmSlug: search[HOME_QUERY_KEYS.realm] || null,
+    recentWindow: parseRecentWindowParam(search[HOME_QUERY_KEYS.recent]),
+    constellationIntent: search[HOME_QUERY_KEYS.constellation] || null,
+    mapView: mapViewOf(search[HOME_QUERY_KEYS.view]),
   };
 }
 
@@ -454,85 +413,38 @@ export function resolveTopologyNodeClickRouteState(
   return selectTopologyNodeRouteState(current, slug, options);
 }
 
-export function applyHomeRouteState(
-  searchParams: URLSearchParams,
-  state: HomeRouteState,
-): URLSearchParams {
-  const next = new URLSearchParams(searchParams);
-
-  setOrDelete(next, HOME_QUERY_KEYS.project, state.selectedSlug);
-  setOrDelete(next, HOME_QUERY_KEYS.category, state.activeCategory);
-  setOrDelete(next, HOME_QUERY_KEYS.hub, state.focusedHubSlug);
-  setOrDelete(
-    next,
-    HOME_QUERY_KEYS.impact,
-    state.impactMode === "none" ? null : state.impactMode,
-  );
-  setOrDelete(
-    next,
-    HOME_QUERY_KEYS.pulse,
-    state.pulseMode === "all" ? null : state.pulseMode,
-  );
-  setOrDelete(
-    next,
-    HOME_QUERY_KEYS.mode,
-    state.analysisMode === "overview" ? null : state.analysisMode,
-  );
-  setOrDelete(
-    next,
-    HOME_QUERY_KEYS.pathSource,
-    state.analysisMode === "path" ? state.pathSourceSlug : null,
-  );
-  setOrDelete(
-    next,
-    HOME_QUERY_KEYS.pathTarget,
-    state.analysisMode === "path" ? state.pathTargetSlug : null,
-  );
-  next.delete(HOME_QUERY_KEYS.pathSourceAlias);
-  next.delete(HOME_QUERY_KEYS.pathTargetAlias);
-  next.delete(HOME_QUERY_KEYS.create);
-  setOrDelete(
-    next,
-    HOME_QUERY_KEYS.workbench,
-    state.meaningEditorIntent
+/**
+ * The query that holds `state`, laid over `search`: the map's keys are rewritten, an empty one dropped,
+ * and every key the map does not own is kept as it was.
+ */
+export function applyHomeRouteState(search: HomeSearch, state: HomeRouteState): HomeSearch {
+  const isPath = state.analysisMode === "path";
+  const text = (value: string | null) => value || undefined;
+  return {
+    ...search,
+    [HOME_QUERY_KEYS.project]: text(state.selectedSlug),
+    [HOME_QUERY_KEYS.category]: text(state.activeCategory),
+    [HOME_QUERY_KEYS.hub]: text(state.focusedHubSlug),
+    [HOME_QUERY_KEYS.impact]: state.impactMode === "none" ? undefined : state.impactMode,
+    [HOME_QUERY_KEYS.pulse]: state.pulseMode === "all" ? undefined : state.pulseMode,
+    [HOME_QUERY_KEYS.mode]: state.analysisMode === "overview" ? undefined : state.analysisMode,
+    [HOME_QUERY_KEYS.pathSource]: isPath ? text(state.pathSourceSlug) : undefined,
+    [HOME_QUERY_KEYS.pathTarget]: isPath ? text(state.pathTargetSlug) : undefined,
+    [HOME_QUERY_KEYS.pathSourceAlias]: undefined,
+    [HOME_QUERY_KEYS.pathTargetAlias]: undefined,
+    [HOME_QUERY_KEYS.create]: undefined,
+    [HOME_QUERY_KEYS.workbench]: state.meaningEditorIntent
       ? "edit"
       : state.createNodeIntent
         ? "create"
-        : null,
-  );
-  setOrDelete(
-    next,
-    HOME_QUERY_KEYS.edit,
-    state.meaningEditorIntent ? state.meaningEditParam : null,
-  );
-  setOrDelete(next, HOME_QUERY_KEYS.index, state.indexState);
-  setOrDelete(
-    next,
-    HOME_QUERY_KEYS.open,
-    state.expandedParents.length > 0 ? state.expandedParents.join(",") : null,
-  );
-  setOrDelete(next, HOME_QUERY_KEYS.realm, state.realmSlug);
-  setOrDelete(next, HOME_QUERY_KEYS.recent, serializeRecentWindowParam(state.recentWindow));
-  setOrDelete(next, HOME_QUERY_KEYS.constellation, state.constellationIntent);
-  setOrDelete(next, HOME_QUERY_KEYS.view, state.mapView);
-  setOrDelete(
-    next,
-    HOME_QUERY_KEYS.ask,
-    state.askBusinessFlow ? BUSINESS_FLOW_ASK_VALUE : state.askIntent,
-  );
-
-  return next;
-}
-
-function setOrDelete(
-  searchParams: URLSearchParams,
-  key: string,
-  value: string | null,
-) {
-  if (value) {
-    searchParams.set(key, value);
-    return;
-  }
-
-  searchParams.delete(key);
+        : undefined,
+    [HOME_QUERY_KEYS.edit]: state.meaningEditorIntent ? text(state.meaningEditParam) : undefined,
+    [HOME_QUERY_KEYS.index]: state.indexState ?? undefined,
+    [HOME_QUERY_KEYS.open]: state.expandedParents.length > 0 ? state.expandedParents.join(",") : undefined,
+    [HOME_QUERY_KEYS.realm]: text(state.realmSlug),
+    [HOME_QUERY_KEYS.recent]: serializeRecentWindowParam(state.recentWindow),
+    [HOME_QUERY_KEYS.constellation]: text(state.constellationIntent),
+    [HOME_QUERY_KEYS.view]: state.mapView ?? undefined,
+    [HOME_QUERY_KEYS.ask]: state.askBusinessFlow ? BUSINESS_FLOW_ASK_VALUE : state.askIntent ?? undefined,
+  };
 }

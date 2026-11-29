@@ -5,6 +5,7 @@ import {
   type ConceptDocFacts,
   type KnowledgeGraphNode,
 } from '@/entities/knowledge-graph';
+import type { HOME_ASK_INTENTS } from '@/shared/lib/navigation/screen-searches';
 
 /**
  * Opening lines drawn from the folder's real state. Pure and model-free: a chip is built before
@@ -22,22 +23,8 @@ export type FirstWordsIntent =
   | { kind: 'map-review' }
   | { kind: 'empty-vault' };
 
-/** Intent names that can travel through a URL — only those naming a single node. */
-export type FirstWordsNodeIntentKind =
-  | 'missing-definition'
-  | 'missing-domain'
-  | 'missing-relations';
-
-const NODE_INTENT_KINDS: ReadonlySet<string> = new Set([
-  'missing-definition',
-  'missing-domain',
-  'missing-relations',
-]);
-
-export function parseNodeIntentKind(raw: string | null): FirstWordsNodeIntentKind | null {
-  if (!raw) return null;
-  return NODE_INTENT_KINDS.has(raw) ? (raw as FirstWordsNodeIntentKind) : null;
-}
+/** Intent names that can travel through a URL (the map's `?ask=`) — only those naming a single node. */
+export type FirstWordsNodeIntentKind = Exclude<(typeof HOME_ASK_INTENTS)[number], 'business-flow'>;
 
 export interface FirstWordsChip {
   id: string;

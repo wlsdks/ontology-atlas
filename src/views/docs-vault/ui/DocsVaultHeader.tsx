@@ -12,7 +12,6 @@ import { DocsHeaderTile } from './header/DocsHeaderTile';
 import { DocsVaultVaultChip } from './header/DocsVaultVaultChip';
 import { DocsVaultTabStrip } from './header/DocsVaultTabStrip';
 import { resolveVaultChipIdentity } from '../lib/vault-source/vault-chip-identity';
-import type { DocsVaultView } from '../lib/persistence';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 export function DocsVaultHeader({
@@ -33,7 +32,6 @@ export function DocsVaultHeader({
   setAdvancedOpen,
   handleVaultPillSwap,
   openContract,
-  view,
   openDocTabs,
   selectedSlug,
   handleSelect,
@@ -59,7 +57,6 @@ export function DocsVaultHeader({
   setAdvancedOpen: (open: boolean) => void;
   handleVaultPillSwap: () => void;
   openContract: () => void;
-  view: DocsVaultView;
   openDocTabs: ComponentProps<typeof DocsVaultTabStrip>['tabs'];
   selectedSlug: string | null;
   handleSelect: (slug: string, query?: string) => void;
@@ -178,15 +175,13 @@ export function DocsVaultHeader({
       data-docs-header-zone="tabs"
       className="hidden min-w-0 flex-1 self-stretch lg:flex"
     >
-      {view === 'doc' ? (
-        <DocsVaultTabStrip
-          tabs={openDocTabs}
-          activeSlug={selectedSlug}
-          onActivate={handleSelect}
-          onClose={handleCloseDocTab}
-          t={t}
-        />
-      ) : null}
+      <DocsVaultTabStrip
+        tabs={openDocTabs}
+        activeSlug={selectedSlug}
+        onActivate={handleSelect}
+        onClose={handleCloseDocTab}
+        t={t}
+      />
     </div>
   );
   const toolsZone = (

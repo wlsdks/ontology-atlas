@@ -1,26 +1,42 @@
-/** One query value as the router hands it over: text, or a list of text for a key written twice. */
-export type SearchText = string | string[] | undefined;
+/** Reads one query value: the value a screen takes, or `undefined` when the address names nothing it knows. */
+export type SearchField<Value extends string> = (text: string) => Value | undefined;
 
-/** The first value of a key: what a reader that takes one value used to get from `URLSearchParams.get`. */
-export function firstSearchText(value: SearchText | readonly string[]): string | undefined {
-  return typeof value === 'string' || value === undefined ? value : value[0];
+/** Any text. */
+export const anyText: SearchField<string> = (text) => text;
+
+/** One of a closed list of values; anything else reads as absent. */
+export function oneOf<const Values extends readonly string[]>(values: Values): SearchField<Values[number]> {
+  return (text) => (values as readonly string[]).includes(text) ? text : undefined;
 }
 
-export type ScreenSearch<Keys extends readonly string[]> = Partial<Record<Keys[number], SearchText>>;
+/** One of a closed list of values, or a retired value that still names one of them. */
+export function oneOfOrRetired<const Values extends readonly string[]>(
+  values: Values,
+  retired: Readonly<Record<string, Values[number]>>,
+): SearchField<Values[number]> {
+  const current = oneOf(values);
+  return (text) => current(text) ?? (Object.hasOwn(retired, text) ? retired[text] : undefined);
+}
+
+type SearchFields = Record<string, SearchField<string>>;
+
+/** A screen's typed query: each key it reads, parsed, or absent. */
+export type ScreenSearch<Fields extends SearchFields> = { [Key in keyof Fields]?: ReturnType<Fields[Key]> };
 
 /**
- * A screen's query: every string and list of strings the address carries, copied onto an object with no
- * prototype, typed by the keys the screen reads. Another screen or script owns the other keys, so they
- * survive untouched, and nothing is defaulted, or arriving on an address would rewrite it. The copy has no
- * prototype so that a key named `constructor` or `toString` is only a key: the installed app freezes
- * `Object.prototype`, and a write through an inherited name would throw there.
+ * A route's `validateSearch`: each key the screen reads becomes its typed value or `undefined`, taking the
+ * first of a key written twice. The router keeps every other key beside these untouched, so a key another
+ * screen or script owns survives a write. Every known key is answered, an absent one with `undefined`,
+ * because the router lays this result over the raw query and a key left out would keep its raw text.
  */
-export function screenSearch<Keys extends readonly string[]>() {
-  return (search: Record<string, unknown>): ScreenSearch<Keys> => {
-    const copy: Record<string, SearchText> = Object.create(null);
-    for (const [key, value] of Object.entries(search)) {
-      if (typeof value === 'string' || (Array.isArray(value) && value.every((item) => typeof item === 'string'))) copy[key] = value;
+export function screenSearch<Fields extends SearchFields>(fields: Fields) {
+  return (search: Record<string, unknown>): ScreenSearch<Fields> => {
+    const parsed: Record<string, string | undefined> = {};
+    for (const [key, field] of Object.entries(fields)) {
+      const raw = Object.hasOwn(search, key) ? search[key] : undefined;
+      const text = Array.isArray(raw) ? raw[0] : raw;
+      parsed[key] = typeof text === 'string' ? field(text) : undefined;
     }
-    return copy as ScreenSearch<Keys>;
+    return parsed as ScreenSearch<Fields>;
   };
 }

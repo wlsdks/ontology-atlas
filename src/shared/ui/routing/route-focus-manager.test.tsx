@@ -16,13 +16,23 @@ vi.mock('@/i18n/routing', () => ({
 }));
 
 // The router is the subject elsewhere; here the screen on show is whatever the test wrote to the address.
-vi.mock('@/shared/lib/navigation/use-committed-address', async () => {
-  const { parseSearch } = await import('@/shared/lib/navigation/atlas-search');
-  return {
+vi.mock('@/shared/lib/navigation/use-committed-address', () => ({
     useCommittedAddress: () => ({ pathname: route.pathname, searchString: window.location.search }),
-    useCommittedSearch: () => parseSearch(window.location.search),
-  };
-});
+    useCommittedSearchText: (key: string) => new URLSearchParams(window.location.search).get(key) ?? undefined,
+}));
+
+// The router's one write here is the marker's removal: it replaces the query in place, keeping the hash.
+vi.mock('@tanstack/react-router', () => ({
+  useRouter: () => ({
+    get latestLocation() {
+      return { search: Object.fromEntries(new URLSearchParams(window.location.search)) };
+    },
+    navigate: ({ search }: { search: (previous: Record<string, string>) => Record<string, string> }) => {
+      const next = new URLSearchParams(search(Object.fromEntries(new URLSearchParams(window.location.search)))).toString();
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${next ? `?${next}` : ''}${window.location.hash}`);
+    },
+  }),
+}));
 
 function Surface({ title, withHeading = true }: { title: string; withHeading?: boolean }) {
   return (

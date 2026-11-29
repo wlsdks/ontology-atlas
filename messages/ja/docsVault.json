@@ -315,7 +315,6 @@
   "commands": {
     "openPalette": "パレットを開く（検索・コマンド・タグ）",
     "findTags": "タグを探す",
-    "viewDoc": "表示 · 文書",
     "pinDoc": "この文書を固定",
     "unpinDoc": "固定を解除",
     "copyUrl": "現在の文書のURLをコピー",
