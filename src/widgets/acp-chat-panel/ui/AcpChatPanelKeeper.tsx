@@ -1,12 +1,14 @@
-import { useLayoutEffect, useRef, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { lazy, useLayoutEffect, useRef, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'use-intl';
 
 import { WidgetErrorFallback } from '@/shared/ui';
 import { ErrorBoundary } from '@/shared/ui/fallbacks/error-boundary';
+import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
 
 import { awayProps, keptPanels } from '../model/kept-panels';
-import { AcpChatPanelBody } from './AcpChatPanel';
+
+const AcpChatPanelBody = lazy(() => import('./AcpChatPanel').then((module) => ({ default: module.AcpChatPanelBody })));
 
 function passEscapeToSeat(event: KeyboardEvent<HTMLElement>, node: HTMLElement) {
   if (event.key !== 'Escape' || event.defaultPrevented) return;
@@ -45,10 +47,12 @@ export function AcpChatPanelKeeper() {
                 />
               )}
             >
-              <AcpChatPanelBody
-                {...(panel.seated ? panel.props : awayProps(panel.props))}
-                onBusyChange={keptPanels.busyReporter(panel.key)}
-              />
+              <SilentSuspense>
+                <AcpChatPanelBody
+                  {...(panel.seated ? panel.props : awayProps(panel.props))}
+                  onBusyChange={keptPanels.busyReporter(panel.key)}
+                />
+              </SilentSuspense>
             </ErrorBoundary>
           </div>,
           panel.node,
