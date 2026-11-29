@@ -381,7 +381,7 @@ export function computeHexBoard(
     for (const capId of capsByDomain.get(id) ?? []) {
       const cell = placement.cells.get(capId);
       if (!cell) continue;
-      const els = [...(tree.capabilityElements.get(capId) ?? [])].sort(byString);
+      const els = (tree.capabilityElements.get(capId) ?? []).toSorted(byString);
       capabilities.push(tile(capId, "capability", cell, id, els));
       region.cells.push(cell);
       region.capabilityIds.push(capId);
@@ -573,7 +573,7 @@ export function hexTileLines(
   const base = lines.length === 1 ? [-2] : [-9, 7];
   const out: HexTextLine[] = lines.slice(0, 2).map((text, i) => ({ text, role: "project", dy: base[i]! }));
   if (lines.length > 2) out.push({ text: lines.slice(2).join(" "), role: "project", dy: 23 });
-  if (extras.meta) out.push({ text: extras.meta, role: "meta", dy: base[base.length - 1]! + 17 });
+  if (extras.meta) out.push({ text: extras.meta, role: "meta", dy: base.at(-1)! + 17 });
   return out;
 }
 

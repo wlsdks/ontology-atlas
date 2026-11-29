@@ -318,7 +318,7 @@ function missingDomainContainment(graph: CompiledGraph): MissingContainmentTarge
   }
 
   const targets: MissingContainmentTarget[] = [];
-  for (const node of [...graph.nodes].sort((a, b) => a.slug.localeCompare(b.slug))) {
+  for (const node of graph.nodes.toSorted((a, b) => a.slug.localeCompare(b.slug))) {
     if (node.kind !== 'capability' && node.kind !== 'element') continue;
     const domainSlug = resolveOptional(node.domain);
     if (!domainSlug) continue;

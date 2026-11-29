@@ -4,17 +4,9 @@
  * swaps for the value in `acp_send`, so the WebView never holds the token. Without Tauri every
  * wrapper returns `null`.
  */
-import { invoke as tauriInvoke, isTauri } from '@tauri-apps/api/core';
+import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 import { type NativeErrorLookup, nativeErrorMessage } from '../desktop-shell/native-error';
-
-type TauriInvoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
-
-function getInvoke(): TauriInvoke | null {
-  if (typeof window === 'undefined') return null;
-  if (!isTauri()) return null;
-  return (command, args) => tauriInvoke(command, args);
-}
 
 /**
  * Must equal `SECRET_REF_KEY` in `src-tauri/src/connectors/secrets.rs` (a parity contract checks);
@@ -36,7 +28,7 @@ export async function connectorSecretSet(
   secretRef: string,
   secret: string,
 ): Promise<ConnectorSecretStatus | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   const status = await invoke<ConnectorSecretStatus>('connector_secret_set', {
     secretRef,
@@ -50,7 +42,7 @@ export async function connectorSecretSet(
 export async function connectorSecretStatus(
   secretRef: string,
 ): Promise<ConnectorSecretStatus | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<ConnectorSecretStatus>('connector_secret_status', { secretRef });
 }
@@ -59,7 +51,7 @@ export async function connectorSecretStatus(
 export async function connectorSecretDelete(
   secretRef: string,
 ): Promise<ConnectorSecretStatus | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   const status = await invoke<ConnectorSecretStatus>('connector_secret_delete', { secretRef });
   notifyConnectorSecretChange();

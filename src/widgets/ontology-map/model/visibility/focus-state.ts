@@ -63,8 +63,7 @@ function relationTypeWeight(relationType: string | undefined): number {
  */
 export function rankEgoNeighborsByDOI(neighbors: readonly EgoNeighborRankEntry[]): string[] {
   const weight = (kind: string): number => (kind === "domain" ? 3 : kind === "capability" ? 2 : 1);
-  return [...neighbors]
-    .sort(
+  return neighbors.toSorted(
       (a, b) =>
         weight(b.kind) - weight(a.kind) ||
         relationTypeWeight(b.relationType) - relationTypeWeight(a.relationType) ||

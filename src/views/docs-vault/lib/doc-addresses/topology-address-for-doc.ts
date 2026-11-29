@@ -1,7 +1,7 @@
 import { topologyFocusAddress, topologyProjectAddress } from "@/entities/project";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
-import type { VaultDoc } from "../../model/vault-manifest";
-import { computeProjectSlug } from "../projects/project-slug";
+import type { VaultDoc } from "@/entities/docs-vault";
+import { computeProjectSlug } from "@/entities/docs-vault";
 
 const FOCUSABLE_ONTOLOGY_KINDS = new Set(["domain", "capability", "element"]);
 

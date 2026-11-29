@@ -13,7 +13,7 @@ export function branchLayout(model: DialModel, packed: DialScene, pitch: number,
   if (packed.clusters.length === 0) return packed;
   const order = new Map(packed.order.map((id, i) => [id, i]));
   const prior = new Map(remembered?.map((id, i) => [id, i]));
-  const ranked = [...packed.clusters].sort((a, b) => (prior.get(a.domainId) ?? Infinity) - (prior.get(b.domainId) ?? Infinity) || (model.dependents.get(b.domainId) ?? 0) - (model.dependents.get(a.domainId) ?? 0) || order.get(a.domainId)! - order.get(b.domainId)!);
+  const ranked = packed.clusters.toSorted((a, b) => (prior.get(a.domainId) ?? Infinity) - (prior.get(b.domainId) ?? Infinity) || (model.dependents.get(b.domainId) ?? 0) - (model.dependents.get(a.domainId) ?? 0) || order.get(a.domainId)! - order.get(b.domainId)!);
   const pairs = Array.from({ length: Math.ceil(ranked.length / 12) }, (_, i) => {
     const members = ranked.slice(i * 12, (i + 1) * 12);
     const split = Math.ceil(members.length / 2);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { VaultDoc } from "../../model/vault-manifest";
+import type { VaultDoc } from "@/entities/docs-vault";
 import { topologyAddressForDoc } from "./topology-address-for-doc";
 
 function makeDoc(partial: Partial<VaultDoc>): VaultDoc {

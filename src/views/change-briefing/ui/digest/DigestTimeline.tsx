@@ -78,7 +78,7 @@ export function DigestTimeline({ unit, range, changes, notable, onSelect }: Dige
   const current = Math.min(active, Math.max(0, marks.length - 1));
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const ordered = [...changes].sort((a, b) => (Date.parse(a.commit.committedAt) || 0) - (Date.parse(b.commit.committedAt) || 0));
+  const ordered = changes.toSorted((a, b) => (Date.parse(a.commit.committedAt) || 0) - (Date.parse(b.commit.committedAt) || 0));
   const span = !ordered.length ? '' : unit === 'minute'
     ? [...new Set([time(ordered[0]), time(ordered[ordered.length - 1])])].join(' – ')
     : [...new Set([ordered[0], ordered[ordered.length - 1]].map(change => dayFormat.format(new Date(change.commit.committedAt))))].join(' – ');

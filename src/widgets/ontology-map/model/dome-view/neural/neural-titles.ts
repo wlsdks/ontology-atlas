@@ -27,7 +27,7 @@ function boxMeetsDisc(box: TitleBox, disc: { x: number; y: number; r: number }):
  * cluster's disc, on a nearer title or on a fixed label such as the project's. O(k² + k·f).
  */
 export function standingDomainTitles(candidates: readonly TitleCandidate[], fixedLabels: readonly TitleBox[] = []): Set<string> {
-  const nearestFirst = [...candidates].sort((a, b) => a.depth - b.depth);
+  const nearestFirst = candidates.toSorted((a, b) => a.depth - b.depth);
   const standing: TitleCandidate[] = [];
   for (const c of nearestFirst) {
     if (standing.some((s) => boxesMeet(s.box, c.box))) continue;

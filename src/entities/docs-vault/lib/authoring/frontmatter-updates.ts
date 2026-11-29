@@ -53,7 +53,7 @@ export function applyFrontmatterUpdates(
       continue;
     }
     const { key } = entry;
-    if (!Object.prototype.hasOwnProperty.call(updates, key)) {
+    if (!Object.hasOwn(updates, key)) {
       nextLines.push(line);
       continue;
     }

@@ -1,6 +1,6 @@
 import { ontologyNodeAddress } from "@/entities/knowledge-graph";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
-import type { VaultDoc } from "../../model/vault-manifest";
+import type { VaultDoc } from "@/entities/docs-vault";
 
 /**
  * Owns the node id rule `${kind}:${last slug segment}` so other surfaces can link into the ontology

@@ -510,7 +510,7 @@ export function createHarnessDirector(host: DirectorHost): Director {
         run: (T) => {
           press(name, T);
           const node = target(name);
-          if (i + 1 < PRESSES.length && node) aimAt(i + 1, segments[segments.length - 1]?.to ?? aim(node), T + 300);
+          if (i + 1 < PRESSES.length && node) aimAt(i + 1, segments.at(-1)?.to ?? aim(node), T + 300);
         },
       });
     });

@@ -30,3 +30,4 @@ export {
   buildCodexMcpAddCommandTemplate,
   buildMcpConfigJson,
 } from './lib/agent-mcp-config';
+export { useVaultCreateFlow, type CreationReport } from './model/vault-opening/use-vault-create-flow';

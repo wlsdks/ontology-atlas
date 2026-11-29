@@ -138,7 +138,7 @@ export function VaultSwitchRailTile() {
         return;
       }
       // Forward from the surface itself or any row but the last is the browser's to walk.
-      if (items.length > 0 && active !== items[items.length - 1]) return;
+      if (items.length > 0 && active !== items.at(-1)) return;
       event.preventDefault();
       setOpen(false);
       const order = tabbables(document.body).filter((node) => !surface.contains(node));

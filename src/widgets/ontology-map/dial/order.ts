@@ -295,7 +295,7 @@ function greedyChain(adj: Adjacency, startAt: number): number[] {
   const order = [startAt];
   let lowestFree = 0;
   while (order.length < n) {
-    const tail = order[order.length - 1]!;
+    const tail = order.at(-1)!;
     let best = -1;
     let bestW = 0;
     for (let e = start[tail]!; e < start[tail + 1]!; e += 1) {

@@ -83,7 +83,7 @@ export function questionTermRuns(text: string, terms: readonly string[]): Array<
   }
   const runs: Array<{ text: string; strong: boolean }> = [];
   for (let index = 0; index < text.length; index += 1) {
-    const last = runs[runs.length - 1];
+    const last = runs.at(-1);
     if (last && last.strong === marked[index]) last.text += text[index];
     else runs.push({ text: text[index]!, strong: marked[index]! });
   }

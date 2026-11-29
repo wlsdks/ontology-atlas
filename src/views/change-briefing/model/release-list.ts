@@ -41,7 +41,7 @@ function nameRank(name: string) {
 /** One release per tagged commit, newest commit date first. O(tags log tags). */
 export function releasesFromTags(tags: readonly TaggedCommit[]): Release[] {
   return tags.map(tag => {
-    const names = [...tag.names].sort((a, b) => nameRank(a) - nameRank(b) || (a < b ? -1 : a > b ? 1 : 0));
+    const names = tag.names.toSorted((a, b) => nameRank(a) - nameRank(b) || (a < b ? -1 : a > b ? 1 : 0));
     const versions = new Map<string, TagVersion>();
     for (const name of names) {
       const version = parseTagName(name);

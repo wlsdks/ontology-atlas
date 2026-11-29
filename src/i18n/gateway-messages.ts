@@ -57,7 +57,7 @@ export function pickMessagePaths(messages: MessageTree, paths: readonly string[]
       const next = target[part];
       target = (target[part] = next && typeof next === 'object' ? next : {}) as MessageTree;
     }
-    target[parts[parts.length - 1]!] = source;
+    target[parts.at(-1)!] = source;
   }
   return out;
 }

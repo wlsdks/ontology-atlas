@@ -43,7 +43,7 @@ export function adoptSessionTrailScope(scope: string): "same" | "switched" | "fi
 
 export function visitSessionTrail(scope: string, nodeId: string) {
   const steps = sessionTrail.scope === scope ? sessionTrail.steps : NO_STEPS;
-  if (steps[steps.length - 1] === nodeId) return;
+  if (steps.at(-1) === nodeId) return;
   publish({ scope, steps: appendFootprintVisit(steps, nodeId) });
 }
 

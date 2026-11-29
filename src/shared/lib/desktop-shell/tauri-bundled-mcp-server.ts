@@ -3,15 +3,7 @@
  * web everything returns null or fails: a browser cannot know the absolute path of the folder it
  * opened, so no runnable agent config can be written and the UI degrades honestly.
  */
-import { invoke as tauriInvoke, isTauri } from '@tauri-apps/api/core';
-
-type TauriInvoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
-
-function getInvoke(): TauriInvoke | null {
-  if (typeof window === 'undefined') return null;
-  if (!isTauri()) return null;
-  return (command, args) => tauriInvoke(command, args);
-}
+import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 export interface BundledMcpServer {
   path: string | null;
@@ -20,7 +12,7 @@ export interface BundledMcpServer {
 }
 
 export async function readBundledMcpServer(): Promise<BundledMcpServer> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) {
     /*
      * `reason` is `null` on the web: it carries a diagnosis shown verbatim, and a browser has nothing to

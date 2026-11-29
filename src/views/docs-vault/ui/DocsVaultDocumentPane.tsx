@@ -14,11 +14,9 @@ import { IconButton, controlClass, useToast } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { DocReadingPane, useBackToTop, useDocReadingScrollSpy } from '@/widgets/doc-reading-pane';
 import { DocsVaultBacklinks, DocsVaultEditor, DocsVaultViewer } from '@/widgets/docs-vault';
-import {
-  ontologyAddressForDoc,
-  topologyAddressForDoc,
-  type VaultManifest,
-} from '@/entities/docs-vault';
+import type { VaultManifest } from '@/entities/docs-vault';
+import { ontologyAddressForDoc } from '../lib/doc-addresses/ontology-address-for-doc';
+import { topologyAddressForDoc } from '../lib/doc-addresses/topology-address-for-doc';
 import { DocMetaBar } from './DocMetaBar';
 import { DocFrontmatterBlock } from './DocFrontmatterBlock';
 import { persistEditorSave } from '../lib/persistence';

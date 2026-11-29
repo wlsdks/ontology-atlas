@@ -1,4 +1,4 @@
-import { invoke as tauriInvoke, isTauri } from '@tauri-apps/api/core';
+import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 /**
  * Nobody watches the WKWebView console, so failures go to the Rust app log. Never a second failure:
@@ -25,18 +25,6 @@ const WEBVIEW_ERROR_REPORT_CAP = 20;
 
 let reportsSent = 0;
 
-type TauriInvoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
-
-function getInvoke(): TauriInvoke | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    if (!isTauri()) return null;
-  } catch {
-    return null;
-  }
-  return (command, args) => tauriInvoke(command, args);
-}
-
 /** Trim a message to something a log line can carry without becoming the log. */
 function clampMessage(value: string): string {
   return value.length > 2_000 ? `${value.slice(0, 2_000)}…` : value;
@@ -48,7 +36,7 @@ function clampMessage(value: string): string {
  */
 export function sendWebviewErrorReport(report: WebviewErrorReport): boolean {
   if (reportsSent >= WEBVIEW_ERROR_REPORT_CAP) return false;
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return false;
   reportsSent += 1;
   try {

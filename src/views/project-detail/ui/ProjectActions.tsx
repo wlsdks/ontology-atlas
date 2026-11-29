@@ -3,7 +3,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { BookOpen, FileText, FilePlus2, Link2, NotebookPen, PencilLine } from "lucide-react";
 import { Link } from '@/shared/ui/routing/link';
 import { buildProjectRuntimeDetailUrl, topologyProjectNodeAddress, type Project } from "@/entities/project";
-import { ProjectQuickEditPanel } from "@/features/project-quick-edit";
+import { ProjectQuickEditPanel } from "./ProjectQuickEditPanel";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { Button, Dialog, DialogBody, DialogFooter, buttonVariants, controlClass, useToast } from "@/shared/ui";
 import { cn } from "@/shared/lib/cn";

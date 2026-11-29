@@ -17,9 +17,10 @@ paths:
 Root `app/` holds only the stylesheet (`globals.css`, `styles/`); `src/app/`
 is the app layer with the router's route modules and the providers. `src/`
 imports flow `app → views → widgets → features → entities → shared`, and
-`eslint-plugin-boundaries` blocks upward imports. Avoid same-layer
-cross-imports: move shared behaviour down one layer. The remaining edges only
-fall (`same-layer-cross-import-ratchet.contract.test.ts`).
+`eslint-plugin-boundaries` blocks upward imports and any import between two
+`features` or two `entities` slices that `eslint.config.mjs` does not list.
+Avoid same-layer cross-imports: move shared behaviour down one layer. The
+remaining edges only fall (`same-layer-cross-import-ratchet.contract.test.ts`).
 
 ## Slice layout
 

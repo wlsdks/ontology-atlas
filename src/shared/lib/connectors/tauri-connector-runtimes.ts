@@ -3,15 +3,7 @@
  * inherits an environment with no `PATH`, so a bare `npx` resolves to nothing. Outside Tauri it
  * returns `null`: "not asked", never "none installed".
  */
-import { invoke as tauriInvoke, isTauri } from '@tauri-apps/api/core';
-
-type TauriInvoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
-
-function getInvoke(): TauriInvoke | null {
-  if (typeof window === 'undefined') return null;
-  if (!isTauri()) return null;
-  return (command, args) => tauriInvoke(command, args);
-}
+import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 /** Rust `ResolvedRuntime` (serde camelCase). `path` is `null` when the runtime is not installed. */
 export interface ResolvedRuntime {
@@ -21,7 +13,7 @@ export interface ResolvedRuntime {
 
 /** `null` on any surface that cannot look — which is not the same as an empty list. */
 export async function resolveConnectorRuntimes(): Promise<ResolvedRuntime[] | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   try {
     return await invoke<ResolvedRuntime[]>('resolve_connector_runtimes');

@@ -120,8 +120,8 @@ function SafeReportMarkdown({ text, sources, onOpenSource, answer = false }: {
         const parts = Children.toArray(children);
         const citations = parts.filter(isCitationLink);
         const prose = citations.length ? parts.filter((child) => !isCitationLink(child)).reduce<ReactNode[]>((merged, child) => {
-          if (typeof child === 'string' && typeof merged[merged.length - 1] === 'string') {
-            merged[merged.length - 1] = String(merged[merged.length - 1]) + child;
+          if (typeof child === 'string' && typeof merged.at(-1) === 'string') {
+            merged[merged.length - 1] = String(merged.at(-1)) + child;
           } else merged.push(child);
           return merged;
         }, []).map((child) => typeof child === 'string'

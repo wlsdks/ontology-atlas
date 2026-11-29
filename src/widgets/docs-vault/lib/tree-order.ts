@@ -72,7 +72,7 @@ export function sortDocsTreeNodes(
   nodes: readonly VaultTreeNode[],
   { sort, group, recency }: DocsTreeOrder,
 ): VaultTreeNode[] {
-  return [...nodes].sort((a, b) => {
+  return nodes.toSorted((a, b) => {
     if (a.type !== b.type) {
       const foldersFirst = group === 'folders';
       const aIsDir = a.type === 'dir';

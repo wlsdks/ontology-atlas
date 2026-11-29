@@ -9,7 +9,7 @@ import { ChevronRight, FolderOpen } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useTranslations } from "use-intl";
 import { BuildFromCodeDoor } from "./BuildFromCodeDoor";
-import { VaultOpenGuideSheet } from "@/features/docs-vault-local";
+import { VaultOpenGuideSheet } from "./VaultOpenGuideSheet";
 import { Button, StaggeredFadeIn, controlClass } from "@/shared/ui";
 
 import { useFirstRunStarter } from "../model/use-first-run-starter";
