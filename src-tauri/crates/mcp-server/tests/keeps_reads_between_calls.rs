@@ -24,6 +24,10 @@ use support::{call, initialize, Live};
 
 const ANSWER_WAIT: Duration = Duration::from_secs(60);
 
+/// Off Unix a folder's identity is not read, so no look at the repository vouches for kept checks
+/// and they are made on every call (`confined_files::SourceProbes`).
+const CHECKS_KEPT_BETWEEN_CALLS: bool = cfg!(unix);
+
 fn write(root: &Path, name: &str, text: &str) {
     let file = root.join(name);
     std::fs::create_dir_all(file.parent().expect("a parent")).expect("folder");
@@ -125,26 +129,30 @@ fn a_repeated_validation_reads_no_file_until_a_note_or_a_cited_file_changes() {
     let repeat = server.call("validate_vault", "{}");
     let after_repeat = server.counts();
     assert_eq!(repeat, first, "a kept answer is the answer");
-    assert_eq!(
-        number(&after_repeat, "checksMade"),
-        1,
-        "nothing changed, so the checks are not made again"
-    );
-    assert_eq!(
-        number(&after_repeat, "bodyReads"),
-        number(&after_first, "bodyReads"),
-        "no body is read again"
-    );
-    assert_eq!(
-        number(&after_repeat, "vaultFileReads"),
-        number(&after_first, "vaultFileReads"),
-        "no vault file is read again"
-    );
+    let made = number(&after_repeat, "checksMade");
+    if CHECKS_KEPT_BETWEEN_CALLS {
+        assert_eq!(made, 1, "nothing changed, so the checks are not made again");
+        assert_eq!(
+            number(&after_repeat, "bodyReads"),
+            number(&after_first, "bodyReads"),
+            "no body is read again"
+        );
+        assert_eq!(
+            number(&after_repeat, "vaultFileReads"),
+            number(&after_first, "vaultFileReads"),
+            "no vault file is read again"
+        );
+    } else {
+        assert_eq!(
+            made, 2,
+            "no look vouches off Unix, so the checks are made again"
+        );
+    }
 
     // A file the checks read changes: they are made again, and say what the file says now.
     write(&repository, "src/refund.ts", "export const refund = 1;\n");
     let after_new_file = server.call("validate_vault", "{}");
-    assert_eq!(number(&server.counts(), "checksMade"), 2);
+    assert_eq!(number(&server.counts(), "checksMade"), made + 1);
     assert_ne!(
         after_new_file["pathDrift"], first["pathDrift"],
         "the cited file that was missing is there now"
@@ -160,7 +168,7 @@ fn a_repeated_validation_reads_no_file_until_a_note_or_a_cited_file_changes() {
         ),
     );
     server.call("validate_vault", "{}");
-    assert_eq!(number(&server.counts(), "checksMade"), 3);
+    assert_eq!(number(&server.counts(), "checksMade"), made + 2);
 }
 
 #[test]
