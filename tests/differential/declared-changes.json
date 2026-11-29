@@ -30196,6 +30196,166 @@
       "path": "result.structuredContent.expandedStates",
       "change": 140,
       "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 9,
+      "path": "result.content[0].text#/growthHint/reason",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 9,
+      "path": "result.content[0].text#/growthHint/suggestion",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 9,
+      "path": "result.content[0].text#/growthHint/exampleCall/tool",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 9,
+      "path": "result.content[0].text#/growthHint/exampleCall/args/concepts",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 9,
+      "path": "result.content[0].text#/growthHint/exampleCall/args/slugs",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 9,
+      "path": "result.structuredContent.growthHint.reason",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 9,
+      "path": "result.structuredContent.growthHint.suggestion",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 9,
+      "path": "result.structuredContent.growthHint.exampleCall.tool",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 9,
+      "path": "result.structuredContent.growthHint.exampleCall.args.concepts",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 9,
+      "path": "result.structuredContent.growthHint.exampleCall.args.slugs",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 10,
+      "path": "result.content[0].text#/growthHint/reason",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 10,
+      "path": "result.content[0].text#/growthHint/suggestion",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 10,
+      "path": "result.content[0].text#/growthHint/exampleCall/tool",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 10,
+      "path": "result.content[0].text#/growthHint/exampleCall/args/concepts",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 10,
+      "path": "result.content[0].text#/growthHint/exampleCall/args/slugs",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 10,
+      "path": "result.structuredContent.growthHint.reason",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 10,
+      "path": "result.structuredContent.growthHint.suggestion",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 10,
+      "path": "result.structuredContent.growthHint.exampleCall.tool",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 10,
+      "path": "result.structuredContent.growthHint.exampleCall.args.concepts",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
+    },
+    {
+      "case": "evidence/find-evidence-unicode-and-typos",
+      "where": "answer",
+      "id": 10,
+      "path": "result.structuredContent.growthHint.exampleCall.args.slugs",
+      "change": 141,
+      "reason": "Row 141: titles are compared by terms of any script, and a Hangul, kana or Han run by its pairs of neighbouring characters, so a Korean query one character off an existing title now names that title as the closest node instead of saying none exists."
     }
   ]
 }

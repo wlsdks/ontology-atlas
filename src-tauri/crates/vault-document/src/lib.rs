@@ -56,6 +56,7 @@ pub use relations::{
     dependency_refs, neighbor_refs, normalized_refs, relation_note_for, NeighborRef,
 };
 pub use review::{describe_review, Review};
+pub use search_text::title_terms;
 pub use slug_list::SlugList;
 pub use slug_resolution::{
     find_graph_references, resolve_uid, suggest_similar_slugs, AmbiguousName, SlugLookup,
