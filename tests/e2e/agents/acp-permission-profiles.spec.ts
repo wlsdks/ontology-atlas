@@ -18,8 +18,8 @@ for (const locale of ['en', 'ko']) {
     await page.getByTestId('library-open-conversation').click();
     await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
     await page.getByTestId('acp-chat-mode').click();
-    // The one mode that keeps the gate, then the app's own auto-approve choice.
-    await expect(page.getByRole('option')).toHaveCount(2);
+    // Only the one mode that keeps the gate; whether a write needs a card is a setting, not a mode.
+    await expect(page.getByRole('option')).toHaveCount(1);
     await expect(page.getByRole('option', { name: /Local write profile|Workspace access/ })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await harness.moveMode(page, 'permission-profile:local');
@@ -27,7 +27,7 @@ for (const locale of ['en', 'ko']) {
     await expect(notice).toContainText('permission-profile:local');
     await expect(notice).toContainText(locale === 'en' ? 'has not verified' : '확인하지 못했어요');
     await page.getByTestId('acp-chat-mode').click();
-    await expect(page.getByRole('option')).toHaveCount(2);
+    await expect(page.getByRole('option')).toHaveCount(1);
     await page.getByRole('option').first().click();
     const calls = (await harness.snapshot(page)).calls.filter(call => call.method === 'session/set_mode');
     expect(calls.length).toBeGreaterThanOrEqual(2);

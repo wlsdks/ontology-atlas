@@ -65,6 +65,7 @@ export function AgentChatThread({
           canWrite={canWrite}
           vaultIsGit={vaultIsGit}
           expandedByDefault={!agent.hasAppliedOnce}
+          undoNotReady={agent.undoNotReady}
           onApply={() => void agent.apply()}
           onCancel={agent.cancelProposal}
           onCopy={agent.copyProposal}
@@ -88,6 +89,8 @@ export function AgentChatThread({
             snapshotUnavailable: t('proposal.snapshotUnavailable'),
             applied: (sha) => t('proposal.applied', { sha }),
             appliedNoSnapshot: t('proposal.appliedNoSnapshot'),
+            appliedWithoutReview: t('proposal.appliedWithoutReview'),
+            undoNotReady: t('proposal.undoNotReady'),
             cancelled: t('proposal.cancelled'),
             conflict: t(agent.construction?.status === 'sourceChanged' ? 'construction.sourceChanged' : 'proposal.conflict'),
             failed: (message) => t('proposal.failed', { message }),

@@ -38,9 +38,9 @@ describe('problemSummary', () => {
 
 describe('decisionKey', () => {
   it('never reads an automatic pass as the person allowing it', () => {
-    expect(decisionKey({ decision: 'rejected', autoApproved: true })).toBe('decisionRejected');
-    expect(decisionKey({ decision: 'allowed', autoApproved: true })).toBe('decisionAutoApproved');
-    expect(decisionKey({ decision: 'allowed', autoApproved: false })).toBe('decisionAllowed');
+    expect(decisionKey({ decision: 'rejected', appliedWithoutReview: true })).toBe('decisionRejected');
+    expect(decisionKey({ decision: 'allowed', appliedWithoutReview: true })).toBe('decisionWithoutReview');
+    expect(decisionKey({ decision: 'allowed', appliedWithoutReview: false })).toBe('decisionAllowed');
   });
 });
 
@@ -60,12 +60,12 @@ describe('resultFacts', () => {
     durationMs: 61_000,
     allowed: 0,
     rejected: 0,
-    autoApproved: 2,
+    appliedWithoutReview: 2,
   } as BellResult;
 
   it('keeps the decision counts out of a task nobody was asked about', () => {
     const facts = resultFacts(t, task, '2m ago');
-    expect(facts).toMatchObject({ allowed: null, denied: null, autoApproved: 2, age: '2m ago' });
+    expect(facts).toMatchObject({ allowed: null, denied: null, appliedWithoutReview: 2, age: '2m ago' });
     expect(facts.duration).toBe('durationMinutes:1,1');
     expect(resultFacts(t, { ...task, allowed: 1, rejected: 3 } as BellResult, '').denied).toBe(3);
   });

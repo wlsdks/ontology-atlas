@@ -29,8 +29,8 @@ function normalizedLaunchPath(value: string): string {
 
 /**
  * Judges whether the config matches one of the two stdio launch shapes Atlas distributes, not
- * whether the product name appears in it. File existence and a real startup belong to
- * `verify_mcp_server` in `src-tauri/src/agent_setup.rs`, which starts the program: a browser cannot stat a path outside the vault.
+ * whether the product name appears in it. Nothing here checks that the file exists or starts: a
+ * browser cannot stat a path outside the vault, and the agent that launches it reports a failure.
  */
 export function inspectMcpServerLaunch(
   command: unknown,

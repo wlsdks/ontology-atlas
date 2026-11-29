@@ -53,21 +53,6 @@ const AGENT_READINESS_QUERY_OPERATIONS = new Set([
   "workspace_brief",
 ]);
 
-const ACTION_GUIDANCE: Record<AgentReadinessActionKey, string> = {
-  resolveUnknown:
-    "Resolve unknown/stub nodes: inspect get_concepts and list_concepts with mentions, then patch_concept or merge_concepts.",
-  addConcepts:
-    "Add missing shape: create at least one domain, capability, and element before relying on graph answers.",
-  linkOrphans:
-    "Attach orphan nodes with contains/domain/capabilities/elements relations so traversal has a spine.",
-  addRelations:
-    "Add semantic edges such as depends_on, relates, or describes; sparse graphs weaken path and impact queries.",
-  inspectHubs:
-    "Inspect suggested hubs with workspace_brief, node_profile, path, and blast_radius before editing.",
-  syncAfterChanges:
-    "After code changes, run health, cycles, growth_plan, maintenance_plan, and validate_vault so Claude Code and Codex share a clean graph memory.",
-};
-
 const ACTION_PAYLOADS: Record<AgentReadinessActionKey, AgentReadinessToolCall[]> = {
   resolveUnknown: [
     { tool: "query_ontology", arguments: { operation: "match_nodes", kind: "unknown", limit: 20 } },
@@ -148,45 +133,6 @@ function formatPayload(payload: AgentReadinessToolCall): string {
     throw new Error(`Invalid agent readiness MCP payload: ${issues.join("; ")}`);
   }
   return JSON.stringify(payload, null, 2);
-}
-
-export function buildAgentReadinessPrompt(summary: AgentReadinessSummary): string {
-  const actions = summary.actionKeys
-    .map((key, index) => `${index + 1}. ${ACTION_GUIDANCE[key]}`)
-    .join("\n");
-  const baselinePayloads = [
-    { tool: "query_ontology", arguments: { operation: "agent_brief" } },
-    { tool: "query_ontology", arguments: { operation: "workspace_brief" } },
-    { tool: "query_ontology", arguments: { operation: "health" } },
-    { tool: "query_ontology", arguments: { operation: "cycles", maxHops: 8 } },
-    { tool: "query_ontology", arguments: { operation: "growth_plan", limit: 20 } },
-    { tool: "query_ontology", arguments: { operation: "maintenance_plan", limit: 20 } },
-  ];
-  const actionPayloads = summary.actionKeys.flatMap((key) => ACTION_PAYLOADS[key]);
-  const payloads = [...baselinePayloads, ...actionPayloads].filter((payload, index, all) => {
-    const key = JSON.stringify(payload);
-    return all.findIndex((item) => JSON.stringify(item) === key) === index;
-  });
-  const payloadLines = payloads
-    .map((payload, index) => `${index + 1}. ${payload.tool}\n${formatPayload(payload)}`)
-    .join("\n\n");
-
-  return [
-    "Use the ontology-atlas MCP server to improve this vault before or during code work.",
-    `Current agent graph readiness: ${summary.status} (${summary.score}/100).`,
-    `Graph facts: ${summary.meaningfulNodes} shaped concepts, ${summary.relationCount} relations, ${summary.orphanCount} orphan nodes, ${summary.unknownNodes} unresolved stubs, ${summary.hubCount} hubs, average degree ${summary.averageDegree.toFixed(1)}.`,
-    "",
-    "Recommended next actions:",
-    actions,
-    "",
-    "Run these MCP calls first:",
-    payloadLines,
-    "",
-    "If these MCP tools are not available, stop and ask the person to connect this agent in the Ontology Atlas app (Agents > MCP).",
-    "",
-    "Prefer read tools first (workspace_brief, health, get_concepts, list_concepts, find_backlinks, node_profile).",
-    "Only write after confirming the intended ontology change; use add_concepts/add_relations/patch_concept/merge_concepts and keep docs/ontology synced.",
-  ].join("\n");
 }
 
 const MEANINGFUL_KINDS = new Set(["domain", "capability", "element", "unknown"]);

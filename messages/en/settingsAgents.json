@@ -2,6 +2,7 @@
   "writesHeading": "When an agent writes",
   "doorsHeading": "Managed in Agents",
   "wikiWriteModeKeywords": "wiki page compile fix proposal permission ask auto write",
+  "askBeforeEveryWriteKeywords": "ask approve approval permission card write undo agent",
   "codingToolsLabel": "Coding agents",
   "codingToolsCaption": "Install and connect the coding agents on this computer",
   "codingToolsKeywords": "agent install connect terminal chat",

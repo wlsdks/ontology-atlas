@@ -37,12 +37,17 @@ function disk(files: Record<string, string>): FolderReads & { files: Record<stri
 }
 
 describe("a Library page write answered without a card", () => {
-  it("allows a page that fits while the mode is auto, and makes the next page wait once it is ask", async () => {
+  it("allows a page that fits while the mode is auto, and keeps the next page on its card once it is ask", async () => {
     const reads = disk({ [SOURCE]: "evidence" });
     publishLiveLibraryFolder(folder());
     expect(await libraryAutoDecision(write(page("A fact.")), ROOT, readLiveLibraryFolder(), reads)).toBe("wiki/architecture.md");
     publishLiveLibraryFolder(folder({ writeMode: "ask" }));
-    expect(await libraryAutoDecision(write(page("A fact.")), ROOT, readLiveLibraryFolder(), reads)).toBeNull();
+    expect(await libraryAutoDecision(write(page("A fact.")), ROOT, readLiveLibraryFolder(), reads)).toEqual({ ask: true });
+  });
+
+  it("leaves a write outside the wiki to the app's write rules while the mode is ask", async () => {
+    const note = { filePath: `${ROOT}/notes/plan.md`, rawInput: { file_path: `${ROOT}/notes/plan.md`, content: "x" }, toolKind: "edit" };
+    expect(await libraryAutoDecision(note, ROOT, folder({ writeMode: "ask" }), disk({}))).toBeNull();
   });
 
   it("asks for a page whose cited source was deleted after the turn began", async () => {

@@ -1,5 +1,5 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { agentUsage } from '@/entities/agent-usage';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
@@ -131,8 +131,13 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   },
 }));
 
+/** Not ready, as the stub ships; the cases about writes without a card make it ready. */
+const undo = vi.hoisted(() => ({ ready: false }));
+vi.mock('@/shared/lib/agent-undo', () => ({ isUndoReady: () => undo.ready }));
+
+import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { snapshotPermissionRequest } from './permissions/ask-permission';
-import { STANDING_APPROVAL_ATLAS_WRITES } from './permissions/standing-approval';
+import { REMOVALS_PER_TURN_WITHOUT_CARD, STANDING_APPROVAL_ATLAS_WRITES } from './permissions/standing-approval';
 import { TURN_STOP_GRACE_MS, useAcpSession } from './use-acp-session';
 import { unavailableTaskBaseline } from './task-baseline';
 
@@ -189,6 +194,7 @@ afterEach(() => {
   bridge.failLoad = false;
   bridge.newSessionId = 's-1';
   bridge.prepare = null;
+  undo.ready = false;
   vi.useRealTimers();
 });
 
@@ -1532,7 +1538,9 @@ describe('autoDecide — the screen answers a permission it can judge', () => {
   });
 });
 
-describe('auto-approve — the person answers once for the folder', () => {
+describe('writes without a card — in-folder Markdown applies unasked once undo is ready', () => {
+  beforeEach(() => { undo.ready = true; });
+
   const OPTIONS = [
     { kind: 'reject_once', name: 'Deny', optionId: 'reject' },
     { kind: 'allow_always', name: 'Allow all edits this session', optionId: 'allow-always' },
@@ -1546,9 +1554,9 @@ describe('auto-approve — the person answers once for the folder', () => {
     jsonrpc: '2.0', id, method: 'session/request_permission',
     params: { sessionId: 's-1', options: OPTIONS, toolCall: { toolCallId: `read-${id}`, title: `Read ${path}`, kind: 'read', rawInput: { file_path: path } } },
   });
-  const atlasWrite = (id: number, tool: string) => JSON.stringify({
+  const atlasWrite = (id: number, tool: string, rawInput: Record<string, unknown> = { slug: `capabilities/${id}` }) => JSON.stringify({
     jsonrpc: '2.0', id, method: 'session/request_permission',
-    params: { sessionId: 's-1', options: OPTIONS, toolCall: { toolCallId: `write-${id}`, title: `mcp__atlas-vault__${tool}`, kind: 'other', rawInput: { slug: `capabilities/${id}` } } },
+    params: { sessionId: 's-1', options: OPTIONS, toolCall: { toolCallId: `write-${id}`, title: `mcp__atlas-vault__${tool}`, kind: 'other', rawInput } },
   });
   const answerOf = (id: number) =>
     (bridge.sent.find((message) => message.id === id && 'result' in message) as { result: { outcome: { optionId?: string } } } | undefined)?.result.outcome.optionId;
@@ -1568,35 +1576,31 @@ describe('auto-approve — the person answers once for the folder', () => {
     await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
   }
 
-  it('answers an in-folder file edit with allow_once, leaves no card and says so once', async () => {
+  it('answers an in-folder Markdown edit with allow_once, leaves no card and says it applied without review', async () => {
     bridge.permissionVerdict = 'allow-inside-vault';
     const { result } = await startSession();
-    act(() => result.current.setAutoApprove(true));
     await startTurn(result);
 
     await act(async () => { bridge.listener?.(fileEdit(401, '/vault/capabilities/refund.md')); });
     await waitFor(() => expect(answerOf(401)).toBe('allow'));
     expect(result.current.pending).toBeNull();
     expect(result.current.events.filter((event) => event.kind !== 'user')).toEqual([
-      expect.objectContaining({ text: 'auto-approved', detail: 'refund.md' }),
+      expect.objectContaining({ text: 'applied-without-review', detail: 'refund.md' }),
     ]);
     await act(async () => { await result.current.stop(); });
   });
 
-  it('keeps the choice for the folder across a new conversation, and shows the card once it is turned off', async () => {
+  it('shows the card again once Ask before every write is on, from the next request of the same turn', async () => {
     bridge.permissionVerdict = 'allow-inside-vault';
     const { result } = await startSession();
-    act(() => result.current.setAutoApprove(true));
-    const switching = result.current.switchSession(null);
-    await waitFor(() => expect(bridge.starts).toBe(2));
-    await act(async () => { bridge.release?.(); await switching; });
-    expect(result.current.autoApprove).toBe(true);
+    expect(result.current.writesWithoutCard).toBe(true);
     await startTurn(result);
 
     await act(async () => { bridge.listener?.(fileEdit(402, '/vault/capabilities/refund.md')); });
     await waitFor(() => expect(answerOf(402)).toBe('allow'));
 
-    act(() => result.current.setAutoApprove(false));
+    act(() => writeAskBeforeEveryWrite(true));
+    expect(result.current.writesWithoutCard).toBe(false);
     await act(async () => { bridge.listener?.(fileEdit(403, '/vault/capabilities/refund.md')); });
     await waitFor(() => expect(result.current.pending?.request.requestId).toBe(403));
     expect(answerOf(403)).toBeUndefined();
@@ -1604,29 +1608,40 @@ describe('auto-approve — the person answers once for the folder', () => {
     await act(async () => { await result.current.stop(); });
   });
 
-  it('never answers for a caller that does not keep choices, or in another folder', async () => {
+  it('shows the card, and says once why, while undo is not ready for the conversation', async () => {
+    undo.ready = false;
     bridge.permissionVerdict = 'allow-inside-vault';
-    const chat = await startSession();
-    act(() => chat.result.current.setAutoApprove(true));
-    await act(async () => { await chat.result.current.stop(); });
-    chat.unmount();
+    const { result } = await startSession();
+    await startTurn(result);
 
-    const elsewhere = await startSession({ vaultRoot: '/other' });
-    expect(elsewhere.result.current.autoApprove).toBe(false);
-    await startTurn(elsewhere.result);
-    await act(async () => { bridge.listener?.(fileEdit(405, '/other/capabilities/refund.md')); });
-    await waitFor(() => expect(elsewhere.result.current.pending?.request.requestId).toBe(405));
-    expect(answerOf(405)).toBeUndefined();
-    await act(async () => { elsewhere.result.current.pending?.resolve('reject'); });
-    await act(async () => { await elsewhere.result.current.stop(); });
-    elsewhere.unmount();
-    bridge.holdPrompt = false;
-    bridge.pendingPrompt = null;
+    await act(async () => { bridge.listener?.(fileEdit(411, '/vault/capabilities/refund.md')); });
+    await waitFor(() => expect(result.current.pending?.request.requestId).toBe(411));
+    expect(answerOf(411)).toBeUndefined();
+    await act(async () => { result.current.pending?.resolve('allow'); });
+    await act(async () => { bridge.listener?.(fileEdit(412, '/vault/capabilities/refund.md')); });
+    await waitFor(() => expect(result.current.pending?.request.requestId).toBe(412));
+    expect(answerOf(412)).toBeUndefined();
+    expect(result.current.events.filter((event) => event.kind === 'notice').map((event) => event.kind === 'notice' && event.text)).toEqual(['undo-not-ready']);
+    await act(async () => { result.current.pending?.resolve('reject'); });
+    await act(async () => { await result.current.stop(); });
+  });
 
+  it.each(['/vault/Makefile', '/vault/scripts/build.sh', '/vault/capabilities/refund.MD'])('shows the card for an in-folder edit of %s, which is not Markdown', async (path) => {
+    bridge.permissionVerdict = 'allow-inside-vault';
+    const { result } = await startSession();
+    await startTurn(result);
+
+    await act(async () => { bridge.listener?.(fileEdit(413, path)); });
+    await waitFor(() => expect(result.current.pending?.request.requestId).toBe(413));
+    expect(answerOf(413)).toBeUndefined();
+    await act(async () => { result.current.pending?.resolve('reject'); });
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it('never applies without a card for a caller that does not keep choices, such as an unattended round', async () => {
+    bridge.permissionVerdict = 'allow-inside-vault';
     const round = await startSession({ rememberChoices: false });
-    expect(round.result.current.autoApprove).toBe(false);
-    act(() => round.result.current.setAutoApprove(true));
-    expect(round.result.current.autoApprove).toBe(false);
+    expect(round.result.current.writesWithoutCard).toBe(false);
     await startTurn(round.result);
     await act(async () => { bridge.listener?.(fileEdit(404, '/vault/capabilities/refund.md')); });
     await waitFor(() => expect(round.result.current.pending?.request.requestId).toBe(404));
@@ -1639,7 +1654,6 @@ describe('auto-approve — the person answers once for the folder', () => {
     bridge.permissionVerdict = 'allow-inside-vault';
     bridge.sessionModes = { currentModeId: 'plan', availableModes: [{ id: 'default', name: 'Default' }, { id: 'plan', name: 'Plan' }] };
     const { result } = await startSession();
-    act(() => result.current.setAutoApprove(true));
     await startTurn(result);
 
     await act(async () => { bridge.listener?.(fileEdit(406, '/vault/capabilities/refund.md')); });
@@ -1654,7 +1668,6 @@ describe('auto-approve — the person answers once for the folder', () => {
     bridge.sessionModes = { currentModeId: 'read-only', availableModes: [{ id: 'read-only', name: 'Read only', _meta: { kind: 'plan' } }] };
     const servers = [{ name: 'atlas-vault', command: '/verified/mcp', args: [], env: [{ name: 'OATLAS_WRITE_CONSENT', value: 'on' }] }];
     const { result } = await startSession({ runtimeId: 'codex-acp', mcpServers: servers });
-    act(() => result.current.setAutoApprove(true));
     bridge.holdPrompt = true;
     void result.current.sendInvestigation('Investigate this selected question.', { runtimeId: 'codex-acp', revalidate: async () => true });
     await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
@@ -1666,11 +1679,10 @@ describe('auto-approve — the person answers once for the folder', () => {
     await act(async () => { await result.current.stop(); });
   });
 
-  it('marks auto-approved Atlas writes as the standing choice and closes each receipt when its write ends', async () => {
+  it('marks Atlas writes that applied without a card as applied without review, naming no approver, and closes each receipt when its write ends', async () => {
     bridge.holdPrompt = true;
     const receipts: AcpWorkReceipt[] = [];
     const { result } = await startSession({ onWorkReceipt: (receipt) => receipts.push(receipt) });
-    act(() => result.current.setAutoApprove(true));
     void result.current.send('Add the refund concepts.');
     await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
 
@@ -1682,9 +1694,10 @@ describe('auto-approve — the person answers once for the folder', () => {
     expect(answerOf(501)).toBe('allow');
     expect(result.current.pending).toBeNull();
     expect(receipts).toEqual([
-      expect.objectContaining({ tool: 'add_concept', decision: 'allowed', result: 'pending', approvedBy: 'auto-approve' }),
-      expect.objectContaining({ tool: 'add_relation', decision: 'allowed', result: 'pending', approvedBy: 'auto-approve' }),
+      expect.objectContaining({ tool: 'add_concept', decision: 'allowed', result: 'pending', appliedWithoutReview: true }),
+      expect.objectContaining({ tool: 'add_relation', decision: 'allowed', result: 'pending', appliedWithoutReview: true }),
     ]);
+    for (const receipt of receipts) expect(receipt).not.toHaveProperty('approvedBy');
 
     for (const toolCallId of ['write-501', 'write-502']) {
       act(() => bridge.listener?.(JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's-1', update: {
@@ -1693,9 +1706,10 @@ describe('auto-approve — the person answers once for the folder', () => {
     }
     await waitFor(() => expect(receipts).toHaveLength(4));
     expect(receipts.slice(2)).toEqual([
-      expect.objectContaining({ tool: 'add_concept', result: 'completed', approvedBy: 'auto-approve' }),
-      expect.objectContaining({ tool: 'add_relation', result: 'completed', approvedBy: 'auto-approve' }),
+      expect.objectContaining({ tool: 'add_concept', result: 'completed', appliedWithoutReview: true }),
+      expect.objectContaining({ tool: 'add_relation', result: 'completed', appliedWithoutReview: true }),
     ]);
+    for (const receipt of receipts) expect(receipt).not.toHaveProperty('approvedBy');
     await act(async () => { await result.current.stop(); });
   });
 
@@ -1705,7 +1719,6 @@ describe('auto-approve — the person answers once for the folder', () => {
   ] as const)('shows the card for an in-folder edit when %s', async (_reason, verdict) => {
     bridge.permissionVerdict = verdict;
     const { result } = await startSession();
-    act(() => result.current.setAutoApprove(true));
     await startTurn(result);
 
     await act(async () => { bridge.listener?.(fileEdit(403, '/vault/docs/gitconfig')); });
@@ -1718,7 +1731,6 @@ describe('auto-approve — the person answers once for the folder', () => {
   it('shows the card for an in-folder edit that arrives outside any turn', async () => {
     bridge.permissionVerdict = 'allow-inside-vault';
     const { result } = await startSession();
-    act(() => result.current.setAutoApprove(true));
 
     await act(async () => { bridge.listener?.(fileEdit(404, '/vault/capabilities/refund.md')); });
     await waitFor(() => expect(result.current.pending?.request.requestId).toBe(404));
@@ -1730,7 +1742,6 @@ describe('auto-approve — the person answers once for the folder', () => {
   it('refuses an Atlas write outside any turn as before, with no receipt and no notice', async () => {
     const receipts: AcpWorkReceipt[] = [];
     const { result } = await startSession({ onWorkReceipt: (receipt) => receipts.push(receipt) });
-    act(() => result.current.setAutoApprove(true));
 
     await act(async () => { bridge.listener?.(atlasWrite(503, 'add_concept')); });
     await waitFor(() => expect(answerOf(503)).toBe('reject'));
@@ -1740,29 +1751,83 @@ describe('auto-approve — the person answers once for the folder', () => {
     await act(async () => { await result.current.stop(); });
   });
 
-  it('still shows the card for an Atlas deletion', async () => {
+  it('still shows the card for an Atlas deletion that forces past its backlinks', async () => {
     bridge.holdPrompt = true;
     const { result } = await startSession();
-    act(() => result.current.setAutoApprove(true));
     void result.current.send('Remove the old refund concept.');
     await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
 
-    await act(async () => { bridge.listener?.(atlasWrite(601, 'delete_concept')); });
+    await act(async () => { bridge.listener?.(atlasWrite(601, 'delete_concept', { slug: 'capabilities/old', confirm: true, force: true })); });
     await waitFor(() => expect(result.current.pending?.request.requestId).toBe(601));
     expect(answerOf(601)).toBeUndefined();
     await act(async () => { result.current.pending?.resolve('reject'); });
     await act(async () => { await result.current.stop(); });
   });
 
+  it('lets five removals of a turn through, pauses the sixth on one card listing all six, and lets the rest of the turn through when asked', async () => {
+    expect(REMOVALS_PER_TURN_WITHOUT_CARD).toBe(5);
+    bridge.holdPrompt = true;
+    const receipts: AcpWorkReceipt[] = [];
+    const { result } = await startSession({ onWorkReceipt: (receipt) => receipts.push(receipt) });
+    void result.current.send('Clean up the refund concepts.');
+    await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
+
+    const removal = (id: number) => id % 2 === 0
+      ? atlasWrite(id, 'delete_concept', { slug: `capabilities/r${id}`, confirm: true })
+      : atlasWrite(id, 'merge_concepts', { fromSlug: `capabilities/r${id}`, intoSlug: 'capabilities/refund', confirm: true });
+    for (const id of [801, 802, 803, 804, 805]) {
+      await act(async () => { bridge.listener?.(removal(id)); });
+      await waitFor(() => expect(answerOf(id)).toBe('allow'));
+    }
+    // A dry run removes nothing, so it passes without spending the budget.
+    await act(async () => { bridge.listener?.(atlasWrite(800, 'delete_concept', { slug: 'capabilities/preview' })); });
+    await waitFor(() => expect(answerOf(800)).toBe('allow'));
+    expect(result.current.pending).toBeNull();
+
+    await act(async () => { bridge.listener?.(removal(806)); });
+    await waitFor(() => expect(result.current.pending?.request.requestId).toBe(806));
+    expect(answerOf(806)).toBeUndefined();
+    expect(result.current.pending?.removals?.slugs).toEqual(
+      ['capabilities/r801', 'capabilities/r802', 'capabilities/r803', 'capabilities/r804', 'capabilities/r805', 'capabilities/r806'],
+    );
+    await act(async () => { result.current.pending?.removals?.allowRest(); });
+    await waitFor(() => expect(answerOf(806)).toBe('allow'));
+    expect(receipts.filter((receipt) => receipt.id.endsWith(':write-806')).at(-1)).not.toHaveProperty('appliedWithoutReview');
+
+    await act(async () => { bridge.listener?.(removal(807)); });
+    await waitFor(() => expect(answerOf(807)).toBe('allow'));
+    expect(result.current.pending).toBeNull();
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it('starts each turn with a fresh removal budget', async () => {
+    const { result } = await startSession();
+    for (const turn of [0, 1]) {
+      bridge.holdPrompt = true;
+      void result.current.send(`Clean up, round ${turn}.`);
+      await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
+      for (let index = 0; index < REMOVALS_PER_TURN_WITHOUT_CARD; index += 1) {
+        const id = 820 + turn * 10 + index;
+        await act(async () => { bridge.listener?.(atlasWrite(id, 'delete_concept', { slug: `capabilities/t${id}`, confirm: true })); });
+        await waitFor(() => expect(answerOf(id)).toBe('allow'));
+      }
+      await act(async () => {
+        bridge.listener?.(JSON.stringify({ jsonrpc: '2.0', id: bridge.pendingPrompt, result: { stopReason: 'end_turn' } }));
+      });
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      bridge.pendingPrompt = null;
+    }
+    await act(async () => { await result.current.stop(); });
+  });
+
   it('refuses a write queued behind a card when its turn ends first, instead of auto-approving it', async () => {
     bridge.holdPrompt = true;
     const { result } = await startSession();
-    act(() => result.current.setAutoApprove(true));
     void result.current.send('Remove the old refund concept and add a new one.');
     await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
 
     await act(async () => {
-      bridge.listener?.(atlasWrite(601, 'delete_concept'));
+      bridge.listener?.(atlasWrite(601, 'delete_concept', { slug: 'capabilities/old', confirm: true, force: true }));
       bridge.listener?.(atlasWrite(602, 'add_concept'));
     });
     await waitFor(() => expect(result.current.pending?.request.requestId).toBe(601));
@@ -1778,15 +1843,14 @@ describe('auto-approve — the person answers once for the folder', () => {
     await act(async () => { await result.current.stop(); });
   });
 
-  it("lets the screen's own refusal win over auto-approve", async () => {
+  it("lets the screen's own refusal win over the write rules", async () => {
     bridge.permissionVerdict = 'allow-inside-vault';
     const { result } = await startSession({ autoDecide: () => ({ reject: 'outside-round-scope' }) });
-    act(() => result.current.setAutoApprove(true));
     await startTurn(result);
 
     await act(async () => { bridge.listener?.(fileEdit(701, '/vault/capabilities/refund.md')); });
     await waitFor(() => expect(answerOf(701)).toBe('reject'));
-    expect(result.current.events.some((event) => event.kind === 'notice' && event.text === 'auto-approved')).toBe(false);
+    expect(result.current.events.some((event) => event.kind === 'notice' && event.text === 'applied-without-review')).toBe(false);
     await act(async () => { await result.current.stop(); });
   });
 
@@ -1822,17 +1886,16 @@ describe('auto-approve — the person answers once for the folder', () => {
     await act(async () => { await result.current.stop(); });
   });
 
-  it('brings every write of a read-only turn to a person, past auto-approve and the screen\'s own allow', async () => {
+  it('brings every write of a read-only turn to a person, past the write rules and the screen\'s own allow', async () => {
     bridge.permissionVerdict = 'allow-inside-vault';
     const { result } = await startSession({ autoDecide: () => 'refund.md', turnReadOnly: () => true });
-    act(() => result.current.setAutoApprove(true));
     await startTurn(result);
     await waitFor(() => expect(result.current.activeTurnReadOnly).toBe(true));
 
     await act(async () => { bridge.listener?.(fileEdit(702, '/vault/capabilities/refund.md')); });
     await waitFor(() => expect(result.current.pending?.request.filePath).toBe('/vault/capabilities/refund.md'));
     expect(answerOf(702)).toBeUndefined();
-    expect(result.current.events.some((event) => event.kind === 'notice' && /^auto-/.test(event.text))).toBe(false);
+    expect(result.current.events.some((event) => event.kind === 'notice' && /^(auto-|applied-)/.test(event.text))).toBe(false);
     await act(async () => { result.current.pending?.resolve('reject'); });
     await act(async () => { await result.current.stop(); });
   });
@@ -1874,7 +1937,9 @@ const ADAPTER_SHAPES = {
   ],
 } as const;
 
-describe.each(['claude-acp', 'codex-acp'] as const)('auto-approve — a map build in %s runs to the end without a card', (runtimeId) => {
+describe.each(['claude-acp', 'codex-acp'] as const)('writes without a card — a map build in %s runs to the end without a card', (runtimeId) => {
+  beforeEach(() => { undo.ready = true; });
+
   const allowOnceId = runtimeId === 'claude-acp' ? 'allow-once' : 'allow_once';
   const answerOf = (id: number) =>
     (bridge.sent.find((message) => message.id === id && 'result' in message) as { result: { outcome: { optionId?: string } } } | undefined)?.result.outcome.optionId;
@@ -1906,7 +1971,6 @@ describe.each(['claude-acp', 'codex-acp'] as const)('auto-approve — a map buil
     const starting = hook.result.current.start();
     await waitFor(() => expect(bridge.starts).toBeGreaterThan(startsBefore));
     await act(async () => { bridge.release?.(); await starting; });
-    act(() => hook.result.current.setAutoApprove(true));
     bridge.holdPrompt = true;
     void hook.result.current.send('Build a first map of /code.');
     await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
@@ -1925,13 +1989,12 @@ describe.each(['claude-acp', 'codex-acp'] as const)('auto-approve — a map buil
       expect(result.current.pending).toBeNull();
     }
     const writes = MAP_BUILD.filter(([tool]) => STANDING_APPROVAL_ATLAS_WRITES.has(tool));
-    expect(receipts.map((receipt) => [receipt.tool, receipt.approvedBy])).toEqual(writes.map(([tool]) => [tool, 'auto-approve']));
+    expect(receipts.map((receipt) => [receipt.tool, receipt.appliedWithoutReview])).toEqual(writes.map(([tool]) => [tool, true]));
     await act(async () => { await result.current.stop(); });
   });
 
   it.each([
-    ['a deletion', 'delete_concept', { slug: 'capabilities/refund', confirm: true }],
-    ['a merge', 'merge_concepts', { fromSlug: 'capabilities/refunds', intoSlug: 'capabilities/refund', confirm: true }],
+    ['a deletion that forces past its backlinks', 'delete_concept', { slug: 'capabilities/refund', confirm: true, force: true }],
     ['a rename that overwrites the node at its new slug', 'rename_concept', { oldSlug: 'a', newSlug: 'b', confirm: true, overwrite: true }],
     ['binding a code folder outside the opened folder', 'connect_project_source', { projectSlug: 'projects/shop', rootPath: '/Users/me', confirm: true }],
     ['binding the folder the server would infer, unnamed', 'connect_project_source', { projectSlug: 'projects/shop', confirm: true }],
@@ -2240,7 +2303,7 @@ describe('Stop holds when the agent ignores it: every waiting and later request 
     const starting = hook.result.current.start();
     await waitFor(() => expect(bridge.starts).toBe(1));
     await act(async () => { bridge.release?.(); await starting; });
-    act(() => hook.result.current.setAutoApprove(true));
+    undo.ready = true;
     bridge.holdPrompt = true;
     void hook.result.current.send('Write the wiki pages.');
     await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
@@ -2411,7 +2474,7 @@ describe('a request that arrives after its turn has ended', () => {
     const starting = result.current.start();
     await waitFor(() => expect(bridge.starts).toBe(1));
     await act(async () => { bridge.release?.(); await starting; });
-    act(() => result.current.setAutoApprove(true));
+    undo.ready = true;
     bridge.holdPrompt = true;
     void result.current.send('Write the wiki pages.');
     await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());

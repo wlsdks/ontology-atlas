@@ -12,7 +12,6 @@ import {
 
 import { isPermissionProfileMode, modeKeepsGate } from './session-choices/mode-safety';
 import type { InvestigationSendGuard } from './investigation/guard';
-import { keepStandingChoice, standingChoiceKept, useStandingChoice } from './permissions/standing-choice';
 import { rememberModel } from './session-choices/remembered-choices';
 import type { ReportedPlan } from './investigation/reported-plan';
 import { readAdapterNotice } from './connection/adapter-notice';
@@ -27,6 +26,7 @@ import type { AcpPermissionRequest } from './permissions/permission-request';
 import type { AcpSessionChoices } from './session-choices/acp-session-choices';
 import type { AcpSessionSummary } from './session-summaries';
 import { agentUsage } from '@/entities/agent-usage';
+import { readAskBeforeEveryWrite, useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import type { TaskBaselineCaptureResult } from './task-baseline';
 import { appendEvent, nextEventId, type AcpEvent, type AcpSessionStatus } from './conversation/acp-events';
@@ -64,7 +64,7 @@ export interface UseAcpSessionOptions {
   systemPromptAppendix?: string | null;
   resumeLatest?: boolean;
   putAway?: boolean;
-  /** An unattended caller leaves it off: it never auto-approves and keeps the adapter's own model. */
+  /** An unattended caller leaves it off: none of its writes applies without a card, and it keeps the adapter's own model. */
   rememberChoices?: boolean;
 }
 
@@ -196,15 +196,11 @@ export function useAcpSession({
   }>());
   const latestUserRequestRef = useRef<string | null>(null);
   const onWorkReceiptRef = useRef(onWorkReceipt);
-  const standingChoice = useStandingChoice(vaultRoot);
-  const autoApprove = rememberChoices && standingChoice;
-  const autoApproveNow = useCallback(
-    () => rememberChoices && standingChoiceKept(vaultRoot),
-    [rememberChoices, vaultRoot],
+  const askBeforeEveryWrite = useAskBeforeEveryWrite();
+  const writesWithoutCardNow = useCallback(
+    () => rememberChoices && !readAskBeforeEveryWrite(),
+    [rememberChoices],
   );
-  const setAutoApprove = useCallback((on: boolean) => {
-    if (rememberChoices) keepStandingChoice(vaultRoot, on);
-  }, [rememberChoices, vaultRoot]);
 
   useEffect(() => {
     onWorkReceiptRef.current = onWorkReceipt;
@@ -324,11 +320,11 @@ export function useAcpSession({
     openAsksRef,
     askChainRef,
     setPending,
-    autoApproveNow,
+    writesWithoutCardNow,
     emitWorkReceipt,
     push,
     setApprovedOntologyWriteTracked,
-  }), [approvalSettleMs, autoApproveNow, emitWorkReceipt, mcpServers, push, runtimeId, setApprovedOntologyWriteTracked, vaultRoot]);
+  }), [approvalSettleMs, writesWithoutCardNow, emitWorkReceipt, mcpServers, push, runtimeId, setApprovedOntologyWriteTracked, vaultRoot]);
 
   const start = useCallback(async () => {
     if (!vaultRoot) return;
@@ -725,8 +721,8 @@ export function useAcpSession({
     sessions,
     choices,
     reportedPlan,
-    autoApprove,
-    setAutoApprove,
+    // The rule, not this turn's state: a turn without undo asks anyway and says so in its own line.
+    writesWithoutCard: rememberChoices && !askBeforeEveryWrite,
     chooseModel,
     chooseMode,
     start,

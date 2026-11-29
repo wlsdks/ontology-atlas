@@ -32,9 +32,9 @@ The desktop app offers three ways to start.
 your code folder. Atlas shows the path of the `atlas` folder it will create
 inside that code folder (or reuses an existing one) and waits for you to press
 **Create**. It then opens an agent chat with your coding agent, which reads the
-code and writes a first map in one run. Each write asks for your approval.
-With **Auto-approve** on, the agent still asks before it binds the code folder
-and before it finishes the map.
+code and writes a first map in one run. Its writes go ahead without asking, and
+you can undo them; with **Ask before every write** on in Settings, each one asks
+first.
 
 **Getting started.** When you open a folder that has no map yet, a card on the
 map walks you through a few steps. In a code folder, the first step is **Let an

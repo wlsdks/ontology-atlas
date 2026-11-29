@@ -222,5 +222,10 @@
   "wikiWriteModeAuto": "无需询问直接写入",
   "wikiWriteModeAsk": "每次询问",
   "wikiWriteModeAutoCaption": "符合页面格式的 Wiki 页面会直接保存。保存的回答始终需要单独审阅；格式需要留意的页面会在保存前请求许可。",
-  "wikiWriteModeAskCaption": "每个页面写入前都会请求许可。"
+  "wikiWriteModeAskCaption": "每个页面写入前都会请求许可。",
+  "askBeforeEveryWriteLabel": "每次写入前询问",
+  "askBeforeEveryWriteOffCaption": "智能体会直接写入此文件夹中的 Markdown 文件，不再询问，每项更改都可以撤销。对文件夹以外的更改、隐藏文件、智能体指令文件、其他类型的文件、Shell 命令，以及一轮中超过五次的删除仍会询问。",
+  "askBeforeEveryWriteOnCaption": "智能体每次写入都会等待你的回答。",
+  "askBeforeEveryWriteOn": "开",
+  "askBeforeEveryWriteOff": "关"
 }

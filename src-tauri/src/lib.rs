@@ -417,7 +417,6 @@ pub fn run() {
             git::document::git_restore_file,
             git::document::git_document_diff,
             agent_setup::mcp_bundled_server,
-            agent_setup::verify_mcp_server,
             connectors::discover_mcp_connectors,
             connectors::runtimes::resolve_connector_runtimes,
             connectors::secrets::connector_secret_set,

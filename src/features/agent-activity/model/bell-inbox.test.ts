@@ -213,7 +213,7 @@ describe('deriveBellInbox: results', () => {
     expect(decision?.id).toBe('r-far');
   });
 
-  it('never counts or shows an auto-approved write as a person\'s allow', () => {
+  it('never counts or shows a write applied without review as a person\'s allow', () => {
     const endAt = NOW - 2 * MINUTE;
     const inbox = deriveBellInbox({
       sessions: [session({ id: 'task:1', startAt: endAt - 3 * MINUTE, endAt })],
@@ -222,8 +222,8 @@ describe('deriveBellInbox: results', () => {
       ],
       receipts: [
         receipt({ id: 'r-pressed', updatedAt: new Date(endAt - MINUTE).toISOString() }),
-        receipt({ id: 'r-auto-in', approvedBy: 'auto-approve', updatedAt: new Date(endAt - MINUTE).toISOString() }),
-        receipt({ id: 'r-auto-far', approvedBy: 'auto-approve', request: '개념 추가', updatedAt: new Date(endAt - 60 * MINUTE).toISOString() }),
+        receipt({ id: 'r-auto-in', appliedWithoutReview: true, updatedAt: new Date(endAt - MINUTE).toISOString() }),
+        receipt({ id: 'r-auto-far', appliedWithoutReview: true, request: '개념 추가', updatedAt: new Date(endAt - 60 * MINUTE).toISOString() }),
         receipt({ id: 'r-pressed-far', request: '개념 추가', updatedAt: new Date(endAt - 61 * MINUTE).toISOString() }),
       ],
       work: IDLE,
@@ -232,11 +232,11 @@ describe('deriveBellInbox: results', () => {
     });
     const task = inbox.results.find((row) => row.kind === 'task');
     if (task?.kind !== 'task') throw new Error('expected a task row');
-    expect(task).toMatchObject({ allowed: 1, autoApproved: 1 });
-    expect(inbox.results.filter((row) => row.kind === 'decision').map((row) => row.kind === 'decision' && [row.id, row.autoApproved]))
+    expect(task).toMatchObject({ allowed: 1, appliedWithoutReview: 1 });
+    expect(inbox.results.filter((row) => row.kind === 'decision').map((row) => row.kind === 'decision' && [row.id, row.appliedWithoutReview]))
       .toEqual([['r-auto-far', true], ['r-pressed-far', false]]);
     const history = inbox.history.flatMap((group) => group.rows).filter((row) => row.kind === 'human-decision');
-    expect(history.map((row) => [row.id, row.autoApproved])).toEqual([['decision:r-auto-far', true], ['decision:r-pressed-far', false]]);
+    expect(history.map((row) => [row.id, row.appliedWithoutReview])).toEqual([['decision:r-auto-far', true], ['decision:r-pressed-far', false]]);
   });
 
   /*

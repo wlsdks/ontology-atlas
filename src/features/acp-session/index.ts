@@ -23,7 +23,6 @@ export { authRepairOf } from "./model/trouble/auth-repair";
 export type { AuthRepair } from "./model/trouble/auth-repair";
 export { modeCopyKey } from "./model/session-choices/mode-copy";
 export { forgetRememberedChoices, rememberTool, rememberedTool } from "./model/session-choices/remembered-choices";
-export { standingChoiceKept } from "./model/permissions/standing-choice";
 export { withoutErrorEcho } from "./model/trouble/error-echo";
 export { linkSlugs } from "./model/map-presentation/link-slugs";
 export { readToolCommandArgument, readToolFallbackTarget, readToolPathArgument, readToolTargets } from "./model/tool-calls/tool-targets";

@@ -25,8 +25,8 @@ interface MappingRunRowProps {
   run: MappingRun | null;
   /** The widest project line at rest, for the row before a press. */
   resting: MappingFigures | null;
-  /** The folder keeps Auto-approve on, which answers the run's requests in their new conversations. */
-  autoApprove: boolean;
+  /** Ask before every write is off, so the run's Markdown writes apply without a card. */
+  writesWithoutCard: boolean;
   /** The not-started row stands on one line: its title, its count, what waits for an answer, and Start. */
   collapsed: boolean;
   /** A press can start a run now: no turn of this conversation runs and the folder is free. */
@@ -181,7 +181,7 @@ function useFocusAcrossSwap(host: RefObject<HTMLDivElement | null>, oneLine: boo
  * through every state (Start, Stop, Continue, Close), so the control that starts a run stops it.
  * Its count and bar move once per request.
  */
-export function MappingRunRow({ run, resting, autoApprove, canStart, limitAhead, collapsed, onStart, onStop, onClose, onCollapse, onExpand }: MappingRunRowProps) {
+export function MappingRunRow({ run, resting, writesWithoutCard, canStart, limitAhead, collapsed, onStart, onStop, onClose, onCollapse, onExpand }: MappingRunRowProps) {
   const t = useTranslations('workCard.mapping');
   const tCard = useTranslations('workCard');
   const tChat = useTranslations('acpChat');
@@ -265,10 +265,10 @@ export function MappingRunRow({ run, resting, autoApprove, canStart, limitAhead,
           ) : null}
           <span
             data-testid="mapping-run-approval"
-            title={t(autoApprove ? 'approvalAuto' : 'approvalLine')}
+            title={t(writesWithoutCard ? 'approvalAuto' : 'approvalLine')}
             className="shrink-0 whitespace-nowrap text-label leading-label text-[color:var(--color-text-quaternary)]"
           >
-            {t(autoApprove ? 'approvalAutoShort' : 'approvalLineShort')}
+            {t(writesWithoutCard ? 'approvalAutoShort' : 'approvalLineShort')}
           </span>
           {limitAhead ? (
             <span
@@ -312,7 +312,7 @@ export function MappingRunRow({ run, resting, autoApprove, canStart, limitAhead,
         ) : null}
         {run ? null : (
           <p className="text-label leading-label text-[color:var(--color-text-quaternary)]">
-            <span data-testid="mapping-run-approval">{t(autoApprove ? 'approvalAuto' : 'approvalLine')}</span>
+            <span data-testid="mapping-run-approval">{t(writesWithoutCard ? 'approvalAuto' : 'approvalLine')}</span>
             {collapse}
           </p>
         )}

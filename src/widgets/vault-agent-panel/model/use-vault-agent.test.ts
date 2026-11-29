@@ -30,6 +30,12 @@ vi.mock('@/entities/vault-session', () => ({
   }),
 }));
 
+/** Not ready, as the stub ships, unless a case says otherwise. */
+const undo = vi.hoisted(() => ({ ready: false, asked: [] as string[] }));
+vi.mock('@/shared/lib/agent-undo', () => ({
+  isUndoReady: (conversationId: string) => { undo.asked.push(conversationId); return undo.ready; },
+}));
+
 vi.mock('@/shared/lib/llm-connection/tauri-llm', () => ({
   llmChat: vi.fn(async () => ({ text: '' })),
   llmChatErrorMessage: null,
@@ -39,6 +45,7 @@ import { useVaultAgent, type UseVaultAgentArgs } from './use-vault-agent';
 import type { AgentTurn } from '@/features/vault-agent';
 import { llmChat } from '@/shared/lib/llm-connection/tauri-llm';
 import { EMPTY_SCREEN_CONTEXT } from '@/features/vault-agent/model/screen-context';
+import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 
 type TurnResult = Awaited<ReturnType<typeof import('@/features/vault-agent').runTurn>>;
 
@@ -520,4 +527,63 @@ describe('useVaultAgent proposal clipboard outcomes', () => {
     expect(hook.result.current.proposal?.status).toBe('pending');
     await expect(hook.result.current.copyProposal()).resolves.toBe(true);
   });
+});
+
+describe('useVaultAgent applies a plain Markdown proposal without a card', () => {
+  const proposalTouching = (path: string) => ({ id: `p:${path}`, status: 'pending', snapshotRequested: false, readNodesThisTurn: [], changes: [
+    { id: 'one', tool: 'patch_concept', summary: 'Edit', selected: true,
+      files: [{ path, kind: 'modify', before: 'original', after: 'original\nEDITED' }] },
+  ] });
+
+  beforeEach(() => {
+    undo.ready = true;
+    undo.asked = [];
+    runTurn.mockReset().mockImplementation(async (_deps, turn: AgentTurn) => ({ turn: { ...turn, status: 'done' },
+      readSlugs: [], writeIntents: [{ name: 'patch_concept', args: {} }] }));
+    buildProposal.mockReset().mockResolvedValue(proposalTouching('capabilities/payment.md'));
+    writes.saveDoc.mockReset().mockResolvedValue(undefined);
+    writes.refresh.mockReset().mockResolvedValue(undefined);
+  });
+  afterEach(() => {
+    cleanup();
+    undo.ready = false;
+    window.localStorage.clear();
+  });
+
+  it('writes it as soon as the turn ends, asking the undo store for this conversation, and marks it applied without review', async () => {
+    const hook = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
+    expect(writes.saveDoc).toHaveBeenCalledWith('capabilities/payment', 'original\nEDITED', {});
+    expect(hook.result.current.proposal).toMatchObject({ status: 'applied', appliedWithoutReview: true });
+    expect(undo.asked).toEqual([expect.any(String)]);
+  });
+
+  it('keeps it on its card with the undo line while undo is not ready', async () => {
+    undo.ready = false;
+    const hook = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
+    expect(writes.saveDoc).not.toHaveBeenCalled();
+    expect(hook.result.current.proposal?.status).toBe('pending');
+    expect(hook.result.current.undoNotReady).toBe(true);
+  });
+
+  it('keeps it on its card, with no undo line, when Ask before every write is on', async () => {
+    writeAskBeforeEveryWrite(true);
+    const hook = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
+    expect(writes.saveDoc).not.toHaveBeenCalled();
+    expect(hook.result.current.proposal?.status).toBe('pending');
+    expect(hook.result.current.undoNotReady).toBe(false);
+  });
+
+  it.each(['AGENTS.md', 'docs/CLAUDE.md', '.ontology-atlas/project-sources.json', 'notes/.hidden.md', 'Makefile', 'scripts/build.sh'])(
+    'keeps a proposal touching %s on its card',
+    async (path) => {
+      buildProposal.mockResolvedValue(proposalTouching(path));
+      const hook = renderHook(() => useVaultAgent(args()));
+      await act(async () => { await hook.result.current.send('Edit it.'); });
+      expect(writes.saveDoc).not.toHaveBeenCalled();
+      expect(hook.result.current.proposal?.status).toBe('pending');
+    },
+  );
 });

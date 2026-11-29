@@ -171,6 +171,11 @@
     "allowAlwaysUnknown": "Allow for the rest of this chat",
     "scopeHint": "Covers: {names}",
     "scopeUnknownHint": "This tool did not say what the grant covers. Allowing once is the safer choice.",
+    "removals": {
+      "title": "This turn has removed {count, plural, one {# concept} other {# concepts}} with this one",
+      "body": "More than five removals in one turn wait for you, in case the agent was told to empty the folder.",
+      "allowRest": "Allow the rest of this turn"
+    },
     "pageFits": "The page keeps its shape: every fact cited, the five sections in order.",
     "pageFails": "{count, plural, one {# problem} other {# problems}} with this page's shape. Allow saves it as is; the Wiki list will show them.",
     "pageFailsRest": "{count, plural, one {# more} other {# more}} beyond these. The Wiki list shows them all.",
@@ -195,12 +200,6 @@
   "model": "Model",
   "mode": "Mode",
   "modeUnverified": "{name} · Not checked",
-  "approvalOption": {
-    "auto": "Auto-approve"
-  },
-  "approvalHint": {
-    "auto": "File edits in this folder, changes to concepts and relations, Atlas reading the code folder the map was made in, connecting it and finishing the map go ahead without asking. Shell commands, commits, changes outside the folder, and deleting or merging concepts still ask. It stays on for this folder until you turn it off."
-  },
   "modeUnverifiedHint": "Not checked yet.",
   "runtimePicker": "Agent to chat with",
   "tool": {
@@ -340,12 +339,13 @@
     "gateOff": "In this conversation Atlas cannot ask you before a file outside this folder is accessed. The agent follows the settings you gave it directly.",
     "diedMidTurn": "The agent stopped in the middle of answering. What you see is everything that arrived. Start a new chat above and ask again.",
     "profileModeMoved": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits.",
-    "profileModeMovedServerGate": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits. Changes made through Atlas tools still stop at the server for your approval.",
+    "profileModeMovedServerGate": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits. Changes made through Atlas tools still follow Atlas’s write rules.",
     "modeMoved": "The agent moved this conversation into {mode}, a mode that accepts file edits without asking you first.",
-    "modeMovedServerGate": "The agent moved this conversation into {mode}, a mode that accepts file edits without asking you first. Changes made through Atlas tools still stop at the server for your approval.",
+    "modeMovedServerGate": "The agent moved this conversation into {mode}, a mode that accepts file edits without asking you first. Changes made through Atlas tools still follow Atlas’s write rules.",
     "autoAllowed": "{detail} was written without asking: it matches the wiki page format.",
     "autoRefused": "Denied without asking · {detail}. It is outside what this conversation may do.",
-    "autoApproved": "Auto-approved: {target}",
+    "appliedWithoutReview": "Applied without review: {target}",
+    "undoNotReady": "Undo is not ready for this conversation, so each write asks first.",
     "openPage": "Open",
     "askNext": "Ask next time"
   },
