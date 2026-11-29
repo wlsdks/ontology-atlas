@@ -329,16 +329,22 @@ mod tests {
 
     #[test]
     fn a_path_outside_the_vault_is_never_tracked() {
-        let root = Path::new("/vault");
+        // An absolute path is spelled per platform: `/vault` is not absolute on Windows.
+        let (vault, inside, elsewhere) = if cfg!(windows) {
+            (r"C:\vault", r"C:\vault\notes\a.md", r"C:\elsewhere\a.md")
+        } else {
+            ("/vault", "/vault/notes/a.md", "/elsewhere/a.md")
+        };
+        let root = Path::new(vault);
         assert_eq!(
-            vault_relative("/vault", root, "/vault/notes/a.md").as_deref(),
+            vault_relative(vault, root, inside).as_deref(),
             Some("notes/a.md")
         );
         assert_eq!(
-            vault_relative("/vault", root, "notes/a.md").as_deref(),
+            vault_relative(vault, root, "notes/a.md").as_deref(),
             Some("notes/a.md")
         );
-        assert_eq!(vault_relative("/vault", root, "/elsewhere/a.md"), None);
-        assert_eq!(vault_relative("/vault", root, "../a.md"), None);
+        assert_eq!(vault_relative(vault, root, elsewhere), None);
+        assert_eq!(vault_relative(vault, root, "../a.md"), None);
     }
 }
