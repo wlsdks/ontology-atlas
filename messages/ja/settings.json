@@ -222,5 +222,10 @@
   "wikiWriteModeAuto": "確認せずに書き込む",
   "wikiWriteModeAsk": "毎回確認",
   "wikiWriteModeAutoCaption": "ページ形式に合うWikiページはすぐに保存されます。保存した回答は必ず別にレビューが必要です。形式の確認が必要なページは、保存の前に許可を求めます。",
-  "wikiWriteModeAskCaption": "ページを書き込むたびに許可を求めます。"
+  "wikiWriteModeAskCaption": "ページを書き込むたびに許可を求めます。",
+  "askBeforeEveryWriteLabel": "書き込みのたびに確認",
+  "askBeforeEveryWriteOffCaption": "エージェントはこのフォルダのMarkdownファイルを確認せずに書き込み、変更はひとつずつ元に戻せます。フォルダ外の変更、隠しファイル、エージェントの指示ファイル、ほかの種類のファイル、シェルコマンド、1回のターンで5件を超える削除は引き続き確認します。",
+  "askBeforeEveryWriteOnCaption": "エージェントが書き込むたびに回答を待ちます。",
+  "askBeforeEveryWriteOn": "オン",
+  "askBeforeEveryWriteOff": "オフ"
 }

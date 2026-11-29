@@ -412,7 +412,7 @@
     },
     "analyze": {
       "title": "Let an agent draft the map from your code",
-      "bodyAgent": "The agent reads this folder and proposes the projects, domains and capabilities it finds. Nothing is written until you approve. What it writes is Markdown in this folder, never your code.",
+      "bodyAgent": "The agent reads this folder and proposes the projects, domains and capabilities it finds. What it writes is Markdown in this folder, never your code, and you can undo it.",
       "bodyCopy": "Copy the prompt and paste it into the agent you already use. Nothing is written until you approve. What it writes is Markdown in this folder, never your code.",
       "ctaAgent": "Ask agent",
       "ctaCopy": "Copy prompt",

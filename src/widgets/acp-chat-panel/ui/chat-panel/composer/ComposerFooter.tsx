@@ -14,14 +14,7 @@ import { composerStatusLive, workingShimmer } from '../../working-ink';
 import { PICKER_MAX_WIDTH_CLASS, PICKER_MIN_WIDTH_CLASS } from '../chat-panel-class-names';
 import type { ChatT, FooterStatus, SessionState } from '../chat-panel-props';
 
-/** Values of the one picker: an adapter mode, or the app's own answer to its requests. */
-const AUTO_APPROVE = 'approval:auto';
-const ASK_EVERY_TIME = 'approval:ask';
 const MODE_PREFIX = 'mode:';
-
-/** Warning tone at rest, so a conversation running on auto-approve never looks like one that asks. */
-const AUTO_APPROVE_ON_CLASS =
-  '[&>button]:border-[color:var(--color-amber-source-a25)] [&>button]:bg-[color:var(--color-amber-source-a08)] [&>button>span]:text-[color:var(--color-status-warning)]';
 
 /**
  * The tool name absorbs a shortfall alone until it reaches its minimum: at this weight the mode
@@ -29,29 +22,20 @@ const AUTO_APPROVE_ON_CLASS =
  */
 const TOOL_GIVES_WAY_FIRST_CLASS = 'shrink-[9999]';
 
-function modeToLeavePlan(choices: SessionState['choices']): string | null {
-  if (modeCopyKey(choices.currentModeId) !== 'plan') return null;
-  const asking = choices.modes.find((mode) => {
-    const key = modeCopyKey(mode.id);
-    return key === 'default' || key === 'read-only';
-  });
-  return asking?.id ?? null;
-}
-
-export function ChoicesRow({ t, choices, busy, toolIsPicker, autoApprove, onChooseMode, onChooseAutoApprove }: {
+/** The adapter's own modes; whether a write needs a card is the app's setting, not a mode here. */
+export function ChoicesRow({ t, choices, busy, toolIsPicker, onChooseMode }: {
   t: ChatT;
   choices: SessionState['choices'];
   busy: boolean;
   toolIsPicker: boolean;
-  autoApprove: boolean;
   onChooseMode: (modeId: string) => void;
-  onChooseAutoApprove: (on: boolean) => void;
 }) {
   const yieldsWhileBusy = busy
     ? toolIsPicker
       ? 'hidden @min-[464px]/composer:block'
       : 'hidden @min-[308px]/composer:block'
     : undefined;
+  if (choices.modes.length === 0) return null;
   const modeOptions = choices.modes.map((mode) => {
     const unverified = choices.unverifiedModeIds.includes(mode.id);
 
@@ -66,24 +50,8 @@ export function ChoicesRow({ t, choices, busy, toolIsPicker, autoApprove, onChoo
         : hint,
     };
   });
-  // A tool that offers no modes still asks before each write, and that stays a choice beside auto-approve.
-  const askingOptions =
-    modeOptions.length > 0
-      ? modeOptions
-      : [{ value: ASK_EVERY_TIME, label: t('modeName.default'), description: t('modeHint.default') }];
   const currentMode = choices.currentModeId ? `${MODE_PREFIX}${choices.currentModeId}` : '';
-  // A kept choice can meet a conversation resumed in plan mode, where nothing runs to approve.
-  const autoApproveAnswers = autoApprove && modeCopyKey(choices.currentModeId) !== 'plan';
-  const resting = autoApproveAnswers ? AUTO_APPROVE : modeOptions.length > 0 ? currentMode : ASK_EVERY_TIME;
   const choose = (value: string) => {
-    if (value === AUTO_APPROVE) {
-      const asking = modeToLeavePlan(choices);
-      if (asking) onChooseMode(asking);
-      onChooseAutoApprove(true);
-      return;
-    }
-    // Unconditional, so a choice kept for an earlier scope is forgotten too.
-    onChooseAutoApprove(false);
     if (!value.startsWith(MODE_PREFIX)) return;
     const modeId = value.slice(MODE_PREFIX.length);
     if (modeId !== choices.currentModeId) onChooseMode(modeId);
@@ -91,27 +59,18 @@ export function ChoicesRow({ t, choices, busy, toolIsPicker, autoApprove, onChoo
   return (
     <div
       data-testid="acp-chat-choices"
-      data-auto-approve={autoApproveAnswers ? 'on' : 'off'}
       className="flex min-w-0 items-center gap-0.5"
     >
       <Select
         ariaLabel={t('mode')}
         size="sm"
-        value={resting}
+        value={currentMode}
         placeholder={t('mode')}
         onChange={choose}
-        options={[
-          ...askingOptions,
-          { value: AUTO_APPROVE, label: t('approvalOption.auto'), description: t('approvalHint.auto') },
-        ]}
+        options={modeOptions}
         data-testid="acp-chat-mode"
         quiet
-        className={cn(
-          PICKER_MIN_WIDTH_CLASS,
-          PICKER_MAX_WIDTH_CLASS,
-          'shrink',
-          autoApproveAnswers ? AUTO_APPROVE_ON_CLASS : yieldsWhileBusy,
-        )}
+        className={cn(PICKER_MIN_WIDTH_CLASS, PICKER_MAX_WIDTH_CLASS, 'shrink', yieldsWhileBusy)}
       />
     </div>
   );

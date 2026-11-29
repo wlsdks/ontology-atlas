@@ -1,3 +1,4 @@
+import { HIDDEN_OR_CONTROL_CHARACTER } from '@/shared/lib/agent-writes/plain-vault-markdown';
 import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
 
 import { asRecord } from '../adapter-json';
@@ -60,8 +61,6 @@ function readPathArg(rawInput: Record<string, unknown>): string | null {
   }
   return null;
 }
-
-const HIDDEN_OR_CONTROL_CHARACTER = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
 
 /**
  * Only an edit's `locations` are the files it changes. A command's are what it reads and a sandbox

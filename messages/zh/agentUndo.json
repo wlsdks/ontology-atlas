@@ -1,0 +1,30 @@
+{
+  "heading": "本次对话改动的文件",
+  "fileCount": "{count} 个文件",
+  "undoAll": "全部撤销",
+  "undo": "撤销",
+  "undoing": "正在撤销…",
+  "undone": "已撤销",
+  "undoTogether": "恢复这次写入一起改动的全部 {count} 个文件",
+  "unrecorded": "上一轮的改动还没有列出。下一轮开始或点击“全部撤销”后会显示。",
+  "editedSince": "之后已编辑",
+  "keptEdit": "你之后编辑了这次写入的文件，因此撤销会保留你的编辑",
+  "change": {
+    "created": "新增",
+    "modified": "修改",
+    "deleted": "删除"
+  },
+  "refused": "保持原样：{paths}。你在智能体之后编辑过它们，因此那次写入没有撤销。",
+  "failed": "撤销已停止：{reason}。文件仍是你按下之前的样子。",
+  "turnUnavailable": "这一轮无法撤销：{reason}。每次改动都会先询问你。",
+  "applyUnavailable": "刚才的改动无法撤销：{reason}。",
+  "reason": {
+    "otherConversation": "另一个对话正在改动这个文件夹",
+    "turnRunning": "智能体仍在工作，请在这一轮结束后再试",
+    "tooLarge": "文件夹中的 Markdown 文件超过了撤销能复制的数量",
+    "keptChanging": "复制时文件一直在变化",
+    "copyDamaged": "保存的副本缺失或已损坏",
+    "notGranted": "这个文件夹已不再在 Atlas 中打开",
+    "storeUnavailable": "无法写入应用数据文件夹中的撤销存储"
+  }
+}

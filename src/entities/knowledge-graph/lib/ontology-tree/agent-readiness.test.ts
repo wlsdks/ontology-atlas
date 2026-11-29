@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KnowledgeGraphEdge, KnowledgeGraphNode } from "../../model";
 import {
-  buildAgentReadinessPrompt,
   buildAgentReadinessSummary,
   formatAgentPostChangeSyncPacket,
   validateAgentReadinessToolCall,
@@ -84,30 +83,6 @@ describe("buildAgentReadinessSummary", () => {
     expect(summary.status).toBe("needs-links");
     expect(summary.score).toBe(40);
     expect(summary.actionKeys).toEqual(["linkOrphans", "addRelations"]);
-  });
-
-  it("builds a copyable readiness repair prompt for agents", () => {
-    const summary = buildAgentReadinessSummary(
-      [node("domain:core", "domain"), node("unknown:ghost", "unknown")],
-      [],
-      { orphans: [node("unknown:ghost", "unknown")] },
-    );
-
-    const prompt = buildAgentReadinessPrompt(summary);
-
-    expect(prompt).toContain("Current agent graph readiness: needs-shape (0/100).");
-    expect(prompt).toContain("workspace_brief, health, get_concepts,");
-    expect(prompt).toContain("Resolve unknown/stub nodes");
-    expect(prompt).toContain('"tool": "query_ontology"');
-    expect(prompt).toContain('"operation": "workspace_brief"');
-    expect(prompt).toContain('"operation": "cycles"');
-    expect(prompt).toContain('"operation": "growth_plan"');
-    expect(prompt).toContain('"operation": "maintenance_plan"');
-    expect(prompt).toContain('"hasIncoming": false');
-    expect(prompt).not.toContain("find_orphans");
-    expect(prompt).toContain("connect this agent in the Ontology Atlas app (Agents > MCP)");
-    expect(prompt).not.toMatch(/\$ATLAS|cli\/src\/index\.mjs|dogfood/);
-    expect(prompt).toContain("Only write after confirming");
   });
 
   it("builds a focused post-change sync gate made of MCP calls", () => {

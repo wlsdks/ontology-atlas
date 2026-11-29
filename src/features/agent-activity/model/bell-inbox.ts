@@ -48,8 +48,8 @@ export type BellResult =
       node: VaultShapeNode | null;
       allowed: number;
       rejected: number;
-      /** Writes the conversation's auto-approve choice passed; nobody pressed for these. */
-      autoApproved: number;
+      /** Writes applied without a card; nobody pressed for these. */
+      appliedWithoutReview: number;
     }
   | {
       kind: 'decision';
@@ -61,8 +61,8 @@ export type BellResult =
       request: string;
       tool: string;
       decision: AcpWorkDecision;
-      /** True when the auto-approve choice allowed it, not a person's press. */
-      autoApproved: boolean;
+      /** True when it applied without a card, not on a person's press. */
+      appliedWithoutReview: boolean;
       result: AcpWorkResult;
       items: number;
     };
@@ -86,7 +86,7 @@ export interface BellHistoryRow {
   running: boolean;
   /** `human-decision` only: what the person answered, and what came of it. */
   decision: AcpWorkDecision | null;
-  autoApproved: boolean;
+  appliedWithoutReview: boolean;
   result: AcpWorkResult | null;
 }
 
@@ -195,7 +195,7 @@ function leadingWrite(counts: AgentWriteCounts): string {
 function resultSubject(row: BellResult): string {
   return row.kind === 'task'
     ? `task|${leadingWrite(row.counts)}|${row.node?.slug ?? ''}|${row.agent ?? ''}`
-    : `decision|${row.decision}|${row.autoApproved}|${row.request}|${row.agent ?? ''}`;
+    : `decision|${row.decision}|${row.appliedWithoutReview}|${row.request}|${row.agent ?? ''}`;
 }
 
 /** Consecutive rows naming the same thing fold into one with `repeat`; non-adjacent duplicates stay apart to keep the order work happened in. */
@@ -292,9 +292,9 @@ export function deriveBellInbox({
       counts: end.counts ?? session.counts ?? emptyCounts(),
       durationMs: Math.max(0, session.endAt - session.startAt),
       node: end.node,
-      allowed: decided.filter((receipt) => receipt.decision === 'allowed' && !receipt.approvedBy).length,
+      allowed: decided.filter((receipt) => receipt.decision === 'allowed' && !receipt.appliedWithoutReview).length,
       rejected: decided.filter((receipt) => receipt.decision === 'rejected').length,
-      autoApproved: decided.filter((receipt) => receipt.approvedBy !== undefined).length,
+      appliedWithoutReview: decided.filter((receipt) => receipt.appliedWithoutReview === true).length,
     });
   }
 
@@ -310,7 +310,7 @@ export function deriveBellInbox({
       request: receipt.request,
       tool: receipt.tool,
       decision: receipt.decision,
-      autoApproved: receipt.approvedBy !== undefined,
+      appliedWithoutReview: receipt.appliedWithoutReview === true,
       result: receipt.result,
       items: receipt.items.length,
     };
@@ -345,7 +345,7 @@ export function deriveBellInbox({
         durationMs: start && end ? Math.max(0, end.at - start.at) : null,
         running: !end,
         decision: null,
-        autoApproved: false,
+        appliedWithoutReview: false,
         result: null,
       });
       continue;
@@ -363,7 +363,7 @@ export function deriveBellInbox({
       durationMs: null,
       running: false,
       decision: null,
-      autoApproved: false,
+      appliedWithoutReview: false,
       result: null,
     });
   }
@@ -388,7 +388,7 @@ export function deriveBellInbox({
       durationMs: null,
       running: false,
       decision: receipt.decision,
-      autoApproved: receipt.approvedBy !== undefined,
+      appliedWithoutReview: receipt.appliedWithoutReview === true,
       result: receipt.result,
     });
   }

@@ -2,6 +2,7 @@ import { useTranslations } from 'use-intl';
 import { Bot, KeyRound, Plug } from 'lucide-react';
 import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { useAiConnection } from '../../model/use-ai-connection';
+import { AskBeforeEveryWriteSettings } from '../pane-settings/AskBeforeEveryWriteSettings';
 import { WikiWriteModeSettings } from '../pane-settings/WikiWriteModeSettings';
 import { SettingsDoorRow, SettingsGroup } from '../settings-primitives';
 
@@ -28,6 +29,7 @@ export function AgentsPane({ onClose }: { onClose: () => void }) {
   return (
     <div className="grid min-w-0 gap-4" data-testid="app-settings-agents-pane">
       <SettingsGroup label={t('writesHeading')} testId="app-settings-agents-writes">
+        <AskBeforeEveryWriteSettings />
         <WikiWriteModeSettings />
       </SettingsGroup>
       <SettingsGroup label={t('doorsHeading')} testId="app-settings-agents-doors">

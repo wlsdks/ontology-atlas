@@ -1,10 +1,13 @@
+import { HIDDEN_OR_CONTROL_CHARACTER, isPlainVaultMarkdown } from '@/shared/lib/agent-writes/plain-vault-markdown';
+
 import { PATH_ARGUMENT_KEYS, type AcpPermissionRequest } from './permission-request';
 import { atlasToolMode } from './atlas-tool-policy';
 import { projectRootForVault } from '../runtime-wiring/vault-mcp-server';
 
 /**
- * The Atlas writes auto-approve answers, so a map build runs to its end. Deleting and merging
- * concepts, rewriting a document in place, a commit, and any tool added later still show the card.
+ * The Atlas writes that apply without a card, so a map build runs to its end. Rewriting a document
+ * in place, a commit, and any tool added later still show the card; the removals below pass only
+ * within the turn's budget.
  */
 export const STANDING_APPROVAL_ATLAS_WRITES: ReadonlySet<string> = new Set([
   'add_concept',
@@ -19,18 +22,11 @@ export const STANDING_APPROVAL_ATLAS_WRITES: ReadonlySet<string> = new Set([
   'rename_concept',
 ]);
 
-/** Bumped when a check below lets more through, so a kept choice is asked for again. */
-const VAULT_EDIT_RULE = 'edit-inside-folder@1';
-const ATLAS_READ_RULE = 'atlas-read-inside-folder@1';
-const ATLAS_WRITE_RULES = 'atlas-write-arguments@4';
+/** Each removes one concept file when confirmed; a prompt-injected turn could empty a vault with them. */
+export const BUDGETED_REMOVAL_WRITES: ReadonlySet<string> = new Set(['delete_concept', 'merge_concepts']);
 
-/** Everything auto-approve answers; a kept choice holds only while it equals this, so widening the scope never widens what an earlier press allowed. */
-export const STANDING_APPROVAL_SCOPE = [
-  VAULT_EDIT_RULE,
-  ATLAS_READ_RULE,
-  ATLAS_WRITE_RULES,
-  ...[...STANDING_APPROVAL_ATLAS_WRITES].sort(),
-].join(' ');
+/** Concept files one turn may remove without a card; the next removal pauses on one card listing them all. */
+export const REMOVALS_PER_TURN_WITHOUT_CARD = 5;
 
 export interface StandingApprovalContext {
   enabled: boolean;
@@ -41,15 +37,14 @@ export interface StandingApprovalContext {
 export interface StandingApprovalAnswer {
   optionId: string;
   target: string;
+  /** The concept file a confirmed removal deletes, which counts against the turn's budget; null otherwise. */
+  removes: string | null;
 }
 
 const PATH_SEPARATOR = /[\\/]/;
-/** Coding agents load these as instructions. `agent-instruction-files.contract.test.ts` holds this list to the stems the script server refused and to the Rust list in `confined-files`. */
-const AGENT_INSTRUCTION_FILE_STEMS: ReadonlySet<string> = new Set(['agents', 'agents.override', 'claude', 'claude.local', 'gemini']);
-const HIDDEN_OR_CONTROL_CHARACTER = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
 
 /**
- * Answers `allow_once` for the bounded auto-approve scope, or null to show the card. Every check
+ * Answers `allow_once` for the writes that apply without a card, or null to show it. Every check
  * fails closed: a missing field, an unknown kind or a path it cannot judge returns null.
  */
 export function standingApproval(
@@ -59,11 +54,15 @@ export function standingApproval(
   if (!context.enabled || request.toolKind === 'switch_mode') return null;
   const allowOnce = request.options.filter((option) => option.kind === 'allow_once');
   if (allowOnce.length !== 1) return null;
-  const target = approvableTarget(request, context);
-  return target ? { optionId: allowOnce[0].optionId, target } : null;
+  const approvable = approvableTarget(request, context);
+  return approvable ? { optionId: allowOnce[0].optionId, ...approvable } : null;
 }
 
-function approvableTarget(request: AcpPermissionRequest, context: StandingApprovalContext): string | null {
+type Approvable = Omit<StandingApprovalAnswer, 'optionId'>;
+
+const passes = (target: string | null): Approvable | null => (target ? { target, removes: null } : null);
+
+function approvableTarget(request: AcpPermissionRequest, context: StandingApprovalContext): Approvable | null {
   const serverName = context.vaultMcpServerName;
   const atlasMode = serverName ? atlasToolMode(request.toolName, serverName) : null;
   // Without a structured correlation the name is the title, and a shell call's title is its command.
@@ -71,8 +70,8 @@ function approvableTarget(request: AcpPermissionRequest, context: StandingApprov
   if (request.reviewKind === 'ontology-write') {
     return atlasMode === 'write' ? approvableAtlasWrite(request, context) : null;
   }
-  if (atlasMode === 'read') return approvableAtlasRead(request, context);
-  return approvableVaultEdit(request, context.vaultRoot);
+  if (atlasMode === 'read') return passes(approvableAtlasRead(request, context));
+  return passes(approvableVaultEdit(request, context.vaultRoot));
 }
 
 function bareAtlasToolName(request: AcpPermissionRequest, context: StandingApprovalContext): string {
@@ -120,15 +119,27 @@ function approvableAtlasRead(request: AcpPermissionRequest, context: StandingApp
   return bareAtlasToolName(request, context);
 }
 
-function approvableAtlasWrite(request: AcpPermissionRequest, context: StandingApprovalContext): string | null {
+function approvableAtlasWrite(request: AcpPermissionRequest, context: StandingApprovalContext): Approvable | null {
   const bareName = bareAtlasToolName(request, context);
-  if (!STANDING_APPROVAL_ATLAS_WRITES.has(bareName)) return null;
   const { rawInput } = request;
+  if (BUDGETED_REMOVAL_WRITES.has(bareName)) return approvableRemoval(bareName, rawInput);
+  if (!STANDING_APPROVAL_ATLAS_WRITES.has(bareName)) return null;
   // `overwrite` deletes the concept already at the new slug, so it asks as a deletion does.
   if (bareName === 'rename_concept' && !(rawInput.overwrite === undefined || rawInput.overwrite === false)) return null;
   if (bareName === 'connect_project_source' && !bindsOpenedFolder(rawInput, context.vaultRoot)) return null;
   if (bareName === 'patch_concept' && typeof rawInput.body === 'string' && rawInput.body.trim() === '') return null;
-  return bareName;
+  return passes(bareName);
+}
+
+/**
+ * `force` deletes a concept others still point at, so it asks. Without `confirm: true` the tool only
+ * says what it would do, which removes nothing and spends no budget.
+ */
+function approvableRemoval(bareName: string, rawInput: Record<string, unknown>): Approvable | null {
+  if (bareName === 'delete_concept' && !(rawInput.force === undefined || rawInput.force === false)) return null;
+  const removed = bareName === 'delete_concept' ? rawInput.slug : rawInput.fromSlug;
+  if (typeof removed !== 'string' || removed.trim() === '') return null;
+  return { target: bareName, removes: rawInput.confirm === true ? removed : null };
 }
 
 /**
@@ -149,12 +160,6 @@ function pathArgumentsAgree(rawInput: Record<string, unknown>): boolean {
   return values.every((value) => typeof value === 'string') && new Set(values).size <= 1;
 }
 
-function isAgentInstructionFile(fileName: string): boolean {
-  const name = fileName.normalize('NFKC').toLowerCase();
-  const stem = name.includes('.') ? name.slice(0, name.lastIndexOf('.')) : name;
-  return AGENT_INSTRUCTION_FILE_STEMS.has(stem) || AGENT_INSTRUCTION_FILE_STEMS.has(name);
-}
-
 function approvableVaultEdit(request: AcpPermissionRequest, vaultRoot: string | null): string | null {
   if (request.reviewKind !== 'permission' || request.toolKind !== 'edit') return null;
   if (request.toolName?.startsWith('mcp__')) return null;
@@ -164,8 +169,5 @@ function approvableVaultEdit(request: AcpPermissionRequest, vaultRoot: string | 
   if (!filePath || !root || !filePath.startsWith('/') || !filePath.startsWith(`${root}/`)) return null;
   if (filePath.split(PATH_SEPARATOR).includes('..')) return null;
   const below = filePath.slice(root.length + 1).split(PATH_SEPARATOR).filter(Boolean);
-  if (below.length === 0) return null;
-  if (below.some((segment) => segment.startsWith('.') || HIDDEN_OR_CONTROL_CHARACTER.test(segment))) return null;
-  const fileName = below[below.length - 1];
-  return isAgentInstructionFile(fileName) ? null : fileName;
+  return isPlainVaultMarkdown(below) ? below[below.length - 1] : null;
 }

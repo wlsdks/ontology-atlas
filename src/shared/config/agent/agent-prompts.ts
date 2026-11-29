@@ -71,37 +71,3 @@ export function buildAgentAnalyzePrompt({
     `   dry-run or preflight.`,
   ].join("\n");
 }
-
-/**
- * Instructions that verify the connection first and name the next step, for someone not
- * comfortable editing config files. The agent never writes the config: the app knows the
- * absolute path and its Connect Agent button writes it, so the fact lives in one place.
- */
-export function buildAgentSetupPrompt({
-  vaultPath,
-}: {
-  vaultPath: string | null | undefined;
-}): string {
-  const vault = vaultRef(vaultPath);
-  return [
-    `This folder's vault path is ${vault}.`,
-    `Goal: confirm whether the ontology-atlas MCP server is connected to this`,
-    `session right now, and show the human the next step that matches the`,
-    `actual state.`,
-    ``,
-    `1. If connection_info is in your available tools, call it first and check`,
-    `   whether vaultRoot equals ${vault}. Then call list_concepts({ limit: 1 })`,
-    `   and validate_vault({}) and report the census total and problem-file`,
-    `   count.`,
-    `2. If connection_info is not available, the connector is not attached yet.`,
-    `   Check which of these already exist under ${vault}: .mcp.json,`,
-    `   .codex/config.toml, .cursor/mcp.json, .agents/mcp_config.json.`,
-    `   - If one exists: tell the human "config exists but this session hasn't`,
-    `     picked it up — restart the agent."`,
-    `   - If none exist: tell the human "use the ontology-atlas app's Connect`,
-    `     Agent button to write config for this vault." Do not write the`,
-    `     config file yourself.`,
-    `3. Report only what you verified — do not propose next steps as if`,
-    `   connected when you have not confirmed connection.`,
-  ].join("\n");
-}

@@ -35,6 +35,27 @@ vi.mock('@/entities/vault-session', () => {
   };
 });
 
+/**
+ * The undo store as the app answers it: a snapshot opens the conversation's undo turn, which is
+ * ready until it ends. `ready: false` makes the snapshot refuse, unless a case says otherwise.
+ */
+const undo = vi.hoisted(() => ({
+  ready: false, tracked: true, asked: [] as string[], open: new Set<string>(), calls: [] as string[], throughApp: [] as boolean[],
+}));
+vi.mock('@/shared/lib/agent-undo', () => ({
+  isAgentUndoAvailable: () => true,
+  isTrackedByUndo: async () => undo.tracked,
+  beginUndoTurn: async (_rootPath: string, conversationId: string, options?: { writesThroughApp?: boolean }) => {
+    undo.calls.push('begin');
+    undo.throughApp.push(options?.writesThroughApp === true);
+    if (!undo.ready) return { ready: false, reason: 'vault-too-large' };
+    undo.open.add(conversationId);
+    return { ready: true, turnId: '1' };
+  },
+  endUndoTurn: async (conversationId: string) => { undo.calls.push('end'); undo.open.delete(conversationId); },
+  isUndoReady: (conversationId: string) => { undo.asked.push(conversationId); return undo.open.has(conversationId); },
+}));
+
 vi.mock('@/shared/lib/llm-connection/tauri-llm', () => ({
   llmChat: vi.fn(async () => ({ text: '' })),
   llmChatErrorMessage: null,
@@ -44,6 +65,7 @@ import { useVaultAgent, type UseVaultAgentArgs } from './use-vault-agent';
 import type { AgentTurn } from '@/features/vault-agent';
 import { llmChat } from '@/shared/lib/llm-connection/tauri-llm';
 import { EMPTY_SCREEN_CONTEXT } from '@/features/vault-agent/model/screen-context';
+import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 
 type TurnResult = Awaited<ReturnType<typeof import('@/features/vault-agent').runTurn>>;
 
@@ -525,4 +547,90 @@ describe('useVaultAgent proposal clipboard outcomes', () => {
     expect(hook.result.current.proposal?.status).toBe('pending');
     await expect(hook.result.current.copyProposal()).resolves.toBe(true);
   });
+});
+
+describe('useVaultAgent applies a plain Markdown proposal without a card', () => {
+  const proposalTouching = (path: string) => ({ id: `p:${path}`, status: 'pending', snapshotRequested: false, readNodesThisTurn: [], changes: [
+    { id: 'one', tool: 'patch_concept', summary: 'Edit', selected: true,
+      files: [{ path, kind: 'modify', before: 'original', after: 'original\nEDITED' }] },
+  ] });
+
+  beforeEach(() => {
+    undo.ready = true;
+    undo.tracked = true;
+    undo.asked = [];
+    undo.calls = [];
+    undo.throughApp = [];
+    undo.open.clear();
+    runTurn.mockReset().mockImplementation(async (_deps, turn: AgentTurn) => ({ turn: { ...turn, status: 'done' },
+      readSlugs: [], writeIntents: [{ name: 'patch_concept', args: {} }] }));
+    buildProposal.mockReset().mockResolvedValue(proposalTouching('capabilities/payment.md'));
+    writes.saveDoc.mockReset().mockImplementation(async () => { undo.calls.push('write'); });
+    writes.refresh.mockReset().mockResolvedValue(undefined);
+  });
+  afterEach(() => {
+    cleanup();
+    undo.ready = false;
+    window.localStorage.clear();
+  });
+
+  it('writes it as soon as the turn ends, asking the undo store for this conversation, and marks it applied without review', async () => {
+    const hook = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
+    expect(writes.saveDoc).toHaveBeenCalledWith('capabilities/payment', 'original\nEDITED', {});
+    expect(hook.result.current.proposal).toMatchObject({ status: 'applied', appliedWithoutReview: true });
+    expect(undo.asked).toEqual([hook.result.current.conversationId]);
+    // The snapshot is taken before the write and the undo turn ends after it, once.
+    expect(undo.calls).toEqual(['begin', 'write', 'end']);
+    expect(undo.open.size).toBe(0);
+    // Its writes arrive through the app's own write commands, so the store must not take them for a person's.
+    expect(undo.throughApp).toEqual([true]);
+  });
+
+  it('keeps it on its card when the undo store would not copy the file', async () => {
+    undo.tracked = false;
+    const hook = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
+    expect(writes.saveDoc).not.toHaveBeenCalled();
+    expect(hook.result.current.proposal?.status).toBe('pending');
+  });
+
+  it.each(['capabilities\\CLAUDE.md', 'capabilities\\.github\\x.md'])('keeps %s on its card, read as Windows reads it', async (path) => {
+    buildProposal.mockResolvedValue(proposalTouching(path));
+    const hook = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Tighten the note.'); });
+    expect(writes.saveDoc).not.toHaveBeenCalled();
+    expect(hook.result.current.proposal?.status).toBe('pending');
+  });
+
+  it('keeps it on its card with the undo line while undo is not ready', async () => {
+    undo.ready = false;
+    const hook = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
+    expect(writes.saveDoc).not.toHaveBeenCalled();
+    expect(hook.result.current.proposal?.status).toBe('pending');
+    expect(hook.result.current.undoNotReady).toBe(true);
+    expect(undo.calls).toEqual(['begin']);
+  });
+
+  it('keeps it on its card, with no undo line, when Ask before every write is on', async () => {
+    writeAskBeforeEveryWrite(true);
+    const hook = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
+    expect(writes.saveDoc).not.toHaveBeenCalled();
+    expect(hook.result.current.proposal?.status).toBe('pending');
+    expect(hook.result.current.undoNotReady).toBe(false);
+    expect(undo.calls).toEqual([]);
+  });
+
+  it.each(['AGENTS.md', 'docs/CLAUDE.md', '.ontology-atlas/project-sources.json', 'notes/.hidden.md', 'Makefile', 'scripts/build.sh'])(
+    'keeps a proposal touching %s on its card',
+    async (path) => {
+      buildProposal.mockResolvedValue(proposalTouching(path));
+      const hook = renderHook(() => useVaultAgent(args()));
+      await act(async () => { await hook.result.current.send('Edit it.'); });
+      expect(writes.saveDoc).not.toHaveBeenCalled();
+      expect(hook.result.current.proposal?.status).toBe('pending');
+    },
+  );
 });

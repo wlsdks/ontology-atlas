@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  buildAgentAnalyzePrompt,
-  buildAgentSetupPrompt,
-} from "@/shared/config/agent/agent-prompts";
+import { buildAgentAnalyzePrompt } from "@/shared/config/agent/agent-prompts";
 
 import { advertisedToolNames } from "../server-session/tool-surface";
 
@@ -61,7 +58,6 @@ describe("copied instructions name only what exists", () => {
 
   for (const [label, prompt] of [
     ["analyze", buildAgentAnalyzePrompt({ vaultPath: "/tmp/vault" })],
-    ["setup", buildAgentSetupPrompt({ vaultPath: "/tmp/vault" })],
   ] as const) {
     it(`every tool the ${label} prompt calls is registered in the MCP`, () => {
       const unknown = citedToolNames(prompt).filter((n) => !registered.has(n));

@@ -82,6 +82,12 @@ The tools that can open a chat here are listed inline even before they are ready
 Coding-tool mode lists exclude presets that bypass the permission checkpoint,
 including Codex's workspace-write preset. Codex starts in read-only mode; the
 Atlas MCP write checkpoint remains separate from the adapter's filesystem sandbox.
+That checkpoint now answers `allow_once` itself for the writes that apply without
+a card (`docs/features/map/agent-panel.md`). Whether Codex's own file writes ask
+is inferred from the adapter's source, not probed in a running session: since
+adapter 1.8.0 its read-only mode is a workspace-write sandbox, so such a write
+inside the vault may land with no card. The turn's undo snapshot covers it
+while undo is ready; otherwise Git is the only way back.
 
 ### Focused local construction
 
@@ -220,8 +226,7 @@ vault server.
   reference. Switching it on here allows it; anything else the folder switched on is
   listed as on in this folder, not on this Mac, with what it would pass and one press to
   allow it, and it asks again whenever the folder changes it. The allowances live in this
-  app's own storage, keyed by the folder's path, never in the folder. The chat's
-  Auto-approve choice is kept the same way (`docs/features/map/agent-panel.md`).
+  app's own storage, keyed by the folder's path, never in the folder.
 - **A reference is the connector's own.** A variable pointing at another connector's
   keychain entry keeps the connector off and says why, and removing it never deletes the
   other connector's token.

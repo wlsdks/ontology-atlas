@@ -141,7 +141,8 @@ changed on disk since then. Without it, the write goes through.
 
 - **Whether a write needs your approval.** With an agent you run outside the
   app, the agent's own permission settings decide. In the app's agent chat,
-  each write asks you first unless you turn on **Auto-approve**.
+  a Markdown write in the folder goes ahead unless you turn on **Ask before
+  every write**.
 - **Whether the meaning is right.** A successful write does not mean the
   meaning is accepted. Read the diff before you commit it.
 - **What the agent works on.** On the map, **Copy prompt** in a concept's

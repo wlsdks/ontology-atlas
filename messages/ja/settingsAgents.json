@@ -2,6 +2,7 @@
   "writesHeading": "エージェントが書き込むとき",
   "doorsHeading": "エージェントで管理",
   "wikiWriteModeKeywords": "wiki　ページ コンパイル 修正 提案 許可 確認 自動 書き込み　wiki page compile fix proposal permission ask auto write",
+  "askBeforeEveryWriteKeywords": "確認 承認 許可 書き込み 元に戻す エージェント　ask approve permission write undo agent",
   "codingToolsLabel": "コーディングエージェント",
   "codingToolsCaption": "このコンピュータのコーディングエージェントをインストールして接続します",
   "codingToolsKeywords": "エージェント インストール 接続 ターミナル チャット　agent install connect terminal chat",

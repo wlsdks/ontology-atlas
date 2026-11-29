@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { AgentProposalCard } from "./AgentProposalCard";
 import type { AgentProposal } from "@/features/vault-agent/model/agent-turn";
@@ -46,12 +46,12 @@ const labels = {
   cancel: "취소",
   cancelled: "취소됨",
   conflict: "충돌",
-  applied: (sha: string) => `적용됨 ${sha}`,
-  appliedNoSnapshot: "적용됨",
-  snapshotLabel: "스냅샷",
+  applied: "적용됨",
+  appliedWithoutReview: "검토 없이 적용됨",
+  undoNotReady: "되돌리기 준비 안 됨",
 } as unknown as Parameters<typeof AgentProposalCard>[0]["labels"];
 
-function renderCard(status: AgentProposal["status"], overrides: Partial<AgentProposal> = {}) {
+function renderCard(status: AgentProposal["status"], overrides: Partial<AgentProposal> = {}, undoNotReady = false) {
   const onApply = vi.fn();
   const onCancel = vi.fn();
   render(
@@ -61,13 +61,12 @@ function renderCard(status: AgentProposal["status"], overrides: Partial<AgentPro
         partialWrites: (paths) => `Confirmed saved files: ${paths}`,
         refreshFailed: (message) => `Reload failed: ${message}` }}
       canWrite
-      vaultIsGit={false}
       expandedByDefault={false}
+      undoNotReady={undoNotReady}
       onApply={onApply}
       onCancel={onCancel}
       onCopy={vi.fn()}
       onToggleChange={vi.fn()}
-      onToggleSnapshot={vi.fn()}
       onFocusNode={vi.fn()}
     />,
   );
@@ -127,6 +126,21 @@ describe("AgentProposalCard while applying", () => {
   });
 });
 
+describe('AgentProposalCard without a card review', () => {
+  it('says a proposal that applied on its own was applied without review, naming nobody', () => {
+    renderCard('applied', { appliedWithoutReview: true });
+    expect(screen.getByTestId('agent-proposal-outcome')).toHaveTextContent('검토 없이 적용됨');
+  });
+
+  it('says in one line why a proposal waits while undo is not ready, and drops it once it settles', () => {
+    renderCard('pending', {}, true);
+    expect(screen.getByTestId('agent-proposal-undo-not-ready')).toHaveTextContent('되돌리기 준비 안 됨');
+    cleanup();
+    renderCard('applied', {}, true);
+    expect(screen.queryByTestId('agent-proposal-undo-not-ready')).toBeNull();
+  });
+});
+
 const copyLabels = {
   ...labels, copy: 'Copy', copied: 'Copied', copying: 'Copying', copyFailed: 'Copy failed; retry',
   selectionConflict: (path: string) => 'Repair selection for ' + path,
@@ -135,8 +149,8 @@ const copyLabels = {
 
 function copyCard(target: AgentProposal, onCopy: () => Promise<boolean>, canWrite = false) {
   return <AgentProposalCard proposal={target} labels={copyLabels} canWrite={canWrite}
-    vaultIsGit={false} expandedByDefault onApply={vi.fn()} onCancel={vi.fn()} onCopy={onCopy}
-    onToggleChange={vi.fn()} onToggleSnapshot={vi.fn()} onFocusNode={vi.fn()} />;
+    expandedByDefault undoNotReady={false} onApply={vi.fn()} onCancel={vi.fn()} onCopy={onCopy}
+    onToggleChange={vi.fn()} onFocusNode={vi.fn()} />;
 }
 
 function sameFileChain(): AgentProposal {

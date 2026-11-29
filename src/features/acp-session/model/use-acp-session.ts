@@ -12,7 +12,6 @@ import {
 
 import { isPermissionProfileMode, modeKeepsGate } from './session-choices/mode-safety';
 import type { InvestigationSendGuard } from './investigation/guard';
-import { keepStandingChoice, standingChoiceKept, useStandingChoice } from './permissions/standing-choice';
 import { rememberModel } from './session-choices/remembered-choices';
 import type { ReportedPlan } from './investigation/reported-plan';
 import { readAdapterNotice } from './connection/adapter-notice';
@@ -27,6 +26,7 @@ import type { AcpPermissionRequest } from './permissions/permission-request';
 import type { AcpSessionChoices } from './session-choices/acp-session-choices';
 import type { AcpSessionSummary } from './session-summaries';
 import { agentUsage } from '@/entities/agent-usage';
+import { readAskBeforeEveryWrite, useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import type { TaskBaselineCaptureResult } from './task-baseline';
 import { appendEvent, nextEventId, type AcpEvent, type AcpSessionStatus } from './conversation/acp-events';
@@ -40,6 +40,7 @@ import { refuseOpenAsk } from './permissions/refuse-open-ask';
 import { applySessionUpdate } from './session-updates/apply-session-update';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn } from './turns/acp-turn';
 import { sendTurn } from './turns/send-turn';
+import { finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from './turns/turn-undo';
 
 export type { AcpEvent, AcpSessionStatus } from './conversation/acp-events';
 export type { AcpAutoDecision, PendingPermission } from './permissions/ask-permission';
@@ -55,6 +56,8 @@ export interface UseAcpSessionOptions {
   onWorkReceipt?: (receipt: AcpWorkReceipt) => void;
   onTurnStarted?: (turn: AcpTurnStart) => ((turn: AcpTurnCompletion) => void | Promise<void>) | null;
   captureTaskBaseline?: (turn: AcpTurnStart) => Promise<TaskBaselineCaptureResult>;
+  /** Each turn starts with a snapshot, so the panel can list what the conversation changed and undo it. */
+  undoableTurns?: boolean;
   /** A note allows without a card, `{ reject }` refuses, null asks. Ontology writes never come here. */
   autoDecide?: (request: AcpPermissionRequest) => AcpAutoDecision | Promise<AcpAutoDecision>;
   /** Asked once as a turn starts; a read-only turn stays so for its whole life and none of its writes is answered without a person. */
@@ -64,7 +67,7 @@ export interface UseAcpSessionOptions {
   systemPromptAppendix?: string | null;
   resumeLatest?: boolean;
   putAway?: boolean;
-  /** An unattended caller leaves it off: it never auto-approves and keeps the adapter's own model. */
+  /** An unattended caller leaves it off: none of its writes applies without a card, and it keeps the adapter's own model. */
   rememberChoices?: boolean;
 }
 
@@ -96,6 +99,7 @@ export function useAcpSession({
   onWorkReceipt,
   onTurnStarted,
   captureTaskBaseline,
+  undoableTurns = false,
   autoDecide,
   turnReadOnly,
   turnOutlivesScreen,
@@ -119,9 +123,13 @@ export function useAcpSession({
   // null means none. An interrupted first npx fetch leaves a half-built cache (healed in
   // `src-tauri/src/acp/launch/npx_cache.rs`); `mb` is null until the first notice, as the total is unknown.
   const [download, setDownload] = useState<{ mb: number | null } | null>(null);
+  const sessionIdRef = useRef<string | null>(null);
+  /** The open session, as the screen shows it: the conversation its list of changes belongs to. */
+  const [sessionId, setSessionId] = useState<string | null>(null);
   const setStatusTracked = useCallback((next: AcpSessionStatus) => {
     statusRef.current = next;
     setStatus(next);
+    setSessionId(sessionIdRef.current);
     if (next !== 'starting') setDownload(null);
   }, []);
   const [events, setEvents] = useState<AcpEvent[]>([]);
@@ -159,7 +167,6 @@ export function useAcpSession({
   }, []);
 
   const clientRef = useRef<AcpClient | null>(null);
-  const sessionIdRef = useRef<string | null>(null);
   const resumeIdRef = useRef<string | null>(null);
   const idleStoppedSessionIdRef = useRef<string | null>(null);
   const openAsksRef = useRef(0);
@@ -196,15 +203,11 @@ export function useAcpSession({
   }>());
   const latestUserRequestRef = useRef<string | null>(null);
   const onWorkReceiptRef = useRef(onWorkReceipt);
-  const standingChoice = useStandingChoice(vaultRoot);
-  const autoApprove = rememberChoices && standingChoice;
-  const autoApproveNow = useCallback(
-    () => rememberChoices && standingChoiceKept(vaultRoot),
-    [rememberChoices, vaultRoot],
+  const askBeforeEveryWrite = useAskBeforeEveryWrite();
+  const writesWithoutCardNow = useCallback(
+    () => rememberChoices && !readAskBeforeEveryWrite(),
+    [rememberChoices],
   );
-  const setAutoApprove = useCallback((on: boolean) => {
-    if (rememberChoices) keepStandingChoice(vaultRoot, on);
-  }, [rememberChoices, vaultRoot]);
 
   useEffect(() => {
     onWorkReceiptRef.current = onWorkReceipt;
@@ -234,6 +237,7 @@ export function useAcpSession({
     const active = activeTurnRef.current;
     if (!active) return;
     activeTurnRef.current = null;
+    finishTurnUndo(active.start.sessionId, keepDiagnostic);
     // A card of the turn that just ended must not stay answerable: its write would be allowed after the turn is over.
     refuseOpenAsk({ permissionDecisionTimerRef, pendingResolverRef, setPending });
     setActiveTurnReadOnly(false);
@@ -289,7 +293,12 @@ export function useAcpSession({
     (update: Record<string, unknown>, updateContext: { sessionId: string | null }) => applySessionUpdate(update, updateContext, {
       sessionIdRef,
       activeTurnRef,
-      onToolSettledRef,
+      onToolSettledRef: {
+        current: (toolCallId: string, status: string) => {
+          settleTurnUndoTool(updateContext.sessionId, eventsRef.current, activeTurnRef.current?.start.userEventId, toolCallId);
+          onToolSettledRef.current?.(toolCallId, status);
+        },
+      },
       approvedOntologyWriteRef,
       approvedReceiptsRef,
       setLastTurnUpdateAt,
@@ -297,7 +306,10 @@ export function useAcpSession({
       setSlashCommands,
       setChoices,
       noteModeMoved,
-      push,
+      push: (event: AcpEvent) => {
+        if (event.kind === 'tool') noteTurnUndoTool(updateContext.sessionId);
+        push(event);
+      },
       updateEvents,
       emitWorkReceipt,
       setApprovedOntologyWriteTracked,
@@ -324,11 +336,11 @@ export function useAcpSession({
     openAsksRef,
     askChainRef,
     setPending,
-    autoApproveNow,
+    writesWithoutCardNow,
     emitWorkReceipt,
     push,
     setApprovedOntologyWriteTracked,
-  }), [approvalSettleMs, autoApproveNow, emitWorkReceipt, mcpServers, push, runtimeId, setApprovedOntologyWriteTracked, vaultRoot]);
+  }), [approvalSettleMs, writesWithoutCardNow, emitWorkReceipt, mcpServers, push, runtimeId, setApprovedOntologyWriteTracked, vaultRoot]);
 
   const start = useCallback(async () => {
     if (!vaultRoot) return;
@@ -583,6 +595,7 @@ export function useAcpSession({
       vaultRoot,
       onTurnStarted,
       captureTaskBaseline,
+      undoableTurns,
       clientRef,
       sessionIdRef,
       activeTurnRef,
@@ -609,7 +622,7 @@ export function useAcpSession({
       setStatusTracked,
       setApprovedOntologyWriteTracked,
     }, shown),
-    [captureTaskBaseline, finishTurn, gateOffRef, keepDiagnostic, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, vaultRoot],
+    [captureTaskBaseline, finishTurn, gateOffRef, keepDiagnostic, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, vaultRoot],
   );
   /** `shown`: the one line the transcript shows for a request the app wrote in full. */
   const send = useCallback(async (text: string, shown?: string) => { await sendInternal(text, undefined, shown); }, [sendInternal]);
@@ -711,6 +724,7 @@ export function useAcpSession({
 
   return {
     status,
+    sessionId,
     lastTurnUpdateAt,
     events,
     activeTurnReadOnly,
@@ -725,8 +739,8 @@ export function useAcpSession({
     sessions,
     choices,
     reportedPlan,
-    autoApprove,
-    setAutoApprove,
+    // The rule, not this turn's state: a turn without undo asks anyway and says so in its own line.
+    writesWithoutCard: rememberChoices && !askBeforeEveryWrite,
     chooseModel,
     chooseMode,
     start,

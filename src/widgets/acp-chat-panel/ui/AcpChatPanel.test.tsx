@@ -86,11 +86,20 @@ vi.mock('use-intl', () => ({
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
 
+/** Not ready, as the stub ships: every case that expects a card keeps it unless it says otherwise. */
+const undo = vi.hoisted(() => ({ ready: false, tracked: true }));
+// The real turn hooks, with readiness set by each case and no app runtime to snapshot in.
+vi.mock('@/shared/lib/agent-undo', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/shared/lib/agent-undo')>(), isAgentUndoAvailable: () => false,
+  isUndoReady: () => undo.ready,
+  isTrackedByUndo: async () => undo.tracked,
+}));
+
 import {
   AcpChatPanel,
   type AcpOntologyRelationPreview,
 } from './AcpChatPanel';
-import { readMachineApprovals, recordApproval } from '@/shared/lib/connectors/machine-approvals';
+import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { TURN_DONE_HOLD_MS } from './chat-panel/turn/TurnWorkStage';
 import { keptPanels } from '../model/kept-panels';
@@ -319,89 +328,68 @@ describe('chat panel: draws only what happened', () => {
     expect(screen.getByTestId('acp-chat-choices')).toBeInTheDocument();
   });
 
-  it('offers auto-approve with no modes, marks it at rest, and then passes an in-folder edit with a transcript line', async () => {
+  const inFolderEdit = (id: number) => ({
+    jsonrpc: '2.0', id, method: 'session/request_permission',
+    params: {
+      sessionId: 's-1',
+      options: [{ kind: 'reject_once', name: 'Deny', optionId: 'reject' }, { kind: 'allow_once', name: 'Allow', optionId: 'allow' }],
+      toolCall: { toolCallId: `edit-${id}`, title: 'Edit', kind: 'edit', rawInput: { file_path: '/vault/capabilities/refund.md' } },
+    },
+  });
+
+  it('applies an in-folder Markdown edit without a card once undo is ready, and says it was applied without review', async () => {
+    undo.ready = true;
+    try {
+      await bootSession();
+      await sendTurn('Tidy the refund notes.');
+      bridge.verdict = 'allow-inside-vault';
+      act(() => emit(inFolderEdit(77)));
+      await waitFor(() => expect(bridge.sent.find((m) => m.id === 77)).toMatchObject({ result: { outcome: { optionId: 'allow' } } }));
+      expect(screen.getByText('notice.appliedWithoutReview:{"target":"refund.md"}')).toBeInTheDocument();
+      expect(screen.queryByTestId('acp-permission-card')).toBeNull();
+    } finally {
+      undo.ready = false;
+    }
+  });
+
+  it('shows the card while undo is not ready, with one line saying why', async () => {
     await bootSession();
-    const approval = screen.getByTestId('acp-chat-mode');
-    expect(approval).toHaveTextContent('modeName.default');
-    const restingClass = approval.closest('.relative')!.className;
-
-    fireEvent.click(approval);
-    fireEvent.click(screen.getByRole('option', { name: /approvalOption\.auto/ }));
-    expect(approval).toHaveTextContent('approvalOption.auto');
-    expect(approval.closest('.relative')!.className).not.toBe(restingClass);
-    expect(approval.closest('.relative')!.className).toContain('--color-status-warning');
-
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Tidy the refund notes.' } });
-    fireEvent.click(screen.getByTestId('acp-chat-send'));
-    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/prompt')).toBe(true));
+    await sendTurn('Tidy the refund notes.');
     bridge.verdict = 'allow-inside-vault';
-    act(() => emit({
-      jsonrpc: '2.0', id: 77, method: 'session/request_permission',
-      params: {
-        sessionId: 's-1',
-        options: [{ kind: 'reject_once', name: 'Deny', optionId: 'reject' }, { kind: 'allow_once', name: 'Allow', optionId: 'allow' }],
-        toolCall: { toolCallId: 'edit-77', title: 'Edit', kind: 'edit', rawInput: { file_path: '/vault/capabilities/refund.md' } },
-      },
-    }));
-    await waitFor(() => expect(bridge.sent.find((m) => m.id === 77)).toMatchObject({ result: { outcome: { optionId: 'allow' } } }));
-    expect(screen.getByText('notice.autoApproved:{"target":"refund.md"}')).toBeInTheDocument();
-    expect(screen.queryByTestId('acp-permission-card')).toBeNull();
+    act(() => emit(inFolderEdit(78)));
+    await waitFor(() => expect(screen.getByTestId('acp-permission-card')).toBeInTheDocument());
+    expect(screen.getAllByText('notice.undoNotReady')).toHaveLength(1);
+    expect(bridge.sent.find((m) => m.id === 78)).toBeUndefined();
   });
 
-  it('keeps auto-approve in the mode picker: it leaves plan mode when chosen and a chosen mode turns it off', async () => {
-    await bootSession({}, {
-      currentModeId: 'plan',
-      availableModes: [{ id: 'default', name: 'Default' }, { id: 'plan', name: 'Plan' }],
-    });
-    const picker = screen.getByTestId('acp-chat-mode');
-    expect(picker).toHaveTextContent('modeName.plan');
-    expect(screen.queryByTestId('acp-chat-approval')).toBeNull();
-
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole('option', { name: /approvalOption\.auto/ }));
-    await waitFor(() =>
-      expect(bridge.sent.find((m) => m.method === 'session/set_mode')).toMatchObject({ params: { modeId: 'default' } }),
-    );
-    // Until the tool confirms it left plan mode, the picker keeps reading plan.
-    expect(screen.getByTestId('acp-chat-choices')).toHaveAttribute('data-auto-approve', 'off');
-    replyTo('session/set_mode', {});
-    await waitFor(() => expect(screen.getByTestId('acp-chat-choices')).toHaveAttribute('data-auto-approve', 'on'));
-    expect(picker).toHaveTextContent('approvalOption.auto');
-
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole('option', { name: /modeName\.plan/ }));
-    await waitFor(() => expect(screen.getByTestId('acp-chat-choices')).toHaveAttribute('data-auto-approve', 'off'));
-    expect(picker).not.toHaveTextContent('approvalOption.auto');
+  it('shows the card again when Ask before every write is on', async () => {
+    undo.ready = true;
+    writeAskBeforeEveryWrite(true);
+    try {
+      await bootSession();
+      await sendTurn('Tidy the refund notes.');
+      bridge.verdict = 'allow-inside-vault';
+      act(() => emit(inFolderEdit(79)));
+      await waitFor(() => expect(screen.getByTestId('acp-permission-card')).toBeInTheDocument());
+      expect(screen.queryByText('notice.undoNotReady')).toBeNull();
+      expect(bridge.sent.find((m) => m.id === 79)).toBeUndefined();
+    } finally {
+      undo.ready = false;
+    }
   });
 
-  it('forgets a choice kept for an earlier scope when a mode is picked', async () => {
-    recordApproval('auto-approve', '/vault', 'chat', 'a scope this build no longer answers');
+  it('lists only the tool\'s own modes in the picker, and shows none when the tool offers none', async () => {
     await bootSession({}, { currentModeId: 'default', availableModes: [{ id: 'default', name: 'Default' }, { id: 'plan', name: 'Plan' }] });
-    expect(screen.getByTestId('acp-chat-choices')).toHaveAttribute('data-auto-approve', 'off');
-
     fireEvent.click(screen.getByTestId('acp-chat-mode'));
-    fireEvent.click(screen.getByRole('option', { name: /modeName\.plan/ }));
-    expect(readMachineApprovals().allowed('auto-approve', '/vault', 'chat')).toBeNull();
-  });
-
-  it('opens the next conversation in the folder on auto-approve, and reads plan while a resumed one is in plan mode', async () => {
-    const modes = { currentModeId: 'default', availableModes: [{ id: 'default', name: 'Default' }, { id: 'plan', name: 'Plan' }] };
-    await bootSession({}, modes);
-    fireEvent.click(screen.getByTestId('acp-chat-mode'));
-    fireEvent.click(screen.getByRole('option', { name: /approvalOption\.auto/ }));
-    await waitFor(() => expect(screen.getByTestId('acp-chat-choices')).toHaveAttribute('data-auto-approve', 'on'));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      expect.stringContaining('modeName.default'),
+      expect.stringContaining('modeName.plan'),
+    ]);
     cleanup();
     bridge.sent = [];
 
-    await bootSession({}, modes);
-    expect(screen.getByTestId('acp-chat-choices')).toHaveAttribute('data-auto-approve', 'on');
-    expect(screen.getByTestId('acp-chat-mode')).toHaveTextContent('approvalOption.auto');
-    cleanup();
-    bridge.sent = [];
-
-    await bootSession({}, { ...modes, currentModeId: 'plan' });
-    expect(screen.getByTestId('acp-chat-choices')).toHaveAttribute('data-auto-approve', 'off');
-    expect(screen.getByTestId('acp-chat-mode')).toHaveTextContent('modeName.plan');
+    await bootSession();
+    expect(screen.queryByTestId('acp-chat-mode')).toBeNull();
   });
 
   /** The whole request stays one disclosure away; the transcript opens on the readable sentence only. */

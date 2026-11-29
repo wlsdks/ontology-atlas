@@ -55,7 +55,7 @@ export function autoAllowOption(
 ): { optionId: string } | null {
   const allowOnce = request.options.find((o) => o.kind === 'allow_once');
   if (!allowOnce) return null;
-  // Reads keep their auto-allow inside dot folders; only auto-approved writes need the stricter verdict.
+  // Reads keep their auto-allow inside dot folders; only writes applied without a card need the stricter verdict.
   const insideVault = verdict === 'allow-inside-vault' || verdict === 'allow-inside-vault-hidden';
   if (atlasMode === 'read' && (request.filePath === null || isVaultRelativePath(request.filePath) || insideVault)) {
     return allowOnce;

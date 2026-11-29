@@ -1,0 +1,22 @@
+//! Undo for what an agent turn wrote to a vault, without Git: a content-addressed copy of the
+//! vault's Markdown and its two binding files, taken as the turn starts and kept in the app's data
+//! folder, and the write groups the turn made. It works in a folder that is not a repository,
+//! never runs `git`, and never reads or writes `.git`.
+
+mod content_store;
+mod conversation_record;
+mod undo_error;
+mod undo_store;
+mod vault_scan;
+mod vault_writer;
+
+pub use undo_error::UndoError;
+pub use undo_store::{
+    ChangedFile, ChangedGroup, ConversationChanges, FileChange, RefusedGroup, TurnBegun,
+    UndoOutcome, UndoStore, KEEP_COPY_BYTES, KEEP_RECORDS_FOR_DAYS,
+};
+pub use vault_scan::{tracks, ScanCost, BINDING_FILES};
+pub use vault_writer::VaultWriter;
+
+#[cfg(test)]
+mod tests;

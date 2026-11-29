@@ -222,5 +222,10 @@
   "wikiWriteModeAuto": "자동 저장",
   "wikiWriteModeAsk": "매번 묻기",
   "wikiWriteModeAutoCaption": "서식에 맞는 위키 문서는 바로 저장해요. 저장한 답은 항상 따로 검토하고, 서식에 문제가 있는 문서는 저장 전에 권한을 요청해요.",
-  "wikiWriteModeAskCaption": "문서를 쓸 때마다 권한을 요청해요."
+  "wikiWriteModeAskCaption": "문서를 쓸 때마다 권한을 요청해요.",
+  "askBeforeEveryWriteLabel": "쓰기 전에 매번 묻기",
+  "askBeforeEveryWriteOffCaption": "에이전트가 이 폴더의 마크다운 파일을 묻지 않고 쓰고, 바꾼 것은 하나씩 되돌릴 수 있어요. 폴더 밖 변경, 숨김 파일, 에이전트 지침 파일, 다른 종류의 파일, 셸 명령, 한 번의 요청에서 다섯 개를 넘는 삭제는 계속 물어요.",
+  "askBeforeEveryWriteOnCaption": "에이전트가 쓸 때마다 답을 기다려요.",
+  "askBeforeEveryWriteOn": "켬",
+  "askBeforeEveryWriteOff": "끔"
 }
