@@ -59,8 +59,9 @@ function loadingPicture(words: Record<string, LoadingWords>) {
   const points = ORBIT_POINTS.map(
     ([cx, cy, radius]) => `<circle class="map-wait-point" cx="${cx * 2}" cy="${cy * 2}" r="${radius}" fill="var(--color-text-quaternary)"/>`,
   ).join('');
+  // Busy like the route fallbacks it stands in for, so nothing reads the picture as the arrived screen.
   return [
-    '<div id="boot" class="fixed inset-0 z-[var(--z-dialog)] bg-[color:var(--color-canvas)]">',
+    '<div id="boot" aria-busy="true" class="fixed inset-0 z-[var(--z-dialog)] bg-[color:var(--color-canvas)]">',
     '<main id="main" tabindex="-1" data-route-loading="true" data-testid="map-entry-fallback" class="relative flex h-full min-h-full flex-1 bg-[color:var(--color-canvas)]">',
     '<div class="pointer-events-none absolute inset-0 grid place-items-center">',
     '<div data-wait-stage="" data-map-loading-layout="centered" role="status" class="pointer-events-auto map-overlay-in flex w-[min(26rem,calc(100%-3rem))] flex-col items-center text-center">',
