@@ -28,6 +28,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver};
 use std::time::{Duration, Instant, SystemTime};
 
+pub use confined_files::VAULT_NOTE_MAX_BYTES;
 pub use lifecycle::Repair;
 pub use location::{
     canonical_vault_root, index_dir, index_dir_override_honoured, indexes_root, vault_key,
@@ -45,6 +46,9 @@ pub enum Error {
     /// Search by meaning's store was deleted, retired or replaced while a `vectors::plan` ran;
     /// nothing more was written.
     Deleted,
+    /// [`sync_changed`] found an index just created or set aside: only a full listing can fill
+    /// it, so the caller walks the folder and calls [`sync_listed`].
+    NeedsFullPass,
 }
 
 impl Error {
@@ -63,6 +67,7 @@ impl std::fmt::Display for Error {
             Error::Deleted => {
                 f.write_str("vault index: search by meaning was deleted while it was prepared")
             }
+            Error::NeedsFullPass => f.write_str("vault index: a new index needs a full pass"),
         }
     }
 }
@@ -127,26 +132,100 @@ pub struct SyncReport {
     pub repair: Repair,
     pub stamp_pass: Duration,
     pub write: Duration,
+    /// The `stat` calls the stamp pass made: one per file the caller handed no stamp for, and one
+    /// per folder above those files. A walk's stamps cost none.
+    pub stats: usize,
+    /// Notes larger than [`VAULT_NOTE_MAX_BYTES`], left unread and out of the index, so a search
+    /// never finds them; each is an issue for the caller to show.
+    pub oversized: Vec<String>,
+}
+
+/// One file the caller's folder walk listed: its path relative to the root, `/`-separated, and
+/// the stamp the walk read for it, so the index does not stat it again. `None` when the walk read
+/// none it could vouch for (Windows lists no change time), and the index stats it itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListedFile {
+    pub path: String,
+    pub stamp: Option<Stamp>,
+}
+
+/// A file as a stamp pass takes it: a path, and the stamp a walk read for it if any.
+trait Listed {
+    fn path(&self) -> &str;
+    fn stamp(&self) -> Option<Stamp>;
+}
+
+impl Listed for ListedFile {
+    fn path(&self) -> &str {
+        &self.path
+    }
+    fn stamp(&self) -> Option<Stamp> {
+        self.stamp
+    }
+}
+
+impl Listed for String {
+    fn path(&self) -> &str {
+        self
+    }
+    fn stamp(&self) -> Option<Stamp> {
+        None
+    }
+}
+
+/// What a pass brings in line: every file of the folder, or only paths a watcher saw change.
+#[derive(Clone, Copy)]
+enum Scope<'a> {
+    Paths(&'a [String]),
+    Listed(&'a [ListedFile]),
+    Changed(&'a [String]),
 }
 
 /// Brings the vault's index in line with `files` (paths relative to `root`, `/`-separated, as the
-/// caller's folder walk found them). Missing, older, newer or damaged index files are discarded and
-/// rebuilt here; searches on other connections see each committed batch.
+/// caller's folder walk found them), stamping each file itself. Missing, older, newer or damaged
+/// index files are discarded and rebuilt here; searches on other connections see each committed
+/// batch.
 pub fn sync(
     root: &Path,
     files: &[String],
     progress: &Progress,
     check: Check,
 ) -> Result<SyncReport> {
+    sync_scope(root, Scope::Paths(files), progress, check)
+}
+
+/// [`sync`] with the stamps the caller's walk already read, so a pass costs one `stat` per file.
+pub fn sync_listed(
+    root: &Path,
+    files: &[ListedFile],
+    progress: &Progress,
+    check: Check,
+) -> Result<SyncReport> {
+    sync_scope(root, Scope::Listed(files), progress, check)
+}
+
+/// Brings in line only `changed` (relative paths a watcher reported, which the caller's walk rule
+/// admits): each is stamped and re-indexed, or its row removed when the file is gone. Every other
+/// row stays as it is. An index just created or set aside is [`Error::NeedsFullPass`].
+pub fn sync_changed(
+    root: &Path,
+    changed: &[String],
+    progress: &Progress,
+    check: Check,
+) -> Result<SyncReport> {
+    sync_scope(root, Scope::Changed(changed), progress, check)
+}
+
+fn sync_scope(root: &Path, scope: Scope, progress: &Progress, check: Check) -> Result<SyncReport> {
     let root = &canonical_vault_root(root)?;
     let dir = index_dir(root)?;
     let _lock = lock_index_dir(&dir)?;
     progress.cancel.store(false, Ordering::Relaxed);
     progress.building.store(true, Ordering::Relaxed);
-    let outcome = match sync_locked(&dir, root, files, progress, check) {
+    let outcome = match sync_locked(&dir, root, scope, progress, check) {
         Err(error) if error.is_damage() => {
             set_aside(&dir)?;
-            sync_locked(&dir, root, files, progress, check).map(|mut report| {
+            sync_locked(&dir, root, scope, progress, check).map(|mut report| {
                 report.repair.set_aside_damaged = true;
                 report
             })
@@ -160,7 +239,7 @@ pub fn sync(
 fn sync_locked(
     dir: &Path,
     root: &Path,
-    files: &[String],
+    scope: Scope,
     progress: &Progress,
     check: Check,
 ) -> Result<SyncReport> {
@@ -180,8 +259,16 @@ fn sync_locked(
         &unix_ms(SystemTime::now()).to_string(),
     )?;
 
+    if repair.created && matches!(scope, Scope::Changed(_)) {
+        return Err(Error::NeedsFullPass);
+    }
+
     let started = Instant::now();
-    let plan = stamp_pass(&conn, root, files)?;
+    let plan = match scope {
+        Scope::Paths(files) => stamp_pass(&conn, root, files)?,
+        Scope::Listed(files) => stamp_pass(&conn, root, files)?,
+        Scope::Changed(paths) => changed_pass(&conn, root, paths)?,
+    };
     let stamp_pass_time = started.elapsed();
     let mut report = SyncReport {
         files: plan.listed,
@@ -189,6 +276,12 @@ fn sync_locked(
         removed: plan.removed.len(),
         repair,
         stamp_pass: stamp_pass_time,
+        stats: plan.stats,
+        oversized: plan
+            .oversized
+            .iter()
+            .map(|path| (*path).to_string())
+            .collect(),
         ..SyncReport::default()
     };
     progress.total.store(plan.listed as u64, Ordering::Relaxed);
@@ -269,62 +362,145 @@ struct Work<'a> {
     racy_sha: Option<Vec<u8>>,
 }
 
+#[derive(Default)]
 struct Plan<'a> {
     listed: usize,
     unchanged: usize,
     work: Vec<Work<'a>>,
     removed: Vec<i64>,
+    stats: usize,
+    oversized: Vec<&'a str>,
 }
 
-/// Stats every listed file in parallel and compares it with its row. O(n) stats and lookups. A
-/// file whose stamp its volume does not vouch for (`Volume`) is still read and compared by hash
-/// when the stamp matches, so the index never keeps an older version's words.
-fn stamp_pass<'a>(conn: &Connection, root: &Path, files: &'a [String]) -> Result<Plan<'a>> {
-    let mut rows = load_rows(conn)?;
-    let stamps = stat_all(root, files);
-    let mut plan = Plan {
-        listed: 0,
-        unchanged: 0,
-        work: Vec::new(),
-        removed: Vec::new(),
-    };
-    let mut seen = HashSet::with_capacity(files.len());
-    for (path, stamp) in files.iter().zip(stamps) {
-        if !confine::admits_name(path) || !seen.insert(path.as_str()) {
-            continue;
+impl<'a> Plan<'a> {
+    /// Plans one file that is there: unchanged, compared by hash, re-indexed or indexed anew. A
+    /// note past the size cap is not read; its row, if any, goes.
+    fn file(&mut self, path: &'a str, stamp: Stamp, row: Option<Row>) {
+        if u64::try_from(stamp.size).unwrap_or(u64::MAX) > VAULT_NOTE_MAX_BYTES {
+            self.oversized.push(path);
+            self.removed.extend(row.map(|row| row.id));
+            return;
         }
-        let row = rows.remove(path.as_str());
-        let Some(stamp) = stamp else {
-            plan.removed.extend(row.map(|row| row.id));
-            continue;
-        };
-        plan.listed += 1;
+        self.listed += 1;
         match row {
             Some(row)
                 if stamp.is_vouched()
                     && row.stamp == stamp
                     && !is_racy(stamp.mtime_ns, row.read_at_ns) =>
             {
-                plan.unchanged += 1
+                self.unchanged += 1
             }
-            Some(row) if row.stamp == stamp => plan.work.push(Work {
+            Some(row) if row.stamp == stamp => self.work.push(Work {
                 path,
                 row_id: Some(row.id),
                 racy_sha: Some(row.sha),
             }),
-            Some(row) => plan.work.push(Work {
+            Some(row) => self.work.push(Work {
                 path,
                 row_id: Some(row.id),
                 racy_sha: None,
             }),
-            None => plan.work.push(Work {
+            None => self.work.push(Work {
                 path,
                 row_id: None,
                 racy_sha: None,
             }),
         }
     }
+}
+
+/// Compares every listed file with its row, stamping in parallel only the files the caller handed
+/// no stamp for. O(n) lookups. A file whose stamp its volume does not vouch for (`Volume`) is still
+/// read and compared by hash when the stamp matches, so the index never keeps an older version's
+/// words.
+fn stamp_pass<'a, F: Listed>(conn: &Connection, root: &Path, files: &'a [F]) -> Result<Plan<'a>> {
+    let mut rows = load_rows(conn)?;
+    let unstamped: Vec<&str> = files
+        .iter()
+        .filter(|file| file.stamp().is_none())
+        .map(Listed::path)
+        .collect();
+    let (stamped, stats) = stat_counted(root, &unstamped);
+    let mut stamped = stamped.into_iter();
+    let mut plan = Plan {
+        stats,
+        ..Plan::default()
+    };
+    let mut seen = HashSet::with_capacity(files.len());
+    for file in files {
+        let stamp = match file.stamp() {
+            Some(stamp) => Some(stamp),
+            None => stamped.next().flatten(),
+        };
+        let path = file.path();
+        if !confine::admits_name(path) || !seen.insert(path) {
+            continue;
+        }
+        let row = rows.remove(path);
+        match stamp {
+            Some(stamp) => plan.file(path, stamp, row),
+            None => plan.removed.extend(row.map(|row| row.id)),
+        }
+    }
     plan.removed.extend(rows.into_values().map(|row| row.id));
+    Ok(plan)
+}
+
+/// [`stamp_pass`] over the paths a watcher reported: each is stamped and looked up by its path,
+/// and no other row is read. `listed` counts every row the index keeps once the pass is written.
+fn changed_pass<'a>(conn: &Connection, root: &Path, paths: &'a [String]) -> Result<Plan<'a>> {
+    let rows_before: i64 = conn.query_row("SELECT count(*) FROM files", [], |row| row.get(0))?;
+    let admitted: Vec<&str> = {
+        let mut seen = HashSet::with_capacity(paths.len());
+        paths
+            .iter()
+            .map(String::as_str)
+            .filter(|path| confine::admits_name(path) && seen.insert(*path))
+            .collect()
+    };
+    let (stamps, stats) = stat_counted(root, &admitted);
+    let mut plan = Plan {
+        stats,
+        ..Plan::default()
+    };
+    let mut statement = conn.prepare_cached(
+        "SELECT id, mtime_ns, size, ctime_ns, read_at_ns, sha256 FROM files WHERE path = ?1",
+    )?;
+    let mut created = 0_usize;
+    for (path, stamp) in admitted.into_iter().zip(stamps) {
+        let row = statement
+            .query_row([path], |row| {
+                Ok(Row {
+                    id: row.get(0)?,
+                    stamp: Stamp {
+                        mtime_ns: row.get(1)?,
+                        size: row.get(2)?,
+                        ctime_ns: row.get(3)?,
+                    },
+                    read_at_ns: row.get(4)?,
+                    sha: row.get(5)?,
+                })
+            })
+            .map(Some)
+            .or_else(|error| match error {
+                rusqlite::Error::QueryReturnedNoRows => Ok(None),
+                error => Err(error),
+            })?;
+        match stamp {
+            Some(stamp) => {
+                created += usize::from(row.is_none());
+                plan.file(path, stamp, row);
+            }
+            None => plan.removed.extend(row.map(|row| row.id)),
+        }
+    }
+    let listed_here = plan.listed;
+    let kept_elsewhere = usize::try_from(rows_before)
+        .unwrap_or(0)
+        .saturating_sub(plan.removed.len())
+        .saturating_sub(listed_here - created);
+    plan.listed = kept_elsewhere + listed_here;
+    plan.unchanged += kept_elsewhere;
     Ok(plan)
 }
 
@@ -351,36 +527,59 @@ fn load_rows(conn: &Connection) -> Result<HashMap<String, Row>> {
     Ok(rows)
 }
 
-/// Background work leaves at least two cores to the interface.
+/// Threads that stat, read and hash files. The opens of one volume are serialized by the file
+/// system, so past three threads the wait is spent spinning as system CPU and nothing answers
+/// sooner (the measurement is in `vault-document`'s `reader_threads`); the shared background count
+/// leaves two cores to the interface.
+const MAX_FILE_THREADS: usize = 3;
+
 fn worker_count() -> usize {
-    std::thread::available_parallelism()
-        .map(|cores| cores.get().saturating_sub(2))
-        .unwrap_or(1)
-        .clamp(1, 6)
+    confined_files::background_worker_count().min(MAX_FILE_THREADS)
 }
 
-/// `None` for a file that is gone or that `confine` does not admit.
+/// `None` for a file that is gone or that `confine` does not admit. A few files are stamped on the
+/// calling thread.
 fn stat_all(root: &Path, files: &[String]) -> Vec<Option<Stamp>> {
+    let paths: Vec<&str> = files.iter().map(String::as_str).collect();
+    stat_counted(root, &paths).0
+}
+
+/// [`stat_all`], with how many `stat` calls the stamps took.
+fn stat_counted(root: &Path, files: &[&str]) -> (Vec<Option<Stamp>>, usize) {
+    if files.is_empty() {
+        return (Vec::new(), 0);
+    }
     let volume = &Volume::of(root);
-    let chunk = files.len().div_ceil(worker_count()).max(1);
+    let threads = if files.len() <= INLINE_WORK_FILES {
+        1
+    } else {
+        worker_count()
+    };
+    let chunk = files.len().div_ceil(threads).max(1);
+    let stamp_chunk = |paths: &[&str]| {
+        let mut folders = confine::Folders::new(root);
+        let stamps = paths
+            .iter()
+            .map(|path| folders.stamp(path, volume))
+            .collect::<Vec<_>>();
+        (stamps, folders.stats())
+    };
+    if threads == 1 {
+        return stamp_chunk(files);
+    }
     std::thread::scope(|scope| {
         let handles: Vec<_> = files
             .chunks(chunk)
-            .map(|paths| {
-                let handle = scope.spawn(move || {
-                    let mut folders = confine::Folders::new(root);
-                    paths
-                        .iter()
-                        .map(|path| folders.stamp(path, volume))
-                        .collect::<Vec<_>>()
-                });
-                (paths.len(), handle)
-            })
+            .map(|paths| (paths.len(), scope.spawn(move || stamp_chunk(paths))))
             .collect();
-        handles
-            .into_iter()
-            .flat_map(|(count, handle)| handle.join().unwrap_or_else(|_| vec![None; count]))
-            .collect()
+        let mut stats = 0;
+        let mut stamps = Vec::with_capacity(files.len());
+        for (count, handle) in handles {
+            let (part, part_stats) = handle.join().unwrap_or_else(|_| (vec![None; count], 0));
+            stamps.extend(part);
+            stats += part_stats;
+        }
+        (stamps, stats)
     })
 }
 
@@ -486,6 +685,10 @@ fn prepare(root: &Path, volume: &Volume, work: &Work, slot: usize) -> Prepared {
     let Some((mut file, metadata)) = confine::open(root, work.path) else {
         return Prepared::Gone { slot };
     };
+    // Grown past the cap since its stamp: the next pass reports it.
+    if metadata.len() > VAULT_NOTE_MAX_BYTES {
+        return Prepared::Gone { slot };
+    }
     let stamp = volume.stamp_open(&file, &metadata);
     let mut text = Vec::with_capacity(
         usize::try_from(metadata.len())
@@ -862,6 +1065,12 @@ mod tests {
         );
         assert_eq!(plan.unchanged, 1);
         std::fs::remove_dir_all(&vault).unwrap();
+    }
+
+    /// Past three threads the opens of one volume only add system CPU, on any machine.
+    #[test]
+    fn no_more_than_three_threads_stat_and_read_however_many_cores() {
+        assert!((1..=3).contains(&worker_count()), "{}", worker_count());
     }
 
     #[test]

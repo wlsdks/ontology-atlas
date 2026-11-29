@@ -231,9 +231,9 @@ fn pull(
         _ => return Err(()),
     };
     let updated = object.get("updated_at").and_then(Value::as_str).ok_or(())?;
-    let epoch = chrono::DateTime::parse_from_rfc3339(updated)
-        .map_err(|_| ())?
-        .timestamp();
+    let epoch = crate::rfc3339::Timestamp::parse(updated)
+        .ok_or(())?
+        .unix_seconds();
     let state = object.get("state").and_then(Value::as_str);
     let draft = object.get("draft").and_then(Value::as_bool);
     let merged = object.get("merged_at");
@@ -241,9 +241,7 @@ fn pull(
         (Some("open"), Some(true), Some(Value::Null)) => "draft",
         (Some("open"), Some(false), Some(Value::Null)) => "open",
         (Some("closed"), _, Some(Value::Null)) => "closed",
-        (Some("closed"), _, Some(Value::String(value)))
-            if chrono::DateTime::parse_from_rfc3339(value).is_ok() =>
-        {
+        (Some("closed"), _, Some(Value::String(value))) if crate::rfc3339::is_rfc3339(value) => {
             "merged"
         }
         _ => "unknown",
@@ -259,7 +257,7 @@ fn pull(
             body_present,
             url: format!("https://github.com/{repository}/pull/{number}"),
             updated_at: updated.into(),
-            fetched_at: chrono::Utc::now().to_rfc3339(),
+            fetched_at: crate::rfc3339::now_text(),
             status: status.into(),
             digest,
         },

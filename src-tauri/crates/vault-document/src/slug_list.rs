@@ -4,27 +4,27 @@
 //! every call.
 
 #[derive(Debug, Clone)]
-pub enum SlugList<'a> {
-    One(&'a str),
-    Several(Vec<&'a str>),
+pub enum SlugList<T> {
+    One(T),
+    Several(Vec<T>),
 }
 
-impl<'a> SlugList<'a> {
-    pub fn push(&mut self, slug: &'a str) {
+impl<T: Copy> SlugList<T> {
+    pub fn push(&mut self, slug: T) {
         match self {
             Self::One(first) => *self = Self::Several(vec![*first, slug]),
             Self::Several(slugs) => slugs.push(slug),
         }
     }
 
-    pub fn as_slice(&self) -> &[&'a str] {
+    pub fn as_slice(&self) -> &[T] {
         match self {
             Self::One(slug) => std::slice::from_ref(slug),
             Self::Several(slugs) => slugs,
         }
     }
 
-    pub fn as_mut_slice(&mut self) -> &mut [&'a str] {
+    pub fn as_mut_slice(&mut self) -> &mut [T] {
         match self {
             Self::One(slug) => std::slice::from_mut(slug),
             Self::Several(slugs) => slugs,

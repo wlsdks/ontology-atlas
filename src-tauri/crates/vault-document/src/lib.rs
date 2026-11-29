@@ -2,6 +2,20 @@
 //! the bytes of every part, so a later write changes only the lines it means to; and the plain reads
 //! over them. See `README.md` for where each part lives.
 
+// Lints that catch a wasted copy, a needless allocation or a value built when it is not used;
+// kept on here for good.
+#![warn(
+    clippy::redundant_clone,
+    clippy::assigning_clones,
+    clippy::needless_collect,
+    clippy::format_push_string,
+    clippy::format_collect,
+    clippy::or_fun_call,
+    clippy::large_stack_arrays,
+    clippy::implicit_clone,
+    clippy::option_option,
+    clippy::needless_pass_by_ref_mut
+)]
 mod backlinks;
 mod body_delivery;
 mod body_findings;
@@ -32,6 +46,7 @@ mod slug_resolution;
 pub mod starter_body;
 mod validation;
 mod vault_issues;
+mod walk_notice;
 
 pub use backlinks::{find_backlinks, AmbiguousReferences, Backlink};
 pub use body_delivery::{
@@ -39,11 +54,14 @@ pub use body_delivery::{
     FULL_BODY_MAX_CHARS, FULL_BODY_MAX_DOCUMENTS, SUMMARY_MAX_CHARS,
 };
 pub use body_findings::{body_findings, BodyFinding};
+/// For the graph crate, which reads bodies on these threads and reaches `confined-files` only
+/// through this crate.
+pub use confined_files::background_worker_count;
 pub use document::{Document, RawShape};
 pub use document_cache::{CacheCounts, DocumentCache};
 pub use evidence_search::{search_evidence, EvidenceHit, EvidenceQuery, MatchedIn};
 pub use kind_census::{kind_census, KindCensus, KindCounts};
-pub use loaded_document::{DisplayTitle, FileReadError, LoadedDocument};
+pub use loaded_document::{body_reads, DisplayTitle, FileReadError, LoadedDocument};
 pub use loaded_vault::{LoadedVault, NamedReadError};
 pub use matched_nodes::{match_nodes_from_files, MatchFilter, MatchedNode};
 pub use near_titles::{near_titles, NearTitle};
@@ -51,14 +69,16 @@ pub use query_filter::{FilterError, QueryFilter};
 pub use read_hints::{
     evidence_zero_hits_hint, query_zero_rows_hint, slug_not_found_hint, GrowthHint, Reference,
 };
-pub use reference_index::ReferenceIndex;
+pub use reference_index::{MatchedBy, Names, ReferenceIndex, Resolution};
 pub use relations::{
     dependency_refs, neighbor_refs, normalized_refs, relation_note_for, NeighborRef,
 };
 pub use review::{describe_review, Review};
+pub use search_text::title_terms;
 pub use slug_list::SlugList;
 pub use slug_resolution::{
-    find_graph_references, resolve_uid, suggest_similar_slugs, AmbiguousName, SlugLookup,
+    find_graph_references, resolve_uid, suggest_similar_slugs, AmbiguousName,
 };
 pub use validation::{validate_document, Issue, Severity};
 pub use vault_issues::{count_vault_issues, VaultIssues};
+pub use walk_notice::{vault_walk, VaultWalk};

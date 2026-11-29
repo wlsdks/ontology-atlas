@@ -259,7 +259,7 @@ describe('analysis context workbench', () => {
   it('says some results could not be read instead of claiming nothing was reviewed', async () => {
     archive.read.mockResolvedValue({ records: [], problems: [{ fileName: '2026-11-15T08-00-00-000Z-x.md', reason: 'evidence digest mismatch' }], nextCursor: null, totalFiles: 1, scanned: 1 });
     render(wrapper(<AnalysisWorkbench context={context} contextLabel="Refund" open initialTab="history" onClose={() => {}} />));
-    await screen.findByText(messages.analysisWorkbench.recordProblems.replace('{count}', '1'));
+    await screen.findByText('1 unreadable result file');
     expect(screen.queryByTestId('analysis-history-empty')).not.toBeInTheDocument();
   });
   it('names a cancelled review instead of counting nothing to check', async () => {

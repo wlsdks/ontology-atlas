@@ -5,15 +5,17 @@
 use ontology_graph::{StaleSummary, VaultValidationFacts};
 use vault_validation::{brief_validation, summary_freshness};
 
-use super::read_vault::read_vault;
+use super::read_vault::ReadVault;
 use super::vault_repository::{locate, Located};
 use super::vault_validation_report::build_report;
 use crate::dispatch::CallContext;
 use crate::error::ToolError;
 
 /// The validation of the vault against the repository the server was started for.
-pub fn validation_facts(context: &CallContext<'_>) -> Result<VaultValidationFacts, ToolError> {
-    let read = read_vault(context)?;
+pub fn validation_facts(
+    context: &CallContext<'_>,
+    read: &ReadVault,
+) -> Result<VaultValidationFacts, ToolError> {
     let report = build_report(context, &read.root, read.vault.documents(), None)?;
     let page = brief_validation(&report.frame, &report.list);
     let brief =
@@ -30,8 +32,10 @@ pub fn validation_facts(context: &CallContext<'_>) -> Result<VaultValidationFact
 
 /// The summaries `maintenance_plan` lists as behind, none when the vault has no Git history to
 /// read: not looking is not finding nothing, and the plan says nothing it did not check.
-pub fn stale_summaries(context: &CallContext<'_>) -> Result<Vec<StaleSummary>, ToolError> {
-    let read = read_vault(context)?;
+pub fn stale_summaries(
+    context: &CallContext<'_>,
+    read: &ReadVault,
+) -> Result<Vec<StaleSummary>, ToolError> {
     let documents = read.vault.documents();
     let freshness = match locate(context, "node_revisions")? {
         Located::Found(found) => summary_freshness(

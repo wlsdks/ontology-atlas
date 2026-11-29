@@ -27,7 +27,7 @@ use crate::file_outline::{OutlineDeclaration, OutlineKind};
 use crate::name_scans::returns_named;
 use crate::opened_file::OpenedFile;
 use crate::read_environment::ReadEnvironment;
-use crate::source_lines::indent_at;
+use crate::source_lines::{indent_at, Lines};
 use crate::source_row::{
     Callee, CallerSite, ContextPart, ContextRole, NextRead, OmittedPart, ServedVersion,
 };
@@ -100,24 +100,20 @@ struct ConstantRow {
     bytes: usize,
 }
 
-fn slice(lines: &[String], start_line: usize, end_line: usize) -> String {
-    lines
-        .iter()
-        .skip(start_line.saturating_sub(1))
-        .take((end_line + 1).saturating_sub(start_line))
-        .map(String::as_str)
-        .collect()
+fn slice(lines: Lines<'_>, start_line: usize, end_line: usize) -> String {
+    lines_between(lines, start_line, end_line)
+        .joined()
+        .to_string()
 }
 
-fn lines_between(lines: &[String], start_line: usize, end_line: usize) -> &[String] {
-    let start = start_line.saturating_sub(1).min(lines.len());
-    let end = end_line.min(lines.len()).max(start);
-    lines.get(start..end).unwrap_or(&[])
+/// The 1-based lines `start_line` to `end_line`, clamped to the file.
+fn lines_between(lines: Lines<'_>, start_line: usize, end_line: usize) -> Lines<'_> {
+    lines.between(start_line.saturating_sub(1), end_line)
 }
 
 /// The innermost function-like declaration whose extent holds `line`.
 fn enclosing<'a>(
-    lines: &[String],
+    lines: Lines<'_>,
     declarations: &'a [OutlineDeclaration],
     line: usize,
 ) -> Option<&'a OutlineDeclaration> {
@@ -156,7 +152,7 @@ struct Owner {
 
 /// The class or type a member belongs to: the name prefix (Go) or the declaration around it.
 fn owner_of(
-    lines: &[String],
+    lines: Lines<'_>,
     declarations: &[OutlineDeclaration],
     declaration: &OutlineDeclaration,
 ) -> Option<Owner> {
@@ -217,7 +213,7 @@ fn qualified(file: &OpenedFile, symbol: &str, line: usize) -> String {
         .iter()
         .find(|candidate| candidate.line == line && candidate.name == symbol);
     match declaration
-        .and_then(|declaration| enclosing_class(&file.lines, file.declarations(), declaration))
+        .and_then(|declaration| enclosing_class(file.lines(), file.declarations(), declaration))
     {
         Some(owner) => format!("{}.{symbol}", owner.name),
         None => symbol.to_string(),
@@ -269,10 +265,11 @@ impl Builder<'_> {
         options: AddOptions,
     ) -> Option<usize> {
         let cut = end_line.min(start_line + PART_LINES - 1);
-        let text = slice(&file.lines, start_line, cut);
-        let deciding = options
-            .cap
-            .min(deciding_count(lines_between(&file.lines, start_line, cut)));
+        let text = slice(file.lines(), start_line, cut);
+        let deciding =
+            options
+                .cap
+                .min(deciding_count(lines_between(file.lines(), start_line, cut)));
         // An implementation is shown for what it decides, never for its name alone.
         if role == ContextRole::Implementation && deciding == 0 {
             return None;
@@ -301,7 +298,7 @@ impl Builder<'_> {
         if let Some(held) = self.constants.borrow().get(&file.path) {
             return held.clone();
         }
-        let found = Rc::new(constants_of(&file.lines));
+        let found = Rc::new(constants_of(file.lines()));
         self.constants
             .borrow_mut()
             .insert(file.path.clone(), found.clone());
@@ -337,7 +334,7 @@ impl Builder<'_> {
                 }) {
                     continue;
                 }
-                let bytes = file.lines.get(line - 1).map_or(0, String::len);
+                let bytes = file.lines().get(line - 1).map_or(0, str::len);
                 rows.push(ConstantRow {
                     file: file.clone(),
                     line,
@@ -393,7 +390,7 @@ pub fn symbol_context(
     budget: i64,
 ) -> SymbolContext {
     let path = own.path.as_str();
-    let lines = &own.lines;
+    let lines = own.lines();
     let declarations = own.declarations();
     let survey = environment.survey();
     let callee_context = CalleeContext {
@@ -500,7 +497,7 @@ pub fn symbol_context(
         let Some(file) = builder.open(site_path) else {
             continue;
         };
-        let Some(caller) = enclosing(&file.lines, file.declarations(), *site_line) else {
+        let Some(caller) = enclosing(file.lines(), file.declarations(), *site_line) else {
             continue;
         };
         if site_path == path && caller.line == declaration.line {
@@ -533,7 +530,7 @@ pub fn symbol_context(
         for row in &caller_rows {
             let start = row.caller.line;
             let end = declaration_end(
-                &row.file.lines,
+                row.file.lines(),
                 row.file.declarations(),
                 &row.caller,
                 Ends::AtCode,
@@ -558,10 +555,10 @@ pub fn symbol_context(
                 for line in start.max(site.saturating_sub(GUARD_WINDOW))..=end.min(site + 2) {
                     numbers.insert(line);
                 }
-                let site_indent = indent_at(&row.file.lines, site);
+                let site_indent = indent_at(row.file.lines(), site);
                 for line in (start + 1)..site.saturating_sub(GUARD_WINDOW) {
-                    if indent_at(&row.file.lines, line) < site_indent
-                        && decides_line(row.file.lines.get(line - 1).map_or("", String::as_str))
+                    if indent_at(row.file.lines(), line) < site_indent
+                        && decides_line(row.file.lines().get(line - 1).unwrap_or(""))
                     {
                         numbers.insert(line);
                     }
@@ -627,11 +624,11 @@ pub fn symbol_context(
         else {
             continue;
         };
-        let end = declaration_end(&file.lines, file.declarations(), &target, Ends::AtCode);
+        let end = declaration_end(file.lines(), file.declarations(), &target, Ends::AtCode);
         let bonus = callee_bonus(
             &callee.name,
             lines_between(
-                &file.lines,
+                file.lines(),
                 target.line,
                 end.min(target.line + EXAMINED_LINES - 1),
             ),
@@ -681,7 +678,7 @@ pub fn symbol_context(
     let head = |target: &OutlineDeclaration, end: usize| end.min(target.line + EXAMINED_LINES - 1);
     let resolve =
         |builder: &Builder<'_>, file: &Rc<OpenedFile>, target: &OutlineDeclaration, end: usize| {
-            let text = slice(&file.lines, target.line, head(target, end));
+            let text = slice(file.lines(), target.line, head(target, end));
             let context = CalleeContext {
                 survey,
                 opener: &builder.environment.opener,
@@ -696,7 +693,7 @@ pub fn symbol_context(
     } in expandable.iter().take(DEEPER_SOURCES)
     {
         let conditions =
-            called_in_conditions(lines_between(&file.lines, target.line, head(target, *end)));
+            called_in_conditions(lines_between(file.lines(), target.line, head(target, *end)));
         let via = qualified(file, &target.name, target.line);
         let mut queue: VecDeque<Queued> = resolve(&builder, file, target, *end)
             .into_iter()
@@ -751,8 +748,8 @@ pub fn symbol_context(
                 held.next.push((node, row.by_name));
             }
             let inner_end =
-                declaration_end(&inner.lines, inner.declarations(), &found, Ends::AtCode);
-            let inner_lines = lines_between(&inner.lines, found.line, head(&found, inner_end));
+                declaration_end(inner.lines(), inner.declarations(), &found, Ends::AtCode);
+            let inner_lines = lines_between(inner.lines(), found.line, head(&found, inner_end));
             if !through && !row.implementation && inner_end + 1 - found.line <= ACCESSOR_LINES {
                 let inner_conditions = called_in_conditions(inner_lines);
                 let inner_via = qualified(&inner, &found.name, found.line);
@@ -879,10 +876,10 @@ pub fn symbol_context(
     for row in constants {
         let text = row
             .file
-            .lines
+            .lines()
             .get(row.line - 1)
-            .cloned()
-            .unwrap_or_default();
+            .unwrap_or_default()
+            .to_string();
         let row_bytes = i64::try_from(row.bytes).unwrap_or(0);
         if text.is_empty() || bytes + row_bytes > budget {
             continue;

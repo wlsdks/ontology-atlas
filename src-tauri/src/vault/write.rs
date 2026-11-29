@@ -9,83 +9,153 @@ use crate::confined_files;
 use std::fs;
 #[cfg(unix)]
 use std::path::Path;
-#[cfg(any(not(unix), test))]
+#[cfg(test)]
 use std::time::UNIX_EPOCH;
 
 /// Temporary file, sync, then rename, so a crash leaves old or new content, never a
 /// truncated file.
 #[cfg(any(not(unix), test))]
 pub(super) fn write_text_atomically(path: &std::path::Path, content: &str) -> Result<(), String> {
-    write_bytes_atomically(path, content.as_bytes())
+    let flush = ::confined_files::write_file_durably(path, content.as_bytes())
+        .map_err(|err| err.to_string())?;
+    log_failed_folder_flush(path, flush);
+    Ok(())
 }
 
+/// The rename already published the file, so a failed folder flush is a log line, not a failed
+/// write: the person would otherwise be told a save failed that landed.
 #[cfg(any(not(unix), test))]
-fn write_bytes_atomically(path: &std::path::Path, content: &[u8]) -> Result<(), String> {
-    use std::io::Write;
+fn log_failed_folder_flush(path: &std::path::Path, flush: ::confined_files::FolderFlush) {
+    if let ::confined_files::FolderFlush::Failed(error) = flush {
+        log::warn!(
+            "wrote {} but could not flush its folder: {error}",
+            path.display()
+        );
+    }
+}
 
-    static TEMP_SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// The `lastModified` of a file just published, from its open handle: asking the name instead
+/// could answer for a write that landed after this one.
+fn published_stamp(file: &fs::File) -> Result<i128, String> {
+    file.metadata()
+        .and_then(|metadata| metadata.modified())
+        .map(crate::vault::read::whole_milliseconds_since_epoch)
+        .map_err(|error| format!("the file was saved but its time could not be read: {error}"))
+}
 
-    let parent = path
-        .parent()
-        .ok_or_else(|| "atomic write target must have a parent directory".to_string())?;
-    let file_name = path
-        .file_name()
-        .ok_or_else(|| "atomic write target must include a file name".to_string())?
-        .to_string_lossy();
-    let nonce = std::time::SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|err| err.to_string())?
-        .as_nanos();
-    let mut created = None;
-    for _ in 0..64 {
-        let sequence = TEMP_SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let candidate = parent.join(crate::vault::temporary_files::names::atomic_temporary_name(
-            &file_name,
-            std::process::id(),
-            nonce,
-            sequence,
-        ));
-        match fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&candidate)
-        {
-            Ok(file) => {
-                created = Some((candidate, file));
-                break;
-            }
-            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(err) => return Err(err.to_string()),
+/// The answer a save gets when the file is no longer the version the WebView read: the crate's
+/// `VaultConflict`, the words the WebView turns into its conflict error.
+fn changed_on_disk(relative_path: &str, expected: f64, current: Option<i128>) -> String {
+    ::confined_files::VaultConflict {
+        slug: relative_path.to_string(),
+        expected_modified: Some(::confined_files::ModifiedTime::from_milliseconds(expected)),
+        current_modified: current.map(|milliseconds| {
+            ::confined_files::ModifiedTime::from_milliseconds(milliseconds as f64)
+        }),
+    }
+    .to_string()
+}
+
+/// Whether the file now there is the version read: its modification time in whole milliseconds,
+/// as the read returned it. A file gone since is a change too.
+fn is_the_version_read(expected: f64, current: Option<i128>) -> bool {
+    current == Some(expected.floor() as i128)
+}
+
+/// A file a person or a tool marked read-only is refused, not replaced: the rename would put a
+/// new file under the name without asking the old one. The words carry the system's
+/// `Permission denied`, which the WebView reads as a permission failure.
+fn read_only_refusal(relative_path: &str, error: std::io::Error) -> String {
+    format!("{relative_path} is read-only, so it was not replaced: {error}")
+}
+
+#[cfg(unix)]
+mod unix_checks {
+    use rustix::fs::{Access, AtFlags};
+    use std::ffi::CStr;
+    use std::io;
+
+    /// `access(W_OK)` on the entry, as the MCP writer asks: the kernel answers for mode bits, an
+    /// access list and a read-only mount alike. `Ok` for an entry that does not exist yet.
+    pub(super) fn check_writable(parent: &std::fs::File, name: &CStr) -> io::Result<()> {
+        match rustix::fs::accessat(parent, name, Access::WRITE_OK, AtFlags::empty()) {
+            Ok(()) | Err(rustix::io::Errno::NOENT) => Ok(()),
+            Err(error) => Err(error.into()),
         }
     }
-    let (temporary, mut file) = created.ok_or_else(|| {
-        "could not create a private temporary file for the atomic write".to_string()
-    })?;
-    let result = (|| -> std::io::Result<()> {
-        file.write_all(content)?;
-        // Sync first, or power loss can leave the new name with cached content.
-        file.sync_all()?;
-        drop(file);
-        fs::rename(&temporary, path)
-    })();
-    if result.is_err() {
-        // Only the temporary file; the original was never touched.
-        let _ = fs::remove_file(&temporary);
+
+    /// The entry's modification time in whole milliseconds, `None` when nothing is there.
+    pub(super) fn modified_whole_milliseconds(
+        parent: &std::fs::File,
+        name: &CStr,
+    ) -> io::Result<Option<i128>> {
+        match rustix::fs::statat(parent, name, AtFlags::SYMLINK_NOFOLLOW) {
+            Ok(stat) => Ok(Some(
+                (stat.st_mtime as i128) * 1000 + (stat.st_mtime_nsec as i128).div_euclid(1_000_000),
+            )),
+            Err(rustix::io::Errno::NOENT) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
     }
-    result.map_err(|err| err.to_string())
+}
+
+#[cfg(windows)]
+mod windows_checks {
+    use std::io;
+    use std::path::Path;
+
+    /// The read-only attribute, which is all Windows offers to ask without opening the file.
+    /// `Ok` for a file that does not exist yet.
+    pub(super) fn check_writable(path: &Path) -> io::Result<()> {
+        match std::fs::symlink_metadata(path) {
+            Ok(metadata) if !metadata.is_dir() && metadata.permissions().readonly() => {
+                Err(io::Error::from(io::ErrorKind::PermissionDenied))
+            }
+            Ok(_) => Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error),
+        }
+    }
+
+    pub(super) fn modified_whole_milliseconds(path: &Path) -> io::Result<Option<i128>> {
+        match std::fs::symlink_metadata(path) {
+            Ok(metadata) => Ok(Some(crate::vault::read::whole_milliseconds_since_epoch(
+                metadata.modified()?,
+            ))),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
 }
 
 /// A person's save. While an agent turn is open the undo store notes it, so undoing the turn never
 /// takes it back.
+///
+/// `expected_last_modified` is the `lastModified` of the read the save was made from: when the file
+/// at the moment of the rename is another version, nothing is written and the answer is the
+/// conflict the WebView reports. Without it the file is replaced unchecked.
+///
+/// The answer is the `lastModified` of the file this save published, read from its own handle
+/// after the rename, so the WebView's next save of the same file is checked against it.
 #[tauri::command]
 pub(crate) async fn write_vault_text_file(
     root_path: String,
     relative_path: String,
     content: String,
-) -> Result<(), String> {
+    expected_last_modified: Option<f64>,
+) -> Result<i128, String> {
     run_blocking(move || {
         crate::agent_undo::person_write(&root_path, &relative_path, || {
-            write_vault_text_file_blocking(root_path.clone(), relative_path.clone(), content)
+            write_vault_bytes_after_validation(
+                root_path.clone(),
+                relative_path.clone(),
+                content.as_bytes(),
+                WriteChecks {
+                    mode: None,
+                    expected_last_modified,
+                },
+                || {},
+            )
         })
     })
     .await
@@ -96,7 +166,14 @@ pub(crate) fn write_vault_text_file_blocking(
     relative_path: String,
     content: String,
 ) -> Result<(), String> {
-    write_vault_bytes_after_validation(root_path, relative_path, content.as_bytes(), None, || {})
+    write_vault_bytes_after_validation(
+        root_path,
+        relative_path,
+        content.as_bytes(),
+        WriteChecks::default(),
+        || {},
+    )
+    .map(|_| ())
 }
 
 /// Writes exactly `bytes`, for an undo putting back a version that need not be UTF-8. With `mode`
@@ -107,22 +184,45 @@ pub(crate) fn write_vault_bytes_blocking(
     bytes: &[u8],
     mode: Option<u32>,
 ) -> Result<(), String> {
-    write_vault_bytes_after_validation(root_path, relative_path, bytes, mode, || {})
+    write_vault_bytes_after_validation(
+        root_path,
+        relative_path,
+        bytes,
+        WriteChecks {
+            mode,
+            expected_last_modified: None,
+        },
+        || {},
+    )
+    .map(|_| ())
 }
 
-// Only the Unix symlink-race tests call it.
-#[cfg(all(test, unix))]
+/// What a write is told beside the bytes.
+#[derive(Debug, Default, Clone, Copy)]
+struct WriteChecks {
+    /// Unix permission bits for the new file; without, a replaced file keeps its own.
+    mode: Option<u32>,
+    /// The `lastModified` the file must still have when the new one is renamed over it.
+    expected_last_modified: Option<f64>,
+}
+
+// The race tests park a change after the path checks.
+#[cfg(test)]
 fn write_vault_text_file_after_validation(
     root_path: String,
     relative_path: String,
     content: String,
+    expected_last_modified: Option<f64>,
     after_validation: impl FnOnce(),
-) -> Result<(), String> {
+) -> Result<i128, String> {
     write_vault_bytes_after_validation(
         root_path,
         relative_path,
         content.as_bytes(),
-        None,
+        WriteChecks {
+            mode: None,
+            expected_last_modified,
+        },
         after_validation,
     )
 }
@@ -131,11 +231,26 @@ fn write_vault_bytes_after_validation(
     root_path: String,
     relative_path: String,
     content: &[u8],
-    mode: Option<u32>,
+    checks: WriteChecks,
     after_validation: impl FnOnce(),
-) -> Result<(), String> {
+) -> Result<i128, String> {
+    // Set by the check right before the rename, so the answer is the conflict and not the
+    // writer's generic "could not replace".
+    let conflict = std::cell::Cell::new(None);
+    let still_the_version_read = |current: Option<i128>| -> std::io::Result<()> {
+        match checks.expected_last_modified {
+            Some(expected) if !is_the_version_read(expected, current) => {
+                conflict.set(Some(changed_on_disk(&relative_path, expected, current)));
+                Err(std::io::Error::other(
+                    "the file changed on disk since it was read",
+                ))
+            }
+            _ => Ok(()),
+        }
+    };
+
     #[cfg(unix)]
-    {
+    let written = {
         let root = canonical_root(&root_path)?;
         let relative = normalize_relative_path(&relative_path)?;
         let parent_relative = relative.parent().unwrap_or_else(|| Path::new(""));
@@ -154,24 +269,76 @@ fn write_vault_bytes_after_validation(
         let root_handle = confined_files::open_absolute_directory_no_follow(&root)?;
         let (parent, file_name) = confined_files::open_entry_parent(&root_handle, &relative_path)?;
         after_validation();
+        unix_checks::check_writable(&parent, &file_name)
+            .map_err(|error| read_only_refusal(&relative_path, error))?;
         // A replaced file keeps its mode, so Git sees no mode change beside the new text.
-        let mode = mode.or(existing_mode);
-        confined_files::write_entry_atomically_with(&parent, &file_name, 0o666, |file| {
-            use std::io::Write;
-            file.write_all(content)?;
-            if let Some(mode) = mode {
-                file.set_permissions(fs::Permissions::from_mode(mode))?;
-            }
-            Ok(())
-        })
-    }
+        let mode = checks.mode.or(existing_mode);
+        confined_files::write_entry_atomically_with_guard(
+            &parent,
+            &file_name,
+            0o666,
+            |file| {
+                use std::io::Write;
+                file.write_all(content)?;
+                if let Some(mode) = mode {
+                    file.set_permissions(fs::Permissions::from_mode(mode))?;
+                }
+                // The same file, published by the rename: its stamp is asked after it.
+                file.try_clone()
+            },
+            || {
+                if checks.expected_last_modified.is_none() {
+                    return Ok(());
+                }
+                still_the_version_read(unix_checks::modified_whole_milliseconds(
+                    &parent, &file_name,
+                )?)
+            },
+        )
+        .and_then(|published| published_stamp(&published))
+    };
 
     #[cfg(not(unix))]
-    {
-        let _ = mode;
+    let written = {
+        let _ = checks.mode;
         let path = resolve_write_target_inside(&root_path, &relative_path)?;
         after_validation();
-        write_bytes_atomically(&path, content)
+        #[cfg(windows)]
+        windows_checks::check_writable(&path)
+            .map_err(|error| read_only_refusal(&relative_path, error))?;
+        let mut published = None;
+        ::confined_files::write_file_durably_with(
+            &path,
+            |file| {
+                use std::io::Write;
+                file.write_all(content)?;
+                published = Some(file.try_clone()?);
+                Ok(())
+            },
+            || {
+                if checks.expected_last_modified.is_none() {
+                    return Ok(());
+                }
+                #[cfg(windows)]
+                let current = windows_checks::modified_whole_milliseconds(&path)?;
+                #[cfg(not(windows))]
+                let current = None;
+                still_the_version_read(current)
+            },
+        )
+        .map(|flush| log_failed_folder_flush(&path, flush))
+        .map_err(|error| error.to_string())
+        .and_then(|()| {
+            published
+                .as_ref()
+                .ok_or_else(|| String::from("the published file was not kept"))
+                .and_then(published_stamp)
+        })
+    };
+
+    match conflict.take() {
+        Some(conflict) => Err(conflict),
+        None => written,
     }
 }
 
@@ -194,6 +361,15 @@ pub(crate) fn remove_vault_entry_blocking(
     relative_path: String,
     recursive: Option<bool>,
 ) -> Result<(), String> {
+    remove_vault_entry_after_validation(root_path, relative_path, recursive, || {})
+}
+
+fn remove_vault_entry_after_validation(
+    root_path: String,
+    relative_path: String,
+    recursive: Option<bool>,
+    after_validation: impl FnOnce(),
+) -> Result<(), String> {
     if normalize_relative_path(&relative_path)?
         .as_os_str()
         .is_empty()
@@ -205,10 +381,17 @@ pub(crate) fn remove_vault_entry_blocking(
     let parent = path
         .parent()
         .ok_or_else(|| "remove target must have a parent directory".to_string())?;
+    let name = path
+        .file_name()
+        .ok_or_else(|| "remove target must include a final name".to_string())?;
     let canonical_parent = fs::canonicalize(parent).map_err(|err| err.to_string())?;
-    if !canonical_parent.starts_with(&root) {
-        return Err("resolved path must stay inside the selected vault".into());
-    }
+    // The parent's real path below the root: the removal opens each of its folders from the
+    // root without following a link, so a link inside the vault still works and a folder swapped
+    // for one after this check cannot send the removal elsewhere.
+    let parent_relative = canonical_parent
+        .strip_prefix(&root)
+        .map_err(|_| String::from("resolved path must stay inside the selected vault"))?
+        .to_path_buf();
 
     let entry_metadata = fs::symlink_metadata(&path).map_err(|err| err.to_string())?;
     if entry_metadata.file_type().is_symlink() {
@@ -216,30 +399,9 @@ pub(crate) fn remove_vault_entry_blocking(
         if !canonical_target.starts_with(&root) {
             return Err("resolved path must stay inside the selected vault".into());
         }
-
-        #[cfg(windows)]
-        {
-            if fs::metadata(&path).map_err(|err| err.to_string())?.is_dir() {
-                return fs::remove_dir(path).map_err(|err| err.to_string());
-            }
-        }
-        return fs::remove_file(path).map_err(|err| err.to_string());
     }
-
-    let canonical_path = fs::canonicalize(&path).map_err(|err| err.to_string())?;
-    if !canonical_path.starts_with(&root) {
-        return Err("resolved path must stay inside the selected vault".into());
-    }
-    let metadata = fs::metadata(&path).map_err(|err| err.to_string())?;
-    if metadata.is_dir() {
-        if recursive.unwrap_or(false) {
-            fs::remove_dir_all(path).map_err(|err| err.to_string())
-        } else {
-            fs::remove_dir(path).map_err(|err| err.to_string())
-        }
-    } else {
-        fs::remove_file(path).map_err(|err| err.to_string())
-    }
+    after_validation();
+    super::remove_entry::remove_below(&root, &parent_relative, name, recursive.unwrap_or(false))
 }
 
 #[tauri::command]
@@ -382,6 +544,86 @@ mod tests {
         fs::remove_dir_all(root).ok();
     }
 
+    /// The path is checked, then removed. A parent folder renamed away and replaced by a link to a
+    /// folder outside the vault in between must not send the recursive removal outside.
+    #[cfg(unix)]
+    #[test]
+    fn a_parent_swapped_for_a_link_after_the_check_cannot_redirect_a_recursive_removal() {
+        use std::os::unix::fs::symlink;
+
+        let base = std::env::temp_dir().join(format!(
+            "ontology-atlas-remove-race-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let vault = base.join("vault");
+        let outside = base.join("outside");
+        fs::create_dir_all(vault.join("docs/drafts/deep")).unwrap();
+        fs::write(vault.join("docs/drafts/deep/note.md"), "inside").unwrap();
+        fs::create_dir_all(outside.join("drafts/deep")).unwrap();
+        fs::write(outside.join("drafts/keep.md"), "outside").unwrap();
+        fs::write(outside.join("drafts/deep/keep.md"), "outside").unwrap();
+
+        let result = remove_vault_entry_after_validation(
+            vault.to_string_lossy().into_owned(),
+            "docs/drafts".into(),
+            Some(true),
+            || {
+                fs::rename(vault.join("docs"), vault.join("docs-moved")).unwrap();
+                symlink(&outside, vault.join("docs")).unwrap();
+            },
+        );
+
+        assert_eq!(
+            fs::read_to_string(outside.join("drafts/keep.md")).unwrap(),
+            "outside",
+            "the removal followed the swapped link out of the vault: {result:?}"
+        );
+        assert!(outside.join("drafts/deep/keep.md").exists());
+        assert!(
+            result.is_err(),
+            "the swapped parent was entered: {result:?}"
+        );
+        fs::remove_dir_all(&base).ok();
+    }
+
+    /// Below the opened target, a folder swapped for a link is unlinked, never entered.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_inside_a_removed_folder_is_unlinked_and_its_target_kept() {
+        use std::os::unix::fs::symlink;
+
+        let base = std::env::temp_dir().join(format!(
+            "ontology-atlas-remove-inner-link-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        let vault = base.join("vault");
+        let outside = base.join("outside");
+        fs::create_dir_all(vault.join("docs/inner")).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("keep.md"), "outside").unwrap();
+        symlink(&outside, vault.join("docs/inner/escape")).unwrap();
+        symlink(outside.join("keep.md"), vault.join("docs/file-link.md")).unwrap();
+
+        remove_vault_entry_blocking(
+            vault.to_string_lossy().into_owned(),
+            "docs".into(),
+            Some(true),
+        )
+        .unwrap();
+
+        assert!(!vault.join("docs").exists());
+        assert_eq!(
+            fs::read_to_string(outside.join("keep.md")).unwrap(),
+            "outside"
+        );
+        fs::remove_dir_all(&base).ok();
+    }
+
     #[cfg(unix)]
     #[test]
     fn remove_vault_entry_unlinks_an_internal_symlink_without_deleting_its_target() {
@@ -413,9 +655,9 @@ mod tests {
 
 #[cfg(test)]
 mod atomic_write_tests {
-    use super::write_text_atomically;
     #[cfg(unix)]
-    use super::{ensure_vault_directory_after_validation, write_vault_text_file_after_validation};
+    use super::ensure_vault_directory_after_validation;
+    use super::{write_text_atomically, write_vault_text_file_after_validation};
 
     #[cfg(unix)]
     #[test]
@@ -443,6 +685,7 @@ mod atomic_write_tests {
             vault.to_string_lossy().into_owned(),
             ".ontology-atlas/project-sources.json".into(),
             "inside-new".into(),
+            None,
             || {
                 std::fs::rename(&sidecar, &original_sidecar).unwrap();
                 symlink(&outside, &sidecar).unwrap();
@@ -530,6 +773,7 @@ mod atomic_write_tests {
             vault.to_string_lossy().into_owned(),
             "note.md".into(),
             "inside-new".into(),
+            None,
             || {},
         )
         .unwrap();
@@ -562,8 +806,8 @@ mod atomic_write_tests {
         let second = "B".repeat(512 * 1024);
         for _ in 0..8 {
             let (a, b) = tauri::async_runtime::block_on(futures_util::future::join(
-                super::write_vault_text_file(root.clone(), "note.md".into(), first.clone()),
-                super::write_vault_text_file(root.clone(), "note.md".into(), second.clone()),
+                super::write_vault_text_file(root.clone(), "note.md".into(), first.clone(), None),
+                super::write_vault_text_file(root.clone(), "note.md".into(), second.clone(), None),
             ));
             a.unwrap();
             b.unwrap();
@@ -577,6 +821,189 @@ mod atomic_write_tests {
             .collect();
         assert_eq!(names, vec!["note.md".to_string()]);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    fn set_mtime(path: &std::path::Path, seconds: u64) {
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds))
+            .unwrap();
+    }
+
+    fn names_in(folder: &std::path::Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    /// The WebView checks the time it read before it writes, but another writer can land between
+    /// that check and the rename. The time is checked again right before the rename, so the newer
+    /// text is kept and the save answers with the conflict the WebView reports.
+    #[test]
+    fn a_save_made_from_an_older_read_is_refused_at_the_rename() {
+        let vault = scratch("stale-save");
+        std::fs::create_dir_all(&vault).unwrap();
+        let note = vault.join("note.md");
+        std::fs::write(&note, "as read").unwrap();
+        set_mtime(&note, 978_307_200);
+        let read = crate::vault::read::read_vault_text_file(
+            vault.to_string_lossy().into_owned(),
+            "note.md".into(),
+        )
+        .unwrap();
+        let expected = read.last_modified() as f64;
+        assert_eq!(expected, 978_307_200_000.0);
+
+        let refused = write_vault_text_file_after_validation(
+            vault.to_string_lossy().into_owned(),
+            "note.md".into(),
+            "my save".into(),
+            Some(expected),
+            || {
+                std::fs::write(&note, "their newer text").unwrap();
+                set_mtime(&note, 978_307_260);
+            },
+        )
+        .unwrap_err();
+
+        assert!(refused.starts_with("Vault conflict:"), "{refused}");
+        assert!(refused.contains("(changed on disk)"), "{refused}");
+        assert!(
+            refused.contains("expectedMtime=978307200000 currentMtime=978307260000."),
+            "{refused}"
+        );
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), "their newer text");
+        assert_eq!(names_in(&vault), ["note.md"], "a temporary was left");
+
+        write_vault_text_file_after_validation(
+            vault.to_string_lossy().into_owned(),
+            "note.md".into(),
+            "my save".into(),
+            Some(978_307_260_000.0),
+            || {},
+        )
+        .unwrap();
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), "my save");
+
+        std::fs::remove_file(&note).unwrap();
+        let gone = write_vault_text_file_after_validation(
+            vault.to_string_lossy().into_owned(),
+            "note.md".into(),
+            "my save".into(),
+            Some(978_307_260_000.0),
+            || {},
+        )
+        .unwrap_err();
+        assert!(gone.contains("currentMtime=null."), "{gone}");
+        assert!(!note.exists(), "a deleted file was written back");
+        std::fs::remove_dir_all(&vault).ok();
+    }
+
+    /// People save one note many times without reading it between saves. Each save answers with
+    /// the stamp of what it published, so the next save is checked against it, and an agent's
+    /// edit that landed between two saves is kept instead of erased.
+    #[test]
+    fn a_save_after_a_save_is_checked_against_the_first_save() {
+        let vault = scratch("save-after-save");
+        std::fs::create_dir_all(&vault).unwrap();
+        let note = vault.join("note.md");
+        std::fs::write(&note, "as read").unwrap();
+        let root = vault.to_string_lossy().into_owned();
+        let save = |content: &str, expected: i128| {
+            tauri::async_runtime::block_on(super::write_vault_text_file(
+                root.clone(),
+                "note.md".into(),
+                content.into(),
+                Some(expected as f64),
+            ))
+        };
+        let read =
+            crate::vault::read::read_vault_text_file(root.clone(), "note.md".into()).unwrap();
+
+        let first = save("first save", read.last_modified()).unwrap();
+        assert_eq!(
+            first,
+            crate::vault::read::read_vault_text_file(root.clone(), "note.md".into())
+                .unwrap()
+                .last_modified(),
+            "the stamp answered is not the published file's"
+        );
+        let second = save("second save", first).unwrap();
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), "second save");
+
+        std::fs::write(&note, "the agent's edit").unwrap();
+        set_mtime(&note, 978_307_200);
+        let refused = save("third save", second).unwrap_err();
+
+        assert!(refused.contains("(changed on disk)"), "{refused}");
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), "the agent's edit");
+        std::fs::remove_dir_all(&vault).ok();
+    }
+
+    /// A read-only file is refused as the MCP writer refuses it, not replaced by a rename.
+    #[test]
+    fn a_read_only_file_is_refused_and_left_as_it_was() {
+        let vault = scratch("read-only");
+        std::fs::create_dir_all(&vault).unwrap();
+        let note = vault.join("locked.md");
+        std::fs::write(&note, "locked text").unwrap();
+        let mut permissions = std::fs::metadata(&note).unwrap().permissions();
+        permissions.set_readonly(true);
+        std::fs::set_permissions(&note, permissions).unwrap();
+        // A superuser may write any file, so the check has nothing to refuse.
+        if std::fs::OpenOptions::new().append(true).open(&note).is_ok() {
+            return;
+        }
+
+        let refused = write_vault_text_file_after_validation(
+            vault.to_string_lossy().into_owned(),
+            "locked.md".into(),
+            "replaced".into(),
+            None,
+            || {},
+        )
+        .unwrap_err();
+
+        assert!(refused.contains("is read-only"), "{refused}");
+        assert!(
+            refused.to_lowercase().contains("permission denied"),
+            "the WebView reads this as a permission failure: {refused}"
+        );
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), "locked text");
+        assert_eq!(names_in(&vault), ["locked.md"]);
+        let mut permissions = std::fs::metadata(&note).unwrap().permissions();
+        #[allow(
+            clippy::permissions_set_readonly_false,
+            reason = "the test cleans up its own file"
+        )]
+        permissions.set_readonly(false);
+        std::fs::set_permissions(&note, permissions).unwrap();
+        std::fs::remove_dir_all(&vault).ok();
+    }
+
+    /// The temporary name adds the file's own name to a marker; a long name must still fit the
+    /// 255-byte limit of one folder entry.
+    #[test]
+    fn a_file_name_near_the_limit_is_saved() {
+        let vault = scratch("long-name");
+        std::fs::create_dir_all(&vault).unwrap();
+        let name = format!("{}.md", "a".repeat(240));
+        write_vault_text_file_after_validation(
+            vault.to_string_lossy().into_owned(),
+            name.clone(),
+            "long".into(),
+            None,
+            || {},
+        )
+        .unwrap();
+        assert_eq!(std::fs::read_to_string(vault.join(&name)).unwrap(), "long");
+        assert_eq!(names_in(&vault), [name]);
+        std::fs::remove_dir_all(&vault).ok();
     }
 
     fn scratch(label: &str) -> std::path::PathBuf {
@@ -609,6 +1036,7 @@ mod atomic_write_tests {
                 root.clone(),
                 escape.into(),
                 "planted".into(),
+                None,
             ));
             assert_eq!(
                 written.unwrap_err(),
@@ -633,6 +1061,7 @@ mod atomic_write_tests {
             vault.to_string_lossy().into_owned(),
             "..\\escape.md".into(),
             "kept inside".into(),
+            None,
         ))
         .unwrap();
         let names: Vec<_> = std::fs::read_dir(&vault)

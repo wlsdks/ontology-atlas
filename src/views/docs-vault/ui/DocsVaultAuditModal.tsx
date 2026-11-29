@@ -14,6 +14,7 @@ import {
 } from "@/entities/knowledge-graph";
 import type { VaultManifest } from "@/entities/docs-vault";
 import type { SkillParityModel, SkillParityRow } from "../lib/agent-files/skill-parity";
+import { walkNoticeLines } from "../lib/vault-walk/walk-notice";
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
@@ -115,18 +116,7 @@ export function DocsVaultAuditModal({
       label: t("sourceContract.filesLabel"),
       value: sourceLabel,
       // A limited or skipped walk is said beside the document count, or the count reads as complete.
-      body: [
-        t("sourceContract.filesBody"),
-        manifest.walkTruncated ? t("sourceContract.filesTruncated") : "",
-        manifest.prunedDirs?.length
-          ? t("sourceContract.filesPruned", {
-              count: manifest.prunedDirs.length,
-              names: manifest.prunedDirs.slice(0, 3).join(" · "),
-            })
-          : "",
-      ]
-        .filter(Boolean)
-        .join(" "),
+      body: [t("sourceContract.filesBody"), ...walkNoticeLines(manifest, t)].join(" "),
       chip: t("sourceContract.filesChip"),
       address: DESTINATION_ADDRESS.docs,
       cta: t("sourceContract.filesCta"),

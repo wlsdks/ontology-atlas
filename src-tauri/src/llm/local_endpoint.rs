@@ -46,6 +46,10 @@ pub(super) fn normalize_base_url(raw: &str) -> Result<String, String> {
 }
 
 pub(super) fn is_loopback_authority(authority: &str) -> bool {
+    // `localhost:1@elsewhere` connects to `elsewhere`: a name with userinfo is never this computer.
+    if authority.contains('@') {
+        return false;
+    }
     let host = match authority.strip_prefix('[') {
         Some(rest) => rest.split(']').next().unwrap_or(""),
         None => authority.split(':').next().unwrap_or(""),

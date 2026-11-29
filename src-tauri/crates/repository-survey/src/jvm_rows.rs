@@ -225,7 +225,7 @@ fn own_routes(class: &JvmClass, file: &JvmFileFacts, base: &str) -> Vec<String> 
                     methods.push(name.to_string());
                     mapped = true;
                 } else if file.imports.jax_rs && name == "Path" {
-                    paths = annotation.paths.clone();
+                    paths.clone_from(&annotation.paths);
                 } else if file.imports.spring_web {
                     let fixed = match name {
                         "GetMapping" => Some("GET"),
@@ -237,7 +237,7 @@ fn own_routes(class: &JvmClass, file: &JvmFileFacts, base: &str) -> Vec<String> 
                         _ => continue,
                     };
                     mapped = true;
-                    paths = annotation.paths.clone();
+                    paths.clone_from(&annotation.paths);
                     match fixed {
                         Some(method) => methods.push(method.to_string()),
                         None => methods.extend(annotation.request_methods.iter().cloned()),
@@ -460,7 +460,7 @@ fn family_bases(reference: ClassRef, folder: &str, types: &mut Types<'_>) -> Vec
                 })
                 .collect();
             let [only] = above.as_slice() else { break };
-            base = only.clone();
+            base.clone_from(only);
         }
         bases.push(base);
     }

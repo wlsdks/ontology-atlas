@@ -167,7 +167,7 @@ pub fn sha256_hex(payload: &str) -> String {
 
 /// Same ISO-8601 shape as `activity.jsonl`.
 pub fn now_iso() -> String {
-    chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+    crate::rfc3339::now_millis_text()
 }
 
 /// Refuses a second in-process reservation before any syscall, because `flock`

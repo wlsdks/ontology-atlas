@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { VaultManifest } from "@/entities/docs-vault";
 import {
   buildFlatDocs,
@@ -94,7 +94,22 @@ describe("cycleSlug", () => {
   });
 });
 
+// Calendar days are local: pinned so the midnight case reads the same on every machine.
+let originalTz: string | undefined;
+beforeAll(() => {
+  originalTz = process.env.TZ;
+  process.env.TZ = "Asia/Seoul";
+});
+afterAll(() => {
+  process.env.TZ = originalTz;
+});
+
 describe("describeDocAge", () => {
+  it("23:00 yesterday seen at 08:00 today is yesterday, and 23:50 two days back seen at 00:10 is two days", () => {
+    expect(describeDocAge("2026-11-28T23:00:00+09:00", Date.parse("2026-11-29T08:00:00+09:00"))).toEqual({ key: "yesterday" });
+    expect(describeDocAge("2026-11-27T23:50:00+09:00", Date.parse("2026-11-29T00:10:00+09:00"))).toEqual({ key: "daysAgo", values: { count: 2 } });
+  });
+
   const now = new Date("2026-06-15T12:00:00Z").getTime();
   const daysBefore = (days: number) => new Date(now - days * 24 * 60 * 60 * 1000).toISOString();
 

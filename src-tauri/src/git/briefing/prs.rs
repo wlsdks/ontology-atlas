@@ -226,7 +226,7 @@ fn fetch(path: &str, limit: usize, cancelled: &AtomicBool) -> Result<(Value, usi
         }
     };
     let success = child.wait().map_err(|_| "unavailable")?.success();
-    response::parse(&bytes, max, success, chrono::Utc::now().timestamp())
+    response::parse(&bytes, max, success, crate::rfc3339::now_unix_seconds())
 }
 pub(super) fn collect(
     root: &Path,
@@ -385,7 +385,7 @@ pub(super) fn collect(
                 body: body.into(),
                 url: format!("https://github.com/{repository}/pull/{number}"),
                 updated_at: updated_at.into(),
-                fetched_at: chrono::Utc::now().to_rfc3339(),
+                fetched_at: crate::rfc3339::now_text(),
                 digest: lower_hex(&Sha256::digest(format!("{title}\0{body}\0{updated_at}"))),
                 integration: commit.hash.clone(),
                 #[cfg(unix)]

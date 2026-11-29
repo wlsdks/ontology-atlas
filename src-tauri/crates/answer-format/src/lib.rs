@@ -7,6 +7,20 @@
 //! where Rust's differs. One difference is chosen: a cut never falls inside a character
 //! ([`utf16::prefix`]).
 
+// Lints that catch a wasted copy, a needless allocation or a value built when it is not used;
+// kept on here for good.
+#![warn(
+    clippy::redundant_clone,
+    clippy::assigning_clones,
+    clippy::needless_collect,
+    clippy::format_push_string,
+    clippy::format_collect,
+    clippy::or_fun_call,
+    clippy::large_stack_arrays,
+    clippy::implicit_clone,
+    clippy::option_option,
+    clippy::needless_pass_by_ref_mut
+)]
 pub mod collation;
 pub mod iso_time;
 pub mod json;

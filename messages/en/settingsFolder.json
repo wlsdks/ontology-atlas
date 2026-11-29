@@ -1,8 +1,8 @@
 {
   "folderLabel": "Folder",
   "folderEmpty": "None selected",
-  "folderDocCount": "{count} concept documents",
-  "folderDocCountIssues": "{count} concept documents · {errors} errors · {warnings} warnings",
+  "folderDocCount": "{count, plural, one {# concept document} other {# concept documents}}",
+  "folderDocCountIssues": "{count, plural, one {# concept document} other {# concept documents}} · {errors, plural, one {# error} other {# errors}} · {warnings, plural, one {# warning} other {# warnings}}",
   "folderOpen": "Open folder",
   "folderChange": "Change",
   "folderOpening": "Opening…",

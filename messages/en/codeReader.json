@@ -23,8 +23,8 @@
   },
   "reading": "Reading {path}…",
   "more": {
-    "above": "Show {count} lines above",
-    "below": "Show {count} lines below"
+    "above": "Show {count, plural, one {# line} other {# lines}} above",
+    "below": "Show {count, plural, one {# line} other {# lines}} below"
   },
   "state": {
     "gone": "{path} is not in the connected code folder. It was moved, renamed or deleted after the document was written.",

@@ -6,6 +6,7 @@ import {
   WIKI_SOURCES_DIR,
   validateWikiPage,
 } from "@/shared/lib/library/wiki-page-schema";
+import { localIsoDay } from "@/shared/lib/locale-text/format-date";
 
 /**
  * Files an answer back into the wiki as a page the app builds. Canonical headings keep their
@@ -132,7 +133,7 @@ export function answerSlug(question: string, now: Date): string {
     .filter(Boolean)
     .slice(0, 6)
     .join("-")).slice(0, 32).join('');
-  const stamp = now.toISOString().slice(0, 10);
+  const stamp = localIsoDay(now);
   return `${WIKI_DIR}/answers/${stamp}-${words || "answer"}`;
 }
 

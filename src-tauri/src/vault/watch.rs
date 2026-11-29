@@ -209,11 +209,15 @@ pub(crate) async fn start_vault_watch(
         move |result: DebounceEventResult| match result {
             Ok(events) => {
                 if let Some(batch) = VaultChangeBatch::from_events(&watched_root, &events) {
+                    // Before the event, so the pass the page asks for finds these paths.
+                    super::index::note_changes(&watched_root, &batch);
                     let _ = app_handle.emit("vault-changed", batch);
                 }
             }
             // A silent failure would make the vault stop changing with no clue why.
             Err(errors) => {
+                // What the failure hid is the next index pass's to find.
+                super::index::note_watching(&watched_root, true);
                 for error in errors {
                     // `error.kind` only: the full error embeds note file names, which are meaning.
                     log::warn!("vault watcher error: {:?}", error.kind);
@@ -238,12 +242,18 @@ pub(crate) async fn start_vault_watch(
             log::info!("removed {removed} stale temporary file(s) from the vault");
         }
     });
+    super::index::note_watching(&canonical, true);
+    let watched_now = canonical.clone();
     let previous = watch.replace(VaultWatch {
         root: canonical,
         debouncer,
     });
     drop(watch);
     if let Some(previous) = previous {
+        // Restarting on the same folder keeps it watched; only a folder left behind is not.
+        if previous.root != watched_now {
+            super::index::note_watching(&previous.root, false);
+        }
         // Dropping joins the watcher thread at an unbounded cost the UI thread cannot pay.
         std::thread::spawn(move || drop(previous));
     }

@@ -88,7 +88,13 @@ fn loopback_is_this_computer_only_in_the_spellings_the_screen_accepts() {
         "[::ffff:127.0.0.1]",
         "[::2]",
         "example.com",
+        "localhost:1@evil.example",
+        "[::1]@evil.example",
+        "localhost.",
+        "0.0.0.0",
     ] {
         assert!(!is_loopback_authority(elsewhere), "{elsewhere}");
     }
+    assert!(!is_loopback_url("http://localhost:1@evil.example/v1/chat"));
+    assert!(is_loopback_url("http://localhost:11434/api/show"));
 }

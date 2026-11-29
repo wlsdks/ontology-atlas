@@ -10,8 +10,10 @@ pub fn to_number(text: &str) -> Option<f64> {
     if text.is_empty() {
         return Some(0.0);
     }
-    if let Some(radix_digits) = radix_literal(text) {
-        return radix_digits;
+    match radix_literal(text) {
+        RadixLiteral::NotOne => {}
+        RadixLiteral::Number(value) => return Some(value),
+        RadixLiteral::NotANumber => return None,
     }
     let (sign, unsigned) = match text.as_bytes().first() {
         Some(b'+') => (1.0, text.get(1..)?),
@@ -27,31 +29,38 @@ pub fn to_number(text: &str) -> Option<f64> {
     unsigned.parse::<f64>().ok().map(|value| sign * value)
 }
 
-/// `0x`, `0o` and `0b` integers, which take no sign. `None` when the text is not one;
-/// `Some(None)` when it opens like one and holds a digit it cannot.
-fn radix_literal(text: &str) -> Option<Option<f64>> {
+/// What a text that may be a `0x`, `0o` or `0b` integer reads as.
+enum RadixLiteral {
+    /// It does not open like one.
+    NotOne,
+    Number(f64),
+    /// It opens like one and holds no digits, or a digit its radix has not.
+    NotANumber,
+}
+
+/// `0x`, `0o` and `0b` integers, which take no sign.
+fn radix_literal(text: &str) -> RadixLiteral {
     let mut characters = text.chars();
     if characters.next() != Some('0') {
-        return None;
+        return RadixLiteral::NotOne;
     }
-    let radix = match characters.next()? {
-        'x' | 'X' => 16,
-        'o' | 'O' => 8,
-        'b' | 'B' => 2,
-        _ => return None,
+    let radix = match characters.next() {
+        Some('x' | 'X') => 16,
+        Some('o' | 'O') => 8,
+        Some('b' | 'B') => 2,
+        _ => return RadixLiteral::NotOne,
     };
-    let digits = text.get(2..)?;
-    if digits.is_empty() {
-        return Some(None);
-    }
+    let Some(digits) = text.get(2..).filter(|digits| !digits.is_empty()) else {
+        return RadixLiteral::NotANumber;
+    };
     let mut value = 0.0_f64;
     for digit in digits.chars() {
         match digit.to_digit(radix) {
             Some(place) => value = value * f64::from(radix) + f64::from(place),
-            None => return Some(None),
+            None => return RadixLiteral::NotANumber,
         }
     }
-    Some(Some(value))
+    RadixLiteral::Number(value)
 }
 
 /// `digits [. digits?] | . digits`, then an optional exponent: ECMAScript's StrUnsignedDecimalLiteral.

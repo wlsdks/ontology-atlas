@@ -7,6 +7,8 @@ use std::sync::LazyLock;
 use regex::Regex;
 use repository_survey::{is_js_space, js_regex};
 
+use crate::source_lines::Lines;
+
 /// A decisive line longer than this (in UTF-16 units) is generated or minified; only its head is
 /// examined.
 const DECIDE_UNITS: usize = 2000;
@@ -89,7 +91,7 @@ pub fn decides_line(line: &str) -> bool {
 
 /// The names called on the lines that branch: `if !a.Routes().Empty()` names `Routes`.
 pub fn called_in_conditions<'a>(
-    lines: impl IntoIterator<Item = &'a String>,
+    lines: impl IntoIterator<Item = &'a str>,
 ) -> std::collections::HashSet<String> {
     let mut names = std::collections::HashSet::new();
     for line in lines {
@@ -108,7 +110,7 @@ pub fn called_in_conditions<'a>(
 /// refusal.
 pub fn callee_bonus(
     name: &str,
-    lines: &[String],
+    lines: Lines<'_>,
     condition_names: &std::collections::HashSet<String>,
 ) -> i64 {
     let refuses = lines
@@ -119,13 +121,13 @@ pub fn callee_bonus(
         + i64::from(refuses) * 2
 }
 
-pub fn deciding_count(lines: &[String]) -> usize {
+pub fn deciding_count(lines: Lines<'_>) -> usize {
     lines.iter().filter(|line| decides_line(line)).count()
 }
 
 /// name to line of each literal constant a file declares at module level (or in a Go `const (`
 /// block): `resumeHeader = "X-RESUME-ID"`, `MAX_RETRIES = 3`. One anchored match per line.
-pub fn constants_of(lines: &[String]) -> HashMap<String, usize> {
+pub fn constants_of(lines: Lines<'_>) -> HashMap<String, usize> {
     let mut constants = HashMap::new();
     let mut block = false;
     for (index, raw) in lines.iter().enumerate() {
@@ -159,6 +161,7 @@ pub fn constants_of(lines: &[String]) -> HashMap<String, usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::source_lines::SourceLines;
 
     #[test]
     fn a_line_decides_by_its_condition_branch_default_or_ternary() {
@@ -167,15 +170,9 @@ mod tests {
         assert!(decides_line("const a = ok ? 1 : 2;"));
         assert!(!decides_line("// if this were code\n"));
         assert!(!decides_line("return value;\n"));
-        let lines: Vec<String> = [
-            "const HEADER = \"X-ID\";\n",
-            "function f() {\n",
-            "  const inner = 1;\n",
-        ]
-        .iter()
-        .map(|line| (*line).to_string())
-        .collect();
-        let constants = constants_of(&lines);
+        let lines =
+            SourceLines::new("const HEADER = \"X-ID\";\nfunction f() {\n  const inner = 1;\n");
+        let constants = constants_of(lines.lines());
         assert_eq!(constants.get("HEADER"), Some(&1));
         assert!(!constants.contains_key("inner"));
     }
