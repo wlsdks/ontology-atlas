@@ -100,7 +100,6 @@ blob-report/
 *.mp4
 *.webm
 *.mov
-!public/logo.png
 !docs/assets/readme/*
 !public/og-image.png
 !public/og/*.png

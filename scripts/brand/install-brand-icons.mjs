@@ -66,7 +66,6 @@ const COPY_PLAN = [
   ['public/icon.png', 'icon-512'],
   ['public/og-image.png', 'og-image'],
   ['public/brand-icon-512.png', 'icon-512'],
-  ['public/logo.png', 'icon-1024'],
   ['public/brand/icon-light.png', 'icon-light'],
   ['public/brand/icon-dark.png', 'icon-dark'],
   ['public/brand/atlas-symbol.png', 'icon-128'],
