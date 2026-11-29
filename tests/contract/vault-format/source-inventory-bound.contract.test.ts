@@ -1,62 +1,54 @@
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const repoRoot = resolve(__dirname, '../../..');
-const rustSource = readFileSync(resolve(repoRoot, 'src-tauri/src/project_source/mod.rs'), 'utf8');
-const mcpSource = readFileSync(
-  resolve(repoRoot, 'mcp/src/project-source/project-source-inspection.mjs'),
+const sharedProbe = readFileSync(
+  resolve(repoRoot, 'src-tauri/crates/project-source/src/source_inventory_limits.rs'),
   'utf8',
 );
+const appProbe = readFileSync(resolve(repoRoot, 'src-tauri/src/project_source/mod.rs'), 'utf8');
 
-function mcpConstant(name: string): string {
-  const match = new RegExp(`^const ${name} = (.+);$`, 'm').exec(mcpSource);
-  expect(match, `${name} is not declared in mcp/src/project-source/project-source-inspection.mjs`).toBeTruthy();
-  return match![1]!.trim();
-}
+/**
+ * What the script server's probe hashes, recorded 2026-11-28 from its inventory-limits module. A
+ * receipt minted under one rule reads as changed under another, so the Rust crate must keep these
+ * values for as long as receipts minted by either side are read.
+ */
+const RECORDED_PROBE = {
+  version: 'inventory-v3',
+  maxDepth: '20',
+  maxHashBytes: '32 * 1024 * 1024',
+  pruneDirNames: ['.cache', '.git', '.next', '.turbo', 'build', 'coverage', 'dist', 'node_modules', 'target'],
+};
 
-function rustConstant(name: string): string {
-  const match = new RegExp(`^const ${name}: [^=]+= (.+);$`, 'm').exec(rustSource);
-  expect(match, `${name} is not declared in src-tauri/src/project_source/mod.rs`).toBeTruthy();
+function sharedConstant(name: string): string {
+  const match = new RegExp(`^pub const ${name}: [^=]+= (.+);$`, 'm').exec(sharedProbe);
+  expect(match, `${name} is not declared in src-tauri/crates/project-source/src/source_inventory_limits.rs`).toBeTruthy();
   return match![1]!.trim();
 }
 
 /**
- * The Rust and JavaScript source inventory probes are separate implementations, so every bound
- * they walk with must be the same number on both sides.
+ * The app and the Rust MCP server measure a source folder with one crate
+ * (`src-tauri/crates/project-source`), so one folder has one `inventory-v3` fingerprint whoever
+ * asks, and what it hashes must stay what the JavaScript probe hashed: a receipt minted by the
+ * older side reads as changed on the newer when any of this differs.
  */
-describe('source inventory bounds — the app and the MCP probe must agree', () => {
-  it('the file cap is one number on both sides', () => {
-    expect(mcpConstant('SOURCE_INVENTORY_MAX_FILES')).toBe('16000');
-    expect(rustConstant('SOURCE_INVENTORY_MAX_FILES')).toBe('16000');
+describe('source inventory rule: the shared crate keeps the rule the JavaScript probe recorded', () => {
+  it('the fingerprint version is the recorded word', () => {
+    expect(sharedConstant('SOURCE_INVENTORY_VERSION')).toBe(`"${RECORDED_PROBE.version}"`);
   });
 
-  it('the depth cap is one number on both sides', () => {
-    expect(mcpConstant('SOURCE_INVENTORY_MAX_DEPTH')).toBe('20');
-    expect(rustConstant('SOURCE_INVENTORY_MAX_DEPTH')).toBe('20');
+  it('the depth cap is the recorded number', () => {
+    expect(sharedConstant('SOURCE_INVENTORY_MAX_DEPTH')).toBe(RECORDED_PROBE.maxDepth);
   });
 
-  it('the hashed-bytes cap is one number on both sides', () => {
-    expect(mcpConstant('SOURCE_INVENTORY_MAX_HASH_BYTES')).toBe('32 * 1024 * 1024');
-    expect(rustConstant('SOURCE_INVENTORY_MAX_HASH_BYTES')).toBe('32 * 1024 * 1024');
+  it('the hashed-bytes cap is the recorded number', () => {
+    expect(sharedConstant('SOURCE_INVENTORY_MAX_HASH_BYTES')).toBe(RECORDED_PROBE.maxHashBytes);
   });
 
-  /**
-   * The version string is hashed first on both sides, so it is part of the fingerprint
-   * rather than a comment. A bump on one side alone invalidates every stored receipt
-   * against the other surface.
-   */
-  it('the inventory version string is one value on both sides', () => {
-    expect(mcpConstant('SOURCE_INVENTORY_VERSION')).toBe("'inventory-v2'");
-    expect(rustConstant('SOURCE_INVENTORY_VERSION')).toBe('"inventory-v2"');
-  });
-
-  it('the pruned directory names are the same set on both sides', () => {
-    const mcpMatch = /const SOURCE_PRUNE_DIR_NAMES = new Set\(\[([\s\S]*?)\]\)/.exec(mcpSource);
-    expect(mcpMatch, 'SOURCE_PRUNE_DIR_NAMES is not a Set literal any more').toBeTruthy();
-    const rustMatch = /const SOURCE_PRUNE_DIR_NAMES: &\[&str\] = &\[([\s\S]*?)\];/.exec(rustSource);
-    expect(rustMatch, 'SOURCE_PRUNE_DIR_NAMES is not a slice literal any more').toBeTruthy();
+  it('the pruned directory names are the recorded set', () => {
+    const sharedMatch = /pub const SOURCE_PRUNE_DIR_NAMES: \[&str; \d+\] = \[([\s\S]*?)\];/.exec(sharedProbe);
+    expect(sharedMatch, 'SOURCE_PRUNE_DIR_NAMES is not an array literal any more').toBeTruthy();
 
     const names = (block: string) =>
       block
@@ -65,34 +57,19 @@ describe('source inventory bounds — the app and the MCP probe must agree', () 
         .filter(Boolean)
         .sort();
 
-    expect(names(mcpMatch![1]!)).toEqual(names(rustMatch![1]!));
-    expect(names(mcpMatch![1]!)).toContain('node_modules');
+    expect(names(sharedMatch![1]!)).toEqual(RECORDED_PROBE.pruneDirNames);
+    expect(names(sharedMatch![1]!)).toContain('node_modules');
   });
 
   /**
-   * This repository is its own dogfood source root: `mcp/src/integration.test.mjs`
-   * connects the checkout it runs in and asserts the receipt is `verified_current`.
-   * Past the cap the probe truncates, the receipt turns `review_required`, and that
-   * assertion fails — so the dogfood repository outgrowing the product's own bound is
-   * a real defect here, not a hypothetical one.
+   * The app used to walk with its own file cap and `inventory-v2`, so a repository past 16,000
+   * files read as truncated in the app and whole in the MCP server. The app now calls the shared
+   * probe and declares no bound of its own.
    */
-  it('the dogfood repository still fits inside the cap', () => {
-    const cap = Number(mcpConstant('SOURCE_INVENTORY_MAX_FILES'));
-    const visible = new Set(
-      execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
-        cwd: repoRoot,
-        encoding: 'utf8',
-        maxBuffer: 64 * 1024 * 1024,
-      })
-        .split('\0')
-        .filter(Boolean),
-    );
-
-    expect(
-      visible.size,
-      `this repository has ${visible.size} visible files against a cap of ${cap}; ` +
-        'the bounded probe truncates past it and the MCP handoff receipt turns ' +
-        'review_required — raise the cap in both probes with a docs/DECISIONS.md record',
-    ).toBeLessThanOrEqual(cap);
+  it('the app probe calls the shared crate and keeps no file cap or version of its own', () => {
+    expect(appProbe).toMatch(/project_source::inspect_project_source/);
+    expect(appProbe).not.toMatch(/SOURCE_INVENTORY_MAX_FILES/);
+    expect(appProbe).not.toMatch(/inventory-v2/);
+    expect(appProbe).not.toMatch(/const SOURCE_INVENTORY_/);
   });
 });

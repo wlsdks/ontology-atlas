@@ -603,4 +603,17 @@ describe('tool-executor reads', () => {
     };
     expect(payload.orphans.map((row) => row.slug)).toEqual(['capabilities/refund']);
   });
+
+  it('list_concepts narrows by mentions, best title match first', async () => {
+    const execute = createToolExecutor(makePort());
+    const all = JSON.parse((await execute(call('list_concepts'))).content) as { rows: Array<{ slug: string; kind: string; title: string }> };
+    const probe = all.rows[0];
+    const mentioned = JSON.parse((await execute(call('list_concepts', { mentions: probe.title.toUpperCase() }))).content) as {
+      query: string;
+      rows: Array<{ slug: string }>;
+    };
+    expect(mentioned.query).toBe(probe.title.toUpperCase());
+    expect(mentioned.rows[0].slug).toBe(probe.slug);
+    expect(mentioned.rows.length).toBeGreaterThan(0);
+  });
 });
