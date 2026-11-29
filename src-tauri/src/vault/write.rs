@@ -34,6 +34,15 @@ fn log_failed_folder_flush(path: &std::path::Path, flush: ::confined_files::Fold
     }
 }
 
+/// The `lastModified` of a file just published, from its open handle: asking the name instead
+/// could answer for a write that landed after this one.
+fn published_stamp(file: &fs::File) -> Result<i128, String> {
+    file.metadata()
+        .and_then(|metadata| metadata.modified())
+        .map(crate::vault::read::whole_milliseconds_since_epoch)
+        .map_err(|error| format!("the file was saved but its time could not be read: {error}"))
+}
+
 /// The answer a save gets when the file is no longer the version the WebView read: the crate's
 /// `VaultConflict`, the words the WebView turns into its conflict error.
 fn changed_on_disk(relative_path: &str, expected: f64, current: Option<i128>) -> String {
@@ -125,13 +134,16 @@ mod windows_checks {
 /// `expected_last_modified` is the `lastModified` of the read the save was made from: when the file
 /// at the moment of the rename is another version, nothing is written and the answer is the
 /// conflict the WebView reports. Without it the file is replaced unchecked.
+///
+/// The answer is the `lastModified` of the file this save published, read from its own handle
+/// after the rename, so the WebView's next save of the same file is checked against it.
 #[tauri::command]
 pub(crate) async fn write_vault_text_file(
     root_path: String,
     relative_path: String,
     content: String,
     expected_last_modified: Option<f64>,
-) -> Result<(), String> {
+) -> Result<i128, String> {
     run_blocking(move || {
         crate::agent_undo::person_write(&root_path, &relative_path, || {
             write_vault_bytes_after_validation(
@@ -161,6 +173,7 @@ pub(crate) fn write_vault_text_file_blocking(
         WriteChecks::default(),
         || {},
     )
+    .map(|_| ())
 }
 
 /// Writes exactly `bytes`, for an undo putting back a version that need not be UTF-8. With `mode`
@@ -181,6 +194,7 @@ pub(crate) fn write_vault_bytes_blocking(
         },
         || {},
     )
+    .map(|_| ())
 }
 
 /// What a write is told beside the bytes.
@@ -200,7 +214,7 @@ fn write_vault_text_file_after_validation(
     content: String,
     expected_last_modified: Option<f64>,
     after_validation: impl FnOnce(),
-) -> Result<(), String> {
+) -> Result<i128, String> {
     write_vault_bytes_after_validation(
         root_path,
         relative_path,
@@ -219,7 +233,7 @@ fn write_vault_bytes_after_validation(
     content: &[u8],
     checks: WriteChecks,
     after_validation: impl FnOnce(),
-) -> Result<(), String> {
+) -> Result<i128, String> {
     // Set by the check right before the rename, so the answer is the conflict and not the
     // writer's generic "could not replace".
     let conflict = std::cell::Cell::new(None);
@@ -269,7 +283,8 @@ fn write_vault_bytes_after_validation(
                 if let Some(mode) = mode {
                     file.set_permissions(fs::Permissions::from_mode(mode))?;
                 }
-                Ok(())
+                // The same file, published by the rename: its stamp is asked after it.
+                file.try_clone()
             },
             || {
                 if checks.expected_last_modified.is_none() {
@@ -280,6 +295,7 @@ fn write_vault_bytes_after_validation(
                 )?)
             },
         )
+        .and_then(|published| published_stamp(&published))
     };
 
     #[cfg(not(unix))]
@@ -290,11 +306,14 @@ fn write_vault_bytes_after_validation(
         #[cfg(windows)]
         windows_checks::check_writable(&path)
             .map_err(|error| read_only_refusal(&relative_path, error))?;
+        let mut published = None;
         ::confined_files::write_file_durably_with(
             &path,
             |file| {
                 use std::io::Write;
-                file.write_all(content)
+                file.write_all(content)?;
+                published = Some(file.try_clone()?);
+                Ok(())
             },
             || {
                 if checks.expected_last_modified.is_none() {
@@ -309,6 +328,12 @@ fn write_vault_bytes_after_validation(
         )
         .map(|flush| log_failed_folder_flush(&path, flush))
         .map_err(|error| error.to_string())
+        .and_then(|()| {
+            published
+                .as_ref()
+                .ok_or_else(|| String::from("the published file was not kept"))
+                .and_then(published_stamp)
+        })
     };
 
     match conflict.take() {
@@ -876,6 +901,47 @@ mod atomic_write_tests {
         .unwrap_err();
         assert!(gone.contains("currentMtime=null."), "{gone}");
         assert!(!note.exists(), "a deleted file was written back");
+        std::fs::remove_dir_all(&vault).ok();
+    }
+
+    /// People save one note many times without reading it between saves. Each save answers with
+    /// the stamp of what it published, so the next save is checked against it, and an agent's
+    /// edit that landed between two saves is kept instead of erased.
+    #[test]
+    fn a_save_after_a_save_is_checked_against_the_first_save() {
+        let vault = scratch("save-after-save");
+        std::fs::create_dir_all(&vault).unwrap();
+        let note = vault.join("note.md");
+        std::fs::write(&note, "as read").unwrap();
+        let root = vault.to_string_lossy().into_owned();
+        let save = |content: &str, expected: i128| {
+            tauri::async_runtime::block_on(super::write_vault_text_file(
+                root.clone(),
+                "note.md".into(),
+                content.into(),
+                Some(expected as f64),
+            ))
+        };
+        let read =
+            crate::vault::read::read_vault_text_file(root.clone(), "note.md".into()).unwrap();
+
+        let first = save("first save", read.last_modified()).unwrap();
+        assert_eq!(
+            first,
+            crate::vault::read::read_vault_text_file(root.clone(), "note.md".into())
+                .unwrap()
+                .last_modified(),
+            "the stamp answered is not the published file's"
+        );
+        let second = save("second save", first).unwrap();
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), "second save");
+
+        std::fs::write(&note, "the agent's edit").unwrap();
+        set_mtime(&note, 978_307_200);
+        let refused = save("third save", second).unwrap_err();
+
+        assert!(refused.contains("(changed on disk)"), "{refused}");
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), "the agent's edit");
         std::fs::remove_dir_all(&vault).ok();
     }
 

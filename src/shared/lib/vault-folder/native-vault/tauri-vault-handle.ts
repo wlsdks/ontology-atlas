@@ -55,15 +55,17 @@ class TauriWritableFileStream {
   }
 
   /**
-   * After a read through the same handle, the save carries that read's `lastModified`, and Rust
-   * refuses it when the file is another version at the moment of the rename: a writer's own check
-   * of the time before it writes cannot see a write that lands in between. A refusal throws
-   * `ChangedOnDiskError`.
+   * The save carries the `lastModified` of this handle's latest read or save, whichever came last,
+   * and Rust refuses it when the file is another version at the moment of the rename: a writer's
+   * own check of the time before it writes cannot see a write that lands in between, and a second
+   * save without a read between would otherwise erase an edit made after the first. A refusal
+   * throws `ChangedOnDiskError` and keeps the stamp, so only a new read lets the save through.
    */
   async close(): Promise<void> {
-    const expectedLastModified = this.file.takeReadStamp();
+    const expectedLastModified = this.file.knownStamp();
+    let published: unknown;
     try {
-      await this.invoke('write_vault_text_file', {
+      published = await this.invoke('write_vault_text_file', {
         rootPath: this.rootPath,
         relativePath: this.relativePath,
         content: this.content,
@@ -72,6 +74,7 @@ class TauriWritableFileStream {
     } catch (error) {
       throw changedOnDiskErrorOf(error, this.relativePath) ?? error;
     }
+    this.file.noteStamp(typeof published === 'number' ? published : null);
   }
 }
 
@@ -81,21 +84,24 @@ class TauriFileHandle {
   private readonly rootPath: string;
   private readonly relativePath: string;
   private readonly invoke: TauriInvoke;
-  /** The `lastModified` of this handle's latest read, until a save made from it uses it. */
-  private readStamp: number | null = null;
+  /** The `lastModified` of the version this handle last read or wrote; `null` before either. */
+  private stamp: number | null;
 
-  constructor(rootPath: string, relativePath: string, invoke: TauriInvoke) {
+  constructor(rootPath: string, relativePath: string, invoke: TauriInvoke, stamp: number | null = null) {
     this.rootPath = rootPath;
     this.relativePath = relativePath;
     this.invoke = invoke;
     this.name = basename(relativePath);
+    this.stamp = stamp;
   }
 
-  /** The stamp a save checks, once: the save replaces the version it names. */
-  takeReadStamp(): number | null {
-    const stamp = this.readStamp;
-    this.readStamp = null;
-    return stamp;
+  /** The stamp the next save is checked against. */
+  knownStamp(): number | null {
+    return this.stamp;
+  }
+
+  noteStamp(stamp: number | null): void {
+    this.stamp = stamp;
   }
 
   /**
@@ -116,7 +122,7 @@ class TauriFileHandle {
       if (failureCodeOf(textError) !== 'not-utf8') throw textError;
       return this.readBytes('text/markdown');
     }
-    this.readStamp = file.lastModified;
+    this.stamp = file.lastModified;
     return new File([file.text], this.name, {
       type: 'text/markdown',
       lastModified: file.lastModified,
@@ -130,7 +136,7 @@ class TauriFileHandle {
         relativePath: this.relativePath,
       }),
     );
-    this.readStamp = lastModified;
+    this.stamp = lastModified;
     return new File([bytes], this.name, { type, lastModified });
   }
 
@@ -202,11 +208,18 @@ class TauriDirectoryHandle {
         kind: 'file',
       });
       if (!exists) {
-        await this.invoke('write_vault_text_file', {
+        const created = await this.invoke('write_vault_text_file', {
           rootPath: this.rootPath,
           relativePath,
           content: '',
         });
+        // The empty file just made is the version the first save replaces.
+        return new TauriFileHandle(
+          this.rootPath,
+          relativePath,
+          this.invoke,
+          typeof created === 'number' ? created : null,
+        ) as unknown as FileSystemFileHandle;
       }
     } else {
       const exists = await this.invoke<boolean>('vault_path_exists', {

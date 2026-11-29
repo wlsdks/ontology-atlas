@@ -115,9 +115,9 @@ children, 982 ms reads files, 361 ms is `lstat`.
   (`src-tauri/crates/vault-index/Cargo.toml:4,10-12`); it indexes no source code.
 - Licence: Bun statically links JavaScriptCore, WebKit and TinyCC under LGPL-2.1, which obliges a
   relink path (`NOTICE.md:57-84`).
-- Twins in the app's Rust: `src-tauri/src/git/evidence/text.rs`, `git/document.rs`,
-  `vault/temporary_files/names.rs` and `project_source/mod.rs` each name the `mcp/src` file they
-  mirror, and `mcp/src/git/hardened-git.mjs:4-5` names `git/runner.rs`; `vault/walk.rs` and the
+- Twins in the app's Rust: `src-tauri/src/git/evidence/text.rs`, `git/document.rs` and
+  `project_source/mod.rs` each name the `mcp/src` file they mirror (the temporary-file names are
+  one copy now, `confined-files/src/temporary_name.rs`), and `mcp/src/git/hardened-git.mjs:4-5` names `git/runner.rs`; `vault/walk.rs` and the
   evidence rule are held equal by `tests/contract/vault-format/vault-walk-rules.contract.test.ts`
   and `tests/contract/analysis/evidence-drift-parity.contract.test.ts:36-39`.
 - Twins in the screens: `src/` imports 10 `mcp/src` modules (15 files, 3,724 lines with what they
@@ -395,7 +395,7 @@ workspace lints against `unwrap`, indexing and `panic` (`src-tauri/Cargo.toml:22
 | `answer-format` | text agents read as JavaScript wrote it: UTF-16 length and cuts, whitespace, number text, `JSON.stringify` for typed answers. The `'en'` order and integer-first key order join when the first family needs them | none; takes `js_text.rs` out of `mcp-server` |
 | `confined-files` | the one type that opens, walks, reads and writes files under a vault or source root; slug and root paths, credential and hidden names, snapshot limits | `src-tauri/src/confined_files.rs` may fold in (not read closely) |
 | `hardened-git` | the one table and runner for spawning `git` | the hardening table of `git/runner.rs` |
-| `vault-document` | frontmatter, schema, documents, writes, side files, validation, Markdown tree, library, wiki | `vault/walk.rs`, `git/document.rs` kinds, `vault/temporary_files/names.rs` |
+| `vault-document` | frontmatter, schema, documents, writes, side files, validation, Markdown tree, library, wiki | `vault/walk.rs`, `git/document.rs` kinds |
 | `ontology-graph` | compiler, engine, queries, agent brief | none |
 | `source-scan` | files under a source root: languages, imports, outlines, declarations, evidence search, staleness | rule parts of `git/evidence/` |
 | `repository-survey` | survey, meaning findings, construction depth, project source | the inventory bound of `project_source/mod.rs` |
@@ -1411,3 +1411,6 @@ None — the owner delegated the open points and the lead decided them on 2026-1
 - 2026-11-29: rows 140 to 142 declare three graph fixes: the cycle search is bounded by its
   budget inside strongly connected components, titles in Hangul, kana and Han have terms, and one
   `ReferenceIndex` resolves every reference.
+- 2026-11-29: the app's `vault/temporary_files/names.rs` is gone. The temporary-file names and the
+  sweep's recogniser live once, in `confined-files/src/temporary_name.rs`, which every app and
+  server writer uses; the two mentions above say so.
