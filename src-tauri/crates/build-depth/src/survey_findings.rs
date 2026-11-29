@@ -4,6 +4,7 @@
 //! files; what to do is the code's remedy, stated once per answer.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 
 use confined_files::SourceFiles;
 use repository_survey::Collection;
@@ -214,7 +215,7 @@ fn entry_path_findings(
             .collect::<Vec<_>>()
             .join(", ");
         if more > 0 {
-            listed.push_str(&format!(" and {more} more"));
+            let _ = write!(listed, " and {more} more");
         }
         let message = format!(
             "{} nodes share path: {path} ({listed}){}",
