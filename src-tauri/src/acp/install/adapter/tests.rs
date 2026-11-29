@@ -516,7 +516,7 @@ fn the_app_s_exit_ends_a_running_fetch_and_its_children() {
     );
     assert!(!fetches.is_fetching("claude-acp"));
     // Signal 0 probes whether npm's own child outlived the kill (only the group reaches it).
-    wait_until(|| unsafe { libc::kill(forked_pid, 0) } != 0);
+    wait_until(|| crate::child_process::signal::probe_process(forked_pid as u32).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

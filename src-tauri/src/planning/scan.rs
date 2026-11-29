@@ -1,10 +1,10 @@
 use super::confined::{
     allowed_component, identity, open_at, supported_file, Identity, PlanningRoot,
 };
-use std::ffi::{CStr, CString, OsStr, OsString};
+use crate::directory_handles::{entry_facts_at, entry_names, EntryFacts};
+use rustix::fs::FileType;
+use std::ffi::{OsStr, OsString};
 use std::fs::File;
-use std::mem::MaybeUninit;
-use std::os::fd::{AsRawFd, IntoRawFd};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -40,77 +40,28 @@ pub(crate) enum ScanPhase {
     // Only a test hook reads the path.
     DirectoryOpened(#[cfg_attr(not(test), allow(dead_code))] PathBuf),
 }
-struct Dir(*mut libc::DIR);
-impl Drop for Dir {
-    fn drop(&mut self) {
-        unsafe {
-            libc::closedir(self.0);
-        }
-    }
-}
-
-#[cfg(target_os = "macos")]
-unsafe fn errno_slot() -> *mut libc::c_int {
-    libc::__error()
-}
-#[cfg(target_os = "linux")]
-unsafe fn errno_slot() -> *mut libc::c_int {
-    libc::__errno_location()
-}
-
-// Opening dot creates a separate directory cursor; dup shares the offset.
+/// The names in `directory`, sorted, at most `remaining` of them; a listing that fails part
+/// way is unreadable, never short.
 fn names(directory: &File, remaining: usize) -> Result<(Vec<OsString>, bool), String> {
-    let stream_fd = open_at(directory, OsStr::new("."), true)?.into_raw_fd();
-    let raw = unsafe { libc::fdopendir(stream_fd) };
-    if raw.is_null() {
-        unsafe {
-            libc::close(stream_fd);
-        }
-        return Err("directory-unavailable".into());
-    }
-    let stream = Dir(raw);
     let mut result = Vec::new();
     let mut limited = false;
-    loop {
-        unsafe {
-            *errno_slot() = 0;
-        }
-        let ptr = unsafe { libc::readdir(stream.0) };
-        if ptr.is_null() {
-            if unsafe { *errno_slot() } != 0 {
-                return Err("directory-unavailable".into());
-            }
-            break;
-        }
-        let name = unsafe { CStr::from_ptr((*ptr).d_name.as_ptr()) }.to_bytes();
-        if name == b"." || name == b".." {
-            continue;
-        }
+    for name in entry_names(directory).map_err(|_| "directory-unavailable")? {
+        let name = name.map_err(|_| "directory-unavailable")?;
         if result.len() >= remaining {
             limited = true;
             break;
         }
-        result.push(OsString::from_vec(name.to_vec()));
+        result.push(OsString::from_vec(name.into_bytes()));
     }
     result.sort();
     Ok((result, limited))
 }
 
-fn stat_at(directory: &File, name: &OsStr) -> Result<libc::stat, String> {
-    let name = CString::new(name.as_bytes()).map_err(|_| "unsafe-path")?;
-    let mut metadata = MaybeUninit::<libc::stat>::uninit();
-    let result = unsafe {
-        libc::fstatat(
-            directory.as_raw_fd(),
-            name.as_ptr(),
-            metadata.as_mut_ptr(),
-            libc::AT_SYMLINK_NOFOLLOW,
-        )
-    };
-    if result != 0 {
-        return Err("entry-unavailable".into());
+fn stat_at(directory: &File, name: &OsStr) -> Result<EntryFacts, String> {
+    if name.as_bytes().contains(&0) {
+        return Err("unsafe-path".into());
     }
-    Ok(unsafe { metadata.assume_init() })
+    entry_facts_at(directory, name).map_err(|_| "entry-unavailable".into())
 }
 
 struct Witness {
@@ -171,17 +122,17 @@ impl<F: FnMut(ScanPhase)> Walker<'_, F> {
                     continue;
                 }
             };
-            let kind = stat.st_mode & libc::S_IFMT;
-            if kind == libc::S_IFLNK {
+            let kind = stat.kind;
+            if kind == FileType::Symlink {
                 self.result.omitted.symlink += 1;
                 continue;
             }
             let child_path = path.join(&name);
-            if kind == libc::S_IFDIR && self.root.excluded_directory(&child_path) {
+            if kind == FileType::Directory && self.root.excluded_directory(&child_path) {
                 self.result.omitted.excluded += 1;
                 continue;
             }
-            if kind == libc::S_IFDIR {
+            if kind == FileType::Directory {
                 let child = match open_at(directory, &name, true) {
                     Ok(value) => value,
                     Err(_) => {
@@ -191,7 +142,7 @@ impl<F: FnMut(ScanPhase)> Walker<'_, F> {
                     }
                 };
                 let meta = child.metadata().map_err(|_| "entry-unavailable")?;
-                if !meta.is_dir() || meta.dev() != stat.st_dev as u64 || meta.ino() != stat.st_ino {
+                if !meta.is_dir() || meta.dev() != stat.device || meta.ino() != stat.inode {
                     return Err("entry-changed".into());
                 }
                 let mut child_chain = chain.to_vec();
@@ -203,7 +154,7 @@ impl<F: FnMut(ScanPhase)> Walker<'_, F> {
                 });
                 (self.hook)(ScanPhase::DirectoryOpened(child_path.clone()));
                 self.walk(&child, &child_path, &child_chain, depth + 1)?;
-            } else if kind == libc::S_IFREG {
+            } else if kind == FileType::RegularFile {
                 if !supported_file(&name) {
                     self.result.omitted.unsupported += 1;
                     continue;
@@ -217,8 +168,7 @@ impl<F: FnMut(ScanPhase)> Walker<'_, F> {
                     }
                 };
                 let meta = child.metadata().map_err(|_| "entry-unavailable")?;
-                if !meta.is_file() || meta.dev() != stat.st_dev as u64 || meta.ino() != stat.st_ino
-                {
+                if !meta.is_file() || meta.dev() != stat.device || meta.ino() != stat.inode {
                     return Err("entry-changed".into());
                 }
                 if meta.nlink() != 1 {

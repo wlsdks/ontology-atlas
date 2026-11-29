@@ -184,7 +184,10 @@ fn hardened_npx_launches_resolve_only_up_to_the_snapshot() {
         .npm_dependency_cutoff
         .as_deref()
         .expect("the registry snapshot records its npm dependency cutoff");
-    chrono::DateTime::parse_from_rfc3339(cutoff).expect("the cutoff is an RFC 3339 instant");
+    assert!(
+        crate::rfc3339::is_rfc3339(cutoff),
+        "the cutoff is an RFC 3339 instant"
+    );
     for runtime in NPM_HARDENED_RUNTIMES {
         assert_eq!(
             npx_hardening_flags(runtime),

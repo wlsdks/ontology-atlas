@@ -79,25 +79,15 @@ pub(super) fn publish_in_open_parent(
     bytes: &[u8],
     limit: usize,
 ) -> Result<bool, String> {
-    use std::os::fd::{AsRawFd, FromRawFd};
+    use crate::directory_handles::{create_new_file_at, link_at, remove_file_at};
     use std::os::unix::fs::MetadataExt;
     if bytes.len() > limit {
         return Err("archive payload exceeds byte budget".into());
     }
     let temporary_name =
         std::ffi::CString::new(temporary_name()).map_err(|error| error.to_string())?;
-    let fd = unsafe {
-        libc::openat(
-            parent.as_raw_fd(),
-            temporary_name.as_ptr(),
-            libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_CLOEXEC | libc::O_NOFOLLOW,
-            0o600,
-        )
-    };
-    if fd < 0 {
-        return Err(std::io::Error::last_os_error().to_string());
-    }
-    let mut temporary = unsafe { fs::File::from_raw_fd(fd) };
+    let mut temporary = create_new_file_at(parent, temporary_name.as_c_str(), 0o600)
+        .map_err(|error| error.to_string())?;
     let result = (|| {
         temporary
             .write_all(bytes)
@@ -111,26 +101,19 @@ pub(super) fn publish_in_open_parent(
         {
             return Err("meaning transition temporary identity changed".into());
         }
-        let linked = unsafe {
-            libc::linkat(
-                parent.as_raw_fd(),
-                temporary_name.as_ptr(),
-                parent.as_raw_fd(),
-                name.as_ptr(),
-                0,
-            )
-        };
-        if linked == 0 {
-            parent.sync_all().map_err(|error| error.to_string())?;
-            Ok(true)
-        } else if std::io::Error::last_os_error().kind() == std::io::ErrorKind::AlreadyExists {
-            existing_matches(parent, name, bytes, limit)
-        } else {
-            Err(std::io::Error::last_os_error().to_string())
+        match link_at(parent, &temporary_name, name) {
+            Ok(()) => {
+                parent.sync_all().map_err(|error| error.to_string())?;
+                Ok(true)
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                existing_matches(parent, name, bytes, limit)
+            }
+            Err(error) => Err(error.to_string()),
         }
     })();
-    let removed = unsafe { libc::unlinkat(parent.as_raw_fd(), temporary_name.as_ptr(), 0) };
-    if removed != 0 && result.is_ok() {
+    let removed = remove_file_at(parent, &temporary_name);
+    if removed.is_err() && result.is_ok() {
         return Err("meaning transition temporary cleanup failed; retry the same bundle".into());
     }
     result
@@ -143,18 +126,8 @@ fn existing_matches(
     expected: &[u8],
     limit: usize,
 ) -> Result<bool, String> {
-    use std::os::fd::{AsRawFd, FromRawFd};
-    let fd = unsafe {
-        libc::openat(
-            parent.as_raw_fd(),
-            name.as_ptr(),
-            libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NONBLOCK,
-        )
-    };
-    if fd < 0 {
-        return Err("existing meaning transition member cannot be read safely".into());
-    }
-    let mut file = unsafe { fs::File::from_raw_fd(fd) };
+    let mut file = crate::directory_handles::open_file_at(parent, name)
+        .map_err(|_| "existing meaning transition member cannot be read safely".to_string())?;
     let metadata = file.metadata().map_err(|error| error.to_string())?;
     #[cfg(unix)]
     use std::os::unix::fs::MetadataExt;
@@ -206,22 +179,12 @@ pub(super) fn read_confined(
     relative: &str,
     limit: usize,
 ) -> Result<Vec<u8>, String> {
-    use std::os::fd::{AsRawFd, FromRawFd};
     checked_root(root_path, expected)?;
     let root = std::path::PathBuf::from(&expected.canonical_path);
     let root_handle = crate::confined_files::open_absolute_directory_no_follow(&root)?;
     let (parent, name) = open_existing_parent(&root_handle, relative)?;
-    let fd = unsafe {
-        libc::openat(
-            parent.as_raw_fd(),
-            name.as_ptr(),
-            libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NONBLOCK,
-        )
-    };
-    if fd < 0 {
-        return Err(std::io::Error::last_os_error().to_string());
-    }
-    let mut file = unsafe { fs::File::from_raw_fd(fd) };
+    let mut file = crate::directory_handles::open_file_at(&parent, name.as_c_str())
+        .map_err(|(_, error)| error.to_string())?;
     let before = file.metadata().map_err(|error| error.to_string())?;
     use std::os::unix::fs::MetadataExt;
     if !before.is_file() || before.nlink() != 1 || before.len() > limit as u64 {
@@ -248,7 +211,6 @@ pub(super) fn open_existing_parent(
     root: &fs::File,
     relative: &str,
 ) -> Result<(fs::File, std::ffi::CString), String> {
-    use std::os::fd::{AsRawFd, FromRawFd};
     use std::os::unix::ffi::OsStrExt;
     let path = std::path::Path::new(relative);
     if !path.is_relative() {
@@ -269,17 +231,12 @@ pub(super) fn open_existing_parent(
             }
             _ => return Err("meaning transition path contains an unsafe component".into()),
         };
-        let fd = unsafe {
-            libc::openat(
-                current.as_raw_fd(),
-                name.as_ptr(),
-                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NOFOLLOW,
-            )
-        };
-        if fd < 0 {
-            return Err(std::io::Error::last_os_error().to_string());
-        }
-        current = unsafe { fs::File::from_raw_fd(fd) };
+        current = crate::directory_handles::open_folder_at(
+            &current,
+            name.as_c_str(),
+            crate::directory_handles::FolderOpening::Listable,
+        )
+        .map_err(|(_, error)| error.to_string())?;
     }
     Ok((current, file_name))
 }

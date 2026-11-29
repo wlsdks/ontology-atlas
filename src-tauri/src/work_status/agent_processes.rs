@@ -225,23 +225,8 @@ fn own_processes() -> Vec<ProcessFacts> {
 /// read. `None` when the kernel refuses the listing.
 #[cfg(target_os = "macos")]
 pub(crate) fn listed_processes() -> Option<Vec<ProcessFacts>> {
-    // SAFETY: a null buffer asks only for the number of pids.
-    let estimate = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };
-    if estimate <= 0 {
-        return None;
-    }
-    /// Room for processes that start between the count and the listing.
-    const LISTING_SLACK: usize = 64;
-    let mut pids = vec![0 as libc::pid_t; estimate as usize + LISTING_SLACK];
-    let bytes = (pids.len() * std::mem::size_of::<libc::pid_t>()) as libc::c_int;
-    // SAFETY: the buffer holds `bytes` bytes of pids, the size the call is told.
-    let listed = unsafe { libc::proc_listallpids(pids.as_mut_ptr().cast(), bytes) };
-    if listed <= 0 {
-        return None;
-    }
-    pids.truncate((listed as usize).min(pids.len()));
-    // SAFETY: getuid has no failure mode.
-    let own_uid = unsafe { libc::getuid() };
+    let pids = crate::system_calls::macos::processes::all_process_ids()?;
+    let own_uid = rustix::process::getuid().as_raw();
     Some(
         pids.into_iter()
             .filter(|pid| *pid > 0)
@@ -252,23 +237,7 @@ pub(crate) fn listed_processes() -> Option<Vec<ProcessFacts>> {
 
 #[cfg(target_os = "macos")]
 fn mac_process(pid: libc::pid_t, own_uid: libc::uid_t) -> Option<ProcessFacts> {
-    let mut info = std::mem::MaybeUninit::<libc::proc_bsdinfo>::zeroed();
-    let size = std::mem::size_of::<libc::proc_bsdinfo>() as libc::c_int;
-    // SAFETY: the buffer is exactly one `proc_bsdinfo`, the size the call is told.
-    let written = unsafe {
-        libc::proc_pidinfo(
-            pid,
-            libc::PROC_PIDTBSDINFO,
-            0,
-            info.as_mut_ptr().cast(),
-            size,
-        )
-    };
-    if written != size {
-        return None;
-    }
-    // SAFETY: the kernel filled all `size` bytes.
-    let info = unsafe { info.assume_init() };
+    let info = crate::system_calls::macos::processes::bsd_info(pid)?;
     if info.pbi_uid != own_uid {
         return None;
     }
@@ -301,38 +270,13 @@ fn c_text(bytes: &[libc::c_char]) -> String {
 
 #[cfg(target_os = "macos")]
 fn mac_executable(pid: libc::pid_t) -> Option<PathBuf> {
-    /// `PROC_PIDPATHINFO_MAXSIZE` in `<libproc.h>`.
-    const PATH_MAX_BYTES: usize = 4 * 1024;
-    let mut buffer = vec![0u8; PATH_MAX_BYTES];
-    // SAFETY: the buffer holds `PATH_MAX_BYTES` bytes, the size the call is told.
-    let written =
-        unsafe { libc::proc_pidpath(pid, buffer.as_mut_ptr().cast(), PATH_MAX_BYTES as u32) };
-    if written <= 0 {
-        return None;
-    }
-    buffer.truncate(written as usize);
+    let buffer = crate::system_calls::macos::processes::executable_path(pid)?;
     Some(PathBuf::from(String::from_utf8(buffer).ok()?))
 }
 
 #[cfg(target_os = "macos")]
 pub(crate) fn mac_working_folder(pid: libc::pid_t) -> Option<PathBuf> {
-    let mut info = std::mem::MaybeUninit::<libc::proc_vnodepathinfo>::zeroed();
-    let size = std::mem::size_of::<libc::proc_vnodepathinfo>() as libc::c_int;
-    // SAFETY: the buffer is exactly one `proc_vnodepathinfo`, the size the call is told.
-    let written = unsafe {
-        libc::proc_pidinfo(
-            pid,
-            libc::PROC_PIDVNODEPATHINFO,
-            0,
-            info.as_mut_ptr().cast(),
-            size,
-        )
-    };
-    if written != size {
-        return None;
-    }
-    // SAFETY: the kernel filled all `size` bytes.
-    let info = unsafe { info.assume_init() };
+    let info = crate::system_calls::macos::processes::vnode_path_info(pid)?;
     let path: Vec<libc::c_char> = info.pvi_cdir.vip_path.iter().flatten().copied().collect();
     let text = c_text(&path);
     (!text.is_empty()).then(|| PathBuf::from(text))
@@ -341,8 +285,7 @@ pub(crate) fn mac_working_folder(pid: libc::pid_t) -> Option<PathBuf> {
 #[cfg(target_os = "linux")]
 fn own_processes() -> Vec<ProcessFacts> {
     use std::os::unix::fs::MetadataExt;
-    // SAFETY: getuid has no failure mode.
-    let own_uid = unsafe { libc::getuid() };
+    let own_uid = rustix::process::getuid().as_raw();
     let Ok(entries) = std::fs::read_dir("/proc") else {
         return vec![];
     };

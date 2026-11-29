@@ -27,7 +27,9 @@ pub(crate) async fn planning_pick_folder<R: tauri::Runtime>(
         if app
             .run_on_main_thread(move || {
                 let _permit = permit;
-                let _ = sender.send(super::macos_panel::choose_folder(&error_message));
+                let _ = sender.send(crate::system_calls::macos::folder_panel::choose_folder(
+                    &error_message,
+                ));
             })
             .is_err()
         {

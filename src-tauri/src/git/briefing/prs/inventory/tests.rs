@@ -780,12 +780,12 @@ fn a_smaller_page_restart_retains_partial_coverage_after_reaching_the_end() {
 fn live_public_atlas_period_scan_reports_first_hand_coverage() {
     let mut state = scan();
     state.repository = "wlsdks/ontology-atlas".into();
-    state.start = chrono::DateTime::parse_from_rfc3339("2026-10-26T00:00:00+09:00")
+    state.start = crate::rfc3339::Timestamp::parse("2026-10-26T00:00:00+09:00")
         .unwrap()
-        .timestamp();
-    state.end = chrono::DateTime::parse_from_rfc3339("2026-11-02T00:00:00+09:00")
+        .unix_seconds();
+    state.end = crate::rfc3339::Timestamp::parse("2026-11-02T00:00:00+09:00")
         .unwrap()
-        .timestamp();
+        .unix_seconds();
     let cancelled = AtomicBool::new(false);
     let out = collect(
         &mut state,

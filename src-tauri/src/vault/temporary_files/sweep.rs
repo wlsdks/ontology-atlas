@@ -67,39 +67,17 @@ pub(crate) fn sweep_stale_temporaries(
 #[cfg(unix)]
 mod unix {
     use super::{descends_into, is_atlas_temporary, Sweep, VAULT_CACHE_DIR_TAG};
-    use std::ffi::{CStr, CString};
+    use crate::directory_handles::{
+        entry_facts_at, entry_names, open_folder_at, remove_file_at, FolderOpening,
+    };
+    use rustix::fs::FileType;
+    use std::ffi::CString;
     use std::fs;
-    use std::os::fd::{AsRawFd, FromRawFd};
     use std::time::{Duration, UNIX_EPOCH};
 
+    /// A folder whose listing fails part way is left alone, as one that cannot be listed is.
     fn list(directory: &fs::File) -> Option<Vec<CString>> {
-        struct Stream(*mut libc::DIR);
-        impl Drop for Stream {
-            fn drop(&mut self) {
-                unsafe { libc::closedir(self.0) };
-            }
-        }
-        let fd = unsafe { libc::dup(directory.as_raw_fd()) };
-        if fd < 0 {
-            return None;
-        }
-        let raw = unsafe { libc::fdopendir(fd) };
-        if raw.is_null() {
-            unsafe { libc::close(fd) };
-            return None;
-        }
-        let stream = Stream(raw);
-        let mut names = Vec::new();
-        loop {
-            let entry = unsafe { libc::readdir(stream.0) };
-            if entry.is_null() {
-                return Some(names);
-            }
-            let name = unsafe { CStr::from_ptr((*entry).d_name.as_ptr()) };
-            if !matches!(name.to_bytes(), b"." | b"..") {
-                names.push(name.to_owned());
-            }
-        }
+        entry_names(directory).ok()?.collect::<Result<_, _>>().ok()
     }
 
     pub(super) fn sweep_open_directory(directory: &fs::File, depth: usize, sweep: &mut Sweep) {
@@ -116,41 +94,25 @@ mod unix {
             if !sweep.visit() {
                 return;
             }
-            let mut status: libc::stat = unsafe { std::mem::zeroed() };
-            let stated = unsafe {
-                libc::fstatat(
-                    directory.as_raw_fd(),
-                    name.as_ptr(),
-                    &mut status,
-                    libc::AT_SYMLINK_NOFOLLOW,
-                )
-            };
-            if stated != 0 {
+            let Ok(facts) = entry_facts_at(directory, name.as_c_str()) else {
                 continue;
-            }
-            let kind = status.st_mode & libc::S_IFMT;
+            };
             let text = name.to_string_lossy();
-            if kind == libc::S_IFDIR {
+            if facts.kind == FileType::Directory {
                 if !descends_into(&text, depth) {
                     continue;
                 }
-                let fd = unsafe {
-                    libc::openat(
-                        directory.as_raw_fd(),
-                        name.as_ptr(),
-                        libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NOFOLLOW,
-                    )
-                };
-                if fd >= 0 {
-                    let child = unsafe { fs::File::from_raw_fd(fd) };
+                if let Ok(child) =
+                    open_folder_at(directory, name.as_c_str(), FolderOpening::Listable)
+                {
                     sweep_open_directory(&child, depth + 1, sweep);
                 }
-            } else if kind == libc::S_IFREG && is_atlas_temporary(&text) {
-                let Ok(seconds) = u64::try_from(status.st_mtime) else {
+            } else if facts.kind == FileType::RegularFile && is_atlas_temporary(&text) {
+                let Ok(seconds) = u64::try_from(facts.modified_seconds) else {
                     continue;
                 };
                 if sweep.is_stale(UNIX_EPOCH + Duration::from_secs(seconds))
-                    && unsafe { libc::unlinkat(directory.as_raw_fd(), name.as_ptr(), 0) } == 0
+                    && remove_file_at(directory, &name).is_ok()
                 {
                     sweep.removed += 1;
                 }

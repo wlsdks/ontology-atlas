@@ -79,7 +79,6 @@ fn read_snapshot(root: &Path, relative: &Path) -> Result<String, String> {
     {
         use std::io::Read;
         use std::os::unix::fs::MetadataExt;
-        use std::os::unix::io::{AsRawFd, FromRawFd};
         let handle = crate::confined_files::open_absolute_directory_no_follow(root)?;
         let parent = crate::confined_files::open_relative_directory(
             &handle,
@@ -93,17 +92,8 @@ fn read_snapshot(root: &Path, relative: &Path) -> Result<String, String> {
                 .as_encoded_bytes(),
         )
         .map_err(|_| "unsafe_path")?;
-        let fd = unsafe {
-            libc::openat(
-                parent.as_raw_fd(),
-                name.as_ptr(),
-                libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC,
-            )
-        };
-        if fd < 0 {
-            return Err("construction_source_changed".into());
-        }
-        let mut file = unsafe { std::fs::File::from_raw_fd(fd) };
+        let mut file = crate::directory_handles::open_file_at(&parent, name.as_c_str())
+            .map_err(|_| "construction_source_changed")?;
         let before = file
             .metadata()
             .map_err(|_| "construction_source_unreadable")?;

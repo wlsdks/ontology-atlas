@@ -40,6 +40,13 @@ members = [
 unwrap_used = "warn"
 indexing_slicing = "warn"
 panic = "warn"
+# Every `unsafe` block says why its call is sound, so a reviewer checks a claim instead of
+# re-deriving it.
+undocumented_unsafe_blocks = "deny"
+
+# Inside an `unsafe fn` each unsafe operation still needs its own block and its own reason.
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
 
 [lints]
 workspace = true
@@ -64,15 +71,17 @@ rfd = "0.15"
 serde = { version = "1", features = ["derive"] }
 uuid = { version = "1", features = ["v4"] }
 # serde_json is a transitive dep already pulled by tauri — declaring it adds zero new
-# supply-chain surface (same rationale as objc2). chrono is ours alone and RustSec marks it
-# unmaintained (RUSTSEC-2026-0543); `time` is already in the graph through tauri if it moves.
-# Used for serialization, payload hash anchors, and RFC 3339 timestamps.
+# supply-chain surface (same rationale as objc2). Used for serialization and payload hash anchors.
 serde_json = "1"
 # sha2 0.11 picks the ARMv8 SHA-256 instructions at run time (0.10 did only with `asm`): 6.5x
 # measured on Apple Silicon. Its five new crates are RustCrypto's, MIT OR Apache-2.0; the unused
 # `oid` and `alloc` defaults stay off. Tauri's build-time codegen still uses 0.10.
 sha2 = { version = "0.11.1", default-features = false }
-chrono = { version = "0.4", default-features = false, features = ["std", "now"] }
+# The calendar arithmetic under `rfc3339.rs` and the worktree lock's start time. Already in the
+# graph through tauri (cookie, plist); it replaces chrono, which RustSec marks unmaintained
+# (RUSTSEC-2026-0543). The text formats are written by hand so they stay byte for byte what
+# chrono printed.
+time = { version = "0.3.47", default-features = false, features = ["std"] }
 # 0.8 brings notify 9, whose FSEvents callback catches panics. Through notify 8 a path that is not
 # UTF-8, a flag bit newer than the crate or a panicking handler panics inside that callback, which
 # under notify 6 aborts the app.
@@ -130,6 +139,10 @@ dirs = "6"
 # libc is already in the resolved dependency graph.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+# Owned-descriptor `openat`, `Dir`, `statat`, `linkat`, `renameat`, `unlinkat` and `flock`, and the
+# process calls (`kill`, `getuid`, `getrlimit`), as safe functions. Already in the graph (1.1.6,
+# through confined-files and tempfile); MIT OR Apache-2.0. The features add no crate.
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "param", "time"] }
 
 # Two instances of this app pointed at one vault means two file watchers, two ACP harnesses, two MCP
 # sidecars and two writers against the same Markdown. Vault files are the source of truth here, so

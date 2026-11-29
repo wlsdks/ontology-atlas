@@ -17,57 +17,19 @@ fn unix_name(value: &std::ffi::OsStr) -> Result<std::ffi::CString, String> {
 /// Opens each component with `openat(O_NOFOLLOW)` from `/`, or a parent swapped to
 /// a link after inspection would redirect the write.
 pub(crate) fn open_absolute_directory_no_follow(path: &Path) -> Result<fs::File, String> {
-    use std::os::fd::{AsRawFd, FromRawFd};
+    use crate::directory_handles::{open_folder_no_follow, FolderOpening, WalkError};
 
-    if !path.is_absolute() {
-        return Err(String::from("native write root must be absolute"));
-    }
-
-    // Not `CString::new(..).expect(..)`: callers are sync commands on the macOS main
-    // thread, where a panic aborts the app.
-    let slash = c"/";
-    let root_fd = unsafe {
-        libc::open(
-            slash.as_ptr(),
-            libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NOFOLLOW,
-        )
-    };
-    if root_fd < 0 {
-        return Err(format!(
-            "could not open filesystem root safely: {}",
-            std::io::Error::last_os_error()
-        ));
-    }
-    let mut current = unsafe { fs::File::from_raw_fd(root_fd) };
-
-    for component in path.components() {
-        let std::path::Component::Normal(part) = component else {
-            if matches!(component, std::path::Component::RootDir) {
-                continue;
-            }
-            return Err(String::from(
-                "native write root contains an unsupported path component",
-            ));
-        };
-        let name = unix_name(part)?;
-        let next_fd = unsafe {
-            libc::openat(
-                current.as_raw_fd(),
-                name.as_ptr(),
-                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NOFOLLOW,
-            )
-        };
-        if next_fd < 0 {
-            return Err(format!(
-                "could not open {} without following links: {}",
-                path.display(),
-                std::io::Error::last_os_error()
-            ));
+    open_folder_no_follow(path, FolderOpening::Listable).map_err(|error| match error {
+        WalkError::NotAbsolute => String::from("native write root must be absolute"),
+        WalkError::UnsupportedComponent => {
+            String::from("native write root contains an unsupported path component")
         }
-        current = unsafe { fs::File::from_raw_fd(next_fd) };
-    }
-
-    Ok(current)
+        WalkError::Root(error) => format!("could not open filesystem root safely: {error}"),
+        WalkError::Folder { error, .. } => format!(
+            "could not open {} without following links: {error}",
+            path.display()
+        ),
+    })
 }
 
 pub(crate) fn open_or_create_relative_directory(
@@ -75,7 +37,7 @@ pub(crate) fn open_or_create_relative_directory(
     relative_path: &Path,
     create_mode: libc::mode_t,
 ) -> Result<fs::File, String> {
-    use std::os::fd::{AsRawFd, FromRawFd};
+    use crate::directory_handles::{open_folder_at, FolderOpening};
 
     let mut current = root
         .try_clone()
@@ -87,31 +49,28 @@ pub(crate) fn open_or_create_relative_directory(
             ));
         };
         let name = unix_name(part)?;
-        let made = unsafe { libc::mkdirat(current.as_raw_fd(), name.as_ptr(), create_mode) };
-        if made != 0 {
-            let error = std::io::Error::last_os_error();
-            if error.kind() != std::io::ErrorKind::AlreadyExists {
+        match rustix::fs::mkdirat(
+            &current,
+            name.as_c_str(),
+            rustix::fs::Mode::from_bits_truncate(create_mode),
+        ) {
+            Ok(()) | Err(rustix::io::Errno::EXIST) => {}
+            Err(error) => {
                 return Err(format!(
-                    "could not create target directory {:?}: {error}",
-                    part
+                    "could not create target directory {:?}: {}",
+                    part,
+                    std::io::Error::from(error)
                 ));
             }
         }
-        let next_fd = unsafe {
-            libc::openat(
-                current.as_raw_fd(),
-                name.as_ptr(),
-                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NOFOLLOW,
-            )
-        };
-        if next_fd < 0 {
-            return Err(format!(
-                "target directory {:?} is a link or is not a directory: {}",
-                part,
-                std::io::Error::last_os_error()
-            ));
-        }
-        current = unsafe { fs::File::from_raw_fd(next_fd) };
+        current = open_folder_at(&current, name.as_c_str(), FolderOpening::Listable).map_err(
+            |(_, error)| {
+                format!(
+                    "target directory {:?} is a link or is not a directory: {error}",
+                    part
+                )
+            },
+        )?;
     }
 
     Ok(current)
@@ -121,7 +80,7 @@ pub(crate) fn open_relative_directory(
     root: &fs::File,
     relative_path: &Path,
 ) -> Result<Option<fs::File>, String> {
-    use std::os::fd::{AsRawFd, FromRawFd};
+    use crate::directory_handles::{open_folder_at, FolderOpening, Refusal};
 
     let mut current = root.try_clone().map_err(|error| error.to_string())?;
     for component in relative_path.components() {
@@ -131,21 +90,11 @@ pub(crate) fn open_relative_directory(
             ));
         };
         let name = unix_name(part)?;
-        let fd = unsafe {
-            libc::openat(
-                current.as_raw_fd(),
-                name.as_ptr(),
-                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NOFOLLOW,
-            )
+        current = match open_folder_at(&current, name.as_c_str(), FolderOpening::Listable) {
+            Ok(folder) => folder,
+            Err((Refusal::Missing, _)) => return Ok(None),
+            Err((_, error)) => return Err(error.to_string()),
         };
-        if fd < 0 {
-            let error = std::io::Error::last_os_error();
-            if error.kind() == std::io::ErrorKind::NotFound {
-                return Ok(None);
-            }
-            return Err(error.to_string());
-        }
-        current = unsafe { fs::File::from_raw_fd(fd) };
     }
     Ok(Some(current))
 }
@@ -195,24 +144,14 @@ pub(crate) fn read_entry_text(
     parent: &fs::File,
     file_name: &std::ffi::CStr,
 ) -> Result<Option<String>, String> {
+    use crate::directory_handles::{open_file_at, Refusal};
     use std::io::Read;
-    use std::os::fd::{AsRawFd, FromRawFd};
 
-    let fd = unsafe {
-        libc::openat(
-            parent.as_raw_fd(),
-            file_name.as_ptr(),
-            libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NONBLOCK,
-        )
+    let file = match open_file_at(parent, file_name) {
+        Ok(file) => file,
+        Err((Refusal::Missing, _)) => return Ok(None),
+        Err((_, error)) => return Err(error.to_string()),
     };
-    if fd < 0 {
-        let error = std::io::Error::last_os_error();
-        if error.kind() == std::io::ErrorKind::NotFound {
-            return Ok(None);
-        }
-        return Err(error.to_string());
-    }
-    let file = unsafe { fs::File::from_raw_fd(fd) };
     let metadata = file.metadata().map_err(|error| error.to_string())?;
     if !metadata.is_file() {
         return Err(String::from(
@@ -263,7 +202,7 @@ pub(crate) fn create_first_free_entry_with<T>(
     create_mode: libc::mode_t,
     fill: impl FnOnce(&mut fs::File) -> std::io::Result<T>,
 ) -> Result<Option<(T, std::ffi::CString)>, String> {
-    use std::os::fd::{AsRawFd, FromRawFd};
+    use crate::directory_handles::{create_new_file_at, link_at, remove_file_at};
 
     static SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let nonce = std::time::SystemTime::now()
@@ -280,21 +219,13 @@ pub(crate) fn create_first_free_entry_with<T>(
                 sequence,
             ))
             .map_err(|error| error.to_string())?;
-        let fd = unsafe {
-            libc::openat(
-                parent.as_raw_fd(),
-                name.as_ptr(),
-                libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_CLOEXEC | libc::O_NOFOLLOW,
-                create_mode as libc::c_uint,
-            )
-        };
-        if fd >= 0 {
-            created = Some((name, unsafe { fs::File::from_raw_fd(fd) }));
-            break;
-        }
-        let error = std::io::Error::last_os_error();
-        if error.kind() != std::io::ErrorKind::AlreadyExists {
-            return Err(error.to_string());
+        match create_new_file_at(parent, name.as_c_str(), create_mode) {
+            Ok(file) => {
+                created = Some((name, file));
+                break;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error.to_string()),
         }
     }
     let (name, mut temporary) = created.ok_or_else(|| {
@@ -306,31 +237,18 @@ pub(crate) fn create_first_free_entry_with<T>(
         temporary.sync_all()?;
         ensure_private_temporary(&temporary, "before commit")?;
         for file_name in names {
-            let linked = unsafe {
-                libc::linkat(
-                    parent.as_raw_fd(),
-                    name.as_ptr(),
-                    parent.as_raw_fd(),
-                    file_name.as_ptr(),
-                    0,
-                )
-            };
-            if linked == 0 {
-                return Ok(Some((filled, file_name)));
-            }
-            let error = std::io::Error::last_os_error();
-            if error.kind() != std::io::ErrorKind::AlreadyExists {
-                return Err(error);
+            match link_at(parent, &name, &file_name) {
+                Ok(()) => return Ok(Some((filled, file_name))),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(error),
             }
         }
         Ok(None)
     })();
     // The destination is never cleanup collateral, including after publication.
-    let removed = unsafe { libc::unlinkat(parent.as_raw_fd(), name.as_ptr(), 0) };
-    if removed != 0 {
+    if let Err(error) = remove_file_at(parent, &name) {
         return Err(format!(
-            "could not clean the private creation temporary: {}",
-            std::io::Error::last_os_error()
+            "could not clean the private creation temporary: {error}"
         ));
     }
     let published = result.map_err(|error| error.to_string())?;
@@ -358,7 +276,7 @@ pub(crate) fn write_entry_atomically_with_guard<T>(
     fill: impl FnOnce(&mut fs::File) -> std::io::Result<T>,
     before_publish: impl FnOnce() -> std::io::Result<()>,
 ) -> Result<T, String> {
-    use std::os::fd::{AsRawFd, FromRawFd};
+    use crate::directory_handles::{create_new_file_at, remove_file_at};
 
     static TEMP_SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let nonce = std::time::SystemTime::now()
@@ -387,25 +305,17 @@ pub(crate) fn write_entry_atomically_with_guard<T>(
                 ))
             }
         };
-        let temporary_fd = unsafe {
-            libc::openat(
-                parent.as_raw_fd(),
-                temporary_name.as_ptr(),
-                libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_CLOEXEC | libc::O_NOFOLLOW,
-                create_mode as libc::c_uint,
-            )
-        };
-        if temporary_fd >= 0 {
-            created = Some((temporary_name, unsafe {
-                fs::File::from_raw_fd(temporary_fd)
-            }));
-            break;
-        }
-        let error = std::io::Error::last_os_error();
-        if error.kind() != std::io::ErrorKind::AlreadyExists {
-            return Err(format!(
-                "could not create a private temporary file: {error}"
-            ));
+        match create_new_file_at(parent, temporary_name.as_c_str(), create_mode) {
+            Ok(file) => {
+                created = Some((temporary_name, file));
+                break;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => {
+                return Err(format!(
+                    "could not create a private temporary file: {error}"
+                ));
+            }
         }
     }
 
@@ -418,23 +328,13 @@ pub(crate) fn write_entry_atomically_with_guard<T>(
         temporary.sync_all()?;
         ensure_private_temporary(&temporary, "before commit")?;
         before_publish()?;
-        let renamed = unsafe {
-            libc::renameat(
-                parent.as_raw_fd(),
-                temporary_name.as_ptr(),
-                parent.as_raw_fd(),
-                file_name.as_ptr(),
-            )
-        };
-        if renamed != 0 {
-            return Err(std::io::Error::last_os_error());
-        }
+        rustix::fs::renameat(parent, temporary_name.as_c_str(), parent, file_name)?;
         parent.sync_all()?;
         Ok(filled)
     })();
 
     if result.is_err() {
-        let _ = unsafe { libc::unlinkat(parent.as_raw_fd(), temporary_name.as_ptr(), 0) };
+        let _ = remove_file_at(parent, &temporary_name);
     }
     result.map_err(|error| format!("could not atomically replace {}: {error}", printable_name))
 }
