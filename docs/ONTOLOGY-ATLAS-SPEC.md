@@ -98,8 +98,7 @@ Two conformance levels are defined for implementations:
 
 Any tool may implement Level 1 only (e.g. a static site generator that
 renders the vault) or both levels (e.g. an MCP server or CLI that also
-writes nodes). This repository's own `mcp/` package and `cli/` package are
-both Level 2.
+writes nodes). This repository's own `mcp/` package is Level 2.
 
 ## 2. The five authorable node kinds and reserved reader kind
 
@@ -550,7 +549,7 @@ kept in lock-step by
 | `epistemic-exclusion` | warning | *(body scope)* an exclusion bullet that states an evidence limit ("not mentioned in this scan") rather than a product boundary — the one claim a source-hidden reader cannot check and does repeat as fact |
 | `folder-only-evidence` | warning | *(write-path gate, plus `validate_vault` when a repository root is known)* frontmatter `path:` resolves to a directory, so this node's evidence drift can never be judged: a folder changes on almost any commit beneath it |
 | `dependency-unwitnessed` | warning | *(write-path gate for an edge the write just added, plus `validate_vault` for every edge, when a repository root is known)* a `dependencies:` entry no file names: neither the source node's own file nor any repository-relative file path written in that edge's `relation_notes` mentions the target's path or its basename. An import witnesses a code dependency; its absence is **not** proof of independence, so the repair asked for is the witness (which file, which line, in the relation's `why`), not the deletion |
-| `starter-example-node` | warning | *(write-path gate at the creation of a real node, plus `validate_vault` and `maintenance_plan` for the starter itself)* a node `init` wrote as a shape to copy — `domains/example-domain`, `capabilities/example-capability`, `elements/example-element`, or any `example-…` slug whose title opens with "Example" — still standing after a real node of the same kind arrived. Needs no repository root, no body, and no filesystem, only the other nodes' kinds |
+| `starter-example-node` | warning | *(write-path gate at the creation of a real node, plus `validate_vault` and `maintenance_plan` for the starter itself)* a node the starter wrote as a shape to copy — `domains/example-domain`, `capabilities/example-capability`, `elements/example-element`, or any `example-…` slug whose title opens with "Example" — still standing after a real node of the same kind arrived. Needs no repository root, no body, and no filesystem, only the other nodes' kinds |
 | `kind-under-sources` | warning | *(`validate_vault`)* a `.md` under `sources/` carries `kind:`. Every file there is a raw source (§11), so it is not a node and none of the codes above judge it; move it into its kind folder to make it one, then repoint each relation that names its old path |
 | `uncertainty-missing` | warning | *(body scope)* a `domain`, `capability`, or `element` with no `## Uncertainty` / `## Open questions` / `## Unknowns` / `## Not checked` / `## Confidence` section holding anything but a placeholder. A node that records no unknown claims completeness, and §2.1 evidence is always partial |
 | `slug-outside-kind-folder` | warning | *(body scope, and only where the caller knows the document's position)* a `domain`, `capability`, or `element` whose slug does not start with its kind's folder (§4). Valid, never blocked, and reported once at creation: a flat node groups with nothing in any reader that shows a vault by kind |
@@ -602,7 +601,7 @@ flattened excerpt rather than the prose, and running a body check on an excerpt
 would answer a different question under the same code name.
 
 `starter-example-node` is the one code here that judges a node the product
-itself wrote. `init` scaffolds three examples — `domains/example-domain`,
+itself wrote. The starter scaffolds three examples — `domains/example-domain`,
 `capabilities/example-capability`, `elements/example-element` — whose bodies
 explain what a domain, a capability and an element *are*; they exist to be
 copied. Measured on two unfamiliar repositories (2026-09-22): both builders then
@@ -925,7 +924,7 @@ These three are facts of the folder and are decided by a script. Whether two pag
 
 A file under `wiki/` whose name starts with `_` is the wiki's own furniture, not a
 page: it is not judged, listed, compiled, or linked. `wiki/_template.md` is the
-copy-ready page `init` writes and every writer is handed; `wiki/_log.md` is the
+copy-ready page the starter writes and every writer is handed; `wiki/_log.md` is the
 append-only record the app writes after each Compile and Check-the-wiki run, one
 `## [ISO-8601] compile|lint | summary | writer` line per event, provenance of the
 process and never a copy of any page's content. A person who renames such a file

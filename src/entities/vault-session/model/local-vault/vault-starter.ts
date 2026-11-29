@@ -113,7 +113,7 @@ export async function writeVaultStarter(
     // With only one of them, one of the two runtimes gets no guide at all.
     vaultClaudeBridgeForLocale(starterLocale),
     ...(shape.map ? vaultSkillFilesForLocale(starterLocale) : []),
-    // The wiki page template, the same string the validator enforces; the CLI `init` writes it too.
+    // The wiki page template, the same string the validator enforces.
     ...(shape.wiki ? [{ relPath: 'wiki/_template.md', content: WIKI_PAGE_TEMPLATE }] : []),
   ]) {
     try {

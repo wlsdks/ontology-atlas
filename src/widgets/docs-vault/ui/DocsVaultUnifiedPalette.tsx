@@ -30,7 +30,6 @@ import type { AppAddress } from '@/shared/lib/navigation/app-address';
 // GitHub blob links (resolve-doc-link.githubBlobUrl).
 const CANONICAL_DOC_LINKS: Array<{ labelKey: string; repoPath: string }> = [
   { labelKey: 'canonicalMcp', repoPath: 'mcp/README.md' },
-  { labelKey: 'canonicalCli', repoPath: 'cli/README.md' },
   { labelKey: 'canonicalReadme', repoPath: 'README.md' },
 ];
 

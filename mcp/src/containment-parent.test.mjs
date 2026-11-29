@@ -5,7 +5,7 @@ import { parentedSlugs, suppressParentedExpectedFieldIssues } from './validate.m
 
 /**
  * A node another node contains has a parent, so the missing-`domain:` warning
- * must not fire on it (an `init --quick-start` vault otherwise fails its own
+ * must not fire on it (a quick-start vault otherwise fails its own
  * health gate). No domain is invented: README headings are concept clues, not
  * boundaries. This narrows the warning; an uncontained capability keeps it.
  */

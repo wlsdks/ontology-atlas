@@ -17,7 +17,6 @@ export const rules = [
       /^docs\/DEVELOPMENT-CHECKS\.md$/,
       /^docs\/benchmark\/README\.md$/,
       /^mcp\/README\.md$/,
-      /^cli\/README\.md$/,
       /^scripts\/migrations\/README\.md$/,
       /^\.agents\/skills\/[^/]+\/(?:SKILL|workflow)\.md$/,
       /^\.claude\/rules\/[^/]+\.md$/,
@@ -77,18 +76,6 @@ export const rules = [
     command: 'pnpm perf:graph:scale',
     reason: 'graph compiler/query scale budget changed',
     matches: [/^scripts\/perf\/perf-graph\.mjs$/],
-  },
-  {
-    order: 950,
-    command: 'pnpm smoke:onboarding',
-    reason: 'clean onboarding smoke changed',
-    matches: [/^scripts\/dogfood\/smoke-clean-onboarding\.mjs$/],
-  },
-  {
-    order: 960,
-    command: 'pnpm smoke:memory-loop',
-    reason: 'fresh repo memory loop smoke changed',
-    matches: [/^scripts\/dogfood\/smoke-memory-loop\.mjs$/],
   },
   {
     order: 1070,

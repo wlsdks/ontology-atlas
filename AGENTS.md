@@ -13,8 +13,8 @@ meaning to source evidence. Structural health is not accepted meaning.
   offer typed agent facts and evidence a human can judge and correct.
 - No backend, login, auth, seed data, API routes, or server actions.
   The UI is a Vite bundle: the app's folder, and with prerendered pages the
-  website, so no server runs. The macOS app carries MCP; `mcp/` and `cli/`
-  also run from source. There is no npm package.
+  website, so no server runs. The macOS app carries MCP; `mcp/` also runs
+  from source. There is no npm package.
 - `src/` follows app → views → widgets → features → entities → shared; root
   `app/` holds only the stylesheet.
 - The renderer is custom canvas-2D `ontology-map`; one WebGL2 light layer
@@ -123,9 +123,9 @@ isolated style, lint, and fixtures without meaning changes skip the sync.
 ## Documentation, merging, and instruction integrity
 
 Keep the owner document current: public behavior in `README.md` and
-`docs/FEATURES.md`; architecture/routes in `docs/ARCHITECTURE.md`; MCP/CLI
-contracts in their READMEs. Authored prose is English; `display_ko`,
-`cli/templates/vault-ko/**`, `README.{ko,ja,zh}.md` and `docs-i18n/guide/**`
+`docs/FEATURES.md`; architecture/routes in `docs/ARCHITECTURE.md`; the MCP
+contract in its README. Authored prose is English; `display_ko`,
+`templates/starter-vault/ko/**`, `README.{ko,ja,zh}.md` and `docs-i18n/guide/**`
 are localized data.
 Never edit frozen history (`docs/records/README.md`); never edit or stage
 generated `src/entities/docs-vault/data/` or `public/docs-vault/`, which

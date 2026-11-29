@@ -398,9 +398,9 @@ export function dependencyUnwitnessedMessage({ slug, sourcePath, target, targetP
 }
 
 /**
- * The three nodes `init` writes into a new vault. The templates in
- * cli/templates/vault/** and cli/templates/vault-ko/** and the browser's
- * src/entities/vault-session/lib/ontology-starter.ts use the same addresses.
+ * The three example nodes the app's starter writes into a new vault, from
+ * templates/starter-vault/<locale>/ through
+ * src/entities/vault-session/lib/ontology-starter.ts.
  */
 export const STARTER_EXAMPLE_SLUGS = Object.freeze({
   domain: 'domains/example-domain',
@@ -419,7 +419,7 @@ export const STARTER_EXAMPLE_BODY_MARKERS = Object.freeze([
 ]);
 
 /**
- * Warning literal for an `init` starter example left beside real nodes. It fires
+ * Warning literal for a starter example left beside real nodes. It fires
  * once a real sibling of its kind exists: alone, the starter is instructions;
  * beside real nodes it is a fake concept on the map. Advisory: deleting a file
  * is not the gate's decision.
@@ -431,5 +431,5 @@ export function starterExampleNodeMessage({ starterSlug, kind, realSlug, renameT
   const sibling = realSlug
     ? `"${realSlug}" is now a real ${kind} beside it`
     : `this vault now holds a real ${kind} beside it`;
-  return `"${starterSlug}" is the ${kind} the \`init\` starter wrote as a shape to copy, and ${sibling}. The write succeeded and nothing here blocks it. While the starter was the only ${kind} in the vault it was instructions; now it is a fake concept sitting on the map next to the real ones, and the only relations it has run to the other two starter examples.${bodyNote} Delete it: delete_concept({slug:"${starterSlug}"}) without \`confirm\` returns a dry-run listing its backlinks first — they are the other two starter examples, so delete all three together and the graph loses nothing. If you meant to keep this one, it is not a starter any more: patch_concept it into a real concept, then give it a real address with rename_concept({oldSlug:"${starterSlug}", newSlug:"${renameTo}", confirm:true}). The UID does not change, so nothing loses its identity.`;
+  return `"${starterSlug}" is the ${kind} the starter wrote as a shape to copy, and ${sibling}. The write succeeded and nothing here blocks it. While the starter was the only ${kind} in the vault it was instructions; now it is a fake concept sitting on the map next to the real ones, and the only relations it has run to the other two starter examples.${bodyNote} Delete it: delete_concept({slug:"${starterSlug}"}) without \`confirm\` returns a dry-run listing its backlinks first — they are the other two starter examples, so delete all three together and the graph loses nothing. If you meant to keep this one, it is not a starter any more: patch_concept it into a real concept, then give it a real address with rename_concept({oldSlug:"${starterSlug}", newSlug:"${renameTo}", confirm:true}). The UID does not change, so nothing loses its identity.`;
 }

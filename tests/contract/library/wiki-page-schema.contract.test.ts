@@ -131,25 +131,6 @@ describe('the wiki page contract — both implementations agree', () => {
   });
 
   /**
-   * `init` writes the template into every new vault. The English file is the schema string byte for
-   * byte; the Korean one translates placeholder prose only, so it is validated rather than compared as
-   * text.
-   */
-  it('the vault templates the CLI ships are the contract', () => {
-    const repoRoot = resolve(__dirname, '../../..');
-    expect(readFileSync(resolve(repoRoot, 'cli/templates/vault/wiki/_template.md'), 'utf8')).toBe(
-      TEMPLATE_TS,
-    );
-    const korean = readFileSync(
-      resolve(repoRoot, 'cli/templates/vault-ko/wiki/_template.md'),
-      'utf8',
-    );
-    expect(validateTs(korean).ok).toBe(true);
-    for (const key of REQUIRED_TS) expect(korean).toContain(`${key}:`);
-    for (const section of SECTIONS_TS) expect(korean).toContain(`## ${section}`);
-  });
-
-  /**
    * The template is not decoration: it is the frontmatter a page must carry and the
    * sections it must have. A field added to the contract without reaching the template
    * would be a rule nobody writing a page has been told.

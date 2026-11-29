@@ -85,15 +85,6 @@ The walk runs against `docs/ontology/` by default. If you renamed/moved that fol
 4. Claude Code / Cursor: restart the agent so it picks up the project `.mcp.json`.
 5. Codex: restart Codex so it picks up the generated `.codex/config.toml`; if you prefer global config, register the server with `codex mcp add ontology-atlas --env OATLAS_VAULT=/absolute/path/to/vault -- node /absolute/path/to/mcp/src/index.js` (source checkout) instead.
 
-Clean-room verification for maintainers:
-
-```bash
-pnpm smoke:onboarding
-```
-
-The smoke creates a temp project with isolated `HOME` / `CODEX_HOME`, confirms
-there are no preconfigured Codex MCP servers, then runs the setup from scratch.
-
 ### "Vault path does not exist" / `EACCES`
 
 `OATLAS_VAULT` must be:
@@ -157,7 +148,7 @@ from any AI agent.
 
 ### `pnpm typecheck` fails after a vault change
 
-Vault is `.md` only — TypeScript shouldn't care. If it errors, you probably changed `src/entities/vault-session/lib/ontology-starter.ts` (the in-app scaffold mirror). Make sure the strings match `cli/templates/vault/`.
+Vault is `.md` only — TypeScript shouldn't care. If it errors, you probably changed `src/entities/vault-session/lib/ontology-starter.ts`, which imports the starter files from `templates/starter-vault/`. Make sure every path it names still exists there.
 
 ### `pnpm lint` complains about FSD boundaries
 

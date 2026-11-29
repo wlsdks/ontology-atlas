@@ -1,4 +1,4 @@
-// Finds the starter examples `init` wrote once a vault has real nodes of the same kind.
+// Finds the starter examples once a vault has real nodes of the same kind.
 
 import {
   STARTER_EXAMPLE_BODY_MARKERS,
@@ -10,7 +10,7 @@ import { folderForKind } from '../schema.mjs';
 const STARTER_EXAMPLE_KINDS = new Set(Object.keys(STARTER_EXAMPLE_SLUGS));
 
 /**
- * Is this one of the examples `init` wrote to be copied? The three template
+ * Is this one of the examples the starter wrote to be copied? The three template
  * addresses match outright. Otherwise both an `example-` slug tail and an
  * "Example" title are required: either alone would accuse a real node, and a
  * real node that is about examples and named both ways is an accepted false

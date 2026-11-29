@@ -40,9 +40,9 @@ describe('scriptPathScopes — what a guard script says about itself', () => {
     const hook = [
       '#!/bin/sh',
       "touched '^(src|app)/.*\\.(ts|tsx)$' && lane typecheck 'pnpm exec tsc --noEmit'",
-      "touched '^mcp/|^cli/' && lane mcp 'pnpm docs:surface:check'",
+      "touched '^mcp/|^scripts/' && lane mcp 'pnpm docs:surface:check'",
     ].join('\n');
-    expect(scriptPathScopes(hook).sort()).toEqual(['app', 'cli', 'mcp', 'src']);
+    expect(scriptPathScopes(hook).sort()).toEqual(['app', 'mcp', 'scripts', 'src']);
   });
 
   it('reads a quoted list of guarded prefixes', () => {

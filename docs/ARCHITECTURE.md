@@ -91,9 +91,9 @@ area: architecture
 There is no backend, no server database, no login provider. The user's markdown
 folder — called the **vault** everywhere in this repo — is the single source of
 truth. The app and the MCP server (used by the AI agent) read and write that
-same folder. `cli/` holds one command, `node <checkout>/cli init`, which
-scaffolds a vault and wires the checkout's MCP server into it; every other
-read and write goes through the MCP server.
+same folder. The app's first run writes the starter vault from
+`templates/starter-vault/<locale>/` and connects agents to the bundled MCP
+server; every agent read and write goes through that server.
 
 ### MCP server modules (2026-09-12)
 
@@ -155,7 +155,7 @@ does not establish a working custom-instructions loader.
 
 The public app/website brand is **Ontology Atlas**. The macOS app bundle,
 bundle identifier, and DMG assets use the Ontology Atlas identity, while the
-repo, init command, and MCP package remain under `ontology-atlas`, so product
+repo and MCP package remain under `ontology-atlas`, so product
 naming does not imply a backend, Firebase data dependency, or package rename.
 
 Atlas answers graph-database questions by computing the answer in memory when

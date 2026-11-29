@@ -1,12 +1,9 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   materializeStarterFiles,
   starterFilesForLocale,
 } from "./ontology-starter";
 
-const ROOT = path.resolve(__dirname, "../../../..");
 const ONTOLOGY_STARTER_FILES = starterFilesForLocale("en");
 
 describe("ONTOLOGY_STARTER_FILES", () => {
@@ -80,16 +77,6 @@ describe("ONTOLOGY_STARTER_FILES", () => {
       (f) => f.relPath === "domains/example-domain.md",
     );
     expect(example?.content).toMatch(/^slug:\s+domains\/example-domain/m);
-  });
-
-  it("gives the app starter and the init template the same vault README and setup guidance", () => {
-    for (const starterFile of ONTOLOGY_STARTER_FILES) {
-      const template = readFileSync(
-        path.join(ROOT, "cli/templates/vault", starterFile.relPath),
-        "utf8",
-      );
-      expect(starterFile.content).toBe(template);
-    }
   });
 
   it("has the starter README cover only two channels (installed app, hand merge)", () => {

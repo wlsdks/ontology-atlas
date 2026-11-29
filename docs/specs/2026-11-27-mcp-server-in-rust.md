@@ -294,8 +294,8 @@ data prepared at build time. So there is no WebAssembly build and no browser cop
   counted 74), `inspectMcpServerLaunch` is untouched and its binary-name pattern
   (`src/shared/config/mcp/mcp-server-launch.ts:57`) is not asked to match a build output. What
   changes publicly is the prerequisite, stated in `.claude/rules/surfaces.md`, `mcp/README.md`,
-  `cli/README.md`, `docs/TROUBLESHOOTING.md`, `docs/guide/connect-agent.md` and its three
-  translations: a Rust toolchain and one build.
+  `docs/TROUBLESHOOTING.md`, `docs/guide/connect-agent.md` and its three translations: a Rust
+  toolchain and one build.
   - A stale build never answers. The built program records the commit of the server crates it
     came from; the launcher refuses a program older than the checkout (Copy).
   - A wrong toolchain is named. Cargo installed without `rustup` ignores `rust-toolchain.toml`;
@@ -575,3 +575,5 @@ For the lead to record with `pnpm record:new`.
   family; the slice order is provisional until slice 0's manifest; the source command stays and
   gains a build step; a protocol table, corpus classes, an ordered JSON type of our own and a
   rollback statement were added.
+- 2026-11-29: `cli/` was deleted (decision ef19b0eb), so its README leaves the list of documents
+  that state the build prerequisite.

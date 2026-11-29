@@ -6,7 +6,6 @@ paths:
   - "eslint.config.mjs"
   - "scripts/**"
   - "mcp/src/**"
-  - "cli/src/**"
   - "src-tauri/src/**"
 ---
 

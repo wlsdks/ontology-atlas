@@ -9,10 +9,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { CLI_COMMANDS } from '../../cli/src/commands.mjs';
 import {
   buildSurface,
-  cliCommandsMissingFromDoc,
   diffSurface,
   namesMissingFromDoc,
   serializeSurface,
@@ -23,7 +21,6 @@ const ROOT = path.resolve(__dirname, '../..');
 const OUT = path.join(ROOT, 'docs', '.generated', 'mcp-surface.json');
 const MCP_ENTRY = path.join(ROOT, 'mcp', 'src', 'index.js');
 const MCP_README = path.join(ROOT, 'mcp', 'README.md');
-const CLI_README = path.join(ROOT, 'cli', 'README.md');
 const DEFAULT_TIMEOUT_MS = 20_000;
 
 export function usage() {
@@ -31,8 +28,8 @@ export function usage() {
     'Usage: node scripts/docs/build-docs-surface.mjs [--check] [--timeout-ms N]',
     '',
     '  (default)        Regenerate docs/.generated/mcp-surface.json from the live registries.',
-    '  --check          Regenerate in memory and fail on drift; also verify mcp/README.md and',
-    '                   cli/README.md name every registered tool / command.',
+    '  --check          Regenerate in memory and fail on drift; also verify mcp/README.md',
+    '                   names every registered tool.',
     '  --timeout-ms N   MCP server tools/list timeout (default 20000).',
   ].join('\n');
 }
@@ -128,15 +125,15 @@ export function listMcpTools({ entry = MCP_ENTRY, cwd = ROOT, timeoutMs = DEFAUL
 
 export async function deriveSurfaceText(options = {}) {
   const tools = await listMcpTools(options);
-  return serializeSurface(buildSurface({ tools, cliCommands: [...CLI_COMMANDS] }));
+  return serializeSurface(buildSurface({ tools }));
 }
 
 /**
- * Does the documentation cover the surface — does each registered tool/command name
- * appear in its README? The prose *content* is not examined. The names come from code,
- * so this is a comparison against code.
+ * Does the documentation cover the surface — does each registered tool name appear in
+ * the README? The prose *content* is not examined. The names come from code, so this is
+ * a comparison against code.
  */
-export function docCoverageProblems({ surface, mcpReadme, cliReadme }) {
+export function docCoverageProblems({ surface, mcpReadme }) {
   const problems = [];
   const missingTools = namesMissingFromDoc(
     surface.mcp.tools.map((tool) => tool.name),
@@ -144,12 +141,6 @@ export function docCoverageProblems({ surface, mcpReadme, cliReadme }) {
   );
   if (missingTools.length > 0) {
     problems.push(`mcp/README.md never names ${missingTools.length} registered tool(s): ${missingTools.join(', ')}`);
-  }
-  const missingCommands = cliCommandsMissingFromDoc(surface.cli.commands, cliReadme);
-  if (missingCommands.length > 0) {
-    problems.push(
-      `cli/README.md never names ${missingCommands.length} registered command(s): ${missingCommands.join(', ')}`,
-    );
   }
   return problems;
 }
@@ -173,8 +164,8 @@ async function main(argv = process.argv.slice(2)) {
     mkdirSync(path.dirname(OUT), { recursive: true });
     writeFileSync(OUT, generated, 'utf-8');
     console.log(
-      `[docs-surface] ${surface.mcp.toolCount} MCP tools (${surface.mcp.readToolCount} read + ${surface.mcp.writeToolCount} write) · ` +
-        `${surface.cli.commandCount} CLI commands → ${path.relative(ROOT, OUT)}`,
+      `[docs-surface] ${surface.mcp.toolCount} MCP tools (${surface.mcp.readToolCount} read + ${surface.mcp.writeToolCount} write) → ` +
+        path.relative(ROOT, OUT),
     );
     return 0;
   }
@@ -198,15 +189,13 @@ async function main(argv = process.argv.slice(2)) {
   const problems = docCoverageProblems({
     surface,
     mcpReadme: readFileSync(MCP_README, 'utf-8'),
-    cliReadme: readFileSync(CLI_README, 'utf-8'),
   });
   for (const problem of problems) console.error(`[docs-surface] ${problem}`);
   if (problems.length > 0) failed = true;
 
   if (failed) return 1;
   console.log(
-    `[docs-surface] current · ${surface.mcp.toolCount} MCP tools (${surface.mcp.readToolCount} read + ${surface.mcp.writeToolCount} write) · ` +
-      `${surface.cli.commandCount} CLI commands documented`,
+    `[docs-surface] current · ${surface.mcp.toolCount} MCP tools (${surface.mcp.readToolCount} read + ${surface.mcp.writeToolCount} write) documented`,
   );
   return 0;
 }

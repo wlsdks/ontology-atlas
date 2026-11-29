@@ -6,7 +6,7 @@
 //! | app atomic write | `.<name>.oatlas-tmp-<pid>-<hex>-<hex>` |
 //! | app create-only write | `.oatlas-create-<pid>-<hex>-<hex>.tmp` |
 //! | MCP sidecar write (`mcp/src/vault/sidecar/vault-sidecar.mjs`) | `.<name>.oatlas-tmp-<pid>-<uuid>` |
-//! | MCP and CLI atomic write (`atomic-writes.mjs`, `atomic-write.mjs`) | `<name>.oatlas-tmp-<pid>` |
+//! | MCP atomic write (`mcp/src/vault/writes/atomic-writes.mjs`) | `<name>.oatlas-tmp-<pid>` |
 
 const TEMPORARY_MARKER: &str = ".oatlas-tmp-";
 const CREATE_PREFIX: &str = ".oatlas-create-";
@@ -114,18 +114,14 @@ mod tests {
     /// The JS writers cannot call this module, so their source must still spell the shape
     /// this module accepts; a change there fails here instead of leaving debris or worse.
     #[test]
-    fn the_mcp_and_cli_writers_still_use_the_recognised_shapes() {
+    fn the_mcp_writers_still_use_the_recognised_shapes() {
         let sidecar = include_str!("../../../../mcp/src/vault/sidecar/vault-sidecar.mjs");
         assert!(sidecar.contains("`.${filename}.oatlas-tmp-${process.pid}-${randomUUID()}`"));
         assert!(is_atlas_temporary(
             ".library-collections.json.oatlas-tmp-912-3b241101-e2bb-4255-8caf-4136c566a962"
         ));
-        for source in [
-            include_str!("../../../../mcp/src/vault/writes/atomic-writes.mjs"),
-            include_str!("../../../../cli/src/lib/vault-files/atomic-write.mjs"),
-        ] {
-            assert!(source.contains("`${filePath}.oatlas-tmp-${process.pid}`"));
-        }
+        let atomic = include_str!("../../../../mcp/src/vault/writes/atomic-writes.mjs");
+        assert!(atomic.contains("`${filePath}.oatlas-tmp-${process.pid}`"));
         assert!(is_atlas_temporary("note.md.oatlas-tmp-912"));
     }
 

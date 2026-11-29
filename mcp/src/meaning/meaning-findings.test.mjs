@@ -1093,7 +1093,7 @@ describe('dependency-unwitnessed — the file cited does not name the file depen
 });
 
 /**
- * The `init` starters a vault has outgrown. The silent half keeps it honest: a new
+ * The starters a vault has outgrown. The silent half keeps it honest: a new
  * vault is nothing but starters, and scolding a person for the file the product
  * just wrote is worse than silence.
  */
@@ -1131,8 +1131,8 @@ describe('starter-example-node — the scaffold left standing', () => {
   });
 
   /*
-   * A vault straight out of `init`: every node is a starter, and the CLI's init
-   * integration cases stay clean because of this branch.
+   * A vault straight out of the starter: every node is a starter example, and this branch keeps
+   * it clean.
    */
   it('stays silent in a vault that holds only the three starters', () => {
     assert.deepEqual(starterExampleFindings(STARTERS), []);
