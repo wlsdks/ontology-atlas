@@ -2,6 +2,7 @@
   "writesHeading": "智能体写入时",
   "doorsHeading": "在“智能体”中管理",
   "wikiWriteModeKeywords": "维基 页面 编译 修复 权限 询问 自动 写入 wiki",
+  "askBeforeEveryWriteKeywords": "询问 批准 许可 权限 写入 撤销 智能体 ask approve permission write undo",
   "codingToolsLabel": "编码智能体",
   "codingToolsCaption": "安装并连接这台电脑上的编码智能体",
   "codingToolsKeywords": "智能体 安装 连接 终端",

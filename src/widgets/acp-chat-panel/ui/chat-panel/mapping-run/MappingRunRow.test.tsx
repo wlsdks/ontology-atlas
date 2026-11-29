@@ -22,7 +22,7 @@ const handlers = () => ({ onStart: vi.fn(), onStop: vi.fn(), onClose: vi.fn(), o
 
 function renderRow(run: MappingRun | null, options: {
   locale?: keyof typeof CATALOGUES;
-  autoApprove?: boolean;
+  writesWithoutCard?: boolean;
   canStart?: boolean;
   resting?: MappingFigures | null;
   collapsed?: boolean;
@@ -34,7 +34,7 @@ function renderRow(run: MappingRun | null, options: {
       <MappingRunRow
         run={run}
         resting={options.resting === undefined ? figures(96) : options.resting}
-        autoApprove={options.autoApprove ?? false}
+        writesWithoutCard={options.writesWithoutCard ?? false}
         canStart={options.canStart ?? true}
         limitAhead={options.limitAhead ?? null}
         collapsed={options.collapsed ?? false}
@@ -67,11 +67,11 @@ afterEach(() => {
 });
 
 describe('before a press the row offers Start', () => {
-  it('states the count, the estimate and, with Auto-approve off, that each change waits', () => {
+  it('states the count, the estimate and, while every write asks, that each change waits', () => {
     const on = renderRow(null);
     expect(text('mapping-run-title')).toBe('Map the rest of the code');
     expect(text('mapping-run-body')).toBe('24 of the 120 abilities found in the code are on the map (20%). About 6 requests to your agent, about 24 minutes.');
-    expect(text('mapping-run-approval')).toBe('Each change waits for your answer. With Auto-approve on, it runs by itself.');
+    expect(text('mapping-run-approval')).toBe('Each change waits for your answer. Turn off Ask before every write in Settings to let them run by themselves.');
     expect(screen.getByRole('button', { name: 'Start' })).toBe(action());
     fireEvent.click(screen.getByTestId('mapping-run-title'));
     expect(on.onStart).not.toHaveBeenCalled();
@@ -82,9 +82,9 @@ describe('before a press the row offers Start', () => {
     expect(on.onStart).toHaveBeenCalledTimes(1);
   });
 
-  it('says what goes through by itself while Auto-approve answers', () => {
-    renderRow(null, { autoApprove: true });
-    expect(text('mapping-run-approval')).toBe('Adding and changing go through by themselves. Deleting, merging and overwriting wait for your answer.');
+  it('says what goes through by itself while writes apply without a card', () => {
+    renderRow(null, { writesWithoutCard: true });
+    expect(text('mapping-run-approval')).toBe('Adding, changing and up to five removals a turn go through by themselves, and you can undo them. Overwriting waits for your answer.');
   });
 
   it('shortened, keeps its title, its share on the map, what waits for an answer and Start on one line', () => {
@@ -93,15 +93,15 @@ describe('before a press the row offers Start', () => {
     expect(text('mapping-run-title')).toBe('Map the rest of the code');
     expect(text('mapping-run-body')).toBe('20% mapped');
     expect(text('mapping-run-approval')).toBe('Asks first');
-    expect(screen.getByTestId('mapping-run-approval')).toHaveAttribute('title', 'Each change waits for your answer. With Auto-approve on, it runs by itself.');
+    expect(screen.getByTestId('mapping-run-approval')).toHaveAttribute('title', 'Each change waits for your answer. Turn off Ask before every write in Settings to let them run by themselves.');
     expect(screen.queryByTestId('mapping-run-collapse')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(on.onStart).toHaveBeenCalledTimes(1);
   });
 
-  it('shortened, still says what goes through by itself while Auto-approve is kept on', () => {
-    renderRow(null, { collapsed: true, autoApprove: true });
-    expect(text('mapping-run-approval')).toBe('Adds and edits alone');
+  it('shortened, still says what goes through by itself while writes apply without a card', () => {
+    renderRow(null, { collapsed: true, writesWithoutCard: true });
+    expect(text('mapping-run-approval')).toBe('Writes alone');
   });
 
   it('shortened, opens the full row again from its title, and focus crosses to the control that swaps back', () => {
@@ -112,7 +112,7 @@ describe('before a press the row offers Start', () => {
           <MappingRunRow
             run={null}
             resting={figures(96)}
-            autoApprove={false}
+            writesWithoutCard={false}
             canStart
             limitAhead={null}
             collapsed={collapsed}
@@ -129,7 +129,7 @@ describe('before a press the row offers Start', () => {
     title.focus();
     fireEvent.click(title);
     expect(screen.getByTestId('mapping-run-row')).not.toHaveAttribute('data-collapsed');
-    expect(text('mapping-run-approval')).toBe('Each change waits for your answer. With Auto-approve on, it runs by itself.');
+    expect(text('mapping-run-approval')).toBe('Each change waits for your answer. Turn off Ask before every write in Settings to let them run by themselves.');
     expect(document.activeElement).toBe(screen.getByTestId('mapping-run-collapse'));
     fireEvent.click(screen.getByTestId('mapping-run-collapse'));
     expect(document.activeElement).toBe(screen.getByTestId('mapping-run-title'));
@@ -152,14 +152,14 @@ describe('before a press the row offers Start', () => {
     renderRow(null, { locale: 'ko' });
     expect(text('mapping-run-title')).toBe('코드의 나머지를 지도에 올리기');
     expect(text('mapping-run-body')).toBe('코드에서 찾은 기능 120개 중 24개(20%)가 지도에 있어요. 에이전트 요청 약\u00a06번, 24분 정도 걸려요.');
-    expect(text('mapping-run-approval')).toBe('바꿀 때마다 답을 기다려요. 자동 승인을 켜면 혼자 진행해요.');
+    expect(text('mapping-run-approval')).toBe('바꿀 때마다 답을 기다려요. 설정에서 쓰기 전에 매번 묻기를 끄면 혼자 진행해요.');
     expect(text('mapping-run-action')).toBe('시작');
     expect(screen.getByRole('button', { name: '간단히 보기' })).toBeInTheDocument();
   });
 
   it('speaks Korean about what goes through by itself', () => {
-    renderRow(null, { locale: 'ko', autoApprove: true });
-    expect(text('mapping-run-approval')).toBe('추가와 수정은 혼자 진행해요. 삭제, 합치기, 덮어쓰기는 답을 기다려요.');
+    renderRow(null, { locale: 'ko', writesWithoutCard: true });
+    expect(text('mapping-run-approval')).toBe('추가, 수정, 한 번에 다섯 개까지의 삭제는 혼자 진행하고 되돌릴 수 있어요. 덮어쓰기는 답을 기다려요.');
   });
 });
 

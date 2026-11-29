@@ -102,6 +102,7 @@ export async function sendTurn(
   const outlivesScreen = turnOutlivesScreenRef.current?.(start) === true;
   activeTurnRef.current = {
     start, observer, cancelRequested: false, taskBaseline: null, investigation: Boolean(guard), readOnly, outlivesScreen, stopping: false,
+    removedConcepts: [], removalsAllowed: false, undoNoticeShown: false,
   };
   setActiveTurnReadOnly(readOnly);
   setActiveTurnOutlivesScreen(outlivesScreen);

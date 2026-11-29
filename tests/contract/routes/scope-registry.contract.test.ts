@@ -98,6 +98,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "app-update:auto-check", kind: "storage", scope: "global", file: "src/features/app-update/model/update-state.ts", note: "Automatic update check on this computer: on (default) or off" },
   { key: "atlas.appearance.text-size", kind: "storage", scope: "global", file: "src/shared/lib/preferences/text-size.ts", note: "Text size: default, large or larger" },
   { key: "library.wikiWriteMode", kind: "storage", scope: "global", file: "src/shared/lib/preferences/library-preferences.ts", note: "How an agent's wiki page lands on this computer: auto or ask" },
+  { key: "atlas.agents.askBeforeEveryWrite", kind: "storage", scope: "global", file: "src/shared/lib/preferences/agent-write-preferences.ts", note: "Ask before every agent write on this computer: off (default, Markdown writes in the folder apply without a card) or on" },
   { key: "atlas.appearance.frameMeter", kind: "storage", scope: "global", note: "frame meter display preference" },
   { key: "atlas.appearance.view3d", kind: "storage", scope: "global", note: "3D view (the tree) preference, off (2D) by default" },
   { key: "atlas.appearance.structure", kind: "storage", scope: "global", note: "Retired view preference, never read; removed on the next pick" },
@@ -138,7 +139,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
     scope: "global",
     file: "src/shared/lib/connectors/machine-approvals-format.ts",
     provenBy: "src/shared/lib/connectors/machine-approvals.test.ts",
-    note: "Connector, round and chat auto-approve allowances on this Mac, keyed inside by absolute folder path; never in the vault, because the folder travels and consent must not",
+    note: "Connector and round allowances on this Mac, keyed inside by absolute folder path; never in the vault, because the folder travels and consent must not",
   },
   {
     key: "ontology-atlas:agent-choices",

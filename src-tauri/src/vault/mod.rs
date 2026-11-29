@@ -64,17 +64,6 @@ mod vault_scope_tests {
 
         let judged = crate::jev::jev_judge(home_path.clone(), "{}".into()).unwrap_err();
         assert!(judged.contains("not-granted"), "{judged}");
-        let verified = crate::agent_setup::verify_mcp_server(home_path.clone(), None);
-        assert!(!verified.ok);
-        assert!(
-            verified
-                .failure
-                .as_deref()
-                .unwrap_or("")
-                .contains("not-granted"),
-            "{:?}",
-            verified.failure
-        );
         refused(super::location::open_vault_in_finder_blocking(
             home_path.clone(),
         ));

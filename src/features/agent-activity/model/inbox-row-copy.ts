@@ -35,9 +35,9 @@ export function problemSummary(t: InboxTranslate, problems: VaultProblemCounts):
 }
 
 /** Who answered matters: a write nobody pressed must never read as the person's allow. */
-export function decisionKey(row: Pick<BellHistoryRow, 'decision' | 'autoApproved'>): string {
+export function decisionKey(row: Pick<BellHistoryRow, 'decision' | 'appliedWithoutReview'>): string {
   if (row.decision === 'rejected') return 'decisionRejected';
-  return row.autoApproved ? 'decisionAutoApproved' : 'decisionAllowed';
+  return row.appliedWithoutReview ? 'decisionWithoutReview' : 'decisionAllowed';
 }
 
 /** The sentence a timeline row says for everything that is not a finished write; the agent goes on the second line. */
@@ -75,7 +75,7 @@ export interface ResultFactLineModel {
   age: string | null;
   allowed: number | null;
   denied: number | null;
-  autoApproved: number;
+  appliedWithoutReview: number;
   summaryFacts: BellFact[];
 }
 
@@ -89,7 +89,7 @@ export function resultFacts(t: InboxTranslate, row: BellResult, age: string): Re
       age,
       allowed: decided ? row.allowed : null,
       denied: decided ? row.rejected : null,
-      autoApproved: row.autoApproved,
+      appliedWithoutReview: row.appliedWithoutReview,
       summaryFacts: [],
     };
   }
@@ -103,5 +103,5 @@ export function resultFacts(t: InboxTranslate, row: BellResult, age: string): Re
   if (row.decision === 'allowed' && row.result !== 'completed') {
     facts.push({ label: t(`receiptResult.${row.result}`), tone: 'warning' });
   }
-  return { agent, duration: null, age, allowed: null, denied: null, autoApproved: 0, summaryFacts: facts };
+  return { agent, duration: null, age, allowed: null, denied: null, appliedWithoutReview: 0, summaryFacts: facts };
 }

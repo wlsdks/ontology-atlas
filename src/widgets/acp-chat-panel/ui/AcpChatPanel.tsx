@@ -190,8 +190,7 @@ export function AcpChatPanelBody({
     sessions,
     choices,
     reportedPlan,
-    autoApprove,
-    setAutoApprove,
+    writesWithoutCard,
     chooseModel,
     chooseMode,
     start,
@@ -420,9 +419,7 @@ export function AcpChatPanelBody({
       choices={choices}
       busy={busy}
       toolIsPicker={toolIsPicker}
-      autoApprove={autoApprove}
       onChooseMode={(value) => void chooseMode(value)}
-      onChooseAutoApprove={setAutoApprove}
     />
   );
 
@@ -766,8 +763,7 @@ export function AcpChatPanelBody({
           runtimeId={runtimeId}
           mapping={mapping}
           figuresRef={figuresRef}
-          // A run sends in new conversations, which open in the tool's opening mode: the kept choice answers there.
-          autoApprove={autoApprove}
+          writesWithoutCard={writesWithoutCard}
           canStart={!busy && pending === null && !folderBusy && heldRequest === null && !openingWaiting}
           seated={!putAway}
         />
@@ -947,12 +943,12 @@ function useMappingWork(
 }
 
 /** The row and the folder's figures; only the map conversation renders it, inside the folder's provider. */
-function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, autoApprove, canStart, seated }: {
+function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writesWithoutCard, canStart, seated }: {
   folder: string;
   runtimeId: string;
   mapping: MappingRunDriver;
   figuresRef: RefObject<MappingFiguresReader>;
-  autoApprove: boolean;
+  writesWithoutCard: boolean;
   canStart: boolean;
   seated: boolean;
 }) {
@@ -970,7 +966,7 @@ function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, autoAp
     <MappingRunRow
       run={run}
       resting={figures.resting?.figures ?? null}
-      autoApprove={autoApprove}
+      writesWithoutCard={writesWithoutCard}
       canStart={canStart}
       limitAhead={limitAhead}
       collapsed={collapsed}

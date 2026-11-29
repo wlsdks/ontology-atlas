@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { FileText } from 'lucide-react';
 import { useLocalVault } from '@/entities/vault-session';
-import { forgetRememberedChoices, standingChoiceKept } from '@/features/acp-session';
+import { forgetRememberedChoices } from '@/features/acp-session';
 import { useUpdateAutoCheck } from '@/features/app-update';
 import {
   forgetMachineApprovals,
@@ -29,18 +29,14 @@ interface FolderAllowances {
   folder: string;
   connectors: number;
   rounds: number;
-  autoApprove: boolean;
 }
 
 function byFolder(items: readonly MachineApprovalItem[]): FolderAllowances[] {
   const folders = new Map<string, FolderAllowances>();
   for (const item of items) {
-    // A choice kept for an earlier scope reads as off in chat, so it is not listed as on here.
-    if (item.subject === 'auto-approve' && !standingChoiceKept(item.folder)) continue;
-    const entry = folders.get(item.folder) ?? { folder: item.folder, connectors: 0, rounds: 0, autoApprove: false };
+    const entry = folders.get(item.folder) ?? { folder: item.folder, connectors: 0, rounds: 0 };
     if (item.subject === 'connector') entry.connectors += 1;
-    else if (item.subject === 'round') entry.rounds += 1;
-    else entry.autoApprove = true;
+    else entry.rounds += 1;
     folders.set(item.folder, entry);
   }
   return [...folders.values()];
@@ -194,15 +190,12 @@ export function PrivacyPane({
                 label={folderName(entry.folder)}
                 caption={[
                   entry.folder,
-                  entry.connectors + entry.rounds > 0
-                    ? t('allowances.counts', {
-                        connectors: entry.connectors,
-                        rounds: entry.rounds,
-                        both: entry.connectors > 0 && entry.rounds > 0 ? 'yes' : 'no',
-                      })
-                    : null,
-                  entry.autoApprove ? t('allowances.autoApprove') : null,
-                ].filter(Boolean).join(' · ')}
+                  t('allowances.counts', {
+                    connectors: entry.connectors,
+                    rounds: entry.rounds,
+                    both: entry.connectors > 0 && entry.rounds > 0 ? 'yes' : 'no',
+                  }),
+                ].join(' · ')}
                 control={
                   <ArmedChip
                     label={t('allowances.forget')}

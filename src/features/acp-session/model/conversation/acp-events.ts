@@ -24,7 +24,7 @@ export type AcpEvent =
       text: string;
       /**
        * What `auto-allowed` allowed (the vault-relative path the screen judged), or what
-       * `auto-approved` passed under the person's auto-approve choice (a file or tool name).
+       * `applied-without-review` let through under the write rules (a file or tool name).
        */
       detail?: string;
       /** The mode the adapter moved this session into, verbatim: it is the id the tool itself shows, and a friendly name for a mode this app refuses to offer would name something nobody can pick. */

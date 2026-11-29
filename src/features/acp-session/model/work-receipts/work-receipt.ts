@@ -1,6 +1,5 @@
 import { buildOntologyChangeSet } from '@/entities/knowledge-graph';
 import {
-  ACP_STANDING_APPROVER,
   type AcpWorkDecision,
   type AcpWorkReceipt,
   type AcpWorkResult,
@@ -25,7 +24,7 @@ export function workReceipt({
   decision,
   result,
   at,
-  approvedByStandingChoice,
+  appliedWithoutReview,
 }: {
   request: AcpPermissionRequest;
   sessionId: string | null;
@@ -35,7 +34,8 @@ export function workReceipt({
   decision: AcpWorkDecision;
   result: AcpWorkResult;
   at: string;
-  approvedByStandingChoice: boolean;
+  /** No card was shown: the write rules answered, and nobody is named as having approved it. */
+  appliedWithoutReview: boolean;
 }): AcpWorkReceipt {
   const changeSet = buildOntologyChangeSet(request.toolName ?? 'ontology-write', request.rawInput);
   const toolCallId = request.toolCallId ?? `${changeSet.toolName}:${at}`;
@@ -75,7 +75,7 @@ export function workReceipt({
     ...(explicitOrigin && request.writerCorrelation ? {
       writerCorrelation: { ...request.writerCorrelation, terminal: decision === 'allowed' ? 'pending' as const : 'not-observed' as const },
     } : {}),
-    ...(approvedByStandingChoice ? { approvedBy: ACP_STANDING_APPROVER } : {}),
+    ...(appliedWithoutReview ? { appliedWithoutReview: true as const } : {}),
   };
 }
 

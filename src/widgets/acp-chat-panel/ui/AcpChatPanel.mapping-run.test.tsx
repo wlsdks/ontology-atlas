@@ -56,7 +56,7 @@ vi.mock('@/entities/vault-session', async (original) => ({
   }),
 }));
 
-import { keepStandingChoice } from '@/features/acp-session/model/permissions/standing-choice';
+import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { workRuns } from '@/features/work-run';
 
 import { folderHolder, keptPanels } from '../model/kept-panels';
@@ -192,9 +192,12 @@ describe('the map conversation maps the rest of the code from one press', () => 
     expect(await screen.findByTestId('mapping-run-row')).toHaveAttribute('data-mapping-state', 'notStarted');
   });
 
-  it('says what the kept Auto-approve passes, though the conversation on screen is in plan mode', async () => {
-    // A run's requests open new conversations in the tool's opening mode, where the folder's kept choice answers.
-    keepStandingChoice(FOLDER, true);
+  it.each([
+    [false, 'approvalAuto'],
+    [true, 'approvalLine'],
+  ])('with Ask before every write %s, says the run\'s writes go through as %s, though the conversation on screen is in plan mode', async (ask, copy) => {
+    // A run's requests open new conversations in the tool's opening mode, where the write rules answer.
+    writeAskBeforeEveryWrite(ask);
     try {
       vault.uncovered = 96;
       renderMapConversation();
@@ -203,9 +206,9 @@ describe('the map conversation maps the rest of the code from one press', () => 
       await waitFor(() => expect(sentOf('session/new')).toHaveLength(1));
       replyTo('session/new', { sessionId: 's-1', modes: { currentModeId: 'plan', availableModes: [{ id: 'default', name: 'Default' }, { id: 'plan', name: 'Plan' }] } });
       await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
-      expect(await screen.findByTestId('mapping-run-approval')).toHaveTextContent('approvalAuto');
+      expect(await screen.findByTestId('mapping-run-approval')).toHaveTextContent(copy);
     } finally {
-      keepStandingChoice(FOLDER, false);
+      window.localStorage.clear();
     }
   });
 

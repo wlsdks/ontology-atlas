@@ -51,7 +51,7 @@ function atlasRead(tool: string, rawInput: Record<string, unknown>): AcpPermissi
   });
 }
 
-describe('auto-approve answers allow_once only inside its bounded scope', () => {
+describe('a write applies without a card only inside its bounded scope', () => {
   it.each([
     { name: 'an edit of a vault file', request: edit(), target: 'refund.md', context: ON },
     { name: 'an edit at the vault root', request: edit({ filePath: '/Users/me/vault/README.md' }), target: 'README.md', context: ON },
@@ -79,11 +79,21 @@ describe('auto-approve answers allow_once only inside its bounded scope', () => 
     { name: 'an edit whose path arguments all name the same file', request: edit({ rawInput: { file_path: '/Users/me/vault/capabilities/refund.md', path: '/Users/me/vault/capabilities/refund.md' } }), target: 'refund.md', context: ON },
     { name: 'a file whose name only contains an instruction stem', request: edit({ filePath: '/Users/me/vault/agents-overview.md' }), target: 'agents-overview.md', context: ON },
   ])('approves $name', ({ request, target, context }) => {
-    expect(standingApproval(request, context)).toEqual({ optionId: 'allow-once', target });
+    expect(standingApproval(request, context)).toEqual({ optionId: 'allow-once', target, removes: null });
   });
 
   it.each([
-    ['auto-approve is off', edit(), { ...ON, enabled: false }],
+    ['a confirmed deletion', atlasWrite('delete_concept', { rawInput: { slug: 'capabilities/old', confirm: true } }), 'delete_concept', 'capabilities/old'],
+    ['a confirmed deletion with force false', atlasWrite('delete_concept', { rawInput: { slug: 'capabilities/old', confirm: true, force: false } }), 'delete_concept', 'capabilities/old'],
+    ['a confirmed merge, which removes the absorbed concept', atlasWrite('merge_concepts', { rawInput: { fromSlug: 'capabilities/old', intoSlug: 'capabilities/new', confirm: true } }), 'merge_concepts', 'capabilities/old'],
+    ['a deletion dry run, which removes nothing', atlasWrite('delete_concept', { rawInput: { slug: 'capabilities/old' } }), 'delete_concept', null],
+    ['a merge dry run', atlasWrite('merge_concepts', { rawInput: { fromSlug: 'capabilities/old', intoSlug: 'capabilities/new', confirm: 'true' } }), 'merge_concepts', null],
+  ] as const)('passes %s and names what it removes for the turn budget', (_name, request, target, removes) => {
+    expect(standingApproval(request, ON)).toEqual({ optionId: 'allow-once', target, removes });
+  });
+
+  it.each([
+    ['writes without a card are off', edit(), { ...ON, enabled: false }],
     ['the path climbs with ..', edit({ filePath: '/Users/me/vault/notes/../../secret.md' }), ON],
     ['a dot folder sits at the top', edit({ filePath: '/Users/me/vault/.git/config' }), ON],
     ['a dot folder sits deeper', edit({ filePath: '/Users/me/vault/capabilities/.claude/settings.json' }), ON],
@@ -105,8 +115,11 @@ describe('auto-approve answers allow_once only inside its bounded scope', () => 
     ['the kind is missing', edit({ toolKind: null }), ON],
     ['an Atlas write arrives as a plain permission', atlasWrite('add_concept', { reviewKind: 'permission', toolKind: 'edit', filePath: '/Users/me/vault/a.md', pathVerdict: 'allow-inside-vault' }), ON],
     ['another MCP server edits a vault file', edit({ toolName: 'mcp__notion__update_page' }), ON],
-    ...['delete_concept', 'merge_concepts']
-      .map((tool) => [`Atlas ${tool} asks`, atlasWrite(tool), ON] as const),
+    ...[true, 'true', 1, null].map((force) => [`a deletion sets force to ${JSON.stringify(force)}`, atlasWrite('delete_concept', { rawInput: { slug: 'a', confirm: true, force } }), ON] as const),
+    ['a deletion names no concept', atlasWrite('delete_concept', { rawInput: { confirm: true } }), ON],
+    ['a merge names no absorbed concept', atlasWrite('merge_concepts', { rawInput: { intoSlug: 'b', confirm: true } }), ON],
+    ...['Makefile', 'scripts/build.sh', 'src/app.ts', 'capabilities/refund.MD', 'notes/plan.markdown', 'data.json']
+      .map((name) => [`the file ${name} is not Markdown`, edit({ filePath: `/Users/me/vault/${name}` }), ON] as const),
     ['binding a folder the server infers', atlasWrite('connect_project_source', { rawInput: { projectSlug: 'projects/shop', confirm: true } }), IN_PROJECT],
     ['binding a folder above the project', atlasWrite('connect_project_source', { rawInput: { projectSlug: 'projects/shop', rootPath: '/Users/me', confirm: true } }), IN_PROJECT],
     ['binding a folder inside the project, which a link could redirect', atlasWrite('connect_project_source', { rawInput: { projectSlug: 'projects/shop', rootPath: '/Users/me/shop/src', confirm: true } }), IN_PROJECT],

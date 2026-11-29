@@ -222,5 +222,10 @@
   "wikiWriteModeAuto": "Write without asking",
   "wikiWriteModeAsk": "Ask each time",
   "wikiWriteModeAutoCaption": "Wiki pages that match the page format are saved at once. Saved answers always need a separate review; other pages ask for permission when their format needs attention.",
-  "wikiWriteModeAskCaption": "Every page asks for permission before it is written."
+  "wikiWriteModeAskCaption": "Every page asks for permission before it is written.",
+  "askBeforeEveryWriteLabel": "Ask before every write",
+  "askBeforeEveryWriteOffCaption": "Agents write Markdown files in this folder without asking, and you can undo each change. Changes outside the folder, hidden files, agent instruction files, other kinds of file, shell commands and more than five removals in one turn still ask.",
+  "askBeforeEveryWriteOnCaption": "Every agent write waits for your answer.",
+  "askBeforeEveryWriteOn": "On",
+  "askBeforeEveryWriteOff": "Off"
 }

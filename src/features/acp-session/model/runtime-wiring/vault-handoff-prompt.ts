@@ -24,8 +24,8 @@ const VAULT_MCP_SENTENCE =
   'The `atlas-vault` MCP server is already connected to this exact folder. Use it for everything about this graph. Do not shell out, list directories, or open the vault\'s markdown files yourself: the tools already answer those questions, and reading the files by hand is how stale and duplicated nodes get made.';
 
 /**
- * Grants no write authority: each write still meets the permission card unless auto-approve is on,
- * and binding the code folder and finalizing always do.
+ * Grants no write authority: each write, binding the code folder and finalizing included, follows the app's
+ * write rules, which show a card or apply it without one while undo is ready.
  */
 const VAULT_CONSTRUCTION_SENTENCE =
   'When the person asks you to build or rebuild this repository\'s map, follow the construction card that `connection_info` returns: cover the whole product in outline and place every ability the survey lists first, then read each capability by symbol and state the rule its returned context shows with the cite of those lines, tell them the outline in short plain sentences, then write everything in the same run, then `validate_vault`, `connect_project_source`, `finalize_project_meaning`. If you ask a question, say the default you will take and continue with it; record it under `## Uncertainty` as your choice, not theirs. When a warning names a one-call repair, make it; otherwise say why you left it.';

@@ -56,6 +56,8 @@
     "snapshotUnavailable": "This folder is not a git repository, so no checkpoint can be made",
     "applied": "Applied · checkpoint {sha}",
     "appliedNoSnapshot": "Applied",
+    "appliedWithoutReview": "Applied without review",
+    "undoNotReady": "Undo is not ready for this conversation, so this waits for your answer.",
     "cancelled": "Cancelled. Not one file changed.",
     "conflict": "This document just changed: nothing was written. Please ask again.",
     "failed": "The apply failed: {message} Files may have partially changed. Check the document, then ask again.",

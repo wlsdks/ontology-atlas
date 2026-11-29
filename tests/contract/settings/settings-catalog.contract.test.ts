@@ -17,7 +17,7 @@ const EXPECTED_IDS = {
   expand: ['expand-affordance', 'expand-structure', 'expand-counts'],
   footprint: ['footprint-strength', 'footprint-detail'],
   notify: ['work-in-progress', 'notifications', 'notification-kinds'],
-  agents: ['wiki-write-mode', 'door-coding-tools', 'door-models', 'door-mcp'],
+  agents: ['ask-before-every-write', 'wiki-write-mode', 'door-coding-tools', 'door-models', 'door-mcp'],
   privacy: ['outbound', 'allowances', 'stored-here', 'recent-folders'],
   workspace: [
     'folder',

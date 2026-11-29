@@ -53,11 +53,21 @@ describe('ACP work receipts', () => {
       writerCorrelation: { ...correlated, terminal: 'not-observed' } })))).toHaveLength(1);
   });
 
-  it('keeps the auto-approve mark on an allowed write and refuses it when malformed or on a rejection', () => {
-    expect(parseAcpWorkReceipts(JSON.stringify(receipt({ approvedBy: 'auto-approve' })))[0]?.approvedBy).toBe('auto-approve');
+  it('marks a write applied without review, names no approver, and refuses the mark when malformed or on a rejection', () => {
+    const [applied] = parseAcpWorkReceipts(JSON.stringify(receipt({ appliedWithoutReview: true })));
+    expect(applied?.appliedWithoutReview).toBe(true);
+    expect(applied).not.toHaveProperty('approvedBy');
+    expect(parseAcpWorkReceipts(JSON.stringify({ ...receipt(), appliedWithoutReview: false }))).toEqual([]);
+    expect(parseAcpWorkReceipts(JSON.stringify(receipt({ decision: 'rejected', result: 'not-run', appliedWithoutReview: true })))).toEqual([]);
+  });
+
+  it('reads a row written before 2026-11-29 as applied without review, and drops its approver', () => {
+    const [legacy] = parseAcpWorkReceipts(JSON.stringify({ ...receipt(), approvedBy: 'auto-approve' }));
+    expect(legacy?.appliedWithoutReview).toBe(true);
+    expect(legacy).not.toHaveProperty('approvedBy');
     expect(parseAcpWorkReceipts(JSON.stringify({ ...receipt(), approvedBy: 'person' }))).toEqual([]);
     expect(parseAcpWorkReceipts(JSON.stringify({ ...receipt(), approvedBy: null }))).toEqual([]);
-    expect(parseAcpWorkReceipts(JSON.stringify(receipt({ decision: 'rejected', result: 'not-run', approvedBy: 'auto-approve' })))).toEqual([]);
+    expect(parseAcpWorkReceipts(JSON.stringify({ ...receipt({ decision: 'rejected', result: 'not-run' }), approvedBy: 'auto-approve' }))).toEqual([]);
   });
 
   it.each([0, 42, '', 'request-1'])('preserves typed numeric and string request ids, including zero and empty string (%j)', (requestId) => {

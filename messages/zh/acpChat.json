@@ -171,6 +171,11 @@
     "allowAlwaysUnknown": "本次对话中一直允许",
     "scopeHint": "涵盖：{names}",
     "scopeUnknownHint": "此工具没有说明授权涵盖的范围。仅允许一次更稳妥。",
+    "removals": {
+      "title": "本轮连同这一项将删除 {count} 个概念",
+      "body": "以防智能体被要求清空文件夹，一轮中超过五次的删除会等待你的回答。",
+      "allowRest": "允许本轮其余的删除"
+    },
     "pageFits": "页面结构完好：每条事实都有引用，五个部分按顺序排列。",
     "pageFails": "此页面的结构有 {count} 个问题。允许后将按原样保存，Wiki 列表会显示这些问题。",
     "pageFailsRest": "另有 {count} 个。Wiki 列表会全部显示。",
@@ -195,12 +200,6 @@
   "model": "模型",
   "mode": "模式",
   "modeUnverified": "{name} · 未检查",
-  "approvalOption": {
-    "auto": "自动批准"
-  },
-  "approvalHint": {
-    "auto": "此文件夹内的文件编辑、修改概念和关系、Atlas 读取生成地图的代码文件夹并连接它、完成地图，会直接进行，不再询问。Shell 命令、提交、对文件夹以外的修改、删除与合并概念仍会询问。在此文件夹中会一直开启，直到你关闭。"
-  },
   "modeUnverifiedHint": "尚未检查。",
   "runtimePicker": "选择对话的智能体",
   "tool": {
@@ -340,12 +339,13 @@
     "gateOff": "在此对话中，Atlas 无法在访问此文件夹之外的文件前征求你的同意。智能体会直接按你给它的设置执行。",
     "diedMidTurn": "智能体在回答中途停止了。你看到的就是已收到的全部内容。请在上方开始新对话并重新提问。",
     "profileModeMoved": "智能体把此对话切换到了本地配置的权限配置文件“{mode}”。Atlas 尚未确认它是否会在编辑文件前请求批准。",
-    "profileModeMovedServerGate": "智能体把此对话切换到了本地配置的权限配置文件“{mode}”。Atlas 尚未确认它是否会在编辑文件前请求批准。通过 Atlas 工具做出的更改，仍会在服务器端等待你的批准。",
+    "profileModeMovedServerGate": "智能体把此对话切换到了本地配置的权限配置文件“{mode}”。Atlas 尚未确认它是否会在编辑文件前请求批准。通过 Atlas 工具做出的更改，仍遵循 Atlas 的写入规则。",
     "modeMoved": "智能体把此对话切换到了“{mode}”，该模式会不经询问直接接受文件编辑。",
-    "modeMovedServerGate": "智能体把此对话切换到了“{mode}”，该模式会不经询问直接接受文件编辑。通过 Atlas 工具做出的更改，仍会在服务器端等待你的批准。",
+    "modeMovedServerGate": "智能体把此对话切换到了“{mode}”，该模式会不经询问直接接受文件编辑。通过 Atlas 工具做出的更改，仍遵循 Atlas 的写入规则。",
     "autoAllowed": "{detail} 已直接写入，未经询问：它符合 Wiki 页面格式。",
     "autoRefused": "已直接拒绝，未经询问 · {detail}。它超出了此对话可以做的范围。",
-    "autoApproved": "已自动批准：{target}",
+    "appliedWithoutReview": "未经审阅已应用：{target}",
+    "undoNotReady": "此对话的撤销尚未就绪，因此每次写入前都会先询问。",
     "openPage": "打开",
     "askNext": "下次先询问"
   },

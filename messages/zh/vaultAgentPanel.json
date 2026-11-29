@@ -56,6 +56,8 @@
     "snapshotUnavailable": "此文件夹不是 git 仓库，无法建立检查点",
     "applied": "已应用 · 检查点 {sha}",
     "appliedNoSnapshot": "已应用",
+    "appliedWithoutReview": "未经审阅已应用",
+    "undoNotReady": "此对话的撤销尚未就绪，因此这项更改会等待你的回答。",
     "cancelled": "已取消，没有改动任何文件。",
     "conflict": "此文档刚刚有改动，未写入任何内容。请重新提问。",
     "failed": "应用失败：{message} 部分文件可能已被修改。请检查文档后再提问。",

@@ -1,5 +1,6 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
+import { isUndoReady } from '@/shared/lib/agent-undo';
 import type { AcpWorkDecision, AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
 import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
@@ -11,7 +12,7 @@ import type { TaskBaselineCaptureResult } from '../task-baseline';
 import type { AcpTurnStart, ActiveTurn } from '../turns/acp-turn';
 import { workReceipt } from '../work-receipts/work-receipt';
 import { isCodeFolderFileRead } from './code-folder-read';
-import { standingApproval } from './standing-approval';
+import { REMOVALS_PER_TURN_WITHOUT_CARD, standingApproval } from './standing-approval';
 
 export interface PendingPermission {
   request: AcpPermissionRequest;
@@ -21,12 +22,20 @@ export interface PendingPermission {
     task: { outcome: string; nonGoals: null; structure: 'unstructured' } | null;
     taskBaseline: TaskBaselineCaptureResult | null;
   };
+  /**
+   * Set when this removal would pass the turn's budget: the concept files the turn removed without a
+   * card, then this one. `allowRest` answers allow_once and lets the turn's later removals pass too.
+   */
+  removals?: { slugs: readonly string[]; allowRest: () => void };
   /** Passes the user's choice back to the agent. `null` is a rejection. */
   resolve: (optionId: string | null) => void;
 }
 
-/** A note allows without a card, `{ reject }` refuses, null asks the person. */
-export type AcpAutoDecision = string | { reject: string } | null;
+/**
+ * A note allows without a card, `{ reject }` refuses, `{ ask }` keeps the card even where the write
+ * would apply without one, and null leaves the request to the write rules.
+ */
+export type AcpAutoDecision = string | { reject: string } | { ask: true } | null;
 
 export function isPromise<Value>(value: Value | Promise<Value>): value is Promise<Value> {
   return typeof (value as Promise<Value> | null)?.then === 'function';
@@ -63,7 +72,8 @@ export interface PermissionAskSession {
   openAsksRef: RefObject<number>;
   askChainRef: RefObject<Promise<unknown>>;
   setPending: Dispatch<SetStateAction<PendingPermission | null>>;
-  autoApproveNow: () => boolean;
+  /** Whether writes may apply without a card for this caller right now; undo readiness is checked apart. */
+  writesWithoutCardNow: () => boolean;
   emitWorkReceipt: (receipt: AcpWorkReceipt) => void;
   push: (event: AcpEvent) => void;
   setApprovedOntologyWriteTracked: (request: AcpPermissionRequest | null) => void;
@@ -89,15 +99,15 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
     openAsksRef,
     askChainRef,
     setPending,
-    autoApproveNow,
+    writesWithoutCardNow,
     emitWorkReceipt,
     push,
     setApprovedOntologyWriteTracked,
   } = session;
   request = snapshotPermissionRequest(request);
   const generation = generationRef.current;
-  // A request that arrived before the person turned auto-approve on still shows its card.
-  const autoApproveAtArrival = autoApproveNow() && activeTurnRef.current?.investigation !== true;
+  // A request that arrived while every write asked still shows its card after the switch.
+  const withoutCardAtArrival = writesWithoutCardNow() && activeTurnRef.current?.investigation !== true;
   const readOnlyTurn = activeTurnRef.current?.readOnly === true;
   const arrivalTurn = activeTurnRef.current;
   const activeStart = arrivalTurn?.start ?? null;
@@ -111,7 +121,7 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       : null,
     taskBaseline: activeTurnRef.current?.taskBaseline ?? null,
   };
-  const recordOntologyWrite = (decision: AcpWorkDecision, approvedByStandingChoice: boolean) => {
+  const recordOntologyWrite = (decision: AcpWorkDecision, appliedWithoutReview: boolean) => {
     const receipt = workReceipt({
       request,
       sessionId: sessionIdRef.current,
@@ -121,7 +131,7 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       decision,
       result: decision === 'allowed' ? 'pending' : 'not-run',
       at: new Date().toISOString(),
-      approvedByStandingChoice,
+      appliedWithoutReview,
     });
     emitWorkReceipt(receipt);
     if (decision === 'allowed') {
@@ -158,12 +168,12 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
     return presentDecided(decided);
   };
   const presentDecided = (decided: AcpAutoDecision) => new Promise<string | null>((resolve) => {
-    if (decided !== null && typeof decided === 'object') {
+    if (decided !== null && typeof decided === 'object' && 'reject' in decided) {
       push({ kind: 'notice', id: nextEventId(), text: 'auto-refused', detail: decided.reject });
       resolve(null);
       return;
     }
-    const note = request.reviewKind === 'permission' && origin.turn && !readOnlyTurn ? decided : null;
+    const note = typeof decided === 'string' && request.reviewKind === 'permission' && origin.turn && !readOnlyTurn ? decided : null;
     const allow = note !== null ? request.options.find((option) => option.kind === 'allow_once') : undefined;
     if (note !== null && allow) {
       push({ kind: 'notice', id: nextEventId(), text: 'auto-allowed', detail: note });
@@ -178,53 +188,75 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       resolve(codeFolderAllow.optionId);
       return;
     }
-    // A turn the person sent, or a request of a run they started in this launch, carries their standing choice; any other asks.
-    const standing = decided === null && origin.turn && !readOnlyTurn
+    // Only a turn the person sent applies writes without a card; a plan-mode turn runs nothing to apply.
+    const withoutCard = decided === null && origin.turn && !readOnlyTurn
       ? standingApproval(request, {
-          // The picker reads the plan mode there, so the app does not answer behind it.
-          enabled: autoApproveAtArrival && autoApproveNow() && modeCopyKey(choicesRef.current.currentModeId) !== 'plan',
+          enabled: withoutCardAtArrival && writesWithoutCardNow() && modeCopyKey(choicesRef.current.currentModeId) !== 'plan',
           vaultRoot,
           vaultMcpServerName: hasVaultMcpServer(mcpServers) ? VAULT_MCP_SERVER_NAME : null,
         })
       : null;
-    if (standing) {
-      push({ kind: 'notice', id: nextEventId(), text: 'auto-approved', detail: standing.target });
+    // Without a restore point a write applied unasked could not be taken back, so the turn asks and says why once.
+    const undoMissing = withoutCard !== null && origin.turn !== null && !isUndoReady(origin.turn.sessionId);
+    if (undoMissing && arrivalTurn && !arrivalTurn.undoNoticeShown) {
+      arrivalTurn.undoNoticeShown = true;
+      push({ kind: 'notice', id: nextEventId(), text: 'undo-not-ready' });
+    }
+    const overBudget = withoutCard?.removes != null && arrivalTurn !== null && !arrivalTurn.removalsAllowed
+      && arrivalTurn.removedConcepts.length >= REMOVALS_PER_TURN_WITHOUT_CARD;
+    if (withoutCard && !undoMissing && !overBudget) {
+      if (withoutCard.removes !== null) arrivalTurn?.removedConcepts.push(withoutCard.removes);
+      push({ kind: 'notice', id: nextEventId(), text: 'applied-without-review', detail: withoutCard.target });
       if (request.reviewKind === 'ontology-write') {
         recordOntologyWrite('allowed', true);
         setApprovedOntologyWriteTracked(request);
       }
-      resolve(standing.optionId);
+      resolve(withoutCard.optionId);
       return;
     }
+    const removing = overBudget && !undoMissing && withoutCard?.removes != null && arrivalTurn
+      ? { turn: arrivalTurn, slug: withoutCard.removes }
+      : null;
+    const answer = (optionId: string | null) => {
+      const selectedKind = request.options.find((option) => option.optionId === optionId)?.kind;
+      const ontologyWrite = request.reviewKind === 'ontology-write' && Boolean(request.toolName);
+      if (ontologyWrite) recordOntologyWrite(selectedKind === 'allow_once' ? 'allowed' : 'rejected', false);
+      if (removing && selectedKind === 'allow_once') removing.turn.removedConcepts.push(removing.slug);
+      const settlesBeforeWrite =
+        request.reviewKind === 'ontology-write' &&
+        selectedKind === 'allow_once' &&
+        approvalSettleMs > 0;
+      setApprovedOntologyWriteTracked(
+        request.reviewKind === 'ontology-write' && selectedKind === 'allow_once'
+          ? request
+          : null,
+      );
+      setPending(null);
+      if (settlesBeforeWrite) {
+        permissionDecisionTimerRef.current = window.setTimeout(() => {
+          permissionDecisionTimerRef.current = null;
+          pendingResolverRef.current = null;
+          resolve(optionId);
+        }, approvalSettleMs);
+        return;
+      }
+      pendingResolverRef.current = null;
+      resolve(optionId);
+    };
     pendingResolverRef.current = resolve;
     setPending({
       request,
       origin,
-      resolve: (optionId) => {
-        const selectedKind = request.options.find((option) => option.optionId === optionId)?.kind;
-        const ontologyWrite = request.reviewKind === 'ontology-write' && Boolean(request.toolName);
-        if (ontologyWrite) recordOntologyWrite(selectedKind === 'allow_once' ? 'allowed' : 'rejected', false);
-        const settlesBeforeWrite =
-          request.reviewKind === 'ontology-write' &&
-          selectedKind === 'allow_once' &&
-          approvalSettleMs > 0;
-        setApprovedOntologyWriteTracked(
-          request.reviewKind === 'ontology-write' && selectedKind === 'allow_once'
-            ? request
-            : null,
-        );
-        setPending(null);
-        if (settlesBeforeWrite) {
-          permissionDecisionTimerRef.current = window.setTimeout(() => {
-            permissionDecisionTimerRef.current = null;
-            pendingResolverRef.current = null;
-            resolve(optionId);
-          }, approvalSettleMs);
-          return;
-        }
-        pendingResolverRef.current = null;
-        resolve(optionId);
-      },
+      ...(removing && withoutCard ? {
+        removals: {
+          slugs: [...removing.turn.removedConcepts, removing.slug],
+          allowRest: () => {
+            removing.turn.removalsAllowed = true;
+            answer(withoutCard.optionId);
+          },
+        },
+      } : {}),
+      resolve: answer,
     });
   });
   openAsksRef.current += 1;

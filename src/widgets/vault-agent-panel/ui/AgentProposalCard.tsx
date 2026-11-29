@@ -28,6 +28,8 @@ export interface AgentProposalLabels {
   snapshotUnavailable: string;
   applied: (sha: string) => string;
   appliedNoSnapshot: string;
+  appliedWithoutReview: string;
+  undoNotReady: string;
   cancelled: string;
   conflict: string;
   failed: (message: string) => string;
@@ -45,6 +47,7 @@ export function AgentProposalCard({
   canWrite,
   vaultIsGit,
   expandedByDefault,
+  undoNotReady,
   onApply,
   onCancel,
   onCopy,
@@ -57,6 +60,8 @@ export function AgentProposalCard({
   canWrite: boolean;
   vaultIsGit: boolean;
   expandedByDefault: boolean;
+  /** It waits here only because this conversation's undo is not ready; the card says so in one line. */
+  undoNotReady: boolean;
   onApply: () => void;
   onCancel: () => void;
   onCopy: () => Promise<boolean>;
@@ -126,6 +131,15 @@ export function AgentProposalCard({
         </p>
       ) : null}
 
+      {undoNotReady && !settled ? (
+        <p
+          data-testid="agent-proposal-undo-not-ready"
+          className="text-label tracking-label text-[color:var(--color-text-secondary)] [word-break:keep-all]"
+        >
+          {labels.undoNotReady}
+        </p>
+      ) : null}
+
       {unread.length > 0 ? (
         <p
           data-testid="agent-proposal-unread-warning"
@@ -167,7 +181,9 @@ export function AgentProposalCard({
           {proposal.status === 'applied'
             ? proposal.appliedSnapshotSha
               ? labels.applied(proposal.appliedSnapshotSha)
-              : labels.appliedNoSnapshot
+              : proposal.appliedWithoutReview
+                ? labels.appliedWithoutReview
+                : labels.appliedNoSnapshot
             : proposal.status === 'conflict'
               ? labels.conflict
               : proposal.status === 'failed'

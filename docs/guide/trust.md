@@ -84,10 +84,11 @@ appear in Atlas's log.
 
 Who approves a write depends on where the agent runs:
 
-- **In the app's agent chat**, each file edit and each Atlas write waits for you
-  to press **Allow once** or **Deny**, unless you turn on **Auto-approve** for
-  that folder. Shell commands, deletions and paths outside the folder always
-  ask first, except reading a file of the folder's connected code folder.
+- **In the app's agent chat**, a Markdown edit in the folder and each Atlas
+  write go ahead without asking, and you can undo them. Shell commands, paths
+  outside the folder, hidden files, agent instruction files, other kinds of
+  file and more than five removals in one turn wait for **Allow once** or
+  **Deny**. With **Ask before every write** on in Settings, every write waits.
 - **An agent connected over MCP** in its own terminal or editor writes under
   that tool's permission rules, not Atlas's.
 

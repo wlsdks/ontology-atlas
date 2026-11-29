@@ -535,7 +535,7 @@ option, when its turn ends, the conversation is closed or unmounted, or the
 agent process exits; when the person cancels or stops the turn it is answered
 `cancelled`, as the protocol requires of `session/cancel`, and so is every
 request that arrives afterwards. A queued request whose turn has ended is
-refused and never auto-approved.
+refused and never applied without a card.
 
 The internal `task-meaning-review` model binds the exact proposal and keeps
 historical comparison evidence separate from current decision reuse. Complete

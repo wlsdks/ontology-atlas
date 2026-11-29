@@ -29,11 +29,11 @@ routes: []
 - **Panes** (`ui/panes/`): Screen · language (language, view mode on every screen, text size
   Default / Large / Larger, concept icons, Motion status, automatic folder-opening guidance); Map (background,
   drag and zoom speed, INDEX default only where the map injects it, frame meter On · Off);
-  Agents (When an agent writes a wiki page, app only; door rows to Coding tools, Models · API
+  Agents (Ask before every write, off by default; When an agent writes a wiki page, app only; door rows to Coding tools, Models · API
   keys with the Keychain key count, and MCP); Privacy · data (what can leave this computer
   as aligned columns: when it happens, whether it carries folder content, whether Atlas records
   it, and every destination host as a chip, with the audit log path once below the list;
-  allowances on this computer (MCP servers, scheduled checks and chat auto-approve per folder), recent folders, each forget behind a two-press `ArmedChip`);
+  allowances on this computer (MCP servers and scheduled checks per folder), recent folders, each forget behind a two-press `ArmedChip`);
   Ontology folder (folder, path, shape, documents, import, and what the folder keeps: agent
   connections (MCP), schedules, Git, project sources); About (current app or website version,
   automatic update check On · Off, and when a version waits with its notice put away the

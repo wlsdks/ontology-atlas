@@ -28,6 +28,12 @@ export interface ActiveTurn {
   outlivesScreen: boolean;
   /** Stop was pressed: every later request of the turn is refused and nothing answers for it. */
   stopping: boolean;
+  /** Concept files this turn removed, counted against the budget a turn spends without a card. */
+  removedConcepts: string[];
+  /** The person chose "allow the rest of this turn" on the budget's card. */
+  removalsAllowed: boolean;
+  /** The line saying undo is not ready, and so every write asks, is shown once per turn. */
+  undoNoticeShown: boolean;
 }
 
 /**
