@@ -2,7 +2,6 @@ import { createFileRoute } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 
 import { AppLocaleLayout } from '@/app-providers/router/AppLocaleLayout';
-import { loadWorkbenchMessages } from '@/i18n/workbench-catalog';
 import { workbenchNamespacesFor } from '@/i18n/workbench-namespaces';
 
 const StandaloneNotFound = lazy(() => import('@/app-providers/router/StandaloneNotFound'));
@@ -14,6 +13,9 @@ const StandaloneNotFound = lazy(() => import('@/app-providers/router/StandaloneN
  */
 export const Route = createFileRoute('/$locale/_app')({
   beforeLoad: async ({ params, matches }) => {
+    // Imported here, not at the top: the map of every locale's namespace files then rides with the layout's
+    // own chunk, which the router fetches beside this, instead of with the first script.
+    const { loadWorkbenchMessages } = await import('@/i18n/workbench-catalog');
     await loadWorkbenchMessages(params.locale, workbenchNamespacesFor(matches.map((match) => match.routeId)));
   },
   component: AppRoute,

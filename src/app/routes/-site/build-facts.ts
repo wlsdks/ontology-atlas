@@ -1,4 +1,3 @@
-import { loadWorkbenchMessages } from '@/i18n/workbench-catalog';
 import { GATEWAY_MESSAGE_PATHS, messageNamespacesOf, pickMessagePaths } from '@/i18n/gateway-messages';
 import type { AppLocale } from '@/i18n/locales';
 import { loadChangelogDocument, type GatewayDocument } from '@/views/gateway-doc';
@@ -40,7 +39,9 @@ export function replayBuildFacts(recorded: RecordedFacts): BuildFacts {
   return {
     async siteMessages(locale) {
       const recordedMessages = recorded[factKey('siteMessages', locale)] as MessageTree | undefined;
-      return recordedMessages ?? pickMessagePaths(await loadWorkbenchMessages(locale, messageNamespacesOf(SITE_MESSAGE_PATHS)), SITE_MESSAGE_PATHS);
+      if (recordedMessages) return recordedMessages;
+      const { loadWorkbenchMessages } = await import('@/i18n/workbench-catalog');
+      return pickMessagePaths(await loadWorkbenchMessages(locale, messageNamespacesOf(SITE_MESSAGE_PATHS)), SITE_MESSAGE_PATHS);
     },
     async sourceDates(sourcePath, publishedPath = sourcePath) {
       return (recorded[factKey('sourceDates', sourcePath, publishedPath)] as SourceDates | undefined) ?? {};
