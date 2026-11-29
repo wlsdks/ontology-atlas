@@ -9,7 +9,7 @@
  */
 import { spawnSync } from 'node:child_process';
 
-export const HEAVY_LOCK = '/tmp/atlas-heavy.lock';
+const HEAVY_LOCK = '/tmp/atlas-heavy.lock';
 const LOCK_WAIT_SECONDS = '7200';
 
 function hasLockf() {
