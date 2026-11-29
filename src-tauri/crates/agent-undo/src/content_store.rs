@@ -12,6 +12,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use sha2::{Digest, Sha256};
 
+use crate::durable_write::write_durably;
 use crate::undo_error::UndoError;
 
 /// A pack past this size is left alone and the next copy starts a new one.
@@ -172,6 +173,18 @@ impl ContentStore {
         Ok(length)
     }
 
+    /// Puts every copy appended so far, then the index lines naming them, on the disk. A scan or
+    /// a record that names a copy is written after this, so a power cut never leaves a name whose
+    /// bytes are lost.
+    pub(crate) fn flush(&self) -> io::Result<()> {
+        let packs = self.packs();
+        if let Some(appender) = &packs.appender {
+            appender.file.sync_data()?;
+            appender.index.sync_data()?;
+        }
+        Ok(())
+    }
+
     fn read_at(&self, location: Location) -> io::Result<Vec<u8>> {
         let mut file = File::open(self.dir.join(pack_name(location.pack)))?;
         file.seek(SeekFrom::Start(location.offset))?;
@@ -248,9 +261,7 @@ impl ContentStore {
             end += location.length;
         }
         file.sync_all()?;
-        let partial = self.dir.join(format!("{INDEX_FILE}.partial"));
-        fs::write(&partial, index_text)?;
-        fs::rename(&partial, self.dir.join(INDEX_FILE))?;
+        write_durably(&self.dir.join(INDEX_FILE), index_text.as_bytes())?;
         for entry in fs::read_dir(&self.dir)?.flatten() {
             let name = entry.file_name();
             let older = name
