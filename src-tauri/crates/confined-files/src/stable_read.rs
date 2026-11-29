@@ -99,7 +99,7 @@ pub(crate) fn stamps_of(paths: &[&Path]) -> Vec<Result<Option<FileStamp>, Stable
         .collect()
 }
 
-/// Reads `path` until two looks at the open file agree. `after_read` is called with the attempt
+/// Reads `path` until two looks at the open file agree and the path still names that file. `after_read` is called with the attempt
 /// number between the read and the second look; a test parks a racing edit there.
 pub(crate) fn read_stable(
     path: &Path,
@@ -120,11 +120,16 @@ pub(crate) fn read_stable(
         let mut bytes = Vec::with_capacity(hint);
         file.read_to_end(&mut bytes)?;
         after_read(attempt);
-        let after = plain_file::facts_of(&file)?;
-        if FileStamp::of(before) == FileStamp::of(after) && bytes.len() as u64 == after.size {
+        let after = FileStamp::of(plain_file::facts_of(&file)?);
+        // The name must still lead to the file that was read. On Unix a file that loses its name
+        // changes its own times, but on Windows a handle to a file replaced by a rename keeps them.
+        if FileStamp::of(before) == after
+            && bytes.len() as u64 == after.size
+            && stamp_of(path)? == Some(after)
+        {
             return Ok(Some(FileSnapshot {
                 bytes,
-                stamp: FileStamp::of(after),
+                stamp: after,
             }));
         }
     }
