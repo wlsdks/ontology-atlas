@@ -183,14 +183,11 @@ mod library_collections_write_tests {
     #[cfg(unix)]
     #[test]
     fn read_rejects_a_nonregular_target_without_waiting_for_a_writer() {
-        use std::os::unix::ffi::OsStrExt;
-
         let root = vault("fifo");
         let sidecar = root.join(".ontology-atlas");
         std::fs::create_dir(&sidecar).unwrap();
         let path = sidecar.join("library-collections.json");
-        let name = std::ffi::CString::new(path.as_os_str().as_bytes()).unwrap();
-        assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+        crate::directory_handles::make_fifo(&path);
         let error = read_library_collections(root.to_string_lossy().to_string()).unwrap_err();
         assert!(error.contains("not a regular file"), "{error}");
         std::fs::remove_dir_all(root).unwrap();

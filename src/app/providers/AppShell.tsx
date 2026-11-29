@@ -35,6 +35,7 @@ import {
   workCardHoldsSeat,
   WorkRunSeat,
 } from "@/features/work-run";
+import { mappingShare } from "@/shared/lib/vault-document/mapping-share";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { describeVaultShape } from "@/shared/lib/vault-folder/vault-shape";
 import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, destinationsForVaultShape, FOLDER_OPTIONAL_DESTINATIONS } from "@/shared/config/destinations";
@@ -368,7 +369,12 @@ function mappingRailRun(run: MappingRun | null): RailWorkRun | null {
     const fraction = mappingFraction(run);
     return fraction === null
       ? { destination: "map", state: "running" }
-      : { destination: "map", state: "running", fraction: Math.round(fraction * RING_STEPS) / RING_STEPS };
+      : {
+        destination: "map",
+        state: "running",
+        fraction: Math.round(fraction * RING_STEPS) / RING_STEPS,
+        percent: mappingShare(run.now ?? run.start)?.percent,
+      };
   }
   return run.card === "closed" ? null : { destination: "map", state: "finished", count: 1 };
 }

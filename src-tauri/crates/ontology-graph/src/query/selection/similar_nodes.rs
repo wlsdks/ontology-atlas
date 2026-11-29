@@ -17,6 +17,7 @@ use crate::query::request::QueryRequest;
 use crate::query::score_rounding::round_score;
 use crate::query::walks::row_page::RowPage;
 use vault_document::frontmatter::Value;
+use vault_document::title_terms;
 
 const TEXT_WEIGHT: f64 = 0.35;
 const FACT_WEIGHT: f64 = 0.1;
@@ -43,15 +44,6 @@ impl Subject {
             },
         }
     }
-}
-
-/// The words of a text: lowercase runs of letters and digits at least two long, each once.
-fn words(text: &str) -> HashSet<String> {
-    text.to_lowercase()
-        .split(|character: char| !character.is_ascii_lowercase() && !character.is_ascii_digit())
-        .filter(|word| word.len() >= 2)
-        .map(str::to_string)
-        .collect()
 }
 
 /// Shared members over all members: zero when either side is empty.
@@ -189,8 +181,8 @@ pub fn similar_nodes<'a>(
     let source_neighbours: HashSet<NodeId> = source
         .map(|id| neighbours_of(id).iter().copied().collect())
         .unwrap_or_default();
-    let subject_slug_words = words(&subject.slug);
-    let subject_title_words = words(&subject.title);
+    let subject_slug_words = title_terms(&subject.slug);
+    let subject_title_words = title_terms(&subject.title);
 
     let mut candidates: Vec<Candidate> = Vec::new();
     for id in graph.node_ids() {
@@ -209,8 +201,8 @@ pub fn similar_nodes<'a>(
             jaccard(source_neighbours.len(), other_neighbours.len(), shared)
         };
         let score = Score {
-            slug: word_overlap(&subject_slug_words, &words(&other.slug)) * TEXT_WEIGHT,
-            title: word_overlap(&subject_title_words, &words(&other.title)) * TEXT_WEIGHT,
+            slug: word_overlap(&subject_slug_words, &title_terms(&other.slug)) * TEXT_WEIGHT,
+            title: word_overlap(&subject_title_words, &title_terms(&other.title)) * TEXT_WEIGHT,
             kind: match (&subject.kind, &other.kind) {
                 (Some(left), Some(right)) if left == right => FACT_BONUS,
                 _ => 0.0,

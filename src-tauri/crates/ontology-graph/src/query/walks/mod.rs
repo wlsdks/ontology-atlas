@@ -24,6 +24,7 @@ mod project_scope;
 mod reachability;
 mod relation_check;
 pub(in crate::query) mod row_page;
+mod strong_components;
 mod subgraph;
 
 use serde::Serialize;

@@ -1,7 +1,9 @@
 use super::*;
+use crate::directory_handles::{
+    entry_names, open_file_at, open_with_at, remove_file_at, try_lock_exclusive,
+};
 use std::fs::File;
 use std::io::{Read, Write};
-use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::fs::MetadataExt;
 
 #[cfg(test)]
@@ -13,7 +15,7 @@ pub(super) struct Store {
 }
 fn private(file: &File, directory: bool) -> Result<(), String> {
     let meta = file.metadata().map_err(|_| "unavailable")?;
-    if meta.uid() != unsafe { libc::geteuid() }
+    if meta.uid() != rustix::process::geteuid().as_raw()
         || meta.mode() & 0o077 != 0
         || (if directory {
             !meta.is_dir()
@@ -34,26 +36,16 @@ impl Store {
             0o700,
         )?;
         private(&directory, true)?;
-        let fd = unsafe {
-            libc::openat(
-                directory.as_raw_fd(),
-                c"lock".as_ptr(),
-                libc::O_RDWR
-                    | libc::O_CREAT
-                    | libc::O_CLOEXEC
-                    | libc::O_NOFOLLOW
-                    | libc::O_NONBLOCK,
-                0o600,
-            )
-        };
-        if fd < 0 {
-            return Err("unavailable".into());
-        }
-        let lock = unsafe { File::from_raw_fd(fd) };
+        let lock = open_with_at(
+            &directory,
+            c"lock",
+            rustix::fs::OFlags::RDWR | rustix::fs::OFlags::CREATE | rustix::fs::OFlags::NONBLOCK,
+            0o600,
+        )
+        .map_err(|_| "unavailable")?;
         private(&lock, false)?;
         let started = std::time::Instant::now();
-        while unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-            let lock_error = std::io::Error::last_os_error();
+        while let Err(lock_error) = try_lock_exclusive(&lock) {
             #[cfg(test)]
             WAIT_NOTICE.with(|notice| {
                 if let Some(sender) = notice.borrow_mut().take() {
@@ -75,79 +67,34 @@ impl Store {
         Ok(store)
     }
     fn remove_interrupted_temporary(&self) -> Result<(), String> {
-        let fd = unsafe { libc::dup(self.directory.as_raw_fd()) };
-        if fd < 0 {
-            return Err("unavailable".into());
-        }
-        let stream = unsafe { libc::fdopendir(fd) };
-        if stream.is_null() {
-            unsafe {
-                libc::close(fd);
-            }
-            return Err("unavailable".into());
-        }
-        struct Directory(*mut libc::DIR);
-        impl Drop for Directory {
-            fn drop(&mut self) {
-                unsafe {
-                    libc::closedir(self.0);
-                }
-            }
-        }
-        let directory = Directory(stream);
         let mut count = 0;
-        loop {
-            let raw = unsafe { libc::readdir(directory.0) };
-            if raw.is_null() {
-                break;
-            }
+        for name in entry_names(&self.directory).map_err(|_| "unavailable")? {
+            let name = name.map_err(|_| "unavailable")?;
             count += 1;
             if count > 64 {
                 return Err("unavailable".into());
             }
-            let name = unsafe { std::ffi::CStr::from_ptr((*raw).d_name.as_ptr()) };
             if !name.to_bytes().starts_with(b".copies.json.oatlas-tmp-") {
                 continue;
             }
-            let fd = unsafe {
-                libc::openat(
-                    self.directory.as_raw_fd(),
-                    name.as_ptr(),
-                    libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NONBLOCK,
-                )
-            };
-            if fd < 0 {
-                return Err("unavailable".into());
-            }
-            let file = unsafe { File::from_raw_fd(fd) };
+            let file = open_file_at(&self.directory, name.as_c_str()).map_err(|_| "unavailable")?;
             private(&file, false)?;
             if file.metadata().map_err(|_| "unavailable")?.len() > STORE_BYTES as u64 {
                 return Err("unavailable".into());
             }
-            if unsafe { libc::unlinkat(self.directory.as_raw_fd(), name.as_ptr(), 0) } != 0 {
-                return Err("unavailable".into());
-            }
+            remove_file_at(&self.directory, &name).map_err(|_| "unavailable")?;
         }
         Ok(())
     }
     fn file(&self) -> Result<Option<File>, String> {
-        let fd = unsafe {
-            libc::openat(
-                self.directory.as_raw_fd(),
-                c"copies.json".as_ptr(),
-                libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NONBLOCK,
-            )
-        };
-        if fd < 0 {
-            return if std::io::Error::last_os_error().kind() == std::io::ErrorKind::NotFound {
-                Ok(None)
-            } else {
-                Err("unavailable".into())
-            };
+        match open_file_at(&self.directory, c"copies.json") {
+            Ok(file) => {
+                private(&file, false)?;
+                Ok(Some(file))
+            }
+            Err((crate::directory_handles::Refusal::Missing, _)) => Ok(None),
+            Err(_) => Err("unavailable".into()),
         }
-        let file = unsafe { File::from_raw_fd(fd) };
-        private(&file, false)?;
-        Ok(Some(file))
     }
     pub(super) fn read(&self) -> Result<Envelope, String> {
         let Some(mut file) = self.file()? else {
@@ -291,8 +238,8 @@ impl Store {
         }
         envelope.entries.sort_by(|a, b| {
             let time = |entry: &Entry| {
-                chrono::DateTime::parse_from_rfc3339(&entry.description.fetched_at)
-                    .map(|v| v.timestamp_millis())
+                crate::rfc3339::Timestamp::parse(&entry.description.fetched_at)
+                    .map(|v| v.unix_milliseconds())
                     .unwrap_or_default()
             };
             time(b)

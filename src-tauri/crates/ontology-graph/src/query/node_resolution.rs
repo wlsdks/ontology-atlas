@@ -2,6 +2,8 @@
 
 use answer_format::whitespace::trim;
 
+use vault_document::Resolution;
+
 use crate::compiled_graph::{CompiledGraph, NodeId};
 use crate::query::query_error::QueryError;
 
@@ -67,7 +69,7 @@ fn suggest_slugs(graph: &CompiledGraph, candidate: &str) -> Vec<String> {
         .collect()
 }
 
-/// The node `input` names, as a slug or as an alias that names one node. `field` is the argument
+/// The node `input` names, by the rule every reference follows. `field` is the argument
 /// the name came from.
 pub fn resolve(
     graph: &CompiledGraph,
@@ -80,18 +82,17 @@ pub fn resolve(
         )));
     };
     let candidate = trim(input);
-    if let Some(node) = graph.resolve_name(candidate) {
-        return Ok(node);
-    }
-    if let Some(entry) = graph
-        .ambiguous_aliases()
-        .iter()
-        .find(|entry| entry.alias == candidate)
-    {
-        return Err(QueryError::Failed(format!(
-            "{field} \"{candidate}\" is ambiguous. Use a canonical slug: {}",
-            entry.slugs.join(", ")
-        )));
+    match graph.lookup_name(candidate) {
+        Resolution::Named(node, _) => return Ok(node),
+        Resolution::Ambiguous(nodes, _) => {
+            let mut slugs: Vec<&str> = nodes.iter().map(|node| graph.node(*node).slug()).collect();
+            slugs.sort_by(|left, right| answer_format::utf16::compare(left, right));
+            return Err(QueryError::Failed(format!(
+                "{field} \"{candidate}\" is ambiguous. Use a canonical slug: {}",
+                slugs.join(", ")
+            )));
+        }
+        Resolution::Unnamed => {}
     }
     let mut referenced_by: Vec<(&str, &str)> = Vec::new();
     for edge in graph.edges() {

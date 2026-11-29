@@ -103,7 +103,7 @@ impl DeclarationSurvey {
         if let Some(go) = spec.go_path() {
             for suffix in segment_suffixes(go) {
                 if let Some(found) = self.folders.get(&suffix).filter(|_| !suffix.is_empty()) {
-                    list = found.clone();
+                    list.clone_from(found);
                     break;
                 }
             }

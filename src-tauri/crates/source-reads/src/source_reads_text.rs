@@ -64,7 +64,8 @@ fn next_json(next: &NextRead) -> String {
         next.max_lines
     );
     if let Some(digest) = &next.expected_sha256 {
-        text.push_str(&format!(",\"expectedSha256\":{}", json_text(digest)));
+        text.push_str(",\"expectedSha256\":");
+        text.push_str(&json_text(digest));
     }
     text.push('}');
     text

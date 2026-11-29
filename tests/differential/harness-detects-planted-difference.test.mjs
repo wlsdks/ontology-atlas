@@ -213,3 +213,11 @@ test('a declared entry whose difference no longer appears fails the run, and one
   assert.equal(verdict.failures, 0);
   assert.deepEqual(verdict.stale, [fixed]);
 });
+
+test("the program's own release version is not a difference; another program's version is", () => {
+  const named = (name, version) => ({ server: { name, version, readOnly: false } });
+  const own = compareRuns(runWithPayloads([named('ontology-atlas-mcp', '2.7.15')]), runWithPayloads([named('ontology-atlas-mcp', '2.8.0')]));
+  assert.deepEqual(own, []);
+  const other = compareRuns(runWithPayloads([named('another-server', '1.0.0')]), runWithPayloads([named('another-server', '1.0.1')]));
+  assert.deepEqual(paths(other), [`${TEXT}#/server/version`]);
+});

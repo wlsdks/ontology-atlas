@@ -21,7 +21,7 @@
     "stepsAria": "Steps away from this concept",
     "selfDomainLabel": "this domain",
     "noDomainLabel": "no domain",
-    "domainsHidden": "{count} more domains are not shown in these bars"
+    "domainsHidden": "{count, plural, one {# more domain is} other {# more domains are}} not shown in these bars"
   },
   "handoff": {
     "label": "Prompt for your agent",

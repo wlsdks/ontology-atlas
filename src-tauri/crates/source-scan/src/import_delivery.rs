@@ -47,7 +47,7 @@ pub fn resolve_import_review_mode(
 ) -> Result<Option<ReviewMode>, SourceScanError> {
     let requested = arguments
         .review_mode
-        .or(arguments.has_focus_path.then_some(ReviewMode::Focus));
+        .or_else(|| arguments.has_focus_path.then_some(ReviewMode::Focus));
     if arguments.allow_large_response.is_some() && arguments.review_mode != Some(ReviewMode::Full) {
         return Err(SourceScanError::failed(
             "allowLargeResponse is only valid with reviewMode \"full\".",

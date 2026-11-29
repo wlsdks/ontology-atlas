@@ -1,4 +1,5 @@
 import type { VaultDoc, VaultManifest, VaultTreeNode } from "@/entities/docs-vault";
+import { calendarDaysBetween } from "@/shared/lib/locale-text/calendar-days";
 import { resolveLocaleDisplayName } from "@/shared/lib/locale-text/locale-display-name";
 import { flattenDocs } from "./doc-tree";
 
@@ -13,7 +14,6 @@ export interface FlatDoc {
 
 export const MODIFIED_DOCS_LIMIT = 8;
 const TOP_TAGS_LIMIT = 12;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Every document in tree order, titled in the reader's language, with its manifest metadata. */
 export function buildFlatDocs(manifest: VaultManifest, locale: string): FlatDoc[] {
@@ -83,10 +83,9 @@ export interface DocAge {
 /** How long ago a document changed, as a copy key and count; empty without a date. */
 export function describeDocAge(iso: string, nowMs = Date.now()): DocAge | null {
   if (!iso) return null;
-  const elapsedMs = nowMs - new Date(iso).getTime();
-  if (elapsedMs < DAY_MS) return { key: "today" };
-  if (elapsedMs < 2 * DAY_MS) return { key: "yesterday" };
-  const days = Math.floor(elapsedMs / DAY_MS);
+  const days = calendarDaysBetween(new Date(iso).getTime(), nowMs);
+  if (!(days > 0)) return { key: "today" };
+  if (days === 1) return { key: "yesterday" };
   if (days < 30) return { key: "daysAgo", values: { count: days } };
   const months = Math.floor(days / 30);
   if (months < 12) return { key: "monthsAgo", values: { count: months } };

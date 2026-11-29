@@ -4,6 +4,7 @@ pub(crate) mod index;
 pub(crate) mod library_collections;
 pub(crate) mod location;
 pub(crate) mod read;
+mod remove_entry;
 pub(crate) mod scope;
 pub(crate) mod temporary_files;
 pub(crate) mod vectors;

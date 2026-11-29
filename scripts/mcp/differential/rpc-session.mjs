@@ -10,7 +10,10 @@ import { nodeAtPath, parseOrdered } from './ordered-json.mjs';
 import { GIT_ENV, HARDENED_GIT_ARGS, PLANTED_BASE_MS, linkTarget, setFileTimes } from '../../../tests/differential/support/vault-fixtures.mjs';
 
 const DEFAULT_STEP_TIMEOUT_MS = 90_000;
-const EXIT_GRACE_MS = 8_000;
+// The server finishes the requests in flight before it exits on a closed input; on a loaded
+// Windows runner that alone passed 8 seconds, so a different case was cut each run. A server that
+// truly hangs still fails here.
+const EXIT_GRACE_MS = 30_000;
 const SNAPSHOT_FD = 198;
 
 /**

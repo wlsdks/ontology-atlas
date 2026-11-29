@@ -2,6 +2,7 @@
 //! holds its name, a cite of its line. Every match is a scan of the text for the name; a name from
 //! a vault or a repository never becomes part of a pattern.
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -36,24 +37,61 @@ fn is_word_character(character: char) -> bool {
     character.is_ascii_alphanumeric() || character == '_'
 }
 
+#[cfg(test)]
+thread_local! {
+    static FOLDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many texts this thread has folded to lower case.
+#[cfg(test)]
+pub(crate) fn folds() -> usize {
+    FOLDS.with(std::cell::Cell::get)
+}
+
+/// A text and its lower-case form, folded once for every name it is matched against: a body is
+/// asked about every ability the survey lists, and folding it for each would cost the body's
+/// length every time.
+pub(crate) struct FoldedText<'a> {
+    text: Cow<'a, str>,
+    lowered: String,
+}
+
+impl<'a> FoldedText<'a> {
+    pub(crate) fn new(text: impl Into<Cow<'a, str>>) -> Self {
+        #[cfg(test)]
+        FOLDS.with(|folds| folds.set(folds.get() + 1));
+        let text = text.into();
+        let lowered = text.to_lowercase();
+        Self { text, lowered }
+    }
+
+    pub(crate) fn as_str(&self) -> &str {
+        &self.text
+    }
+}
+
+/// A name in lower case, or nothing when it is under three characters (counted before folding)
+/// and so names nothing.
+pub(crate) struct FoldedWord(Option<String>);
+
+impl FoldedWord {
+    pub(crate) fn new(word: &str) -> Self {
+        Self((word.chars().count() >= 3).then(|| word.to_lowercase()))
+    }
+}
+
 /// Whether `word` stands in `text` between characters that are not part of a longer name: before
 /// it none of `blocked_before`, after it none of `blocked_after`, or the edge of the text.
 fn stands_alone(
     text: &str,
     word: &str,
-    fold: bool,
     blocked_before: impl Fn(char) -> bool,
     blocked_after: impl Fn(char) -> bool,
 ) -> bool {
     if word.is_empty() {
         return false;
     }
-    let (text, word) = if fold {
-        (text.to_lowercase(), word.to_lowercase())
-    } else {
-        (text.to_string(), word.to_string())
-    };
-    text.match_indices(&word).any(|(at, _)| {
+    text.match_indices(word).any(|(at, _)| {
         let before = text.get(..at).and_then(|head| head.chars().next_back());
         let after = text
             .get(at + word.len()..)
@@ -72,8 +110,10 @@ fn blocks_after(character: char) -> bool {
 
 /// Whether `text` says `word`, not as part of a longer name, in any letter case. A word under
 /// three characters names nothing.
-pub(crate) fn names_word(text: &str, word: &str) -> bool {
-    word.chars().count() >= 3 && stands_alone(text, word, true, blocks_before, blocks_after)
+pub(crate) fn says(text: &FoldedText<'_>, word: &FoldedWord) -> bool {
+    word.0
+        .as_deref()
+        .is_some_and(|word| stands_alone(&text.lowered, word, blocks_before, blocks_after))
 }
 
 /// Whether `line` holds the row's exact name, case and all, as a whole word. A common word
@@ -81,7 +121,7 @@ pub(crate) fn names_word(text: &str, word: &str) -> bool {
 pub(crate) fn exactly_named(line: &str, row: &AbilityRow) -> bool {
     row.name.chars().count() >= 2
         && !is_generic(&row.name)
-        && stands_alone(line, &row.name, false, blocks_before, blocks_after)
+        && stands_alone(line, &row.name, blocks_before, blocks_after)
 }
 
 fn last_segment(path: &str) -> &str {
@@ -152,67 +192,152 @@ pub(crate) fn cites_evidence(text: &str, evidence: &str) -> bool {
         })
 }
 
+/// A flag's name in the forms a text may say it, each folded to lower case once.
+pub(crate) struct FlagName {
+    /// Without its leading dashes.
+    bare: String,
+    dashed: String,
+    in_code: String,
+    /// The words of a name of two or more ("dry run" of `--dry-run`).
+    spoken: FoldedWord,
+}
+
+impl FlagName {
+    pub(crate) fn of(name: &str) -> Self {
+        let bare = name.trim_start_matches('-');
+        let words: Vec<&str> = bare
+            .split(['-', '_', '.'])
+            .filter(|word| !word.is_empty())
+            .collect();
+        let lowered = bare.to_lowercase();
+        Self {
+            dashed: format!("--{bare}").to_lowercase(),
+            in_code: format!("`{lowered}`"),
+            bare: lowered,
+            spoken: if words.len() >= 2 {
+                FoldedWord::new(&words.join(" "))
+            } else {
+                FoldedWord(None)
+            },
+        }
+    }
+}
+
 /// A one-word flag (`--force`) names an ability only in code form, or as "the force flag";
 /// "--dry-run" also answers to "dry run".
-pub(crate) fn flag_named(text: &str, name: &str) -> bool {
-    let bare = name.trim_start_matches('-');
-    let dashed = format!("--{bare}");
+pub(crate) fn flag_named(text: &FoldedText<'_>, flag: &FlagName) -> bool {
+    let lowered = text.lowered.as_str();
     let dashed_alone = stands_alone(
-        text,
-        &dashed,
-        true,
+        lowered,
+        &flag.dashed,
         |character| is_word_character(character) || character == '-',
         blocks_after,
     );
-    let in_code = text
-        .to_lowercase()
-        .contains(&format!("`{}`", bare.to_lowercase()));
-    let with_noun = ["flag", "option", "switch"].iter().any(|noun| {
-        let lowered = text.to_lowercase();
-        let bare = bare.to_lowercase();
-        lowered.match_indices(&bare).any(|(at, _)| {
-            let before_ok = !lowered
-                .get(..at)
-                .and_then(|head| head.chars().next_back())
-                .is_some_and(is_word_character);
-            let rest = lowered.get(at + bare.len()..).unwrap_or("");
-            let spaced = rest.trim_start();
-            before_ok
-                && spaced.len() < rest.len()
-                && spaced
+    let in_code = lowered.contains(&flag.in_code);
+    let bare = flag.bare.as_str();
+    let with_noun = lowered.match_indices(bare).any(|(at, _)| {
+        let before_ok = !lowered
+            .get(..at)
+            .and_then(|head| head.chars().next_back())
+            .is_some_and(is_word_character);
+        let rest = lowered.get(at + bare.len()..).unwrap_or("");
+        let spaced = rest.trim_start();
+        before_ok
+            && spaced.len() < rest.len()
+            && ["flag", "option", "switch"].iter().any(|noun| {
+                spaced
                     .strip_prefix(noun)
                     .is_some_and(|after| !after.chars().next().is_some_and(is_word_character))
-        })
+            })
     });
-    if dashed_alone || in_code || with_noun {
-        return true;
-    }
-    let words: Vec<&str> = bare
-        .split(['-', '_', '.'])
+    dashed_alone || in_code || with_noun || says(text, &flag.spoken)
+}
+
+/// A row's names in the forms a node's title and body are matched against, made once for every
+/// node the row is matched with.
+pub(crate) struct RowNames<'r> {
+    pub(crate) row: &'r AbilityRow,
+    /// The row's own name, for a flag.
+    flag: Option<FlagName>,
+    /// The flags a flag group holds.
+    pub(crate) members: Vec<FlagName>,
+    /// The members of a family or module API, each as a title may say it.
+    pub(crate) member_words: Vec<(&'r str, FoldedWord)>,
+    /// A flag group's name, as a title may say it.
+    name_word: FoldedWord,
+    /// The spoken forms of the row's name, symbol and package folder, each not a common word.
+    spoken: Vec<FoldedWord>,
+    /// The row's names that are common words, in lower case, each with its code form.
+    generic: Vec<(String, String)>,
+    /// The names a code span may hold: its name, symbol and folder.
+    in_code: Vec<&'r str>,
+}
+
+impl<'r> RowNames<'r> {
+    pub(crate) fn of(row: &'r AbilityRow) -> Self {
+        let members = row.members.as_deref().unwrap_or_default();
+        let titled: Vec<&str> = [
+            Some(row.name.as_str()),
+            row.symbol.as_deref(),
+            package_folder(&row.path),
+        ]
+        .into_iter()
+        .flatten()
         .filter(|word| !word.is_empty())
         .collect();
-    words.len() >= 2 && names_word(text, &words.join(" "))
+        let folder = if row.kind == AbilityKind::Family {
+            Some(last_segment(&row.path))
+        } else {
+            package_folder(&row.path)
+        };
+        Self {
+            row,
+            flag: (row.kind == AbilityKind::Flag).then(|| FlagName::of(&row.name)),
+            members: if row.kind == AbilityKind::Flags {
+                members.iter().map(|member| FlagName::of(member)).collect()
+            } else {
+                Vec::new()
+            },
+            member_words: members
+                .iter()
+                .map(|member| (member.as_str(), FoldedWord::new(member)))
+                .collect(),
+            name_word: FoldedWord::new(&row.name),
+            spoken: titled
+                .iter()
+                .filter(|word| !is_generic(word))
+                .flat_map(|word| spoken_forms(word))
+                .map(|form| FoldedWord::new(&form))
+                .collect(),
+            generic: titled
+                .iter()
+                .filter(|word| is_generic(word))
+                .map(|word| {
+                    let lowered = word.to_lowercase();
+                    (format!("`{lowered}`"), lowered)
+                })
+                .collect(),
+            in_code: [Some(row.name.as_str()), row.symbol.as_deref(), folder]
+                .into_iter()
+                .flatten()
+                .filter(|name| !name.is_empty())
+                .collect(),
+        }
+    }
 }
 
 /// Whether the row is named in code form by `text`: a flag by its words, else a code span holding
 /// the row's exact name, its symbol or its folder, or the row's cite of its line.
-pub(crate) fn named_in_code(text: &str, row: &AbilityRow, tokens: &HashSet<String>) -> bool {
-    if row.kind == AbilityKind::Flag {
-        return flag_named(text, &row.name);
+pub(crate) fn named_in_code(
+    text: &FoldedText<'_>,
+    names: &RowNames<'_>,
+    tokens: &HashSet<String>,
+) -> bool {
+    if let Some(flag) = &names.flag {
+        return flag_named(text, flag);
     }
-    if cites_evidence(text, &row.evidence) {
-        return true;
-    }
-    let folder = if row.kind == AbilityKind::Family {
-        Some(last_segment(&row.path))
-    } else {
-        package_folder(&row.path)
-    };
-    [Some(row.name.as_str()), row.symbol.as_deref(), folder]
-        .into_iter()
-        .flatten()
-        .filter(|name| !name.is_empty())
-        .any(|name| tokens.contains(name))
+    cites_evidence(text.as_str(), &names.row.evidence)
+        || names.in_code.iter().any(|name| tokens.contains(*name))
 }
 
 /// Whether an exclusion line gives a reason: once every ability name, code span and path it holds
@@ -266,48 +391,34 @@ fn without_whole_word(text: &str, word: &str) -> String {
 
 /// Whether a title says the row's name: a flag by its words, a one-word flag group by its name, a
 /// common word only as "`next`" or "the next command", anything else in plain words.
-pub(crate) fn title_names(title: &str, row: &AbilityRow) -> bool {
-    match row.kind {
-        AbilityKind::Flag => return flag_named(title, &row.name),
-        AbilityKind::Flags => return !row.name.starts_with("--") && names_word(title, &row.name),
+pub(crate) fn title_names(title: &FoldedText<'_>, names: &RowNames<'_>) -> bool {
+    let row = names.row;
+    match (&names.flag, row.kind) {
+        (Some(flag), _) => return flag_named(title, flag),
+        (None, AbilityKind::Flags) => {
+            return !row.name.starts_with("--") && says(title, &names.name_word)
+        }
         _ => {}
     }
-    let words: Vec<&str> = [
-        Some(row.name.as_str()),
-        row.symbol.as_deref(),
-        package_folder(&row.path),
-    ]
-    .into_iter()
-    .flatten()
-    .filter(|word| !word.is_empty())
-    .collect();
-    if words
-        .iter()
-        .filter(|word| !is_generic(word))
-        .flat_map(|word| spoken_forms(word))
-        .any(|form| names_word(title, &form))
-    {
+    if names.spoken.iter().any(|form| says(title, form)) {
         return true;
     }
-    words.iter().any(|word| {
-        is_generic(word) && {
-            let lowered = title.to_lowercase();
-            let word = word.to_lowercase();
-            lowered.contains(&format!("`{word}`"))
-                || lowered.match_indices(&word).any(|(at, _)| {
-                    let before_ok = !lowered
-                        .get(..at)
-                        .and_then(|head| head.chars().next_back())
-                        .is_some_and(is_word_character);
-                    let rest = lowered.get(at + word.len()..).unwrap_or("");
-                    let spaced = rest.trim_start();
-                    before_ok
-                        && spaced.len() < rest.len()
-                        && spaced.strip_prefix("command").is_some_and(|after| {
-                            !after.chars().next().is_some_and(is_word_character)
-                        })
-                })
-        }
+    let lowered = title.lowered.as_str();
+    names.generic.iter().any(|(in_code, word)| {
+        lowered.contains(in_code.as_str())
+            || lowered.match_indices(word.as_str()).any(|(at, _)| {
+                let before_ok = !lowered
+                    .get(..at)
+                    .and_then(|head| head.chars().next_back())
+                    .is_some_and(is_word_character);
+                let rest = lowered.get(at + word.len()..).unwrap_or("");
+                let spaced = rest.trim_start();
+                before_ok
+                    && spaced.len() < rest.len()
+                    && spaced
+                        .strip_prefix("command")
+                        .is_some_and(|after| !after.chars().next().is_some_and(is_word_character))
+            })
     })
 }
 
@@ -319,23 +430,45 @@ mod tests {
         AbilityRow::at(kind, name, path, 1)
     }
 
+    fn names_word_in(text: &str, word: &str) -> bool {
+        says(&FoldedText::new(text), &FoldedWord::new(word))
+    }
+
+    fn title_names_row(title: &str, row: &AbilityRow) -> bool {
+        title_names(&FoldedText::new(title), &RowNames::of(row))
+    }
+
     #[test]
     fn a_name_is_found_as_a_whole_word_and_a_word_in_a_longer_name_places_nothing() {
-        assert!(names_word("Users list invoices", "list"));
-        assert!(!names_word("the listing view", "list"));
-        assert!(!names_word("src/list.ts", "list"));
-        assert!(!names_word("a-list-b", "list"));
-        assert!(!names_word("go", "go"));
+        assert!(names_word_in("Users list invoices", "list"));
+        assert!(names_word_in("Users LIST invoices", "List"));
+        assert!(!names_word_in("the listing view", "list"));
+        assert!(!names_word_in("src/list.ts", "list"));
+        assert!(!names_word_in("a-list-b", "list"));
+        assert!(!names_word_in("go", "go"));
     }
 
     #[test]
     fn a_common_word_names_an_ability_only_in_code_form_or_as_a_command() {
         let next = row(AbilityKind::Subcommand, "next", "cli/main.py");
-        assert!(!title_names("What comes next", &next));
-        assert!(title_names("The `next` step", &next));
-        assert!(title_names("The next command", &next));
+        assert!(!title_names_row("What comes next", &next));
+        assert!(title_names_row("The `next` step", &next));
+        assert!(title_names_row("The NEXT command", &next));
         let create = row(AbilityKind::Operation, "create-labels", "a/b.ts");
-        assert!(title_names("Create labels in bulk", &create));
+        assert!(title_names_row("Create labels in bulk", &create));
+    }
+
+    #[test]
+    fn a_flag_is_named_in_code_form_with_its_noun_or_by_its_words_in_any_case() {
+        let named =
+            |text: &str, flag: &str| flag_named(&FoldedText::new(text), &FlagName::of(flag));
+        assert!(named("Pass --Dry-Run to preview", "--dry-run"));
+        assert!(!named("Pass ---dry-run", "--dry-run"));
+        assert!(named("Set `force` first", "--force"));
+        assert!(named("the Force flag", "--force"));
+        assert!(!named("the forceful flag", "--force"));
+        assert!(named("a dry run first", "--dry-run"));
+        assert!(!named("by force", "--force"));
     }
 
     #[test]

@@ -16,6 +16,9 @@ pub enum UndoError {
     VaultTooLarge,
     /// A file changed every time it was read.
     FileKeptChanging(String),
+    /// A file larger than a note the walk reads (`VAULT_NOTE_MAX_BYTES`): it is not copied, so a
+    /// group naming it is never put back.
+    FileTooLarge(String),
     UnknownConversation,
     UnknownGroup,
     /// A kept copy is missing or no longer hashes to its name.
@@ -36,6 +39,7 @@ impl fmt::Display for UndoError {
             Self::TurnRunning => formatter.write_str("turn-running"),
             Self::VaultTooLarge => formatter.write_str("vault-too-large"),
             Self::FileKeptChanging(path) => write!(formatter, "file-kept-changing: {path}"),
+            Self::FileTooLarge(path) => write!(formatter, "file-too-large: {path}"),
             Self::UnknownConversation => formatter.write_str("unknown-conversation"),
             Self::UnknownGroup => formatter.write_str("unknown-group"),
             Self::CopyDamaged => formatter.write_str("copy-damaged"),

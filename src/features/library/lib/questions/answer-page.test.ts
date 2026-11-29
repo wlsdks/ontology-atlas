@@ -326,6 +326,16 @@ describe("buildAnswerPage files an answer back as a wiki page", () => {
     expect(page.text).toContain("## Not in sources\n\n- The budget is 221,400.");
   });
 
+  it("dates the slug by the local day, so an answer saved at 08:00 in Seoul is not filed under yesterday", () => {
+    const originalTz = process.env.TZ;
+    process.env.TZ = "Asia/Seoul";
+    try {
+      expect(answerSlug("Is this final?", new Date("2026-11-29T08:00:00+09:00"))).toBe("wiki/answers/2026-11-29-is-this-final");
+    } finally {
+      process.env.TZ = originalTz;
+    }
+  });
+
   it("makes a stable slug from the question's first words and the day", () => {
     expect(answerSlug("Is this figure final?!", NOW)).toBe("wiki/answers/2026-09-07-is-this-figure-final");
     expect(answerSlug("이 숫자 맞아?", NOW)).toBe("wiki/answers/2026-09-07-이-숫자-맞아");

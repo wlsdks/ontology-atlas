@@ -3,6 +3,6 @@
   "listLabel": "Concepts in the 3D view",
   "evidenceNeedsFolder": "Open a folder to mark stale concepts from its Git history",
   "evidenceNoPaths": "No concept names a code path, so evidence is unknown",
-  "foldedCapabilities": "{count} capabilities · zoom in to see them",
-  "foldedElements": "{count} elements · zoom in to see them"
+  "foldedCapabilities": "{count, plural, one {# capability} other {# capabilities}} · zoom in to see them",
+  "foldedElements": "{count, plural, one {# element} other {# elements}} · zoom in to see them"
 }

@@ -287,9 +287,13 @@ fn kill_child(child: &mut std::process::Child, own_group: bool) {
     #[cfg(unix)]
     {
         if own_group {
-            if let Ok(group) = libc::pid_t::try_from(child.id()) {
-                // SAFETY: the group is the one `process_group(0)` made, named by the child's own pid.
-                unsafe { libc::killpg(group, libc::SIGKILL) };
+            // The group is the one `process_group(0)` made, named by the child's own pid.
+            if crate::child_process::signal::signal_group(
+                child.id(),
+                crate::child_process::signal::Signal::KILL,
+            )
+            .is_ok()
+            {
                 return;
             }
         }

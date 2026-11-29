@@ -89,8 +89,9 @@ Who approves a write depends on where the agent runs:
   **Allow once** or **Deny**:
   - shell commands and paths outside the folder;
   - hidden files, agent instruction files and other kinds of file;
-  - a file undo does not copy: inside more than 12 nested folders, under `node_modules`,
-    or in a cache folder marked with `CACHEDIR.TAG`;
+  - a file undo does not copy, which is also one the map and the agent do not list:
+    inside more than 12 nested folders, under `node_modules`, `out`, `build` or `dist`,
+    in a cache folder marked with `CACHEDIR.TAG`, or larger than 32 MiB;
   - more than five removals in one turn;
   - every write while the conversation's undo is not ready.
 

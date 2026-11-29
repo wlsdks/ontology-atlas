@@ -146,6 +146,7 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src/widgets/ontology-map/ui/OntologyTreeMap.tsx` | The 3D view, a canvas of its own beside the hex board and outside the flat engine's loop. `model/tree-view/` turns nodes and edges into a preorder tree with bounded fan-out (`tree-model.ts`), places it once per graph (`tree-layout.ts`), fits one scale to the shape the tree sweeps through a turn (`tree-camera.ts`), cuts each frame to a mark budget nearest first (`tree-detail.ts`), and places names (`tree-names.ts`); `tree-view/tree-paint.ts` paints the frame from `tokens/read-tree-tokens.ts`; `ui/tree-view/` owns the pose, input, keyboard and the frame loop, which runs only while something changes. |
 | `src-tauri/crates/ontology-graph/` | `graph_compiler.rs` compiles the documents into one graph (`compiled_graph.rs`, `adjacency.rs`, `graph_hash.rs`) and `src/query/` answers `query_ontology`, one function per operation: `walks/` follows edges from a node, `selection/` picks nodes from the whole graph (the brief, health, growth and maintenance answers are there), and `plan/` is the query planner. The crate never opens a file; it reads documents `vault-document` already read. |
 | `src-tauri/crates/vault-document/` + `vault-edit/` + `confined-files/` | The vault's disk layer. `confined-files` is the only crate that touches a file: every path is a type only the vault root can build, so nothing outside the vault or a source root opens. `vault-document` reads documents and the plain reads over them (frontmatter, `schema.rs`, validation, the cache). `vault-edit` makes the exact new text of a write, so a write changes only the lines it means to; applying it is the job of `confined-files`, and the checkpoint in `mcp-server` decides whether it may happen. |
+| `src-tauri/src/directory_handles.rs` + `system_calls/` | The app's own file and process access. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`, `windows.rs`, `model_weights.rs`) holds every `unsafe` block in the app crate: system calls no safe crate in the graph wraps, each behind a safe function; `app-unsafe-confined.contract.test.ts` fails on `unsafe` anywhere else. |
 | `src/views/automations/ui/AutomationsPage.tsx` | Owns lane and selected-schedule navigation. `AutomationScheduleRow` displays timing/status and targets the runner's existing actions; `AutomationRunHistory` owns latest/older result presentation; the Documents lane draws the `round-ledger` widget below the list once a document pass has run. Scheduling and execution authority remain in Library rounds. |
 
 These modules preserve the existing React lifecycle, frame order, query result
@@ -184,6 +185,20 @@ in memory — the same vault always produces byte-identical output, which is wha
 "deterministic" means here. `query_ontology` runs its graph operations over that
 file, and write tools save confirmed changes back into the markdown.
 
+### Where computation runs (installed app)
+
+The rule for new work: Rust takes every computation whose cost grows with the
+vault (reading and parsing notes, the graph, layout, search, validation),
+every rule the app and an agent must agree on, and every file access.
+TypeScript keeps rendering (canvas 2D, the WebGL2 light layer, three.js
+Neural), interaction, UI state, routing and copy. Today the app still parses,
+builds the graph, lays out the map and matches searches in the WebView;
+`docs/specs/2026-11-29-app-logic-in-rust.md` moves that work, slice by slice,
+to the crates the MCP server uses and to two new ones, `map-layout` and
+`name-match`, behind one typed command surface (`src-tauri/src/open_vault/`),
+and deletes each TypeScript copy as it moves (decision
+`docs/records/decisions/2026-11-29-app-logic-in-rust-70acd733-6536-4bc6-9547-7b13aa167f38.md`).
+
 ### Derived index (installed app)
 
 `src-tauri/crates/vault-index` keeps one SQLite file per vault, `search.sqlite`,
@@ -208,9 +223,9 @@ derived index holds only what can be recomputed from vault files: no user state,
 edits, approvals or drafts. It lives in the OS cache directory, never in the
 vault or Git, is private to the user account, and never leaves the computer;
 with it off the app still opens and edits every vault. The crate never
-interprets frontmatter: parsing, the graph and validation stay in the
-TypeScript and MCP code that already own them, and graph queries stay in
-memory.
+interprets frontmatter; graph queries stay in memory. Parsing, the graph and
+validation run in TypeScript in the app and in Rust in the MCP server until
+the move above gives the app the same Rust crates.
 
 The crate decides what it reads: only `.md` files under the canonical vault
 root, reached through real folders, never through a symlink or a component

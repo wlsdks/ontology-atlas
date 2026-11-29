@@ -1,15 +1,22 @@
 use super::scope::{canonical_root, normalize_relative_path, resolve_existing_inside};
-use super::walk::metadata_mtime_ms;
 use serde::Serialize;
+use std::fs;
 use std::io::Read;
 use std::path::Path;
-use std::{fs, time::UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TauriTextFile {
     text: String,
-    last_modified: u128,
+    last_modified: i128,
+}
+
+#[cfg(test)]
+impl TauriTextFile {
+    pub(crate) fn last_modified(&self) -> i128 {
+        self.last_modified
+    }
 }
 
 #[tauri::command(async)]
@@ -17,13 +24,61 @@ pub(crate) fn read_vault_text_file(
     root_path: String,
     relative_path: String,
 ) -> Result<TauriTextFile, String> {
-    let path = resolve_existing_inside(&root_path, &relative_path)?;
-    let text = fs::read_to_string(&path).map_err(|err| err.to_string())?;
-    let last_modified = metadata_mtime_ms(&path)?;
+    read_vault_text_file_pausing(&root_path, &relative_path, &|_| {})
+}
+
+/// [`read_vault_text_file`], with `after_read` called between the read and the second look at
+/// the file; a test parks a racing edit there.
+fn read_vault_text_file_pausing(
+    root_path: &str,
+    relative_path: &str,
+    after_read: &dyn Fn(usize),
+) -> Result<TauriTextFile, String> {
+    let path = resolve_existing_inside(root_path, relative_path)?;
+    let vault = open_vault(&canonical_root(root_path)?)?;
+    let (text, last_modified) = read_text_snapshot(&vault, &path, after_read)?;
     Ok(TauriTextFile {
         text,
         last_modified,
     })
+}
+
+fn open_vault(root: &Path) -> Result<::confined_files::VaultRoot, String> {
+    ::confined_files::VaultRoot::open(root).map_err(|err| err.to_string())
+}
+
+/// The text of `path` (canonical, inside `vault`) and the modification time of the very version
+/// the text came from. Reading and then asking the path for its time can pair old text with the
+/// time of a write that landed in between, and a later save checked against that time would
+/// overwrite the newer text; the snapshot looks at the open file before and after the read.
+fn read_text_snapshot(
+    vault: &::confined_files::VaultRoot,
+    path: &Path,
+    after_read: &dyn Fn(usize),
+) -> Result<(String, i128), String> {
+    let file = path
+        .strip_prefix(vault.path())
+        .ok()
+        .and_then(|relative| vault.confined_file(relative))
+        .ok_or_else(|| String::from("resolved path must stay inside the selected vault"))?;
+    #[cfg(test)]
+    let snapshot = file.read_snapshot_pausing(after_read);
+    #[cfg(not(test))]
+    let snapshot = {
+        let _ = after_read;
+        file.read_snapshot()
+    };
+    let snapshot = snapshot
+        .map_err(|err| err.to_string())?
+        // Gone between the containment check and the open, or not a regular file: the same
+        // answer a missing file gets, which the WebView reads as one.
+        .ok_or_else(|| std::io::Error::from_raw_os_error(2).to_string())?;
+    // Signed: a file last changed before 1970 has a negative time and is still read.
+    let last_modified = snapshot.stamp.modified_whole_milliseconds();
+    // `fs::read_to_string`'s own words, which the WebView recognises as a file that is not UTF-8.
+    let text = String::from_utf8(snapshot.bytes)
+        .map_err(|_| String::from("stream did not contain valid UTF-8"))?;
+    Ok((text, last_modified))
 }
 
 const VAULT_TEXT_BATCH_MAX: usize = 256;
@@ -33,7 +88,7 @@ const VAULT_TEXT_BATCH_FILE_MAX_BYTES: u64 = 4 * 1024 * 1024;
 #[derive(Debug, PartialEq)]
 struct VaultTextRead {
     relative_path: String,
-    outcome: Result<(String, u128), String>,
+    outcome: Result<(String, i128), String>,
 }
 
 /// Answers in the framing `vault-text-frames.ts` decodes, so a batch is never one JSON string.
@@ -55,11 +110,11 @@ fn read_vault_text_batch(
             "at most {VAULT_TEXT_BATCH_MAX} files are read in one batch"
         ));
     }
-    let root = canonical_root(root_path)?;
+    let vault = open_vault(&canonical_root(root_path)?)?;
     Ok(relative_paths
         .into_iter()
         .map(|relative_path| VaultTextRead {
-            outcome: read_vault_markdown(&root, &relative_path),
+            outcome: read_vault_markdown(&vault, &relative_path),
             relative_path,
         })
         .collect())
@@ -117,7 +172,11 @@ fn is_visible_markdown(relative: &Path) -> bool {
             .any(|part| part.as_os_str().to_string_lossy().starts_with('.'))
 }
 
-fn read_vault_markdown(root: &Path, relative_path: &str) -> Result<(String, u128), String> {
+fn read_vault_markdown(
+    vault: &::confined_files::VaultRoot,
+    relative_path: &str,
+) -> Result<(String, i128), String> {
+    let root = vault.path();
     let relative = normalize_relative_path(relative_path)?;
     if !is_visible_markdown(&relative) {
         return Err("a batch reads only Markdown outside dot folders".into());
@@ -135,8 +194,12 @@ fn read_vault_markdown(root: &Path, relative_path: &str) -> Result<(String, u128
             "a batch reads files up to {VAULT_TEXT_BATCH_FILE_MAX_BYTES} bytes"
         ));
     }
-    let text = fs::read_to_string(&path).map_err(|err| err.to_string())?;
-    let last_modified = metadata_mtime_ms(&path)?;
+    let (text, last_modified) = read_text_snapshot(vault, &path, &|_| {})?;
+    if text.len() as u64 > VAULT_TEXT_BATCH_FILE_MAX_BYTES {
+        return Err(format!(
+            "a batch reads files up to {VAULT_TEXT_BATCH_FILE_MAX_BYTES} bytes"
+        ));
+    }
     Ok((text, last_modified))
 }
 
@@ -181,7 +244,8 @@ fn read_text_tail(path: &Path, max_lines: usize, max_bytes: u64) -> std::io::Res
     Ok(lines.get(keep..).unwrap_or_default().join("\n"))
 }
 
-/// A u64 LE mtime, then raw bytes: a serde `Vec<u8>` is one JSON number per byte.
+/// An i64 LE mtime (negative before 1970), then raw bytes: a serde `Vec<u8>` is one JSON number
+/// per byte.
 #[tauri::command(async)]
 pub(crate) fn read_vault_binary_file(
     root_path: String,
@@ -191,14 +255,21 @@ pub(crate) fn read_vault_binary_file(
     read_stamped_bytes(&path).map(tauri::ipc::Response::new)
 }
 
+/// Whole milliseconds since 1970, rounded down, negative before it: the integer the WebView gets as
+/// a file's `lastModified`, as `confined_files::FileStamp::modified_whole_milliseconds` gives it.
+pub(crate) fn whole_milliseconds_since_epoch(time: SystemTime) -> i128 {
+    match time.duration_since(UNIX_EPOCH) {
+        Ok(after) => after.as_millis() as i128,
+        Err(before) => -(before.duration().as_nanos().div_ceil(1_000_000) as i128),
+    }
+}
+
 fn read_stamped_bytes(path: &Path) -> Result<Vec<u8>, String> {
     let mut file = fs::File::open(path).map_err(|err| err.to_string())?;
     let metadata = file.metadata().map_err(|err| err.to_string())?;
     let modified = metadata.modified().map_err(|err| err.to_string())?;
-    let last_modified = modified
-        .duration_since(UNIX_EPOCH)
-        .map_err(|err| err.to_string())?
-        .as_millis() as u64;
+    let last_modified = i64::try_from(whole_milliseconds_since_epoch(modified))
+        .map_err(|_| String::from("the file's modification time is out of range"))?;
     let mut stamped = Vec::with_capacity(8 + metadata.len() as usize);
     stamped.extend_from_slice(&last_modified.to_le_bytes());
     file.read_to_end(&mut stamped)
@@ -220,8 +291,85 @@ mod tests {
 
         let (stamp, bytes) = stamped.split_at(8);
         assert_eq!(bytes, body.as_slice());
-        let expected = super::metadata_mtime_ms(&file).unwrap() as u64;
-        assert_eq!(u64::from_le_bytes(stamp.try_into().unwrap()), expected);
+        let expected = crate::vault::walk::metadata_mtime_ms(&file).unwrap() as i64;
+        assert_eq!(i64::from_le_bytes(stamp.try_into().unwrap()), expected);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A save is checked against the time a read returned, so a read must never pair the text of
+    /// one version with the time of a later one: the save would then overwrite the later text.
+    #[test]
+    fn a_write_between_the_read_and_its_stamp_is_never_paired_with_the_old_text() {
+        let dir = std::env::temp_dir().join(format!("atlas-stable-read-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let note = dir.join("note.md");
+        std::fs::write(&note, "old").unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&note)
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(978_307_200))
+            .unwrap();
+        let writes = std::cell::Cell::new(0);
+
+        let read =
+            super::read_vault_text_file_pausing(&dir.to_string_lossy(), "note.md", &|attempt| {
+                if attempt == 0 {
+                    std::fs::write(&note, "the newer text").unwrap();
+                    writes.set(writes.get() + 1);
+                }
+            })
+            .unwrap();
+
+        assert_eq!(writes.get(), 1, "the racing write did not run");
+        assert_eq!(read.text, "the newer text");
+        assert_eq!(
+            read.last_modified,
+            crate::vault::walk::metadata_mtime_ms(&note).unwrap() as i128
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A note last changed before 1970 (`touch -t 196001010000`) has a negative time; every read
+    /// returns it, rounded down to the millisecond, and a save checked against it goes through.
+    #[test]
+    fn a_file_changed_before_1970_is_read_with_its_negative_time() {
+        let dir = std::env::temp_dir().join(format!("atlas-pre-epoch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let note = dir.join("old.md");
+        std::fs::write(&note, "# 1960").unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&note)
+            .unwrap()
+            .set_modified(
+                std::time::UNIX_EPOCH - std::time::Duration::new(315_532_800, 250_400_000),
+            )
+            .unwrap();
+        let root = dir.to_string_lossy().into_owned();
+        let expected = -315_532_800_251_i128;
+
+        let single = super::read_vault_text_file(root.clone(), "old.md".into()).unwrap();
+        assert_eq!(single.text, "# 1960");
+        assert_eq!(single.last_modified, expected);
+        let batch = super::read_vault_text_batch(&root, vec!["old.md".into()]).unwrap();
+        assert_eq!(batch[0].outcome, Ok(("# 1960".to_string(), expected)));
+        let stamped = super::read_stamped_bytes(&note).unwrap();
+        assert_eq!(
+            i64::from_le_bytes(stamped[..8].try_into().unwrap()),
+            expected as i64
+        );
+
+        tauri::async_runtime::block_on(crate::vault::write::write_vault_text_file(
+            root,
+            "old.md".into(),
+            "# saved".into(),
+            Some(expected as f64),
+        ))
+        .unwrap();
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), "# saved");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -368,7 +516,7 @@ mod vault_text_batch_tests {
             relative_path: read.relative_path.clone(),
             outcome: match (&read.text, read.last_modified, &read.error) {
                 (Some(text), Some(last_modified), None) => {
-                    Ok((text.clone(), last_modified as u128))
+                    Ok((text.clone(), last_modified as i128))
                 }
                 (None, None, Some(error)) => Err(error.clone()),
                 _ => panic!("{} is neither a text nor an error", read.relative_path),

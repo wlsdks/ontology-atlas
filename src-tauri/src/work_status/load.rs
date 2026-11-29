@@ -8,8 +8,6 @@
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
 mod attribute;
-#[cfg(target_os = "macos")]
-mod gpu;
 mod source;
 #[cfg(test)]
 mod tests;

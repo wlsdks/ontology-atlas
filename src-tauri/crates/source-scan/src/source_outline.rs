@@ -497,7 +497,7 @@ fn rust<'tree>(
 fn rust_impl_name(parsed: &ParsedSource<'_>, node: Node<'_>) -> String {
     let header_end = node
         .child_by_field_name("body")
-        .map_or(node.end_byte(), |body| body.start_byte());
+        .map_or_else(|| node.end_byte(), |body| body.start_byte());
     let header = parsed
         .text()
         .get(node.start_byte()..header_end)

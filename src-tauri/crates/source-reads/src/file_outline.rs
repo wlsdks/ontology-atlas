@@ -10,7 +10,7 @@ use regex::Regex;
 use repository_survey::{is_js_space, js_regex};
 
 use crate::posix_path::extname;
-use crate::source_lines::complete_lines;
+use crate::source_lines::SourceLines;
 use source_scan::{
     outline_signature, outline_text, DeclarationKind, SourceLanguage, OUTLINE_DECLARATION_LIMIT,
 };
@@ -176,19 +176,23 @@ pub fn outline_file(text: &str, path: &str) -> FileOutline {
 fn scan_lines(
     text: &str,
     language: &'static str,
-    scan: fn(&[String], &mut Collector),
+    scan: fn(&[&str], &mut Collector),
 ) -> FileOutline {
     let mut skipped = false;
-    let mut lines: Vec<String> = complete_lines(text)
-        .into_iter()
-        .map(|line| line.trim_end_matches(['\r', '\n']).to_string())
+    let cut = SourceLines::new(text);
+    let lines: Vec<&str> = cut
+        .lines()
+        .iter()
+        .map(|line| {
+            let line = line.trim_end_matches(['\r', '\n']);
+            if answer_format::utf16::len(line) > LINE_CHARACTERS {
+                skipped = true;
+                ""
+            } else {
+                line
+            }
+        })
         .collect();
-    for line in &mut lines {
-        if answer_format::utf16::len(line) > LINE_CHARACTERS {
-            skipped = true;
-            line.clear();
-        }
-    }
     let mut collector = Collector::default();
     scan(&lines, &mut collector);
     FileOutline {
@@ -228,7 +232,7 @@ fn trim_js(text: &str) -> &str {
 
 static MARKDOWN_HEADING: LazyLock<Regex> = LazyLock::new(|| js_regex(r"^(#{1,6})\s+(.*\S)\s*$"));
 
-fn markdown_sections(lines: &[String], out: &mut Collector) {
+fn markdown_sections(lines: &[&str], out: &mut Collector) {
     let mut fenced = false;
     for (index, line) in lines.iter().enumerate() {
         let trimmed = trim_js(line);
@@ -252,7 +256,7 @@ static RUBY_DEF: LazyLock<Regex> =
 static RUBY_CLASS: LazyLock<Regex> = LazyLock::new(|| js_regex(r"^class\s+([A-Za-z_][\w:]*)"));
 static RUBY_MODULE: LazyLock<Regex> = LazyLock::new(|| js_regex(r"^module\s+([A-Za-z_][\w:]*)"));
 
-fn ruby_declarations(lines: &[String], out: &mut Collector) {
+fn ruby_declarations(lines: &[&str], out: &mut Collector) {
     for (index, line) in lines.iter().enumerate() {
         let trimmed = trim_js(line);
         if trimmed.is_empty() || trimmed.starts_with('#') {
@@ -334,7 +338,7 @@ fn csharp_member_name(trimmed: &str) -> Option<String> {
         .map(|name| name.as_str().to_string())
 }
 
-fn curly_brace_declarations(lines: &[String], out: &mut Collector) {
+fn curly_brace_declarations(lines: &[&str], out: &mut Collector) {
     for (index, line) in lines.iter().enumerate() {
         let trimmed = trim_js(line);
         if trimmed.is_empty()
