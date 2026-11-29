@@ -357,12 +357,16 @@ fn text_input(path: &Path, code_roots: &[String]) -> bool {
     ) && code_roots
         .iter()
         .any(|root| root == "." || file == *root || file.starts_with(&format!("{root}/"))))
-        || matches!(
-            path.file_name().and_then(|x| x.to_str()),
-            Some(
-                "tsconfig.json" | "package.json" | "pnpm-workspace.yaml" | "Cargo.toml" | "go.mod"
-            )
-        )
+        || path
+            .file_name()
+            .and_then(|x| x.to_str())
+            .is_some_and(|name| {
+                source_scan::is_script_config_name(name)
+                    || matches!(
+                        name,
+                        "package.json" | "pnpm-workspace.yaml" | "Cargo.toml" | "go.mod"
+                    )
+            })
 }
 #[cfg(unix)]
 fn capture_directory(

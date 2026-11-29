@@ -37,7 +37,7 @@ before(() => {
   write('scripts/big.mjs', 'const a = 1;\n'.repeat(801));
   write('package.json', JSON.stringify({ dependencies: { bump: '2.0.0', added: '0.1.0' } }));
   write('.github/workflows/ci.yml', 'jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@0123456789abcdef0123456789abcdef01234567\n');
-  write('mcp/src/server.mjs', 'export const x = 1;\n');
+  write('mcp/src/index.js', 'export const x = 1;\n');
   git('add', '.');
   git('commit', '-q', '-m', 'head');
   facts = collectFacts({ base: 'base', head: 'HEAD', cwd: repo, env: cleanEnv });
@@ -74,7 +74,7 @@ test('comments counts removed comment lines per file', () => {
 });
 
 test('security lists paths the security-surface rule matches', () => {
-  assert.deepEqual(facts.security, ['.github/workflows/ci.yml', 'mcp/src/server.mjs']);
+  assert.deepEqual(facts.security, ['.github/workflows/ci.yml', 'mcp/src/index.js']);
 });
 
 test('--json prints the same data as JSON and exits 0', () => {

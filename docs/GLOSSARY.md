@@ -48,7 +48,7 @@ chose among several possible words, the reason is given.
 | **frontmatter** | The YAML block at the top of a markdown file | Standard across Jekyll, Hugo, Astro, Obsidian. Never transliterate it |
 | **node** | One document in the vault, drawn as one mark on the map | Graph-theory standard |
 | **edge** | A typed relation between two nodes | Graph-theory standard. On screen say **connection** |
-| **kind** | A node's type: `project`, `domain`, `capability`, `element` or `document`, plus the reserved reader kind `vault-readme` that is never authored (`mcp/src/schema.mjs`, `mcp/src/validate.mjs`) | It is the literal frontmatter key. Never say "type" in prose — `type` belongs to TypeScript |
+| **kind** | A node's type: `project`, `domain`, `capability`, `element` or `document`, plus the reserved reader kind `vault-readme` that is never authored (`src-tauri/crates/vault-document/src/schema.rs`, `src-tauri/crates/vault-document/src/validation.rs`) | It is the literal frontmatter key. Never say "type" in prose — `type` belongs to TypeScript |
 | **slug** | A node's readable, mutable address | Web standard |
 | **uid** | A node's permanent UUIDv4 identity, minted once at creation | Survives rename; `slug` does not |
 | **ego graph** | A node plus its direct neighbours | Standard in social-network analysis ("ego network") |

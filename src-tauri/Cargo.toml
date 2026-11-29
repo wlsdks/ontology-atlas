@@ -7,7 +7,31 @@ edition = "2021"
 license = "MIT"
 
 [workspace]
-members = ["crates/vault-index"]
+# The `mcp-server` family crates depend on neither `tauri` nor an async runtime, so the app can
+# link them; `mcp-server` alone builds the `ontology-atlas-mcp` program.
+members = [
+  "crates/vault-index",
+  "crates/analysis-archive-format",
+  "crates/answer-format",
+  "crates/confined-files",
+  "crates/hardened-git",
+  "crates/vault-document",
+  "crates/ontology-graph",
+  "crates/source-scan",
+  "crates/repository-survey",
+  "crates/source-reads",
+  "crates/meaning-findings",
+  "crates/build-depth",
+  "crates/vault-validation",
+  "crates/vault-edit",
+  "crates/raw-source-text",
+  "crates/saved-constellations",
+  "crates/document-absorption",
+  "crates/wiki-pages",
+  "crates/project-source",
+  "crates/project-meaning",
+  "crates/mcp-server",
+]
 
 # A panic in a sync Tauri command runs on the main thread and takes the app down, so non-test code
 # reports an error instead. `clippy.toml` lets tests keep using these.
@@ -77,6 +101,15 @@ tauri-plugin-window-state = "2.4.1"
 # directly adds zero new supply-chain surface (same rationale as objc2).
 log = "0.4"
 vault-index = { path = "crates/vault-index" }
+# The one implementation of what the MCP server also answers: git reads and the dating of cited
+# paths and files (`src/git/evidence/`). Neither depends on tauri or an async runtime.
+hardened-git = { path = "crates/hardened-git" }
+source-scan = { path = "crates/source-scan" }
+confined-files = { path = "crates/confined-files" }
+# The probe and fingerprint of a connected source folder, one for this app and the MCP server.
+project-source = { path = "crates/project-source" }
+# Where the analysis records are kept and what a record file is called, which `mcp-server` reads by too.
+analysis-archive-format = { path = "crates/analysis-archive-format" }
 # The built-in bge-m3 model: candle reads `pytorch_model.bin` without executing it; tokenizers and
 # safetensors are the copies candle already resolves (`fancy-regex` keeps them pure Rust); url is
 # already in the graph through tauri and parses the download's redirect targets.

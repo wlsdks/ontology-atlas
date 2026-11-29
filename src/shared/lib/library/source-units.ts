@@ -12,7 +12,7 @@ import {
 import { readZipEntries } from './source-zip';
 
 /**
- * TypeScript twin of `mcp/src/library/source-text.mjs`; anchors and unit text must match byte for byte
+ * TypeScript twin of `src-tauri/crates/raw-source-text/src/read_units.rs`; anchors and unit text must match byte for byte
  * (`source-passage-parity.contract.test.ts`). Not copied: `node:zlib`, and the answer window
  * (nothing leaves the machine here). Nothing is stored.
  */

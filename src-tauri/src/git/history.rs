@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::repo::{repo_toplevel_is_trustworthy, vault_pathspec};
-use super::runner::{hardened_base_command, validate_vault_dir, with_diff_family_guard};
+use super::runner::{git_command, validate_vault_dir};
 use crate::child_process::command_output::{self, CaptureError};
 use crate::coded_error::coded;
 
@@ -49,13 +49,7 @@ fn valid_revision(revision: &str) -> bool {
 
 fn read(root: &Path, args: &[&str], max_bytes: u64) -> Result<(bool, String), String> {
     // Only discovery/log/blob reads reach this helper; no checkout filters, hooks or text converters.
-    let mut command = hardened_base_command();
-    command
-        .args(with_diff_family_guard(args))
-        .current_dir(root)
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .env("GIT_ALLOW_PROTOCOL", "")
-        .env("GIT_NO_LAZY_FETCH", "1");
+    let command = git_command(root, args).map_err(|_| coded("git-history-unavailable", ""))?;
     command_output::run(command, READ_DEADLINE, max_bytes).map_err(|error| {
         coded(
             match error {

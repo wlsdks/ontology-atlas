@@ -7,7 +7,7 @@ display_en: Meaning write safety
 display_ko: 의미 기록 안전장치
 domain: domains/meaning-layer
 elements: [elements/frontmatter-parser, elements/vault-file-store, elements/vault-kind-schema]
-path: mcp/src/server/write-consent.mjs
+path: src-tauri/crates/mcp-server/src/write_checkpoint.rs
 created_by: "agent:claude-code"
 relation_notes: { elements/vault-file-store: You asked for element nodes named by role under the capability that uses them; the store performs the write and holds the stale-overwrite check., elements/vault-kind-schema: You asked for element nodes named by role under the capability that uses them; the schema declares what a valid write has to carry., elements/frontmatter-parser: You asked for element nodes named by role under the capability that uses them; a safe rewrite has to read the existing file first. }
 ---
@@ -16,11 +16,12 @@ Lets a change land in the vault files without silently erasing a concurrent edit
 
 ## Includes
 - The modification-time guard that stops a second writer overwriting a first.
-- The consent checkpoint an agent's write waits at, answered allow or reject.
+- The consent checkpoint an agent's write waits at when `OATLAS_WRITE_CONSENT` is on, answered allow or reject; with no way to ask, or no yes, nothing is written.
+- One write lock per session, so two approved writes to one concept run one after the other.
 
 ## Excludes
 - Deciding whether the proposed change is correct; that judgment belongs to the review surfaces.
 - Version history, which Git owns.
 
 ## Uncertainty
-- Read from `mcp/src/server/write-consent.mjs` by name alongside prose describing the modification-time guard (`VaultConflictError`, `readFileMtime` in `mcp/src/vault/writes/atomic-writes.mjs`); neither file's implementation was read, and no concurrent write was exercised in this scan.
+- Read on 2026-11-29 from the module headers of `src-tauri/crates/mcp-server/src/write_checkpoint.rs` (read-only mode, then consent, then the session's write lock, then the write), `src-tauri/crates/mcp-server/src/consent/mod.rs` (the question, which fails closed) and `src-tauri/crates/mcp-server/src/tools/writes/expected_mtime.rs` (a stale `expected_mtime` is a conflict). Their implementations were not read end to end, and no concurrent write was exercised.

@@ -1,7 +1,6 @@
 //! Where a vault's index lives: one folder per canonical vault path, under the OS cache directory,
 //! outside the vault and Git, never synced, and purgeable by the OS.
 
-use sha2::{Digest, Sha256};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -71,12 +70,9 @@ pub fn canonical_vault_root(path: &Path) -> io::Result<PathBuf> {
 /// One folder has one key however it was typed: Windows drops the verbatim prefix and case, since
 /// its file names are case-insensitive.
 pub fn vault_key(canonical_root: &Path) -> String {
-    let digest = Sha256::digest(key_text(canonical_root).as_bytes());
-    digest
-        .iter()
-        .take(VAULT_KEY_HEX_CHARS / 2)
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    let mut hex = confined_files::sha256_hex(key_text(canonical_root).as_bytes());
+    hex.truncate(VAULT_KEY_HEX_CHARS);
+    hex
 }
 
 #[cfg(windows)]

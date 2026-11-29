@@ -6,10 +6,10 @@ title: Uncertainty next reads
 display_en: Uncertainty next reads
 display_ko: 불확실성 다음 읽기
 domain: domains/meaning-layer
-path: mcp/src/meaning/uncertainty-reads.mjs
+path: src-tauri/crates/ontology-graph/src/query/selection/growth_plan.rs
 created_by: "agent:claude-code"
 dependencies: [elements/meaning-gap-findings]
-relation_notes: { elements/meaning-gap-findings: "You asked me to witness the import: mcp/src/meaning/uncertainty-reads.mjs imports `uncertaintySectionLines` from meaning-findings.mjs to find the section it reads." }
+relation_notes: { elements/meaning-gap-findings: "The JavaScript reader imported `uncertaintySectionLines` from meaning-findings.mjs to find the section it reads. The Rust server has no such import, so this edge has no witness there yet and is kept until a person decides whether it still holds." }
 ---
 
 Reads what a node's author recorded as not read and turns each of those sentences into a named next read (which file, which lines, and what kind of gap), so the most honest prose in the vault becomes work somebody can pick up.
@@ -25,4 +25,4 @@ Reads what a node's author recorded as not read and turns each of those sentence
 - Judging whether the recorded unknown matters to the product.
 
 ## Uncertainty
-- Read the whole module after this revision (`mcp/src/meaning/uncertainty-reads.mjs`, with span direction in `polarityAt` and span assembly in `locateRanges`) and its call site in the growth plan (`nextReadCandidates` in `mcp/src/ontology-engine/traversal/growth-queries.mjs`). The parallel shape check in `cli/src/lib/query-result-contract/maintenance-growth.mjs` was read only for the row fields it validates. The phrasing table was measured on two vaults (this one and one Rust trial); a builder in another language or style may still write lines that fall to the unrecognised kind.
+- Not served by the Rust server yet. The reader was the JavaScript module `uncertainty-reads.mjs`, read whole, and went with that server; `docs/specs/2026-11-27-mcp-server-in-rust.md` row 37 names its port as a gap, not a wanted change. `path:` names where its rows arrive: `src-tauri/crates/ontology-graph/src/query/selection/growth_plan.rs` takes them from the tool layer (`OutsideFacts::next_reads`), and no caller hands any, so this vault's plan reported `nextReads: 0` on 2026-11-29. The phrasing table above was measured on two vaults against the JavaScript reader.

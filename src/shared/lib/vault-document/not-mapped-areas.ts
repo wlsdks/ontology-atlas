@@ -8,7 +8,7 @@ export interface NotMappedAreas {
 
 const UNCERTAINTY_HEADING = /^##\s+Uncertainty\s*$/i;
 const SECTION_END = /^##\s/;
-// The MCP server writes and checks this line (`mcp/src/construction/build-depth/unmapped-areas.mjs`);
+// The MCP server writes and checks this line (`src-tauri/crates/build-depth/src/not_mapped_lines.rs`);
 // `tests/fixtures/not-mapped-line-cases.mjs` holds both readers to the same answers.
 const SUMMARY_LINE = /^\s*(?:[-*+]\s+)?Not mapped yet:\s*\d+\s+of\s+\d+\s+areas?\b/i;
 const SUMMARY_COUNTS = /^\s*(?:[-*+]\s+)?Not mapped yet:\s*(\d+)\s+of\s+(\d+)\s+areas?,\s*(\d+)\s+of\s+(\d+)\s+abilities\b/i;

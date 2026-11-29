@@ -1,5 +1,5 @@
 /**
- * App-side review mark and digest, mirroring `mcp/src/schema.mjs`
+ * App-side review mark and digest, mirroring `src-tauri/crates/vault-document/src/schema.rs`
  * (`review-mark.contract.test.ts`). The mark means no Atlas write tool produced this, not that a
  * person was authenticated.
  */
@@ -23,7 +23,7 @@ const REVIEW_KEYS = [
   REVIEWED_DIGEST_KEY,
 ];
 
-/** Mirrors `DIGEST_IGNORED_KEY_PREFIXES` in `mcp/src/schema.mjs`. */
+/** Mirrors the ignored key prefixes of `review_digest` in `src-tauri/crates/vault-document/src/schema.rs`. */
 const DIGEST_IGNORED_KEY_PREFIXES = ['display', 'canvasPosition'];
 
 /** Mirrors `DIGEST_IGNORED_KEYS`: a recheck mark claims nothing new about the concept. */
