@@ -222,6 +222,7 @@ pub(crate) struct SourceObservation {
     pub limited: bool,
     pub ignored_names: Vec<String>,
     pub entries: Vec<SnapshotEntry>,
+    #[cfg(unix)]
     pub excluded: Vec<String>,
     #[cfg(unix)]
     text_bytes: usize,
@@ -242,6 +243,7 @@ impl SourceObservation {
             limited: false,
             ignored_names: vec!["target".into()],
             entries: Vec::new(),
+            #[cfg(unix)]
             excluded: Vec::new(),
             #[cfg(unix)]
             text_bytes: 0,

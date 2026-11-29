@@ -387,6 +387,7 @@ fn a_reply_is_cut_on_a_character_boundary() {
 }
 
 /// For `llm_chat`'s own test: a reply remembered by the app's bridge.
+#[cfg(unix)]
 pub(crate) fn remember_globally(tool: &str, text: &str) {
     CONVERSATIONS.remember(&conversation_key("test", tool), tool, text);
 }
