@@ -194,7 +194,7 @@ describe('DownloadPage', () => {
       expect(appleSilicon).toHaveTextContent(/Download for Apple Silicon/i);
       // 13,002,342 B in decimal MB, as Finder reports.
       expect(appleSilicon).toHaveTextContent(/13\.0 MB/);
-      expect(screen.getAllByText(/macOS 12 or later · Apple Silicon/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/macOS 14 or later · Apple Silicon/).length).toBeGreaterThan(0);
       expect(filledIds()).toEqual(['gateway-hero-cta', 'gateway-closing-cta']);
     });
 

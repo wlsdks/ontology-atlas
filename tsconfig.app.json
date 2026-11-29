@@ -2,7 +2,6 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.cache/tsc/app.tsbuildinfo",
-    "lib": ["esnext", "dom", "dom.iterable"],
     "types": ["vite/client"]
   },
   "include": ["src"],
