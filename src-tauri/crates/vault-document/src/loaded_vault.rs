@@ -18,9 +18,9 @@ impl LoadedVault {
     /// Reads every Markdown file the vault walk lists, through `cache`. A file that is gone by the
     /// time it is read is left out; one that is there and cannot be read fails the call.
     pub fn load(root: &VaultRoot, cache: &DocumentCache) -> Result<Self, FileReadError> {
-        let files = root.markdown_files();
+        let listing = cache.listing(root);
         Ok(Self {
-            documents: cache.documents_of(root, &files)?,
+            documents: cache.documents_of(root, listing.files())?,
         })
     }
 

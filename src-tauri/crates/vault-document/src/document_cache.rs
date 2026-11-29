@@ -9,14 +9,17 @@
 //!
 //! The entries are kept in the order of the listing, so the next call, whose listing is the same
 //! unless a file came or went, pairs each name with its entry by position and looks nothing up.
+//! The listing itself is kept too, while no folder the walk read gained, lost or renamed a name
+//! (`MarkdownListing`): a call then looks at each folder once instead of reading its names.
 
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use confined_files::{
-    now_nanoseconds, ConfinedPath, FileSnapshot, FileStamp, StableReadError, VaultRoot,
+    now_nanoseconds, ConfinedPath, FileSnapshot, FileStamp, MarkdownListing, StableReadError,
+    VaultRoot,
 };
 
 use crate::loaded_document::{FileReadError, LoadedDocument};
@@ -43,6 +46,10 @@ impl Entry {
 #[derive(Default)]
 pub struct DocumentCache {
     entries: Mutex<Vec<Entry>>,
+    /// The last walk of the vault, used again while every folder it read is as it was.
+    listing: Mutex<Option<Arc<MarkdownListing>>>,
+    walks: AtomicUsize,
+    looks: AtomicUsize,
     reads: AtomicUsize,
     parses: AtomicUsize,
 }
@@ -50,6 +57,10 @@ pub struct DocumentCache {
 /// How much work the cache has done, since it was made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CacheCounts {
+    /// Walks of the vault's folders for the names of its files.
+    pub walks: usize,
+    /// Files whose stamps were looked at to prove what was kept.
+    pub looks: usize,
     /// Files whose bytes were read from the disk.
     pub reads: usize,
     /// Files whose bytes were read as a document, which is the costlier half.
@@ -85,9 +96,25 @@ impl DocumentCache {
 
     pub fn counts(&self) -> CacheCounts {
         CacheCounts {
+            walks: self.walks.load(Ordering::Relaxed),
+            looks: self.looks.load(Ordering::Relaxed),
             reads: self.reads.load(Ordering::Relaxed),
             parses: self.parses.load(Ordering::Relaxed),
         }
+    }
+
+    /// Every Markdown file of the vault: the last walk's while no folder it read changed, else a
+    /// new walk. A folder's listing moves only when a name in it does, which the folder's own times
+    /// show; the files themselves are stamped by [`Self::documents_of`] on every call.
+    pub(crate) fn listing(&self, root: &VaultRoot) -> Arc<MarkdownListing> {
+        let mut kept = self.listing.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(listing) = kept.as_ref().filter(|listing| listing.still_lists(root)) {
+            return Arc::clone(listing);
+        }
+        self.walks.fetch_add(1, Ordering::Relaxed);
+        let listing = Arc::new(root.markdown_listing());
+        *kept = Some(Arc::clone(&listing));
+        listing
     }
 
     fn lock(&self) -> MutexGuard<'_, Vec<Entry>> {
@@ -131,6 +158,7 @@ impl DocumentCache {
         // 4 MB larger after each call (`reader_threads` says why). A settled file whose stamp
         // holds is kept, the rest are read. A kept document is one word per file; only the files
         // read hold a whole outcome.
+        self.looks.fetch_add(files.len(), Ordering::Relaxed);
         let stamps = ConfinedPath::stamps(files);
         let mut kept_documents: Vec<Option<LoadedDocument>> = Vec::with_capacity(files.len());
         let mut unsettled: Vec<(&ConfinedPath, Option<&Entry>)> = Vec::new();
