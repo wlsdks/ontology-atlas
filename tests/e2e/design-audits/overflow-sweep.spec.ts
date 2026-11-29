@@ -27,7 +27,7 @@ const ONTOLOGY_LIBRARY_ROUTE = "/en/library/?tab=ontology&guides=off";
 const ROUTES = [
   "/en/",
   "/en/projects/",
-  "/en/project/ontology-atlas/",
+  "/en/project/fallback/?slug=ontology-atlas",
   "/en/project/new/",
   // Only the user-facing surfaces still alive after R10 (auth and cloud surfaces permanently removed).
   "/en/topology/",

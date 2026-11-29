@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 
-const PROJECT_PAGE = "/ko/project/storefront/?guides=off";
+const PROJECT_PAGE = "/ko/project/fallback/?slug=storefront&guides=off";
 
 async function openProjectPage(page: Page) {
   await installDesktopRailRuntime(page);

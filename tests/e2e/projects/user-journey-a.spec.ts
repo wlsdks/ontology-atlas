@@ -9,7 +9,7 @@ import { atlasSampleFiles, installDesktopRailRuntime, mountDesktopVault } from "
  * the next cycle.
  *
  * Segments covered:
- *   A1. Enter via a shared link (`/en/project/ontology-atlas/`) → the detail reads immediately
+ *   A1. Enter via a shared link (`/en/project/fallback/?slug=ontology-atlas`) → the detail reads immediately
  *   A2. Enter at the root (`/en/`) → the map (HomePage) is the first screen — the
  *       INDEX / brand pill appears within 10s with no marketing-landing detour.
  *   A5. Cmd+K opens and closes the search palette from the detail page
@@ -20,7 +20,7 @@ import { atlasSampleFiles, installDesktopRailRuntime, mountDesktopVault } from "
 const FINDING_LIMIT = 15;
 
 test("public journeys A1, A2 and A5 in one flow", async ({ page }) => {
-  // This journey walks the dogfood project (`/project/ontology-atlas/`), so the folder holds the Atlas sample.
+  // This journey walks the dogfood project (`/project/fallback/?slug=ontology-atlas`), so the folder holds the Atlas sample.
   await installDesktopRailRuntime(page, atlasSampleFiles(), undefined, { replaceFixture: true });
   await mountDesktopVault(page, "en");
   const consoleErrors: string[] = [];
@@ -41,7 +41,7 @@ test("public journeys A1, A2 and A5 in one flow", async ({ page }) => {
   const EXPECTED_DETAIL_NAME = "Ontology Atlas";
   const DETAIL_NAME_RE = /ontology[- ]atlas/i;
   const detailStart = Date.now();
-  await page.goto("/en/project/ontology-atlas/", { waitUntil: "domcontentloaded" });
+  await page.goto("/en/project/fallback/?slug=ontology-atlas", { waitUntil: "domcontentloaded" });
   const detailHeading = page.getByRole("heading").first();
   await expect(detailHeading).toBeVisible({ timeout: 10_000 });
   const detailTtfb = Date.now() - detailStart;
@@ -82,7 +82,7 @@ test("public journeys A1, A2 and A5 in one flow", async ({ page }) => {
   // Cmd+K on a detail page opens the SearchPalette inside that page rather than
   // bouncing to `/`. The URL stays put, Escape closes it, and Cmd+K toggles it
   // again.
-  await page.goto("/en/project/ontology-atlas/", { waitUntil: "domcontentloaded" });
+  await page.goto("/en/project/fallback/?slug=ontology-atlas", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading").first()).toBeVisible({ timeout: 10_000 });
   const isMac = process.platform === "darwin";
   const detailPathBefore = new URL(page.url()).pathname;
