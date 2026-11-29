@@ -209,20 +209,28 @@ mod unix {
     }
 }
 
-/// A file another program holds open without sharing it cannot be read: the call fails by the
-/// file's name instead of answering as if it were not there. (Windows only; a file cannot be
-/// planted that way elsewhere.)
+/// A file another program holds locked cannot be read: the call fails by the file's name instead
+/// of answering as if it were not there. (Windows only; a file cannot be planted that way
+/// elsewhere.) The hold also locks every byte: on the Windows runner the server's read got past a
+/// share mode of 0 alone, and a locked range refuses a read through any other handle (Microsoft,
+/// "LockFileEx").
 #[cfg(windows)]
 #[test]
 fn a_file_another_program_holds_locked_fails_the_call() {
     use std::os::windows::fs::OpenOptionsExt;
 
     let vault = vault(&[("a.md", &note("A")), ("locked.md", &note("L"))]);
-    let _held = fs::OpenOptions::new()
+    let locked = vault.root.path().join("locked.md");
+    let held = fs::OpenOptions::new()
         .read(true)
         .share_mode(0)
-        .open(vault.root.path().join("locked.md"))
+        .open(&locked)
         .expect("hold the file");
+    held.lock().expect("lock the whole file");
+    assert!(
+        fs::read(&locked).is_err(),
+        "the hold keeps other readers out"
+    );
     let cache = DocumentCache::new();
     let refused = LoadedVault::load(&vault.root, &cache).expect_err("a locked file");
     assert!(
