@@ -122,6 +122,8 @@ const EMPTY: WorkRunSnapshot = {
 
 let snapshot: WorkRunSnapshot = EMPTY;
 let stopTurn: { runId: number; stop: () => void } | null = null;
+/** Asks whether the Check results stage's screen is still the one a person is on; set while a stage stands. */
+let stageOnShow: (() => boolean) | null = null;
 const scheduledStops = new Map<string, () => void>();
 const turnStops = new Map<number, () => void>();
 const mappingStops = new Map<string, () => void>();
@@ -284,7 +286,8 @@ function settledScheduled(entry: SeatRun): boolean {
   return entry.kind === 'scheduled' && !isScheduledActive(entry.run) && entry.run.card === 'closed' && !entry.run.unseen;
 }
 
-const stageShows = (run: WorkRun) => snapshot.stageFolder === run.folder;
+/** A stage still mounted on a screen being left draws nothing the person will see, so the card carries the result. */
+const stageShows = (run: WorkRun) => snapshot.stageFolder === run.folder && (stageOnShow?.() ?? true);
 
 /** Closing an active run only lowers its card; closing an ended one removes it, so the row reads the disk again. */
 function closeMapping(run: MappingRun) {
@@ -377,13 +380,16 @@ export const workRuns = {
       if (entry.kind === 'mapping' && entry.run.folder !== root) stopMapping(entry.run.folder, 'switched');
     }
   },
-  enterStage(folder: string) {
+  enterStage(folder: string, onShow: (() => boolean) | null = null) {
+    stageOnShow = onShow;
     publish({ stageFolder: folder });
     const run = snapshot.run;
     if (run && run.folder === folder && !isRunActive(run)) changeCheck(run.id, markSeen);
   },
   leaveStage(folder: string) {
-    if (snapshot.stageFolder === folder) publish({ stageFolder: null });
+    if (snapshot.stageFolder !== folder) return;
+    stageOnShow = null;
+    publish({ stageFolder: null });
   },
   openDoor(kind: WorkRunDoor) {
     const run = snapshot.run;
@@ -604,6 +610,7 @@ export const workRuns = {
 
   reset() {
     stopTurn = null;
+    stageOnShow = null;
     scheduledStops.clear();
     meaningStop = null;
     meaningDoor = null;

@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
+import { useIsScreenOnShow } from '@/shared/lib/navigation/use-is-screen-on-show';
 
 import { isMappingActive, type MappingRun } from './mapping-run';
 import { isMeaningActive, type MeaningProgress } from './meaning-run';
@@ -167,11 +168,15 @@ export function useWaitedLabel(since: number | null): string | null {
   return since === null ? null : elapsedLabel(t, Math.max(0, now - since));
 }
 
-/** Registers the Check results stage for a folder while it is mounted, so the card stands down. */
+/**
+ * Registers the Check results stage for a folder while it is mounted, so the card stands down; a
+ * check that ends while a navigation is leaving the stage's screen keeps its card for the next one.
+ */
 export function useWorkRunStage(folder: string, shown: boolean) {
+  const isScreenOnShow = useIsScreenOnShow();
   useEffect(() => {
     if (!shown) return;
-    workRuns.enterStage(folder);
+    workRuns.enterStage(folder, isScreenOnShow);
     return () => workRuns.leaveStage(folder);
-  }, [folder, shown]);
+  }, [folder, isScreenOnShow, shown]);
 }
