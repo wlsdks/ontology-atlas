@@ -46,8 +46,9 @@ fn is_unspaced_script(character: char) -> bool {
 
 /// The terms of a title, each once, folded to lower case and NFC. A run of letters and digits in
 /// a spaced script is one term when it is at least two characters long. A run in Hangul, kana or Han gives every
-/// two characters that stand together, and a character that stands alone, so "사용자 인증" and
-/// "사용자의 인증" share three of their terms where splitting on spaces shared one.
+/// two characters that stand together, and a character that stands alone, so a Korean title and
+/// the same title with a particle added share three of their terms where splitting on spaces
+/// shared one.
 pub fn title_terms(text: &str) -> HashSet<String> {
     let lowered = folded(text);
     let mut terms = HashSet::new();
