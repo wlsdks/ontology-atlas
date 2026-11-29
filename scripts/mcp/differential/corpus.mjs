@@ -55,3 +55,15 @@ export function loadCorpus(repoRoot, { family, caseName, directory } = {}) {
 export function requestCount(caseDef) {
   return caseDef.steps.filter((step) => step.id !== undefined || step.raw !== undefined).length;
 }
+
+/**
+ * The cases of shard `index` of `count` (`--shard=2/3`), dealt round-robin so every shard gets a part
+ * of each family and the slow families spread. Together the shards hold every case exactly once.
+ */
+export function shardCases(cases, shard) {
+  const match = /^([1-9][0-9]*)\/([1-9][0-9]*)$/.exec(shard ?? '');
+  if (!match || Number(match[1]) > Number(match[2])) throw new Error(`--shard must be <index>/<count>, such as 1/2, not "${shard}"`);
+  const index = Number(match[1]) - 1;
+  const count = Number(match[2]);
+  return cases.filter((_, at) => at % count === index);
+}
