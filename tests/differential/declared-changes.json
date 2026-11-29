@@ -29437,6 +29437,461 @@
       "platform": "win32",
       "change": 68,
       "reason": "Row 68: on Windows the program reads no inherited descriptor (the app offers confined reads on Unix only), so the census is missing and each tool that would read it refuses with `Confined source snapshot descriptor is unavailable` rather than reading the disk, where the goldens read the census they were handed."
+    },
+    {
+      "case": "library/absorb-document-folders",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "library/absorb-document-hostile-paths",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "library/absorb-document",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "meaning/validate-vault-after-write",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "safety/audit-lines-carry-the-client-name",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "safety/audit-lines-for-a-loose-name-in-every-writer",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "safety/audit-lines-for-a-loose-name",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "safety/audit-lines-for-each-writer",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "safety/oversized-and-odd-files-in-writes",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "safety/rename-over-an-existing-file-keeps-the-more-private-mode",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "safety/side-files-already-present-and-corrupt",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "safety/stale-and-raced-writes",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "safety/write-edits-a-windows-device-named-file",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "safety/write-guards-on-every-writer",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "safety/write-names-a-windows-device",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "safety/write-with-consent-accepted",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "safety/write-with-consent-kind-change",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "safety/write-with-consent-replaced-relation",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "shell/retired-tool-names",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "shell/tools-list-profile-construction",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "shell/tools-list-profile-full",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "shell/tools-list-read-only-empty",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "shell/tools-list-read-only-word",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "shell/tools-list-read-only-zero",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/add-concepts-batch-with-invalid-rows-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/add-concepts-batch-with-invalid-rows",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/add-concepts-existing-uid-and-deep-slug-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/add-concepts-existing-uid-and-deep-slug",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/add-concepts-hangul-and-emoji",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/add-concepts-into-empty-vault",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/add-concepts-single-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/add-concepts-single",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/add-concepts-with-labels-extra-and-body-shapes-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/add-concepts-with-labels-extra-and-body-shapes",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/add-relations-and-remove-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/add-relations-and-remove",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/delete-concept-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/delete-concept",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/merge-concepts-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/merge-concepts",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/patch-concept-batch-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/patch-concept-batch",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/patch-concept-frontmatter-and-body-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/patch-concept-frontmatter-and-body",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/patch-concept-preserves-bytes-of-odd-files-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/patch-concept-preserves-bytes-of-odd-files",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/reclassify-concept-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/reclassify-concept",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/rename-concept-hangul-and-normalization",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/rename-concept-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/rename-concept",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/replace-relation-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/replace-relation",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/write-then-compile-reports-activity-side-files-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/write-then-compile-reports-activity-side-files",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/write-then-read-same-session-late-clock",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/write-then-read-same-session",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/writes-on-miniature-repo-evidence-nodes-late-clock",
+      "where": "folder",
+      "path": "repo/ontology/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/writes-on-miniature-repo-evidence-nodes-late-clock",
+      "where": "git",
+      "path": "repository status",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/writes-on-miniature-repo-evidence-nodes",
+      "where": "folder",
+      "path": "repo/ontology/.ontology-atlas/.gitignore",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "writes/writes-on-miniature-repo-evidence-nodes",
+      "where": "git",
+      "path": "repository status",
+      "change": 138,
+      "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
     }
   ]
 }

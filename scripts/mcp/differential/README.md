@@ -25,7 +25,7 @@ For each case, in a folder the harness makes for that run:
 - the case folder, the home folder and the worker folder: kind, permission bits, bytes, symlink target,
   and for a file the harness planted whether it still has its planted time. A write outside the case
   folder fails the run;
-- the repository state (`HEAD` and `git status`) when the vault is inside a repository;
+- the repository head and status (`HEAD` and `git status`, judged apart) when the vault is inside a repository;
 - the file times an answer reports (`mtime`, `mtimeMs`, `newMtime`, `intoMtime`, `mtimes`) must equal
   the named file's real time. The times of files the server itself wrote are masked in the run and in the golden and
   never compared across runs; they are checked against the file instead.
