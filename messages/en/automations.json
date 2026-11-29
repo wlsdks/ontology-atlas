@@ -28,7 +28,7 @@
     "query": "looks for “{query}”",
     "staleRedraft": "rewrites a stale page",
     "staleMark": "only marks a stale page",
-    "limit": "at most {count} new documents per run",
+    "limit": "at most {count, plural, one {# new document} other {# new documents}} per run",
     "button": "Allow on this Mac"
   },
   "title": "Automations",
@@ -194,7 +194,7 @@
       "mayWrite": "Record in each document that is still accurate the commit it was checked at, as evidence_checked.",
       "mayCommit": "Commit those documents on the branch that is checked out when it runs, never on the remote's default branch. Atlas never pushes.",
       "mayNever": "Never change a sentence, title, kind, code location or relation, any other concept, or a file outside this folder.",
-      "cost": "No agent run when no concept's code changed. Otherwise one agent run that reads up to {limit, number} concepts and at most {size} of text · at most {count, number} a day at this cadence.",
+      "cost": "No agent run when no concept's code changed. Otherwise one agent run that reads up to {limit, plural, one {# concept} other {# concepts}} and at most {size} of text · at most {count, number} a day at this cadence.",
       "noGit": "This folder is not in a Git repository, so a recheck could not commit its changes or undo them. Open Git to make it a repository, then schedule the recheck."
     },
     "outcome": "Rechecked",
@@ -259,7 +259,7 @@
       "diffLabel": "What changed in {document}",
       "noMatch": "The text the agent named is not in the body of the document, or is there more than once.",
       "heading": "The agent asked to change a section heading, which a recheck never changes.",
-      "tooMuch": "The agent asked for more than {count, number} changes or a replacement longer than {length, number} characters. Rewriting a document is a conversation with the agent, not a recheck.",
+      "tooMuch": "The agent asked for more than {count, plural, one {# change} other {# changes}} or a replacement longer than {length, plural, one {# character} other {# characters}}. Rewriting a document is a conversation with the agent, not a recheck.",
       "notApplied": "Applying the agent's changes would have changed something a recheck never changes, so Atlas applied none of them."
     }
   }
