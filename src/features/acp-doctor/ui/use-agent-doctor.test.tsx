@@ -357,10 +357,11 @@ describe('install progress', () => {
 
     const row = await screen.findByTestId('agent-doctor-progress');
     expect(row).toHaveAttribute('data-stage', 'downloading');
-    expect(row.textContent).toContain('50%');
+    // One byte short of half: floored, a download still running never rounds up.
+    expect(row.textContent).toContain('49%');
     expect(row.textContent).toContain('MB');
     const bar = screen.getByTestId('agent-doctor-progress-bar');
-    expect((bar.firstElementChild as HTMLElement).style.transform).toBe('translateX(-50%)');
+    expect((bar.firstElementChild as HTMLElement).style.transform).toBe('translateX(-51%)');
   });
 
   it('shows the tool output line instead of a bar when the total is unknown', async () => {

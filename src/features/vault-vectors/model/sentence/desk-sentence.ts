@@ -1,4 +1,5 @@
 import { formatSize } from '@/shared/lib/format-size';
+import { progressPercent } from '@/shared/lib/locale-text/progress-format';
 import type { DeskLine, DeskLineMessage, DeskProgress } from '../desk-line';
 import { modelFailedSentence } from './model-failed-sentence';
 
@@ -19,7 +20,7 @@ export function deskSentence(
   switch (line.message) {
     case 'modelDownloading':
       return t('modelDownloading', {
-        percent: total > 0 ? Math.floor((done / total) * 100) : 0,
+        percent: progressPercent(done, total),
         done: formatSize(done, locale),
         total: formatSize(total, locale),
       });

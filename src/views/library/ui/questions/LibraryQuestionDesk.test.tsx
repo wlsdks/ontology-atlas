@@ -403,7 +403,7 @@ describe('Library question desk transfer boundary', () => {
     const report: QuestionDeskReportDraft = {
       question: request.question, searchId: request.searchId, listingVersion: request.listingVersion, vaultScope: request.vaultScope,
       text: 'A job runs later. [[src:sources/refund.md#l2]]',
-      coverage: request.coverage, limits: request.limits, generatedAt: '2026-09-27T17:00:00Z',
+      coverage: request.coverage, limits: request.limits, generatedAt: '2026-09-27T12:00:00Z',
     };
     rendered.rerender(<Desk report={report} onSummarize={onSummarize} />);
     const printable = screen.getByTestId('question-desk-print-content');
@@ -449,7 +449,7 @@ describe('Library question desk transfer boundary', () => {
       "# Ontology Atlas · Knowledge Report
 
       > Status: Agent draft · Unreviewed
-      > Generated: 2026-09-27T17:00:00Z
+      > Generated: 2026-09-27T12:00:00Z
 
       ## Question
 

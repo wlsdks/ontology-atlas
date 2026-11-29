@@ -22,6 +22,10 @@ describe('isLoopbackAuthority', () => {
       '[::ffff:127.0.0.1]',
       '[::2]',
       'example.com',
+      'localhost:1@evil.example',
+      '[::1]@evil.example',
+      'localhost.',
+      '0.0.0.0',
     ]) {
       expect(isLoopbackAuthority(authority), authority).toBe(false);
     }

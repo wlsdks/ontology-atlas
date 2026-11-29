@@ -340,23 +340,27 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
     ) {
         request.selection.outside.ignore_patterns = read_ignore_patterns(context)?;
     }
+    // One read of the vault for the call: the validation, the graph and the briefs all answer
+    // from the same version of every file, and the files are looked at once.
+    let read = read_vault(context)?;
+    let documents = read.vault.documents();
     match request.operation.name() {
         "health" | "workspace_brief" | "agent_brief" => {
-            request.selection.outside.validation = Some(validation_facts(context)?);
+            request.selection.outside.validation = Some(validation_facts(context, &read)?);
         }
         "maintenance_plan" => {
-            request.selection.outside.stale_summaries = stale_summaries(context)?;
+            request.selection.outside.stale_summaries = stale_summaries(context, &read)?;
         }
         _ => {}
     }
-    let mut graph = context.compiled_graph().read(context)?;
+    let mut graph = context.compiled_graph().of(documents)?;
     if matches!(request.operation.name(), "health" | "workspace_brief") {
-        request.selection.outside.meaning = meaning_readiness_facts(context, &graph)?;
+        request.selection.outside.meaning = meaning_readiness_facts(context, &graph, documents)?;
     }
     if request.operation.name() == "agent_brief" {
         let operation = request.operation.name();
         let (project_graph, project) =
-            project_graph(context, graph, request.project.as_deref(), |error| {
+            project_graph(graph, request.project.as_deref(), documents, |error| {
                 refusal(error, operation)
             })?;
         graph = project_graph;

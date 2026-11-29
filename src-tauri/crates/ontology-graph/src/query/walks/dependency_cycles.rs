@@ -1,23 +1,27 @@
 //! `cycles`: whether dependencies loop. It reads the `dependencies` relation unless the call names
 //! others.
 //!
-//! The search is Johnson's minimum-vertex rule: each simple cycle is found once, from its
-//! lowest-ranked node, up to `maxHops` edges long. Its recursion is as deep as the path it is
-//! extending, which `maxHops` caps at twenty, and the whole search spends a budget of expanded
-//! states that it reports when it runs out.
-
-use std::collections::{HashMap, HashSet};
+//! Every cycle lies inside one strongly connected component, so the search first finds the
+//! components in one pass over the edges and then looks only inside those that can hold a cycle,
+//! along the edges that stay in them: an acyclic graph answers exactly without one state expanded.
+//! Inside a component the search is Johnson's minimum-vertex rule: each simple cycle is found
+//! once, from its lowest-ranked node, up to `maxHops` edges long. Its recursion is as deep as the
+//! path it is extending, which `maxHops` caps at twenty, and the whole search spends a budget of
+//! expanded states that it reports when it runs out. A state costs no more than the path is long
+//! plus the states it opens, whatever the degree of its node, so the budget bounds the work.
 
 use answer_format::collation::compare_text;
 use serde::Serialize;
 
 use crate::compiled_graph::{CompiledGraph, EdgeId, NodeId};
 use crate::query::edge_rows::CompiledEdge;
+use crate::query::node_mask::NodeMask;
 use crate::query::node_summary::{summaries, NodeSummary};
 use crate::query::operation_defaults::{CYCLES_LIMIT, CYCLES_MAX_HOPS, CYCLES_SEARCH_BUDGET};
 use crate::query::query_error::QueryError;
 use crate::query::relation_set::{allowed, RelationSet};
 use crate::query::request::QueryRequest;
+use crate::query::walks::strong_components::strong_components;
 
 /// A loop of dependencies, rotated to start at its lowest node and closed by repeating it.
 pub struct DependencyCycle {
@@ -65,13 +69,19 @@ fn normalized(graph: &CompiledGraph, nodes: &[NodeId], edges: &[EdgeId]) -> Depe
     }
 }
 
+/// A step of the search: the node an edge leads to, and the edge.
+type Step = (NodeId, EdgeId);
+
 struct CycleSearch<'a> {
     graph: &'a CompiledGraph,
-    successors: HashMap<NodeId, Vec<EdgeId>>,
+    /// Each node's steps that stay in its component, one per node they lead to, ordered by that
+    /// node, so the steps a start may take are found by a binary search.
+    successors: &'a [Vec<Step>],
     max_depth: usize,
     limit: usize,
     search_budget: usize,
     path: Vec<NodeId>,
+    on_path: NodeMask,
     edge_path: Vec<EdgeId>,
     shortest: Vec<DependencyCycle>,
     longest_kept: usize,
@@ -88,14 +98,26 @@ impl CycleSearch<'_> {
         }
         self.expanded += 1;
         self.path.push(current);
-        let edges = self.successors.get(&current).cloned().unwrap_or_default();
-        for edge_id in edges {
-            let Some(to) = self.graph.edge(edge_id).to() else {
-                continue;
-            };
-            if self.path.first() == Some(&to) {
-                self.record(edge_id);
-            } else if self.path.len() < self.max_depth && to > start && !self.path.contains(&to) {
+        self.on_path.insert(current);
+        let successors = self.successors;
+        let steps = successors
+            .get(current.index())
+            .map_or(&[][..], Vec::as_slice);
+        // A step to a node below the start belongs to that node's own search.
+        let mut ahead = steps
+            .get(steps.partition_point(|(to, _)| *to < start)..)
+            .unwrap_or_default();
+        if let Some((&(to, closing), rest)) = ahead.split_first() {
+            if to == start {
+                self.record(closing);
+                ahead = rest;
+            }
+        }
+        if self.path.len() < self.max_depth {
+            for &(to, edge_id) in ahead {
+                if self.on_path.contains(to) {
+                    continue;
+                }
                 self.edge_path.push(edge_id);
                 self.expand(start, to);
                 self.edge_path.pop();
@@ -104,6 +126,7 @@ impl CycleSearch<'_> {
                 }
             }
         }
+        self.on_path.remove(current);
         self.path.pop();
     }
 
@@ -231,6 +254,36 @@ pub struct CycleFacts {
     pub truncated: bool,
 }
 
+/// Each node's steps along the edges `types` allows that stay inside its strongly connected
+/// component, the first edge to each node only, ordered by the node they lead to. A node on no
+/// cycle has none.
+fn cyclic_steps(graph: &CompiledGraph, types: Option<&RelationSet>) -> Vec<Vec<Step>> {
+    let mut steps: Vec<Vec<Step>> = graph
+        .node_ids()
+        .map(|node| {
+            let mut node_steps: Vec<Step> = graph
+                .outgoing(node)
+                .iter()
+                .filter_map(|&edge_id| {
+                    let edge = graph.edge(edge_id);
+                    let to = edge.to()?;
+                    allowed(types, edge.via).then_some((to, edge_id))
+                })
+                .collect();
+            // A stable sort keeps the first edge to each node ahead of the rest, which dedup drops.
+            node_steps.sort_by_key(|(to, _)| *to);
+            node_steps.dedup_by_key(|(to, _)| *to);
+            node_steps
+        })
+        .collect();
+    let component = strong_components(&steps, |(to, _)| to.index());
+    for (index, node_steps) in steps.iter_mut().enumerate() {
+        let own = component.get(index);
+        node_steps.retain(|(to, _)| component.get(to.index()) == own);
+    }
+    steps
+}
+
 /// The cycles of the edges `types` allows, at most `max_depth` edges long, keeping the shortest
 /// `limit`, within a budget of `search_budget` expanded states.
 pub fn find_cycles(
@@ -240,32 +293,24 @@ pub fn find_cycles(
     limit: usize,
     search_budget: usize,
 ) -> CycleFacts {
-    let mut successors: HashMap<NodeId, Vec<EdgeId>> = HashMap::new();
-    for node in graph.node_ids() {
-        let mut seen: HashSet<NodeId> = HashSet::new();
-        let mut first_edges: Vec<EdgeId> = Vec::new();
-        for &edge_id in graph.outgoing(node) {
-            let edge = graph.edge(edge_id);
-            if let Some(to) = edge.to() {
-                if allowed(types, edge.via) && seen.insert(to) {
-                    first_edges.push(edge_id);
-                }
-            }
-        }
-        if !first_edges.is_empty() {
-            successors.insert(node, first_edges);
-        }
-    }
-    let mut starts: Vec<NodeId> = successors.keys().copied().collect();
-    starts.sort_unstable();
+    let successors = cyclic_steps(graph, types);
+    let starts: Vec<NodeId> = graph
+        .node_ids()
+        .filter(|node| {
+            successors
+                .get(node.index())
+                .is_some_and(|steps| !steps.is_empty())
+        })
+        .collect();
 
     let mut search = CycleSearch {
         graph,
-        successors,
+        successors: &successors,
         max_depth,
         limit,
         search_budget,
         path: Vec::new(),
+        on_path: NodeMask::empty(graph),
         edge_path: Vec::new(),
         shortest: Vec::new(),
         longest_kept: usize::MAX,

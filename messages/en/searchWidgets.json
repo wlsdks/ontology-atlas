@@ -12,7 +12,7 @@
     "projectLabel": "Project · {count}",
     "clearFilter": "Clear filters",
     "emptyNoCorpus": "No concepts to search yet. Name a kind in the info block at the top of a file in this folder, and that file becomes your first concept.",
-    "emptyIndexed": "{count} items searchable.",
+    "emptyIndexed": "{count, plural, one {# item} other {# items}} searchable.",
     "emptyNoMatch": "No concept in {scope} matches \"{query}\".",
     "emptyNoMatchFiltered": "No results match \"{query}\" with the active filters. Clear the filters above to widen the search.",
     "groupConceptRecent": "Concept · recent",
@@ -23,7 +23,7 @@
     "project": "Project",
     "scopeFallback": "this folder",
     "indexed": "{count} searchable",
-    "matches": "{count} matches",
+    "matches": "{count, plural, one {# match} other {# matches}}",
     "shortcutMove": "↑↓ move",
     "shortcutSelect": "↵ select",
     "shortcutClose": "ESC close",
@@ -74,7 +74,7 @@
     "shortcutMove": "move",
     "shortcutSelect": "select",
     "shortcutClose": "close",
-    "footerResults": "{count} results",
+    "footerResults": "{count, plural, one {# result} other {# results}}",
     "footerRecent": "Latest 10 items"
   },
   "shortcuts": {

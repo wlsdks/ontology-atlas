@@ -689,11 +689,7 @@ fn the_parser_keeps_positions_and_skips_values_of_the_wrong_type() {
 /// CPU time, so a loaded machine running other suites does not fail a timing bound.
 #[cfg(unix)]
 fn thread_cpu_seconds() -> f64 {
-    let mut now = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
-    unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut now) };
+    let now = rustix::time::clock_gettime(rustix::time::ClockId::ThreadCPUTime);
     now.tv_sec as f64 + now.tv_nsec as f64 / 1e9
 }
 

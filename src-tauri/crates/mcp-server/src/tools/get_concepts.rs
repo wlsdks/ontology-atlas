@@ -11,7 +11,7 @@ use vault_document::{
     dependency_refs, describe_body_delivery, describe_review, find_graph_references, neighbor_refs,
     normalized_refs, relation_note_for, resolve_uid, slug_not_found_hint, suggest_similar_slugs,
     BodyDelivery, BodyMode, Issue, LoadedDocument, LoadedVault, NamedReadError, ReferenceIndex,
-    SlugLookup, VaultIssues, EXCERPT_MAX_CHARS, FULL_BODY_MAX_CHARS, FULL_BODY_MAX_DOCUMENTS,
+    VaultIssues, EXCERPT_MAX_CHARS, FULL_BODY_MAX_CHARS, FULL_BODY_MAX_DOCUMENTS,
 };
 
 use super::argument_checks::{argument, non_blank_text};
@@ -229,7 +229,7 @@ struct Request<'a> {
     mode: BodyMode,
     root: &'a VaultRoot,
     documents: &'a [LoadedDocument],
-    lookup: SlugLookup<'a>,
+    lookup: ReferenceIndex<'a>,
 }
 
 /// One selection resolved: the text it was given as, and the slug it names when it names one.
@@ -245,7 +245,7 @@ impl Request<'_> {
         let canonical = match self.selector {
             Selector::Slug => self
                 .lookup
-                .resolve(self.root, &text)
+                .resolve_typed(self.root, &text)
                 .map_err(|ambiguous| ToolError::failed(ambiguous.to_string()))?,
             Selector::Uid => {
                 if let Some(issue) = node_uid_issue(Some(&Value::Text(text.clone()))) {
@@ -377,7 +377,7 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
         mode,
         root: &read.root,
         documents,
-        lookup: SlugLookup::new(documents),
+        lookup: ReferenceIndex::new(documents),
     };
     let resolved: Vec<Result<Resolved, ToolError>> = selected
         .iter()
@@ -389,7 +389,7 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
             .iter()
             .filter_map(|resolved| resolved.as_ref().ok()?.canonical.as_deref())
             .collect();
-        VaultIssues::about(documents, &ReferenceIndex::new(documents), &asked)
+        VaultIssues::about(documents, &request.lookup, &asked)
     };
     let results: Vec<Result<Found, ToolError>> = resolved
         .into_iter()

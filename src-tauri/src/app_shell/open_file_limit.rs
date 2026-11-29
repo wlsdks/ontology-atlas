@@ -1,6 +1,8 @@
 /// macOS's `OPEN_MAX`. The kernel accepts a higher soft limit, but `setrlimit(2)` asks for
 /// `min(OPEN_MAX, rlim_max)` open files.
-const OPEN_MAX: libc::rlim_t = 10_240;
+const OPEN_MAX: u64 = 10_240;
+
+use rustix::process::{Resource, Rlimit};
 
 /// An app started from the Dock gets a soft limit of 256 open files. notify's FSEvents stream holds
 /// one per folder on each watched root's path and crashes the app when it runs out, so the soft
@@ -9,30 +11,30 @@ pub(crate) fn raise_open_file_limit() {
     let Some(limit) = open_file_limit() else {
         return;
     };
-    let wanted = limit.rlim_max.min(OPEN_MAX);
-    if wanted <= limit.rlim_cur {
+    let wanted = limit
+        .maximum
+        .map_or(OPEN_MAX, |maximum| maximum.min(OPEN_MAX));
+    if limit.current.is_none_or(|current| wanted <= current) {
         return;
     }
-    let raised = libc::rlimit {
-        rlim_cur: wanted,
-        rlim_max: limit.rlim_max,
-    };
-    // SAFETY: `raised` is a valid `rlimit`; a refused call changes nothing.
-    unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &raised) };
+    // A refused call changes nothing.
+    let _ = rustix::process::setrlimit(
+        Resource::Nofile,
+        Rlimit {
+            current: Some(wanted),
+            maximum: limit.maximum,
+        },
+    );
 }
 
 /// The soft limit on open files now; 0 when it cannot be read.
 pub(crate) fn soft_open_file_limit() -> u64 {
-    open_file_limit().map_or(0, |limit| limit.rlim_cur)
+    open_file_limit().map_or(0, |limit| limit.current.unwrap_or(libc::RLIM_INFINITY))
 }
 
-fn open_file_limit() -> Option<libc::rlimit> {
-    let mut limit = libc::rlimit {
-        rlim_cur: 0,
-        rlim_max: 0,
-    };
-    // SAFETY: `limit` is a valid `rlimit` for `getrlimit` to fill.
-    (unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) } == 0).then_some(limit)
+/// `None` stands for no limit in `Rlimit`.
+fn open_file_limit() -> Option<Rlimit> {
+    Some(rustix::process::getrlimit(Resource::Nofile))
 }
 
 #[cfg(test)]

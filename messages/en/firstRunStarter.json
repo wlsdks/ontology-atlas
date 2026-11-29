@@ -14,7 +14,7 @@
   "errorFallback": "Could not open the folder. Try again.",
   "readout": {
     "scopeFull": "Whole map · {count, plural, one {# concept} other {# concepts}}",
-    "scopePartial": "Current scope · {shown, number} / {total, number} concepts",
+    "scopePartial": "Current scope · {shown, number} / {total, plural, one {# concept} other {# concepts}}",
     "synthetic": "Performance test · {count, plural, one {# synthetic concept} other {# synthetic concepts}}"
   },
   "plainModeCta": "Turn on General view",

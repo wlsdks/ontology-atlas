@@ -122,8 +122,8 @@ fn valid(entry: &Entry) -> bool {
             "https://github.com/{}/pull/{}",
             entry.repository, pr.number
         ))
-        && chrono::DateTime::parse_from_rfc3339(&pr.updated_at).is_ok()
-        && chrono::DateTime::parse_from_rfc3339(&pr.fetched_at).is_ok()
+        && crate::rfc3339::is_rfc3339(&pr.updated_at)
+        && crate::rfc3339::is_rfc3339(&pr.fetched_at)
         && pr.digest
             == lower_hex(&Sha256::digest(format!(
                 "{}\0{}\0{}",

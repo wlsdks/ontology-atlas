@@ -313,6 +313,7 @@ export async function applyVaultChanges(
     generatedAt: new Date().toISOString(),
     ...(prior.walkTruncated ? { walkTruncated: true } : {}),
     ...(prior.prunedDirs ? { prunedDirs: prior.prunedDirs } : {}),
+    ...(prior.skippedNoteDirs ? { skippedNoteDirs: prior.skippedNoteDirs } : {}),
     ...(prior.sourceFileCount ? { sourceFileCount: prior.sourceFileCount } : {}),
     docs,
     ...(sources.length ? { sources } : {}),

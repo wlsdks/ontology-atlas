@@ -54,9 +54,26 @@ impl Volume {
         }
     }
 
+    /// Whether the file system of this volume moves a file's change time on every write, so a
+    /// stamp can stand for the file's content (and a watcher there misses no write).
+    pub fn vouches(&self) -> bool {
+        self.trusted
+    }
+
     /// `of_regular_file`, with the change time kept only when this volume vouches for the file.
     pub fn stamp(&self, path: &Path) -> Option<Stamp> {
         regular_file_stamp(path).map(|(stamp, device)| self.vouch(stamp, device))
+    }
+
+    /// The stamp of a regular file from the metadata a folder listing read for it without
+    /// following a link (`DirEntry::metadata`), so a walk's own stat stands for the index's. `None`
+    /// for anything else, and always on Windows: the listing there carries no change time, which
+    /// only an open handle reads.
+    pub fn stamp_listed(&self, metadata: &Metadata) -> Option<Stamp> {
+        if !metadata.is_file() || metadata.file_type().is_symlink() {
+            return None;
+        }
+        listed_stamp(metadata).map(|(stamp, device)| self.vouch(stamp, device))
     }
 
     pub fn stamp_open(&self, file: &File, metadata: &Metadata) -> Stamp {
@@ -122,6 +139,19 @@ fn regular_file_stamp(path: &Path) -> Option<(Stamp, Option<u64>)> {
             device_of(&metadata),
         )
     })
+}
+
+#[cfg(unix)]
+fn listed_stamp(metadata: &Metadata) -> Option<(Stamp, Option<u64>)> {
+    Some((
+        Stamp::with_change_time(metadata, change_time_ns(metadata)),
+        device_of(metadata),
+    ))
+}
+
+#[cfg(windows)]
+fn listed_stamp(_metadata: &Metadata) -> Option<(Stamp, Option<u64>)> {
+    None
 }
 
 #[cfg(windows)]

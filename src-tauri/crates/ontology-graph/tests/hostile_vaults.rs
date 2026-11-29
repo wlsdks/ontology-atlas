@@ -68,11 +68,13 @@ fn a_chain_ten_thousand_long_is_ordered_searched_and_bounded_without_recursion()
     };
     assert_eq!(answer(&graph, &ends("path"))["found"], false);
 
-    // Ten thousand starting points overspend the default budget of expanded states: the search
-    // stops, and says zero cycles is not proof of none.
+    // No node of a chain shares a strongly connected component with another, so the search
+    // expands no state and its zero is exact. It once started from all ten thousand nodes, spent
+    // the default budget, and answered that zero cycles was no proof of none.
     let cycles = answer(&graph, &request("cycles"));
     assert_eq!(cycles["totalCycles"], 0);
-    assert_eq!(cycles["evidence"]["status"], "partial");
+    assert_eq!(cycles["expandedStates"], 0);
+    assert_eq!(cycles["evidence"]["status"], "complete");
 }
 
 #[test]

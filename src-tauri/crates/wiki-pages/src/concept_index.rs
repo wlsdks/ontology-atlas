@@ -1,14 +1,14 @@
 //! Which concept a `describes:` entry names. Built once per folder so each entry is one lookup. An
-//! entry resolves as `find_backlinks` resolves a name (full slug, then a frontmatter `slug:` alias,
-//! then a unique tail or path suffix), over every document so a tail shared with a wiki page is
-//! ambiguous there too; only a `kind:` node outside `wiki/` and `sources/` that is not the vault
+//! entry resolves by the rule every reference follows ([`ReferenceIndex`]: full slug, then a
+//! frontmatter `slug:` alias, then a unique tail or path suffix), over every document so a tail
+//! shared with a wiki page is ambiguous there too; only a `kind:` node outside `wiki/` and `sources/` that is not the vault
 //! README is a concept. Slugs, aliases and entries are compared composed (NFC): macOS hands Hangul
 //! file names over decomposed while frontmatter is typed composed.
 
-use std::collections::HashMap;
+use std::borrow::Cow;
 
 use answer_format::whitespace::trim;
-use icu_normalizer::ComposingNormalizerBorrowed;
+use vault_document::{Names, ReferenceIndex, Resolution};
 
 use crate::wiki_template::{WIKI_DIR, WIKI_SOURCES_DIR};
 
@@ -29,22 +29,14 @@ pub enum Named {
     /// A document that is not a concept: a wiki page or the vault README.
     NotAConcept,
     Missing,
-    /// The last part names more than one document.
+    /// The name it matched first names more than one document.
     Ambiguous,
 }
 
-pub struct ConceptIndex {
-    /// Every slug, and whether it is a concept.
-    slugs: HashMap<String, bool>,
-    aliases: HashMap<String, String>,
-    /// The slug each path ending names, or `None` when it names several.
-    suffixes: HashMap<String, Option<String>>,
-}
-
-fn nfc(text: &str) -> String {
-    ComposingNormalizerBorrowed::new_nfc()
-        .normalize(trim(text))
-        .into_owned()
+/// The documents of a folder by every name a reference may give them, each with whether it is a
+/// concept.
+pub struct ConceptIndex<'a> {
+    names: ReferenceIndex<'a, (&'a str, bool)>,
 }
 
 fn is_concept(slug: &str, kind: Option<&str>) -> bool {
@@ -55,59 +47,23 @@ fn is_concept(slug: &str, kind: Option<&str>) -> bool {
     !slug.starts_with(&format!("{WIKI_DIR}/")) && !slug.starts_with(&format!("{WIKI_SOURCES_DIR}/"))
 }
 
-impl ConceptIndex {
-    pub fn new<'a>(entries: impl IntoIterator<Item = ConceptEntry<'a>>) -> Self {
-        let mut slugs = HashMap::new();
-        let mut aliases = HashMap::new();
-        let mut suffixes: HashMap<String, Option<String>> = HashMap::new();
-        for entry in entries {
-            let slug = nfc(entry.slug);
-            if slug.is_empty() || slugs.contains_key(&slug) {
-                continue;
-            }
-            slugs.insert(slug.clone(), is_concept(&slug, entry.kind));
-            let alias = nfc(entry.alias.unwrap_or_default());
-            if !alias.is_empty() {
-                aliases.entry(alias).or_insert_with(|| slug.clone());
-            }
-            for (at, _) in slug.match_indices('/') {
-                let suffix = slug.get(at + 1..).unwrap_or_default();
-                if suffix.is_empty() {
-                    continue;
-                }
-                suffixes
-                    .entry(suffix.to_string())
-                    .and_modify(|held| *held = None)
-                    .or_insert_with(|| Some(slug.clone()));
-            }
-        }
+impl<'a> ConceptIndex<'a> {
+    pub fn new(entries: impl IntoIterator<Item = ConceptEntry<'a>>) -> Self {
         Self {
-            slugs,
-            aliases,
-            suffixes,
+            names: ReferenceIndex::of_names(entries.into_iter().map(|entry| Names {
+                slug: Cow::Borrowed(entry.slug),
+                declared: entry.alias.map(Cow::Borrowed),
+                target: (entry.slug, is_concept(entry.slug, entry.kind)),
+            })),
         }
     }
 
     pub fn resolve(&self, reference: &str) -> Named {
-        let typed = trim(reference);
-        let name = nfc(typed);
-        if name.is_empty() {
-            return Named::Missing;
-        }
-        let found = |slug: &str| match self.slugs.get(slug) {
-            Some(true) => Named::Concept,
-            _ => Named::NotAConcept,
-        };
-        if self.slugs.contains_key(&name) {
-            return found(&name);
-        }
-        if let Some(slug) = self.aliases.get(&name) {
-            return found(slug);
-        }
-        match self.suffixes.get(&name) {
-            None => Named::Missing,
-            Some(None) => Named::Ambiguous,
-            Some(Some(slug)) => found(slug),
+        match self.names.lookup(reference) {
+            Resolution::Named((_, true), _) => Named::Concept,
+            Resolution::Named((_, false), _) => Named::NotAConcept,
+            Resolution::Ambiguous(..) => Named::Ambiguous,
+            Resolution::Unnamed => Named::Missing,
         }
     }
 }
@@ -116,7 +72,7 @@ impl ConceptIndex {
 mod tests {
     use super::*;
 
-    fn index() -> ConceptIndex {
+    fn index() -> ConceptIndex<'static> {
         ConceptIndex::new([
             ConceptEntry {
                 slug: "capabilities/a",

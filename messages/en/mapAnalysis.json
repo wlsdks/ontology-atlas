@@ -14,8 +14,8 @@
   },
   "panel": {
     "title": "Code analysis",
-    "share": "{mapped, number} of the {total, number} abilities found in the code are on the map ({percent, number}%).",
-    "shareAll": "All {total, number} abilities found in the code are on the map.",
+    "share": "{mapped, number} of the {total, plural, one {# ability} other {# abilities}} found in the code are on the map ({percent, number}%).",
+    "shareAll": "{total, plural, one {The # ability found in the code is on the map.} other {All # abilities found in the code are on the map.}}",
     "counted": "Counted in analysis {number, number}, {when}. Code changed after that is not counted yet.",
     "listTitle": "Analyses in this folder",
     "row": "Analysis {number, number} · {date} · {agent}",

@@ -66,9 +66,17 @@ export interface AppNavRailProps {
 
 const NO_WORK_RUNS: readonly RailWorkRun[] = [];
 
+/** A fraction in whole percent, floored past float noise so 0.58 reads 58, not 57. */
+function wholePercent(fraction: number): number {
+  return Math.floor(Math.round(fraction * 1e6) / 1e4);
+}
+
 export type RailWorkRun =
-  /** `fraction` (0–1) where the run counts against a known total; without it the arc turns. */
-  | { destination: AppNavRailItemId; state: "running"; fraction?: number }
+  /**
+   * `fraction` (0–1) where the run counts against a known total; without it the arc turns.
+   * `percent` is the whole percent the run's own card states, so the rail's name says the same.
+   */
+  | { destination: AppNavRailItemId; state: "running"; fraction?: number; percent?: number }
   | { destination: AppNavRailItemId; state: "waiting"; finished: number }
   | { destination: AppNavRailItemId; state: "finished"; count: number };
 
@@ -202,7 +210,7 @@ export function AppNavRail({
             const runName = run?.state === "running"
               ? run.fraction === undefined
                 ? tWork("railRunning", { destination: label })
-                : tWork("railRunningPercent", { destination: label, percent: Math.floor(run.fraction * 100) })
+                : tWork("railRunningPercent", { destination: label, percent: run.percent ?? wholePercent(run.fraction) })
               : run?.state === "waiting"
                 ? run.finished > 0
                   ? tWork("railWaitingAndFinished", { destination: label, count: run.finished })

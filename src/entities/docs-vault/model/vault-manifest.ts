@@ -71,6 +71,8 @@ export interface VaultManifest {
   generatedAt: string;
   walkTruncated?: boolean;
   prunedDirs?: string[];
+  /** Pruned build output folders (`out`, `build`, `dist`) that hold notes the walk did not read. */
+  skippedNoteDirs?: string[];
   /** Source files passed over unread; present only when nonzero. */
   sourceFileCount?: number;
   docs: VaultDoc[];

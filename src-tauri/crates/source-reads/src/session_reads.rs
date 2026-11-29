@@ -14,14 +14,14 @@
 //! has moved the file is read again, outside the lock, and the range counts only if its lines still
 //! hash the same.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use confined_files::{sha256_hex, FileStamp, PlainParts, SourceRoot};
+use confined_files::{sha256_digest, FileStamp, PlainParts, SourceRoot};
 
 use crate::opened_file::MAX_FILE_BYTES;
-use crate::source_lines::{complete_lines, decode_source};
+use crate::source_lines::{decode_source, SourceLines};
 use crate::source_row::{ContextRole, ServedVersion, SourceEvidence, SourceRow};
 
 const FILE_LIMIT: usize = 20_000;
@@ -45,13 +45,68 @@ pub struct ReadRange {
 struct FileEntry {
     ranges: Vec<ReadRange>,
     roots: Vec<PathBuf>,
+    /// The [`Files::clock`] of the file's latest recording.
+    recorded: u64,
 }
 
+/// The files read, and the order they were last recorded in. Past [`FILE_LIMIT`] files the one
+/// recorded longest ago is forgotten. Recording a file again does not look for its place in the
+/// order: it is added at the end, and the older place is skipped when it reaches the front. So
+/// recording costs the same however many files are held, where moving the file to the end of a
+/// list costs the length of the list.
 #[derive(Default)]
 struct Files {
     entries: HashMap<PathBuf, FileEntry>,
-    /// Oldest first.
-    order: Vec<PathBuf>,
+    /// Every recording, oldest first, with the clock it was made at; a recording whose file has
+    /// been recorded since, or forgotten, is stale.
+    order: VecDeque<(u64, PathBuf)>,
+    clock: u64,
+}
+
+impl Files {
+    fn is_current(&self, recorded: u64, path: &Path) -> bool {
+        self.entries
+            .get(path)
+            .is_some_and(|entry| entry.recorded == recorded)
+    }
+
+    fn record(&mut self, absolute: PathBuf, root: &Path, range: ReadRange) {
+        self.clock += 1;
+        let recorded = self.clock;
+        let entry = self
+            .entries
+            .entry(absolute.clone())
+            .or_insert_with(|| FileEntry {
+                ranges: Vec::new(),
+                roots: Vec::new(),
+                recorded,
+            });
+        entry.recorded = recorded;
+        if !entry.roots.iter().any(|held| held == root) {
+            entry.roots.push(root.to_path_buf());
+        }
+        if entry.ranges.len() < RANGES_PER_FILE {
+            entry.ranges.push(range);
+        }
+        self.order.push_back((recorded, absolute));
+        if self.entries.len() > FILE_LIMIT {
+            while let Some((recorded, path)) = self.order.pop_front() {
+                if self.is_current(recorded, &path) {
+                    self.entries.remove(&path);
+                    break;
+                }
+            }
+        }
+        // Stale places are dropped once they outnumber the files: each drop follows at least as
+        // many recordings as it looks at.
+        if self.order.len() > 2 * self.entries.len() + 64 {
+            let order = std::mem::take(&mut self.order);
+            self.order = order
+                .into_iter()
+                .filter(|(recorded, path)| self.is_current(*recorded, path))
+                .collect();
+        }
+    }
 }
 
 /// The reads of one session. Held by the server; every call that serves source lines records here.
@@ -61,8 +116,9 @@ pub struct SessionReads {
 }
 
 /// Repository-relative `/` path to the ranges read inside a root whose lines are unchanged, and
-/// the file a path cited below a sub-root names.
-#[derive(Debug, Default)]
+/// the file a path cited below a sub-root names. Equal records hold the same reads, so a judgement
+/// made from one is the judgement of the other.
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct ReadsUnder {
     pub reads: HashMap<String, Vec<ReadRange>>,
     pub cited: HashMap<String, String>,
@@ -84,21 +140,18 @@ fn below(root: &Path, absolute: &Path) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join("/"))
 }
 
-/// The lines of `lines` from `start_line` to `end_line`, joined as a read serves them.
-fn hash_of_lines(lines: &[String], start_line: usize, end_line: usize) -> String {
-    let joined: String = lines
-        .iter()
-        .skip(start_line.saturating_sub(1))
-        .take((end_line + 1).saturating_sub(start_line))
-        .map(String::as_str)
-        .collect();
-    sha256_hex(joined.as_bytes())
+/// The hash of the lines from `start_line` to `end_line`, joined as a read serves them.
+fn hash_of_lines(lines: &SourceLines, start_line: usize, end_line: usize) -> [u8; 32] {
+    let run = lines
+        .lines()
+        .between(start_line.saturating_sub(1), end_line);
+    sha256_digest(run.joined().as_bytes())
 }
 
 /// What the file is now, read once for every range of it that needs a look.
 struct CurrentFile {
     stamp: FileStamp,
-    lines: Vec<String>,
+    lines: SourceLines,
 }
 
 fn read_current(root: &SourceRoot, relative: &str) -> Option<CurrentFile> {
@@ -109,7 +162,7 @@ fn read_current(root: &SourceRoot, relative: &str) -> Option<CurrentFile> {
     let text = decode_source(&file.bytes)?;
     Some(CurrentFile {
         stamp: file.stamp,
-        lines: complete_lines(text),
+        lines: SourceLines::new(text),
     })
 }
 
@@ -199,25 +252,7 @@ impl SessionReads {
                 .fold(root.as_path().to_path_buf(), |joined, part| {
                     joined.join(part)
                 });
-            let mut entry = files.entries.remove(&absolute).unwrap_or(FileEntry {
-                ranges: Vec::new(),
-                roots: Vec::new(),
-            });
-            files.order.retain(|held| *held != absolute);
-            if !entry.roots.iter().any(|held| held == root.as_path()) {
-                entry.roots.push(root.as_path().to_path_buf());
-            }
-            if entry.ranges.len() < RANGES_PER_FILE {
-                entry.ranges.push(range);
-            }
-            files.entries.insert(absolute.clone(), entry);
-            files.order.push(absolute);
-            if files.entries.len() > FILE_LIMIT {
-                if let Some(oldest) = files.order.first().cloned() {
-                    files.order.remove(0);
-                    files.entries.remove(&oldest);
-                }
-            }
+            files.record(absolute, root.as_path(), range);
         }
     }
 
@@ -260,7 +295,6 @@ impl SessionReads {
                 }
                 if entry.ranges.is_empty() {
                     files.entries.remove(&absolute);
-                    files.order.retain(|held| *held != absolute);
                     continue;
                 }
                 let counted: Vec<ReadRange> = ranges
@@ -295,5 +329,86 @@ impl SessionReads {
             }
         }
         under
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{parse_source_reads, read_source_evidence};
+    use confined_files::ScanRoots;
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "a test plants the file whose read is recorded"
+    )]
+    fn served_range() -> (tempfile::TempDir, ReadRange) {
+        let base = tempfile::tempdir().expect("temp dir");
+        let real = std::fs::canonicalize(base.path()).expect("real");
+        std::fs::write(real.join("a.ts"), "export const a = 1;\n").expect("file");
+        let root = ScanRoots::new(real.clone(), real.clone())
+            .expect("roots")
+            .allow(&real, "rootPath")
+            .expect("allowed");
+        let selectors = parse_source_reads(
+            &serde_json::json!([{ "path": "a.ts", "startLine": 1, "maxLines": 1 }]),
+        )
+        .expect("selectors");
+        let evidence = read_source_evidence(&root, &selectors, &[], &|| false);
+        let Some(SourceRow::Read(read)) = evidence.rows.first() else {
+            panic!("the line is served");
+        };
+        let range = ReadRange {
+            start_line: 1,
+            end_line: 1,
+            symbol: None,
+            read: None,
+            role: None,
+            by_name: false,
+            served: read.served.clone(),
+        };
+        (base, range)
+    }
+
+    fn path(at: usize) -> PathBuf {
+        PathBuf::from(format!("/repo/f{at}.ts"))
+    }
+
+    #[test]
+    fn past_the_limit_the_file_recorded_longest_ago_is_forgotten() {
+        let (_base, range) = served_range();
+        let mut files = Files::default();
+        let root = Path::new("/repo");
+        for at in 0..FILE_LIMIT {
+            files.record(path(at), root, range.clone());
+        }
+        // Read again, so no longer the oldest.
+        files.record(path(0), root, range.clone());
+        files.record(path(FILE_LIMIT), root, range.clone());
+        assert_eq!(files.entries.len(), FILE_LIMIT);
+        assert!(files.entries.contains_key(&path(0)));
+        assert!(
+            !files.entries.contains_key(&path(1)),
+            "f1 is now the oldest"
+        );
+        assert_eq!(
+            files.entries.get(&path(0)).map(|entry| entry.ranges.len()),
+            Some(2)
+        );
+        files.record(path(FILE_LIMIT + 1), root, range);
+        assert!(!files.entries.contains_key(&path(2)));
+        assert!(files.entries.contains_key(&path(0)));
+    }
+
+    #[test]
+    fn recording_one_file_again_and_again_keeps_the_order_as_short_as_the_files() {
+        let (_base, range) = served_range();
+        let mut files = Files::default();
+        let root = Path::new("/repo");
+        for at in 0..10_000 {
+            files.record(path(at % 3), root, range.clone());
+            assert!(files.order.len() <= 2 * files.entries.len() + 64);
+        }
+        assert_eq!(files.entries.len(), 3);
     }
 }
