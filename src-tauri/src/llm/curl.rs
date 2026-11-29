@@ -1,4 +1,5 @@
 use super::http_output;
+use super::local_endpoint::{is_loopback_url, keep_on_this_computer};
 use crate::coded_error::coded;
 use std::process::Command;
 
@@ -71,21 +72,37 @@ fn curl_failure_message(code: Option<i32>, stderr: &str) -> String {
     }
 }
 
-pub(crate) fn run_curl(argv: [&'static str; 9], config: &str) -> Result<(u16, String), String> {
-    run_curl_until(argv, config, None, None)
+/// The one way a request to `url` starts curl: a loopback `url` never goes through a proxy,
+/// and any other host keeps the environment the person set up for it.
+pub(crate) fn curl_command(argv: [&'static str; 9], url: &str) -> Command {
+    let mut command = Command::new("curl");
+    crate::child_process::no_console::hide_console(&mut command);
+    command.args(argv);
+    if is_loopback_url(url) {
+        keep_on_this_computer(&mut command);
+    }
+    command
+}
+
+/// `url` must be the one `config` names; it decides the proxy rule.
+pub(crate) fn run_curl(
+    argv: [&'static str; 9],
+    url: &str,
+    config: &str,
+) -> Result<(u16, String), String> {
+    run_curl_until(argv, url, config, None, None)
 }
 
 /// `run_curl` that kills curl and answers `cancelled` once `cancel` is set, or `timed-out:` once
 /// `deadline` passes.
 pub(crate) fn run_curl_until(
     argv: [&'static str; 9],
+    url: &str,
     config: &str,
     cancel: Option<&std::sync::atomic::AtomicBool>,
     deadline: Option<std::time::Instant>,
 ) -> Result<(u16, String), String> {
-    let mut command = Command::new("curl");
-    crate::child_process::no_console::hide_console(&mut command);
-    command.args(argv);
+    let command = curl_command(argv, url);
     let ends = http_output::Ends { cancel, deadline };
     let captured = http_output::capture_until(command, config.as_bytes(), ends);
     let output = captured.map_err(|err| match err {

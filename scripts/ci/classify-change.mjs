@@ -527,24 +527,12 @@ function gatesPlan({ suggestions, full }) {
       .filter((row) => commandLane(row.command) === 'gates')
       .map((row) => row.command),
   );
-  // These scripts start the MCP server through the launcher, so a gates lane without the built program
-  // refuses them (checks.yml builds it on this flag). A script test whose imports enter mcp/ needs the
-  // same program, so any command whose files' import closure enters mcp/ raises it too, and so does
-  // the program-size check, which measures that release program and would otherwise build it cold.
-  const commandFiles = commands.flatMap((command) => command.split(/\s+/).filter((token) => /^(?:scripts|tests)\/.+\.[cm]?js$/.test(token)));
-  const needsMcp =
-    commands.some((command) =>
-      /^pnpm (?:licenses:check|notice:check|test:(?:architecture|claude:hooks)|dogfood:(?:agent|brief|compile|growth|health|maintenance|status|verify|walk))\b/.test(
-        command,
-      ),
-    ) ||
-    commands.includes(PROGRAM_SIZE_COMMAND) ||
-    [...importClosure(commandFiles)].some((path) => path.startsWith('mcp/'));
   // The PO pilot sunset and decision-ledger diff are cheap standing checks, so
   // every comparable PR keeps this required lane alive even with no mapping.
-  // `vault:audit` (0.05 s) is standing too: a vault `path:` breaks when any file it names is moved
-  // or deleted, and the rename-aware diff above names only a moved file's new path.
-  return { run: true, commands: unique([...commands, 'pnpm vault:audit']), needsMcp };
+  // `vault:audit` is standing too: a vault `path:` breaks when any file it names is moved or
+  // deleted, and the rename-aware diff above names only a moved file's new path. It asks the
+  // compiled MCP program's `validate_vault` for that drift, so every gates lane needs the program.
+  return { run: true, commands: unique([...commands, 'pnpm vault:audit']), needsMcp: true };
 }
 
 /**

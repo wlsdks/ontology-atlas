@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { AGENT_TOOLS } from '../agent-tools/tool-catalog';
+import { bridgeToolsFromSurface } from '@/tests/helpers/vault-agent-bridge-tools';
+
 import { COMPILE_ROUND_CAP, COMPILE_SOURCES_PER_TURN, COMPILE_TOOLS } from './compile-tool-catalog';
 import { createCompileExecutor } from './compile-executor';
 import type { NormalizedToolCall } from '../providers/provider-adapter';
@@ -57,13 +58,10 @@ function executorFor(
   });
 }
 
-describe('the Compile catalogue stays out of AGENT_TOOLS', () => {
-  it('the compile tools do not join the MCP-mirrored list', () => {
-    // tests/contract/mcp/agent-tool-catalog.contract.test.ts demands AGENT_TOOLS match MCP exactly.
-    const names = AGENT_TOOLS.map((tool) => tool.name);
-    expect(names).not.toContain('read_source_text');
-    expect(names).not.toContain('read_wiki_page');
-    expect(names).not.toContain('propose_wiki_page');
+describe('the Compile catalogue', () => {
+  it('shares no name with the bridge tools, so a call reaches only one executor', () => {
+    const bridge = new Set(bridgeToolsFromSurface().map((tool) => tool.name));
+    expect(COMPILE_TOOLS.filter((tool) => bridge.has(tool.name))).toEqual([]);
   });
 
   it('is exactly three tools, and the round budget stays bounded', () => {

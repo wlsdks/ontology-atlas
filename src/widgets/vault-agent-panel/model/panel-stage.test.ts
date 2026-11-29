@@ -34,7 +34,6 @@ describe('canSendDraft', () => {
   const idle = {
     stage: chat,
     running: false,
-    choosingSource: false,
     applying: false,
     draft: 'hello',
   };
@@ -43,7 +42,6 @@ describe('canSendDraft', () => {
     expect(canSendDraft(idle)).toBe(true);
     expect(canSendDraft({ ...idle, draft: '  \n ' })).toBe(false);
     expect(canSendDraft({ ...idle, running: true })).toBe(false);
-    expect(canSendDraft({ ...idle, choosingSource: true })).toBe(false);
     expect(canSendDraft({ ...idle, applying: true })).toBe(false);
   });
 

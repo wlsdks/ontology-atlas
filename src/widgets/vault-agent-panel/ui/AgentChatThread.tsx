@@ -7,17 +7,17 @@ import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secre
 
 import type { useVaultAgent } from '../model/use-vault-agent';
 import { AgentFirstWords } from './AgentFirstWords';
-import { AgentProposalCard } from './AgentProposalCard';
+import { AgentToolApprovalCard } from './AgentToolApprovalCard';
 import { AgentTranscript } from './AgentTranscript';
 
 /**
- * The conversation itself: turns, the pending proposal, and the first-words chips while it is empty.
+ * The conversation itself: turns, the writes waiting for the person, and the first-words chips while
+ * it is empty.
  * It grows from the bottom.
  */
 export function AgentChatThread({
   agent,
   provider,
-  canWrite,
   vaultPath,
   firstWordsChips,
   onFocusNode,
@@ -25,7 +25,6 @@ export function AgentChatThread({
 }: {
   agent: ReturnType<typeof useVaultAgent>;
   provider: ConnectionProvider;
-  canWrite: boolean;
   vaultPath: string | null;
   firstWordsChips: readonly FirstWordsChip[];
   onFocusNode: (slug: string) => void;
@@ -60,41 +59,26 @@ export function AgentChatThread({
         }}
         renderProposal={() => null}
       />
-      {agent.proposal ? (
-        <AgentProposalCard
-          proposal={agent.proposal}
-          canWrite={canWrite}
-          expandedByDefault={!agent.hasAppliedOnce}
-          undoNotReady={agent.undoNotReady}
+      {agent.approval ? (
+        <AgentToolApprovalCard
+          approval={agent.approval}
           onApply={() => void agent.apply()}
-          onCancel={agent.cancelProposal}
-          onCopy={agent.copyProposal}
-          onToggleChange={agent.toggleChange}
-          onFocusNode={onFocusNode}
+          onCancel={agent.cancelApproval}
           labels={{
-            title: (count) => t('proposal.title', { count }),
-            readOnlyTitle: t('proposal.readOnlyTitle'),
-            volume: ({ files, added, removed }) =>
-              t('proposal.volume', { files, added, removed }),
-            apply: (count) => t('proposal.apply', { count }),
-            applying: t('proposal.applying'),
-            cancel: t('proposal.cancel'),
-            copy: t('proposal.copy'),
-            copied: t('proposal.copied'),
-            copying: t('proposal.copying'),
-            copyFailed: t('proposal.copyFailed'),
-            selectionConflict: (path) => t('proposal.selectionConflict', { path }),
-            applied: t('proposal.applied'),
-            appliedWithoutReview: t('proposal.appliedWithoutReview'),
-            undoNotReady: t('proposal.undoNotReady'),
-            cancelled: t('proposal.cancelled'),
-            conflict: t(agent.construction?.status === 'sourceChanged' ? 'construction.sourceChanged' : 'proposal.conflict'),
-            failed: (message) => t('proposal.failed', { message }),
-            partialWrites: (paths) => t('proposal.partialWrites', { paths }),
-            refreshFailed: (message) => t('proposal.refreshFailed', { message }),
-            unreadWarning: t('proposal.unreadWarning'),
-            showOnMap: t('proposal.showOnMap'),
-            expandHint: t('proposal.expandHint'),
+            title: (count) => t('approval.title', { count }),
+            reason: {
+              'ask-every-write': t('approval.reasonAskEveryWrite'),
+              'undo-not-ready': t('approval.reasonUndoNotReady'),
+              policy: t('approval.reasonPolicy'),
+            },
+            shownPreview: t('approval.shownPreview'),
+            shownArguments: t('approval.shownArguments'),
+            apply: (count) => t('approval.apply', { count }),
+            applying: t('approval.applying'),
+            cancel: t('approval.cancel'),
+            applied: t('approval.applied'),
+            cancelled: t('approval.cancelled'),
+            failed: (count) => t('approval.failed', { count }),
           }}
         />
       ) : null}
@@ -106,7 +90,7 @@ export function AgentChatThread({
       <ChangedThisConversation
         rootPath={vaultPath}
         conversationId={agent.conversationId}
-        turnRunning={agent.running || agent.proposal?.status === 'applying'}
+        turnRunning={agent.running || agent.approval?.status === 'applying'}
       />
       {/* An empty conversation seats three sentences from this folder's real state, computed locally, so
           they arrive in the same frame as the skeleton. */}

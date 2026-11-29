@@ -6,10 +6,6 @@
 export const SOURCE_BACKED_COMPETENCY_MESSAGE =
   'Source-backed competency qualification must be created through the MCP builder.';
 
-export function containsCompetencyQualification(content: unknown): boolean {
-  return typeof content === 'string' && /^## Competency answers$/m.test(content);
-}
-
 export function changesCompetencyQualification(
   before: string | null,
   after: string,

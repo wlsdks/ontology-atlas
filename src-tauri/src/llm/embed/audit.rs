@@ -113,6 +113,7 @@ fn draft(source: &dyn Source, line: &Line<'_>) -> AuditDraft {
             vault_chars: line.vault_chars,
         },
         tools: None,
+        tool_replies: Vec::new(),
         payload_sha256: line.payload_sha256.clone(),
         embed: line.embed.clone(),
         download: line.download.clone(),

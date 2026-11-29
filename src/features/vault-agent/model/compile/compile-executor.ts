@@ -1,6 +1,6 @@
 import type { WikiRetrievalResult } from '@/entities/docs-vault';
 
-import { wrapUntrusted } from '../agent-tools/concept-evidence-pack';
+import { wrapUntrusted } from '../agent-tools/agent-tool';
 import {
   createCompileWikiReader,
   type CompileWikiReadState,
@@ -16,7 +16,7 @@ import {
   sourcePathProblem,
   SOURCE_TEXT_CHAR_CAP,
 } from './source-text';
-import type { ToolExecution } from '../agent-tools/tool-executor';
+import type { ToolExecution } from '../agent-tools/agent-tool';
 import { AGENT_TURN_VAULT_CHAR_CAP } from '../agent-turn';
 import {
   buildWikiPageProposal,

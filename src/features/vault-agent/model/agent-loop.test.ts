@@ -2,14 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { LlmChatEcho } from '@/shared/lib/llm-connection/tauri-llm';
 
-import { runTurn, startTurn, type AgentLoopDeps, AUDIT_BLOCKED_PREFIX, TIMED_OUT_PREFIX } from './agent-loop';
+import { runTurn, startTurn, type AgentLoopDeps, AUDIT_BLOCKED_PREFIX, CLOUD_MODEL_REFUSED, CLOUD_MODEL_UNCONFIRMED, TIMED_OUT_PREFIX } from './agent-loop';
 import { anthropicAdapter } from './providers/anthropic';
 import { localAdapter } from './providers/local';
 import { PROVIDER_ADAPTERS } from './providers';
 import { EMPTY_SCREEN_CONTEXT } from './screen-context';
-import { AGENT_TOOLS } from './agent-tools/tool-catalog';
-import type { ToolExecution } from './agent-tools/tool-executor';
-import { AGENT_ROUND_CAP } from './agent-turn';
+import { bridgeToolsFromSurface } from '@/tests/helpers/vault-agent-bridge-tools';
+import type { ToolExecution } from './agent-tools/agent-tool';
+import { agentToolsFrom } from './agent-tools/mcp-tool-executor';
+import { AGENT_ROUND_CAP, AGENT_TOOL_CALLS_PER_ROUND } from './agent-turn';
+
+const AGENT_TOOLS = agentToolsFrom(bridgeToolsFromSurface());
 
 const NOTICES: AgentLoopDeps['notices'] = {
   roundCap: '여기까지 하고 정리할게요',
@@ -20,6 +23,8 @@ const NOTICES: AgentLoopDeps['notices'] = {
   rateLimited: '지금은 호출 한도예요',
   rejected: '키가 거부됐어요',
   auditBlocked: '기록을 남길 수 없어 보내지 않았어요',
+  cloudModel: 'Ollama 서버에서 도는 모델이라 보내지 않았어요',
+  cloudModelUnconfirmed: '이 컴퓨터에서 도는 모델인지 확인하지 못해 보내지 않았어요',
   providerRefused: '이 요청은 거절됐어요',
   failed: '실패했어요',
 };
@@ -143,14 +148,14 @@ describe('runTurn', () => {
     expect(retryBody.messages.at(-1)).toEqual({
       role: 'user',
       content:
-        'Call list_kinds now to read the ontology census. Do not answer or describe a plan.',
+        'Call list_concepts now with kind "domain", summary true, and limit 12. A project row alone cannot support a whole-map structure audit. Do not answer.',
     });
     expect(result.turn.status).toBe('failed');
     expect(result.turn.events.some((event) => event.kind === 'assistant')).toBe(false);
     expect(result.turn.events.at(-1)).toMatchObject({
       code: 'failed',
       text: expect.stringContaining(
-        'skipped or mis-scoped the required list_kinds evidence read twice',
+        'skipped or mis-scoped the required list_concepts evidence read twice',
       ),
     });
   });
@@ -163,7 +168,6 @@ describe('runTurn', () => {
     ];
     const responses = [
       OPENAI_TEXT_ONLY,
-      openAiTool('list_kinds'),
       openAiTool('list_concepts', { kind: 'domain', summary: true, limit: 12 }),
       openAiTool('get_concepts', { slugs: candidates, body: 'full' }),
       {
@@ -181,17 +185,12 @@ describe('runTurn', () => {
     ];
     const send = vi.fn<Send>(async () => echo(responses.shift()));
     const execute = vi.fn(async (call) => {
-      if (call.name === 'list_kinds') {
-        return okExecution({
-          content: '{"total":112,"byKind":{"domain":8,"capability":49,"element":54}}',
-          target: call.name,
-          summary: `읽음: ${call.name}`,
-          readSlugs: [],
-        });
-      }
       if (call.name === 'list_concepts') {
         return okExecution({
-          content: JSON.stringify({ rows: candidates.map((slug) => ({ slug })) }),
+          content: JSON.stringify({
+            census: { total: 112, byKind: { domain: 8, capability: 49, element: 54 }, referencedOnlyTotal: 0 },
+            nodes: candidates.map((slug) => ({ slug })),
+          }),
           target: call.name,
           summary: `읽음: ${call.name}`,
           readSlugs: [],
@@ -199,7 +198,7 @@ describe('runTurn', () => {
       }
       return okExecution({
         content: JSON.stringify({
-          concepts: candidates.map((slug) => ({ slug, found: true })),
+          concepts: candidates.map((slug) => ({ ok: true, slug })),
         }),
         target: call.name,
         summary: `읽음: ${call.name}`,
@@ -214,9 +213,8 @@ describe('runTurn', () => {
     );
 
     expect(result.turn.status).toBe('done');
-    expect(send).toHaveBeenCalledTimes(5);
+    expect(send).toHaveBeenCalledTimes(4);
     expect(execute.mock.calls.map(([call]) => call.name)).toEqual([
-      'list_kinds',
       'list_concepts',
       'get_concepts',
     ]);
@@ -407,6 +405,21 @@ describe('runTurn', () => {
     expect(result.turn.events.at(-1)).toMatchObject({ code: 'audit-blocked' });
   });
 
+  it.each([
+    [CLOUD_MODEL_REFUSED, 'cloud-model'],
+    [`${CLOUD_MODEL_UNCONFIRMED}: 500`, 'cloud-model-unconfirmed'],
+  ])('reports a refused cloud model as such, not as a connection failure (%s)', async (error, code) => {
+    const send = vi.fn<Send>(async () => {
+      throw error;
+    });
+    const result = await runTurn(
+      deps({ send }),
+      startTurn({ text: 'x', screenContext: EMPTY_SCREEN_CONTEXT }),
+      { signal: new AbortController().signal },
+    );
+    expect(result.turn.events.at(-1)).toMatchObject({ code });
+  });
+
   it('does not report a generation timeout as a connection failure', async () => {
     const send = vi.fn<Send>(async () => {
       throw new Error(`${TIMED_OUT_PREFIX}모델이 제한 시간 안에 응답하지 않았어요`);
@@ -422,43 +435,34 @@ describe('runTurn', () => {
     });
   });
 
-  it('collects write attempts as proposal intents without executing them', async () => {
+  it('answers a tool call that threw with its code alone and keeps the turn going', async () => {
     let call = 0;
-    const send = vi.fn<Send>(async () => {
-      call += 1;
-      return echo(
-        call === 1
-          ? {
-              content: [
-                {
-                  type: 'tool_use',
-                  id: 'toolu_w',
-                  name: 'add_relation',
-                  input: { from: 'a', to: 'b', type: 'depends_on' },
-                },
-              ],
-              stop_reason: 'tool_use',
-            }
-          : TEXT_ONLY,
-      );
+    const send = vi.fn<Send>(async () => { call += 1; return echo(call === 1 ? TOOL_CALL : TEXT_ONLY); });
+    const execute = vi.fn(async () => { throw new Error('tools-timed-out: tools/call {"secret":"server text"}'); });
+    const result = await runTurn(deps({ send, execute }), startTurn({ text: 'x', screenContext: EMPTY_SCREEN_CONTEXT }), {
+      signal: new AbortController().signal,
     });
-    const execute = vi.fn(async () =>
-      okExecution({
-        outcome: 'blocked-write',
-        readSlugs: [],
-        vaultChars: 0,
-        writeIntent: { name: 'add_relation', args: { from: 'a', to: 'b' } },
-        summary: '제안으로 담음 (아직 쓰지 않음)',
-      }),
-    );
-    const result = await runTurn(
-      deps({ send, execute }),
-      startTurn({ text: 'x', screenContext: EMPTY_SCREEN_CONTEXT }),
-      { signal: new AbortController().signal },
-    );
-    expect(result.writeIntents).toEqual([
-      { name: 'add_relation', args: { from: 'a', to: 'b' } },
-    ]);
+    expect(result.turn.status).toBe('done');
+    const second = send.mock.calls[1]![0].body;
+    expect(second).toContain(JSON.stringify(JSON.stringify({ error: 'tools-timed-out' })).slice(1, -1));
+    expect(second).not.toContain('server text');
+  });
+
+  it('runs at most the round limit of tool calls and answers the rest unrun', async () => {
+    const many = {
+      content: Array.from({ length: AGENT_TOOL_CALLS_PER_ROUND + 2 }, (_, index) => ({
+        type: 'tool_use', id: `toolu_${index}`, name: 'get_concepts', input: { slugs: ['capabilities/payment'] },
+      })),
+      stop_reason: 'tool_use',
+    };
+    let call = 0;
+    const send = vi.fn<Send>(async () => { call += 1; return echo(call === 1 ? many : TEXT_ONLY); });
+    const execute = vi.fn(async () => okExecution());
+    await runTurn(deps({ send, execute }), startTurn({ text: 'x', screenContext: EMPTY_SCREEN_CONTEXT }), {
+      signal: new AbortController().signal,
+    });
+    expect(execute).toHaveBeenCalledTimes(AGENT_TOOL_CALLS_PER_ROUND);
+    expect(send.mock.calls[1]![0].body.split('too_many_tool_calls_this_round').length - 1).toBe(2);
   });
 
   it('marks an answer produced without any read as unread', async () => {

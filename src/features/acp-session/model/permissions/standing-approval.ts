@@ -114,21 +114,43 @@ function pathInsideOpenedFolder(value: unknown, vaultRoot: string | null): boole
 
 /** Every path-like argument must lie in an opened folder; a read of anything else still asks. */
 function approvableAtlasRead(request: AcpPermissionRequest, context: StandingApprovalContext): string | null {
-  const paths = PATH_ARGUMENT_KEYS.filter((key) => request.rawInput[key] !== undefined).map((key) => request.rawInput[key]);
-  if (!paths.every((path) => pathInsideOpenedFolder(path, context.vaultRoot))) return null;
+  if (!atlasReadStaysInOpenedFolders(request.rawInput, context.vaultRoot)) return null;
   return bareAtlasToolName(request, context);
+}
+
+/** Whether every path an Atlas read names lies in a folder the person opened; the API-key agent shares it. */
+export function atlasReadStaysInOpenedFolders(rawInput: Record<string, unknown>, vaultRoot: string | null): boolean {
+  const paths = PATH_ARGUMENT_KEYS.filter((key) => rawInput[key] !== undefined).map((key) => rawInput[key]);
+  return paths.every((path) => pathInsideOpenedFolder(path, vaultRoot));
 }
 
 function approvableAtlasWrite(request: AcpPermissionRequest, context: StandingApprovalContext): Approvable | null {
   const bareName = bareAtlasToolName(request, context);
   const { rawInput } = request;
   if (BUDGETED_REMOVAL_WRITES.has(bareName)) return approvableRemoval(bareName, rawInput);
-  if (!STANDING_APPROVAL_ATLAS_WRITES.has(bareName)) return null;
+  return atlasWriteAppliesWithoutCard(bareName, rawInput, context.vaultRoot) ? passes(bareName) : null;
+}
+
+/**
+ * Whether one Atlas MCP write, named without its server prefix, applies without a card. The ACP
+ * chat and the API-key agent both decide by it; removals are budgeted by the caller and never pass
+ * here.
+ */
+export function atlasWriteAppliesWithoutCard(bareName: string, rawInput: Record<string, unknown>, vaultRoot: string | null): boolean {
+  if (!STANDING_APPROVAL_ATLAS_WRITES.has(bareName)) return false;
   // `overwrite` deletes the concept already at the new slug, so it asks as a deletion does.
-  if (bareName === 'rename_concept' && !(rawInput.overwrite === undefined || rawInput.overwrite === false)) return null;
-  if (bareName === 'connect_project_source' && !bindsOpenedFolder(rawInput, context.vaultRoot)) return null;
-  if (bareName === 'patch_concept' && typeof rawInput.body === 'string' && rawInput.body.trim() === '') return null;
-  return passes(bareName);
+  if (bareName === 'rename_concept' && !(rawInput.overwrite === undefined || rawInput.overwrite === false)) return false;
+  if (bareName === 'connect_project_source' && !bindsOpenedFolder(rawInput, vaultRoot)) return false;
+  if (bareName === 'patch_concept' && emptiesABody(rawInput)) return false;
+  return true;
+}
+
+/** A patch that blanks a body, alone or as any row of a batch, asks: it erases what a person wrote. */
+function emptiesABody(rawInput: Record<string, unknown>): boolean {
+  const blank = (body: unknown) => typeof body === 'string' && body.trim() === '';
+  if (blank(rawInput.body)) return true;
+  return Array.isArray(rawInput.patches)
+    && rawInput.patches.some((row) => row !== null && typeof row === 'object' && blank((row as Record<string, unknown>).body));
 }
 
 /**
@@ -147,7 +169,7 @@ function approvableRemoval(bareName: string, rawInput: Record<string, unknown>):
  * an opened folder exactly: an unnamed root is inferred and may be any folder above the vault. A
  * proposal writes nothing but inspects the folder it names, so a named one must be opened too.
  */
-function bindsOpenedFolder(rawInput: Record<string, unknown>, vaultRoot: string | null): boolean {
+export function bindsOpenedFolder(rawInput: Record<string, unknown>, vaultRoot: string | null): boolean {
   const rootPath = rawInput.rootPath;
   if (rawInput.confirm !== true && rootPath === undefined) return true;
   if (typeof rootPath !== 'string' || HIDDEN_OR_CONTROL_CHARACTER.test(rootPath)) return false;
