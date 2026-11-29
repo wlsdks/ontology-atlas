@@ -40,6 +40,18 @@ pub(super) fn canonical_vault_dir(vault_dir: &Path) -> Result<PathBuf, String> {
     Ok(canonical_vault)
 }
 
+/// The folder and its `.gitignore`, made by the one owner of `.ontology-atlas/`. A link or a file
+/// where the folder belongs is tampering; the log is then opened below without following links.
+#[cfg(any(unix, windows))]
+pub(super) fn create_sidecar_folder(canonical_vault: &Path) -> Result<(), String> {
+    use ::confined_files::{SidecarError, VaultSidecar};
+    match VaultSidecar::new(canonical_vault.to_path_buf()).create_folder() {
+        Ok(_) => Ok(()),
+        Err(SidecarError::Unsafe(reason)) => Err(coded("audit-log-tampered", reason)),
+        Err(error) => Err(coded("audit-log-write-failed", error)),
+    }
+}
+
 #[cfg(unix)]
 pub(super) fn open_audit_file(canonical_vault: &Path) -> Result<(PathBuf, fs::File), String> {
     use std::ffi::CString;
@@ -62,14 +74,8 @@ pub(super) fn open_audit_file(canonical_vault: &Path) -> Result<(PathBuf, fs::Fi
     }
     let root = unsafe { fs::File::from_raw_fd(root_fd) };
 
+    create_sidecar_folder(canonical_vault)?;
     let sidecar_name = SIDECAR_DIR_C;
-    let made = unsafe { libc::mkdirat(root.as_raw_fd(), sidecar_name.as_ptr(), 0o700) };
-    if made != 0 {
-        let error = std::io::Error::last_os_error();
-        if error.kind() != std::io::ErrorKind::AlreadyExists {
-            return Err(coded("audit-log-write-failed", error));
-        }
-    }
 
     // O_NOFOLLOW closes the race where the directory is swapped for a link after the check.
     let sidecar_fd = unsafe {

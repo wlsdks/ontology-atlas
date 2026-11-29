@@ -8,12 +8,12 @@ import { pathToFileURL } from 'node:url';
 export const MATERIALIZERS = Object.freeze(['scripts/docs-vault/build-docs-vault.mjs', 'scripts/i18n/build-messages.mjs']);
 
 /** Packages with their own manifest and lockfile; a root install does not reach them. */
-export const SEPARATE_PACKAGES = Object.freeze(['mcp', 'cli']);
+export const SEPARATE_PACKAGES = Object.freeze(['cli']);
 
 /**
- * `mcp/` and `cli/` are separate packages with their own lockfiles, so a root install left them
- * empty in every fresh worktree and each parallel agent lost a run to missing modules. CI installs
- * them in its own steps. A failure here is reported, not fatal: it must not break the root install.
+ * `cli/` is a separate package with its own lockfile, so a root install left it empty in every
+ * fresh worktree and each parallel agent lost a run to missing modules. CI installs it in its own
+ * step. A failure here is reported, not fatal: it must not break the root install.
  */
 export function installSeparatePackages({ root, spawn, stderr, env = process.env, exists = existsSync }) {
   if (env.CI) return;

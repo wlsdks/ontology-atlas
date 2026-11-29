@@ -55,7 +55,7 @@ export function evaluateDesktopDoctor({
     checks,
     nextAction:
       requiredFailures[0]?.installHint ??
-      "Run pnpm desktop:build, smoke /docs, /ontology, /topology, and /ontology/edit, then run pnpm dogfood:verify.",
+      "Run pnpm desktop:build, smoke /docs, /ontology, /topology, and /ontology/edit, then run pnpm dogfood:walk.",
   };
 }
 
@@ -74,11 +74,11 @@ function evaluateLocalOntologyChecks(root) {
       installHint: "Run from the ontology-atlas repo root so docs/ontology can be verified.",
     }),
     evaluateStaticCheck({
-      id: "mcp-verify",
-      label: "MCP verify gate",
-      ok: Boolean(pkg.scripts?.["dogfood:verify"]),
-      output: "pnpm dogfood:verify",
-      installHint: "Restore package.json script dogfood:verify before desktop handoff smoke.",
+      id: "mcp-walk",
+      label: "MCP dogfood walk",
+      ok: Boolean(pkg.scripts?.["dogfood:walk"]),
+      output: "pnpm dogfood:walk",
+      installHint: "Restore package.json script dogfood:walk before desktop handoff smoke.",
     }),
     evaluateStaticCheck({
       id: "desktop-docs",

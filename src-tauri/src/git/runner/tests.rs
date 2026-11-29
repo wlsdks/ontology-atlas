@@ -1,5 +1,6 @@
 use super::*;
 use crate::git::repo::find_repo_root;
+use std::collections::HashMap;
 
 #[test]
 fn a_waited_command_drains_output_larger_than_a_pipe_buffer() {
@@ -33,32 +34,105 @@ fn validate_vault_dir_rejects_missing_path() {
     assert!(!err.is_empty());
 }
 
+fn envs_of(command: &Command) -> HashMap<OsString, Option<OsString>> {
+    command
+        .get_envs()
+        .map(|(name, value)| (name.to_os_string(), value.map(OsStr::to_os_string)))
+        .collect()
+}
+
+fn args_of(command: &Command) -> Vec<String> {
+    command
+        .get_args()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// `git diff HEAD` (the commit preview) and every other read go through `hardened-git`, so a
+/// partial clone cannot fetch a missing object through a transport its own config names. The
+/// snapshot commit keeps transports, because its hooks are the user's own.
 #[test]
-fn every_runner_reads_paths_as_names_whatever_the_environment() {
-    use std::ffi::OsStr;
+fn a_read_refuses_lazy_fetch_and_every_transport_and_reads_paths_as_names() {
     let cwd = std::env::temp_dir();
-    for command in [
-        hardened_base_command(),
-        read_policy_command(&cwd, &["status"], false),
-        read_policy_command(&cwd, &["log"], true),
+    let read = git_command(&cwd, &["diff", "HEAD"]).unwrap();
+    let envs = envs_of(&read);
+    assert_eq!(
+        envs.get(OsStr::new("GIT_NO_LAZY_FETCH")),
+        Some(&Some(OsString::from("1")))
+    );
+    assert_eq!(
+        envs.get(OsStr::new("GIT_ALLOW_PROTOCOL")),
+        Some(&Some(OsString::new()))
+    );
+    assert!(args_of(&read).contains(&"--literal-pathspecs".to_string()));
+    for conflicting in [
+        "GIT_GLOB_PATHSPECS",
+        "GIT_NOGLOB_PATHSPECS",
+        "GIT_ICASE_PATHSPECS",
     ] {
-        let envs: HashMap<&OsStr, Option<&OsStr>> = command.get_envs().collect();
-        assert_eq!(
-            envs.get(OsStr::new("GIT_LITERAL_PATHSPECS")),
-            Some(&Some(OsStr::new("1")))
+        assert!(
+            !matches!(envs.get(OsStr::new(conflicting)), Some(Some(_))),
+            "{conflicting} is not inherited"
         );
-        for inherited in [
-            "GIT_GLOB_PATHSPECS",
-            "GIT_NOGLOB_PATHSPECS",
-            "GIT_ICASE_PATHSPECS",
-        ] {
-            assert_eq!(
-                envs.get(OsStr::new(inherited)),
-                Some(&None),
-                "{inherited} is removed"
-            );
-        }
     }
+    let commit = git_command(&cwd, &["commit", "-m", "x"]).unwrap();
+    assert!(!envs_of(&commit).contains_key(OsStr::new("GIT_ALLOW_PROTOCOL")));
+    assert!(!args_of(&commit).contains(&"core.hooksPath=/dev/null".to_string()));
+}
+
+/// An included named pipe never answers; the config pre-read gives up instead of hanging the
+/// read with it.
+#[cfg(unix)]
+#[test]
+fn a_named_pipe_a_config_includes_does_not_hang_a_read() {
+    let base = std::env::temp_dir().join(format!("atlas-git-fifo-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    fs::create_dir_all(&base).unwrap();
+    plain_git(&base, &["init", "-q"]);
+    let made = Command::new("mkfifo")
+        .arg(base.join(".git/pipe"))
+        .status()
+        .unwrap();
+    assert!(made.success());
+    plain_git(&base, &["config", "include.path", "pipe"]);
+
+    let (send, receive) = std::sync::mpsc::channel();
+    let repo = base.clone();
+    std::thread::spawn(move || {
+        let _ = send.send(run_git(&repo, &["diff", "HEAD"]).map(|run| run.success));
+    });
+    let answer = receive
+        .recv_timeout(std::time::Duration::from_secs(30))
+        .expect("the read ends instead of hanging on the pipe");
+    let error = answer.expect_err("an unfinished config read refuses the read");
+    assert!(error.starts_with("git-command-failed"), "{error}");
+    let _ = fs::remove_dir_all(&base);
+}
+
+/// A config Git cannot read cannot say which filters to neutralise, so the run is refused rather
+/// than started without the guard.
+#[cfg(unix)]
+#[test]
+fn a_config_git_cannot_read_refuses_the_run() {
+    use std::os::unix::fs::PermissionsExt;
+    let base = std::env::temp_dir().join(format!("atlas-git-unreadable-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    fs::create_dir_all(&base).unwrap();
+    plain_git(&base, &["init", "-q"]);
+    let included = base.join(".git/included");
+    fs::write(&included, "[filter \"hidden\"]\n\tclean = touch planted\n").unwrap();
+    plain_git(&base, &["config", "include.path", "included"]);
+    fs::set_permissions(&included, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read(&included).is_err() {
+        let error = run_git(&base, &["status"]).map(|run| run.success);
+        assert!(
+            matches!(&error, Err(error) if error.starts_with("git-command-failed")),
+            "{error:?}"
+        );
+    }
+    // A superuser reads it anyway, and there is nothing unreadable to refuse.
+    fs::set_permissions(&included, fs::Permissions::from_mode(0o644)).unwrap();
+    let _ = fs::remove_dir_all(&base);
 }
 
 // Security regression: a hostile repository (vault or source) must not run code its git
@@ -459,14 +533,14 @@ fn every_runner_hands_git_the_rebuilt_search_path() {
     let expected = git_search_path();
     assert!(!expected.is_empty());
     for command in [
-        hardened_base_command(),
-        read_policy_command(&cwd, &["commit", "-m", "x"], false),
-        read_policy_command(&cwd, &["log"], true),
+        git_command(&cwd, &["status"]).unwrap(),
+        git_command(&cwd, &["commit", "-m", "x"]).unwrap(),
+        git_command(&cwd, &["log"]).unwrap(),
+        git_version_command(),
     ] {
-        let envs: HashMap<&OsStr, Option<&OsStr>> = command.get_envs().collect();
         assert_eq!(
-            envs.get(OsStr::new("PATH")),
-            Some(&Some(expected.as_os_str()))
+            envs_of(&command).get(OsStr::new("PATH")),
+            Some(&Some(expected.clone()))
         );
     }
 }
@@ -538,7 +612,8 @@ fn a_commit_hook_finds_a_program_installed_only_in_a_known_directory() {
     // What a Dock launch inherits: the hook's program is in none of these.
     let launch_path = OsStr::new("/usr/bin:/bin");
     let commit = |path: &OsStr| {
-        read_policy_command(&repo, &["commit", "-qm", "one"], false)
+        git_command(&repo, &["commit", "-qm", "one"])
+            .unwrap()
             .env("PATH", path)
             .output()
             .unwrap()

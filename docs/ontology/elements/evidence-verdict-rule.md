@@ -6,19 +6,19 @@ title: Evidence verdict rule
 display_en: Evidence verdict rule
 display_ko: 근거 판정 규칙
 domain: domains/code-evidence
-path: mcp/src/drift/evidence-verdict.mjs
+path: src-tauri/crates/vault-validation/src/evidence_verdict.rs
 created_by: "agent:claude-code"
 ---
 
-States in one place whether a concept still stands on the code it cites, so the screen and the agent surface answer the question with the same word instead of two implementations that disagree.
+States whether a concept still stands on the code it cites, so the screen and the agent surface answer the question with the same word.
 
 ## Includes
 - The four possible verdicts and the precedence between them when a concept cites several paths.
-- A single rule imported by both surfaces rather than copied into each.
+- Two implementations held to one set of recorded answers: the server's and the app's (`src/shared/lib/git/evidence-verdict.mjs`), compared by `tests/contract/analysis/evidence-drift-parity.contract.test.ts`.
 
 ## Excludes
 - Gathering the dates the verdict is computed from.
 - Deciding what to do about a stale verdict.
 
 ## Uncertainty
-- Read `judgeEvidence` in `mcp/src/drift/evidence-verdict.mjs` end to end on 2026-11-19: a gone path wins over a moved file, which wins over an unwalked path, an undated one and a folder-only change, in that order. The app copy at `src/shared/lib/git/evidence-verdict.mjs` is a three-line re-export of this module, so there is one implementation, and `tests/contract/analysis/evidence-drift-parity.contract.test.ts` passed that day. The verdict was not run against this vault's own Git history.
+- Read end to end on 2026-11-19 in the JavaScript module the app then re-exported: a gone path wins over a moved file, which wins over an unwalked path, an undated one and a folder-only change, in that order. Since the server moved to Rust the rule exists twice: `src-tauri/crates/vault-validation/src/evidence_verdict.rs`, whose header (read 2026-11-29) states the same order and adds that a file whose only changes are comments, imports or layout is not moved, and the app's own `src/shared/lib/git/evidence-verdict.mjs`. The parity test was not run in this change, and the verdict was not run against this vault's own Git history.
