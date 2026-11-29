@@ -131,6 +131,11 @@ impl<'a, T: Copy> ReferenceIndex<'a, T> {
 
     /// What `reference` names.
     pub fn lookup(&self, reference: &str) -> Resolution<'_, T> {
+        // A file system that keeps both spellings (Linux) can hold an NFC and an NFD slug of the
+        // same name, so the exact spelling answers before its NFC form does.
+        if let Some(target) = self.by_slug.get(trim(reference)) {
+            return Resolution::Named(*target, MatchedBy::Slug);
+        }
         let name = nfc(trim(reference));
         if name.is_empty() {
             return Resolution::Unnamed;
@@ -196,6 +201,15 @@ impl<'a> ReferenceIndex<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_exact_spelling_answers_before_its_nfc_form() {
+        let nfc_slug = "domains/\u{C6D0}\u{C7A5}";
+        let nfd_slug = "domains/\u{110B}\u{116F}\u{11AB}\u{110C}\u{1161}\u{11BC}";
+        let index = index(&[(nfc_slug, None), (nfd_slug, None)]);
+        assert_eq!(index.resolve(nfd_slug), Some(nfd_slug));
+        assert_eq!(index.resolve(nfc_slug), Some(nfc_slug));
+    }
 
     fn index<'a>(documents: &[(&'a str, Option<&'a str>)]) -> ReferenceIndex<'a> {
         ReferenceIndex::of_names(documents.iter().map(|(slug, declared)| Names {
