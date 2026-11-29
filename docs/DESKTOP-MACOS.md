@@ -39,7 +39,7 @@ pnpm desktop:build                        # unsigned local .app and .dmg
 pnpm desktop:verify-app
 pnpm desktop:verify-dmg
 pnpm desktop:verify-install
-pnpm dogfood:verify
+pnpm dogfood:walk
 pnpm desktop:release-preflight            # local pre-tag gate; its steps are the package.json script
 ```
 

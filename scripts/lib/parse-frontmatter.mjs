@@ -10,8 +10,8 @@
 // module so the build script and the runtime cannot drift apart.
 
 const UNSAFE_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-// Graph-edge keys must be arrays: same set and diagnostic as mcp/src/parser.mjs, so the parsers do
-// not diverge.
+// Graph-edge keys must be arrays: same set and diagnostic as the MCP server's parser
+// (`src-tauri/crates/vault-document`), so the parsers do not diverge.
 const GRAPH_ARRAY_KEYS = new Set([
   "domains",
   "capabilities",

@@ -6,7 +6,7 @@ title: Vault kind schema
 display_en: Vault kind schema
 display_ko: 볼트 종류 스키마
 domain: domains/meaning-layer
-path: mcp/src/schema.mjs
+path: src-tauri/crates/vault-document/src/schema.rs
 created_by: "agent:claude-code"
 ---
 
@@ -16,12 +16,12 @@ Declares, once, what frontmatter each node kind must carry, which folder its slu
 - The per-kind required and expected fields every writer follows, whether the write came from an agent or the app.
 - The folder each kind belongs in, and the default body a new node starts from.
 - Minting the immutable node identity that survives a rename.
-- Which kinds keep which kind-named lists (`containmentKeyFor`: a project keeps domains; a project or domain keeps capabilities; a project, domain or capability keeps elements), and what a removal leaves when it empties a relation list (`emptiedRelationListValue`: the key goes, except a kind's scaffold list, which returns to `[]`).
+- Which kinds keep which kind-named lists (`containment_key_for` in `src-tauri/crates/vault-edit/src/backlink_rewrite.rs`: a project keeps domains; a project or domain keeps capabilities; a project, domain or capability keeps elements), and what a removal leaves when it empties a relation list (`key_patch` in `src-tauri/crates/vault-edit/src/relation_keys.rs`: the key goes, except a list the kind always carries, which returns to `[]`).
 
 ## Excludes
 - Deciding whether a node that satisfies the schema is a good or true concept.
 - Enforcing itself; the write paths call it, it does not intercept them.
 
 ## Uncertainty
-- Read from the module header and its stated role as the single source for the agent write path; since the old terminal commands were removed on 2026-11-22 no second write path loads it. The rest of this module's body was read only where the re-read below names it.
-- Re-read 2026-09-26: `containmentKeyFor` and `emptiedRelationListValue` in `mcp/src/schema.mjs` (bundles #1874 and #1883); the app copy in `src/shared/lib/vault-document/containment-keys.ts` is held to it by `tests/contract/vault-format/vault-schema.contract.test.ts`.
+- Since the server moved to Rust this role is spread: kinds, folders, expected fields and identity shape in `src-tauri/crates/vault-document/src/schema.rs`; minting in `src-tauri/crates/vault-edit/src/identity.rs`; the lists a new node starts with in `src-tauri/crates/vault-edit/src/new_node.rs`; the default body in `src-tauri/crates/vault-document/src/starter_body.rs`. Read on 2026-11-29 at headers and the two functions named above.
+- The app copy in `src/shared/lib/vault-document/containment-keys.ts` is held by `tests/contract/vault-format/vault-schema.contract.test.ts` to `tests/fixtures/containment-golden.json`, the JavaScript schema's recorded answers; whether the Rust functions are held to the same golden was not traced.

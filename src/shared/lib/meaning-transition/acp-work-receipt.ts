@@ -1,9 +1,10 @@
+import { openVaultSidecar } from '../vault-folder/vault-sidecar';
+
 /**
  * A bounded, local receipt for one human decision in the in-app ACP workbench: request, reviewed
  * shape, allow/reject, result. It excludes chat transcripts, thoughts, tool output and absolute paths;
  * execution facts stay in activity.jsonl.
  */
-const ACP_WORK_RECEIPT_DIR = '.ontology-atlas';
 export const ACP_WORK_RECEIPT_FILE = 'acp-work.jsonl';
 const MAX_RECEIPTS = 50;
 const MAX_SNAPSHOTS = 200;
@@ -209,7 +210,7 @@ export function createVaultAcpWorkReceiptStore(
   return {
     append(receipt) {
       return enqueue(async () => {
-        const directory = await handle.getDirectoryHandle(ACP_WORK_RECEIPT_DIR, { create: true });
+        const directory = await openVaultSidecar(handle, { create: true });
         const fileHandle = await directory.getFileHandle(ACP_WORK_RECEIPT_FILE, { create: true });
         let current = '';
         try {

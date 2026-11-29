@@ -22,7 +22,7 @@ localized READMEs (`README.{ko,ja,zh}.md`), in the guide's translations
 switcher links. The localized READMEs follow `README.md` section for section,
 and a guide translation its `docs/guide/` chapter. The rule covers strings a program prints:
 `cli-output-language.contract.test.ts` holds `cli/src/**` at zero, and the
-matcher data in `mcp/src/vault/absorb.mjs` is the `display_ko` exception.
+matcher data in `src-tauri/crates/document-absorption/src/` is the `display_ko` exception.
 `pnpm docs:language` ratchets the remaining scopes.
 
 ## What CI may check about prose
