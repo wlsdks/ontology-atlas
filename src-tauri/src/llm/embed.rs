@@ -703,7 +703,7 @@ fn validate_model(model: &str) -> Result<&str, EmbedError> {
     {
         return Err(EmbedError::ModelInvalid);
     }
-    if ollama::is_cloud_name(model) {
+    if super::cloud_model::is_cloud_name(model) {
         return Err(EmbedError::ModelRemote);
     }
     Ok(model)

@@ -19,7 +19,6 @@ export function AgentMetaDisclosure({
   vaultPath,
   focusedSlug,
   systemPrompt,
-  constructionBoundary,
 }: {
   meta: AgentMetaBranch | null;
   /** `meta` held through the exit window: once `meta` is null the box would otherwise collapse while empty. */
@@ -28,8 +27,6 @@ export function AgentMetaDisclosure({
   vaultPath: string | null;
   focusedSlug: string | null;
   systemPrompt: string;
-  /** Construction narrows what leaves the machine, so its boundary replaces the usual one. */
-  constructionBoundary: boolean;
 }) {
   const t = useTranslations('vaultAgentPanel');
   return (
@@ -77,7 +74,7 @@ export function AgentMetaDisclosure({
             vaultPath={vaultPath}
             focusedSlug={focusedSlug}
             labels={{
-              boundary: t(constructionBoundary ? 'construction.boundary' : 'boundary'),
+              boundary: t('boundary'),
               note: t('handoffNote'),
               copy: t('handoffCopy'),
               copied: t('handoffCopied'),

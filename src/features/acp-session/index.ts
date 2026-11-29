@@ -1,7 +1,7 @@
 export { deriveAcpTurnActivity, deriveAcpTurnToolActivity } from "./model/tool-calls/acp-turn-activity";
 export type { AcpTurnActivity, AcpTurnToolActivity } from "./model/tool-calls/acp-turn-activity";
 export { isGuardedRuntime, runtimeOwnsWriteGate } from "./model/runtime-wiring/runtime-gate";
-export { vaultMcpServers, vaultSelfReadSlot, VAULT_MCP_SERVER_NAME } from "./model/runtime-wiring/vault-mcp-server";
+export { projectRootForVault, vaultMcpServers, vaultSelfReadSlot, VAULT_MCP_SERVER_NAME } from "./model/runtime-wiring/vault-mcp-server";
 export { connectorAcpServers } from "./model/runtime-wiring/connector-servers";
 export { vaultChatSuggestions, type ChatSuggestionSourceState } from "./model/chat-suggestions/vault-chat-suggestions";
 export type { ChatSuggestion } from "./model/chat-suggestions/chat-suggestions";
@@ -44,3 +44,4 @@ export { permissionIntent } from "./model/permissions/permission-intent";
 export { permissionScope } from "./model/permissions/permission-scope";
 export { permissionLocality, widestPermissionLocality } from "./model/permissions/permission-locality";
 export { atlasToolMode } from "./model/permissions/atlas-tool-policy";
+export { atlasReadStaysInOpenedFolders, atlasWriteAppliesWithoutCard, bindsOpenedFolder } from "./model/permissions/standing-approval";
