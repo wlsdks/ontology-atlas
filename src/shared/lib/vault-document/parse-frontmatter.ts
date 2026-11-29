@@ -416,9 +416,9 @@ export function buildDefinitionPreview(
   frontmatter: Record<string, unknown>,
   max = 320,
 ): string | undefined {
-  const titles = Object.entries(frontmatter)
-    .filter(([key, value]) => (key === 'title' || key.startsWith('display_')) && typeof value === 'string')
-    .map(([, value]) => (value as string).trim());
+  const titles = Object.entries(frontmatter).flatMap(([key, value]) =>
+    (key === 'title' || key.startsWith('display_')) && typeof value === 'string' ? [value.trim()] : [],
+  );
   const lines = bodyLines(body, true);
   let current = lines.next();
   while (!current.done && !current.value.trim()) current = lines.next();
