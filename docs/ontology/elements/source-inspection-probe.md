@@ -6,7 +6,7 @@ title: Source inspection probe
 display_en: Source inspection probe
 display_ko: 소스 점검 프로브
 domain: domains/code-evidence
-path: mcp/src/project-source/project-source-inspection.mjs
+path: src-tauri/crates/project-source/src/source_probe.rs
 created_by: "agent:claude-code"
 ---
 
@@ -21,4 +21,4 @@ Takes the live reading of a bound code folder: what kind of source it is, which 
 - Changing anything in the folder it reads.
 
 ## Uncertainty
-- Read from the module's imports and its role in the receipt. The fingerprint's exact inputs were not traced, which matters here: measuring this repository twice a minute apart produced two different fingerprints, and what changed between them was not identified.
+- Read from the header of `src-tauri/crates/project-source/src/source_probe.rs` on 2026-11-29: the app and the MCP server run this one probe, a repository answers from its index and its changes, and any other folder from one walk of sizes and times. The fingerprint's exact inputs were not traced, which matters here: measuring this repository twice a minute apart produced two different fingerprints, and what changed between them was not identified.

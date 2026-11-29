@@ -299,7 +299,7 @@ describe("vault-file project source medium", () => {
       `${PROJECT_SOURCES_VAULT_DIR}/${PROJECT_SOURCES_VAULT_FILE}`,
     );
     expect(vault.files.get(`${PROJECT_SOURCES_VAULT_DIR}/.gitignore`)).toBe(
-      "# Ontology Atlas local runtime state — not for commit.\n*\n",
+      "# Ontology Atlas local runtime state: not for commit.\n*\n",
     );
     expect(vault.files.get(PROJECT_SOURCES_RELATIVE_PATH)).toContain(
       "/private/work/music-next",

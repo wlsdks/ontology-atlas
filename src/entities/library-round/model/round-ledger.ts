@@ -1,4 +1,4 @@
-import { isNotFoundError, VAULT_SIDECAR_DIR } from '@/shared/lib/vault-folder/vault-sidecar';
+import { isNotFoundError, openVaultSidecar } from '@/shared/lib/vault-folder/vault-sidecar';
 
 /**
  * `.ontology-atlas/rounds-ledger.jsonl`: one line per pass or gap, with no page text or tool
@@ -294,7 +294,7 @@ export function createMemoryRoundLedger(seed: string | null = null): RoundLedger
 }
 
 export function createVaultRoundLedger(handle: FileSystemDirectoryHandle): RoundLedger {
-  const sidecar = (create: boolean) => handle.getDirectoryHandle(VAULT_SIDECAR_DIR, { create });
+  const sidecar = (create: boolean) => openVaultSidecar(handle, { create });
   return createRoundLedger({
     read: async () => {
       try {

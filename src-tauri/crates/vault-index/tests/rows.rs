@@ -8,7 +8,6 @@ mod common;
 
 use common::{write_corpus, Lcg, TempVault};
 use rusqlite::{params, Connection, OpenFlags};
-use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
@@ -23,10 +22,7 @@ const NS: &str = "test-entry/1";
 /// The test's producer: what a program would compute from a file, here its hash and length.
 fn produce(root: &Path, path: &str) -> String {
     let bytes = std::fs::read(root.join(path)).unwrap();
-    let digest: String = Sha256::digest(&bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
+    let digest = confined_files::sha256_hex(&bytes);
     format!("{{\"sha\":\"{digest}\",\"bytes\":{}}}", bytes.len())
 }
 

@@ -11,7 +11,7 @@ use crate::lower_hex::lower_hex;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use super::runner::{hardened_base_command, validate_vault_dir, with_diff_family_guard};
+use super::runner::{git_command, validate_vault_dir};
 use crate::gray_area::scope::{resolve_binding_metadata, verify_identity};
 
 pub(crate) mod prs;
@@ -127,14 +127,10 @@ pub(super) fn read_bounded_git(
     args: &[&str],
     limit: usize,
 ) -> Result<BoundedOutput, String> {
-    let mut command = hardened_base_command();
+    let mut command = git_command(root, args).map_err(|_| "unreadable")?;
     command
-        .env("GIT_NO_LAZY_FETCH", "1")
-        .env("GIT_ALLOW_PROTOCOL", "")
         .env("GIT_NO_REPLACE_OBJECTS", "1")
         .env("LC_ALL", "C")
-        .args(with_diff_family_guard(args))
-        .current_dir(root)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());

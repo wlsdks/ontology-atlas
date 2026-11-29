@@ -150,6 +150,26 @@ fn finalize_replaces_only_the_reserved_line_and_keeps_history() {
     fs::remove_dir_all(&vault).ok();
 }
 
+/// The log names every model a vault's text went to; a vault that is its own repository must not
+/// stage it, including one whose folder an older build made without the ignore file.
+#[cfg(any(unix, windows))]
+#[test]
+fn the_audit_log_leaves_the_ignore_file_that_keeps_it_out_of_git() {
+    for made_before in [false, true] {
+        let vault = temp_vault("ignored");
+        if made_before {
+            fs::create_dir(vault.join(SIDECAR_DIR)).unwrap();
+        }
+        reserve(&vault, verify_draft()).unwrap();
+        assert_eq!(
+            fs::read_to_string(vault.join(SIDECAR_DIR).join(".gitignore")).unwrap(),
+            ::confined_files::SIDECAR_IGNORE_TEXT,
+            "folder made before: {made_before}"
+        );
+        fs::remove_dir_all(&vault).ok();
+    }
+}
+
 #[test]
 fn reserve_fails_loudly_when_the_vault_cannot_hold_the_log() {
     // A file where the sidecar goes must fail the reservation, so nothing is sent.

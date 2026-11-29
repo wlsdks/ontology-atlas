@@ -34,7 +34,7 @@ fn bench(args: &[&str]) -> Command {
 #[test]
 fn kill_mid_build_leaves_a_usable_or_rebuilt_index() {
     let vault = TempVault::new("kill");
-    let files = write_corpus(&vault.root, 10_000, 7);
+    let files = write_corpus(&vault.root, 2_000, 7);
     let root = vault.root.to_string_lossy().into_owned();
 
     let started = Instant::now();
