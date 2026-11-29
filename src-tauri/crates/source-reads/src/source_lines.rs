@@ -218,6 +218,8 @@ mod counted_allocations {
         unsafe_code,
         reason = "a test allocator that forwards to the system's and counts"
     )]
+    // SAFETY: every method forwards its arguments unchanged to `System`, which upholds the
+    // `GlobalAlloc` contract; counting touches only a thread-local cell and never allocates.
     unsafe impl GlobalAlloc for Counting {
         unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
             let _ = MADE.try_with(|made| made.set(made.get() + 1));
