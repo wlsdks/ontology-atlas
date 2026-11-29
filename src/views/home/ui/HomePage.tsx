@@ -337,7 +337,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     (key: string, count: number) => tEditProvenance(`age.${key}`, { count }),
     [tEditProvenance],
   );
-  const { nodeFocus, v2DatasheetModel } = useNodeDatasheetModel({
+  const { nodeFocus, datasheetModel } = useNodeDatasheetModel({
     selectedOntologyNode,
     insight: ontologyInsight,
     mapGraph: ontologyMapGraph,
@@ -359,15 +359,15 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   // Reuses the datasheet's `documentAddress` so the rail's documents entry opens the selection; null
   // keeps the default.
   const railContextAddresses = useMemo(
-    () => navRailContextAddresses(v2DatasheetModel?.documentAddress ?? null),
-    [v2DatasheetModel?.documentAddress],
+    () => navRailContextAddresses(datasheetModel?.documentAddress ?? null),
+    [datasheetModel?.documentAddress],
   );
   // Ambient chrome yields to a surface being read: the datasheet or either right dock.
-  const readoutStepsAside = Boolean(v2DatasheetModel) || acpDockFrameOpen || meaningWorkbenchOpen;
+  const readoutStepsAside = Boolean(datasheetModel) || acpDockFrameOpen || meaningWorkbenchOpen;
   useNavRailContextAddresses(railContextAddresses);
   const codeReaderRoom = useCodeReaderRoom();
   const topologyIndexPresentation = useTopologyIndexPresentation({
-    v2DatasheetModel, analysisMode, setRouteState, routeState, meaningEditorIntent, indexState,
+    datasheetModel, analysisMode, setRouteState, routeState, meaningEditorIntent, indexState,
     topologyCanvasFocus, topologyRouteControls, topologyVaultReadModel, homeWorkbenchController,
     topologyAuthoring, codeReaderRoom
   });
@@ -410,7 +410,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     };
   }, [renderedIndexState, view3d, acpDockFrameOpen, selectedSlugRef]);
   const topologyInspectorState = useTopologyInspectorState({
-    setExpandAllActive, setRouteState, nodeFocus, v2DatasheetModel, mapGraph: ontologyMapGraph, analysisMode, selectedSlug,
+    setExpandAllActive, setRouteState, nodeFocus, datasheetModel, mapGraph: ontologyMapGraph, analysisMode, selectedSlug,
     topologyCanvasFocus, topologyVaultReadModel, topologyAuthoring, homeWorkbenchController,
     topologyIndexPresentation
   });
@@ -425,7 +425,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     openVaultAgent();
   }, [openVaultAgent]);
   const topologySourceActions = useTopologySourceActions({
-    toast, v2DatasheetModel, topologyPreferences, topologySourceReadiness, topologyCanvasFocus,
+    toast, datasheetModel, topologyPreferences, topologySourceReadiness, topologyCanvasFocus,
     // Only a ready in-app tool can take the request now; anyone else gets it to paste into their own agent.
     askAgent: topologyAgentOrchestration.agentChatUsesRuntime ? askAgentFromSource : null,
   });
