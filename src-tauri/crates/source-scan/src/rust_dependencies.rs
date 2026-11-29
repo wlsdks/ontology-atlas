@@ -347,7 +347,7 @@ fn use_paths(parsed: &ParsedSource<'_>, argument: Node<'_>) -> Result<Vec<UsePat
                 }
             }
             "scoped_use_list" => {
-                let mut next = prefix.clone();
+                let mut next = prefix;
                 if let Some(path) = node.child_by_field_name("path") {
                     match segments_of(parsed, path) {
                         Some(segments) => next.extend(segments),
