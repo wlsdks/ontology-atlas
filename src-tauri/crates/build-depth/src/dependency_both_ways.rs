@@ -3,13 +3,13 @@
 
 use std::collections::HashSet;
 
-use vault_document::{Issue, LoadedDocument};
+use vault_document::{Issue, LoadedDocument, ReferenceIndex};
 
-use crate::node_fields::{refs_of, SlugResolver};
+use crate::node_fields::refs_of;
 
 /// Every `depends_on` edge as consumer and provider slugs, in the order the nodes declare them.
 pub(crate) fn dependency_edges(documents: &[LoadedDocument]) -> Vec<(&str, &str)> {
-    let resolver = SlugResolver::of(documents);
+    let resolver = ReferenceIndex::new(documents);
     let mut edges = Vec::new();
     for document in documents {
         for reference in refs_of(document, &["dependencies", "depends_on"]) {

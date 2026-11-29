@@ -3,7 +3,7 @@
 //! batch, since the row before it may have added a file.
 
 use confined_files::VaultRoot;
-use vault_document::{suggest_similar_slugs, LoadedDocument, LoadedVault, SlugLookup};
+use vault_document::{suggest_similar_slugs, LoadedDocument, LoadedVault, ReferenceIndex};
 use vault_edit::NameResolver;
 
 use crate::error::{MissingNodeDetails, ToolError};
@@ -41,11 +41,11 @@ impl<'p> VaultView<'p> {
             .find(|document| document.slug() == slug)
     }
 
-    /// The slug `name` means: exact, the disk's spelling, a declared `slug:` or a last segment. A
-    /// name that means two documents is refused rather than guessed.
+    /// The slug `name` means, by the rule every reference follows with the disk's spelling after a
+    /// slug. A name that means two documents is refused rather than guessed.
     pub fn resolve(&self, name: &str) -> Result<Option<String>, ToolError> {
-        SlugLookup::new(self.documents())
-            .resolve(self.root, name)
+        ReferenceIndex::new(self.documents())
+            .resolve_typed(self.root, name)
             .map_err(|ambiguous| ToolError::failed(ambiguous.to_string()))
     }
 
@@ -53,7 +53,7 @@ impl<'p> VaultView<'p> {
     /// is ambiguous matches nothing.
     pub fn references(&self) -> ReferenceNames<'_> {
         ReferenceNames {
-            lookup: SlugLookup::new(self.documents()),
+            lookup: ReferenceIndex::new(self.documents()),
             root: self.root,
         }
     }
@@ -97,12 +97,12 @@ impl<'p> VaultView<'p> {
 }
 
 pub struct ReferenceNames<'a> {
-    lookup: SlugLookup<'a>,
+    lookup: ReferenceIndex<'a>,
     root: &'a VaultRoot,
 }
 
 impl NameResolver for ReferenceNames<'_> {
     fn resolve(&self, name: &str) -> Option<String> {
-        self.lookup.resolve(self.root, name).ok().flatten()
+        self.lookup.resolve_typed(self.root, name).ok().flatten()
     }
 }
