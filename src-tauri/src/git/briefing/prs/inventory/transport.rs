@@ -90,14 +90,10 @@ pub(super) fn local_git(
     if Instant::now() >= deadline {
         return Err("deadline".into());
     }
-    let mut command = hardened_base_command();
+    let mut command = git_command(root, args).map_err(|_| "unavailable")?;
     command
-        .env("GIT_NO_LAZY_FETCH", "1")
-        .env("GIT_ALLOW_PROTOCOL", "")
         .env("GIT_NO_REPLACE_OBJECTS", "1")
         .env("LC_ALL", "C")
-        .args(with_diff_family_guard(args))
-        .current_dir(root)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());

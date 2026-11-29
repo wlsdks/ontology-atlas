@@ -6,19 +6,20 @@ title: MCP server runtime facts
 display_en: MCP server runtime facts
 display_ko: MCP 서버 런타임 사실
 domain: domains/agent-access
-path: mcp/src/server/runtime.mjs
+path: src-tauri/crates/mcp-server/src/runtime.rs
 created_by: "agent:claude-code"
 ---
 
-Holds the process-level facts every handler needs (which vault and repository roots are bound, how each was resolved, and the session's compiled graph cache), and fails fast at import time if a root is wrong.
+Holds the process-level facts every handler needs (which vault and repository roots are bound, how each was resolved, and the modes the server runs in), and stops the program before the session opens if one is wrong.
 
 ## Includes
 - The resolved roots and their resolution method, which the connection check reports.
-- The per-session cache and the limit on listener registration.
+- The three modes: read-only, the tool profile and write consent, read once from the environment.
+- The session's document cache and compiled graph belong to the session (`src-tauri/crates/mcp-server/src/protocol/mod.rs`), not here.
 
 ## Excludes
 - Choosing the roots; it records what was configured.
 - Any tool behaviour.
 
 ## Uncertainty
-- Read from the module header, which explains that the guard must throw before the transport attaches or a client reads the crash as silence. That failure path was not exercised.
+- Read on 2026-11-29 from the header of `src-tauri/crates/mcp-server/src/runtime.rs` and `run_stdio` in `src-tauri/crates/mcp-server/src/server.rs`, which prints the reason and exits with status 1 before the session reads a line. That failure path was not exercised.

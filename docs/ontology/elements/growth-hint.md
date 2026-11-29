@@ -6,7 +6,7 @@ title: Growth hint
 display_en: Growth hint
 display_ko: 성장 힌트
 domain: domains/meaning-layer
-path: mcp/src/ontology-engine/growth-hint.mjs
+path: src-tauri/crates/vault-document/src/read_hints.rs
 created_by: "agent:claude-code"
 ---
 
@@ -21,4 +21,4 @@ Turns a read that found nothing into a concrete suggestion of where the record s
 - Guessing meaning the vault does not already contain.
 
 ## Uncertainty
-- Read from the module header and its stated callers. Whether the hints are useful in practice was not measured, and the repository does not claim they are.
+- Read from the header of `src-tauri/crates/vault-document/src/read_hints.rs` on 2026-11-29 and one caller, `src-tauri/crates/mcp-server/src/tools/query_ontology.rs` (`slug_not_found_hint`); near titles come from `near_titles.rs`. Whether the hints are useful in practice was not measured, and the repository does not claim they are.

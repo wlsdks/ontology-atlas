@@ -37,15 +37,14 @@ describe('dead-code gate wiring', () => {
       'src/shared/lib/example.ts',
       'scripts/quality/dead-code/check.mjs',
       'cli/src/lib/example.mjs',
-      'mcp/src/example.mjs',
-      'mcp/scripts/verify.mjs',
+      'mcp/scripts/example.mjs',
+      'mcp/scripts/call-tool.mjs',
       'package.json',
       'package-lock.json',
       'pnpm-lock.yaml',
       'cli/package.json',
       'cli/pnpm-lock.yaml',
       'mcp/package.json',
-      'mcp/pnpm-lock.yaml',
       'tsconfig.json',
       'vitest.config.ts',
       'playwright.config.ts',
@@ -64,7 +63,7 @@ describe('dead-code gate wiring', () => {
     expect(PRE_PUSH).not.toContain("lane dead_code 'pnpm knip'");
   });
 
-  it('runs the analyzer in Unit · Contract only after both dependency installs', () => {
+  it('runs the analyzer in Unit · Contract only after the dependency install', () => {
     const gates = jobBody('gates');
     const unit = jobBody('unit');
     const mcp = jobBody('mcp');
@@ -73,9 +72,8 @@ describe('dead-code gate wiring', () => {
     expect(FULL_LANE_COMMANDS.mcp).not.toContain(COMMAND);
     expect(FULL_LANE_COMMANDS.unit.filter((command: string) => command === COMMAND)).toHaveLength(1);
     expect(unit.indexOf('pnpm install --frozen-lockfile')).toBeGreaterThanOrEqual(0);
-    expect(unit.indexOf('pnpm --dir mcp install --frozen-lockfile')).toBeGreaterThanOrEqual(0);
     expect(unit.indexOf('node scripts/ci/run-ci-lane.mjs --lane=unit')).toBeGreaterThan(
-      unit.indexOf('pnpm --dir mcp install --frozen-lockfile'),
+      unit.indexOf('pnpm install --frozen-lockfile'),
     );
     expect(gates).not.toContain('--lane=unit');
     expect(mcp).not.toContain('--lane=unit');

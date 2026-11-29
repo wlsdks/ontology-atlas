@@ -12,7 +12,7 @@ export interface ConceptDocFacts {
   mtime: number | null;
 }
 
-/** Same set as `requiredExtras` in `mcp/src/schema.mjs`. */
+/** Same set as `missing_expected_fields` in `src-tauri/crates/vault-document/src/schema.rs`. */
 const DOMAIN_REQUIRED_KINDS: ReadonlySet<string> = new Set([
   "capability",
   "element",
