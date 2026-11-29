@@ -29899,7 +29899,7 @@
       "id": 5,
       "path": "result.content[0].text#/checks/0/message",
       "change": 139,
-      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the command-line starter it also named is deleted with the `cli` package."
     },
     {
       "case": "graph/graph-selection-empty",
@@ -29907,7 +29907,7 @@
       "id": 5,
       "path": "result.structuredContent.checks[0].message",
       "change": 139,
-      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the command-line starter it also named is deleted with the `cli` package."
     },
     {
       "case": "graph/graph-selection-empty",
@@ -29915,7 +29915,7 @@
       "id": 8,
       "path": "result.content[0].text#/health/checks/0/message",
       "change": 139,
-      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the command-line starter it also named is deleted with the `cli` package."
     },
     {
       "case": "graph/graph-selection-empty",
@@ -29923,7 +29923,7 @@
       "id": 8,
       "path": "result.content[0].text#/nextActions/0/message",
       "change": 139,
-      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the command-line starter it also named is deleted with the `cli` package."
     },
     {
       "case": "graph/graph-selection-empty",
@@ -29931,7 +29931,7 @@
       "id": 8,
       "path": "result.structuredContent.health.checks[0].message",
       "change": 139,
-      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the command-line starter it also named is deleted with the `cli` package."
     },
     {
       "case": "graph/graph-selection-empty",
@@ -29939,7 +29939,7 @@
       "id": 8,
       "path": "result.structuredContent.nextActions[0].message",
       "change": 139,
-      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the command-line starter it also named is deleted with the `cli` package."
     },
     {
       "case": "graph/query-ontology-empty-and-one",
@@ -29947,7 +29947,7 @@
       "id": 4,
       "path": "result.content[0].text#/checks/0/message",
       "change": 139,
-      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the command-line starter it also named is deleted with the `cli` package."
     },
     {
       "case": "graph/query-ontology-empty-and-one",
@@ -29955,7 +29955,7 @@
       "id": 4,
       "path": "result.structuredContent.checks[0].message",
       "change": 139,
-      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the command-line starter it also named is deleted with the `cli` package."
     },
     {
       "case": "graph/query-ontology-empty-and-one",
@@ -29963,7 +29963,7 @@
       "id": 5,
       "path": "result.content[0].text#/health/checks/0/message",
       "change": 139,
-      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the command-line starter it also named is deleted with the `cli` package."
     },
     {
       "case": "graph/query-ontology-empty-and-one",
@@ -29971,7 +29971,7 @@
       "id": 5,
       "path": "result.content[0].text#/nextActions/0/message",
       "change": 139,
-      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the command-line starter it also named is deleted with the `cli` package."
     },
     {
       "case": "graph/query-ontology-empty-and-one",
@@ -29979,7 +29979,7 @@
       "id": 5,
       "path": "result.structuredContent.health.checks[0].message",
       "change": 139,
-      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the command-line starter it also named is deleted with the `cli` package."
     },
     {
       "case": "graph/query-ontology-empty-and-one",
@@ -29987,7 +29987,7 @@
       "id": 5,
       "path": "result.structuredContent.nextActions[0].message",
       "change": 139,
-      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the command-line starter it also named is deleted with the `cli` package."
     }
   ]
 }
