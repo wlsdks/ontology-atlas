@@ -19,7 +19,8 @@ const FOCUS_NODE_ID = "capability:cart";
 /** Each route is read in the folder it measured: Storefront, or the Atlas sample for its own project. */
 const ROUTES = [
   { url: "/en/", folder: "storefront" },
-  { url: "/en/project/ontology-atlas/", folder: "atlas" },
+  // A project has one address, `/project/fallback/?slug=`; the per-slug pages are gone.
+  { url: "/en/project/fallback/?slug=ontology-atlas", folder: "atlas" },
   { url: "/en/docs/", folder: "storefront" },
   { url: "/en/topology/", folder: "storefront" },
   { url: `/ko/topology/?mode=focus&p=${encodeURIComponent(FOCUS_NODE_ID)}`, folder: "storefront" },
