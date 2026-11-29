@@ -377,6 +377,15 @@ describe('useVaultAgent: a write goes to the server at once only when the policy
     expect(hook.result.current.turns.at(-1)?.events[0]).toMatchObject({ kind: 'user', text: 'Build the map from the connected code.' });
   });
 
+  it('stops a local Build from code turn the app refuses as a cloud model, saying so plainly', async () => {
+    vi.mocked(llmChat).mockRejectedValue('cloud-model-refused');
+    const hook = renderHook(() => useVaultAgent({ ...args(), provider: 'local', localEndpoint: { baseUrl: 'http://localhost:11434', model: 'qwen3-coder:480b-cloud' } }));
+    await act(async () => { await hook.result.current.buildFromCode('Build the map from the connected code.'); });
+    expect(vi.mocked(llmChat).mock.calls[0]?.[0]).toMatchObject({ provider: 'local' });
+    expect(hook.result.current.turns.at(-1)?.events.at(-1)).toMatchObject({ kind: 'notice', code: 'cloud-model', text: 'cloud model' });
+    expect(bridge.calls).toEqual([]);
+  });
+
   it('never sends a tool the bridge does not list', async () => {
     modelCalls({ name: 'delete_concept', input: { slug: 'capabilities/payment', confirm: true } });
     const hook = renderHook(() => useVaultAgent(args()));

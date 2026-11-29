@@ -455,3 +455,57 @@ fn a_tool_reply_the_body_carries_is_recorded_even_when_the_scope_leaves_it_out()
     );
     fs::remove_dir_all(&vault).ok();
 }
+
+#[cfg(unix)]
+#[test]
+fn a_local_turn_carrying_bridge_replies_refuses_a_cloud_model_and_logs_them_for_a_local_one() {
+    let reply = format!(
+        "{{\"path\":\"src/{}.ts\",\"text\":\"fn secret() {{}}\"}}",
+        uuid::Uuid::new_v4()
+    );
+    crate::vault_agent_tools::tests::remember_globally("analyze_repo_structure", &reply);
+    let body =
+        serde_json::json!({"messages":[{"role":"tool","tool_call_id":"c1","content": reply}]})
+            .to_string();
+    let send = |model: &str, vault: &Path, sent: &Cell<bool>| {
+        chat_with(
+            LOCAL_PROVIDER,
+            vault,
+            model,
+            Some("Build the map from the connected code."),
+            &Target::Address {
+                base_url: "http://localhost:11434",
+            },
+            &body,
+            no_scope(),
+            |_| {
+                sent.set(true);
+                Ok(ChatEcho {
+                    status: 200,
+                    body: "{}".into(),
+                })
+            },
+        )
+    };
+
+    let cloud = temp_vault("chat-bridge-cloud");
+    let sent = Cell::new(false);
+    assert_eq!(
+        send("qwen3-coder:480b-cloud", &cloud, &sent).unwrap_err(),
+        CLOUD_MODEL_REFUSED
+    );
+    assert!(!sent.get(), "a code reply rode to a cloud model");
+    assert!(!llm_audit::audit_log_path(&cloud).exists());
+    fs::remove_dir_all(&cloud).ok();
+
+    let local = temp_vault("chat-bridge-local");
+    let sent = Cell::new(false);
+    send("qwen3:8b", &local, &sent).unwrap();
+    assert!(sent.get());
+    let raw = fs::read_to_string(llm_audit::audit_log_path(&local)).unwrap();
+    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    assert_eq!(line["host"], "localhost:11434");
+    assert_eq!(line["toolReplies"][0]["tool"], "analyze_repo_structure");
+    assert!(!raw.contains("fn secret"));
+    fs::remove_dir_all(&local).ok();
+}

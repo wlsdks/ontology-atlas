@@ -472,3 +472,23 @@ fn a_json_rpc_error_keeps_the_child_and_a_close_does_not_wait_on_a_program_it_st
         started.elapsed()
     );
 }
+
+#[test]
+fn the_child_environment_names_no_proxy_or_other_inherited_variable() {
+    let vault = temp_dir("env");
+    let names: Vec<String> = child_environment(&vault)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    let inherited: &[&str] = if cfg!(windows) {
+        &["PATH", "SystemRoot", "SystemDrive", "TEMP", "TMP"]
+    } else {
+        &["PATH"]
+    };
+    for name in &names {
+        assert!(
+            inherited.contains(&name.as_str()) || name.starts_with("OATLAS_"),
+            "{name} reaches the bundled server"
+        );
+    }
+}
