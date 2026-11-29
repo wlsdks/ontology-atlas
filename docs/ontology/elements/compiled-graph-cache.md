@@ -6,16 +6,14 @@ title: Compiled graph cache
 display_en: Compiled graph cache
 display_ko: 컴파일 그래프 캐시
 domain: domains/meaning-layer
-path: mcp/src/server/compiled-cache.mjs
+path: src-tauri/crates/mcp-server/src/tools/compiled_graph.rs
 created_by: "agent:claude-code"
 ---
 
 Reuses an already-compiled graph across several calls in one session, but only while no vault file has been added, removed or changed since it was compiled.
 
 ## Includes
-- Up to four compiled views (the query graph, the `compile_ontology` summary, a page or two) for the current version of the vault, where the version is the one the vault file store gives each set of loaded documents.
-- Compiling a document list that did not come from the vault file store on every call, so a hand-built list is never served an older graph.
-- Hit and miss counts, so reuse is observable rather than assumed.
+- One compiled graph per session, used again while every document it was compiled from is still the very read the session's document cache holds; a file that changed, appeared or went away gives the next call a new compile.
 
 ## Excludes
 - Deciding whether a file changed; the vault file store owns that.
@@ -23,4 +21,4 @@ Reuses an already-compiled graph across several calls in one session, but only w
 - Persisting between processes.
 
 ## Uncertainty
-- Read in full. Its production consumers are the server runtime's query cache and `compile_ontology`; whether the terminal surface gets the same reuse was not checked.
+- Read in full on 2026-11-29 (`src-tauri/crates/mcp-server/src/tools/compiled_graph.rs`, 73 lines). The session holds it (`src-tauri/crates/mcp-server/src/protocol/mod.rs`), and `compile_ontology`, `query_ontology`, `infer_imports`, `finalize_project_meaning` and the write aftermath read through it. It keeps no hit or miss count, so reuse is not observable from outside.

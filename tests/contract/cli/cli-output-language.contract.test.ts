@@ -11,13 +11,12 @@ import { describe, expect, it } from 'vitest';
 const CLI_SOURCE_ROOT = join(process.cwd(), 'cli', 'src');
 
 /**
- * Files under `cli/src` allowed to keep Hangul, by path. The set is empty: the Korean matcher data
- * lives in `mcp/src/vault/absorb.mjs`, which the CLI re-exports.
+ * The Korean matcher data that reads Korean documents ships in the Rust document-absorption
+ * crate, not in the CLI, so the CLI has no exception.
  */
-const KOREAN_MATCHER_DATA = new Set<string>([]);
-
-/** Where the Korean matcher data lives now that the CLI re-exports it. */
-const KOREAN_MATCHER_MODULE = join(process.cwd(), 'mcp', 'src', 'vault', 'absorb.mjs');
+const KOREAN_MATCHER_SOURCES = ['section_class.rs', 'injection_scan.rs'].map((file) =>
+  join(process.cwd(), 'src-tauri', 'crates', 'document-absorption', 'src', file),
+);
 
 /** Test names in this repository are Korean by convention; this gate is about printed output. */
 const isScannedSource = (name: string) => name.endsWith('.mjs') && !name.endsWith('.test.mjs');
@@ -45,7 +44,6 @@ describe('what the CLI prints is written in one language', () => {
 
     const offenders = files
       .map((file) => ({ file, rel: relative(CLI_SOURCE_ROOT, file).replaceAll('\\', '/') }))
-      .filter(({ rel }) => !KOREAN_MATCHER_DATA.has(rel))
       .flatMap(({ file, rel }) =>
         readFileSync(file, 'utf-8')
           .split('\n')
@@ -57,28 +55,17 @@ describe('what the CLI prints is written in one language', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('the excepted files are data that really read Korean documents', () => {
-    // ⚠️ Without this the allowlist could quietly grow to cover a file that simply was not
-    // translated, and the gate above would keep passing while the drift came back.
-    for (const rel of KOREAN_MATCHER_DATA) {
-      const source = readFileSync(join(CLI_SOURCE_ROOT, rel), 'utf-8');
-      const hangulLines = source.split('\n').filter((line) => HANGUL.test(line));
-      expect(hangulLines.length).toBeGreaterThan(0);
+  it('the Korean matcher data stays in the absorption crate as pattern words only', () => {
+    // The CLI scan above cannot see the crate. This pins where the Korean words live and that
+    // outside its tests they are only the heading-word lists and the override pattern.
+    for (const file of KOREAN_MATCHER_SOURCES) {
+      const [production] = readFileSync(file, 'utf-8').split('#[cfg(test)]');
+      // rustfmt moves a long constant's value to the line after its name; read the two as one.
+      const hangulLines = production.replace(/(_WORDS_KO: &str =)\n\s*/g, '$1 ').split('\n').filter((line) => HANGUL.test(line));
+      expect(hangulLines.length, file).toBeGreaterThan(0);
       for (const line of hangulLines) {
-        expect(line).toMatch(/\/\(|\[\^|replace\(/);
+        expect(line).toMatch(/_WORDS_KO: &str = "\(|format!\(r"\(/);
       }
-    }
-  });
-
-  it('the matcher that reads Korean documents did not vanish but moved to mcp', () => {
-    // The loop above runs over an empty set; this locates the Korean matcher data where the CLI
-    // re-exports it from, which the CLI-only scan cannot see.
-    const hangulLines = readFileSync(KOREAN_MATCHER_MODULE, 'utf-8')
-      .split('\n')
-      .filter((line) => HANGUL.test(line));
-    expect(hangulLines.length).toBeGreaterThan(0);
-    for (const line of hangulLines) {
-      expect(line).toMatch(/\/\(|\[\^|replace\(/);
     }
   });
 });

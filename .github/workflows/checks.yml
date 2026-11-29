@@ -103,8 +103,8 @@ jobs:
     needs: plan
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
-    # budget: 260s
-    timeout-minutes: 6
+    # budget: 600s (260 s before the MCP program was built here; the cold build is not timed yet)
+    timeout-minutes: 12
     env:
       CI_LANE_REPORT: ci-lane-report.jsonl
       ACTIVE: ${{ needs.plan.outputs.gates }}
@@ -140,11 +140,18 @@ jobs:
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
 
-      - name: Install MCP dependencies
+      # Contract tests start the server through `mcp/src/index.js`, which starts this Rust program.
+      - name: Cache Rust build
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
-        run: pnpm --dir mcp install --frozen-lockfile
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: src-tauri
 
-      # `cli/` has its own lockfile like `mcp/`; its tests and the dogfood smokes run it from the checkout.
+      - name: Build the MCP program
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        run: pnpm mcp:build-binary -- --skip-verify
+
+      # `cli/` has its own lockfile; its tests and the dogfood smokes run it from the checkout.
       - name: Install CLI dependencies
         if: env.ACTIVE == 'true'
         run: pnpm --dir cli install --frozen-lockfile
@@ -209,8 +216,9 @@ jobs:
     needs: plan
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
-    # budget: 310s (a full run's shard 1 also carries the whole-graph commands)
-    timeout-minutes: 7
+    # budget: 600s (310 s before the MCP program was built here; a full run's shard 1 also carries the
+    # whole-graph commands; the cold build is not timed yet)
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
@@ -254,11 +262,18 @@ jobs:
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
 
-      - name: Install MCP dependencies
+      # Contract tests start the server through `mcp/src/index.js`, which starts this Rust program.
+      - name: Cache Rust build
         if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
-        run: pnpm --dir mcp install --frozen-lockfile
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: src-tauri
 
-      # `cli/` has its own lockfile like `mcp/`; its tests and the dogfood smokes run it from the checkout.
+      - name: Build the MCP program
+        if: env.ACTIVE == 'true' && env.NEED_MCP == 'true'
+        run: pnpm mcp:build-binary -- --skip-verify
+
+      # `cli/` has its own lockfile; its tests and the dogfood smokes run it from the checkout.
       - name: Install CLI dependencies
         if: env.ACTIVE == 'true'
         run: pnpm --dir cli install --frozen-lockfile
@@ -451,8 +466,8 @@ jobs:
     needs: plan
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
-    # budget: 390s
-    timeout-minutes: 9
+    # budget: 700s (390 s before the MCP program was built here; the cold build is not timed yet)
+    timeout-minutes: 14
     env:
       CI_LANE_REPORT: ci-lane-report.jsonl
       ACTIVE: ${{ needs.plan.outputs.mcp != 'skip' }}
@@ -485,11 +500,18 @@ jobs:
         if: env.ACTIVE == 'true'
         run: pnpm install --frozen-lockfile
 
-      - name: Install MCP dependencies
+      # Contract tests start the server through `mcp/src/index.js`, which starts this Rust program.
+      - name: Cache Rust build
         if: env.ACTIVE == 'true'
-        run: pnpm --dir mcp install --frozen-lockfile
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: src-tauri
 
-      # `cli/` has its own lockfile like `mcp/`; its tests and the dogfood smokes run it from the checkout.
+      - name: Build the MCP program
+        if: env.ACTIVE == 'true'
+        run: pnpm mcp:build-binary -- --skip-verify
+
+      # `cli/` has its own lockfile; its tests and the dogfood smokes run it from the checkout.
       - name: Install CLI dependencies
         if: env.ACTIVE == 'true'
         run: pnpm --dir cli install --frozen-lockfile
