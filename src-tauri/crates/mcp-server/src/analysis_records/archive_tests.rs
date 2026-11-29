@@ -122,15 +122,58 @@ fn a_basis_of_five_thousand_documents_is_checked_for_repeats_in_well_under_a_ten
         .find(|line| line.starts_with("basis: "))
         .expect("basis line");
     let text = RUN.replacen(before, &basis, 1);
-    let started = Instant::now();
+    let wall = Instant::now();
+    let cpu = thread_cpu_time();
     let read = parse_record(&text);
-    let took = started.elapsed();
+    let (wall, cpu) = (wall.elapsed(), thread_cpu_time().saturating_sub(cpu));
     assert!(
         read.is_ok(),
         "five thousand is the bound, and is allowed: {:?}",
         read.err()
     );
-    assert!(took < Duration::from_millis(100), "{took:?}");
+    // The smaller of the two: sibling tests waiting for the same cores stretch the wall clock, and
+    // this thread's CPU time counts none of that wait. A repeat check that compares every pair
+    // (12.5 million comparisons) is still over the bound.
+    assert!(
+        wall.min(cpu) < Duration::from_millis(100),
+        "wall {wall:?}, cpu {cpu:?}"
+    );
+}
+
+/// The CPU time this thread has used.
+#[cfg(unix)]
+fn thread_cpu_time() -> Duration {
+    let now = rustix::time::clock_gettime(rustix::time::ClockId::ThreadCPUTime);
+    Duration::new(
+        u64::try_from(now.tv_sec).unwrap_or(0),
+        u32::try_from(now.tv_nsec).unwrap_or(0),
+    )
+}
+
+/// The CPU time this thread has used, kernel and user, in the 100-nanosecond ticks
+/// `GetThreadTimes` counts.
+#[cfg(windows)]
+fn thread_cpu_time() -> Duration {
+    use windows_sys::Win32::Foundation::FILETIME;
+    use windows_sys::Win32::System::Threading::{GetCurrentThread, GetThreadTimes};
+
+    let (mut created, mut exited) = (FILETIME::default(), FILETIME::default());
+    let (mut kernel, mut user) = (FILETIME::default(), FILETIME::default());
+    // SAFETY: the pseudo-handle names the calling thread, and each pointer is to a local that
+    // outlives the call.
+    let read = unsafe {
+        GetThreadTimes(
+            GetCurrentThread(),
+            &mut created,
+            &mut exited,
+            &mut kernel,
+            &mut user,
+        )
+    };
+    assert_ne!(read, 0, "GetThreadTimes answers for the calling thread");
+    let ticks =
+        |time: FILETIME| (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime);
+    Duration::from_nanos((ticks(kernel) + ticks(user)) * 100)
 }
 
 #[test]

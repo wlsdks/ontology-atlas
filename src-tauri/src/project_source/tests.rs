@@ -23,9 +23,11 @@ fn inspect_project_source_returns_a_deterministic_bounded_folder_inventory() {
     let second = inspect_project_source(root.to_string_lossy().to_string(), None).unwrap();
 
     assert_eq!(first.kind, "folder");
+    // The folder as Atlas and the MCP server print it, links resolved: on Windows without the
+    // `\\?\` prefix `fs::canonicalize` adds, as the source id is a digest of this text.
     assert_eq!(
         first.root_path,
-        fs::canonicalize(&root).unwrap().to_string_lossy()
+        confined_files::real_path(&root).unwrap().to_string_lossy()
     );
     assert!(first.source_id.starts_with("sha256:"));
     assert!(first.fingerprint.starts_with("sha256:"));
@@ -105,7 +107,7 @@ fn inspect_project_source_promotes_a_selected_subfolder_to_its_git_worktree() {
     assert_eq!(inspection.kind, "git");
     assert_eq!(
         inspection.root_path,
-        fs::canonicalize(&root).unwrap().to_string_lossy()
+        confined_files::real_path(&root).unwrap().to_string_lossy()
     );
     assert_eq!(
         inspection.revision,

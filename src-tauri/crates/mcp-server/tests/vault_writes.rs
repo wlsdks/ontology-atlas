@@ -60,14 +60,25 @@ impl Vault {
             .expect("a structured answer")
     }
 
+    /// Where `relative` lies. On Windows the path is spelled `\\?\`, as the server spells a name
+    /// Win32 would open as a device, so `aux.md` is planted and read as a file, not as AUX.
+    fn on_disk(&self, relative: &str) -> std::path::PathBuf {
+        let root = if cfg!(windows) {
+            std::fs::canonicalize(self.folder.path()).expect("the vault folder")
+        } else {
+            self.folder.path().to_path_buf()
+        };
+        relative.split('/').fold(root, |path, part| path.join(part))
+    }
+
     fn plant(&self, relative: &str, text: &str) {
-        let path = self.folder.path().join(relative);
+        let path = self.on_disk(relative);
         std::fs::create_dir_all(path.parent().expect("a folder")).expect("folder");
         std::fs::write(path, text).expect("plant");
     }
 
     fn file(&self, relative: &str) -> Option<String> {
-        std::fs::read_to_string(self.folder.path().join(relative)).ok()
+        std::fs::read_to_string(self.on_disk(relative)).ok()
     }
 }
 

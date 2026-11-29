@@ -268,7 +268,11 @@ fn a_rename_is_two_rows_and_odd_names_are_read_whole() {
     ] {
         plain_git(&repo, &["config", key, value]);
     }
-    std::fs::write(repo.join("tab\tname.md"), "x\n").expect("tab");
+    // Windows refuses a control character in a file name, so a tab-named file exists only on Unix.
+    let tab_name = cfg!(unix).then_some("tab\tname.md");
+    if let Some(name) = tab_name {
+        std::fs::write(repo.join(name), "x\n").expect("tab");
+    }
     let reader = repository(&repo);
     let mut rows: Vec<(String, ChangeKind)> = reader
         .working_tree(&[])
@@ -278,14 +282,12 @@ fn a_rename_is_two_rows_and_odd_names_are_read_whole() {
         .map(|row| (row.path, row.kind))
         .collect();
     rows.sort_by(|left, right| left.0.cmp(&right.0));
-    assert_eq!(
-        rows,
-        [
-            ("new name.md".to_string(), ChangeKind::Added),
-            ("old name.md".to_string(), ChangeKind::Deleted),
-            ("tab\tname.md".to_string(), ChangeKind::Untracked),
-        ]
-    );
+    let mut expected = vec![
+        ("new name.md".to_string(), ChangeKind::Added),
+        ("old name.md".to_string(), ChangeKind::Deleted),
+    ];
+    expected.extend(tab_name.map(|name| (name.to_string(), ChangeKind::Untracked)));
+    assert_eq!(rows, expected);
     plain_git(&repo, &["commit", "-qm", "rename"]);
     let renamed = reader.history(&path("new name.md"), 5).expect("log");
     assert_eq!(
