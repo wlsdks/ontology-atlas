@@ -35,13 +35,6 @@ function quoteYamlScalar(v: string): string {
  */
 const VAULT_CREATED_BY_KEY = "created_by";
 export const VAULT_CREATED_BY_HUMAN = "human";
-const VAULT_CREATED_BY_AGENT_PREFIX = "agent:";
-const VAULT_CREATED_BY_AGENT_UNKNOWN = `${VAULT_CREATED_BY_AGENT_PREFIX}unknown`;
-
-export function vaultAgentCreatedBy(agentName: string | null | undefined): string {
-  const name = typeof agentName === "string" ? agentName.trim() : "";
-  return name ? `${VAULT_CREATED_BY_AGENT_PREFIX}${name}` : VAULT_CREATED_BY_AGENT_UNKNOWN;
-}
 
 export function buildVaultMarkdown(args: {
   /** Set only by tests and explicit restores; creation mints a fresh UUIDv4. */

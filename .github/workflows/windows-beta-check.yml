@@ -280,9 +280,10 @@ jobs:
     name: Test and lint Rust on Windows
     if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
     runs-on: windows-2022
-    # budget: 600s (estimated: the 4m11s bridge tests less the portable crates, plus clippy's 1m40s
-    # measured on main; the cold path after a Cargo.lock change compiles every dependency)
-    timeout-minutes: 15
+    # budget: 900s (measured on 2026-11-29: eleven runs took 12 to 15 minutes, the tests step alone
+    # 649s, once the platform crates grew; the cold path after a Cargo.lock change compiles every
+    # dependency)
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -330,16 +331,17 @@ jobs:
       - name: Native vault bridge unit tests on Windows
         run: pnpm exec vitest run src/shared/lib/vault-folder/native-vault src/entities/local-fs-handle/api/store.test.ts src/entities/vault-session/model/local-vault/agent-config-status.test.ts
 
+      # Before the tests: code that compiles only on Unix fails here in minutes, not after them.
+      - name: Lint Rust with clippy
+        shell: bash
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
+
       - name: Rust tests of the app and platform crates on Windows
         shell: bash
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast $(node scripts/ci/rust-test-crates.mjs --set=platform)
 
       - name: Manifest from cached rows equals manifest from files
         run: node scripts/perf/vault-rows-equality.mjs
-
-      - name: Lint Rust with clippy
-        shell: bash
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
 
   # After merge only: the installer is 17 of this workflow's minutes (999 s on the last green push) and
   # proves packaging, not code a pull request can break in a way the jobs above miss. The shipped

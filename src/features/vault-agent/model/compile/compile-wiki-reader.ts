@@ -1,8 +1,8 @@
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
 import { isWikiFurnitureSlug, WIKI_DIR } from '@/shared/lib/library/wiki-page-schema';
 
-import { wrapUntrusted } from '../agent-tools/concept-evidence-pack';
-import type { ToolExecution } from '../agent-tools/tool-executor';
+import { wrapUntrusted } from '../agent-tools/agent-tool';
+import type { ToolExecution } from '../agent-tools/agent-tool';
 import { AGENT_TURN_VAULT_CHAR_CAP } from '../agent-turn';
 
 const WIKI_CHUNK_CHAR_CAP = 4_000;

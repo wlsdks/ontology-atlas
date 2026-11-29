@@ -20,6 +20,7 @@ fn hold_the_log(vault: &Path, for_how_long: Duration) -> JoinHandle<()> {
                 vault_chars: 0,
             },
             tools: None,
+            tool_replies: Vec::new(),
             payload_sha256: crate::llm_audit::sha256_hex(""),
             embed: None,
             download: None,

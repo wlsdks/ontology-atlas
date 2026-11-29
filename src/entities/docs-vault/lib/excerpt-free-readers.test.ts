@@ -14,8 +14,6 @@ const OWNED_READERS = [
   'src/entities/docs-vault/lib/projects/derive-projects-from-vault.ts',
   'src/views/project-selector/lib/authored-description.ts',
   'src/widgets/vault-agent-panel/model/use-vault-agent.ts',
-  'src/features/vault-agent/model/agent-tools/vault-read-port.ts',
-  'src/features/vault-agent/model/agent-tools/tool-executor.ts',
   'src/views/architecture/ui/HarnessPage.tsx',
 ];
 
