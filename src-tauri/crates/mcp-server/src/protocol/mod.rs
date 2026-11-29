@@ -310,6 +310,14 @@ impl Session {
                 }
             }
         }
+        // The JavaScript server started the next request as soon as this chunk was read unless a
+        // handler was running, so a cancellation in a later chunk finds it running even before a
+        // worker here picks it up.
+        if !state.in_flight.values().any(|call| call.is_running()) {
+            if let Some(job) = state.queue.front() {
+                job.cancelled.start();
+            }
+        }
         drop(state);
         self.wakeup.notify_all();
     }
@@ -465,6 +473,35 @@ mod tests {
     fn session() -> Arc<Session> {
         let config = Config::at_vault(Modes::FULL, std::env::temp_dir());
         Session::new(config, Box::new(std::io::sink()))
+    }
+
+    fn messages(line: &str) -> Vec<Inbound> {
+        let mut pending = format!("{line}\n").into_bytes();
+        take_messages(&mut pending, &mut 0)
+    }
+
+    /// No worker runs in this session, so the call is still queued when its cancellation arrives:
+    /// only the chunk it came in decides, as on the JavaScript server, not how soon a worker wakes.
+    #[test]
+    fn a_cancellation_after_its_request_s_chunk_is_held_however_late_a_worker_starts_it() {
+        let apart = session();
+        let call = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"validate_vault","arguments":{}}}"#;
+        let cancel =
+            r#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}"#;
+        apart.deliver(messages(call));
+        apart.deliver(messages(cancel));
+        let state = lock(&apart.state);
+        let job = state.queue.front().expect("the call is queued");
+        assert!(
+            !job.cancelled.took_effect(),
+            "a later chunk's cancellation dropped the answer"
+        );
+        drop(state);
+
+        let together = session();
+        together.deliver(messages(call).into_iter().chain(messages(cancel)).collect());
+        let state = lock(&together.state);
+        assert!(state.queue.front().expect("queued").cancelled.took_effect());
     }
 
     #[test]

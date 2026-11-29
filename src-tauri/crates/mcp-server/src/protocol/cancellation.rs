@@ -42,7 +42,12 @@ impl Cancellation {
         }
     }
 
-    /// A worker started the handler.
+    /// The handler runs on its own, so a cancellation arriving now is held.
+    pub(super) fn is_running(&self) -> bool {
+        self.running.load(Ordering::SeqCst)
+    }
+
+    /// The handler started, or would have on the JavaScript server's one thread.
     pub(super) fn start(&self) {
         self.running.store(true, Ordering::SeqCst);
     }
