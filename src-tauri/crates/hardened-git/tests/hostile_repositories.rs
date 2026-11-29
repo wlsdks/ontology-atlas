@@ -457,7 +457,11 @@ fn an_inherited_repository_location_cannot_redirect_the_run() {
     let mut invocation = GitInvocation::new(&repo, &args);
     invocation.environment = Some(environment);
     let output = run_git(invocation).expect("runs");
-    assert_eq!(output.stdout_text().trim(), repo.to_string_lossy());
+    // Git prints `C:/...` on Windows where the test folder is `\\?\C:\...`: compare the folders.
+    let shown = std::path::Path::new(output.stdout_text().trim())
+        .canonicalize()
+        .expect("the shown folder exists");
+    assert_eq!(shown, repo.canonicalize().expect("repo"));
 }
 
 #[test]

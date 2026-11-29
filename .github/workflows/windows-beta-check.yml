@@ -332,14 +332,14 @@ jobs:
 
       - name: Rust tests of the app and platform crates on Windows
         shell: bash
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform)
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast $(node scripts/ci/rust-test-crates.mjs --set=platform)
 
       - name: Manifest from cached rows equals manifest from files
         run: node scripts/perf/vault-rows-equality.mjs
 
       - name: Lint Rust with clippy
         shell: bash
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
 
   # After merge only: the installer is 17 of this workflow's minutes (999 s on the last green push) and
   # proves packaging, not code a pull request can break in a way the jobs above miss. The shipped
@@ -533,4 +533,4 @@ jobs:
       # Before this step a `cfg(unix)` or macOS-only test first ran at release. The platform set
       # includes vault-index's FAT32 and exFAT test, which mounts images with `hdiutil`.
       - name: Rust tests of the app and platform crates on macOS
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform)
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast $(node scripts/ci/rust-test-crates.mjs --set=platform)
