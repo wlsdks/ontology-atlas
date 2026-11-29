@@ -11,6 +11,8 @@ const folder = vi.hoisted(() => ({
 
 vi.mock("@/entities/vault-session", () => ({
   useLocalVault: () => folder,
+  useLocalVaultState: () => folder,
+  useLocalVaultActions: () => folder,
 }));
 
 const raised = (note: string, mtime: number): VaultDoc =>

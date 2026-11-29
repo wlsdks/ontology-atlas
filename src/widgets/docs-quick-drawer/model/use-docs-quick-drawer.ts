@@ -7,7 +7,7 @@ import {
   vaultScopeKey,
   type VaultTreeNode,
 } from "@/entities/docs-vault";
-import { useLocalVault, useOpenFolderManifest } from "@/entities/vault-session";
+import { useLocalVaultState, useOpenFolderManifest } from "@/entities/vault-session";
 import { useBodyScrollLock } from "@/shared/lib/overlays/use-body-scroll-lock";
 import {
   buildFlatDocs,
@@ -69,7 +69,7 @@ export function useDocsQuickDrawer({
   const locale = useLocale();
 
   // Same rule as /docs: the open folder's manifest and its scoped pins, or nothing while none is open.
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState("handle", "manifest", "status");
   const isLocalLoaded = localVault.status === "loaded" && Boolean(localVault.manifest);
   const activeManifest = useOpenFolderManifest();
   const scope = vaultScopeKey({

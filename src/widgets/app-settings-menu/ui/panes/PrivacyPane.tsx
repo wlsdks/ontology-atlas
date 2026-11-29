@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { FileText } from 'lucide-react';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { forgetRememberedChoices, standingChoiceKept } from '@/features/acp-session';
 import { useUpdateAutoCheck } from '@/features/app-update';
 import {
@@ -117,7 +117,8 @@ export function PrivacyPane({
   const t = useTranslations('settingsPrivacy');
   const autoCheck = useUpdateAutoCheck();
   const approvals = useMachineApprovalList();
-  const { recentVaults, forgetRecent } = useLocalVault();
+  const { recentVaults } = useLocalVaultState('recentVaults');
+  const { forgetRecent } = useLocalVaultActions();
   const [forgetFailed, setForgetFailed] = useState(false);
 
   const paths = OUTBOUND_PATHS;

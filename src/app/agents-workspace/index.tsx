@@ -1,7 +1,7 @@
 import { AgentsPage, type AgentsSearch } from '@/views/agents';
 import { McpPage } from '@/views/mcp';
 import { useVaultConnectors } from '@/features/mcp-connectors';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
 
 /**
@@ -14,7 +14,7 @@ import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vau
  * deep link (`ontology-atlas://mcp?install=…`) resolve into.
  */
 export function AgentsWorkspace({ search }: { search: AgentsSearch }) {
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState('handle', 'status');
   // Kept across a rescan, or the connectors are re-read from nothing each time.
   const handle = selectOpenVaultHandle(localVault.status, localVault.handle);
   const connectors = useVaultConnectors(handle);

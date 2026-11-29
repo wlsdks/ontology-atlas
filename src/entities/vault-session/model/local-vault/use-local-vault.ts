@@ -45,7 +45,7 @@ const AUTO_REFRESH_DEBOUNCE_MS = 2000;
 const SAFETY_POLL: PollCadenceConfig = { burstMs: 60_000, idleMs: 60_000, burstWindowMs: 0 };
 const HEARTBEAT_STALE_MARGIN_MS = 1000;
 
-/** @internal — mount through `LocalVaultProvider`, read through `useLocalVault()`; one instance keeps IDB rehydration, fingerprint rescans and FS reads from running per consumer. */
+/** @internal — mount through `LocalVaultProvider`, read through `useLocalVaultState` and `useLocalVaultActions`; one instance keeps IDB rehydration, fingerprint rescans and FS reads from running per consumer. */
 export function useLocalVaultInternal() {
   // Start 'idle' on both server and client, so hydration matches.
   const [state, setState] = useState<State>(() => emptyState('idle'));

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { useDataSourceMode, useLocalVault, useOpenFolderManifest } from '@/entities/vault-session';
+import { useDataSourceMode, useLocalVaultState, useOpenFolderManifest } from '@/entities/vault-session';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { RefreshCw } from 'lucide-react';
 
@@ -49,7 +49,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     setReloadNonce((n) => n + 1);
   }, []);
   const mode = useDataSourceMode();
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState('handle', 'manifest', 'status');
   const docs = useOpenFolderManifest().docs;
   const projectSlugs = useMemo(
     () =>

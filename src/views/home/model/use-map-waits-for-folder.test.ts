@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/entities/vault-session", () => ({
   useLocalVault: () => mocks.vault,
+  useLocalVaultState: () => mocks.vault,
+  useLocalVaultActions: () => mocks.vault,
   useArrivingManifest: () => mocks.arriving,
 }));
 vi.mock("@tanstack/react-router", async (importOriginal) => {

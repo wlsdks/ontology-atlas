@@ -109,7 +109,7 @@ export function useDocWriteActions({
   const { manifest, docsBySlug, selectedSlug, selectedDoc } = vault;
   const { recentKey, setRecentSlugs, setPinnedSlugs } = src;
   const { canEditCurrent } = access;
-  const localVault = useLocalVault();
+  const localVault = useLocalVault('fileHandles');
   const referrerListName = useReferrerListName();
   const t = useTranslations('docsVault');
   const locale = useLocale();

@@ -21,6 +21,8 @@ const DOCS = [
 vi.mock("@/entities/vault-session", () => ({
   useDataSourceMode: () => "local",
   useLocalVault: () => git.vault,
+  useLocalVaultState: () => git.vault,
+  useLocalVaultActions: () => git.vault,
 }));
 vi.mock("@/shared/lib/vault-folder/select-open-vault-handle", () => ({
   selectOpenVaultHandle: (_status: string, handle: unknown) => handle,

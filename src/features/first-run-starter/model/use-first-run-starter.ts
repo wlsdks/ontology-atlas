@@ -18,7 +18,7 @@ import { useFirstRunNoFolderSettled } from './use-first-run-no-folder-settled';
 
 /** `visible` needs `useFirstRunNoFolderSettled()` and `!dismissed`. Escape is registered in the capture phase so `preventDefault()` stops the bubble-phase `topology-esc-ladder` in `HomePage.tsx`. */
 export function useFirstRunStarter({ mapSelectionActive = false }: { mapSelectionActive?: boolean } = {}) {
-  const vault = useLocalVault();
+  const vault = useLocalVault('errorCode', 'errorMessage', 'handle', 'status');
   const locale = useLocale();
   const noFolderSettled = useFirstRunNoFolderSettled();
   const [dismissed, setDismissed] = useState(() => readFirstRunStarterDismissed());

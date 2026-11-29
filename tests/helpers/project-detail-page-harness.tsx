@@ -57,9 +57,9 @@ vi.mock("@/entities/vault-session", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/vault-session")>();
   return {
     ...actual,
-    useLocalVault: () => {
-      const vault = actual.useLocalVault();
-      return hoistedMocks.handle ? { ...vault, handle: hoistedMocks.handle as unknown as FileSystemDirectoryHandle } : vault;
+    useLocalVaultState: (...keys: Parameters<typeof actual.useLocalVaultState>) => {
+      const state = actual.useLocalVaultState(...keys);
+      return hoistedMocks.handle ? { ...state, handle: hoistedMocks.handle as unknown as FileSystemDirectoryHandle } : state;
     },
   };
 });

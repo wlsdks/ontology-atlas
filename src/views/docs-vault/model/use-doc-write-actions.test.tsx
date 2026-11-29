@@ -10,6 +10,8 @@ const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }));
 vi.mock('@/entities/vault-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/vault-session')>()),
   useLocalVault: () => localVault,
+  useLocalVaultState: () => localVault,
+  useLocalVaultActions: () => localVault,
 }));
 vi.mock('use-intl', () => ({
   useLocale: () => 'en',

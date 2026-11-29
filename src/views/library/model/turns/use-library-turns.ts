@@ -9,7 +9,7 @@ import {
   type SetStateAction,
 } from "react";
 import { useTranslations } from "use-intl";
-import { useLocalVault, useVaultSessionIdentityScope } from "@/entities/vault-session";
+import { useVaultSessionIdentityScope, type LocalVaultState } from "@/entities/vault-session";
 import type { VaultDoc } from "@/entities/docs-vault";
 import {
   type LintFinding,
@@ -80,7 +80,7 @@ export function useLibraryTurns({
   locale: string;
   toast: ReturnType<typeof useToast>;
   failureSentence: ReturnType<typeof useFailureSentence>;
-  localVault: ReturnType<typeof useLocalVault>;
+  localVault: Pick<LocalVaultState, 'sourceHandles'>;
   markSelfWrite: (slug: string) => void;
   unmarkSelfWrite: (slug: string) => void;
   workVaultScope: ReturnType<typeof useVaultSessionIdentityScope>;

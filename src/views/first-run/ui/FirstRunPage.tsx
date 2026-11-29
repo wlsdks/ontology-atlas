@@ -33,7 +33,7 @@ export function FirstRunPage() {
   const tBriefing = useTranslations("gitBriefing");
   const tSwitch = useTranslations("vaultSwitch");
   const toast = useToast();
-  const vault = useLocalVault();
+  const vault = useLocalVault("awaitingVaultChoice", "errorCode", "errorMessage", "handle", "recentVaults", "status", "storedVaultRecord");
   const failureSentence = useFailureSentence();
   const locale = useLocale();
   /* After a folder opens this screen is already gone, so later words go through a toast. */

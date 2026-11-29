@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, RefreshCw, Settings2 } from 'lucide-react';
 import type { VaultDoc } from '@/entities/docs-vault';
-import { useLocalVault, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
@@ -49,7 +49,7 @@ export function ChangeBriefingPage() {
   const digestCopy = useTranslations('changeDigest');
   const releaseCopy = useTranslations('releases');
   const locale = useLocale();
-  const vault = useLocalVault();
+  const vault = useLocalVaultState('handle', 'lastLoadedAt', 'manifest');
   const identity = useVaultSessionIdentityScope();
   const [clearedAt, setClearedAt] = useArrivalMemory('git-pr:cleared-at', 0);
   const [sourceChoice, setSourceChoice] = useArrivalMemory<string | null>("source-briefing:repository", null);

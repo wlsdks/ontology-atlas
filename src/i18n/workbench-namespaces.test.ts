@@ -1,0 +1,91 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import { namespaceFiles, pageEntries, translationReads } from '@/tests/helpers/translation-reads';
+import { SETTINGS_CATALOG } from '@/widgets/app-settings-menu/model/catalog';
+
+import { LAYOUT_NAMESPACES, SCREEN_NAMESPACES, workbenchNamespacesFor } from './workbench-namespaces';
+
+/**
+ * A screen renders inside the layout's messages plus its own, so a module that reads a namespace neither
+ * list names shows a raw key. The walk starts at the layout and at each screen route
+ * (`translationReads`), and counts the route heads `PageTitle` reads.
+ */
+
+const ROOT = process.cwd();
+const APP_ROUTES = path.join(ROOT, 'src', 'app', 'routes', '$locale', '_app');
+const LAYOUT = path.join(ROOT, 'src', 'app', 'router', 'AppLocaleLayout.tsx');
+
+/** Reads the walk cannot name, each with the place that names its namespaces instead. */
+const NAMED_ELSEWHERE = {
+  // The title namespace comes from the route head, which the walk counts.
+  'src/app/router/PageTitle.tsx': [],
+  // The settings search reads the keys its catalog lists.
+  'src/widgets/app-settings-menu/ui/SettingsNav.tsx': SETTINGS_CATALOG.flatMap((entry) => [entry.labelKey, entry.keywordsKey ?? []].flat()),
+} satisfies Record<string, readonly string[]>;
+
+function readsOf(entry: string) {
+  const { namespaces, unreadable, modules } = translationReads([entry], { headNamespaces: true });
+  const unexplained = [...unreadable].filter((issue) => !Object.keys(NAMED_ELSEWHERE).some((file) => issue.startsWith(`${file}:`)));
+  const explained = Object.entries(NAMED_ELSEWHERE).flatMap(([file, keys]) => ([...unreadable].some((issue) => issue.startsWith(`${file}:`)) ? keys : []));
+  return { files: namespaceFiles([...namespaces, ...explained]), unexplained, modules };
+}
+
+/** Each route module that renders a screen, by the id its `createFileRoute` names. */
+function screenRoutes(): Map<string, string> {
+  const screens = new Map<string, string>();
+  for (const file of pageEntries(APP_ROUTES)) {
+    if (file === path.join(APP_ROUTES, 'route.tsx')) continue;
+    const text = readFileSync(file, 'utf8');
+    if (!/\bcomponent:/.test(text)) continue;
+    const id = /createFileRoute\('([^']+)'\)/.exec(text)?.[1];
+    if (id) screens.set(id, file);
+  }
+  return screens;
+}
+
+describe('workbench message namespaces', () => {
+  const layout = readsOf(LAYOUT);
+  const screens = screenRoutes();
+
+  it('probe: the walks reach the layout and every screen', () => {
+    expect(layout.modules, 'modules the layout reaches').toBeGreaterThan(300);
+    expect(screens.size, 'screen routes').toBeGreaterThanOrEqual(14);
+    expect(screens.has('/$locale/_app/library')).toBe(true);
+  });
+
+  it('the layout loads exactly the namespaces its tree reads', () => {
+    expect(layout.unexplained).toEqual([]);
+    expect([...LAYOUT_NAMESPACES].sort(), 'Edit LAYOUT_NAMESPACES in src/i18n/workbench-namespaces.ts to this list.').toEqual(layout.files);
+  });
+
+  it('each screen loads exactly what it reads beyond the layout', () => {
+    const listed = Object.fromEntries(Object.entries(SCREEN_NAMESPACES).map(([id, namespaces]) => [id, [...namespaces].sort()]));
+    const read: Record<string, string[]> = {};
+    for (const [id, file] of screens) {
+      const reads = readsOf(file);
+      expect(reads.unexplained, id).toEqual([]);
+      const own = reads.files.filter((namespace) => !(LAYOUT_NAMESPACES as readonly string[]).includes(namespace));
+      if (own.length > 0) read[id] = own;
+    }
+    expect(listed, 'Edit SCREEN_NAMESPACES in src/i18n/workbench-namespaces.ts to this table.').toEqual(read);
+  });
+
+  it('every listed namespace is a file in each locale', () => {
+    const named = new Set([...LAYOUT_NAMESPACES, ...Object.values(SCREEN_NAMESPACES).flat()]);
+    for (const locale of ['en', 'ko', 'ja', 'zh']) {
+      for (const namespace of named) {
+        expect(existsSync(path.join(ROOT, 'messages', locale, `${namespace}.json`)), `messages/${locale}/${namespace}.json`).toBe(true);
+      }
+    }
+  });
+
+  it('a screen fetches the layout’s namespaces and its own, and no other screen’s', () => {
+    const library = workbenchNamespacesFor(['__root__', '/$locale', '/$locale/_app', '/$locale/_app/library']);
+    expect(library).toEqual(expect.arrayContaining([...LAYOUT_NAMESPACES, ...SCREEN_NAMESPACES['/$locale/_app/library']]));
+    expect(library).not.toContain('workStatus');
+    expect(new Set(library).size).toBe(library.length);
+  });
+});

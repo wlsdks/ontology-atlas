@@ -10,7 +10,7 @@ import {
 import { useVaultConnectors } from "@/features/mcp-connectors";
 import { keptAwayRuntimeId } from "./kept-panels";
 import { useRememberedTool } from "./use-remembered-tool";
-import { useAgentServer, useLocalVault } from "@/entities/vault-session";
+import { useAgentServer, useLocalVaultState } from "@/entities/vault-session";
 import { detectAcpRuntimes, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
 
 export interface VaultAgentRuntime {
@@ -75,7 +75,7 @@ export function useVaultAgentRuntime(
   mcpServers: unknown[];
   route: VaultAgentRoute;
 } {
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState("agentConfigStatus", "handle");
   const agentServer = useAgentServer();
   const [runtimes, setRuntimes] = useState<VaultAgentRuntime[]>([]);
   const [runtimeId, setRuntimeId] = useState<string | null>(null);

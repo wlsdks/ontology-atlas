@@ -37,10 +37,15 @@ vi.mock("@/shared/lib/navigation/use-committed-address", async (importOriginal) 
   useCommittedAddress: () => ({ pathname: mocks.pathname, searchString: "" }),
 }));
 
-vi.mock("@/entities/vault-session/model/vault-provider/LocalVaultProvider", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/entities/vault-session/model/vault-provider/LocalVaultProvider")>()),
-  useLocalVault: () => ({ agentActivityStatus: mocks.agentActivityStatus }),
-}));
+vi.mock("@/entities/vault-session/model/vault-provider/LocalVaultProvider", async (importOriginal) => {
+  const readVault = () => ({ agentActivityStatus: mocks.agentActivityStatus });
+  return {
+    ...(await importOriginal<typeof import("@/entities/vault-session/model/vault-provider/LocalVaultProvider")>()),
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+  };
+});
 
 function renderRail(ui = <AppNavRail />) {
   return render(
