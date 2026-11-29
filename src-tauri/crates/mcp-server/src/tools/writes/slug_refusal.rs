@@ -13,6 +13,9 @@ fn reason_sentence(slug: &str, reason: &UnwritableReason) -> String {
             "slug {} contains U+{code_point:04X}, a control or invisible formatting character, and a write tool never names one: it can break a line or disguise which file is meant. Type the slug in visible characters only.",
             to_string(&slug).unwrap_or_default()
         ),
+        UnwritableReason::Backslash => format!(
+            "slug \"{slug}\" holds a backslash, which Windows reads as a folder separator, so it would name another node's file: a write tool never names one. Separate folders with \"/\"."
+        ),
         UnwritableReason::ShortFileName { segment } => format!(
             "slug \"{slug}\" has the segment \"{segment}\", which ends like a Windows short file name (\"~1\"), and a write tool never names one: on Windows it can open a different file. Drop the \"~<number>\" ending."
         ),

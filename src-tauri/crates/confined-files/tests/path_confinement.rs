@@ -322,6 +322,37 @@ fn a_link_loop_is_refused_not_followed_forever() {
 #[cfg(windows)]
 mod windows_spellings {
     use super::*;
+    use confined_files::UnwritableReason;
+
+    /// A slug's folders are separated by `/` on every system. Windows cannot hold a backslash in a
+    /// name, so `domains\auth` names no file there, and never the node `domains/auth` beside it.
+    #[test]
+    fn a_slug_with_a_backslash_names_no_file_and_never_the_node_spelled_with_a_slash() {
+        let (_directory, root) = vault();
+        fs::create_dir_all(root.path().join("domains")).expect("folder");
+        fs::write(
+            root.path().join("domains/auth.md"),
+            "---\nkind: domain\n---\n",
+        )
+        .expect("node");
+        assert!(matches!(
+            root.read_path("domains\\auth"),
+            Err(SlugError::Backslash { .. })
+        ));
+        assert_eq!(root.canonical_disk_slug("domains\\auth"), None);
+        assert!(!root.slug_exists("domains\\auth"));
+        assert!(matches!(
+            root.write_path("domains\\auth"),
+            Err(SlugError::Unwritable {
+                reason: UnwritableReason::Backslash,
+                ..
+            })
+        ));
+        assert_eq!(
+            root.canonical_disk_slug("domains/auth").as_deref(),
+            Some("domains/auth")
+        );
+    }
 
     fn vault() -> (tempfile::TempDir, VaultRoot) {
         let directory = tempfile::tempdir().expect("temp dir");
@@ -362,7 +393,7 @@ mod windows_spellings {
         let (_directory, root) = vault();
         assert!(root.read_path("a\\..\\..\\x").is_err());
         assert!(root.read_path("a/../../x").is_err());
-        assert!(root.read_path("domains\\auth").is_ok());
+        assert!(root.read_path("domains/auth").is_ok());
         let upper = root.path().to_string_lossy().to_uppercase();
         let shouted = VaultRoot::open(Path::new(&upper)).expect("same folder");
         assert!(shouted.read_path("domains/auth").is_ok());

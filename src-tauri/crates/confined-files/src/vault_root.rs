@@ -30,6 +30,10 @@ pub enum SlugError {
     NullByte,
     #[error("slug points outside the vault root: \"{slug}\"")]
     OutsideRoot { slug: String },
+    /// On Windows a backslash separates folders and cannot be part of a name, so a slug that holds
+    /// one names no file: `capabilities\normal` is not the node `capabilities/normal`.
+    #[error("slug holds a backslash, which Windows reads as a folder separator: \"{slug}\"")]
+    Backslash { slug: String },
     /// The slug names a file under `sources/`; `raw_source` is the slug of that raw file (see
     /// [`crate::raw_source_file_for_slug`] for the file to read instead).
     #[error("slug \"{raw_source}\" names a raw source, not a node")]
@@ -260,6 +264,11 @@ impl VaultRoot {
         let candidate = resolve_path(&self.root, Path::new(&format!("{slug}.md")));
         if !is_within(&self.root, &candidate) {
             return Err(SlugError::OutsideRoot {
+                slug: slug.to_string(),
+            });
+        }
+        if cfg!(windows) && slug.contains('\\') {
+            return Err(SlugError::Backslash {
                 slug: slug.to_string(),
             });
         }

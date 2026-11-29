@@ -29,6 +29,11 @@ pub enum UnwritableReason {
     /// file is meant.
     #[error("the slug contains U+{code_point:04X}, a control or invisible formatting character")]
     InvisibleCharacter { code_point: u32 },
+    /// A backslash, which Windows reads as a folder separator, so `capabilities\normal` would name
+    /// the file of `capabilities/normal`, another slug. Only refused on Windows, which cannot hold
+    /// a backslash in a name; elsewhere it is a letter of the name.
+    #[error("the slug holds a backslash, which Windows reads as a folder separator")]
+    Backslash,
     /// A segment ending like a Windows short file name (`~1`), which on Windows can open a
     /// different file.
     #[error("the segment {segment:?} ends like a Windows short file name")]
@@ -100,13 +105,16 @@ fn nfkc_lowercase(text: &str) -> String {
 }
 
 /// Why a write tool may not create, edit or delete the file `slug` names, or `None` when it may:
-/// an invisible character, a Windows short-name ending, a hidden segment, a colon on Windows, an
-/// agent instruction file in any letter case, or the vault README. A Windows device name is not
+/// an invisible character, a backslash or a colon on Windows, a Windows short-name ending, a hidden
+/// segment, an agent instruction file in any letter case, or the vault README. A Windows device name is not
 /// among them: it bars a file from being created ([`device_name_reason`]), not from being edited.
 pub fn unwritable_slug_reason(slug: &str) -> Option<UnwritableReason> {
     if let Some(found) = INVISIBLE_CHARACTER.find(slug) {
         let code_point = found.as_str().chars().next().map_or(0, u32::from);
         return Some(UnwritableReason::InvisibleCharacter { code_point });
+    }
+    if cfg!(windows) && slug.contains('\\') {
+        return Some(UnwritableReason::Backslash);
     }
     let segments: Vec<&str> = slug.split(['\\', '/']).collect();
     if let Some(segment) = segments
@@ -195,6 +203,28 @@ mod tests {
     #[test]
     fn a_colon_is_a_plain_character_off_windows() {
         assert_eq!(unwritable_slug_reason("notes/a:b"), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_backslash_is_refused_on_windows_where_it_separates_folders() {
+        for slug in [
+            "capabilities\\normal",
+            "C:\\Windows\\win.ini",
+            "\\\\server\\share\\x",
+        ] {
+            assert_eq!(
+                unwritable_slug_reason(slug),
+                Some(UnwritableReason::Backslash),
+                "{slug}"
+            );
+        }
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn a_backslash_is_a_letter_of_the_name_off_windows() {
+        assert_eq!(unwritable_slug_reason("capabilities\\normal"), None);
     }
 
     /// Microsoft, "Naming Files, Paths, and Namespaces": CON, PRN, AUX, NUL, COM0 to COM9 and LPT0 to
