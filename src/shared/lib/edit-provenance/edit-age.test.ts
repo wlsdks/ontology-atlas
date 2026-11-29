@@ -1,7 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { computeEditAge } from "./edit-age";
 
+// Calendar days are local: pinned so the midnight case reads the same on every machine.
+let originalTz: string | undefined;
+beforeAll(() => {
+  originalTz = process.env.TZ;
+  process.env.TZ = "Asia/Seoul";
+});
+afterAll(() => {
+  process.env.TZ = originalTz;
+});
+
 describe("computeEditAge", () => {
+  it("past a day counts calendar days: 23:50 two days back seen at 00:10 is two days ago, not yesterday", () => {
+    expect(computeEditAge(Date.parse("2026-11-27T23:50:00+09:00"), Date.parse("2026-11-29T00:10:00+09:00"))).toEqual({ key: "daysAgo", count: 2 });
+  });
+
   const now = Date.parse("2026-07-24T12:00:00.000Z");
 
   it("returns justNow under a minute", () => {
