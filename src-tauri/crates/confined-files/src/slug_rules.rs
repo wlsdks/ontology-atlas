@@ -317,7 +317,6 @@ mod tests {
             "docs/claude",
             "Gemini",
             "agents.override",
-            "docs\\CLAUDE.local",
             // A full-width spelling folds to the same file name under NFKC.
             "\u{ff21}\u{ff27}\u{ff25}\u{ff2e}\u{ff34}\u{ff33}",
         ] {
@@ -328,6 +327,20 @@ mod tests {
                 ),
                 "{slug}"
             );
+        }
+        // Windows refuses a backslash before reading any name, because there it separates folders;
+        // elsewhere the name behind it is still read and refused as an instruction file.
+        let backslash_instruction_file = unwritable_slug_reason("docs\\CLAUDE.local");
+        if cfg!(windows) {
+            assert_eq!(
+                backslash_instruction_file,
+                Some(UnwritableReason::Backslash)
+            );
+        } else {
+            assert!(matches!(
+                backslash_instruction_file,
+                Some(UnwritableReason::AgentInstructionFile { .. })
+            ));
         }
         assert_eq!(
             unwritable_slug_reason("README"),
