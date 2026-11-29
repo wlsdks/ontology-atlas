@@ -9,16 +9,14 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { readVaultNotes, validationProblems } from './vault-notes.mjs';
+
 /** Abilities one request was measured to put on the map; the app's estimate is ceil(R / this). */
 const ABILITIES_PER_REQUEST = 18;
 /** The most abilities one request put on the map: a line gone after a larger count was lost, not finished. */
 const ABILITIES_ONE_REQUEST_REACHES = 31;
 /** The app sends at most this many requests per press, whatever the note says. */
 const REQUESTS_AT_MOST = 100;
-/** A survey of a large repository takes longer than call-tool's default 15 seconds. */
-const VALIDATE_TIMEOUT_MS = 300_000;
-// Line-anchored: the measure's line starts a line, a quoted copy of the note's line does not.
-const SERVER_SUMMARY = /^Not mapped yet:\s*(\d+)\s+of\s+(\d+)\s+areas?,\s*(\d+)\s+of\s+(\d+)\s+abilities\b/im;
 const LINE_CITE = /:L\d+/;
 
 const importFrom = (checkout, file) => import(pathToFileURL(join(checkout, file)).href);
@@ -98,21 +96,17 @@ function readTranscript(agent, file) {
 }
 
 /** Every concept by uid (slug when it has none), with what a later request must not take away. */
-async function vaultSnapshot(checkout, target, vault) {
-  const { loadVaultDocs } = await importFrom(checkout, 'mcp/src/vault/documents/document-cache.mjs');
-  const { measureRules } = await importFrom(checkout, 'mcp/src/construction/build-depth/read-depth.mjs');
-  const docs = loadVaultDocs(vault).filter((doc) => typeof doc.frontmatter?.kind === 'string');
-  // No session reads: a cite counts when the cited lines exist and hold a condition.
-  const uncited = new Set(measureRules(docs, null, target).uncited.map((row) => row.slug));
+function vaultSnapshot(vault, uncitedRules) {
   const concepts = {};
-  for (const doc of docs) {
-    const kind = doc.frontmatter.kind.trim();
-    const uid = typeof doc.frontmatter.uid === 'string' && doc.frontmatter.uid ? doc.frontmatter.uid : `slug:${doc.slug}`;
-    concepts[uid] = {
-      slug: doc.slug,
-      kind,
-      title: typeof doc.frontmatter.title === 'string' ? doc.frontmatter.title.trim() : '',
-      citedRule: kind === 'capability' && !uncited.has(doc.slug) && LINE_CITE.test(doc.body ?? ''),
+  for (const note of readVaultNotes(vault)) {
+    const { kind, uid, title } = note.fields;
+    concepts[uid || `slug:${note.slug}`] = {
+      slug: note.slug,
+      kind: kind.trim(),
+      title: (title ?? '').trim(),
+      // A cite counts when the cited lines exist and hold a condition, which is what the program
+      // finds a rule without (`rule-without-read-lines`) when it validates against the repository.
+      citedRule: kind.trim() === 'capability' && !uncitedRules.has(note.slug) && LINE_CITE.test(note.body),
     };
   }
   return concepts;
@@ -128,14 +122,16 @@ function duplicateTitles(concepts) {
 }
 
 async function serverReport(checkout, target, vault) {
-  process.env.OATLAS_MCP_CALL_TIMEOUT_MS ??= String(VALIDATE_TIMEOUT_MS);
-  const { callMcpTool } = await importFrom(checkout, 'mcp/scripts/call-tool.mjs');
-  const report = await callMcpTool(vault, 'validate_vault', {}, { repoRoot: target });
-  const summary = SERVER_SUMMARY.exec(String(report?.coverage ?? ''));
+  const { report, problems } = await validationProblems(checkout, vault, target);
+  const { uncovered, abilities } = report?.coverage?.areas ?? {};
   return {
-    figures: summary ? { uncovered: Number(summary[3]), total: Number(summary[4]) } : null,
+    // The program keeps no `Not mapped yet` line once nothing is left, so no figures then, as in the note.
+    figures: uncovered > 0 ? { uncovered, total: abilities } : null,
     errorFiles: report?.summary?.errorFiles ?? null,
     warningFiles: report?.summary?.warningFiles ?? null,
+    uncitedRules: new Set(
+      problems.filter((problem) => problem.issues.some((issue) => issue.code === 'rule-without-read-lines')).map((problem) => problem.slug),
+    ),
   };
 }
 
@@ -156,7 +152,7 @@ async function record([checkout, target, vault, out, requestText, agent, exitTex
   const { noteFigures } = await importFrom(checkout, '.claude/skills/ontology-field-trial/scripts/map-area-request.mjs');
   const note = await noteFigures(checkout, vault);
   const server = await serverReport(checkout, target, vault);
-  const concepts = await vaultSnapshot(checkout, target, vault);
+  const concepts = vaultSnapshot(vault, server.uncitedRules);
   mkdirSync(join(out, 'steps'), { recursive: true });
   writeFileSync(snapshotPath(out, request), JSON.stringify(concepts));
   const previous = request > 0 && existsSync(snapshotPath(out, request - 1))

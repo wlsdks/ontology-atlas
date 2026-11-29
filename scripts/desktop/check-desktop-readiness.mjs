@@ -180,15 +180,12 @@ const tauriCapability = fs.existsSync(tauriCapabilityPath)
 console.log("[desktop-check] macOS desktop Tauri-shell readiness");
 
 const cargoPackageName = cargoToml.match(/\[package\][\s\S]*?\nname\s*=\s*"([^"]+)"/)?.[1];
-// mcp/ and cli/ are separate install roots; without the same pin they run whatever pnpm is
-// installed globally, and an older one ignores their supply-chain settings.
-const unpinnedInstallRoots = ["mcp", "cli"].filter(
-  (directory) => JSON.parse(readText(`${directory}/package.json`)).packageManager !== pinnedPnpm,
-);
-if (unpinnedInstallRoots.length === 0) {
-  pass(`mcp/ and cli/ pin the same pnpm as the root (${pinnedPnpm})`);
+// cli/ is a separate install root; without the same pin it runs whatever pnpm is installed
+// globally, and an older one ignores its supply-chain settings. mcp/ has no dependencies to install.
+if (JSON.parse(readText("cli/package.json")).packageManager === pinnedPnpm) {
+  pass(`cli/ pins the same pnpm as the root (${pinnedPnpm})`);
 } else {
-  fail(`${unpinnedInstallRoots.join(", ")} package.json must set packageManager to ${pinnedPnpm}, as the root does`);
+  fail(`cli package.json must set packageManager to ${pinnedPnpm}, as the root does`);
 }
 
 // What the installed app's WebView can load: its policy answers 'self' alone, so no asset may become an inline
@@ -263,10 +260,10 @@ if (firebaseDependencyMatches.length === 0) {
   );
 }
 
-if (pkg.scripts?.["dogfood:verify"]?.startsWith("node mcp/scripts/verify.mjs ")) {
-  pass("MCP verify gate runs the server's own verifier over the dogfood vault");
+if (pkg.scripts?.["dogfood:release-gate"]?.includes("pnpm dogfood:walk")) {
+  pass("MCP release gate walks the running server over the dogfood vault");
 } else {
-  fail("package.json must expose dogfood:verify as node mcp/scripts/verify.mjs over docs/ontology");
+  fail("package.json must expose dogfood:release-gate running pnpm dogfood:walk over docs/ontology");
 }
 
 if (pkg.scripts?.["desktop:doctor"] === "node scripts/desktop/desktop-doctor.mjs") {
@@ -288,13 +285,13 @@ if (
   desktopPerformanceScript.includes("bundleBytes") &&
   desktopPerformanceScript.includes("DESKTOP_PERFORMANCE_EVIDENCE_BOUNDARY") &&
   desktopPerformanceScript.includes("desktop:verify-app") &&
-  desktopPerformanceScript.includes("dogfood:verify") &&
+  desktopPerformanceScript.includes("dogfood:walk") &&
   pkg.scripts?.["desktop:release-preflight"]?.includes("pnpm desktop:perf -- --require-app")
 ) {
   pass("desktop performance gate keeps static asset hard limits, report-only artifact totals, and explicit runtime/MCP evidence boundaries");
 } else {
   fail(
-    "package.json must expose desktop:perf and include `pnpm desktop:perf -- --require-app` in desktop:release-preflight; the script must hard-gate the app folder's bundled asset and chunk sizes while reporting total artifact sizes and naming desktop:verify-app plus dogfood:verify as separate startup evidence",
+    "package.json must expose desktop:perf and include `pnpm desktop:perf -- --require-app` in desktop:release-preflight; the script must hard-gate the app folder's bundled asset and chunk sizes while reporting total artifact sizes and naming desktop:verify-app plus dogfood:walk as separate startup evidence",
   );
 }
 

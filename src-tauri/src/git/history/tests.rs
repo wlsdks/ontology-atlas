@@ -240,14 +240,6 @@ fn an_unreadable_head_is_not_an_empty_history() {
     );
 }
 
-#[test]
-fn signature_programs_are_disabled_for_both_log_and_show() {
-    for verb in ["log", "show"] {
-        assert!(with_diff_family_guard(&[verb, "HEAD"]).contains(&"--no-show-signature"));
-    }
-    assert!(!with_diff_family_guard(&["diff", "HEAD"]).contains(&"--no-show-signature"));
-}
-
 #[cfg(unix)]
 #[test]
 fn signed_history_does_not_execute_repository_programs() {

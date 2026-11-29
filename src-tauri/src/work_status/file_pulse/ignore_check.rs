@@ -41,16 +41,11 @@ pub(crate) fn ignored_paths<'a>(
         input.push(0);
         asked.push(path);
     }
-    let mut command = crate::git::hardened_base_command();
+    // `check-ignore` refuses every path under literal pathspecs, so the runner gives it none; the
+    // prefix keeps names plain.
+    let mut command = crate::git::git_command(folder, &["check-ignore", "-z", "--stdin"]).ok()?;
     command
-        // `check-ignore` refuses every path under literal pathspecs; the prefix keeps names plain.
-        .env_remove("GIT_LITERAL_PATHSPECS")
-        .env("GIT_NO_LAZY_FETCH", "1")
-        .env("GIT_ALLOW_PROTOCOL", "")
-        .env("GIT_OPTIONAL_LOCKS", "0")
         .env("LC_ALL", "C")
-        .args(["check-ignore", "-z", "--stdin"])
-        .current_dir(folder)
         .process_group(0)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

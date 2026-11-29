@@ -9,9 +9,11 @@
 //     prints the request for the project note's current figures; exit 3 when the note has none
 //   map-area-request.mjs figures <checkout> <vault>
 //     prints the note's figures as JSON, or null
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+import { readVaultNotes } from './vault-notes.mjs';
 
 const NO_FIGURES = 3;
 
@@ -32,22 +34,14 @@ async function notMappedAreasParser(checkout) {
   return exports.notMappedAreas;
 }
 
-function projectBodies(checkout, vault) {
-  return importFrom(checkout, 'mcp/src/parser.mjs').then(({ parseFrontmatter }) => {
-    const bodies = [];
-    for (const entry of readdirSync(vault, { withFileTypes: true })) {
-      if (!entry.isFile() || !entry.name.endsWith('.md') || entry.name.startsWith('.')) continue;
-      const { frontmatter, body } = parseFrontmatter(readFileSync(join(vault, entry.name), 'utf8'));
-      if (frontmatter?.kind === 'project') bodies.push(body);
-    }
-    return bodies;
-  });
+function projectBodies(vault) {
+  return readVaultNotes(vault).filter((note) => note.fields.kind.trim() === 'project').map((note) => note.body);
 }
 
 /** `{ uncovered, total }` from the first project note that keeps the summary line, or null. */
 export async function noteFigures(checkout, vault) {
   const parse = await notMappedAreasParser(checkout);
-  for (const body of await projectBodies(checkout, vault)) {
+  for (const body of projectBodies(vault)) {
     const figures = parse(body);
     if (figures) return { uncovered: figures.abilitiesUncovered, total: figures.abilitiesTotal };
   }

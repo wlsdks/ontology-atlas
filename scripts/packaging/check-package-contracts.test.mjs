@@ -10,15 +10,14 @@ import { tmpdir } from 'node:os';
 import { describe, it } from 'node:test';
 
 
-import { expectedToolsListAnnotationSummary } from '../../mcp/scripts/verify/tools-list/inventory.mjs';
+import { expectedToolsListAnnotationSummary } from '../lib/dogfood-walk/server-contract/tools-list/inventory.mjs';
 import {
   MAINTENANCE_KIND_VALUES,
   MAINTENANCE_PHASE_VALUES,
   MAINTENANCE_SEVERITY_VALUES,
   RELATION_TYPE_VALUES,
   WRITE_RELATION_TYPE_VALUES,
-} from '../../mcp/src/ontology-engine.mjs';
-import { SERVER_VERSION } from '../../mcp/src/server-version.mjs';
+} from '../lib/dogfood-walk/server-contract/server-vocabularies.mjs';
 import { parseMcpToolMetadataFromDescription } from '../../mcp/scripts/package-metadata.mjs';
 import {
   checkPackage,
@@ -180,14 +179,6 @@ describe('package contract helpers', () => {
     assert.match(source, /process\.exitCode\s*=\s*await main\(argv\.slice\(2\)\)/);
   });
 
-  it('keeps the MCP npm test verify entrypoint on natural exit so large stdout can flush', () => {
-    const source = readFileSync('mcp/scripts/verify.mjs', 'utf-8');
-
-    assert.doesNotMatch(source, /import\s*\{[^}]*\bexit\b[^}]*\}\s+from ['"]node:process['"]/);
-    assert.doesNotMatch(source, /\bprocess\.exit\s*\(/);
-    assert.match(source, /process\.exitCode\s*=\s*await main\(\)/);
-  });
-
   /**
    * **An enum is exactly the values the code holds.** The expected string is built
    * from the engine's array, so adding a value fails here unless the docs follow —
@@ -247,7 +238,7 @@ describe('package contract helpers', () => {
   it('keeps the tools/list annotation census on its published contract', () => {
     assert.equal(
       expectedToolsListAnnotationSummary(),
-      '33/33 titled; 19/19 read; 14/14 write; 9/9 destructive; 2/2 idempotent; 33/33 local-only',
+      '24/24 titled; 13/13 read; 11/11 write; 6/6 destructive; 2/2 idempotent; 24/24 local-only',
     );
   });
 
@@ -286,28 +277,22 @@ describe('package contract helpers', () => {
     }
   });
 
-  it('keeps the embedded SERVER_VERSION in sync with mcp/package.json', () => {
+  it('keeps the version the server embeds in sync with mcp/package.json', () => {
     const pkg = JSON.parse(readFileSync('mcp/package.json', 'utf-8'));
-    // The `Server` construction lives in `server/instance.mjs`, the file that must import the version
-    // instead of writing one in.
-    const source = readFileSync('mcp/src/server/instance.mjs', 'utf-8');
+    const surface = JSON.parse(readFileSync('src-tauri/crates/mcp-server/surface/registry.json', 'utf-8'));
 
-    assert.equal(SERVER_VERSION, pkg.version);
-    assert.equal(isCoveredByFiles('src/server-version.mjs', pkg.files), true);
-    assert.equal(isCoveredByFiles('src/server/instance.mjs', pkg.files), true);
-    assert.match(source, /import \{ SERVER_VERSION \} from '\.\.\/server-version\.mjs'/);
-    assert.doesNotMatch(source, /version: '\d+\.\d+\.\d+'/);
+    assert.equal(surface.serverVersion, pkg.version);
   });
 
-  it('keeps MCP npm test runnable from the lean published tarball', () => {
+  it('keeps the MCP package test script naming test files that exist', () => {
     const pkg = JSON.parse(readFileSync('mcp/package.json', 'utf-8'));
+    const [, launcherTest] = /^node --test (\S+) scripts\/\*\.test\.mjs$/.exec(pkg.scripts?.test ?? '') ?? [];
 
-    assert.equal(pkg.scripts?.test, 'node --test src/parser.test.mjs');
-    assert.equal(isCoveredByFiles('src/parser.test.mjs', pkg.files), true);
-    assert.equal(isCoveredByFiles('scripts/verify.mjs', pkg.files), true);
+    assert.ok(launcherTest, `mcp test script is not "node --test <launcher test> scripts/*.test.mjs": ${pkg.scripts?.test}`);
+    assert.equal(existsSync(join('mcp', launcherTest)), true, `${launcherTest} must exist`);
+    assert.ok(readdirSync('mcp/scripts').some((name) => name.endsWith('.test.mjs')), 'mcp/scripts holds no tests');
+    assert.equal(isCoveredByFiles('scripts/call-tool.mjs', pkg.files), true);
     assert.equal(isCoveredByFiles('scripts/json-rpc-lines.mjs', pkg.files), true);
-    assert.equal(isCoveredByFiles('src/suggestions.test.mjs', pkg.files), false);
-    assert.equal(isCoveredByFiles('src/verify-script.test.mjs', pkg.files), false);
   });
 
   it('keeps the init package test runnable from its files list', () => {
