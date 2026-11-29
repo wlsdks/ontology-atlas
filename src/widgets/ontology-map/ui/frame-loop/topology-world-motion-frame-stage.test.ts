@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { relaxNodeSeparation } from "../../model/layout/separation";
-import { collectActiveMotionIds, collectSeparationNodes, createWorldMotionFrameStage, type WorldMotionFrameStageSources } from "./topology-world-motion-frame-stage";
+import { collectActiveMotionIds, collectSeparationNodes, createWorldMotionFrameStage, dragReachFor, type WorldMotionFrameStageSources } from "./topology-world-motion-frame-stage";
 import type { WorldNode } from "../world/topology-world";
 import { createForceSimulation } from "../../model/layout/force-layout";
 import type { TopologyWorld } from "../world/topology-world";
@@ -103,5 +103,18 @@ describe("separation of drawn map nodes", () => {
     sim.movePin(450, 0);
     step(1032, 1 / 60, tokens, world, 500, 500);
     expect(world.nodeById.get("held")?.x).toBe(450);
+  });
+});
+
+describe("drag reach", () => {
+  it("is built at the grab and reused by every later frame of that drag", () => {
+    const grab = { draggedId: "hub", oneHop: new Set(["a", "b"]), twoHop: new Set(["c"]) };
+    const first = dragReachFor(grab, null);
+    expect(first.members).toEqual(["hub", "a", "b", "c"]);
+    expect([...first.neighbours]).toEqual(["a", "b", "c"]);
+    expect(dragReachFor(grab, first)).toBe(first);
+    const next = dragReachFor({ ...grab, draggedId: "a" }, first);
+    expect(next).not.toBe(first);
+    expect(next.memberSet.has("a")).toBe(true);
   });
 });
