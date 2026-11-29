@@ -381,7 +381,7 @@ export function computeHexBoard(
     for (const capId of capsByDomain.get(id) ?? []) {
       const cell = placement.cells.get(capId);
       if (!cell) continue;
-      const els = [...(tree.capabilityElements.get(capId) ?? [])].sort(byString);
+      const els = (tree.capabilityElements.get(capId) ?? []).toSorted(byString);
       capabilities.push(tile(capId, "capability", cell, id, els));
       region.cells.push(cell);
       region.capabilityIds.push(capId);

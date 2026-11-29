@@ -129,7 +129,7 @@ function positionsOf(graph: Graph): Map<string, Point> {
 function forceGraph(bodies: readonly Body[], springs: readonly Spring[]): Graph | null {
   if (bodies.every((b) => b.fixed)) return null;
   const graph = new Graph({ type: "undirected", multi: false, allowSelfLoops: false });
-  for (const b of [...bodies].sort((p, q) => byId(p.id, q.id))) graph.addNode(b.id, { x: b.x, y: b.y, size: b.r, fixed: b.fixed });
+  for (const b of bodies.toSorted((p, q) => byId(p.id, q.id))) graph.addNode(b.id, { x: b.x, y: b.y, size: b.r, fixed: b.fixed });
   const merged = new Map<string, Spring>();
   for (const s of springs) {
     if (s.a === s.b || !graph.hasNode(s.a) || !graph.hasNode(s.b)) continue;
@@ -161,10 +161,10 @@ function elementFanRadius(count: number, tokens: Pick<FlatGraphLayoutTokens, "el
 
 function itemsOf(model: DialModel, domainId: string): FlatGraphItem[] {
   const d = model.domainById.get(domainId)!;
-  const items: FlatGraphItem[] = [...d.capabilityIds].sort(byId).map((id) => ({
-    id, domainId, direct: false, elementIds: [...(model.capabilityById.get(id)?.elementIds ?? [])].sort(byId),
+  const items: FlatGraphItem[] = d.capabilityIds.toSorted(byId).map((id) => ({
+    id, domainId, direct: false, elementIds: (model.capabilityById.get(id)?.elementIds ?? []).toSorted(byId),
   }));
-  if (d.directElementIds.length > 0) items.push({ id: directItemId(domainId), domainId, direct: true, elementIds: [...d.directElementIds].sort(byId) });
+  if (d.directElementIds.length > 0) items.push({ id: directItemId(domainId), domainId, direct: true, elementIds: d.directElementIds.toSorted(byId) });
   return items;
 }
 
@@ -200,7 +200,7 @@ function layoutCluster(
   tokens: FlatGraphLayoutTokens,
 ): LocalCluster {
   const reach = new Map(items.map((it) => [it.id, Math.max(tokens.capSpacing / 2, elementFanRadius(it.elementIds.length, tokens))]));
-  const ranked = [...items].sort((a, b) => (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0) || byId(a.id, b.id));
+  const ranked = items.toSorted((a, b) => (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0) || byId(a.id, b.id));
   const estimate = estimateFootprint(items, tokens);
   const bodies: Body[] = [{ id: domainId, x: 0, y: 0, r: Math.max(tokens.domainClearance, title.minY), fixed: true }];
   const titleW = title.maxX - title.minX;

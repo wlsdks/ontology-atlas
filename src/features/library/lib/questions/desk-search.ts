@@ -45,7 +45,7 @@ export function deskPages(docs: readonly VaultDoc[]): VaultDoc[] {
 export function planDeskSourceReads<T extends { path: string; bytes: number }>(sources: readonly T[]): T[] {
   const planned: T[] = [];
   let bytes = 0;
-  for (const source of [...sources].sort((a, b) => a.path.localeCompare(b.path))) {
+  for (const source of sources.toSorted((a, b) => a.path.localeCompare(b.path))) {
     if (planned.length >= MAX_FILES) break;
     if (bytes + source.bytes > MAX_BYTES) continue;
     planned.push(source);

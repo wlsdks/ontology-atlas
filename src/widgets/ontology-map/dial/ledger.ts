@@ -126,7 +126,7 @@ function chooseShown(input: LedgerInput, capacity: number): { shown: LedgerDisc[
   const n = input.discs.length;
   if (n <= capacity) return { shown: [...input.discs], more: 0 };
   const keep = Math.max(0, capacity - 1);
-  const ranked = [...input.discs].sort(
+  const ranked = input.discs.toSorted(
     (x, y) =>
       Number(input.priority.has(y.id)) - Number(input.priority.has(x.id)) ||
       y.degree - x.degree ||
@@ -221,7 +221,7 @@ function layoutLedger(
   const slotY = (k: number) => top + rowPx * (k + 0.5);
   const anchorX = side === "right" ? colX - LEADER_INSET_PX : colX + LEADER_INSET_PX;
 
-  const order = [...shown].sort((x, y) => x.y - y.y || x.x - y.x || (x.id < y.id ? -1 : 1));
+  const order = shown.toSorted((x, y) => x.y - y.y || x.x - y.x || (x.id < y.id ? -1 : 1));
   const full = (k: number): LedgerLeader => ({ id: order[k]!.id, x0: order[k]!.x, y0: order[k]!.y, x1: anchorX, y1: slotY(k) });
   for (let pass = 0; pass < MAX_UNCROSS_PASSES; pass += 1) {
     let swapped = false;

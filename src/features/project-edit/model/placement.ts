@@ -127,7 +127,7 @@ export function buildOutOfBoundsRepairUpdates(
   const updates: ProjectPositionUpdate[] = [];
   const categoryMap = new Map(categories.map((category) => [category.id, category]));
 
-  for (const category of [...categories].sort((a, b) => a.order - b.order)) {
+  for (const category of categories.toSorted((a, b) => a.order - b.order)) {
     const categoryProjects = projects.filter((project) => project.category === category.id);
     const placedProjects = categoryProjects.filter(
       (project) =>

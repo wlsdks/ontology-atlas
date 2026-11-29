@@ -183,7 +183,7 @@ function leadingWrite(counts: AgentWriteCounts): string {
     ['edited', counts.edited],
     ['removed', counts.removed],
   ] as const;
-  const top = [...ordered].sort((a, b) => b[1] - a[1])[0];
+  const top = ordered.toSorted((a, b) => b[1] - a[1])[0];
   return top && top[1] > 0 ? `${top[0]}:${top[1]}` : 'none';
 }
 

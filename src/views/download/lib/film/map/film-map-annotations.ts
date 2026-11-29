@@ -502,7 +502,7 @@ export function annotateFilmMap(input: FilmLayoutInput, placement: FilmClusterPl
           }
         }
         const endFont = fontOf(510, S.fCap, sans);
-        const byWeight = [...endsFar].sort((p, q) => Number(marks.get(q.end)!.kind === 'element') - Number(marks.get(p.end)!.kind === 'element'));
+        const byWeight = endsFar.toSorted((p, q) => Number(marks.get(q.end)!.kind === 'element') - Number(marks.get(p.end)!.kind === 'element'));
         for (const row of byWeight) {
           const m = marks.get(row.end)!;
           const line = lines.find((l) => l.end === row.end);
