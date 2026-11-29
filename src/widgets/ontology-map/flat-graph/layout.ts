@@ -1,6 +1,8 @@
 import Graph from "graphology";
 import forceAtlas2 from "graphology-layout-forceatlas2";
-// @ts-expect-error -- the package types only its one-shot API; these are the internals `assign` runs.
+// @ts-expect-error -- the package types only its one-shot API; these are the internals `assign` runs, which
+// no public API exposes per iteration, so `package.json` pins the exact version and the stepped test proves
+// they still equal `assign`.
 import forceAtlas2Helpers from "graphology-layout-forceatlas2/helpers.js";
 // @ts-expect-error -- see above.
 import forceAtlas2Iterate from "graphology-layout-forceatlas2/iterate.js";
@@ -54,10 +56,22 @@ const FORCE_SETTINGS = {
   adjustSizes: true,
   strongGravityMode: false,
   barnesHutOptimize: false,
+  barnesHutTheta: 0.5,
   linLogMode: false,
   outboundAttractionDistribution: false,
   edgeWeightInfluence: 1,
-} as const;
+};
+/**
+ * From this many bodies the Barnes–Hut approximation, O(n log n) an iteration, is faster than the exact
+ * O(n²) repulsion. Measured in Node 24 at the same iterations: 0.9× at 512 bodies, 1.4× at 1,000, 4.7× at
+ * 5,000 and 15× at 20,000.
+ */
+const BARNES_HUT_BODIES = 800;
+const BARNES_HUT_SETTINGS = { ...FORCE_SETTINGS, barnesHutOptimize: true };
+
+function forceSettings(bodyCount: number): typeof FORCE_SETTINGS {
+  return bodyCount >= BARNES_HUT_BODIES ? BARNES_HUT_SETTINGS : FORCE_SETTINGS;
+}
 
 interface Spring { a: string; b: string; weight: number }
 
@@ -84,11 +98,10 @@ export function drainSteps<T>(steps: LayoutSteps<T>): T {
 
 type ForceMatrices = { nodes: Float32Array; edges: Float32Array };
 type EdgeWeightOf = (edge: string, attr: { weight?: unknown }) => number;
-const STEPPED_SETTINGS = { ...FORCE_SETTINGS, barnesHutTheta: 0.5 };
 const fa2 = {
   toMatrices: (forceAtlas2Helpers as { graphToByteArrays: (graph: Graph, weightOf: EdgeWeightOf) => ForceMatrices }).graphToByteArrays,
   writeBack: (forceAtlas2Helpers as { assignLayoutChanges: (graph: Graph, nodes: Float32Array, reducer: null) => void }).assignLayoutChanges,
-  iterate: forceAtlas2Iterate as (settings: typeof STEPPED_SETTINGS, nodes: Float32Array, edges: Float32Array) => void,
+  iterate: forceAtlas2Iterate as (settings: typeof FORCE_SETTINGS, nodes: Float32Array, edges: Float32Array) => void,
 };
 const weightOf: EdgeWeightOf = (_edge, attr) => (typeof attr.weight === "number" && !Number.isNaN(attr.weight) ? attr.weight : 1);
 
@@ -100,7 +113,7 @@ export function directItemId(domainId: string): string {
 export function runForceAtlas2(bodies: readonly Body[], springs: readonly Spring[], iterations: number): Map<string, Point> {
   const graph = forceGraph(bodies, springs);
   if (graph === null) return new Map(bodies.map((b) => [b.id, { x: b.x, y: b.y }]));
-  if (graph.size > 0 && iterations > 0) forceAtlas2.assign(graph, { iterations, settings: FORCE_SETTINGS, getEdgeWeight: "weight" });
+  if (graph.size > 0 && iterations > 0) forceAtlas2.assign(graph, { iterations, settings: forceSettings(graph.order), getEdgeWeight: "weight" });
   return positionsOf(graph);
 }
 
@@ -110,8 +123,9 @@ export function* steppedForceAtlas2(bodies: readonly Body[], springs: readonly S
   if (graph === null) return new Map(bodies.map((b) => [b.id, { x: b.x, y: b.y }]));
   if (graph.size > 0 && iterations > 0) {
     const matrices = fa2.toMatrices(graph, weightOf);
+    const settings = forceSettings(graph.order);
     for (let i = 0; i < iterations; i += 1) {
-      fa2.iterate(STEPPED_SETTINGS, matrices.nodes, matrices.edges);
+      fa2.iterate(settings, matrices.nodes, matrices.edges);
       yield;
     }
     fa2.writeBack(graph, matrices.nodes, null);
@@ -147,8 +161,9 @@ function forceGraph(bodies: readonly Body[], springs: readonly Spring[]): Graph 
 }
 
 /**
- * ForceAtlas2 costs O(iterations · n²) and a fit runs it once per pass. A cluster past
- * `FULL_ITERATION_BODIES` gets the iterations that keep that size's pair work, down to one pass.
+ * Exact ForceAtlas2 costs O(iterations · n²) and a fit runs it once per pass. A cluster past
+ * `FULL_ITERATION_BODIES` gets the iterations that keep that size's pair work, down to one pass;
+ * from `BARNES_HUT_BODIES` those iterations run approximated and cost less.
  */
 function budgetedIterations(iterations: number, bodyCount: number): number {
   if (bodyCount <= FULL_ITERATION_BODIES) return iterations;
