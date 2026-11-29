@@ -1,3 +1,4 @@
+import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
 
 import en from "../../../../messages/en/mapDial.json";
@@ -21,12 +22,13 @@ function memoryOf(steps: Record<string, number>): DialMemory {
   };
 }
 
-const format = (template: string, read: number, total: number) =>
-  template.replace("{read, number}", read.toLocaleString("en")).replace("{total, number}", total.toLocaleString("en"));
-const labelsOf = (messages: typeof en) => ({
-  reading: (read: number, total: number) => format(messages.reading, read, total),
-  settling: () => messages.settling,
-});
+const labelsOf = (locale: string, messages: typeof en) => {
+  const t = createTranslator({ locale, messages });
+  return {
+    reading: (read: number, total: number) => t("reading", { read, total }),
+    settling: () => messages.settling,
+  };
+};
 
 describe("dial placement", () => {
   it("reads the capability tier from loader folders", () => {
@@ -65,8 +67,8 @@ describe("dial placement", () => {
     expect(p.next({ model: model({ a: 9, b: 8 }), reading: true, capabilityTierRead: true, memory: null }).held).toBe(0);
   });
 
-  it.each([["en", en], ["ko", ko]] as const)("%s reading line: the loader's counts, never a percentage", (_, messages) => {
-    const labels = labelsOf(messages);
+  it.each([["en", en], ["ko", ko]] as const)("%s reading line: the loader's counts, never a percentage", (locale, messages) => {
+    const labels = labelsOf(locale, messages);
     const line = dialPlacementLine("reading", { read: 2140, total: 10000 }, labels)!;
     expect(line).toContain("2,140");
     expect(line).toContain("10,000");

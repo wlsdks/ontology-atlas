@@ -56,7 +56,7 @@
   "setupRuntimeUnavailable": "Atlas could not find the local tool this service needs. Review the service settings in Agents, or use Add files.",
   "addFiles": "Add files",
   "whatLabel": "What should it bring?",
-  "whatNext": "A conversation opens next. It searches, shows you at most {limit} documents, and waits for you to pick; each one you pick is written under {folder} and asks your permission first. Nothing outside that folder is touched.",
+  "whatNext": "A conversation opens next. It searches, shows you at most {limit, plural, one {# document} other {# documents}}, and waits for you to pick; each one you pick is written under {folder} and asks your permission first. Nothing outside that folder is touched.",
   "bringAction": "Start bringing them in",
   "whatRuntime": "This works in a Claude conversation. Codex has not been checked for it yet, so a Codex conversation can use only this folder.",
   "revokeWhere": "Where to take it back in {service}",

@@ -87,7 +87,7 @@
     "label": "Sessions at work",
     "about": "Each agent session is shown once, with what it says of itself and the folders it works in. Commits and uncommitted files belong to a folder, not to a session: where sessions share a folder, Atlas cannot tell which one changed a file, so that folder's changes are shown once, when you press it. Only sessions working in this repository's folders are shown. Memory and CPU on a session are its own program's and the commands it started, wherever they run, so they hold even in a shared folder.",
     "shared": "Shared with {who}",
-    "sharedMany": "Shared with {count} other sessions",
+    "sharedMany": "Shared with {count, plural, one {# other session} other {# other sessions}}",
     "moreFolders": "{count, plural, one {and # more folder} other {and # more folders}}",
     "showInFolders": "Show this session's folders by folder",
     "withoutSession": "{count, plural, one {# folder without a session} other {# folders without a session}}",
@@ -143,7 +143,7 @@
     "lastHour": "Last hour",
     "lastHourChanges": "{count, plural, one {# change} other {# changes}} in the last hour",
     "areasTitle": "Where the changes are",
-    "areasOfNewest": "Where the newest {count} changes are",
+    "areasOfNewest": "{count, plural, one {Where the newest change is} other {Where the newest # changes are}}",
     "rootFolder": "repository root",
     "areaFiles": "{count, plural, one {# file} other {# files}}",
     "areasMore": "{count, plural, one {and # more folder} other {and # more folders}}"
@@ -179,8 +179,8 @@
     "agentElsewhere": "{who} itself is counted in {branch}, the folder it was started in. This room counts only the commands it runs here.",
     "none": "No agent program is running in this room, so there is no load to show.",
     "outside": "Running outside every room: {list}",
-    "mac": "This Mac: memory {used} of {total} · CPU {cores} of {coreCount} cores · GPU {gpu}%",
-    "macNoGpu": "This Mac: memory {used} of {total} · CPU {cores} of {coreCount} cores",
+    "mac": "This Mac: memory {used} of {total} · CPU {cores} of {coreCount, plural, one {# core} other {# cores}} · GPU {gpu}%",
+    "macNoGpu": "This Mac: memory {used} of {total} · CPU {cores} of {coreCount, plural, one {# core} other {# cores}}",
     "gpuWhy": "macOS reports GPU use for the whole Mac. Naming the program that uses it needs administrator rights, which Atlas does not ask for.",
     "gpuMissing": "This Mac did not report GPU use.",
     "failed": "Atlas could not read load from macOS just now and tries again in 5 seconds. Everything else in this room is unaffected."
@@ -238,7 +238,7 @@
       "working": "{who} is working in this folder now.",
       "twoTools": "{who} are working in this one folder at the same time, so their changes can collide.",
       "resting": "{who} holds this folder but has not changed anything for a few minutes.",
-      "dozing": "{who} holds this folder, but nothing has changed for more than {minutes} minutes.",
+      "dozing": "{who} holds this folder, but nothing has changed for more than {minutes, plural, one {# minute} other {# minutes}}.",
       "merged": "Everything here is already in {branch}. The folder can be removed.",
       "locked": "The folder is locked, but Atlas cannot tell which session locked it.",
       "lockLeft": "The session that locked this folder has ended, and its lock is still here.",
@@ -292,7 +292,7 @@
     "showRooms": "Show {name}'s rooms",
     "fits": "{running, plural, one {# worktree} other {# worktrees}} running work · fits about {fits}",
     "noneRunning": "No worktree is running work",
-    "advice": "{running} worktrees are running work and this computer keeps up with about {fits}. {name} uses the most. Starting no more until some finish lets the rest finish sooner.",
+    "advice": "{running, plural, one {# worktree is} other {# worktrees are}} running work and this computer keeps up with about {fits}. {name} uses the most. Starting no more until some finish lets the rest finish sooner.",
     "adviceMemory": "macOS reports memory pressure as {pressure}. {name} holds the most: {memory}.",
     "failed": "Atlas could not read this computer's load just now and tries again in 5 seconds.",
     "windows": "On Windows, Atlas does not read this computer's load yet, so it does not judge it. Worktrees and sessions still show.",
@@ -328,6 +328,6 @@
       "unknown": "Subagents unknown",
       "unknownWhy": "Atlas reads Claude Code's own subagent files, whose form is not documented. For this session they were not found or not in a form Atlas knows, so it shows none rather than guess. Nothing else is affected."
     },
-    "adviceSubagents": "{name} is running {count} subagents, and each adds its checks to this load."
+    "adviceSubagents": "{name} is running {count, plural, one {# subagent} other {# subagents}}, and each adds its checks to this load."
   }
 }

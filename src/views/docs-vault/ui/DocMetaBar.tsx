@@ -142,7 +142,7 @@ export function DocMetaBar({
         <span className="ml-auto flex min-w-0 flex-wrap items-baseline justify-end gap-x-2 gap-y-1 tabular-nums">
           {wordCount !== undefined ? (
             <span data-testid="doc-word-count" className="motion-swap-in flex gap-x-2">
-              <span>{t("wordsUnit", { count: wordCount.toLocaleString(numberLocale) })}</span>
+              <span>{t("wordsUnit", { count: wordCount })}</span>
               {wordCount >= READING_TIME_MIN_WORDS ? <span>{t("readingMinutes", { minutes: estimateReadingMinutes(wordCount) })}</span> : null}
             </span>
           ) : null}

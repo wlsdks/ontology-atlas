@@ -15,7 +15,7 @@
     "noneBody": "Picking requests out of your messages needs a language model running on this computer, such as one in Ollama or LM Studio. In Atlas's test the smallest that worked had 27 billion parameters and used about 19 GB of memory, so a computer with 32 GB or more. Add its address in Agents › Models, then come back.",
     "noneAction": "Open Models",
     "weakTitle": "{model} is too small for this check",
-    "weakBody": "Atlas gave {model} {total} example messages and {cases} example commit checks that come with the app. It found {found} of {requests} code requests, called {wrong} other messages code requests, and judged {judged} of {cases} checks right. This check needs {neededFound} found, at most {neededWrong} wrong and {neededJudged} judged right. Choose a larger model in Agents › Models. None of your own messages were read.",
+    "weakBody": "Atlas gave {model} {total, plural, one {# example message} other {# example messages}} and {cases, plural, one {# example commit check} other {# example commit checks}} that come with the app. It found {found} of {requests, plural, one {# code request} other {# code requests}}, called {wrong, plural, one {# other message} other {# other messages}} code requests, and judged {judged} of {cases, plural, one {# check} other {# checks}} right. This check needs {neededFound} found, at most {neededWrong} wrong and {neededJudged} judged right. Choose a larger model in Agents › Models. None of your own messages were read.",
     "searchTitle": "Needs the search-by-meaning model",
     "searchBody": "Finding the commits closest to each request uses the model that search by meaning prepares on this computer. Set it up once in the Library, then come back.",
     "searchAction": "Set up search by meaning",
@@ -24,9 +24,9 @@
     "using": "{model} at {address}"
   },
   "run": {
-    "reading": "Reading {done} of {total} sessions",
-    "sorting": "Picking out requests: {done} of {total} messages",
-    "checking": "Checking {done} of {total} requests against Git",
+    "reading": "Reading {done} of {total, plural, one {# session} other {# sessions}}",
+    "sorting": "Picking out requests: {done} of {total, plural, one {# message} other {# messages}}",
+    "checking": "Checking {done} of {total, plural, one {# request} other {# requests}} against Git",
     "stop": "Stop",
     "stopped": "Stopped. Requests checked so far stay in the list.",
     "loaded": "{model} may stay loaded in memory for a while after the check; your model server decides when to unload it.",

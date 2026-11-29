@@ -10,7 +10,7 @@
   "thinking": "Thinking",
   "thinkingSeconds": "Thinking · {seconds}s",
   "unsupported": "This answer was made without reading the folder. Do not take it as fact.",
-  "charsLabel": "{chars} chars",
+  "charsLabel": "{chars, plural, one {# char} other {# chars}}",
   "footer": "{provider} · {rounds} recorded",
   "boundary": "Work that needs your source code is better done by the AI in your own terminal. Here the agent only reads your document folder.",
   "handoffSummary": "Continue in your terminal",
@@ -42,9 +42,9 @@
     "note": "The text below is sent every time. You cannot edit it, but you can always read it."
   },
   "proposal": {
-    "title": "Proposal · {count} file(s) to change",
+    "title": "Proposal · {count, plural, one {# file} other {# files}} to change",
     "readOnlyTitle": "Proposal (this folder is read-only)",
-    "volume": "{files} file(s) · +{added} / −{removed} lines",
+    "volume": "{files, plural, one {# file} other {# files}} · +{added} / −{removed} lines",
     "apply": "Apply {count} selected",
     "cancel": "Cancel",
     "copy": "Copy this change",
@@ -92,7 +92,7 @@
     "examplesTitle": "What you can ask for",
     "consentPromise": "If a document needs changing, you see the exact edit first. Nothing on disk changes until you say so."
   },
-  "sessionSummary": "This conversation: {concepts} concepts · {relations} links",
+  "sessionSummary": "This conversation: {concepts, plural, one {# concept} other {# concepts}} · {relations, plural, one {# link} other {# links}}",
   "firstWords": {
     "title": "Where would you like to start?",
     "hint": "Tap one and the sentence lands in the box below. Edit it before sending",
@@ -109,7 +109,7 @@
     "title": "Try again"
   },
   "uncited": "Read this turn:",
-  "footerDetail": "{chars} characters were exchanged this turn. Most of it is instructions you never see.",
+  "footerDetail": "{chars, plural, one {# character was} other {# characters were}} exchanged this turn. Most of it is instructions you never see.",
   "reground": {
     "title": "Stopped at attempt {round} of {cap}. Have it re-read this folder and answer again"
   },
