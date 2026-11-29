@@ -133,7 +133,11 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
 
 /** Not ready, as the stub ships; the cases about writes without a card make it ready. */
 const undo = vi.hoisted(() => ({ ready: false }));
-vi.mock('@/shared/lib/agent-undo', () => ({ isUndoReady: () => undo.ready }));
+// The real turn hooks, with readiness set by each case.
+vi.mock('@/shared/lib/agent-undo', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/shared/lib/agent-undo')>(),
+  isUndoReady: () => undo.ready,
+}));
 
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { snapshotPermissionRequest } from './permissions/ask-permission';

@@ -570,6 +570,11 @@ export async function installLibraryWorkHarness(
         if (command === "secret_status") return Promise.resolve({ provider: args.provider, stored: false, last4: null });
         if (command === "acp_start") { if (startError) return Promise.reject(new Error(startError)); acpChannel = args.onEvent as { id: number }; acpChannelIndex = 0; bridgeStarts += 1; return Promise.resolve(`library-acp-bridge-${bridgeStarts}`); }
         if (command === "acp_stop" || command === "start_vault_watch" || command === "ensure_vault_directory") return Promise.resolve(null);
+        // The installed app's undo store: each turn's snapshot is taken, and no turn here changes a file it lists.
+        if (command === "agent_undo_begin_turn") return Promise.resolve({ turnId: "1", cost: { files: 0, readFiles: 0, readBytes: 0, storedBytes: 0 }, elapsedMs: 0, storeBytes: 0 });
+        if (command === "agent_undo_close_group") return Promise.resolve(0);
+        if (command === "agent_undo_end_turn") return Promise.resolve(null);
+        if (command === "agent_undo_changes") return Promise.resolve({ conversationId: args.conversationId, groups: [] });
         if (command === "acp_send") { try { const message: unknown = JSON.parse(String(args.line ?? "")); const parsed = record(message); if (parsed) handleClientMessage(parsed); } catch {} return Promise.resolve(null); }
         if (command === "acp_permission_verdict") return Promise.resolve("ask");
         if (command.startsWith("vault_vectors_") && vectors.refuse.includes(command)) return Promise.reject(new Error(`${command} refused`));

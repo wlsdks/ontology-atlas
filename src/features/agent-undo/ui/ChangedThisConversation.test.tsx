@@ -1,0 +1,80 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import en from '../../../../messages/en.json';
+import type { UndoConversationChanges } from '@/shared/lib/agent-undo';
+import { ChangedThisConversation } from './ChangedThisConversation';
+
+const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn(() => true) }));
+vi.mock('@tauri-apps/api/core', () => tauri);
+
+const rename: UndoConversationChanges = {
+  conversationId: 'chat',
+  groups: [
+    {
+      id: '1-1',
+      turn: 1,
+      undone: false,
+      files: [
+        { path: 'concepts/new-name.md', change: 'created', editedSince: false },
+        { path: 'concepts/old-name.md', change: 'deleted', editedSince: false },
+        { path: 'concepts/referrer.md', change: 'modified', editedSince: false },
+      ],
+    },
+    { id: '2-1', turn: 2, undone: false, files: [{ path: 'concepts/later.md', change: 'modified', editedSince: true }] },
+  ],
+};
+
+function show(turnRunning = false) {
+  return render(
+    <IntlProvider locale="en" messages={en}>
+      <ChangedThisConversation rootPath="/vault" conversationId="chat" turnRunning={turnRunning} />
+    </IntlProvider>,
+  );
+}
+
+describe('Changed this conversation', () => {
+  afterEach(() => tauri.invoke.mockReset());
+
+  it('undoes a rename as one group, and keeps a group whose file the person edited out of reach', async () => {
+    let stored = rename;
+    tauri.invoke.mockImplementation((command: string) => {
+      if (command === 'agent_undo_changes') return Promise.resolve(stored);
+      if (command === 'agent_undo_undo') {
+        stored = { ...rename, groups: [{ ...rename.groups[0]!, undone: true }, rename.groups[1]!] };
+        return Promise.resolve({ restored: ['1-1'], refused: [], changes: stored });
+      }
+      return Promise.reject(new Error(`unexpected ${command}`));
+    });
+    show();
+    const groups = await screen.findAllByTestId('agent-undo-group');
+    expect(groups).toHaveLength(2);
+    expect(within(groups[1]!).getByTestId('agent-undo-group-button')).toBeDisabled();
+
+    fireEvent.click(within(groups[0]!).getByTestId('agent-undo-group-button'));
+    await waitFor(() => expect(screen.getAllByTestId('agent-undo-group')[0]).toHaveAttribute('data-undone', 'true'));
+    expect(tauri.invoke).toHaveBeenCalledWith('agent_undo_undo', { rootPath: '/vault', conversationId: 'chat', groupId: '1-1' });
+  });
+
+  it('says in the reader\'s words why an undo stopped, never the store\'s English', async () => {
+    tauri.invoke.mockImplementation((command: string) => command === 'agent_undo_changes'
+      ? Promise.resolve(rename)
+      : Promise.reject('file-kept-changing: concepts/new-name.md'));
+    show();
+    fireEvent.click(await screen.findByTestId('agent-undo-all'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(en.agentUndo.reason.keptChanging);
+  });
+
+  it('holds every Undo while a turn runs, and shows nothing for a conversation that changed nothing', async () => {
+    tauri.invoke.mockResolvedValueOnce(rename);
+    const { unmount } = show(true);
+    expect(await screen.findByTestId('agent-undo-all')).toBeDisabled();
+    unmount();
+
+    tauri.invoke.mockResolvedValueOnce({ conversationId: 'chat', groups: [] });
+    show();
+    await waitFor(() => expect(tauri.invoke).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('agent-undo-changes')).toBeNull();
+  });
+});

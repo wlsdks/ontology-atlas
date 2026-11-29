@@ -64,6 +64,7 @@ fork.
 | Discovery outside the folder | `discover_source_candidates` in `src-tauri/src/library/source_discovery.rs` | a bound project root is an absolute path |
 | Reveal a file in Finder | `reveal_vault_file` in `src-tauri/src/library/reveal.rs` | hands over the granted file; reveal, never launch |
 | Work status | `src/shared/lib/work-status/tauri-work-status.ts`, `src-tauri/src/work_status/` | runs Git and reads the lock holder's start time, which no page could |
+| Agent undo | `src/shared/lib/agent-undo/tauri-agent-undo.ts`, `src-tauri/src/agent_undo.rs`, `src-tauri/crates/agent-undo/` | copies the vault's Markdown and two binding files into the app's data folder as an agent turn starts, and puts a turn's write groups back through the person's writer; no Git |
 
 Reads, runs and writes outside the vault are written exceptions, each with its
 gate and record, in `.claude/rules/surface-exceptions.md`.

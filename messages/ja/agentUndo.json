@@ -1,0 +1,29 @@
+{
+  "heading": "この会話で変わったファイル",
+  "fileCount": "{count}件のファイル",
+  "undoAll": "すべて元に戻す",
+  "undo": "元に戻す",
+  "undoing": "元に戻しています…",
+  "undone": "元に戻しました",
+  "undoTogether": "この書き込みが一緒に変えた{count}件のファイルをすべて戻します",
+  "editedSince": "その後に編集",
+  "keptEdit": "この書き込みのファイルをその後に編集したため、元に戻すはあなたの編集を残します",
+  "change": {
+    "created": "追加",
+    "modified": "変更",
+    "deleted": "削除"
+  },
+  "refused": "そのままにしました：{paths}。エージェントの後に編集したため、その書き込みは元に戻していません。",
+  "failed": "元に戻すが止まりました：{reason}。ファイルは押す前のままです。",
+  "turnUnavailable": "このターンは元に戻せません：{reason}。変更するたびに先に確認します。",
+  "applyUnavailable": "直前の変更は元に戻せません：{reason}。",
+  "reason": {
+    "otherConversation": "別の会話がいまこのフォルダーを変更しています",
+    "turnRunning": "エージェントがまだ作業中です。ターンが終わってから試してください",
+    "tooLarge": "フォルダーのMarkdownファイルが元に戻すでコピーできる数を超えています",
+    "keptChanging": "コピー中にファイルが変わり続けました",
+    "copyDamaged": "保存したコピーがないか、壊れています",
+    "notGranted": "このフォルダーはもうAtlasで開かれていません",
+    "storeUnavailable": "アプリのデータフォルダーに元に戻す保存先を書き込めませんでした"
+  }
+}

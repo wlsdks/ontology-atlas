@@ -23,7 +23,7 @@ import {
   proposalToClipboardPacket,
   buildProposal,
 } from '@/features/vault-agent';
-import { isUndoReady } from '@/shared/lib/agent-undo';
+import { beginUndoTurn, endUndoTurn, isAgentUndoAvailable, isUndoReady, type UndoTurnStart } from '@/shared/lib/agent-undo';
 import { isPlainVaultMarkdown } from '@/shared/lib/agent-writes/plain-vault-markdown';
 import { readAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { previewConstructionSource, readConstructionSource, type ConstructionSourcePreview, type ConstructionSourceRange } from '@/shared/lib/llm-connection/tauri-local-construction';
@@ -125,6 +125,8 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
   const [conversationId, setConversationId] = useState(() => crypto.randomUUID());
   /** The live proposal waits on its card only because undo is not ready. */
   const [undoNotReadyFor, setUndoNotReadyFor] = useState<string | null>(null);
+  /** Why the last apply has no undo, when its snapshot could not be taken. */
+  const [undoUnavailable, setUndoUnavailable] = useState<string | null>(null);
   const resourceKey = JSON.stringify([args.vaultPath, args.provider, args.localEndpoint?.model, args.localEndpoint?.baseUrl]);
   const resourceRef = useRef(resourceKey);
   useLayoutEffect(() => { resourceRef.current = resourceKey; }, [resourceKey]);
@@ -216,8 +218,20 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     } catch { return false; }
   }, []);
 
-  const applyNow = useCallback(async (proposal: AgentProposal, withoutReview: boolean) => {
-    if (proposal.status !== 'pending' || applyLockRef.current || abortRef.current) return;
+  /**
+   * Applies a proposal as one undo turn. `begun` is the snapshot a proposal applied without a card
+   * already took to learn that undo is ready; a manual apply takes its own. Either way the undo
+   * turn ends with the apply, whatever it found.
+   */
+  const applyNow = useCallback(async (proposal: AgentProposal, withoutReview: boolean, begun: UndoTurnStart | null = null) => {
+    const undo: { turn: UndoTurnStart | null } = { turn: begun };
+    const endUndo = async () => {
+      if (undo.turn?.ready) await endUndoTurn(conversationId).catch(() => undefined);
+    };
+    if (proposal.status !== 'pending' || applyLockRef.current || abortRef.current) {
+      await endUndo();
+      return;
+    }
     applyLockRef.current = true;
     const proof = sourceProofRef.current;
     const capturedResource = resourceKey;
@@ -239,20 +253,25 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         return;
       }
       const guardWrite = () => { if (!applyCurrent()) throw new Error('construction_scope_changed'); };
+      const vaultPath = isAgentUndoAvailable() ? args.vaultPath : null;
+      // Every apply is an undo turn, so its snapshot is always taken; the person already chose to
+      // apply, so one that cannot be taken still applies and says why.
       const outcome = await applyProposal(
-        proposal,
+        { ...proposal, snapshotRequested: vaultPath !== null },
         {
           createDoc: (slug, content) => { guardWrite(); return vault.createDoc(slug, content); },
           saveDoc: (slug, content, options) => { guardWrite(); return vault.saveDoc(slug, content, options ?? {}); },
           currentMtime: (slug) =>
             args.manifest?.docs.find((doc) => doc.slug === slug)?.mtime,
           refresh: () => vault.refresh(),
-        // A git save point is the business of surfaces outside this widget (settings,
-        // Atlas Git), so v1 does not take one — when it cannot be taken, it says so.
-          snapshot: async () => null,
+          snapshot: async () => {
+            if (vaultPath && !undo.turn) undo.turn = await beginUndoTurn(vaultPath, conversationId);
+            return null;
+          },
         },
         { snapshotLabel: args.snapshotLabel },
       );
+      setUndoUnavailable(undo.turn && !undo.turn.ready ? undo.turn.reason : null);
       setHasAppliedOnce(true);
       if (outcome.status === 'applied') {
         // Only the selected changes, counted by tool kind, in concepts and connections: the unit the user counts in.
@@ -276,8 +295,6 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
                   : outcome.status === 'conflict'
                     ? 'conflict'
                     : 'failed',
-              appliedSnapshotSha:
-                outcome.status === 'applied' ? (outcome.snapshotSha ?? undefined) : undefined,
               applyErrorMessage: outcome.status === 'failed' ? outcome.message : undefined,
               writtenPaths: outcome.status === 'conflict' ? [] : outcome.writtenPaths,
               refreshErrorMessage: outcome.status === 'failed' ? outcome.refreshError : undefined,
@@ -285,8 +302,11 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
             }
           : current,
       );
-    } finally { applyLockRef.current = false; }
-  }, [args.manifest, args.snapshotLabel, vault, resourceKey, sourceCurrent]);
+    } finally {
+      applyLockRef.current = false;
+      await endUndo();
+    }
+  }, [args.manifest, args.snapshotLabel, args.vaultPath, conversationId, vault, resourceKey, sourceCurrent]);
 
   const sendTurn = useCallback(
     async (text: string, sourcePreview?: ConstructionSourcePreview) => {
@@ -421,10 +441,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
               sourceProofRef.current = { proposalId: built.id, resourceKey: capturedResource, generation, preview: sourcePreview, reads: [...constructionExecutor.reads] };
             }
             setProposal(built);
-            if (!readAskBeforeEveryWrite() && appliesWithoutCard(built)) {
-              if (isUndoReady(conversationId)) appliesUnasked = built;
-              else setUndoNotReadyFor(built.id);
-            }
+            if (!readAskBeforeEveryWrite() && appliesWithoutCard(built)) appliesUnasked = built;
           }
         }
         if (sourcePreview && constructionExecutor && active()) {
@@ -457,8 +474,17 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
           abortRef.current = null;
         }
       }
-      // After the turn lets go of the lock the apply checks for.
-      if (appliesUnasked) await applyNow(appliesUnasked, true);
+      // After the turn lets go of the lock the apply checks for. The snapshot comes first: only a
+      // conversation whose undo is ready applies without a card; any other keeps it and says why.
+      if (appliesUnasked) {
+        const undoRoot = isAgentUndoAvailable() ? args.vaultPath : null;
+        const begun = undoRoot ? await beginUndoTurn(undoRoot, conversationId) : null;
+        if (begun?.ready && isUndoReady(conversationId)) await applyNow(appliesUnasked, true, begun);
+        else {
+          if (begun?.ready) await endUndoTurn(conversationId).catch(() => undefined);
+          setUndoNotReadyFor(appliesUnasked.id);
+        }
+      }
     },
     [args, port, systemPrompt, resourceKey, sourceCurrent, applyNow, conversationId],
   );
@@ -476,10 +502,6 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
           }
         : current,
     );
-  }, []);
-
-  const toggleSnapshot = useCallback((snapshotRequested: boolean) => {
-    setProposal((current) => (current ? { ...current, snapshotRequested } : current));
   }, []);
 
   const cancelProposal = useCallback(() => {
@@ -506,6 +528,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     setProposal(null);
     setConstruction(null);
     setUndoNotReadyFor(null);
+    setUndoUnavailable(null);
     setConversationId(crypto.randomUUID());
     setSessionSummary({ concepts: 0, relations: 0 });
   }, [stop]);
@@ -520,6 +543,8 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     systemPrompt: construction ? CONSTRUCTION_SYSTEM : systemPrompt,
     hasAppliedOnce,
     sessionSummary,
+    conversationId,
+    undoUnavailable,
     send,
     sendConstruction,
     stop,
@@ -528,7 +553,6 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     cancelProposal,
     copyProposal,
     toggleChange,
-    toggleSnapshot,
     errorMessage: llmChatErrorMessage,
   };
 }

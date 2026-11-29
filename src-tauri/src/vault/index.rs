@@ -442,9 +442,9 @@ fn delete_indexes(root: Option<&Path>) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-/// A folder taken off the app's folder list: its index is deleted at once. The folder may be gone
-/// or no longer granted, so the path is not resolved through the grants; it only names which
-/// index folder to delete, and the crate deletes nothing but its own index folders.
+/// A folder taken off the app's folder list: its index and its agent undo store are deleted at
+/// once. The folder may be gone or no longer granted, so the path is not resolved through the
+/// grants; it only names which folders to delete, and each crate deletes nothing but its own.
 #[tauri::command]
 pub(crate) async fn vault_index_forget(root_path: String) -> Result<(), String> {
     run_blocking(move || {
@@ -452,6 +452,7 @@ pub(crate) async fn vault_index_forget(root_path: String) -> Result<(), String> 
         if !root.is_absolute() {
             return Err("vault-index-forget-needs-an-absolute-path".into());
         }
+        crate::agent_undo::forget(&root);
         delete_indexes(Some(&root))
     })
     .await

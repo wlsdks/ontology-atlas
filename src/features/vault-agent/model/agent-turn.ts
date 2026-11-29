@@ -76,7 +76,6 @@ export interface AgentProposal {
   changes: ProposalChange[];
   /** Defaults to true when the vault is a git repository. */
   snapshotRequested: boolean;
-  appliedSnapshotSha?: string;
   applyErrorMessage?: string;
   writtenPaths?: string[];
   refreshErrorMessage?: string;

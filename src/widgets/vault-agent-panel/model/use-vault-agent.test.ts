@@ -30,10 +30,21 @@ vi.mock('@/entities/vault-session', () => ({
   }),
 }));
 
-/** Not ready, as the stub ships, unless a case says otherwise. */
-const undo = vi.hoisted(() => ({ ready: false, asked: [] as string[] }));
+/**
+ * The undo store as the app answers it: a snapshot opens the conversation's undo turn, which is
+ * ready until it ends. `ready: false` makes the snapshot refuse, unless a case says otherwise.
+ */
+const undo = vi.hoisted(() => ({ ready: false, asked: [] as string[], open: new Set<string>(), calls: [] as string[] }));
 vi.mock('@/shared/lib/agent-undo', () => ({
-  isUndoReady: (conversationId: string) => { undo.asked.push(conversationId); return undo.ready; },
+  isAgentUndoAvailable: () => true,
+  beginUndoTurn: async (_rootPath: string, conversationId: string) => {
+    undo.calls.push('begin');
+    if (!undo.ready) return { ready: false, reason: 'vault-too-large' };
+    undo.open.add(conversationId);
+    return { ready: true, turnId: '1' };
+  },
+  endUndoTurn: async (conversationId: string) => { undo.calls.push('end'); undo.open.delete(conversationId); },
+  isUndoReady: (conversationId: string) => { undo.asked.push(conversationId); return undo.open.has(conversationId); },
 }));
 
 vi.mock('@/shared/lib/llm-connection/tauri-llm', () => ({
@@ -538,10 +549,12 @@ describe('useVaultAgent applies a plain Markdown proposal without a card', () =>
   beforeEach(() => {
     undo.ready = true;
     undo.asked = [];
+    undo.calls = [];
+    undo.open.clear();
     runTurn.mockReset().mockImplementation(async (_deps, turn: AgentTurn) => ({ turn: { ...turn, status: 'done' },
       readSlugs: [], writeIntents: [{ name: 'patch_concept', args: {} }] }));
     buildProposal.mockReset().mockResolvedValue(proposalTouching('capabilities/payment.md'));
-    writes.saveDoc.mockReset().mockResolvedValue(undefined);
+    writes.saveDoc.mockReset().mockImplementation(async () => { undo.calls.push('write'); });
     writes.refresh.mockReset().mockResolvedValue(undefined);
   });
   afterEach(() => {
@@ -555,7 +568,10 @@ describe('useVaultAgent applies a plain Markdown proposal without a card', () =>
     await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
     expect(writes.saveDoc).toHaveBeenCalledWith('capabilities/payment', 'original\nEDITED', {});
     expect(hook.result.current.proposal).toMatchObject({ status: 'applied', appliedWithoutReview: true });
-    expect(undo.asked).toEqual([expect.any(String)]);
+    expect(undo.asked).toEqual([hook.result.current.conversationId]);
+    // The snapshot is taken before the write and the undo turn ends after it, once.
+    expect(undo.calls).toEqual(['begin', 'write', 'end']);
+    expect(undo.open.size).toBe(0);
   });
 
   it('keeps it on its card with the undo line while undo is not ready', async () => {
@@ -565,6 +581,7 @@ describe('useVaultAgent applies a plain Markdown proposal without a card', () =>
     expect(writes.saveDoc).not.toHaveBeenCalled();
     expect(hook.result.current.proposal?.status).toBe('pending');
     expect(hook.result.current.undoNotReady).toBe(true);
+    expect(undo.calls).toEqual(['begin']);
   });
 
   it('keeps it on its card, with no undo line, when Ask before every write is on', async () => {
@@ -574,6 +591,7 @@ describe('useVaultAgent applies a plain Markdown proposal without a card', () =>
     expect(writes.saveDoc).not.toHaveBeenCalled();
     expect(hook.result.current.proposal?.status).toBe('pending');
     expect(hook.result.current.undoNotReady).toBe(false);
+    expect(undo.calls).toEqual([]);
   });
 
   it.each(['AGENTS.md', 'docs/CLAUDE.md', '.ontology-atlas/project-sources.json', 'notes/.hidden.md', 'Makefile', 'scripts/build.sh'])(

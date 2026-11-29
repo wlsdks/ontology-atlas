@@ -1,0 +1,83 @@
+import {
+  beginUndoTurn,
+  closeUndoGroup,
+  endUndoTurn,
+  isAgentUndoAvailable,
+  isUndoReady,
+  noteUndoToolStarted,
+} from '@/shared/lib/agent-undo';
+
+import { nextEventId, type AcpEvent } from '../conversation/acp-events';
+import type { AcpTurnStart } from './acp-turn';
+
+const TERMINAL_TOOL_STATES = new Set(['completed', 'failed', 'cancelled']);
+/** Tool kinds that change no file; a scan after one finds nothing. */
+const READING_TOOL_KINDS = new Set(['read', 'search', 'think', 'fetch', 'switch_mode']);
+/** Sessions where a tool that may write settled since the last group closed. */
+const unscannedWrites = new Set<string>();
+
+/** Whether the turn takes a snapshot: it works in a folder, inside the installed app. */
+export function turnTakesUndo(start: AcpTurnStart): boolean {
+  return start.vaultRoot !== null && isAgentUndoAvailable();
+}
+
+/**
+ * Takes the snapshot before the agent hears the prompt: the client offers agents no file channel,
+ * so a turn's first write passes no point where the app could act. The ACP session id is the
+ * conversation. A turn without undo says why, and its writes ask (`isUndoReady`); the answer is
+ * whether it said so.
+ */
+export async function startTurnUndo(
+  start: AcpTurnStart,
+  isCurrent: () => boolean,
+  push: (event: AcpEvent) => void,
+): Promise<boolean> {
+  if (!start.vaultRoot) return false;
+  const undo = await beginUndoTurn(start.vaultRoot, start.sessionId);
+  if (!isCurrent()) {
+    void endUndoTurn(start.sessionId).catch(() => undefined);
+    return false;
+  }
+  // The notice stands exactly when the write policy asks, since both read the same readiness.
+  if (isUndoReady(start.sessionId)) return false;
+  push({ kind: 'notice', id: nextEventId(), text: 'undo-unavailable', detail: undo.ready ? 'store-unavailable' : undo.reason });
+  return true;
+}
+
+export function finishTurnUndo(sessionId: string, keepDiagnostic: (line: string) => void): void {
+  unscannedWrites.delete(sessionId);
+  void endUndoTurn(sessionId).catch((error) => {
+    keepDiagnostic(`agent-undo: ${error instanceof Error ? error.message : String(error)}`);
+  });
+}
+
+/** A tool row arrived: a group being scanned may hold part of its write. */
+export function noteTurnUndoTool(sessionId: string | null): void {
+  if (sessionId) noteUndoToolStarted(sessionId);
+}
+
+/**
+ * A tool of the turn settled. Once no tool of the turn is still running and one that may write has
+ * settled, what the files hold now is one write group: overlapping tools land in one group, which
+ * an undo puts back together.
+ */
+export function settleTurnUndoTool(
+  sessionId: string | null,
+  events: readonly AcpEvent[],
+  userEventId: string | undefined,
+  toolCallId: string,
+): void {
+  if (!sessionId || !userEventId) return;
+  const turnStart = events.findIndex((event) => event.kind === 'user' && event.id === userEventId);
+  if (turnStart < 0) return;
+  let stillRunning = false;
+  for (let index = turnStart + 1; index < events.length; index += 1) {
+    const event = events[index];
+    if (event.kind !== 'tool') continue;
+    if (event.id === toolCallId) {
+      if (!READING_TOOL_KINDS.has(event.toolKind)) unscannedWrites.add(sessionId);
+    } else if (!TERMINAL_TOOL_STATES.has(event.status)) stillRunning = true;
+  }
+  if (stillRunning || !unscannedWrites.delete(sessionId)) return;
+  closeUndoGroup(sessionId);
+}

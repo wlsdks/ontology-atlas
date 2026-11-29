@@ -88,7 +88,11 @@ vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link")
 
 /** Not ready, as the stub ships: every case that expects a card keeps it unless it says otherwise. */
 const undo = vi.hoisted(() => ({ ready: false }));
-vi.mock('@/shared/lib/agent-undo', () => ({ isUndoReady: () => undo.ready }));
+// The real turn hooks, with readiness set by each case and no app runtime to snapshot in.
+vi.mock('@/shared/lib/agent-undo', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/shared/lib/agent-undo')>(), isAgentUndoAvailable: () => false,
+  isUndoReady: () => undo.ready,
+}));
 
 import {
   AcpChatPanel,

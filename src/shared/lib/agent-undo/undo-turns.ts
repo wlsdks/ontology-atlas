@@ -1,0 +1,121 @@
+import { failureCodeOf } from '@/shared/lib/failures/failure-code';
+
+import {
+  beginUndoTurnNative,
+  closeUndoGroupNative,
+  endUndoTurnNative,
+} from './tauri-agent-undo';
+
+/**
+ * The open undo turn of each conversation. A turn is ready from the moment its snapshot is taken
+ * until it ends; a write asked about outside that window has no undo behind it.
+ *
+ * Groups close one scan at a time. A close asked for while a scan runs is folded into one more
+ * scan after it, and a tool that started during a scan may have written partly into that scan, so
+ * the next group joins it instead of standing apart.
+ */
+interface OpenUndoTurn {
+  rootPath: string;
+  turnId: string;
+  queue: Promise<void>;
+  scanning: boolean;
+  closeAgain: boolean;
+  toolStartedDuringScan: boolean;
+  joinNext: boolean;
+}
+
+export type UndoTurnStart = { ready: true; turnId: string } | { ready: false; reason: string };
+
+const openTurns = new Map<string, OpenUndoTurn>();
+const listeners = new Set<(conversationId: string) => void>();
+
+function reasonOf(error: unknown): string {
+  return failureCodeOf(error) ?? 'store-unavailable';
+}
+
+function announce(conversationId: string) {
+  for (const listener of listeners) listener(conversationId);
+}
+
+/** True once the snapshot of the conversation's current turn succeeded, until that turn ends. */
+export function isUndoReady(conversationId: string): boolean {
+  return openTurns.has(conversationId);
+}
+
+/** Calls `listener` with the conversation whose changes moved: a turn ended or an undo ran. */
+export function subscribeToUndoChanges(listener: (conversationId: string) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function announceUndoChanges(conversationId: string): void {
+  announce(conversationId);
+}
+
+/** Takes the turn's snapshot. Never rejects: a turn without undo learns why and asks for each write. */
+export async function beginUndoTurn(rootPath: string, conversationId: string): Promise<UndoTurnStart> {
+  openTurns.delete(conversationId);
+  try {
+    const begun = await beginUndoTurnNative(rootPath, conversationId);
+    openTurns.set(conversationId, {
+      rootPath,
+      turnId: begun.turnId,
+      queue: Promise.resolve(),
+      scanning: false,
+      closeAgain: false,
+      toolStartedDuringScan: false,
+      joinNext: false,
+    });
+    return { ready: true, turnId: begun.turnId };
+  } catch (error) {
+    return { ready: false, reason: reasonOf(error) };
+  }
+}
+
+/** A tool of the turn started; if a group is being scanned, the next group joins that one. */
+export function noteUndoToolStarted(conversationId: string): void {
+  const turn = openTurns.get(conversationId);
+  if (turn?.scanning) turn.toolStartedDuringScan = true;
+}
+
+async function scanGroup(conversationId: string, turn: OpenUndoTurn): Promise<void> {
+  do {
+    turn.closeAgain = false;
+    turn.scanning = true;
+    turn.toolStartedDuringScan = false;
+    const joinLatest = turn.joinNext;
+    try {
+      await closeUndoGroupNative(turn.rootPath, conversationId, turn.turnId, joinLatest);
+      turn.joinNext = turn.toolStartedDuringScan;
+    } catch {
+      // What this scan missed is still on disk, so the next scan or the turn's end records it.
+      turn.joinNext = true;
+    } finally {
+      turn.scanning = false;
+    }
+  } while (turn.closeAgain);
+}
+
+/** Closes a write group of the open turn: what the files hold now that a write finished. */
+export function closeUndoGroup(conversationId: string): void {
+  const turn = openTurns.get(conversationId);
+  if (!turn) return;
+  if (turn.scanning) {
+    turn.closeAgain = true;
+    return;
+  }
+  turn.queue = turn.queue.then(() => scanGroup(conversationId, turn));
+}
+
+/** Ends the open turn: its last group closes and the list of changes moves. */
+export async function endUndoTurn(conversationId: string): Promise<void> {
+  const turn = openTurns.get(conversationId);
+  if (!turn) return;
+  openTurns.delete(conversationId);
+  await turn.queue;
+  try {
+    await endUndoTurnNative(turn.rootPath, conversationId, turn.turnId, turn.joinNext);
+  } finally {
+    announce(conversationId);
+  }
+}

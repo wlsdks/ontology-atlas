@@ -2,6 +2,8 @@ import { memo } from 'react';
 import type { Components } from 'react-markdown';
 import { useTranslations } from 'use-intl';
 
+import { UndoUnavailableNotice } from '@/features/agent-undo';
+
 import {
   readToolCommandArgument,
   readToolFallbackTarget,
@@ -290,6 +292,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
         ? t(event.serverGate ? 'notice.modeMovedServerGate' : 'notice.modeMoved', {
             mode: event.mode ?? '',
           })
+        : event.text === 'undo-unavailable'
+          ? <UndoUnavailableNotice reason={event.detail ?? ''} />
         : event.text === 'auto-allowed'
           ? t('notice.autoAllowed', { detail: event.detail ?? '' })
           : event.text === 'auto-refused'
