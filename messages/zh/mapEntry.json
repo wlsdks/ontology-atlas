@@ -4,5 +4,7 @@
   "headline": "弄清代码库在构建什么、为何这样组织，以及一次改动会影响什么。",
   "lede": "把领域、能力、代码依据、依赖和影响写进代码旁的 Markdown，由人和编码智能体共同维护。",
   "mapComing": "正在加载地图…",
-  "loadingDetail": "正在为地图排布概念和关系。"
+  "loadingDetail": "正在为地图排布概念和关系。",
+  "arrangeFailed": "无法排布地图（{code}）。你的文件没有改动。",
+  "arrangeAgain": "重新排布"
 }

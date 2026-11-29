@@ -335,3 +335,4 @@ What a reviewer must check that tests will not catch:
 - 2026-11-22: `loadStaticVaultHeadings` is cited by its new name `importStaticVaultHeadings`; no plan changed.
 - 2026-11-22: source cites follow the files into the subfolders that now own them (structure cleanup); no plan changed.
 - 2026-11-22: source line cites follow the code into the files and lines that hold it after the structure cleanup; a cite whose code changed keeps its file and drops the line; no plan changed.
+- 2026-11-29: decisions 4 to 6 (TypeScript derives, two Web Workers, workers never call the bridge) are superseded by record `70acd733-6536-4bc6-9547-7b13aa167f38` and `docs/specs/2026-11-29-app-logic-in-rust.md`: in the installed app, Rust reads, parses, compiles, lays out and searches; the workers were never built.
