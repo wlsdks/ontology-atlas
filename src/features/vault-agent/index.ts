@@ -23,7 +23,7 @@ export type { LocalCompileSession } from './model/compile/use-local-compile';
 export type { CompileCardRow } from './model/compile/compile-consent-card';
 export { PARSER_SOURCE_FORMATS } from './model/compile/source-text';
 export { resolveProviderAdapter } from './model/providers';
-export { AGENT_ROUND_CAP } from './model/agent-turn';
+export { AGENT_ROUND_CAP, CONSTRUCTION_ROUND_CAP } from './model/agent-turn';
 export type {
   AgentEvent,
   AgentToolApproval,

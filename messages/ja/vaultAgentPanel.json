@@ -98,5 +98,11 @@
     "applied": "適用しました。変更はひとつずつ「この会話で変わったファイル」にあります。",
     "cancelled": "キャンセルしました。何も書き込まれていません。",
     "failed": "{count, plural, other {#件の変更は書き込まれませんでした。理由は上にあります。}}"
+  },
+  "construction": {
+    "action": "コードから作成",
+    "boundary": "接続されたコードをこの会話で地図にするよう、エージェントに任せます。変更はひとつずつ表示され、元に戻せます。",
+    "noCode": "コードから作成するには、このフォルダに接続されたコードフォルダが必要です。このフォルダをプロジェクト内の atlas/ に置くか、地図のプロジェクトからコードを接続してください。",
+    "request": "接続されたコードから地図を作ってください。analyze_repo_structure で調べ、見つかった概念と関係を add_concepts と add_relations で追加し、validate_vault、connect_project_source、finalize_project_meaning を実行してください。"
   }
 }

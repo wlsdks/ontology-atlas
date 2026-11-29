@@ -311,22 +311,35 @@ describe('useVaultAgent: a write goes to the server at once only when the policy
     expect(bridge.calls).toEqual([]);
   });
 
-  it('shows the server\'s own preview for a binding beyond the opened folder, and Apply confirms that call', async () => {
-    const preview = 'Would bind /elsewhere as the code folder of projects/app. Nothing written yet.';
-    bridge.answer = (name, toolArgs) => ({ text: toolArgs.confirm === false ? preview : JSON.stringify({ ok: true, name }), isError: false });
+  it('holds a binding of a folder beyond the opened ones as its arguments, previewing nothing', async () => {
     const input = { projectSlug: 'projects/app', rootPath: '/elsewhere', confirm: true };
+    modelCalls({ name: 'connect_project_source', input });
+    const hook = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Connect the code.'); });
+    expect(bridge.calls).toEqual([]);
+    expect(hook.result.current.approval).toMatchObject({
+      reason: 'policy',
+      calls: [{ name: 'connect_project_source', shown: JSON.stringify(input, null, 2), shownKind: 'arguments', args: input }],
+    });
+  });
+
+  it('shows the server\'s own preview for a binding of the opened folder held by Ask before every write, and Apply confirms it', async () => {
+    writeAskBeforeEveryWrite(true);
+    const preview = 'Would bind /vault as the code folder of projects/app. Nothing written yet.';
+    bridge.answer = (name, toolArgs) => ({ text: toolArgs.confirm === false ? preview : JSON.stringify({ ok: true, name }), isError: false });
+    const input = { projectSlug: 'projects/app', rootPath: '/vault', confirm: true };
     modelCalls({ name: 'connect_project_source', input });
     const hook = renderHook(() => useVaultAgent(args()));
     await act(async () => { await hook.result.current.send('Connect the code.'); });
     // Only the preview reached the server; it changes nothing.
     expect(bridge.calls.map((call) => call.arguments)).toEqual([{ ...input, confirm: false }]);
     expect(hook.result.current.approval).toMatchObject({
-      reason: 'policy',
-      calls: [{ name: 'connect_project_source', shown: preview, shownKind: 'preview', args: { ...input, confirm: true } }],
+      reason: 'ask-every-write',
+      calls: [{ name: 'connect_project_source', shown: preview, shownKind: 'preview', args: input }],
     });
 
     await act(async () => { await hook.result.current.apply(); });
-    expect(bridge.calls.at(-1)).toEqual({ name: 'connect_project_source', arguments: { ...input, confirm: true }, agent: 'anthropic' });
+    expect(bridge.calls.at(-1)).toEqual({ name: 'connect_project_source', arguments: input, agent: 'anthropic' });
   });
 
   it('says which applied call the server refused', async () => {
@@ -339,6 +352,27 @@ describe('useVaultAgent: a write goes to the server at once only when the policy
     const approval = hook.result.current.approval;
     expect(approval?.status).toBe('failed');
     expect(approval?.failures).toEqual([{ id: approval?.calls[0]?.id, text: 'concept-not-found: capabilities/payment' }]);
+  });
+
+  it('never sends a read of a folder outside the opened ones', async () => {
+    modelCalls({ name: 'analyze_repo_structure', input: { rootPath: '/Users/someone' } });
+    const hook = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Survey my home.'); });
+    expect(bridge.calls).toEqual([]);
+  });
+
+  it('runs Build from code as a long turn whose local model is not held to the read-only audit', async () => {
+    const { CONSTRUCTION_ROUND_CAP } = await import('@/features/vault-agent');
+    const { localConstructionAdapter } = await import('@/features/vault-agent/model/providers/local');
+    const seen: { adapter?: unknown; roundCap?: number; tools?: number } = {};
+    runTurn.mockImplementation(async (deps: Parameters<typeof actualRunTurn>[0], turn: AgentTurn) => {
+      Object.assign(seen, { adapter: deps.adapter, roundCap: deps.roundCap, tools: deps.tools.length });
+      return { turn: { ...turn, status: 'done' }, readSlugs: [] };
+    });
+    const hook = renderHook(() => useVaultAgent({ ...args(), provider: 'local', localEndpoint: { baseUrl: 'http://localhost:11434', model: 'fixture' } }));
+    await act(async () => { await hook.result.current.buildFromCode('Build the map from the connected code.'); });
+    expect(seen).toEqual({ adapter: localConstructionAdapter, roundCap: CONSTRUCTION_ROUND_CAP, tools: 16 });
+    expect(hook.result.current.turns.at(-1)?.events[0]).toMatchObject({ kind: 'user', text: 'Build the map from the connected code.' });
   });
 
   it('never sends a tool the bridge does not list', async () => {

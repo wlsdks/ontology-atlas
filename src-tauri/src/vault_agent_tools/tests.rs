@@ -3,6 +3,18 @@ use crate::vault::grants::EnforcedScope;
 use std::cell::Cell;
 
 const FAKE_SERVER_TEST: &str = "vault_agent_tools::tests::fake_mcp_server";
+const SLEEPER_TEST: &str = "vault_agent_tools::tests::fake_sleeper";
+/// How long the program the fake server starts holds the inherited pipe open.
+const SLEEPER_HOLDS: Duration = Duration::from_secs(15);
+
+/// Started by the fake server with its stdout: a program that outlives the server and keeps the
+/// pipe open, as a `git` the real server ran could.
+#[test]
+fn fake_sleeper() {
+    if std::env::var_os("ATLAS_FAKE_SLEEPER").is_some() {
+        std::thread::sleep(SLEEPER_HOLDS);
+    }
+}
 
 fn temp_dir(label: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
@@ -58,8 +70,21 @@ fn fake_mcp_server() {
                     .unwrap_or(Value::Null);
                 json!({"protocolVersion":"2024-11-05","capabilities":{"tools":{}}})
             }
+            Some("tools/call") if request.pointer("/params/arguments/refuse") == Some(&json!(true)) => {
+                writeln!(stdout, "\n{}", json!({"jsonrpc":"2.0","id":id,"error":{"code":-32602,"message":"refused"}})).unwrap();
+                stdout.flush().unwrap();
+                continue;
+            }
             Some("tools/call") => {
+                if request.pointer("/params/arguments/sleeper") == Some(&json!(true)) {
+                    std::process::Command::new(std::env::current_exe().unwrap())
+                        .args([SLEEPER_TEST, "--exact", "--nocapture", "--test-threads=1"])
+                        .env("ATLAS_FAKE_SLEEPER", "1")
+                        .spawn()
+                        .unwrap();
+                }
                 let echoed = json!({
+                    "repoRoot": std::env::var_os("OATLAS_REPO_ROOT").map(|root| root.to_string_lossy().into_owned()),
                     "name": request.pointer("/params/name"),
                     "arguments": request.pointer("/params/arguments"),
                     "vault": vault.to_string_lossy(),
@@ -194,6 +219,7 @@ fn a_call_reaches_the_child_with_only_the_vault_and_the_profile_in_its_environme
         echoed["client"], "anthropic",
         "the provider names the writer"
     );
+    assert_eq!(echoed["repoRoot"], Value::Null, "a vault Atlas did not make names no project");
     assert!(!reply.is_error && !reply.truncated);
     conversations.close("main", "c1");
 }
@@ -365,4 +391,40 @@ fn the_child_is_told_the_provider_and_nothing_else_passes_for_one() {
     ] {
         assert_eq!(client_name(refused), DEFAULT_CLIENT, "{refused:?}");
     }
+}
+
+#[test]
+fn the_child_is_told_the_project_root_of_an_atlas_vault_only_while_it_is_granted() {
+    let project = temp_dir("project");
+    let vault = project.join("atlas");
+    std::fs::create_dir_all(&vault).unwrap();
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+    let conversations = Conversations::default();
+    let root_seen = |conversation: &str| -> Value {
+        let reply = conversations
+            .call(fake_program, "main", conversation, &vault.to_string_lossy(), "list_concepts", json!({}))
+            .unwrap();
+        serde_json::from_str::<Value>(&reply.text).unwrap()["repoRoot"].clone()
+    };
+    assert_eq!(root_seen("c1"), Value::Null, "an ungranted project is not handed over");
+    crate::vault::grants::grant_source_root(&project);
+    assert_eq!(root_seen("c2"), json!(project.to_string_lossy()));
+    conversations.close_window(None);
+}
+
+#[test]
+fn a_json_rpc_error_keeps_the_child_and_a_close_does_not_wait_on_a_program_it_started() {
+    let vault = temp_dir("keeps");
+    let conversations = Conversations::default();
+    let refused = conversations.call(fake_program, "main", "c1", &vault.to_string_lossy(), "list_concepts", json!({"refuse": true}));
+    assert!(refused.unwrap_err().starts_with("tools-refused"));
+    let (_, pid) = conversations.child_of("main", "c1").expect("the child still serves");
+    conversations
+        .call(never_started(), "main", "c1", &vault.to_string_lossy(), "list_concepts", json!({"sleeper": true}))
+        .unwrap();
+    assert_eq!(conversations.child_of("main", "c1").unwrap().1, pid);
+    // The program the server started holds the pipe for 15 s; a close returns long before.
+    let started = Instant::now();
+    conversations.close("main", "c1");
+    assert!(started.elapsed() < Duration::from_secs(5), "close waited {:?}", started.elapsed());
 }

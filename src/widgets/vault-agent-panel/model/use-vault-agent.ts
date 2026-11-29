@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { useLocalVault } from '@/entities/vault-session';
-import { atlasWriteAppliesWithoutCard } from '@/features/acp-session';
+import { atlasReadStaysInOpenedFolders, atlasWriteAppliesWithoutCard, bindsOpenedFolder } from '@/features/acp-session';
 import {
   agentToolsFrom,
   buildSystemPrompt,
+  CONSTRUCTION_ROUND_CAP,
   createMcpToolExecutor,
   resolveProviderAdapter,
   runTurn,
@@ -147,10 +148,12 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
   }, []);
 
   const sendTurn = useCallback(
-    async (text: string) => {
+    async (text: string, { construction = false }: { construction?: boolean } = {}) => {
       const provider = args.provider;
       const vaultPath = args.vaultPath;
-      const adapter = provider ? resolveProviderAdapter(provider) : null;
+      // Build from code is a long run of writes: a local runner skips the read-only audit's
+      // forced reads, and every provider gets more rounds.
+      const adapter = provider ? resolveProviderAdapter(provider, { construction }) : null;
       // A restored path alone has no vault to send to; the execution path re-checks what the UI gate
       // already shows.
       if (!provider || !vaultPath || !adapter || abortRef.current || applyLockRef.current) return;
@@ -205,6 +208,8 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
             const paths = writeTouchedPaths(name, toolArgs);
             return paths !== null && await isTrackedByUndo(vaultPath, paths);
           },
+          mayPreview: (_name, toolArgs) => bindsOpenedFolder(toolArgs, vaultPath),
+          mayRead: (_name, toolArgs) => atlasReadStaysInOpenedFolders(toolArgs, vaultPath),
           beforeWrite() { noteUndoToolStarted(conversationId); },
           onWriteSent(name, toolArgs, reply) {
             closeUndoGroup(conversationId);
@@ -215,6 +220,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
           {
             adapter,
             tools: agentToolsFrom(catalog),
+            ...(construction ? { roundCap: CONSTRUCTION_ROUND_CAP } : {}),
             system: systemPrompt,
             // The address path has no default model — only that computer knows what is
             // installed on it. The name the user chose in settings arrives here.
@@ -282,6 +288,8 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     [args, systemPrompt, resourceKey, conversationId, tools, addToSummary, vault],
   );
   const send = useCallback((text: string) => sendTurn(text), [sendTurn]);
+  /** Build from code: one fixed request, run as an ordinary turn through the bridge. */
+  const buildFromCode = useCallback((request: string) => sendTurn(request, { construction: true }), [sendTurn]);
 
   /** Sends the card's calls, in order, exactly as shown, as one undo turn of their own. */
   const apply = useCallback(async () => {
@@ -342,6 +350,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
     conversationId,
     undoUnavailable,
     send,
+    buildFromCode,
     stop,
     reset,
     apply,

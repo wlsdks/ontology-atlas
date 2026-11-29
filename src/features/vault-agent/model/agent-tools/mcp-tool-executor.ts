@@ -39,6 +39,14 @@ export interface McpToolExecutorDeps {
   call(name: string, args: Record<string, unknown>): Promise<McpToolReply>;
   /** The write policy: true applies now, false waits on the card. Asked once per write. */
   appliesWithoutCard(name: string, args: Record<string, unknown>): boolean | Promise<boolean>;
+  /**
+   * Whether a `confirm: false` preview with these arguments may run before the person decides. A
+   * preview writes nothing but inspects the folder it names, so one naming a folder the person did
+   * not open waits on the card, shown as its arguments, and no preview is asked.
+   */
+  mayPreview(name: string, args: Record<string, unknown>): boolean;
+  /** Whether a read's path arguments stay in the opened folders; one that does not is refused unsent. */
+  mayRead(name: string, args: Record<string, unknown>): boolean;
   /** A write is about to be sent. */
   beforeWrite?(name: string): void;
   /** A write was sent to the server, with what it answered. */
@@ -125,10 +133,16 @@ export function createMcpToolExecutor(deps: McpToolExecutorDeps) {
       return execution(call.name, {}, JSON.stringify({ error: 'invalid_arguments' }), 'args-invalid', true);
     }
     const args = call.args as Record<string, unknown>;
-    if (tool.readOnly) return sent(call.name, args);
-    // A preview the model asked for itself changes nothing, so it is sent like a read.
-    if (tool.previews && args.confirm === false) return sent(call.name, args);
-    if (await deps.appliesWithoutCard(call.name, args)) {
+    if (tool.readOnly) {
+      if (!deps.mayRead(call.name, args)) {
+        return execution(call.name, args, JSON.stringify({ error: 'path_outside_opened_folders' }), 'error', true);
+      }
+      return sent(call.name, args);
+    }
+    const previewAllowed = tool.previews && deps.mayPreview(call.name, { ...args, confirm: false });
+    // A preview the model asked for changes nothing, so within the opened folders it goes like a read.
+    if (tool.previews && args.confirm === false && previewAllowed) return sent(call.name, args);
+    if (args.confirm !== false && await deps.appliesWithoutCard(call.name, args)) {
       deps.beforeWrite?.(call.name);
       state.writesSent += 1;
       const reply = await deps.call(call.name, args);
@@ -137,7 +151,7 @@ export function createMcpToolExecutor(deps: McpToolExecutorDeps) {
     }
     sequence += 1;
     const id = `${call.id || 'call'}-${sequence}`;
-    if (tool.previews) {
+    if (previewAllowed && args.confirm !== false) {
       const preview = await deps.call(call.name, { ...args, confirm: false });
       if (preview.isError) {
         return execution(call.name, args, wrapUntrusted(preview.text), 'error', true);

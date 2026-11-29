@@ -12,6 +12,7 @@ import type {
 import { formatScreenContextBlock } from './screen-context';
 import {
   AGENT_ROUND_CAP,
+  AGENT_TOOL_CALLS_PER_ROUND,
   AGENT_TURN_VAULT_CHAR_CAP,
   type AgentEvent,
   type AgentTurn,
@@ -85,6 +86,24 @@ export function startTurn(input: StartTurnInput): AgentTurn {
  * Prefixes in `src-tauri/src/llm`, mirrored because Rust cannot export to TypeScript;
  * tests/contract/agent-chat/agent-notice-codes.contract.test.ts keeps the copies equal.
  */
+/**
+ * A call that threw goes back to the model as its code alone: the thrown text may hold what a
+ * server answered, which no audit line names, so none of it is sent.
+ */
+function failedExecution(call: NormalizedToolCall, error: unknown, code?: string): ToolExecution {
+  const message = error instanceof Error ? error.message : String(error);
+  const found = /^[a-z][a-z0-9_-]{0,48}(?=:|$)/.exec(message.trim())?.[0];
+  return {
+    content: JSON.stringify({ error: code ?? found ?? 'tool_call_failed' }),
+    isError: true,
+    outcome: 'error',
+    target: '',
+    summary: call.name,
+    readSlugs: [],
+    vaultChars: 0,
+  };
+}
+
 export const AUDIT_BLOCKED_PREFIX = 'audit-blocked:';
 export const TIMED_OUT_PREFIX = 'timed-out:';
 
@@ -251,9 +270,11 @@ export async function runTurn(
 
     const results: ToolResultPayload[] = [];
     // Parallel tool calls run sequentially so the rows show what went out when.
-    for (const call of parsed.toolCalls) {
+    for (const [index, call] of parsed.toolCalls.entries()) {
       if (options.signal.aborted) break;
-      const execution = await deps.execute(call);
+      const execution = index >= AGENT_TOOL_CALLS_PER_ROUND
+        ? failedExecution(call, null, 'too_many_tool_calls_this_round')
+        : await deps.execute(call).catch((error: unknown) => failedExecution(call, error));
       const record: ToolCallRecord = {
         id: call.id,
         name: call.name,

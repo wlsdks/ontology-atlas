@@ -96,8 +96,8 @@ through the installed app, with the tools Claude Code and Codex get: the
 construction profile plus `get_constellation`, without delete, merge or rename
 (`docs/features/map/agent-panel.md`). Its writes follow the ACP chat's
 no-card rule, and every tool reply it sends to the provider is recorded in the
-sent log. The earlier local-model Build from code action and its proposal card
-are removed.
+sent log. **Build from code** starts one such turn with a fixed construction
+request; the earlier local-model proposal card is removed.
 
 ### `/agents?tab=models` — Models
 

@@ -98,5 +98,11 @@
     "applied": "적용했어요. 바뀐 것은 '이 대화에서 바뀐 파일'에 하나씩 있어요.",
     "cancelled": "취소했어요. 아무것도 써지지 않았어요.",
     "failed": "{count, plural, other {변경 #개는 써지지 않았어요. 이유는 위에 있어요.}}"
+  },
+  "construction": {
+    "action": "코드에서 만들기",
+    "boundary": "연결된 코드를 이 대화에서 지도로 옮기도록 에이전트에게 맡겨요. 바뀐 것은 하나씩 보이고 되돌릴 수 있어요.",
+    "noCode": "코드에서 만들기는 이 폴더에 연결된 코드 폴더가 있어야 해요. 이 폴더를 프로젝트 안의 atlas/로 두거나, 지도의 프로젝트에서 코드를 연결하세요.",
+    "request": "연결된 코드로 지도를 만들어 줘. analyze_repo_structure로 살펴보고, 보이는 개념과 관계를 add_concepts와 add_relations로 추가한 뒤, validate_vault, connect_project_source, finalize_project_meaning을 실행해 줘."
   }
 }

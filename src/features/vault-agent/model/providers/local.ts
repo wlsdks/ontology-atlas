@@ -207,6 +207,21 @@ function forcedReadTool(turn: TurnAssembly): string | null {
 }
 
 /**
+ * A local runner on a Build from code turn: the same grammar, with none of the read-only audit's
+ * forced reads or closing synthesis, since building the map is a long run of writes.
+ */
+export const localConstructionAdapter: ProviderAdapter = {
+  provider: 'local',
+  defaultModel: '',
+  buildBody(turn: TurnAssembly): string {
+    const body = JSON.parse(openaiAdapter.buildBody(turn)) as Record<string, unknown>;
+    body.reasoning_effort = 'none';
+    return JSON.stringify(body);
+  },
+  parseResponse: (raw) => openaiAdapter.parseResponse(raw),
+};
+
+/**
  * The "connect by address" adapter: the OpenAI-compatible grammar serves every local runner.
  * Required turns pin one tool and `reasoning_effort: none`, since models ignore prompt-only limits;
  * an uncited or wrong-language synthesis is retried once, then discarded rather than shown.

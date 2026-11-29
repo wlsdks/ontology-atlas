@@ -186,3 +186,18 @@ The eleventh, specified, not built (`docs/specs/2026-11-27-missed-requests.md`):
 | Gate, record | the spec's criteria 2, 3, 5 and 6; `19077fe5` |
 
 Another field, recipient, schedule or file needs a new record.
+
+## Agent panel: the API-key agent's tools
+
+The twelfth, for the conversation beside the map with an API key or a local
+model (`babe4baa`):
+
+| | |
+|---|---|
+| Read | through the bundled MCP server: the granted vault, and the project it sits in as `atlas/` only while that project is a granted source (`OATLAS_REPO_ROOT`); a read naming a folder outside those two never reaches the server |
+| Run | the app's bundled server, one per conversation and vault, in a cleared environment (vault, profile, the provider as client name); killed on a vault change, Clear, window close, a timeout or a closed pipe |
+| Send | each tool reply, cut at 6,000 characters, to the provider the person chose, with the next request |
+| Gate | the construction profile plus `get_constellation` only; a granted vault; a write applies at once only under `atlasWriteAppliesWithoutCard` with the turn's undo copy taken, and any call binding a folder outside the opened ones waits on a card that shows its arguments and previews nothing |
+| Record | every remembered reply a request body carries, as `toolReplies` (tool, characters, SHA-256; never the text) in `.ontology-atlas/llm-audit.jsonl` |
+
+Another tool, folder, recipient or record needs a new record.

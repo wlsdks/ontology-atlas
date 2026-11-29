@@ -98,5 +98,11 @@
     "applied": "已应用。每项修改都列在“本次对话改动的文件”中。",
     "cancelled": "已取消。没有写入任何内容。",
     "failed": "{count, plural, other {# 项修改没有写入，原因见上方。}}"
+  },
+  "construction": {
+    "action": "从代码创建",
+    "boundary": "让智能体在这段对话中把已连接的代码整理成地图；每项修改都会列出，并且可以撤销。",
+    "noCode": "从代码创建需要一个已连接到此文件夹的代码文件夹。请把此文件夹放在项目内的 atlas/ 下，或在地图上的项目中连接代码。",
+    "request": "用已连接的代码构建地图。先用 analyze_repo_structure 了解代码，再用 add_concepts 和 add_relations 添加看到的概念和关系，然后运行 validate_vault、connect_project_source 和 finalize_project_meaning。"
   }
 }

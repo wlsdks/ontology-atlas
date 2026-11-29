@@ -161,6 +161,19 @@ fn bundled_program(agent: Option<&str>) -> Result<Program, String> {
     })
 }
 
+/// The folder Atlas made the vault in: `<project>/atlas`, as the ACP chat pins it
+/// (`projectRootForVault`), and only while that project is a granted source. Without it the
+/// server finds the repository by itself, which for `<project>/atlas` may be the vault alone.
+fn project_root(vault: &Path) -> Option<PathBuf> {
+    if vault.file_name()? != "atlas" {
+        return None;
+    }
+    let parent = vault.parent()?;
+    // A vault at a filesystem root has no project above it.
+    parent.parent()?;
+    crate::vault::grants::is_source_granted(parent).then(|| parent.to_path_buf())
+}
+
 /// Only what the server and the `git` it reads with need; nothing of the app's own environment.
 fn child_environment(vault: &Path) -> Vec<(String, std::ffi::OsString)> {
     let mut kept: Vec<(String, std::ffi::OsString)> = Vec::new();
@@ -175,6 +188,9 @@ fn child_environment(vault: &Path) -> Vec<(String, std::ffi::OsString)> {
     }
     kept.push(("OATLAS_VAULT".into(), vault.as_os_str().to_owned()));
     kept.push(("OATLAS_TOOL_PROFILE".into(), "construction".into()));
+    if let Some(root) = project_root(vault) {
+        kept.push(("OATLAS_REPO_ROOT".into(), root.into_os_string()));
+    }
     kept
 }
 
@@ -185,7 +201,6 @@ pub(crate) struct ToolChild {
     process: Arc<Mutex<Child>>,
     input: ChildStdin,
     replies: Receiver<Value>,
-    reader: Option<JoinHandle<()>>,
     next_id: u64,
 }
 
@@ -210,7 +225,9 @@ impl ToolChild {
             return Err(coded("tools-unavailable", "no pipes"));
         };
         let (send, replies) = mpsc::channel();
-        let reader = thread::spawn(move || {
+        // Never joined: a program the server started may keep the pipe open past the server's
+        // end, and a close must not wait on it. The thread ends with the pipe.
+        thread::spawn(move || {
             let mut stream = BufReader::new(output);
             loop {
                 let mut line = Vec::new();
@@ -234,7 +251,6 @@ impl ToolChild {
             process: Arc::new(Mutex::new(child)),
             input,
             replies,
-            reader: Some(reader),
             next_id: 1,
         };
         started.request(
@@ -301,9 +317,6 @@ impl Drop for ToolChild {
             let mut process = lock(&self.process);
             let _ = process.kill();
             let _ = process.wait();
-        }
-        if let Some(reader) = self.reader.take() {
-            let _ = reader.join();
         }
     }
 }
@@ -423,8 +436,11 @@ impl Conversations {
         let result = match child.call(name, arguments) {
             Ok(result) => result,
             Err(error) => {
-                // A child that did not answer is not asked again.
-                *held = None;
+                // A child that did not answer, or whose pipe closed, is not asked again; one that
+                // answered with a JSON-RPC error is still serving.
+                if !error.starts_with("tools-refused") {
+                    *held = None;
+                }
                 return Err(error);
             }
         };

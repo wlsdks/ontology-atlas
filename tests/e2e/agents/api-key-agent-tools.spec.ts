@@ -15,7 +15,7 @@ import { CODE_CONCEPTS, installCodeReaderRuntime, openConceptOnMap } from "../co
 interface SurfaceTool { name: string; description: string; inputSchema: Record<string, unknown>; annotations?: { readOnlyHint?: boolean } }
 const SURFACE = path.resolve(import.meta.dirname, "../../../src-tauri/crates/mcp-server/surface/tools.json");
 const TOOLS = (JSON.parse(readFileSync(SURFACE, "utf8")) as SurfaceTool[])
-  .filter((tool) => tool.name === "get_concepts" || tool.name === "patch_concept")
+  .filter((tool) => ["get_concepts", "patch_concept", "analyze_repo_structure"].includes(tool.name))
   .map((tool) => ({
     name: tool.name,
     description: tool.description,
@@ -29,8 +29,8 @@ const SERVER_REPLY = `{"ok":true,"slug":"${CODE_CONCEPTS.current}","changed":tru
 
 type BridgeWindow = Window & { __bridge: { toolCalls: { name: string; arguments: unknown; agent: unknown }[]; bodies: string[] } };
 
-async function installApiKeyTurn(page: Page, askBeforeEveryWrite: boolean) {
-  await page.addInitScript(({ tools, edit, reply, ask }) => {
+async function installApiKeyTurn(page: Page, askBeforeEveryWrite: boolean, first: { name: string; input: unknown } = { name: "patch_concept", input: EDIT }) {
+  await page.addInitScript(({ tools, first, reply, ask }) => {
     window.localStorage.setItem("atlas.agents.askBeforeEveryWrite", ask ? "on" : "off");
     const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> } }).__TAURI_INTERNALS__;
     const inner = internals.invoke.bind(internals);
@@ -44,7 +44,7 @@ async function installApiKeyTurn(page: Page, askBeforeEveryWrite: boolean) {
       if (command === "llm_chat") {
         bridge.bodies.push(String(args.body));
         return Promise.resolve(bridge.bodies.length === 1
-          ? answer({ content: [{ type: "tool_use", id: "toolu_1", name: "patch_concept", input: edit }], stop_reason: "tool_use" })
+          ? answer({ content: [{ type: "tool_use", id: "toolu_1", name: first.name, input: first.input }], stop_reason: "tool_use" })
           : answer({ content: [{ type: "text", text: "Tightened the note." }], stop_reason: "end_turn" }));
       }
       if (command === "vault_agent_tools") return Promise.resolve(tools);
@@ -60,7 +60,7 @@ async function installApiKeyTurn(page: Page, askBeforeEveryWrite: boolean) {
       if (command === "agent_undo_changes") return Promise.resolve({ conversationId: args.conversationId, groups: [], unrecorded: false });
       return inner(command, args);
     };
-  }, { tools: TOOLS, edit: EDIT, reply: SERVER_REPLY, ask: askBeforeEveryWrite });
+  }, { tools: TOOLS, first, reply: SERVER_REPLY, ask: askBeforeEveryWrite });
 }
 
 const bridgeState = (page: Page) => page.evaluate(() => (window as unknown as BridgeWindow).__bridge);
@@ -97,5 +97,17 @@ test.describe("the API-key agent works the vault through the app's MCP bridge", 
     await card.getByTestId("agent-tool-approval-apply").click();
     await expect(card).toHaveAttribute("data-approval-status", "applied");
     expect((await bridgeState(page)).toolCalls).toEqual([{ name: "patch_concept", arguments: EDIT, agent: "anthropic" }]);
+  });
+
+  test("Build from code starts a turn whose construction tool goes through the bridge", async ({ page }) => {
+    await installCodeReaderRuntime(page);
+    await installApiKeyTurn(page, false, { name: "analyze_repo_structure", input: {} });
+    await openConceptOnMap(page, CODE_CONCEPTS.current, "en");
+    await page.getByTestId("map-detail-panel-action-ask-agent").click();
+    await page.getByTestId("construction-action").click();
+    await expect(page.getByTestId("vault-agent-panel").getByText("Tightened the note.")).toBeVisible();
+    const state = await bridgeState(page);
+    expect(state.toolCalls).toEqual([{ name: "analyze_repo_structure", arguments: {}, agent: "anthropic" }]);
+    expect(state.bodies[0]).toContain("Build the map from the connected code");
   });
 });

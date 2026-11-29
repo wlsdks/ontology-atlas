@@ -645,6 +645,21 @@ describe('vendor adapters fold into one shape', () => {
   });
 });
 
+describe('the local Build from code adapter', () => {
+  it('keeps every tool open after reads, with no forced call or closing synthesis', async () => {
+    const { localConstructionAdapter } = await import('./local');
+    const turn = assembly({ model: 'qwen3:8b', exchanges: [0, 1, 2, 3].map((index) => ({
+      assistant: { role: 'assistant', tool_calls: [{ id: `o${index}` }] },
+      toolResults: [{ id: `o${index}`, name: 'list_concepts', content: '{"census":{"total":0,"byKind":{},"referencedOnlyTotal":0}}', isError: false }],
+    })) });
+    const body = JSON.parse(localConstructionAdapter.buildBody(turn)) as { tools: unknown[]; tool_choice?: unknown; reasoning_effort: string };
+    expect(body.tools).toHaveLength(AGENT_TOOLS.length);
+    expect(body).not.toHaveProperty('tool_choice');
+    expect(body.reasoning_effort).toBe('none');
+    expect(localConstructionAdapter.reviewResponse).toBeUndefined();
+  });
+});
+
 describe('malformed provider response boundaries', () => {
   for (const provider of ['openai', 'local', 'anthropic', 'gemini'] as const) {
     it.each(['null', '[]', '42', '"text"', '{'])(`${provider} returns a diagnostic for invalid root %s`, (body) => {

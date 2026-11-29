@@ -98,5 +98,11 @@
     "applied": "Applied. Each change is listed under Changed this conversation.",
     "cancelled": "Cancelled. Nothing was written.",
     "failed": "{count, plural, one {# change was not written; the reason is above.} other {# changes were not written; the reasons are above.}}"
+  },
+  "construction": {
+    "action": "Build from code",
+    "boundary": "Asks the agent to map the connected code in this conversation; each change is listed and can be undone.",
+    "noCode": "Build from code needs a code folder connected to this folder. Keep this folder inside your project as atlas/, or connect the code from the project on the map.",
+    "request": "Build the map from the connected code. Survey it with analyze_repo_structure, add the concepts and relations it shows with add_concepts and add_relations, then run validate_vault, connect_project_source and finalize_project_meaning."
   }
 }

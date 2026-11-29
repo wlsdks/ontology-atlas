@@ -10,7 +10,7 @@ import { EMPTY_SCREEN_CONTEXT } from './screen-context';
 import { bridgeToolsFromSurface } from '@/tests/helpers/vault-agent-bridge-tools';
 import type { ToolExecution } from './agent-tools/agent-tool';
 import { agentToolsFrom } from './agent-tools/mcp-tool-executor';
-import { AGENT_ROUND_CAP } from './agent-turn';
+import { AGENT_ROUND_CAP, AGENT_TOOL_CALLS_PER_ROUND } from './agent-turn';
 
 const AGENT_TOOLS = agentToolsFrom(bridgeToolsFromSurface());
 
@@ -416,6 +416,36 @@ describe('runTurn', () => {
       code: 'timed-out',
       text: NOTICES.timedOut,
     });
+  });
+
+  it('answers a tool call that threw with its code alone and keeps the turn going', async () => {
+    let call = 0;
+    const send = vi.fn<Send>(async () => { call += 1; return echo(call === 1 ? TOOL_CALL : TEXT_ONLY); });
+    const execute = vi.fn(async () => { throw new Error('tools-timed-out: tools/call {"secret":"server text"}'); });
+    const result = await runTurn(deps({ send, execute }), startTurn({ text: 'x', screenContext: EMPTY_SCREEN_CONTEXT }), {
+      signal: new AbortController().signal,
+    });
+    expect(result.turn.status).toBe('done');
+    const second = send.mock.calls[1]![0].body;
+    expect(second).toContain(JSON.stringify(JSON.stringify({ error: 'tools-timed-out' })).slice(1, -1));
+    expect(second).not.toContain('server text');
+  });
+
+  it('runs at most the round limit of tool calls and answers the rest unrun', async () => {
+    const many = {
+      content: Array.from({ length: AGENT_TOOL_CALLS_PER_ROUND + 2 }, (_, index) => ({
+        type: 'tool_use', id: `toolu_${index}`, name: 'get_concepts', input: { slugs: ['capabilities/payment'] },
+      })),
+      stop_reason: 'tool_use',
+    };
+    let call = 0;
+    const send = vi.fn<Send>(async () => { call += 1; return echo(call === 1 ? many : TEXT_ONLY); });
+    const execute = vi.fn(async () => okExecution());
+    await runTurn(deps({ send, execute }), startTurn({ text: 'x', screenContext: EMPTY_SCREEN_CONTEXT }), {
+      signal: new AbortController().signal,
+    });
+    expect(execute).toHaveBeenCalledTimes(AGENT_TOOL_CALLS_PER_ROUND);
+    expect(send.mock.calls[1]![0].body.split('too_many_tool_calls_this_round').length - 1).toBe(2);
   });
 
   it('marks an answer produced without any read as unread', async () => {

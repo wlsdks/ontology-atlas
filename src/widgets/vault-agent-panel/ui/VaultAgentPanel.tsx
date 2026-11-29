@@ -18,7 +18,10 @@ import { useConnectionProvider } from '../model/use-connection-provider';
 import { useDraftSeating } from '../model/use-draft-seating';
 import { usePanelDismissal } from '../model/use-panel-dismissal';
 import { useRecentChanges } from '../model/use-recent-changes';
+import { useConnectedCode } from '../model/use-connected-code';
 import { useVaultAgent } from '../model/use-vault-agent';
+import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
+import { AgentBuildFromCode } from './AgentBuildFromCode';
 import { AgentStageBody } from './AgentStageBody';
 import { AgentStageFloor } from './AgentStageFloor';
 import { AgentComposer } from './composer/AgentComposer';
@@ -115,6 +118,10 @@ export function VaultAgentPanel({
       failed: t('notice.failed'),
     },
   });
+
+  const connectedCode = useConnectedCode(readableVaultPath);
+  // The bridge lives in the installed app; a browser has no Build from code to offer.
+  const canBuildFromCode = Boolean(readableVaultPath && provider && nativeInvoke());
 
   const { stop } = agent;
   const putAwayRef = useLatestRef(putAway);
@@ -271,6 +278,16 @@ export function VaultAgentPanel({
         >
           {/* The state name is the key, so one short cross-fade runs exactly once per state change. */}
           <div key={stage.kind} className="agent-panel-stage-swap flex grow flex-col">
+          {canBuildFromCode ? (
+            <AgentBuildFromCode
+              code={connectedCode}
+              busy={agent.running || agent.approval?.status === 'applying'}
+              onBuild={() => {
+                setScopeAccepted(true);
+                void agent.buildFromCode(t('construction.request'));
+              }}
+            />
+          ) : null}
           <AgentStageBody
             stage={stage}
             agent={agent}

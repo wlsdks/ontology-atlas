@@ -47,13 +47,21 @@ exactly as Apply sends them; Cancel sends nothing. Nodes it adds are stamped
 `created_by: agent:<provider>`.
 
 What a tool returns goes to the provider with the next request: document text,
-source code `read_source` and `analyze_repo_structure` read, and absolute paths
+source code `analyze_repo_structure`, `infer_imports` and `inspect_architecture`
+read (`read_source` reads only the vault's `sources/`), and absolute paths
 from `connection_info`. Each such reply is found in the request body by the app
 and recorded in `.ontology-atlas/llm-audit.jsonl` as `toolReplies` (tool,
 characters, SHA-256; never the text), whatever the WebView declared. A browser
 has no transport for this conversation, so the web build keeps its locked state.
-The separate local-model **Build from code** action is removed; its source reads
-are these tools now. The MCP server does not enforce the old in-app rule against
+**Build from code** sits at the top of the panel in the installed app: one press
+sends a fixed request to map the connected code (the project the vault sits in
+as `atlas/`, or a bound code folder) with these tools, ending in
+`validate_vault`, `connect_project_source` and `finalize_project_meaning`. The
+turn runs like any other, under the same write rule and undo, with 24 rounds
+instead of 6; a local model on this turn is not held to the read-only audit's
+forced reads. With no connected code the button is off and one line says why.
+A call naming a folder outside the opened ones waits on the card with its
+arguments and is never previewed; such a read is not sent. The MCP server does not enforce the old in-app rule against
 editing `## Competency answers`; the system prompt still asks the model not to.
 
 #### Agent Panel — From What to Say First to Next Steps (2026-07-27, Desktop App Only)

@@ -10,7 +10,7 @@ function executor(overrides: Partial<McpToolExecutorDeps> = {}) {
     text: args.confirm === false ? `preview of ${name}` : JSON.stringify({ nodes: [{ slug: 'capabilities/pay' }] }),
     isError: false,
   }));
-  const deps: McpToolExecutorDeps = { tools: bridgeToolsFromSurface(), call, appliesWithoutCard: () => true, ...overrides };
+  const deps: McpToolExecutorDeps = { tools: bridgeToolsFromSurface(), call, appliesWithoutCard: () => true, mayPreview: () => true, mayRead: () => true, ...overrides };
   return { run: createMcpToolExecutor(deps), call: deps.call as typeof call };
 }
 
@@ -41,6 +41,13 @@ describe('createMcpToolExecutor', () => {
     expect(run.waiting).toEqual([]);
   });
 
+  it('refuses a read whose path leaves the opened folders without asking the bridge', async () => {
+    const { run, call } = executor({ mayRead: () => false });
+    const result = await run.execute({ id: '1', name: 'analyze_repo_structure', args: { rootPath: '/Users/someone' }, argsInvalid: false });
+    expect(call).not.toHaveBeenCalled();
+    expect(JSON.parse(result.content)).toEqual({ error: 'path_outside_opened_folders' });
+  });
+
   it('sends a write the policy passes, between the undo hooks, and counts it', async () => {
     const order: string[] = [];
     const { run } = executor({
@@ -64,9 +71,9 @@ describe('createMcpToolExecutor', () => {
     expect(run.writesSent).toBe(0);
   });
 
-  it('holds a previewing write with the server\'s own preview text and queues it confirmed', async () => {
+  it('holds a previewing write inside the opened folders with the server\'s own preview text and queues it confirmed', async () => {
     const { run, call } = executor({ appliesWithoutCard: () => false });
-    const args = { projectSlug: 'projects/app', rootPath: '/elsewhere' };
+    const args = { projectSlug: 'projects/app', rootPath: '/vault' };
     await run.execute({ id: 't', name: 'connect_project_source', args, argsInvalid: false });
     expect(call).toHaveBeenCalledExactlyOnceWith('connect_project_source', { ...args, confirm: false });
     expect(run.waiting).toEqual([
@@ -86,13 +93,32 @@ describe('createMcpToolExecutor', () => {
     expect(run.waiting).toEqual([]);
   });
 
-  it('sends a preview the model asked for like a read, since it writes nothing', async () => {
+  it('sends a preview the model asked for like a read when it stays in the opened folders', async () => {
     const appliesWithoutCard = vi.fn(() => false);
     const { run, call } = executor({ appliesWithoutCard });
     await run.execute({ id: 't', name: 'connect_project_source', args: { projectSlug: 'projects/app', confirm: false }, argsInvalid: false });
     expect(call).toHaveBeenCalledOnce();
     expect(appliesWithoutCard).not.toHaveBeenCalled();
     expect(run.waiting).toEqual([]);
+  });
+
+  it('holds a preview the model asked for of a folder outside the opened ones, as its arguments, asking nothing', async () => {
+    const { run, call } = executor({ mayPreview: () => false });
+    const args = { projectSlug: 'projects/app', rootPath: '/Users/someone/elsewhere', confirm: false };
+    const result = await run.execute({ id: 't', name: 'connect_project_source', args, argsInvalid: false });
+    expect(call).not.toHaveBeenCalled();
+    expect(result.outcome).toBe('blocked-write');
+    expect(run.waiting).toEqual([{ id: 't-1', name: 'connect_project_source', args, shown: JSON.stringify(args, null, 2), shownKind: 'arguments' }]);
+  });
+
+  it('holds a binding of a folder outside the opened ones without previewing it first', async () => {
+    const mayPreview = vi.fn(() => false);
+    const { run, call } = executor({ appliesWithoutCard: () => false, mayPreview });
+    const args = { projectSlug: 'projects/app', rootPath: '/Users/someone/elsewhere', confirm: true };
+    await run.execute({ id: 't', name: 'connect_project_source', args, argsInvalid: false });
+    expect(mayPreview).toHaveBeenCalledWith('connect_project_source', { ...args, confirm: false });
+    expect(call).not.toHaveBeenCalled();
+    expect(run.waiting).toEqual([{ id: 't-1', name: 'connect_project_source', args, shown: JSON.stringify(args, null, 2), shownKind: 'arguments' }]);
   });
 });
 
