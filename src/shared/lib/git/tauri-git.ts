@@ -1,4 +1,4 @@
-import { invoke as tauriInvoke, isTauri } from '@tauri-apps/api/core';
+import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 import { type NativeErrorLookup, nativeErrorMessage } from '../desktop-shell/native-error';
 
@@ -9,14 +9,6 @@ import { type NativeErrorLookup, nativeErrorMessage } from '../desktop-shell/nat
  * Expected failures reject with a string that `gitErrorMessage` turns into one line.
  */
 
-type TauriInvoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
-
-function getInvoke(): TauriInvoke | null {
-  if (typeof window === 'undefined') return null;
-  if (!isTauri()) return null;
-  return (command, args) => tauriInvoke(command, args);
-}
-
 type GitChangeStatus = 'added' | 'modified' | 'deleted' | 'renamed';
 
 export interface GitNodeRevisionRef {
@@ -26,12 +18,12 @@ export interface GitNodeRevisionRef {
 }
 
 export async function gitNodeRevisions(vaultPath: string, slug: string): Promise<GitNodeRevisionRef[] | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   return invoke ? invoke<GitNodeRevisionRef[]>('vault_node_revisions', { vaultPath, slugs: [slug] }) : null;
 }
 
 export async function gitNodeRevisionContent(vaultPath: string, reference: GitNodeRevisionRef): Promise<string | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   return invoke ? invoke<string | null>('vault_node_revision_content', {
     vaultPath, slug: reference.slug, revision: reference.revision,
   }) : null;
@@ -104,7 +96,7 @@ export async function gitPushOnly(
   expectedUpstream: string | null,
   setUpstream: boolean,
 ): Promise<GitPushOnlyOutcome | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   return invoke ? invoke<GitPushOnlyOutcome>('git_push_only', {
     vaultPath, expectedBranch, expectedHead, expectedUpstream, setUpstream,
   }) : null;
@@ -194,7 +186,7 @@ export interface GitProbeResult {
  * guidance.
  */
 export async function gitProbe(): Promise<GitProbeResult | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<GitProbeResult>('git_probe');
 }
@@ -204,7 +196,7 @@ export async function gitProbe(): Promise<GitProbeResult | null> {
  * The Rust side only inits, it never chains into add, commit or push.
  */
 export async function gitInit(vaultPath: string): Promise<GitInitResult | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<GitInitResult>('git_init', { vaultPath });
 }
@@ -217,7 +209,7 @@ export async function gitSetRemote(
   vaultPath: string,
   url: string,
 ): Promise<GitSetRemoteResult | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<GitSetRemoteResult>('git_set_remote', { vaultPath, url });
 }
@@ -243,7 +235,7 @@ export async function gitDocumentDiff(
   /** The name the document had, when it was just renamed, so git can pair the two. */
   previousPath?: string | null,
 ): Promise<GitDocumentDiffResult | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<GitDocumentDiffResult>('git_document_diff', {
     vaultPath,
@@ -271,13 +263,13 @@ export async function gitRestoreFile(
   relativePath: string,
   source: string,
 ): Promise<GitRestoreResult | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<GitRestoreResult>('git_restore_file', { vaultPath, relativePath, source });
 }
 
 export async function gitStatus(vaultPath: string): Promise<GitStatusResult | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<GitStatusResult>('git_status', { vaultPath });
 }
@@ -291,7 +283,7 @@ export async function gitSnapshot(
   vaultPath: string,
   options: { message?: string | null; push?: boolean; setUpstream?: boolean } = {},
 ): Promise<GitSnapshotResult | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<GitSnapshotResult>('git_snapshot', {
     vaultPath,
@@ -307,7 +299,7 @@ export async function gitHistory(
   /** Repository-relative document path (as `GitChangeEntry.path`) to scope the log to one document. */
   path?: string,
 ): Promise<GitCommitInfo[] | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<GitCommitInfo[]>('git_history', { vaultPath, limit, path: path ?? null });
 }
@@ -316,7 +308,7 @@ export async function gitDiff(
   vaultPath: string,
   options?: { includePatch?: boolean },
 ): Promise<GitDiffResult | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<GitDiffResult>('git_diff', { vaultPath, includePatch: options?.includePatch ?? true });
 }
@@ -326,21 +318,21 @@ export async function gitCommitDiff(
   vaultPath: string,
   hash: string,
 ): Promise<GitDiffResult | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<GitDiffResult>('git_commit_diff', { vaultPath, hash });
 }
 
 /** Pull from upstream — opt-in network use, **only after an explicit click**. */
 export async function gitPull(vaultPath: string): Promise<GitPullResult | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<GitPullResult>('git_pull', { vaultPath });
 }
 
 /** The one network call that changes no local file; still only after an explicit click. */
 export async function gitFetch(vaultPath: string): Promise<GitFetchResult | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<GitFetchResult>('git_fetch', { vaultPath });
 }
@@ -386,7 +378,7 @@ export async function gitEvidenceTextPairs(
   vaultPath: string,
   pairs: readonly { path: string; commit: string }[],
 ): Promise<GitEvidenceTextPair[] | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<GitEvidenceTextPair[]>('git_evidence_text_pairs', {
     vaultPath,
@@ -404,7 +396,7 @@ export async function gitPathsLastChange(
   repoPaths: readonly string[],
   vaultPaths: readonly string[],
 ): Promise<GitPathLastChange[] | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<GitPathLastChange[]>('git_paths_last_change', {
     vaultPath,
@@ -425,7 +417,7 @@ export interface BoundEvidenceDates {
 export async function gitBoundEvidenceDates(
   vaultPath: string, projectSlug: string, vaultPaths: readonly string[], sourcePaths: readonly string[], selectedSourcePath?: string,
 ): Promise<BoundEvidenceDates | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   const result = await invoke<BoundEvidenceDates>('git_bound_evidence_dates', {
     vaultPath, projectSlug, vaultPaths: [...vaultPaths], sourcePaths: [...sourcePaths], selectedSourcePath: selectedSourcePath ?? null,
