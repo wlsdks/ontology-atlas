@@ -61,6 +61,8 @@ interface VaultAgentNotices {
   rateLimited: string;
   rejected: string;
   auditBlocked: string;
+  cloudModel: string;
+  cloudModelUnconfirmed: string;
   providerRefused: string;
   failed: string;
 }
