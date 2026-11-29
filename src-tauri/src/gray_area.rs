@@ -307,8 +307,14 @@ pub fn read_gray_area_evidence(
     Ok(json!({
         "contract":"grayAreaEvidence:v1","snapshotId":digest(&identity),"measuredAt":crate::rfc3339::now_text(),"basis":basis,
         "nodes":documents,"edges":edges,"imports":imports,"drift":drift,"recordedReads":recorded_reads,"witnesses":witnesses,
-        "coverage":{"filesScanned":files_scanned,"inventoryFiles":source.files.len(),"sourceFolders":source_folders,"maxFiles":MAX_FILES,"importsAvailable":imports_available,"importsLimited":files_scanned >= MAX_FILES as u64,"unresolvedImports":rows(&import_result,"unresolved").len(),"unsupported":["runtime dispatch","unsupported languages"],"readsLimited":next_reads.get("limited").and_then(Value::as_bool).unwrap_or(true),"recordedReadsTotal":next_reads.get("total").and_then(Value::as_u64).unwrap_or(0),"limits":limits}
+        "coverage":{"filesScanned":files_scanned,"inventoryFiles":source.files.len(),"sourceFolders":source_folders,"maxFiles":MAX_FILES,"importsAvailable":imports_available,"importsLimited":imports_limited(files_scanned, source.files.len()),"unresolvedImports":rows(&import_result,"unresolved").len(),"unsupported":["runtime dispatch","unsupported languages"],"readsLimited":next_reads.get("limited").and_then(Value::as_bool).unwrap_or(true),"recordedReadsTotal":next_reads.get("total").and_then(Value::as_u64).unwrap_or(0),"limits":limits}
     }))
+}
+
+/// Whether the import scan left files out: it stopped at the cap while the inventory holds more
+/// than the cap. A repository of exactly `MAX_FILES` files, all scanned, is not limited.
+fn imports_limited(files_scanned: u64, inventory_files: usize) -> bool {
+    files_scanned >= MAX_FILES as u64 && inventory_files > MAX_FILES
 }
 
 fn read_drift(vault: &str, source: &str, docs: &[Value]) -> Vec<Value> {

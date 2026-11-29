@@ -5140,6 +5140,7 @@ version = "0.1.0"
 dependencies = [
  "answer-format",
  "confined-files",
+ "memchr",
  "regex",
  "repository-survey",
  "serde_json",

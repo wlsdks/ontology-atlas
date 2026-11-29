@@ -157,7 +157,12 @@ mod tests {
 
     #[test]
     fn a_unit_lists_six_names_and_never_a_private_one() {
-        let text: String = (0..9).map(|n| format!("pub fn f{n}() {{}}\n")).collect();
+        let mut text = String::new();
+        for n in 0..9 {
+            text.push_str("pub fn f");
+            text.push_str(&n.to_string());
+            text.push_str("() {}\n");
+        }
         assert_eq!(
             exports_of_text("lib.rs", &format!("pub fn _x() {{}}\n{text}")).len(),
             6

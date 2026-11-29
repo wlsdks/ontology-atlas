@@ -5,13 +5,13 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use confined_files::{sha256_hex, FileStamp, PlainParts, SourceRoot};
+use confined_files::{hex_digest, sha256_digest, FileStamp, PlainParts, SourceRoot};
 
 use crate::file_outline::{outline_file, FileOutline, OutlineDeclaration};
 use crate::import_bindings::{read_imports, Imports};
 use crate::path_policy::path_refusal;
 use crate::refusal_reason::RefusalReason;
-use crate::source_lines::{complete_lines, decode_source};
+use crate::source_lines::{Lines, SourceLines};
 
 /// The largest source file a read opens.
 pub const MAX_FILE_BYTES: u64 = 256 * 1024;
@@ -19,15 +19,24 @@ pub const MAX_FILE_BYTES: u64 = 256 * 1024;
 pub struct OpenedFile {
     pub path: String,
     pub bytes: usize,
-    pub sha256: String,
+    pub sha256: [u8; 32],
     /// The stamp of the file these bytes were read from.
     pub stamp: FileStamp,
-    pub lines: Vec<String>,
+    lines: SourceLines,
     pub outline: FileOutline,
     imports: OnceCell<Imports>,
 }
 
 impl OpenedFile {
+    pub fn lines(&self) -> Lines<'_> {
+        self.lines.lines()
+    }
+
+    /// The file's SHA-256 as an answer names it.
+    pub fn sha256_hex(&self) -> String {
+        hex_digest(&self.sha256)
+    }
+
     pub fn declarations(&self) -> &[OutlineDeclaration] {
         &self.outline.declarations
     }
@@ -35,7 +44,7 @@ impl OpenedFile {
     /// What the file imports, read on first use.
     pub fn imports(&self) -> &Imports {
         self.imports
-            .get_or_init(|| read_imports(&self.path, &self.lines))
+            .get_or_init(|| read_imports(&self.path, self.lines()))
     }
 }
 
@@ -57,14 +66,18 @@ pub fn open_source_file(
     if bytes.contains(&0) {
         return Err(RefusalReason::BinarySource);
     }
-    let text = decode_source(&bytes).ok_or(RefusalReason::InvalidUtf8)?;
+    let sha256 = sha256_digest(&bytes);
+    let size = bytes.len();
+    // The bytes become the text without a copy; a leading byte-order mark stays, as a quoted line
+    // must show what the file holds.
+    let text = String::from_utf8(bytes).map_err(|_| RefusalReason::InvalidUtf8)?;
     Ok(OpenedFile {
         path: path.to_string(),
-        bytes: bytes.len(),
-        sha256: sha256_hex(&bytes),
+        bytes: size,
+        sha256,
         stamp: file.stamp,
-        lines: complete_lines(text),
-        outline: outline_file(text, path),
+        outline: outline_file(&text, path),
+        lines: SourceLines::new(text),
         imports: OnceCell::new(),
     })
 }
