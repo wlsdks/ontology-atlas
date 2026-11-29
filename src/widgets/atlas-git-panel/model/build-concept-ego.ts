@@ -30,7 +30,7 @@ export interface ConceptEgo {
   /** This concept's evidence document (a slug inside the vault). The derivation always guarantees one. */
   docSlug: string | null;
   summary: string | null;
-  /** The reference MCP and CLI take verbatim to point an agent at this concept. */
+  /** The reference MCP takes verbatim to point an agent at this concept. */
   agentSlug: string | null;
   projectLabels: readonly string[];
   neighbors: Readonly<Record<EgoBearing, readonly EgoNeighbor[]>>;

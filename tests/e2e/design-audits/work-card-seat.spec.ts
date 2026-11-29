@@ -77,6 +77,25 @@ test.describe("the work card in the shell's notice seat", () => {
   }
 
   for (const locale of ["en", "ko", "ja", "zh"] as const) {
+    test(`says whole in ${locale} that an update needs a newer macOS, and offers nothing to install`, async ({ page }) => {
+      await page.setViewportSize({ width: 1040, height: 720 });
+      await startCheck(page, { offerUpdate: true, updateNeedsMacOS: "14", locale });
+      await goToMap(page);
+      await page.getByTestId("work-run-hide").click();
+      const notice = page.getByTestId("app-update-toast");
+      await expect(notice).toHaveAttribute("data-phase", "unsupported");
+      await waitForAnimationsDone(notice);
+      await expect(notice.getByTestId("app-update-title")).toContainText("macOS 14");
+      await expect(notice.getByTestId("app-update-action")).toHaveCount(0);
+      const cut = await notice.evaluate((element) =>
+        ["app-update-title", "app-update-detail"].flatMap((id) => {
+          const line = element.querySelector<HTMLElement>(`[data-update-layer="current"] [data-testid="${id}"]`);
+          if (!line) return [`${id}: missing`];
+          return line.scrollWidth > line.clientWidth || line.scrollHeight > line.clientHeight ? [`${id}: ${line.textContent}`] : [];
+        }));
+      expect(cut, "the notice cuts its sentence").toEqual([]);
+    });
+
     test(`says an unreadable report whole in ${locale}`, async ({ page }) => {
       await page.setViewportSize({ width: 1512, height: 900 });
       const harness = await startCheck(page, { locale });

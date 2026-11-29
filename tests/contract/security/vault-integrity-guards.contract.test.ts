@@ -12,8 +12,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-// `init` writes agent configs through this copy; the app's Rust layer embeds it too.
-import { writeFileAtomically as initWriteFileAtomically } from "../../../cli/src/lib/vault-files/atomic-write.mjs";
 import { callServerTool } from "../server-session/call-server-tool";
 
 /**
@@ -129,7 +127,7 @@ describe("reads outside the vault: symbolic links", () => {
 
 /** An atomic replace must not relax a private document to the default 0644 temp-file permissions. */
 describe("vault file permissions: atomic update", () => {
-  it("mcp: updating a 0600 document keeps it 0600", async () => {
+  it("updating a 0600 document keeps it 0600", async () => {
     const root = vault();
     const target = join(root, "private.md");
     writeFileSync(target, "---\nkind: domain\ntitle: Private\n---\nbefore\n");
@@ -139,18 +137,6 @@ describe("vault file permissions: atomic update", () => {
     expect(answer.isError, JSON.stringify(answer.value)).toBe(false);
 
     expect(readFileSync(target, "utf8")).toContain("after");
-    expect(statSync(target).mode & 0o777).toBe(0o600);
-  });
-
-  it("init: updating a 0600 document keeps it 0600", () => {
-    const root = vault();
-    const target = join(root, "private.md");
-    writeFileSync(target, "before\n");
-    chmodSync(target, 0o600);
-
-    initWriteFileAtomically(target, "after\n");
-
-    expect(readFileSync(target, "utf8")).toBe("after\n");
     expect(statSync(target).mode & 0o777).toBe(0o600);
   });
 });

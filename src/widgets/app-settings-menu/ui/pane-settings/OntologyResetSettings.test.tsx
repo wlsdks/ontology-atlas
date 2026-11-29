@@ -15,15 +15,20 @@ const state = vi.hoisted(() => ({
   refresh: vi.fn(async () => undefined),
 }));
 
-vi.mock('@/entities/vault-session', () => ({
-  useLocalVault: () => ({
+vi.mock('@/entities/vault-session', () => {
+  const readVault = () => ({
     status: 'loaded',
     handle: state.handle,
     manifest: { docs: state.docs },
     refresh: state.refresh,
     markSelfWrite: vi.fn(),
-  }),
-}));
+  });
+  return {
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+  };
+});
 vi.mock('@/shared/ui/toast/toast', () => ({ useToast: () => ({ show: vi.fn() }) }));
 
 const doc = (path: string, kind?: string) => ({

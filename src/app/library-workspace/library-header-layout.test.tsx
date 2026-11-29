@@ -6,7 +6,12 @@ vi.mock('@/views/docs-vault', () => ({ DocsVaultPage: () => null }));
 vi.mock('@/views/library', () => ({
   LibraryConstellations: () => null, LibraryPage: () => null,
 }));
-vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => ({ status: 'loaded', handle: null, manifest: { docs: [] } }) }));
+vi.mock('@/entities/vault-session', () => {
+ const readVault = () => ({ status: 'loaded', handle: null, manifest: { docs: [] } });
+ return { useLocalVault: readVault,
+ useLocalVaultState: readVault,
+ useLocalVaultActions: readVault };
+});
 vi.mock('@/entities/docs-vault', () => ({ selectWikiPages: () => [] }));
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");

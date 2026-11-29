@@ -209,8 +209,10 @@ describe.each(VAULTS)("flat graph layout: %s", (_, model) => {
     const { tight, compact } = won!;
     const scale = Math.min(1, tight.areaPx!.width / widthOf(compact), tight.areaPx!.height / (compact.extent.maxY - compact.extent.minY));
     expect(captions(compact, scale, null)).toEqual([]);
-    const focus = model.domains[0]!.id;
-    expect(captions(compact, scale, focus)).toEqual([focus]);
+    // A focused domain shows the caption it would show were no caption resting.
+    const shown = model.domains.map((d) => d.id).filter((id) => captions({ ...compact, compactTitles: false }, scale, id).includes(id));
+    expect(shown.length, "some domain shows its caption when focused").toBeGreaterThan(0);
+    for (const d of model.domains) expect(captions(compact, scale, d.id), d.id).toEqual(shown.includes(d.id) ? [d.id] : []);
 
     claimFlatGraphFolder("captions-rest");
     settleFlatGraph(model, compact, "settled", "sans-serif");

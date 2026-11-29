@@ -15,17 +15,22 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
 }));
 
-vi.mock('@/entities/vault-session', () => ({
-  useLocalVault: () => ({
+vi.mock('@/entities/vault-session', () => {
+  const readVault = () => ({
     sourceHandles: mocks.sourceHandles,
     fileHandles: mocks.fileHandles,
     manifest: { docs: mocks.docs },
     createDoc: mocks.createDoc,
     saveDoc: mocks.saveDoc,
     refresh: mocks.refresh,
-  }),
-  useVaultSessionIdentityScope: () => mocks.scope,
-}));
+  });
+  return {
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+    useVaultSessionIdentityScope: () => mocks.scope,
+  };
+});
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint', () => ({
   nativeVaultFileHashes: vi.fn(),

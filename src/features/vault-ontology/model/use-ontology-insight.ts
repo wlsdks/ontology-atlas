@@ -18,83 +18,120 @@ import { useVaultOntology } from './use-vault-ontology';
 const VAULT_SENTINEL_DATE = new Date(0);
 const VAULT_SENTINEL_AUTHOR = 'vault-frontmatter';
 
+type NodeStub = VaultOntologyDerivation['nodes'][number];
+type EdgeStub = VaultOntologyDerivation['edges'][number];
+
+/**
+ * The graph node made from each stub, per locale and slug prefix. Derivation keeps the stub of every
+ * unchanged document, so after a one-file save the same node objects come back and every index keyed
+ * by node identity (the search name index, memos) keeps its entries.
+ */
+const nodeByStub = new Map<string, WeakMap<NodeStub, KnowledgeGraphNode>>();
+const edgeByStub = new WeakMap<EdgeStub, KnowledgeGraphEdge>();
+
+function sameStrings(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((value, at) => value === b[at]);
+}
+
+/**
+ * Each node's projects by the `contains` closure, since vault nodes carry no `project:` key. One BFS
+ * per project over a contains adjacency map: O(P·(V+E)), plus an O(P) `includes` per visit.
+ */
+function projectIdsByNode(d: VaultOntologyDerivation): Map<string, string[]> {
+  const projectIds = new Map<string, string[]>();
+  const projects = d.nodes.filter((n) => n.kind === 'project');
+  if (projects.length === 0) return projectIds;
+  const containsAdj = new Map<string, string[]>();
+  for (const e of d.edges) {
+    if (!isContainmentRelation(e.type)) continue;
+    const [from, to] = e.type === 'contains' ? [e.from, e.to] : [e.to, e.from];
+    const children = containsAdj.get(from);
+    if (children) children.push(to);
+    else containsAdj.set(from, [to]);
+  }
+  for (const p of projects) {
+    const projectSlug = p.id.replace(/^project:/, '');
+    const visited = new Set<string>([p.id]);
+    const queue: string[] = [p.id];
+    // A head index instead of `Array.shift()`, which is O(n) and makes this O(n²) on a large vault.
+    let head = 0;
+    while (head < queue.length) {
+      const children = containsAdj.get(queue[head++]);
+      if (!children) continue;
+      for (const c of children) {
+        if (visited.has(c)) continue;
+        visited.add(c);
+        queue.push(c);
+        const ids = projectIds.get(c);
+        if (!ids) projectIds.set(c, [projectSlug]);
+        else if (!ids.includes(projectSlug)) ids.push(projectSlug);
+      }
+    }
+  }
+  return projectIds;
+}
+
+const NO_PROJECTS: readonly string[] = [];
+
 export function derivationToInsight(
   d: VaultOntologyDerivation,
   locale?: string,
   options?: { agentSlugPrefix?: string },
 ): KnowledgeProjectInsight {
   const agentSlugPrefix = options?.agentSlugPrefix;
-  const nodes: KnowledgeGraphNode[] = d.nodes.map((stub) => ({
-    id: stub.id,
-    title: stub.title,
-    display: (locale && stub.displayLocales?.[locale]) || stub.display,
-    // Passed through verbatim so a node is findable by its name in any locale, whatever the screen's language.
-    displayLocales: stub.displayLocales,
-    kind: stub.kind,
-    projectIds: [],
-    // The first evidenceId is the node's own doc, or the doc that first referenced a synthetic node.
-    evidenceIds: stub.sourceSlug ? [stub.sourceSlug] : [],
-    // `evidenceIds` cannot tell those apart, so the own-document flag is passed through.
-    hasOwnDocument: stub.hasOwnDocument,
-    agentSlug:
-      stub.hasOwnDocument && stub.sourceSlug
-        ? stripVaultSlugPrefix(stub.sourceSlug, agentSlugPrefix)
-        : null,
-    ref: stub.ref,
-    lastApprovedAt: VAULT_SENTINEL_DATE,
-    lastApprovedBy: VAULT_SENTINEL_AUTHOR,
-    createdBy: stub.createdBy,
-    summary: stub.summary,
-  }));
-  const edges: KnowledgeGraphEdge[] = d.edges.map((stub) => ({
-    id: stub.id,
-    from: stub.from,
-    to: stub.to,
-    type: stub.type,
-    label: stub.label,
-    projectIds: [],
-    evidenceIds: stub.sourceSlug ? [stub.sourceSlug] : [],
-    lastApprovedAt: VAULT_SENTINEL_DATE,
-    lastApprovedBy: VAULT_SENTINEL_AUTHOR,
-  }));
-
-  // Without `project:` keys, BFS the `contains` closure to attach each project to its descendants.
-  // One BFS per project over a contains adjacency map: O(P·(V+E)), plus an O(P) `includes` per visit.
-  const projectNodes = nodes.filter((n) => n.kind === 'project');
-  if (projectNodes.length > 0) {
-    const containsAdj = new Map<string, string[]>();
-    for (const e of edges) {
-      const isContains = isContainmentRelation(e.type);
-      if (!isContains) continue;
-      const [from, to] = e.type === 'contains' ? [e.from, e.to] : [e.to, e.from];
-      const children = containsAdj.get(from);
-      if (children) children.push(to);
-      else containsAdj.set(from, [to]);
-    }
-    const nodeById = new Map(nodes.map((n) => [n.id, n]));
-    for (const p of projectNodes) {
-      const projectSlug = p.id.replace(/^project:/, '');
-      const visited = new Set<string>([p.id]);
-      const queue: string[] = [p.id];
-      // Head pointer for O(1) dequeue — `Array.shift()` is O(n), which makes this O(n²)
-      // on a large vault (same pattern as ontology-tree/reachability.ts).
-      let head = 0;
-      while (head < queue.length) {
-        const current = queue[head++];
-        const children = containsAdj.get(current);
-        if (!children) continue;
-        for (const c of children) {
-          if (visited.has(c)) continue;
-          visited.add(c);
-          queue.push(c);
-          const cnode = nodeById.get(c);
-          if (cnode && !cnode.projectIds.includes(projectSlug)) {
-            cnode.projectIds.push(projectSlug);
-          }
-        }
-      }
-    }
+  const projectIds = projectIdsByNode(d);
+  const cacheKey = `${locale ?? ''}\u0000${agentSlugPrefix ?? ''}`;
+  let cache = nodeByStub.get(cacheKey);
+  if (!cache) {
+    cache = new WeakMap();
+    nodeByStub.set(cacheKey, cache);
   }
+  const nodes = d.nodes.map((stub): KnowledgeGraphNode => {
+    const ids = projectIds.get(stub.id) ?? NO_PROJECTS;
+    const kept = cache.get(stub);
+    if (kept && sameStrings(kept.projectIds, ids)) return kept;
+    const node: KnowledgeGraphNode = {
+      id: stub.id,
+      title: stub.title,
+      display: (locale && stub.displayLocales?.[locale]) || stub.display,
+      // Passed through verbatim so a node is findable by its name in any locale, whatever the screen's language.
+      displayLocales: stub.displayLocales,
+      kind: stub.kind,
+      projectIds: [...ids],
+      // The first evidenceId is the node's own doc, or the doc that first referenced a synthetic node.
+      evidenceIds: stub.sourceSlug ? [stub.sourceSlug] : [],
+      // `evidenceIds` cannot tell those apart, so the own-document flag is passed through.
+      hasOwnDocument: stub.hasOwnDocument,
+      agentSlug:
+        stub.hasOwnDocument && stub.sourceSlug
+          ? stripVaultSlugPrefix(stub.sourceSlug, agentSlugPrefix)
+          : null,
+      ref: stub.ref,
+      lastApprovedAt: VAULT_SENTINEL_DATE,
+      lastApprovedBy: VAULT_SENTINEL_AUTHOR,
+      createdBy: stub.createdBy,
+      summary: stub.summary,
+    };
+    cache.set(stub, node);
+    return node;
+  });
+  const edges = d.edges.map((stub) => {
+    const kept = edgeByStub.get(stub);
+    if (kept) return kept;
+    const edge: KnowledgeGraphEdge = {
+      id: stub.id,
+      from: stub.from,
+      to: stub.to,
+      type: stub.type,
+      label: stub.label,
+      projectIds: [],
+      evidenceIds: stub.sourceSlug ? [stub.sourceSlug] : [],
+      lastApprovedAt: VAULT_SENTINEL_DATE,
+      lastApprovedBy: VAULT_SENTINEL_AUTHOR,
+    };
+    edgeByStub.set(stub, edge);
+    return edge;
+  });
 
   return {
     nodes,

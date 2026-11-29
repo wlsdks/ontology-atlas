@@ -84,7 +84,7 @@ export function withRetirees(plan: RoomPlan, retirees: readonly Retiree[], stage
   const insert = (rooms: RoomEntry[], retiree: Retiree) => rooms.splice(Math.min(retiree.index, rooms.length), 0, retiree.entry);
   const stage = [...plan.stage];
   const floors = plan.floors.map(floor => ({ ...floor, rooms: [...floor.rooms] }));
-  for (const retiree of [...retirees].sort((a, b) => a.index - b.index)) {
+  for (const retiree of retirees.toSorted((a, b) => a.index - b.index)) {
     if (retiree.floor === null) {
       insert(stage, retiree);
       continue;

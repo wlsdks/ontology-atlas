@@ -1,19 +1,9 @@
-import { invoke as tauriInvoke, isTauri } from '@tauri-apps/api/core';
+import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 /**
  * Opens links pointing outside the app: the Tauri WebView opens no new window for `<a
  * target="_blank">`, so the click is intercepted in one place. Outside Tauri it is never installed.
  */
-
-type TauriInvoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
-
-function getInvoke(): TauriInvoke | null {
-  try {
-    return isTauri() ? (tauriInvoke as TauriInvoke) : null;
-  } catch {
-    return null;
-  }
-}
 
 /** Can the app open this URL? Same rule as `is_openable_url` on the Rust side. */
 export function isExternalHttpUrl(href: string): boolean {
@@ -28,7 +18,7 @@ export function isExternalHttpUrl(href: string): boolean {
  * the capture phase so it sees the click first even when another handler would swallow it.
  */
 export function installExternalLinkOpener(doc: Document = document): () => void {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return () => undefined;
 
   const onClick = (event: MouseEvent) => {

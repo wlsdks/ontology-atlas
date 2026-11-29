@@ -179,7 +179,8 @@ interface DocFacts {
   tail: string;
   intents: RelationIntent[];
   notes: Record<string, unknown> | null;
-  /** The last assembly's resolved ids and edges, reused while the ids stay the same. */
+  /** The last assembly's node id, resolved ids and edges, reused while all of those stay the same. */
+  edgeNodeId: string | null;
   resolved: string[] | null;
   edges: OntologyStubEdge[] | null;
 }
@@ -276,6 +277,7 @@ function docFacts(doc: VaultDoc): DocFacts {
     tail: doc.slug.split('/').pop() ?? doc.slug,
     intents: node ? relationIntents(fm, node.kind) : [],
     notes: notes && typeof notes === 'object' && !Array.isArray(notes) ? (notes as Record<string, unknown>) : null,
+    edgeNodeId: null,
     resolved: null,
     edges: null,
   };
@@ -371,10 +373,12 @@ function sameStrings(a: readonly string[] | null, b: readonly string[]): boolean
   return true;
 }
 
-/** This doc's edges for `resolved`, reusing the previous objects when nothing it points at moved. */
-function docEdges(doc: VaultDoc, facts: DocFacts, resolved: string[]): OntologyStubEdge[] {
-  if (facts.edges && sameStrings(facts.resolved, resolved)) return facts.edges;
-  const nodeId = facts.node!.id;
+/**
+ * This doc's edges from `nodeId`, the id this assembly gave its node (a colliding document keeps its
+ * full path), reusing the previous objects when neither end moved.
+ */
+function docEdges(doc: VaultDoc, facts: DocFacts, nodeId: string, resolved: string[]): OntologyStubEdge[] {
+  if (facts.edges && facts.edgeNodeId === nodeId && sameStrings(facts.resolved, resolved)) return facts.edges;
   const edges: OntologyStubEdge[] = [];
   facts.intents.forEach((intent, at) => {
     const target = resolved[at];
@@ -392,6 +396,7 @@ function docEdges(doc: VaultDoc, facts: DocFacts, resolved: string[]): OntologyS
       ...(label ? { label } : {}),
     });
   });
+  facts.edgeNodeId = nodeId;
   facts.resolved = resolved;
   facts.edges = edges;
   return edges;
@@ -401,6 +406,7 @@ function docEdges(doc: VaultDoc, facts: DocFacts, resolved: string[]): OntologyS
 function assembleOntology(docs: readonly VaultDoc[]): DerivationRun {
   const nodes = new Map<string, OntologyStubNode>();
   const nodeAt = new Int32Array(docs.length).fill(-1);
+  const nodeIdAt: string[] = new Array(docs.length);
   const warnings: string[] = [];
 
   // Pass 1 registers every document node so pass 2 resolves refs instead of minting duplicates.
@@ -430,6 +436,7 @@ function assembleOntology(docs: readonly VaultDoc[]): DerivationRun {
       docNode = { ...docNode, id: `${docNode.kind}:${doc.slug}` };
     }
     nodeAt[at] = nodes.size;
+    nodeIdAt[at] = docNode.id;
     nodes.set(docNode.id, docNode);
     sourceConceptCount += 1;
     sourceKindCounts[docNode.kind] = (sourceKindCounts[docNode.kind] ?? 0) + 1;
@@ -442,19 +449,19 @@ function assembleOntology(docs: readonly VaultDoc[]): DerivationRun {
 
   // Notes are applied per edge before containment dedup, which keeps the declaration carrying a reason.
   const dedupedById = new Map<string, OntologyStubEdge>();
-  for (const doc of docs) {
+  docs.forEach((doc, docAt) => {
     const facts = docFacts(doc);
-    if (!facts.node) continue;
+    if (!facts.node) return;
     const resolved = resolveIntents(facts.intents, aliasOf);
     facts.intents.forEach((intent, at) => {
       const id = resolved[at];
       if (id && !nodes.has(id)) nodes.set(id, stubNode(intent, id, doc.slug, facts.node!.kind));
     });
-    for (const edge of docEdges(doc, facts, resolved)) {
+    for (const edge of docEdges(doc, facts, nodeIdAt[docAt], resolved)) {
       const existing = dedupedById.get(edge.id);
       if (!existing || (!existing.label && edge.label)) dedupedById.set(edge.id, edge);
     }
-  }
+  });
 
   if (nodes.size === 0) {
     warnings.push(
@@ -510,15 +517,36 @@ interface DerivationRun {
   nodeAt: Int32Array;
 }
 
-let lastRun: DerivationRun | null = null;
+/**
+ * Each run, filed under the documents at a few fixed positions. A later list holding one of them in
+ * the same place continues that vault, so it patches from that run; another vault derived in
+ * between (a bundled sample beside the user's folder) shares no document and never displaces it.
+ */
+const runByDocument = new WeakMap<VaultDoc, DerivationRun>();
+
+function probePositions(length: number): number[] {
+  return length === 0 ? [] : [0, length >> 1, length - 1];
+}
+
+function rememberRun(run: DerivationRun): void {
+  for (const at of probePositions(run.docs.length)) runByDocument.set(run.docs[at], run);
+}
+
+function previousRunOf(docs: readonly VaultDoc[]): DerivationRun | null {
+  for (const at of probePositions(docs.length)) {
+    const run = runByDocument.get(docs[at]);
+    if (run && run.docs.length === docs.length && run.docs[at] === docs[at]) return run;
+  }
+  return null;
+}
 
 /**
- * O(changed) when the new document list differs from the last one only by documents of the same
- * shape (an edited body, title or summary): copy the node list, swap those nodes, keep the rest.
+ * O(changed) when the new document list differs from its vault's previous one only by documents of
+ * the same shape (an edited body, title or summary): copy the node list, swap those nodes, keep the rest.
  */
-function patchedFromLastRun(docs: readonly VaultDoc[]): DerivationRun | null {
-  const run = lastRun;
-  if (!run || run.docs.length !== docs.length) return null;
+function patchedFromPreviousRun(docs: readonly VaultDoc[]): DerivationRun | null {
+  const run = previousRunOf(docs);
+  if (!run) return null;
   const changed: number[] = [];
   for (let at = 0; at < docs.length; at += 1) {
     if (docs[at] === run.docs[at]) continue;
@@ -534,6 +562,7 @@ function patchedFromLastRun(docs: readonly VaultDoc[]): DerivationRun | null {
     const index = run.nodeAt[at];
     const previous = nodes[index];
     nodes[index] = previous.id === after.node.id ? after.node : { ...after.node, id: previous.id };
+    after.edgeNodeId = before.edgeNodeId;
     after.resolved = before.resolved;
     after.edges = before.edges;
   }
@@ -541,8 +570,9 @@ function patchedFromLastRun(docs: readonly VaultDoc[]): DerivationRun | null {
 }
 
 function deriveOntologyFromVaultUncached(manifest: VaultManifest): VaultOntologyDerivation {
-  lastRun = patchedFromLastRun(manifest.docs) ?? assembleOntology(manifest.docs);
-  return lastRun.derivation;
+  const run = patchedFromPreviousRun(manifest.docs) ?? assembleOntology(manifest.docs);
+  rememberRun(run);
+  return run.derivation;
 }
 
 // Keyed by manifest identity so the derivation survives remounts; any vault change is a new manifest.

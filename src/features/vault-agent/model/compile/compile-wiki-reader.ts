@@ -286,8 +286,8 @@ export function createCompileWikiReader(
         );
       }
 
-      const hasCursor = Object.prototype.hasOwnProperty.call(args, 'cursor');
-      const hasFrom = Object.prototype.hasOwnProperty.call(args, 'from');
+      const hasCursor = Object.hasOwn(args, 'cursor');
+      const hasFrom = Object.hasOwn(args, 'from');
       const cursorProvided = hasCursor || hasFrom;
       const rawCursor = hasCursor ? args.cursor : args.from;
       if (cursorProvided && rawCursor !== undefined && !finiteCursor(rawCursor)) {

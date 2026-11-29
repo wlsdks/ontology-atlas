@@ -39,8 +39,8 @@ type TapWindow = { __checkTap?: { read(path: string): void; fail(): void; sessio
  * answers any later session itself, as a second dock's own adapter would. The added lines carry
  * the session `session/new` answered: `acp_start` names the bridge process, not the session.
  */
-async function tapBridge(page: Page, options: { offerUpdate: boolean }) {
-  await page.addInitScript(({ offerUpdate }) => {
+async function tapBridge(page: Page, options: { offerUpdate: boolean; updateNeedsMacOS: string | null }) {
+  await page.addInitScript(({ offerUpdate, updateNeedsMacOS }) => {
     // The update feed serves macOS only (`feedServesPlatform`), so the stubbed app reports a Mac
     // wherever the browser runs; a Linux runner would otherwise never ask for the offered update.
     if (offerUpdate) Object.defineProperty(Navigator.prototype, "platform", { configurable: true, get: () => "MacIntel" });
@@ -109,6 +109,8 @@ async function tapBridge(page: Page, options: { offerUpdate: boolean }) {
           if (offerUpdate && command === "plugin:updater|check") {
             return { rid: 1, currentVersion: "2.3.1", version: "9.0.0", date: null, body: "Notes.", rawJson: {} };
           }
+          // The macOS the offered update needs when this Mac runs an older one (`update_offer.rs`).
+          if (offerUpdate && command === "update_required_system_version") return updateNeedsMacOS;
           const channel = (args.onEvent as { id?: number } | undefined)?.id;
           if (command === "acp_start" && harness && channel !== undefined) {
             const session = `own-${ownSessions.size + 1}`;
@@ -175,10 +177,10 @@ export const rail = (page: Page) => page.getByTestId("app-nav-rail");
 /** Opens the folder, presses Check wiki in the Library and waits for the agent to receive the brief. */
 export async function startCheck(
   page: Page,
-  options: { offerUpdate?: boolean; locale?: string } = {},
+  options: { offerUpdate?: boolean; updateNeedsMacOS?: string; locale?: string } = {},
 ): Promise<LibraryWorkHarness> {
   await seedFirstRunSeen(page);
-  await tapBridge(page, { offerUpdate: options.offerUpdate ?? false });
+  await tapBridge(page, { offerUpdate: options.offerUpdate ?? false, updateNeedsMacOS: options.updateNeedsMacOS ?? null });
   const harness = await installLibraryWorkHarness(page, { files: CHECK_FILES });
   await openFolderFromFirstRun(page, options.locale ?? "en");
   await rail(page).getByTestId("app-nav-rail-item-library").click();

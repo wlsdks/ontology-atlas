@@ -11,7 +11,8 @@ const TYPED_LOCALE_KEY = /^(?:display|summary_[a-z][a-z0-9-]*)_[a-z]{2}\s*:/;
 /** `- Focused test: `path#title`` on an element's Evidence list, title quoted from a test file. */
 const QUOTED_EVIDENCE_COORDINATE = /^\s*-\s*Focused test:\s*(`[^`\n]+#[^`\n]+`)\s*$/;
 
-const LOCALE_TEMPLATE = /^cli\/templates\/vault-[a-z]{2}\//;
+/** The starter vault in a reader's language; `en/` beside it is the English source. */
+const LOCALE_TEMPLATE = /^templates\/starter-vault\/(?!en\/)[a-z]{2}\//;
 
 /** Guide chapters in the reader's language, beside the English vault source in `docs/guide/`. */
 const LOCALIZED_GUIDE = /^docs-i18n\/guide\/(?:ko|ja|zh)\/[a-z0-9-]+\.md$/;
@@ -26,7 +27,6 @@ const OPERATIONAL_PATHS = new Set([
 const HISTORICAL_PATHS = new Set([
   'docs/DECISIONS.md',
   'docs/CHANGELOG.md',
-  'cli/CHANGELOG.md',
   'mcp/CHANGELOG.md',
 ]);
 

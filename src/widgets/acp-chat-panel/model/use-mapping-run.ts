@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
-import { useGrantedVaultFiles, useLocalVault } from '@/entities/vault-session';
+import { useGrantedVaultFiles, useLocalVaultState } from '@/entities/vault-session';
 import {
   folderMappingRun,
   isMappingActive,
@@ -142,7 +142,7 @@ export function mayOpenRunRequest(state: { driving: boolean; busy: boolean; fold
  * disk: the watcher lands after a turn ends, so a request's end reads the file.
  */
 export function useFolderMappingFigures(): { resting: MappingProjectLine | null; reader: MappingFiguresReader } {
-  const manifest = useLocalVault().manifest;
+  const { manifest } = useLocalVaultState('manifest');
   const granted = useGrantedVaultFiles();
   const projects = useMemo(
     () => (manifest?.docs ?? []).filter((doc) => doc.frontmatter.kind === 'project'),

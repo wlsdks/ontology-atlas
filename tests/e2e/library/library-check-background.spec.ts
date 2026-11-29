@@ -65,6 +65,56 @@ function cardCover(page: Page) {
   });
 }
 
+type LeavingWindow = {
+  __answeredAt?: { path: string; library: boolean; cover: boolean };
+  __atlasLibraryWorkHarness?: { answer(text: string): void };
+};
+
+/**
+ * Ends the check from inside the page at one moment of leaving the Library, and records where the
+ * answer landed. `press`: just after the press, while a Map press holds the Library under its cover.
+ * `address`: just after the router names the next screen, which renders a little later, so the
+ * Library is still mounted. A test that waited for the next screen would miss both.
+ */
+async function answerWhileLeaving(page: Page, moment: "press" | "address", text: string) {
+  await page.evaluate(({ moment, text }) => {
+    const probe = window as unknown as LeavingWindow;
+    const answer = () => {
+      probe.__answeredAt = {
+        path: location.pathname,
+        library: document.querySelector('[data-testid="library-page"]') !== null,
+        cover: document.querySelector('[data-testid="map-navigation-wait"][data-map-navigation-phase]') !== null,
+      };
+      probe.__atlasLibraryWorkHarness?.answer(text);
+    };
+    if (moment === "press") {
+      // Bubbling to the document, so the rail's own handler has begun the navigation first.
+      document.addEventListener("click", () => queueMicrotask(answer), { once: true });
+      return;
+    }
+    // The router writes the address in a microtask once it names the next screen.
+    const push = window.history.pushState;
+    window.history.pushState = function (...args: Parameters<History["pushState"]>) {
+      push.apply(window.history, args);
+      window.history.pushState = push;
+      queueMicrotask(answer);
+    };
+  }, { moment, text });
+}
+
+const answeredAt = (page: Page) => page.evaluate(() => (window as unknown as LeavingWindow).__answeredAt ?? null);
+
+/** The card on the screen the person reached carries the found result, which waits unseen in the Library. */
+async function expectFoundCardElsewhere(page: Page) {
+  const card = page.getByTestId("work-run-card");
+  await expect(card, "the result put its card away on the screen being left").toHaveAttribute("data-phase", "found");
+  await expect(card).toHaveAttribute("data-state", "open");
+  await expect(page.getByTestId("work-run-title")).toHaveText("3 findings on 3 pages");
+  const libraryTile = rail(page).getByTestId("app-nav-rail-item-library");
+  await expect(libraryTile, "the result was marked read on the screen being left").toHaveAttribute("data-work-run", "finished");
+  await expect(libraryTile).toContainText("1");
+}
+
 /**
  * A wiki check belongs to the app session, not to the Library screen: leaving keeps the agent's
  * turn, the card elsewhere carries it, and Stop on that card ends it without a log line.
@@ -99,6 +149,35 @@ test.describe("a wiki check keeps running away from the Library", () => {
     await expect(page.getByTestId("library-finding")).toHaveCount(3);
     await expect(page.getByTestId("library-report-unseen")).toHaveCount(0);
     await expect(rail(page).getByTestId("app-nav-rail-item-library")).not.toHaveAttribute("data-work-run");
+  });
+
+  test("keeps the card for a check that ends while the Library is still mounted after the router named the next screen", async ({ page }) => {
+    await startCheck(page);
+    await answerWhileLeaving(page, "address", THREE_FINDINGS);
+    await rail(page).getByTestId("app-nav-rail-item-architecture").click();
+    await expect(rail(page).getByTestId("app-nav-rail-item-architecture")).toHaveAttribute("aria-current", "page");
+    expect(await answeredAt(page), "the answer missed the moment the Library was still mounted").toEqual({ path: "/en/architecture/", library: true, cover: false });
+    await expectFoundCardElsewhere(page);
+  });
+
+  test("keeps the card for a check that ends while a Map press holds the Library under its cover", async ({ page }) => {
+    await startCheck(page);
+    await answerWhileLeaving(page, "press", THREE_FINDINGS);
+    await goToMap(page);
+    expect(await answeredAt(page), "the answer missed the Map press's cover").toEqual({ path: "/en/library/", library: true, cover: true });
+    await expectFoundCardElsewhere(page);
+  });
+
+  test("keeps the card for a check that ends while a Map press is leaving its Check results", async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 900 });
+    await startCheck(page);
+    await page.getByTestId("library-open-report").click();
+    await expect(page.getByTestId("library-check-stage")).toBeVisible();
+    await expect(page.getByTestId("work-run-card"), "the stage draws the run in place").toHaveCount(0);
+    await answerWhileLeaving(page, "press", THREE_FINDINGS);
+    await goToMap(page);
+    expect(await answeredAt(page), "the answer missed the Map press's cover").toEqual({ path: "/en/library/", library: true, cover: true });
+    await expectFoundCardElsewhere(page);
   });
 
   test("stops from the card elsewhere and writes nothing to the wiki log", async ({ page }) => {

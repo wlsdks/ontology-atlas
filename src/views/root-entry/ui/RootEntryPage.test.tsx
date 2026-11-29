@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/vault-session/model/vault-provider/LocalVaultProvider')>()),
   useLocalVault: () => mocks.vaultState,
+  useLocalVaultState: () => mocks.vaultState,
+  useLocalVaultActions: () => mocks.vaultState,
 }));
 
 vi.mock('use-intl', () => ({

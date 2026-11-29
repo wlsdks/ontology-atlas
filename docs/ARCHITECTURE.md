@@ -91,9 +91,9 @@ area: architecture
 There is no backend, no server database, no login provider. The user's markdown
 folder — called the **vault** everywhere in this repo — is the single source of
 truth. The app and the MCP server (used by the AI agent) read and write that
-same folder. `cli/` holds one command, `node <checkout>/cli init`, which
-scaffolds a vault and wires the checkout's MCP server into it; every other
-read and write goes through the MCP server.
+same folder. The app's first run writes the starter vault from
+`templates/starter-vault/<locale>/` and connects agents to the bundled MCP
+server; every agent read and write goes through that server.
 
 ### MCP server
 
@@ -172,7 +172,7 @@ does not establish a working custom-instructions loader.
 
 The public app/website brand is **Ontology Atlas**. The macOS app bundle,
 bundle identifier, and DMG assets use the Ontology Atlas identity, while the
-repo, init command, and MCP package remain under `ontology-atlas`, so product
+repo and MCP package remain under `ontology-atlas`, so product
 naming does not imply a backend, Firebase data dependency, or package rename.
 
 Atlas answers graph-database questions by computing the answer in memory when
@@ -804,7 +804,15 @@ partial artifact.
 
 ### Vault mode (user picked a markdown folder)
 
-1. `useLocalVault()` returns `{ status: 'loaded', handle, manifest }`.
+`LocalVaultProvider` holds the one vault of the app. Its state lives in a
+store read through `useLocalVaultState(...fields)`, which renders a consumer
+again only when a field it names changes; its actions come from
+`useLocalVaultActions()` and keep their identity while the provider is
+mounted. `useLocalVault(...fields)` returns the named fields beside every
+action, for code that hands one vault object on to helpers.
+
+1. `useLocalVaultState('status', 'handle', 'manifest')` returns
+   `{ status: 'loaded', handle, manifest }`.
 2. `useDataSourceMode()` returns `'local'`.
 3. `useProjects()` derives projects from `manifest.docs` (filter `kind: project`).
 4. `useOntologyInsight()` derives ontology nodes/edges from vault frontmatter.
@@ -840,7 +848,7 @@ filesystem (through the `confined-files` crate), not the WebView bridge. AI agen
 
 ### No folder loaded
 
-1. `useLocalVault()` returns `{ status: 'closed' }`.
+1. `useLocalVaultState('status')` returns `{ status: 'closed' }`.
 2. `useDataSourceMode()` reports the app's own "no folder loaded" state, which
    holds no bundled data.
 3. The app is in this state on first run, during a cold restore or a folder
@@ -992,9 +1000,11 @@ A screen declares the query it reads as the route's `validateSearch`
 (`src/shared/lib/navigation/screen-searches.ts`, or a `*-search.ts` file beside a
 screen under `src/app`) and receives the typed value as its `search` prop; the
 router parses and writes it as text (`src/shared/lib/navigation/atlas-search.ts`).
-The whole message catalog arrives as one chunk per locale
-(`src/i18n/workbench-catalog.ts`), loaded by the app layout route's `beforeLoad`
-before any workbench screen renders, as the site layout loads its pages' words. The retired addresses answer from `beforeLoad`
+Messages arrive one namespace file per chunk (`src/i18n/workbench-catalog.ts`).
+On every navigation the app layout route's `beforeLoad` fetches the layout's
+namespaces and the matched screen's together, before either renders
+(`src/i18n/workbench-namespaces.ts`, kept equal to what each tree reads by
+`workbench-namespaces.test.ts`), as the site layout loads its pages' words. The retired addresses answer from `beforeLoad`
 (`src/app/routes/-redirects/`).
 
 > Removed in earlier rounds: `/admin/*`, `/review/*`, `/diagnostics/*`,
@@ -1115,7 +1125,8 @@ The `docs-vault:build` step is automatic via `predev` and `prebuild` npm hooks. 
   both taking a typed address (`AppAddress` in `src/shared/lib/navigation/app-address.ts`) whose
   `$locale` is the screen's language unless `params` names another.
 - A screen reads its query from its route (`Route.useSearch()`, typed by `validateSearch`) and
-  hands it down as `search`; chrome beside a screen reads `useCommittedSearch`.
+  hands it down as `search`; it writes the query back with `useReplaceSearch`, a router navigation, and
+  keeps no state copy of it. Chrome beside a screen reads `useCommittedSearchText`.
 - Cross-locale pivot (LocaleSwitch): the router's `buildLocation` for the same screen with another
   `locale` param, `search` and `hash` carried.
 - Translation key namespaces: one file per namespace per locale,

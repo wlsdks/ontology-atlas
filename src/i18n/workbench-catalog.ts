@@ -1,31 +1,65 @@
+import { useSyncExternalStore } from 'react';
+
 import type { AppLocale } from '@/i18n/locales';
 
 /**
- * The workbench's whole message catalog, fetched as one chunk per locale instead of riding in the
- * page's HTML, where a first-time visitor who sees only the gateway would pay for about 420 KB of
- * it. The app layout's route loads it before any workbench screen renders
- * (`src/app/routes/$locale/_app/route.tsx`); the browser caches the chunk across pages.
+ * The workbench's messages, fetched one namespace file at a time as the parts that read them load: the
+ * layout's and the screen's before either renders (`workbench-namespaces.ts`). Each locale keeps one catalog that only grows, so a namespace arrives
+ * once and a screen left behind keeps its words for a chat it parked.
  *
  * Dynamic imports only: a static import would put all four locales into every page's JavaScript
  * (`standalone-messages-server-only.contract.test.ts`).
  */
 export type MessageCatalog = Record<string, unknown>;
 
-function importCatalog(locale: AppLocale): Promise<{ default: MessageCatalog }> {
-  // One literal per locale, so the bundler emits one chunk each and nothing else.
-  switch (locale) {
-    case 'ko':
-      return import('@/messages/ko.json');
-    case 'ja':
-      return import('@/messages/ja.json');
-    case 'zh':
-      return import('@/messages/zh.json');
-    default:
-      return import('@/messages/en.json');
-  }
+const namespaceFiles = import.meta.glob<MessageCatalog>('/messages/*/*.json', { import: 'default' });
+
+const NO_MESSAGES: MessageCatalog = {};
+const catalogs = new Map<AppLocale, MessageCatalog>();
+const arriving = new Map<string, Promise<MessageCatalog>>();
+const listeners = new Set<() => void>();
+
+function namespaceFile(locale: AppLocale, namespace: string): Promise<MessageCatalog> {
+  const address = `/messages/${locale}/${namespace}.json`;
+  const pending = arriving.get(address);
+  if (pending) return pending;
+  const load = namespaceFiles[address];
+  if (!load) throw new Error(`${address} does not exist`);
+  const file = load();
+  arriving.set(address, file);
+  return file;
 }
 
-/** The catalog of one language. The module registry keeps a chunk once it has arrived, so a second call fetches nothing. */
-export async function loadWorkbenchCatalog(locale: AppLocale): Promise<MessageCatalog> {
-  return (await importCatalog(locale)).default;
+/** Resolves with the locale's catalog once it holds every namespace named. */
+export async function loadWorkbenchMessages(locale: AppLocale, namespaces: readonly string[]): Promise<MessageCatalog> {
+  const missing = namespaces.filter((namespace) => !Object.hasOwn(catalogs.get(locale) ?? NO_MESSAGES, namespace));
+  if (missing.length === 0) return catalogs.get(locale) ?? NO_MESSAGES;
+  const files = await Promise.all(missing.map((namespace) => namespaceFile(locale, namespace)));
+  const catalog = { ...catalogs.get(locale) };
+  missing.forEach((namespace, index) => {
+    catalog[namespace] = files[index];
+  });
+  catalogs.set(locale, catalog);
+  for (const listener of listeners) listener();
+  return catalog;
+}
+
+/** Every namespace of one language: what the build machine reads to write the website's pages. */
+export function loadWorkbenchCatalog(locale: AppLocale): Promise<MessageCatalog> {
+  const folder = `/messages/${locale}/`;
+  const namespaces = Object.keys(namespaceFiles)
+    .filter((address) => address.startsWith(folder))
+    .map((address) => address.slice(folder.length, -'.json'.length));
+  return loadWorkbenchMessages(locale, namespaces);
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** The locale's catalog as loaded so far; a screen's namespaces arriving render the tree again. */
+export function useWorkbenchMessages(locale: AppLocale): MessageCatalog {
+  const read = () => catalogs.get(locale) ?? NO_MESSAGES;
+  return useSyncExternalStore(subscribe, read, read);
 }

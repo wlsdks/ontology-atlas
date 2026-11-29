@@ -9,10 +9,6 @@ export {
   togglePinnedDoc,
 } from './lib/pinned-docs';
 export {
-  serializeDocsTreeGroup,
-  serializeDocsTreeSort,
-  parseDocsTreeGroup,
-  parseDocsTreeSort,
   DEFAULT_DOCS_TREE_GROUP,
   DEFAULT_DOCS_TREE_SORT,
   DOCS_TREE_GROUPS,

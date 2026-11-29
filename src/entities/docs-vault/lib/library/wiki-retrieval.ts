@@ -46,13 +46,13 @@ function terms(text: string): Map<string, number> {
   return found;
 }
 
-/** A term table for one folder: each distinct term is copied once, by `JSON`, so no page text stays reachable. */
+/** A term table for one folder: each distinct term is copied once, by `structuredClone`, so no page text stays reachable. */
 export function createWikiTermIntern(): WikiTermIntern {
   const kept = new Map<string, string>();
   return (values) => {
     const fresh = values.filter((value) => !kept.has(value));
     if (fresh.length > 0) {
-      const copies = JSON.parse(JSON.stringify(fresh)) as string[];
+      const copies = structuredClone(fresh);
       fresh.forEach((value, at) => kept.set(copies[at]!, copies[at]!));
     }
     return values.map((value) => kept.get(value)!);

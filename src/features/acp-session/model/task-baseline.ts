@@ -186,7 +186,7 @@ export async function captureTaskBaseline(request: TaskBaselineCaptureRequest): 
       const canonicalSource = (source: TaskBaselineSourceInspection) => ({
         kind: source.kind, rootPath: source.rootPath, sourceId: source.sourceId,
         revision: source.revision, fingerprint: source.fingerprint, dirty: source.dirty,
-        truncated: source.truncated, files: [...source.files].sort(),
+        truncated: source.truncated, files: source.files.toSorted(),
       });
       const before = canonicalSource(firstSource);
       const after = canonicalSource(secondSource);

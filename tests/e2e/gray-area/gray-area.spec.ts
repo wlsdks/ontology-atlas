@@ -4,6 +4,8 @@ import { waitForAnimationsDone, waitForMapStill } from '../settle';
 import { installGrayAreaHarness as install, openGrayAreaPreview as open, inspectGrayArea as inspect, waitForGrayAreaTop } from './harness';
 import { AXE_PATH } from "../axe-source-path";
 
+// The installed app's content security policy refuses the inline axe script this spec injects.
+test.use({ bypassCSP: true });
 
 test('reviews the exact folder before any scan and shows bounded actual source with preserved path focus',async({page})=>{
   await page.setViewportSize({width:1512,height:949});await install(page);await open(page);

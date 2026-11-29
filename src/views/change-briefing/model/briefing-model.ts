@@ -47,23 +47,65 @@ export function periodLabel(period: BriefingPeriod, range: BriefingRange, locale
 export interface BriefingCommit { hash: string; subject: string; message?: string; messageComplete?: boolean; paths: string[] }
 export interface CapabilityGroup { id: string; title: string; paths: string[]; commits: BriefingCommit[] }
 
-/** Current anchors group evidence; a path may belong to more than one capability. O(paths × anchors). */
+/** Each anchor id under every normalised evidence path it names. O(anchors × evidence paths). */
+function anchorsByEvidencePath(anchors: readonly { id: string; evidencePaths: readonly string[] }[]): Map<string, string[]> {
+  const byPath = new Map<string, string[]>();
+  for (const anchor of anchors) {
+    for (const raw of anchor.evidencePaths) {
+      const clean = raw.replace(/^\.\//, '').replace(/\/$/, '');
+      if (!clean) continue;
+      const ids = byPath.get(clean) ?? [];
+      if (ids.at(-1) !== anchor.id) ids.push(anchor.id);
+      byPath.set(clean, ids);
+    }
+  }
+  return byPath;
+}
+
+/** The anchors whose evidence is `path` or one of its folders. O(path length). */
+function anchorsOfPath(path: string, byPath: ReadonlyMap<string, readonly string[]>): string[] {
+  const found = new Set(byPath.get(path));
+  for (let slash = path.indexOf('/'); slash !== -1; slash = path.indexOf('/', slash + 1)) {
+    for (const id of byPath.get(path.slice(0, slash)) ?? []) found.add(id);
+  }
+  return [...found];
+}
+
+/** Each group's commits, in commit order: the commits touching any of its paths. O(commits × paths). */
+function attachCommits(groups: Iterable<CapabilityGroup>, commits: readonly BriefingCommit[]): void {
+  const groupsByPath = new Map<string, CapabilityGroup[]>();
+  for (const group of groups) {
+    for (const path of new Set(group.paths)) {
+      const owners = groupsByPath.get(path) ?? [];
+      owners.push(group);
+      groupsByPath.set(path, owners);
+    }
+  }
+  for (const commit of commits) {
+    const touched = new Set<CapabilityGroup>();
+    for (const path of commit.paths) for (const group of groupsByPath.get(path) ?? []) touched.add(group);
+    for (const group of touched) group.commits.push(commit);
+  }
+}
+
+/** Current anchors group evidence; a path may belong to more than one capability. O(docs + commits × paths × path length). */
 export function groupBriefing(commits: readonly BriefingCommit[], docs: readonly VaultDoc[], locale: string, project?: string) {
   const owner = project ? docs.find(doc => doc.slug === project) : null;
   const contained = Array.isArray(owner?.frontmatter.contains) ? owner.frontmatter.contains : [];
-  const domains = new Set([...(Array.isArray(owner?.frontmatter.domains) ? owner.frontmatter.domains : []), ...contained.filter(slug => docs.some(doc => doc.slug === slug && doc.frontmatter.kind === 'domain'))]);
-  const direct = new Set([...(Array.isArray(owner?.frontmatter.capabilities) ? owner.frontmatter.capabilities : []), ...contained.filter(slug => docs.some(doc => doc.slug === slug && doc.frontmatter.kind === 'capability'))]);
+  const slugsOfKind = (kind: string) => new Set(docs.filter(doc => doc.frontmatter.kind === kind).map(doc => doc.slug));
+  const domainSlugs = slugsOfKind('domain');
+  const capabilitySlugs = slugsOfKind('capability');
+  const domains = new Set([...(Array.isArray(owner?.frontmatter.domains) ? owner.frontmatter.domains : []), ...contained.filter(slug => domainSlugs.has(slug))]);
+  const direct = new Set([...(Array.isArray(owner?.frontmatter.capabilities) ? owner.frontmatter.capabilities : []), ...contained.filter(slug => capabilitySlugs.has(slug))]);
   const capabilities = docs.filter(doc => doc.frontmatter.kind === 'capability' && (!project || domains.has(doc.frontmatter.domain) || direct.has(doc.slug)));
   const anchors = buildEvidenceConcepts(docs, capabilities.map(doc => ({ id: doc.slug, docSlug: doc.slug })));
+  const byPath = anchorsByEvidencePath(anchors);
   const bySlug = new Map(capabilities.map(doc => [doc.slug, doc]));
   const groups = new Map<string, CapabilityGroup>();
   const allPaths = [...new Set(commits.flatMap(commit => commit.paths))];
   let unmapped = 0;
   for (const path of allPaths) {
-    const matches = anchors.filter(anchor => anchor.evidencePaths.some(raw => {
-      const clean = raw.replace(/^\.\//, '').replace(/\/$/, '');
-      return clean && (path === clean || path.startsWith(`${clean}/`));
-    })).map(anchor => anchor.id);
+    const matches = anchorsOfPath(path, byPath);
     if (!matches.length) { matches.push('unmapped'); unmapped++; }
     for (const id of matches) {
       const doc = bySlug.get(id);
@@ -73,10 +115,7 @@ export function groupBriefing(commits: readonly BriefingCommit[], docs: readonly
       group.paths.push(path);
     }
   }
-  for (const group of groups.values()) {
-    const paths = new Set(group.paths);
-    group.commits = commits.filter(commit => commit.paths.some(path => paths.has(path)));
-  }
+  attachCommits(groups.values(), commits);
   const emptyCommits = commits.filter(commit => !commit.paths.length);
   if (emptyCommits.length) {
     const unmappedGroup = groups.get('unmapped') ?? { id: 'unmapped', title: '', paths: [], commits: [] };
@@ -96,8 +135,7 @@ export function groupSourceAreas(group: CapabilityGroup): CapabilityGroup[] {
     const paths = buckets.get(area) ?? [];
     paths.push(path); buckets.set(area, paths);
   }
-  return [...buckets].map(([id, paths]) => {
-    const wanted = new Set(paths);
-    return { id, title: id, paths, commits: group.commits.filter(commit => commit.paths.some(path => wanted.has(path))) };
-  }).sort((a, b) => b.paths.length - a.paths.length || a.id.localeCompare(b.id));
+  const areas = [...buckets].map(([id, paths]): CapabilityGroup => ({ id, title: id, paths, commits: [] }));
+  attachCommits(areas, group.commits);
+  return areas.sort((a, b) => b.paths.length - a.paths.length || a.id.localeCompare(b.id));
 }

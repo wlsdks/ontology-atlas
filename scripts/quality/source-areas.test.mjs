@@ -20,7 +20,6 @@ test('assigns each path to its area', () => {
     'tests/contract/a.contract.test.ts': 'tests/contract',
     'tests/setup.ts': 'tests',
     'mcp/src/index.js': 'mcp',
-    'cli/src/lib/a.mjs': 'cli',
     'scripts/quality/source-areas.mjs': 'scripts',
     'src-tauri/src/lib.rs': 'src-tauri',
     '.claude/hooks/a.sh': 'harness',
@@ -37,7 +36,7 @@ test('excludes docs, public assets, samples and generated vault data', () => {
     'public/docs-vault/a.json',
     'samples/storefront/a.md',
     'src/entities/docs-vault/data/manifest.json',
-    'cli/templates/vault-ko/README.md',
+    'templates/starter-vault/ko/README.md',
   ]) {
     assert.equal(sourceArea(path), null, path);
   }

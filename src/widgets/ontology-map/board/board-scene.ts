@@ -26,7 +26,7 @@ export interface BoardScene {
 }
 
 export function buildBoardScene(layout: HexBoardLayout, metric: ReliefMetric | null): BoardScene {
-  const order = [...layout.tiles].sort((a, b) => a.y - b.y || a.x - b.x || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const order = layout.tiles.toSorted((a, b) => a.y - b.y || a.x - b.x || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const orderY = Float64Array.from(order, (t) => t.y);
   const heightShare = new Map<string, number>();
   let maxHeightShare = 0;

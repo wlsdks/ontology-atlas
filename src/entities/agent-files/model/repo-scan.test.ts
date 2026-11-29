@@ -48,7 +48,7 @@ const REPO = {
   'AGENTS.md': '# root guide\n',
   'CLAUDE.md': '# claude wrapper\n',
   'src/AGENTS.md': '# nested one level\n',
-  'cli/templates/vault/AGENTS.md': '# starter vault data, three levels deep\n',
+  'templates/starter-vault/en/AGENTS.md': '# starter vault data, three levels deep\n',
   '.claude/rules/forbidden.md': '# forbidden\n',
   '.claude/rules/git.md': '# git\n',
   '.claude/skills/po-pass/SKILL.md': 'same bytes\n',
@@ -108,7 +108,7 @@ describe('scanHarness — which tool reads which file', () => {
     const report = await scanHarness(fixturePort(REPO));
     const paths = report.analysis.records.map((record) => record.path);
     expect(paths).toContain('src/AGENTS.md');
-    expect(paths).not.toContain('cli/templates/vault/AGENTS.md');
+    expect(paths).not.toContain('templates/starter-vault/en/AGENTS.md');
   });
 });
 

@@ -20,7 +20,7 @@ import {
 } from "@/widgets/app-nav-rail";
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { useAtlasGitContext } from "@/widgets/atlas-git-panel";
-import { useArrivingManifest, useDataSourceMode, useLocalVault, useVaultSessionIdentityScope } from "@/entities/vault-session";
+import { useArrivingManifest, useDataSourceMode, useLocalVault, useVaultSessionIdentityScope, type LocalVaultState } from "@/entities/vault-session";
 import {
   folderMappingRun,
   isMappingActive,
@@ -145,7 +145,7 @@ function VaultRouteIdentityBoundary({
   children: ReactNode;
 }) {
   const navigate = useNavigate({ from: '/$locale' });
-  const vault = useLocalVault();
+  const vault = useLocalVault("handle", "isReloadingSameVault", "manifest", "partialTotal", "recentVaults", "restoreAttempted", "status");
   const hydrated = useHydrated();
   const destination = resolveActiveNavDestination(pathname);
   const workbenchDestination = !isLocaleRoot(pathname) && destination !== null;
@@ -188,7 +188,7 @@ function VaultRouteIdentityBoundary({
   return children;
 }
 
-function lastReadFoundNoConcept(vault: ReturnType<typeof useLocalVault>): boolean {
+function lastReadFoundNoConcept(vault: Pick<LocalVaultState, "status" | "handle" | "recentVaults">): boolean {
   if (vault.status !== "loading" || !vault.handle) return false;
   const rootPath = getTauriVaultRootPath(vault.handle);
   const record = rootPath ? vault.recentVaults.find((entry) => entry.desktopRootPath === rootPath) : undefined;
@@ -234,7 +234,7 @@ function AppNavRailSlot() {
   const navigate = useNavigate({ from: '/$locale' });
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
   const dataSourceMode = useDataSourceMode();
-  const vault = useLocalVault();
+  const vault = useLocalVault("handle", "isReloadingSameVault", "manifest", "partialTotal", "recentVaults", "restoreAttempted", "status");
   const readingContext = useMapReadingContext(vault.handle);
   const mapReturnAddress = resolveActiveNavDestination(pathname) !== "map" && readingContext.selectedId
     ? topologyReturnAddress(readingContext.selectedId)

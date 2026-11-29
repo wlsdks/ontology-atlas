@@ -5,6 +5,9 @@ import { waitForPageSettled } from "../settle";
 import { AXE_PATH } from "../axe-source-path";
 import { judgeText } from "../../../scripts/lib/design/contrast.mjs";
 
+// The installed app's content security policy refuses the inline axe script this spec injects.
+test.use({ bypassCSP: true });
+
 // The shared fixture's cross-domain links are relates, not declared dependencies.
 const ANALYSIS_VAULT = {
   ...FIXTURE_VAULT,

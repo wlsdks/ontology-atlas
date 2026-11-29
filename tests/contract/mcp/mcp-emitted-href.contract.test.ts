@@ -3,9 +3,9 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The agent-facing packages must not hand out retired addresses. Only `mcp/`, `cli/` and the Rust
- * MCP server's crate are scanned: they give addresses to someone who cannot see the app, while
- * `app/` and `src/` host the redirects.
+ * The agent-facing packages must not hand out retired addresses. Only `mcp/` and the Rust MCP
+ * server's crate are scanned: they give addresses to someone who cannot see the app, while `app/`
+ * and `src/` host the redirects.
  */
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
@@ -47,7 +47,7 @@ const rustServerFiles = () =>
     filesUnder(join(repoRoot, 'src-tauri', 'crates', 'mcp-server', folder), /\.(rs|json|txt)$/),
   );
 
-const scanned = [...sourceFiles('mcp'), ...sourceFiles('cli'), ...rustServerFiles()];
+const scanned = [...sourceFiles('mcp'), ...rustServerFiles()];
 
 describe('addresses handed to agents point at live surfaces', () => {
   it('scans a real file set that still contains the emitting module', () => {

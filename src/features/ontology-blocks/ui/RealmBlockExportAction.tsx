@@ -2,7 +2,7 @@ import { useState } from "react";
 import { PackagePlus } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useTranslations } from "use-intl";
-import { useLocalVault } from "@/entities/vault-session";
+import { useLocalVaultState } from "@/entities/vault-session";
 import type { OntologyTreeNode } from "@/entities/knowledge-graph";
 import { isPickerAbort } from "@/shared/lib/failures/picker-abort";
 import { pickTauriVaultDirectory } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
@@ -25,7 +25,7 @@ export function RealmBlockExportAction({
   subtree,
 }: RealmBlockExportActionProps) {
   const t = useTranslations("ontologyBlocks");
-  const { status, manifest, fileHandles, handle } = useLocalVault();
+  const { status, manifest, fileHandles, handle } = useLocalVaultState("status", "manifest", "fileHandles", "handle");
   const [phase, setPhase] = useState<ExportPhase>("idle");
   const [exportedCount, setExportedCount] = useState(0);
 

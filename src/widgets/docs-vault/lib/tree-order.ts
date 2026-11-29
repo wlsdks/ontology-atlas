@@ -1,40 +1,21 @@
 import type { VaultDoc, VaultTreeNode } from '@/entities/docs-vault';
+import { DOCS_TREE_GROUPS, DOCS_TREE_SORTS } from '@/shared/lib/navigation/screen-searches';
 
 /**
  * Ordering contract for the docs sidebar tree: `group` (folders or documents first) and `sort`
  * (order within a group) are separate axes so combinations stay expressible. Kept in the URL for
- * shareable handoff; defaults are omitted and unknown values fall back to the default.
+ * shareable handoff (the route reads both, `screen-searches.ts`); defaults are omitted.
  */
 
-export const DOCS_TREE_SORTS = ['name', 'recent'] as const;
+export { DOCS_TREE_GROUPS, DOCS_TREE_SORTS };
 
 export type DocsTreeSort = (typeof DOCS_TREE_SORTS)[number];
 
 export const DEFAULT_DOCS_TREE_SORT: DocsTreeSort = 'name';
 
-export const DOCS_TREE_GROUPS = ['folders', 'docs'] as const;
-
 export type DocsTreeGroup = (typeof DOCS_TREE_GROUPS)[number];
 
 export const DEFAULT_DOCS_TREE_GROUP: DocsTreeGroup = 'folders';
-
-export function parseDocsTreeSort(raw: string | null | undefined): DocsTreeSort {
-  if (!raw) return DEFAULT_DOCS_TREE_SORT;
-  return DOCS_TREE_SORTS.find((sort) => sort === raw) ?? DEFAULT_DOCS_TREE_SORT;
-}
-
-export function serializeDocsTreeSort(sort: DocsTreeSort): string | null {
-  return sort === DEFAULT_DOCS_TREE_SORT ? null : sort;
-}
-
-export function parseDocsTreeGroup(raw: string | null | undefined): DocsTreeGroup {
-  if (!raw) return DEFAULT_DOCS_TREE_GROUP;
-  return DOCS_TREE_GROUPS.find((group) => group === raw) ?? DEFAULT_DOCS_TREE_GROUP;
-}
-
-export function serializeDocsTreeGroup(group: DocsTreeGroup): string | null {
-  return group === DEFAULT_DOCS_TREE_GROUP ? null : group;
-}
 
 type DocsTreeRecencyIndex = ReadonlyMap<string, number>;
 
@@ -91,7 +72,7 @@ export function sortDocsTreeNodes(
   nodes: readonly VaultTreeNode[],
   { sort, group, recency }: DocsTreeOrder,
 ): VaultTreeNode[] {
-  return [...nodes].sort((a, b) => {
+  return nodes.toSorted((a, b) => {
     if (a.type !== b.type) {
       const foldersFirst = group === 'folders';
       const aIsDir = a.type === 'dir';

@@ -11,7 +11,7 @@ export function appendFootprintVisit(
   trail: readonly string[],
   nodeId: string,
 ): string[] {
-  if (trail.length > 0 && trail[trail.length - 1] === nodeId) return [...trail];
+  if (trail.length > 0 && trail.at(-1) === nodeId) return [...trail];
   const next = [...trail, nodeId];
   return next.length > FOOTPRINT_TRAIL_MAX
     ? next.slice(next.length - FOOTPRINT_TRAIL_MAX)
@@ -138,7 +138,7 @@ export function formatFootprintTrailAgentPacket(
     if (!entry.slug) lines.push(`${entry.title}: ${labels.undocumented}`);
   }
   const first = entries[0]?.slug;
-  const last = entries[entries.length - 1]?.slug;
+  const last = entries.at(-1)?.slug;
   if (entries.length >= 2 && first && last) {
     lines.push("");
     lines.push(labels.pathHint);

@@ -45,7 +45,7 @@ export class ProjectNoFolderError extends Error {
 
 export function useProjectMutations(): ProjectMutations {
   const mode = useDataSourceMode();
-  const vault = useLocalVault();
+  const vault = useLocalVault('fileHandles', 'manifest');
 
   const createProject = useCallback(
     async (input: ProjectInput) => {

@@ -50,7 +50,7 @@ function edge(extra: Partial<KnowledgeGraphEdge> = {}): KnowledgeGraphEdge {
 }
 
 describe("buildOntologyMapGraph — regression: OntologyMap must not be mounted with empty nodes/edges", () => {
-  it("maps ontology insight nodes into OntologyMapNode — the P2 scaffold hardcoded nodes={[]} which made the v2 canvas render nothing", () => {
+  it("maps ontology insight nodes into OntologyMapNode", () => {
     const nodes = [
       node({ id: "project:ontology-atlas", kind: "project", title: "ontology-atlas" }),
       node({ id: "domain:auth", kind: "domain", title: "Auth" }),

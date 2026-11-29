@@ -8,7 +8,7 @@ import { rules as securityRules } from '../lib/check-rules/security.mjs';
 
 const SOURCE_EXT = new Set(['.ts', '.tsx', '.js', '.mjs', '.rs']);
 const EXPORT_EXT = new Set(['.ts', '.tsx', '.js', '.mjs']);
-const TEST_ROOTS = ['src/', 'scripts/', 'mcp/', 'cli/src/'];
+const TEST_ROOTS = ['src/', 'scripts/', 'mcp/'];
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies'];
 const SECURITY_MATCHES = securityRules.find((rule) => rule.command.includes('security-surfaces')).matches;
 

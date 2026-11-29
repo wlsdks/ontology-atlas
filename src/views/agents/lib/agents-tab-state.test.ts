@@ -1,44 +1,44 @@
 import { describe, expect, it } from 'vitest';
 
 import { addressSearch, screenPathOf } from '@/shared/lib/navigation/app-address';
-import { firstSearchText } from '@/shared/lib/navigation/search-text';
+import { stringifySearch } from '@/shared/lib/navigation/atlas-search';
+import { agentsSearch } from '@/shared/lib/navigation/screen-searches';
 import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/destinations';
 
-import { AGENTS_TAB_PARAM, buildAgentsTabHref, parseAgentsTab } from './agents-tab-state';
+import { agentsTabOf, withAgentsTab } from './agents-tab-state';
+
+const query = (text: string) => ({ ...Object.fromEntries(new URLSearchParams(text)), ...agentsSearch(Object.fromEntries(new URLSearchParams(text))) });
 
 describe('agents tab state', () => {
-  it('parses the three tabs and falls back to agents', () => {
-    expect(parseAgentsTab('mcp')).toBe('mcp');
-    expect(parseAgentsTab('models')).toBe('models');
-    expect(parseAgentsTab('agents')).toBe('agents');
-    expect(parseAgentsTab(null)).toBe('agents');
-    expect(parseAgentsTab('connectors')).toBe('agents');
-    expect(parseAgentsTab('ai')).toBe('agents');
+  it('reads the three tabs and falls back to agents', () => {
+    expect(agentsTabOf(query('tab=mcp'))).toBe('mcp');
+    expect(agentsTabOf(query('tab=models'))).toBe('models');
+    expect(agentsTabOf(query(''))).toBe('agents');
+    expect(agentsTabOf(query('tab=connectors'))).toBe('agents');
   });
 
   it('keeps the plain address for the default tab and drops the MCP section keys with it', () => {
-    const url = new URL('https://x/ko/agents/?tab=mcp&mcp=connectors&install=abc&guides=off');
-    expect(buildAgentsTabHref('agents', url)).toBe('/ko/agents/?guides=off');
-    expect(buildAgentsTabHref('agents', new URL('https://x/ko/agents/'))).toBe('/ko/agents/');
+    expect(stringifySearch(withAgentsTab(query('tab=mcp&mcp=connectors&install=abc&guides=off'), 'agents'))).toBe('?guides=off');
+    expect(stringifySearch(withAgentsTab(query(''), 'agents'))).toBe('');
   });
 
   it('writes the MCP tab beside the other keys', () => {
-    const url = new URL('https://x/ko/agents/?guides=off');
-    expect(buildAgentsTabHref('mcp', url)).toBe('/ko/agents/?guides=off&tab=mcp');
+    expect(stringifySearch(withAgentsTab(query('guides=off&mcp=connectors'), 'mcp'))).toBe('?guides=off&mcp=connectors&tab=mcp');
   });
 
   it('writes the models tab and drops the MCP-only keys on the way', () => {
-    const url = new URL('https://x/ko/agents/?tab=mcp&mcp=connectors&install=abc&guides=off');
-    expect(buildAgentsTabHref('models', url)).toBe('/ko/agents/?tab=models&guides=off');
+    expect(stringifySearch(withAgentsTab(query('tab=mcp&mcp=connectors&install=abc&guides=off'), 'models'))).toBe('?tab=models&guides=off');
   });
 
-  it('the models address every door uses is the one this parser reads', () => {
-    expect(parseAgentsTab(firstSearchText(addressSearch(AGENTS_MODELS_ADDRESS)[AGENTS_TAB_PARAM]) ?? null)).toBe('models');
+  it('the models address every door uses opens the models tab', () => {
+    expect(agentsTabOf(agentsSearch(addressSearch(AGENTS_MODELS_ADDRESS)))).toBe('models');
     expect(screenPathOf(AGENTS_MODELS_ADDRESS)).toBe(screenPathOf(DESTINATION_ADDRESS.agents));
   });
 
-  it('the MCP connectors address every door uses opens the MCP tab', () => {
-    expect(parseAgentsTab(firstSearchText(addressSearch(MCP_CONNECTORS_ADDRESS)[AGENTS_TAB_PARAM]) ?? null)).toBe('mcp');
+  it('the MCP connectors address every door uses opens the MCP tab on its connectors group', () => {
+    const search = agentsSearch(addressSearch(MCP_CONNECTORS_ADDRESS));
+    expect(agentsTabOf(search)).toBe('mcp');
+    expect(search.mcp).toBe('connectors');
     expect(screenPathOf(MCP_CONNECTORS_ADDRESS)).toBe(screenPathOf(DESTINATION_ADDRESS.agents));
   });
 });

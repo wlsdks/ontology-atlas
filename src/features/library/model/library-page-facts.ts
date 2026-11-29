@@ -28,7 +28,7 @@ function summarySentence(raw: string): string | null | undefined {
   const section = raw ? sectionSlices(raw).sections.get("Summary") : undefined;
   if (section === undefined) return undefined;
   const sentence = compactOntologyDescription(section);
-  return sentence === undefined ? null : (JSON.parse(JSON.stringify(sentence)) as string);
+  return sentence === undefined ? null : structuredClone(sentence);
 }
 
 /** O(page bytes); the text is read for this call only and nothing returned refers to it. */

@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { PINNED_DOCS_STORAGE_PREFIX } from '@/widgets/docs-vault';
@@ -18,7 +18,7 @@ describe('useDocsVaultPersistence', () => {
     expect(result.current.pinnedSlugs).toEqual(['domains/orders', 'capabilities/checkout']);
   });
 
-  it('reads the other folder once the open folder changes', async () => {
+  it('reads the other folder in the render that changes the open folder', () => {
     window.localStorage.setItem(`${PINNED_DOCS_STORAGE_PREFIX}local:second`, JSON.stringify(['domains/catalog']));
     const { result, rerender } = renderHook(
       ({ name }) => useDocsVaultPersistence({ localVault: { handle: folder(name) } }),
@@ -26,9 +26,6 @@ describe('useDocsVaultPersistence', () => {
     );
     expect(result.current.pinnedSlugs).toEqual([]);
     rerender({ name: 'second' });
-    await act(async () => {
-      await Promise.resolve();
-    });
     expect(result.current.pinnedSlugs).toEqual(['domains/catalog']);
   });
 });

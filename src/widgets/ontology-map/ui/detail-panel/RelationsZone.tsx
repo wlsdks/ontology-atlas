@@ -15,7 +15,7 @@ import { RowButton } from "@/shared/ui";
 import type { ConceptReach, ReachRow } from "../../model/concept-reach";
 import { OntologyMapEdgeHoverCard } from "../OntologyMapEdgeHoverCard";
 import { ConnectionGroup, type ReachListRow, type ReachRowHandlers } from "./ConnectionGroup";
-import { reasonsByRelation, type V2ConnectionGroupsView } from "./map-datasheet";
+import { reasonsByRelation, type ConnectionGroupsView } from "./map-datasheet";
 import { RelationGroupShell } from "./RelationGroupShell";
 import type { OntologyMapDetailPanelLabels, OntologyMapDetailPanelProps } from "./detail-panel-props";
 
@@ -64,7 +64,7 @@ export function RelationsZone({
 }: {
   kind: string;
   reach: ConceptReach | null;
-  groups: V2ConnectionGroupsView;
+  groups: ConnectionGroupsView;
   labels: OntologyMapDetailPanelLabels;
   onSelectConnection: OntologyMapDetailPanelProps["onSelectConnection"];
   onHoverConnection: OntologyMapDetailPanelProps["onHoverConnection"];

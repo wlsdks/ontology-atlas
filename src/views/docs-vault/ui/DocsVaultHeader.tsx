@@ -3,7 +3,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from 'use-intl';
 import { ArrowLeft, Menu, PanelLeft, Search } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import { AppSettingsMenu } from '@/widgets/app-settings-menu';
 import { cn } from '@/shared/lib/cn';
 import { Chip, controlClass } from '@/shared/ui';
@@ -12,7 +12,6 @@ import { DocsHeaderTile } from './header/DocsHeaderTile';
 import { DocsVaultVaultChip } from './header/DocsVaultVaultChip';
 import { DocsVaultTabStrip } from './header/DocsVaultTabStrip';
 import { resolveVaultChipIdentity } from '../lib/vault-source/vault-chip-identity';
-import type { DocsVaultView } from '../lib/persistence';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 export function DocsVaultHeader({
@@ -33,7 +32,6 @@ export function DocsVaultHeader({
   setAdvancedOpen,
   handleVaultPillSwap,
   openContract,
-  view,
   openDocTabs,
   selectedSlug,
   handleSelect,
@@ -59,7 +57,6 @@ export function DocsVaultHeader({
   setAdvancedOpen: (open: boolean) => void;
   handleVaultPillSwap: () => void;
   openContract: () => void;
-  view: DocsVaultView;
   openDocTabs: ComponentProps<typeof DocsVaultTabStrip>['tabs'];
   selectedSlug: string | null;
   handleSelect: (slug: string, query?: string) => void;
@@ -69,7 +66,7 @@ export function DocsVaultHeader({
   showPageHeading: boolean;
 }) {
   const t = useTranslations('docsVault');
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState('handle');
   // The path of the open folder; before one opens, the chip says so.
   const vaultPillPath =
     isLocalSourceLoaded && localVaultRootPath
@@ -178,15 +175,13 @@ export function DocsVaultHeader({
       data-docs-header-zone="tabs"
       className="hidden min-w-0 flex-1 self-stretch lg:flex"
     >
-      {view === 'doc' ? (
-        <DocsVaultTabStrip
-          tabs={openDocTabs}
-          activeSlug={selectedSlug}
-          onActivate={handleSelect}
-          onClose={handleCloseDocTab}
-          t={t}
-        />
-      ) : null}
+      <DocsVaultTabStrip
+        tabs={openDocTabs}
+        activeSlug={selectedSlug}
+        onActivate={handleSelect}
+        onClose={handleCloseDocTab}
+        t={t}
+      />
     </div>
   );
   const toolsZone = (

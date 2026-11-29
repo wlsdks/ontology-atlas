@@ -169,7 +169,7 @@ export function planBlockImport(
   const uidFactory = options.uidFactory ?? (() => globalThis.crypto.randomUUID());
   const manifestNodesBySlug = new Map(options.manifest?.nodes.map((node) => [node.slug, node]) ?? []);
   const blockPrefix = slugify(options.blockName) || 'block';
-  const sorted = [...files].sort((a, b) => a.path.localeCompare(b.path));
+  const sorted = files.toSorted((a, b) => a.path.localeCompare(b.path));
   const claimed = new Set<string>();
   const taken = (slug: string) => existingSlugs.has(slug) || claimed.has(slug);
 

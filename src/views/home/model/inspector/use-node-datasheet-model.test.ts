@@ -83,11 +83,11 @@ describe("useNodeDatasheetModel document link honesty", () => {
     const model = renderModel(selected, [selected]);
 
     // Pins which document the link targets; `ontology-node-href.test.ts` covers the `via` marker.
-    expect(textOf(model.v2DatasheetModel?.documentAddress)).toBe(
+    expect(textOf(model.datasheetModel?.documentAddress)).toBe(
       "/library/?tab=ontology&slug=ontology%2Fcapabilities%2Ffrontmatter-to-ontology" +
         "&via=topology%3Acapability%3Afrontmatter-to-ontology",
     );
-    expect(model.v2DatasheetModel?.mentionDocumentAddress).toBeNull();
+    expect(model.datasheetModel?.mentionDocumentAddress).toBeNull();
   });
 
   it("a node without its own document does not present another document's href as its document link", () => {
@@ -99,14 +99,14 @@ describe("useNodeDatasheetModel document link honesty", () => {
     });
     const model = renderModel(selected, [selected]);
 
-    expect(model.v2DatasheetModel?.documentAddress).toBeNull();
+    expect(model.datasheetModel?.documentAddress).toBeNull();
     // Kept for the surfaces that label the destination (context menu, full detail).
-    expect(textOf(model.v2DatasheetModel?.mentionDocumentAddress)).toBe(
+    expect(textOf(model.datasheetModel?.mentionDocumentAddress)).toBe(
       `/docs/?slug=${encodeURIComponent(citedBy)}` +
         "&via=topology%3Aelement%3Aderive-ontology-from-vault",
     );
     // The popover already names that document in its evidence row.
-    expect(model.v2DatasheetModel?.evidence.total).toBe(1);
+    expect(model.datasheetModel?.evidence.total).toBe(1);
   });
 
   // Without the parent bucket a parent-only node showed "0 connections".
@@ -130,10 +130,10 @@ describe("useNodeDatasheetModel document link honesty", () => {
       ],
     );
 
-    expect(model.v2DatasheetModel?.metric.belongsTo).toBe(1);
-    expect(model.v2DatasheetModel?.groups.belongsTo.total).toBe(1);
-    expect(model.v2DatasheetModel?.handoffText).toContain("belongs_to: 1");
-    expect(model.v2DatasheetModel?.handoffText).toContain(
+    expect(model.datasheetModel?.metric.belongsTo).toBe(1);
+    expect(model.datasheetModel?.groups.belongsTo.total).toBe(1);
+    expect(model.datasheetModel?.handoffText).toContain("belongs_to: 1");
+    expect(model.datasheetModel?.handoffText).toContain(
       "belongs_to_names: capability:frontmatter-to-ontology",
     );
   });
@@ -142,7 +142,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
     const selected = node("capability:legacy", ["capabilities/legacy"]);
     const model = renderModel(selected, [selected]);
 
-    expect(textOf(model.v2DatasheetModel?.documentAddress)).toBe(
+    expect(textOf(model.datasheetModel?.documentAddress)).toBe(
       "/library/?tab=ontology&slug=capabilities%2Flegacy&via=topology%3Acapability%3Alegacy",
     );
   });
@@ -193,21 +193,21 @@ describe("useNodeDatasheetModel document link honesty", () => {
       },
     );
 
-    expect(result.current.v2DatasheetModel?.mtimeConflict).toBe(false);
+    expect(result.current.datasheetModel?.mtimeConflict).toBe(false);
     rerender({ selected: alpha, freshness: changed, editBaselineScopeKey: "local:test" });
-    expect(result.current.v2DatasheetModel?.mtimeConflict).toBe(true);
+    expect(result.current.datasheetModel?.mtimeConflict).toBe(true);
 
     rerender({ selected: null, freshness: changed, editBaselineScopeKey: null });
-    expect(result.current.v2DatasheetModel).toBeNull();
+    expect(result.current.datasheetModel).toBeNull();
     rerender({ selected: alpha, freshness: changed, editBaselineScopeKey: "local:test" });
-    expect(result.current.v2DatasheetModel?.mtimeConflict).toBe(true);
+    expect(result.current.datasheetModel?.mtimeConflict).toBe(true);
 
     rerender({
       selected: beta,
       freshness: new Map([["capabilities/beta", "2026-07-03T00:00:00.000Z"]]),
       editBaselineScopeKey: "local:test",
     });
-    expect(result.current.v2DatasheetModel?.mtimeConflict).toBe(false);
+    expect(result.current.datasheetModel?.mtimeConflict).toBe(false);
   });
 
   it("does not let a self write already present at open hide a later external change", () => {
@@ -243,10 +243,10 @@ describe("useNodeDatasheetModel document link honesty", () => {
       { initialProps: { freshness: initial } },
     );
 
-    expect(result.current.v2DatasheetModel?.mtimeConflict).toBe(false);
+    expect(result.current.datasheetModel?.mtimeConflict).toBe(false);
     rerender({ freshness: externallyChanged });
 
-    expect(result.current.v2DatasheetModel?.mtimeConflict).toBe(true);
+    expect(result.current.datasheetModel?.mtimeConflict).toBe(true);
   });
 
   it("keeps the selected document clean when only a different document changes", () => {
@@ -284,7 +284,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
 
     rerender({ freshness: cartChanged });
 
-    expect(result.current.v2DatasheetModel?.mtimeConflict).toBe(false);
+    expect(result.current.datasheetModel?.mtimeConflict).toBe(false);
   });
 
   it("suppresses freshness drift explained by a self write after the panel opened", () => {
@@ -333,7 +333,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
       ]),
     });
 
-    expect(result.current.v2DatasheetModel?.mtimeConflict).toBe(false);
+    expect(result.current.datasheetModel?.mtimeConflict).toBe(false);
   });
 
   it("starts a fresh baseline when the same node id moves from the sample to a settled local vault", () => {
@@ -387,7 +387,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
       },
     );
 
-    expect(result.current.v2DatasheetModel?.mtimeConflict).toBe(false);
+    expect(result.current.datasheetModel?.mtimeConflict).toBe(false);
     rerender({
       selected: null,
       source: "loaded-vault",
@@ -401,7 +401,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
       editBaselineScopeKey: "local:storefront",
     });
 
-    expect(result.current.v2DatasheetModel?.mtimeConflict).toBe(false);
+    expect(result.current.datasheetModel?.mtimeConflict).toBe(false);
   });
 
   it("starts a fresh baseline when the same scoped node id resolves to a different source slug", () => {
@@ -452,7 +452,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
       ]),
     });
 
-    expect(result.current.v2DatasheetModel?.mtimeConflict).toBe(false);
+    expect(result.current.datasheetModel?.mtimeConflict).toBe(false);
   });
 });
 
@@ -478,7 +478,7 @@ describe("useNodeDatasheetModel relations read as the map draws them", () => {
   const domain = graphNodes[1]!;
 
   it("gives a domain its partners from the flows the dial draws", () => {
-    const usage = renderModel(domain, graphNodes, graphEdges).v2DatasheetModel?.domainUsage;
+    const usage = renderModel(domain, graphNodes, graphEdges).datasheetModel?.domainUsage;
     const map = buildOntologyMapGraph(graphNodes, graphEdges);
     const tree = readContainmentTree(map.nodes, map.edges);
     const flows = rollDirectedDomainFlows(rollDomainDependencies(tree, map.edges), rollRelatesDomainPairs(tree, map.edges))
@@ -494,11 +494,11 @@ describe("useNodeDatasheetModel relations read as the map draws them", () => {
   });
 
   it("keeps a domain-level reading off every other kind", () => {
-    expect(renderModel(graphNodes[4]!, graphNodes, graphEdges).v2DatasheetModel?.domainUsage).toBeNull();
+    expect(renderModel(graphNodes[4]!, graphNodes, graphEdges).datasheetModel?.domainUsage).toBeNull();
   });
 
   it("lists `relates` either way as related, never as used by or leaned on", () => {
-    const model = renderModel(domain, graphNodes, graphEdges).v2DatasheetModel;
+    const model = renderModel(domain, graphNodes, graphEdges).datasheetModel;
     expect(model?.groups.related.rows.map((row) => row.id)).toEqual(["domain:code", "domain:agent"]);
     expect(model?.groups.usedBy.total).toBe(0);
     expect(model?.groups.dependsOn.total).toBe(0);
@@ -507,10 +507,10 @@ describe("useNodeDatasheetModel relations read as the map draws them", () => {
   });
 
   it("hands an agent the same partners the panel lists", () => {
-    const text = renderModel(domain, graphNodes, graphEdges).v2DatasheetModel?.handoffText ?? "";
+    const text = renderModel(domain, graphNodes, graphEdges).datasheetModel?.handoffText ?? "";
     expect(text).toContain("used_by_domains: domain:agent (2), domain:code (1)");
     expect(text).toContain("needs_domains: domain:code (1)");
-    expect(renderModel(graphNodes[4]!, graphNodes, graphEdges).v2DatasheetModel?.handoffText).not.toContain("used_by_domains");
+    expect(renderModel(graphNodes[4]!, graphNodes, graphEdges).datasheetModel?.handoffText).not.toContain("used_by_domains");
   });
 });
 
@@ -526,14 +526,14 @@ describe("useNodeDatasheetModel header facts", () => {
   const edges = [contains("domain:orders", "capability:checkout"), contains("capability:checkout", "element:form")];
 
   it("names the direct owner: a capability's domain, an element's capability, nothing for a domain", () => {
-    expect(renderModel(owned[1]!, owned, edges).v2DatasheetModel?.owner?.id).toBe("domain:orders");
-    expect(renderModel(owned[2]!, owned, edges).v2DatasheetModel?.owner?.id).toBe("capability:checkout");
-    expect(renderModel(owned[0]!, owned, edges).v2DatasheetModel?.owner).toBeNull();
+    expect(renderModel(owned[1]!, owned, edges).datasheetModel?.owner?.id).toBe("domain:orders");
+    expect(renderModel(owned[2]!, owned, edges).datasheetModel?.owner?.id).toBe("capability:checkout");
+    expect(renderModel(owned[0]!, owned, edges).datasheetModel?.owner).toBeNull();
   });
 
   it("carries the definition sentence as written, and null without one", () => {
-    expect(renderModel(owned[1]!, owned, edges).v2DatasheetModel?.definition).toBe("Walks a shopper through checkout.");
-    expect(renderModel(owned[2]!, owned, edges).v2DatasheetModel?.definition).toBeNull();
+    expect(renderModel(owned[1]!, owned, edges).datasheetModel?.definition).toBe("Walks a shopper through checkout.");
+    expect(renderModel(owned[2]!, owned, edges).datasheetModel?.definition).toBeNull();
   });
 });
 

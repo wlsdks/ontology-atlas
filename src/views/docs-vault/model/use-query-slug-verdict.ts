@@ -12,7 +12,7 @@ export function useQuerySlugVerdict({
   vault: ReturnType<typeof useVaultManifest>;
   src: ReturnType<typeof useDocsVaultFolder>;
 }) {
-  const { replaceUrlState } = address;
+  const { writeAddress } = address;
   const { normalizedQuerySlug, docsBySlug } = vault;
   const { recentKey, vaultScopeSettled } = src;
   const [missingQuerySlug, setMissingQuerySlug] = useState<string | null>(null);
@@ -51,7 +51,7 @@ export function useQuerySlugVerdict({
     vaultScopeRef.current = vaultScope;
     if (previous === null || previous === vaultScope) return;
     setMissingQuerySlug(null);
-    replaceUrlState({ slug: null });
-  }, [vaultScope, vaultScopeSettled, replaceUrlState]);
+    writeAddress({ slug: null });
+  }, [vaultScope, vaultScopeSettled, writeAddress]);
   return { missingQuerySlug, vaultScope, appTouchedSlugsRef };
 }

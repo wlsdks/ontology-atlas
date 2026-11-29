@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { buildReviewQueue, type ReviewQueueRow, type VaultDoc } from "@/entities/docs-vault";
-import { useLocalVault } from "@/entities/vault-session";
+import { useLocalVaultState } from "@/entities/vault-session";
 import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
 
 const NO_ROWS: ReviewQueueRow[] = [];
@@ -27,7 +27,7 @@ export interface ProjectReviewRows {
  * folder.
  */
 export function useProjectReviewRows(docs: readonly VaultDoc[]): ProjectReviewRows {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState("fileHandles");
   const key = useMemo(() => reviewMarksKey(docs), [docs]);
   const [result, setResult] = useState<{ key: string; rows: ReviewQueueRow[] } | null>(null);
 

@@ -60,15 +60,20 @@ vi.mock('@/shared/lib/git/tauri-git', () => ({
   gitHistory: vi.fn(async () => gitBridge.commits),
 }));
 
-vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/entities/vault-session/model/vault-provider/LocalVaultProvider')>()),
-  useLocalVault: () => ({
+vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', async (importOriginal) => {
+  const readVault = () => ({
     fileHandles: new Map(),
     createDoc: vi.fn(),
     saveDoc: vi.fn(),
     refresh: vi.fn(),
-  }),
-}));
+  });
+  return {
+    ...(await importOriginal<typeof import('@/entities/vault-session/model/vault-provider/LocalVaultProvider')>()),
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+  };
+});
 
 /** Where the panel's doors navigated — the no-key door goes to the Agents models tab. */
 const navigation = vi.hoisted(() => ({ pushed: [] as string[] }));

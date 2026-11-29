@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { useLocalVault } from '@/entities/vault-session';
-import { useVaultCreateFlow } from '@/features/docs-vault-local';
+import { useLocalVault, useVaultCreateFlow } from '@/entities/vault-session';
 import {
   FIRST_RUN_STARTER_DISMISSED_KEY,
   readFirstRunStarterDismissed,
@@ -19,7 +18,7 @@ import { useFirstRunNoFolderSettled } from './use-first-run-no-folder-settled';
 
 /** `visible` needs `useFirstRunNoFolderSettled()` and `!dismissed`. Escape is registered in the capture phase so `preventDefault()` stops the bubble-phase `topology-esc-ladder` in `HomePage.tsx`. */
 export function useFirstRunStarter({ mapSelectionActive = false }: { mapSelectionActive?: boolean } = {}) {
-  const vault = useLocalVault();
+  const vault = useLocalVault('errorCode', 'errorMessage', 'handle', 'status');
   const locale = useLocale();
   const noFolderSettled = useFirstRunNoFolderSettled();
   const [dismissed, setDismissed] = useState(() => readFirstRunStarterDismissed());

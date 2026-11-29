@@ -1,7 +1,5 @@
 import { VaultConflictError } from "@/entities/vault-session";
 
-export type DocsVaultView = "doc";
-
 export const DOCS_VAULT_LIST_COLLAPSED_KEY = "demo:docs-vault:list-collapsed";
 
 export function readStoredListCollapsed(): boolean {
@@ -26,11 +24,6 @@ export function storeListCollapsed(collapsed: boolean) {
   } catch {
     /* private mode — skip */
   }
-}
-
-export function parseDocsVaultView(value?: string | null): DocsVaultView {
-  void value;
-  return "doc";
 }
 
 export function shouldShowDogfoodVaultHint({
@@ -89,8 +82,6 @@ export function escapeHtml(s: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
-
-export { scheduleStateSync } from "@/shared/lib/render-timing/schedule-state-sync";
 
 /**
  * Persists the editor buffer through `saveDoc` and always rethrows, a `VaultConflictError`

@@ -125,7 +125,7 @@ export function layoutPackedDial(model: DialModel, order: readonly string[], tok
     const d = model.domainById.get(id)!;
     const chip = { x: Math.cos(at.angle) * at.radius, y: Math.sin(at.angle) * at.radius };
     positions.set(id, chip);
-    const entries = [...d.capabilityIds].sort((a, b) => (a < b ? -1 : 1));
+    const entries = d.capabilityIds.toSorted((a, b) => (a < b ? -1 : 1));
     if (d.directElementIds.length > 0) entries.push(directId(id));
     const sequence = itemOrderOf(id, entries, memory?.itemOrder.get(id));
     itemOrder.set(id, sequence);
@@ -183,7 +183,7 @@ export function layoutPackedDial(model: DialModel, order: readonly string[], tok
     }
   }
 
-  const sortedPitches = [...elementPitches].sort((a, b) => a - b);
+  const sortedPitches = elementPitches.toSorted((a, b) => a - b);
   const medianElementPitch = sortedPitches.length ? sortedPitches[Math.floor(sortedPitches.length / 2)]! : room;
 
   const pad = 2 * P;

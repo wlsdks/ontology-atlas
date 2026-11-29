@@ -2,7 +2,7 @@
 //! it (crash, forced quit, the Windows updater's immediate exit), when a vault opens.
 //! Only a whole name in a writer's exact shape (`crate::vault::temporary_files::names`) is removed, only in folders
 //! the vault walk enters plus the root `.ontology-atlas` sidecar, and only after an hour untouched, because the
-//! MCP server and the CLI may be mid-write.
+//! MCP server may be mid-write.
 
 use crate::vault::temporary_files::names::is_atlas_temporary;
 use crate::vault::walk::{vault_walk_skips_directory, VAULT_CACHE_DIR_TAG, VAULT_WALK_MAX_DEPTH};

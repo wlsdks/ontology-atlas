@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useArrivingManifest, useLocalVault } from "@/entities/vault-session";
+import { useArrivingManifest, useLocalVaultState } from "@/entities/vault-session";
 import { useNavigate } from '@tanstack/react-router';
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cancelMapNavigation } from "@/shared/lib/navigation/map-navigation-pending";
@@ -11,7 +11,7 @@ import { describeVaultShape } from "@/shared/lib/vault-folder/vault-shape";
  * per render, unmemoized, because memo dependencies kept a switched-away folder alive (`vault-switch-release`).
  */
 export function useMapWaitsForFolder(mapEntryTicket: number | null): boolean {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState("manifest", "status");
   const arriving = useArrivingManifest();
   const navigate = useNavigate({ from: '/$locale' });
   const loaded = vault.status === "loaded" && vault.manifest ? describeVaultShape(vault.manifest.docs ?? []) : null;

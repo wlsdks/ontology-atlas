@@ -4,7 +4,7 @@ import { useTranslations } from "use-intl";
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { ConceptReach } from "../../model/concept-reach";
-import { reasonsByRelation, type V2ConnectionGroupsView } from "./map-datasheet";
+import { reasonsByRelation, type ConnectionGroupsView } from "./map-datasheet";
 import { panelActionClass } from "./PanelFooter";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
@@ -31,7 +31,7 @@ export interface JudgmentItem {
 const REASONED_KINDS = new Set(["capability", "element"]);
 
 /** The reach rows that read "no reason", counted the way the rows show them. O(rows + relations). */
-export function countReasonsMissing(kind: string, reach: ConceptReach | null, groups: V2ConnectionGroupsView): number {
+export function countReasonsMissing(kind: string, reach: ConceptReach | null, groups: ConnectionGroupsView): number {
   if (!reach || !REASONED_KINDS.has(kind)) return 0;
   const reasons = reasonsByRelation(groups);
   const missing = (rows: ConceptReach["needs"], direction: "out" | "in") =>

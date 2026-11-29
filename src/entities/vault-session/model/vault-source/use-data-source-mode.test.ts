@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../vault-provider/LocalVaultProvider", () => ({
   useLocalVault: () => mocks.vault,
+  useLocalVaultState: () => mocks.vault,
+  useLocalVaultActions: () => mocks.vault,
 }));
 
 const manifest = {

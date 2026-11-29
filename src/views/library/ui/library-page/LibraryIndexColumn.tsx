@@ -1,7 +1,7 @@
 import { useEffect, useRef, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { useTranslations } from "use-intl";
 import { createPortal } from "react-dom";
-import { useLocalVault, useVaultSessionIdentityScope } from "@/entities/vault-session";
+import { useVaultSessionIdentityScope, type LocalVaultState } from "@/entities/vault-session";
 import {
   writeLibraryIndexSegment,
   type LibraryIndexSegment,
@@ -72,7 +72,7 @@ export function LibraryIndexColumn({
   segment: LibraryIndexSegment | undefined;
   toolsHost: HTMLElement | null;
   t: ReturnType<typeof useTranslations<"library">>;
-  localVault: ReturnType<typeof useLocalVault>;
+  localVault: Pick<LocalVaultState, 'partialTotal' | 'sourceHandles'>;
   workVaultScope: ReturnType<typeof useVaultSessionIdentityScope>;
   handle: FileSystemDirectoryHandle | null;
   nativeVaultRootPath: string | null;

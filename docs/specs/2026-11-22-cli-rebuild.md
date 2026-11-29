@@ -464,7 +464,7 @@ every path, including errors. Field names and state values never change with the
 - **Offline.** No command uses the network. `check --comment` prints; it does not post.
 - **A folder inside a larger repository.** When document paths are relative to a sub-folder that Git
   does not mark, `--repo <path>` names it. The app's own binding lives in the ignored
-  `.ontology-atlas/project-sources.json` (`cli/README.md`, `connect-source` row), so a CI runner
+  `.ontology-atlas/project-sources.json` (the CLI README, `connect-source` row), so a CI runner
   cannot read it.
 - **The app moved or deleted after the command was installed.** The installed file prints
   `cli.error.noApp` with its expected location instead of a shell error.
@@ -569,7 +569,7 @@ at step 7.
   page, a screenshot) shows a bare `ontology-atlas <command>` line or any npm form. A stranger could
   publish that name first, and a reader who then installed it by name would run the stranger's
   code. The app's own screens are the exception, and only in the installed-and-found state. Where
-  a command must be documented earlier (`cli/README.md`, this spec), the text beside it says the
+  a command must be documented earlier (the CLI README, this spec), the text beside it says the
   command comes from the app's install row and is not on npm.
 - **npm, last.** One package, `ontology-atlas`, with one command of the same name. It is one bundled
   file with no `dependencies` and no lifecycle scripts, and the `npm pack --dry-run` output is read
@@ -799,3 +799,5 @@ runs the MCP modules) lapses with the commands it described.
 - 2026-11-22: the probe failed (B 100 missed against A 105 and A' 99; full diff 78). Steps 2, 3
   and 6 to 8 are cancelled and the two draft records are replaced by one record of the outcome. The
   owner agreed: what does not help is not built.
+- 2026-11-29: the owner deleted `init` and the whole `cli/` folder, so the CLI README this plan
+  cites is gone; the app's first-run starter is the one way to begin (decision ef19b0eb).

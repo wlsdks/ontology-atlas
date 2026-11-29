@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { useLocalVault } from '../vault-provider/local-vault-context';
+import { useLocalVaultState } from '../vault-provider/local-vault-context';
 
 const NOTIFY_INTERVAL_MS = 250;
 
@@ -42,6 +42,7 @@ export function createVaultLoadProgressStore(): VaultLoadProgressStore {
 const IDLE_STORE = createVaultLoadProgressStore();
 
 export function useVaultLoadProgress(): VaultLoadProgress | null {
-  const store = useLocalVault().loadProgressStore ?? IDLE_STORE;
+  const { loadProgressStore } = useLocalVaultState('loadProgressStore');
+  const store = loadProgressStore ?? IDLE_STORE;
   return useSyncExternalStore(store.subscribe, store.get, () => null);
 }

@@ -1,6 +1,6 @@
 {
   "_generatedBy": "pnpm docs:surface:build",
-  "_contract": "Derived from the MCP tool registry and the CLI command registry. Never hand-edit — run `pnpm docs:surface:build` and commit the diff.",
+  "_contract": "Derived from the MCP tool registry. Never hand-edit — run `pnpm docs:surface:build` and commit the diff.",
   "mcp": {
     "toolCount": 24,
     "readToolCount": 13,
@@ -335,12 +335,6 @@
         ],
         "required": []
       }
-    ]
-  },
-  "cli": {
-    "commandCount": 1,
-    "commands": [
-      "init"
     ]
   }
 }

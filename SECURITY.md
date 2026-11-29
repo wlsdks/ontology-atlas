@@ -76,7 +76,7 @@ assumption changes and this document should change with it.
 
 ## Dependency installs
 
-The root, `mcp/` and `cli/` each have their own `pnpm-workspace.yaml`, so each
+The root and `mcp/` each have their own `pnpm-workspace.yaml`, so each
 folder carries the same three install settings. They need pnpm 10.26 or later;
 `packageManager` in each folder's `package.json` pins the same version, and
 every CI job activates that version through Corepack.
@@ -95,7 +95,7 @@ every CI job activates that version through Corepack.
 
 pnpm checks a locked version again whenever it resolves, for example on
 `pnpm add`, so the root file carries exact excludes for versions that were
-already locked when these settings arrived. `mcp/` and `cli/` need none.
+already locked when these settings arrived. `mcp/` needs none.
 
 | Exclude | Setting | Why | Remove |
 |---|---|---|---|

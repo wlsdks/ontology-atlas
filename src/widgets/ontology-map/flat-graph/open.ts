@@ -85,9 +85,9 @@ const fanStanceCache = new WeakMap<FlatGraphLayout, Map<string, FanStance>>();
 
 /** The columns a fan's elements fill: one down `side`, or the overflow down the other side. O(n log n). */
 function fanColumns(natural: readonly { id: string; x: number; y: number }[], side: 1 | -1): { id: string; x: number; y: number }[][] {
-  if (natural.length <= ONE_COLUMN_MAX) return [[...natural].sort(byRow), []];
+  if (natural.length <= ONE_COLUMN_MAX) return [natural.toSorted(byRow), []];
   // The elements already leaning to the first column's side fill it; the rest take the other side.
-  const leaning = [...natural].sort((a, b) => side * (b.x - a.x) || (a.id < b.id ? -1 : 1));
+  const leaning = natural.toSorted((a, b) => side * (b.x - a.x) || (a.id < b.id ? -1 : 1));
   const first = Math.ceil(natural.length / 2);
   return [leaning.slice(0, first).sort(byRow), leaning.slice(first).sort(byRow)];
 }
