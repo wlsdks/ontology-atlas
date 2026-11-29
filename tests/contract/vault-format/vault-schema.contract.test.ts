@@ -112,7 +112,7 @@ describe("construction spec text: the server's guide against the app chat prompt
       "For a structure audit, census and list results only choose suspects",
     );
     expect(PRODUCT_DISCIPLINE).toContain(
-      "read each suspect parent with `get_concept` or `get_concepts`",
+      "read each suspect parent with `get_concepts`",
     );
     expect(PRODUCT_DISCIPLINE).toContain(
       "Spend at most three rounds gathering audit evidence",

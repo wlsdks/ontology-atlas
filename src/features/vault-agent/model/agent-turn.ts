@@ -1,3 +1,5 @@
+import type { WaitingToolCall } from './agent-tools/mcp-tool-executor';
+
 /**
  * The vault agent's data shapes. `ProposedFileChange.before/after` is shared by the diff card
  * and the applier, or what the person saw is not what gets written.
@@ -85,6 +87,20 @@ export interface AgentProposal {
   readNodesThisTurn: string[];
 }
 
+/**
+ * The writes of one turn that wait for the person, each with the exact text the card shows.
+ * Apply sends those same calls to the server in order; Cancel sends none.
+ */
+export interface AgentToolApproval {
+  id: string;
+  status: 'pending' | 'applying' | 'applied' | 'failed' | 'cancelled';
+  calls: WaitingToolCall[];
+  /** Why it waits: the person asked to be asked, or this conversation has no undo. */
+  reason: 'ask-every-write' | 'undo-not-ready' | 'policy';
+  /** After Apply: the calls whose reply was an error, with that reply. */
+  failures?: { id: string; text: string }[];
+}
+
 export interface ScreenContextSnapshot {
   focusedSlug: string | null;
   focusedTitle: string | null;
@@ -145,8 +161,5 @@ export interface AgentTurn {
 
   /** The tool round-trip cap. The structural ceiling on autonomous runaway. */
 export const AGENT_ROUND_CAP = 6;
-
-/** Result characters per round trip; beyond it the result is truncated so BYOK cost cannot grow quietly. */
-export const AGENT_TOOL_RESULT_CHAR_CAP = 6_000;
 
 export const AGENT_TURN_VAULT_CHAR_CAP = 40_000;

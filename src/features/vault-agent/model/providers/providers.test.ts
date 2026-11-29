@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { AGENT_TOOLS, findAgentTool } from '../agent-tools/tool-catalog';
+import { bridgeToolsFromSurface } from '@/tests/helpers/vault-agent-bridge-tools';
+
+import { agentToolsFrom } from '../agent-tools/mcp-tool-executor';
 import type { TurnAssembly } from './provider-adapter';
 import { PROVIDER_ADAPTERS } from './index';
 
@@ -12,6 +14,8 @@ const FIXTURES = join(__dirname, '../../../../../tests/fixtures/llm-providers');
 function fixture(name: string): string {
   return readFileSync(join(FIXTURES, `${name}.json`), 'utf-8');
 }
+
+const AGENT_TOOLS = agentToolsFrom(bridgeToolsFromSurface());
 
 function assembly(overrides: Partial<TurnAssembly> = {}): TurnAssembly {
   return {
@@ -129,8 +133,12 @@ describe('vendor adapters fold into one shape', () => {
     const parsed = JSON.parse(body) as {
       tools: Array<{ functionDeclarations: Array<{ name: string; parameters?: unknown }> }>;
     };
-    const listKinds = parsed.tools[0].functionDeclarations.find((d) => d.name === 'list_kinds');
-    expect(listKinds?.parameters).toBeUndefined();
+    const bare = PROVIDER_ADAPTERS.gemini.buildBody(assembly({
+      tools: [{ name: 'no_arguments', description: 'x', effect: 'read', parameters: { type: 'object', properties: {} } }],
+    }));
+    const declarations = (JSON.parse(bare) as typeof parsed).tools[0].functionDeclarations;
+    expect(declarations[0]?.parameters).toBeUndefined();
+    expect(parsed.tools[0].functionDeclarations.length).toBe(AGENT_TOOLS.length);
   });
 
   it('defines a default model for all three vendors', () => {
@@ -156,20 +164,20 @@ describe('vendor adapters fold into one shape', () => {
         {
           role: 'user',
           content:
-            'The required evidence read did not happen. Call list_kinds now. Do not answer or describe a plan.',
+            'The required evidence read did not happen. Call list_concepts now. Do not answer or describe a plan.',
         },
       ],
       tools: (firstOpenAi.tools as Array<{ function: { name: string } }>).filter(
-        (tool) => tool.function.name === 'list_kinds',
+        (tool) => tool.function.name === 'list_concepts',
       ),
       reasoning_effort: 'none',
-      tool_choice: { type: 'function', function: { name: 'list_kinds' } },
+      tool_choice: { type: 'function', function: { name: 'list_concepts' } },
     });
     expect(
       (firstLocal.tools as Array<{ function: { name: string } }>).map(
         (tool) => tool.function.name,
       ),
-    ).toEqual(['list_kinds']);
+    ).toEqual(['list_concepts']);
 
     const focusedFirst = JSON.parse(
       PROVIDER_ADAPTERS.local.buildBody(
@@ -182,15 +190,15 @@ describe('vendor adapters fold into one shape', () => {
     ) as Record<string, unknown>;
     expect(focusedFirst.tool_choice).toEqual({
       type: 'function',
-      function: { name: 'get_concept' },
+      function: { name: 'get_concepts' },
     });
     expect(
       (focusedFirst.tools as Array<{ function: { name: string } }>).map(
         (tool) => tool.function.name,
       ),
-    ).toEqual(['get_concept']);
+    ).toEqual(['get_concepts']);
     expect((focusedFirst.messages as Array<{ content?: string }>).at(-1)?.content).toBe(
-      'The required evidence read did not happen. Call get_concept now. Do not answer or describe a plan.',
+      'The required evidence read did not happen. Call get_concepts now. Do not answer or describe a plan.',
     );
 
     const evidenceTurn = assembly({
@@ -201,8 +209,8 @@ describe('vendor adapters fold into one shape', () => {
           toolResults: [
             {
               id: 'o0',
-              name: 'list_kinds',
-              content: '{"total":70}',
+              name: 'list_concepts',
+              content: '{"census":{"total":70},"nodes":[]}',
               isError: false,
             },
           ],
@@ -215,61 +223,20 @@ describe('vendor adapters fold into one shape', () => {
     const evidenceOpenAi = JSON.parse(
       PROVIDER_ADAPTERS.openai.buildBody(evidenceTurn),
     ) as Record<string, unknown>;
-    expect(evidenceLocal).toEqual({
-      ...evidenceOpenAi,
-      messages: [
-        ...(evidenceOpenAi.messages as unknown[]),
-        {
-          role: 'user',
-          content:
-            'The required evidence read did not happen. Call list_concepts now. Do not answer or describe a plan.',
-        },
-      ],
-      tools: (evidenceOpenAi.tools as Array<{ function: { name: string } }>).filter(
-        (tool) => tool.function.name === 'list_concepts',
-      ),
-      reasoning_effort: 'none',
-      tool_choice: { type: 'function', function: { name: 'list_concepts' } },
+    expect(evidenceLocal.reasoning_effort).toBe('none');
+    expect(evidenceLocal.tool_choice).toEqual({
+      type: 'function',
+      function: { name: 'get_concepts' },
     });
     expect(
       (evidenceLocal.tools as Array<{ function: { name: string } }>).map(
         (tool) => tool.function.name,
       ),
-    ).toEqual(['list_concepts']);
-
-    const detailTurn = assembly({
-      model: 'qwen3:8b',
-      exchanges: [
-        ...evidenceTurn.exchanges,
-        {
-          assistant: { role: 'assistant', tool_calls: [{ id: 'o1' }] },
-          toolResults: [
-            {
-              id: 'o1',
-              name: 'list_concepts',
-              content: '{"nodes":[]}',
-              isError: false,
-            },
-          ],
-        },
-      ],
-    });
-    const detailLocal = JSON.parse(
-      PROVIDER_ADAPTERS.local.buildBody(detailTurn),
-    ) as Record<string, unknown>;
-    expect(detailLocal.reasoning_effort).toBe('none');
-    expect(detailLocal.tool_choice).toEqual({
-      type: 'function',
-      function: { name: 'get_concepts' },
-    });
-    expect(
-      (detailLocal.tools as Array<{ function: { name: string } }>).map(
-        (tool) => tool.function.name,
-      ),
     ).toEqual(['get_concepts']);
-    expect((detailLocal.messages as Array<{ content?: string }>).at(-1)?.content).toBe(
+    expect((evidenceLocal.messages as Array<{ content?: string }>).at(-1)?.content).toBe(
       'The required evidence read did not happen. Call get_concepts now. Do not answer or describe a plan.',
     );
+    expect(evidenceOpenAi).not.toHaveProperty('tool_choice');
 
     const closingTurn = { ...evidenceTurn, tools: [] };
     const closingLocal = JSON.parse(
@@ -295,7 +262,10 @@ describe('vendor adapters fold into one shape', () => {
       model: 'qwen3:8b',
       exchanges: [
         evidenceTurn.exchanges[0]!,
-        detailTurn.exchanges[1]!,
+        {
+          assistant: { role: 'assistant', tool_calls: [{ id: 'o1' }] },
+          toolResults: [{ id: 'o1', name: 'query_ontology', content: '{"nodes":[]}', isError: false }],
+        },
         {
           assistant: { role: 'assistant', tool_calls: [{ id: 'o2' }] },
           toolResults: [
@@ -343,7 +313,7 @@ describe('vendor adapters fold into one shape', () => {
         {
           assistant: { role: 'assistant', tool_calls: [{ id: 'o0' }] },
           toolResults: [
-            { id: 'o0', name: 'list_kinds', content: '{}', isError: false },
+            { id: 'o0', name: 'list_concepts', content: '{}', isError: false },
           ],
         },
         {
@@ -463,9 +433,9 @@ describe('vendor adapters fold into one shape', () => {
           toolResults: [
             {
               id: 'o0',
-              name: 'list_kinds',
-              content: '{"total":112,"byKind":{"domain":8,"capability":49,"element":54}}',
-              isError: false,
+              name: 'connection_info',
+              content: '{"vaultRoot":"/vault"}',
+              isError: true,
             },
           ],
         },
@@ -493,7 +463,7 @@ describe('vendor adapters fold into one shape', () => {
             {
               id: 'o1',
               name: 'list_concepts',
-              content: JSON.stringify({ rows: candidates.map((slug) => ({ slug })) }),
+              content: JSON.stringify({ nodes: candidates.map((slug) => ({ slug })) }),
               isError: false,
             },
           ],
@@ -532,8 +502,8 @@ describe('vendor adapters fold into one shape', () => {
           toolResults: [
             {
               id: 'o0',
-              name: 'list_kinds',
-              content: '{"byKind":{"domain":8,"capability":49,"element":54}}',
+              name: 'list_concepts',
+              content: '{"census":{"byKind":{"domain":8,"capability":49,"element":54}},"nodes":[]}',
               isError: false,
             },
           ],
@@ -600,8 +570,8 @@ describe('vendor adapters fold into one shape', () => {
   it('local endpoint closes tools after a verified empty census without asking for nonexistent concepts', () => {
     const turn = assembly({ userText: 'Build an ontology from this folder.', exchanges: [{
       assistant: { role: 'assistant', content: null },
-      toolResults: [{ id: 'empty', name: 'list_kinds', isError: false,
-        content: JSON.stringify({ total: 0, byKind: {}, referencedOnlyTotal: 0, conceptsIncludingReferenced: 0 }) }],
+      toolResults: [{ id: 'empty', name: 'list_concepts', isError: false,
+        content: JSON.stringify({ census: { total: 0, byKind: {}, referencedOnlyTotal: 0 }, nodes: [] }) }],
     }] });
     const body = JSON.parse(PROVIDER_ADAPTERS.local.buildBody(turn));
     expect(body.tools).toEqual([]);
@@ -613,9 +583,9 @@ describe('vendor adapters fold into one shape', () => {
     expect(PROVIDER_ADAPTERS.local.reviewResponse?.(turn, response)).toEqual({ action: 'accept' });
 
     for (const content of ['{}', '{broken',
-      JSON.stringify({ total: 1, byKind: { domain: 1 }, referencedOnlyTotal: 0, conceptsIncludingReferenced: 1 }),
-      JSON.stringify({ total: 0, byKind: [], referencedOnlyTotal: 0, conceptsIncludingReferenced: 0 }),
-      JSON.stringify({ total: 0, byKind: {}, referencedOnlyTotal: 1, conceptsIncludingReferenced: 1 })]) {
+      JSON.stringify({ census: { total: 1, byKind: { domain: 1 }, referencedOnlyTotal: 0 } }),
+      JSON.stringify({ census: { total: 0, byKind: [], referencedOnlyTotal: 0 } }),
+      JSON.stringify({ census: { total: 0, byKind: {}, referencedOnlyTotal: 1 } })]) {
       const unverified = assembly({ ...turn, exchanges: [{ ...turn.exchanges[0], toolResults: [{
         ...turn.exchanges[0].toolResults[0], content,
       }] }] });
@@ -640,7 +610,7 @@ describe('vendor adapters fold into one shape', () => {
       }),
     );
     const retry = PROVIDER_ADAPTERS.local.reviewResponse?.(turn, response);
-    expect(retry).toMatchObject({ action: 'retry', expectedTool: 'list_kinds' });
+    expect(retry).toMatchObject({ action: 'retry', expectedTool: 'list_concepts' });
 
     const retriedTurn = assembly({
       model: 'qwen3:8b',
@@ -649,7 +619,7 @@ describe('vendor adapters fold into one shape', () => {
           assistant: response.raw,
           toolResults: [],
           retry: {
-            expectedTool: 'list_kinds',
+            expectedTool: 'list_concepts',
             instruction: retry?.action === 'retry' ? retry.message : '',
           },
         },
@@ -658,20 +628,20 @@ describe('vendor adapters fold into one shape', () => {
     const retriedBody = JSON.parse(
       PROVIDER_ADAPTERS.local.buildBody(retriedTurn),
     ) as { tool_choice: { function: { name: string } }; tools: unknown[] };
-    expect(retriedBody.tool_choice.function.name).toBe('list_kinds');
+    expect(retriedBody.tool_choice.function.name).toBe('list_concepts');
     expect(retriedBody.tools).toHaveLength(1);
     expect(PROVIDER_ADAPTERS.local.reviewResponse?.(retriedTurn, response)).toMatchObject({
       action: 'fail',
-      expectedTool: 'list_kinds',
+      expectedTool: 'list_concepts',
     });
   });
 
-  it('lists write tools too because the executor is what blocks them', () => {
-    expect(findAgentTool('patch_concept')?.effect).toBe('write');
-    expect(findAgentTool('get_concept')?.effect).toBe('read');
-    expect(findAgentTool('analyze_repo_structure')).toBeUndefined();
-    expect(findAgentTool('index_project')).toBeUndefined();
-    expect(findAgentTool('delete_concept')).toBeUndefined();
+  it('hands the model the bridge tools with the read or write effect of each', () => {
+    const effect = (name: string) => AGENT_TOOLS.find((tool) => tool.name === name)?.effect;
+    expect(effect('patch_concept')).toBe('write');
+    expect(effect('get_concepts')).toBe('read');
+    expect(effect('analyze_repo_structure')).toBe('read');
+    expect(effect('delete_concept')).toBeUndefined();
   });
 });
 

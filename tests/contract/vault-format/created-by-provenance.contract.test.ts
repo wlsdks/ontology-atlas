@@ -3,7 +3,6 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { buildNewNodeDoc } from "@/entities/docs-vault";
-import { buildProposal } from "@/features/vault-agent/model/proposals/proposal-builder";
 import { VAULT_CREATED_BY_HUMAN } from "@/entities/docs-vault";
 
 /**
@@ -53,50 +52,13 @@ describe("map concept creation: a node a person made", () => {
   });
 });
 
-describe("internal chat panel apply: the draft author is the agent", () => {
-  const port = {
-    nodes: [],
-    edges: [],
-    docs: [],
-    readDocText: async () => null,
-  };
-  const labels = {
-    createFile: (path: string) => `create ${path}`,
-    modifyFile: (path: string) => `modify ${path}`,
-    addRelation: () => "relation",
-  };
+describe("API-key agent writes: the server stamps the provider", () => {
+  const bridge = readFileSync(resolve(__dirname, "../../../src-tauri/src/vault_agent_tools.rs"), "utf8");
 
-  it("a new node proposed by the panel is stamped agent:<provider>", async () => {
-    const proposal = await buildProposal({
-      intents: [
-        { name: "add_concept", args: { slug: "capabilities/x", kind: "capability", title: "X" } },
-      ] as never,
-      port,
-      readNodesThisTurn: [],
-      vaultIsGit: false,
-      locale: "ko",
-      labels,
-      agentName: "anthropic",
-    });
-    const after = proposal?.changes[0]?.files[0]?.after ?? "";
-    expect(after).toContain('created_by: "agent:anthropic"');
-    // A person clicking "apply" is approval, not authorship — it does not flip to human.
-    expect(after).not.toContain("created_by: human");
-  });
-
-  it("when the provider is unknown it is agent:unknown rather than human", async () => {
-    const proposal = await buildProposal({
-      intents: [
-        { name: "add_concept", args: { slug: "capabilities/y", kind: "capability", title: "Y" } },
-      ] as never,
-      port,
-      readNodesThisTurn: [],
-      vaultIsGit: false,
-      locale: "ko",
-      labels,
-      agentName: null,
-    });
-    const after = proposal?.changes[0]?.files[0]?.after ?? "";
-    expect(after).toContain('created_by: "agent:unknown"');
+  it("the app names the provider as the MCP client, so a node it adds is agent:<provider>", () => {
+    // The panel writes through the bundled server, whose `created_by` reads the client name
+    // (above); a person applying a card is approval, not authorship, and does not flip it to human.
+    expect(bridge).toContain('"clientInfo":{"name":program.client');
+    expect(bridge).not.toContain('"human"');
   });
 });

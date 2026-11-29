@@ -25,17 +25,15 @@ export function agentPanelStage({
 export function canSendDraft({
   stage,
   running,
-  choosingSource,
   applying,
   draft,
 }: {
   stage: AgentPanelStage;
   running: boolean;
-  choosingSource: boolean;
   applying: boolean;
   draft: string;
 }): boolean {
   return (
-    stage.kind === 'chat' && !running && !choosingSource && !applying && draft.trim().length > 0
+    stage.kind === 'chat' && !running && !applying && draft.trim().length > 0
   );
 }

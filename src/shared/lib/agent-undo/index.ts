@@ -6,7 +6,6 @@ export {
   isUndoReady,
   noteUndoToolStarted,
   subscribeToUndoChanges,
-  type UndoTurnStart,
 } from './undo-turns';
 export {
   isAgentUndoAvailable,

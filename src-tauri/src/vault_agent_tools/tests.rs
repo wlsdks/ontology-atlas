@@ -1,0 +1,368 @@
+use super::*;
+use crate::vault::grants::EnforcedScope;
+use std::cell::Cell;
+
+const FAKE_SERVER_TEST: &str = "vault_agent_tools::tests::fake_mcp_server";
+
+fn temp_dir(label: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "atlas-agent-tools-{label}-{}-{}",
+        std::process::id(),
+        uuid::Uuid::new_v4()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::canonicalize(&dir).unwrap()
+}
+
+/// This test binary, started again to run only `fake_mcp_server`: a stand-in for the bundled
+/// program on every platform, with no other program to build.
+fn fake_program() -> Result<Program, String> {
+    Ok(Program {
+        path: std::env::current_exe().map_err(|error| error.to_string())?,
+        args: vec![
+            FAKE_SERVER_TEST.into(),
+            "--exact".into(),
+            "--nocapture".into(),
+            "--test-threads=1".into(),
+        ],
+        client: "anthropic".into(),
+    })
+}
+
+/// Answers `initialize` and echoes each `tools/call`, but only inside a child this module started:
+/// the cleared environment holds the two variables the bridge sets and nothing else.
+#[test]
+fn fake_mcp_server() {
+    let (Some(vault), Some(profile)) = (
+        std::env::var_os("OATLAS_VAULT"),
+        std::env::var_os("OATLAS_TOOL_PROFILE"),
+    ) else {
+        return;
+    };
+    let stdin = std::io::stdin();
+    let mut stdout = std::io::stdout();
+    let mut client = Value::Null;
+    for line in stdin.lock().lines() {
+        let Ok(line) = line else { break };
+        let Ok(request) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        let Some(id) = request.get("id").cloned() else {
+            continue;
+        };
+        let result = match request.get("method").and_then(Value::as_str) {
+            Some("initialize") => {
+                client = request
+                    .pointer("/params/clientInfo/name")
+                    .cloned()
+                    .unwrap_or(Value::Null);
+                json!({"protocolVersion":"2024-11-05","capabilities":{"tools":{}}})
+            }
+            Some("tools/call") => {
+                let echoed = json!({
+                    "name": request.pointer("/params/name"),
+                    "arguments": request.pointer("/params/arguments"),
+                    "vault": vault.to_string_lossy(),
+                    "profile": profile.to_string_lossy(),
+                    "home": std::env::var_os("HOME").is_some(),
+                    "client": client,
+                    "padding": "x".repeat(
+                        request.pointer("/params/arguments/padding").and_then(Value::as_u64).unwrap_or(0) as usize
+                    ),
+                });
+                json!({"content":[{"type":"text","text": echoed.to_string()}]})
+            }
+            _ => json!({}),
+        };
+        // The test harness has already written "test <name> ... " without a line end.
+        writeln!(
+            stdout,
+            "\n{}",
+            json!({"jsonrpc":"2.0","id":id,"result":result})
+        )
+        .unwrap();
+        stdout.flush().unwrap();
+    }
+}
+
+fn never_started() -> impl FnOnce() -> Result<Program, String> {
+    || panic!("a refused call must not start a child")
+}
+
+#[test]
+fn the_allowlist_is_the_construction_profile_and_get_constellation() {
+    let names: Vec<&str> = allowed_tools()
+        .iter()
+        .map(|tool| tool.name.as_str())
+        .collect();
+    assert_eq!(names.len(), 16, "{names:?}");
+    assert!(names.contains(&"get_constellation"));
+    assert!(names.contains(&"read_source"));
+    assert!(names.contains(&"add_concepts"));
+    for removed in [
+        "delete_concept",
+        "merge_concepts",
+        "rename_concept",
+        "absorb_document",
+    ] {
+        assert!(!names.contains(&removed), "{removed} is not the agent's");
+    }
+    let connect = allowed_tools()
+        .iter()
+        .find(|tool| tool.name == "connect_project_source")
+        .unwrap();
+    assert!(connect.previews && !connect.read_only);
+    assert!(
+        allowed_tools()
+            .iter()
+            .find(|tool| tool.name == "list_concepts")
+            .unwrap()
+            .read_only
+    );
+}
+
+#[test]
+fn a_tool_off_the_allowlist_is_refused_before_a_child_starts() {
+    let vault = temp_dir("refused");
+    let conversations = Conversations::default();
+    for name in [
+        "delete_concept",
+        "merge_concepts",
+        "rename_concept",
+        "absorb_document",
+        "tools/list",
+    ] {
+        let refused = conversations
+            .call(
+                never_started(),
+                "main",
+                "c1",
+                &vault.to_string_lossy(),
+                name,
+                json!({}),
+            )
+            .unwrap_err();
+        assert!(refused.starts_with("tool-not-allowed"), "{refused}");
+    }
+    assert!(conversations.child_of("main", "c1").is_none());
+}
+
+#[test]
+fn a_folder_that_is_not_a_granted_vault_is_refused_before_a_child_starts() {
+    let granted = temp_dir("granted");
+    let other = temp_dir("other");
+    let _scope = EnforcedScope::granting(std::slice::from_ref(&granted));
+    let conversations = Conversations::default();
+    let refused = conversations
+        .call(
+            never_started(),
+            "main",
+            "c1",
+            &other.to_string_lossy(),
+            "list_concepts",
+            json!({}),
+        )
+        .unwrap_err();
+    assert_eq!(refused, "vault-root-not-granted");
+    assert!(conversations.child_of("main", "c1").is_none());
+}
+
+#[test]
+fn a_call_reaches_the_child_with_only_the_vault_and_the_profile_in_its_environment() {
+    let vault = temp_dir("call");
+    let conversations = Conversations::default();
+    let reply = conversations
+        .call(
+            fake_program,
+            "main",
+            "c1",
+            &vault.to_string_lossy(),
+            "list_concepts",
+            json!({"limit": 3}),
+        )
+        .unwrap();
+    let echoed: Value = serde_json::from_str(&reply.text).unwrap();
+    assert_eq!(echoed["name"], "list_concepts");
+    assert_eq!(echoed["arguments"]["limit"], 3);
+    assert_eq!(echoed["vault"], vault.to_string_lossy().as_ref());
+    assert_eq!(echoed["profile"], "construction");
+    assert_eq!(
+        echoed["home"], false,
+        "the app's environment is not passed on"
+    );
+    assert_eq!(
+        echoed["client"], "anthropic",
+        "the provider names the writer"
+    );
+    assert!(!reply.is_error && !reply.truncated);
+    conversations.close("main", "c1");
+}
+
+#[cfg(unix)]
+fn running(pid: u32) -> bool {
+    // Signal 0 checks the process without touching it; a reaped child is gone.
+    unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
+}
+
+#[test]
+fn the_child_is_killed_when_the_conversation_names_another_vault() {
+    let first = temp_dir("first");
+    let second = temp_dir("second");
+    let conversations = Conversations::default();
+    conversations
+        .call(
+            fake_program,
+            "main",
+            "c1",
+            &first.to_string_lossy(),
+            "list_concepts",
+            json!({}),
+        )
+        .unwrap();
+    let (vault, old_pid) = conversations.child_of("main", "c1").unwrap();
+    assert_eq!(vault, first);
+    #[cfg(unix)]
+    assert!(running(old_pid));
+
+    let starts = Cell::new(0);
+    conversations
+        .call(
+            || {
+                starts.set(starts.get() + 1);
+                fake_program()
+            },
+            "main",
+            "c1",
+            &second.to_string_lossy(),
+            "list_concepts",
+            json!({}),
+        )
+        .unwrap();
+    let (vault, new_pid) = conversations.child_of("main", "c1").unwrap();
+    assert_eq!(vault, second);
+    assert_eq!(starts.get(), 1);
+    assert_ne!(old_pid, new_pid);
+    #[cfg(unix)]
+    assert!(!running(old_pid), "the first vault's child must be gone");
+
+    conversations.close("main", "c1");
+    assert!(conversations.child_of("main", "c1").is_none());
+    #[cfg(unix)]
+    assert!(
+        !running(new_pid),
+        "a closed conversation's child must be gone"
+    );
+}
+
+#[test]
+fn the_same_conversation_and_vault_keep_one_child() {
+    let vault = temp_dir("same");
+    let conversations = Conversations::default();
+    conversations
+        .call(
+            fake_program,
+            "main",
+            "c1",
+            &vault.to_string_lossy(),
+            "list_concepts",
+            json!({}),
+        )
+        .unwrap();
+    let (_, pid) = conversations.child_of("main", "c1").unwrap();
+    conversations
+        .call(
+            never_started(),
+            "main",
+            "c1",
+            &vault.to_string_lossy(),
+            "get_concepts",
+            json!({}),
+        )
+        .unwrap();
+    assert_eq!(conversations.child_of("main", "c1").unwrap().1, pid);
+    conversations.close_window(Some("main"));
+    assert!(conversations.child_of("main", "c1").is_none());
+}
+
+#[test]
+fn a_long_reply_is_cut_and_the_cut_is_said() {
+    let vault = temp_dir("long");
+    let conversations = Conversations::default();
+    let reply = conversations
+        .call(
+            fake_program,
+            "main",
+            "c1",
+            &vault.to_string_lossy(),
+            "list_concepts",
+            json!({"padding": 9000}),
+        )
+        .unwrap();
+    assert!(reply.truncated);
+    assert!(reply.full_chars > REPLY_CHAR_CAP);
+    assert!(reply
+        .text
+        .contains(&format!("cut this reply at {REPLY_CHAR_CAP}")));
+    assert!(reply.text.chars().count() < REPLY_CHAR_CAP + 200);
+    conversations.close("main", "c1");
+}
+
+#[test]
+fn every_reply_a_body_carries_is_found_for_the_audit() {
+    let vault = temp_dir("audit");
+    let conversations = Conversations::default();
+    let reply = conversations
+        .call(
+            fake_program,
+            "main",
+            "c1",
+            &vault.to_string_lossy(),
+            "read_source",
+            json!({"path": "src/a \"quoted\".ts"}),
+        )
+        .unwrap();
+    // How a provider body carries it: a JSON string, here behind the OpenAI error prefix.
+    let body = json!({"messages":[{"role":"tool","content": format!("ERROR: {}", reply.text)}]})
+        .to_string();
+    let found = conversations.replies_in(&body);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].tool, "read_source");
+    assert_eq!(found[0].chars, reply.text.chars().count());
+    assert_eq!(found[0].sha256, sha256_hex(&reply.text));
+
+    assert!(conversations.replies_in(r#"{"messages":[]}"#).is_empty());
+    conversations.close("main", "c1");
+    assert!(
+        conversations.replies_in(&body).is_empty(),
+        "a closed conversation is forgotten"
+    );
+}
+
+#[test]
+fn a_reply_is_cut_on_a_character_boundary() {
+    let text = "가".repeat(REPLY_CHAR_CAP + 5);
+    let (cut, truncated) = cut_reply(&text);
+    assert!(truncated);
+    assert!(cut.starts_with(&"가".repeat(REPLY_CHAR_CAP)));
+    assert_eq!(cut_reply("short"), ("short".to_string(), false));
+}
+
+/// For `llm_chat`'s own test: a reply remembered by the app's bridge.
+pub(crate) fn remember_globally(tool: &str, text: &str) {
+    CONVERSATIONS.remember(&conversation_key("test", tool), tool, text);
+}
+
+#[test]
+fn the_child_is_told_the_provider_and_nothing_else_passes_for_one() {
+    assert_eq!(client_name(Some("anthropic")), "anthropic");
+    assert_eq!(client_name(Some(" openai ")), "openai");
+    for refused in [
+        None,
+        Some(""),
+        Some("Claude Code"),
+        Some("a\"b"),
+        Some(&"x".repeat(33)[..]),
+    ] {
+        assert_eq!(client_name(refused), DEFAULT_CLIENT, "{refused:?}");
+    }
+}

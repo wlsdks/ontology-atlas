@@ -7,9 +7,12 @@ import { anthropicAdapter } from './providers/anthropic';
 import { localAdapter } from './providers/local';
 import { PROVIDER_ADAPTERS } from './providers';
 import { EMPTY_SCREEN_CONTEXT } from './screen-context';
-import { AGENT_TOOLS } from './agent-tools/tool-catalog';
-import type { ToolExecution } from './agent-tools/tool-executor';
+import { bridgeToolsFromSurface } from '@/tests/helpers/vault-agent-bridge-tools';
+import type { ToolExecution } from './agent-tools/agent-tool';
+import { agentToolsFrom } from './agent-tools/mcp-tool-executor';
 import { AGENT_ROUND_CAP } from './agent-turn';
+
+const AGENT_TOOLS = agentToolsFrom(bridgeToolsFromSurface());
 
 const NOTICES: AgentLoopDeps['notices'] = {
   roundCap: '여기까지 하고 정리할게요',
@@ -143,14 +146,14 @@ describe('runTurn', () => {
     expect(retryBody.messages.at(-1)).toEqual({
       role: 'user',
       content:
-        'Call list_kinds now to read the ontology census. Do not answer or describe a plan.',
+        'Call list_concepts now with kind "domain", summary true, and limit 12. A project row alone cannot support a whole-map structure audit. Do not answer.',
     });
     expect(result.turn.status).toBe('failed');
     expect(result.turn.events.some((event) => event.kind === 'assistant')).toBe(false);
     expect(result.turn.events.at(-1)).toMatchObject({
       code: 'failed',
       text: expect.stringContaining(
-        'skipped or mis-scoped the required list_kinds evidence read twice',
+        'skipped or mis-scoped the required list_concepts evidence read twice',
       ),
     });
   });
@@ -163,7 +166,6 @@ describe('runTurn', () => {
     ];
     const responses = [
       OPENAI_TEXT_ONLY,
-      openAiTool('list_kinds'),
       openAiTool('list_concepts', { kind: 'domain', summary: true, limit: 12 }),
       openAiTool('get_concepts', { slugs: candidates, body: 'full' }),
       {
@@ -181,17 +183,12 @@ describe('runTurn', () => {
     ];
     const send = vi.fn<Send>(async () => echo(responses.shift()));
     const execute = vi.fn(async (call) => {
-      if (call.name === 'list_kinds') {
-        return okExecution({
-          content: '{"total":112,"byKind":{"domain":8,"capability":49,"element":54}}',
-          target: call.name,
-          summary: `읽음: ${call.name}`,
-          readSlugs: [],
-        });
-      }
       if (call.name === 'list_concepts') {
         return okExecution({
-          content: JSON.stringify({ rows: candidates.map((slug) => ({ slug })) }),
+          content: JSON.stringify({
+            census: { total: 112, byKind: { domain: 8, capability: 49, element: 54 }, referencedOnlyTotal: 0 },
+            nodes: candidates.map((slug) => ({ slug })),
+          }),
           target: call.name,
           summary: `읽음: ${call.name}`,
           readSlugs: [],
@@ -199,7 +196,7 @@ describe('runTurn', () => {
       }
       return okExecution({
         content: JSON.stringify({
-          concepts: candidates.map((slug) => ({ slug, found: true })),
+          concepts: candidates.map((slug) => ({ ok: true, slug })),
         }),
         target: call.name,
         summary: `읽음: ${call.name}`,
@@ -214,9 +211,8 @@ describe('runTurn', () => {
     );
 
     expect(result.turn.status).toBe('done');
-    expect(send).toHaveBeenCalledTimes(5);
+    expect(send).toHaveBeenCalledTimes(4);
     expect(execute.mock.calls.map(([call]) => call.name)).toEqual([
-      'list_kinds',
       'list_concepts',
       'get_concepts',
     ]);
@@ -420,45 +416,6 @@ describe('runTurn', () => {
       code: 'timed-out',
       text: NOTICES.timedOut,
     });
-  });
-
-  it('collects write attempts as proposal intents without executing them', async () => {
-    let call = 0;
-    const send = vi.fn<Send>(async () => {
-      call += 1;
-      return echo(
-        call === 1
-          ? {
-              content: [
-                {
-                  type: 'tool_use',
-                  id: 'toolu_w',
-                  name: 'add_relation',
-                  input: { from: 'a', to: 'b', type: 'depends_on' },
-                },
-              ],
-              stop_reason: 'tool_use',
-            }
-          : TEXT_ONLY,
-      );
-    });
-    const execute = vi.fn(async () =>
-      okExecution({
-        outcome: 'blocked-write',
-        readSlugs: [],
-        vaultChars: 0,
-        writeIntent: { name: 'add_relation', args: { from: 'a', to: 'b' } },
-        summary: '제안으로 담음 (아직 쓰지 않음)',
-      }),
-    );
-    const result = await runTurn(
-      deps({ send, execute }),
-      startTurn({ text: 'x', screenContext: EMPTY_SCREEN_CONTEXT }),
-      { signal: new AbortController().signal },
-    );
-    expect(result.writeIntents).toEqual([
-      { name: 'add_relation', args: { from: 'a', to: 'b' } },
-    ]);
   });
 
   it('marks an answer produced without any read as unread', async () => {

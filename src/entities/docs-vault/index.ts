@@ -59,12 +59,9 @@ export {
   isStarterProjectDescription,
 } from './lib/projects/project-frontmatter';
 export {
-  buildVaultMarkdown,
   buildNewNodeDoc,
   generateNodeUid,
-  vaultFolderForKind,
   VAULT_CREATED_BY_HUMAN,
-  vaultAgentCreatedBy,
 } from './lib/authoring/build-vault-markdown';
 export {
   deriveArrivedOntology,

@@ -12,12 +12,11 @@
   "unsupported": "这个回答没有读取文件夹，请不要当作事实。",
   "charsLabel": "{chars} 字符",
   "footer": "{provider} · 已记录 {rounds} 轮",
-  "boundary": "需要用到源代码的工作，更适合交给你自己终端里的 AI。这里的智能体只读取你的文档文件夹。",
+  "boundary": "在这里，智能体会读取你的文档文件夹及其所属的代码仓库，只写入文件夹中的 Markdown。它不能运行命令，需要命令的工作更适合交给你自己终端里的 AI。",
   "handoffSummary": "在终端中继续",
   "handoffNote": "复制后粘贴到你自己的终端运行。由你来执行：此应用不会替你输入命令。",
   "handoffCopy": "复制",
   "handoffCopied": "已复制",
-  "snapshotLabel": "智能体更改前的检查点",
   "provider": {
     "anthropic": "Anthropic",
     "openai": "OpenAI",
@@ -30,43 +29,16 @@
   },
   "scope": {
     "title": "发送之前",
-    "body": "在这段对话中，智能体会边工作边读取你的文档文件夹。每次读到的内容都会发送给 {provider}（{host}）。",
+    "body": "在这段对话中，智能体使用与 Claude Code 和 Codex 相同的工具：读取你的文档文件夹及其所属的代码仓库，并写入文件夹中的 Markdown。每个工具返回的内容都会随下一次请求发送给 {provider}（{host}），包括文档内容、读到的代码，以及这台电脑上的文件夹路径。",
     "liveRows": "每次读取都会在这里单独显示一行，并注明发出了多少字符。",
-    "recorded": "每一次往返都记录在 {path} 中。",
+    "recorded": "每一次往返都记录在 {path} 中，随之发送的每个工具回复也会逐一记录。",
     "accept": "知道了",
     "cancel": "暂不",
-    "consent": "如果文档需要修改，你会先看到具体改动，批准后才会保存。"
+    "consent": "智能体的修改会立即生效，每一项都会列在“本次对话改动的文件”中，可以撤销。开启“每次写入前询问”，或撤销尚未就绪时，每次修改都会先等你确认。"
   },
   "promptDisclosure": {
     "summary": "查看智能体收到的指令",
     "note": "下面的文字每次都会发送。你不能编辑它，但随时可以阅读。"
-  },
-  "proposal": {
-    "title": "建议的更改 · 要修改 {count} 个文件",
-    "readOnlyTitle": "建议的更改（此文件夹为只读）",
-    "volume": "{files} 个文件 · +{added} / −{removed} 行",
-    "apply": "应用所选的 {count} 个",
-    "cancel": "取消",
-    "copy": "复制此更改",
-    "copied": "已复制",
-    "copying": "正在复制…",
-    "copyFailed": "复制失败，请重试。",
-    "selectionConflict": "对 {path} 选中的修改依赖于未选中的前一项修改。请选择前一项修改，或取消选择后一项。",
-    "applied": "已应用",
-    "appliedWithoutReview": "未经审阅已应用",
-    "undoNotReady": "此对话的撤销尚未就绪，因此这项更改会等待你的回答。",
-    "cancelled": "已取消，没有改动任何文件。",
-    "conflict": "此文档刚刚有改动，未写入任何内容。请重新提问。",
-    "failed": "应用失败：{message} 部分文件可能已被修改。请检查文档后再提问。",
-    "unreadWarning": "这会修改智能体在本次对话中没有读过的文件。请展开检查。",
-    "showOnMap": "在地图上显示",
-    "expandHint": "改动内容",
-    "createFile": "创建 {path}",
-    "modifyFile": "编辑 {path}",
-    "addRelation": "关联 {from} → {to}（{type}）",
-    "applying": "正在应用…",
-    "partialWrites": "失败前已确认保存的文件：{paths}。",
-    "refreshFailed": "无法重新读取文件夹：{message}。重试前请检查已保存的文件。"
   },
   "notice": {
     "roundCap": "我就做到这里，开始收尾。",
@@ -82,7 +54,7 @@
   },
   "degraded": {
     "noVaultTitle": "请先打开文档文件夹",
-    "noVaultBody": "智能体只读取你打开的文件夹中的文档。选好文件夹后，会从这里接着来。",
+    "noVaultBody": "智能体在你打开的文件夹中工作。选好文件夹后，会从这里接着来。",
     "noKeyTitle": "需要一次 AI 服务密钥",
     "noKeyBody": "密钥只保存在这台电脑的钥匙串里。登记一次后，这里会立即连上，之后不会再问。如果你已在用 Claude Code 或 Codex，则不需要密钥：请在左侧的“智能体”中连接该工具。",
     "noVaultAction": "打开文档文件夹",
@@ -90,7 +62,7 @@
   },
   "locked": {
     "examplesTitle": "可以这样问",
-    "consentPromise": "如果文档需要修改，你会先看到具体改动。你点头之前，磁盘上的内容不会变。"
+    "consentPromise": "智能体的修改会立即生效，每一项都可以撤销。想在每次修改前先确认，请开启“每次写入前询问”。"
   },
   "sessionSummary": "本次对话：{concepts} 个概念 · {relations} 条关联",
   "firstWords": {
@@ -113,24 +85,18 @@
   "reground": {
     "title": "在第 {round} / {cap} 次尝试时停下。让它重新读取此文件夹并再次回答"
   },
-  "construction": {
-    "action": "从代码创建",
-    "boundary": "此对话读取您的文档文件夹。从代码创建会使用本地模型读取您选择的代码文件夹。",
-    "pickerTitle": "选择代码文件夹",
-    "preparing": "正在检查所选文件夹… 尚未向模型发送代码。",
-    "previewTitle": "本地模型读取代码之前",
-    "previewBody": "代码文件夹：{sourcePath}\n已审核更改的保存位置：{destinationPath}\n本地模型：{model}\n地址：{endpoint}\n找到的受支持文件：{count}",
-    "scope": "运行会将此文件夹中的代码片段发送到所示地址的本地模型。代码读取会排除您的文档文件夹。代码保持只读。只有您审核并批准的文档更改才能保存。",
-    "inventoryLimited": "文件夹检查已达到上限。此列表并不完整；请选择范围更小的文件夹，或使用已找到的文件运行。",
-    "run": "运行",
-    "chooseAgain": "选择其他文件夹",
-    "modelsAction": "打开模型",
-    "localRequired": "从代码创建需要一个在此计算机地址上运行的本地模型。请在智能体 → 模型中选择，然后重试。",
-    "empty": "在文档文件夹之外未找到受支持的代码文件。请选择其他代码文件夹。",
-    "sourceChanged": "所选代码文件夹或其证据已更改，或无法读取。应用草稿之前，请选择文件夹并重新运行。",
-    "runAgain": "重新运行",
-    "incomplete": "创建在完成之前停止。此草稿仅涵盖已读取的证据；请检查缺漏，或选择范围更小的文件夹。",
-    "failed": "本地模型未能完成草稿。请检查模型连接后重试；您选择的文件夹和输入会保留。",
-    "draft": "来自所选代码的草稿。应用前请检查证据和未知内容。"
+  "approval": {
+    "title": "{count, plural, other {# 项修改等待你的回答}}",
+    "reasonAskEveryWrite": "“每次写入前询问”已开启，在你应用之前，下面的内容都不会写入。",
+    "reasonUndoNotReady": "本次对话的撤销尚未就绪，在你应用之前，下面的内容都不会写入。",
+    "reasonPolicy": "这项修改超出了自动生效的范围，在你应用之前，下面的内容都不会写入。",
+    "shownPreview": "工具说明的将要执行的操作",
+    "shownArguments": "将原样发送的内容",
+    "apply": "{count, plural, one {应用} other {全部应用（# 项）}}",
+    "applying": "正在应用…",
+    "cancel": "取消",
+    "applied": "已应用。每项修改都列在“本次对话改动的文件”中。",
+    "cancelled": "已取消。没有写入任何内容。",
+    "failed": "{count, plural, other {# 项修改没有写入，原因见上方。}}"
   }
 }

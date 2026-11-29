@@ -2,7 +2,7 @@ import type { LlmChatScope, LlmChatEcho } from '@/shared/lib/llm-connection/taur
 
 import { extractCitations } from './citation';
 import { splitNextStep } from './next-step';
-import type { AgentToolDefinition } from './agent-tools/tool-catalog';
+import type { AgentToolDefinition, ToolExecution } from './agent-tools/agent-tool';
 import type {
   NormalizedToolCall,
   ProviderAdapter,
@@ -10,7 +10,6 @@ import type {
   WireExchange,
 } from './providers/provider-adapter';
 import { formatScreenContextBlock } from './screen-context';
-import type { ToolExecution } from './agent-tools/tool-executor';
 import {
   AGENT_ROUND_CAP,
   AGENT_TURN_VAULT_CHAR_CAP,
@@ -63,7 +62,6 @@ export interface StartTurnInput {
 export interface TurnRunResult {
   turn: AgentTurn;
   readSlugs: string[];
-  writeIntents: Array<{ name: string; args: unknown }>;
 }
 
 let turnSeq = 0;
@@ -122,7 +120,6 @@ export async function runTurn(
 
   const exchanges: WireExchange[] = [];
   const readSlugs: string[] = [];
-  const writeIntents: Array<{ name: string; args: unknown }> = [];
   const toolRefs: Array<{ name: string; target: string }> = [];
 
   let rounds = 0;
@@ -146,7 +143,7 @@ export async function runTurn(
     status = 'aborted';
     events.push({ kind: 'notice', code: 'aborted', text: deps.notices.aborted });
     emit();
-    return { turn: snapshot(), readSlugs, writeIntents };
+    return { turn: snapshot(), readSlugs };
   };
   emit();
 
@@ -184,7 +181,7 @@ export async function runTurn(
       status = 'failed';
       events.push(noticeFor(deps, null, String(error)));
       emit();
-      return { turn: snapshot(), readSlugs, writeIntents };
+      return { turn: snapshot(), readSlugs };
     }
 
     rounds += 1;
@@ -196,7 +193,7 @@ export async function runTurn(
       status = 'failed';
       events.push(noticeFor(deps, echo.status, echo.body));
       emit();
-      return { turn: snapshot(), readSlugs, writeIntents };
+      return { turn: snapshot(), readSlugs };
     }
 
     const parsed = deps.adapter.parseResponse(echo.body);
@@ -212,7 +209,7 @@ export async function runTurn(
             : deps.notices.failed,
       });
       emit();
-      return { turn: snapshot(), readSlugs, writeIntents };
+      return { turn: snapshot(), readSlugs };
     }
 
     const review = deps.adapter.reviewResponse?.(assembly, parsed) ?? { action: 'accept' as const };
@@ -232,7 +229,7 @@ export async function runTurn(
         text: `${deps.notices.failed} (${review.message})`,
       });
       emit();
-      return { turn: snapshot(), readSlugs, writeIntents };
+      return { turn: snapshot(), readSlugs };
     }
 
     if (parsed.toolCalls.length === 0) {
@@ -247,7 +244,7 @@ export async function runTurn(
       }
       status = 'done';
       emit();
-      return { turn: snapshot(), readSlugs, writeIntents };
+      return { turn: snapshot(), readSlugs };
     }
 
     if (parsed.text.trim()) pushAssistant(parsed.text);
@@ -274,7 +271,6 @@ export async function runTurn(
       }
       vaultChars += execution.vaultChars;
       toolRefs.push({ name: call.name, target: execution.target });
-      if (execution.writeIntent) writeIntents.push(execution.writeIntent);
       results.push({
         id: call.id,
         name: call.name,
@@ -291,7 +287,7 @@ export async function runTurn(
       status = 'done';
       events.push({ kind: 'notice', code: 'round-cap', text: deps.notices.roundCap });
       emit();
-      return { turn: snapshot(), readSlugs, writeIntents };
+      return { turn: snapshot(), readSlugs };
     }
   }
 
@@ -320,7 +316,7 @@ export async function runTurn(
           text: `${deps.notices.failed} (${review.message})`,
         });
         emit();
-        return { turn: snapshot(), readSlugs, writeIntents };
+        return { turn: snapshot(), readSlugs };
       }
       if (parsed.text.trim()) pushAssistant(parsed.text);
     } catch {
@@ -332,7 +328,7 @@ export async function runTurn(
   status = 'done';
   events.push({ kind: 'notice', code: 'round-cap', text: deps.notices.roundCap });
   emit();
-  return { turn: snapshot(), readSlugs, writeIntents };
+  return { turn: snapshot(), readSlugs };
 
   function pushAssistant(text: string) {
     // Split off the next-step line first, or citation validation draws it as a paragraph.

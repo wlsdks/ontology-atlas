@@ -28,6 +28,34 @@ turn runs. When the copy could not be taken, the conversation says why. For the
 API-key agent this replaces the Git checkpoint checkbox, which never took a
 checkpoint.
 
+#### The API-key agent uses the bundled MCP server (2026-11-29, desktop app only)
+A conversation with an API key or a local model needs no coding agent. Its tools
+are the bundled MCP server's, the one Claude Code and Codex run: the
+construction profile plus `get_constellation`, without delete, merge or rename.
+The app starts one server per conversation (`src-tauri/src/vault_agent_tools.rs`)
+with only the vault and the profile in its environment, refuses a tool off that
+list or a folder that is not a granted vault before a server starts, and stops
+it when the conversation names another vault, Clear starts over, or the window
+closes. A reply is cut at 6,000 characters, and the cut is said in the reply.
+
+A write applies at once under the ACP chat's rule
+(`atlasWriteAppliesWithoutCard`): in-vault Markdown, once the turn's undo copy
+was taken and Ask before every write is off. Any other write waits on one card at
+the end of the turn. The card shows the server's own `confirm: false` preview for
+`connect_project_source` and, for a tool that has no preview, the arguments
+exactly as Apply sends them; Cancel sends nothing. Nodes it adds are stamped
+`created_by: agent:<provider>`.
+
+What a tool returns goes to the provider with the next request: document text,
+source code `read_source` and `analyze_repo_structure` read, and absolute paths
+from `connection_info`. Each such reply is found in the request body by the app
+and recorded in `.ontology-atlas/llm-audit.jsonl` as `toolReplies` (tool,
+characters, SHA-256; never the text), whatever the WebView declared. A browser
+has no transport for this conversation, so the web build keeps its locked state.
+The separate local-model **Build from code** action is removed; its source reads
+are these tools now. The MCP server does not enforce the old in-app rule against
+editing `## Competency answers`; the system prompt still asks the model not to.
+
 #### Agent Panel — From What to Say First to Next Steps (2026-07-27, Desktop App Only)
 - **Conversation and Review results share one context dock.** The agent tile is the
   map toolbar's one door to it, Conversation is its first tab, and a selected
@@ -103,7 +131,7 @@ checkpoint.
 - **Start conversation directly from the agent destination** — The large "Open Conversation with this Tool" button of the prepared executor places the runtime id in the queue for the session only and navigates to `/topology`. The map consumes the queue once to open the dock only when executor detection ends and the same id is ready.
 - **Give meaning to top/bottom margins (2026-07-28)** — While keys are not yet connected, **top** means "what can be asked," **bottom** means "what is needed + buttons to do it," and **center** is where the conversation will appear (answers actually appear there upon sending). During conversation or when asking for consent, content grows from the bottom, bringing answers and clickable buttons closer. Measured at 1512×950: The two previously meaningless empty margins (top 361px · bottom 361px) were merged into one meaningful space, and during conversation, the margin reduced from 639 → 512px.
 - **Bottom leaves only one input box (2026-07-28)** — View instructions and send to terminal are not always visible; you press a single line below the input box to expand/collapse it (only one area expands at a time — no stacking multiple temporary screens). The guidance sentence "AI in the terminal is better for tasks requiring code review" also moved into this collapsible area. The height permanently occupied at the bottom reduced from 176 → 104px.
-- **Make the promise to ask before saving readable on the decision screen (2026-07-28)** — The sentence "If a document needs fixing, show the changes first; confirmation is required for saving" appears on **both** the screen deciding whether to entrust the API key and the consent sheet. Previously, this sentence was nowhere on screen until the suggestion card appeared.
+- **Make the write promise readable on the decision screen (2026-07-28; reworded 2026-11-29)** — The sentence on how edits apply (at once with undo, or each on a card with Ask before every write on) appears on **both** the screen deciding whether to entrust the API key and the consent sheet.
 - **"Unconfirmed words" warning only applies to the final answer of that turn (2026-07-28)** — Intermediate speech by the model before calling tools ("I'll read first") is not a claim about vault content. Thus, the highest-level warning repeated three times per turn was reduced to once.
 - **Way back when failing (2026-07-28)** — Failure notifications are drawn with the same weight as the body (previously the least noticeable line on screen). A button is also attached that puts the just-sent message back into the input box — it only puts it there; it does not send it.
 

@@ -44,3 +44,4 @@ export { permissionIntent } from "./model/permissions/permission-intent";
 export { permissionScope } from "./model/permissions/permission-scope";
 export { permissionLocality, widestPermissionLocality } from "./model/permissions/permission-locality";
 export { atlasToolMode } from "./model/permissions/atlas-tool-policy";
+export { atlasWriteAppliesWithoutCard } from "./model/permissions/standing-approval";

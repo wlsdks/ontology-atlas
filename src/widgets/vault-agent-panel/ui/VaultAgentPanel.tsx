@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
-import { useLocale, useTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
 
 import type { VaultManifest } from '@/entities/docs-vault';
 import type { KnowledgeProjectInsight } from '@/entities/knowledge-graph';
@@ -15,7 +15,6 @@ import { connectionHost } from '../model/connection-host';
 import { agentPanelStage, canSendDraft } from '../model/panel-stage';
 import { useComposerGrowth } from '../model/use-composer-growth';
 import { useConnectionProvider } from '../model/use-connection-provider';
-import { useConstructionSource } from '../model/use-construction-source';
 import { useDraftSeating } from '../model/use-draft-seating';
 import { usePanelDismissal } from '../model/use-panel-dismissal';
 import { useRecentChanges } from '../model/use-recent-changes';
@@ -24,8 +23,6 @@ import { AgentStageBody } from './AgentStageBody';
 import { AgentStageFloor } from './AgentStageFloor';
 import { AgentComposer } from './composer/AgentComposer';
 import { AgentMetaDisclosure, type AgentMetaBranch } from './composer/AgentMetaDisclosure';
-import { AgentConstructionEvidence } from './construction/AgentConstructionEvidence';
-import { AgentConstructionSource } from './construction/AgentConstructionSource';
 
 /**
  * The agent panel: a dock the map yields space to on the right. It animates width only inside
@@ -40,8 +37,6 @@ export function VaultAgentPanel({
   insight,
   manifest,
   screenContext,
-  vaultIsGit,
-  canWrite,
   onFocusNode,
   onOpenFolder,
   prefillRequest,
@@ -54,8 +49,6 @@ export function VaultAgentPanel({
   insight: KnowledgeProjectInsight | null;
   manifest: VaultManifest | null;
   screenContext: ScreenContextSnapshot;
-  vaultIsGit: boolean;
-  canWrite: boolean;
   onFocusNode: (slug: string) => void;
   onOpenFolder?: () => void;
   /**
@@ -69,7 +62,6 @@ export function VaultAgentPanel({
   putAway?: boolean;
 }) {
   const t = useTranslations('vaultAgentPanel');
-  const locale = useLocale();
   const [draft, setDraft] = useState('');
   const [scopeAccepted, setScopeAccepted] = useState(false);
   /**
@@ -108,14 +100,8 @@ export function VaultAgentPanel({
     provider,
     localEndpoint,
     vaultPath: readableVaultPath,
-    insight,
-    manifest,
     screenContext: screenContextWithHistory,
-    locale,
-    vaultIsGit,
     projectInstructions: null,
-    snapshotLabel: t('snapshotLabel'),
-    constructionNotices: { incomplete: t('construction.incomplete') },
     notices: {
       roundCap: t('notice.roundCap'),
       noToolCall: ({ round, cap }) => t('notice.noToolCall', { round, cap }),
@@ -128,22 +114,6 @@ export function VaultAgentPanel({
       providerRefused: t('notice.providerRefused'),
       failed: t('notice.failed'),
     },
-    proposalLabels: {
-      createFile: (path) => t('proposal.createFile', { path }),
-      modifyFile: (path) => t('proposal.modifyFile', { path }),
-      addRelation: ({ from, to, type }) =>
-        t('proposal.addRelation', { from, to, type }),
-    },
-  });
-
-  const construction = useConstructionSource({
-    open,
-    vaultPath: readableVaultPath,
-    provider,
-    localEndpoint,
-    agent,
-    draft,
-    onRun: () => setScopeAccepted(true),
   });
 
   const { stop } = agent;
@@ -177,9 +147,9 @@ export function VaultAgentPanel({
   // jsdom has no scrollTo — a missing API is not called and it simply moves on.
     if (!node || typeof node.scrollTo !== 'function') return;
     node.scrollTo({ top: node.scrollHeight });
-  }, [agent.turns, agent.proposal]);
+  }, [agent.turns, agent.approval]);
 
-  const applying = agent.proposal?.status === 'applying';
+  const applying = agent.approval?.status === 'applying';
   /**
    * The same box is becoming a different state, so the cross-fade runs once, only when the stage
    * changes.
@@ -192,7 +162,6 @@ export function VaultAgentPanel({
   const canSend = canSendDraft({
     stage,
     running: agent.running,
-    choosingSource: construction.selection !== null,
     applying,
     draft,
   });
@@ -302,30 +271,9 @@ export function VaultAgentPanel({
         >
           {/* The state name is the key, so one short cross-fade runs exactly once per state change. */}
           <div key={stage.kind} className="agent-panel-stage-swap flex grow flex-col">
-          <div className="mb-3 space-y-2">
-            <AgentConstructionSource
-              hasVault={Boolean(readableVaultPath)}
-              busy={agent.running || applying}
-              running={agent.running}
-              selection={construction.selection}
-              held={construction.heldSelection}
-              localEndpoint={localEndpoint}
-              providerHost={providerHost}
-              onChoose={() => void construction.choose()}
-              onCancel={construction.cancel}
-              onRun={construction.run}
-            />
-            {agent.construction ? (
-              <AgentConstructionEvidence
-                construction={agent.construction}
-                onRunAgain={() => void construction.choose()}
-              />
-            ) : null}
-          </div>
           <AgentStageBody
             stage={stage}
             agent={agent}
-            canWrite={canWrite}
             vaultPath={readableVaultPath}
             providerHost={providerHost}
             firstWordsChips={firstWordsChips}
@@ -367,7 +315,6 @@ export function VaultAgentPanel({
               vaultPath={readableVaultPath}
               focusedSlug={screenContext.focusedSlug}
               systemPrompt={agent.systemPrompt}
-              constructionBoundary={Boolean(agent.construction || construction.selection)}
             />
           </footer>
         ) : null}

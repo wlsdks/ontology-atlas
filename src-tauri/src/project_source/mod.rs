@@ -1,6 +1,5 @@
 pub(crate) mod access;
 pub(crate) mod continuity;
-pub(crate) mod local_construction;
 
 use crate::git;
 use crate::vault::scope::canonical_source_root;

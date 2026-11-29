@@ -57,14 +57,6 @@ pub struct AuditScopeInput {
     pub tools: Vec<AuditToolRef>,
 }
 
-fn local_chat_timeout(construction: bool) -> &'static str {
-    if construction {
-        CHAT_TIMEOUT_SECONDS
-    } else {
-        LOCAL_CHAT_TIMEOUT_SECONDS
-    }
-}
-
 fn send_chat_cancellable(
     request: &ChatRequest,
     timeout: &'static str,
@@ -172,6 +164,8 @@ where
         },
         // An empty list means "sent with no tools", unlike `None` on connection checks.
         tools: Some(scope.tools),
+        // Found in the body by the app, so a reply the WebView left out of `scope` is still here.
+        tool_replies: crate::vault_agent_tools::replies_sent_in(body),
         // The only anchor that the bytes sent match the scope the screen showed.
         payload_sha256: llm_audit::sha256_hex(body),
         embed: None,
@@ -237,12 +231,7 @@ pub async fn llm_chat(
     body: String,
     scope: AuditScopeInput,
     base_url: Option<String>,
-    source_construction: Option<bool>,
 ) -> Result<LlmChatEcho, String> {
-    let construction = source_construction.unwrap_or(false);
-    if construction && provider != LOCAL_PROVIDER {
-        return Err(wrong_target(&provider));
-    }
     let mut owned = requests::registry().claim(window.label(), &request_id)?;
     tauri::async_runtime::spawn_blocking(move || {
         let vault_dir = crate::git::validate_vault_dir(&vault_path)?;
@@ -259,12 +248,7 @@ pub async fn llm_chat(
                 &body,
                 scope,
                 |request| {
-                    send_chat_with_policy(
-                        request,
-                        local_chat_timeout(construction),
-                        &mut owned.receiver,
-                        construction,
-                    )
+                    send_chat_cancellable(request, LOCAL_CHAT_TIMEOUT_SECONDS, &mut owned.receiver)
                 },
             );
         }

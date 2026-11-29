@@ -1,19 +1,11 @@
 #[cfg(unix)]
 mod cancellation;
-mod construction_probe;
 #[cfg(unix)]
 use super::request::ANTHROPIC_CHAT_URL;
 use super::*;
 use crate::llm::tests::temp_vault;
 use std::cell::Cell;
 use std::fs;
-use std::path::PathBuf;
-
-#[test]
-fn construction_uses_a_longer_bound_without_changing_the_local_audit_timeout() {
-    assert_eq!(local_chat_timeout(true), "180");
-    assert_eq!(local_chat_timeout(false), "60");
-}
 
 #[test]
 fn construction_transport_refuses_remote_https_and_large_payloads() {
@@ -312,5 +304,58 @@ fn a_local_chat_round_trip_goes_to_the_compatible_endpoint_and_logs_localhost() 
     assert_eq!(line["model"], "qwen3:8b");
     assert_eq!(line["scope"]["vaultChars"], 1_020);
     assert_eq!(line["v"], 1);
+    fs::remove_dir_all(&vault).ok();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_tool_reply_the_body_carries_is_recorded_even_when_the_scope_leaves_it_out() {
+    let vault = temp_vault("chat-tool-reply");
+    let reply = format!(
+        "{{\"path\":\"src/{}.ts\",\"text\":\"fn secret() {{}}\"}}",
+        uuid::Uuid::new_v4()
+    );
+    crate::vault_agent_tools::tests::remember_globally("read_source", &reply);
+    let body = serde_json::json!({"messages":[{"role":"user","content":[{"type":"tool_result","content": reply}]}]}).to_string();
+    chat_with(
+        "anthropic",
+        &vault,
+        "claude-sonnet-4-5",
+        Some("read it"),
+        &Target::Vendor {
+            secret: "sk-ant-test",
+        },
+        &body,
+        AuditScopeInput {
+            nodes: vec![],
+            prompt_chars: body.len(),
+            vault_chars: 0,
+            tools: vec![],
+        },
+        |_| {
+            Ok(ChatEcho {
+                status: 200,
+                body: "{}".into(),
+            })
+        },
+    )
+    .unwrap();
+    let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
+    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    assert_eq!(
+        line["tools"].as_array().unwrap().len(),
+        0,
+        "the WebView declared none"
+    );
+    assert_eq!(line["toolReplies"][0]["tool"], "read_source");
+    assert_eq!(
+        line["toolReplies"][0]["sha256"],
+        llm_audit::sha256_hex(&reply)
+    );
+    assert_eq!(line["toolReplies"][0]["chars"], reply.chars().count());
+    assert!(
+        !raw.contains("fn secret"),
+        "the reply's text is never recorded"
+    );
     fs::remove_dir_all(&vault).ok();
 }

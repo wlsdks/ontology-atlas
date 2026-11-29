@@ -123,12 +123,21 @@ function approvableAtlasWrite(request: AcpPermissionRequest, context: StandingAp
   const bareName = bareAtlasToolName(request, context);
   const { rawInput } = request;
   if (BUDGETED_REMOVAL_WRITES.has(bareName)) return approvableRemoval(bareName, rawInput);
-  if (!STANDING_APPROVAL_ATLAS_WRITES.has(bareName)) return null;
+  return atlasWriteAppliesWithoutCard(bareName, rawInput, context.vaultRoot) ? passes(bareName) : null;
+}
+
+/**
+ * Whether one Atlas MCP write, named without its server prefix, applies without a card. The ACP
+ * chat and the API-key agent both decide by it; removals are budgeted by the caller and never pass
+ * here.
+ */
+export function atlasWriteAppliesWithoutCard(bareName: string, rawInput: Record<string, unknown>, vaultRoot: string | null): boolean {
+  if (!STANDING_APPROVAL_ATLAS_WRITES.has(bareName)) return false;
   // `overwrite` deletes the concept already at the new slug, so it asks as a deletion does.
-  if (bareName === 'rename_concept' && !(rawInput.overwrite === undefined || rawInput.overwrite === false)) return null;
-  if (bareName === 'connect_project_source' && !bindsOpenedFolder(rawInput, context.vaultRoot)) return null;
-  if (bareName === 'patch_concept' && typeof rawInput.body === 'string' && rawInput.body.trim() === '') return null;
-  return passes(bareName);
+  if (bareName === 'rename_concept' && !(rawInput.overwrite === undefined || rawInput.overwrite === false)) return false;
+  if (bareName === 'connect_project_source' && !bindsOpenedFolder(rawInput, vaultRoot)) return false;
+  if (bareName === 'patch_concept' && typeof rawInput.body === 'string' && rawInput.body.trim() === '') return false;
+  return true;
 }
 
 /**

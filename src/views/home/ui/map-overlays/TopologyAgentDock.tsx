@@ -173,8 +173,6 @@ export function TopologyAgentDock({
           insight={ontologyInsight}
           manifest={vault.manifest}
           screenContext={vaultAgentScreenContext}
-          vaultIsGit={false}
-          canWrite={vault.status === "loaded" && Boolean(vault.handle)}
           onFocusNode={(slug) => handleSelect(slug)}
           onOpenFolder={() => void vault.open()}
           prefillRequest={vaultAgentPrefill ?? askPrefill}

@@ -50,6 +50,7 @@ fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<
             vault_chars: 0,
         },
         tools: None,
+        tool_replies: Vec::new(),
         payload_sha256: llm_audit::sha256_hex(payload),
         embed: None,
         download: None,

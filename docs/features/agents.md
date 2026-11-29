@@ -86,34 +86,15 @@ That checkpoint now answers `allow_once` itself for the writes that apply withou
 a card (`docs/features/map/agent-panel.md`), so the forced read-only mode is what
 keeps Codex's own file writes asking.
 
-### Focused local construction
+### The API-key agent's tools
 
-Agent proposal selection is shared by direct application and the copied terminal
-request. An unchecked predecessor of a selected same-file edit blocks both
-actions and names the document; selecting the predecessor or unchecking the later
-edit restores the action without another model request. Valid copies export one
-final complete body per selected path. Copy waits for the local operation,
-including a successful clipboard fallback, and reports a recoverable failure
-otherwise. Changed or cancelled selection retires pending feedback. The card
-counts unique selected files and original-to-final ordered line changes; expanded
-per-edit previews show duplicate removals and reordered lines.
-
-The native Agent panel's Build from code action selects a read-only code folder
-separately from the document destination. Its preview names both folders, the
-saved local model and loopback address, eligible files and exclusions. Run uses
-source ranges with whole-file hashes and completeness markers, plus current vault
-reads. It proposes document changes through the same selectable diff/applier;
-Stop and resource changes retire the run, and Apply rechecks used witnesses.
-Missing/malformed citations and invalid domain membership cannot establish a
-writable claim. A valid citation still needs human/source review.
-
-Construction observes at most 500 entries/eight directory levels, reads eight
-ranges/32 KiB, and sends eight requests of at most 64 KiB, with a cancellable
-180-second timeout per request. Local audit retains 60 seconds and its separate
-catalogue. Neither file saves nor
-these limits are a completeness score or meaning acceptance. Background native
-and test-browser fixtures substitute chooser/window gestures; installed interaction
-and general repository quality remain unmeasured.
+A conversation with an API key or a local model calls the bundled MCP server
+through the installed app, with the tools Claude Code and Codex get: the
+construction profile plus `get_constellation`, without delete, merge or rename
+(`docs/features/map/agent-panel.md`). Its writes follow the ACP chat's
+no-card rule, and every tool reply it sends to the provider is recorded in the
+sent log. The earlier local-model Build from code action and its proposal card
+are removed.
 
 ### `/agents?tab=models` — Models
 
