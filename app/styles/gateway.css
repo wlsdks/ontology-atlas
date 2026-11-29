@@ -1332,6 +1332,16 @@ html[data-gateway-cursor] body :not(input, textarea, select, [contenteditable='t
   opacity: 1;
 }
 
+/* Under reduced motion each piece lands at once. The global rule shortens a move to nothing but
+   keeps its wait, which would hold a piece at its old place (a label after the stage resizes, a
+   concept in its stagger) and then jump it there. */
+@media (prefers-reduced-motion: reduce) {
+  .build-at,
+  .build-tree {
+    transition-delay: 0ms;
+  }
+}
+
 .build-edge-label {
   color: var(--color-text-secondary);
   border: 1px solid var(--color-border-soft);
