@@ -2,6 +2,8 @@
 // lists and objects, block lists and objects. Same rules as scripts/docs-vault/build-docs-vault.mjs,
 // but TS/browser compatible.
 
+import { createUniqueSlugger, headingAnchorSlug } from './heading-anchor';
+
 export interface ParsedFrontmatter {
   frontmatter: Record<string, unknown>;
   body: string;
@@ -383,7 +385,7 @@ export interface HeadingInfo {
 export function extractHeadings(body: string): HeadingInfo[] {
   const lines = body.split('\n');
   const out: HeadingInfo[] = [];
-  const seen = new Map<string, number>();
+  const anchorOf = createUniqueSlugger(headingAnchorSlug);
   let inCode = false;
   for (const line of lines) {
     if (line.startsWith('```')) {
@@ -395,18 +397,7 @@ export function extractHeadings(body: string): HeadingInfo[] {
     if (!m) continue;
     const depth = m[1].length;
     const text = m[2].trim();
-    const slug = text
-      .toLowerCase()
-      .replace(/[^\w가-힣\s-]/g, '')
-      .trim()
-      .replace(/\s+/g, '-');
-    const occurrence = (seen.get(slug) ?? 0) + 1;
-    seen.set(slug, occurrence);
-    out.push({
-      depth,
-      text,
-      slug: occurrence === 1 ? slug : `${slug}-${occurrence}`,
-    });
+    out.push({ depth, text, slug: anchorOf(text) });
   }
   return out;
 }

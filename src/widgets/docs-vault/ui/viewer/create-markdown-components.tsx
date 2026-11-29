@@ -1,7 +1,5 @@
 import type { Components } from 'react-markdown';
-import { githubAnchorSlug } from '@/shared/lib/library/github-anchor-slug';
 import { detectCallout } from '../../lib/viewer/detect-callout';
-import { flattenText, slugFromChildren } from '../../lib/viewer/heading-text';
 import { BodyImage } from './BodyImage';
 import { CalloutBlock } from './CalloutBlock';
 import type { MatchHighlighter } from './create-match-highlighter';
@@ -44,16 +42,8 @@ export function createMarkdownComponents({
   resolveImage,
 }: MarkdownComponentsInput): Components {
   const docSlug = link.docSlug;
-  /**
-   * The GitHub-rule heading id when it differs from this viewer's, rendered as a second empty
-   * anchor so links written for either surface work; scroll-spy keeps the id above.
-   */
-  const headingAliasOf = (children: React.ReactNode) => {
-    const canonical = slugFromChildren(children);
-    const alias = githubAnchorSlug(flattenText(children));
-    return alias && alias !== canonical ? alias : null;
-  };
 
+  /** `remarkHeadingAnchors` has set the id and any GitHub-rule alias span; scroll-spy reads the id. */
   const renderHeading = (
     Tag: 'h2' | 'h3',
     className: string,
@@ -61,15 +51,10 @@ export function createMarkdownComponents({
     children: React.ReactNode,
     rest: React.HTMLAttributes<HTMLHeadingElement>,
   ) => {
-    // Heading ids must be idempotent across StrictMode double renders; duplicate headings share an id
-    // (the browser anchors to the first).
-    const slug = slugFromChildren(children);
-    const alias = headingAliasOf(children);
     return (
-      <Tag id={slug} className={className} data-line={lineOf(rest)} {...rest}>
-        {alias ? <span id={alias} aria-hidden /> : null}
+      <Tag className={className} data-line={lineOf(rest)} {...rest}>
         {highlightChildren(children, highlightKey)}
-        <HeadingAnchor anchor={slug} docSlug={docSlug} basePath={basePath} />
+        {rest.id ? <HeadingAnchor anchor={rest.id} docSlug={docSlug} basePath={basePath} /> : null}
       </Tag>
     );
   };
