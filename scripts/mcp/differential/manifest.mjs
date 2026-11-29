@@ -25,7 +25,14 @@ export function loadManifest(repoRoot) {
 }
 
 /** What a file system may do that the macOS volume the goldens were recorded on does not (`fileSystemTraits`). */
-export const FILE_SYSTEMS = Object.freeze(['case-sensitive', 'normalization-sensitive', '255-byte-names', 'names-refuse-control-characters']);
+export const FILE_SYSTEMS = Object.freeze([
+  'case-sensitive',
+  'normalization-sensitive',
+  '255-byte-names',
+  'names-refuse-control-characters',
+  'names-refuse-backslash',
+  'no-permission-bits',
+]);
 
 /**
  * The differences from the goldens the specification declares. An entry with a `platform`
@@ -37,13 +44,18 @@ export const FILE_SYSTEMS = Object.freeze(['case-sensitive', 'normalization-sens
  * did with a name (`CAPABILITIES/NORMAL` opened `capabilities/normal`, a decomposed `Éclair` the
  * composed one, a 360-byte name was a name), and another system answers otherwise, as the script
  * server did there. So it names a `reason` and no row of the specification's table.
+ *
+ * An entry with `unlessFileSystem` is a change of the server like any other, with its row, that
+ * only a file system without that trait can show: a slug with a backslash is a file on macOS and
+ * no name on Windows, so the row about such a file is looked for only where names hold a backslash.
  */
 export function loadDeclaredChanges(repoRoot, { everyPlatform = false, fileSystem = new Set() } = {}) {
   const entries = existsSync(filePath(repoRoot, DECLARED_CHANGES)) ? (readJson(repoRoot, DECLARED_CHANGES).differences ?? []) : [];
   if (everyPlatform) return entries;
   return entries.filter((entry) =>
     (entry.platform === undefined || entry.platform === process.platform) &&
-    (entry.fileSystem === undefined || fileSystem.has(entry.fileSystem)));
+    (entry.fileSystem === undefined || fileSystem.has(entry.fileSystem)) &&
+    (entry.unlessFileSystem === undefined || !fileSystem.has(entry.unlessFileSystem)));
 }
 
 /**
@@ -180,6 +192,9 @@ export function checkManifest(repoRoot, { baseRef } = {}) {
   }
   const specRows = specificationRows(repoRoot);
   for (const entry of loadDeclaredChanges(repoRoot, { everyPlatform: true })) {
+    if (entry.unlessFileSystem !== undefined && (!FILE_SYSTEMS.includes(entry.unlessFileSystem) || entry.fileSystem !== undefined)) {
+      problems.push(`${DECLARED_CHANGES}: ${entryKey(entry)} names unless-file-system "${entry.unlessFileSystem}"; it must be one known trait (${FILE_SYSTEMS.join(', ')}) and the entry no fileSystem`);
+    }
     if (entry.fileSystem !== undefined) {
       if (!FILE_SYSTEMS.includes(entry.fileSystem)) {
         problems.push(`${DECLARED_CHANGES}: ${entryKey(entry)} names file system "${entry.fileSystem}"; known: ${FILE_SYSTEMS.join(', ')}`);

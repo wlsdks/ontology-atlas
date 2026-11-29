@@ -108,7 +108,10 @@ Nothing, except what a committed list names:
   case-sensitive APFS volume: `CAPABILITIES/NORMAL` is not `capabilities/normal`),
   `normalization-sensitive` (Linux, NTFS: a decomposed `Éclair` is not the composed one) and
   `255-byte-names` (ext4: 120 Hangul syllables are too long a name). It grows with the table, so
-  the base-ref check skips it. A name a file system cannot hold at all is in `leftOut`, beside
+  the base-ref check skips it. An entry with `unlessFileSystem` is a change with its row that only a
+  system without that trait can show, looked for only where the probe does not find it:
+  `names-refuse-backslash` (Windows: `capabilities\normal` names no file there, where macOS writes one) and
+  `no-permission-bits` (Windows keeps one read-only bit, so a private mode is not compared). A name a file system cannot hold at all is in `leftOut`, beside
   `differences`: `{ case, path?, fileSystem, reason }`, where `path` is a setup step's `path` as the
   corpus writes it and no `path` is the whole case. Where the run's folder has the trait
   (`names-refuse-control-characters`, NTFS: `src/order/weird\nname.ts`), that step does nothing

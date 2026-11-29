@@ -30,6 +30,26 @@ import { gunzipSync } from 'node:zlib';
  */
 export const SECRET_SENTINEL = /SECRET-SENTINEL-[a-z-]+/g;
 
+/**
+ * The file outside every case folder that the hostile links point at. It exists wherever the harness
+ * runs, so a server refuses such a link for leaving the vault, not for naming nothing: `/etc/hosts`,
+ * and on Windows, where `/etc/hosts` is a missing `D:\\etc\\hosts`, the hosts file Windows keeps.
+ */
+export const OUTSIDE_FILE = '/etc/hosts';
+
+/** A link target as the harness plants it here: `OUTSIDE_FILE` is this system's hosts file. */
+export function linkTarget(target, platform = process.platform) {
+  if (platform !== 'win32' || target !== OUTSIDE_FILE) return target;
+  return path.win32.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'drivers', 'etc', 'hosts');
+}
+
+/** A link target as a snapshot records it: this system's hosts file is `OUTSIDE_FILE`, as the goldens hold it. */
+export function recordedLinkTarget(link, platform = process.platform) {
+  if (platform !== 'win32') return link;
+  const plain = (text) => text.replace(/^\\\\\?\\/, '').replaceAll('/', '\\').toLowerCase();
+  return plain(link) === plain(linkTarget(OUTSIDE_FILE, platform)) ? OUTSIDE_FILE : link;
+}
+
 /** Planted times sit in 2023, far from the clock the files get when a server writes them. */
 export const PLANTED_BASE_MS = 1_700_000_000_000;
 /** Whole millisecond, a fraction, and exactly half a millisecond, in turn. */
@@ -558,7 +578,7 @@ const FIXTURE_BUILDERS = {
       symlinkSync('../outside/secret.md', path.join(dir, v('escape-file.md')));
       symlinkSync('../outside', path.join(dir, v('escape-dir')));
       symlinkSync('capabilities/normal.md', path.join(dir, v('inside-link.md')));
-      symlinkSync('/etc/hosts', path.join(dir, v('absolute-link.md')));
+      symlinkSync(linkTarget(OUTSIDE_FILE), path.join(dir, v('absolute-link.md')));
       symlinkSync('loop-b.md', path.join(dir, v('loop-a.md')));
       symlinkSync('loop-a.md', path.join(dir, v('loop-b.md')));
       write(dir, v('.env'), 'API_KEY=SECRET-SENTINEL-env\n');

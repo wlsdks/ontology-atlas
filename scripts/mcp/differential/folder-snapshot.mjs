@@ -6,6 +6,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import path from 'node:path';
 
+import { recordedLinkTarget } from '../../../tests/differential/support/vault-fixtures.mjs';
+
 /**
  * @param {string} root
  * @param {{ planted?: Map<string, number>, prefix?: string, skip?: (relative: string) => boolean }} [options]
@@ -26,8 +28,9 @@ export function snapshotFolder(root, { planted, prefix = '', skip } = {}) {
       // Keys are written with `/` on every system, as the goldens hold them.
       const key = `${prefix}${relative.split(path.sep).join('/')}`;
       if (info.isSymbolicLink()) {
-        // Windows stores a link's target with `\`; the goldens hold the `/` the fixture wrote.
-        const link = readlinkSync(full);
+        // Windows stores a link's target with `\`; the goldens hold the `/` the fixture wrote, and
+        // `/etc/hosts` where Windows links to its own hosts file (`linkTarget`).
+        const link = recordedLinkTarget(readlinkSync(full));
         entries.set(key, { kind: 'symlink', link: path.sep === '\\' ? link.replaceAll('\\', '/') : link });
       } else if (info.isDirectory()) {
         entries.set(key, { kind: 'dir', mode: info.mode & 0o777 });

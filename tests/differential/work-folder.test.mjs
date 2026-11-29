@@ -5,7 +5,7 @@
 // file system that keeps names apart which macOS folded.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -22,7 +22,7 @@ import {
   replaceWorkFolder,
   workFolderLiterals,
 } from '../../scripts/mcp/differential/work-folder.mjs';
-import { plainPowerShellError, setFileTimes, windowsFileTimeTicks } from './support/vault-fixtures.mjs';
+import { linkTarget, plainPowerShellError, recordedLinkTarget, setFileTimes, windowsFileTimeTicks } from './support/vault-fixtures.mjs';
 
 const scratch = mkdtempSync(path.join(os.tmpdir(), 'oatlas-work-folder-'));
 test.after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -115,6 +115,28 @@ test('a file-system entry is looked for only where the run folder has its trait'
   assert.deepEqual(loadDeclaredChanges(root, { everyPlatform: true }), [folding, change]);
 });
 
+test('an unless-file-system entry is a row looked for only where the run folder lacks its trait', () => {
+  const asLetter = { case: 'safety/x', where: 'answer', id: 1, path: 'result.content[0].text', change: 75, reason: 'row 75', unlessFileSystem: 'names-refuse-backslash' };
+  const windowsOnly = { case: 'safety/x', where: 'answer', id: 2, path: 'result.content[0].text', change: 68, reason: 'row 68', platform: 'win32' };
+  const root = repositoryWith([asLetter, windowsOnly]);
+  const elsewhere = process.platform === 'win32' ? [windowsOnly] : [];
+  assert.deepEqual(loadDeclaredChanges(root, { fileSystem: new Set() }), [asLetter, ...elsewhere]);
+  assert.deepEqual(loadDeclaredChanges(root, { fileSystem: new Set(['names-refuse-backslash']) }), elsewhere);
+  assert.deepEqual(loadDeclaredChanges(root, { everyPlatform: true }), [asLetter, windowsOnly]);
+});
+
+test('a link to /etc/hosts is planted at a hosts file that exists, and recorded as /etc/hosts', () => {
+  assert.equal(linkTarget('/etc/hosts', 'darwin'), '/etc/hosts');
+  assert.equal(linkTarget('loop-b', 'win32'), 'loop-b');
+  const windows = linkTarget('/etc/hosts', 'win32');
+  assert.match(windows, /\\System32\\drivers\\etc\\hosts$/);
+  assert.equal(recordedLinkTarget(windows, 'win32'), '/etc/hosts');
+  assert.equal(recordedLinkTarget(`\\\\?\\${windows.toUpperCase()}`, 'win32'), '/etc/hosts');
+  assert.equal(recordedLinkTarget('D:\\etc\\hosts', 'win32'), 'D:\\etc\\hosts');
+  assert.equal(recordedLinkTarget('/private/etc/hosts', 'darwin'), '/private/etc/hosts');
+  if (process.platform !== 'win32') assert.ok(existsSync(linkTarget('/etc/hosts')), 'the outside file exists here');
+});
+
 test('a case-sensitive entry names a reason and no row; an unknown file system is refused', () => {
   const repoRoot = path.resolve(import.meta.dirname, '..', '..');
   const copy = mkdtempSync(path.join(scratch, 'manifest-'));
@@ -156,8 +178,10 @@ test('the probe finds the traits of the folder the run uses', () => {
   if (process.platform === 'darwin' && !traits.has('case-sensitive')) {
     assert.ok(!traits.has('normalization-sensitive') && !traits.has('255-byte-names'), [...traits].join(', '));
   }
-  // NTFS alone of the three refuses a line break in a name.
-  assert.equal(traits.has('names-refuse-control-characters'), process.platform === 'win32', [...traits].join(', '));
+  // Windows alone of the three refuses a line break and a backslash in a name and keeps no permission bits.
+  for (const trait of ['names-refuse-control-characters', 'names-refuse-backslash', 'no-permission-bits']) {
+    assert.equal(traits.has(trait), process.platform === 'win32', `${trait}: ${[...traits].join(', ')}`);
+  }
   assert.deepEqual(readdirSync(scratch).filter((name) => name.includes('-probe-')), [], 'the probe leaves nothing behind');
 });
 

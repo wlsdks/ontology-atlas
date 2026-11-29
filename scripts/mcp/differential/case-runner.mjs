@@ -7,7 +7,7 @@
 // read back: anything else in the worker folder is a write the server made outside its case.
 import { execFileSync } from 'node:child_process';
 import {
-  closeSync, cpSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync,
+  closeSync, cpSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
 
@@ -87,7 +87,9 @@ function gitState(caseDir) {
   const run = (args) => {
     try {
       // The harness reads the repository the way the server must.
-      return execFileSync('git', [...HARDENED_GIT_ARGS, '-C', repo, ...args], {
+      // Git for Windows stops at a path past 260 characters unless told it may go on.
+      const longPaths = process.platform === 'win32' ? ['-c', 'core.longpaths=true'] : [];
+      return execFileSync('git', [...HARDENED_GIT_ARGS, ...longPaths, '-C', repo, ...args], {
         env: { ...process.env, ...GIT_ENV },
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -279,7 +281,9 @@ export async function runCaseOnServer({ context, caseDef, server, locale, worker
     clockMs: header.clockMs ?? FIXED_CLOCK_MS,
   });
   for (const [key, value] of Object.entries(environment)) if (value === null || value === undefined) delete environment[key];
-  const cwd = header.cwd === 'vault' ? vaultPath : caseDir;
+  // The server starts in the real path: macOS and Linux hand a process its working folder with the
+  // links resolved (the goldens' `~` is `$WORK/case/~`), and Windows keeps the junction it was given.
+  const cwd = realpathSync.native(header.cwd === 'vault' ? vaultPath : caseDir);
   const snapshotFd = openSnapshotDescriptor(header, caseDir, path.join(context.workRoot, 'snapshots'));
 
   const ownTimes = new Set();

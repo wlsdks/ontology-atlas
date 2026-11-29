@@ -7,7 +7,7 @@ import {
 import path from 'node:path';
 
 import { nodeAtPath, parseOrdered } from './ordered-json.mjs';
-import { GIT_ENV, HARDENED_GIT_ARGS, PLANTED_BASE_MS, setFileTimes } from '../../../tests/differential/support/vault-fixtures.mjs';
+import { GIT_ENV, HARDENED_GIT_ARGS, PLANTED_BASE_MS, linkTarget, setFileTimes } from '../../../tests/differential/support/vault-fixtures.mjs';
 
 const DEFAULT_STEP_TIMEOUT_MS = 90_000;
 const EXIT_GRACE_MS = 8_000;
@@ -286,7 +286,7 @@ export async function runSession({ server, steps, env, cwd, vaultPath, handshake
     }
     if (step.$ === 'symlink') {
       mkdirSync(path.dirname(path.join(vaultPath, step.path)), { recursive: true });
-      symlinkSync(step.target, path.join(vaultPath, step.path));
+      symlinkSync(linkTarget(step.target), path.join(vaultPath, step.path));
       continue;
     }
     if (step.$ === 'chmod') {

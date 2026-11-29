@@ -17,7 +17,7 @@
 // (`RUNNER~1`) beside the long one a resolver returns, and inside an answer the same text escaped
 // once (a JSON string) or twice (JSON inside a JSON string). Each is written `$WORK`, and the
 // separators of the path that follows are written `/`, as in the goldens.
-import { existsSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const WORK_TOKEN = '$WORK';
@@ -47,7 +47,11 @@ export function reachThroughLink(root, { platform = process.platform } = {}) {
  *   `255-byte-names`           a name is limited to 255 bytes (ext4), where APFS and NTFS allow
  *                              255 characters, so 120 Hangul syllables (360 bytes) cannot be a name;
  *   `names-refuse-control-characters`  a name cannot hold a line break or another control character
- *                              (NTFS), so a case cannot plant `weird\nname.ts` there.
+ *                              (NTFS), so a case cannot plant `weird\nname.ts` there;
+ *   `names-refuse-backslash`   a backslash separates folders (Windows), where APFS and ext4 hold it
+ *                              as a letter of the name;
+ *   `no-permission-bits`       a file keeps no read, write and execute bits for its owner, group and
+ *                              others (Windows keeps one read-only bit), so `chmod 0` leaves it readable.
  * @returns {Set<string>}
  */
 export function fileSystemTraits(directory) {
@@ -77,6 +81,16 @@ export function fileSystemTraits(directory) {
       if (error.code !== 'ENOENT' && error.code !== 'EINVAL') throw error;
       traits.add('names-refuse-control-characters');
     }
+    try {
+      plant('back\\slash');
+    } catch (error) {
+      // Windows reads a backslash as a separator, so the name is a file in a folder that is not there.
+      if (error.code !== 'ENOENT') throw error;
+      traits.add('names-refuse-backslash');
+    }
+    plant('mode');
+    chmodSync(probe('mode'), 0o600);
+    if ((statSync(probe('mode')).mode & 0o777) !== 0o600) traits.add('no-permission-bits');
   } finally {
     for (const file of created) rmSync(file, { force: true });
   }
