@@ -1,6 +1,7 @@
 import type { VaultAgentPrefill } from "../model/agent/agent-chat-door";
 import { useTopologyGrayArea } from "../model/gray-area/use-topology-gray-area";
 import { useTopologyAgentActivity } from "../model/agent/use-topology-agent-activity";
+import { useChatSuggestions } from "../model/agent/use-chat-suggestions";
 import { useChangedSourceConcepts } from "../model/use-changed-source-concepts";
 import { useTopologyAgentOrchestration } from "../model/agent/use-topology-agent-orchestration";
 import { useTopologyAnalysisReview } from "../model/agent/use-topology-analysis-review";
@@ -28,7 +29,6 @@ import { TopologyIndexSlot } from "./map-panels/TopologyIndexSlot";
 import { TopologyInspectorSurfaces } from "./map-panels/TopologyInspectorSurfaces";
 import { TopologyUtilityOverlays } from "./map-overlays/TopologyUtilityOverlays";
 
-import { useChatSuggestions } from "@/features/acp-session";
 import { useFirstRunRestoreKnown, useFirstRunNoFolderSettled } from "@/features/first-run-starter";
 import { useProjects } from "@/features/project-data-source";
 import { cancelMapNavigation, readMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";

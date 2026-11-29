@@ -6,7 +6,7 @@ import { useLocalVault } from '@/entities/vault-session';
 import { useAdoptDocumentText, useDocumentDetail } from '@/features/document-detail';
 import { OntologyStarterCta } from '@/features/docs-vault-local';
 import { recentVaultRowKey } from '@/features/vault-switch';
-import { ontologyAddressForDoc } from '@/entities/docs-vault';
+import { ontologyAddressForDoc } from '../lib/doc-addresses/ontology-address-for-doc';
 import { useDocumentTitle } from '@/shared/lib/public-pages/use-document-title';
 import { firstHeading } from '@/shared/lib/vault-document/parse-frontmatter';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';

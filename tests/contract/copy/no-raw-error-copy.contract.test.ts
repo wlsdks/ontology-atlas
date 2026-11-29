@@ -451,7 +451,7 @@ const REPAIRED = [
   'src/widgets/app-settings-menu/ui/pane-settings/VaultShapeSettings.tsx',
   'src/widgets/docs-vault/ui/DocsVaultEditor.tsx',
   'src/features/docs-vault-local/model/use-just-start-vault.ts',
-  'src/features/docs-vault-local/model/use-vault-create-flow.ts',
+  'src/entities/vault-session/model/vault-opening/use-vault-create-flow.ts',
   'src/features/docs-vault-local/ui/OntologyStarterCta.tsx',
   'src/features/first-run-starter/model/use-build-from-code.ts',
   'src/features/first-run-starter/model/use-first-run-starter.ts',
@@ -461,7 +461,7 @@ const REPAIRED = [
   'src/features/library/lib/questions/answer-revision-store.ts',
   'src/features/library/lib/questions/answer-revision.ts',
   'src/features/project-edit/ui/ProjectForm.tsx',
-  'src/features/project-quick-edit/ui/ProjectQuickEditPanel.tsx',
+  'src/views/project-detail/ui/ProjectQuickEditPanel.tsx',
 ] as const;
 
 /**

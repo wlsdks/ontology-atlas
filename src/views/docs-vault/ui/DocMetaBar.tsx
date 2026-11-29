@@ -1,11 +1,11 @@
 import { useLocale, useTranslations } from "use-intl";
 import { CircleDashed, FileText, Network, UserRoundPen } from "lucide-react";
 import {
-  topologyAddressForDoc,
   type ReviewQueueRow,
   type VaultDoc,
   isWikiPage,
 } from "@/entities/docs-vault";
+import { topologyAddressForDoc } from "../lib/doc-addresses/topology-address-for-doc";
 import { useDocumentDetail } from "@/features/document-detail";
 import { LOCALE_META, type LocaleMeta } from "@/i18n/locales";
 import { Link } from '@/shared/ui/routing/link';
