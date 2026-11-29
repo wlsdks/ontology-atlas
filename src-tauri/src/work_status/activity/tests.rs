@@ -205,13 +205,8 @@ fn activity_cpu() {
         return;
     };
     let root = fs::canonicalize(repo).unwrap();
-    let usage = |who| unsafe {
-        let mut usage: libc::rusage = std::mem::zeroed();
-        libc::getrusage(who, &mut usage);
-        let time = |t: libc::timeval| t.tv_sec as f64 * 1000.0 + t.tv_usec as f64 / 1000.0;
-        time(usage.ru_utime) + time(usage.ru_stime)
-    };
-    let before = (usage(libc::RUSAGE_SELF), usage(libc::RUSAGE_CHILDREN));
+    let usage = crate::system_calls::unix::cpu_milliseconds;
+    let before = (usage(false), usage(true));
     let wall = std::time::Instant::now();
     let stamps = activity_stamps(&root).expect("stamps read");
     let stamp_ms = wall.elapsed().as_secs_f64() * 1000.0;
@@ -227,7 +222,7 @@ fn activity_cpu() {
             read.as_ref().and_then(|read| read.uncommitted)
         );
     }
-    let after = (usage(libc::RUSAGE_SELF), usage(libc::RUSAGE_CHILDREN));
+    let after = (usage(false), usage(true));
     println!(
         "{} worktrees: stamps {stamp_ms:.2} ms wall; reads {:.1} ms CPU in Atlas, {:.1} ms CPU in git",
         stamps.len(),

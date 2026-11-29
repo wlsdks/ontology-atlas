@@ -8,6 +8,7 @@ import {
 } from '@/entities/docs-vault';
 import { verifyHandlePermission } from '@/entities/local-fs-handle';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
+import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 import {
   VaultConflictError,
   assertExpectedMtime,
@@ -130,6 +131,20 @@ export function useVaultDocWrites(
     },
     [],
   );
+  /**
+   * Closes a save made from a read. The native writer checks the read's time again at its rename,
+   * so a write that landed after `guardExpectedMtime` passed is the same conflict, reported the
+   * same way.
+   */
+  const closeSave = useCallback(async (slug: string, writable: FileSystemWritableFileStream) => {
+    try {
+      await writable.close();
+    } catch (error) {
+      if (!(error instanceof ChangedOnDiskError)) throw error;
+      reportedConflictsRef.current.set(slug, error.currentMtime);
+      throw new VaultConflictError(slug, error.expectedMtime, error.currentMtime);
+    }
+  }, []);
   const consumeReportedConflicts = useCallback(
     (observed: ReadonlyMap<string, number | null>): ReadonlySet<string> => {
       const reported = new Set<string>();
@@ -165,11 +180,11 @@ export function useVaultDocWrites(
       assertNodeIdentityContent(slug, content, live.manifest?.docs ?? []);
       const writable = await fh.createWritable();
       await writable.write(content);
-      await writable.close();
+      await closeSave(slug, writable);
       markSelfWrite(slug);
       await reloadIfOpen(live.handle);
     },
-    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, guardExpectedMtime],
+    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, guardExpectedMtime, closeSave],
   );
 
   const createDoc = useCallback(
@@ -252,7 +267,7 @@ export function useVaultDocWrites(
       const newKind = options.rewriteBacklinks ? kindChangeOf(raw, updates) : null;
       const writable = await fh.createWritable();
       await writable.write(next);
-      await writable.close();
+      await closeSave(slug, writable);
       markSelfWrite(slug);
       const report =
         newKind && live.manifest
@@ -268,7 +283,7 @@ export function useVaultDocWrites(
       if (!options.skipRefresh) await reloadIfOpen(live.handle);
       return report;
     },
-    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, guardExpectedMtime],
+    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, guardExpectedMtime, closeSave],
   );
 
   const updateFrontmatter = useCallback(

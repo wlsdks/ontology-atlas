@@ -5,16 +5,16 @@
 //! started for when it was found, or the `repoRoot` the call names. Without one the report says
 //! what was not measured instead of measuring the working directory.
 
-use build_depth::{
-    finalize_gate, measure_against_survey, measure_build_depth, BuildDepthInput, FinalizeBlock,
-};
-use confined_files::{DiskSource, SourceFiles, VaultRoot};
+use std::sync::Arc;
+
+use build_depth::{finalize_gate, measure_build_depth, measure_with_gate, BuildDepthInput};
+use confined_files::{DiskSource, ProbedSource, SourceFiles, SourceProbes, VaultRoot};
 use hardened_git::RepoPath;
 use meaning_findings::WITNESS_TEXT_MAX_BYTES;
 use repository_survey::Survey;
 use source_reads::ReadsUnder;
 use source_scan::place_folder;
-use vault_document::{LoadedDocument, ReferenceIndex};
+use vault_document::{Issue, LoadedDocument, ReferenceIndex};
 use vault_validation::{
     collect_issues, evidence_drift, evidence_drift_root_missing, list_problems, path_drift,
     path_drift_root_missing, path_drift_unchecked, raw_source_kind_issues, summary_freshness,
@@ -22,28 +22,11 @@ use vault_validation::{
 };
 
 use super::import_scan_target::ScanTarget;
+use super::kept_checks::{Checks, ChecksAsked};
 use super::kept_survey::{kept_survey, survey_from_disk};
 use super::vault_repository::{locate, locate_from, Located};
 use crate::dispatch::CallContext;
 use crate::error::ToolError;
-
-/// What `finalize_project_meaning` would hold an answered row to, measured against `survey` when
-/// the repository has product units, else against the reads alone.
-fn gate_of(
-    documents: &[LoadedDocument],
-    survey: Option<&Survey>,
-    reads: &ReadsUnder,
-    source: Option<&dyn SourceFiles>,
-) -> Vec<FinalizeBlock> {
-    let surveyed = survey.filter(|survey| !survey.collection.units.is_empty());
-    let depth = measure_build_depth(&BuildDepthInput {
-        documents,
-        survey: surveyed,
-        reads: Some(reads),
-        source: surveyed.and(source),
-    });
-    finalize_gate(documents, &depth)
-}
 
 fn finished<T>(handle: std::thread::ScopedJoinHandle<'_, T>) -> T {
     handle
@@ -103,15 +86,41 @@ fn evidence_from_history(
 /// Every row of the validation and what surrounds the rows.
 pub struct VaultReport {
     pub frame: ValidationFrame,
-    pub list: ProblemList,
+    pub list: Arc<ProblemList>,
 }
 
-pub fn build_report(
-    context: &CallContext<'_>,
-    root: &VaultRoot,
+/// What the checks read of the repository besides its files: its survey and the lines this
+/// session served below it.
+struct MeasuredAgainst<'a> {
+    survey: &'a Survey,
+    reads: &'a ReadsUnder,
+}
+
+/// Where the checks look and what they say when there is nothing to look at.
+struct CheckPlace<'a> {
+    named: bool,
+    repo_root_missing: bool,
+    label: &'a str,
+    /// The repository the server was started for, named by a drift that was not checked.
+    unchecked_root: String,
+}
+
+impl CheckPlace<'_> {
+    /// A repository is named and is there.
+    fn is_grounded(&self) -> bool {
+        self.named && !self.repo_root_missing
+    }
+}
+
+/// The checks that read every body and the repository's files: coverage and the finalize gate,
+/// every finding, the problem list and the drift of cited paths.
+fn make_checks(
     documents: &[LoadedDocument],
-    repo_root: Option<&str>,
-) -> Result<VaultReport, ToolError> {
+    source: Option<&dyn SourceFiles>,
+    measured_against: Option<MeasuredAgainst<'_>>,
+    place: &CheckPlace<'_>,
+    raw_sources: Vec<(String, Issue)>,
+) -> Checks {
     // Each check below asks for the bodies it needs; with the cache keeping no text, each would
     // read every capability file again.
     let remembering: Vec<LoadedDocument> = documents
@@ -120,6 +129,107 @@ pub fn build_report(
         .collect();
     let documents = remembering.as_slice();
     let index = ReferenceIndex::new(documents);
+    let measured = source.zip(measured_against).map(|(source, against)| {
+        measure_with_gate(documents, against.survey, against.reads, source)
+    });
+    // The gate is read against a repository the call or the server names, even one that is gone:
+    // with nothing read, a capability's rule has no read lines to cite.
+    let (coverage, survey_findings, finalize_gate) = match measured {
+        Some((measured, gate)) => (measured.coverage, measured.findings, Some(gate)),
+        None if place.named => {
+            let nothing_read = ReadsUnder::default();
+            let depth = measure_build_depth(&BuildDepthInput {
+                documents,
+                survey: None,
+                reads: Some(&nothing_read),
+                source: None,
+            });
+            (None, Vec::new(), Some(finalize_gate(documents, &depth)))
+        }
+        None => (None, Vec::new(), None),
+    };
+    let issues = collect_issues(documents, &index, source, raw_sources, survey_findings);
+    let list = list_problems(&issues.files, issues.by_slug);
+    let drift = if place.repo_root_missing {
+        path_drift_root_missing(place.label.to_string())
+    } else if let Some(source) = source {
+        path_drift(documents, source, place.label)
+    } else {
+        path_drift_unchecked(place.unchecked_root.clone())
+    };
+    Checks {
+        coverage,
+        finalize_gate,
+        list: Arc::new(list),
+        path_drift: drift,
+    }
+}
+
+/// The checks of `documents`, kept by the session while nothing they read changed. A census is
+/// the app's answer for this call alone, so checks read from one are made anew each call.
+fn checks_of(
+    context: &CallContext<'_>,
+    root: &VaultRoot,
+    documents: &[LoadedDocument],
+    repo_root: Option<&str>,
+    target: &ScanTarget,
+    place: &CheckPlace<'_>,
+    disk: Option<&DiskSource>,
+) -> Result<Arc<Checks>, ToolError> {
+    if place.is_grounded() && target.reads_census() {
+        let census = target.census_run()?;
+        let survey = kept_survey(context, target, &[])?;
+        let nothing_read = ReadsUnder::default();
+        return Ok(Arc::new(make_checks(
+            documents,
+            Some(&census),
+            Some(MeasuredAgainst {
+                survey: &survey,
+                reads: &nothing_read,
+            }),
+            place,
+            raw_source_kind_issues(root),
+        )));
+    }
+    let survey = disk.map(|_| survey_from_disk(context, target, &[]));
+    let asked = ChecksAsked {
+        repo_root: repo_root.map(str::to_string),
+        target: (target.label.clone(), target.root().to_path_buf()),
+        named: place.named,
+        repo_root_missing: place.repo_root_missing,
+        reads: survey
+            .as_ref()
+            .map(|_| context.source_reads().reads_under(target.source_root())),
+        survey,
+        raw_sources: raw_source_kind_issues(root),
+    };
+    Ok(context
+        .kept_checks()
+        .checks(documents, asked, |asked: &ChecksAsked| {
+            let probed = disk.map(|disk| ProbedSource::new(disk));
+            let measured_against = asked
+                .survey
+                .as_deref()
+                .zip(asked.reads.as_ref())
+                .map(|(survey, reads)| MeasuredAgainst { survey, reads });
+            let checks = make_checks(
+                documents,
+                probed.as_ref().map(|probed| probed as &dyn SourceFiles),
+                measured_against,
+                place,
+                asked.raw_sources.clone(),
+            );
+            let probes = probed.map_or_else(SourceProbes::none, ProbedSource::into_probes);
+            (checks, probes)
+        }))
+}
+
+pub fn build_report(
+    context: &CallContext<'_>,
+    root: &VaultRoot,
+    documents: &[LoadedDocument],
+    repo_root: Option<&str>,
+) -> Result<VaultReport, ToolError> {
     let config = context.config();
     let named = repo_root.is_some() || config.repo_grounded;
     let target = ScanTarget::allow_named(context, repo_root, "repoRoot")?;
@@ -134,98 +244,54 @@ pub fn build_report(
     // A claim about code is read from the disk, or from the census when the app supplies one: the
     // census holds no Git history, so what only Git can date is then not measured.
     let disk = disk_source.filter(|_| grounded);
-    let census = (grounded && target.reads_census())
-        .then(|| target.census_run())
-        .transpose()?;
-    let source: Option<&dyn SourceFiles> = match (&disk, &census) {
-        (Some(disk), _) => Some(disk),
-        (None, Some(census)) => Some(census),
-        (None, None) => None,
+    let place = CheckPlace {
+        named,
+        repo_root_missing,
+        label: &target.label,
+        unchecked_root: config.repo_root.to_string_lossy().into_owned(),
     };
 
-    let empty_reads = || ReadsUnder {
-        reads: std::collections::HashMap::new(),
-        cited: std::collections::HashMap::new(),
-    };
-    // What the repository holds (read here, the survey) and what its history says (two runs of
-    // `git`, which wait on a process) do not depend on each other, so they run together.
+    // What the repository holds (the survey and the checks) and what its history says (two runs
+    // of `git`, which wait on a process) do not depend on each other, so they run together.
     let history_disk = disk.as_ref();
-    let (measured, freshness, history_evidence) = std::thread::scope(|scope| {
+    let (checks, freshness, history_evidence) = std::thread::scope(|scope| {
         let freshness = scope.spawn(|| summary_freshness_of(context, documents));
         let history_evidence = history_disk
             .map(|disk| scope.spawn(|| evidence_from_history(context, documents, &target, disk)));
-        let measured = source.map(|source| {
-            if target.reads_census() {
-                kept_survey(context, &target, &[]).map(|survey| {
-                    let no_reads = empty_reads();
-                    let measured = measure_against_survey(documents, &survey, &no_reads, source);
-                    let gate = gate_of(documents, Some(&survey), &no_reads, Some(source));
-                    (measured, gate)
-                })
-            } else {
-                let survey = survey_from_disk(context, &target, &[]);
-                let reads = context.source_reads().reads_under(target.source_root());
-                let measured = measure_against_survey(documents, &survey, &reads, source);
-                let gate = gate_of(documents, Some(&survey), &reads, Some(source));
-                Ok((measured, gate))
-            }
-        });
-        (
-            measured,
-            finished(freshness),
-            history_evidence.map(finished),
-        )
+        let checks = checks_of(
+            context,
+            root,
+            documents,
+            repo_root,
+            &target,
+            &place,
+            disk.as_ref(),
+        );
+        (checks, finished(freshness), history_evidence.map(finished))
     });
-    let measured = measured.transpose()?;
-    // The gate is read against a repository the call or the server names, even one that is gone:
-    // with nothing read, a capability's rule has no read lines to cite.
-    let (coverage, survey_findings, finalize_gate) = match measured {
-        Some((measured, gate)) => (measured.coverage, measured.findings, Some(gate)),
-        None if named => (
-            None,
-            Vec::new(),
-            Some(gate_of(documents, None, &empty_reads(), None)),
-        ),
-        None => (None, Vec::new(), None),
-    };
-    let issues = collect_issues(
-        documents,
-        &index,
-        source,
-        raw_source_kind_issues(root),
-        survey_findings,
-    );
-    let list = list_problems(&issues.files, issues.by_slug);
-
+    let checks = checks?;
     let freshness = freshness?;
-    let (evidence, drift) = if repo_root_missing {
-        (
-            evidence_drift_root_missing(),
-            path_drift_root_missing(target.label.clone()),
-        )
-    } else if let Some(source) = source {
-        let evidence = match history_evidence {
+    let evidence = if repo_root_missing {
+        evidence_drift_root_missing()
+    } else if grounded {
+        match history_evidence {
             Some(from_history) => from_history?,
             None => evidence_drift(documents, Err(Some("census-has-no-git-history")), ""),
-        };
-        (evidence, path_drift(documents, source, &target.label))
+        }
     } else {
-        (
-            evidence_drift(documents, Err(None), ""),
-            path_drift_unchecked(config.repo_root.to_string_lossy().into_owned()),
-        )
+        evidence_drift(documents, Err(None), "")
     };
 
     Ok(VaultReport {
         frame: ValidationFrame {
             scanned: documents.len(),
             repo_root_missing,
-            coverage,
-            finalize_gate,
+            coverage: checks.coverage.clone(),
+            finalize_gate: checks.finalize_gate.clone(),
             summary_freshness: freshness,
             evidence_drift: evidence,
-            path_drift: drift,
+            path_drift: checks.path_drift.clone(),
         },
-        list,
+        list: Arc::clone(&checks.list),
     })
 }

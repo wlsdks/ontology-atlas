@@ -450,9 +450,9 @@ fn parse_nul_git_history(
                 reasons.push("commit-limit".into());
                 break;
             }
-            let committed_at = chrono::DateTime::from_timestamp(epoch, 0)
+            let committed_at = crate::rfc3339::Timestamp::from_unix_seconds(epoch)
                 .ok_or("unreadable")?
-                .to_rfc3339();
+                .to_text();
             commits.push(ParsedCommit {
                 commit: BriefingCommit {
                     hash: raw_hash.into(),
@@ -715,8 +715,8 @@ pub(super) fn measure_span(
     }
     let epochs: Vec<i64> = parsed
         .iter()
-        .filter_map(|c| chrono::DateTime::parse_from_rfc3339(&c.commit.committed_at).ok())
-        .map(|at| at.timestamp())
+        .filter_map(|c| crate::rfc3339::Timestamp::parse(&c.commit.committed_at))
+        .map(|at| at.unix_seconds())
         .collect();
     let start = epochs.iter().copied().min().unwrap_or(0);
     let end = epochs.iter().copied().max().map_or(1, |newest| newest + 1);

@@ -93,13 +93,12 @@ fn cancellation_reaps_a_child_even_when_its_stdin_is_full() {
     );
     #[cfg(unix)]
     {
-        let pid: i32 = pid.trim().parse().unwrap();
+        let pid: u32 = pid.trim().parse().unwrap();
         assert_eq!(
-            unsafe { libc::kill(pid, 0) },
-            -1,
+            crate::child_process::signal::probe_process(pid).map_err(|error| error.raw_os_error()),
+            Err(Some(libc::ESRCH)),
             "owned child still exists after cancellation"
         );
-        assert_eq!(io::Error::last_os_error().raw_os_error(), Some(libc::ESRCH));
     }
 }
 #[test]

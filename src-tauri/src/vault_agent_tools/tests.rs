@@ -240,7 +240,10 @@ fn a_call_reaches_the_child_with_only_the_vault_and_the_profile_in_its_environme
 #[cfg(unix)]
 fn running(pid: u32) -> bool {
     // Signal 0 checks the process without touching it; a reaped child is gone.
-    unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
+    i32::try_from(pid)
+        .ok()
+        .and_then(rustix::process::Pid::from_raw)
+        .is_some_and(|pid| rustix::process::test_kill_process(pid).is_ok())
 }
 
 #[test]

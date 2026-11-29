@@ -7,71 +7,31 @@
 use super::{AUDIT_LOCK_RETRIES, AUDIT_LOCK_RETRY_PAUSE};
 use crate::coded_error::coded;
 use crate::llm_audit::{audit_log_path, SIDECAR_DIR};
+use crate::system_calls::windows::{file_information, final_path_name, try_lock_byte};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Seek, SeekFrom};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
-use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
-use windows_sys::Win32::Foundation::{ERROR_LOCK_VIOLATION, HANDLE};
 use windows_sys::Win32::Storage::FileSystem::{
-    GetFileInformationByHandle, GetFinalPathNameByHandleW, LockFileEx, BY_HANDLE_FILE_INFORMATION,
-    FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT, FILE_NAME_NORMALIZED,
-    FILE_SHARE_READ, FILE_SHARE_WRITE, LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY,
+    FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_READ, FILE_SHARE_WRITE,
 };
-use windows_sys::Win32::System::IO::{OVERLAPPED, OVERLAPPED_0, OVERLAPPED_0_0};
 
 /// One byte far past any real log, so the lock excludes other writers without
 /// blocking the Settings screen that reads the lines.
-const LOCK_OFFSET_LOW: u32 = 0xFFFF_FFFE;
-const LOCK_OFFSET_HIGH: u32 = 0x7FFF_FFFF;
-
-fn handle(file: &File) -> HANDLE {
-    file.as_raw_handle()
-}
+const LOCK_OFFSET: u64 = 0x7FFF_FFFF_FFFF_FFFE;
 
 fn is_reparse_point(metadata: &fs::Metadata) -> bool {
     metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
 }
 
 fn link_count(file: &File) -> Result<u32, String> {
-    let mut info = BY_HANDLE_FILE_INFORMATION::default();
-    // SAFETY: the handle is open for the call and `info` is a valid out pointer.
-    if unsafe { GetFileInformationByHandle(handle(file), &mut info) } == 0 {
-        return Err(coded(
-            "audit-log-write-failed",
-            std::io::Error::last_os_error(),
-        ));
-    }
-    Ok(info.nNumberOfLinks)
+    file_information(file)
+        .map(|info| info.nNumberOfLinks)
+        .map_err(|error| coded("audit-log-write-failed", error))
 }
 
 fn final_path(file: &File) -> Result<String, String> {
-    let mut buffer = vec![0u16; 1024];
-    loop {
-        let capacity = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
-        // SAFETY: the buffer holds `capacity` u16s and the handle is open.
-        let written = unsafe {
-            GetFinalPathNameByHandleW(
-                handle(file),
-                buffer.as_mut_ptr(),
-                capacity,
-                FILE_NAME_NORMALIZED,
-            )
-        };
-        if written == 0 {
-            return Err(coded("audit-log-tampered", std::io::Error::last_os_error()));
-        }
-        let written = written as usize;
-        if written < buffer.len() {
-            return Ok(String::from_utf16_lossy(
-                buffer.get(..written).unwrap_or(&[]),
-            ));
-        }
-        if buffer.len() >= 32_768 {
-            return Err(coded("audit-log-tampered", "path too long"));
-        }
-        buffer.resize(written + 1, 0);
-    }
+    final_path_name(file).map_err(|error| coded("audit-log-tampered", error))
 }
 
 /// Where the handle really is, its link count, and that it is a plain file.
@@ -96,35 +56,7 @@ pub(super) fn verify_handle(expected: &Path, file: &File) -> Result<(), String> 
 }
 
 fn try_lock(file: &File) -> std::io::Result<bool> {
-    let mut overlapped = OVERLAPPED {
-        Anonymous: OVERLAPPED_0 {
-            Anonymous: OVERLAPPED_0_0 {
-                Offset: LOCK_OFFSET_LOW,
-                OffsetHigh: LOCK_OFFSET_HIGH,
-            },
-        },
-        ..Default::default()
-    };
-    // SAFETY: synchronous handle, valid OVERLAPPED; the lock ends when the handle closes.
-    let locked = unsafe {
-        LockFileEx(
-            handle(file),
-            LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
-            0,
-            1,
-            0,
-            &mut overlapped,
-        )
-    };
-    if locked != 0 {
-        return Ok(true);
-    }
-    let error = std::io::Error::last_os_error();
-    if error.raw_os_error() == Some(ERROR_LOCK_VIOLATION as i32) {
-        Ok(false)
-    } else {
-        Err(error)
-    }
+    try_lock_byte(file, LOCK_OFFSET)
 }
 
 pub(in crate::llm_audit) fn open_audit_file(

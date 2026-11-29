@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { vaultWalkSkipsFolder } from "@/entities/docs-vault";
 import { useLocalVaultState } from "@/entities/vault-session";
 import { selectOpenVaultHandle } from "@/shared/lib/vault-folder/select-open-vault-handle";
 
@@ -15,17 +16,13 @@ import { selectOpenVaultHandle } from "@/shared/lib/vault-folder/select-open-vau
  * same `entries()`. So this walks the handle rather than calling either one by name.
  *
  * It walks two levels, which is what a vault's shape is (`sources/planning`, `wiki/releases`),
- * and it is bounded: dot directories and `node_modules` are skipped — the local-first rule
+ * and it is bounded: the folders the vault walk never enters are skipped — the local-first rule
  * forbids reading them — and the list stops at {@link MAX_FOLDERS} so a folder someone pointed
  * at a repository cannot turn the sheet into a file browser.
  */
 
 const MAX_FOLDERS = 64;
 const MAX_DEPTH = 2;
-
-function isSkipped(name: string): boolean {
-  return name.startsWith(".") || name === "node_modules";
-}
 
 async function collect(
   handle: FileSystemDirectoryHandle,
@@ -36,7 +33,7 @@ async function collect(
   if (depth > MAX_DEPTH || out.length >= MAX_FOLDERS) return;
   const children: Array<{ path: string; handle: FileSystemDirectoryHandle }> = [];
   for await (const [name, entry] of handle.entries()) {
-    if (entry.kind !== "directory" || isSkipped(name)) continue;
+    if (entry.kind !== "directory" || vaultWalkSkipsFolder(name)) continue;
     const path = prefix ? `${prefix}/${name}` : name;
     if (out.length >= MAX_FOLDERS) break;
     out.push(path);

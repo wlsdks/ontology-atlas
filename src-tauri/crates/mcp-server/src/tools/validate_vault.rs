@@ -47,7 +47,8 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
             unplaced_offset.unwrap_or(0),
             limit,
             repo_root.as_deref(),
-        ),
+        )
+        .with_vault_walk(vault_document::vault_walk(read.vault.walk_notice())),
     );
     ToolOutput::json(&page)
 }

@@ -516,7 +516,7 @@ pub fn library_abilities(
             let declared = from
                 .as_deref()
                 .and_then(|from| rows.iter().find(|row| row.path == from))
-                .or(if rows.len() == 1 { rows.first() } else { None });
+                .or_else(|| if rows.len() == 1 { rows.first() } else { None });
             if let Some(declared) = declared {
                 declared_in.insert(name, (declared.path.clone(), declared.line));
             }

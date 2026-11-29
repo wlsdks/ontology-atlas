@@ -5,7 +5,7 @@
   "undo": "Undo",
   "undoing": "Undoing…",
   "undone": "Undone",
-  "undoTogether": "Puts back all {count} files this write changed together",
+  "undoTogether": "Puts back all {count, plural, one {# file} other {# files}} this write changed together",
   "unrecorded": "The last turn's changes are not listed yet. They appear when the next turn starts, or when you press Undo all.",
   "editedSince": "edited since",
   "keptEdit": "You edited a file of this write afterwards, so Undo keeps your edit",

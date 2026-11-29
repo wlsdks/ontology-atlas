@@ -4,6 +4,7 @@ import type { VaultPathChange } from '@/shared/lib/vault-folder/vault-change-bat
 import type { VaultManifest } from '../../../model/vault-manifest';
 import type { BuiltVaultEntry } from '../md-entry';
 import {
+  BUILD_OUTPUT_DIRS,
   CACHE_DIR_TAG,
   isPrunedDirName,
   VAULT_WALK_MAX_DEPTH,
@@ -87,6 +88,7 @@ export async function planVaultChanges(
   list: ListDir,
 ): Promise<ChangePlan | null> {
   const prunedDirs = manifest.prunedDirs ?? [];
+  const skippedNoteDirs = manifest.skippedNoteDirs ?? [];
   const codeFiles = manifest.sourceFileCount ?? 0;
   const byPath = new Map<string, VaultPathChange>();
   const byFold = new Map<string, string>();
@@ -106,7 +108,16 @@ export async function planVaultChanges(
       sidecarsTouched = true;
       continue;
     }
-    if (parts.slice(0, -1).some(isPrunedDirName)) continue;
+    const prunedAt = parts.slice(0, -1).findIndex(isPrunedDirName);
+    if (prunedAt >= 0) {
+      // A note coming into an unnamed build output folder, or leaving a named one, may change
+      // which folders the page says hold notes it does not show; only a walk can tell.
+      const folder = parts.slice(0, prunedAt + 1).join('/');
+      const named = skippedNoteDirs.includes(folder);
+      const flips = change.kind === 'missing' ? named : !named;
+      if (BUILD_OUTPUT_DIRS.has(parts[prunedAt]!) && name.endsWith('.md') && flips) return null;
+      continue;
+    }
     // A cache tag prunes or un-prunes its folder, inside a pruned one or not.
     if (name === CACHE_DIR_TAG) return null;
     if (prunedDirs.some((dir) => path.startsWith(`${dir}/`))) continue;

@@ -78,9 +78,7 @@ fn an_offered_files_folder_swapped_for_a_link_copies_nothing() {
 
 #[cfg(unix)]
 fn make_fifo(path: &Path) {
-    use std::os::unix::ffi::OsStrExt;
-    let name = std::ffi::CString::new(path.as_os_str().as_bytes()).unwrap();
-    assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+    crate::directory_handles::make_fifo(path);
 }
 
 /// Opening a FIFO for reading waits for a writer forever; neither a drop nor a copy may.

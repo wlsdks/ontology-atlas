@@ -5,6 +5,7 @@
 
 mod content_store;
 mod conversation_record;
+mod durable_write;
 mod undo_error;
 mod undo_store;
 mod vault_scan;

@@ -10,7 +10,7 @@ export interface NativeVaultStamp {
 /** Paths, mtimes and sizes only, in one call; `null` outside Tauri, which has no batch API. */
 export async function nativeVaultFingerprint(
   rootPath: string,
-): Promise<{ entries: NativeVaultStamp[]; truncated: boolean; prunedDirs: string[] } | null> {
+): Promise<{ entries: NativeVaultStamp[]; truncated: boolean; prunedDirs: string[]; skippedNoteDirs: string[] } | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;
   return invoke('vault_fingerprint', { rootPath });

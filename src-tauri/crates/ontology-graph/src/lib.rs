@@ -1,6 +1,20 @@
 //! The ontology a vault's documents make: the compiler that reads nodes and edges out of them, the
 //! compiled graph, and the answers `compile_ontology` and `query_ontology` give. See `README.md`.
 
+// Lints that catch a wasted copy, a needless allocation or a value built when it is not used;
+// kept on here for good.
+#![warn(
+    clippy::redundant_clone,
+    clippy::assigning_clones,
+    clippy::needless_collect,
+    clippy::format_push_string,
+    clippy::format_collect,
+    clippy::or_fun_call,
+    clippy::large_stack_arrays,
+    clippy::implicit_clone,
+    clippy::option_option,
+    clippy::needless_pass_by_ref_mut
+)]
 mod adjacency;
 mod compile_answer;
 mod compile_issue;

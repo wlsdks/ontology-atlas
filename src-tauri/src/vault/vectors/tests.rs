@@ -30,7 +30,7 @@ fn runner() -> VectorSource {
 
 /// Builds the folder's search index, as opening it in the app does.
 fn indexed(root: &Path) {
-    let files = crate::vault::index::markdown_files(root).unwrap().files;
+    let files = crate::vault::index::markdown_files(root).unwrap().paths();
     let progress = vault_index::Progress::default();
     vault_index::sync(root, &files, &progress, vault_index::Check::Always).unwrap();
 }
