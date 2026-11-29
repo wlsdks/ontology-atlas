@@ -292,6 +292,6 @@ impl Sources for AppSources {
     }
 
     fn markdown_files(&self, root: &Path) -> Result<Vec<String>, String> {
-        super::super::index::markdown_files(root).map(|walked| walked.files)
+        super::super::index::markdown_files(root).map(super::super::index::Walked::paths)
     }
 }

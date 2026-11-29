@@ -46,6 +46,7 @@ mod slug_resolution;
 pub mod starter_body;
 mod validation;
 mod vault_issues;
+mod walk_notice;
 
 pub use backlinks::{find_backlinks, AmbiguousReferences, Backlink};
 pub use body_delivery::{
@@ -80,3 +81,4 @@ pub use slug_resolution::{
 };
 pub use validation::{validate_document, Issue, Severity};
 pub use vault_issues::{count_vault_issues, VaultIssues};
+pub use walk_notice::{vault_walk, VaultWalk};

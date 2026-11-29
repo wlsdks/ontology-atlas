@@ -198,8 +198,9 @@
     "copyFailed": "Copy failed",
     "modalSubtitle": "The files, the graph and the checks an agent must pass for this ontology folder",
     "closeTitle": "Close (Esc)",
-    "filesTruncated": "The folder was too large to read fully: pick a narrower document folder.",
-    "filesPruned": "Skipped {count} build/dependency folder(s) ({names})."
+    "filesTruncated": "Part of the folder was not read: it is nested more than 12 folders deep or holds more than 100,000 files. Pick a narrower document folder.",
+    "filesPruned": "Skipped {count} build/dependency folder(s) ({names}).",
+    "filesSkippedNotes": "Notes in {count} build output folder(s) are not shown ({names}); move them to another folder to see them."
   },
   "agentSetup": {
     "ariaLabel": "MCP connection",

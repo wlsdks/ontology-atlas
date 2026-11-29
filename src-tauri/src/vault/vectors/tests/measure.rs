@@ -278,7 +278,7 @@ fn a_folder_prepared_and_asked_on_this_computer() {
         app_footprint()
     );
 
-    let files = crate::vault::index::markdown_files(&root).unwrap().files;
+    let files = crate::vault::index::markdown_files(&root).unwrap().paths();
     let mut plans = Vec::new();
     for _ in 0..5 {
         let started = Instant::now();
