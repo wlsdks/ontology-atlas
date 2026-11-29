@@ -83,8 +83,11 @@ Coding-tool mode lists exclude presets that bypass the permission checkpoint,
 including Codex's workspace-write preset. Codex starts in read-only mode; the
 Atlas MCP write checkpoint remains separate from the adapter's filesystem sandbox.
 That checkpoint now answers `allow_once` itself for the writes that apply without
-a card (`docs/features/map/agent-panel.md`), so the forced read-only mode is what
-keeps Codex's own file writes asking.
+a card (`docs/features/map/agent-panel.md`). Whether Codex's own file writes ask
+is inferred from the adapter's source, not probed in a running session: since
+adapter 1.8.0 its read-only mode is a workspace-write sandbox, so such a write
+inside the vault may land with no card. The turn's undo snapshot covers it
+while undo is ready; otherwise Git is the only way back.
 
 ### Focused local construction
 

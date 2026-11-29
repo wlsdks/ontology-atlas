@@ -132,11 +132,12 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
 }));
 
 /** Not ready, as the stub ships; the cases about writes without a card make it ready. */
-const undo = vi.hoisted(() => ({ ready: false }));
+const undo = vi.hoisted(() => ({ ready: false, tracked: true }));
 // The real turn hooks, with readiness set by each case.
 vi.mock('@/shared/lib/agent-undo', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/shared/lib/agent-undo')>(),
   isUndoReady: () => undo.ready,
+  isTrackedByUndo: async () => undo.tracked,
 }));
 
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -1543,7 +1544,7 @@ describe('autoDecide — the screen answers a permission it can judge', () => {
 });
 
 describe('writes without a card — in-folder Markdown applies unasked once undo is ready', () => {
-  beforeEach(() => { undo.ready = true; });
+  beforeEach(() => { undo.ready = true; undo.tracked = true; });
 
   const OPTIONS = [
     { kind: 'reject_once', name: 'Deny', optionId: 'reject' },
@@ -1591,6 +1592,19 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
     expect(result.current.events.filter((event) => event.kind !== 'user')).toEqual([
       expect.objectContaining({ text: 'applied-without-review', detail: 'refund.md' }),
     ]);
+    await act(async () => { await result.current.stop(); });
+  });
+
+  it('shows the card for a Markdown edit the undo store would not copy, such as one in a cache folder', async () => {
+    undo.tracked = false;
+    bridge.permissionVerdict = 'allow-inside-vault';
+    const { result } = await startSession();
+    await startTurn(result);
+
+    await act(async () => { bridge.listener?.(fileEdit(404, '/vault/target/doc/notes.md')); });
+    await waitFor(() => expect(result.current.pending?.request.requestId).toBe(404));
+    expect(answerOf(404)).toBeUndefined();
+    await act(async () => { result.current.pending?.resolve('reject'); });
     await act(async () => { await result.current.stop(); });
   });
 

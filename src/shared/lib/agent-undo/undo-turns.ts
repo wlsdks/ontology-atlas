@@ -52,11 +52,18 @@ export function announceUndoChanges(conversationId: string): void {
   announce(conversationId);
 }
 
-/** Takes the turn's snapshot. Never rejects: a turn without undo learns why and asks for each write. */
-export async function beginUndoTurn(rootPath: string, conversationId: string): Promise<UndoTurnStart> {
+/**
+ * Takes the turn's snapshot. Never rejects: a turn without undo learns why and asks for each write.
+ * With `writesThroughApp` the agent's writes come through the app's own write commands.
+ */
+export async function beginUndoTurn(
+  rootPath: string,
+  conversationId: string,
+  { writesThroughApp = false }: { writesThroughApp?: boolean } = {},
+): Promise<UndoTurnStart> {
   openTurns.delete(conversationId);
   try {
-    const begun = await beginUndoTurnNative(rootPath, conversationId);
+    const begun = await beginUndoTurnNative(rootPath, conversationId, writesThroughApp);
     openTurns.set(conversationId, {
       rootPath,
       turnId: begun.turnId,

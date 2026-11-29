@@ -38,6 +38,8 @@ export interface UndoConversationChanges {
   conversationId: string;
   /** Oldest first. */
   groups: UndoChangedGroup[];
+  /** The last turn's final scan failed; its changes join the list when the next turn starts. */
+  unrecorded: boolean;
 }
 
 export interface UndoOutcome {
@@ -69,9 +71,27 @@ function ask<T>(command: string, args: Record<string, unknown>): Promise<T> {
   });
 }
 
-/** The snapshot a turn starts with; rejects with the reason code when the turn has no undo. */
-export function beginUndoTurnNative(rootPath: string, conversationId: string): Promise<UndoTurnBegun> {
-  return ask<UndoTurnBegun>('agent_undo_begin_turn', { rootPath, conversationId });
+/**
+ * The snapshot a turn starts with; rejects with the reason code when the turn has no undo.
+ * `writesThroughApp` says the agent writes through the app's own write commands, as the API-key
+ * agent does, so the store counts those writes as the agent's rather than a person's.
+ */
+export function beginUndoTurnNative(rootPath: string, conversationId: string, writesThroughApp: boolean): Promise<UndoTurnBegun> {
+  return ask<UndoTurnBegun>('agent_undo_begin_turn', { rootPath, conversationId, writesThroughApp });
+}
+
+/**
+ * Whether the store copies every one of `paths` (absolute, or below the vault), so a write of
+ * them can be undone. Outside the app, and when the answer cannot be had, nothing is tracked.
+ */
+export async function isTrackedByUndo(rootPath: string, paths: readonly string[]): Promise<boolean> {
+  if (!available() || paths.length === 0) return false;
+  try {
+    const tracked = await invoke<boolean[]>('agent_undo_tracks', { rootPath, paths });
+    return tracked.length === paths.length && tracked.every(Boolean);
+  } catch {
+    return false;
+  }
 }
 
 export function closeUndoGroupNative(rootPath: string, conversationId: string, turnId: string, joinLatest: boolean): Promise<number> {

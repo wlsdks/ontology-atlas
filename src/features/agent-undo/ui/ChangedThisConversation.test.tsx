@@ -24,6 +24,7 @@ const rename: UndoConversationChanges = {
     },
     { id: '2-1', turn: 2, undone: false, files: [{ path: 'concepts/later.md', change: 'modified', editedSince: true }] },
   ],
+  unrecorded: false,
 };
 
 function show(turnRunning = false) {
@@ -55,6 +56,23 @@ describe('Changed this conversation', () => {
     fireEvent.click(within(groups[0]!).getByTestId('agent-undo-group-button'));
     await waitFor(() => expect(screen.getAllByTestId('agent-undo-group')[0]).toHaveAttribute('data-undone', 'true'));
     expect(tauri.invoke).toHaveBeenCalledWith('agent_undo_undo', { rootPath: '/vault', conversationId: 'chat', groupId: '1-1' });
+  });
+
+  it('says a turn whose last scan failed is not listed yet, and lets Undo all record and undo it', async () => {
+    let stored: UndoConversationChanges = { conversationId: 'chat', groups: [], unrecorded: true };
+    tauri.invoke.mockImplementation((command: string) => {
+      if (command === 'agent_undo_changes') return Promise.resolve(stored);
+      if (command === 'agent_undo_undo') {
+        stored = { conversationId: 'chat', groups: [{ ...rename.groups[1]!, undone: true }], unrecorded: false };
+        return Promise.resolve({ restored: ['2-1'], refused: [], changes: stored });
+      }
+      return Promise.reject(new Error(`unexpected ${command}`));
+    });
+    show();
+    expect(await screen.findByTestId('agent-undo-unrecorded')).toHaveTextContent(en.agentUndo.unrecorded);
+    fireEvent.click(screen.getByTestId('agent-undo-all'));
+    await waitFor(() => expect(screen.queryByTestId('agent-undo-unrecorded')).toBeNull());
+    expect(tauri.invoke).toHaveBeenCalledWith('agent_undo_undo', { rootPath: '/vault', conversationId: 'chat', groupId: null });
   });
 
   it('says in the reader\'s words why an undo stopped, never the store\'s English', async () => {

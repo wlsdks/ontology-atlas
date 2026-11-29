@@ -8,10 +8,10 @@ use std::sync::OnceLock;
 use agent_undo::{ConversationChanges, TurnBegun, UndoOutcome, UndoStore, VaultWriter};
 
 use crate::blocking::run_blocking;
-use crate::vault::scope::canonical_root;
+use crate::vault::scope::{canonical_root, normalize_relative_path};
 use crate::vault::write::{
     ensure_vault_directory_blocking, remove_vault_entry_blocking, vault_path_exists_blocking,
-    write_vault_text_file_blocking,
+    write_vault_bytes_blocking,
 };
 
 static STORES_ROOT: OnceLock<PathBuf> = OnceLock::new();
@@ -45,6 +45,29 @@ pub(crate) fn forget(root: &Path) {
     }
 }
 
+/// The vault-relative path as the store keys it: normal components joined by `/`.
+fn store_key(relative_path: &str) -> Option<String> {
+    let relative = normalize_relative_path(relative_path).ok()?;
+    let parts: Vec<String> = relative
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    (!parts.is_empty()).then(|| parts.join("/"))
+}
+
+/// Runs a person's write command (`write`) so the open agent turn, if any, leaves it out of its
+/// groups. A vault without a store, or a path the store cannot name, just writes.
+pub(crate) fn person_write<T>(
+    root_path: &str,
+    relative_path: &str,
+    write: impl FnOnce() -> Result<T, String>,
+) -> Result<T, String> {
+    match (store_of(root_path), store_key(relative_path)) {
+        (Ok((store, _)), Some(relative)) => store.person_write(&relative, write),
+        _ => write(),
+    }
+}
+
 /// A reload never sends the end of a turn its page began.
 pub(crate) fn end_open_turns() {
     if let Ok(stores) = stores_root() {
@@ -52,19 +75,18 @@ pub(crate) fn end_open_turns() {
     }
 }
 
-/// Puts files back through the person's writer. Vault Markdown and the binding files are text,
-/// so bytes that are not UTF-8 are refused rather than rewritten.
+/// Puts files back through the person's confined writer, byte for byte and with the mode the
+/// file had: a note saved in another encoding comes back as it was.
 struct PersonWriter {
     root_path: String,
 }
 
 impl VaultWriter for PersonWriter {
-    fn write(&self, path: &str, bytes: &[u8]) -> Result<(), String> {
-        let text = String::from_utf8(bytes.to_vec()).map_err(|_| "not-text".to_string())?;
+    fn write(&self, path: &str, bytes: &[u8], mode: Option<u32>) -> Result<(), String> {
         if let Some((folder, _)) = path.rsplit_once('/') {
             ensure_vault_directory_blocking(self.root_path.clone(), folder.to_string())?;
         }
-        write_vault_text_file_blocking(self.root_path.clone(), path.to_string(), text)
+        write_vault_bytes_blocking(self.root_path.clone(), path.to_string(), bytes, mode)
     }
 
     fn remove(&self, path: &str) -> Result<(), String> {
@@ -76,15 +98,18 @@ impl VaultWriter for PersonWriter {
 }
 
 /// The snapshot a turn starts with. An error means the turn has no undo and asks for every write.
+/// `writes_through_app` says the agent writes through the app's own write commands (the API-key
+/// agent), so those writes are its own rather than a person's.
 #[tauri::command]
 pub(crate) async fn agent_undo_begin_turn(
     root_path: String,
     conversation_id: String,
+    writes_through_app: bool,
 ) -> Result<TurnBegun, String> {
     run_blocking(move || {
         let (store, _) = store_of(&root_path)?;
         let begun = store
-            .begin_turn(&conversation_id)
+            .begin_turn(&conversation_id, writes_through_app)
             .map_err(|error| error.to_string())?;
         log::info!(
             "agent undo snapshot: {} files, {} read, {} bytes stored, {} ms",
@@ -96,6 +121,40 @@ pub(crate) async fn agent_undo_begin_turn(
         Ok(begun)
     })
     .await
+}
+
+/// Whether each path, absolute or below the vault, is a file the store copies, so a write of it
+/// applied without a card can be undone. A path outside the vault, or one that cannot be judged,
+/// is not.
+#[tauri::command]
+pub(crate) async fn agent_undo_tracks(
+    root_path: String,
+    paths: Vec<String>,
+) -> Result<Vec<bool>, String> {
+    run_blocking(move || {
+        let root = canonical_root(&root_path)?;
+        Ok(paths
+            .iter()
+            .map(|path| {
+                vault_relative(&root_path, &root, path)
+                    .is_some_and(|relative| agent_undo::tracks(&root, &relative))
+            })
+            .collect())
+    })
+    .await
+}
+
+/// `path` below the vault, `/` separated, or `None` when it names a place outside it.
+fn vault_relative(root_path: &str, root: &Path, path: &str) -> Option<String> {
+    let candidate = Path::new(path);
+    if !candidate.is_absolute() {
+        return store_key(path);
+    }
+    let below = candidate
+        .strip_prefix(root)
+        .or_else(|_| candidate.strip_prefix(root_path))
+        .ok()?;
+    store_key(&below.to_string_lossy())
 }
 
 #[tauri::command]
@@ -180,7 +239,7 @@ mod tests {
         std::fs::write(vault.join("notes/a.md"), "before\n").unwrap();
         let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
         let store = UndoStore::new(&stores, &vault);
-        let turn = store.begin_turn("writer").unwrap().turn_id;
+        let turn = store.begin_turn("writer", false).unwrap().turn_id;
         std::fs::remove_dir_all(vault.join("notes")).unwrap();
         std::fs::write(vault.join("a.md"), "before\n").unwrap();
         store.end_turn("writer", &turn, false).unwrap();
@@ -196,5 +255,90 @@ mod tests {
         );
         assert!(!vault.join("a.md").exists());
         std::fs::remove_dir_all(base).ok();
+    }
+
+    /// Bytes that are not UTF-8 and a `0600` mode come back as they were, through the confined
+    /// writer an undo uses.
+    #[cfg(unix)]
+    #[test]
+    fn the_person_s_writer_puts_back_exact_bytes_with_their_mode() {
+        use std::os::unix::fs::PermissionsExt;
+        let base =
+            std::env::temp_dir().join(format!("atlas-agent-undo-bytes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("vault")).unwrap();
+        let vault = std::fs::canonicalize(base.join("vault")).unwrap();
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+        let writer = PersonWriter {
+            root_path: vault.to_string_lossy().into_owned(),
+        };
+        writer
+            .write(
+                "notes/latin.md",
+                &[0x63, 0x61, 0x66, 0xe9, 0x0a],
+                Some(0o600),
+            )
+            .unwrap();
+        let path = vault.join("notes/latin.md");
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            [0x63, 0x61, 0x66, 0xe9, 0x0a]
+        );
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        std::fs::remove_dir_all(base).ok();
+    }
+
+    /// A person's save through the app's command during an open turn stays after undo.
+    #[test]
+    fn a_save_through_the_person_s_command_is_left_out_of_the_turn() {
+        let base =
+            std::env::temp_dir().join(format!("atlas-agent-undo-person-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("vault")).unwrap();
+        let vault = std::fs::canonicalize(base.join("vault")).unwrap();
+        std::fs::write(vault.join("a.md"), "before\n").unwrap();
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+        initialize(base.join("stores"));
+        let root_path = vault.to_string_lossy().into_owned();
+        let (store, _) = store_of(&root_path).unwrap();
+        let turn = store.begin_turn("saving", false).unwrap().turn_id;
+        person_write(&root_path, "./a.md", || {
+            crate::vault::write::write_vault_text_file_blocking(
+                root_path.clone(),
+                "a.md".into(),
+                "the person's\n".into(),
+            )
+        })
+        .unwrap();
+        std::fs::write(vault.join("b.md"), "the agent's\n").unwrap();
+        store.end_turn("saving", &turn, false).unwrap();
+        let writer = PersonWriter {
+            root_path: root_path.clone(),
+        };
+        store.undo("saving", None, &writer).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(vault.join("a.md")).unwrap(),
+            "the person's\n"
+        );
+        assert!(!vault.join("b.md").exists());
+        std::fs::remove_dir_all(base).ok();
+    }
+
+    #[test]
+    fn a_path_outside_the_vault_is_never_tracked() {
+        let root = Path::new("/vault");
+        assert_eq!(
+            vault_relative("/vault", root, "/vault/notes/a.md").as_deref(),
+            Some("notes/a.md")
+        );
+        assert_eq!(
+            vault_relative("/vault", root, "notes/a.md").as_deref(),
+            Some("notes/a.md")
+        );
+        assert_eq!(vault_relative("/vault", root, "/elsewhere/a.md"), None);
+        assert_eq!(vault_relative("/vault", root, "../a.md"), None);
     }
 }

@@ -23,7 +23,7 @@ import {
   proposalToClipboardPacket,
   buildProposal,
 } from '@/features/vault-agent';
-import { beginUndoTurn, endUndoTurn, isAgentUndoAvailable, isUndoReady, type UndoTurnStart } from '@/shared/lib/agent-undo';
+import { beginUndoTurn, endUndoTurn, isAgentUndoAvailable, isTrackedByUndo, isUndoReady, type UndoTurnStart } from '@/shared/lib/agent-undo';
 import { isPlainVaultMarkdown } from '@/shared/lib/agent-writes/plain-vault-markdown';
 import { readAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { previewConstructionSource, readConstructionSource, type ConstructionSourcePreview, type ConstructionSourceRange } from '@/shared/lib/llm-connection/tauri-local-construction';
@@ -39,7 +39,7 @@ import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secre
  */
 
 function appliesWithoutCard(proposal: AgentProposal): boolean {
-  return proposal.changes.every((change) => change.files.every((file) => isPlainVaultMarkdown(file.path.split('/'))));
+  return proposal.changes.every((change) => change.files.every((file) => isPlainVaultMarkdown(file.path.split(/[\\/]/))));
 }
 
 /**
@@ -265,7 +265,7 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
             args.manifest?.docs.find((doc) => doc.slug === slug)?.mtime,
           refresh: () => vault.refresh(),
           snapshot: async () => {
-            if (vaultPath && !undo.turn) undo.turn = await beginUndoTurn(vaultPath, conversationId);
+            if (vaultPath && !undo.turn) undo.turn = await beginUndoTurn(vaultPath, conversationId, { writesThroughApp: true });
             return null;
           },
         },
@@ -478,8 +478,11 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
       // conversation whose undo is ready applies without a card; any other keeps it and says why.
       if (appliesUnasked) {
         const undoRoot = isAgentUndoAvailable() ? args.vaultPath : null;
-        const begun = undoRoot ? await beginUndoTurn(undoRoot, conversationId) : null;
-        if (begun?.ready && isUndoReady(conversationId)) await applyNow(appliesUnasked, true, begun);
+        const begun = undoRoot ? await beginUndoTurn(undoRoot, conversationId, { writesThroughApp: true }) : null;
+        // Only files the store copies apply unasked; it decides by its own walk rules, not a copy here.
+        const paths = appliesUnasked.changes.flatMap((change) => change.files.map((file) => file.path));
+        const tracked = begun?.ready && undoRoot ? await isTrackedByUndo(undoRoot, paths) : false;
+        if (begun?.ready && tracked && isUndoReady(conversationId)) await applyNow(appliesUnasked, true, begun);
         else {
           if (begun?.ready) await endUndoTurn(conversationId).catch(() => undefined);
           setUndoNotReadyFor(appliesUnasked.id);

@@ -21,7 +21,7 @@ async function installUndoStore(page: Page, { refuseSnapshot = false } = {}) {
     const groups: { id: string; turn: number; undone: boolean; files: { path: string; change: string; editedSince: boolean }[] }[] = [];
     let turns = 0;
     let open: number | null = null;
-    const changes = (conversationId: unknown) => ({ conversationId, groups: groups.map((group) => ({ ...group, files: [...group.files] })) });
+    const changes = (conversationId: unknown) => ({ conversationId, groups: groups.map((group) => ({ ...group, files: [...group.files] })), unrecorded: false });
     const answer = (command: string, args: Record<string, unknown>): unknown => {
       if (command === 'agent_undo_begin_turn') {
         if (refuseSnapshot) throw 'vault-too-large';
@@ -30,6 +30,7 @@ async function installUndoStore(page: Page, { refuseSnapshot = false } = {}) {
         return { turnId: String(turns), cost: { files: 3, readFiles: 3, readBytes: 300, storedBytes: 300 }, elapsedMs: 1, storeBytes: 300 };
       }
       if (command === 'agent_undo_close_group') return 0;
+      if (command === 'agent_undo_tracks') return (args.paths as unknown[]).map(() => true);
       if (command === 'agent_undo_end_turn') {
         if (open !== null) groups.push({ id: `${open}-1`, turn: open, undone: false, files: [{ path: 'wiki/architecture.md', change: 'created', editedSince: false }] });
         open = null;

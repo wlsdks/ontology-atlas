@@ -24,7 +24,9 @@ export function ChangedThisConversation({
   const t = useTranslations('agentUndo');
   const { changes, undoing, refused, failure, undo } = useConversationChanges(rootPath, conversationId);
   const groups = changes?.groups ?? [];
-  if (groups.length === 0) return null;
+  // A turn whose last scan failed has changes no group lists yet; Undo all records them first.
+  const unrecorded = changes?.unrecorded === true;
+  if (groups.length === 0 && !unrecorded) return null;
 
   const standing = groups.filter((group) => !group.undone);
   const fileCount = new Set(groups.flatMap((group) => group.files.map((file) => file.path))).size;
@@ -47,7 +49,7 @@ export function ChangedThisConversation({
         <button
           type="button"
           data-testid="agent-undo-all"
-          disabled={blocked || standing.length === 0}
+          disabled={blocked || (standing.length === 0 && !unrecorded)}
           onClick={() => void undo(null)}
           className={controlClass({ shape: 'chip', size: 'md', tone: 'secondary', hoverInk: 'strong', hoverBorder: 'strong', className: 'tracking-label' })}
         >
@@ -55,6 +57,11 @@ export function ChangedThisConversation({
         </button>
       </header>
 
+      {unrecorded ? (
+        <p role="status" data-testid="agent-undo-unrecorded" className="rounded-chip border border-[color:var(--color-amber-signal-a60)] bg-[color:var(--color-amber-signal-a16)] px-2 py-1 text-label tracking-label text-[color:var(--color-text-secondary)] [word-break:keep-all]">
+          {t('unrecorded')}
+        </p>
+      ) : null}
       {refusedPaths.length > 0 ? (
         <p role="status" data-testid="agent-undo-refused" className="rounded-chip border border-[color:var(--color-amber-signal-a60)] bg-[color:var(--color-amber-signal-a16)] px-2 py-1 text-label tracking-label text-[color:var(--color-text-secondary)] [word-break:keep-all]">
           {t('refused', { paths: refusedPaths.join(', ') })}

@@ -39,11 +39,15 @@ vi.mock('@/entities/vault-session', () => {
  * The undo store as the app answers it: a snapshot opens the conversation's undo turn, which is
  * ready until it ends. `ready: false` makes the snapshot refuse, unless a case says otherwise.
  */
-const undo = vi.hoisted(() => ({ ready: false, asked: [] as string[], open: new Set<string>(), calls: [] as string[] }));
+const undo = vi.hoisted(() => ({
+  ready: false, tracked: true, asked: [] as string[], open: new Set<string>(), calls: [] as string[], throughApp: [] as boolean[],
+}));
 vi.mock('@/shared/lib/agent-undo', () => ({
   isAgentUndoAvailable: () => true,
-  beginUndoTurn: async (_rootPath: string, conversationId: string) => {
+  isTrackedByUndo: async () => undo.tracked,
+  beginUndoTurn: async (_rootPath: string, conversationId: string, options?: { writesThroughApp?: boolean }) => {
     undo.calls.push('begin');
+    undo.throughApp.push(options?.writesThroughApp === true);
     if (!undo.ready) return { ready: false, reason: 'vault-too-large' };
     undo.open.add(conversationId);
     return { ready: true, turnId: '1' };
@@ -553,8 +557,10 @@ describe('useVaultAgent applies a plain Markdown proposal without a card', () =>
 
   beforeEach(() => {
     undo.ready = true;
+    undo.tracked = true;
     undo.asked = [];
     undo.calls = [];
+    undo.throughApp = [];
     undo.open.clear();
     runTurn.mockReset().mockImplementation(async (_deps, turn: AgentTurn) => ({ turn: { ...turn, status: 'done' },
       readSlugs: [], writeIntents: [{ name: 'patch_concept', args: {} }] }));
@@ -577,6 +583,24 @@ describe('useVaultAgent applies a plain Markdown proposal without a card', () =>
     // The snapshot is taken before the write and the undo turn ends after it, once.
     expect(undo.calls).toEqual(['begin', 'write', 'end']);
     expect(undo.open.size).toBe(0);
+    // Its writes arrive through the app's own write commands, so the store must not take them for a person's.
+    expect(undo.throughApp).toEqual([true]);
+  });
+
+  it('keeps it on its card when the undo store would not copy the file', async () => {
+    undo.tracked = false;
+    const hook = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
+    expect(writes.saveDoc).not.toHaveBeenCalled();
+    expect(hook.result.current.proposal?.status).toBe('pending');
+  });
+
+  it.each(['capabilities\\CLAUDE.md', 'capabilities\\.github\\x.md'])('keeps %s on its card, read as Windows reads it', async (path) => {
+    buildProposal.mockResolvedValue(proposalTouching(path));
+    const hook = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Tighten the note.'); });
+    expect(writes.saveDoc).not.toHaveBeenCalled();
+    expect(hook.result.current.proposal?.status).toBe('pending');
   });
 
   it('keeps it on its card with the undo line while undo is not ready', async () => {

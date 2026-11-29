@@ -10,6 +10,7 @@ export {
 } from './undo-turns';
 export {
   isAgentUndoAvailable,
+  isTrackedByUndo,
   readUndoChanges,
   undoAgentChanges,
   type UndoChangedGroup,
