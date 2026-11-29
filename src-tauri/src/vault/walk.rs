@@ -303,8 +303,10 @@ mod tests {
             .markdown_files()
             .iter()
             .map(|file| {
+                // Relative to the root the agent resolved: on Windows `canonicalize` spells the
+                // same folder with a `\\?\` prefix the vault's paths do not carry.
                 file.as_path()
-                    .strip_prefix(&root)
+                    .strip_prefix(vault.path())
                     .unwrap()
                     .to_string_lossy()
                     .replace('\\', "/")
