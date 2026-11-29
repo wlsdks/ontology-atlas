@@ -123,6 +123,14 @@ describe('AppUpdateSettings', () => {
     expect(result.textContent).toContain('1.2.0');
   });
 
+  it('names the macOS a skipped version needs and says the running version keeps working', () => {
+    renderAt({ kind: 'unsupported', version: '2.8.0', requiredSystemVersion: '14' });
+    expect(screen.getByTestId('app-settings-update-result').textContent).toBe(
+      '2.8.0 버전은 macOS 14 이상이 필요해요. 지금 쓰는 버전은 그대로 계속 쓸 수 있어요.',
+    );
+    expect(screen.queryByTestId('app-settings-update-away-action')).not.toBeInTheDocument();
+  });
+
   it('reports a failed check', () => {
     renderAt({ kind: 'failed', operation: 'check', message: 'network' });
     expect(screen.getByTestId('app-settings-update-result')).toHaveAttribute(

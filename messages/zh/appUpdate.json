@@ -1,6 +1,8 @@
 {
   "availableTitle": "有新版本 {version}",
   "availableBody": "可以现在获取，也可以先完成手头的工作。",
+  "unsupportedTitle": "版本 {version} 需要 macOS {system} 或更高版本",
+  "unsupportedBody": "当前版本可以继续使用。",
   "install": "安装更新",
   "downloadingTitle": "正在下载 {version}",
   "downloadingProgress": "{percent} · {received} / {total} MB",

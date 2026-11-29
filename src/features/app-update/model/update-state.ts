@@ -10,6 +10,8 @@ export type UpdatePhase =
   /** Up to date. Visible only when the user pressed check themselves. */
   | { kind: 'current' }
   | { kind: 'available'; version: string; notes: string | null }
+  /** Offered, but this Mac runs an older macOS than the version opens on; nothing downloads. */
+  | { kind: 'unsupported'; version: string; requiredSystemVersion: string }
   | { kind: 'downloading'; version: string; received: number; total: number | null }
   | { kind: 'ready'; version: string }
   | { kind: 'failed'; operation: 'check' | 'install'; message: string };
@@ -142,8 +144,15 @@ export function canAutomaticResultReplace(phase: UpdatePhase): boolean {
   );
 }
 
+export interface FoundUpdate {
+  readonly version: string;
+  readonly notes: string | null;
+  /** The macOS version the update needs when this Mac runs an older one. */
+  readonly requiredSystemVersion?: string | null;
+}
+
 export interface CheckResultInput {
-  readonly found: { version: string; notes: string | null } | null;
+  readonly found: FoundUpdate | null;
   readonly manual: boolean;
   readonly phase: UpdatePhase;
   readonly readyVersion: string | null;
@@ -168,11 +177,15 @@ export function phaseAfterCheck({
 }: CheckResultInput): UpdatePhase | null {
   // A running download is the answer; not even a press replaces it.
   if (phase.kind === 'downloading') return null;
-  const newerOnScreen = phase.kind === 'available' && found !== null && found.version !== phase.version;
+  const newerOnScreen =
+    (phase.kind === 'available' || phase.kind === 'unsupported') && found !== null && found.version !== phase.version;
   if (!manual && !canAutomaticResultReplace(phase) && !newerOnScreen) return null;
   if (!found) return manual ? { kind: 'current' } : null;
   if (found.version === readyVersion) return manual ? { kind: 'ready', version: found.version } : null;
   if (!manual && !shouldSurfaceVersion(found.version, dismissedVersion, dismissedAt, now)) return null;
+  if (found.requiredSystemVersion) {
+    return { kind: 'unsupported', version: found.version, requiredSystemVersion: found.requiredSystemVersion };
+  }
   return { kind: 'available', version: found.version, notes: found.notes };
 }
 
