@@ -8,10 +8,10 @@
     "widened": "The view widened: one domain outgrew its area, so every tile was placed again.",
     "tooltipStale": "◐ stale",
     "tooltipFacts": "depends on {needs} · used by {users} · elements {elements}",
-    "domainMeta": "{capabilities} caps · {elements} el.",
+    "domainMeta": "{capabilities, plural, one {# cap} other {# caps}} · {elements} el.",
     "domainStale": "◐ {count} stale",
     "domainStaleNone": "0 stale",
-    "projectMeta": "{count} concepts",
+    "projectMeta": "{count, plural, one {# concept} other {# concepts}}",
     "plateSub": "{capabilities}",
     "plateSubStale": "{capabilities} · ◐ {stale}",
     "legendBrightness": "brightness = elements",
@@ -41,7 +41,7 @@
   "mobileTagline": "Concept map.",
   "workspace": {
     "subtitle": "<b>{concepts}</b> concepts · <b>{relations}</b> relations{growth}",
-    "eyebrow": "{concepts} concepts",
+    "eyebrow": "{concepts, plural, one {# concept} other {# concepts}}",
     "expandHint": "Expand map"
   },
   "nodeDatasheet": {
@@ -119,7 +119,7 @@
     "sourcePickerTitle": "Choose the code folder",
     "sourceProposeQuestion": "Is this the right folder?",
     "sourceProposeReasonGit": "It is the Git repository this folder is in",
-    "sourceProposeSupport": "{supported} of {total} recorded paths were found here",
+    "sourceProposeSupport": "{supported} of {total, plural, one {# recorded path} other {# recorded paths}} were found here",
     "sourceProposeSupportNone": "No code locations are written down yet, so paths could not be checked",
     "sourceProposeConfirm": "Connect this folder",
     "sourceProposePickOther": "Choose another folder",
@@ -222,7 +222,7 @@
     "sparseFilterTitle": "Filters are hiding the relations",
     "sparseFilterBody": "The current filters leave too few concepts or projects to draw a connected map.",
     "clearFilters": "Clear filters",
-    "kicker": "Map · {count} concepts",
+    "kicker": "Map · {count, plural, one {# concept} other {# concepts}}",
     "kickerNoDeps": "Map · {count, plural, one {# concept} other {# concepts}} · 0 relations",
     "titleNoProjects": "This folder is still empty",
     "titleNoDeps": "No relations to draw yet",
@@ -232,9 +232,9 @@
     "ctaCreateNode": "Add a concept",
     "ctaTree": "Browse concepts",
     "ctaOpenVaultPicker": "Open ontology folder",
-    "kickerDocsFound": "Ontology folder · {count} documents",
+    "kickerDocsFound": "Ontology folder · {count, plural, one {# document} other {# documents}}",
     "titleDocsFound": "Found your documents: they are not on the map yet",
-    "bodyDocsFound": "Found {count} markdown files in this folder. They just do not have a type marker in the info block at the top yet, so they are not on the map.",
+    "bodyDocsFound": "{count, plural, one {Found # markdown file in this folder. It just does not have a type marker in the info block at the top yet, so it is not on the map.} other {Found # markdown files in this folder. They just do not have a type marker in the info block at the top yet, so they are not on the map.}}",
     "ctaStartFromDocs": "Build the map from my documents"
   },
   "errorBanner": {
@@ -249,7 +249,7 @@
     "searchMatches": "Matching concepts",
     "censusConcepts": "concepts",
     "sourceDocuments": "documents",
-    "sourceDocumentsReading": "reading {read} of {total} documents",
+    "sourceDocumentsReading": "reading {read} of {total, plural, one {# document} other {# documents}}",
     "censusRelations": "relations",
     "censusDomains": "domains",
     "agentSync": "Agent is updating",
@@ -265,7 +265,7 @@
     "windowChipAuto": "Auto",
     "windowChipDays": "{days}d",
     "windowChipsAria": "Recent-changes period",
-    "recentEmptyHint": "Nothing changed in the last {days} days",
+    "recentEmptyHint": "Nothing changed in the last {days, plural, one {# day} other {# days}}",
     "agentBadge": "Agent just now",
     "uncatalogedDocsLabel": "{count, plural, one {# doc} other {# docs}} not on the map",
     "uncatalogedDocsAction": "Add to map",
@@ -292,18 +292,18 @@
     "projectName": "Project name",
     "folders": "Folders to put on the map",
     "folderDocCount": "{count, plural, one {# doc} other {# docs}}",
-    "summary": "Adds a type marker to the top of {count} documents and creates one new project file ({projectFile}).",
-    "summaryExistingProject": "Adds a type marker to the top of {count} documents and adds the folders to the project file you already have ({projectFile}). No second project file is created.",
+    "summary": "Adds a type marker to the top of {count, plural, one {# document} other {# documents}} and creates one new project file ({projectFile}).",
+    "summaryExistingProject": "Adds a type marker to the top of {count, plural, one {# document} other {# documents}} and adds the folders to the project file you already have ({projectFile}). No second project file is created.",
     "bodyUntouched": "Document bodies are never changed. Everything happens inside your folder, and git can undo it anytime.",
-    "alreadyTyped": "{count} documents already on the map are left as-is.",
-    "runtimeSkills": "{count} skill files owned by your agent are left untouched: the agent manages them.",
-    "agentPointers": "{count} agent instruction files (AGENTS.md, CLAUDE.md) are left untouched: they tell an agent how to use this folder, so they are not concepts.",
-    "libraryFiles": "{count} Library files (sources/, wiki/) are left untouched: a source is kept exactly as it arrived, and a wiki page is what Atlas already wrote about one.",
+    "alreadyTyped": "{count, plural, one {# document already on the map is} other {# documents already on the map are}} left as-is.",
+    "runtimeSkills": "{count, plural, one {# skill file owned by your agent is left untouched: the agent manages it.} other {# skill files owned by your agent are left untouched: the agent manages them.}}",
+    "agentPointers": "{count, plural, one {# agent instruction file (AGENTS.md, CLAUDE.md) is left untouched: it tells an agent how to use this folder, so it is not a concept.} other {# agent instruction files (AGENTS.md, CLAUDE.md) are left untouched: they tell an agent how to use this folder, so they are not concepts.}}",
+    "libraryFiles": "{count, plural, one {# Library file (sources/, wiki/) is} other {# Library files (sources/, wiki/) are}} left untouched: a source is kept exactly as it arrived, and a wiki page is what Atlas already wrote about one.",
     "confirm": "Build the map",
     "cancel": "Close",
     "errorPrefix": "Could not save:",
-    "toastDone": "Built your first map from {count} documents",
-    "toastAdded": "Added {count} documents to your map"
+    "toastDone": "Built your first map from {count, plural, one {# document} other {# documents}}",
+    "toastAdded": "Added {count, plural, one {# document} other {# documents}} to your map"
   },
   "edgePanel": {
     "kicker": "Relation",
@@ -328,7 +328,7 @@
   },
   "cluster": {
     "hint": "Large groups are folded into +N buttons: click one to expand the group, click again to collapse.",
-    "expandAria": "Expand {count} hidden concepts",
+    "expandAria": "Expand {count, plural, one {# hidden concept} other {# hidden concepts}}",
     "collapseAria": "Collapse this group",
     "barExpand": "Expand",
     "barExpandCount": "Expand {count}",
@@ -375,7 +375,7 @@
     "packetPathHint": "Check the path between the first and last concepts:"
   },
   "startChecklist": {
-    "scaffoldToast": "Created {concepts} concept documents and {configs} agent connection files"
+    "scaffoldToast": "Created {concepts, plural, one {# concept document} other {# concept documents}} and {configs, plural, one {# agent connection file} other {# agent connection files}}"
   },
   "recentChangesNeedsVault": {
     "eyebrow": "Recent changes",
@@ -435,7 +435,7 @@
     },
     "docs": {
       "title": "Start from the documents in this folder",
-      "body": "Found {count} documents here that are not on the map yet. They can go on the map as they are.",
+      "body": "{count, plural, one {Found # document here that is not on the map yet. It can go on the map as it is.} other {Found # documents here that are not on the map yet. They can go on the map as they are.}}",
       "cta": "Build the map from my documents"
     },
     "next": "Next"

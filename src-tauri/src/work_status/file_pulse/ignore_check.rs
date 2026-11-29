@@ -108,8 +108,11 @@ fn run_capped(mut child: Child, input: Vec<u8>) -> Option<(i32, Vec<u8>, Vec<u8>
             _ => break None,
         }
     };
-    // SAFETY: the group is the one `process_group(0)` made, named by the child's own pid.
-    unsafe { libc::killpg(child.id() as libc::pid_t, libc::SIGKILL) };
+    // The group is the one `process_group(0)` made, named by the child's own pid.
+    let _ = crate::child_process::signal::signal_group(
+        child.id(),
+        crate::child_process::signal::Signal::KILL,
+    );
     let _ = child.wait();
     let code = status?.code()?;
     let left = deadline.saturating_duration_since(Instant::now());

@@ -104,13 +104,13 @@
         "body": "The few lines at the top of each file become the map's points and lines."
       },
       "3": {
-        "title": "{count} files become one map",
-        "body": "Every concept settles beside the concept that holds it, and the {relations} relations written in the files become lines."
+        "title": "{count, plural, one {# file becomes} other {# files become}} one map",
+        "body": "Every concept settles beside the concept that holds it, and {relations, plural, one {the # relation written in the files becomes a line} other {the # relations written in the files become lines}}."
       },
       "4": {
         "title": "One map, read by you and your agents",
-        "caption": "{concepts} concepts · {relations} relations",
-        "body": "This repository's real map: {concepts} concepts and {relations} relations."
+        "caption": "{concepts, plural, one {# concept} other {# concepts}} · {relations, plural, one {# relation} other {# relations}}",
+        "body": "This repository's real map: {concepts, plural, one {# concept} other {# concepts}} and {relations, plural, one {# relation} other {# relations}}."
       }
     }
   },
@@ -123,7 +123,7 @@
       "eyebrow": "1-minute mission",
       "title": "Finish the map of a shop app"
     },
-    "files": "{count} files",
+    "files": "{count, plural, one {# file} other {# files}}",
     "stepCount": "{step}/6",
     "steps": {
       "open": "Open",
@@ -143,7 +143,7 @@
     },
     "moru": {
       "closed": "A small shop app. Press the button: Claude Code reads the repository and writes the first map, then we fix what Atlas finds. Can you get all three stars?",
-      "building": "Claude Code is reading {count} files and writing concepts and relations. Watch the map grow!",
+      "building": "Claude Code is reading {count, plural, one {# file} other {# files}} and writing concepts and relations. Watch the map grow!",
       "rename": "The first map is in! Atlas found what to fix. Start with the names that read like code: {first} and {second}.",
       "renameLast": "One to go! Tap the yellow {name} too.",
       "renaming": "What would people call {name}?",
@@ -213,16 +213,16 @@
     },
     "honesty": "A guided sample. In real use you press Build the first map in the app; Claude Code or Codex reads your repository over MCP and writes the concepts and relations, and Atlas counts names that read like code and concepts that stand alone. You fix them yourself or hand them to your agent.",
     "stageLabel": "Sample map built with Moru",
-    "nodeLabel": "{name} concept, {count} files",
+    "nodeLabel": "{name} concept, {count, plural, one {# file} other {# files}}",
     "altNames": {
       "login": "Account",
       "coupon": "Discounts"
     },
-    "found": "Atlas found · {names} code-like names · {lone} lone concepts",
+    "found": "Atlas found · {names} code-like names · {lone, plural, one {# lone concept} other {# lone concepts}}",
     "log": {
-      "read": "{count} files in src/",
+      "read": "{count, plural, one {# file} other {# files}} in src/",
       "cluster": "{name} and {count} more",
-      "relations": "{count} relations"
+      "relations": "{count, plural, one {# relation} other {# relations}}"
     }
   },
   "harnessFilm": {

@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use answer_format::collation::compare_text;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
-use vault_document::{Issue, Severity};
+use vault_document::{Issue, Severity, VaultWalk};
 
 use crate::code_remedy::code_remedy;
 
@@ -57,6 +57,9 @@ pub struct ProblemSummary {
     pub warning_files: usize,
     #[serde(rename = "byCode")]
     pub by_code: TalliesByCode,
+    /// What the vault walk left out of every count above; `None` when it read every note.
+    #[serde(rename = "vaultWalk", skip_serializing_if = "Option::is_none")]
+    pub vault_walk: Option<VaultWalk>,
 }
 
 /// Every problem row and the summary over them.
@@ -129,6 +132,7 @@ pub fn list_problems(files: &[String], mut issues: HashMap<String, Vec<Issue>>) 
             error_files,
             warning_files,
             by_code: TalliesByCode(by_code),
+            vault_walk: None,
         },
         problems,
     }

@@ -9,7 +9,7 @@ use answer_format::pagination::Pagination;
 use answer_format::whitespace::trim;
 use build_depth::{Coverage, CoverageCounts, CoveragePage, FinalizeBlock};
 use serde::Serialize;
-use vault_document::Issue;
+use vault_document::{Issue, VaultWalk};
 
 use crate::evidence_drift::{
     EvidenceCounts, EvidenceDrift, FolderOnlyConcept, MissingConcept, StaleConcept,
@@ -159,9 +159,19 @@ pub struct PageRequest<'a> {
     /// `None` when the caller named no limit: the page is then also held to its size.
     limit: Option<usize>,
     repo_root: Option<&'a str>,
+    /// What the vault walk left out, said in the summary.
+    vault_walk: Option<VaultWalk>,
 }
 
 impl<'a> PageRequest<'a> {
+    /// The summary also says what the vault walk left out: a finding about a note the walk
+    /// skipped is never made.
+    #[must_use]
+    pub fn with_vault_walk(mut self, vault_walk: Option<VaultWalk>) -> Self {
+        self.vault_walk = vault_walk;
+        self
+    }
+
     /// The page a caller of `validate_vault` named.
     pub const fn asked(
         offset: usize,
@@ -174,6 +184,7 @@ impl<'a> PageRequest<'a> {
             unplaced_offset,
             limit,
             repo_root,
+            vault_walk: None,
         }
     }
 }
@@ -423,6 +434,7 @@ pub fn page_validation<'a>(
         error_files: list.summary.error_files,
         warning_files: list.summary.warning_files,
         by_code: tallies_for_page(&list.summary.by_code, &remedies, &on_page),
+        vault_walk: request.vault_walk.clone(),
     };
     let mut rows = wanted.clone();
     let mut stopped_for_size = false;
@@ -545,6 +557,7 @@ pub fn brief_validation<'a>(frame: &'a ValidationFrame, list: &ProblemList) -> B
             error_files: list.summary.error_files,
             warning_files: list.summary.warning_files,
             by_code,
+            vault_walk: None,
         },
         problems: rows,
         coverage: frame.coverage.as_ref().map(Coverage::counts),
@@ -680,6 +693,7 @@ mod tests {
                 error_files: 0,
                 warning_files: files,
                 by_code: TalliesByCode::default(),
+                vault_walk: None,
             },
         }
     }
@@ -753,6 +767,7 @@ mod tests {
                         files_omitted: None,
                     },
                 )]),
+                vault_walk: None,
             },
         };
         let frame = frame_with_unplaced(12);

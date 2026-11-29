@@ -840,7 +840,6 @@ dependencies = [
  "sha2 0.11.1",
  "tempfile",
  "thiserror 2.0.21",
- "walkdir",
  "windows-sys 0.61.2",
 ]
 
@@ -3623,7 +3622,6 @@ dependencies = [
  "candle-core",
  "candle-nn",
  "candle-transformers",
- "chrono",
  "confined-files",
  "dirs",
  "futures-util",
@@ -3637,6 +3635,7 @@ dependencies = [
  "objc2-foundation",
  "project-source",
  "rfd",
+ "rustix",
  "safetensors",
  "semver",
  "serde",
@@ -3652,6 +3651,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
+ "time",
  "tokenizers",
  "tokio",
  "unicode-segmentation",
@@ -5139,6 +5139,7 @@ version = "0.1.0"
 dependencies = [
  "answer-format",
  "confined-files",
+ "memchr",
  "regex",
  "repository-survey",
  "serde_json",

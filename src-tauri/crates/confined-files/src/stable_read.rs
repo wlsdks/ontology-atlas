@@ -50,6 +50,12 @@ impl FileStamp {
         ModifiedTime::from_nanoseconds(self.modified_ns)
     }
 
+    /// The modification time in whole milliseconds, rounded down, as the app's WebView receives a
+    /// file's `lastModified`: an exact integer, where [`Self::modified_time`] is Node's double.
+    pub fn modified_whole_milliseconds(self) -> i128 {
+        self.modified_ns.div_euclid(1_000_000)
+    }
+
     /// Whether the file was already settled (see [`crate::SETTLE_NANOSECONDS`]) at `read_at_ns`,
     /// the moment taken before it was read or stamped, by the later of its own times: only then
     /// does a later stamp that equals this one prove the file was not written since.

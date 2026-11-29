@@ -9,7 +9,7 @@
     "local": "Reads files on this computer only. Nothing is sent anywhere, and nothing changes until you keep it."
   },
   "folders": {
-    "title": "Claude Code keeps memory for this repository in {count} folders. Choose the one to check.",
+    "title": "Claude Code keeps memory for this repository in {count, plural, one {# folder} other {# folders}}. Choose the one to check.",
     "row": "{path} · {count, plural, one {# note} other {# notes}} · changed {date}"
   },
   "lanes": {
@@ -22,7 +22,7 @@
   "run": {
     "checkingNote": "Checking {note}",
     "askingGit": "Looking up {path} in Git history",
-    "readingSessions": "Reading {done} of {total} sessions",
+    "readingSessions": "Reading {done} of {total, plural, one {# session} other {# sessions}}",
     "sending": "Waiting for {agent}",
     "stop": "Stop",
     "stopped": "Stopped. What was found so far stays in the list."

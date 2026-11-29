@@ -234,7 +234,7 @@ fn walk(root: &Path, paths: &[Wanted], dating: Dating) -> Result<Vec<BoundPathCh
             // changed it, and an older one must not stand in.
             let time = commit
                 .map(|commit| commit.committed_at)
-                .filter(|time| chrono::DateTime::parse_from_rfc3339(time).is_ok());
+                .filter(|time| crate::rfc3339::is_rfc3339(time));
             if let Some(slot) = dated.get_mut(*position) {
                 *slot = time;
             }

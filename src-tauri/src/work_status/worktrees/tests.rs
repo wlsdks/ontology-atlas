@@ -2,8 +2,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use chrono::{TimeZone, Utc};
-
 use super::lock::{
     judge_lock, parse_lock_reason, process_start, LockState, LockTool, ProcessStart,
 };
@@ -110,10 +108,18 @@ fn row<'a>(rows: &'a [WorktreeRow], branch: &str) -> &'a WorktreeRow {
 }
 
 fn ctime_utc(epoch: i64) -> String {
-    Utc.timestamp_opt(epoch, 0)
-        .unwrap()
-        .format("%a %b %e %H:%M:%S %Y")
-        .to_string()
+    // `%a %b %e %H:%M:%S %Y`, the day padded with a space.
+    let at = time::OffsetDateTime::from_unix_timestamp(epoch).unwrap();
+    format!(
+        "{} {} {:>2} {:02}:{:02}:{:02} {}",
+        &at.weekday().to_string()[..3],
+        &at.month().to_string()[..3],
+        at.day(),
+        at.hour(),
+        at.minute(),
+        at.second(),
+        at.year()
+    )
 }
 
 fn own_start() -> i64 {
@@ -326,9 +332,12 @@ fn a_lock_reason_reads_its_pid_and_utc_start_with_a_space_padded_day() {
     assert_eq!(reason.agent_id.as_deref(), Some("a163e0c6"));
     assert_eq!(
         reason.started_at,
-        Utc.with_ymd_and_hms(2026, 11, 1, 9, 47, 42)
-            .unwrap()
-            .timestamp()
+        time::PrimitiveDateTime::new(
+            time::Date::from_calendar_date(2026, time::Month::November, 1).unwrap(),
+            time::Time::from_hms(9, 47, 42).unwrap()
+        )
+        .assume_utc()
+        .unix_timestamp()
     );
     assert!(
         parse_lock_reason("claude agent agent-x (pid 0 start Sun Nov  1 09:47:42 2026)").is_none()

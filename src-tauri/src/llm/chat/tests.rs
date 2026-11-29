@@ -509,3 +509,22 @@ fn a_local_turn_carrying_bridge_replies_refuses_a_cloud_model_and_logs_them_for_
     assert!(!raw.contains("fn secret"));
     fs::remove_dir_all(&local).ok();
 }
+
+#[test]
+fn the_model_check_before_a_local_chat_is_recorded_as_a_verify_line() {
+    let vault = temp_vault("chat-show-audited");
+    let answer = show_audited(
+        &vault,
+        "http://localhost:11434/api/show",
+        "{\"model\":\"qwen3:8b\"}",
+        |_, _| Ok((200, "{}".into())),
+    )
+    .unwrap();
+    assert_eq!(answer.0, 200);
+    let raw = fs::read_to_string(llm_audit::audit_log_path(&vault)).unwrap();
+    assert_eq!(raw.lines().count(), 1, "one check, one line");
+    let line: serde_json::Value = serde_json::from_str(raw.trim()).unwrap();
+    assert_eq!(line["purpose"], "verify");
+    assert_eq!(line["host"], "localhost:11434");
+    assert_eq!(line["outcome"], "ok");
+}

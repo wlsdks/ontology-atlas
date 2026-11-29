@@ -54,72 +54,40 @@ pub(super) fn create_sidecar_folder(canonical_vault: &Path) -> Result<(), String
 
 #[cfg(unix)]
 pub(super) fn open_audit_file(canonical_vault: &Path) -> Result<(PathBuf, fs::File), String> {
-    use std::ffi::CString;
-    use std::os::fd::{AsRawFd, FromRawFd};
-    use std::os::unix::ffi::OsStrExt;
+    use crate::directory_handles::{open_with_at, try_lock_exclusive};
+    use rustix::fs::{Mode, OFlags};
 
-    let vault_c = CString::new(canonical_vault.as_os_str().as_bytes())
-        .map_err(|_| coded("audit-vault-unreadable", "path contains a NUL byte"))?;
-    let root_fd = unsafe {
-        libc::open(
-            vault_c.as_ptr(),
-            libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NOFOLLOW,
-        )
-    };
-    if root_fd < 0 {
-        return Err(coded(
-            "audit-vault-unreadable",
-            std::io::Error::last_os_error(),
-        ));
-    }
-    let root = unsafe { fs::File::from_raw_fd(root_fd) };
+    let root = rustix::fs::open(
+        canonical_vault,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC | OFlags::NOFOLLOW,
+        Mode::empty(),
+    )
+    .map(fs::File::from)
+    .map_err(|error| coded("audit-vault-unreadable", std::io::Error::from(error)))?;
 
     create_sidecar_folder(canonical_vault)?;
-    let sidecar_name = SIDECAR_DIR_C;
 
     // O_NOFOLLOW closes the race where the directory is swapped for a link after the check.
-    let sidecar_fd = unsafe {
-        libc::openat(
-            root.as_raw_fd(),
-            sidecar_name.as_ptr(),
-            libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NOFOLLOW,
-        )
-    };
-    if sidecar_fd < 0 {
-        return Err(coded(
-            "audit-log-tampered",
-            format!(
-                ".ontology-atlas is a link or not a directory: {}",
-                std::io::Error::last_os_error()
-            ),
-        ));
-    }
-    let sidecar = unsafe { fs::File::from_raw_fd(sidecar_fd) };
+    let sidecar = open_with_at(&root, SIDECAR_DIR_C, OFlags::RDONLY | OFlags::DIRECTORY, 0)
+        .map_err(|error| {
+            coded(
+                "audit-log-tampered",
+                format!(".ontology-atlas is a link or not a directory: {error}"),
+            )
+        })?;
 
-    let audit_name = AUDIT_FILE_C;
-    let audit_fd = unsafe {
-        libc::openat(
-            sidecar.as_raw_fd(),
-            audit_name.as_ptr(),
-            libc::O_RDWR
-                | libc::O_CREAT
-                | libc::O_APPEND
-                | libc::O_CLOEXEC
-                | libc::O_NOFOLLOW
-                | libc::O_NONBLOCK,
-            0o600,
-        )
-    };
-    if audit_fd < 0 {
-        return Err(coded(
+    let file = open_with_at(
+        &sidecar,
+        AUDIT_FILE_C,
+        OFlags::RDWR | OFlags::CREATE | OFlags::APPEND | OFlags::NONBLOCK,
+        0o600,
+    )
+    .map_err(|error| {
+        coded(
             "audit-log-tampered",
-            format!(
-                "llm-audit.jsonl is a link or cannot be opened: {}",
-                std::io::Error::last_os_error()
-            ),
-        ));
-    }
-    let file = unsafe { fs::File::from_raw_fd(audit_fd) };
+            format!("llm-audit.jsonl is a link or cannot be opened: {error}"),
+        )
+    })?;
     let metadata = file
         .metadata()
         .map_err(|err| coded("audit-log-write-failed", err))?;
@@ -130,12 +98,12 @@ pub(super) fn open_audit_file(canonical_vault: &Path) -> Result<(PathBuf, fs::Fi
     if metadata.nlink() != 1 {
         return Err(coded("audit-log-tampered", "hard-linked from another path"));
     }
-    if unsafe { libc::fchmod(file.as_raw_fd(), 0o600) } != 0 {
+    if let Err(error) = rustix::fs::fchmod(&file, Mode::from_bits_truncate(0o600)) {
         return Err(coded(
             "audit-log-write-failed",
             format!(
                 "cannot restrict the file mode: {}",
-                std::io::Error::last_os_error()
+                std::io::Error::from(error)
             ),
         ));
     }
@@ -143,11 +111,7 @@ pub(super) fn open_audit_file(canonical_vault: &Path) -> Result<(PathBuf, fs::Fi
     // LOCK_NB keeps a conflict from waiting as long as the network timeout; a busy
     // answer retries within the budget, then fails closed.
     let mut retries = 0;
-    loop {
-        if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
-            break;
-        }
-        let error = std::io::Error::last_os_error();
+    while let Err(error) = try_lock_exclusive(&file) {
         if error.kind() != std::io::ErrorKind::WouldBlock {
             return Err(coded("audit-log-write-failed", error));
         }

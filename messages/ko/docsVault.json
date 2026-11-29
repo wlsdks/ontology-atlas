@@ -198,8 +198,9 @@
     "copyFailed": "복사 실패",
     "modalSubtitle": "이 온톨로지 폴더의 파일 · 그래프 · 에이전트가 통과해야 하는 검사",
     "closeTitle": "닫기 (Esc)",
-    "filesTruncated": "폴더가 너무 커서 일부만 읽었어요. 문서 폴더를 더 좁게 골라 주세요.",
-    "filesPruned": "빌드·의존성 폴더 {count}개는 건너뛰었어요({names})."
+    "filesTruncated": "폴더 일부를 읽지 않았어요. 12단계보다 깊거나 파일이 100,000개를 넘어요. 문서 폴더를 더 좁게 골라 주세요.",
+    "filesPruned": "빌드·의존성 폴더 {count}개는 건너뛰었어요({names}).",
+    "filesSkippedNotes": "빌드 출력 폴더 {count}개({names})에 있는 문서는 보이지 않아요. 보려면 다른 폴더로 옮겨 주세요."
   },
   "agentSetup": {
     "ariaLabel": "MCP 연결",

@@ -133,17 +133,7 @@ impl Latest {
 /// A process's current and lifetime-peak physical footprint in MiB, as Activity Monitor counts it.
 #[cfg(target_os = "macos")]
 fn footprint_of(pid: u32) -> (f64, f64) {
-    extern "C" {
-        fn proc_pid_rusage(pid: i32, flavor: i32, buffer: *mut u64) -> i32;
-    }
-    let mut info = [0u64; 64];
-    // SAFETY: flavor 4 is RUSAGE_INFO_V4, which fits in 64 u64 words.
-    let status = unsafe { proc_pid_rusage(pid as i32, 4, info.as_mut_ptr()) };
-    if status != 0 {
-        return (f64::NAN, f64::NAN);
-    }
-    let mib = |bytes: u64| bytes as f64 / 1_048_576.0;
-    (mib(info[9]), mib(info[30]))
+    crate::system_calls::macos::processes::footprint_mib(pid)
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -288,7 +278,7 @@ fn a_folder_prepared_and_asked_on_this_computer() {
         app_footprint()
     );
 
-    let files = crate::vault::index::markdown_files(&root).unwrap().files;
+    let files = crate::vault::index::markdown_files(&root).unwrap().paths();
     let mut plans = Vec::new();
     for _ in 0..5 {
         let started = Instant::now();

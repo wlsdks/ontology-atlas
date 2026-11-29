@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatDownloadProgress } from './progress-format';
+import { formatDownloadProgress, progressPercent } from './progress-format';
 
 /**
  * **Never pretend to know progress you do not know.**
@@ -27,7 +27,24 @@ describe('formatDownloadProgress', () => {
   });
 
   it('digit counts stay steady on real values such as a Node distribution size', () => {
-    // Measured: node-v24.18.0-darwin-arm64.tar.gz is 52,087,559B.
-    expect(formatDownloadProgress(26_043_779, 52_087_559)).toBe('50%');
+    // Measured: node-v24.18.0-darwin-arm64.tar.gz is 52,087,559B; one byte short of half is floored.
+    expect(formatDownloadProgress(26_043_779, 52_087_559)).toBe('49%');
+    expect(formatDownloadProgress(26_043_780, 52_087_559)).toBe('50%');
+  });
+});
+
+describe('a transfer still running never reads as finished', () => {
+  it('shows 99.6% as 99%, not 100%', () => {
+    expect(formatDownloadProgress(996, 1000)).toBe('99%');
+    expect(progressPercent(996, 1000)).toBe(99);
+  });
+
+  it('floors in integers, so 29 of 50 reads 58%', () => {
+    expect(progressPercent(29, 50)).toBe(58);
+  });
+
+  it('reads 100% only once received equals the total', () => {
+    expect(progressPercent(1000, 1000)).toBe(100);
+    expect(progressPercent(0, 0)).toBe(0);
   });
 });

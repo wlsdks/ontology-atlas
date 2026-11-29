@@ -63,7 +63,7 @@
     "window": "Window",
     "folder": "Folder",
     "folderNone": "none open",
-    "folderValue": "{count} concepts; map {map}, wiki {wiki}"
+    "folderValue": "{count, plural, one {# concept} other {# concepts}}; map {map}, wiki {wiki}"
   },
   "appUpdate": {
     "versionValue": "{version}",
