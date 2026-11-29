@@ -139,15 +139,11 @@ Codex's locally configured permission profiles are excluded from the in-app mode
 
 Direct model conversations reject malformed response structures with a bounded
 `invalid-provider-response` diagnostic. No tool call from that response executes;
-the existing retry flow remains available for cloud and local endpoints. The local conversation stops evidence reads after a strictly verified empty census and explains its source-access limit; ordinary chat does not construct a codebase map from an empty vault. A separate explicit Build from code action in the native Agent panel gives a local model bounded source reads from the exact selected code folder, excludes the destination, and gathers hash-cited document proposals through the existing applier. Loopback-only transport bypasses proxies and follows no redirects. The person reviews the source/destination/model/address before Run, and selectable diffs before Apply; stale evidence retires the draft. Construction uses eight requests/eight ranges, 32 KiB of source, 64 KiB per request and a cancellable 180-second request bound. Source limits and omissions stay visible; saves do not accept meaning.
+the existing retry flow remains available for cloud and local endpoints. The local conversation stops evidence reads after a strictly verified empty census and explains its limit.
 
-Approved model proposals retain their confirmed saved-file prefix after a write failure, attempt a folder reload, and report reload errors separately. Normal agent and local Compile failure messages expose that prefix; no automatic rollback is claimed.
+In the desktop app, the API-key (and local-model) conversation uses the bundled MCP server's construction tools plus `get_constellation`, as Claude Code and Codex do; Markdown writes inside the vault apply at once with undo, others wait on a card showing the server's preview or the exact arguments, and every tool reply sent to the provider is recorded in the sent log.
 
-The Agent proposal card blocks Apply and Copy when a selected same-file edit
-depends on an unchecked predecessor, keeping the selection editable. Clipboard
-requests contain one final selected body per path; success follows the actual
-local copy outcome, and failures stay retryable. Counts use unique selected paths
-and net ordered line changes; expanded edits preserve repeated-line differences.
+Approved model proposals retain their confirmed saved-file prefix after a write failure, attempt a folder reload, and report reload errors separately. Local Compile failure messages expose that prefix; no automatic rollback is claimed.
 
 Flow history checks current document digests for the latest five matching answers
 on its bounded archive page. Unreadable evidence stays unknown, and an obsolete

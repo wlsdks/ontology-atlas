@@ -1,13 +1,19 @@
 // What the panel holds: closing = stopping · the scope sheet comes first · the reflow contract.
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import messages from '../../../../messages/ko.json';
 
-const constructionBridge = vi.hoisted(() => ({ pick: vi.fn(), preview: vi.fn(), read: vi.fn() }));
-vi.mock('@/shared/lib/llm-connection/tauri-local-construction', () => ({ previewConstructionSource: constructionBridge.preview, readConstructionSource: constructionBridge.read }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-project-source', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), pickTauriSourceDirectory: constructionBridge.pick }));
+// The installed app's tool bridge: the real tool list, and no call answered (none is made here).
+vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', async () => {
+  const { bridgeToolsFromSurface } = await import('@/tests/helpers/vault-agent-bridge-tools');
+  return {
+    listVaultAgentTools: async () => bridgeToolsFromSurface(),
+    callVaultAgentTool: vi.fn(async () => null),
+    closeVaultAgentTools: vi.fn(async () => undefined),
+  };
+});
 const secrets = vi.hoisted(() => ({ stored: true, listeners: new Set<() => void>() }));
 
 vi.mock('@/shared/lib/llm-connection/tauri-llm', () => ({
@@ -83,7 +89,6 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 });
 
 import { llmChat } from '@/shared/lib/llm-connection/tauri-llm';
-import { writeLocalEndpoint } from '@/shared/lib/llm-connection/local-endpoint';
 import { VaultAgentPanel } from './VaultAgentPanel';
 
 beforeEach(() => {
@@ -111,8 +116,6 @@ function panelElement(overrides: Partial<Parameters<typeof VaultAgentPanel>[0]> 
           projectTitle: null,
           visibleNodeCount: 12,
         }}
-        vaultIsGit={false}
-        canWrite
         onFocusNode={vi.fn()}
         {...overrides}
       />
@@ -212,8 +215,6 @@ describe('VaultAgentPanel', () => {
             projectTitle: null,
             visibleNodeCount: 0,
           }}
-          vaultIsGit={false}
-          canWrite
           onFocusNode={vi.fn()}
           />
       </IntlProvider>,
@@ -455,72 +456,5 @@ describe('VaultAgentPanel', () => {
     fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
     expect(input.value).toBe('');
     await waitFor(() => expect(llmChat).toHaveBeenCalledTimes(1));
-  });
-});
-
-
-describe('local construction preview and consent', () => {
-  beforeEach(() => {
-    writeLocalEndpoint({ baseUrl: 'http://localhost:11434', model: 'local-fixture' });
-    vi.mocked(llmChat).mockClear();
-    constructionBridge.pick.mockReset().mockResolvedValue('/chosen-code');
-    constructionBridge.preview.mockReset().mockResolvedValue({
-      sourcePath: '/chosen-code', destinationPath: '/vault', fingerprint: 'snapshot',
-      files: [{ path: 'entry.py', bytes: 18 }], excluded: ['symlink:elsewhere'], limited: false,
-    });
-    constructionBridge.read.mockReset();
-  });
-  afterEach(() => { window.localStorage.clear(); });
-
-  it('previews exact source, destination and model before any request; Cancel keeps composer input', async () => {
-    renderPanel();
-    fireEvent.click(await screen.findByRole('button', { name: '코드에서 만들기' }));
-    expect(await screen.findByTestId('construction-preview')).toHaveTextContent('/chosen-code');
-    expect(screen.getByTestId('construction-preview')).toHaveTextContent('/vault');
-    expect(screen.getByTestId('construction-preview')).toHaveTextContent('local-fixture');
-    expect(screen.getByTestId('construction-preview')).toHaveTextContent('symlink:elsewhere');
-    expect(llmChat).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId('construction-cancel'));
-    expect(llmChat).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('알겠어요'));
-    const input = await screen.findByTestId('vault-agent-input');
-    fireEvent.change(input, { target: { value: 'keep this question' } });
-    fireEvent.click(screen.getByRole('button', { name: '코드에서 만들기' }));
-    await screen.findByTestId('construction-preview');
-    fireEvent.click(screen.getByTestId('construction-cancel'));
-    expect(input).toHaveValue('keep this question');
-  });
-
-  it('only explicit Run invokes the strict local source transport', async () => {
-    renderPanel();
-    fireEvent.click(await screen.findByRole('button', { name: '코드에서 만들기' }));
-    await screen.findByTestId('construction-preview');
-    expect(llmChat).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId('construction-run'));
-    await waitFor(() => expect(llmChat).toHaveBeenCalledWith(expect.objectContaining({ sourceConstruction: true, provider: 'local', vaultPath: '/vault' })));
-  });
-
-  it('disables Run for an empty source and exposes another-folder recovery', async () => {
-    constructionBridge.preview.mockResolvedValue({ sourcePath: '/chosen-code', destinationPath: '/vault', fingerprint: 'snapshot', files: [], excluded: [], limited: false });
-    renderPanel();
-    fireEvent.click(await screen.findByRole('button', { name: '코드에서 만들기' }));
-    expect(await screen.findByTestId('construction-run')).toBeDisabled();
-    expect(screen.getByTestId('construction-choose-again')).toBeInTheDocument();
-    expect(llmChat).not.toHaveBeenCalled();
-  });
-
-  it('shows an incomplete source range at EOF when earlier lines were omitted', async () => {
-    constructionBridge.read.mockResolvedValue({ path: 'entry.py', startLine: 11, endLine: 11, totalLines: 11, fileComplete: false,
-      text: 'last line', bytes: 9, fullFileSha256: `sha256:${'a'.repeat(64)}`, nextLine: null });
-    const echo = { status: 200, host: 'localhost:11434', durationMs: 0, loggedAt: 'fixture' };
-    vi.mocked(llmChat).mockResolvedValueOnce({ ...echo, body: JSON.stringify({ choices: [{ message: {
-      content: null, tool_calls: [{ id: 'read', type: 'function', function: { name: 'read_source_text', arguments: JSON.stringify({ path: 'entry.py', startLine: 11 }) } }],
-    }, finish_reason: 'tool_calls' }] }) }).mockResolvedValueOnce({ ...echo, body: JSON.stringify({ choices: [{ message: { content: 'No draft.' }, finish_reason: 'stop' }] }) });
-    renderPanel();
-    fireEvent.click(await screen.findByRole('button', { name: '코드에서 만들기' }));
-    await screen.findByTestId('construction-preview');
-    fireEvent.click(screen.getByTestId('construction-run'));
-    await waitFor(() => expect(screen.getByTestId('construction-evidence')).toHaveTextContent('entry.py:11-11'));
-    expect(screen.getByTestId('construction-evidence')).toHaveTextContent('…');
   });
 });

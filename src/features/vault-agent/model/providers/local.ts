@@ -1,3 +1,4 @@
+import { readToolJson } from '../agent-tools/agent-tool';
 import type { NormalizedResponse, ProviderAdapter, TurnAssembly } from './provider-adapter';
 import { openaiAdapter } from './openai';
 
@@ -9,23 +10,13 @@ function verifiedDetailSlugs(exchanges: TurnAssembly['exchanges']): string[] {
   const slugs = new Set<string>();
   for (const exchange of exchanges) {
     for (const result of exchange.toolResults) {
-      if (result.isError || !['get_concept', 'get_concepts'].includes(result.name)) continue;
-      try {
-        const payload = JSON.parse(result.content) as Record<string, unknown>;
-        if (result.name === 'get_concept') {
-          if (payload.found !== false && typeof payload.slug === 'string') slugs.add(payload.slug);
-          continue;
-        }
-        if (!Array.isArray(payload.concepts)) continue;
-        for (const concept of payload.concepts) {
-          if (!concept || typeof concept !== 'object') continue;
-          const row = concept as Record<string, unknown>;
-          if (row.found !== false && typeof row.slug === 'string') slugs.add(row.slug);
-        }
-      } catch {
-        // The runner guarantees valid JSON, but at the boundary with an
-        // externally compatible runner one broken past exchange must not block all
-        // subsequent composition.
+      if (result.isError || result.name !== 'get_concepts') continue;
+      // A reply cut at the app's limit is not JSON; one broken past exchange must not block the rest.
+      const payload = asRecord(readToolJson(result.content));
+      if (!Array.isArray(payload.concepts)) continue;
+      for (const concept of payload.concepts) {
+        const row = asRecord(concept);
+        if (row.ok !== false && row.found !== false && typeof row.slug === 'string') slugs.add(row.slug);
       }
     }
   }
@@ -34,7 +25,7 @@ function verifiedDetailSlugs(exchanges: TurnAssembly['exchanges']): string[] {
 
 function synthesisInstruction(exchanges: TurnAssembly['exchanges']): string {
   if (hasVerifiedEmptyCensus(exchanges)) {
-    return `${LOCAL_SYNTHESIS_INSTRUCTION} The successful census contains zero documented or referenced concepts. This conversation has no source-inspection tool. Explain that limit; direct a code-to-ontology construction request to a coding-agent session. Do not claim you inspected code or constructed nodes.`;
+    return `${LOCAL_SYNTHESIS_INSTRUCTION} The successful census contains zero documented or referenced concepts. A local model does not build a first map in this conversation. Explain that limit and suggest a coding-agent session or a key for a named model service. Do not claim you inspected code or constructed nodes.`;
   }
   const slugs = verifiedDetailSlugs(exchanges);
   if (slugs.length === 0) return LOCAL_SYNTHESIS_INSTRUCTION;
@@ -71,20 +62,12 @@ function listedCandidateSlugs(exchanges: TurnAssembly['exchanges']): string[] {
       (candidate) => candidate.name === 'list_concepts' && !candidate.isError,
     );
     if (!result) continue;
-    try {
-      const payload = JSON.parse(result.content) as Record<string, unknown>;
-      const rows = Array.isArray(payload.rows)
-        ? payload.rows
-        : Array.isArray(payload.nodes)
-          ? payload.nodes
-          : [];
-      return rows.flatMap((row) => {
-        const slug = asRecord(row).slug;
-        return typeof slug === 'string' ? [slug] : [];
-      });
-    } catch {
-      return [];
-    }
+    const payload = asRecord(readToolJson(result.content));
+    const rows = Array.isArray(payload.nodes) ? payload.nodes : [];
+    return rows.flatMap((row) => {
+      const slug = asRecord(row).slug;
+      return typeof slug === 'string' ? [slug] : [];
+    });
   }
   return [];
 }
@@ -92,9 +75,6 @@ function listedCandidateSlugs(exchanges: TurnAssembly['exchanges']): string[] {
 function requiredReadInstruction(turn: TurnAssembly, toolName: string): string {
   if (!isStructureAudit(turn.userText)) {
     return `The required evidence read did not happen. Call ${toolName} now. Do not answer or describe a plan.`;
-  }
-  if (toolName === 'list_kinds') {
-    return 'Call list_kinds now to read the ontology census. Do not answer or describe a plan.';
   }
   if (toolName === 'list_concepts') {
     return 'Call list_concepts now with kind "domain", summary true, and limit 12. A project row alone cannot support a whole-map structure audit. Do not answer.';
@@ -136,22 +116,23 @@ function requiredReadArgumentIssue(
     : requiredReadInstruction(turn, toolName);
 }
 
+/** The census every `list_concepts` reply carries: the whole folder, whatever the filter. */
+function censusOf(content: string): Record<string, unknown> | null {
+  const census = asRecord(readToolJson(content)).census;
+  return census && typeof census === 'object' && !Array.isArray(census) ? (census as Record<string, unknown>) : null;
+}
+
 function kindCensus(exchanges: TurnAssembly['exchanges']): Record<string, number> {
   for (const exchange of exchanges) {
     const result = exchange.toolResults.find(
-      (candidate) => candidate.name === 'list_kinds' && !candidate.isError,
+      (candidate) => candidate.name === 'list_concepts' && !candidate.isError,
     );
-    if (!result) continue;
-    try {
-      const payload = JSON.parse(result.content) as Record<string, unknown>;
-      const byKind = asRecord(payload.byKind);
-      return Object.fromEntries(
-        Object.entries(byKind).filter((entry): entry is [string, number] =>
-          typeof entry[1] === 'number'),
-      );
-    } catch {
-      return {};
-    }
+    const census = result ? censusOf(result.content) : null;
+    if (!census) continue;
+    return Object.fromEntries(
+      Object.entries(asRecord(census.byKind)).filter((entry): entry is [string, number] =>
+        typeof entry[1] === 'number'),
+    );
   }
   return {};
 }
@@ -189,8 +170,8 @@ function hasFocusedConcept(screenContextBlock: string): boolean {
   return /\nlooking_at:\s+[^\s(]+/.test(screenContextBlock);
 }
 
-function firstReadTool(screenContextBlock: string): 'get_concept' | 'list_kinds' {
-  return hasFocusedConcept(screenContextBlock) ? 'get_concept' : 'list_kinds';
+function firstReadTool(screenContextBlock: string): 'get_concepts' | 'list_concepts' {
+  return hasFocusedConcept(screenContextBlock) ? 'get_concepts' : 'list_concepts';
 }
 
 function withOnlyTool(turn: TurnAssembly, toolName: string): TurnAssembly {
@@ -208,15 +189,12 @@ function completedReadRounds(exchanges: TurnAssembly['exchanges']): number {
 
 function hasVerifiedEmptyCensus(exchanges: TurnAssembly['exchanges']): boolean {
   const result = exchanges.flatMap((exchange) => exchange.toolResults)
-    .findLast((row) => row.name === 'list_kinds');
+    .findLast((row) => row.name === 'list_concepts');
   if (!result || result.isError) return false;
-  try {
-    const census = asRecord(JSON.parse(result.content));
-    return census.total === 0 && census.referencedOnlyTotal === 0 &&
-      census.conceptsIncludingReferenced === 0 &&
-      census.byKind !== null && typeof census.byKind === 'object' && !Array.isArray(census.byKind) &&
-      Object.values(asRecord(census.byKind)).every((count) => count === 0);
-  } catch { return false; }
+  const census = censusOf(result.content);
+  return census !== null && census.total === 0 && census.referencedOnlyTotal === 0 &&
+    census.byKind !== null && typeof census.byKind === 'object' && !Array.isArray(census.byKind) &&
+    Object.values(asRecord(census.byKind)).every((count) => count === 0);
 }
 
 function forcedReadTool(turn: TurnAssembly): string | null {
@@ -224,10 +202,24 @@ function forcedReadTool(turn: TurnAssembly): string | null {
   const completed = completedReadRounds(turn.exchanges);
   if (completed === 0) return firstReadTool(turn.screenContextBlock);
   if (hasFocusedConcept(turn.screenContextBlock)) return null;
-  if (completed === 1) return 'list_concepts';
-  if (completed === 2) return 'get_concepts';
+  if (completed === 1) return 'get_concepts';
   return null;
 }
+
+/**
+ * A local runner on a Build from code turn: the same grammar, with none of the read-only audit's
+ * forced reads or closing synthesis, since building the map is a long run of writes.
+ */
+export const localConstructionAdapter: ProviderAdapter = {
+  provider: 'local',
+  defaultModel: '',
+  buildBody(turn: TurnAssembly): string {
+    const body = JSON.parse(openaiAdapter.buildBody(turn)) as Record<string, unknown>;
+    body.reasoning_effort = 'none';
+    return JSON.stringify(body);
+  },
+  parseResponse: (raw) => openaiAdapter.parseResponse(raw),
+};
 
 /**
  * The "connect by address" adapter: the OpenAI-compatible grammar serves every local runner.
