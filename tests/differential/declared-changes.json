@@ -29988,6 +29988,214 @@
       "path": "result.structuredContent.nextActions[0].message",
       "change": 139,
       "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the command-line starter it also named is deleted with the `cli` package."
+    },
+    {
+      "case": "graph/graph-selection-chain",
+      "where": "answer",
+      "id": 5,
+      "path": "result.content[0].text#/dependencyCycles/totalCyclesExact",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/graph-selection-chain",
+      "where": "answer",
+      "id": 5,
+      "path": "result.content[0].text#/dependencyCycles/limited",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/graph-selection-chain",
+      "where": "answer",
+      "id": 5,
+      "path": "result.structuredContent.dependencyCycles.totalCyclesExact",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/graph-selection-chain",
+      "where": "answer",
+      "id": 5,
+      "path": "result.structuredContent.dependencyCycles.limited",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/graph-selection-hub",
+      "where": "answer",
+      "id": 5,
+      "path": "result.content[0].text#/dependencyCycles/totalCyclesExact",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/graph-selection-hub",
+      "where": "answer",
+      "id": 5,
+      "path": "result.content[0].text#/dependencyCycles/limited",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/graph-selection-hub",
+      "where": "answer",
+      "id": 5,
+      "path": "result.structuredContent.dependencyCycles.totalCyclesExact",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/graph-selection-hub",
+      "where": "answer",
+      "id": 5,
+      "path": "result.structuredContent.dependencyCycles.limited",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-atlas-ontology",
+      "where": "answer",
+      "id": 4,
+      "path": "result.content[0].text#/expandedStates",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-atlas-ontology",
+      "where": "answer",
+      "id": 4,
+      "path": "result.structuredContent.expandedStates",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-miniature-repo",
+      "where": "answer",
+      "id": 5,
+      "path": "result.content[0].text#/expandedStates",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-miniature-repo",
+      "where": "answer",
+      "id": 5,
+      "path": "result.structuredContent.expandedStates",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-storefront",
+      "where": "answer",
+      "id": 7,
+      "path": "result.content[0].text#/expandedStates",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-storefront",
+      "where": "answer",
+      "id": 7,
+      "path": "result.structuredContent.expandedStates",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-tangle",
+      "where": "answer",
+      "id": 5,
+      "path": "result.content[0].text#/expandedStates",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-tangle",
+      "where": "answer",
+      "id": 5,
+      "path": "result.structuredContent.expandedStates",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-tangle",
+      "where": "answer",
+      "id": 6,
+      "path": "result.content[0].text#/expandedStates",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-tangle",
+      "where": "answer",
+      "id": 6,
+      "path": "result.structuredContent.expandedStates",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-tangle",
+      "where": "answer",
+      "id": 7,
+      "path": "result.content[0].text#/expandedStates",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-tangle",
+      "where": "answer",
+      "id": 7,
+      "path": "result.structuredContent.expandedStates",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-tangle",
+      "where": "answer",
+      "id": 8,
+      "path": "result.content[0].text#/totalCycles",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-tangle",
+      "where": "answer",
+      "id": 8,
+      "path": "result.content[0].text#/cycles",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-tangle",
+      "where": "answer",
+      "id": 8,
+      "path": "result.structuredContent.totalCycles",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-tangle",
+      "where": "answer",
+      "id": 8,
+      "path": "result.structuredContent.cycles",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-tangle",
+      "where": "answer",
+      "id": 9,
+      "path": "result.content[0].text#/expandedStates",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
+    },
+    {
+      "case": "graph/query-ontology-tangle",
+      "where": "answer",
+      "id": 9,
+      "path": "result.structuredContent.expandedStates",
+      "change": 140,
+      "reason": "Row 140: the cycle search looks only inside the strongly connected components that can hold a cycle, so expandedStates no longer counts states on nodes no cycle passes through, an acyclic vault answers exactly instead of running out of budget, and a search cut by its budget may reach other cycles first."
     }
   ]
 }
