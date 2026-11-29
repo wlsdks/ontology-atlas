@@ -195,7 +195,7 @@ export function buildAnswerPage(input: AnswerPageInput): AnswerPageResult {
     ? [...parsed.sections.Summary]
     : [input.question.trim()];
   if (parsed) summary.push(...summaryExtras);
-  summary[summary.length - 1] = `${summary[summary.length - 1]!}${summaryContext}`;
+  summary[summary.length - 1] = `${summary.at(-1)!}${summaryContext}`;
   const facts = parsed ? parsed.sections.Facts : cited;
   const decisions = parsed ? parsed.sections.Decisions : [];
   const openQuestions = parsed ? parsed.sections["Open questions"] : [];

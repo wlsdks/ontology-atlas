@@ -202,7 +202,7 @@ function resultSubject(row: BellResult): string {
 function foldRepeats(rows: readonly BellResult[]): BellResult[] {
   const out: BellResult[] = [];
   for (const row of rows) {
-    const previous = out[out.length - 1];
+    const previous = out.at(-1);
     if (previous && resultSubject(previous) === resultSubject(row)) {
       out[out.length - 1] = {
         ...previous,
@@ -397,7 +397,7 @@ export function deriveBellInbox({
   const history: BellHistoryGroup[] = [];
   for (const row of historyRows) {
     const key = dayKey(row.at);
-    const group = history[history.length - 1];
+    const group = history.at(-1);
     if (group && group.key === key) {
       group.rows.push(row);
       continue;

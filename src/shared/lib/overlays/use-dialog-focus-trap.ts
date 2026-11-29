@@ -71,11 +71,11 @@ export function useDialogFocusTrap<T extends HTMLElement>({
         return;
       }
       if (event.key !== "Tab" || !trapTab) return;
-      if (openTabTraps[openTabTraps.length - 1] !== trapId) return;
+      if (openTabTraps.at(-1) !== trapId) return;
 
       const items = focusables();
       const first = items[0];
-      const last = items[items.length - 1];
+      const last = items.at(-1);
       if (!first || !last) {
         event.preventDefault();
         container.focus({ preventScroll: true });

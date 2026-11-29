@@ -121,14 +121,14 @@ export function buildDraftPreviewGeometry(layout: DraftPreviewLayout, rowCount: 
 
   const faces = DRAFT_PREVIEW_ROLES.map((role, index) => ({ role, y: FACE_TOP + index * FACE_PITCH }));
   const centreOf = (role: DraftPreviewRole) => FACE_TOP + DRAFT_PREVIEW_ROLES.indexOf(role) * FACE_PITCH + FACE_H / 2;
-  const foundation = faces[faces.length - 1]!;
+  const foundation = faces.at(-1)!;
   const foundationY = foundation.y + FACE_H / 2;
 
   const rootY = HEAD_H / 2;
   const rows = Array.from({ length: rowCount }, (_, index) => ({ y: rootY + (index + 1) * ROW_PITCH }));
   const branchStart = TRUNK_X - BRANCH;
   const branches = rows.map((row) => `M ${branchStart} ${row.y} H ${TRUNK_X}`);
-  const turnY = Math.max(foundationY, (rows[rows.length - 1]?.y ?? rootY) + CORNER);
+  const turnY = Math.max(foundationY, (rows.at(-1)?.y ?? rootY) + CORNER);
 
   const rootRun = TRUNK_X - CORNER - branchStart;
   const quarter = (Math.PI * CORNER) / 2;
@@ -281,7 +281,7 @@ function track(loop: number, stops: readonly Stop[]): Keyframe[] {
   };
   if (stops[0]![0] > 0) place(0, {});
   for (const [at, value, easing] of stops) place(at, value, easing);
-  if (stops[stops.length - 1]![0] < loop) place(loop, {});
+  if (stops.at(-1)![0] < loop) place(loop, {});
   return frames;
 }
 

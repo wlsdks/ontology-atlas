@@ -111,7 +111,7 @@ export function layoutLocalCluster(
       if (left <= r - l) return l + left;
       left -= r - l;
     }
-    return free[free.length - 1]?.[1] ?? 0;
+    return free.at(-1)?.[1] ?? 0;
   };
 
   const nameFont = fontOf(650, S.fDomain, sans);

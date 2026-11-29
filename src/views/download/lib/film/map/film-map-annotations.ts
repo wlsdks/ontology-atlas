@@ -243,7 +243,7 @@ export function annotateFilmMap(input: FilmLayoutInput, placement: FilmClusterPl
         let pts = trim(bowedPoints(A, B, bow, 48), A, cut(A), B, cut(B));
         const hitsMark = (p: Pt) => restField.marks.some((m) => dist(p, m) < m.r + 5) || restField.boxes.some((b) => inside(p, b));
         while (pts.length && hitsMark(pts[0]!)) pts = pts.slice(1);
-        while (pts.length && hitsMark(pts[pts.length - 1]!)) pts = pts.slice(0, -1);
+        while (pts.length && hitsMark(pts.at(-1)!)) pts = pts.slice(0, -1);
         if (pts.length < 4 || polylineLength(pts) < 40) continue;
         let cost = Math.abs(bow) * 30;
         for (const p of pts) {
@@ -506,7 +506,7 @@ export function annotateFilmMap(input: FilmLayoutInput, placement: FilmClusterPl
         for (const row of byWeight) {
           const m = marks.get(row.end)!;
           const line = lines.find((l) => l.end === row.end);
-          const arrive = line ? Math.atan2(m.y - line.pts[line.pts.length - 1]!.y, m.x - line.pts[line.pts.length - 1]!.x) : outwardOf(row.end);
+          const arrive = line ? Math.atan2(m.y - line.pts.at(-1)!.y, m.x - line.pts.at(-1)!.x) : outwardOf(row.end);
           const spots = ringSpots(m, S.fCap, arrive, m.kind === 'element' ? [0, 6, 12, 18] : [0, 8, 18, 30, 44, 60]);
           const segments = [{ text: vault.byId.get(row.end)!.label, ink: 'strong' as const }];
           let label = tryPlace(field, `end:${row.end}`, row.end, 'end', segments, endFont, S.fCap, spots);

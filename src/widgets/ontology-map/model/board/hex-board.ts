@@ -573,7 +573,7 @@ export function hexTileLines(
   const base = lines.length === 1 ? [-2] : [-9, 7];
   const out: HexTextLine[] = lines.slice(0, 2).map((text, i) => ({ text, role: "project", dy: base[i]! }));
   if (lines.length > 2) out.push({ text: lines.slice(2).join(" "), role: "project", dy: 23 });
-  if (extras.meta) out.push({ text: extras.meta, role: "meta", dy: base[base.length - 1]! + 17 });
+  if (extras.meta) out.push({ text: extras.meta, role: "meta", dy: base.at(-1)! + 17 });
   return out;
 }
 

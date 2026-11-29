@@ -369,7 +369,7 @@ function sectionBullets(
     } else if (out.length > 0 && /^\s+\S/.test(line)) {
       // A wrapped bullet: Markdown continues a list item on indented lines, and a writer who wraps puts
       // the citation on the last of them, so judging only the first line would report it uncited.
-      out[out.length - 1]!.text += `\n${line}`;
+      out.at(-1)!.text += `\n${line}`;
     }
   }
   return out;

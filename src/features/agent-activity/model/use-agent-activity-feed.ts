@@ -124,7 +124,7 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
     () => deriveAgentWorkProjection(agentActivityStatus, sessions, nowMs, liveWork),
     [agentActivityStatus, liveWork, sessions, nowMs],
   );
-  const last = sessions[sessions.length - 1] ?? null;
+  const last = sessions.at(-1) ?? null;
   const busy = Boolean(activeSession(sessions));
   /** The id of the work that just **finished** — the moment this value changes is where shape and health are measured. */
   const settledId = last && last.done ? last.id : null;

@@ -493,7 +493,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, showHo
                   type="button"
                   onClick={backAlongTrail}
                   data-testid="library-reader-trail-back"
-                  title={activeTrail[activeTrail.length - 1]!.title}
+                  title={activeTrail.at(-1)!.title}
                   className={controlClass({ shape: "chip", tone: "default", className: "gap-1.5" })}
                 >
                   <ArrowLeft size={ICON_SIZE.sm} aria-hidden />

@@ -252,7 +252,7 @@ export function useLocalCompile({
         setTurn(result.turn);
         if (result.turn.status === "failed") {
           const notices = result.turn.events.filter((event) => event.kind === "notice");
-          setErrorMessage(notices[notices.length - 1]?.text ?? COMPILE_NOTICES.failed);
+          setErrorMessage(notices.at(-1)?.text ?? COMPILE_NOTICES.failed);
           setStatus("failed");
           return;
         }

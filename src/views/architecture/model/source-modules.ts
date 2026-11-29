@@ -65,7 +65,7 @@ export async function listPatternModules(
 
   const moduleName = (path: string, branched: boolean): string => {
     const parts = path.split('/');
-    return branched ? parts.slice(branchNameFrom).join('/') : parts[parts.length - 1]!;
+    return branched ? parts.slice(branchNameFrom).join('/') : parts.at(-1)!;
   };
 
   const walk = async (index: number, base: string, branched: boolean): Promise<void> => {

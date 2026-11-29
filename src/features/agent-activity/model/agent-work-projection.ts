@@ -68,7 +68,7 @@ export function deriveAgentWorkProjection(
     };
   }
   const beat = status?.valid && !status.stale ? status.heartbeat : null;
-  const last = sessions[sessions.length - 1] ?? null;
+  const last = sessions.at(-1) ?? null;
 
   if (beat && beat.state !== 'complete') {
     const updatedAt = Date.parse(beat.updatedAt);

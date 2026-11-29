@@ -35,7 +35,7 @@ export function trailAfterOpening(
 
 /** The trail and landing after Back; null when there is nowhere to go back to. */
 export function trailAfterBack(stops: readonly TrailStop[]): { trail: ReaderTrail; landing: ReaderLanding } | null {
-  const last = stops[stops.length - 1];
+  const last = stops.at(-1);
   if (!last) return null;
   return { trail: { at: last.slug, stack: stops.slice(0, -1) }, landing: { slug: last.slug, top: last.top } };
 }
