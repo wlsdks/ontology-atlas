@@ -224,10 +224,13 @@ The layout comes first because it is the longest wait and its proof (goldens) is
 
 ### Declared behaviour changes
 
-1. **One walk for the app and agents**: dot entries, `node_modules` and folders holding
-   `CACHEDIR.TAG` are skipped, to depth 12 and 100,000 entries. Agents start seeing notes under
-   `build/`, `dist/` and `out/`, which a person already sees in the app; the MCP server gains the
-   two limits. Reverse by adding the three names to the one list in `confined-files`.
+1. **One walk for the app, the MCP server and undo**, as the lead decided in the walk-rules
+   slice (branch `fix/one-walk-rule-for-app-and-agent`, which carries its decision record): one
+   rule set in `confined-files` that skips the union of today's lists (dot folders,
+   `node_modules`, folders holding `CACHEDIR.TAG`, `out`, `build`, `dist`), with depth 12 and one
+   entry budget for all three. The app stops showing notes under `build/`, `dist/` and `out/`;
+   agents still do not see them. This spec builds on that rule and does not decide it; reversing
+   it belongs to that slice's record.
 2. **Mapping share** is Rust's: half up, never 100 while any ability is uncovered; 49.5% reads 50%.
 3. **The website's maps** rescale on resize.
 
@@ -424,10 +427,13 @@ the WebView's graph to Rust's; 4 follows 3; 5 waits for PR #4056 on `main`; 6 fo
 
 ## Owner question
 
-None. The walk change (declared change 1) is decided for the app's rule because a person already
-sees those notes; reverse by restoring three names. The agent loop moves because the body sent
+None. The walk rule (declared change 1) is the lead's decision in its own slice, not this spec's.
+The agent loop moves because the body sent
 should be composed where it is logged; reverse by keeping slice 5 out of the merge.
 
 ## Revisions
 
 - 2026-11-29: first draft.
+- 2026-11-29: declared change 1 now points at the lead's walk rule (the union of both skip lists,
+  in `confined-files`, decided in the walk-rules slice) instead of deciding the app's rule here;
+  the app stops showing notes under `build/`, `dist/` and `out/`.
