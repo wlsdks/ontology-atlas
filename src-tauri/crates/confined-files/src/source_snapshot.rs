@@ -443,10 +443,24 @@ impl SnapshotSource<'_> {
 /// The SHA-256 of `bytes` as lower-case hexadecimal, the form every answer that names a file's
 /// content gives.
 pub fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    hex_digest(&sha256_digest(bytes))
+}
+
+/// The SHA-256 of `bytes`: 32 bytes to keep and compare, written out by [`hex_digest`] only
+/// where an answer names it.
+pub fn sha256_digest(bytes: &[u8]) -> [u8; 32] {
+    Sha256::digest(bytes).into()
+}
+
+/// `digest` as lower-case hexadecimal.
+pub fn hex_digest(digest: &[u8; 32]) -> String {
+    let mut text = String::with_capacity(64);
+    for byte in digest {
+        for nibble in [byte >> 4, byte & 0x0f] {
+            text.extend(char::from_digit(u32::from(nibble), 16));
+        }
+    }
+    text
 }
 
 impl SourceFiles for SnapshotSource<'_> {
@@ -531,6 +545,15 @@ impl SourceFiles for SnapshotSource<'_> {
 mod tests {
     use super::*;
     use serde_json::{json, Value};
+
+    #[test]
+    fn a_digest_is_written_as_the_lower_case_hexadecimal_every_answer_names() {
+        assert_eq!(
+            sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert_eq!(hex_digest(&sha256_digest(b"abc")), sha256_hex(b"abc"));
+    }
 
     fn census(entries: Vec<Value>) -> Value {
         json!({

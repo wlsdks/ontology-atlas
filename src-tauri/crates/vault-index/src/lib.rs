@@ -351,13 +351,7 @@ fn load_rows(conn: &Connection) -> Result<HashMap<String, Row>> {
     Ok(rows)
 }
 
-/// Background work leaves at least two cores to the interface.
-fn worker_count() -> usize {
-    std::thread::available_parallelism()
-        .map(|cores| cores.get().saturating_sub(2))
-        .unwrap_or(1)
-        .clamp(1, 6)
-}
+use confined_files::background_worker_count as worker_count;
 
 /// `None` for a file that is gone or that `confine` does not admit.
 fn stat_all(root: &Path, files: &[String]) -> Vec<Option<Stamp>> {

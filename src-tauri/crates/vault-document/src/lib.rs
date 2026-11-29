@@ -2,6 +2,20 @@
 //! the bytes of every part, so a later write changes only the lines it means to; and the plain reads
 //! over them. See `README.md` for where each part lives.
 
+// Lints that catch a wasted copy, a needless allocation or a value built when it is not used;
+// kept on here for good.
+#![warn(
+    clippy::redundant_clone,
+    clippy::assigning_clones,
+    clippy::needless_collect,
+    clippy::format_push_string,
+    clippy::format_collect,
+    clippy::or_fun_call,
+    clippy::large_stack_arrays,
+    clippy::implicit_clone,
+    clippy::option_option,
+    clippy::needless_pass_by_ref_mut
+)]
 mod backlinks;
 mod body_delivery;
 mod body_findings;
@@ -39,6 +53,9 @@ pub use body_delivery::{
     FULL_BODY_MAX_CHARS, FULL_BODY_MAX_DOCUMENTS, SUMMARY_MAX_CHARS,
 };
 pub use body_findings::{body_findings, BodyFinding};
+/// For the graph crate, which reads bodies on these threads and reaches `confined-files` only
+/// through this crate.
+pub use confined_files::background_worker_count;
 pub use document::{Document, RawShape};
 pub use document_cache::{CacheCounts, DocumentCache};
 pub use evidence_search::{search_evidence, EvidenceHit, EvidenceQuery, MatchedIn};
