@@ -10,7 +10,7 @@ import {
   deserializeConnectorState,
   serializeConnectorState,
 } from './connector-record';
-import { ensureSidecarIgnore, isNotFoundError, VAULT_SIDECAR_DIR } from '../vault-folder/vault-sidecar';
+import { isNotFoundError, openVaultSidecar, VAULT_SIDECAR_DIR } from '../vault-folder/vault-sidecar';
 
 export const CONNECTORS_VAULT_FILE = 'connectors.json';
 export const CONNECTORS_RELATIVE_PATH = `${VAULT_SIDECAR_DIR}/${CONNECTORS_VAULT_FILE}`;
@@ -174,8 +174,7 @@ export function createMemoryConnectorStore(seed: string | null = null): Connecto
 export function createVaultFileConnectorStore(
   handle: FileSystemDirectoryHandle,
 ): ConnectorStore {
-  const sidecar = (create: boolean) => handle.getDirectoryHandle(VAULT_SIDECAR_DIR, { create });
-  let ignoreEnsured = false;
+  const sidecar = (create: boolean) => openVaultSidecar(handle, { create });
   return createConnectorStore({
     read: async () => {
       try {
@@ -189,10 +188,6 @@ export function createVaultFileConnectorStore(
     },
     write: async (text) => {
       const directory = await sidecar(true);
-      if (!ignoreEnsured) {
-        await ensureSidecarIgnore(directory);
-        ignoreEnsured = true;
-      }
       const file = await directory.getFileHandle(CONNECTORS_VAULT_FILE, { create: true });
       const writable = await file.createWritable();
       await writable.write(text);

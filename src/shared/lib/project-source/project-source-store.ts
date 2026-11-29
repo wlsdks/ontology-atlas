@@ -1,6 +1,6 @@
 import {
-  ensureSidecarIgnore,
   isNotFoundError,
+  openVaultSidecar,
   VAULT_SIDECAR_DIR,
 } from "../vault-folder/vault-sidecar";
 import {
@@ -170,14 +170,7 @@ export const PROJECT_SOURCES_RELATIVE_PATH =
 export function createVaultFileProjectSourceStore(
   handle: FileSystemDirectoryHandle,
 ): ProjectSourceStore {
-  const sidecar = (create: boolean) =>
-    handle.getDirectoryHandle(PROJECT_SOURCES_VAULT_DIR, { create });
-  let ignoreEnsured = false;
-  const ensureIgnore = async (directory: FileSystemDirectoryHandle) => {
-    if (ignoreEnsured) return;
-    await ensureSidecarIgnore(directory);
-    ignoreEnsured = true;
-  };
+  const sidecar = (create: boolean) => openVaultSidecar(handle, { create });
 
   return createProjectSourceStore({
     read: async () => {
@@ -192,7 +185,6 @@ export function createVaultFileProjectSourceStore(
     },
     write: async (text) => {
       const directory = await sidecar(true);
-      await ensureIgnore(directory);
       const file = await directory.getFileHandle(PROJECT_SOURCES_VAULT_FILE, {
         create: true,
       });

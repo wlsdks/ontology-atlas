@@ -181,6 +181,9 @@ fn append_after_open(
         return Err(format!("vault root is not eligible: {reason}"));
     }
     let relative = format!("{ARCHIVE_DIRECTORY}/{file_name}");
+    ::confined_files::VaultSidecar::new(root.clone())
+        .create_folder()
+        .map_err(|error| error.to_string())?;
 
     #[cfg(unix)]
     let created = {

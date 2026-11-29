@@ -1,4 +1,4 @@
-import { ensureSidecarIgnore, isNotFoundError, VAULT_SIDECAR_DIR } from '@/shared/lib/vault-folder/vault-sidecar';
+import { isNotFoundError, openVaultSidecar, VAULT_SIDECAR_DIR } from '@/shared/lib/vault-folder/vault-sidecar';
 
 const REMOVED_DIR = 'removed';
 
@@ -74,7 +74,7 @@ async function fileExists(root: FileSystemDirectoryHandle, path: string): Promis
 }
 
 async function ensureRemovedFolder(root: FileSystemDirectoryHandle): Promise<void> {
-  await ensureSidecarIgnore(await root.getDirectoryHandle(VAULT_SIDECAR_DIR, { create: true }));
+  await openVaultSidecar(root, { create: true });
 }
 
 /**
