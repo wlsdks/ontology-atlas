@@ -158,8 +158,11 @@ function VaultRouteIdentityBoundary({
     (vault.status === "opening" || vault.status === "loading") &&
     !localReady;
   const sourceOnlyDestination = destination !== null && FOLDER_OPTIONAL_DESTINATIONS.has(destination);
-  // Resolve the remembered folder before exposing controls that a restore would replace.
-  const sourceRestorePending = hydrated && sourceOnlyDestination && !localReady && !vault.restoreAttempted;
+  // Resolve the remembered folder before exposing controls that a restore would replace. A
+  // destination that needs a folder waits too: until the restore answers, `status` is still
+  // 'idle', so the route would draw an empty, unbusy screen that the opening is about to replace.
+  const sourceRestorePending =
+    hydrated && (sourceOnlyDestination || workbenchDestination) && !localReady && !vault.restoreAttempted;
   const desktopWithoutVault = hydrated && workbenchDestination && !sourceOnlyDestination && !vault.manifest && !vault.partialTotal;
 
   useEffect(() => {

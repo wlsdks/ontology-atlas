@@ -47,8 +47,11 @@ async function goTo(page: Page, destination: "map" | "library" | "architecture" 
 /** The Library opens on its Wiki desk: the segment is chosen once and remembered. */
 async function goToDesk(page: Page) {
   await goTo(page, "library");
+  // The tab row arrives after the address does; asking once before it mounts skips the choice.
   const wiki = page.getByTestId("library-workspace-wiki");
-  if (await wiki.isVisible()) await wiki.click();
+  await expect(wiki).toBeVisible();
+  if ((await wiki.getAttribute("aria-selected")) !== "true") await wiki.click();
+  await expect(wiki).toHaveAttribute("aria-selected", "true");
   await expect(deskLine(page)).toBeVisible();
 }
 
@@ -154,6 +157,8 @@ test.describe("search by meaning in the long-work seat", () => {
     await pressDownloadAndPrepare(page);
     await emit(harness, page, LIBRARY_VECTOR_SCRIPT.preparingMeasured);
     await goTo(page, "map");
+    // The finish must land on an open card: the address arrives before the map mounts it.
+    await expect(card(page)).toHaveAttribute("data-state", "open");
     await emit(harness, page, LIBRARY_VECTOR_SCRIPT.ready);
     await expect(card(page)).toHaveAttribute("data-phase", "ready");
     await expect(page.getByTestId("work-run-figures")).toHaveText("2,000 files");

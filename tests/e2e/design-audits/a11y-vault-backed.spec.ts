@@ -151,19 +151,20 @@ const STATES: readonly VaultState[] = [
   {
     // Both states below are vault-backed: the composition board needs a project with an ontology and the
     // rows need domains, so the ratchet measures what only data can open.
+    // A project has one address, `/project/fallback/?slug=`; the per-slug pages are gone.
     name: "Project detail: composition board",
-    url: "/ko/project/storefront/",
+    url: "/ko/project/fallback/?slug=storefront",
     evidence: '[data-testid="project-detail-composition"]',
   },
   {
     name: "Project detail: domain row",
-    url: "/ko/project/storefront/",
+    url: "/ko/project/fallback/?slug=storefront",
     evidence: '[data-testid="project-detail-domains"]',
   },
   {
     // The old ratchet measured an **empty screen without even a `<main>`** here.
     name: "Project edit",
-    url: "/ko/project/storefront/edit/",
+    url: "/ko/project/fallback/?slug=storefront&mode=edit",
     evidence: "form, input",
   },
   {

@@ -177,20 +177,28 @@ test("a large folder of wiki pages that arrives in parts reaches the Library wit
     replaceFixture: true,
     holdReadsUntilReleased: WIKI_UNREAD_UNTIL_CHECKED,
   });
+  // Armed at the press: the app's index.html paints the map's loading picture at every boot,
+  // before any folder is chosen, and that picture is not a map drawn for this folder.
   await page.addInitScript(() => {
     const mapParts = '[data-testid="map-entry-fallback"], [data-testid="topology-command-chrome"], [data-testid="topology-map-surface"]';
-    const seen = window as unknown as { mapMounted?: boolean };
-    new MutationObserver((records) => {
-      for (const record of records) {
-        for (const node of record.addedNodes) {
-          if (node instanceof Element && (node.matches(mapParts) || node.querySelector(mapParts))) seen.mapMounted = true;
+    const seen = window as unknown as { mapMounted?: boolean; armMapWatch?: () => void };
+    seen.armMapWatch = () => {
+      new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (node instanceof Element && (node.matches(mapParts) || node.querySelector(mapParts))) seen.mapMounted = true;
+          }
         }
-      }
-    }).observe(document, { childList: true, subtree: true });
+      }).observe(document, { childList: true, subtree: true });
+    };
   });
   const mapMounted = () => page.evaluate(() => (window as unknown as { mapMounted?: boolean }).mapMounted ?? false);
   await page.goto("/ko/?guides=off", { waitUntil: "domcontentloaded" });
-  await page.getByTestId("first-run-open").click();
+  await page.getByTestId("first-run-open").waitFor();
+  await page.evaluate(() => {
+    (window as unknown as { armMapWatch: () => void }).armMapWatch();
+    document.querySelector<HTMLElement>('[data-testid="first-run-open"]')!.click();
+  });
 
   // The opening frame stops reserving the rail's column once a part has arrived; half the pages are still unread.
   await expect(page.getByTestId("vault-route-identity-pending")).toBeVisible({ timeout: 30_000 });
