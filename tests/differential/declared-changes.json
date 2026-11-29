@@ -29892,6 +29892,102 @@
       "path": "repository status",
       "change": 138,
       "reason": "Row 138: every writer that creates `.ontology-atlas/` also leaves `.ontology-atlas/.gitignore` (`*`), so Git leaves the folder's machine-local state out of the person's repository; the script server wrote that file only when it bound a project source."
+    },
+    {
+      "case": "graph/graph-selection-empty",
+      "where": "answer",
+      "id": 5,
+      "path": "result.content[0].text#/checks/0/message",
+      "change": 139,
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+    },
+    {
+      "case": "graph/graph-selection-empty",
+      "where": "answer",
+      "id": 5,
+      "path": "result.structuredContent.checks[0].message",
+      "change": 139,
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+    },
+    {
+      "case": "graph/graph-selection-empty",
+      "where": "answer",
+      "id": 8,
+      "path": "result.content[0].text#/health/checks/0/message",
+      "change": 139,
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+    },
+    {
+      "case": "graph/graph-selection-empty",
+      "where": "answer",
+      "id": 8,
+      "path": "result.content[0].text#/nextActions/0/message",
+      "change": 139,
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+    },
+    {
+      "case": "graph/graph-selection-empty",
+      "where": "answer",
+      "id": 8,
+      "path": "result.structuredContent.health.checks[0].message",
+      "change": 139,
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+    },
+    {
+      "case": "graph/graph-selection-empty",
+      "where": "answer",
+      "id": 8,
+      "path": "result.structuredContent.nextActions[0].message",
+      "change": 139,
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+    },
+    {
+      "case": "graph/query-ontology-empty-and-one",
+      "where": "answer",
+      "id": 4,
+      "path": "result.content[0].text#/checks/0/message",
+      "change": 139,
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+    },
+    {
+      "case": "graph/query-ontology-empty-and-one",
+      "where": "answer",
+      "id": 4,
+      "path": "result.structuredContent.checks[0].message",
+      "change": 139,
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+    },
+    {
+      "case": "graph/query-ontology-empty-and-one",
+      "where": "answer",
+      "id": 5,
+      "path": "result.content[0].text#/health/checks/0/message",
+      "change": 139,
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+    },
+    {
+      "case": "graph/query-ontology-empty-and-one",
+      "where": "answer",
+      "id": 5,
+      "path": "result.content[0].text#/nextActions/0/message",
+      "change": 139,
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+    },
+    {
+      "case": "graph/query-ontology-empty-and-one",
+      "where": "answer",
+      "id": 5,
+      "path": "result.structuredContent.health.checks[0].message",
+      "change": 139,
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
+    },
+    {
+      "case": "graph/query-ontology-empty-and-one",
+      "where": "answer",
+      "id": 5,
+      "path": "result.structuredContent.nextActions[0].message",
+      "change": 139,
+      "reason": "Row 139: the empty-vault hint names only the app's first-run starter, because the `cli` package it also named is deleted and its `node <checkout>/cli init` command no longer exists."
     }
   ]
 }
