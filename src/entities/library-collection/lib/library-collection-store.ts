@@ -3,6 +3,7 @@ import {
   writeTauriLibraryCollections,
 } from '@/shared/lib/vault-folder/native-vault/tauri-library-collections';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { openVaultSidecar } from '@/shared/lib/vault-folder/vault-sidecar';
 import { LIBRARY_COLLECTIONS_MAX_BYTES, parseLibraryCollections, serializeLibraryCollections, type LibraryCollections, type LibraryCollectionsParseResult } from '../model/library-collection';
 
 export interface LibraryCollectionsSnapshot {
@@ -61,7 +62,7 @@ export async function loadLibraryCollections(handle: FileSystemDirectoryHandle):
 }
 
 async function writeBrowser(handle: FileSystemDirectoryHandle, content: string): Promise<void> {
-  const sidecar = await handle.getDirectoryHandle('.ontology-atlas', { create: true });
+  const sidecar = await openVaultSidecar(handle, { create: true });
   const file = await sidecar.getFileHandle('library-collections.json', { create: true });
   const writable = await file.createWritable();
   await writable.write(content);

@@ -116,114 +116,6 @@
       "witness": "pkill"
     },
     {
-      "key": "mcp:runtime:exports:src/architecture/architecture-profile.mjs:matchesPathPattern",
-      "reason": "Path-glob semantics are a cross-surface contract: the web occupant join mirrors this function, and the contract test consumes the export from outside the mcp scope where Knip cannot see it.",
-      "consumer": "tests/contract/harness/architecture-profile.contract.test.ts",
-      "witness": "matchesPathPattern"
-    },
-    {
-      "key": "mcp:runtime:exports:src/construction/construction-rules.mjs:CONSTRUCTION_RULES_EN",
-      "reason": "The in-app agent carries a literal copy of the bridge procedure and the vault-schema contract test holds it byte-equal to this export; the MCP serves the shorter construction guide instead, so no runtime module imports it.",
-      "consumer": "tests/contract/vault-format/vault-schema.contract.test.ts",
-      "witness": "CONSTRUCTION_RULES_EN"
-    },
-    {
-      "key": "mcp:runtime:exports:src/construction/construction-rules.mjs:CHAT_RULES_DELTA_EN",
-      "reason": "The construction-rules contract test reads the chat delta directly; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "tests/contract/mcp/construction-rules.contract.test.ts",
-      "witness": "CHAT_RULES_DELTA_EN"
-    },
-    {
-      "key": "mcp:runtime:exports:src/meaning/meaning-assessment.mjs:normalizeMeaningStructureStatus",
-      "reason": "The web meaning-assessment test exercises the shared normalizer; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "src/shared/lib/project-source/meaning-assessment.test.ts",
-      "witness": "normalizeMeaningStructureStatus"
-    },
-    {
-      "key": "mcp:runtime:exports:src/meaning/golden-corpus-scoring.mjs:candidateProposalFromAnalysis",
-      "reason": "The meaning-corpus evaluator script builds candidate proposals with it; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "scripts/benchmark/evaluate-meaning-corpus.mjs",
-      "witness": "candidateProposalFromAnalysis"
-    },
-    {
-      "key": "mcp:runtime:exports:src/ontology-engine.mjs:createOntologyEngine",
-      "reason": "The graph-truth parity contract test drives the engine directly; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "tests/contract/analysis/graph-truth-parity.contract.test.ts",
-      "witness": "createOntologyEngine"
-    },
-    {
-      "key": "mcp:runtime:exports:src/project-source/project-source-receipt.mjs:serializeProjectSourceState",
-      "reason": "The web project-source store serializes through the MCP receipt format; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "src/shared/lib/project-source/project-source-store.ts",
-      "witness": "serializeProjectSourceState"
-    },
-    {
-      "key": "mcp:runtime:exports:src/schema.mjs:CREATED_BY_AGENT_PREFIX",
-      "reason": "The dogfood provenance contract reads the agent prefix from the MCP schema; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "tests/contract/vault-data/dogfood-slug-provenance.contract.test.ts",
-      "witness": "CREATED_BY_AGENT_PREFIX"
-    },
-    {
-      "key": "mcp:runtime:exports:src/schema.mjs:CREATED_BY_AGENT_UNKNOWN",
-      "reason": "The created-by provenance contract test compares the MCP unknown-agent value with the web writer; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "tests/contract/vault-format/created-by-provenance.contract.test.ts",
-      "witness": "CREATED_BY_AGENT_UNKNOWN"
-    },
-    {
-      "key": "mcp:runtime:exports:src/schema.mjs:CREATED_BY_HUMAN",
-      "reason": "The provenance contract pins the app value to the MCP schema value; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "tests/contract/vault-format/created-by-provenance.contract.test.ts",
-      "witness": "CREATED_BY_HUMAN as HUMAN_MCP"
-    },
-    {
-      "key": "mcp:runtime:exports:src/validate.mjs:KNOWN_VAULT_KINDS",
-      "reason": "The vault validation script reads the known kinds; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "scripts/vault/validate-vault.mjs",
-      "witness": "KNOWN_VAULT_KINDS"
-    },
-    {
-      "key": "mcp:runtime:exports:src/library/wiki-schema.mjs:WIKI_CITATION_PATTERN",
-      "reason": "The web wiki page schema mirrors the MCP wiki schema from one source; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "src/shared/lib/library/wiki-page-schema.ts",
-      "witness": "WIKI_CITATION_PATTERN"
-    },
-    {
-      "key": "mcp:runtime:exports:src/library/wiki-schema.mjs:WIKI_FIELDS",
-      "reason": "The web wiki page schema mirrors the MCP wiki schema from one source; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "src/shared/lib/library/wiki-page-schema.ts",
-      "witness": "WIKI_FIELDS"
-    },
-    {
-      "key": "mcp:runtime:exports:src/library/wiki-schema.mjs:WIKI_PAGE_TEMPLATE",
-      "reason": "The web wiki page schema mirrors the MCP wiki schema from one source; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "src/shared/lib/library/wiki-page-schema.ts",
-      "witness": "WIKI_PAGE_TEMPLATE"
-    },
-    {
-      "key": "mcp:runtime:exports:src/library/wiki-schema.mjs:WIKI_REQUIRED_FIELDS",
-      "reason": "The web wiki page schema mirrors the MCP wiki schema from one source; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "src/shared/lib/library/wiki-page-schema.ts",
-      "witness": "WIKI_REQUIRED_FIELDS"
-    },
-    {
-      "key": "mcp:runtime:exports:src/library/wiki-schema.mjs:WIKI_SECTION_ORDER",
-      "reason": "The web wiki page schema mirrors the MCP wiki schema from one source; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "src/shared/lib/library/wiki-page-schema.ts",
-      "witness": "WIKI_SECTION_ORDER"
-    },
-    {
-      "key": "mcp:runtime:exports:src/library/wiki-folder.mjs:validateWikiFolder",
-      "reason": "The wiki parity contracts judge one folder through both the app and the MCP module; the server judges from kept page facts instead, so the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "tests/contract/library/wiki-report.contract.test.ts",
-      "witness": "validateWikiFolder as validateFolderMcp"
-    },
-    {
-      "key": "mcp:runtime:files:src/library/wiki-report.mjs:src/library/wiki-report.mjs",
-      "reason": "The wiki check's report grouping is one physical module on purpose: the Library reaches it through a cross-runtime bridge so the app and validate_wiki cannot enumerate one folder two ways (docs/DECISIONS.md 2026-09-11 makes that difference a falsifier). Every consumer is outside the mcp scope, where Knip cannot see it.",
-      "consumer": "src/shared/lib/library/wiki-report.mjs",
-      "witness": "src/library/wiki-report.mjs"
-    },
-    {
       "key": "scripts:runtime:binaries:scripts/benchmark/benchmark-change-flow.mjs:codex",
       "reason": "Change-flow benchmark invokes the external Codex executable intentionally.",
       "consumer": "scripts/benchmark/benchmark-change-flow.mjs",
@@ -308,12 +200,6 @@
       "witness": "scripts/design/look/open-vault.mjs"
     },
     {
-      "key": "scripts:runtime:exports:scripts/lib/dogfood-walk/rpc-client.mjs:SERVER",
-      "reason": "The dogfood-walk summaries test locates the server through this constant; the export is consumed outside its Knip scope, where the lane cannot see it.",
-      "consumer": "scripts/lib/dogfood-walk/summaries.test.mjs",
-      "witness": "SERVER"
-    },
-    {
       "key": "scripts:runtime:exports:scripts/migrations/2026-08-02-add-node-uids.mjs:description",
       "reason": "The migration runner imports every migration module dynamically and lists its description.",
       "consumer": "scripts/vault/migrate-vault.mjs",
@@ -330,12 +216,6 @@
       "reason": "Manual brand-raster installer is intentionally invoked from the brand asset procedure.",
       "consumer": "docs/design/brand.md",
       "witness": "scripts/brand/install-brand-icons.mjs"
-    },
-    {
-      "key": "scripts:runtime:files:scripts/lib/mcp-memory-probe.mjs:scripts/lib/mcp-memory-probe.mjs",
-      "reason": "The memory check loads this test-only preload into the server with node --import by path, so no module imports it.",
-      "consumer": "scripts/perf/perf-mcp-memory.mjs",
-      "witness": "scripts/lib/mcp-memory-probe.mjs"
     },
     {
       "key": "scripts:runtime:files:scripts/design/measure-a11y.mjs:scripts/design/measure-a11y.mjs",
@@ -426,10 +306,22 @@
       "witness": "pkill"
     },
     {
+      "key": "frontend:runtime:binaries:scripts/packaging/build-mcp-binary.mjs:rustc",
+      "reason": "The build asks the installed Rust toolchain for its version and refuses one that is not the pinned channel.",
+      "consumer": "scripts/packaging/build-mcp-binary.mjs",
+      "witness": "rustc"
+    },
+    {
       "key": "frontend:runtime:binaries:scripts/perf/perf-mcp-scale.mjs:vmmap",
       "reason": "The MCP scale benchmark reads the macOS physical footprint, which RSS overstates there.",
       "consumer": "scripts/perf/perf-mcp-scale.mjs",
       "witness": "vmmap"
+    },
+    {
+      "key": "frontend:verification:binaries:scripts/packaging/build-mcp-binary.mjs:rustc",
+      "reason": "The build asks the installed Rust toolchain for its version and refuses one that is not the pinned channel.",
+      "consumer": "scripts/packaging/build-mcp-binary.mjs",
+      "witness": "rustc"
     },
     {
       "key": "frontend:verification:binaries:scripts/perf/perf-mcp-scale.mjs:vmmap",
@@ -438,40 +330,28 @@
       "witness": "vmmap"
     },
     {
+      "key": "scripts:runtime:binaries:scripts/packaging/build-mcp-binary.mjs:rustc",
+      "reason": "The build asks the installed Rust toolchain for its version and refuses one that is not the pinned channel.",
+      "consumer": "scripts/packaging/build-mcp-binary.mjs",
+      "witness": "rustc"
+    },
+    {
       "key": "scripts:runtime:binaries:scripts/perf/perf-mcp-scale.mjs:vmmap",
       "reason": "The MCP scale benchmark reads the macOS physical footprint, which RSS overstates there.",
       "consumer": "scripts/perf/perf-mcp-scale.mjs",
       "witness": "vmmap"
     },
     {
+      "key": "scripts:verification:binaries:scripts/packaging/build-mcp-binary.mjs:rustc",
+      "reason": "The build asks the installed Rust toolchain for its version and refuses one that is not the pinned channel.",
+      "consumer": "scripts/packaging/build-mcp-binary.mjs",
+      "witness": "rustc"
+    },
+    {
       "key": "scripts:verification:binaries:scripts/perf/perf-mcp-scale.mjs:vmmap",
       "reason": "The MCP scale benchmark reads the macOS physical footprint, which RSS overstates there.",
       "consumer": "scripts/perf/perf-mcp-scale.mjs",
       "witness": "vmmap"
-    },
-    {
-      "key": "frontend:runtime:unlisted:mcp/src/server/output-schema-conformance.test.mjs:@modelcontextprotocol/server",
-      "reason": "The output-schema conformance test runs real answers through the MCP SDK's own client validator, the one an SDK host runs on structuredContent; mcp/package.json lists the SDK, but the root lanes take every *.test.mjs as an entry and judge it against the root manifest.",
-      "consumer": "mcp/src/server/output-schema-conformance.test.mjs",
-      "witness": "@modelcontextprotocol/server/validators/ajv"
-    },
-    {
-      "key": "frontend:verification:unlisted:mcp/src/server/output-schema-conformance.test.mjs:@modelcontextprotocol/server",
-      "reason": "The output-schema conformance test runs real answers through the MCP SDK's own client validator, the one an SDK host runs on structuredContent; mcp/package.json lists the SDK, but the root lanes take every *.test.mjs as an entry and judge it against the root manifest.",
-      "consumer": "mcp/src/server/output-schema-conformance.test.mjs",
-      "witness": "@modelcontextprotocol/server/validators/ajv"
-    },
-    {
-      "key": "scripts:runtime:unlisted:mcp/src/server/output-schema-conformance.test.mjs:@modelcontextprotocol/server",
-      "reason": "The output-schema conformance test runs real answers through the MCP SDK's own client validator, the one an SDK host runs on structuredContent; mcp/package.json lists the SDK, but the root lanes take every *.test.mjs as an entry and judge it against the root manifest.",
-      "consumer": "mcp/src/server/output-schema-conformance.test.mjs",
-      "witness": "@modelcontextprotocol/server/validators/ajv"
-    },
-    {
-      "key": "scripts:verification:unlisted:mcp/src/server/output-schema-conformance.test.mjs:@modelcontextprotocol/server",
-      "reason": "The output-schema conformance test runs real answers through the MCP SDK's own client validator, the one an SDK host runs on structuredContent; mcp/package.json lists the SDK, but the root lanes take every *.test.mjs as an entry and judge it against the root manifest.",
-      "consumer": "mcp/src/server/output-schema-conformance.test.mjs",
-      "witness": "@modelcontextprotocol/server/validators/ajv"
     },
     {
       "key": "scripts:runtime:files:scripts/brand/moru-cast/actor-gap.mjs:scripts/brand/moru-cast/actor-gap.mjs",
@@ -526,6 +406,42 @@
       "reason": "A Moru cast measuring script run by hand from the command line; preview.mjs lists how to run it.",
       "consumer": "scripts/brand/moru-cast/preview.mjs",
       "witness": "scripts/brand/moru-cast/life/pose-variety.mjs"
+    },
+    {
+      "key": "frontend:runtime:binaries:scripts/mcp/program-size/check-program-size.mjs:size",
+      "reason": "The program-size gate reads each tree-sitter archive's section sizes with the system `size` tool and reports the figure as not measured where the tool is missing.",
+      "consumer": "scripts/mcp/program-size/check-program-size.mjs",
+      "witness": "size"
+    },
+    {
+      "key": "frontend:verification:binaries:scripts/mcp/program-size/check-program-size.mjs:size",
+      "reason": "The program-size gate reads each tree-sitter archive's section sizes with the system `size` tool and reports the figure as not measured where the tool is missing.",
+      "consumer": "scripts/mcp/program-size/check-program-size.mjs",
+      "witness": "size"
+    },
+    {
+      "key": "scripts:runtime:binaries:scripts/mcp/program-size/check-program-size.mjs:size",
+      "reason": "The program-size gate reads each tree-sitter archive's section sizes with the system `size` tool and reports the figure as not measured where the tool is missing.",
+      "consumer": "scripts/mcp/program-size/check-program-size.mjs",
+      "witness": "size"
+    },
+    {
+      "key": "scripts:verification:binaries:scripts/mcp/program-size/check-program-size.mjs:size",
+      "reason": "The program-size gate reads each tree-sitter archive's section sizes with the system `size` tool and reports the figure as not measured where the tool is missing.",
+      "consumer": "scripts/mcp/program-size/check-program-size.mjs",
+      "witness": "size"
+    },
+    {
+      "key": "scripts:runtime:files:scripts/mcp/server-build/rebuild-after-pull.mjs:scripts/mcp/server-build/rebuild-after-pull.mjs",
+      "reason": "Git's post-merge and post-checkout hooks run it with node, so no module imports it.",
+      "consumer": ".githooks/post-merge",
+      "witness": "scripts/mcp/server-build/rebuild-after-pull.mjs"
+    },
+    {
+      "key": "scripts:runtime:files:scripts/mcp/server-build/run-server-build.mjs:scripts/mcp/server-build/run-server-build.mjs",
+      "reason": "The pull hook's script starts it as a detached child by path, so no module imports it.",
+      "consumer": "scripts/mcp/server-build/rebuild-after-pull.mjs",
+      "witness": "scripts/mcp/server-build/run-server-build.mjs"
     }
   ]
 }

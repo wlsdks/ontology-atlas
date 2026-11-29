@@ -309,7 +309,7 @@ describe('deriveOntologyFromVault', () => {
   });
 
   it('derives depends_on edges from the canonical depends_on key', () => {
-    // `depends_on` is canonical for capability/element (`mcp/src/schema.mjs`), so the web reads it too.
+    // `depends_on` is canonical for capability/element (`src-tauri/crates/vault-document/src/schema.rs`), so the web reads it too.
     const result = deriveOntologyFromVault(
       makeManifest([
         makeDoc({

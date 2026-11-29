@@ -1,6 +1,6 @@
 /**
  * GUI port of `detectDuplicateTitle` and `findNearTitleMatches`
- * (`mcp/src/ontology-engine/growth-hint.mjs`); `mcp/` is a separate package, so it is not imported.
+ * (`src-tauri/crates/vault-document/src/near_titles.rs`); the Rust crate cannot be imported into the app bundle.
  * A match needs the same kind: same-named nodes of different kinds are legitimate.
  */
 

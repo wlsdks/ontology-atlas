@@ -11,7 +11,6 @@ them. It never reads credentials or scans anything outside this repository.
     pnpm test:security
     pnpm desktop:check
     pnpm audit --prod --audit-level=high
-    pnpm --dir mcp audit --prod --audit-level=high
     cargo audit --file src-tauri/Cargo.lock    # when installed; the release workflow also runs it
 
 A red line is the first finding. A green floor proves only what those gates
@@ -29,7 +28,7 @@ builds its inventory with commands, never from memory.
   path outside the granted root (`..`, a symlink, an absolute path), a process
   or shell string, a write without approval or an `expected_mtime` guard, the
   network. Inventory: every path-typed tool argument, and every `spawn`,
-  `exec`, `fetch`, `realpath` and `resolve` call under `mcp/src`.
+  `exec`, `fetch`, `realpath` and `resolve` call under `src-tauri/crates/mcp-server/src`.
 - **Tauri desktop.** Input: anything the WebView can send to a command, deep
   links, the update feed. Reach: a command acting past the vault, a capability
   grant, the CSP, a secret leaving Rust, an unsigned update. Inventory: every

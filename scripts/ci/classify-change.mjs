@@ -23,6 +23,9 @@ import {
   suggestFocusedChecks,
 } from '../lib/ci/focused-check-suggestions.mjs';
 
+/** Rule 135 of `scripts/lib/check-rules/mcp.mjs`: the release MCP program within its size ceiling. */
+export const PROGRAM_SIZE_COMMAND = 'cargo build --release -p mcp-server --manifest-path src-tauri/Cargo.toml && pnpm mcp:program-size:check';
+
 export const FULL_LANE_COMMANDS = Object.freeze({
   gates: Object.freeze([
     'pnpm typecheck',
@@ -35,7 +38,6 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'pnpm package:check',
     'pnpm licenses:check',
     'pnpm notice:check',
-    'pnpm test:meaning-corpus',
     'pnpm test:vault:migrate',
     'pnpm test:guide-examples',
     'pnpm agents:check',
@@ -84,12 +86,16 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'pnpm docs:links',
     'pnpm docs:meta',
     'pnpm docs:move -- --check',
+    // The release MCP program stays within its size ceiling; the gates lane builds that program first.
+    PROGRAM_SIZE_COMMAND,
   ]),
   unit: Object.freeze(['pnpm knip', 'pnpm test:run']),
   mcp: Object.freeze([
     'pnpm test:mcp:unit',
-    'pnpm integration:mcp',
     'pnpm test:mcp:rpc',
+    // The goldens need the program that reads the pinned clock and UID seed; the planted test
+    // proves the harness can still fail before the corpus is compared with the goldens.
+    'pnpm mcp:differential:build && pnpm test:mcp:differential && pnpm mcp:differential',
     'pnpm docs:surface:check',
     // The ecosystem channel's own agreement: the bundle ships the server's
     // declared files, the image's ownership label repeats the registry name, and
@@ -123,7 +129,7 @@ const ROOT_UNIT_FULL_INPUTS = [
 ];
 
 const MCP_FULL_INPUTS = [
-  /^mcp\/(?:package(?:-lock)?\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$/,
+  /^mcp\/package\.json$/,
 ];
 
 const PLAYWRIGHT_SPEC_PATH = /^tests\/e2e\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.spec\.ts$/;
@@ -158,7 +164,7 @@ const isBrowserBuildFile = (path) => (browserBuild ??= new Set(browserBuildFiles
 const KNOWN_PATHS = [
   /^(?:app|assets|docs|docs-i18n|examples|mcp|messages|patches|public|samples|script|scripts|src|src-tauri|templates|tests)\//,
   /^\.(?:agents|claude|codex|github|githooks)\//,
-  /^\.(?:bun-version|env\.example|gitattributes|gitignore|mcp\.json(?:\.example)?|nvmrc)$/,
+  /^\.(?:env\.example|gitattributes|gitignore|mcp\.json(?:\.example)?|nvmrc)$/,
   /^(?:AGENTS|CLAUDE|CODE_OF_CONDUCT|CONTRIBUTING|NOTICE|README(?:\.(?:ja|ko|zh))?|SECURITY)\.md$/,
   /^LICENSE$/,
   /^(?:eslint\.config\.mjs|index\.html|package\.json|playwright\.config\.ts|pnpm-lock\.yaml|pnpm-workspace\.yaml|rust-toolchain\.toml|tsconfig(?:\.[^/]+)?\.json|vite\.config\.ts|vitest\.config\.ts|vitest\.setup\.ts)$/,
@@ -253,10 +259,10 @@ function commandLane(command) {
     return 'unit';
   }
   if (
-    /^pnpm integration:mcp(?::|$)/.test(command) ||
-    /^pnpm test:mcp:(?:unit|verify|dogfood|maintenance|suggestions)(?::|$)/.test(command) ||
+    /^pnpm test:mcp:(?:unit|dogfood|maintenance)(?::|$)/.test(command) ||
+    command.startsWith('pnpm mcp:differential') ||
     command === 'pnpm docs:surface:check' ||
-    /^pnpm exec node --test mcp\/src\//.test(command)
+    /^pnpm exec node --test mcp\//.test(command)
   ) {
     return 'mcp';
   }
@@ -461,7 +467,7 @@ function mcpPlan({ suggestions, full }) {
       .map((row) => row.command),
   );
   if (commands.includes('pnpm test:mcp:unit')) {
-    commands = commands.filter((command) => !/^pnpm exec node --test mcp\/src\//.test(command));
+    commands = commands.filter((command) => !/^pnpm exec node --test mcp\//.test(command));
   }
   const scripts = existsSync('package.json') ? JSON.parse(readFileSync('package.json', 'utf8')).scripts ?? {} : {};
   commands = withoutSubsetsOfWholeFiles(commands, scripts);
@@ -521,16 +527,19 @@ function gatesPlan({ suggestions, full }) {
       .filter((row) => commandLane(row.command) === 'gates')
       .map((row) => row.command),
   );
-  // These scripts spawn the source MCP server, so a gates lane without mcp/node_modules dies (checks.yml
-  // gates `pnpm --dir mcp install` on this flag). A script test whose imports enter mcp/ needs the same
-  // install, so any command whose files' import closure enters mcp/ raises it too.
+  // These scripts start the MCP server through the launcher, so a gates lane without the built program
+  // refuses them (checks.yml builds it on this flag). A script test whose imports enter mcp/ needs the
+  // same program, so any command whose files' import closure enters mcp/ raises it too, and so does
+  // the program-size check, which measures that release program and would otherwise build it cold.
   const commandFiles = commands.flatMap((command) => command.split(/\s+/).filter((token) => /^(?:scripts|tests)\/.+\.[cm]?js$/.test(token)));
   const needsMcp =
     commands.some((command) =>
       /^pnpm (?:licenses:check|notice:check|test:(?:architecture|claude:hooks)|dogfood:(?:agent|brief|compile|growth|health|maintenance|status|verify|walk))\b/.test(
         command,
       ),
-    ) || [...importClosure(commandFiles)].some((path) => path.startsWith('mcp/'));
+    ) ||
+    commands.includes(PROGRAM_SIZE_COMMAND) ||
+    [...importClosure(commandFiles)].some((path) => path.startsWith('mcp/'));
   // The PO pilot sunset and decision-ledger diff are cheap standing checks, so
   // every comparable PR keeps this required lane alive even with no mapping.
   // `vault:audit` (0.05 s) is standing too: a vault `path:` breaks when any file it names is moved

@@ -32,7 +32,7 @@ export interface InteropGraph {
 
 /**
  * Every graph edge key the compiler can emit as `via`, mapped to its oatlas predicate term; keep in
- * sync with `mcp/src/vault/` NEIGHBOR_KEYS + INLINE_NEIGHBOR_KEYS. An unknown `via` becomes
+ * sync with `GRAPH_ARRAY_KEYS` in `src-tauri/crates/vault-document/src/schema.rs`. An unknown `via` becomes
  * `oatlas:<via>` so no edge type is dropped silently.
  */
 const VIA_PREDICATE: Record<string, string> = {

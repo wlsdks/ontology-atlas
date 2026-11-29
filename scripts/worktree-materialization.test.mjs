@@ -28,7 +28,7 @@ const PILOT = `---\nstarted: 2026-09-01\ndecision_target: 20\ndecision_deadline:
 function seed(root) {
   for (const path of [
     'scripts/docs-vault/build-docs-vault.mjs', 'scripts/docs-vault/generator', 'scripts/i18n/build-messages.mjs', 'scripts/records/new-record.mjs', 'scripts/prepare-worktree.mjs',
-    'scripts/lib/parse-frontmatter.mjs', 'scripts/lib/records/record-ledgers.mjs',
+    'scripts/lib/parse-frontmatter.mjs', 'scripts/lib/import-typescript-module.mjs', 'scripts/lib/records/record-ledgers.mjs',
     'scripts/lib/records/po-pilot-records.mjs', 'scripts/lib/records/po-pilot.mjs',
     'scripts/lib/records/po-risk-router.mjs', 'scripts/lib/records/decision-record-template.mjs',
   ]) copy(root, path);
@@ -86,32 +86,6 @@ test('prepare configures Git when present, propagates config failure, and builds
     return { status: args[0] === 'scripts/docs-vault/build-docs-vault.mjs' ? 3 : 0 };
   };
   assert.equal(prepareWorktree({ root: '/tmp/archive', spawn: failing }), 3, 'a failed materializer was hidden');
-});
-
-test('prepare installs the separate mcp package outside CI and survives a failure', () => {
-  const calls = [];
-  const spawn = (command, args) => {
-    calls.push([command, args]);
-    if (command === 'git') return { status: 128 };
-    return { status: command === 'pnpm' ? 1 : 0 };
-  };
-  const written = [];
-  const stderr = { write: (text) => written.push(text) };
-  const exists = () => true;
-  assert.equal(prepareWorktree({ root: '/tmp/repo', spawn, stderr, env: {}, exists }), 0, 'a package install failure broke the root install');
-  assert.deepEqual(
-    calls.filter(([command]) => command === 'pnpm'),
-    [['pnpm', ['--dir', 'mcp', 'install', '--frozen-lockfile', '--prefer-offline']]],
-  );
-  assert.match(written.join(''), /mcp install failed/);
-
-  calls.length = 0;
-  prepareWorktree({ root: '/tmp/repo', spawn, stderr, env: { CI: 'true' }, exists });
-  assert.equal(calls.some(([command]) => command === 'pnpm'), false, 'CI installs these packages in its own steps');
-
-  calls.length = 0;
-  prepareWorktree({ root: '/tmp/repo', spawn, stderr, env: {}, exists: (path) => !path.includes('/mcp/') });
-  assert.equal(calls.some(([command]) => command === 'pnpm'), false, 'a missing package was installed anyway');
 });
 
 test('parallel worktrees merge immutable records and every checkout materializes ignored outputs', () => {

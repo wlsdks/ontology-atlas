@@ -90,8 +90,7 @@ export const rules = [
     command: 'pnpm docs:surface:check',
     reason: 'MCP tool registry or its README changed',
     matches: [
-      /^mcp\/src\/index\.js$/,
-      /^mcp\/src\/server\/(?:registry\.mjs|tool-definitions\/[^/]+\.mjs|tool-schemas\/[^/]+\.mjs)$/,
+      /^src-tauri\/crates\/mcp-server\/surface\/(?:registry|tools)\.json$/,
       /^mcp\/README\.md$/,
       /^docs\/\.generated\/mcp-surface\.json$/,
     ],

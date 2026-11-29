@@ -114,9 +114,6 @@ describe("DesktopVaultWelcome dogfood handoff", () => {
     expect(writeText).toHaveBeenCalledWith(
       expect.stringContaining("pnpm dogfood:walk"),
     );
-    expect(writeText).toHaveBeenCalledWith(
-      expect.stringContaining("pnpm dogfood:verify"),
-    );
     await waitFor(() => {
       expect(
         screen.getByRole("button", { name: "검증 루프 복사 · 검증 루프 복사됨" }),

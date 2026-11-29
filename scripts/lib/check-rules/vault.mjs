@@ -1,15 +1,6 @@
-/** The ontology vault: validation, audit, migration, meaning corpus, and section shape. */
+/** The ontology vault: validation, audit, migration, and section shape. */
 
 export const rules = [
-  {
-    order: 280,
-    command: 'pnpm test:meaning-corpus',
-    reason: 'business meaning corpus evaluator or its fixtures changed',
-    matches: [
-      /^scripts\/benchmark\/evaluate-meaning-corpus(?:\.test)?\.mjs$/,
-      /^tests\/fixtures\/meaning-corpus\//,
-    ],
-  },
   {
     order: 290,
     command: 'pnpm test:vault:validate',
@@ -60,16 +51,6 @@ export const rules = [
     command: 'pnpm test:run tests/contract/vault-data/vault-section-shape.contract.test.ts',
     reason: 'vault node bodies changed — a section may now hold more than one idea',
     matches: [/^docs\/ontology\/.*\.md$/],
-  },
-  {
-    order: 1345,
-    /*
-     * Two MCP tests read the dogfood vault itself: the drift test resolves every `path:` against
-     * the repository and the receipt test reads the project node. A vault edit is their input.
-     */
-    command: 'pnpm exec node --test mcp/src/drift/detect-drift.test.mjs mcp/src/project-meaning/project-meaning-receipt.test.mjs',
-    reason: 'the dogfood vault changed — the MCP tests that read it run',
-    matches: [/^docs\/ontology\//],
   },
 ];
 

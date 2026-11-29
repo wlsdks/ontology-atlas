@@ -245,7 +245,7 @@ function relationIntents(fm: Record<string, unknown>, nodeKind: string): Relatio
     const fallback = resolveFolderPrefixedRef(described)?.id ?? resolveRelatesRef(described);
     intents.push({ key: 'describes', ref: described, fallback });
   }
-  // `dependencies[]` and `depends_on[]` are aliases (`mcp/src/vault/` NEIGHBOR_KEY_ALIASES); one
+  // `dependencies[]` and `depends_on[]` are aliases (`GRAPH_ARRAY_KEYS` in `src-tauri/crates/vault-document/src/schema.rs`); one
   // target counts once. Gate: tests/contract/analysis/derive-relation-keys.contract.test.ts.
   for (const dep of [...asStringArray(fm.dependencies), ...asStringArray(fm.depends_on)]) {
     const depSlug = anySlug(dep);
@@ -412,7 +412,7 @@ function assembleOntology(docs: readonly VaultDoc[]): DerivationRun {
   // Pass 1 registers every document node so pass 2 resolves refs instead of minting duplicates.
   let sourceConceptCount = 0;
   const sourceKindCounts: Record<string, number> = {};
-  // The compiler's three aliases (`mcp/src/ontology-compiler.mjs`): full slug, last segment and
+  // The compiler's three aliases (`src-tauri/crates/ontology-graph/src/graph_compiler.rs`): full slug, last segment and
   // frontmatter `slug:`. One claimed by two documents becomes null, never guessed.
   const aliasClaims = new Map<string, string | null>();
   const claimAlias = (alias: string | undefined, nodeId: string) => {

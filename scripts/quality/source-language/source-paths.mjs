@@ -54,11 +54,11 @@ export function sourceCommentSyntax(path) {
 /**
  * Where a printed string is held to English; `source:language` reads comment tokens, so a Korean
  * string literal was invisible to it. The scan covers programs whose strings are output (scripts,
- * MCP server); `src/**` and `messages/**` are locale data owned by `docs:language`.
+ * the MCP launcher and its stdio clients); `src/**` and `messages/**` are locale data owned by `docs:language`.
  */
 export const STRING_SCAN_SCOPES = Object.freeze({
   scripts: 'scripts/',
-  mcpServer: 'mcp/src/',
+  mcpServer: 'mcp/',
 });
 
 const STRING_SCAN_EXTENSIONS = new Set(['.mjs', '.js', '.cjs', '.ts']);

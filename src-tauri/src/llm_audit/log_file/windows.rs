@@ -131,11 +131,7 @@ pub(in crate::llm_audit) fn open_audit_file(
     canonical_vault: &Path,
 ) -> Result<(PathBuf, File), String> {
     let sidecar = canonical_vault.join(SIDECAR_DIR);
-    match fs::create_dir(&sidecar) {
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
-        Err(error) => return Err(coded("audit-log-write-failed", error)),
-    }
+    super::create_sidecar_folder(canonical_vault)?;
     let sidecar_metadata =
         fs::symlink_metadata(&sidecar).map_err(|err| coded("audit-log-write-failed", err))?;
     if is_reparse_point(&sidecar_metadata) || !sidecar_metadata.is_dir() {

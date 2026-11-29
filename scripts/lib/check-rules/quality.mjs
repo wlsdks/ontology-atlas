@@ -20,7 +20,7 @@ export const rules = [
     matches: [
       /^(?:app|src)\/.+\.(?:[cm]?[jt]sx?|css)$/,
       /^scripts\/(?:quality\/dead-code\/.+|.+\.(?:mjs|js))$/,
-      /^mcp\/(?:src\/|scripts\/|package(?:-lock)?\.json$|pnpm-lock\.yaml$)/,
+      /^mcp\/(?:src\/|scripts\/|package\.json$)/,
       /^(?:package(?:-lock)?\.json|pnpm-lock\.yaml|tsconfig(?:\.[^/]+)?\.json|vitest\.config\.ts|playwright\.config\.ts)$/,
     ],
   },

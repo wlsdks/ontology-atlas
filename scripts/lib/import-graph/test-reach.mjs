@@ -153,8 +153,8 @@ function typeOnlySpecifierAt(tokens, start) {
 
 /**
  * Every repository file the given files load through relative imports, themselves included.
- * O(source bytes of the closure). A gates command whose closure enters `mcp/` needs mcp's own
- * dependencies installed even though it never spawns the server.
+ * O(source bytes of the closure). A gates command whose closure enters `mcp/` gets the MCP server
+ * built for its lane, as every command that starts the server does.
  */
 export function importClosure(files, root = process.cwd()) {
   const isFile = (path) => statSync(join(root, path), { throwIfNoEntry: false })?.isFile() === true;

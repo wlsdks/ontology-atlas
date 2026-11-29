@@ -78,6 +78,24 @@ MERGE_BASE=$(git merge-base "$BASE_REF" HEAD)
 node scripts/lib/prepush/fast-checks.mjs "--base=$MERGE_BASE" "--output=$TMP"
 UNIT_COMMAND=$(node scripts/ci/prepush-unit-plan.mjs "--base=$MERGE_BASE")
 
+# Only a lane that starts the MCP program needs a current one (`asks-program`: an `mcp/`
+# change, or a selected script test whose imports enter `mcp/`). A Rust-only change starts no such
+# lane, and building the release program for it was the whole cost of that push (36 s of 42 s,
+# measured 2026-11-29); CI builds and tests the Rust either way.
+if [ -f "$TMP/asks-program" ]; then
+  # A merge that changed the program's sources started a background build; checks that ask the
+  # program a question while it is still being built are refused by its launcher.
+  if [ -f scripts/mcp/server-build/wait-for-server-build.mjs ]; then
+    node scripts/mcp/server-build/wait-for-server-build.mjs || true
+  fi
+  # A program older than its sources is refused by its launcher, and the check that starts it then
+  # timed out with nothing naming why (2026-11-29). A stale one is built here under the heavy-job
+  # lock; a failed build stops the push and names `pnpm mcp:build-binary`.
+  if [ -f scripts/mcp/server-build/build-stale-server.mjs ]; then
+    node scripts/mcp/server-build/build-stale-server.mjs || exit 1
+  fi
+fi
+
 lane_names=""
 lane_count=0
 
@@ -153,7 +171,7 @@ touched '^messages/|^scripts/i18n/validate-messages' && lane i18n 'pnpm test:i18
 touched '^AGENTS\.md$|^CLAUDE\.md$|^\.claude/|^\.agents/|^\.codex/|^\.mcp\.json$|(^|/)AGENTS\.md$' && lane agents 'pnpm agents:check'
 touched "$DOCS" '^src/entities/docs-vault/data/' && lane docs 'pnpm docs:language && pnpm docs:links'
 touched '^mcp/' && lane mcp 'pnpm docs:surface:check'
-touched '^(mcp/)?(package\.json|pnpm-lock\.yaml)$' '^src-tauri/Cargo\.(toml|lock)$' '^scripts/licenses/(check-licenses|build-notice)' '^scripts/lib/licenses/(license-policy|third-party-|attribution-marker)' '^scripts/data/license-exceptions\.json$' '^NOTICE\.md$' '^public/third-party-licenses\.txt$' && lane licenses 'pnpm licenses:check && pnpm notice:check'
+touched '^(package\.json|pnpm-lock\.yaml)$' '^src-tauri/Cargo\.(toml|lock)$' '^scripts/licenses/(check-licenses|build-notice)' '^scripts/lib/licenses/(license-policy|third-party-|attribution-marker)' '^scripts/data/license-exceptions\.json$' '^NOTICE\.md$' '^public/third-party-licenses\.txt$' && lane licenses 'pnpm licenses:check && pnpm notice:check'
 # The design system's table of contents is generated from its own headings, and only this file
 # can move it. It was missing here: a section added on 2026-08-28 shipped with a stale contents
 # list through thirteen green lanes, because `docs:check` runs this check and the docs lane

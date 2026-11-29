@@ -7,6 +7,7 @@ paths:
   - "scripts/**"
   - "mcp/src/**"
   - "src-tauri/src/**"
+  - "src-tauri/crates/**"
 ---
 
 # Architecture rules

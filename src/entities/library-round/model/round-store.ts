@@ -1,4 +1,4 @@
-import { ensureSidecarIgnore, isNotFoundError, VAULT_SIDECAR_DIR } from '@/shared/lib/vault-folder/vault-sidecar';
+import { isNotFoundError, openVaultSidecar } from '@/shared/lib/vault-folder/vault-sidecar';
 
 import {
   type RoundRecord,
@@ -151,8 +151,7 @@ export function createMemoryRoundStore(seed: string | null = null): RoundStore &
 }
 
 export function createVaultFileRoundStore(handle: FileSystemDirectoryHandle): RoundStore {
-  const sidecar = (create: boolean) => handle.getDirectoryHandle(VAULT_SIDECAR_DIR, { create });
-  let ignoreEnsured = false;
+  const sidecar = (create: boolean) => openVaultSidecar(handle, { create });
   return createRoundStore({
     read: async () => {
       try {
@@ -166,10 +165,6 @@ export function createVaultFileRoundStore(handle: FileSystemDirectoryHandle): Ro
     },
     write: async (text) => {
       const directory = await sidecar(true);
-      if (!ignoreEnsured) {
-        await ensureSidecarIgnore(directory);
-        ignoreEnsured = true;
-      }
       const file = await directory.getFileHandle(ROUNDS_VAULT_FILE, { create: true });
       const writable = await file.createWritable();
       await writable.write(text);

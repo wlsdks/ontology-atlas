@@ -39,22 +39,6 @@ export const SOURCE_COMMENT_LANGUAGE_BASELINES = Object.freeze({
  */
 export const SOURCE_STRING_LANGUAGE_ALLOWLIST = Object.freeze([
   Object.freeze({
-    id: 'mcp-korean-bootstrap-request-registry',
-    path: 'mcp/src/server/tool-definitions/analyze-repo-structure.mjs',
-    why:
-      'The same typed request, quoted in the `analyze_repo_structure` description so an agent recognises '
-      + 'it at the moment of the call.',
-    allow: /이 codebase 분석해줘/,
-  }),
-  Object.freeze({
-    id: 'mcp-korean-display-locale-example',
-    path: 'mcp/src/server/tool-schemas/vault-node-shapes.mjs',
-    why:
-      'A `display_ko` example value in the locale-labels schema description. The example is the '
-      + 'locale data itself, so translating it would stop showing what the field holds.',
-    allow: /"ko": "결제"/,
-  }),
-  Object.freeze({
     id: 'verify-app-korean-ui-labels',
     path: 'scripts/lib/verify-macos/payload-contract.mjs',
     why:

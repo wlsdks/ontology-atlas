@@ -77,7 +77,7 @@ export interface VaultHealthResult {
   islands: string[][];
 }
 
-// Array keys that become edges, in lockstep with `NEIGHBOR_KEYS` in `mcp/src/vault/`.
+// Array keys that become edges, in lockstep with `GRAPH_ARRAY_KEYS` in `src-tauri/crates/vault-document/src/schema.rs`.
 const NEIGHBOR_KEYS = [
   'domains',
   'capabilities',
@@ -111,7 +111,7 @@ interface CompiledNode {
   path: unknown;
 }
 
-// Mirrors `isPathLikeGraphRef` in mcp/src/ontology-compiler.mjs.
+// Mirrors `is_path_like` in `src-tauri/crates/ontology-graph/src/graph_compiler.rs`.
 function isPathLikeGraphRef(ref: string): boolean {
   return (
     ref.startsWith('src/') ||
@@ -124,7 +124,7 @@ function isPathLikeGraphRef(ref: string): boolean {
   );
 }
 
-// Mirrors `collectNeighborRefs` in mcp/src/vault/.
+// Mirrors `neighbor_refs` in `src-tauri/crates/ontology-graph/src/graph_compiler.rs`.
 function collectNeighborRefs(fm: Record<string, unknown>): { key: string; ref: string }[] {
   const refs: { key: string; ref: string }[] = [];
   const seen = new Set<string>();
@@ -289,10 +289,10 @@ function actionableComponentCounts(graph: CompiledGraph): {
       ignored += 1;
     } else {
       actionable += 1;
-      actionableGroups.push(groupSlugs.slice().sort((a, b) => a.localeCompare(b)));
+      actionableGroups.push(groupSlugs.slice().sort((a, b) => a.localeCompare(b, 'en')));
     }
   }
-  actionableGroups.sort((a, b) => b.length - a.length || (a[0] ?? '').localeCompare(b[0] ?? ''));
+  actionableGroups.sort((a, b) => b.length - a.length || (a[0] ?? '').localeCompare(b[0] ?? '', 'en'));
   return { actionable, ignored, actionableGroups };
 }
 
@@ -318,7 +318,7 @@ function missingDomainContainment(graph: CompiledGraph): MissingContainmentTarge
   }
 
   const targets: MissingContainmentTarget[] = [];
-  for (const node of graph.nodes.toSorted((a, b) => a.slug.localeCompare(b.slug))) {
+  for (const node of graph.nodes.toSorted((a, b) => a.slug.localeCompare(b.slug, 'en'))) {
     if (node.kind !== 'capability' && node.kind !== 'element') continue;
     const domainSlug = resolveOptional(node.domain);
     if (!domainSlug) continue;

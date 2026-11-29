@@ -180,14 +180,6 @@ const tauriCapability = fs.existsSync(tauriCapabilityPath)
 console.log("[desktop-check] macOS desktop Tauri-shell readiness");
 
 const cargoPackageName = cargoToml.match(/\[package\][\s\S]*?\nname\s*=\s*"([^"]+)"/)?.[1];
-// mcp/ is a separate install root; without the same pin it runs whatever pnpm is installed
-// globally, and an older one ignores its supply-chain settings.
-if (JSON.parse(readText("mcp/package.json")).packageManager === pinnedPnpm) {
-  pass(`mcp/ pins the same pnpm as the root (${pinnedPnpm})`);
-} else {
-  fail(`mcp/package.json must set packageManager to ${pinnedPnpm}, as the root does`);
-}
-
 // What the installed app's WebView can load: its policy answers 'self' alone, so no asset may become an inline
 // data address, and every asset is a file of the folder Tauri embeds.
 if (/assetsInlineLimit\s*:\s*0\b/.test(viteConfig)) {
@@ -260,10 +252,10 @@ if (firebaseDependencyMatches.length === 0) {
   );
 }
 
-if (pkg.scripts?.["dogfood:verify"]?.startsWith("node mcp/scripts/verify.mjs ")) {
-  pass("MCP verify gate runs the server's own verifier over the dogfood vault");
+if (pkg.scripts?.["dogfood:release-gate"]?.includes("pnpm dogfood:walk")) {
+  pass("MCP release gate walks the running server over the dogfood vault");
 } else {
-  fail("package.json must expose dogfood:verify as node mcp/scripts/verify.mjs over docs/ontology");
+  fail("package.json must expose dogfood:release-gate running pnpm dogfood:walk over docs/ontology");
 }
 
 if (pkg.scripts?.["desktop:doctor"] === "node scripts/desktop/desktop-doctor.mjs") {
@@ -285,13 +277,13 @@ if (
   desktopPerformanceScript.includes("bundleBytes") &&
   desktopPerformanceScript.includes("DESKTOP_PERFORMANCE_EVIDENCE_BOUNDARY") &&
   desktopPerformanceScript.includes("desktop:verify-app") &&
-  desktopPerformanceScript.includes("dogfood:verify") &&
+  desktopPerformanceScript.includes("dogfood:walk") &&
   pkg.scripts?.["desktop:release-preflight"]?.includes("pnpm desktop:perf -- --require-app")
 ) {
   pass("desktop performance gate keeps static asset hard limits, report-only artifact totals, and explicit runtime/MCP evidence boundaries");
 } else {
   fail(
-    "package.json must expose desktop:perf and include `pnpm desktop:perf -- --require-app` in desktop:release-preflight; the script must hard-gate the app folder's bundled asset and chunk sizes while reporting total artifact sizes and naming desktop:verify-app plus dogfood:verify as separate startup evidence",
+    "package.json must expose desktop:perf and include `pnpm desktop:perf -- --require-app` in desktop:release-preflight; the script must hard-gate the app folder's bundled asset and chunk sizes while reporting total artifact sizes and naming desktop:verify-app plus dogfood:walk as separate startup evidence",
   );
 }
 

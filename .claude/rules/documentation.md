@@ -20,8 +20,8 @@ localized READMEs (`README.{ko,ja,zh}.md`), in the guide's translations
 (`docs-i18n/guide/{ko,ja,zh}/`), and in the labels of `README.md`'s language
 switcher links. The localized READMEs follow `README.md` section for section,
 and a guide translation its `docs/guide/` chapter. The rule covers strings a program prints:
-`pnpm source:language` holds `scripts/**` and `mcp/src/**` at zero, and the
-matcher data in `mcp/src/vault/absorb.mjs` is the `display_ko` exception.
+`pnpm source:language` holds `scripts/**` and `mcp/**` at zero, and the
+matcher data in `src-tauri/crates/document-absorption/src/` is the `display_ko` exception.
 `pnpm docs:language` ratchets the remaining scopes.
 
 ## What CI may check about prose

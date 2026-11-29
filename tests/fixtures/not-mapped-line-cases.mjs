@@ -3,7 +3,7 @@
  *
  * The MCP server writes the line, refuses `finalize_project_meaning` and warns in
  * `validate_vault` unless the first one carries the measure
- * (`mcp/src/construction/build-depth/unmapped-areas.mjs`, `readNotMappedSummary`);
+ * (`src-tauri/crates/build-depth/src/not_mapped_lines.rs`);
  * the app reads the same line to offer mapping the rest
  * (`src/shared/lib/vault-document/not-mapped-areas.ts`). They share no module, so
  * this table keeps them reading the same line as the same counts. Each case is a

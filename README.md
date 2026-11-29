@@ -46,7 +46,7 @@ How is this different from a code graph, a wiki, Obsidian or `CLAUDE.md`? See
 2. **Open a folder.** Atlas reads its Markdown in place, or starts an `atlas/` folder in your repository, and shows the path before it writes anything.
 3. **Connect your agent.** In **Agents › MCP**, press **Connect** for your tool, restart the agent, and ask about your next task.
 
-macOS (Apple Silicon) is signed and notarized and carries the MCP server inside the app. Windows x64 is an unsigned beta. There is no app for Linux or an Intel Mac: look at the [sample map](https://ontologyatlas.com/en/sample/), or run the [MCP server from a source checkout](mcp/README.md#1-register-with-an-agent) to connect a coding agent. [Releases](https://github.com/wlsdks/ontology-atlas/releases) list each version's files and checksums. Releases marked **Pre-release** on GitHub are betas: installed apps update only to stable releases, so a beta reaches only someone who installs it by hand.
+macOS (Apple Silicon) is signed and notarized and carries the MCP server inside the app. Windows x64 is an unsigned beta. There is no app for Linux or an Intel Mac: look at the [sample map](https://ontologyatlas.com/en/sample/), or run the [MCP server from a source checkout](mcp/README.md#1-register-with-an-agent) to connect a coding agent; it is a Rust program that the Git hooks build after each pull. [Releases](https://github.com/wlsdks/ontology-atlas/releases) list each version's files and checksums. Releases marked **Pre-release** on GitHub are betas: installed apps update only to stable releases, so a beta reaches only someone who installs it by hand.
 
 ## See it
 
@@ -99,7 +99,7 @@ slug: capabilities/vault-graph-query
 kind: capability
 title: Vault graph query
 domain: domains/meaning-layer
-path: mcp/src/tools/graph.mjs
+path: src-tauri/crates/mcp-server/src/tools/query_ontology.rs
 dependencies: [elements/graph-compiler, elements/graph-engine, elements/vault-file-store]
 ---
 
@@ -124,7 +124,7 @@ your agent. These MCP tools answer the questions an agent asks most:
 | What points at it, before I rename or delete it? | `find_backlinks` |
 | How are these two concepts connected? | `query_ontology` with `path` |
 | What may this change affect? | `query_ontology` with `impact` |
-| Where is this mentioned? | `find_evidence` |
+| Where is this mentioned? | `list_concepts({ mentions })` |
 | Record what I just built or changed | `add_concepts`, `add_relations`, `patch_concept` |
 | Is the folder still consistent? | `validate_vault` |
 

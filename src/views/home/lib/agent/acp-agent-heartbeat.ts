@@ -8,8 +8,8 @@
 
 import type { AgentActivityHeartbeat } from "@/entities/vault-session";
 import type { AcpTurnActivity } from "@/features/acp-session";
+import { openVaultSidecar } from "@/shared/lib/vault-folder/vault-sidecar";
 
-const AGENT_HEARTBEAT_VAULT_DIR = ".ontology-atlas";
 const AGENT_HEARTBEAT_VAULT_FILE = "agent-activity.json";
 
 /**
@@ -72,8 +72,7 @@ export interface AcpHeartbeatStore {
 export function createVaultAcpHeartbeatStore(
   handle: FileSystemDirectoryHandle,
 ): AcpHeartbeatStore {
-  const dir = (create: boolean) =>
-    handle.getDirectoryHandle(AGENT_HEARTBEAT_VAULT_DIR, { create });
+  const dir = (create: boolean) => openVaultSidecar(handle, { create });
   // Serializes writes so a stage update and the end-of-turn clear cannot overtake each other.
   let tail: Promise<void> = Promise.resolve();
   const enqueue = (operation: () => Promise<void>): Promise<void> => {

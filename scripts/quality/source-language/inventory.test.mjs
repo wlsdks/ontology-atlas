@@ -197,7 +197,7 @@ test('scopes the printed-string scan to programs whose strings are output', () =
   // Test names are Korean by convention here, fixtures must hold Korean input, and the product's
   // own locale data is not this ratchet's business.
   assert.equal(classifyStringScanPath('scripts/release-rehearsal.test.mjs'), null);
-  assert.equal(classifyStringScanPath('tests/fixtures/frontmatter-cases.mjs'), null);
+  assert.equal(classifyStringScanPath('tests/fixtures/frontmatter-cases.json'), null);
   assert.equal(classifyStringScanPath('src/entities/status/model/default-statuses.ts'), null);
   assert.equal(classifyStringScanPath('messages/ko.json'), null);
 });
@@ -259,7 +259,7 @@ test('the printed-string gate fails closed on an idle scan', () => {
 test('the printed-string gate ratchets in both directions', () => {
   const audit = auditSourceStringEntries([
     { path: 'scripts/example.mjs', content: 'throw new Error("실패했다");\n' },
-    { path: 'mcp/src/example.mjs', content: 'const ok = "English";\n' },
+    { path: 'mcp/scripts/example.mjs', content: 'const ok = "English";\n' },
   ]);
   const exact = Object.fromEntries(
     Object.entries(audit.scopes).map(([scope, value]) => [
@@ -284,10 +284,10 @@ test('the printed-string gate ratchets in both directions', () => {
 test('gate probe: one planted Korean error string turns the live baselines red', () => {
   // The probe the gate discipline asks for, kept as a test so it runs on every change instead of
   // once by hand. The planted line is the exact shape this round translated away — an error
-  // message an operator reads — and it is planted in `mcp/src`, whose live baseline is zero, so
+  // message an operator reads — and it is planted in `mcp/`, whose live baseline is zero, so
   // the assertion measures the shipped baselines rather than a copy of them.
   const plant = (message) => [
-    { path: 'mcp/src/example.mjs', content: `throw new Error("${message}");\n` },
+    { path: 'mcp/scripts/example.mjs', content: `throw new Error("${message}");\n` },
     { path: 'scripts/example.mjs', content: 'const ok = "English";\n' },
   ];
   const red = evaluateSourceStringLanguageGate(

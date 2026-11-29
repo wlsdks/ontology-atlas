@@ -69,16 +69,16 @@ area: architecture
        ↑ stdio JSON-RPC
 
 ┌────────────────────────────────────────────────────────┐
-│ MCP server (mcp/, app version)                          │
+│ MCP server (Rust, app version)                          │
 │ ├─ read tools     connection/git proof · list/get/find ·│
 │ │                  compile_ontology · query_ontology ·  │
 │ │                  analyze_repo_structure · infer_imports│
 │ │                  inspect_architecture                 │
 │ └─ write tools    add_concepts · add_relations ·        │
 │                    remove/replace relation · patch ·    │
-│                    reclassify · delete/rename/merge ·   │
-│                    absorb_document · git_snapshot ·     │
-│                    finalize_project_meaning             │
+│                    delete/rename/reclassify/merge ·     │
+│                    absorb_document · connect/disconnect │
+│                    project source · finalize meaning    │
 │                                                         │
 │ AI agent (Claude Code, Cursor, …) reads/writes the     │
 │ same vault directory the user picked in /docs.         │
@@ -95,24 +95,43 @@ same folder. The app's first run writes the starter vault from
 `templates/starter-vault/<locale>/` and connects agents to the bundled MCP
 server; every agent read and write goes through that server.
 
-### MCP server modules (2026-09-12)
+### MCP server
 
-`mcp/src/index.js` is wiring: the two request handlers, one switch that routes a
-tool name, and the transport. The public surface — every tool name, description,
-schema and annotation — is `mcp/src/server/registry.mjs`, which lists the
-per-family definitions in `server/tool-definitions/`, with their schema
-fragments in `server/tool-schemas/` (one file per subject) and the `initialize` instructions in
-`server/instructions.mjs`. Handlers live in `mcp/src/tools/` by workflow: reads,
-git, the compiled graph, vault validation, repo analysis, project source,
-concept writes, relation writes, the destructive lifecycle, and absorb, with
-node identity in `tools/vault-nodes.mjs`, post-write maintenance in
-`tools/result-attachments.mjs`, the concept and relation writes with their
-refusals in `tools/writes/` and the agent-brief scope and meaning-readiness
-facts in `tools/agent-brief/`. The full table is in
-[`mcp/README.md`](../mcp/README.md#source-layout).
+The MCP server is the Rust program `ontology-atlas-mcp`, the crate
+`src-tauri/crates/mcp-server`. It is one compiled program for every channel: the
+macOS app and the Windows installer carry it, `pnpm mcp:build-binary` places it
+in `src-tauri/binaries/` for a source checkout, and the `.mcpb` bundle and the
+container image are built from the same crate. There is no JavaScript server and
+no Node or Bun runtime behind it.
 
-`scripts/records/check-decision-record.mjs` watches `server/registry.mjs` and `server/tool-definitions/`
-alongside the entry point, because that is where a public-contract change now lands.
+`mcp/src/index.js` is only the source launcher. It starts the program built into
+`src-tauri/binaries/ontology-atlas-mcp-<triple>`, passes arguments, environment
+and the standard streams through, and refuses with the reason when the program is
+missing, older than the checkout, or still being built. The `post-merge` and
+`post-checkout` Git hooks start that build in the background when a pull or a
+branch switch changed one of its inputs (`scripts/mcp/server-build/`), so `mcp/`
+and `cli/` keep running from source without anyone remembering to build. `pre-push`
+waits, up to ten minutes, for such a build to end before it runs its checks, and
+never starts a second one. A platform with no build target is told it is not
+supported yet.
+
+The public surface, every tool name, description, schema and annotation, is the
+crate's `surface/` folder: `tools.json`, `registry.json` (the tools each mode
+shows, and the retired names), `instructions.txt` and `guides.json`. The files
+are the authored source and are edited by hand; no generator writes them.
+Handlers are in `src/tools/` and the writers in `src/tools/writes/`; each crate
+beneath the program owns one responsibility (documents and the schema in
+`vault-document`, the exact text of a write in `vault-edit`, the graph and its
+queries in `ontology-graph`, every file operation in `confined-files`). The
+crate's README maps the program and [`mcp/README.md`](../mcp/README.md#where-things-live)
+maps the folder around it.
+
+Answers are checked against recorded goldens, the answers the deleted JavaScript
+server gave, by the differential harness (`scripts/mcp/differential/`); the
+release program has a size ceiling of 20 MiB (`pnpm mcp:program-size:check`).
+
+`scripts/records/check-decision-record.mjs` watches the crate's `surface/` folder
+and the launcher, because that is where a public-contract change lands.
 
 ### Runtime module ownership
 
@@ -122,18 +141,16 @@ The public entrypoints remain stable while internal modules own narrower work:
 |---|---|
 | `src/views/home/ui/HomePage.tsx` | Composes typed domain controllers and surface components. `home/model/use-topology-*` owns graph projection, route/index navigation, authoring, source actions, selection, keyboard/tour state, and review actions; ACP hooks own startup and session orchestration. `TopologyCommandChrome`, `TopologyCanvasSurface`, `TopologyIndexSlot`, `TopologyInspectorSurfaces`, `TopologyAgentDock`, and overlay components own their respective JSX. |
 | `src/widgets/ontology-map/ui/loop/use-topology-loop.ts` | Wires camera, world, realm, interaction, and presentation state to their lifecycle hooks. Ordered frame stages own dome projection (Neural's view), world motion, physics/camera, clusters, realms, reveal, visual state, and rendering; the light stage (`light/`) prepares before the presentation stage and renders after it on its own WebGL2 canvas, which draws light only, in Flat, for an event; Neural's stage (`neural-gl/`) hands the frame's `NeuralFrame` to a three.js painter loaded on first entry to Neural, or leaves it to the canvas painter. The frame scheduler owns request/cancel, idle/yield decisions, and context recovery. Stage factories capture stable dependencies once per effect and reuse frame result objects. Viewport lifecycle and opt-in instrumentation remain separate. |
-| `src/widgets/ontology-map/dial/` | The Flat dial hosts the Flat overview, whose full map `flat-graph/` paints through `DialScene.graph`: the dial model and its `domain_matrix`-equal counts, rings by dependents, order and spatial memory, layout, links and stubs, labels, ledger, placement, fit, picking and the light source; `frame/` turns the world-space scene into pooled marks per frame and paints them. It owns Flat's paint only with no realm, lens, edge (`frame/frame.ts`); otherwise the Flat pass draws on the dial's positions. |
+| `src/widgets/ontology-map/dial/` | The Flat dial hosts the Flat overview, whose full map `flat-graph/` paints through `DialScene.graph`: the dial model and its per-direction domain counts, rings by dependents, order and spatial memory, layout, links and stubs, labels, ledger, placement, fit, picking and the light source; `frame/` turns the world-space scene into pooled marks per frame and paints them. It owns Flat's paint only with no realm, lens, edge (`frame/frame.ts`); otherwise the Flat pass draws on the dial's positions. |
 | `src/widgets/ontology-map/flat-graph/` | The full Flat map as an attention-lit force graph: deterministic ForceAtlas2 layout (`layout.ts`), in-session memory settled once per read (`scene.ts`), attention and its crossfade (`attention.ts`), name admission per zoom step (`names.ts`, its parts in `names/`: the sides a name may take, title blocks, lit-line and zoom-step geometry, candidate order and the admission itself), and the frame painter with pooled marks (`frame.ts`, its parts in `frame/`: shared frame state, star placement and pushes, name planning, the plan, paint and probes). The dial's world, picking and probes host it through `DialScene.graph`; scoped realms still use `dial/branches/`. |
 | `src/widgets/ontology-map/ui/OntologyTreeMap.tsx` | The 3D view, a canvas of its own beside the hex board and outside the flat engine's loop. `model/tree-view/` turns nodes and edges into a preorder tree with bounded fan-out (`tree-model.ts`), places it once per graph (`tree-layout.ts`), fits one scale to the shape the tree sweeps through a turn (`tree-camera.ts`), cuts each frame to a mark budget nearest first (`tree-detail.ts`), and places names (`tree-names.ts`); `tree-view/tree-paint.ts` paints the frame from `tokens/read-tree-tokens.ts`; `ui/tree-view/` owns the pose, input, keyboard and the frame loop, which runs only while something changes. |
-| `mcp/src/rust-feature-evidence.mjs` | Keeps the evidence entrypoint stable. `rust-feature-evidence/collect.mjs` owns bounded Cargo/workspace reads, source inventory and evidence receipts; `attributes.mjs` interprets literal Rust `cfg` and `cfg_attr` attributes without filesystem access. |
-| `mcp/src/ontology-engine.mjs` | Composes public query methods. `artifact-context.mjs` builds indexes; `context-operations.mjs` owns graph lookups; planner, traversal, selection, scope, maintenance, brief, and health modules own their query families; `selection/` and `traversal/` split those families by the question they answer, each wired from `ontology-engine.mjs`, with the pure rules (filters, cycle search, domain classification, grouping) in `*-rules.mjs` beside them. Dependencies between families are explicit named functions. Dispatch, vocabulary, validation, result shaping, and response formatting are separate owners. |
-| `mcp/src/vault/` | The vault's disk layer, grouped by what it owns: `documents/` reads documents (`slug-paths.mjs` confines every slug to the vault root, `document-cache.mjs` is the parse cache), `graph/` holds the edge keys and reference queries (`relation-refs.mjs` owns the edge keys, `graph-queries.mjs` answers reference queries), `writes/` is the single write path (`eligibility-gate.mjs` holds the gate's session state, `atomic-writes.mjs` owns torn-write and conflict safety, `doc-writes.mjs` is the single document write point, and `backlink-rewrite.mjs` rewrites references after a rename, merge or reclassify), and `sidecar/` keeps the files beside the documents (the `.ontology-atlas/` folder, the activity log, the map analysis record, `.ontology-atlasignore`). `absorb.mjs` plans a document absorption. Importers name the owning file; there is no barrel. |
-| `mcp/scripts/verify.mjs` + `verify/` | The entry owns argument parsing at load, the parser smoke, the server session, the gates, the phase order and the summary. `verify/cli.mjs` parses flags and env; `requests/` owns which JSON-RPC requests are sent; `tools-list/` owns the tools/list inventory and schema contract, one file per tool family; `checks/` return a failure string and never log; `phases/` log and never parse JSON-RPC. |
+| `src-tauri/crates/ontology-graph/` | `graph_compiler.rs` compiles the documents into one graph (`compiled_graph.rs`, `adjacency.rs`, `graph_hash.rs`) and `src/query/` answers `query_ontology`, one function per operation: `walks/` follows edges from a node, `selection/` picks nodes from the whole graph (the brief, health, growth and maintenance answers are there), and `plan/` is the query planner. The crate never opens a file; it reads documents `vault-document` already read. |
+| `src-tauri/crates/vault-document/` + `vault-edit/` + `confined-files/` | The vault's disk layer. `confined-files` is the only crate that touches a file: every path is a type only the vault root can build, so nothing outside the vault or a source root opens. `vault-document` reads documents and the plain reads over them (frontmatter, `schema.rs`, validation, the cache). `vault-edit` makes the exact new text of a write, so a write changes only the lines it means to; applying it is the job of `confined-files`, and the checkpoint in `mcp-server` decides whether it may happen. |
 | `src/views/automations/ui/AutomationsPage.tsx` | Owns lane and selected-schedule navigation. `AutomationScheduleRow` displays timing/status and targets the runner's existing actions; `AutomationRunHistory` owns latest/older result presentation; the Documents lane draws the `round-ledger` widget below the list once a document pass has run. Scheduling and execution authority remain in Library rounds. |
 
 These modules preserve the existing React lifecycle, frame order, query result
-ordering, and error contracts. The MCP package's explicit file inventory includes
-every engine module so source, bundled, and installed callers use the same code.
+ordering, and error contracts. The MCP program is one build, so source, bundled,
+and installed callers run the same code.
 
 ### Agent instruction ownership
 
@@ -144,9 +161,9 @@ Atlas has several instruction channels, each with a different runtime boundary:
 | Vault conversation | `src/features/vault-agent/model/system-prompt.ts` (`buildSystemPrompt`) | `use-vault-agent.ts` passes the assembled text to the provider as `system`; `AgentPromptText` displays that same value. This agent reads the vault and proposes changes for review. |
 | Local wiki Compile | `src/features/vault-agent/model/compile/compile-system-prompt.ts` (`buildCompileSystemPrompt`) | `use-local-compile.ts` supplies the turn-specific system text for source reading and wiki proposals. This is a separate task from ontology construction. |
 | ACP coding agent | `src/features/acp-session/model/runtime-wiring/vault-handoff-prompt.ts` (`vaultHandoffPrompt`) | `acp-client.ts` supplies `_meta.systemPrompt.append` on the Claude adapter path. This augments that agent's own instructions; it does not replace them or establish universal ACP support. |
-| External MCP client | `mcp/src/server/instructions.mjs` | `server/instance.mjs` attaches the registry's instructions to the MCP initialization response. The receiving host controls their inclusion and placement in model context. |
+| External MCP client | `src-tauri/crates/mcp-server/surface/instructions.txt` | The program sends it in the MCP initialization response, as written. The receiving host controls their inclusion and placement in model context. |
 
-The shared meta-model block in `mcp/src/construction/construction-rules.mjs` and the vault
+The shared meta-model block, the `meta_model` topic of the server's `surface/guides.json`, and the vault
 conversation prompt is checked by `tests/contract/mcp/ontology-meta-model.contract.test.ts`.
 Prompt parity proves consistent guidance, not semantic correctness or obedience.
 Although `buildSystemPrompt` accepts optional owner instructions, the current
@@ -447,10 +464,11 @@ waiting in a backlog.
 **What "the same data" actually guarantees.** The folder on disk is the single
 source of truth. The app opens it through an absolute path, and MCP agents read
 the same folder through the filesystem. They cannot end up reading the same
-file differently, because one contract test runs the same file through all
-three parsers (app, MCP, scripts) and the schema is written in exactly one
-place, `mcp/src/schema.mjs`. Anything that has to pass between programs is
-written **inside the vault** as plain text —
+file differently, because one contract test runs the same file through every
+parser (the screens, the document-patch codec, the scripts and the server's Rust
+reader) and the schema is written in exactly one place,
+`src-tauri/crates/vault-document/src/schema.rs`. Anything that has to pass
+between programs is written **inside the vault** as plain text —
 `.ontology-atlas/activity.jsonl`, `map-analysis.jsonl` (the MCP server's
 record of each map analysis, counts only, which the map's chip reads) and
 `llm-audit.jsonl`. That is the rule this
@@ -488,8 +506,9 @@ link that works everywhere.
 ### In-app coding agents over ACP (2026-08-16)
 
 ACP turn observers capture start/completion identity before a later selection
-can change the context. The framework-free `mcp/src/analysis-history/analysis-record.mts` codec
-owns diagnostic Markdown and `entities/analysis-record` re-exports it for the app;
+can change the context. The framework-free `src/entities/analysis-record/model/analysis-record.mts` codec
+owns diagnostic Markdown for the app, and the server's Rust reader reads the same format
+(`src-tauri/crates/analysis-archive-format` holds what both agree on);
 `features/acp-session` captures actual full-body
 results and architecture measurements; `widgets/analysis-workbench` renders
 meaning, immutable history, and the still-mounted conversation. The native
@@ -499,9 +518,9 @@ into ontology nodes. The Architecture view may reconstruct a dated observation
 only against its matching profile snapshot. [Contract and boundaries](contracts/analysis-records.md).
 
 History page selection shares a pure bounded filename collector from
-`mcp/src/analysis-history/name-page.mts`. MCP streams directory entries; the app
-uses its file-handle iterator. Both preserve lexical ordering, strict cursors,
-and scanned-file totals before filtering parsed records.
+`src/entities/analysis-record/lib/name-page.mts`, which the app's file-handle
+iterator feeds with lexical ordering, strict cursors, and scanned-file totals
+before filtering parsed records. The server reads one record by its id.
 
 Queued permission requests preserve the JSON-RPC request ID without coercing
 numeric and string IDs together. `askPermission`
@@ -572,7 +591,7 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   fingerprint that counted a different file set would make the app rebuild constantly or
   miss a dropped document.
 - The wiki page contract is `docs/ONTOLOGY-ATLAS-SPEC.md` §11. Its machine half is
-  `mcp/src/library/wiki-schema.mjs` (executed by MCP `validate_wiki`), mirrored for the
+  `src-tauri/crates/wiki-pages` (executed by MCP `validate_wiki`), mirrored for the
   renderer by `src/shared/lib/library/wiki-page-schema.ts` and held together by
   `tests/contract/library/wiki-page-schema.contract.test.ts`.
 - `tests/contract/library/library-never-enters-the-graph.contract.test.ts` runs one fixture
@@ -825,7 +844,7 @@ action, for code that hands one vault object on to helpers.
    Markdown under `atlas/` to that child before building.
 
 The MCP server is independent: it reads the same vault directory through the
-filesystem (Node.js `fs`), not the WebView bridge. AI agents and the installed app end up with the same view.
+filesystem (through the `confined-files` crate), not the WebView bridge. AI agents and the installed app end up with the same view.
 
 ### No folder loaded
 

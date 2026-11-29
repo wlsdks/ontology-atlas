@@ -18,7 +18,7 @@ import {
 
 /**
  * The wiki folder half (`dangling-wikilink`, `orphan-page`, `shared-source-unlinked`) and the page
- * facts it and the page half judge from: the TypeScript twin of `mcp/src/library/wiki-folder.mjs`,
+ * facts it and the page half judge from: the TypeScript twin of `src-tauri/crates/wiki-pages/src/folder_judgement.rs`,
  * held to it by `tests/contract/library/wiki-page-schema.contract.test.ts`.
  */
 

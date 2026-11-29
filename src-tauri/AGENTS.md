@@ -6,7 +6,7 @@ before changing a file in this directory — nothing else surfaces them.
 
 - `.claude/rules/surface-exceptions.md` — `src-tauri/**`
 - `.claude/rules/surfaces.md` — `src-tauri/**`
-- `.claude/rules/architecture.md` — `src-tauri/src/**` ("Code explains itself")
+- `.claude/rules/architecture.md` — `src-tauri/src/**`, `src-tauri/crates/**` ("Code explains itself")
 
 The repository root `AGENTS.md` still applies. Pointers only: never copy a
 rule here, so the merged instructions stay under Codex's 32 KiB cap.

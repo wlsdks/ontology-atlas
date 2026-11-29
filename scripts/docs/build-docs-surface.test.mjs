@@ -114,7 +114,7 @@ describe('committed surface artifact', () => {
   /**
    * `get_concepts` has no top-level `oneOf` because Claude Code discards a tool whose schema has one;
    * "exactly one" is enforced at runtime. This check guards the schema: the tool exists, both
-   * selectors are exposed, neither is required. Runtime enforcement: `mcp/src/integration.test.mjs`.
+   * selectors are exposed, neither is required. Runtime enforcement: the `vault-read` corpus goldens.
    */
   it('the selector tool is alive and its selectors are still published', () => {
     const exactReaders = surface.mcp.tools.filter((tool) => tool.name === 'get_concepts');

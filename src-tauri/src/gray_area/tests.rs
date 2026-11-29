@@ -391,3 +391,46 @@ fn symlinked_source_files_and_sidecars_do_not_grant_reads() {
     std::os::unix::fs::symlink(outside, sidecar).unwrap();
     assert!(resolve_binding(&f.vault, "project").is_err());
 }
+#[test]
+fn a_census_of_a_split_tsconfig_layout_resolves_alias_imports_through_the_base_config() {
+    let f = Fixture::new();
+    for (name, text) in [
+        (
+            "tsconfig.json",
+            r#"{"files":[],"references":[{"path":"./tsconfig.app.json"},{"path":"./tsconfig.base.json"}]}"#,
+        ),
+        (
+            "tsconfig.app.json",
+            r#"{"extends":"./tsconfig.base.json","include":["src"]}"#,
+        ),
+        (
+            "tsconfig.base.json",
+            r#"{"compilerOptions":{"paths":{"@/app-providers/*":["./src/app/*"],"@/shared/*":["./src/shared/*"]}}}"#,
+        ),
+        ("src/app/providers.tsx", "export const Providers = 1;\n"),
+        ("src/shared/ui.ts", "export const ui = 1;\n"),
+        (
+            "src/views/home.tsx",
+            "import { Providers } from '@/app-providers/providers';\nimport { ui } from '@/shared/ui';\n",
+        ),
+    ] {
+        let path = f.code.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let observed = observe_source(&f.code).unwrap();
+    let census = json!({"contract":"confinedSourceSnapshot:v1","rootPath":f.code.to_string_lossy(),"truncated":observed.limited,"entries":observed.entries,"excluded":observed.excluded});
+    let snapshot = confined_files::SourceSnapshot::from_json(&census.to_string()).unwrap();
+    let run = snapshot.source_for(&f.code).unwrap();
+    let scan = source_scan::scan_imports(&run, "code", &source_scan::ImportScanOptions::default());
+    let targets: Vec<&str> = scan
+        .edges
+        .iter()
+        .filter(|edge| edge.from == "src/views/home.tsx")
+        .map(|edge| edge.to.as_str())
+        .collect();
+    assert_eq!(targets, ["src/app/providers.tsx", "src/shared/ui.ts"]);
+    assert!(scan.unresolved.is_empty(), "{:?}", scan.unresolved);
+    // No read the census could not answer: the run stands.
+    run.finish().unwrap();
+}

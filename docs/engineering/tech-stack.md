@@ -55,7 +55,7 @@ means hidden or an opaque token, low alpha is prohibited, and unit tests enforce
 |---|---|---|
 | Module format | plain `.mjs` ESM, documented with JSDoc | A TypeScript conversion paying for the build pipeline it adds. If types are ever needed downstream, the cheaper path is `tsc --emit-declaration-only` |
 | Node | `>=24 <25` | Nothing pending. Root and MCP manifests share this one contract |
-| MCP SDK | `@modelcontextprotocol/server` 2.3.0, which pins `core` 2.3.0 itself | Stdio transport is settled. Re-check the registry and tool schemas whenever a published contract changes |
+| MCP server | The Rust `mcp-server` crate (`src-tauri/crates/mcp-server`): its own stdio JSON-RPC loop over `serde_json`, no MCP SDK; `mcp/src/index.js` only starts the built program | Stdio transport is settled. Re-check the registry and tool schemas whenever a published contract changes; an official Rust SDK that matches the answers byte for byte would be worth comparing |
 | Vitest, Playwright | 4.1.12, 1.62.0 | Nothing pending. Take major upgrades opportunistically, after reading the release notes |
 
 **npm publish preparation was retired on 2026-07-27.** npm is not a delivery channel for this

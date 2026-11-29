@@ -8,8 +8,6 @@ on:
     paths:
       - "package.json"
       - "pnpm-lock.yaml"
-      - "mcp/package.json"
-      - "mcp/pnpm-lock.yaml"
       - ".github/workflows/dependency-audit.yml"
   push:
     branches:
@@ -17,8 +15,6 @@ on:
     paths:
       - "package.json"
       - "pnpm-lock.yaml"
-      - "mcp/package.json"
-      - "mcp/pnpm-lock.yaml"
       - ".github/workflows/dependency-audit.yml"
   schedule:
     - cron: "23 4 * * 1"
@@ -37,7 +33,7 @@ env:
 jobs:
   audit-js:
     name: Audit JavaScript production dependencies
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
     runs-on: ubuntu-latest
     # budget: 40s
     timeout-minutes: 2
@@ -58,15 +54,13 @@ jobs:
           corepack prepare pnpm@10.34.9 --activate
           pnpm --version
 
-      # The app and the bundled MCP server have separate lockfiles. A registry timeout retries; the last
-      # attempt's exit code is the verdict.
+      # The app's lockfile is the only one: the MCP launcher in mcp/ has no dependencies. A registry
+      # timeout retries; the last attempt's exit code is the verdict.
       - name: Audit JavaScript production dependencies
         run: |
-          for dir in . mcp; do
-            for attempt in 1 2 3 4; do
-              if pnpm --dir "$dir" audit --prod --audit-level=high; then break; else status=$?; fi
-              if [ "$attempt" -eq 4 ]; then exit "$status"; fi
-              echo "pnpm audit in $dir failed (exit $status); retrying in $((attempt * 30)) s"
-              sleep "$((attempt * 30))"
-            done
+          for attempt in 1 2 3 4; do
+            if pnpm audit --prod --audit-level=high; then break; else status=$?; fi
+            if [ "$attempt" -eq 4 ]; then exit "$status"; fi
+            echo "pnpm audit failed (exit $status); retrying in $((attempt * 30)) s"
+            sleep "$((attempt * 30))"
           done
