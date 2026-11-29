@@ -14,6 +14,7 @@ const COPIED = [
   '.githooks/post-checkout',
   'scripts/mcp/server-build/rebuild-after-pull.mjs',
   'scripts/mcp/server-build/run-server-build.mjs',
+  'scripts/mcp/server-build/build-command.mjs',
   'mcp/src/index.js',
 ];
 const STUB = [

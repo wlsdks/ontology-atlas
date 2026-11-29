@@ -79,6 +79,13 @@ trap "rm -rf '$TMP'" EXIT INT TERM
 if [ -f scripts/mcp/server-build/wait-for-server-build.mjs ]; then
   node scripts/mcp/server-build/wait-for-server-build.mjs || true
 fi
+# A program older than its sources is refused by its launcher, and the check that starts it then
+# timed out with nothing naming why (2026-11-29). When this branch changed the program or what asks
+# it, a stale one is built here under the heavy-job lock; a failed build stops the push and names
+# `pnpm mcp:build-binary`.
+if touched '^mcp/|^cli/|^src-tauri/' && [ -f scripts/mcp/server-build/build-stale-server.mjs ]; then
+  node scripts/mcp/server-build/build-stale-server.mjs || exit 1
+fi
 
 MERGE_BASE=$(git merge-base "$BASE_REF" HEAD)
 node scripts/lib/prepush/fast-checks.mjs "--base=$MERGE_BASE" "--output=$TMP"

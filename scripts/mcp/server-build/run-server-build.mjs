@@ -6,29 +6,14 @@
  *
  *   node scripts/mcp/server-build/run-server-build.mjs <checkout> <log file>
  *
- * The build waits up to two hours for the machine-wide heavy-job lock where `lockf` exists (macOS and
- * the BSDs), so it never competes with another build for every core; elsewhere it runs at once.
- * `OATLAS_MCP_BUILD_COMMAND` replaces `pnpm mcp:build-binary`, run through the shell.
+ * The command, and the heavy-job lock it waits for, is `buildCommand` (`build-command.mjs`).
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { BUILD_MARKER } from '../../../mcp/src/index.js';
-
-const HEAVY_LOCK = '/tmp/atlas-heavy.lock';
-const LOCK_WAIT_SECONDS = '7200';
-
-function hasLockf() {
-  return process.platform !== 'win32' && spawnSync('sh', ['-c', 'command -v lockf'], { stdio: 'ignore' }).status === 0;
-}
-
-function buildCommand(env) {
-  if (env.OATLAS_MCP_BUILD_COMMAND) return { command: env.OATLAS_MCP_BUILD_COMMAND, args: [], shell: true };
-  const pnpm = { command: 'pnpm', args: ['mcp:build-binary'], shell: process.platform === 'win32' };
-  if (!hasLockf()) return pnpm;
-  return { command: 'lockf', args: ['-k', '-t', LOCK_WAIT_SECONDS, HEAVY_LOCK, pnpm.command, ...pnpm.args], shell: false };
-}
+import { buildCommand } from './build-command.mjs';
 
 const [checkout, log] = process.argv.slice(2);
 const marker = path.join(checkout, 'src-tauri', 'binaries', BUILD_MARKER);
