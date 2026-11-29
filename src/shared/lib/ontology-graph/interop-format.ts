@@ -65,6 +65,11 @@ interface NormalNode {
   domain?: string;
 }
 
+/** Code-unit order: an export file reads the same on every machine, whatever its locale. */
+function compareCodeUnits(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 function normalizeGraph(graph: InteropGraph): {
   nodes: NormalNode[];
   nodeBySlug: Map<string, NormalNode>;
@@ -99,7 +104,7 @@ function normalizeGraph(graph: InteropGraph): {
     });
   }
 
-  const nodes = [...nodeBySlug.values()].sort((a, b) => a.slug.localeCompare(b.slug));
+  const nodes = [...nodeBySlug.values()].sort((a, b) => compareCodeUnits(a.slug, b.slug));
 
   const seenEdge = new Set<string>();
   const edges: InteropEdge[] = [];
@@ -115,14 +120,11 @@ function normalizeGraph(graph: InteropGraph): {
     seenEdge.add(key);
     edges.push({ from, to, via });
   }
-  // Compare field by field. Running localeCompare over a concatenated string is unsafe
-  // because some collations ignore the separator; comparing per field states the intended
-  // field priority exactly.
   edges.sort(
     (a, b) =>
-      a.from.localeCompare(b.from) ||
-      a.via.localeCompare(b.via) ||
-      a.to.localeCompare(b.to),
+      compareCodeUnits(a.from, b.from) ||
+      compareCodeUnits(a.via, b.via) ||
+      compareCodeUnits(a.to, b.to),
   );
 
   return { nodes, nodeBySlug, edges };

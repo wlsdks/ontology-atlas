@@ -121,4 +121,18 @@ describe('deriveOntologyFromVault — one edited document at 50,000', () => {
     // Measured 2026-11-23: 2 reads, both on the replaced document; a full pass reads 605,510.
     expect(editReads).toBeLessThanOrEqual(8);
   });
+
+  it('still patches after another vault was derived in between', () => {
+    const { manifest } = buildLargeManifest(50, 100, 9);
+    deriveOntologyFromVault(manifest);
+    // A bundled sample derived while the user's folder is open.
+    deriveOntologyFromVault(buildLargeManifest(2, 3, 2).manifest);
+
+    const at = 1234;
+    const docs = manifest.docs.slice();
+    docs[at] = { ...docs[at], title: 'Edited title' };
+    const editReads = readsOf(() => deriveOntologyFromVault({ ...manifest, docs }));
+
+    expect(editReads).toBeLessThanOrEqual(8);
+  });
 });

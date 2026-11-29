@@ -115,6 +115,19 @@ describe("deriveProjectsFromVault — slug & name", () => {
     );
     expect(withFmName[0]!.name).toBe("FM Name");
   });
+
+  it("passes over a name or title YAML read as a number", () => {
+    const [project] = deriveProjectsFromVault(
+      makeManifest([
+        makeDoc({
+          slug: "projects/puzzle",
+          frontmatter: { kind: "project", name: 2048, title: 7 },
+          title: "Puzzle",
+        }),
+      ]),
+    );
+    expect(project!.name).toBe("Puzzle");
+  });
 });
 
 describe("deriveProjectsFromVault — array coerce", () => {

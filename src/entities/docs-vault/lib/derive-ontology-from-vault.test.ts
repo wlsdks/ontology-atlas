@@ -28,7 +28,7 @@ function makeManifest(docs: VaultDoc[]): VaultManifest {
 }
 
 describe('deriveOntologyFromVault', () => {
-  it('same-kind docs sharing a filename tail both survive as nodes', () => {
+  it('same-kind docs sharing a filename tail both survive as nodes, each with its own edges', () => {
     // Two same-kind docs with the same tail must not overwrite each other.
     const result = deriveOntologyFromVault(
       makeManifest([
@@ -38,13 +38,22 @@ describe('deriveOntologyFromVault', () => {
         }),
         makeDoc({
           slug: 'archive/auth',
-          frontmatter: { kind: 'capability', title: 'Old auth' },
+          frontmatter: {
+            kind: 'capability',
+            title: 'Old auth',
+            domain: 'identity',
+            relates: ['capabilities/legacy-login'],
+          },
         }),
       ]),
     );
-    const authNodes = result.nodes.filter((node) => node.sourceSlug?.endsWith('auth'));
-    expect(authNodes).toHaveLength(2);
+    const authNodes = result.nodes.filter((node) => node.hasOwnDocument);
+    expect(authNodes.map((node) => node.id)).toEqual(['capability:auth', 'capability:archive/auth']);
     expect(result.warnings.some((warning) => warning.includes('capability:auth'))).toBe(true);
+    expect(result.edges.map(({ from, type, to }) => `${from} ${type} ${to}`).sort()).toEqual([
+      'capability:archive/auth related_to capability:legacy-login',
+      'domain:identity contains capability:archive/auth',
+    ]);
   });
 
   it('keeps vault-readme in the derived graph for the topology surface to exclude', () => {
