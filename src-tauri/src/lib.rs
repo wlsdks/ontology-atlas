@@ -340,6 +340,7 @@ pub fn run() {
             vault_agent_tools::vault_agent_tool_call,
             vault_agent_tools::vault_agent_tools_close,
             agent_undo::agent_undo_begin_turn,
+            agent_undo::agent_undo_tracks,
             agent_undo::agent_undo_close_group,
             agent_undo::agent_undo_end_turn,
             agent_undo::agent_undo_changes,

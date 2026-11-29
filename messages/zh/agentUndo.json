@@ -6,6 +6,7 @@
   "undoing": "正在撤销…",
   "undone": "已撤销",
   "undoTogether": "恢复这次写入一起改动的全部 {count} 个文件",
+  "unrecorded": "上一轮的改动还没有列出。下一轮开始或点击“全部撤销”后会显示。",
   "editedSince": "之后已编辑",
   "keptEdit": "你之后编辑了这次写入的文件，因此撤销会保留你的编辑",
   "change": {

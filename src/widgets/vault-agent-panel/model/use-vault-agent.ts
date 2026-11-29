@@ -19,6 +19,7 @@ import {
   closeUndoGroup,
   endUndoTurn,
   isAgentUndoAvailable,
+  isTrackedByUndo,
   isUndoReady,
   noteUndoToolStarted,
 } from '@/shared/lib/agent-undo';
@@ -30,6 +31,8 @@ import {
   closeVaultAgentTools,
   listVaultAgentTools,
 } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
+
+import { writeTouchedPaths } from './write-touched-paths';
 
 /**
  * The API-key agent's conversation. Its tools are the bundled MCP server's, reached through the
@@ -177,6 +180,8 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
         const catalog = await tools();
         if (!catalog) throw new Error('desktop_bridge_unavailable');
         // The snapshot comes before the model hears the request: a write without a card needs it.
+        // The MCP server writes, not the app's write commands, so a write through the app during
+        // the turn stays the person's (`writesThroughApp` off, as for a coding agent).
         if (isAgentUndoAvailable()) {
           const begun = await beginUndoTurn(vaultPath, conversationId);
           undoTaken.value = begun.ready;
@@ -192,10 +197,13 @@ export function useVaultAgent(args: UseVaultAgentArgs) {
             if (!reply) throw new Error('desktop_bridge_unavailable');
             return reply;
           },
-          appliesWithoutCard(name, toolArgs) {
+          async appliesWithoutCard(name, toolArgs) {
             if (askEveryWrite) { reason = 'ask-every-write'; return false; }
             if (!isUndoReady(conversationId)) { reason = 'undo-not-ready'; return false; }
-            return atlasWriteAppliesWithoutCard(name, toolArgs, vaultPath);
+            if (!atlasWriteAppliesWithoutCard(name, toolArgs, vaultPath)) return false;
+            // Only files the store copies apply unasked; it decides by its own walk rules.
+            const paths = writeTouchedPaths(name, toolArgs);
+            return paths !== null && await isTrackedByUndo(vaultPath, paths);
           },
           beforeWrite() { noteUndoToolStarted(conversationId); },
           onWriteSent(name, toolArgs, reply) {

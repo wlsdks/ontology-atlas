@@ -360,12 +360,17 @@ mod tests {
         .expect("the crate folder exists");
         assert_eq!(config.repo_resolution, "git.rev-parse");
         assert!(config.repo_grounded);
-        assert!(here.starts_with(
-            config
-                .repo_root
-                .canonicalize()
-                .expect("the top of the repository exists")
-        ));
+        // Both sides resolved: on Windows a resolved path starts `\\?\`, and `starts_with` never
+        // matches a path with that prefix against one without it.
+        assert!(here
+            .canonicalize()
+            .expect("the crate folder exists")
+            .starts_with(
+                config
+                    .repo_root
+                    .canonicalize()
+                    .expect("the top of the repository exists")
+            ));
         assert!(config.repo_root.join(".git").exists());
         assert_ne!(config.repo_root, here, "the crate is not the top");
     }

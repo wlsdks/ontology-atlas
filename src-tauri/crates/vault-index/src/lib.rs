@@ -759,7 +759,11 @@ pub fn delete(root: Option<&Path>) -> Result<()> {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
             Err(error) => return Err(error.into()),
         };
-        if !lifecycle::is_index_folder(folder) {
+        // Under the lock, kept only for what it holds. The writer that held the lock first may have
+        // deleted the folder itself (a row batch that finds a Delete counted since its lookup
+        // does); on Windows its lock goes before its lock file, so this one then finds the folder
+        // gone or holding only that file, marker and all removed, and finishes the deletion.
+        if lifecycle::holds_foreign_entry(folder) {
             kept.push(folder.display().to_string());
             continue;
         }

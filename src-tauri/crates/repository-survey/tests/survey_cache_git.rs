@@ -296,15 +296,22 @@ fn an_ignore_file_above_the_surveyed_folder_changes_what_it_counts() {
 
 #[test]
 fn a_package_folder_named_with_pattern_characters_is_asked_about_literally() {
+    // Windows refuses `*` in a file name; `[1]` alone is still a pattern there, one that would
+    // match the other folder.
+    let (folder, other) = if cfg!(windows) {
+        ("pkg[1]", "pkg1")
+    } else {
+        ("pkg[1]*", "pkg1x")
+    };
     let (_base, top) = repository();
-    plant(&top, "pkg[1]*/src/a.ts", ONE_LINE);
-    plant(&top, "pkg1x/src/a.ts", ONE_LINE);
+    plant(&top, &format!("{folder}/src/a.ts"), ONE_LINE);
+    plant(&top, &format!("{other}/src/a.ts"), ONE_LINE);
     commit_all(&top);
     let cache = SurveyCache::default();
-    let package = top.join("pkg[1]*");
+    let package = top.join(folder);
 
     let first = survey_of(&cache, &package);
-    plant(&top, "pkg[1]*/src/a.ts", TWO_LINES);
+    plant(&top, &format!("{folder}/src/a.ts"), TWO_LINES);
     let second = survey_of(&cache, &package);
     assert_eq!(lines_of(&first, "src/a.ts"), Some(1));
     assert_eq!(lines_of(&second, "src/a.ts"), Some(2));

@@ -41,16 +41,21 @@ pub(crate) struct FileVersion {
     ctime_ns: i64,
     /// Taken just before the bytes behind `hash` were read.
     read_at_ns: i64,
+    /// The Unix permission bits, so a `0600` file comes back `0600`; `None` off Unix and in a scan
+    /// written before they were kept. A `chmod` moves the change time, so the stamp catches it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) mode: Option<u32>,
 }
 
 impl FileVersion {
-    fn new(hash: String, stamp: Stamp, read_at_ns: i128) -> Self {
+    fn new(hash: String, stamp: Stamp, read_at_ns: i128, mode: Option<u32>) -> Self {
         Self {
             hash,
             size: stamp.size,
             mtime_ns: stamp.mtime_ns,
             ctime_ns: stamp.ctime_ns,
             read_at_ns: i64::try_from(read_at_ns).unwrap_or(i64::MIN),
+            mode,
         }
     }
 
@@ -81,6 +86,9 @@ pub struct ScanCost {
     pub read_bytes: u64,
     /// Bytes this scan added to the content store.
     pub stored_bytes: u64,
+    /// Files that kept changing while they were read. Each keeps what the scan before knew of it,
+    /// so its change lands in the group that closes once it settles.
+    pub unstable_files: usize,
 }
 
 /// Scans the vault at `root`, reusing what `previous` knows of files whose stamp has not moved and
@@ -113,7 +121,7 @@ pub(crate) fn scan(
     let read = std::thread::scope(|scope| {
         let running: Vec<_> = to_read
             .chunks(share)
-            .map(|paths| scope.spawn(|| read_and_keep(root, paths, &volume, store)))
+            .map(|paths| scope.spawn(|| read_and_keep(root, paths, previous, &volume, store)))
             .collect();
         running
             .into_iter()
@@ -130,6 +138,7 @@ pub(crate) fn scan(
         cost.read_files += part.read_files;
         cost.read_bytes += part.read_bytes;
         cost.stored_bytes += part.stored_bytes;
+        cost.unstable_files += part.unstable_files;
         files.extend(versions);
     }
     cost.files = files.len();
@@ -141,13 +150,26 @@ type ReadPart = (Vec<(String, FileVersion)>, ScanCost);
 fn read_and_keep(
     root: &Path,
     paths: &[String],
+    previous: &VaultScan,
     volume: &Volume,
     store: &ContentStore,
 ) -> Result<ReadPart, UndoError> {
     let mut versions = Vec::with_capacity(paths.len());
     let mut cost = ScanCost::default();
     for relative in paths {
-        let Some((version, bytes)) = read_version(&root.join(relative), volume, relative)? else {
+        let read = match read_version(&root.join(relative), volume, relative) {
+            Ok(read) => read,
+            // One file being written must not cost the whole snapshot.
+            Err(UndoError::FileKeptChanging(_)) => {
+                cost.unstable_files += 1;
+                if let Some(known) = previous.files.get(relative) {
+                    versions.push((relative.clone(), known.clone()));
+                }
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
+        let Some((version, bytes)) = read else {
             continue;
         };
         cost.read_files += 1;
@@ -156,6 +178,14 @@ fn read_and_keep(
         versions.push((relative.clone(), version));
     }
     Ok((versions, cost))
+}
+
+/// The current version and bytes of one tracked file, `None` when it is absent.
+pub(crate) fn current_version(
+    root: &Path,
+    relative: &str,
+) -> Result<Option<(FileVersion, Vec<u8>)>, UndoError> {
+    read_version(&root.join(relative), &Volume::of(root), relative)
 }
 
 /// The current hash of one tracked file, `None` when it is absent: the stamp `known` holds answers
@@ -176,6 +206,11 @@ pub(crate) fn current_hash(
     Ok(read_version(&path, &volume, relative)?.map(|(version, _)| version.hash))
 }
 
+/// Files a test says change on every read: the race a real writer loses only sometimes.
+#[cfg(test)]
+pub(crate) static KEEPS_CHANGING: std::sync::Mutex<std::collections::BTreeSet<std::path::PathBuf>> =
+    std::sync::Mutex::new(std::collections::BTreeSet::new());
+
 /// The bytes of a regular file, never through a link, read until a stamp taken before and after
 /// agrees. `None` when the name holds no regular file.
 fn read_version(
@@ -183,6 +218,14 @@ fn read_version(
     volume: &Volume,
     relative: &str,
 ) -> Result<Option<(FileVersion, Vec<u8>)>, UndoError> {
+    #[cfg(test)]
+    if KEEPS_CHANGING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .contains(path)
+    {
+        return Err(UndoError::FileKeptChanging(relative.to_string()));
+    }
     for _ in 0..READ_ATTEMPTS {
         let read_at_ns = now_nanoseconds();
         let Some(before) = volume.stamp(path) else {
@@ -195,14 +238,68 @@ fn read_version(
         };
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes)?;
-        let after = volume.stamp_open(&file, &file.metadata()?);
+        let metadata = file.metadata()?;
+        let after = volume.stamp_open(&file, &metadata);
         // A link swapped in after the first stamp opens another file, whose stamp differs too.
         if before == after {
-            let version = FileVersion::new(content_hash(&bytes), after, read_at_ns);
+            let version =
+                FileVersion::new(content_hash(&bytes), after, read_at_ns, mode_of(&metadata));
             return Ok(Some((version, bytes)));
         }
     }
     Err(UndoError::FileKeptChanging(relative.to_string()))
+}
+
+#[cfg(unix)]
+fn mode_of(metadata: &fs::Metadata) -> Option<u32> {
+    use std::os::unix::fs::PermissionsExt;
+    Some(metadata.permissions().mode() & 0o7777)
+}
+
+#[cfg(not(unix))]
+fn mode_of(_metadata: &fs::Metadata) -> Option<u32> {
+    None
+}
+
+/// Whether a scan copies the file at `relative` (below the vault root, `/` or `\` separated),
+/// so an undo can put it back: the walk below would list it, or it is a binding file. A write the
+/// store would not copy must ask, so this is the rule the no-card path asks before it applies.
+pub fn tracks(root: &Path, relative: &str) -> bool {
+    if BINDING_FILES.contains(&relative) {
+        return true;
+    }
+    let segments: Vec<&str> = relative.split(['/', '\\']).collect();
+    let Some((file, folders)) = segments.split_last() else {
+        return false;
+    };
+    if !file.ends_with(".md") || folders.len() > MAX_DEPTH {
+        return false;
+    }
+    if segments
+        .iter()
+        .any(|segment| segment.is_empty() || segment.starts_with('.'))
+        || folders
+            .iter()
+            .any(|folder| SKIPPED_FOLDERS.contains(folder))
+    {
+        return false;
+    }
+    // Every folder from the root down is real (the walk never follows a link) and carries no
+    // cache tag; one not made yet is made by the write, as a plain folder.
+    let mut dir = root.to_path_buf();
+    for folder in std::iter::once(None).chain(folders.iter().map(Some)) {
+        if let Some(folder) = folder {
+            dir.push(folder);
+        }
+        match fs::symlink_metadata(&dir) {
+            Ok(metadata) if !metadata.is_dir() => return false,
+            // The walk skips a folder holding an entry of that name, whatever kind it is.
+            Ok(_) if fs::symlink_metadata(dir.join(CACHE_DIR_TAG)).is_ok() => return false,
+            Ok(_) => {}
+            Err(_) => return true,
+        }
+    }
+    !fs::symlink_metadata(dir.join(file)).is_ok_and(|metadata| !metadata.is_file())
 }
 
 /// Every Markdown file the app's vault walk lists, then the binding files that exist.

@@ -37,8 +37,8 @@ export interface WaitingToolCall {
 export interface McpToolExecutorDeps {
   tools: readonly McpTool[];
   call(name: string, args: Record<string, unknown>): Promise<McpToolReply>;
-  /** The write policy: true applies now, false waits on the card. Read once per write. */
-  appliesWithoutCard(name: string, args: Record<string, unknown>): boolean;
+  /** The write policy: true applies now, false waits on the card. Asked once per write. */
+  appliesWithoutCard(name: string, args: Record<string, unknown>): boolean | Promise<boolean>;
   /** A write is about to be sent. */
   beforeWrite?(name: string): void;
   /** A write was sent to the server, with what it answered. */
@@ -128,7 +128,7 @@ export function createMcpToolExecutor(deps: McpToolExecutorDeps) {
     if (tool.readOnly) return sent(call.name, args);
     // A preview the model asked for itself changes nothing, so it is sent like a read.
     if (tool.previews && args.confirm === false) return sent(call.name, args);
-    if (deps.appliesWithoutCard(call.name, args)) {
+    if (await deps.appliesWithoutCard(call.name, args)) {
       deps.beforeWrite?.(call.name);
       state.writesSent += 1;
       const reply = await deps.call(call.name, args);

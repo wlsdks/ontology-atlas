@@ -14,6 +14,9 @@ pub(crate) struct GroupFile {
     pub(crate) path: String,
     pub(crate) before: Option<String>,
     pub(crate) after: Option<String>,
+    /// The permission bits the file had before, put back with its bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) before_mode: Option<u32>,
 }
 
 /// The files one write changed together. A rename rewrites its referrers in the same write, so
@@ -33,7 +36,7 @@ pub(crate) struct WriteGroup {
 pub(crate) struct ConversationRecord {
     pub(crate) conversation_id: String,
     pub(crate) updated_at_ms: i64,
-    /// Turns begun so far; the open turn's number.
+    /// The number of the latest turn that recorded a group.
     pub(crate) turns: u32,
     pub(crate) groups: Vec<WriteGroup>,
 }
@@ -100,6 +103,7 @@ pub(crate) fn changed_files(before: &VaultScan, after: &VaultScan) -> Vec<GroupF
                 path: path.clone(),
                 before: Some(version.hash.clone()),
                 after: now.map(str::to_string),
+                before_mode: version.mode,
             });
         }
     }
@@ -109,6 +113,7 @@ pub(crate) fn changed_files(before: &VaultScan, after: &VaultScan) -> Vec<GroupF
                 path: path.clone(),
                 before: None,
                 after: Some(version.hash.clone()),
+                before_mode: None,
             });
         }
     }

@@ -2,8 +2,10 @@
 //! goes through, so an undo can reach no file a person could not.
 
 pub trait VaultWriter {
-    /// Replaces or creates the file at the vault-relative `path` with `bytes`, creating its folder.
-    fn write(&self, path: &str, bytes: &[u8]) -> Result<(), String>;
+    /// Replaces or creates the file at the vault-relative `path` with exactly `bytes`, creating its
+    /// folder. With `mode` the file gets those permission bits; without, a replaced file keeps its
+    /// own.
+    fn write(&self, path: &str, bytes: &[u8], mode: Option<u32>) -> Result<(), String>;
     /// Deletes the file at the vault-relative `path`; a file already gone is no error.
     fn remove(&self, path: &str) -> Result<(), String>;
 }

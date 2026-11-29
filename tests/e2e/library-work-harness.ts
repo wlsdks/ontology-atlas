@@ -574,7 +574,8 @@ export async function installLibraryWorkHarness(
         if (command === "agent_undo_begin_turn") return Promise.resolve({ turnId: "1", cost: { files: 0, readFiles: 0, readBytes: 0, storedBytes: 0 }, elapsedMs: 0, storeBytes: 0 });
         if (command === "agent_undo_close_group") return Promise.resolve(0);
         if (command === "agent_undo_end_turn") return Promise.resolve(null);
-        if (command === "agent_undo_changes") return Promise.resolve({ conversationId: args.conversationId, groups: [] });
+        if (command === "agent_undo_tracks") return Promise.resolve((args.paths as unknown[]).map(() => true));
+        if (command === "agent_undo_changes") return Promise.resolve({ conversationId: args.conversationId, groups: [], unrecorded: false });
         if (command === "acp_send") { try { const message: unknown = JSON.parse(String(args.line ?? "")); const parsed = record(message); if (parsed) handleClientMessage(parsed); } catch {} return Promise.resolve(null); }
         if (command === "acp_permission_verdict") return Promise.resolve("ask");
         if (command.startsWith("vault_vectors_") && vectors.refuse.includes(command)) return Promise.reject(new Error(`${command} refused`));

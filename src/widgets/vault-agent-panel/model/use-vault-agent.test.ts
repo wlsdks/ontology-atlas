@@ -39,11 +39,15 @@ vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', async () => {
  * The undo store as the app answers it: a snapshot opens the conversation's undo turn, which is
  * ready until it ends. `ready: false` makes the snapshot refuse.
  */
-const undo = vi.hoisted(() => ({ ready: false, open: new Set<string>(), calls: [] as string[] }));
+const undo = vi.hoisted(() => ({
+  ready: false, tracked: true, open: new Set<string>(), calls: [] as string[], asked: [] as string[][], throughApp: [] as boolean[],
+}));
 vi.mock('@/shared/lib/agent-undo', () => ({
   isAgentUndoAvailable: () => true,
-  beginUndoTurn: async (_rootPath: string, conversationId: string) => {
+  isTrackedByUndo: async (_rootPath: string, paths: readonly string[]) => { undo.asked.push([...paths]); return undo.tracked; },
+  beginUndoTurn: async (_rootPath: string, conversationId: string, options?: { writesThroughApp?: boolean }) => {
     undo.calls.push('begin');
+    undo.throughApp.push(options?.writesThroughApp ?? false);
     if (!undo.ready) return { ready: false, reason: 'vault-too-large' };
     undo.open.add(conversationId);
     return { ready: true, turnId: '1' };
@@ -114,8 +118,11 @@ beforeEach(() => {
   bridge.closed = [];
   bridge.answer = (name, toolArgs) => ({ text: JSON.stringify({ ok: true, name, args: toolArgs }), isError: false });
   undo.ready = true;
+  undo.tracked = true;
   undo.open.clear();
   undo.calls = [];
+  undo.asked = [];
+  undo.throughApp = [];
   writes.refresh.mockReset().mockResolvedValue(undefined);
 });
 
@@ -251,6 +258,27 @@ describe('useVaultAgent: a write goes to the server at once only when the policy
     expect(undo.calls).toEqual(['begin', 'note', 'call:patch_concept', 'close', 'end']);
     expect(hook.result.current.sessionSummary).toEqual({ concepts: 1, relations: 0 });
     expect(writes.refresh).toHaveBeenCalledTimes(1);
+    // The store was asked about the exact file, and told the server writes, not the app.
+    expect(undo.asked).toEqual([['capabilities/payment.md']]);
+    expect(undo.throughApp).toEqual([false]);
+  });
+
+  it('holds the edit on a card when the undo store does not copy the file it touches', async () => {
+    undo.tracked = false;
+    modelCalls(PATCH);
+    const hook = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Tighten the payment note.'); });
+    expect(bridge.calls).toEqual([]);
+    expect(hook.result.current.approval).toMatchObject({ status: 'pending', reason: 'policy' });
+  });
+
+  it('holds a write whose files its arguments do not name, without asking the store', async () => {
+    modelCalls({ name: 'patch_concept', input: { slug: 'capabilities\\..\\secret', body: 'x' } });
+    const hook = renderHook(() => useVaultAgent(args()));
+    await act(async () => { await hook.result.current.send('Edit it.'); });
+    expect(bridge.calls).toEqual([]);
+    expect(undo.asked).toEqual([]);
+    expect(hook.result.current.approval?.status).toBe('pending');
   });
 
   it('holds the edit on a card showing the exact arguments while undo is not ready', async () => {
