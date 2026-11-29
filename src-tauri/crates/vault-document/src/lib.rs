@@ -43,7 +43,7 @@ pub use document::{Document, RawShape};
 pub use document_cache::{CacheCounts, DocumentCache};
 pub use evidence_search::{search_evidence, EvidenceHit, EvidenceQuery, MatchedIn};
 pub use kind_census::{kind_census, KindCensus, KindCounts};
-pub use loaded_document::{DisplayTitle, FileReadError, LoadedDocument};
+pub use loaded_document::{body_reads, DisplayTitle, FileReadError, LoadedDocument};
 pub use loaded_vault::{LoadedVault, NamedReadError};
 pub use matched_nodes::{match_nodes_from_files, MatchFilter, MatchedNode};
 pub use near_titles::{near_titles, NearTitle};

@@ -11,6 +11,7 @@
 //! Domains and the project do not place an ability: a word in a domain sentence is not a node a
 //! reader finds.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
@@ -40,7 +41,8 @@ pub(crate) enum Placement {
 struct NamingNode<'a> {
     path: Option<String>,
     title: &'a str,
-    body: String,
+    /// Borrowed from a document that remembers its body; read for this placement otherwise.
+    body: Cow<'a, str>,
     tokens: HashSet<String>,
 }
 
@@ -124,18 +126,10 @@ pub(crate) fn place_abilities(
     documents: &[LoadedDocument],
     abilities: &[AbilityRow],
 ) -> Vec<Placement> {
-    let bodies: Vec<(&LoadedDocument, String)> = documents
+    let bodies: Vec<(&LoadedDocument, Cow<'_, str>)> = documents
         .iter()
         .filter(|document| matches!(kind_of(document), "capability" | "element"))
-        .map(|document| {
-            (
-                document,
-                document
-                    .body()
-                    .map(|body| body.into_owned())
-                    .unwrap_or_default(),
-            )
-        })
+        .map(|document| (document, document.body().unwrap_or_default()))
         .collect();
     let nodes: Vec<NamingNode<'_>> = bodies
         .into_iter()

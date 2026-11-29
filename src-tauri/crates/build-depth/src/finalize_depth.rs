@@ -49,28 +49,14 @@ pub struct BuildDepthInput<'a> {
 }
 
 pub fn measure_build_depth<'a>(input: &BuildDepthInput<'a>) -> BuildDepth<'a> {
-    let documents = input.documents;
-    let abilities = input.survey.map(|survey| {
-        let rows = &survey.map.abilities;
-        let placements = place_abilities(documents, rows);
-        let unplaced = rows
-            .iter()
-            .zip(&placements)
-            .filter(|(_, placement)| **placement == Placement::Unplaced)
-            .map(|(row, _)| row)
-            .collect();
-        (rows.len(), unplaced)
-    });
+    let placements = input
+        .survey
+        .map(|survey| place_abilities(input.documents, &survey.map.abilities));
     let areas = match (input.survey, input.source) {
         (Some(survey), Some(source)) => {
-            let file_lines: HashMap<&str, usize> = survey
-                .collection
-                .files
-                .iter()
-                .map(|file| (file.path.as_str(), file.lines))
-                .collect();
+            let file_lines = file_lines_of(survey);
             measure_areas(
-                documents,
+                input.documents,
                 survey.map.areas.as_deref(),
                 &file_lines,
                 input.reads,
@@ -79,6 +65,37 @@ pub fn measure_build_depth<'a>(input: &BuildDepthInput<'a>) -> BuildDepth<'a> {
         }
         _ => None,
     };
+    depth_from(input, placements.as_deref(), areas)
+}
+
+/// The lines of each surveyed file, by path.
+pub(crate) fn file_lines_of(survey: &Survey) -> HashMap<&str, usize> {
+    survey
+        .collection
+        .files
+        .iter()
+        .map(|file| (file.path.as_str(), file.lines))
+        .collect()
+}
+
+/// The depth from placements and areas already judged against `input.survey`: `placements` holds
+/// one placement per ability of the survey, and both are `None` without one.
+pub(crate) fn depth_from<'a>(
+    input: &BuildDepthInput<'a>,
+    placements: Option<&[Placement]>,
+    areas: Option<AreaCoverage<'a>>,
+) -> BuildDepth<'a> {
+    let documents = input.documents;
+    let abilities = input.survey.zip(placements).map(|(survey, placements)| {
+        let rows = &survey.map.abilities;
+        let unplaced = rows
+            .iter()
+            .zip(placements)
+            .filter(|(_, placement)| **placement == Placement::Unplaced)
+            .map(|(row, _)| row)
+            .collect();
+        (rows.len(), unplaced)
+    });
     BuildDepth {
         abilities,
         reads: input
