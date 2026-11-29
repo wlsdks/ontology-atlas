@@ -138,14 +138,25 @@ pub(crate) fn is_index_folder(dir: &Path) -> bool {
     if !fs::symlink_metadata(dir.join(MARKER_FILE)).is_ok_and(|meta| meta.is_file()) {
         return false;
     }
-    fs::read_dir(dir).is_ok_and(|entries| {
-        entries.flatten().all(|entry| {
-            entry.file_type().is_ok_and(|kind| kind.is_file())
-                && entry.file_name().to_str().is_some_and(|name| {
-                    INDEX_FILE_NAMES.contains(&name) || OS_LITTER.contains(&name)
-                })
-        })
-    })
+    fs::read_dir(dir).is_ok_and(|entries| entries.flatten().all(|entry| is_index_entry(&entry)))
+}
+
+/// Whether a folder holds something the index never writes: a folder, or a file of another name.
+/// One that is gone holds nothing; one that cannot be listed may hold anything.
+pub(crate) fn holds_foreign_entry(dir: &Path) -> bool {
+    match fs::read_dir(dir) {
+        Ok(entries) => entries.flatten().any(|entry| !is_index_entry(&entry)),
+        Err(error) => error.kind() != io::ErrorKind::NotFound,
+    }
+}
+
+/// A file with an index file name, or OS litter.
+fn is_index_entry(entry: &fs::DirEntry) -> bool {
+    entry.file_type().is_ok_and(|kind| kind.is_file())
+        && entry
+            .file_name()
+            .to_str()
+            .is_some_and(|name| INDEX_FILE_NAMES.contains(&name) || OS_LITTER.contains(&name))
 }
 
 /// A folder this crate made (key name and marker) that holds index data, whether or not it may

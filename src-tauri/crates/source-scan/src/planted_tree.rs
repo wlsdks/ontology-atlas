@@ -20,7 +20,9 @@ impl PlantedTree {
     /// Plants each `(path, text)` below a new folder, making the folders on the way.
     pub fn new(files: &[(&str, &str)]) -> Self {
         let directory = tempfile::tempdir().expect("temp dir");
-        let root = std::fs::canonicalize(directory.path()).expect("real path");
+        // The real path a scan roots itself at (`ScanRoots::allow`). `fs::canonicalize` would add
+        // `\\?\` on Windows, and no path below that spelling is below the scan's root.
+        let root = confined_files::real_path(directory.path()).expect("real path");
         for (name, text) in files {
             let path = root.join(name);
             std::fs::create_dir_all(path.parent().expect("parent")).expect("folder");
