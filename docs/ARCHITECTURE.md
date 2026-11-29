@@ -973,9 +973,11 @@ A screen declares the query it reads as the route's `validateSearch`
 (`src/shared/lib/navigation/screen-searches.ts`, or a `*-search.ts` file beside a
 screen under `src/app`) and receives the typed value as its `search` prop; the
 router parses and writes it as text (`src/shared/lib/navigation/atlas-search.ts`).
-The whole message catalog arrives as one chunk per locale
-(`src/i18n/workbench-catalog.ts`), loaded by the app layout route's `beforeLoad`
-before any workbench screen renders, as the site layout loads its pages' words. The retired addresses answer from `beforeLoad`
+Messages arrive one namespace file per chunk (`src/i18n/workbench-catalog.ts`).
+On every navigation the app layout route's `beforeLoad` fetches the layout's
+namespaces and the matched screen's together, before either renders
+(`src/i18n/workbench-namespaces.ts`, kept equal to what each tree reads by
+`workbench-namespaces.test.ts`), as the site layout loads its pages' words. The retired addresses answer from `beforeLoad`
 (`src/app/routes/-redirects/`).
 
 > Removed in earlier rounds: `/admin/*`, `/review/*`, `/diagnostics/*`,

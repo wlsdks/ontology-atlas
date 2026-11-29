@@ -1,5 +1,5 @@
-import { loadWorkbenchCatalog } from '@/i18n/workbench-catalog';
-import { GATEWAY_MESSAGE_PATHS, pickMessagePaths } from '@/i18n/gateway-messages';
+import { loadWorkbenchMessages } from '@/i18n/workbench-catalog';
+import { GATEWAY_MESSAGE_PATHS, messageNamespacesOf, pickMessagePaths } from '@/i18n/gateway-messages';
 import type { AppLocale } from '@/i18n/locales';
 import { loadChangelogDocument, type GatewayDocument } from '@/views/gateway-doc';
 import type { SampleCensus } from '@/views/sample-map';
@@ -16,8 +16,8 @@ export interface SourceDates {
  * What only the build machine can answer about a public page: the words each page reads, the Git dates of
  * its source and the sample's size. The prerender answers from Node and records each answer; the page
  * carries the record, so its first browser render asks the same questions and gets the same answers. In
- * `pnpm dev` and the installed app no one recorded anything: dates are absent, the page reads the whole
- * catalogue and the changelog arrives as its own file.
+ * `pnpm dev` and the installed app no one recorded anything: dates are absent, the page fetches the namespace
+ * files its paths reach into and the changelog arrives as its own file.
  */
 export interface BuildFacts {
   siteMessages(locale: AppLocale): Promise<MessageTree>;
@@ -40,7 +40,7 @@ export function replayBuildFacts(recorded: RecordedFacts): BuildFacts {
   return {
     async siteMessages(locale) {
       const recordedMessages = recorded[factKey('siteMessages', locale)] as MessageTree | undefined;
-      return recordedMessages ?? pickMessagePaths(await loadWorkbenchCatalog(locale), SITE_MESSAGE_PATHS);
+      return recordedMessages ?? pickMessagePaths(await loadWorkbenchMessages(locale, messageNamespacesOf(SITE_MESSAGE_PATHS)), SITE_MESSAGE_PATHS);
     },
     async sourceDates(sourcePath, publishedPath = sourcePath) {
       return (recorded[factKey('sourceDates', sourcePath, publishedPath)] as SourceDates | undefined) ?? {};
