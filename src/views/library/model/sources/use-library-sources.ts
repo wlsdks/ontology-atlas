@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useTranslations } from "use-intl";
-import { useLocalVault, useVaultIdentityScope } from "@/entities/vault-session";
+import { useVaultIdentityScope, type LocalVaultActions } from "@/entities/vault-session";
 import {
   withoutVaultOwnedMarkdown,
   type LibrarySourceRow,
@@ -50,7 +50,7 @@ export function useLibrarySources({
 }: {
   t: ReturnType<typeof useTranslations<"library">>;
   toast: ReturnType<typeof useToast>;
-  localVault: ReturnType<typeof useLocalVault>;
+  localVault: Pick<LocalVaultActions, 'refresh'>;
   handle: FileSystemDirectoryHandle | null;
   manifest: VaultManifest | null;
   nativeVaultRootPath: string | null;

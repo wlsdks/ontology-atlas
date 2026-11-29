@@ -1,6 +1,8 @@
 {
   "availableTitle": "Version {version} is available",
   "availableBody": "Get it now, or finish what you are doing first.",
+  "unsupportedTitle": "{version} needs macOS {system} or later",
+  "unsupportedBody": "The version you have keeps working.",
   "install": "Install update",
   "downloadingTitle": "Downloading {version}",
   "downloadingProgress": "{percent} · {received} / {total} MB",

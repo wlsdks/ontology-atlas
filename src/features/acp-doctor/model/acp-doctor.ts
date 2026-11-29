@@ -1,4 +1,4 @@
-import { invoke as tauriInvoke, isTauri } from '@tauri-apps/api/core';
+import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 /** Bridge to `src-tauri/src/acp/doctor.rs`, the source of truth: it returns ids and measured facts only, and copy comes from i18n. App-only: a browser cannot spawn processes or read the keychain (`.claude/rules/surfaces.md`). */
 
@@ -13,56 +13,46 @@ export interface AcpCheck {
   detail?: string | null;
 }
 
-type TauriInvoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
-
-function getInvoke(): TauriInvoke | null {
-  try {
-    return isTauri() ? (tauriInvoke as TauriInvoke) : null;
-  } catch {
-    return null;
-  }
-}
-
 export async function diagnoseAgent(runtimeId: string): Promise<AcpCheck[]> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return [];
   return invoke<AcpCheck[]>('acp_diagnose', { runtimeId });
 }
 
 export async function repairAgentCheck(runtimeId: string, checkId: string): Promise<AcpCheck[]> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return [];
   return invoke<AcpCheck[]>('acp_repair', { runtimeId, checkId });
 }
 
 /** Not a logout: the app reuses the terminal login, so logging out would erase someone else's login or do nothing. */
 export async function resetAgentConnection(runtimeId: string): Promise<AcpCheck[]> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return [];
   return invoke<AcpCheck[]>('acp_reset_connection', { runtimeId });
 }
 
 export async function agentInstallPlan(runtimeId: string): Promise<string | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<string | null>('acp_install_plan', { runtimeId });
 }
 
 /** Touches neither global npm nor the system PATH; the version is pinned. */
 export async function installAgentCli(runtimeId: string): Promise<AcpCheck[]> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return [];
   return invoke<AcpCheck[]>('acp_install_cli', { runtimeId });
 }
 
 export async function nodeInstallPlan(): Promise<string | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<string | null>('acp_node_plan');
 }
 
 export async function installManagedNode(runtimeId: string): Promise<AcpCheck[]> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return [];
   return invoke<AcpCheck[]>('acp_install_node', { runtimeId });
 }
@@ -110,7 +100,7 @@ export async function listenInstallProgress(
   runtimeId: string | null,
   onProgress: (progress: AcpInstallProgress) => void,
 ): Promise<() => void> {
-  if (getInvoke() === null) return () => undefined;
+  if (nativeInvoke() === null) return () => undefined;
   try {
     const { listen } = await import('@tauri-apps/api/event');
     const unlisten = await listen<AcpInstallProgress>('acp-install://progress', (event) => {
@@ -140,7 +130,7 @@ export function formatBytes(bytes: number): string {
 export async function lastInstallProgress(
   runtimeId: string,
 ): Promise<AcpInstallProgress | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   try {
     const last =

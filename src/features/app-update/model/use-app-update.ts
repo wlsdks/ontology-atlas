@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { isDesktopShell } from '@/shared/lib/desktop-shell/desktop-shell';
+import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import {
   AUTO_CHECK_TICK_MS,
   CHECK_TIMEOUT_MS,
@@ -108,17 +109,28 @@ async function fetchUpdate() {
   }
 }
 
+/**
+ * The macOS version an offered update needs when this Mac runs an older one. Rust reads the floor
+ * from the feed's raw JSON, because the updater drops fields it does not know, and compares it with
+ * the system's own version, because WebKit's user agent freezes the macOS number.
+ */
+async function readRequiredSystemVersion(release: Record<string, unknown>): Promise<string | null> {
+  const invoke = nativeInvoke();
+  return invoke ? invoke<string | null>('update_required_system_version', { release }) : null;
+}
+
 async function requestCheck(manual: boolean): Promise<void> {
   lastAttemptAt = Date.now();
   try {
     const update = await fetchUpdate();
     const version = update ? releaseVersion(update.version) : null;
+    const requiredSystemVersion = update ? await readRequiredSystemVersion(update.rawJson) : null;
     const now = Date.now();
     consecutiveFailures = 0;
     writeStored(LAST_CHECK_KEY, String(now));
     const state = readSession();
     const next = phaseAfterCheck({
-      found: update && version ? { version, notes: update.body ?? null } : null,
+      found: update && version ? { version, notes: update.body ?? null, requiredSystemVersion } : null,
       manual,
       phase: state.phase,
       readyVersion: state.readyVersion,
@@ -128,7 +140,8 @@ async function requestCheck(manual: boolean): Promise<void> {
     });
     patchSession({
       lastCheckedAt: now,
-      pendingVersion: version ?? state.readyVersion,
+      // A version this Mac cannot open is never pending: nothing offers to install it.
+      pendingVersion: version && !requiredSystemVersion ? version : state.readyVersion,
       ...(next ? { phase: next } : {}),
     });
   } catch (error) {
@@ -201,6 +214,14 @@ async function install(): Promise<void> {
       return;
     }
     const version = releaseVersion(update.version);
+    const requiredSystemVersion = await readRequiredSystemVersion(update.rawJson);
+    if (requiredSystemVersion) {
+      patchSession({
+        phase: { kind: 'unsupported', version, requiredSystemVersion },
+        pendingVersion: readSession().readyVersion,
+      });
+      return;
+    }
     patchSession({ pendingVersion: version });
     if (version === readSession().readyVersion) {
       patchSession({ phase: { kind: 'ready', version } });
@@ -242,7 +263,7 @@ function dismiss(): void {
     patchSession({ noticeHidden: true });
     return;
   }
-  if (phase.kind === 'available') {
+  if (phase.kind === 'available' || phase.kind === 'unsupported') {
     const now = Date.now();
     writeStored(DISMISSED_VERSION_KEY, phase.version);
     writeStored(DISMISSED_AT_KEY, String(now));

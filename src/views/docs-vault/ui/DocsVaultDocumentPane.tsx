@@ -9,16 +9,14 @@ import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from 'use-intl';
 import { TextCursorInput, Trash2 } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { IconButton, controlClass, useToast } from '@/shared/ui';
 import { cn } from '@/shared/lib/cn';
 import { DocReadingPane, useBackToTop, useDocReadingScrollSpy } from '@/widgets/doc-reading-pane';
 import { DocsVaultBacklinks, DocsVaultEditor, DocsVaultViewer } from '@/widgets/docs-vault';
-import {
-  ontologyAddressForDoc,
-  topologyAddressForDoc,
-  type VaultManifest,
-} from '@/entities/docs-vault';
+import type { VaultManifest } from '@/entities/docs-vault';
+import { ontologyAddressForDoc } from '../lib/doc-addresses/ontology-address-for-doc';
+import { topologyAddressForDoc } from '../lib/doc-addresses/topology-address-for-doc';
 import { DocMetaBar } from './DocMetaBar';
 import { DocFrontmatterBlock } from './DocFrontmatterBlock';
 import { persistEditorSave } from '../lib/persistence';
@@ -102,7 +100,8 @@ export function DocsVaultDocumentPane({
 }) {
   const t = useTranslations('docsVault');
   const toast = useToast();
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState('agentActivityStatus', 'selfEditTimestamps');
+  const { saveDoc } = useLocalVaultActions();
   const backlinkSources = manifest.backlinkSources?.[selectedDoc.slug] ?? [];
   const mapDeeplinkForSelectedDoc =
     topologyAddressForDoc(selectedDoc) ?? ontologyAddressForDoc(selectedDoc);
@@ -228,7 +227,7 @@ export function DocsVaultDocumentPane({
                 onSave={(slug, content, expectedMtime) =>
                   // Rethrow so the editor stays dirty and the next poll cannot clobber the buffer.
                   persistEditorSave(
-                    localVault.saveDoc,
+                    saveDoc,
                     { slug, content, expectedMtime },
                     () => toast.show(t('dialog.vaultConflict'), 'error'),
                   )

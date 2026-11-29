@@ -3,7 +3,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { Check } from 'lucide-react';
 
 import { describeVaultShape, type VaultShape } from '@/shared/lib/vault-folder/vault-shape';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Chip } from '@/shared/ui/controls/controls';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
@@ -15,7 +15,8 @@ export function VaultShapeSettings() {
   const locale = useLocale();
   const toast = useToast();
   const failureSentence = useFailureSentence();
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState('manifest', 'status');
+  const { scaffoldOntology } = useLocalVaultActions();
   const [busy, setBusy] = useState<'map' | 'wiki' | null>(null);
   if (localVault.status !== 'loaded' || !localVault.manifest) return null;
   const shape = describeVaultShape(localVault.manifest.docs);
@@ -23,7 +24,7 @@ export function VaultShapeSettings() {
     const chosen: VaultShape = { map: part === 'map', wiki: part === 'wiki' };
     setBusy(part);
     try {
-      await localVault.scaffoldOntology(locale, chosen);
+      await scaffoldOntology(locale, chosen);
       toast.show(t('workspaceShapeStarted'), 'success');
     } catch (error) {
       toast.show(failureSentence(error, t('workspaceShapeFailed')).sentence, 'error');

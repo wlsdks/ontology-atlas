@@ -18,8 +18,8 @@ export function claimFlatGraphFolder(folder: string): void {
 
 function domainSignature(model: DialModel, domainId: string): string {
   const d = model.domainById.get(domainId)!;
-  const caps = [...d.capabilityIds].sort(byId).map((id) => `${id}(${[...(model.capabilityById.get(id)?.elementIds ?? [])].sort(byId).join(",")})`);
-  return `${caps.join(";")}|${[...d.directElementIds].sort(byId).join(",")}`;
+  const caps = d.capabilityIds.toSorted(byId).map((id) => `${id}(${(model.capabilityById.get(id)?.elementIds ?? []).toSorted(byId).join(",")})`);
+  return `${caps.join(";")}|${d.directElementIds.toSorted(byId).join(",")}`;
 }
 
 /**

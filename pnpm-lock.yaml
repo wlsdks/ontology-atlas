@@ -65,7 +65,7 @@ importers:
         specifier: ^0.26.0
         version: 0.26.0(graphology-types@0.24.8)
       graphology-layout-forceatlas2:
-        specifier: ^0.10.1
+        specifier: 0.10.1
         version: 0.10.1(graphology-types@0.24.8)
       lucide-react:
         specifier: ^1.27.0

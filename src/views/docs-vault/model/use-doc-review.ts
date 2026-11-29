@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { VaultConflictError, useLocalVault } from '@/entities/vault-session';
+import { VaultConflictError, useLocalVaultActions } from '@/entities/vault-session';
 import { useToast } from '@/shared/ui';
 import { useReviewQueue } from '../lib/use-review-queue';
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
@@ -17,7 +17,7 @@ export function useDocReview({
   selectedSlug: string | null;
   selectedDoc: VaultManifest['docs'][number] | null;
 }) {
-  const localVault = useLocalVault();
+  const { updateFrontmatter } = useLocalVaultActions();
   const t = useTranslations('docsVault');
   const toast = useToast();
   const reviewQueue = useReviewQueue({
@@ -58,7 +58,7 @@ export function useDocReview({
                 ),
                 review_note: null,
               };
-        await localVault.updateFrontmatter(selectedDoc.slug, patch, {
+        await updateFrontmatter(selectedDoc.slug, patch, {
           expectedMtime: selectedDoc.mtime,
         });
       } catch (error) {
@@ -72,7 +72,7 @@ export function useDocReview({
         setReviewBusy(false);
       }
     },
-    [selectedDoc, getDocContent, localVault, toast, t],
+    [selectedDoc, getDocContent, updateFrontmatter, toast, t],
   );
   return { reviewQueue, selectedReviewRow, reviewBusy, handleReviewWrite };
 }

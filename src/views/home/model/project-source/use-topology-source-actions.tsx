@@ -11,21 +11,21 @@ import type { NodeDatasheetDerivation } from "../inspector/use-node-datasheet-mo
 
 interface Options {
   toast: ReturnType<typeof useToast>;
-  v2DatasheetModel: NodeDatasheetDerivation["v2DatasheetModel"];
+  datasheetModel: NodeDatasheetDerivation["datasheetModel"];
   topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "setFullDetailSlug">;
   topologySourceReadiness: Pick<ReturnType<typeof useTopologySourceReadiness>, "projectSource" | "projectSourceMeasuredAtLabel">;
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t">;
   askAgent: ((request: string) => void) | null;
 }
-export function useTopologySourceActions({ toast, v2DatasheetModel, topologyPreferences, topologySourceReadiness, topologyCanvasFocus, askAgent }: Options) {
+export function useTopologySourceActions({ toast, datasheetModel, topologyPreferences, topologySourceReadiness, topologyCanvasFocus, askAgent }: Options) {
   const { t } = topologyPreferences;
   const { projectSource, projectSourceMeasuredAtLabel } = topologySourceReadiness;
   const { setFullDetailSlug } = topologyCanvasFocus;
 
-  const copyV2NodeHandoff = useCallback(
+  const copyNodeHandoff = useCallback(
     async (text: string) => {
       await copyHandoffWithFeedback({
-        text: text === v2DatasheetModel?.handoffText && projectSource.view
+        text: text === datasheetModel?.handoffText && projectSource.view
           ? `${text}\n\n${formatProjectSourceHandoff(projectSource.view)}`
           : text,
         copy: copyText,
@@ -34,17 +34,17 @@ export function useTopologySourceActions({ toast, v2DatasheetModel, topologyPref
         failedMessage: t("nodeDatasheet.handoffCopyFailed"),
       });
     },
-    [t, toast, v2DatasheetModel, projectSource.view],
+    [t, toast, datasheetModel, projectSource.view],
   );
   const handleProjectSourceAction = useCallback(async (selectNode: (nodeId: string) => void) => {
     const action = projectSource.view?.nextAction.id;
-    if (!action || !v2DatasheetModel) return;
+    if (!action || !datasheetModel) return;
     if (projectSource.canRunSourceAction) {
       await projectSource.runNextAction();
       return;
     }
     if (action === "use_current_evidence") {
-      await copyV2NodeHandoff(v2DatasheetModel.handoffText);
+      await copyNodeHandoff(datasheetModel.handoffText);
       return;
     }
     if (action === "repair_source_path") {
@@ -72,9 +72,9 @@ export function useTopologySourceActions({ toast, v2DatasheetModel, topologyPref
       return;
     }
     if (action === "review_inventory_limit") {
-      setFullDetailSlug(v2DatasheetModel.nodeId);
+      setFullDetailSlug(datasheetModel.nodeId);
     }
-  }, [projectSource, v2DatasheetModel, copyV2NodeHandoff, setFullDetailSlug, askAgent, t, toast]);
+  }, [projectSource, datasheetModel, copyNodeHandoff, setFullDetailSlug, askAgent, t, toast]);
   const projectSourceNextAction = projectSource.view?.nextAction.id ?? null;
   const projectSourceNextActionAvailable = Boolean(
     // Nothing is prescribed until the proposal settles, or the button changes and shifts under the
@@ -154,7 +154,7 @@ export function useTopologySourceActions({ toast, v2DatasheetModel, topologyPref
     await projectSource.runNextAction({ rootPath });
   }, [projectSource]);
   return {
-    projectSourceLabels, copyV2NodeHandoff, projectSourceErrorLabel,
+    projectSourceLabels, copyNodeHandoff, projectSourceErrorLabel,
     projectSourceProposal, handleProjectSourceConfirmProposal, projectSourceNextActionAvailable,
     handleProjectSourceAction
   } as const;

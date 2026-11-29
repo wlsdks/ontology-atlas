@@ -13,9 +13,11 @@ import { useSwapHeight } from '@/shared/lib/render-timing/use-presence';
 import { TermHint } from '@/shared/ui/hints/term-hint';
 import { PAGE_FRAME_FORM, PAGE_LEDE } from '@/shared/ui/tokens/page-frame';
 
-import { buildAgentsTabHref, parseAgentsTab, type AgentsSearch, type AgentsTab } from '../lib/agents-tab-state';
-import { currentAddress, guardedHistoryWrite } from '@/shared/lib/navigation/history-write-guard';
-import { firstSearchText } from '@/shared/lib/navigation/search-text';
+import { AGENTS_TABS, agentsSearch } from '@/shared/lib/navigation/screen-searches';
+import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
+import { useScreenSearch } from '@/shared/lib/navigation/use-screen-search';
+
+import { agentsTabOf, withAgentsTab, type AgentsSearch } from '../lib/agents-tab-state';
 
 /** The MCP tab is `children` from the app layer, so neither view imports the other. */
 export function AgentsPage({
@@ -35,28 +37,21 @@ export function AgentsPage({
     [navigate],
   );
 
-  const paramTab = parseAgentsTab(firstSearchText(search.tab));
-  const [tab, setTabState] = useState<AgentsTab>(paramTab);
+  // Read as of the router's latest navigation: a tab chosen by keyboard is focused and selected in one render.
+  const tab = agentsTabOf(useScreenSearch(search, agentsSearch));
+  const replaceSearch = useReplaceSearch<AgentsSearch>();
   /* Panels differ in height; swapping them in one frame would drop the scroll position. */
   const { hostRef: panelHostRef, capture: capturePanelHeight } = useSwapHeight(tab);
-
-  /* A rail click or shortcut changes only the query; the view stays mounted, so the tab follows. */
-  // Adjusted during render: an effect would paint the stale tab for one frame.
-  const [seenParamTab, setSeenParamTab] = useState(paramTab);
-  if (paramTab !== seenParamTab) {
-    setSeenParamTab(paramTab);
-    if (paramTab !== tab) {
-      capturePanelHeight();
-      setTabState(paramTab);
-    }
+  // Measured during render, before the new panel replaces the old one in the DOM.
+  const [shownTab, setShownTab] = useState(tab);
+  if (tab !== shownTab) {
+    setShownTab(tab);
+    capturePanelHeight();
   }
 
   const selectTab = (next: string) => {
-    const nextTab = parseAgentsTab(next);
-    capturePanelHeight();
-    setTabState(nextTab);
-    /* The history door, not a router navigation: that would move WebView focus off the strip. */
-    guardedHistoryWrite('replace', buildAgentsTabHref(nextTab, currentAddress()));
+    const nextTab = AGENTS_TABS.find((candidate) => candidate === next);
+    if (nextTab) replaceSearch((previous) => withAgentsTab(previous, nextTab));
   };
 
   return (
@@ -104,7 +99,7 @@ export function AgentsPage({
           'pt-8 md:pt-10 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)]',
         )}
       >
-      {firstSearchText(search.returnTo) === 'changes' && <Link to="/$locale/changes/" className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong', className: 'mb-4 w-fit' })}>{tBriefing('back')}</Link>}
+      {search.returnTo === 'changes' && <Link to="/$locale/changes/" className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong', className: 'mb-4 w-fit' })}>{tBriefing('back')}</Link>}
       <div className="min-w-0">
       <p data-testid="agents-lede" className={`max-w-2xl ${PAGE_LEDE}`}>
         {tab === 'mcp'

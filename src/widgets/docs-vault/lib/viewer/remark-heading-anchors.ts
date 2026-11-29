@@ -1,0 +1,41 @@
+import { githubAnchorSlug } from '@/shared/lib/library/github-anchor-slug';
+import { createUniqueSlugger, headingAnchorSlug } from '@/shared/lib/vault-document/heading-anchor';
+import type { ReaderNode } from './reader-tree';
+
+function textOf(node: ReaderNode): string {
+  if (node.value !== undefined) return node.value;
+  if (node.type === 'image') return (node as { alt?: string }).alt ?? '';
+  return (node.children ?? []).map(textOf).join('');
+}
+
+function visitHeadings(node: ReaderNode, visit: (heading: ReaderNode) => void): void {
+  if (node.type === 'heading') {
+    visit(node);
+    return;
+  }
+  for (const child of node.children ?? []) visitHeadings(child, visit);
+}
+
+/**
+ * Gives every heading its id by the outline's rule (`headingAnchorSlug`), counted per document so a
+ * repeated heading still has an anchor of its own. Where GitHub's rule gives another id, an empty
+ * span carries that one too, so a link written for either surface lands.
+ */
+export function remarkHeadingAnchors() {
+  return (tree: ReaderNode) => {
+    const anchorOf = createUniqueSlugger(headingAnchorSlug);
+    const githubAnchorOf = createUniqueSlugger(githubAnchorSlug);
+    visitHeadings(tree, (heading) => {
+      const text = textOf(heading);
+      const id = anchorOf(text);
+      const githubId = githubAnchorOf(text);
+      heading.data = { ...heading.data, hProperties: { ...heading.data?.hProperties, ...(id ? { id } : {}) } };
+      if (githubId && githubId !== id) {
+        heading.children = [
+          { type: 'headingAlias', data: { hName: 'span', hProperties: { id: githubId, ariaHidden: 'true' } } },
+          ...(heading.children ?? []),
+        ];
+      }
+    });
+  };
+}

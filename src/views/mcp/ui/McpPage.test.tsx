@@ -21,7 +21,12 @@ vi.mock('@/features/mcp-connectors', () => ({
   useVaultConnectors: () => store,
 }));
 vi.mock('@/features/docs-vault-local', () => ({ OpenVaultCta: () => <button type="button" /> }));
-vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => ({ status: 'idle', handle: null }) }));
+vi.mock('@/entities/vault-session', () => {
+ const readVault = () => ({ status: 'idle', handle: null });
+ return { useLocalVault: readVault,
+ useLocalVaultState: readVault,
+ useLocalVaultActions: readVault };
+});
 
 let store: VaultConnectorsState;
 

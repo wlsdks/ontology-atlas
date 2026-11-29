@@ -108,23 +108,17 @@ describe('SavedConstellationsControl — the member picker', () => {
   it.each([
     ['a selected concept', candidates, candidates[1].mapId, UID_B, '두 번째'],
     ['the last matching map ID', [candidates[0], { ...candidates[1], mapId: candidates[0].mapId }], candidates[0].mapId, UID_B, '두 번째'],
-  ] as const)('creates a scope from %s without newer array search methods', async (_label, concepts, selectedSlug, expectedUid, expectedLabel) => {
+  ] as const)('creates a scope from %s', async (_label, concepts, selectedSlug, expectedUid, expectedLabel) => {
     mocks.save.mockReset();
     mocks.save.mockResolvedValueOnce(FOLDER_ID);
-    const last = Object.getOwnPropertyDescriptor(Array.prototype, 'findLast')!;
-    Object.defineProperty(Array.prototype, 'findLast', { ...last, value: undefined });
-    try {
-      renderControl(concepts, selectedSlug);
-      fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.openLabel }));
-      fireEvent.click(await screen.findByTestId('saved-constellations-create'));
-      expect(await screen.findByRole('checkbox', { name: new RegExp(expectedLabel) })).toBeChecked();
-      fireEvent.change(screen.getByRole('textbox', { name: '이름' }), { target: { value: 'Legacy scope' } });
-      fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.save }));
-      await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1));
-      expect(mocks.save.mock.calls[0][0].members).toEqual([expect.objectContaining({ uid: expectedUid })]);
-    } finally {
-      Object.defineProperty(Array.prototype, 'findLast', last);
-    }
+    renderControl(concepts, selectedSlug);
+    fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.openLabel }));
+    fireEvent.click(await screen.findByTestId('saved-constellations-create'));
+    expect(await screen.findByRole('checkbox', { name: new RegExp(expectedLabel) })).toBeChecked();
+    fireEvent.change(screen.getByRole('textbox', { name: '이름' }), { target: { value: 'New scope' } });
+    fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.save }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1));
+    expect(mocks.save.mock.calls[0][0].members).toEqual([expect.objectContaining({ uid: expectedUid })]);
   });
 
   it.each([null, 'element:missing'])('starts with no member when selection is %s', async (selectedSlug) => {

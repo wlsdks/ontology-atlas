@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 import type { VaultDoc } from "@/entities/docs-vault";
-import { useLocalVault } from "@/entities/vault-session";
+import { useLocalVaultState } from "@/entities/vault-session";
 import { useWikiWriteMode, type WikiWriteMode } from "@/shared/lib/preferences/library-preferences";
 import { selectOpenVaultHandle } from "@/shared/lib/vault-folder/select-open-vault-handle";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
@@ -30,7 +30,7 @@ export function publishLiveLibraryFolder(next: LiveLibraryFolder) {
 
 /** Mounted once in the shell; it only hands references on, so it costs no work per render. */
 export function LibraryFolderMirror() {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState("handle", "manifest", "status");
   const writeMode = useWikiWriteMode();
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
   const vaultRoot = handle ? (getTauriVaultRootPath(handle) ?? null) : null;

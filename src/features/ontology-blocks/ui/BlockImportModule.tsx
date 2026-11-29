@@ -16,7 +16,7 @@ import { pickTauriVaultDirectory } from "@/shared/lib/vault-folder/native-vault/
 import { useRovingRadioGroup } from "@/shared/lib/keyboard/use-roving-radio-group";
 import { controlClass } from "@/shared/ui/control-class";
 import { CloseButton } from "@/shared/ui/controls/close-button";
-import { useLocalVault } from "@/entities/vault-session";
+import { useLocalVaultActions, useLocalVaultState } from "@/entities/vault-session";
 import { parseBlockManifest, type BlockManifest } from "../model/block-manifest";
 import { readBlockDirectory, type BlockDirectoryHandleLike } from "../model/block-fsa";
 import {
@@ -82,7 +82,8 @@ export function BlockImportModule({
   renderTrigger?: (trigger: BlockImportTrigger) => ReactNode;
 } = {}) {
   const t = useTranslations("ontologyBlocks");
-  const { status, manifest, createDoc, deleteDoc } = useLocalVault();
+  const { status, manifest } = useLocalVaultState("status", "manifest");
+  const { createDoc, deleteDoc } = useLocalVaultActions();
   const [{ preview, inlineText }, dispatchImportUi] = useReducer(importUiReducer, {
     preview: null,
     inlineText: null,

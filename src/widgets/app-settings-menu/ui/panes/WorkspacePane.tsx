@@ -2,7 +2,7 @@ import { useEffect, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { CalendarClock, FolderKanban, HardDrive, History, Plug } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { Link } from '@/shared/ui/routing/link';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { createVaultFileRoundStore } from '@/entities/library-round';
 import { useVaultConnectors } from '@/features/mcp-connectors';
 import { BlockImportModule } from '@/features/ontology-blocks';
@@ -94,7 +94,8 @@ export function WorkspacePane({
   const tNav = useTranslations('nav');
   const tPicker = useTranslations('featuresMisc.localVaultPicker');
   const { state: copyState, copy } = useCopyFeedback();
-  const localVault = useLocalVault();
+  const localVault = useLocalVaultState('errorCode', 'handle', 'manifest', 'recentVaults', 'status');
+  const { forgetRecent, open, openRecent, requestPermission } = useLocalVaultActions();
   const scopeTag = (
     <span className={SETTINGS_SECTION_LABEL}>
       {tNav(`settingsMenu.scope.${SETTINGS_SECTION_SCOPE.workspace}`)}
@@ -225,7 +226,7 @@ export function WorkspacePane({
                   size="lg"
                   tone="warning"
                   hoverSurface="lift"
-                  onClick={() => localVault.requestPermission()}
+                  onClick={() => requestPermission()}
                   className="shrink-0 border-[color:var(--color-amber-source-a35)]"
                 >
                   {t('folderPermissionAction')}
@@ -235,7 +236,7 @@ export function WorkspacePane({
                   size="lg"
                   tone="accent"
                   hoverSurface="lift"
-                  onClick={() => void localVault.open()}
+                  onClick={() => void open()}
                   disabled={vaultBusy}
                   data-testid="app-settings-open-folder"
                   className="shrink-0 border-[color:var(--color-indigo-line-a32)]"
@@ -297,7 +298,7 @@ export function WorkspacePane({
                 <RowButton
                   size="sm"
                   hoverSurface="lift"
-                  onClick={() => void localVault.openRecent(record)}
+                  onClick={() => void openRecent(record)}
                   disabled={vaultBusy}
                   aria-label={t('recentOpenAria', { name: record.name })}
                   title={record.desktopRootPath ?? record.name}
@@ -322,7 +323,7 @@ export function WorkspacePane({
                 <ArmedChip
                   label={t('recentForget')}
                   armedLabel={t('recentForgetArmed')}
-                  onConfirm={() => localVault.forgetRecent(record).catch(() => undefined)}
+                  onConfirm={() => forgetRecent(record).catch(() => undefined)}
                   testId="app-settings-recent-vault-forget"
                 />
               </div>

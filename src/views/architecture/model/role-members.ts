@@ -30,7 +30,7 @@ export function conceptModuleName(path: string, pattern: string): string | null 
   const base = firstWildcard === -1 ? segments : segments.slice(0, firstWildcard);
   const parts = normalize(path).split('/');
   if (base.some((segment, index) => parts[index] !== segment)) return null;
-  if (firstWildcard === -1) return parts[parts.length - 1] ?? null;
+  if (firstWildcard === -1) return parts.at(-1) ?? null;
   /* A branched pattern (`services/*\/domain/**`) names the branch with its role folder, as the listing does. */
   const deepGlob = segments.indexOf('**');
   const branched = deepGlob > firstWildcard + 1;

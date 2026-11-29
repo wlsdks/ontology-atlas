@@ -68,7 +68,7 @@ export function smooth(ctx: CanvasRenderingContext2D, pts: readonly Point[], R: 
     ctx.lineTo(b.x - ((b.x - a.x) / l1) * rr, b.y - ((b.y - a.y) / l1) * rr);
     ctx.quadraticCurveTo(b.x, b.y, b.x + ((n.x - b.x) / l2) * rr, b.y + ((n.y - b.y) / l2) * rr);
   }
-  const e = pts[pts.length - 1]!;
+  const e = pts.at(-1)!;
   ctx.lineTo(e.x, e.y);
 }
 

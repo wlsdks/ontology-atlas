@@ -369,7 +369,7 @@ function sectionBullets(
     } else if (out.length > 0 && /^\s+\S/.test(line)) {
       // A wrapped bullet: Markdown continues a list item on indented lines, and a writer who wraps puts
       // the citation on the last of them, so judging only the first line would report it uncited.
-      out[out.length - 1]!.text += `\n${line}`;
+      out.at(-1)!.text += `\n${line}`;
     }
   }
   return out;
@@ -431,7 +431,7 @@ export function pageOwnProblems(
   const problems: WikiProblem[] = [];
   const frontmatterLines = frontmatterLineCount(text, body);
 
-  if (Object.prototype.hasOwnProperty.call(frontmatter, 'kind')) {
+  if (Object.hasOwn(frontmatter, 'kind')) {
     problems.push(
       problem(
         'kind-present',
@@ -445,7 +445,7 @@ export function pageOwnProblems(
   }
 
   for (const key of WIKI_REQUIRED_FIELDS) {
-    if (!Object.prototype.hasOwnProperty.call(frontmatter, key)) {
+    if (!Object.hasOwn(frontmatter, key)) {
       const field = WIKI_FIELDS.find((candidate) => candidate.key === key)!;
       problems.push(
         problem(
@@ -460,7 +460,7 @@ export function pageOwnProblems(
 
   // Every graph reader takes `describes:` only as a list, and a rename refuses to rewrite a lone
   // value, so one would read as a link here and block every rename of the concept it names.
-  if (Object.prototype.hasOwnProperty.call(frontmatter, 'describes') && !Array.isArray(frontmatter.describes)) {
+  if (Object.hasOwn(frontmatter, 'describes') && !Array.isArray(frontmatter.describes)) {
     problems.push(
       problem(
         'bad-describes',
@@ -504,7 +504,7 @@ export function pageOwnProblems(
   const declaredSources = readDeclaredSources(frontmatter);
 
   /* `vault-library.ts` reads this key only for cited paths, so a path outside `sources:` is reported here. */
-  if (Object.prototype.hasOwnProperty.call(frontmatter, 'sources_truncated')) {
+  if (Object.hasOwn(frontmatter, 'sources_truncated')) {
     const raw: unknown = frontmatter.sources_truncated;
     const listed = Array.isArray(raw)
       ? (raw as unknown[])

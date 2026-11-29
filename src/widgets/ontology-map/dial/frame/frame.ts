@@ -336,7 +336,7 @@ function bucket(lines: readonly (readonly Point[])[]): { segs: Segment[]; grid: 
 
 export function countCrossings(lines: readonly (readonly Point[])[], viewportWidth: number, viewportHeight: number): number {
   const { segs, grid } = bucket(lines);
-  const ends = lines.map((pts) => [pts[0]!, pts[pts.length - 1]!]);
+  const ends = lines.map((pts) => [pts[0]!, pts.at(-1)!]);
   const nearEnd = (q: Point, line: number) => ends[line]!.some((e) => Math.hypot(q.x - e.x, q.y - e.y) < END_CLEAR_PX);
   const seen = new Set<string>();
   let crossings = 0;

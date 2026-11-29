@@ -481,7 +481,7 @@ export const CASES = [
       files: [
         { path: 'AGENTS.md', content: '# AGENTS.md\n' },
         { path: 'src/AGENTS.md', content: '# src pointer\n' },
-        { path: 'cli/templates/vault/AGENTS.md', content: '# starter vault\n' },
+        { path: 'templates/starter-vault/en/AGENTS.md', content: '# starter vault\n' },
       ],
       existingPaths: [],
     },
@@ -508,14 +508,14 @@ export const CASES = [
       files: [
         { path: 'AGENTS.md', content: 'x'.repeat(32 * 1024 - 10) },
         { path: 'src/AGENTS.md', content: 'x'.repeat(11) },
-        { path: 'cli/AGENTS.md', content: 'x'.repeat(5) },
+        { path: 'mcp/AGENTS.md', content: 'x'.repeat(5) },
       ],
       existingPaths: [],
     },
     expected: {
       records: [
         { path: 'AGENTS.md', ruleId: 'agents-md', kind: 'instructions', tools: ['codex', 'cursor', 'antigravity', 'gemini-cli', 'copilot'], drift: [] },
-        { path: 'cli/AGENTS.md', ruleId: 'nested-agents-md', kind: 'instructions', tools: ['codex', 'cursor', 'antigravity', 'gemini-cli', 'copilot'], drift: [] },
+        { path: 'mcp/AGENTS.md', ruleId: 'nested-agents-md', kind: 'instructions', tools: ['codex', 'cursor', 'antigravity', 'gemini-cli', 'copilot'], drift: [] },
         { path: 'src/AGENTS.md', ruleId: 'nested-agents-md', kind: 'instructions', tools: ['codex', 'cursor', 'antigravity', 'gemini-cli', 'copilot'], drift: ['agents-md-over-codex-cap'] },
       ],
       checkStatuses: {

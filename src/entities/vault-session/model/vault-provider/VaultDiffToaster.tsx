@@ -9,7 +9,7 @@ import {
   type VaultDiffActionCount,
   type VaultDiffToast,
 } from '../../lib/diff-manifest';
-import { useLocalVault } from './local-vault-context';
+import { useLocalVaultActions, useLocalVaultState } from './local-vault-context';
 
 /** Only the app appends to the wiki log, and the run that wrote a line already said it finished. */
 const APP_WIKI_LOG_SLUG = 'wiki/_log';
@@ -21,8 +21,8 @@ const APP_WIKI_LOG_SLUG = 'wiki/_log';
  * Deletions are not detected here; `delete_concept` raises its own toast.
  */
 export function VaultDiffToaster() {
-  const { status, manifest, handle, consumeSelfWrittenSlugs, consumeReportedConflicts, agentActivityLog } =
-    useLocalVault();
+  const { status, manifest, handle, agentActivityLog } = useLocalVaultState('status', 'manifest', 'handle', 'agentActivityLog');
+  const { consumeSelfWrittenSlugs, consumeReportedConflicts } = useLocalVaultActions();
   const toast = useToast();
   const t = useTranslations('featuresMisc.vaultDiffToaster');
   const kindLabel = useOntologyKindLabel();

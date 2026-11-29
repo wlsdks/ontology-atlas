@@ -5,7 +5,7 @@ import koMessages from "../../../../messages/ko.json";
 import { TaxonomyProvider } from "@/features/taxonomy";
 import type { Project } from "@/entities/project";
 import type { VaultDoc } from "@/entities/docs-vault";
-import { LocalVaultContext, type LocalVaultValue } from "@/entities/vault-session/model/vault-provider/local-vault-context";
+import { FixedLocalVault, type FixedVault } from "@/tests/helpers/fixed-local-vault";
 import { ProjectDrawer } from "./ProjectDrawer";
 
 // jsdom has no Element.scrollTo; the mode-switch and details paths call it, so it is a no-op stub.
@@ -57,7 +57,7 @@ function makeProject(overrides: Partial<Project> = {}): Project {
 }
 
 /** An open folder holding one document that names the project, readable through its file handle. */
-function folderNaming(name: string): LocalVaultValue {
+function folderNaming(name: string): FixedVault {
   const doc = {
     slug: "notes/launch",
     path: "notes/launch.md",
@@ -76,16 +76,16 @@ function folderNaming(name: string): LocalVaultValue {
     handle: {} as FileSystemDirectoryHandle,
     fileHandles: new Map([["notes/launch", file]]),
     manifest: { docs: [doc] },
-  } as unknown as LocalVaultValue;
+  } as unknown as FixedVault;
 }
 
 function renderDrawer(
   props: Partial<React.ComponentProps<typeof ProjectDrawer>> = {},
-  folder: LocalVaultValue | null = null,
+  folder: FixedVault | null = null,
 ) {
   const project = props.project ?? makeProject();
   const result = render(
-    <LocalVaultContext.Provider value={folder ?? ({ status: "idle", manifest: null } as unknown as LocalVaultValue)}>
+    <FixedLocalVault vault={folder ?? ({ status: "idle", manifest: null } as unknown as FixedVault)}>
       <IntlProvider locale="ko" messages={koMessages}>
         <TaxonomyProvider>
           <ProjectDrawer
@@ -98,7 +98,7 @@ function renderDrawer(
           />
         </TaxonomyProvider>
       </IntlProvider>
-    </LocalVaultContext.Provider>,
+    </FixedLocalVault>,
   );
   // The pills sit in a closed <details>, hidden from the accessibility tree, so it is opened before
   // role queries.

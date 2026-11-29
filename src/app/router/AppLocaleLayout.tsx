@@ -8,7 +8,7 @@ import { AppShell } from '@/app-providers/providers/AppShell';
 import { LocalVaultProvider } from '@/entities/vault-session';
 import { TaxonomyProvider } from '@/features/taxonomy';
 import { OntologyLiveBaselineInit } from '@/features/vault-ontology';
-import type { MessageCatalog } from '@/i18n/workbench-catalog';
+import { useWorkbenchMessages, type MessageCatalog } from '@/i18n/workbench-catalog';
 import type { AppLocale } from '@/i18n/locales';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import { AppOnlyPage } from '@/views/app-only';
@@ -41,9 +41,10 @@ function LocalizedToastProvider({ children }: { children: ReactNode }) {
 
 /**
  * Every app address: the workbench's providers around the screen, and beside it the page a plain
- * browser reads instead (`AppAddressFaces`). Both read the catalog the route loaded.
+ * browser reads instead (`AppAddressFaces`). Both read the messages the routes loaded.
  */
-export function AppLocaleLayout({ locale, messages }: { locale: AppLocale; messages: MessageCatalog }) {
+export function AppLocaleLayout({ locale }: { locale: AppLocale }) {
+  const messages = useWorkbenchMessages(locale);
   return (
     <AppAddressFaces appOnly={<AppOnlyFace locale={locale} messages={messages} />}>
       <IntlProvider locale={locale} timeZone={browserTimeZone()} messages={messages}>

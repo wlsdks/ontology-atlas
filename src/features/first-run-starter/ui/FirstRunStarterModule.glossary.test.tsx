@@ -24,6 +24,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/entities/vault-session/model/vault-provider/LocalVaultProvider", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/entities/vault-session/model/vault-provider/LocalVaultProvider")>()),
   useLocalVault: () => mocks.vault,
+  useLocalVaultState: () => mocks.vault,
+  useLocalVaultActions: () => mocks.vault,
 }));
 vi.mock("@/entities/vault-session/model/vault-source/use-data-source-mode", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/entities/vault-session/model/vault-source/use-data-source-mode")>()),

@@ -13,10 +13,24 @@ export function firstHeading(body) {
   return m ? m[1].trim() : null;
 }
 
+// The app's heading anchor rule (`src/shared/lib/vault-document/heading-anchor.ts`), so a bundled
+// outline links to the ids the viewer renders; `heading-anchor-parity.contract.test.ts` holds both.
+function headingAnchorSlug(heading) {
+  return heading
+    .replace(/`/g, '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\*\*|__|\*/g, '')
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}_\s-]/gu, '')
+    .trim()
+    .replace(/\s+/g, '-');
+}
+
 export function extractHeadings(body) {
   const lines = body.split('\n');
   const out = [];
-  const seen = new Map();
+  const occurrences = new Map();
   let inCode = false;
   for (const line of lines) {
     if (line.startsWith('```')) {
@@ -28,18 +42,15 @@ export function extractHeadings(body) {
     if (!m) continue;
     const depth = m[1].length;
     const text = m[2].trim();
-    const slug = text
-      .toLowerCase()
-      .replace(/[^\w가-힣\s-]/g, '')
-      .trim()
-      .replace(/\s+/g, '-');
-    const occurrence = (seen.get(slug) ?? 0) + 1;
-    seen.set(slug, occurrence);
-    out.push({
-      depth,
-      text,
-      slug: occurrence === 1 ? slug : `${slug}-${occurrence}`,
-    });
+    const base = headingAnchorSlug(text);
+    let slug = base;
+    while (occurrences.has(slug)) {
+      const next = occurrences.get(base) + 1;
+      occurrences.set(base, next);
+      slug = `${base}-${next}`;
+    }
+    occurrences.set(slug, 0);
+    out.push({ depth, text, slug });
   }
   return out;
 }

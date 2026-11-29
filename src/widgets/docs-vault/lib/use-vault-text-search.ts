@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { VaultDoc } from '@/entities/docs-vault';
-import { useLocalVault } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { VaultIndexStatus } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 import { useVaultIndexHits } from '@/shared/lib/vault-folder/vault-index/use-vault-index-hits';
@@ -37,7 +37,7 @@ export function useVaultTextSearch({ query, docs, getDocContent }: Options): {
   bodyIndex: DocsBodyIndex | undefined;
   status: VaultIndexStatus | null;
 } {
-  const { handle } = useLocalVault();
+  const { handle } = useLocalVaultState('handle');
   const rootPath = handle ? getTauriVaultRootPath(handle) ?? null : null;
   const { hits, answeredQuery, status } = useVaultIndexHits({
     rootPath,

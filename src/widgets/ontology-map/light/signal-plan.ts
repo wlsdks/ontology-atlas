@@ -127,7 +127,7 @@ export function planFocusSignal<E>(
 ): LightPlan<E> {
   const signals: LightSignal<E>[] = [];
   if (!reducedMotion) {
-    const ranked = [...candidates].sort(compareFocusPriority).slice(0, SIGNAL_CAP);
+    const ranked = candidates.toSorted(compareFocusPriority).slice(0, SIGNAL_CAP);
     for (const candidate of ranked) {
       signals.push(
         signalFor(candidate, revealEnd(candidate.directional, candidate.sourceId, focusId), nowMs, kinematics, {

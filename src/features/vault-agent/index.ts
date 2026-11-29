@@ -3,7 +3,6 @@ export { runTurn, startTurn } from './model/agent-loop';
 export {
   buildFirstWords,
   nodeIntent,
-  parseNodeIntentKind,
   screenIntentFor,
   sentenceForIntent,
 } from './model/first-words';

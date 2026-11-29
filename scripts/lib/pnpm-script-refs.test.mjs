@@ -39,8 +39,8 @@ describe("pnpm script reference helpers", () => {
 
   it("extracts chained package-script commands and shell-prompt examples", () => {
     assert.deepEqual(
-      pnpmScriptsFromText("node scripts/check.mjs && pnpm test:cli\n$ pnpm test:mcp:docs"),
-      ["test:cli", "test:mcp:docs"],
+      pnpmScriptsFromText("node scripts/check.mjs && pnpm test:vault\n$ pnpm test:mcp:docs"),
+      ["test:vault", "test:mcp:docs"],
     );
   });
 

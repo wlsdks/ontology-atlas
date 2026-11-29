@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { derivationToInsight } from './use-ontology-insight';
-import type { VaultOntologyDerivation } from '@/entities/docs-vault';
+import { deriveOntologyFromVault, type VaultDoc, type VaultManifest, type VaultOntologyDerivation } from '@/entities/docs-vault';
 
 describe('derivationToInsight', () => {
   it('promotes frontmatter-derived edge source slugs into relation evidence ids', () => {
@@ -89,5 +89,34 @@ describe('derivationToInsight', () => {
         'capabilities/frontmatter-to-ontology',
       ],
     ]);
+  });
+
+  it('hands back the same node objects for the documents a save did not touch', () => {
+    const doc = (slug: string, frontmatter: Record<string, unknown>): VaultDoc => ({
+      slug, path: `${slug}.md`, title: slug, tags: [], frontmatter, updatedAt: '', linksOut: [],
+    });
+    const manifest: VaultManifest = {
+      version: '1',
+      generatedAt: '',
+      docs: [
+        doc('projects/shop', { kind: 'project', domains: ['domains/orders'] }),
+        doc('domains/orders', { kind: 'domain' }),
+        doc('capabilities/checkout', { kind: 'capability', domain: 'orders' }),
+      ],
+      backlinkSources: {},
+      tags: {},
+      tree: { name: 'vault', path: '', type: 'dir' },
+    };
+    const before = derivationToInsight(deriveOntologyFromVault(manifest), 'en');
+    const docs = manifest.docs.slice();
+    docs[2] = { ...docs[2]!, title: 'Checkout, renamed' };
+    const after = derivationToInsight(deriveOntologyFromVault({ ...manifest, docs }), 'en');
+
+    expect(after.nodes[0]).toBe(before.nodes[0]);
+    expect(after.nodes[1]).toBe(before.nodes[1]);
+    expect(after.nodes[2]).not.toBe(before.nodes[2]);
+    expect(after.nodes[2]).toMatchObject({ title: 'Checkout, renamed', projectIds: ['shop'] });
+    expect(after.edges).toEqual(before.edges);
+    expect(after.edges[0]).toBe(before.edges[0]);
   });
 });

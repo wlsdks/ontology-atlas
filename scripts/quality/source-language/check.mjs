@@ -86,10 +86,6 @@ export const SOURCE_STRING_LANGUAGE_BASELINES = Object.freeze({
     unexpectedFiles: 0,
     unexpectedLanguageCodePoints: 0,
   }),
-  cliCommands: Object.freeze({
-    unexpectedFiles: 0,
-    unexpectedLanguageCodePoints: 0,
-  }),
 });
 
 export function evaluateSourceStringLanguageGate(

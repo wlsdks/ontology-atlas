@@ -64,7 +64,7 @@ export function DeskEntry({ docs, listingVersion, sources, hashes, onOpenWiki, o
   /* eslint-enable react-hooks/exhaustive-deps */
   const known = useMemo(() => new Set(sources.map((source) => source.path)), [sources]);
   const originals = useMemo(() => saved.length || recent.length ? []
-    : [...sources].sort((a, b) => a.path.localeCompare(b.path)).slice(0, ORIGINAL_ROWS), [recent.length, saved.length, sources]);
+    : sources.toSorted((a, b) => a.path.localeCompare(b.path)).slice(0, ORIGINAL_ROWS), [recent.length, saved.length, sources]);
 
   if (!saved.length && !recent.length) {
     return <div data-testid="question-desk-entry">

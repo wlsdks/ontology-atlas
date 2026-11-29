@@ -78,6 +78,7 @@
     "checking": "確認中",
     "resultCurrent": "最新のバージョンです。取得するものはありません。",
     "resultAvailable": "{version}が公開されました。右下の通知から取得してください。",
+    "resultUnsupported": "バージョン{version}にはmacOS {system}以降が必要です。今のバージョンはそのまま使い続けられます。",
     "resultDownloading": "{version}を取得中です。進み具合は右下の通知に表示されます。",
     "resultReady": "{version}をインストールしました。右下の通知から再起動すると使えます。",
     "resultFailed": "アップデート情報を取得できませんでした。接続を確認して、もう一度お試しください。",

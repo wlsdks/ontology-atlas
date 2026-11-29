@@ -5,12 +5,16 @@ import {
   translateOntologyDeeplinkToTopologyParam,
 } from '@/entities/knowledge-graph';
 import { addressSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
-import { firstSearchText, type SearchText } from '@/shared/lib/navigation/search-text';
 
 /** A query as the router reads it; the retired addresses take whatever keys old links carried. */
 export type RetiredAddressSearch = Record<string, unknown>;
 
-const text = (search: RetiredAddressSearch, key: string): string | undefined => firstSearchText(search[key] as SearchText);
+/** The first text of a key, a repeated key included. */
+function text(search: RetiredAddressSearch, key: string): string | undefined {
+  const value = search[key];
+  const first = Array.isArray(value) ? value[0] : value;
+  return typeof first === 'string' ? first : undefined;
+}
 
 /** Every pair of the query in arrival order, a repeated key once per value. */
 function pairsOf(search: RetiredAddressSearch): [string, string][] {

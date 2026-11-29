@@ -110,7 +110,7 @@ async function walk(
 
 /**
  * One level deep, matching the classifier's `nested-agents-md` rule; deeper files such as
- * `cli/templates/vault/AGENTS.md` are shipped product data.
+ * `templates/starter-vault/en/AGENTS.md` are shipped product data.
  */
 async function nestedAgentsFiles(
   port: HarnessScanPort,

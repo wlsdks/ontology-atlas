@@ -76,7 +76,7 @@ export function resample(pts: readonly Pt[], step: number): Pt[] {
     }
     carry = length - (d - step);
   }
-  out.push(pts[pts.length - 1]!);
+  out.push(pts.at(-1)!);
   return out;
 }
 
@@ -125,7 +125,7 @@ export function pointAlong(pts: readonly Pt[], t: number): Pt {
   if (pts.length === 0) return { x: 0, y: 0 };
   if (t <= 0 || pts.length === 1) return pts[0]!;
   const part = subPolyline(pts, 0, Math.min(1, t));
-  return part[part.length - 1] ?? pts[pts.length - 1]!;
+  return part.at(-1) ?? pts.at(-1)!;
 }
 
 export const DEG = Math.PI / 180;

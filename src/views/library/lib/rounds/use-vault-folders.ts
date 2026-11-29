@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { useLocalVault } from "@/entities/vault-session";
+import { useLocalVaultState } from "@/entities/vault-session";
 import { selectOpenVaultHandle } from "@/shared/lib/vault-folder/select-open-vault-handle";
 
 /**
@@ -52,7 +52,7 @@ async function collect(
  * nothing is read from disk while the sheet is closed.
  */
 export function useVaultFolders(enabled: boolean): string[] {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState("handle", "status");
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
   const [folders, setFolders] = useState<string[]>([]);
 

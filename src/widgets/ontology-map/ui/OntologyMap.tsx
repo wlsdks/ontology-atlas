@@ -81,10 +81,7 @@ export interface OntologyMapEdge {
 
 interface OntologyMapFocus {
   /**
-   * The only focus field the v2 canvas loop actually consumes. The old
-   * depthLimit/searchQuery/activeCategory/hubsOnly were dead fields the renderer
-   * never read, and they went with the controls panel (the loop computes ego focus
-   * only).
+   * The only focus field the canvas loop reads: it computes ego focus alone.
    */
   selectedSlug: string | null;
 }
@@ -97,8 +94,8 @@ interface OntologyMapPreviewEdge {
 }
 
 /**
- * Adapter contract (`docs/design/ontology-map.md` §5.3 — v2 only replaces rendering, not
- * the upstream state/callback contract).
+ * Adapter contract (`docs/design/ontology-map.md` §5.3): the canvas renders the upstream state and
+ * reports through these callbacks.
  */
 export interface OntologyMapProps {
   nodes: readonly OntologyMapNode[];
@@ -560,7 +557,7 @@ export function OntologyMap(props: OntologyMapProps) {
             window.removeEventListener("resize", publish);
         };
     }, [canvasRef, containerRef, detailPanelVisible]);
-    return (<div ref={containerRef} data-testid="ontology-map" data-map-engine="v2" data-minimal={minimal ? "true" : "false"} data-source-node-count={nodes.length} data-map-lens={spotlightIds ? mapLensKind : undefined} data-path-node-count={mapLensKind === "path" ? spotlightIds?.size : undefined} data-path-edge-count={mapLensKind === "path" ? pathEdgeIds?.size ?? 0 : undefined} data-preview-edge={previewEdge
+    return (<div ref={containerRef} data-testid="ontology-map" data-map-engine="canvas-2d" data-minimal={minimal ? "true" : "false"} data-source-node-count={nodes.length} data-map-lens={spotlightIds ? mapLensKind : undefined} data-path-node-count={mapLensKind === "path" ? spotlightIds?.size : undefined} data-path-edge-count={mapLensKind === "path" ? pathEdgeIds?.size ?? 0 : undefined} data-preview-edge={previewEdge
             ? `${previewEdge.sourceId}>${previewEdge.targetId}:${previewEdge.relationType}`
             : undefined} data-preview-phase={previewEdge?.phase}
     // While an overlay is open the canvas is excluded from the aria tree

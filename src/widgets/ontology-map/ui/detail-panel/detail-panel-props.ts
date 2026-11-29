@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 import type { ProjectSourceView } from "@/shared/lib/project-source/project-source-receipt";
 import type { ConceptReach } from "../../model/concept-reach";
-import type { V2ConnectionGroupsView } from "./map-datasheet";
+import type { ConnectionGroupsView } from "./map-datasheet";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 export interface OntologyMapDetailPanelLabels {
@@ -83,7 +83,7 @@ export interface OntologyMapDetailPanelProps {
   /** The document changed inside the recent window, so its changed label is the header's time fact. */
   powered: boolean;
   /** Single source of every relation count this panel draws, so counts and drawn rows cannot diverge. */
-  groups: V2ConnectionGroupsView;
+  groups: ConnectionGroupsView;
   /** What the concept needs and what needs it, counted as the map's count line counts them. */
   reach?: ConceptReach | null;
   /** Preformatted "when did it change" label; null when the node has no backing doc date. */

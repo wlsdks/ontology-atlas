@@ -11,7 +11,7 @@ function timeOf(session: AcpSessionSummary): number | null {
 export function orderSessionsByRecency(
   sessions: readonly AcpSessionSummary[],
 ): AcpSessionSummary[] {
-  return [...sessions].sort((left, right) => {
+  return sessions.toSorted((left, right) => {
     const a = timeOf(left);
     const b = timeOf(right);
     if (a === null && b === null) return 0;

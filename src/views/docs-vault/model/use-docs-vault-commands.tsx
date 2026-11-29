@@ -19,7 +19,6 @@ import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useToast } from '@/shared/ui';
 import type { VaultCommand } from '@/widgets/docs-vault';
-import type { DocsVaultView } from '../lib/persistence';
 import type { useDocAccess } from './use-doc-access';
 import type { useDocWriteActions } from './use-doc-write-actions';
 import type { useDocsVaultFolder } from './use-docs-vault-folder';
@@ -34,7 +33,6 @@ export function useDocsVaultCommands({
   activeTag,
   setActiveTag,
   setPaletteQuery,
-  handleViewChange,
   legacyDocumentMode,
 }: {
   src: ReturnType<typeof useDocsVaultFolder>;
@@ -45,10 +43,9 @@ export function useDocsVaultCommands({
   activeTag: string | null;
   setActiveTag: Dispatch<SetStateAction<string | null>>;
   setPaletteQuery: Dispatch<SetStateAction<string | null>>;
-  handleViewChange: (next: DocsVaultView) => void;
   legacyDocumentMode: boolean;
 }) {
-  const { view, projectsListAddress } = address;
+  const { projectsListAddress } = address;
   const { pinnedSet, handleTogglePin } = src;
   const { canEditCurrent, editing, setEditing } = access;
   const {
@@ -58,7 +55,7 @@ export function useDocsVaultCommands({
     handleInsertToc,
     handleRenameCurrent,
   } = writes;
-  const localVault = useLocalVault();
+  const localVault = useLocalVault('handle', 'status');
   const t = useTranslations('docsVault');
   const navigate = useNavigate({ from: '/$locale' });
   const toast = useToast();
@@ -114,18 +111,13 @@ export function useDocsVaultCommands({
         onRun: () => setPaletteQuery('#'),
       },
       {
-        id: 'view-doc',
-        label: t('commands.viewDoc'),
-        icon: <FileText size={ICON_SIZE.sm} aria-hidden />,
-        visible: view !== 'doc',
-        onRun: () => handleViewChange('doc'),
-      },
-      {
         id: 'pin-toggle',
         label: pinnedSet.has(selectedSlug ?? '') ? t('commands.unpinDoc') : t('commands.pinDoc'),
         icon: <Star size={ICON_SIZE.sm} aria-hidden />,
         visible: selectedDocExists,
-        onRun: () => selectedSlug && handleTogglePin(selectedSlug),
+        onRun: () => {
+          if (selectedSlug) handleTogglePin(selectedSlug);
+        },
       },
       {
         id: 'copy-url',
@@ -145,7 +137,7 @@ export function useDocsVaultCommands({
         id: 'print',
         label: t('commands.print'),
         icon: <Printer size={ICON_SIZE.sm} aria-hidden />,
-        visible: selectedDocExists && view === 'doc',
+        visible: selectedDocExists,
         onRun: () => {
           if (typeof window !== 'undefined') window.print();
         },
@@ -190,7 +182,7 @@ export function useDocsVaultCommands({
         id: 'export-doc-html',
         label: t('commands.exportDocHtml'),
         icon: <FileText size={ICON_SIZE.sm} aria-hidden />,
-        visible: selectedDocExists && view === 'doc',
+        visible: selectedDocExists,
         onRun: () => handleExportDocHtml(),
       },
       {
@@ -226,7 +218,6 @@ export function useDocsVaultCommands({
     ];
   }, [
     navigate,
-    view,
     selectedSlug,
     pinnedSet,
     canEditCurrent,
@@ -240,7 +231,6 @@ export function useDocsVaultCommands({
     handleDeleteCurrent,
     handleExportDocHtml,
     handleInsertToc,
-    handleViewChange,
     handleRenameCurrent,
     handleTogglePin,
     legacyDocumentMode,

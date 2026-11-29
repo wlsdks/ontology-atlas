@@ -91,7 +91,7 @@ export function useLocalCompile({
   wikiPages,
   labels,
 }: UseLocalCompileArgs): LocalCompileSession {
-  const vault = useLocalVault();
+  const vault = useLocalVault("fileHandles", "manifest", "sourceHandles");
   const vaultSessionScope = useVaultSessionIdentityScope();
   const [status, setStatus] = useState<LocalCompileStatus>("idle");
   const [originVaultScope, setOriginVaultScope] = useState<string | null>(null);
@@ -252,7 +252,7 @@ export function useLocalCompile({
         setTurn(result.turn);
         if (result.turn.status === "failed") {
           const notices = result.turn.events.filter((event) => event.kind === "notice");
-          setErrorMessage(notices[notices.length - 1]?.text ?? COMPILE_NOTICES.failed);
+          setErrorMessage(notices.at(-1)?.text ?? COMPILE_NOTICES.failed);
           setStatus("failed");
           return;
         }

@@ -22,8 +22,7 @@ export function scopeHeadings(
   scopes: HarnessScopes,
   inCategory: (hook: ScopeHook, file: ScopeFile) => boolean,
 ): ScopeHeading[] {
-  return [...scopes.files]
-    .sort((a, b) => PANE_ORDER.indexOf(a.scope) - PANE_ORDER.indexOf(b.scope))
+  return scopes.files.toSorted((a, b) => PANE_ORDER.indexOf(a.scope) - PANE_ORDER.indexOf(b.scope))
     .map((file) => ({ file, hooks: file.hooks.filter((hook) => inCategory(hook, file)) }))
     .filter(
       ({ file, hooks }) => hooks.length > 0 || file.status === 'invalid' || file.status === 'unreadable',

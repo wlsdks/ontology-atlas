@@ -182,7 +182,7 @@ export function ArchitectureDraftPreview({ source, still = false }: { source: Dr
     folders: folderList,
     layers: DRAFT_PREVIEW_ROLES.length,
     top: roleLabel(DRAFT_PREVIEW_ROLES[0]),
-    bottom: roleLabel(DRAFT_PREVIEW_ROLES[DRAFT_PREVIEW_ROLES.length - 1]!),
+    bottom: roleLabel(DRAFT_PREVIEW_ROLES.at(-1)!),
     from: roleLabel(DRAFT_PREVIEW_VIOLATION.from),
     to: roleLabel(DRAFT_PREVIEW_VIOLATION.to),
     file: DRAFT_PREVIEW_FILE,

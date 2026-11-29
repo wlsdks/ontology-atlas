@@ -16,12 +16,17 @@ const localVaultMocks = vi.hoisted(() => ({
 
 // A session with no refused save has nothing on its conflict record; the D5 case below
 // supplies its own.
-vi.mock('./local-vault-context', () => ({
-  useLocalVault: () => ({
+vi.mock('./local-vault-context', () => {
+  const readVault = () => ({
     consumeReportedConflicts: () => new Set<string>(),
     ...localVaultMocks.useLocalVault(),
-  }),
-}));
+  });
+  return {
+    useLocalVault: readVault,
+    useLocalVaultState: readVault,
+    useLocalVaultActions: readVault,
+  };
+});
 
 const toastMocks = vi.hoisted(() => ({
   show: vi.fn(),

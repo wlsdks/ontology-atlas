@@ -461,13 +461,23 @@ describe("a capability selection's names", () => {
     const margin = paint.frameMarginPx;
     const box = { minX: map.free.minX + margin, maxX: map.free.maxX - margin, minY: map.free.minY + margin, maxY: map.free.maxY - margin };
     const entry = map.rest.tscale;
+    const floor = map.fit * INSETS.overviewEntryRatio;
     const outside: string[] = [];
+    let whole = 0;
     for (const start of [map.rest, { ...map.rest, tscale: entry * 1.6 }]) {
       for (const id of map.model.capabilityById.keys()) {
         const landed = map.frame(id, start) ?? start;
-        for (const n of map.framedNames(id, landed)) if (!inside(n, box)) outside.push(`${id} from ${start.tscale.toFixed(2)}: ${n.label}`);
+        const names = map.framedNames(id, landed);
+        const own = names.filter((n) => n.label === `capability:${id}`);
+        expect(own.length, `${id} is named`).toBeGreaterThan(0);
+        const span = (lo: "minX" | "minY", hi: "maxX" | "maxY") => Math.max(...names.map((n) => n[hi])) - Math.min(...names.map((n) => n[lo]));
+        // The frame zooms out no further than the floor; names wider than the free map there leave only the selection's own name to keep in.
+        const tooWide = landed.tscale <= floor * (1 + 1e-6) && (span("minX", "maxX") > box.maxX - box.minX || span("minY", "maxY") > box.maxY - box.minY);
+        if (!tooWide) whole += 1;
+        for (const n of tooWide ? own : names) if (!inside(n, box)) outside.push(`${id} from ${start.tscale.toFixed(2)}: ${n.label}`);
       }
     }
+    expect(whole, "most selections frame every name").toBeGreaterThan(map.model.capabilityById.size);
     expect(outside).toEqual([]);
   });
 });

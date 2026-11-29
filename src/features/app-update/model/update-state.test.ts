@@ -164,6 +164,27 @@ describe('phaseAfterCheck', () => {
     ).toMatchObject({ kind: 'available', version: '2.2.0' });
   });
 
+  it('names the macOS a found version needs instead of offering it, and Later still holds it', () => {
+    const tooNew = { ...found, requiredSystemVersion: '14' };
+    expect(phaseAfterCheck({ ...base, found: tooNew, manual: false, phase: { kind: 'idle' } })).toEqual({
+      kind: 'unsupported',
+      version: '2.1.0',
+      requiredSystemVersion: '14',
+    });
+    const held = { ...base, dismissedVersion: '2.1.0', dismissedAt: base.now - 1, found: tooNew, phase: { kind: 'idle' } as UpdatePhase };
+    expect(phaseAfterCheck({ ...held, manual: false })).toBeNull();
+    expect(phaseAfterCheck({ ...held, manual: true })).toMatchObject({ kind: 'unsupported' });
+  });
+
+  it('replaces a version this macOS cannot open with a newer one', () => {
+    const phase: UpdatePhase = { kind: 'unsupported', version: '2.1.0', requiredSystemVersion: '14' };
+    expect(phaseAfterCheck({ ...base, found, manual: false, phase })).toBeNull();
+    expect(phaseAfterCheck({ ...base, found: { version: '2.2.0', notes: null }, manual: false, phase })).toMatchObject({
+      kind: 'available',
+      version: '2.2.0',
+    });
+  });
+
   it('reports current only to a press', () => {
     expect(phaseAfterCheck({ ...base, found: null, manual: true, phase: { kind: 'checking' } })).toEqual({ kind: 'current' });
     expect(phaseAfterCheck({ ...base, found: null, manual: false, phase: { kind: 'idle' } })).toBeNull();

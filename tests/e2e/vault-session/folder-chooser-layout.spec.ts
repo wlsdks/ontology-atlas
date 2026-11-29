@@ -3,6 +3,9 @@ import { installDesktopRailRuntime, seedKnownDesktopFolders } from '../desktop-r
 import { waitForAnimationsDone } from '../settle';
 import { AXE_PATH } from "../axe-source-path";
 
+// The installed app's content security policy refuses the inline axe script this spec injects.
+test.use({ bypassCSP: true });
+
 test.beforeEach(async ({ page }) => { await page.emulateMedia({ reducedMotion: 'reduce' }); });
 
 async function seedChooser(page: Page, longNames = false) {

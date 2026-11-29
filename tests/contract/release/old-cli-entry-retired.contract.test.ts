@@ -2,22 +2,20 @@ import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
 /**
- * The CLI beyond `init` is deleted (docs/specs/2026-11-22-cli-rebuild.md). Its entry file is gone,
- * and init now runs as `node <checkout>/cli init`, so every spelling of the old way in reads as a
- * command that fails or a fallback that does not exist.
+ * The CLI is deleted: its commands on 2026-11-22 (docs/specs/2026-11-22-cli-rebuild.md), `init` and
+ * the `cli/` folder on 2026-11-29. Every spelling of a way in reads as a command that fails.
  */
-const RETIRED_ENTRY = ["cli/src/index.mjs", "$ATLAS/cli", "ATLAS_CLI"] as const;
+const RETIRED_ENTRY = ["cli/src/index.mjs", "<checkout>/cli", "$ATLAS/cli", "ATLAS_CLI"] as const;
 
 /**
  * Where the old entry may still be named: history (`docs/records/`, `docs/DECISIONS.md`), the plan
- * that retired it, `cli/` itself (its CHANGELOG), the vault's meaning (rewritten through
+ * that retired it, the vault's meaning (rewritten through
  * `/ontology-sync`, never by hand), and the generated copies of those docs.
  */
 const MAY_NAME_IT = [
   "docs/records/",
   "docs/DECISIONS.md",
   "docs/specs/2026-11-22-cli-rebuild.md",
-  "cli/",
   "docs/ontology/",
   "src/entities/docs-vault/data/",
   "public/docs-vault/",
@@ -52,7 +50,7 @@ describe("the old CLI entry stays retired", () => {
     const offenders = hits.filter((line) => !allowed(line)).map((line) => line.slice(0, 160));
     expect(
       offenders,
-      "Name `node <checkout>/cli init` for init and the MCP server for everything else:\n" + offenders.join("\n"),
+      "Name the app's starter or the MCP server instead:\n" + offenders.join("\n"),
     ).toEqual([]);
   });
 });

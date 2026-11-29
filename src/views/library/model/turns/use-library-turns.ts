@@ -9,7 +9,7 @@ import {
   type SetStateAction,
 } from "react";
 import { useTranslations } from "use-intl";
-import { useLocalVault, useVaultSessionIdentityScope } from "@/entities/vault-session";
+import { useVaultSessionIdentityScope, type LocalVaultState } from "@/entities/vault-session";
 import type { VaultDoc } from "@/entities/docs-vault";
 import {
   type LintFinding,
@@ -37,6 +37,7 @@ import {
 } from "@/features/library";
 import type { AcpTurnCompletion } from "@/features/acp-session";
 import { workRuns } from "@/features/work-run";
+import { useIsScreenOnShow } from "@/shared/lib/navigation/use-is-screen-on-show";
 import { useWikiWriteMode } from "@/shared/lib/preferences/library-preferences";
 import { nativeVaultFileHashes } from "@/shared/lib/vault-folder/native-vault/tauri-vault-fingerprint";
 import { parseFrontmatter } from "@/shared/lib/vault-document/parse-frontmatter";
@@ -80,7 +81,7 @@ export function useLibraryTurns({
   locale: string;
   toast: ReturnType<typeof useToast>;
   failureSentence: ReturnType<typeof useFailureSentence>;
-  localVault: ReturnType<typeof useLocalVault>;
+  localVault: Pick<LocalVaultState, 'sourceHandles'>;
   markSelfWrite: (slug: string) => void;
   unmarkSelfWrite: (slug: string) => void;
   workVaultScope: ReturnType<typeof useVaultSessionIdentityScope>;
@@ -115,12 +116,14 @@ export function useLibraryTurns({
   const activeOutlivingTurnRef = useRef(false);
   const turnReadOnly = useCallback(() => activeCheckTurnRef.current, []);
   const turnOutlivesScreen = useCallback(() => activeOutlivingTurnRef.current, []);
-  // A check can finish after the Library is gone; opening its report then would mark it read unseen.
+  // A check can finish after the Library is gone, or while a navigation is leaving it; opening its
+  // report then would mark it read unseen and put its card away before the next screen arrives.
   const pageShownRef = useRef(true);
   useEffect(() => {
     pageShownRef.current = true;
     return () => { pageShownRef.current = false; };
   }, []);
+  const isScreenOnShow = useIsScreenOnShow();
   const [lastAnswer, setLastAnswer] = useState<RetainedLibraryAnswer | null>(null);
   const [deskReport, setDeskReport] = useState<{ answer: RetainedLibraryAnswer; searchId: number; listingVersion: string; vaultScope: string; coverage: string; limits: string; generatedAt: string } | null>(null);
   const [deskWorkRequest, setDeskWorkRequest] = useState<{ scope: string; startedAt: number } | null>(null);
@@ -429,7 +432,7 @@ export function useLibraryTurns({
           pendingFixRef.current = null;
           workRuns.markHandled(workVaultScope, key);
         }
-        if (kind === "lint" && pageShownRef.current) {
+        if (kind === "lint" && pageShownRef.current && isScreenOnShow()) {
           const current = latestSelectedRef.current;
           if (current === null || current.kind === "report") {
             skipReaderFocusRef.current = true;
@@ -461,7 +464,7 @@ export function useLibraryTurns({
         }
       };
     },
-    [agent.openingRequest, agent.runtime, captureAnswerRefresh, choose, currentDeskListingVersion, handle, latestSelectedRef, onImportCompleted, receiveAnswerRefresh, setCompileRunning, setLibraryWorkActivity, setTurnRunning, skipReaderFocusRef, workVaultScope],
+    [agent.openingRequest, agent.runtime, captureAnswerRefresh, choose, currentDeskListingVersion, handle, isScreenOnShow, latestSelectedRef, onImportCompleted, receiveAnswerRefresh, setCompileRunning, setLibraryWorkActivity, setTurnRunning, skipReaderFocusRef, workVaultScope],
   );
 
   const hasOntology = useMemo(

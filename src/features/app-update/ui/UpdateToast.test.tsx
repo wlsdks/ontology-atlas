@@ -189,6 +189,16 @@ describe('UpdateToast', () => {
     expect(handlers.onRestart).toHaveBeenCalledTimes(1);
   });
 
+  it('names the macOS a skipped version needs, offers nothing to install, and closes', () => {
+    renderPhase({ kind: 'unsupported', version: '2.8.0', requiredSystemVersion: '14' });
+    const toast = screen.getByTestId('app-update-toast');
+    expect(toast).toHaveTextContent('2.8.0 버전은 macOS 14 이상이 필요해요');
+    expect(toast).toHaveTextContent(ko.appUpdate.unsupportedBody);
+    expect(within(toast).queryByTestId('app-update-action')).not.toBeInTheDocument();
+    fireEvent.click(within(toast).getByRole('button', { name: ko.appUpdate.close }));
+    expect(handlers.onDismiss).toHaveBeenCalledTimes(1);
+  });
+
   it('offers a retry after an install failure and never shows the raw library error', () => {
     renderPhase({ kind: 'failed', operation: 'install', message: 'Could not fetch a valid release JSON from the remote' });
     const toast = screen.getByTestId('app-update-toast');

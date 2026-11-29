@@ -197,7 +197,7 @@ function aggregateBuild(
     // Walk fields are emitted only when set, so manifests compare equal across builds.
     ...(walkInfo?.truncated ? { walkTruncated: true } : {}),
     // Sorted, so the list depends on what is pruned, not on the order a folder was listed in.
-    ...(walkInfo?.prunedDirs.length ? { prunedDirs: [...walkInfo.prunedDirs].sort() } : {}),
+    ...(walkInfo?.prunedDirs.length ? { prunedDirs: walkInfo.prunedDirs.toSorted() } : {}),
     ...(walkInfo?.sourceFileCount ? { sourceFileCount: walkInfo.sourceFileCount } : {}),
     docs,
     ...(sources.length ? { sources } : {}),

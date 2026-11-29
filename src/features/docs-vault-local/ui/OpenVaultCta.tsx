@@ -5,7 +5,7 @@ import { cn } from "@/shared/lib/cn";
 import { buttonVariants } from "@/shared/ui/controls/button";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
-import { useLocalVault } from "@/entities/vault-session";
+import { useLocalVaultActions, useLocalVaultState } from "@/entities/vault-session";
 
 export interface OpenVaultCtaProps {
   testId: string;
@@ -17,7 +17,8 @@ export interface OpenVaultCtaProps {
 
 export function OpenVaultCta({ testId, variant, tone, className, onOpen }: OpenVaultCtaProps) {
   const t = useTranslations("openVaultCta");
-  const vault = useLocalVault();
+  const vault = useLocalVaultState("status");
+  const { open } = useLocalVaultActions();
   const emphasis = variant ?? (tone === "accent" ? "primary" : "outline");
 
   const busy = vault.status === "opening";
@@ -30,7 +31,7 @@ export function OpenVaultCta({ testId, variant, tone, className, onOpen }: OpenV
       disabled={busy}
       onClick={() => {
         if (onOpen) onOpen();
-        else void vault.open();
+        else void open();
       }}
       className={cn(className, buttonVariants({ variant: emphasis, size: "sm" }))}
     >

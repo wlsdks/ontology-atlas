@@ -9,6 +9,7 @@ import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/ta
 import type { useToast } from "@/shared/ui";
 import { CHROME_CHIP_COMPACT_BELOW_XL, ChromeChip, Tooltip } from "@/shared/ui";
 import { CONTROL_PRESS_TRAVEL, CONTROL_TRANSITION } from "@/shared/ui/control-class";
+import { AtlasSymbol } from "@/shared/ui/marks/brand-mark";
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { SavedConstellationsControl } from "@/widgets/saved-constellations";
 import { SearchHint } from "@/widgets/search-hint";
@@ -159,15 +160,10 @@ export function TopologyCommandChrome({
       )}
     >
       <div className="flex items-center gap-2">
-        <img
-          src="/logo.png"
+        <AtlasSymbol
+          size={26}
           alt=""
           aria-hidden="true"
-          width={26}
-          height={26}
-          loading="eager"
-          fetchPriority="high"
-          decoding="async"
           className="h-[26px] w-[26px] shrink-0 rounded-chip border border-[color:var(--color-border-soft)] object-cover"
         />
         <div

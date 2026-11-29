@@ -55,6 +55,8 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@/entities/vault-session', () => ({
   useLocalVault: () => h.vault,
+  useLocalVaultState: () => h.vault,
+  useLocalVaultActions: () => h.vault,
   useAgentServer: () => h.agentServer,
 }));
 vi.mock('@/entities/library-round', async (importOriginal) => ({

@@ -3,15 +3,7 @@
  * env/header key names, never values (a Rust source test pins it). Outside Tauri it returns `null`,
  * so the screen offers the paste path instead of an empty list reading as "nothing registered".
  */
-import { invoke as tauriInvoke, isTauri } from '@tauri-apps/api/core';
-
-type TauriInvoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
-
-function getInvoke(): TauriInvoke | null {
-  if (typeof window === 'undefined') return null;
-  if (!isTauri()) return null;
-  return (command, args) => tauriInvoke(command, args);
-}
+import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 /**
  * Measured against claude-agent-acp 0.74.0 and codex-acp 1.6.2. A discovered `sse` entry is
@@ -71,7 +63,7 @@ export function isAttachableTransport(
 export async function discoverMcpConnectors(
   vaultPath: string | null,
 ): Promise<ConnectorDiscovery | null> {
-  const invoke = getInvoke();
+  const invoke = nativeInvoke();
   if (!invoke) return null;
   return invoke<ConnectorDiscovery>('discover_mcp_connectors', {
     vaultPath: vaultPath ?? null,

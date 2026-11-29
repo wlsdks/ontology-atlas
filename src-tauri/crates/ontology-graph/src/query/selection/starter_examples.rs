@@ -1,4 +1,4 @@
-//! The three example nodes `init` writes into a new vault, once the vault has real nodes of the same
+//! The three example nodes the app's starter writes into a new vault, once the vault has real nodes of the same
 //! kind beside them. Alone, a starter is the product's own instructions; beside real nodes it is a
 //! fake concept on the map.
 
@@ -8,8 +8,8 @@ use answer_format::whitespace::trim;
 
 use crate::compiled_graph::{CompiledGraph, NodeId};
 
-/// Where `init` writes the example of each kind. The templates of the command line and the
-/// browser's first-run starter use the same addresses.
+/// Where the app's starter writes the example of each kind, from
+/// `templates/starter-vault/<locale>/`.
 const STARTER_SLUGS: [(&str, &str); 3] = [
     ("domain", "domains/example-domain"),
     ("capability", "capabilities/example-capability"),
@@ -29,7 +29,7 @@ fn starter_slug_of(kind: &str) -> Option<&'static str> {
         .map(|(_, slug)| *slug)
 }
 
-/// Whether a node is one of the examples `init` wrote to be copied. The three addresses match
+/// Whether a node is one of the examples the starter wrote to be copied. The three addresses match
 /// outright; any other needs both an `example-` slug tail and a title that starts with "Example",
 /// since either alone would accuse a real node. The body is not read, so rewriting the prose but
 /// keeping the name still counts.
@@ -71,7 +71,7 @@ fn message(
         Some(real) => format!("\"{real}\" is now a real {kind} beside it"),
         None => format!("this vault now holds a real {kind} beside it"),
     };
-    format!("\"{starter_slug}\" is the {kind} the `init` starter wrote as a shape to copy, and {sibling}. The write succeeded and nothing here blocks it. While the starter was the only {kind} in the vault it was instructions; now it is a fake concept sitting on the map next to the real ones, and the only relations it has run to the other two starter examples.{body_note} Delete it: delete_concept({{slug:\"{starter_slug}\"}}) without `confirm` returns a dry-run listing its backlinks first — they are the other two starter examples, so delete all three together and the graph loses nothing. If you meant to keep this one, it is not a starter any more: patch_concept it into a real concept, then give it a real address with rename_concept({{oldSlug:\"{starter_slug}\", newSlug:\"{rename_to}\", confirm:true}}). The UID does not change, so nothing loses its identity.")
+    format!("\"{starter_slug}\" is the {kind} the starter wrote as a shape to copy, and {sibling}. The write succeeded and nothing here blocks it. While the starter was the only {kind} in the vault it was instructions; now it is a fake concept sitting on the map next to the real ones, and the only relations it has run to the other two starter examples.{body_note} Delete it: delete_concept({{slug:\"{starter_slug}\"}}) without `confirm` returns a dry-run listing its backlinks first — they are the other two starter examples, so delete all three together and the graph loses nothing. If you meant to keep this one, it is not a starter any more: patch_concept it into a real concept, then give it a real address with rename_concept({{oldSlug:\"{starter_slug}\", newSlug:\"{rename_to}\", confirm:true}}). The UID does not change, so nothing loses its identity.")
 }
 
 /// One starter example the vault has outgrown.

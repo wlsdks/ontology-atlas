@@ -23,7 +23,9 @@ const h = vi.hoisted(() => ({
   vault: { status: 'loaded', handle: null as unknown, manifest: { docs: [], sources: [{ path: 'sources/plan.pdf' }] } as unknown, agentConfigStatus: null },
 }));
 
-vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => h.vault, useAgentServer: () => ({ launch: { command: '/x/mcp', args: [] } }) }));
+vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => h.vault,
+ useLocalVaultState: () => h.vault,
+ useLocalVaultActions: () => h.vault, useAgentServer: () => ({ launch: { command: '/x/mcp', args: [] } }) }));
 vi.mock('@/entities/library-round', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/library-round')>()),
   createVaultFileRoundStore: () => h.store,

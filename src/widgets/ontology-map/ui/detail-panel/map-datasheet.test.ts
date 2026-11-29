@@ -1,26 +1,25 @@
 import { describe, expect, it } from "vitest";
 
+import { buildConnections, type DatasheetConnection } from "@/entities/knowledge-graph";
 import {
-  buildV2Connections,
-  buildV2ConnectionGroups,
-  buildV2EvidenceRows,
-  formatV2HandoffText,
+  buildConnectionGroups,
+  buildEvidenceDocumentRows,
+  formatNodeHandoffText,
   reasonsByRelation,
   shownReachRows,
   slugDisplaySegment,
-  type V2DatasheetConnection,
 } from "./map-datasheet";
 
 const conn = (
-  partial: Partial<V2DatasheetConnection> & { id: string; relationType: string },
-): V2DatasheetConnection => ({
+  partial: Partial<DatasheetConnection> & { id: string; relationType: string },
+): DatasheetConnection => ({
   title: partial.id,
   kind: "capability",
   direction: "outgoing",
   ...partial,
 });
 
-describe("buildV2Connections", () => {
+describe("buildConnections", () => {
   const nodes = [
     { id: "hub", title: "MCP Server", kind: "capability" },
     { id: "file-a", title: "index.mjs", kind: "element" },
@@ -36,7 +35,7 @@ describe("buildV2Connections", () => {
   ];
 
   it("returns the FULL direct-connection set, outgoing first then incoming, neighbor-resolved", () => {
-    const connections = buildV2Connections("hub", nodes, edges);
+    const connections = buildConnections("hub", nodes, edges);
     expect(connections.map((c) => [c.id, c.direction, c.relationType])).toEqual([
       ["file-a", "outgoing", "contains"],
       ["file-b", "outgoing", "contains"],
@@ -48,8 +47,8 @@ describe("buildV2Connections", () => {
   });
 
   it("drops edges whose neighbor is missing and returns [] for an unconnected node", () => {
-    expect(buildV2Connections("ghost", nodes, edges)).toEqual([]);
-    const dangling = buildV2Connections("hub", nodes, [
+    expect(buildConnections("ghost", nodes, edges)).toEqual([]);
+    const dangling = buildConnections("hub", nodes, [
       { from: "hub", to: "not-in-nodes", type: "contains" },
     ]);
     expect(dangling).toEqual([]);
@@ -70,7 +69,7 @@ describe("buildV2Connections", () => {
       { from: "mcp-server", to: "frontmatter-to-ontology", type: "depends_on" },
       { from: "mcp-server", to: "frontmatter-to-ontology", type: "depends_on" },
     ];
-    const connections = buildV2Connections("mcp-server", parallelNodes, parallelEdges);
+    const connections = buildConnections("mcp-server", parallelNodes, parallelEdges);
     expect(connections).toHaveLength(1);
     expect(connections[0]).toMatchObject({ id: "frontmatter-to-ontology", relationType: "depends_on", direction: "outgoing" });
   });
@@ -85,17 +84,17 @@ describe("buildV2Connections", () => {
       { from: "a", to: "b", type: "uses" }, // same pair, different relation type
       { from: "b", to: "a", type: "depends_on" }, // same pair+type, opposite direction
     ];
-    const connections = buildV2Connections("a", nodes2, edges2);
+    const connections = buildConnections("a", nodes2, edges2);
     expect(connections).toHaveLength(3);
   });
 });
 
-describe("buildV2ConnectionGroups — M-2 ROLE axis, single source for metric + header parity", () => {
+describe("buildConnectionGroups — M-2 ROLE axis, single source for metric + header parity", () => {
   it("splits containment into its OWN holds and belongs-to groups instead of folding by direction (the domain-popover bug)", () => {
     // The exact UX-round case: a domain node with 18 `contains` children + a
     // few depends/used edges. Direction-only grouping put the 18 children in
     // "DependsOn"; role grouping keeps them in `contains`.
-    const connections: V2DatasheetConnection[] = [
+    const connections: DatasheetConnection[] = [
       ...Array.from({ length: 18 }, (_, i) =>
         conn({ id: `child-${i}`, relationType: "contains", direction: "outgoing" }),
       ),
@@ -107,7 +106,7 @@ describe("buildV2ConnectionGroups — M-2 ROLE axis, single source for metric + 
       conn({ id: "dep-b", relationType: "related_to", direction: "outgoing" }),
       conn({ id: "parent", relationType: "belongs_to", direction: "outgoing" }),
     ];
-    const groups = buildV2ConnectionGroups(connections, 6);
+    const groups = buildConnectionGroups(connections, 6);
     expect(groups.contains.total).toBe(18);
     expect(groups.contains.rows).toHaveLength(6); // capped, true total preserved
     expect(groups.usedBy.total).toBe(3);
@@ -118,14 +117,14 @@ describe("buildV2ConnectionGroups — M-2 ROLE axis, single source for metric + 
   });
 
   it("caps each group independently and never starves the smaller ones", () => {
-    const connections: V2DatasheetConnection[] = [
+    const connections: DatasheetConnection[] = [
       ...Array.from({ length: 8 }, (_, i) =>
         conn({ id: `c${i}`, relationType: "contains", direction: "outgoing" }),
       ),
       conn({ id: "u0", relationType: "depends_on", direction: "incoming" }),
       conn({ id: "u1", relationType: "uses", direction: "incoming" }),
     ];
-    const groups = buildV2ConnectionGroups(connections, 6);
+    const groups = buildConnectionGroups(connections, 6);
     expect(groups.contains.total).toBe(8);
     expect(groups.contains.rows).toHaveLength(6); // capped
     expect(groups.usedBy.total).toBe(2);
@@ -133,7 +132,7 @@ describe("buildV2ConnectionGroups — M-2 ROLE axis, single source for metric + 
   });
 
   it("handles an empty set with zero totals across every role group", () => {
-    const groups = buildV2ConnectionGroups([]);
+    const groups = buildConnectionGroups([]);
     expect(groups).toEqual({
       contains: { rows: [], allRows: [], total: 0 },
       usedBy: { rows: [], allRows: [], total: 0 },
@@ -144,7 +143,7 @@ describe("buildV2ConnectionGroups — M-2 ROLE axis, single source for metric + 
   });
 
   it("collapses the same neighbor within one group even when the relation types differ", () => {
-    const groups = buildV2ConnectionGroups([
+    const groups = buildConnectionGroups([
       conn({ id: "frontmatter-to-ontology", relationType: "depends_on", direction: "outgoing" }),
       conn({ id: "frontmatter-to-ontology", relationType: "uses", direction: "outgoing" }),
     ]);
@@ -153,7 +152,7 @@ describe("buildV2ConnectionGroups — M-2 ROLE axis, single source for metric + 
   });
 
   it("keeps a neighbor that is both leaned on and related as one row in each, two written facts", () => {
-    const groups = buildV2ConnectionGroups([
+    const groups = buildConnectionGroups([
       conn({ id: "frontmatter-to-ontology", relationType: "depends_on", direction: "outgoing" }),
       conn({ id: "frontmatter-to-ontology", relationType: "related_to", direction: "outgoing" }),
     ]);
@@ -162,7 +161,7 @@ describe("buildV2ConnectionGroups — M-2 ROLE axis, single source for metric + 
   });
 
   it("keeps the same neighbor in both directions as two facts, a mutual dependency", () => {
-    const groups = buildV2ConnectionGroups([
+    const groups = buildConnectionGroups([
       conn({ id: "vault-local-first", relationType: "depends_on", direction: "outgoing" }),
       conn({ id: "vault-local-first", relationType: "depends_on", direction: "incoming" }),
     ]);
@@ -171,12 +170,12 @@ describe("buildV2ConnectionGroups — M-2 ROLE axis, single source for metric + 
   });
 
   it("a leaf node (no containment) still splits cleanly into usedBy/dependsOn with empty contains", () => {
-    const connections: V2DatasheetConnection[] = [
+    const connections: DatasheetConnection[] = [
       conn({ id: "in-1", relationType: "depends_on", direction: "incoming" }),
       conn({ id: "in-2", relationType: "uses", direction: "incoming" }),
       conn({ id: "out-1", relationType: "depends_on", direction: "outgoing" }),
     ];
-    const groups = buildV2ConnectionGroups(connections);
+    const groups = buildConnectionGroups(connections);
     expect(groups.contains.total).toBe(0);
     expect(groups.usedBy.total).toBe(2);
     expect(groups.dependsOn.total).toBe(1);
@@ -184,9 +183,9 @@ describe("buildV2ConnectionGroups — M-2 ROLE axis, single source for metric + 
   });
 });
 
-describe("formatV2HandoffText", () => {
+describe("formatNodeHandoffText", () => {
   it("emits a deterministic payload with contains split out of depends_on, matching the panel's typed groups", () => {
-    const text = formatV2HandoffText({
+    const text = formatNodeHandoffText({
       source: "loaded-vault",
       slug: "ai-agent-partner",
       kind: "domain",
@@ -227,7 +226,7 @@ describe("formatV2HandoffText", () => {
   });
 
   it("falls back to '-' for a missing domain and for empty name lists", () => {
-    const text = formatV2HandoffText({
+    const text = formatNodeHandoffText({
       source: "loaded-vault",
       slug: "orphan",
       kind: "element",
@@ -253,7 +252,7 @@ describe("formatV2HandoffText", () => {
   });
 
   it("marks read-only sample facts and never suggests MCP reads or writes against a vault", () => {
-    const text = formatV2HandoffText({
+    const text = formatNodeHandoffText({
       source: "read-only-sample",
       slug: "capabilities/product-register",
       kind: "capability",
@@ -282,9 +281,9 @@ describe("formatV2HandoffText", () => {
   });
 });
 
-describe("buildV2EvidenceRows: evidence group promotion", () => {
+describe("buildEvidenceDocumentRows: evidence group promotion", () => {
   it("splits a folder/slug evidenceId into a readable title + path, mirroring the mockup's doc-link row", () => {
-    expect(buildV2EvidenceRows(["capabilities/product-owner-operating-system"])).toEqual([
+    expect(buildEvidenceDocumentRows(["capabilities/product-owner-operating-system"])).toEqual([
       {
         id: "capabilities/product-owner-operating-system",
         title: "product-owner-operating-system",
@@ -294,23 +293,23 @@ describe("buildV2EvidenceRows: evidence group promotion", () => {
   });
 
   it("uses the whole slug as the title with a null path when there is no folder segment", () => {
-    expect(buildV2EvidenceRows(["standalone-doc"])).toEqual([
+    expect(buildEvidenceDocumentRows(["standalone-doc"])).toEqual([
       { id: "standalone-doc", title: "standalone-doc", path: null },
     ]);
   });
 
   it("returns one row per evidenceId, preserving input order", () => {
     expect(
-      buildV2EvidenceRows(["elements/a", "elements/b"]).map((row) => row.id),
+      buildEvidenceDocumentRows(["elements/a", "elements/b"]).map((row) => row.id),
     ).toEqual(["elements/a", "elements/b"]);
   });
 
   it("returns an empty array for an empty evidenceIds list", () => {
-    expect(buildV2EvidenceRows([])).toEqual([]);
+    expect(buildEvidenceDocumentRows([])).toEqual([]);
   });
 
   it("skips blank entries defensively", () => {
-    expect(buildV2EvidenceRows(["", "  ", "capabilities/x"])).toEqual([
+    expect(buildEvidenceDocumentRows(["", "  ", "capabilities/x"])).toEqual([
       { id: "capabilities/x", title: "x", path: "capabilities/" },
     ]);
   });
@@ -348,7 +347,7 @@ describe("shownReachRows", () => {
 
 describe("reasonsByRelation", () => {
   it("finds a reason by direction and far concept, so the same neighbour can carry two", () => {
-    const groups = buildV2ConnectionGroups([
+    const groups = buildConnectionGroups([
       conn({ id: "pay", relationType: "depends_on", reason: "Charges the card." }),
       conn({ id: "pay", relationType: "depends_on", direction: "incoming", reason: "Refunds return here." }),
       conn({ id: "search", relationType: "related_to", reason: "Shares the index." }),
@@ -363,6 +362,6 @@ describe("reasonsByRelation", () => {
 
   it("reads past the capped preview", () => {
     const rows = Array.from({ length: 9 }, (_, i) => conn({ id: `c${i}`, relationType: "depends_on", reason: `Reason ${i}` }));
-    expect(reasonsByRelation(buildV2ConnectionGroups(rows)).get("out:c8")).toBe("Reason 8");
+    expect(reasonsByRelation(buildConnectionGroups(rows)).get("out:c8")).toBe("Reason 8");
   });
 });

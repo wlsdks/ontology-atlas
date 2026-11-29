@@ -1,12 +1,11 @@
 import { Plus } from "lucide-react";
 import { useLocale, useTranslations } from "use-intl";
-import { firstSearchText } from "@/shared/lib/navigation/search-text";
 import type { AutomationsSearch } from "@/shared/lib/navigation/screen-searches";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 
 import { OpenVaultCta } from "@/features/docs-vault-local";
 import { isOntologyRoundKind, type RoundPassEntry, type RoundRecord } from "@/entities/library-round";
-import { useLocalVault } from "@/entities/vault-session";
+import { useLocalVaultState } from "@/entities/vault-session";
 import type { RoundsRunnerValue } from "@/features/library-rounds";
 import { isScheduledActive, useAutomationsStage, useScheduledRuns } from "@/features/work-run";
 import { useNavigate } from '@tanstack/react-router';
@@ -63,8 +62,7 @@ export function AutomationsPage({
   const toast = useToast();
   const reduced = usePrefersReducedMotion();
   const newButtonRef = useRef<HTMLButtonElement>(null);
-  const requested = firstSearchText(search.kind);
-  const lane: AutomationLane = requested === "documents" ? "documents" : "ontology";
+  const lane: AutomationLane = search.kind ?? "ontology";
   const [selectedId, setSelectedId] = useState<string | null | undefined>(undefined);
   const [ontologySheetOpen, setOntologySheetOpen] = useState(false);
   const [ontologyDraft, setOntologyDraft] = useState(0);
@@ -73,14 +71,14 @@ export function AutomationsPage({
 
   const allRounds = runner?.rounds ?? EMPTY_RUNNER_ROUNDS;
   const rounds = useMemo(() => allRounds.filter((round) => isLaneRound(round, lane)), [allRounds, lane]);
-  const requestedRound = firstSearchText(search.round);
+  const requestedRound = search.round;
   const selected = rounds.find((round) => round.id === (selectedId === undefined ? requestedRound : selectedId)) ?? null;
   const history = useLaneHistory(runner, lane, rounds, selected);
   // This screen is the stage of every scheduled run: the card stands down and results read here.
   useAutomationsStage(hydrated);
   const scheduledRuns = useScheduledRuns();
   const stagedRun = scheduledRuns.findLast(isScheduledActive) ?? null;
-  const landedRunId = firstSearchText(search.run);
+  const landedRunId = search.run;
 
   const selectLane = (nextLane: AutomationLane) => {
     const { round: _round, ...rest } = search;
@@ -256,7 +254,7 @@ export function AutomationsPage({
 }
 
 function useLaneHistory(runner: RoundsRunnerValue | null, lane: AutomationLane, rounds: readonly RoundRecord[], selected: RoundRecord | null) {
-  const vault = useLocalVault();
+  const vault = useLocalVaultState("manifest");
   const ledger = runner?.ledger ?? EMPTY_LEDGER;
   // An undo line belongs to the run it undid, which shows it; it is not a run of its own.
   const laneEntries = useMemo(() => ledger.filter((entry) => (lane === "ontology") === isOntologyRoundKind(entry.kind) && !entry.recheck?.undoOf), [ledger, lane]);
