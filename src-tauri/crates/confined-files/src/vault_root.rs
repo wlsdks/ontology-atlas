@@ -4,6 +4,7 @@
 
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use icu_normalizer::ComposingNormalizerBorrowed;
 
@@ -62,14 +63,19 @@ pub enum SlugError {
 /// vault; or a file the vault walk listed, which is a regular file that no link was followed to.
 /// It does not prove the slug is one a write tool may name: that is [`WritablePath`]. Only a
 /// [`VaultRoot`] builds one.
+///
+/// The path is shared by its clones: the kept listing of a vault and the document read from each
+/// file hold one copy of it between them.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ConfinedPath {
-    path: PathBuf,
+    path: Arc<Path>,
 }
 
 impl ConfinedPath {
     pub(crate) fn new(path: PathBuf) -> Self {
-        Self { path }
+        Self {
+            path: Arc::from(path),
+        }
     }
 
     pub fn as_path(&self) -> &Path {
