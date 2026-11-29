@@ -12,6 +12,7 @@ vi.mock('@tauri-apps/api/core', () => ({
   isTauri: () => tauriApiMock.runtimeAvailable,
 }));
 
+import { ChangedOnDiskError } from './changed-on-disk';
 import { createTauriVaultHandle } from './tauri-vault-handle';
 
 const installInvoke = (handler: Parameters<typeof installInvokeCalls>[1]) =>
@@ -186,6 +187,57 @@ describe('tauri vault handle', () => {
         args: { rootPath: '/vault', relativePath: 'docs/note.md', recursive: false },
       },
     ]);
+  });
+
+  it('saves what it read with the stamp of that read, and only that once', async () => {
+    const calls = installInvoke(({ command }) => {
+      if (command === 'vault_path_exists') return true;
+      if (command === 'read_vault_text_file') return { text: '# Old', lastModified: 1_700_000_000_123 };
+      if (command === 'write_vault_text_file') return undefined;
+      throw new Error(`unexpected command: ${command}`);
+    });
+    const file = await createTauriVaultHandle('/vault').getFileHandle('note.md');
+
+    await file.getFile();
+    const save = await file.createWritable();
+    await save.write('# New');
+    await save.close();
+    const blind = await file.createWritable();
+    await blind.write('# Again');
+    await blind.close();
+
+    const writes = calls.filter((call) => call.command === 'write_vault_text_file');
+    expect(writes.map((call) => call.args)).toEqual([
+      { rootPath: '/vault', relativePath: 'note.md', content: '# New', expectedLastModified: 1_700_000_000_123 },
+      { rootPath: '/vault', relativePath: 'note.md', content: '# Again' },
+    ]);
+  });
+
+  it('answers a save refused at the rename with a changed-on-disk error', async () => {
+    installInvoke(({ command }) => {
+      if (command === 'vault_path_exists') return true;
+      if (command === 'read_vault_text_file') return { text: '# Old', lastModified: 978307200000 };
+      if (command === 'write_vault_text_file') {
+        throw 'Vault conflict: "note.md" was modified externally (changed on disk) between read and write. expectedMtime=978307200000 currentMtime=978307260000.';
+      }
+      throw new Error(`unexpected command: ${command}`);
+    });
+    const file = await createTauriVaultHandle('/vault').getFileHandle('note.md');
+    await file.getFile();
+    const save = await file.createWritable();
+    await save.write('# Mine');
+
+    const refusal = await save.close().then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    expect(refusal).toBeInstanceOf(ChangedOnDiskError);
+    expect(refusal).toMatchObject({
+      relativePath: 'note.md',
+      expectedMtime: 978307200000,
+      currentMtime: 978307260000,
+    });
   });
 
   it('does not truncate an existing file when getFileHandle create is true', async () => {

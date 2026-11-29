@@ -273,13 +273,12 @@ pub(crate) fn create_first_free_entry_with<T>(
     let mut created = None;
     for _ in 0..64 {
         let sequence = SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let name =
-            std::ffi::CString::new(crate::vault::temporary_files::names::create_temporary_name(
-                std::process::id(),
-                nonce,
-                sequence,
-            ))
-            .map_err(|error| error.to_string())?;
+        let name = std::ffi::CString::new(::confined_files::create_temporary_name(
+            std::process::id(),
+            nonce,
+            sequence,
+        ))
+        .map_err(|error| error.to_string())?;
         let fd = unsafe {
             libc::openat(
                 parent.as_raw_fd(),
@@ -335,9 +334,17 @@ pub(crate) fn create_first_free_entry_with<T>(
     }
     let published = result.map_err(|error| error.to_string())?;
     if published.is_some() {
-        parent.sync_all().map_err(|error| error.to_string())?;
+        flush_folder_after_publish(parent, "a created file");
     }
     Ok(published)
+}
+
+/// The new name is already published when the folder is flushed, so a failure here is logged and
+/// the write still succeeds; reporting it would tell the person a save failed that landed.
+fn flush_folder_after_publish(parent: &fs::File, what: &str) {
+    if let Err(error) = parent.sync_all() {
+        log::warn!("wrote {what} but could not flush its folder: {error}");
+    }
 }
 
 /// Not `fs::write`: the open parent FD, `O_NOFOLLOW` and atomic rename are the protections.
@@ -372,14 +379,13 @@ pub(crate) fn write_entry_atomically_with_guard<T>(
         let sequence = TEMP_SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         // Cannot fail for a `&CStr` name, but stays an error: a panic on the macOS main
         // thread aborts the app.
-        let temporary_name = match std::ffi::CString::new(
-            crate::vault::temporary_files::names::atomic_temporary_name(
-                &printable_name,
-                std::process::id(),
-                nonce,
-                sequence,
-            ),
-        ) {
+        // Shortened when the file's own name is long, so a name near 255 bytes still gets one.
+        let temporary_name = match std::ffi::CString::new(::confined_files::atomic_temporary_name(
+            &printable_name,
+            std::process::id(),
+            nonce,
+            sequence,
+        )) {
             Ok(name) => name,
             Err(_) => {
                 return Err(String::from(
@@ -429,7 +435,7 @@ pub(crate) fn write_entry_atomically_with_guard<T>(
         if renamed != 0 {
             return Err(std::io::Error::last_os_error());
         }
-        parent.sync_all()?;
+        flush_folder_after_publish(parent, &printable_name);
         Ok(filled)
     })();
 

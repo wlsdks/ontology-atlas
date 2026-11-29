@@ -3637,6 +3637,7 @@ dependencies = [
  "objc2-foundation",
  "project-source",
  "rfd",
+ "rustix",
  "safetensors",
  "semver",
  "serde",

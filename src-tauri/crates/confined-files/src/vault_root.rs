@@ -196,6 +196,19 @@ impl VaultRoot {
         &self.root
     }
 
+    /// The file at `relative` below the vault, by its literal name (no `.md` is added, and a raw
+    /// source is a file like any other), for a caller that reads what a person opened. `None` when
+    /// `relative` climbs out of the vault lexically or its real path, through any link, leaves it.
+    pub fn confined_file(&self, relative: &Path) -> Option<ConfinedPath> {
+        let candidate = resolve_path(&self.root, relative);
+        if candidate == self.root || !is_within(&self.root, &candidate) {
+            return None;
+        }
+        assert_real_path_inside(&candidate, &self.root, "")
+            .ok()
+            .map(|()| ConfinedPath::new(candidate))
+    }
+
     /// The text of a declarative file that lives at the top of the vault, such as
     /// `.ontology-atlasignore`: `None` when there is no such file. `name` is one file name; a name
     /// with a separator or a `..` is refused, so no call can reach outside the vault through it.

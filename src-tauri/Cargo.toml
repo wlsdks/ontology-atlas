@@ -55,6 +55,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2.11.6", features = ["test"] }
 # Writes the tiny synthetic `pytorch_model.bin` the conversion tests read; candle already uses it.
 zip = { version = "9", default-features = false }
+# The pause points a test parks a racing edit at (`read_snapshot_pausing`); never in a release build.
+confined-files = { path = "crates/confined-files", features = ["test-hooks"] }
 
 [dependencies]
 # 2.11.6 is the floor: earlier 2.x let another webview read queued channel payloads
@@ -130,6 +132,9 @@ dirs = "6"
 # libc is already in the resolved dependency graph.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+# `accessat`, `statat`, `unlinkat` and a folder listing on an open handle, as safe calls; the same
+# version `confined-files` and tempfile already link (MIT OR Apache-2.0).
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 
 # Two instances of this app pointed at one vault means two file watchers, two ACP harnesses, two MCP
 # sidecars and two writers against the same Markdown. Vault files are the source of truth here, so
