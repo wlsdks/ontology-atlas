@@ -339,7 +339,7 @@ jobs:
 
       - name: Lint Rust with clippy
         shell: bash
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --no-fail-fast $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
 
   # After merge only: the installer is 17 of this workflow's minutes (999 s on the last green push) and
   # proves packaging, not code a pull request can break in a way the jobs above miss. The shipped
