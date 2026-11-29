@@ -234,3 +234,13 @@ fn claude_keychain_service_is_stable_and_path_sensitive() {
     assert!(a.starts_with("Claude Code-credentials-"));
     assert_eq!(a.len(), "Claude Code-credentials-".len() + 8);
 }
+
+#[test]
+fn the_compact_stamp_is_utc_seconds_without_separators() {
+    let at = time::OffsetDateTime::from_unix_timestamp(1_790_000_060)
+        .unwrap()
+        .to_offset(time::UtcOffset::from_hms(9, 0, 0).unwrap());
+    assert_eq!(compact_utc_stamp(at), "20260921141420");
+    let first = time::OffsetDateTime::from_unix_timestamp(0).unwrap();
+    assert_eq!(compact_utc_stamp(first), "19700101000000");
+}

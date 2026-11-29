@@ -44,6 +44,8 @@ mod imp {
 
     // SAFETY: the mapping is owned by this value alone, as a Vec owns its buffer.
     unsafe impl Send for Inner {}
+    // SAFETY: shared access only reads the mapping (`&self` methods hand out `&[u64]`); writes
+    // take `&mut self`, as with a Vec.
     unsafe impl Sync for Inner {}
 
     impl Inner {

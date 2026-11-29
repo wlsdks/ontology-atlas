@@ -375,9 +375,7 @@ fn refuses_a_fifo_without_blocking() {
     let f = Fixture::new();
     let _scope = f.grant();
     fs::create_dir_all(f.repo.join(".claude/rules")).unwrap();
-    let fifo =
-        std::ffi::CString::new(f.repo.join(".claude/rules/pipe.md").to_str().unwrap()).unwrap();
-    assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
+    crate::directory_handles::make_fifo(&f.repo.join(".claude/rules/pipe.md"));
     assert_eq!(
         f.read(".claude/rules/pipe.md").unwrap_err(),
         "harness-not-a-file"

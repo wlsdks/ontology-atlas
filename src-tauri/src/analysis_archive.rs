@@ -60,9 +60,9 @@ fn validate_envelope(file_name: &str, content: &str) -> Result<(), String> {
         return Err("analysis id must be a UUIDv4".into());
     }
     let created_at = header_string(content, "created_at")?;
-    let parsed = chrono::DateTime::parse_from_rfc3339(&created_at)
-        .map_err(|_| "invalid analysis creation time".to_string())?;
-    if parsed.to_rfc3339_opts(chrono::SecondsFormat::Millis, true) != created_at {
+    let parsed = crate::rfc3339::Timestamp::parse(&created_at)
+        .ok_or_else(|| "invalid analysis creation time".to_string())?;
+    if parsed.to_millis_text() != created_at {
         return Err("analysis creation time must be an exact UTC timestamp".into());
     }
     let expected = format!("{}-{id}.md", created_at.replace([':', '.'], "-"));
@@ -91,22 +91,12 @@ pub(crate) fn read_analysis_record_text(
     #[cfg(unix)]
     {
         let root = super::canonical_root(&root_path)?;
-        use std::os::fd::{AsRawFd, FromRawFd};
         let parent = crate::confined_files::open_absolute_directory_no_follow(
             &root.join(ARCHIVE_DIRECTORY),
         )?;
         let name = std::ffi::CString::new(file_name).map_err(|error| error.to_string())?;
-        let fd = unsafe {
-            libc::openat(
-                parent.as_raw_fd(),
-                name.as_ptr(),
-                libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NONBLOCK,
-            )
-        };
-        if fd < 0 {
-            return Err(std::io::Error::last_os_error().to_string());
-        }
-        let mut file = unsafe { fs::File::from_raw_fd(fd) };
+        let mut file = crate::directory_handles::open_file_at(&parent, name.as_c_str())
+            .map_err(|(_, error)| error.to_string())?;
         let metadata = file.metadata().map_err(|error| error.to_string())?;
         if !metadata.is_file() || metadata.len() > MAX_RECORD_BYTES as u64 {
             return Err("analysis record is not a bounded regular file".into());
@@ -224,18 +214,8 @@ fn existing_matches(
     name: &std::ffi::CStr,
     contents: &str,
 ) -> Result<bool, String> {
-    use std::os::fd::{AsRawFd, FromRawFd};
-    let fd = unsafe {
-        libc::openat(
-            parent.as_raw_fd(),
-            name.as_ptr(),
-            libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NONBLOCK,
-        )
-    };
-    if fd < 0 {
-        return Err("existing analysis record cannot be read safely".into());
-    }
-    let mut file = unsafe { fs::File::from_raw_fd(fd) };
+    let mut file = crate::directory_handles::open_file_at(parent, name)
+        .map_err(|_| "existing analysis record cannot be read safely".to_string())?;
     let metadata = file.metadata().map_err(|error| error.to_string())?;
     if !metadata.is_file() || metadata.len() as usize != contents.len() {
         return Err("analysis identity conflict; the existing record was preserved".into());
@@ -257,22 +237,12 @@ fn publish_exclusively(
     name: &std::ffi::CStr,
     contents: &str,
 ) -> Result<bool, String> {
-    use std::os::fd::{AsRawFd, FromRawFd};
+    use crate::directory_handles::{create_new_file_at, link_at, remove_file_at};
     use std::os::unix::fs::MetadataExt;
     let temporary_name =
         std::ffi::CString::new(temporary_name()).map_err(|error| error.to_string())?;
-    let fd = unsafe {
-        libc::openat(
-            parent.as_raw_fd(),
-            temporary_name.as_ptr(),
-            libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_CLOEXEC | libc::O_NOFOLLOW,
-            0o600 as libc::c_uint,
-        )
-    };
-    if fd < 0 {
-        return Err(std::io::Error::last_os_error().to_string());
-    }
-    let mut temporary = unsafe { fs::File::from_raw_fd(fd) };
+    let mut temporary = create_new_file_at(parent, temporary_name.as_c_str(), 0o600)
+        .map_err(|error| error.to_string())?;
     let result = (|| -> Result<bool, String> {
         if temporary
             .metadata()
@@ -295,26 +265,19 @@ fn publish_exclusively(
             return Err("analysis temporary identity changed".into());
         }
         // linkat publishes a complete inode and cannot replace an existing name.
-        let linked = unsafe {
-            libc::linkat(
-                parent.as_raw_fd(),
-                temporary_name.as_ptr(),
-                parent.as_raw_fd(),
-                name.as_ptr(),
-                0,
-            )
-        };
-        if linked == 0 {
-            parent.sync_all().map_err(|error| error.to_string())?;
-            Ok(true)
-        } else if std::io::Error::last_os_error().kind() == std::io::ErrorKind::AlreadyExists {
-            existing_matches(parent, name, contents)
-        } else {
-            Err(std::io::Error::last_os_error().to_string())
+        match link_at(parent, &temporary_name, name) {
+            Ok(()) => {
+                parent.sync_all().map_err(|error| error.to_string())?;
+                Ok(true)
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                existing_matches(parent, name, contents)
+            }
+            Err(error) => Err(error.to_string()),
         }
     })();
-    let removed = unsafe { libc::unlinkat(parent.as_raw_fd(), temporary_name.as_ptr(), 0) };
-    if removed != 0 && result.is_ok() {
+    let removed = remove_file_at(parent, &temporary_name);
+    if removed.is_err() && result.is_ok() {
         return Err("analysis temporary cleanup failed; retry the same record".into());
     }
     result

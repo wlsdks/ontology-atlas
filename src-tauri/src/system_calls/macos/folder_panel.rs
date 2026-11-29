@@ -1,4 +1,8 @@
-use super::picker::PickerBinding;
+//! The planning folder chooser: an `NSOpenPanel` whose delegate validates each folder the person
+//! moves to. `define_class!` spells its protocol conformances and selector methods `unsafe`;
+//! nothing else here is.
+
+use crate::planning::picker::PickerBinding;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool, ProtocolObject};
 use objc2::{define_class, msg_send, DefinedClass, MainThreadOnly};
@@ -16,8 +20,13 @@ struct DelegateState {
 }
 fn selection_error(message: &str) -> Retained<NSError> {
     let message = NSString::from_str(message);
+    // SAFETY: `NSLocalizedDescriptionKey` is an immutable constant Foundation initialises before
+    // any code runs; reading the static only copies the reference.
+    let key = unsafe { NSLocalizedDescriptionKey };
     let info: Retained<NSDictionary<NSString, AnyObject>> =
-        NSDictionary::from_slices(&[unsafe { NSLocalizedDescriptionKey }], &[message.as_ref()]);
+        NSDictionary::from_slices(&[key], &[message.as_ref()]);
+    // SAFETY: the user info maps the description key to an `NSString`, the value type NSError
+    // documents for it.
     unsafe {
         NSError::errorWithDomain_code_userInfo(ns_string!("AtlasPlanningSelection"), 1, Some(&info))
     }
@@ -50,6 +59,8 @@ define_class!(
             let path = url.path().map(|value| PathBuf::from(value.to_string()));
             let valid = path.as_deref().is_some_and(|path| self.ivars().binding.borrow_mut().validate(path));
             if !valid && !error.is_null() {
+                // SAFETY: AppKit passes a valid out pointer, checked for null above; the error is
+                // autoreleased, as the `error:` out-parameter convention requires.
                 unsafe { *error = Retained::autorelease_ptr(selection_error(&self.ivars().error_message)); }
             }
             valid.into()
@@ -62,11 +73,13 @@ impl PlanningPanelDelegate {
             binding: RefCell::new(PickerBinding::default()),
             error_message,
         });
+        // SAFETY: `init` on NSObject, the superclass, after the ivars were set; it returns the
+        // same initialised object.
         unsafe { msg_send![super(this), init] }
     }
 }
 
-pub(super) fn choose_folder(error_message: &str) -> Result<Option<(PathBuf, File)>, String> {
+pub(crate) fn choose_folder(error_message: &str) -> Result<Option<(PathBuf, File)>, String> {
     let mtm = MainThreadMarker::new().ok_or("picker-main-thread-required")?;
     let panel = NSOpenPanel::openPanel(mtm);
     panel.setCanChooseFiles(false);
@@ -74,6 +87,8 @@ pub(super) fn choose_folder(error_message: &str) -> Result<Option<(PathBuf, File
     panel.setAllowsMultipleSelection(false);
     let delegate = PlanningPanelDelegate::new(mtm, error_message.chars().take(512).collect());
     // The delegate property is weak and must remain retained through runModal.
+    // SAFETY: `delegate` is retained by this frame until after `runModal` returns, so the weak
+    // reference the panel keeps never dangles while the panel can call it.
     unsafe {
         panel.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     }

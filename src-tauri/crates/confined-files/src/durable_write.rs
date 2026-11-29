@@ -69,11 +69,12 @@ fn create_temporary(folder: &Path, file_name: &str) -> io::Result<(PathBuf, File
     let mut last = None;
     for _ in 0..64 {
         let candidate = folder.join(next_atomic_temporary_name(file_name));
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(literal_path(&candidate))
-        {
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        // Owner-only: these are the app's own files, and one of them mirrors a credential.
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        match options.open(literal_path(&candidate)) {
             Ok(file) => return Ok((candidate, file)),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => last = Some(error),
             Err(error) => return Err(error),
