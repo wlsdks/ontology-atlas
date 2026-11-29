@@ -88,7 +88,7 @@ export function dogfoodStatusSummary(results = []) {
 }
 
 export function dogfoodStatusFailureHint() {
-  return '[dogfood:status] run pnpm dogfood:verify for the full installed-style dogfood vault gate';
+  return '[dogfood:status] run pnpm dogfood:walk for the full dogfood vault walk';
 }
 
 export function dogfoodStatusFocusedFailureHint(results = []) {

@@ -41,7 +41,7 @@ rsync -a --exclude atlas --exclude .git "$TRIAL"/clone/ "$TRIAL"/run/repo/
 .claude/skills/ontology-field-trial/scripts/acp-replay.sh "$TRIAL"/run/repo \
   --model opus --out "$TRIAL"/run/out
 
-# What the write door still says about the finished vault.
+# What the MCP program's validator says about the finished vault.
 node .claude/skills/ontology-field-trial/scripts/scan-findings.mjs \
   "$TRIAL"/run/repo/atlas "$TRIAL"/run/repo
 ```
@@ -69,7 +69,11 @@ and the server's figures, deleted concepts, lost cited rules and duplicate
 titles; `<out>/vault-history` commits the vault after each request. It exits
 non-zero on an agent error or a damaged vault. Codex runs only with
 `CODEX_API_KEY` and its own `CODEX_HOME` under `--out`; Claude signs in with
-the owner's login and writes its session store under `~/.claude`.
+the owner's login and writes its session store under `~/.claude`. Both
+scripts and `scan-findings.mjs` read the vault's Markdown through
+`.claude/skills/ontology-field-trial/scripts/vault-notes.mjs`
+(`.claude/skills/ontology-field-trial/scripts/vault-notes.test.mjs`) and take the
+server's figures and findings from `validate_vault` over stdio.
 
 ## Read the run
 

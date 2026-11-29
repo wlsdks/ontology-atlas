@@ -22,22 +22,15 @@ pub(crate) struct LocalFileGit {
 }
 
 fn git(cwd: &Path, args: &[&str]) -> Option<Output> {
-    git_command(cwd, args).output().ok()
+    git_command(cwd, args)?.output().ok()
 }
 
-fn git_command(cwd: &Path, args: &[&str]) -> Command {
-    let mut command = crate::git::hardened_base_command();
-    command
-        .env_remove("GIT_DIR")
-        .env_remove("GIT_WORK_TREE")
-        .env_remove("GIT_COMMON_DIR")
-        .env("GIT_NO_LAZY_FETCH", "1")
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .env("LC_ALL", "C")
-        .args(args)
-        .current_dir(cwd)
-        .stdin(Stdio::null());
-    command
+/// The hardened runner drops an inherited `GIT_DIR`, `GIT_WORK_TREE` and `GIT_COMMON_DIR`, so the
+/// folder named is the one asked.
+fn git_command(cwd: &Path, args: &[&str]) -> Option<Command> {
+    let mut command = crate::git::git_command(cwd, args).ok()?;
+    command.env("LC_ALL", "C").stdin(Stdio::null());
+    Some(command)
 }
 
 /// `None` when the folder is not inside a Git work tree or Git cannot answer.
@@ -86,7 +79,8 @@ pub(super) fn local_file_git(local_checkout: &Path) -> Option<LocalFileGit> {
     if !listed.status.success() {
         return None;
     }
-    // `check-ignore` refuses literal pathspecs; the one path it gets is a constant with no glob.
+    // `check-ignore` refuses literal pathspecs, so the runner gives it none; the one path it gets is
+    // a constant with no glob.
     let ignore = git_command(
         local_checkout,
         &[
@@ -96,8 +90,7 @@ pub(super) fn local_file_git(local_checkout: &Path) -> Option<LocalFileGit> {
             "--",
             LOCAL_SETTINGS_PATHSPEC,
         ],
-    )
-    .env_remove("GIT_LITERAL_PATHSPECS")
+    )?
     .output()
     .ok()?;
     let ignored = match ignore.status.code() {
