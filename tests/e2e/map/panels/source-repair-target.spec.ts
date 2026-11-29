@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import sidecars from "../../../fixtures/project-source-sidecars.json";
+import sidecars from "../../../fixtures/project-source-sidecars.json" with { type: "json" };
 import { installDesktopRailRuntime, mountDesktopVault } from "../../desktop-rail-arrival-harness";
 
 const documents = [
