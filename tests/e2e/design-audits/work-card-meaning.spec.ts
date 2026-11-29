@@ -157,6 +157,8 @@ test.describe("search by meaning in the long-work seat", () => {
     await pressDownloadAndPrepare(page);
     await emit(harness, page, LIBRARY_VECTOR_SCRIPT.preparingMeasured);
     await goTo(page, "map");
+    // The finish must land on an open card: the address arrives before the map mounts it.
+    await expect(card(page)).toHaveAttribute("data-state", "open");
     await emit(harness, page, LIBRARY_VECTOR_SCRIPT.ready);
     await expect(card(page)).toHaveAttribute("data-phase", "ready");
     await expect(page.getByTestId("work-run-figures")).toHaveText("2,000 files");
