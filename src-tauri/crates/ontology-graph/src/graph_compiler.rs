@@ -1,15 +1,19 @@
 //! Compiling a vault's documents into a [`CompiledGraph`]: which documents are nodes, what each
 //! name reaches, which edges they draw, and what is wrong with the vault that a reader should know.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
-use answer_format::collation::compare_text;
+use answer_format::collation::{compare_text, sort_text, sort_text_by};
 use answer_format::utf16;
 use answer_format::whitespace::trim;
 use vault_document::frontmatter::{DiagnosticCode, Value};
 use vault_document::schema::{is_node_uid, GRAPH_ARRAY_KEYS};
-use vault_document::{neighbor_refs, normalized_refs, relation_note_for, LoadedDocument, SlugList};
+use vault_document::{
+    neighbor_refs, normalized_refs, relation_note_for, LoadedDocument, Names, ReferenceIndex,
+    Resolution, SlugList,
+};
 
 use crate::adjacency::Adjacency;
 use crate::compile_issue::{sort_issues, CompileIssue};
@@ -50,7 +54,7 @@ fn valid_uid(document: &LoadedDocument) -> Option<&str> {
 /// The faults in identity, judged over every node at once so a message names all of them.
 fn identity_faults(nodes: &[&LoadedDocument]) -> Vec<IdentityFault> {
     let mut faults = Vec::new();
-    let mut primary: Vec<(&str, SlugList<'_>)> = Vec::with_capacity(nodes.len());
+    let mut primary: Vec<(&str, SlugList<&str>)> = Vec::with_capacity(nodes.len());
     let mut primary_index: HashMap<&str, usize> = HashMap::with_capacity(nodes.len());
     for document in nodes {
         let slug = document.slug();
@@ -79,7 +83,7 @@ fn identity_faults(nodes: &[&LoadedDocument]) -> Vec<IdentityFault> {
             },
         }
     }
-    primary.sort_by(|left, right| compare_text(left.0, right.0));
+    sort_text_by(&mut primary, |(uid, _)| uid);
     let mut unique_primary: HashSet<&str> = HashSet::new();
     for (uid, mut slugs) in primary {
         slugs
@@ -127,7 +131,7 @@ fn identity_faults(nodes: &[&LoadedDocument]) -> Vec<IdentityFault> {
             }
         }
     }
-    merged.sort_by(|left, right| compare_text(left.0, right.0));
+    sort_text_by(&mut merged, |(uid, _)| uid);
     for (uid, mut slugs) in merged {
         slugs.sort_by(|left, right| utf16::compare(left, right));
         let owned: Vec<String> = slugs.iter().map(|slug| (*slug).to_string()).collect();
@@ -145,40 +149,46 @@ fn identity_faults(nodes: &[&LoadedDocument]) -> Vec<IdentityFault> {
     faults
 }
 
-/// The names that reach each node: its slug, its last segment and the `slug:` it declares.
-struct AliasTable<'a> {
-    entries: Vec<(&'a str, SlugList<'a>)>,
-    index: HashMap<&'a str, usize>,
-}
-
-impl<'a> AliasTable<'a> {
-    /// A table for the names of `node_count` nodes, each reached by its slug and its last segment.
-    fn new(node_count: usize) -> Self {
-        Self {
-            entries: Vec::with_capacity(node_count * 2),
-            index: HashMap::with_capacity(node_count * 2),
-        }
-    }
-
-    fn add(&mut self, alias: &'a str, slug: &'a str) {
-        let key = trim(alias);
-        if key.is_empty() {
-            return;
-        }
-        match self.index.get(key) {
-            Some(&at) => {
-                if let Some((_, slugs)) = self.entries.get_mut(at) {
-                    if !slugs.as_slice().contains(&slug) {
-                        slugs.push(slug);
-                    }
-                }
-            }
-            None => {
-                self.index.insert(key, self.entries.len());
-                self.entries.push((key, SlugList::One(slug)));
+/// The names a node is listed under, its slug, its last segment and the `slug:` it declares, in
+/// collation order, each with what it resolves to: the node it names, or the nodes it is
+/// ambiguous between.
+fn listed_aliases(
+    node_documents: &[&LoadedDocument],
+    ordered: &[&LoadedDocument],
+    names: &ReferenceIndex<'static, NodeId>,
+) -> (Vec<AliasEntry>, Vec<AmbiguousAlias>) {
+    let mut listed: Vec<&str> = Vec::with_capacity(node_documents.len() * 2);
+    let mut seen: HashSet<&str> = HashSet::with_capacity(node_documents.len() * 2);
+    for document in node_documents {
+        let slug = document.slug();
+        let tail = slug.rsplit('/').next().unwrap_or(slug);
+        let declared = document.frontmatter().text("slug").unwrap_or("");
+        for name in [slug, tail, declared] {
+            let name = trim(name);
+            if !name.is_empty() && seen.insert(name) {
+                listed.push(name);
             }
         }
     }
+    sort_text(&mut listed);
+    let slug_of = |node: &NodeId| ordered.get(node.index()).map(|document| document.slug());
+    let mut aliases = Vec::with_capacity(listed.len());
+    let mut ambiguous = Vec::new();
+    for name in listed {
+        match names.lookup(name) {
+            Resolution::Named(node, _) => aliases.push(AliasEntry::new(name, node)),
+            Resolution::Ambiguous(nodes, _) => {
+                let mut slugs: Vec<&str> = nodes.iter().filter_map(slug_of).collect();
+                slugs.sort_by(|left, right| utf16::compare(left, right));
+                ambiguous.push(AmbiguousAlias {
+                    alias: name.to_string(),
+                    slugs: slugs.into_iter().map(str::to_string).collect(),
+                });
+            }
+            Resolution::Unnamed => {}
+        }
+    }
+    (aliases, ambiguous)
 }
 
 /// Compiles `documents`, which are every document of the vault in the vault's own order.
@@ -191,50 +201,26 @@ pub fn compile(documents: &[LoadedDocument]) -> Result<CompiledGraph, IdentityEr
     }
 
     let mut ordered: Vec<&LoadedDocument> = node_documents.clone();
-    ordered.sort_by(|left, right| compare_text(left.slug(), right.slug()));
+    sort_text_by(&mut ordered, |document| document.slug());
     let mut by_slug: HashMap<&str, NodeId> = HashMap::with_capacity(ordered.len());
     for (index, document) in ordered.iter().enumerate() {
         by_slug.insert(document.slug(), NodeId::from_index(index));
     }
 
-    let mut alias_table = AliasTable::new(node_documents.len());
-    for document in &node_documents {
-        let slug = document.slug();
-        alias_table.add(slug, slug);
-        let tail = slug.rsplit('/').next().unwrap_or(slug);
-        if !tail.is_empty() && tail != slug {
-            alias_table.add(tail, slug);
-        }
-        if let Some(declared) = document.frontmatter().text("slug") {
-            alias_table.add(declared, slug);
-        }
-    }
-    let mut alias_entries = alias_table.entries;
-    alias_entries.sort_by(|left, right| compare_text(left.0, right.0));
-    let mut aliases: Vec<AliasEntry> = Vec::with_capacity(alias_entries.len());
-    let mut ambiguous_aliases = Vec::new();
-    let mut by_alias: HashMap<&str, NodeId> = HashMap::with_capacity(alias_entries.len());
-    for (alias, mut slugs) in alias_entries {
-        slugs
-            .as_mut_slice()
-            .sort_by(|left, right| utf16::compare(left, right));
-        match slugs.as_slice() {
-            [only] => {
-                if let Some(node) = by_slug.get(only) {
-                    by_alias.insert(alias, *node);
-                    aliases.push(AliasEntry::new(alias, *node));
-                }
+    // What every reference names, by the one rule every reader of a reference follows. The graph
+    // owns its names, so the queries that name a node after the compile read the same index.
+    let names: ReferenceIndex<'static, NodeId> =
+        ReferenceIndex::of_names(ordered.iter().enumerate().map(|(index, document)| {
+            Names {
+                slug: Cow::Owned(document.slug().to_string()),
+                declared: document
+                    .frontmatter()
+                    .text("slug")
+                    .map(|declared| Cow::Owned(declared.to_string())),
+                target: NodeId::from_index(index),
             }
-            _ => ambiguous_aliases.push(AmbiguousAlias {
-                alias: alias.to_string(),
-                slugs: slugs
-                    .as_slice()
-                    .iter()
-                    .map(|slug| (*slug).to_string())
-                    .collect(),
-            }),
-        }
-    }
+        }));
+    let (aliases, ambiguous_aliases) = listed_aliases(&node_documents, &ordered, &names);
 
     let mut issues: Vec<CompileIssue> = ambiguous_aliases
         .iter()
@@ -314,7 +300,7 @@ pub fn compile(documents: &[LoadedDocument]) -> Result<CompiledGraph, IdentityEr
             continue;
         };
         for neighbor in neighbor_refs(frontmatter) {
-            let resolved = by_alias.get(neighbor.reference.as_str()).copied();
+            let resolved = names.resolve(&neighbor.reference);
             let target = match resolved {
                 Some(node) => Target::Node(node),
                 None if neighbor.key == "elements" && is_path_like(&neighbor.reference) => {
@@ -362,6 +348,8 @@ pub fn compile(documents: &[LoadedDocument]) -> Result<CompiledGraph, IdentityEr
         }
     }
     let order_key = |range: &Range<usize>| order_keys.get(range.clone()).unwrap_or_default();
+    // Compared, not keyed: a node's edges share the node's slug as a prefix, which a comparison
+    // skips and a key would collate again for every edge (keys measured 13% slower at 50k nodes).
     edges.sort_by(|(left, _), (right, _)| compare_text(order_key(left), order_key(right)));
     let edges: Vec<Edge> = edges.into_iter().map(|(_, edge)| edge).collect();
     drop(order_keys);
@@ -411,6 +399,7 @@ pub fn compile(documents: &[LoadedDocument]) -> Result<CompiledGraph, IdentityEr
     let mut graph = CompiledGraph {
         nodes,
         edges,
+        names,
         aliases,
         ambiguous_aliases,
         issues,

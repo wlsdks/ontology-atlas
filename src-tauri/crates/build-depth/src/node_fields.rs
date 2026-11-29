@@ -1,7 +1,4 @@
-//! The fields of a node the depth checks read: its kind, its `path:`, the references it lists, and
-//! how a reference names a node.
-
-use std::collections::{HashMap, HashSet};
+//! The fields of a node the depth checks read: its kind, its `path:` and the references it lists.
 
 use vault_document::LoadedDocument;
 
@@ -26,37 +23,6 @@ pub(crate) fn refs_of<'a>(document: &'a LoadedDocument, keys: &[&str]) -> Vec<&'
         .map(|reference| answer_format::whitespace::trim(reference.as_str()))
         .filter(|reference| !reference.is_empty())
         .collect()
-}
-
-/// A reference as an exact slug, or the one node whose slug ends with it.
-pub(crate) struct SlugResolver<'a> {
-    slugs: HashSet<&'a str>,
-    by_tail: HashMap<&'a str, Option<&'a str>>,
-}
-
-impl<'a> SlugResolver<'a> {
-    pub(crate) fn of(documents: &'a [LoadedDocument]) -> Self {
-        let mut by_tail: HashMap<&str, Option<&str>> = HashMap::new();
-        for document in documents {
-            let slug = document.slug();
-            let tail = slug.rsplit('/').next().unwrap_or(slug);
-            by_tail
-                .entry(tail)
-                .and_modify(|held| *held = None)
-                .or_insert(Some(slug));
-        }
-        Self {
-            slugs: documents.iter().map(LoadedDocument::slug).collect(),
-            by_tail,
-        }
-    }
-
-    pub(crate) fn resolve(&self, reference: &str) -> Option<&'a str> {
-        if let Some(slug) = self.slugs.get(reference) {
-            return Some(slug);
-        }
-        self.by_tail.get(reference).copied().flatten()
-    }
 }
 
 /// The text under the `## heading` of `body`, up to the next `## ` heading or the end; empty

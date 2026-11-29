@@ -118,7 +118,7 @@
       "deleteRowCaption": "The document file is deleted, and documents that linked to it are left with a broken-link warning. You will see exactly what disappears before it happens."
     },
     "preview": {
-      "summaryDirty": "Completeness {score}% · {count} changes",
+      "summaryDirty": "Completeness {score}% · {count, plural, one {# change} other {# changes}}",
       "summaryClean": "Completeness {score}% · same as saved",
       "toggleEyebrow": "Preview and completeness",
       "previewEyebrow": "Preview",
@@ -130,8 +130,8 @@
       "completenessLabel": "Completeness",
       "publicStatusLabel": "Shown state",
       "publicStatusDirty": "Editing before save",
-      "completenessFraction": "{completed}/{total} items filled",
-      "completenessFractionCreate": "{completed} of the {total} fields needed to create · the rest can be filled after saving",
+      "completenessFraction": "{completed}/{total, plural, one {# item} other {# items}} filled",
+      "completenessFractionCreate": "{completed} of the {total, plural, one {# field} other {# fields}} needed to create · the rest can be filled after saving",
       "changeNameEmpty": "empty",
       "changeName": "Name changes from \"{from}\" to \"{to}\".",
       "changeCategoryStatus": "Category and status will look like \"{category} / {status}\".",

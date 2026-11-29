@@ -15,6 +15,7 @@ use regex::Regex;
 use repository_survey::{is_js_space, js_regex};
 
 use crate::posix_path::{basename, dirname, extname, join, normalize};
+use crate::source_lines::Lines;
 
 const LINE_CHARS: usize = 2000;
 const STATEMENT_LINES: usize = 40;
@@ -320,7 +321,7 @@ struct Statement {
 
 /// The statement starting at `index`, joined over its continuation lines until `done` holds for one.
 fn statement(
-    lines: &[String],
+    lines: &[&str],
     index: usize,
     done: impl Fn(&str, bool) -> bool,
     limit: usize,
@@ -329,7 +330,7 @@ fn statement(
     let mut at = index;
     let mut ended = false;
     while at < lines.len() && at < index + limit {
-        let line = lines.get(at).map_or("", String::as_str);
+        let line = lines.get(at).copied().unwrap_or("");
         if utf16::len(line) > LINE_CHARS {
             break;
         }
@@ -417,7 +418,7 @@ fn js_clause(imports: &mut Imports, spec: &Spec, clause: &str) {
     }
 }
 
-fn read_js(path: &str, lines: &[String], imports: &mut Imports) {
+fn read_js(path: &str, lines: &[&str], imports: &mut Imports) {
     let mut index = 0;
     while let Some(line) = lines.get(index) {
         if utf16::len(line) > LINE_CHARS {
@@ -472,7 +473,7 @@ fn read_js(path: &str, lines: &[String], imports: &mut Imports) {
     }
 }
 
-fn read_python(path: &str, lines: &[String], imports: &mut Imports) {
+fn read_python(path: &str, lines: &[&str], imports: &mut Imports) {
     let mut index = 0;
     while let Some(line) = lines.get(index) {
         if utf16::len(line) > LINE_CHARS {
@@ -534,7 +535,7 @@ fn read_python(path: &str, lines: &[String], imports: &mut Imports) {
     }
 }
 
-fn read_go(lines: &[String], imports: &mut Imports) {
+fn read_go(lines: &[&str], imports: &mut Imports) {
     let take = |imports: &mut Imports, text: &str| {
         let Some(found) = GO_IMPORT_LINE.captures(js_trim(text)) else {
             return;
@@ -580,7 +581,7 @@ fn read_go(lines: &[String], imports: &mut Imports) {
     }
 }
 
-fn read_rust(lines: &[String], imports: &mut Imports) {
+fn read_rust(lines: &[&str], imports: &mut Imports) {
     let mut index = 0;
     while let Some(line) = lines.get(index) {
         if utf16::len(line) > LINE_CHARS || !RUST_USE.is_match(line) {
@@ -644,17 +645,16 @@ fn read_rust(lines: &[String], imports: &mut Imports) {
 }
 
 /// The imports of a file's lines (each with its terminator), read for its language.
-pub fn read_imports(path: &str, file_lines: &[String]) -> Imports {
-    let lines: Vec<String> = file_lines
+pub fn read_imports(path: &str, file_lines: Lines<'_>) -> Imports {
+    let lines: Vec<&str> = file_lines
         .iter()
         .map(|line| {
             if utf16::len(line) > LINE_CHARS {
-                line.clone()
+                line
             } else {
                 line.strip_suffix("\r\n")
                     .or_else(|| line.strip_suffix('\n'))
                     .unwrap_or(line)
-                    .to_string()
             }
         })
         .collect();
@@ -672,14 +672,14 @@ pub fn read_imports(path: &str, file_lines: &[String]) -> Imports {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source_lines::complete_lines;
+    use crate::source_lines::SourceLines;
 
     #[test]
     fn each_language_names_the_modules_and_names_a_file_imports() {
-        let js = complete_lines(
+        let js = SourceLines::new(
             "import { charge as pay, refund } from '../payment/charge';\nimport * as lib from '@/lib/x';\nconst { a } = require('./a');\n",
         );
-        let imports = read_imports("src/order/placement.ts", &js);
+        let imports = read_imports("src/order/placement.ts", js.lines());
         let pay = imports.names.get("pay").expect("pay");
         assert_eq!(pay.first().map(|row| row.imported.as_str()), Some("charge"));
         assert_eq!(
@@ -689,10 +689,10 @@ mod tests {
         assert!(imports.modules.get("lib").is_some_and(|spec| spec.internal));
         assert!(imports.names.contains_key("a"));
 
-        let python = complete_lines(
+        let python = SourceLines::new(
             "from .util import (\n    one,\n    two as deux,\n)\nimport os.path as p\n",
         );
-        let imports = read_imports("pkg/mod.py", &python);
+        let imports = read_imports("pkg/mod.py", python.lines());
         assert!(imports.names.contains_key("one") && imports.names.contains_key("deux"));
         assert_eq!(
             imports
@@ -702,14 +702,14 @@ mod tests {
             Some("os/path")
         );
 
-        let go = complete_lines(
+        let go = SourceLines::new(
             "import (\n\tfoo \"example.com/x/foo\"\n\t\"example.com/x/bar/v2\"\n)\n",
         );
-        let imports = read_imports("a/b.go", &go);
+        let imports = read_imports("a/b.go", go.lines());
         assert!(imports.modules.contains_key("foo") && imports.modules.contains_key("bar"));
 
-        let rust = complete_lines("use crate::ledger::{balance, total as sum};\n");
-        let imports = read_imports("src/lib.rs", &rust);
+        let rust = SourceLines::new("use crate::ledger::{balance, total as sum};\n");
+        let imports = read_imports("src/lib.rs", rust.lines());
         assert!(imports.names.contains_key("balance") && imports.names.contains_key("sum"));
     }
 }

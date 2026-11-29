@@ -6,6 +6,7 @@
 //! the depth of a file cannot overflow the stack, and tree-sitter's own parse and release keep
 //! their own explicit stacks.
 
+use std::cell::RefCell;
 use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
@@ -121,11 +122,21 @@ pub fn parse_bounded<'text>(
     if text.bytes().take(BINARY_PROBE_BYTES).any(|byte| byte == 0) {
         return Err(ParseRefusal::Binary);
     }
-    let mut parser = Parser::new();
-    parser
-        .set_language(&language.grammar())
-        .map_err(|_| ParseRefusal::NoTree)?;
     let deadline = Instant::now() + limits.time;
+    let tree = with_parser(language, |parser| parse_until(parser, text, deadline))?;
+    // The tree keeps each node's count of the nodes below it, so this is one read, not a walk.
+    if tree.root_node().descendant_count() > limits.max_nodes {
+        return Err(ParseRefusal::TooManyNodes);
+    }
+    Ok(ParsedSource {
+        text,
+        tree,
+        language,
+        deadline,
+    })
+}
+
+fn parse_until(parser: &mut Parser, text: &str, deadline: Instant) -> Result<Tree, ParseRefusal> {
     let bytes = text.as_bytes();
     let mut out_of_time = |_: &tree_sitter::ParseState| {
         if Instant::now() >= deadline {
@@ -135,38 +146,66 @@ pub fn parse_bounded<'text>(
         }
     };
     let options = tree_sitter::ParseOptions::new().progress_callback(&mut out_of_time);
-    let tree = parser
-        .parse_with_options(
-            &mut |offset, _| bytes.get(offset..).unwrap_or(&[]),
-            None,
-            Some(options),
-        )
-        .ok_or_else(|| {
-            if Instant::now() >= deadline {
-                ParseRefusal::TookTooLong
-            } else {
-                ParseRefusal::NoTree
-            }
-        })?;
-    let parsed = ParsedSource {
-        text,
-        tree,
-        language,
-        deadline,
-    };
-    let mut nodes = 0usize;
-    walk(parsed.root(), |_| {
-        nodes += 1;
-        if nodes > limits.max_nodes {
-            Visit::Stop
+    let tree = parser.parse_with_options(
+        &mut |offset, _| bytes.get(offset..).unwrap_or(&[]),
+        None,
+        Some(options),
+    );
+    tree.ok_or_else(|| {
+        // A stopped parse would otherwise resume, on this parser's next call, from where it
+        // stopped, in a text that call does not hold.
+        parser.reset();
+        if Instant::now() >= deadline {
+            ParseRefusal::TookTooLong
         } else {
-            Visit::Into
+            ParseRefusal::NoTree
         }
-    });
-    if nodes > limits.max_nodes {
-        return Err(ParseRefusal::TooManyNodes);
-    }
-    Ok(parsed)
+    })
+}
+
+thread_local! {
+    /// Each thread's parsers, one per language it has parsed. Making a parser and handing it a
+    /// grammar costs about what parsing a small file does, and a scan parses thousands of them.
+    static PARSERS: RefCell<Vec<(SourceLanguage, Parser)>> = const { RefCell::new(Vec::new()) };
+}
+
+#[cfg(test)]
+thread_local! {
+    static PARSERS_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn new_parser(language: SourceLanguage) -> Result<Parser, ParseRefusal> {
+    #[cfg(test)]
+    PARSERS_MADE.with(|made| made.set(made.get() + 1));
+    let mut parser = Parser::new();
+    parser
+        .set_language(&language.grammar())
+        .map_err(|_| ParseRefusal::NoTree)?;
+    Ok(parser)
+}
+
+/// Runs `parse` with this thread's parser for `language`. A call made while that list is in use
+/// (a parse inside a parse) gets a parser of its own.
+fn with_parser<T>(
+    language: SourceLanguage,
+    parse: impl FnOnce(&mut Parser) -> Result<T, ParseRefusal>,
+) -> Result<T, ParseRefusal> {
+    PARSERS.with(|parsers| {
+        let Ok(mut parsers) = parsers.try_borrow_mut() else {
+            return parse(&mut new_parser(language)?);
+        };
+        let at = match parsers.iter().position(|(held, _)| *held == language) {
+            Some(at) => at,
+            None => {
+                parsers.push((language, new_parser(language)?));
+                parsers.len() - 1
+            }
+        };
+        match parsers.get_mut(at) {
+            Some((_, parser)) => parse(parser),
+            None => parse(&mut new_parser(language)?),
+        }
+    })
 }
 
 /// What a visitor says about the node it was shown.
@@ -268,6 +307,79 @@ mod tests {
             Err(ParseRefusal::TooManyNodes)
         ));
         assert!(parse_bounded(SourceLanguage::JavaScript, &source, LIMITS).is_ok());
+    }
+
+    #[test]
+    fn the_node_count_the_budget_reads_is_the_count_a_walk_visits() {
+        for (language, source) in [
+            (SourceLanguage::JavaScript, "a;".repeat(500)),
+            (
+                SourceLanguage::Python,
+                "def f(x):\n    return [x, (x,), {x: 1}]\n".repeat(40),
+            ),
+            (
+                SourceLanguage::Rust,
+                "fn f() { let a = [1, 2]; }\n /* c */".repeat(40),
+            ),
+        ] {
+            let parsed = parse_bounded(language, &source, LIMITS).expect("parsed");
+            let mut walked = 0usize;
+            walk(parsed.root(), |_| {
+                walked += 1;
+                Visit::Into
+            });
+            assert_eq!(parsed.root().descendant_count(), walked, "{language:?}");
+            let exact = ParseLimits {
+                max_nodes: walked,
+                ..LIMITS
+            };
+            assert!(parse_bounded(language, &source, exact).is_ok());
+            let one_fewer = ParseLimits {
+                max_nodes: walked - 1,
+                ..LIMITS
+            };
+            assert!(matches!(
+                parse_bounded(language, &source, one_fewer),
+                Err(ParseRefusal::TooManyNodes)
+            ));
+        }
+    }
+
+    #[test]
+    fn a_thread_makes_one_parser_per_language_however_many_files_it_parses() {
+        let made = || PARSERS_MADE.with(std::cell::Cell::get);
+        std::thread::spawn(move || {
+            for at in 0..20 {
+                let source = format!("const a{at} = {at};");
+                assert!(parse_bounded(SourceLanguage::JavaScript, &source, LIMITS).is_ok());
+                assert!(parse_bounded(SourceLanguage::Python, "x = 1\n", LIMITS).is_ok());
+            }
+            assert_eq!(made(), 2, "one JavaScript parser and one Python parser");
+        })
+        .join()
+        .expect("the parsing thread");
+    }
+
+    #[test]
+    fn a_parse_stopped_by_its_time_leaves_nothing_for_the_next_file_on_that_parser() {
+        std::thread::spawn(|| {
+            let long = format!("const a = [{}];", "[1,2,3],".repeat(200_000));
+            let none = ParseLimits {
+                time: Duration::ZERO,
+                max_bytes: usize::MAX,
+                ..LIMITS
+            };
+            assert!(matches!(
+                parse_bounded(SourceLanguage::JavaScript, &long, none),
+                Err(ParseRefusal::TookTooLong)
+            ));
+            let short = "let b = 2;";
+            let parsed = parse_bounded(SourceLanguage::JavaScript, short, LIMITS).expect("parsed");
+            assert_eq!(parsed.root().end_byte(), short.len());
+            assert!(!parsed.root().has_error());
+        })
+        .join()
+        .expect("the parsing thread");
     }
 
     #[test]

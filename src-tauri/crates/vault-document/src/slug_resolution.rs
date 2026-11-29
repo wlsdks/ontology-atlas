@@ -1,8 +1,6 @@
-//! Which document a name from an agent means: an exact slug, the disk's spelling of one, a declared
-//! `slug:` alias or a last segment; and, when it means none, the slugs it may have meant. A name
-//! that means two documents is refused rather than guessed.
-
-use std::collections::{HashMap, HashSet};
+//! Which document a name from an agent means: a slug exactly as typed, then the disk's spelling of
+//! the name, then the rule of [`ReferenceIndex`]; and, when it means none, the slugs it may have
+//! meant. A name that means two documents is refused rather than guessed.
 
 use answer_format::whitespace::trim;
 use confined_files::VaultRoot;
@@ -10,91 +8,47 @@ use confined_files::VaultRoot;
 use crate::frontmatter::Value;
 use crate::loaded_document::LoadedDocument;
 use crate::read_hints::Reference;
-use crate::reference_index::tail_of;
-use crate::slug_list::SlugList;
+use crate::reference_index::{tail_of, MatchedBy, ReferenceIndex, Resolution};
 
 /// A name that means more than one document, in the words an agent reads.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
 pub struct AmbiguousName(pub String);
 
-/// The documents of a vault by the names they answer to.
-#[derive(Debug)]
-pub struct SlugLookup<'a> {
-    slugs: HashSet<&'a str>,
-    by_tail: HashMap<&'a str, SlugList<'a>>,
-    /// The documents declaring each `slug:` that is not itself a slug: the slug answers first.
-    by_declared_slug: HashMap<&'a str, SlugList<'a>>,
-}
-
-impl<'a> SlugLookup<'a> {
-    pub fn new(documents: &'a [LoadedDocument]) -> Self {
-        let mut slugs = HashSet::with_capacity(documents.len());
-        let mut by_tail: HashMap<&str, SlugList<'a>> = HashMap::with_capacity(documents.len());
-        let mut by_declared_slug: HashMap<&str, SlugList<'a>> = HashMap::new();
-        for document in documents {
-            let slug = document.slug();
-            slugs.insert(slug);
-            by_tail
-                .entry(tail_of(slug))
-                .and_modify(|slugs| slugs.push(slug))
-                .or_insert(SlugList::One(slug));
-        }
-        for document in documents {
-            let Some(declared) = document.frontmatter().text("slug") else {
-                continue;
-            };
-            let declared = trim(declared);
-            if slugs.contains(declared) {
-                continue;
-            }
-            let slug = document.slug();
-            by_declared_slug
-                .entry(declared)
-                .and_modify(|slugs| slugs.push(slug))
-                .or_insert(SlugList::One(slug));
-        }
-        Self {
-            slugs,
-            by_tail,
-            by_declared_slug,
-        }
-    }
-
-    /// The slug `name` means, or `None` when it means no document. An exact slug first; then the
-    /// disk's own spelling, because a disk that ignores case opens a wrong-case name while every
-    /// match downstream is case-sensitive; then a declared `slug:`; then a last segment.
-    pub fn resolve(&self, root: &VaultRoot, name: &str) -> Result<Option<String>, AmbiguousName> {
+impl ReferenceIndex<'_> {
+    /// The slug a name an agent typed means, or `None` when it means no document. The answer is
+    /// the name the file is then opened by, so the disk's own spelling of the name answers before
+    /// the rule every reference follows, and only a slug spelled exactly as typed answers before
+    /// that. The rule puts a name in NFC while the disk may hold the file decomposed: a disk that
+    /// tells the two forms apart (Linux, NTFS) opens no file at the composed slug. A disk that
+    /// ignores case opens a wrong-case name while every match downstream is case-sensitive.
+    pub fn resolve_typed(
+        &self,
+        root: &VaultRoot,
+        name: &str,
+    ) -> Result<Option<String>, AmbiguousName> {
         if trim(name).is_empty() {
             return Ok(None);
         }
-        if self.slugs.contains(name) {
+        if self.has_slug(name) {
             return Ok(Some(name.to_string()));
         }
         if let Some(on_disk) = root.canonical_disk_slug(name) {
             return Ok(Some(on_disk));
         }
-        let declared = self
-            .by_declared_slug
-            .get(name)
-            .map_or(&[][..], SlugList::as_slice);
-        match declared {
-            [] => {}
-            [only] => return Ok(Some((*only).to_string())),
-            several => {
-                return Err(AmbiguousName(format!(
-                    "Ambiguous frontmatter slug alias \"{name}\" matches: {}. Use an exact vault-relative slug.",
-                    several.join(", ")
+        match self.lookup(name) {
+            Resolution::Named(slug, _) => Ok(Some(slug.to_string())),
+            Resolution::Ambiguous(slugs, by) => {
+                let rule = match by {
+                    MatchedBy::DeclaredSlug => "frontmatter slug alias",
+                    MatchedBy::Slug | MatchedBy::Ending => "tail slug alias",
+                };
+                Err(AmbiguousName(format!(
+                    "Ambiguous {rule} \"{name}\" matches: {}. Use an exact vault-relative slug.",
+                    slugs.join(", ")
                 )))
             }
-        }
-        match self.by_tail.get(name).map_or(&[][..], SlugList::as_slice) {
-            [] => Ok(None),
-            [only] => Ok(Some((*only).to_string())),
-            several => Err(AmbiguousName(format!(
-                "Ambiguous tail slug alias \"{name}\" matches: {}. Use an exact vault-relative slug.",
-                several.join(", ")
-            ))),
+            Resolution::Unnamed => Ok(None),
         }
     }
 }

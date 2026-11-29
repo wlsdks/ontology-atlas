@@ -150,7 +150,7 @@ impl<'facts, 'files> PythonResolver<'facts, 'files> {
             .take_while(|character| *character == '.')
             .count();
         let suffix = &module[dots..];
-        let folder = file.parent().unwrap_or(self.facts.root());
+        let folder = file.parent().unwrap_or_else(|| self.facts.root());
         let relative = self.facts.relative(folder)?;
         let mut parts: Vec<&str> = if relative == "." {
             Vec::new()

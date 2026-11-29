@@ -5,16 +5,18 @@
 pub(crate) mod rows;
 
 use super::scope::resolve_existing_inside;
-use super::walk::vault_fingerprint;
+use super::walk::listed_metadata;
+use super::watch::{VaultChangeBatch, VaultPathKind};
 use crate::blocking::run_blocking;
+use confined_files::{vault_walk_lists, WalkedKind};
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Once, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
-use vault_index::{Check, Progress, Searcher};
+use vault_index::{Check, ListedFile, Progress, Searcher, Volume};
 
 const MAX_HITS: usize = 5000;
 /// Delete waits this long for a running build to reach its next commit and stop.
@@ -32,6 +34,12 @@ struct VaultEntry {
     paused: AtomicBool,
     /// The last walk stopped at the app's file or depth limit, so the index covers part of the folder.
     truncated: AtomicBool,
+    /// What the watcher saw change since the last pass took it.
+    pending: Mutex<Pending>,
+    /// The app's watcher runs on this folder, so a change it did not report did not happen there.
+    watched: AtomicBool,
+    /// A full pass has run since the folder was opened or the watcher started.
+    walked_once: AtomicBool,
     searcher: Mutex<Option<Searcher>>,
     failure: Mutex<Option<Failure>>,
 }
@@ -43,6 +51,81 @@ enum Failure {
     Walk,
     /// The index could not be opened or written.
     Index,
+}
+
+/// What the next pass must bring in line, as the watcher reported it.
+#[derive(Debug, Default, PartialEq, Eq)]
+enum Pending {
+    #[default]
+    Nothing,
+    /// Notes the walk lists, each created, changed or removed.
+    Notes(BTreeSet<String>),
+    /// Something only a walk can apply: a folder came, went or was renamed, a cache tag moved, the
+    /// watcher dropped events, or the batch was too large to be worth taking path by path.
+    Everything,
+}
+
+/// Past this many reported notes a full pass (one `stat` per file) costs about as much.
+const PENDING_MAX_NOTES: usize = 2_000;
+
+impl Pending {
+    fn add(&mut self, root: &Path, batch: &VaultChangeBatch) {
+        if batch.rescan {
+            *self = Pending::Everything;
+        }
+        for change in &batch.changes {
+            if matches!(self, Pending::Everything) {
+                return;
+            }
+            let path = change.path.as_str();
+            if path.starts_with(".ontology-atlas/") {
+                continue;
+            }
+            let note = path.ends_with(".md");
+            match change.kind {
+                // A note, or a name that was one: the index stats it and keeps or drops its row.
+                _ if note && change.kind != VaultPathKind::Directory => {
+                    if vault_walk_lists(root, path).is_some_and(|kind| is_indexed(kind, path)) {
+                        self.note(path);
+                    }
+                }
+                // An image or a raw source that is not Markdown changes nothing the index reads,
+                // unless it is the tag that prunes its folder.
+                VaultPathKind::File if !path.ends_with(confined_files::VAULT_CACHE_DIR_TAG) => {}
+                _ => *self = Pending::Everything,
+            }
+        }
+    }
+
+    fn note(&mut self, path: &str) {
+        if matches!(self, Pending::Nothing) {
+            *self = Pending::Notes(BTreeSet::new());
+        }
+        if let Pending::Notes(notes) = self {
+            notes.insert(path.to_string());
+            if notes.len() > PENDING_MAX_NOTES {
+                *self = Pending::Everything;
+            }
+        }
+    }
+}
+
+/// Takes what the watcher reported for a folder the index already keeps, so the next pass reads
+/// only those notes. A folder never indexed this launch is left alone.
+pub(super) fn note_changes(root: &Path, batch: &VaultChangeBatch) {
+    let known = lock(entries()).get(root).cloned();
+    if let Some(entry) = known {
+        lock(&entry.pending).add(root, batch);
+    }
+}
+
+/// The watcher started on `root`, or (`false`) stopped watching it; a stop or a watcher error
+/// leaves a full pass due.
+pub(super) fn note_watching(root: &Path, watching: bool) {
+    let entry = entry(root);
+    entry.watched.store(watching, Ordering::Release);
+    entry.walked_once.store(false, Ordering::Release);
+    *lock(&entry.pending) = Pending::Everything;
 }
 
 /// Emitted after a pass that indexed, removed or rebuilt rows.
@@ -201,30 +284,123 @@ fn request_pass(app: AppHandle, root: PathBuf, entry: Arc<VaultEntry>) {
     }
 }
 
-/// The folder walk's Markdown files, and whether the walk stopped at its limit.
+/// The folder walk's notes with the stamps it read, and whether it stopped at its limit.
 pub(super) struct Walked {
-    pub(super) files: Vec<String>,
+    pub(super) files: Vec<ListedFile>,
     truncated: bool,
 }
 
-/// The walk also lists sources (PDF, CSV and others); the index reads Markdown only.
-fn markdown_only(paths: impl IntoIterator<Item = String>) -> Vec<String> {
-    paths
-        .into_iter()
-        .filter(|path| path.ends_with(".md"))
-        .collect()
+impl Walked {
+    pub(super) fn paths(self) -> Vec<String> {
+        self.files.into_iter().map(|file| file.path).collect()
+    }
 }
 
+/// Whether the index reads a file the walk lists: every Markdown file, a note or a raw source
+/// kept as Markdown; never an image or another raw source.
+fn is_indexed(kind: WalkedKind, relative: &str) -> bool {
+    match kind {
+        WalkedKind::Note => true,
+        WalkedKind::Source => relative.ends_with(".md"),
+        WalkedKind::Image => false,
+    }
+}
+
+/// The Markdown files of the vault by the one vault walk, each with the stamp its listing read:
+/// one `stat` per file, which the index takes instead of its own.
 pub(super) fn markdown_files(root: &Path) -> Result<Walked, String> {
-    let walked = vault_fingerprint(root.to_string_lossy().into_owned())?;
+    let volume = Volume::of(root);
+    let mut files = Vec::new();
+    let outcome = confined_files::walk_vault_files(root, &mut |file| {
+        if !is_indexed(file.kind, file.relative) {
+            return;
+        }
+        let Some(metadata) = listed_metadata(&file) else {
+            return;
+        };
+        files.push(ListedFile {
+            path: file.relative.to_string(),
+            stamp: volume.stamp_listed(&metadata),
+        });
+    })
+    .map_err(|err| err.to_string())?;
     Ok(Walked {
-        truncated: walked.truncated(),
-        files: markdown_only(walked.entries.into_iter().map(|stamp| stamp.relative_path)),
+        files,
+        truncated: outcome.partial.is_some(),
     })
 }
 
+/// What one pass does: walk and bring every note in line, take only the notes the watcher
+/// reported, or nothing, when the watcher reported nothing on a volume whose every change it sees.
+#[derive(Debug, PartialEq, Eq)]
+enum PassKind {
+    Full,
+    Notes(Vec<String>),
+    Skip,
+}
+
+fn pass_kind(root: &Path, entry: &VaultEntry) -> PassKind {
+    let pending = std::mem::take(&mut *lock(&entry.pending));
+    // A partial walk's limit decides which notes are in, which only a walk can apply.
+    if !entry.walked_once.load(Ordering::Acquire) || entry.truncated.load(Ordering::Relaxed) {
+        return PassKind::Full;
+    }
+    match pending {
+        Pending::Notes(notes) => PassKind::Notes(notes.into_iter().collect()),
+        Pending::Everything => PassKind::Full,
+        // The slow poll and focus checks ask too; on a network or FAT volume the watcher may miss
+        // a change, so only a local volume the watcher covers skips the walk.
+        Pending::Nothing if entry.watched.load(Ordering::Acquire) && Volume::of(root).vouches() => {
+            PassKind::Skip
+        }
+        Pending::Nothing => PassKind::Full,
+    }
+}
+
 fn run_pass(root: &Path, entry: &VaultEntry) -> bool {
-    run_pass_with(root, entry, markdown_files(root))
+    match pass_kind(root, entry) {
+        PassKind::Skip => false,
+        PassKind::Notes(notes) => match run_changed_pass(root, entry, &notes) {
+            Some(changed) => changed,
+            None => run_pass_with(root, entry, markdown_files(root)),
+        },
+        PassKind::Full => run_pass_with(root, entry, markdown_files(root)),
+    }
+}
+
+fn pass_check(entry: &VaultEntry) -> Check {
+    if entry.checked.swap(true, Ordering::AcqRel) {
+        Check::IfInterrupted
+    } else {
+        Check::Always
+    }
+}
+
+/// The notes the watcher reported, alone. `None` when only a full pass can answer: the index was
+/// just made or set aside, or it failed; the full pass that follows reports a failure itself.
+fn run_changed_pass(root: &Path, entry: &VaultEntry, notes: &[String]) -> Option<bool> {
+    let check = pass_check(entry);
+    match vault_index::sync_changed(root, notes, &entry.progress, check) {
+        Ok(report) => {
+            *lock(&entry.failure) = None;
+            log_oversized(&report);
+            Some(report.indexed + report.removed > 0)
+        }
+        Err(vault_index::Error::Cancelled) => Some(false),
+        Err(_) => None,
+    }
+}
+
+/// A note past the size cap is left out of the index; the log says how many, never which (a
+/// name is meaning).
+fn log_oversized(report: &vault_index::SyncReport) {
+    if !report.oversized.is_empty() {
+        log::warn!(
+            "vault index: {} note(s) over {} bytes left out",
+            report.oversized.len(),
+            vault_index::VAULT_NOTE_MAX_BYTES
+        );
+    }
 }
 
 /// Whether the pass changed what a search can find. A walk that fails is reported, not waited on.
@@ -240,21 +416,20 @@ fn run_pass_with(root: &Path, entry: &VaultEntry, walked: Result<Walked, String>
             return false;
         }
     };
-    let check = if entry.checked.swap(true, Ordering::AcqRel) {
-        Check::IfInterrupted
-    } else {
-        Check::Always
-    };
+    let check = pass_check(entry);
     let started = Instant::now();
-    let mut outcome = vault_index::sync(root, &files, &entry.progress, check);
+    let mut outcome = vault_index::sync_listed(root, &files, &entry.progress, check);
     if outcome.as_ref().is_err_and(vault_index::Error::is_damage) {
         *lock(&entry.searcher) = None;
-        outcome = vault_index::set_aside_damaged(root)
-            .and_then(|()| vault_index::sync(root, &files, &entry.progress, Check::IfInterrupted));
+        outcome = vault_index::set_aside_damaged(root).and_then(|()| {
+            vault_index::sync_listed(root, &files, &entry.progress, Check::IfInterrupted)
+        });
     }
     match outcome {
         Ok(report) => {
             *lock(&entry.failure) = None;
+            entry.walked_once.store(true, Ordering::Release);
+            log_oversized(&report);
             if report.repair != vault_index::Repair::default() {
                 *lock(&entry.searcher) = None;
                 log::info!("vault index rebuilt: {:?}", report.repair);
@@ -315,6 +490,7 @@ pub(crate) async fn vault_index_sync(
         let entry = entry(&root);
         if opened {
             entry.paused.store(false, Ordering::Release);
+            entry.walked_once.store(false, Ordering::Release);
         }
         if !entry.paused.load(Ordering::Acquire) {
             request_pass(app, root.clone(), entry);
@@ -492,19 +668,115 @@ mod tests {
         std::fs::canonicalize(&dir).unwrap()
     }
 
+    /// Before, a full pass stamped every note twice: the walk's `stat`, then the index's own on up to
+    /// six threads, plus a folder check per thread. Now the walk's stamp is the only one. On Windows
+    /// the listing's metadata costs no call but carries no change time, so the index stamps each
+    /// note itself, once.
     #[test]
-    fn only_markdown_reaches_the_index() {
-        let listed = [
-            "a.md",
-            "sources/report.pdf",
-            "data.csv",
-            "notes.MD.txt",
-            "wiki/b.md",
-        ];
+    fn a_full_pass_stats_each_note_once() {
+        let root = temp_vault("one-stat");
+        for index in 0..50 {
+            std::fs::create_dir_all(root.join("notes")).unwrap();
+            std::fs::write(root.join(format!("notes/n{index}.md")), "quillwort").unwrap();
+        }
+        std::fs::write(root.join("picture.png"), "png").unwrap();
+        std::fs::create_dir_all(root.join("sources")).unwrap();
+        std::fs::write(root.join("sources/kept.md"), "quillwort").unwrap();
+        std::fs::write(root.join("sources/kept.csv"), "quillwort").unwrap();
+        super::super::walk::stat_count::take();
+        let walked = markdown_files(&root).unwrap();
+        let walk_stats = super::super::walk::stat_count::take();
+        // The notes, `a.md` and the raw source kept as Markdown, which a search also finds.
+        assert_eq!(walked.files.len(), 52);
+        let report =
+            vault_index::sync_listed(&root, &walked.files, &Progress::default(), Check::Always)
+                .unwrap();
+        #[cfg(unix)]
         assert_eq!(
-            markdown_only(listed.iter().map(|path| path.to_string())),
-            vec!["a.md".to_string(), "wiki/b.md".to_string()]
+            (walk_stats, report.stats),
+            (52, 0),
+            "one stat per Markdown file, and the image and the other raw source are not stamped"
         );
+        #[cfg(windows)]
+        {
+            assert_eq!(
+                walk_stats, 52,
+                "the image and the other raw source are not stamped"
+            );
+            // One per note, and `notes` and `sources` once per stamping thread.
+            assert!((52..=58).contains(&report.stats), "{}", report.stats);
+        }
+        let _ = vault_index::delete(Some(&root));
+    }
+
+    fn change(path: &str, kind: VaultPathKind) -> super::super::watch::VaultPathChange {
+        super::super::watch::VaultPathChange {
+            path: path.into(),
+            kind,
+            last_modified: None,
+            size: None,
+        }
+    }
+
+    fn batch(changes: Vec<super::super::watch::VaultPathChange>) -> VaultChangeBatch {
+        VaultChangeBatch {
+            root: String::new(),
+            changes,
+            rescan: false,
+        }
+    }
+
+    #[test]
+    fn the_watcher_s_notes_make_a_pass_of_those_notes_and_a_folder_change_makes_a_full_one() {
+        let root = temp_vault("pending");
+        let entry = entry(&root);
+        entry.walked_once.store(true, Ordering::Release);
+        let mut pending = Pending::default();
+        pending.add(
+            &root,
+            &batch(vec![
+                change("a.md", VaultPathKind::File),
+                change("gone.md", VaultPathKind::Missing),
+                change("build/skipped.md", VaultPathKind::File),
+                change("assets/p.png", VaultPathKind::File),
+                change(".ontology-atlas/activity.jsonl", VaultPathKind::File),
+            ]),
+        );
+        *lock(&entry.pending) = pending;
+        assert_eq!(
+            pass_kind(&root, &entry),
+            PassKind::Notes(vec!["a.md".into(), "gone.md".into()])
+        );
+        for folder_change in [
+            change("notes", VaultPathKind::Directory),
+            change("moved", VaultPathKind::Missing),
+            change("cache/CACHEDIR.TAG", VaultPathKind::File),
+            change("old.md", VaultPathKind::Directory),
+        ] {
+            let mut pending = Pending::default();
+            pending.add(
+                &root,
+                &batch(vec![change("a.md", VaultPathKind::File), folder_change]),
+            );
+            assert_eq!(pending, Pending::Everything);
+        }
+        let mut dropped = batch(vec![change("a.md", VaultPathKind::File)]);
+        dropped.rescan = true;
+        let mut pending = Pending::default();
+        pending.add(&root, &dropped);
+        assert_eq!(pending, Pending::Everything);
+        // Nothing reported: a full pass unless the watcher covers a volume that keeps change times.
+        assert_eq!(pass_kind(&root, &entry), PassKind::Full);
+        entry.watched.store(true, Ordering::Release);
+        let expected = if Volume::of(&root).vouches() {
+            PassKind::Skip
+        } else {
+            PassKind::Full
+        };
+        assert_eq!(pass_kind(&root, &entry), expected);
+        // A first pass of an opened folder always walks it.
+        entry.walked_once.store(false, Ordering::Release);
+        assert_eq!(pass_kind(&root, &entry), PassKind::Full);
     }
 
     #[test]
@@ -536,7 +808,10 @@ mod tests {
         let entry = entry(&root);
         let walked = |truncated| {
             Ok(Walked {
-                files: vec!["a.md".into()],
+                files: vec![ListedFile {
+                    path: "a.md".into(),
+                    stamp: None,
+                }],
                 truncated,
             })
         };

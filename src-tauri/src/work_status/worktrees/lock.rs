@@ -2,7 +2,6 @@
 //! `claude agent agent-<id> (pid <pid> start <ctime in UTC>)`; the pid is the session's, and the
 //! time is when that process started, so a reused pid shows as a different start.
 
-use chrono::NaiveDateTime;
 use serde::Serialize;
 
 /// The reason's time has whole seconds and the kernel's start time may round the other way;
@@ -84,10 +83,7 @@ pub(crate) fn parse_lock_reason(reason: &str) -> Option<LockReason> {
 
 /// `Sat Nov 21 09:47:42 2026`, read as UTC whatever the local zone; `ctime` pads the day with a space.
 fn parse_utc_ctime(text: &str) -> Option<i64> {
-    let squeezed = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    NaiveDateTime::parse_from_str(&squeezed, "%a %b %d %H:%M:%S %Y")
-        .ok()
-        .map(|time| time.and_utc().timestamp())
+    crate::rfc3339::parse_ctime_utc(text)
 }
 
 pub(crate) fn judge_lock(
@@ -116,26 +112,14 @@ pub(crate) fn process_start(pid: u32) -> ProcessStart {
     let Ok(pid) = libc::c_int::try_from(pid) else {
         return ProcessStart::Gone;
     };
-    let mut info = std::mem::MaybeUninit::<libc::proc_bsdinfo>::zeroed();
-    let size = std::mem::size_of::<libc::proc_bsdinfo>() as libc::c_int;
-    // SAFETY: the buffer is exactly one `proc_bsdinfo`, the size the call is told.
-    let written = unsafe {
-        libc::proc_pidinfo(
-            pid,
-            libc::PROC_PIDTBSDINFO,
-            0,
-            info.as_mut_ptr().cast(),
-            size,
-        )
-    };
-    if written == size {
-        // SAFETY: the kernel filled all `size` bytes.
-        let info = unsafe { info.assume_init() };
+    if let Some(info) = crate::system_calls::macos::processes::bsd_info(pid) {
         return ProcessStart::StartedAt(info.pbi_start_tvsec as i64);
     }
-    // SAFETY: signal 0 only asks whether the pid exists and may be signalled.
-    let exists = unsafe { libc::kill(pid, 0) } == 0
-        || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM);
+    // Signal 0 only asks whether the pid exists and may be signalled.
+    let exists = match crate::child_process::signal::probe_process(pid as u32) {
+        Ok(()) => true,
+        Err(error) => error.raw_os_error() == Some(libc::EPERM),
+    };
     if exists {
         ProcessStart::Unknown
     } else {
@@ -146,41 +130,19 @@ pub(crate) fn process_start(pid: u32) -> ProcessStart {
 /// `GetProcessTimes` on a handle that may only query: the creation time, nothing else.
 #[cfg(windows)]
 pub(crate) fn process_start(pid: u32) -> ProcessStart {
-    use windows_sys::Win32::Foundation::{
-        CloseHandle, GetLastError, ERROR_ACCESS_DENIED, FILETIME,
-    };
-    use windows_sys::Win32::System::Threading::{
-        GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
-    };
+    use crate::system_calls::windows::{process_creation, ProcessCreation};
     /// Seconds from 1601-01-01, where FILETIME counts from, to 1970-01-01.
     const FILETIME_TO_UNIX_SECS: i64 = 11_644_473_600;
     const FILETIME_TICKS_PER_SEC: u64 = 10_000_000;
 
-    // SAFETY: plain FFI call; a null handle is checked before any use.
-    let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
-    if handle.is_null() {
-        // SAFETY: reads this thread's last error, which `OpenProcess` just set.
-        return if unsafe { GetLastError() } == ERROR_ACCESS_DENIED {
-            ProcessStart::Unknown
-        } else {
-            ProcessStart::Gone
-        };
+    match process_creation(pid) {
+        ProcessCreation::At(ticks) => {
+            let seconds = (ticks / FILETIME_TICKS_PER_SEC) as i64;
+            ProcessStart::StartedAt(seconds - FILETIME_TO_UNIX_SECS)
+        }
+        ProcessCreation::Denied | ProcessCreation::Unknown => ProcessStart::Unknown,
+        ProcessCreation::Gone => ProcessStart::Gone,
     }
-    let mut created = FILETIME::default();
-    let mut exited = FILETIME::default();
-    let mut kernel = FILETIME::default();
-    let mut user = FILETIME::default();
-    // SAFETY: the handle is open and every out pointer is a live, writable FILETIME.
-    let read =
-        unsafe { GetProcessTimes(handle, &mut created, &mut exited, &mut kernel, &mut user) };
-    // SAFETY: the handle came from `OpenProcess` and is closed exactly once.
-    unsafe { CloseHandle(handle) };
-    if read == 0 {
-        return ProcessStart::Unknown;
-    }
-    let ticks = (u64::from(created.dwHighDateTime) << 32) | u64::from(created.dwLowDateTime);
-    let seconds = (ticks / FILETIME_TICKS_PER_SEC) as i64;
-    ProcessStart::StartedAt(seconds - FILETIME_TO_UNIX_SECS)
 }
 
 /// `/proc/<pid>/stat` counts the start in clock ticks after boot; `/proc/stat` says when boot was.

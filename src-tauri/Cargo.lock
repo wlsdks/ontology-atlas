@@ -840,7 +840,6 @@ dependencies = [
  "sha2 0.11.1",
  "tempfile",
  "thiserror 2.0.21",
- "walkdir",
  "windows-sys 0.61.2",
 ]
 
@@ -3616,14 +3615,13 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "ontology-atlas"
-version = "2.7.15"
+version = "2.8.0"
 dependencies = [
  "agent-undo",
  "analysis-archive-format",
  "candle-core",
  "candle-nn",
  "candle-transformers",
- "chrono",
  "confined-files",
  "dirs",
  "futures-util",
@@ -3637,6 +3635,7 @@ dependencies = [
  "objc2-foundation",
  "project-source",
  "rfd",
+ "rustix",
  "safetensors",
  "semver",
  "serde",
@@ -3652,6 +3651,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
+ "time",
  "tokenizers",
  "tokio",
  "unicode-segmentation",
@@ -5139,6 +5139,7 @@ version = "0.1.0"
 dependencies = [
  "answer-format",
  "confined-files",
+ "memchr",
  "regex",
  "repository-survey",
  "serde_json",

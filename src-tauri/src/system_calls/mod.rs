@@ -1,0 +1,13 @@
+//! The only code in this crate that is `unsafe`: system calls with no safe wrapper in the
+//! standard library or in a crate the app already links (`rustix`, the typed `objc2` crates),
+//! one module per platform, plus the memory map candle reads model weights through. Every
+//! function exported here is safe to call, and every `unsafe` block says why it is sound.
+//! `system_calls_contract` fails when `unsafe` appears anywhere else in the crate.
+
+#[cfg(target_os = "macos")]
+pub(crate) mod macos;
+pub(crate) mod model_weights;
+#[cfg(unix)]
+pub(crate) mod unix;
+#[cfg(windows)]
+pub(crate) mod windows;

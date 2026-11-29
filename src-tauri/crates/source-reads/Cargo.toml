@@ -9,6 +9,8 @@ publish = false
 [dependencies]
 answer-format = { path = "../answer-format" }
 confined-files = { path = "../confined-files" }
+# Finds the line ends of a file a read opens; already in the graph through regex.
+memchr = "2"
 repository-survey = { path = "../repository-survey" }
 source-scan = { path = "../source-scan" }
 # The patterns the readers match lines with; the engine runs in linear time, so a hostile line

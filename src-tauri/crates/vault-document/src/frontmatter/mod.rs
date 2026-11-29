@@ -145,6 +145,8 @@ impl<'a> IntoIterator for &'a Frontmatter {
 
 #[cfg(test)]
 mod tests {
+    use std::fmt::Write as _;
+
     use crate::Document;
 
     /// Past `KEYS_FOUND_BY_LOOKING` keys a key written twice is found through a table instead of
@@ -154,7 +156,7 @@ mod tests {
         for key_count in [3, super::KEYS_FOUND_BY_LOOKING + 8] {
             let mut text = String::from("---\nkind: capability\n");
             for number in 1..key_count {
-                text.push_str(&format!("own_key_{number}: {number}\n"));
+                writeln!(text, "own_key_{number}: {number}").expect("a String takes any text");
             }
             text.push_str("kind: element\n---\n");
             let document = Document::from_text(&text);

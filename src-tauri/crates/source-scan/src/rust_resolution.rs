@@ -315,7 +315,9 @@ impl<'facts, 'files> RustResolver<'facts, 'files> {
         if under_src {
             self.facts.root().join("src")
         } else {
-            file.parent().unwrap_or(self.facts.root()).to_path_buf()
+            file.parent()
+                .unwrap_or_else(|| self.facts.root())
+                .to_path_buf()
         }
     }
 
@@ -369,7 +371,7 @@ impl<'facts, 'files> RustResolver<'facts, 'files> {
         if literal.is_empty() || literal.contains('\0') || is_absolute_literal(literal) {
             return None;
         }
-        let candidate = resolve_below(file.parent().unwrap_or(self.facts.root()), literal);
+        let candidate = resolve_below(file.parent().unwrap_or_else(|| self.facts.root()), literal);
         self.facts.is_own_file(&candidate).then_some(candidate)
     }
 

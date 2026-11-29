@@ -249,12 +249,12 @@ describe('question desk evidence', () => {
       text: 'A later job restores stock. [[src:sources/refund.md#l2]]\n\n## A freeform agent heading',
       coverage: 'Searched 2 of 2 pages and 1 of 2 originals.',
       limits: 'One source unreadable; one lead omitted.',
-      generatedAt: '2026-09-27T17:00:00.000Z',
+      generatedAt: '2026-09-27T12:00:00.000Z',
       secret: 'do-not-export', jevAdvice: 'do-not-export-either',
     };
     const markdown = serializeQuestionDeskReport(report, 'en', new Set(['sources/refund.md']));
     expect(markdown).toContain('Agent draft · Unreviewed');
-    expect(markdown).toContain('Generated: 2026-09-27T17:00:00.000Z');
+    expect(markdown).toContain('Generated: 2026-09-27T12:00:00.000Z');
     expect(markdown).toContain(report.question);
     expect(markdown).toContain(report.text);
     expect(markdown).toContain(report.coverage);
@@ -262,6 +262,17 @@ describe('question desk evidence', () => {
     expect(markdown).not.toContain(report.secret);
     expect(markdown).not.toContain(report.jevAdvice);
     expect(questionDeskReportFilename(report)).toBe('atlas-question-report-who-approved-refunds-20260927.md');
+  });
+
+  it('dates the report file by the local day, so 08:00 in Seoul is not filed under yesterday', () => {
+    const originalTz = process.env.TZ;
+    process.env.TZ = 'Asia/Seoul';
+    try {
+      const report = { question: 'Who approved?', text: '', coverage: '', limits: '', generatedAt: '2026-11-28T23:00:00.000Z' };
+      expect(questionDeskReportFilename(report)).toBe('atlas-question-report-who-approved-20261129.md');
+    } finally {
+      process.env.TZ = originalTz;
+    }
   });
 
   it('marks missing and malformed ACP citations unavailable in the Markdown dossier', () => {

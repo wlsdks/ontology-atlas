@@ -28,9 +28,9 @@ use crate::query::node_summary::NodeSummary;
 use crate::query::operation_defaults::MAINTENANCE_PLAN_LIMIT;
 use crate::query::query_error::QueryError;
 use crate::query::request::QueryRequest;
-use vault_document::body_findings;
 use vault_document::meaning_wording::slug_outside_kind_folder;
 use vault_document::schema::folder_for_kind;
+use vault_document::{background_worker_count, body_findings};
 
 const PHASES: [&str; 5] = ["validate", "repair", "link", "materialize", "review"];
 const SEVERITIES: [&str; 3] = ["fail", "warn", "info"];
@@ -121,14 +121,6 @@ fn review<'a>(row: GapRow<'a>) -> Step<'a> {
 /// Fewer nodes than this are read in one thread: starting a thread costs more than reading them.
 const NODES_PER_WORKER_MIN: usize = 256;
 
-/// Background work leaves two cores to whatever else the machine is doing.
-fn worker_count() -> usize {
-    std::thread::available_parallelism()
-        .map(|cores| cores.get().saturating_sub(2))
-        .unwrap_or(1)
-        .clamp(1, 6)
-}
-
 /// A finding of the body reader about one node, as a plan will word it.
 struct BodyGap {
     node: NodeId,
@@ -196,9 +188,13 @@ fn read_bodies<'a>(
         .collect();
     let run = nodes
         .len()
-        .div_ceil(worker_count())
+        .div_ceil(background_worker_count())
         .max(NODES_PER_WORKER_MIN);
     let runs: Vec<RunReading> = std::thread::scope(|scope| {
+        #[allow(
+            clippy::needless_collect,
+            reason = "every run is started before the first is joined, or they run one by one"
+        )]
         let handles: Vec<_> = nodes
             .chunks(run)
             .map(|part| scope.spawn(move || read_run(graph, part, limit)))

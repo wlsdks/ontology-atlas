@@ -7,9 +7,6 @@ license = "MIT"
 publish = false
 
 [dependencies]
-# One walk of a vault, in an order that does not depend on the file system. MIT or Unlicense;
-# the app already links it.
-walkdir = "2.5"
 # A Windows path without the `\\?\` prefix `canonicalize` adds, so a real path prints and compares
 # as Node's `realpath` does. A no-op elsewhere. CC0-1.0 or MIT or Apache-2.0; already linked.
 dunce = "1.0"

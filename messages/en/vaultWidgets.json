@@ -2,7 +2,7 @@
   "docsDrawer": {
     "ariaLabel": "Ontology documents quick access",
     "eyebrow": "Ontology documents",
-    "totalLine": "{count} registered documents.",
+    "totalLine": "{count, plural, one {# registered document} other {# registered documents}}.",
     "openAllAriaLabel": "Open the full Ontology documents page",
     "openAllLabel": "All",
     "closeAriaLabel": "Close quick preview",
@@ -54,13 +54,13 @@
     "openDocsVaultTitleWithDoc": "Open the top related document for {name}",
     "openDocsVaultTitleEmpty": "Go to Ontology documents",
     "connectionsTitle": "Connected projects",
-    "summaryHubReferenced": "{count} projects connect to this hub.",
+    "summaryHubReferenced": "{count, plural, one {# project connects} other {# projects connect}} to this hub.",
     "summaryStandalone": "No connected projects.",
-    "summaryBoth": "{deps} dependencies and {refs} connections.",
-    "summaryDepsOnly": "Depends on {count} projects.",
-    "summaryRefsOnly": "{count} projects connect to this project.",
+    "summaryBoth": "{deps, plural, one {# dependency} other {# dependencies}} and {refs, plural, one {# connection} other {# connections}}.",
+    "summaryDepsOnly": "Depends on {count, plural, one {# project} other {# projects}}.",
+    "summaryRefsOnly": "{count, plural, one {# project connects} other {# projects connect}} to this project.",
     "nextProjects": "Continue to",
-    "moreRelated": "{count} more related projects.",
+    "moreRelated": "{count, plural, one {# more related project} other {# more related projects}}.",
     "moreInfoSummary": "More basic info",
     "moreInfoHint": "See tags, links, and status.",
     "integrityTitle": "Needs review",
@@ -183,8 +183,8 @@
     "noPartialSearchHint": "Titles, summaries, tags and the text of every document the app reads were searched. Try a different word or a shorter phrase.",
     "indexStatus": {
       "preparing": "Getting ready to search inside every document. Titles, summaries and tags meanwhile.",
-      "building": "Indexing <count>{indexed, number}</count> of {total, number} documents. Showing what is indexed so far.",
-      "partial": "Searching inside {indexed, number} documents. The rest of this folder is past the app's limit of 100,000 files or 12 folder levels and is not searched.",
+      "building": "Indexing <count>{indexed, number}</count> of {total, plural, one {# document} other {# documents}}. Showing what is indexed so far.",
+      "partial": "Searching inside {indexed, plural, one {# document} other {# documents}}. The rest of this folder is past the app's limit of 100,000 files or 12 folder levels and is not searched.",
       "off": "Titles, summaries and tags only. The search index is off in Settings › Privacy · data.",
       "paused": "Titles, summaries and tags only. The search index was deleted; it is rebuilt when you open this folder again.",
       "unavailable": "Titles, summaries and tags only. The search index could not be opened on this computer.",
@@ -193,7 +193,7 @@
     "canonicalDocsLabel": "Jump to the main guide docs",
     "canonicalMcp": "MCP setup guide",
     "canonicalReadme": "Project overview (README)",
-    "resultsAnnounce": "{count} results available",
+    "resultsAnnounce": "{count, plural, one {# result} other {# results}} available",
     "secPinned": "Pinned",
     "secRecent": "Recent",
     "secCommonCommands": "Common commands",
@@ -213,7 +213,7 @@
   "parts": {
     "meta": {
       "recordProofAria": "Map evidence",
-      "wordsUnit": "{count} words",
+      "wordsUnit": "{count, plural, one {# word} other {# words}}",
       "readingMinutes": "≈ {minutes} min read",
       "topologyLinkLabel": "Map",
       "topologyLinkTitle": "Open this concept on the map",
@@ -226,7 +226,7 @@
       "revisionTitle": "{count, plural, one {# commit has} other {# commits have}} changed this document. Git keeps the count; nobody edits it."
     },
     "sidebar": {
-      "treeSearchCount": "{count} results",
+      "treeSearchCount": "{count, plural, one {# result} other {# results}}",
       "searchLabel": "Search documents",
       "searchPlaceholder": "Find by name or path",
       "clearSearch": "Clear search",
@@ -261,7 +261,7 @@
       "recentHeader": "Recent · {count}",
       "tagsHeader": "Tags · {count}",
       "activeTagSummary": "#{tag}",
-      "tagTitle": "#{tag} · {count} items",
+      "tagTitle": "#{tag} · {count, plural, one {# item} other {# items}}",
       "unpinTooltip": "Unpin",
       "recentlyChangedHeader": "Recently changed · {count}",
       "recentlyChangedMore": "+{count} more in the list below",
@@ -282,7 +282,7 @@
       }
     },
     "empty": {
-      "eyebrow": "{count} documents",
+      "eyebrow": "{count, plural, one {# document} other {# documents}}",
       "title": "Start from one document",
       "body": "Open the document list to pick a document, or go to the agent workflow or the map when you need relations and evidence.",
       "openTree": "Document list",

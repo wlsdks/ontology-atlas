@@ -13,13 +13,14 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, OnceLock, PoisonError};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
 use crate::content_store::{content_hash, ContentStore};
 use crate::conversation_record::{changed_files, ConversationRecord, GroupFile, WriteGroup};
+use crate::durable_write::{sweep_partials, write_durably};
 use crate::undo_error::UndoError;
 use crate::vault_scan::{current_hash, current_version, scan, tracks, ScanCost, VaultScan};
 use crate::vault_writer::VaultWriter;
@@ -40,6 +41,8 @@ const CONTENT_FOLDER: &str = "content";
 const CONVERSATIONS_FOLDER: &str = "conversations";
 const STORE_KEY_HEX: usize = 16;
 const MAX_CONVERSATION_ID_CHARS: usize = 200;
+/// How many times a turn's start scans again when the state moved during its scan.
+const BEGIN_ATTEMPTS: usize = 4;
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -123,16 +126,33 @@ struct PersonVersion {
     mode: Option<u32>,
 }
 
+/// A person's write as it was noted: what it left, and the note's place in the order of notes. A
+/// scan that began after the note saw the write; one that began before may not have.
+#[derive(Clone)]
+struct NotedWrite {
+    version: Option<PersonVersion>,
+    seq: u64,
+}
+
 #[derive(Default)]
 struct VaultState {
-    /// The vault as the last scan found it; loaded from disk on first use.
-    scan: Option<VaultScan>,
+    /// The vault as the last scan found it; loaded from disk on first use. Shared, so a scan reads
+    /// it with no lock held.
+    scan: Option<Arc<VaultScan>>,
     open: Option<OpenTurn>,
     /// A turn whose last close failed. The scan is still the one before its writes, so the next
     /// close that succeeds records them under it.
     unclosed: Option<OpenTurn>,
-    /// Files a person wrote through the app since the last scan, while a turn was open.
-    person_writes: BTreeMap<String, Option<PersonVersion>>,
+    /// Files a person wrote through the app since the last scan, while a turn was open or a scan
+    /// ran.
+    person_writes: BTreeMap<String, NotedWrite>,
+    /// The number of the last note in `person_writes`.
+    note_seq: u64,
+    /// A person's writes running now, with no lock held. A scan starts once none is and is judged
+    /// once those that began during it are noted.
+    person_writes_running: usize,
+    /// A scan reads the vault with no lock held; a second waits for it.
+    scanning: bool,
     /// The folder left the app's list while a turn was open; the store goes when the turn ends.
     forget_when_closed: bool,
     last_turn_id: u64,
@@ -141,8 +161,78 @@ struct VaultState {
     content: Option<Arc<ContentStore>>,
 }
 
-fn states() -> &'static Mutex<HashMap<PathBuf, Arc<Mutex<VaultState>>>> {
-    static STATES: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<VaultState>>>>> = OnceLock::new();
+/// One vault's state, and the signal its waiters wait on: a scan ending or a person's write ending.
+struct StateCell {
+    state: Mutex<VaultState>,
+    changed: Condvar,
+    /// The store's leftover temporary files are swept once per launch, on first use.
+    swept: Once,
+}
+
+type Guard<'s> = MutexGuard<'s, VaultState>;
+
+impl Default for StateCell {
+    fn default() -> Self {
+        Self {
+            state: Mutex::default(),
+            changed: Condvar::new(),
+            swept: Once::new(),
+        }
+    }
+}
+
+impl StateCell {
+    fn lock(&self) -> Guard<'_> {
+        lock(&self.state)
+    }
+
+    fn wait_until<'s>(
+        &'s self,
+        guard: Guard<'s>,
+        mut ready: impl FnMut(&mut VaultState) -> bool,
+    ) -> Guard<'s> {
+        self.changed
+            .wait_while(guard, |state| !ready(state))
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Clears `scanning` when a scan panics, so no waiter waits forever. A scan that returns clears it
+/// itself, under the lock its caller keeps until the scan is committed: a second scan must start
+/// from the baseline the first one leaves.
+struct ScanRunning<'s>(&'s StateCell);
+
+impl Drop for ScanRunning<'_> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            self.0.lock().scanning = false;
+            self.0.changed.notify_all();
+        }
+    }
+}
+
+/// Counts a person's write down however it ends.
+struct PersonWriteRunning<'s>(&'s StateCell);
+
+impl Drop for PersonWriteRunning<'_> {
+    fn drop(&mut self) {
+        let mut state = self.0.lock();
+        state.person_writes_running = state.person_writes_running.saturating_sub(1);
+        drop(state);
+        self.0.changed.notify_all();
+    }
+}
+
+/// A scan's result: the next baseline, what moved since the last, and the last note it began after.
+struct Rescanned {
+    next: VaultScan,
+    changed: Vec<GroupFile>,
+    cost: ScanCost,
+    noted_before: u64,
+}
+
+fn states() -> &'static Mutex<HashMap<PathBuf, Arc<StateCell>>> {
+    static STATES: OnceLock<Mutex<HashMap<PathBuf, Arc<StateCell>>>> = OnceLock::new();
     STATES.get_or_init(Default::default)
 }
 
@@ -161,15 +251,7 @@ fn now_ms() -> i64 {
 }
 
 fn write_json(path: &Path, value: &impl Serialize) -> Result<(), UndoError> {
-    let Some(folder) = path.parent() else {
-        return Err(UndoError::Io(std::io::Error::other(
-            "a record has no folder",
-        )));
-    };
-    fs::create_dir_all(folder)?;
-    let partial = path.with_extension(format!("partial-{}", std::process::id()));
-    fs::write(&partial, serde_json::to_vec(value)?)?;
-    fs::rename(&partial, path)?;
+    write_durably(path, &serde_json::to_vec(value)?)?;
     Ok(())
 }
 
@@ -189,12 +271,12 @@ pub struct UndoStore {
 /// agent's at all, and one the agent wrote after them goes back to the person's bytes.
 fn without_person_writes(
     changed: Vec<GroupFile>,
-    person: &BTreeMap<String, Option<PersonVersion>>,
+    person: &BTreeMap<String, NotedWrite>,
 ) -> Vec<GroupFile> {
     changed
         .into_iter()
         .filter_map(|mut file| {
-            let Some(version) = person.get(&file.path) else {
+            let Some(NotedWrite { version, .. }) = person.get(&file.path) else {
                 return Some(file);
             };
             file.before = version.as_ref().map(|version| version.hash.clone());
@@ -202,6 +284,26 @@ fn without_person_writes(
             (file.before != file.after).then_some(file)
         })
         .collect()
+}
+
+/// The paths `scan` knows at `relative` or below it, found in the sorted map without visiting
+/// every other path.
+fn paths_at(scan: &VaultScan, relative: &str) -> Vec<String> {
+    let prefix = format!("{relative}/");
+    let mut paths: Vec<String> = scan
+        .files
+        .range::<str, _>((
+            std::ops::Bound::Included(prefix.as_str()),
+            std::ops::Bound::Unbounded,
+        ))
+        .map(|(path, _)| path)
+        .take_while(|path| path.starts_with(&prefix))
+        .cloned()
+        .collect();
+    if scan.files.contains_key(relative) {
+        paths.push(relative.to_string());
+    }
+    paths
 }
 
 impl UndoStore {
@@ -232,8 +334,8 @@ impl UndoStore {
     pub fn forget(stores_root: &Path, vault_root: &Path) -> Result<(), UndoError> {
         let store = Self::new(stores_root, vault_root);
         let known = lock(states()).get(&store.dir).cloned();
-        if let Some(state) = known {
-            let mut state = lock(&state);
+        if let Some(cell) = known {
+            let mut state = cell.lock();
             if state.open.is_some() {
                 state.forget_when_closed = true;
                 return Ok(());
@@ -250,42 +352,65 @@ impl UndoStore {
         }
     }
 
-    /// Runs a person's write through the app (`write`) and, while an agent turn is open, notes
-    /// what it left in each file it touched: `relative`, and every tracked file below it for a
-    /// folder. The group that closes next leaves those files out, so an undo never takes back the
-    /// person's own edit. A scan never runs between the write and the note.
+    /// Runs a person's write through the app (`write`) and, while an agent turn is open or a scan
+    /// runs, notes what it left in each file it touched: `relative`, and every tracked file below
+    /// it for a folder. The group that closes next leaves those files out, so an undo never takes
+    /// back the person's own edit.
+    ///
+    /// No lock is held across the write or the reads after it, so a save never waits for a scan.
+    /// A scan instead waits for the saves running when it would start, and is judged only once the
+    /// saves that began during it are noted; a note a scan may not have seen outlives that scan.
     pub fn person_write<T, E>(
         &self,
         relative: &str,
         write: impl FnOnce() -> Result<T, E>,
     ) -> Result<T, E> {
-        let state = self.state();
-        let mut state = lock(&state);
-        let noting = match &state.open {
-            Some(open) => !open.writes_through_app,
-            None => state.unclosed.is_some(),
+        let cell = self.state();
+        let noting = {
+            let mut state = cell.lock();
+            state.person_writes_running += 1;
+            let noting = match &state.open {
+                Some(open) => !open.writes_through_app,
+                None => state.unclosed.is_some() || state.scanning,
+            };
+            noting.then(|| {
+                self.load_scan(&mut state);
+                let known = state
+                    .scan
+                    .as_ref()
+                    .map_or_else(Vec::new, |scan| paths_at(scan, relative));
+                (known, self.content(&mut state))
+            })
         };
+        let running = PersonWriteRunning(&cell);
         let written = write();
-        if noting {
-            self.note_person_write(&mut state, relative);
+        if let Some((known, content)) = noting {
+            let versions = self.person_versions(relative, known, &content);
+            let mut state = cell.lock();
+            state.note_seq += 1;
+            let seq = state.note_seq;
+            for (path, version) in versions {
+                state
+                    .person_writes
+                    .insert(path, NotedWrite { version, seq });
+            }
         }
+        drop(running);
         written
     }
 
-    fn note_person_write(&self, state: &mut VaultState, relative: &str) {
-        self.load_scan(state);
-        let prefix = format!("{relative}/");
-        let mut paths: Vec<String> = state.scan.as_ref().map_or_else(Vec::new, |scan| {
-            scan.files
-                .keys()
-                .filter(|path| *path == relative || path.starts_with(&prefix))
-                .cloned()
-                .collect()
-        });
+    /// What a person's write left in each of `known` (and `relative`, when the scan would copy
+    /// it), read with no lock held. A file that cannot be read is left out.
+    fn person_versions(
+        &self,
+        relative: &str,
+        mut paths: Vec<String>,
+        content: &ContentStore,
+    ) -> Vec<(String, Option<PersonVersion>)> {
         if !paths.iter().any(|path| path == relative) && tracks(&self.root, relative) {
             paths.push(relative.to_string());
         }
-        let content = self.content(state);
+        let mut versions = Vec::with_capacity(paths.len());
         for path in paths {
             let version = match current_version(&self.root, &path) {
                 // The copy lets an undo return to the person's bytes; without it the group is
@@ -300,20 +425,22 @@ impl UndoStore {
                 Ok(None) => None,
                 Err(_) => continue,
             };
-            state.person_writes.insert(path, version);
+            versions.push((path, version));
         }
+        let _ = content.flush();
+        versions
     }
 
     /// Closes every open turn of every vault under `stores_root`: the page that opened them is
     /// gone, so no end will come.
     pub fn end_open_turns(stores_root: &Path) {
-        let open: Vec<(PathBuf, Arc<Mutex<VaultState>>)> = lock(states())
+        let open: Vec<(PathBuf, Arc<StateCell>)> = lock(states())
             .iter()
             .filter(|(dir, _)| dir.starts_with(stores_root))
             .map(|(dir, state)| (dir.clone(), state.clone()))
             .collect();
-        for (dir, state) in open {
-            let mut state = lock(&state);
+        for (dir, cell) in open {
+            let mut state = cell.lock();
             let Some(turn) = state.open.take() else {
                 continue;
             };
@@ -325,7 +452,7 @@ impl UndoStore {
                 dir,
                 root,
             };
-            let _ = store.finish_locked(&mut state, turn, false);
+            let _ = store.finish_locked(&cell, state, turn, false);
         }
     }
 
@@ -335,8 +462,17 @@ impl UndoStore {
             .map(PathBuf::from)
     }
 
-    fn state(&self) -> Arc<Mutex<VaultState>> {
-        lock(states()).entry(self.dir.clone()).or_default().clone()
+    fn state(&self) -> Arc<StateCell> {
+        let cell = lock(states()).entry(self.dir.clone()).or_default().clone();
+        // A crash between a temporary file's write and its rename leaves the temporary file.
+        cell.swept.call_once(|| {
+            sweep_partials(&[
+                &self.dir,
+                &self.dir.join(CONVERSATIONS_FOLDER),
+                &self.dir.join(CONTENT_FOLDER),
+            ]);
+        });
+        cell
     }
 
     fn content(&self, state: &mut VaultState) -> Arc<ContentStore> {
@@ -374,36 +510,69 @@ impl UndoStore {
             let known = fs::read(self.dir.join(SCAN_FILE))
                 .ok()
                 .and_then(|text| serde_json::from_slice(&text).ok());
-            state.scan = Some(known.unwrap_or_default());
+            state.scan = Some(Arc::new(known.unwrap_or_default()));
         }
     }
 
     fn save_scan(&self, state: &VaultState) -> Result<(), UndoError> {
         match &state.scan {
-            Some(scan) => write_json(&self.dir.join(SCAN_FILE), scan),
+            Some(scan) => write_json(&self.dir.join(SCAN_FILE), &**scan),
             None => Ok(()),
         }
     }
 
-    /// Scans the vault against the last scan, returning the new scan and what moved. `state` is
-    /// not changed, so a caller that fails after this keeps the old baseline.
-    fn rescan(
+    /// Scans the vault against the last scan, returning the new scan and what moved. The lock is
+    /// released while the vault is read and taken again before this returns: the caller judges
+    /// the state as it is then, not as it was. `state` keeps its baseline, so a caller that fails
+    /// after this keeps the old one.
+    fn rescan<'s>(
         &self,
-        state: &mut VaultState,
-    ) -> Result<(VaultScan, Vec<GroupFile>, ScanCost), UndoError> {
-        self.load_scan(state);
-        let content = self.content(state);
-        let empty = VaultScan::default();
-        let previous = state.scan.as_ref().unwrap_or(&empty);
-        let (next, cost) = scan(&self.root, previous, &content)?;
-        let changed = changed_files(previous, &next);
-        Ok((next, changed, cost))
+        cell: &'s StateCell,
+        guard: Guard<'s>,
+    ) -> (Guard<'s>, Result<Rescanned, UndoError>) {
+        let mut guard = cell.wait_until(guard, |state| {
+            !state.scanning && state.person_writes_running == 0
+        });
+        self.load_scan(&mut guard);
+        let content = self.content(&mut guard);
+        let previous = guard.scan.clone().unwrap_or_default();
+        let noted_before = guard.note_seq;
+        guard.scanning = true;
+        drop(guard);
+        let running = ScanRunning(cell);
+        let scanned = scan(&self.root, &previous, &content).and_then(|scanned| {
+            // A record or a scan written next names these copies, so they reach the disk first.
+            content.flush()?;
+            Ok(scanned)
+        });
+        let mut guard = cell.wait_until(cell.lock(), |state| state.person_writes_running == 0);
+        guard.scanning = false;
+        drop(running);
+        // Waiters wake once the caller, holding `guard`, has committed or dropped this scan.
+        cell.changed.notify_all();
+        let rescanned = scanned.map(|(next, cost)| Rescanned {
+            changed: changed_files(&previous, &next),
+            next,
+            cost,
+            noted_before,
+        });
+        (guard, rescanned)
     }
 
-    fn commit_scan(state: &mut VaultState, next: VaultScan, changed: &[GroupFile]) {
+    /// The scan becomes the baseline. A person's write noted after the scan began may be missing
+    /// from it, so its note stays for the next group; every earlier note is spent.
+    fn commit_scan(state: &mut VaultState, rescanned: Rescanned) {
+        let Rescanned {
+            next,
+            changed,
+            noted_before,
+            ..
+        } = rescanned;
         state.dropped_versions += changed.iter().filter(|file| file.before.is_some()).count();
-        state.scan = Some(next);
-        state.person_writes.clear();
+        state.scan = Some(Arc::new(next));
+        state
+            .person_writes
+            .retain(|_, noted| noted.seq > noted_before);
     }
 
     /// The snapshot: scans the vault, keeping a copy of every version not yet kept, and opens a
@@ -420,41 +589,56 @@ impl UndoStore {
         {
             return Err(UndoError::UnknownConversation);
         }
-        let state = self.state();
-        let mut state = lock(&state);
-        if let Some(open) = state.open.take() {
-            if open.conversation_id != conversation_id {
-                state.open = Some(open);
-                return Err(UndoError::TurnOpenElsewhere);
+        let cell = self.state();
+        let mut state = cell.lock();
+        // The scan runs with no lock held, so a turn opened or a close failed meanwhile is settled
+        // and the vault scanned again; another conversation's turn refuses this one.
+        for _ in 0..BEGIN_ATTEMPTS {
+            if let Some(open) = state.open.take() {
+                if open.conversation_id != conversation_id {
+                    state.open = Some(open);
+                    return Err(UndoError::TurnOpenElsewhere);
+                }
+                let (next, finished) = self.finish_locked(&cell, state, open, false);
+                state = next;
+                finished?;
             }
-            self.finish_locked(&mut state, open, false)?;
+            let (next, settled) = self.settle_unclosed(&cell, state);
+            state = next;
+            settled?;
+            let (next, rescanned) = self.rescan(&cell, state);
+            state = next;
+            let rescanned = rescanned?;
+            if state.open.is_some() || state.unclosed.is_some() {
+                continue;
+            }
+            let cost = rescanned.cost;
+            Self::commit_scan(&mut state, rescanned);
+            self.save_scan(&state)?;
+            write_durably(
+                &self.dir.join("vault-root"),
+                self.root.to_string_lossy().as_bytes(),
+            )?;
+            // A record is written only once a group is: a turn that writes nothing leaves none.
+            let turns = self
+                .read_record(conversation_id)?
+                .map_or(0, |record| record.turns);
+            state.last_turn_id += 1;
+            let id = state.last_turn_id;
+            state.open = Some(OpenTurn {
+                conversation_id: conversation_id.to_string(),
+                turn: turns + 1,
+                id,
+                writes_through_app,
+            });
+            return Ok(TurnBegun {
+                turn_id: id.to_string(),
+                cost,
+                elapsed_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+                store_bytes: self.content(&mut state).size(),
+            });
         }
-        self.settle_unclosed(&mut state)?;
-        let (next, changed, cost) = self.rescan(&mut state)?;
-        Self::commit_scan(&mut state, next, &changed);
-        self.save_scan(&state)?;
-        fs::write(
-            self.dir.join("vault-root"),
-            self.root.to_string_lossy().as_bytes(),
-        )?;
-        // A record is written only once a group is: a turn that writes nothing leaves none.
-        let turns = self
-            .read_record(conversation_id)?
-            .map_or(0, |record| record.turns);
-        state.last_turn_id += 1;
-        let id = state.last_turn_id;
-        state.open = Some(OpenTurn {
-            conversation_id: conversation_id.to_string(),
-            turn: turns + 1,
-            id,
-            writes_through_app,
-        });
-        Ok(TurnBegun {
-            turn_id: id.to_string(),
-            cost,
-            elapsed_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-            store_bytes: self.content(&mut state).size(),
-        })
+        Err(UndoError::TurnOpenElsewhere)
     }
 
     fn open_turn(
@@ -481,48 +665,55 @@ impl UndoStore {
         turn_id: &str,
         join_latest: bool,
     ) -> Result<usize, UndoError> {
-        let state = self.state();
-        let mut state = lock(&state);
+        let cell = self.state();
+        let state = cell.lock();
         let open = Self::open_turn(&state, conversation_id, turn_id)?;
-        self.close_group_locked(&mut state, &open, join_latest)
+        let (_state, closed) = self.close_group_locked(&cell, state, &open, join_latest);
+        closed
     }
 
     /// Records what moved since the last scan as a group of `open`. The scan moves only once the
     /// group is on disk: a scan or a record write that fails leaves the baseline where it was, so
     /// the next close finds the same writes again.
-    fn close_group_locked(
+    fn close_group_locked<'s>(
         &self,
-        state: &mut VaultState,
+        cell: &'s StateCell,
+        state: Guard<'s>,
         open: &OpenTurn,
         join_latest: bool,
-    ) -> Result<usize, UndoError> {
-        let (next, moved, _) = self.rescan(state)?;
-        let changed = without_person_writes(moved.clone(), &state.person_writes);
-        let count = changed.len();
-        if count > 0 {
-            let mut record = self
-                .read_record(&open.conversation_id)?
-                .unwrap_or_else(|| ConversationRecord::new(&open.conversation_id));
-            record.turns = record.turns.max(open.turn);
-            record.record(open.turn, changed, join_latest, now_ms());
-            record.updated_at_ms = now_ms();
-            self.write_record(&record)?;
-        }
-        Self::commit_scan(state, next, &moved);
-        Ok(count)
+    ) -> (Guard<'s>, Result<usize, UndoError>) {
+        let (mut state, rescanned) = self.rescan(cell, state);
+        let recorded = rescanned.and_then(|rescanned| {
+            let changed = without_person_writes(rescanned.changed.clone(), &state.person_writes);
+            let count = changed.len();
+            if count > 0 {
+                let mut record = self
+                    .read_record(&open.conversation_id)?
+                    .unwrap_or_else(|| ConversationRecord::new(&open.conversation_id));
+                record.turns = record.turns.max(open.turn);
+                record.record(open.turn, changed, join_latest, now_ms());
+                record.updated_at_ms = now_ms();
+                self.write_record(&record)?;
+            }
+            Self::commit_scan(&mut state, rescanned);
+            Ok(count)
+        });
+        (state, recorded)
     }
 
     /// Closes `open`'s last group. When that fails the turn is kept as unclosed, with the scan
     /// before its writes, and the error says so; nothing is dropped.
-    fn finish_locked(
+    fn finish_locked<'s>(
         &self,
-        state: &mut VaultState,
+        cell: &'s StateCell,
+        state: Guard<'s>,
         open: OpenTurn,
         join_latest: bool,
-    ) -> Result<(), UndoError> {
-        if let Err(error) = self.close_group_locked(state, &open, join_latest) {
+    ) -> (Guard<'s>, Result<(), UndoError>) {
+        let (mut state, closed) = self.close_group_locked(cell, state, &open, join_latest);
+        if let Err(error) = closed {
             state.unclosed = Some(open);
-            return Err(error);
+            return (state, Err(error));
         }
         if state
             .unclosed
@@ -531,14 +722,19 @@ impl UndoStore {
         {
             state.unclosed = None;
         }
-        self.save_scan(state)
+        let saved = self.save_scan(&state);
+        (state, saved)
     }
 
     /// Records a turn whose last close failed, before anything else scans.
-    fn settle_unclosed(&self, state: &mut VaultState) -> Result<(), UndoError> {
+    fn settle_unclosed<'s>(
+        &self,
+        cell: &'s StateCell,
+        state: Guard<'s>,
+    ) -> (Guard<'s>, Result<(), UndoError>) {
         match state.unclosed.clone() {
-            Some(unclosed) => self.finish_locked(state, unclosed, false),
-            None => Ok(()),
+            Some(unclosed) => self.finish_locked(cell, state, unclosed, false),
+            None => (state, Ok(())),
         }
     }
 
@@ -550,11 +746,11 @@ impl UndoStore {
         turn_id: &str,
         join_latest: bool,
     ) -> Result<(), UndoError> {
-        let state = self.state();
-        let mut state = lock(&state);
+        let cell = self.state();
+        let mut state = cell.lock();
         let open = Self::open_turn(&state, conversation_id, turn_id)?;
         state.open = None;
-        let finished = self.finish_locked(&mut state, open, join_latest);
+        let (mut state, finished) = self.finish_locked(&cell, state, open, join_latest);
         // A folder that left the list keeps nothing, recorded or not.
         if state.forget_when_closed {
             return self.delete();
@@ -640,7 +836,8 @@ impl UndoStore {
             .and_then(|scan| scan.files.get(&file.path));
         match current_hash(&self.root, &file.path, known) {
             Ok(hash) => Ok(hash != file.after),
-            Err(UndoError::FileKeptChanging(_)) => Ok(true),
+            // Too large to read is too large to vouch for: the group is not put back over it.
+            Err(UndoError::FileKeptChanging(_) | UndoError::FileTooLarge(_)) => Ok(true),
             Err(error) => Err(error),
         }
     }
@@ -685,8 +882,8 @@ impl UndoStore {
 
     /// What `conversation_id`'s turns changed, with each file's standing now.
     pub fn changes(&self, conversation_id: &str) -> Result<ConversationChanges, UndoError> {
-        let state = self.state();
-        let mut state = lock(&state);
+        let cell = self.state();
+        let mut state = cell.lock();
         let record = self
             .read_record(conversation_id)?
             .unwrap_or_else(|| ConversationRecord::new(conversation_id));
@@ -703,13 +900,18 @@ impl UndoStore {
         group_id: Option<&str>,
         writer: &dyn VaultWriter,
     ) -> Result<UndoOutcome, UndoError> {
-        let state = self.state();
-        let mut state = lock(&state);
+        let cell = self.state();
+        let state = cell.lock();
         if state.open.is_some() {
             return Err(UndoError::TurnRunning);
         }
         // A failed last close is recorded first, or its writes would be put back by no group.
-        self.settle_unclosed(&mut state)?;
+        let (mut state, settled) = self.settle_unclosed(&cell, state);
+        settled?;
+        // The settling scan ran with no lock held; a turn may have opened meanwhile.
+        if state.open.is_some() {
+            return Err(UndoError::TurnRunning);
+        }
         let mut record = self
             .read_record(conversation_id)?
             .ok_or(UndoError::UnknownConversation)?;
