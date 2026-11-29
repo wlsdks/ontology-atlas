@@ -137,6 +137,7 @@ function stampsFor(files: Map<string, FakeFile>) {
     })),
     truncated: false,
     prunedDirs: [],
+    skippedNoteDirs: [],
   };
 }
 

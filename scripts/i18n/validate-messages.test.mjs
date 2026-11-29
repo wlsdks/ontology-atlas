@@ -430,7 +430,10 @@ describe('i18n message catalog', () => {
     assert.equal(en.docsVault.desktopWelcome.contractAgentLabel, 'Agent check');
     assert.equal(en.docsVault.desktopWelcome.actionsAriaLabel, 'Folder actions');
     assert.equal(en.docsVault.sourceContract.filesLabel, 'Folder files');
-    assert.equal(en.docsVault.sourceContract.graphValue, '{nodes} concepts · {edges} relations');
+    assert.equal(
+      en.docsVault.sourceContract.graphValue,
+      '{nodes, plural, one {# concept} other {# concepts}} · {edges, plural, one {# relation} other {# relations}}',
+    );
     assert.equal(en.docsVault.sourceContract.agentLabel, 'Agent check');
     assert.equal(en.docsVault.sourceContract.agentCopyGate, 'Copy graph check');
     assert.doesNotMatch(

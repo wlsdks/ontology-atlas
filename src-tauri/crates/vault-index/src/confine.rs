@@ -30,6 +30,7 @@ fn regular_file(path: &Path) -> Option<Metadata> {
 pub(crate) struct Folders<'a> {
     root: &'a Path,
     checked: HashMap<String, bool>,
+    stats: usize,
 }
 
 impl<'a> Folders<'a> {
@@ -37,7 +38,13 @@ impl<'a> Folders<'a> {
         Folders {
             root,
             checked: HashMap::new(),
+            stats: 0,
         }
+    }
+
+    /// The `stat` calls made so far: one per folder checked and one per file stamped.
+    pub(crate) fn stats(&self) -> usize {
+        self.stats
     }
 
     fn folders_are_real(&mut self, relative: &str) -> bool {
@@ -48,6 +55,7 @@ impl<'a> Folders<'a> {
             let real = match self.checked.get(folder) {
                 Some(&real) => real,
                 None => {
+                    self.stats += 1;
                     let real = is_real_folder(&self.root.join(folder));
                     self.checked.insert(folder.to_string(), real);
                     real
@@ -66,6 +74,7 @@ impl<'a> Folders<'a> {
         if !admits_name(relative) || !self.folders_are_real(relative) {
             return None;
         }
+        self.stats += 1;
         volume.stamp(&self.root.join(relative))
     }
 }

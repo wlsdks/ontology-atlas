@@ -2,6 +2,20 @@
 //! builder has to place, from one parallel read of its source files. See `README.md` for the map
 //! of modules.
 
+// Lints that catch a wasted copy, a needless allocation or a value built when it is not used;
+// kept on here for good.
+#![warn(
+    clippy::redundant_clone,
+    clippy::assigning_clones,
+    clippy::needless_collect,
+    clippy::format_push_string,
+    clippy::format_collect,
+    clippy::or_fun_call,
+    clippy::large_stack_arrays,
+    clippy::implicit_clone,
+    clippy::option_option,
+    clippy::needless_pass_by_ref_mut
+)]
 mod ability_row;
 mod ability_rows;
 mod bounded_lines;

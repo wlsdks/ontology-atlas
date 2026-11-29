@@ -238,7 +238,7 @@ fn script_declarations(lines: &[String]) -> Enclosures {
             Some(Block {
                 depth,
                 declaration: Some(found.declare(None, name, false)),
-                class: top_class.clone(),
+                class: top_class,
             })
         } else {
             method

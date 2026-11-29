@@ -52,9 +52,33 @@ pub fn compare_text(left: &str, right: &str) -> Ordering {
     english().as_borrowed().compare(left, right)
 }
 
+/// The bytes that order `text` as [`compare_text`] does: two keys compared bytewise answer what
+/// `compare_text` answers for their texts, an equal pair included. A long sort builds each key
+/// once (`sort_by_cached_key`) instead of collating both texts on every comparison; one key costs
+/// more than one comparison, so a short list compares instead.
+pub fn sort_key(text: &str) -> Vec<u8> {
+    let mut key = Vec::new();
+    // Writing into a `Vec` cannot fail: it grows.
+    let Ok(()) = english().as_borrowed().write_sort_key_to(text, &mut key);
+    key
+}
+
+/// Fewer items than this sort by comparing: building a key costs about what a few comparisons do.
+const KEYED_SORT_MIN: usize = 64;
+
 /// Sorts by [`compare_text`]; strings that compare equal keep their order.
 pub fn sort_text<S: AsRef<str>>(items: &mut [S]) {
-    items.sort_by(|left, right| compare_text(left.as_ref(), right.as_ref()));
+    sort_text_by(items, AsRef::as_ref);
+}
+
+/// Sorts by [`compare_text`] of the text `text_of` names in each item; items whose texts compare
+/// equal keep their order. A long list builds one [`sort_key`] per item.
+pub fn sort_text_by<T>(items: &mut [T], text_of: impl Fn(&T) -> &str) {
+    if items.len() < KEYED_SORT_MIN {
+        items.sort_by(|left, right| compare_text(text_of(left), text_of(right)));
+    } else {
+        items.sort_by_cached_key(|item| sort_key(text_of(item)));
+    }
 }
 
 #[cfg(test)]
@@ -67,5 +91,48 @@ mod tests {
         assert_eq!(compare_text("a", "A"), Ordering::Less);
         assert_eq!(compare_text("a-b", "ab"), Ordering::Less);
         assert_eq!(compare_text("x", "x"), Ordering::Equal);
+    }
+
+    /// Texts that collate in every way a vault name can: case, accents written whole or
+    /// combined (equal under collation), an ignorable soft hyphen, punctuation, digits, Hangul.
+    fn texts() -> Vec<String> {
+        let parts = [
+            "a", "A", "b", "\u{e1}", "a\u{301}", "\u{ad}", "-", "_", "/", ":", "1", "10", "2",
+            "\u{ac00}", "\u{d7a3}", "z", "Z", " ", "\u{e9}", "e", "E\u{301}", "\u{df}", "ss",
+            "\u{3042}",
+        ];
+        let mut texts: Vec<String> = parts.iter().map(|part| (*part).to_string()).collect();
+        for left in parts {
+            for right in parts {
+                texts.push(format!("{left}{right}"));
+                texts.push(format!("caps/{left}x{right}"));
+            }
+        }
+        texts
+    }
+
+    #[test]
+    fn keys_order_texts_as_comparing_them_does_and_equal_texts_keep_their_order() {
+        let texts = texts();
+        let mut compared: Vec<(usize, &str)> =
+            texts.iter().map(String::as_str).enumerate().collect();
+        let mut keyed = compared.clone();
+        compared.sort_by(|left, right| compare_text(left.1, right.1));
+        sort_text_by(&mut keyed, |(_, text)| text);
+        assert_eq!(keyed, compared);
+        assert!(
+            compared
+                .windows(2)
+                .any(|pair| matches!(pair, [left, right] if compare_text(left.1, right.1) == Ordering::Equal && left.1 != right.1)),
+            "the texts hold a pair that collates equal, so keeping their order is tested"
+        );
+        for pair in texts.windows(2) {
+            if let [left, right] = pair {
+                assert_eq!(
+                    sort_key(left).cmp(&sort_key(right)),
+                    compare_text(left, right)
+                );
+            }
+        }
     }
 }

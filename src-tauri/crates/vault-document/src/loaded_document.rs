@@ -6,7 +6,7 @@
 //! version the rest was read from. A document that was named, not listed, keeps its body.
 
 use std::borrow::Cow;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use confined_files::{ConfinedPath, FileSnapshot, OsErrorCode, StableReadError};
@@ -54,6 +54,15 @@ impl FileReadError {
 }
 
 type Digest256 = [u8; 32];
+
+/// Bodies read again from the disk by this process, since it started.
+static BODY_READS: AtomicUsize = AtomicUsize::new(0);
+
+/// How many times this process has read a document's file again for its body: what a kept
+/// judgement saves, counted where the disk is reached.
+pub fn body_reads() -> usize {
+    BODY_READS.load(Ordering::Relaxed)
+}
 
 fn digest_of(bytes: &[u8]) -> Digest256 {
     Sha256::digest(bytes).into()
@@ -260,10 +269,10 @@ impl LoadedDocument {
     /// The file read again for its body, or `None` when the body was kept: the part of
     /// [`Self::body`] that reaches the disk.
     pub(crate) fn read_body(&self) -> BodyRead {
-        self.record
-            .body
-            .is_none()
-            .then(|| self.record.file.read_snapshot())
+        self.record.body.is_none().then(|| {
+            BODY_READS.fetch_add(1, Ordering::Relaxed);
+            self.record.file.read_snapshot()
+        })
     }
 
     /// The body from what [`Self::read_body`] took, refused when the file is no longer the version

@@ -78,9 +78,9 @@ fn outline_row(file: &OpenedFile) -> SourceRow {
     }
     SourceRow::Outlined(OutlineRow {
         path: file.path.clone(),
-        sha256: file.sha256.clone(),
+        sha256: file.sha256_hex(),
         file_bytes: file.bytes,
-        file_lines: file.lines.len(),
+        file_lines: file.lines().len(),
         language: file.outline.language,
         declarations,
         returned_bytes,
@@ -101,11 +101,11 @@ pub fn read_one(
     if selector
         .expected_sha256
         .as_ref()
-        .is_some_and(|expected| *expected != file.sha256)
+        .is_some_and(|expected| *expected != file.sha256_hex())
     {
         return refuse(selector, RefusalReason::HashMismatch);
     }
-    let lines = &file.lines;
+    let lines = file.lines();
     let (start_line, max_lines, declaration) = match &selector.target {
         ReadTarget::Outline => return outline_row(&file),
         ReadTarget::Lines {
@@ -127,24 +127,25 @@ pub fn read_one(
     if start_line > lines.len() {
         return refuse(selector, RefusalReason::RangeBeyondEof);
     }
-    let requested: Vec<&String> = lines.iter().skip(start_line - 1).take(max_lines).collect();
-    let mut delivered: Vec<&String> = Vec::new();
+    let first = start_line - 1;
+    let requested = lines.between(first, first.saturating_add(max_lines));
+    let mut delivered = 0;
     let mut returned_bytes = 0;
-    for line in &requested {
+    for line in requested {
         let line_bytes = line.len();
-        if line_bytes > RANGE_BYTES && delivered.is_empty() {
+        if line_bytes > RANGE_BYTES && delivered == 0 {
             return refuse(selector, RefusalReason::LineTooLarge);
         }
         if returned_bytes + line_bytes > RANGE_BYTES {
             break;
         }
-        delivered.push(line);
+        delivered += 1;
         returned_bytes += line_bytes;
     }
-    let end_line = start_line + delivered.len() - 1;
+    let end_line = start_line + delivered - 1;
     let has_more = end_line < lines.len();
-    let truncated = delivered.len() < requested.len() || has_more;
-    let text: String = delivered.iter().map(|line| line.as_str()).collect();
+    let truncated = delivered < requested.len() || has_more;
+    let text = requested.between(0, delivered).joined().to_string();
     let symbol_end = declaration
         .map(|found| declaration_end(lines, file.declarations(), found, Ends::AtAnyDeclaration));
     let context = declaration.map(|found| {
@@ -164,13 +165,13 @@ pub fn read_one(
             path: selector.path.clone(),
             start_line: end_line + 1,
             max_lines: MAX_LINES.min(symbol_end - end_line),
-            expected_sha256: Some(file.sha256.clone()),
+            expected_sha256: Some(file.sha256_hex()),
         }),
         _ => has_more.then(|| NextRead {
             path: selector.path.clone(),
             start_line: end_line + 1,
             max_lines,
-            expected_sha256: Some(file.sha256.clone()),
+            expected_sha256: Some(file.sha256_hex()),
         }),
     };
     let symbol = match &selector.target {
@@ -190,7 +191,7 @@ pub fn read_one(
     SourceRow::Read(Box::new(ReadRow {
         path: selector.path.clone(),
         symbol,
-        full_file_sha256: file.sha256.clone(),
+        full_file_sha256: file.sha256_hex(),
         file_bytes: file.bytes,
         file_lines: lines.len(),
         requested_start_line: start_line,
@@ -202,11 +203,12 @@ pub fn read_one(
         cite,
         returned_bytes: returned_bytes + context_bytes,
         truncated,
-        request_complete: delivered.len() == requested.len(),
+        request_complete: delivered == requested.len(),
         file_complete: start_line == 1 && end_line == lines.len(),
         citation: format!(
             "source:{}#L{start_line}-L{end_line}@sha256:{}",
-            selector.path, file.sha256
+            selector.path,
+            file.sha256_hex()
         ),
         callees,
         context: parts,

@@ -1,8 +1,6 @@
-use std::ffi::{CString, OsStr};
+use std::ffi::OsStr;
 use std::fs::{File, Metadata};
 use std::io::Read;
-use std::os::fd::{AsRawFd, FromRawFd};
-use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 
@@ -30,48 +28,29 @@ pub(super) fn identity(metadata: &Metadata) -> Identity {
 fn io_failure(_: std::io::Error) -> String {
     "entry-unavailable".into()
 }
-fn name_cstring(name: &OsStr) -> Result<CString, String> {
-    CString::new(name.as_bytes()).map_err(|_| "unsafe-path".into())
-}
 pub(super) fn open_at(parent: &File, name: &OsStr, directory: bool) -> Result<File, String> {
-    let name = name_cstring(name)?;
-    let flags = libc::O_RDONLY
-        | libc::O_CLOEXEC
-        | libc::O_NOFOLLOW
-        | if directory {
-            libc::O_DIRECTORY
-        } else {
-            libc::O_NONBLOCK
-        };
-    let fd = unsafe { libc::openat(parent.as_raw_fd(), name.as_ptr(), flags) };
-    if fd < 0 {
-        return Err("entry-unavailable".into());
+    use crate::directory_handles::{open_file_at, open_folder_at, FolderOpening};
+    if name.as_encoded_bytes().contains(&0) {
+        return Err("unsafe-path".into());
     }
-    Ok(unsafe { File::from_raw_fd(fd) })
+    if directory {
+        open_folder_at(parent, name, FolderOpening::Listable)
+    } else {
+        open_file_at(parent, name)
+    }
+    .map_err(|_| "entry-unavailable".into())
 }
 
 pub(crate) fn open_root(path: &Path) -> Result<File, String> {
-    if !path.is_absolute() {
-        return Err("unsafe-root".into());
-    }
-    let fd = unsafe {
-        libc::open(
-            c"/".as_ptr(),
-            libc::O_RDONLY | libc::O_CLOEXEC | libc::O_DIRECTORY | libc::O_NOFOLLOW,
-        )
-    };
-    if fd < 0 {
-        return Err("root-unavailable".into());
-    }
-    let mut current = unsafe { File::from_raw_fd(fd) };
-    for component in path.components() {
-        match component {
-            Component::RootDir => (),
-            Component::Normal(name) => current = open_at(&current, name, true)?,
-            _ => return Err("unsafe-root".into()),
+    use crate::directory_handles::{open_folder_no_follow, FolderOpening, WalkError};
+    open_folder_no_follow(path, FolderOpening::Listable).map_err(|error| {
+        match error {
+            WalkError::NotAbsolute | WalkError::UnsupportedComponent => "unsafe-root",
+            WalkError::Root(_) => "root-unavailable",
+            WalkError::Folder { .. } => "entry-unavailable",
         }
-    }
-    Ok(current)
+        .into()
+    })
 }
 
 pub(super) fn excluded_system_path(path: &Path) -> bool {

@@ -198,8 +198,9 @@
     "copyFailed": "复制失败",
     "modalSubtitle": "这个本体文件夹的文件、图，以及智能体必须通过的检查",
     "closeTitle": "关闭（Esc）",
-    "filesTruncated": "文件夹太大，没能完整读取：请选择范围更小的文档文件夹。",
-    "filesPruned": "已跳过 {count} 个构建或依赖文件夹（{names}）。"
+    "filesTruncated": "部分文件夹未读取：嵌套超过 12 层或文件超过 100,000 个。请选择范围更小的文档文件夹。",
+    "filesPruned": "已跳过 {count} 个构建或依赖文件夹（{names}）。",
+    "filesSkippedNotes": "{count} 个构建输出文件夹（{names}）中的文档不会显示；如需显示，请移到其他文件夹。"
   },
   "agentSetup": {
     "ariaLabel": "MCP 连接",

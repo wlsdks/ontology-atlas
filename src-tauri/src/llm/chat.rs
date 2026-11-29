@@ -131,6 +131,56 @@ where
     refuse_shown_remote(status, &body)
 }
 
+/// The model check, recorded like every request Atlas makes to a model server: a `verify` line
+/// carrying only the model name is reserved before it is sent and finalized with its answer.
+fn show_audited<S>(
+    vault_dir: &Path,
+    url: &str,
+    body: &str,
+    send: S,
+) -> Result<(u16, String), String>
+where
+    S: FnOnce(&str, &str) -> Result<(u16, String), String>,
+{
+    let draft = AuditDraft {
+        v: 1,
+        at: llm_audit::now_iso(),
+        provider: LOCAL_PROVIDER.into(),
+        host: host_of(url).into(),
+        model: None,
+        purpose: "verify".into(),
+        question: None,
+        scope: AuditScope {
+            nodes: vec![],
+            prompt_chars: body.chars().count(),
+            vault_chars: 0,
+        },
+        tools: None,
+        tool_replies: Vec::new(),
+        payload_sha256: llm_audit::sha256_hex(body),
+        embed: None,
+        download: None,
+    };
+    let reservation = llm_audit::reserve(vault_dir, draft)
+        .map_err(|error| format!("{AUDIT_BLOCKED_PREFIX}{error}"))?;
+    let started = Instant::now();
+    let answer = send(url, body);
+    let status = answer.as_ref().ok().map(|(status, _)| *status);
+    llm_audit::finalize(
+        reservation,
+        &AuditOutcome {
+            outcome: if status == Some(200) { "ok" } else { "error" }.into(),
+            http_status: status,
+            response_chars: answer
+                .as_ref()
+                .ok()
+                .map_or(0, |(_, body)| body.chars().count()),
+            duration_ms: started.elapsed().as_millis() as u64,
+        },
+    )?;
+    answer
+}
+
 fn show_via_curl(url: &str, body: &str) -> Result<(u16, String), String> {
     let headers = [("content-type".to_string(), "application/json".to_string())];
     run_curl(
@@ -249,7 +299,9 @@ pub async fn llm_chat(
         let vault_dir = crate::git::validate_vault_dir(&vault_path)?;
         if provider == LOCAL_PROVIDER {
             let base_url = base_url.unwrap_or_else(|| LOCAL_DEFAULT_BASE_URL.to_string());
-            refuse_remote_local_model(&base_url, &model, show_via_curl)?;
+            refuse_remote_local_model(&base_url, &model, |url, body| {
+                show_audited(&vault_dir, url, body, show_via_curl)
+            })?;
             return chat_with(
                 LOCAL_PROVIDER,
                 &vault_dir,

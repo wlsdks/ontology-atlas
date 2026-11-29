@@ -300,16 +300,13 @@ fn finalize_refuses_a_replaced_log_path_without_touching_its_target() {
 #[cfg(unix)]
 #[test]
 fn reserve_refuses_a_fifo_without_waiting_for_a_reader() {
-    use std::ffi::CString;
-    use std::os::unix::ffi::OsStrExt;
     use std::sync::mpsc;
     use std::time::Duration;
 
     let vault = temp_vault("fifo-no-reader");
     fs::create_dir(vault.join(SIDECAR_DIR)).unwrap();
     let path = audit_log_path(&vault);
-    let path_c = CString::new(path.as_os_str().as_bytes()).unwrap();
-    assert_eq!(unsafe { libc::mkfifo(path_c.as_ptr(), 0o600) }, 0);
+    crate::directory_handles::make_fifo(&path);
 
     let (tx, rx) = mpsc::channel();
     let thread_vault = vault.clone();
@@ -329,23 +326,18 @@ fn reserve_refuses_a_fifo_without_waiting_for_a_reader() {
 #[cfg(unix)]
 #[test]
 fn reserve_rejects_a_fifo_before_writing_audit_data() {
-    use std::ffi::CString;
-    use std::os::fd::{FromRawFd, RawFd};
-    use std::os::unix::ffi::OsStrExt;
-
     let vault = temp_vault("fifo-reader");
     fs::create_dir(vault.join(SIDECAR_DIR)).unwrap();
     let path = audit_log_path(&vault);
-    let path_c = CString::new(path.as_os_str().as_bytes()).unwrap();
-    assert_eq!(unsafe { libc::mkfifo(path_c.as_ptr(), 0o600) }, 0);
-    let reader_fd: RawFd = unsafe {
-        libc::open(
-            path_c.as_ptr(),
-            libc::O_RDONLY | libc::O_NONBLOCK | libc::O_CLOEXEC,
-        )
+    crate::directory_handles::make_fifo(&path);
+    let mut reader = {
+        use std::os::unix::fs::OpenOptionsExt;
+        fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&path)
+            .unwrap()
     };
-    assert!(reader_fd >= 0);
-    let mut reader = unsafe { fs::File::from_raw_fd(reader_fd) };
 
     let result = reserve(&vault, verify_draft());
     let mut leaked = Vec::new();

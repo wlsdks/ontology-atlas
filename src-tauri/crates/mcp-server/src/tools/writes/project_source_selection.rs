@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use project_source::{infer_source_folder, read_source_bindings, BindingsRead};
-use vault_document::{LoadedDocument, SlugLookup};
+use vault_document::{LoadedDocument, ReferenceIndex};
 
 use super::plain_refusal::plain_refusal;
 use crate::arguments::Arguments;
@@ -51,8 +51,8 @@ pub fn existing_slug(
     documents: &[LoadedDocument],
     name: &str,
 ) -> Result<Option<String>, ToolError> {
-    SlugLookup::new(documents)
-        .resolve(root, name)
+    ReferenceIndex::new(documents)
+        .resolve_typed(root, name)
         .map_err(|ambiguous| plain_refusal(ambiguous.to_string()))
 }
 

@@ -4,9 +4,7 @@ pub(crate) use names::{allowed_component, supported_file};
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod confined;
 #[cfg(target_os = "macos")]
-mod macos_panel;
-#[cfg(target_os = "macos")]
-mod picker;
+pub(crate) mod picker;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod scan;
 #[cfg(any(target_os = "macos", target_os = "linux"))]

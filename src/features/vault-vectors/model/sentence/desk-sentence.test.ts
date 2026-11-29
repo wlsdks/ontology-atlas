@@ -51,4 +51,10 @@ describe('the sentence the desk line says', () => {
     expect(deskSentence(english(), 'en', { message: 'modelDownloading', values: {} }, { done: 500, total: 2000 })).toContain('25%');
     expect(deskSentence(english(), 'en', { message: 'modelDownloading', values: {} })).toContain('0%');
   });
+
+  it('floors the download in integers: 29 of 50 is 58%, and 99.6% is still 99%', () => {
+    const downloading = { message: 'modelDownloading', values: {} } as const;
+    expect(deskSentence(english(), 'en', downloading, { done: 29, total: 50 })).toContain('58%');
+    expect(deskSentence(english(), 'en', downloading, { done: 996, total: 1000 })).toContain('99%');
+  });
 });

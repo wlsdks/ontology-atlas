@@ -167,6 +167,15 @@ describe("AppNavRail", () => {
     expect(screen.getByTestId("app-nav-rail-badge-automations")).toHaveTextContent("2");
   });
 
+  it("names a running tile's percent as its card states it, and floors a bare fraction past float noise", () => {
+    renderRail(<AppNavRail workRuns={[
+      { destination: "map", state: "running", fraction: 0.666, percent: 67 },
+      { destination: "library", state: "running", fraction: 0.58 },
+    ]} />);
+    expect(screen.getByTestId("app-nav-rail-item-map")).toHaveAccessibleName(/67%/);
+    expect(screen.getByTestId("app-nav-rail-item-library")).toHaveAccessibleName(/58%/);
+  });
+
   it("renders the settingsSlot passed in at the bottom of the rail", () => {
     renderRail(<AppNavRail settingsSlot={<button type="button">설정 슬롯</button>} />);
     expect(screen.getByRole("button", { name: "설정 슬롯" })).toBeInTheDocument();

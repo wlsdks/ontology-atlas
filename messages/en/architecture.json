@@ -76,8 +76,8 @@
     "pause": "Pause example animation",
     "resume": "Resume example animation",
     "replay": "Replay example animation",
-    "descriptionExample": "Example animation, not data from your folder: an agent reads the folders of {name} ({folders}) and their imports and proposes {layers} path groups; a person names them, from {top} down to {bottom}, and approving saves one file, {file}. Only then does a person set the dependency rules, and the check catches one import that climbs from {from} to {to}.",
-    "descriptionSource": "Example animation; only the folder names are real, from your connected source folder {name} ({folders}), and what follows is an example: an agent reads these folders and their imports and proposes {layers} path groups; a person names them, from {top} down to {bottom}, and approving saves one file, {file}. Only then does a person set the dependency rules, and the check catches one import that climbs from {from} to {to}."
+    "descriptionExample": "Example animation, not data from your folder: an agent reads the folders of {name} ({folders}) and their imports and proposes {layers, plural, one {# path group} other {# path groups}}; a person names them, from {top} down to {bottom}, and approving saves one file, {file}. Only then does a person set the dependency rules, and the check catches one import that climbs from {from} to {to}.",
+    "descriptionSource": "Example animation; only the folder names are real, from your connected source folder {name} ({folders}), and what follows is an example: an agent reads these folders and their imports and proposes {layers, plural, one {# path group} other {# path groups}}; a person names them, from {top} down to {bottom}, and approving saves one file, {file}. Only then does a person set the dependency rules, and the check catches one import that climbs from {from} to {to}."
   },
   "verdictLabel": "imports against the rules",
   "verdictUnknown": "Not conclusive: {reasons}",

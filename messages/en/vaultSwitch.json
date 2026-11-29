@@ -12,7 +12,7 @@
   "forget": "Forget",
   "forgetFolder": "Stop listing {name}",
   "lastOpenBadge": "LAST OPEN",
-  "contents": "{docs} documents · {concepts} concepts",
+  "contents": "{docs, plural, one {# document} other {# documents}} · {concepts, plural, one {# concept} other {# concepts}}",
   "contentsUncounted": "Not counted yet",
   "openedAgo": "opened {when}",
   "age": {

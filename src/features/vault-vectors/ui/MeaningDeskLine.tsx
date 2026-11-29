@@ -207,7 +207,7 @@ export function MeaningDeskLine({
       <AnimatePresence initial={false}>
         {ring && line.progress !== null ? (
           <motion.span key="ring" className="flex flex-none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={transition}>
-            <ProgressRing fraction={ring.fraction} measure={ring.measure} track={ringTrack} label={t('ringLabel')} />
+            <ProgressRing progress={ring} track={ringTrack} label={t('ringLabel')} />
           </motion.span>
         ) : null}
       </AnimatePresence>

@@ -8,7 +8,10 @@ use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
 
-use confined_files::{is_settled_at, now_nanoseconds};
+use confined_files::{
+    is_settled_at, now_nanoseconds, vault_walk_lists, walk_vault_files, WalkPartial, WalkedKind,
+    VAULT_NOTE_MAX_BYTES,
+};
 use serde::{Deserialize, Serialize};
 use vault_index::{Stamp, Volume};
 
@@ -22,12 +25,6 @@ pub const BINDING_FILES: [&str; 2] = [
     ".ontology-atlas/project-meaning.json",
 ];
 
-/// The app's own vault walk limits (`vault/walk.rs`): a deeper file is not in the vault as the app
-/// sees it, and a larger vault is refused rather than half copied.
-const MAX_FILES: usize = 100_000;
-const MAX_DEPTH: usize = 12;
-const SKIPPED_FOLDERS: [&str; 1] = ["node_modules"];
-const CACHE_DIR_TAG: &str = "CACHEDIR.TAG";
 const READ_ATTEMPTS: usize = 3;
 /// Past this many threads the disk, not the hashing, sets the pace.
 const READ_THREADS: usize = 8;
@@ -89,6 +86,13 @@ pub struct ScanCost {
     /// Files that kept changing while they were read. Each keeps what the scan before knew of it,
     /// so its change lands in the group that closes once it settles.
     pub unstable_files: usize,
+    /// Files past the size a walk reads a note at, left uncopied. Each keeps what the scan before
+    /// knew of it, so no group names it and no undo writes over it.
+    pub oversized_files: usize,
+    /// Why the vault walk listed part of the vault, as every walk of it says. A walk past its
+    /// entry budget refuses the scan instead (`VaultTooLarge`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub partial: Option<WalkPartial>,
 }
 
 /// Scans the vault at `root`, reusing what `previous` knows of files whose stamp has not moved and
@@ -99,10 +103,29 @@ pub(crate) fn scan(
     previous: &VaultScan,
     store: &ContentStore,
 ) -> Result<(VaultScan, ScanCost), UndoError> {
+    #[cfg(test)]
+    {
+        let mut parked = SCAN_PAUSE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let pause = match parked.take() {
+            Some((at, pause)) if at == root => Some(pause),
+            other => {
+                *parked = other;
+                None
+            }
+        };
+        drop(parked);
+        if let Some(pause) = pause {
+            pause.wait();
+            pause.wait();
+        }
+    }
     let volume = Volume::of(root);
     let mut files = BTreeMap::new();
     let mut to_read = Vec::new();
-    for relative in tracked_files(root)? {
+    let (tracked, partial) = tracked_files(root)?;
+    for relative in tracked {
         let Some(stamp) = volume.stamp(&root.join(&relative)) else {
             continue;
         };
@@ -139,9 +162,11 @@ pub(crate) fn scan(
         cost.read_bytes += part.read_bytes;
         cost.stored_bytes += part.stored_bytes;
         cost.unstable_files += part.unstable_files;
+        cost.oversized_files += part.oversized_files;
         files.extend(versions);
     }
     cost.files = files.len();
+    cost.partial = partial;
     Ok((VaultScan { files }, cost))
 }
 
@@ -160,8 +185,12 @@ fn read_and_keep(
         let read = match read_version(&root.join(relative), volume, relative) {
             Ok(read) => read,
             // One file being written must not cost the whole snapshot.
-            Err(UndoError::FileKeptChanging(_)) => {
-                cost.unstable_files += 1;
+            Err(error @ (UndoError::FileKeptChanging(_) | UndoError::FileTooLarge(_))) => {
+                if matches!(error, UndoError::FileTooLarge(_)) {
+                    cost.oversized_files += 1;
+                } else {
+                    cost.unstable_files += 1;
+                }
                 if let Some(known) = previous.files.get(relative) {
                     versions.push((relative.clone(), known.clone()));
                 }
@@ -206,6 +235,14 @@ pub(crate) fn current_hash(
     Ok(read_version(&path, &volume, relative)?.map(|(version, _)| version.hash))
 }
 
+/// A scan of the vault named here waits on the barrier twice before it walks, so a test holds a
+/// scan in flight between the two waits.
+#[cfg(test)]
+#[allow(clippy::type_complexity)]
+pub(crate) static SCAN_PAUSE: std::sync::Mutex<
+    Option<(std::path::PathBuf, std::sync::Arc<std::sync::Barrier>)>,
+> = std::sync::Mutex::new(None);
+
 /// Files a test says change on every read: the race a real writer loses only sometimes.
 #[cfg(test)]
 pub(crate) static KEEPS_CHANGING: std::sync::Mutex<std::collections::BTreeSet<std::path::PathBuf>> =
@@ -231,6 +268,9 @@ fn read_version(
         let Some(before) = volume.stamp(path) else {
             return Ok(None);
         };
+        if u64::try_from(before.size).unwrap_or(u64::MAX) > VAULT_NOTE_MAX_BYTES {
+            return Err(UndoError::FileTooLarge(relative.to_string()));
+        }
         let mut file = match File::open(path) {
             Ok(file) => file,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -262,101 +302,44 @@ fn mode_of(_metadata: &fs::Metadata) -> Option<u32> {
 }
 
 /// Whether a scan copies the file at `relative` (below the vault root, `/` or `\` separated),
-/// so an undo can put it back: the walk below would list it, or it is a binding file. A write the
-/// store would not copy must ask, so this is the rule the no-card path asks before it applies.
+/// so an undo can put it back: the vault walk lists it as a note (or a Markdown raw source), or it
+/// is a binding file, and it is no larger than a note the walk reads. A write the store would not
+/// copy must ask, so this is the rule the no-card path asks before it applies.
 pub fn tracks(root: &Path, relative: &str) -> bool {
     if BINDING_FILES.contains(&relative) {
         return true;
     }
-    let segments: Vec<&str> = relative.split(['/', '\\']).collect();
-    let Some((file, folders)) = segments.split_last() else {
-        return false;
+    let copied = match vault_walk_lists(root, relative) {
+        Some(WalkedKind::Note) => true,
+        Some(WalkedKind::Source) => relative.ends_with(".md"),
+        _ => false,
     };
-    if !file.ends_with(".md") || folders.len() > MAX_DEPTH {
-        return false;
-    }
-    if segments
-        .iter()
-        .any(|segment| segment.is_empty() || segment.starts_with('.'))
-        || folders
-            .iter()
-            .any(|folder| SKIPPED_FOLDERS.contains(folder))
-    {
-        return false;
-    }
-    // Every folder from the root down is real (the walk never follows a link) and carries no
-    // cache tag; one not made yet is made by the write, as a plain folder.
-    let mut dir = root.to_path_buf();
-    for folder in std::iter::once(None).chain(folders.iter().map(Some)) {
-        if let Some(folder) = folder {
-            dir.push(folder);
-        }
-        match fs::symlink_metadata(&dir) {
-            Ok(metadata) if !metadata.is_dir() => return false,
-            // The walk skips a folder holding an entry of that name, whatever kind it is.
-            Ok(_) if fs::symlink_metadata(dir.join(CACHE_DIR_TAG)).is_ok() => return false,
-            Ok(_) => {}
-            Err(_) => return true,
-        }
-    }
-    !fs::symlink_metadata(dir.join(file)).is_ok_and(|metadata| !metadata.is_file())
+    copied
+        && fs::symlink_metadata(root.join(relative))
+            .map_or(true, |metadata| metadata.len() <= VAULT_NOTE_MAX_BYTES)
 }
 
-/// Every Markdown file the app's vault walk lists, then the binding files that exist.
-fn tracked_files(root: &Path) -> Result<Vec<String>, UndoError> {
+/// Every Markdown file the vault walk lists, then the binding files that exist, and why the walk
+/// listed part of the vault. A walk stopped by its entry budget is refused rather than half copied.
+fn tracked_files(root: &Path) -> Result<(Vec<String>, Option<WalkPartial>), UndoError> {
     let mut found = Vec::new();
-    walk(root, "", 0, &mut found)?;
+    let outcome = walk_vault_files(root, &mut |file| {
+        let copied = match file.kind {
+            WalkedKind::Note => true,
+            WalkedKind::Source => file.relative.ends_with(".md"),
+            WalkedKind::Image => false,
+        };
+        if copied {
+            found.push(file.relative.to_string());
+        }
+    })?;
+    if outcome.partial == Some(WalkPartial::Entries) {
+        return Err(UndoError::VaultTooLarge);
+    }
     for binding in BINDING_FILES {
         if Stamp::of_regular_file(&root.join(binding)).is_some() {
             found.push(binding.to_string());
         }
     }
-    Ok(found)
-}
-
-fn walk(dir: &Path, prefix: &str, depth: usize, found: &mut Vec<String>) -> Result<(), UndoError> {
-    if depth > MAX_DEPTH {
-        return Ok(());
-    }
-    let entries = match fs::read_dir(dir) {
-        Ok(entries) => entries,
-        Err(error) if depth == 0 => return Err(error.into()),
-        // A folder that cannot be listed holds no file anyone can name.
-        Err(_) => return Ok(()),
-    };
-    let mut children = Vec::new();
-    for entry in entries.flatten() {
-        let (Ok(kind), Some(name)) = (
-            entry.file_type(),
-            entry.file_name().to_str().map(str::to_owned),
-        ) else {
-            continue;
-        };
-        // `DirEntry::file_type` does not follow a link, so a link is neither a folder nor a file.
-        children.push((name, kind.is_dir(), kind.is_file()));
-    }
-    if children.iter().any(|(name, ..)| name == CACHE_DIR_TAG) {
-        return Ok(());
-    }
-    for (name, is_dir, is_file) in children {
-        if name.starts_with('.') {
-            continue;
-        }
-        let relative = if prefix.is_empty() {
-            name.clone()
-        } else {
-            format!("{prefix}/{name}")
-        };
-        if is_dir {
-            if !SKIPPED_FOLDERS.contains(&name.as_str()) {
-                walk(&dir.join(&name), &relative, depth + 1, found)?;
-            }
-        } else if is_file && name.ends_with(".md") {
-            if found.len() >= MAX_FILES {
-                return Err(UndoError::VaultTooLarge);
-            }
-            found.push(relative);
-        }
-    }
-    Ok(())
+    Ok((found, outcome.partial))
 }

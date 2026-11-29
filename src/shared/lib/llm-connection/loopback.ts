@@ -20,6 +20,8 @@ function isIpv6Loopback(host: string): boolean {
  * loopback address, such as `127.0.0.1.example.com`, is another computer.
  */
 export function isLoopbackAuthority(authority: string): boolean {
+  // `localhost:1@elsewhere` connects to `elsewhere`: a name with userinfo is never this computer.
+  if (authority.includes('@')) return false;
   const host = authority.startsWith('[')
     ? (authority.slice(1).split(']')[0] ?? '')
     : (authority.split(':')[0] ?? '');

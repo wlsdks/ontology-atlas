@@ -216,7 +216,7 @@ fn member_of<'a>(
     owner: &OutlineDeclaration,
     name: &str,
 ) -> Option<&'a OutlineDeclaration> {
-    let end = declaration_end(&file.lines, file.declarations(), owner, Ends::AtCode);
+    let end = declaration_end(file.lines(), file.declarations(), owner, Ends::AtCode);
     file.declarations().iter().find(|candidate| {
         candidate.kind.is_code()
             && candidate.name == name
@@ -231,8 +231,8 @@ fn bases_of(file: &OpenedFile, owner: &OutlineDeclaration) -> Vec<String> {
     let raw = owner
         .line
         .checked_sub(1)
-        .and_then(|index| file.lines.get(index))
-        .map_or("", String::as_str);
+        .and_then(|index| file.lines().get(index))
+        .unwrap_or("");
     if utf16::len(raw) > LINE_CHARS {
         return Vec::new();
     }
@@ -390,9 +390,9 @@ pub fn callees_of(
         .unwrap_or("")
         .to_string();
     let signature = if declaration.signature.is_empty() {
-        file.lines
+        file.lines()
             .get(declaration.line.saturating_sub(1))
-            .map_or("", String::as_str)
+            .unwrap_or("")
     } else {
         declaration.signature.as_str()
     };
@@ -414,7 +414,7 @@ pub fn callees_of(
     let owner = if go_receiver.is_some() {
         None
     } else {
-        enclosing_class(&file.lines, file.declarations(), declaration).cloned()
+        enclosing_class(file.lines(), file.declarations(), declaration).cloned()
     };
     let imports = file.imports();
     let survey = context.survey;
@@ -424,7 +424,7 @@ pub fn callees_of(
             && owner.as_ref().is_some_and(|owner| {
                 line > owner.line
                     && line
-                        <= declaration_end(&file.lines, file.declarations(), owner, Ends::AtCode)
+                        <= declaration_end(file.lines(), file.declarations(), owner, Ends::AtCode)
             })
     };
     let mut callees: Vec<Callee> = Vec::new();

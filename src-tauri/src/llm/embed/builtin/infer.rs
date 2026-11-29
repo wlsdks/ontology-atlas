@@ -4,7 +4,6 @@
 
 use super::super::EmbedError;
 use candle_core::{DType, Device, Tensor};
-use candle_nn::VarBuilder;
 use candle_transformers::models::xlm_roberta::{Config, XLMRobertaModel};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -138,21 +137,7 @@ pub(crate) fn tokenizer(path: &Path, max_tokens: usize) -> Result<Tokenizer, Emb
 fn in_pool<T>(work: impl FnOnce() -> T) -> T {
     #[cfg(target_os = "macos")]
     {
-        #[link(name = "objc", kind = "dylib")]
-        extern "C" {
-            fn objc_autoreleasePoolPush() -> *mut std::ffi::c_void;
-            fn objc_autoreleasePoolPop(pool: *mut std::ffi::c_void);
-        }
-        struct Pool(*mut std::ffi::c_void);
-        impl Drop for Pool {
-            fn drop(&mut self) {
-                // SAFETY: popped once, on the thread that pushed it, in reverse order.
-                unsafe { objc_autoreleasePoolPop(self.0) }
-            }
-        }
-        // SAFETY: the pool is popped by `Pool`'s drop before this frame returns.
-        let _pool = Pool(unsafe { objc_autoreleasePoolPush() });
-        work()
+        objc2::rc::autoreleasepool(|_| work())
     }
     #[cfg(not(target_os = "macos"))]
     work()
@@ -169,10 +154,9 @@ impl Encoder {
     ) -> Result<Self, EmbedError> {
         let tokenizer = tokenizer(tokenizer_path, MAX_TOKENS)?;
         let model = in_pool(|| {
-            // SAFETY: the file sits in the app's own data directory and is not
-            // written while mapped; the mapping is dropped when loading returns.
-            let vb = unsafe { VarBuilder::from_mmaped_safetensors(&[weights], dtype, &device) }
-                .map_err(model_error)?;
+            let vb =
+                crate::system_calls::model_weights::mapped_safetensors(weights, dtype, &device)
+                    .map_err(model_error)?;
             XLMRobertaModel::new(config, vb).map_err(model_error)
         })?;
         Ok(Self::from_parts(
