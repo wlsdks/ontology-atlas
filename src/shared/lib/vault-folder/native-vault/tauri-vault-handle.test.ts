@@ -189,11 +189,11 @@ describe('tauri vault handle', () => {
     ]);
   });
 
-  it('saves what it read with the stamp of that read, and only that once', async () => {
+  it('checks each save against the latest read or save, whichever came last', async () => {
     const calls = installInvoke(({ command }) => {
       if (command === 'vault_path_exists') return true;
       if (command === 'read_vault_text_file') return { text: '# Old', lastModified: 1_700_000_000_123 };
-      if (command === 'write_vault_text_file') return undefined;
+      if (command === 'write_vault_text_file') return 1_700_000_000_999;
       throw new Error(`unexpected command: ${command}`);
     });
     const file = await createTauriVaultHandle('/vault').getFileHandle('note.md');
@@ -202,15 +202,52 @@ describe('tauri vault handle', () => {
     const save = await file.createWritable();
     await save.write('# New');
     await save.close();
-    const blind = await file.createWritable();
-    await blind.write('# Again');
-    await blind.close();
+    const again = await file.createWritable();
+    await again.write('# Again');
+    await again.close();
 
     const writes = calls.filter((call) => call.command === 'write_vault_text_file');
     expect(writes.map((call) => call.args)).toEqual([
       { rootPath: '/vault', relativePath: 'note.md', content: '# New', expectedLastModified: 1_700_000_000_123 },
-      { rootPath: '/vault', relativePath: 'note.md', content: '# Again' },
+      { rootPath: '/vault', relativePath: 'note.md', content: '# Again', expectedLastModified: 1_700_000_000_999 },
     ]);
+  });
+
+  it('refuses a second save when the file changed after the first, until it is read again', async () => {
+    const disk = { text: '# Note', lastModified: 1000 };
+    installInvoke(({ command, args }) => {
+      if (command === 'vault_path_exists') return true;
+      if (command === 'read_vault_text_file') return { ...disk };
+      if (command === 'write_vault_text_file') {
+        const expected = args?.expectedLastModified;
+        if (typeof expected === 'number' && expected !== disk.lastModified) {
+          throw `Vault conflict: "note.md" was modified externally (changed on disk) between read and write. expectedMtime=${expected} currentMtime=${disk.lastModified}.`;
+        }
+        disk.text = String(args?.content);
+        disk.lastModified += 1;
+        return disk.lastModified;
+      }
+      throw new Error(`unexpected command: ${command}`);
+    });
+    const file = await createTauriVaultHandle('/vault').getFileHandle('note.md');
+    const saveAs = async (text: string) => {
+      const writable = await file.createWritable();
+      await writable.write(text);
+      await writable.close();
+    };
+
+    await file.getFile();
+    await saveAs('# First save');
+    disk.text = "# The agent's edit";
+    disk.lastModified = 5000;
+
+    await expect(saveAs('# Second save')).rejects.toBeInstanceOf(ChangedOnDiskError);
+    expect(disk.text).toBe("# The agent's edit");
+    await expect(saveAs('# Second save')).rejects.toBeInstanceOf(ChangedOnDiskError);
+
+    await file.getFile();
+    await saveAs('# Kept mine');
+    expect(disk.text).toBe('# Kept mine');
   });
 
   it('answers a save refused at the rename with a changed-on-disk error', async () => {
