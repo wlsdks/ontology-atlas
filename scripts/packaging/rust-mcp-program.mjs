@@ -42,10 +42,10 @@ export function programRunsOnHost(triple, hostTriple = hostProgramTriple()) {
 
 const executableSuffix = (triple) => (triple.includes('-windows-') ? '.exe' : '');
 
-/** Cargo's output: `target/release` for the host, `target/<triple>/release` for another target. */
-export function cargoProgramPath(root, triple, hostTriple = hostProgramTriple()) {
-  const release = triple === hostTriple ? ['release'] : [triple, 'release'];
-  return path.join(root, 'src-tauri', 'target', ...release, `${CARGO_BINARY}${executableSuffix(triple)}`);
+/** Cargo's output: `target/<profile>` for the host, `target/<triple>/<profile>` for another target. */
+export function cargoProgramPath(root, triple, hostTriple = hostProgramTriple(), profile = 'release') {
+  const folder = triple === hostTriple ? [profile] : [triple, profile];
+  return path.join(root, 'src-tauri', 'target', ...folder, `${CARGO_BINARY}${executableSuffix(triple)}`);
 }
 
 /** The file Tauri's `externalBin` looks for and the launcher starts. */

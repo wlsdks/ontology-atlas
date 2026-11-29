@@ -382,14 +382,14 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
     const next = workflow.slice(start + 1).search(/\n  [A-Za-z][\w-]*:\n/);
     return next === -1 ? workflow.slice(start) : workflow.slice(start, start + 1 + next);
   };
-  // Windows compiles the `windows` and `not(unix)` code, macOS the `unix` and macOS-only code.
-  for (const name of ['verify-windows', 'lint-rust-macos']) {
-    assert.ok(job(name).includes(`run: ${clippy}`), `${name} must run: ${clippy}`);
-    assert.match(job(name), /components: clippy, rustfmt/);
-    assert.ok(
-      job(name).indexOf('run: pnpm mcp:build-binary') < job(name).indexOf(`run: ${clippy}`),
-      `${name} builds the sidecar before the first cargo call`,
-    );
+  // Windows compiles the `windows` and `not(unix)` code, macOS the `unix` and macOS-only code. macOS
+  // lints the whole workspace; Windows lints the crates whose code branches on the OS.
+  const windowsClippy = clippy.replace(' --workspace ', ' --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) ');
+  for (const [name, command] of [['test-rust-windows', windowsClippy], ['lint-rust-macos', clippy]]) {
+    assert.ok(job(name).includes(`run: ${command}`), `${name} must run: ${command}`);
+    assert.match(job(name), /components: clippy/);
+    const sidecarAt = job(name).search(/run: (?:pnpm mcp:build-binary|node scripts\/packaging\/build-mcp-binary\.mjs)/);
+    assert.ok(sidecarAt > -1 && sidecarAt < job(name).indexOf(`run: ${command}`), `${name} places the sidecar before the first cargo call`);
   }
   assert.ok(job('lint-rust-macos').includes(`run: ${format}`), 'rustfmt runs on macOS');
   assert.match(job('lint-rust-macos'), /runs-on: macos-15/);

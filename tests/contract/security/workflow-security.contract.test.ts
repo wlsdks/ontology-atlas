@@ -2,6 +2,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { QUEUE_LABEL } from "../../../scripts/lib/landing/landing-train.mjs";
+
 /**
  * Gates against the paths by which a public repository loses its CI credentials: signing and
  * notarisation secrets live in Actions secrets, and the boundary is how the workflows are written.
@@ -763,6 +765,29 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
         expect(header, `${workflow.name}: job ${job} runs on a draft`).toContain(DRAFT_GUARD);
       }
     }
+  });
+
+  /**
+   * `pnpm pr:land` labels a pull request it queues, and the train it joins runs every workflow on the
+   * tree that lands. The queued pull request's own run repeated that work beside it on each push:
+   * every landing of #4029 on 2026-11-28/29 ran Checks and the Windows workflow twice. A job that can
+   * run on a pull request therefore skips one carrying the label; a train pull request never carries
+   * it, and `pnpm pr:ci` asks for a run on a pull request that is not queued.
+   */
+  it("skips every job on a queued pull request, whose train runs the same checks", () => {
+    const queued = `!contains(github.event.pull_request.labels.*.name, '${QUEUE_LABEL}')`;
+    const onPullRequest = all.filter(({ source }) => hasTrigger(source, "pull_request"));
+    let guarded = 0;
+    for (const workflow of onPullRequest) {
+      for (const job of jobNames(workflow.source)) {
+        const header = jobHeader(workflow.source, job);
+        // A job whose condition opens with another event never runs on a pull request.
+        if (/if: \$\{\{ \(?github\.event_name (?:!= 'pull_request' &&|== 'push')/.test(header)) continue;
+        expect(header, `${workflow.name}: job ${job} runs on a queued pull request`).toContain(queued);
+        guarded += 1;
+      }
+    }
+    expect(guarded).toBeGreaterThan(10);
   });
 
   it("plans a merge group from the merge group's own base, never from a branch name", () => {

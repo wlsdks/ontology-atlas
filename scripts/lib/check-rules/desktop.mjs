@@ -4,7 +4,8 @@
  * A panic in a Tauri sync command runs on the main thread and aborts the app, so `unwrap`, slice
  * indexing and `panic!` in non-test Rust are findings (`[workspace.lints.clippy]` in
  * `src-tauri/Cargo.toml`). The sidecar is built first for the same reason as `test:desktop:bridge`.
- * `windows-beta-check.yml` runs the clippy command on Windows and both commands on macOS; the Linux
+ * `windows-beta-check.yml` runs both commands on macOS and the clippy command over the crates that
+ * branch on the OS on Windows (`scripts/ci/rust-test-crates.mjs`); the Linux
  * gates runner cannot compile the crate, so the CI planner keeps this command out of its lanes.
  */
 export const RUST_LINT_COMMAND =

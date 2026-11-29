@@ -49,6 +49,8 @@ on:
       - "scripts/packaging/build-mcp-binary.mjs"
       - "scripts/packaging/rust-mcp-program.mjs"
       - "scripts/packaging/verify-mcp-binary.mjs"
+      - "scripts/ci/rust-test-crates.mjs"
+      - "scripts/ci/rust-test-crates.test.mjs"
       - "scripts/mcp/server-build/**"
       - "scripts/mcp/differential/**"
       - "tests/differential/**"
@@ -75,6 +77,8 @@ on:
       - "scripts/packaging/build-mcp-binary.mjs"
       - "scripts/packaging/rust-mcp-program.mjs"
       - "scripts/packaging/verify-mcp-binary.mjs"
+      - "scripts/ci/rust-test-crates.mjs"
+      - "scripts/ci/rust-test-crates.test.mjs"
       - "scripts/mcp/server-build/**"
       - "scripts/mcp/differential/**"
       - "tests/differential/**"
@@ -116,7 +120,7 @@ jobs:
   # no pull-request code or Cargo config runs beside the token (JS audit: dependency-audit.yml).
   audit-rust:
     name: Audit Rust dependencies
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
     runs-on: ubuntu-latest
     # budget: 40s (the two audit steps took 10 s inside the Windows job)
     timeout-minutes: 2
@@ -149,12 +153,203 @@ jobs:
       - name: Audit Rust dependencies
         run: cargo audit --file src-tauri/Cargo.lock --deny unsound --ignore RUSTSEC-2024-0429
 
-  verify-windows:
+  # ── Where each Rust check runs (2026-11-29) ─────────────────────────────────────────────────
+  #
+  # One job did everything per OS, and the work it repeated set every Rust pull request's time: the
+  # macOS job built the release sidecar (2m41s), ran clippy (1m48s) and compiled and ran every
+  # workspace test in debug until its 15-minute limit cut it (train run 46218102209); the Windows job
+  # built the release sidecar (2m37s), built the program again for the goldens (1m21s), compared the
+  # goldens (5m24s) and ran every workspace test (4m11s) in a row, 15 to 19 minutes.
+  #
+  # - **Linux** tests the portable crates once (`scripts/ci/rust-test-crates.mjs --set=portable`):
+  #   no OS branch in their files and no file system or process in their sources, so the answer is
+  #   the same on every OS. ontology-graph's adversarial vaults (164 s of the macOS run) are here.
+  # - **macOS and Windows** test the app and every crate that branches on the OS or touches files
+  #   and processes (`--set=platform`), each in a job of its own beside clippy.
+  # - Clippy stays per OS: it can lint only the `cfg` branches the host compiles. Linting Windows or
+  #   macOS from Linux with `--target` would need the MSVC or macOS SDK for the C build scripts
+  #   (bundled SQLite, Tauri's Windows resources), which the runner does not have.
+  # - Test and lint jobs place a debug sidecar (`--debug`): Tauri's `externalBin` needs the file to
+  #   exist, no test starts it (the MCP tests start the binary Cargo builds for them), and a debug
+  #   build reuses the dependencies the test build compiles anyway.
+  # - The goldens are compared in two shards, each building the one program they need.
+  # - The release sidecar, the installer, the Defender scan and the install smoke run after merge,
+  #   on a push to `main` (and from the tag in `release-macos.yml`), as before.
+  test-rust-linux:
+    name: Test portable Rust crates on Linux
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    runs-on: ubuntu-latest
+    # budget: 360s (estimated: the portable crates compile in about 1 minute warm and ontology-graph's
+    # adversarial vaults ran 74 s on an M-series laptop; a Cargo.lock change compiles the dependencies cold)
+    timeout-minutes: 9
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.0
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: src-tauri
+
+      - name: Check which crates are portable
+        run: node --test scripts/ci/rust-test-crates.test.mjs
+
+      - name: Rust tests of the portable crates
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=portable)
+
+  # The goldens were recorded on macOS; the port holds only if the program answers them on Windows
+  # too (criterion 8 of docs/specs/2026-11-27-mcp-server-in-rust.md). The comparison needs the program
+  # built with `differential-inputs`, which reads the pinned clock and UID seed, so it cannot be the
+  # shipped sidecar. The planted-difference test proves the harness can still fail before the corpus is
+  # judged. Separate steps, because a failing command inside one multi-line pwsh step does not fail the
+  # step.
+  windows-differential:
+    name: Compare the MCP program with the goldens on Windows ${{ matrix.shard }}/2
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    runs-on: windows-2022
+    # budget: 600s (estimated: setup and cache 2 min, the program 2.5 min, half of the 5m24s comparison;
+    # the cold path after a Cargo.lock change compiles every release dependency)
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Enable Corepack pnpm
+        shell: pwsh
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.34.9 --activate
+          pnpm --version
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.0
+
+      # Both shards build the same program, so they share one cache entry.
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: src-tauri
+          shared-key: windows-differential
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the MCP program for the goldens comparison
+        run: pnpm mcp:differential:build
+
+      - name: Differential harness tests on Windows
+        if: matrix.shard == 1
+        run: pnpm test:mcp:differential
+
+      - name: Compare the MCP program with the goldens on Windows
+        run: pnpm mcp:differential -- --shard=${{ matrix.shard }}/2
+
+  # A panic in a sync Tauri command aborts the whole app, so `unwrap`, slice indexing and `panic!`
+  # outside tests are findings (`[workspace.lints.clippy]` in `src-tauri/Cargo.toml`) and `-D warnings`
+  # makes them fail. These are the cargo commands `pnpm checks:changed` names for Rust changes
+  # (`RUST_LINT_COMMAND`). What each OS lints: Windows compiles the code that is `windows` or
+  # `not(unix)`; macOS compiles `unix` and macOS-only code and lints the whole workspace; code gated on
+  # `target_os = "linux"` is compiled by neither, because the Linux runner would need GTK/WebKitGTK
+  # headers installed. Rustfmt is not per-OS, so it runs once, on macOS.
+  test-rust-windows:
+    name: Test and lint Rust on Windows
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    runs-on: windows-2022
+    # budget: 600s (estimated: the 4m11s bridge tests less the portable crates, plus clippy's 1m40s
+    # measured on main; the cold path after a Cargo.lock change compiles every dependency)
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Enable Corepack pnpm
+        shell: pwsh
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.34.9 --activate
+          pnpm --version
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.0
+          components: clippy
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Windows release contract tests
+        run: node --test scripts/lib/packaging/mcp-binary.test.mjs scripts/download/stage-windows-release-assets.test.mjs scripts/desktop/check-app-folder.test.mjs scripts/verify-windows/verify-windows-app-launch.test.mjs scripts/packaging/verify-mcp-binary.test.mjs scripts/packaging/rust-mcp-program.test.mjs
+
+      - name: Desktop readiness
+        run: pnpm desktop:check
+
+      - name: Place a debug MCP sidecar for cargo
+        run: pnpm mcp:build-binary -- --debug --skip-verify
+
+      # `pnpm test:desktop:bridge` in three parts: its cargo call runs the platform crates only (the
+      # portable ones run on Linux), and its release sidecar build is the one the step above replaces.
+      # `release-macos.yml` still runs the whole script on Windows before a release.
+      - name: Native vault bridge unit tests on Windows
+        run: pnpm exec vitest run src/shared/lib/vault-folder/native-vault src/entities/local-fs-handle/api/store.test.ts src/entities/vault-session/model/local-vault/agent-config-status.test.ts
+
+      - name: Rust tests of the app and platform crates on Windows
+        shell: bash
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform)
+
+      - name: Manifest from cached rows equals manifest from files
+        run: node scripts/perf/vault-rows-equality.mjs
+
+      - name: Lint Rust with clippy
+        shell: bash
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
+
+  # After merge only: the installer is 17 of this workflow's minutes (999 s on the last green push) and
+  # proves packaging, not code a pull request can break in a way the jobs above miss. The shipped
+  # sidecar is built and spawn-checked here, in the release profile the installer carries.
+  build-windows-beta:
     name: Verify unsigned Windows x64 beta
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    if: ${{ github.event_name != 'pull_request' && github.event.pull_request.draft == false }}
     runs-on: windows-2022
     # budget: 1800s for a Cargo.lock change, which misses the Rust cache: two such installer builds
-    # (run 44338069364, run 44341464787) were cut at 17 min. A warm push to main takes about 10 min.
+    # (run 44338069364, run 44341464787) were cut at 17 min. A warm push to main takes about 20 min.
     timeout-minutes: 40
     steps:
       - name: Checkout
@@ -178,18 +373,7 @@ jobs:
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
         with:
           toolchain: 1.100.0
-          components: clippy, rustfmt
 
-      # Almost all of this job's time is Rust compilation (measurement on 2026-08-02, step durations from the last successful run): of 720 seconds, **637 seconds (88%)** — 437 seconds for the release bundle +
-      # 200 seconds for `cargo test`'s debug compilation. Even if we set all other steps to 0,
-      # we can only save 83 seconds.
-      #
-      # However, those 637 seconds are time spent rebuilding **dependencies from scratch** every time. Tauri's
-      # dependency graph is overwhelmingly larger than our crates, and that part has identical bytes if `Cargo.lock`
-      # remains unchanged. Caching `target/` and `~/.cargo` means we only rebuild our own crates.
-      #
-      # The cache key is generated by this action using `Cargo.lock` + runner + toolchain — if the lock changes, a miss occurs automatically, so stale dependencies do not persist.
-      # As a third-party action, we pin it by SHA in accordance with this repository's conventions.
       - name: Cache Rust build
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
@@ -198,52 +382,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Windows release contract tests
-        run: node --test scripts/lib/packaging/mcp-binary.test.mjs scripts/download/stage-windows-release-assets.test.mjs scripts/desktop/check-app-folder.test.mjs scripts/verify-windows/verify-windows-app-launch.test.mjs scripts/packaging/verify-mcp-binary.test.mjs scripts/packaging/rust-mcp-program.test.mjs
-
-      - name: Desktop readiness
-        run: pnpm desktop:check
-
       - name: Build and verify Windows MCP sidecar
         run: pnpm mcp:build-binary
 
-      # The goldens were recorded on macOS; the port holds only if the program answers them on Windows
-      # too (criterion 8 of docs/specs/2026-11-27-mcp-server-in-rust.md). The comparison needs the
-      # program built with `differential-inputs`, which reads the pinned clock and UID seed, and the
-      # planted-difference test proves the harness can still fail before the corpus is judged. Three
-      # steps, because a failing command inside one multi-line pwsh step does not fail the step.
-      - name: Build the MCP program for the goldens comparison
-        run: pnpm mcp:differential:build
-
-      - name: Differential harness tests on Windows
-        run: pnpm test:mcp:differential
-
-      - name: Compare the MCP program with the goldens on Windows
-        run: pnpm mcp:differential
-
-      - name: Native bridge tests on Windows
-        run: pnpm test:desktop:bridge
-
-      # A panic in a sync Tauri command aborts the whole app, so `unwrap`, slice indexing and `panic!`
-      # outside tests are findings (`[workspace.lints.clippy]` in `src-tauri/Cargo.toml`) and `-D warnings`
-      # makes them fail this job. These are the cargo commands `pnpm checks:changed` names for Rust changes
-      # (`RUST_LINT_COMMAND`). What each OS lints: this job compiles the code that is `windows` or
-      # `not(unix)`; `lint-rust-macos` below compiles `unix` and macOS-only code; code gated on
-      # `target_os = "linux"` is compiled by neither, because the Linux runner would need GTK/WebKitGTK
-      # headers installed. Rustfmt is not per-OS, so it runs once, on macOS.
-      - name: Lint Rust with clippy
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings
-
-      # The installer (9 of a PR run's 15 minutes) is built after merge, on the push to
-      # `main`, and for release from the tag in `release-macos.yml`. A pull request stops at
-      # the native bridge tests above, which is where Windows-only code breaks first.
       - name: Build Windows NSIS installer without updater signing
-        if: github.event_name != 'pull_request'
         shell: pwsh
         run: pnpm tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
       - name: Require the beta installer to be unsigned
-        if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
           $installer = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe"
@@ -254,7 +400,6 @@ jobs:
           }
 
       - name: Scan installer with Microsoft Defender
-        if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
           $installer = (Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe").FullName
@@ -274,7 +419,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Microsoft Defender scan failed or found a threat (exit $LASTEXITCODE)." }
 
       - name: Silent install and installed-app smoke
-        if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
           $installer = (Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe").FullName
@@ -302,14 +446,12 @@ jobs:
           if ($report -notmatch '(?m)^\[verify-windows\] /en/topology/ rendered in the installed app\s*$') { throw "The verifier exited 0 without its success line, so nothing was proven." }
 
       - name: Stage Windows beta artifact
-        if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
           $packageVersion = (Get-Content package.json | ConvertFrom-Json).version
           node scripts/download/stage-windows-release-assets.mjs "--version=$packageVersion"
 
       - name: Upload verified Windows beta artifact
-        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ontology-atlas-windows-x64-pr-${{ github.event.pull_request.number || github.run_number }}
@@ -317,16 +459,15 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The Windows job cannot see `cfg(unix)` (260 sites) or macOS-only code, and a macOS runner is free
-  # for this public repository. It builds the MCP sidecar first because every cargo call needs it
-  # (`tauri.conf.json` declares it as `externalBin`).
+  # The Windows jobs cannot see `cfg(unix)` (260 sites) or macOS-only code, and a macOS runner is free
+  # for this public repository. Lint and tests are two jobs so neither waits for the other.
   lint-rust-macos:
-    name: Lint and test Rust on macOS
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    name: Lint Rust on macOS
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
     runs-on: macos-15
-    # budget: 600s (lint 280 s measured on #3759; the workspace tests take 130 s warm on an M-series
-    # laptop, so the test build and run are estimated until the first runs measure them)
-    timeout-minutes: 15
+    # budget: 300s (estimated: clippy took 1m48s after the release sidecar; the debug sidecar compiles the
+    # program's crates once more in about a minute warm)
+    timeout-minutes: 7
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -337,12 +478,6 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
-
-      - name: Enable Corepack pnpm
-        run: |
-          corepack enable
-          corepack prepare pnpm@10.34.9 --activate
-          pnpm --version
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
@@ -355,19 +490,47 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
 
-      - name: Build bundled MCP sidecar
-        run: pnpm mcp:build-binary
+      - name: Place a debug MCP sidecar for cargo
+        run: node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
 
       - name: Lint Rust with clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings
 
-      - name: Check Rust formatting
-        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
+  test-rust-macos:
+    name: Test Rust on macOS
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    runs-on: macos-15
+    # budget: 480s (estimated: the debug test build took 3m52s for the whole workspace and the platform
+    # crates ran about 3.5 minutes of the 9 measured; the portable crates now run on Linux)
+    timeout-minutes: 12
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
 
-      # Before this step a `cfg(unix)` or macOS-only test first ran at release. The workspace
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.0
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: src-tauri
+
+      - name: Place a debug MCP sidecar for cargo
+        run: node scripts/packaging/build-mcp-binary.mjs --debug --skip-verify
+
+      # Before this step a `cfg(unix)` or macOS-only test first ran at release. The platform set
       # includes vault-index's FAT32 and exFAT test, which mounts images with `hdiutil`.
-      - name: Rust tests on macOS
-        run: cargo test --manifest-path src-tauri/Cargo.toml --workspace
+      - name: Rust tests of the app and platform crates on macOS
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform)

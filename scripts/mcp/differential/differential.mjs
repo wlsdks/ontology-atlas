@@ -11,6 +11,7 @@
  *   ... --corpus-dir=<folder>       replay another corpus than tests/differential/corpus
  *   ... --goldens-dir=<folder>      read or write the goldens elsewhere
  *   ... --stats                     corpus size per family
+ *   ... --shard=<index>/<count>     only that share of the selected cases, for parallel CI jobs
  *   ... --record-expected=<file>    write every difference found as declared-entry stubs
  *   ... --record-leaves=<file>      write every differing leaf with both values and whether an entry excuses it
  *   ... --base-ref=<ref>            the branch the ceiling may only shrink against (default origin/main)
@@ -26,7 +27,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { loadCorpus, requestCount } from './corpus.mjs';
+import { loadCorpus, requestCount, shardCases } from './corpus.mjs';
 import { judgeResults, printVerdict } from './declared-entries.mjs';
 import { runGoldens } from './goldens.mjs';
 import { DEFAULT_BASE_REF, checkManifest, exceptRulesByFamily } from './manifest.mjs';
@@ -94,7 +95,9 @@ async function main() {
   const { flags, values } = parseArguments(process.argv.slice(2));
   // Every run reaches its folders through a link, as the goldens' macOS temporary folder was (`work-folder.mjs`).
   const workRoot = reachThroughLink(values['work-dir'] ?? mkdtempSync(path.join(os.tmpdir(), 'oatlas-differential-')));
-  const cases = loadCorpus(repoRoot, { family: values.family, caseName: values.case, directory: values['corpus-dir'] });
+  const selected = loadCorpus(repoRoot, { family: values.family, caseName: values.case, directory: values['corpus-dir'] });
+  // A declared entry is judged stale only for a case that ran, so a shard checks its own cases alone.
+  const cases = values.shard === undefined ? selected : shardCases(selected, values.shard);
   if (cases.length === 0) {
     console.error('no corpus cases selected');
     process.exit(2);
