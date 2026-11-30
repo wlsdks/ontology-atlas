@@ -117,8 +117,8 @@ describe("transient surface declaration contract", () => {
     ).toEqual([]);
   });
 
-  it("each kind that cannot be measured is a live kind with a reason", () => {
-    for (const [kind, reason] of Object.entries(UNMEASURED_KINDS)) {
+  it("each kind that cannot be measured is a live kind", () => {
+    for (const kind of Object.keys(UNMEASURED_KINDS)) {
       expect(KINDS, `.${kind} is not in the kind list, so it is a dead exemption`).toContain(kind as TransientSurfaceKind);
     }
   });

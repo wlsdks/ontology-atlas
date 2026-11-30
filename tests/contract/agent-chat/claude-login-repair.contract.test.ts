@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   APP_BUNDLE_IDENTIFIER,
-  CLAUDE_ISOLATED_CONFIG_SUBPATH,
   claudeLoginRepairCommand,
 } from "@/features/acp-session/model/trouble/claude-login-repair";
 
