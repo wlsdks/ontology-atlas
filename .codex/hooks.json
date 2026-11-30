@@ -80,6 +80,10 @@
           {
             "type": "command",
             "command": "bash .codex/hooks/inject-ontology-summary.sh"
+          },
+          {
+            "type": "command",
+            "command": "bash .codex/hooks/main-health.sh"
           }
         ]
       }
