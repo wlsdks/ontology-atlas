@@ -12,6 +12,7 @@ import {
   webviewWorkbenchMarkersForPath,
 } from "../lib/verify-macos/webview-env.mjs";
 import {
+  ONTOLOGY_MAP_ENGINE,
   validateLibrarySurfaceEvidence,
   validateOntologyMapCanvasEvidence,
   validateWindowStatePluginIsolation,
@@ -302,17 +303,17 @@ test("payload contract accepts populated and empty Ontology panels only with ren
   }
 });
 
-test("payload contract · stops without v2 canvas pixel evidence", () => {
+test("payload contract · stops without the map canvas's pixel evidence", () => {
   assert.match(
-    validateOntologyMapCanvasEvidence({ topologyMapEngine: "v2" }),
+    validateOntologyMapCanvasEvidence({ topologyMapEngine: "canvas-2d" }),
     /rendered pixels/,
   );
   assert.match(
-    validateOntologyMapCanvasEvidence({ topologyMapEngine: "v2", ontologyMapCanvasInkPixels: 0 }),
+    validateOntologyMapCanvasEvidence({ topologyMapEngine: "canvas-2d", ontologyMapCanvasInkPixels: 0 }),
     /rendered pixels/,
   );
   assert.equal(
-    validateOntologyMapCanvasEvidence({ topologyMapEngine: "v2", ontologyMapCanvasInkPixels: 128 }),
+    validateOntologyMapCanvasEvidence({ topologyMapEngine: "canvas-2d", ontologyMapCanvasInkPixels: 128 }),
     null,
   );
 });
@@ -484,8 +485,9 @@ test("payload contract · reads nested JSON back unchanged", () => {
 });
 
 test("payload contract · topology routes require the ontology-map engine", () => {
-  // Differential: the same map payload passes with the v2 engine and fails with any
-  // other or none, so the failure belongs to the engine requirement alone.
+  // Differential: the same map payload passes with the map's engine and fails with any
+  // other or none, the retired "v2" name among them, so the failure belongs to the
+  // engine requirement alone.
   const mapPayload = (engine) =>
     validPayload({
       href: "tauri://localhost/en/topology/",
@@ -495,17 +497,26 @@ test("payload contract · topology routes require the ontology-map engine", () =
         topologyStagePanClickCancelPx: 7,
       },
     });
-  assert.equal(validateWebviewVerifyPayload(mapPayload("v2")), null);
-  for (const engine of [undefined, "", "canvas", "sigma"]) {
+  assert.equal(validateWebviewVerifyPayload(mapPayload(ONTOLOGY_MAP_ENGINE)), null);
+  for (const engine of [undefined, "", "canvas", "sigma", "v2"]) {
     assert.equal(typeof validateWebviewVerifyPayload(mapPayload(engine)), "string", String(engine));
   }
   // The map's own requirements stay alive behind the engine gate.
   assert.equal(
     typeof validateWebviewVerifyPayload(
-      validPayload({ href: "tauri://localhost/en/topology/", markers: { topologyMapEngine: "v2" } }),
+      validPayload({ href: "tauri://localhost/en/topology/", markers: { topologyMapEngine: "canvas-2d" } }),
     ),
     "string",
   );
+});
+
+test("payload contract · the engine it requires is the one the map and the app's probe name", () => {
+  // The map renamed its engine once and this contract kept the old name: every installed-app run
+  // on Windows failed and the macOS canvas proof was skipped. Both other copies are read here.
+  const map = readFileSync("src/widgets/ontology-map/ui/OntologyMap.tsx", "utf8");
+  const probe = readFileSync("src-tauri/src/webview_verify/dom_marker_probe.js", "utf8");
+  assert.match(map, new RegExp(`data-map-engine="${ONTOLOGY_MAP_ENGINE}"`));
+  assert.match(probe, new RegExp(`topologyMapEngine !== "${ONTOLOGY_MAP_ENGINE}"`));
 });
 
 test("workbench markers follow an injected four-locale list", () => {

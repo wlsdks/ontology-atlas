@@ -1,5 +1,6 @@
 import path from "node:path";
 import fs from "node:fs";
+import { ONTOLOGY_MAP_ENGINE } from "./payload-contract.mjs";
 import { evidenceRoute, extractBackdropAlpha, markerNumber, markerText } from "./relation-marker-validators.mjs";
 
 
@@ -136,7 +137,7 @@ export function buildWebviewEvidencePayload(
     }
     : null;
   const topologyRenderProof =
-    markers.topologyMapEngine === "v2"
+    markers.topologyMapEngine === ONTOLOGY_MAP_ENGINE
       ? {
         proof: "ontology-map-canvas-render",
         status:
