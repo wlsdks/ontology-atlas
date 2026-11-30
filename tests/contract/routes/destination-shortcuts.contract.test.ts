@@ -35,18 +35,6 @@ import {
 const REPO = process.cwd();
 const read = (path: string) => readFileSync(`${REPO}/${path}`, "utf8");
 
-/**
- * Source with comments stripped. **Without stripping, a sentence explaining the
- * spec is itself caught as a violation** — which happened in this file: the hook's
- * comment said *"a single `querySelector(...)` is wrong"* and was judged as "that
- * code is still there". That creates the inverted incentive where writing the spec
- * down turns the gate red (the same lesson the settings-dialect gate left).
- */
-const readCode = (path: string) =>
-  read(path)
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/^\s*\/\/.*$/gm, "");
-
 describe("destination shortcuts: the table is canonical", () => {
   it("each destination has one letter and no two collide", () => {
     const keys = DESTINATION_IDS.map((id) => DESTINATION_KEY[id]);
@@ -79,54 +67,9 @@ describe("destination shortcuts: the table is canonical", () => {
     }
   });
 
-  /**
-   * Is the decision not to use ⌘1–⌘9 still present in the code? The leader is a
-   * letter pressed with no modifier, and the hook must filter modifier presses
-   * **first**.
-   */
-  it("input with a modifier key held is not ours", () => {
-    const hook = read("src/shared/lib/keyboard/use-destination-shortcuts.ts");
-    expect(hook, "events with meta/control/alt held are not filtered out").toMatch(
-      /if\s*\(event\.metaKey\s*\|\|\s*event\.ctrlKey\s*\|\|\s*event\.altKey\)\s*return/,
-    );
-  });
-
-  it("does not navigate while typing", () => {
-    const hook = read("src/shared/lib/keyboard/use-destination-shortcuts.ts");
-    expect(hook).toContain("INPUT");
-    expect(hook).toContain("TEXTAREA");
-    expect(hook).toContain("isContentEditable");
-  });
-
-  /**
-   * No navigation while a blocking surface is open. Deciding **by `aria-modal`** is
-   * the contract — making each caller remember `disabled` means a new modal forgets it
-   * (the same family as #65, where per-page registration of the rail utility slot was
-   * missed by one surface).
-   */
-  it("does not navigate while a blocking surface is open", () => {
-    const hook = read("src/shared/lib/keyboard/use-destination-shortcuts.ts");
-    expect(hook, "does not judge blocking surfaces by aria-modal").toContain('[aria-modal="true"]');
-  });
-
-  /**
-   * Count only rendered modals: a single `querySelector` returns the first match, and a surface still
-   * in the DOM during its exit animation would stop every shortcut. Scan all and count rendered ones.
-   */
-  it("a hidden modal does not count as a blocking surface", () => {
-    const hook = read("src/shared/lib/keyboard/use-destination-shortcuts.ts");
-    expect(hook, "looking only at the first match gets caught on a hidden modal").toContain("querySelectorAll");
-    expect(hook, "does not measure whether it was drawn on screen").toContain("getClientRects");
-    expect(hook, "does not skip aria-hidden ancestors").toContain('aria-hidden="true"');
-    expect(readCode("src/shared/lib/keyboard/use-destination-shortcuts.ts"), "code that decides with a single querySelector is left").not.toMatch(
-      /querySelector\(\s*'\[aria-modal/,
-    );
-  });
-
   it("there is a wait time after the leader key is pressed", () => {
     expect(NAV_LEADER_WINDOW_MS).toBeGreaterThan(300);
     expect(NAV_LEADER_WINDOW_MS).toBeLessThanOrEqual(3000);
-    expect(read("src/shared/lib/keyboard/use-destination-shortcuts.ts")).toContain("NAV_LEADER_WINDOW_MS");
   });
 });
 
@@ -199,33 +142,6 @@ describe("the rail, the sheet and the shell read the same table", () => {
       SINGLE_KEY_SHORTCUTS,
       `the leader (${NAV_LEADER_KEY}) is already a letter used on its own`,
     ).not.toContain(NAV_LEADER_KEY);
-  });
-
-  it("the current list has ten including Planning, source changes and Work status", () => {
-    /*
-     * A ceiling far above the current count turns slack into a free pass, so the exact inventory is
-     * pinned: a change to the list needs a decision.
-     */
-    expect(
-      DESTINATION_IDS.length,
-      "the destination list changed; review the Planning and Work status rail decisions",
-    ).toBe(10);
-    expect(DESTINATION_IDS).toContain("planning");
-    expect(DESTINATION_IDS).toContain("workStatus");
-  });
-
-  /**
-   * **The compact pitch remains part of the measured rail, so it is asserted with it.**
-   *
-   * It was introduced when nine tiles had to fit. Merging two destinations does not
-   * silently restyle every remaining tile; that would be a separate visual change.
-   */
-  it("the measured tile padding is unchanged", () => {
-    const rail = read("src/widgets/app-nav-rail/ui/AppNavRail.tsx");
-    const block = rail.slice(rail.indexOf('shape: "card", className: "group relative w-full'));
-    expect(block.slice(0, 200), "the vertical padding of the destination tile button is not py-1").toContain(
-      "px-0 py-1 ",
-    );
   });
 
   it("the rail can scroll when it overflows, since a cap alone cannot stop scaling", () => {

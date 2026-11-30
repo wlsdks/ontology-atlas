@@ -3040,6 +3040,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fc04a4c58212d57930a24bf47d3fa87485264a3a054e9c10e042eb373573ad3c"
 
 [[package]]
+name = "map-layout"
+version = "0.1.0"
+dependencies = [
+ "libm",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "markup5ever"
 version = "0.38.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3069,7 +3078,6 @@ dependencies = [
  "raw-source-text",
  "regex",
  "repository-survey",
- "rustix",
  "saved-constellations",
  "serde",
  "serde_json",
@@ -3084,7 +3092,6 @@ dependencies = [
  "vault-edit",
  "vault-validation",
  "wiki-pages",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3212,6 +3219,18 @@ name = "multiversion_no_op"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
+
+[[package]]
+name = "name-match"
+version = "0.1.0"
+dependencies = [
+ "answer-format",
+ "icu_normalizer",
+ "icu_properties",
+ "memchr",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "ndk"
@@ -3629,11 +3648,13 @@ dependencies = [
  "keyring",
  "libc",
  "log",
+ "name-match",
  "notify-debouncer-full",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
  "project-source",
+ "rayon",
  "rfd",
  "rustix",
  "safetensors",
@@ -3654,6 +3675,7 @@ dependencies = [
  "time",
  "tokenizers",
  "tokio",
+ "ts-rs",
  "unicode-segmentation",
  "url",
  "uuid",
@@ -5787,6 +5809,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "termcolor"
+version = "1.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "06794f8f6c5c898b3275aebefa6b8a1cb24cd2c6c79397ab15774837a0bc5755"
+dependencies = [
+ "winapi-util",
+]
+
+[[package]]
 name = "thiserror"
 version = "1.0.69"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6277,6 +6308,28 @@ name = "try-lock"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
+
+[[package]]
+name = "ts-rs"
+version = "12.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "756050066659291d47a554a9f558125db17428b073c5ffce1daf5dcb0f7231d8"
+dependencies = [
+ "thiserror 2.0.21",
+ "ts-rs-macros",
+]
+
+[[package]]
+name = "ts-rs-macros"
+version = "12.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "38d90eea51bc7988ef9e674bf80a85ba6804739e535e9cab48e4bb34a8b652aa"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.117",
+ "termcolor",
+]
 
 [[package]]
 name = "typed-path"

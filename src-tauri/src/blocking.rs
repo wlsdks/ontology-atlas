@@ -115,10 +115,25 @@ fn drain_state(state: &InFlight, limit: Duration) -> usize {
 #[cfg(test)]
 mod tests {
     use super::{drain_state, new_state, run_blocking, InFlight, Ticket, CLOSING};
-    use std::time::{Duration, Instant};
+    use std::sync::atomic::Ordering;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    /// Past this a drain is taken never to return; no drain here waits that long.
+    const HANG_DETECTOR: Duration = Duration::from_secs(30);
 
     fn fresh() -> &'static InFlight {
         Box::leak(Box::new(new_state()))
+    }
+
+    /// `drain_state` on its own thread, its count of running work received within the hang
+    /// detector.
+    fn drained_within_the_hang_detector(state: &'static InFlight, limit: Duration) -> usize {
+        let (sent, received) = mpsc::channel();
+        std::thread::spawn(move || sent.send(drain_state(state, limit)));
+        received
+            .recv_timeout(HANG_DETECTOR)
+            .expect("the drain returned")
     }
 
     #[test]
@@ -150,25 +165,24 @@ mod tests {
         assert!(result.is_err());
     }
 
-    /// Quitting mid-write must let the write reach its rename, not cut it off.
+    /// Quitting mid-write must let the write reach its rename, not cut it off. The work ends only
+    /// once the drain has begun, so a drain that answers none running has waited for it; with a
+    /// limit of an hour, a drain that missed the end would wait past the hang detector.
     #[test]
     fn exit_waits_for_running_work_then_refuses_new_work() {
         let state = fresh();
         let ticket = Ticket::take(state).unwrap();
         let worker = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(200));
+            while !state.closing.load(Ordering::SeqCst) {
+                std::thread::yield_now();
+            }
+            // The drain holds this lock until it waits, so taking it means the drain is waiting.
+            drop(state.lock.lock().unwrap_or_else(|e| e.into_inner()));
             drop(ticket);
         });
-        let started = Instant::now();
-        assert_eq!(drain_state(state, Duration::from_secs(3)), 0);
-        let waited = started.elapsed();
-        assert!(
-            waited >= Duration::from_millis(150),
-            "exit did not wait: {waited:?}"
-        );
-        assert!(
-            waited < Duration::from_secs(2),
-            "exit waited past the work: {waited:?}"
+        assert_eq!(
+            drained_within_the_hang_detector(state, Duration::from_secs(3600)),
+            0
         );
         worker.join().unwrap();
         assert_eq!(Ticket::take(state).err().as_deref(), Some(CLOSING));
@@ -178,9 +192,10 @@ mod tests {
     fn exit_gives_up_at_the_limit() {
         let state = fresh();
         let stuck = Ticket::take(state).unwrap();
-        let started = Instant::now();
-        assert_eq!(drain_state(state, Duration::from_millis(100)), 1);
-        assert!(started.elapsed() < Duration::from_secs(1));
+        assert_eq!(
+            drained_within_the_hang_detector(state, Duration::from_millis(100)),
+            1
+        );
         drop(stuck);
     }
 

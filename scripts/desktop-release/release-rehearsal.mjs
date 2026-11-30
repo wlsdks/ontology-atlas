@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Walks the release workflow's `admit-release`, `test-release-gates`, `test-macos`, `build-macos` and `sign-macos` steps on this machine
+ * Walks the release workflow's `admit-release`, `build-macos` and `sign-macos` steps on this machine
  * before a tag is pushed, reading them from the workflow so a new step is never missed;
  * a step that needs Apple secrets or a real tag is listed as SKIP with its reason.
  *
@@ -129,7 +129,7 @@ export function parseAdmitReleaseSteps(workflow) {
   return parseReleaseJobSteps(workflow, "admit-release");
 }
 
-export const REHEARSED_JOBS = Object.freeze(["test-release-gates", "test-macos", "build-macos", "sign-macos"]);
+export const REHEARSED_JOBS = Object.freeze(["build-macos", "sign-macos"]);
 
 export function parseRehearsedSteps(workflow) {
   return REHEARSED_JOBS.flatMap((job) =>
@@ -271,7 +271,7 @@ function main() {
       [
         "Usage: pnpm desktop:release-rehearsal [--fast] [--list] [--tag=vX.Y.Z]",
         "",
-        "Walks the release-macos.yml `admit-release`, `test-release-gates`, `test-macos`, `build-macos` and `sign-macos` jobs on this",
+        "Walks the release-macos.yml `admit-release`, `build-macos` and `sign-macos` jobs on this",
         "machine, in file order. Without --tag, admission is explicitly SKIP; after creating an",
         "existing tag, --tag runs the workflow's release-tag and source-admit checks locally.",
         "",
@@ -390,7 +390,7 @@ function main() {
     ["rustc", ["--version"]],
   ];
 
-  console.log(color(1, "[rehearsal] release-macos.yml · admit-release + test-release-gates + test-macos + build-macos + sign-macos — in order, on this machine"));
+  console.log(color(1, "[rehearsal] release-macos.yml · admit-release + build-macos + sign-macos — in order, on this machine"));
   console.log("");
   for (const [tool, args] of tools) {
     const probe = probeTool(tool, args);

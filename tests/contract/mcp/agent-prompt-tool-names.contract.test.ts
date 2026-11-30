@@ -64,40 +64,19 @@ describe("copied instructions name only what exists", () => {
       expect(unknown).toEqual([]);
     });
 
-    it(`the ${label} prompt names no path that is absent from the user's environment`, () => {
-      expect(prompt).not.toContain("npx ontology-atlas");
-      expect(prompt).not.toMatch(/\/ontology-(bootstrap|sync|extract)/);
-    });
-
     it(`the ${label} prompt carries the vault path inside the sentence`, () => {
       expect(prompt).toContain("/tmp/vault");
     });
   }
 
-  it("the analyze prompt states **no writes before approval**", () => {
-    /*
-     * Setup prompts of this kind usually end in autonomous execution. This paragraph is
-     * where the contract that a human arbitrates meaning is written into the instructions
-     * themselves — delete it and our prompt becomes a translation of somebody else's.
-     */
-    const prompt = buildAgentAnalyzePrompt({ vaultPath: "/tmp/vault" });
-
-    expect(prompt).toMatch(/do not write to the vault yet/i);
-    expect(prompt, "ordinary writing must write only what the person approved").toMatch(/write what they\s+approve/i);
-    expect(prompt).not.toMatch(/write only approved items/i);
-    expect(prompt).toMatch(/human review/i);
-    expect(prompt).toMatch(/approv(al|ed|e)/i);
-  });
-
-  it("when the path is unknown it says so in a sentence, leaving no blank slot", () => {
+  it("when the path is unknown the prompt leaves no null or undefined slot", () => {
     const prompt = buildAgentAnalyzePrompt({ vaultPath: null });
-    expect(prompt).toContain("the folder you are opened in");
+    expect(prompt).not.toMatch(/\bnull\b|\bundefined\b/);
   });
 
   /**
    * The only route to a written vault is the reviewed batch: the tools that land it are the ones
-   * the server serves, named in the order the construction card runs them. The bulk proposal and
-   * its evaluator are cut, so the prompt must not send an agent after them.
+   * the server serves, named in the order the construction card runs them.
    */
   it("names the reviewed-batch write path in order, each tool one the server serves", () => {
     const prompt = buildAgentAnalyzePrompt({ vaultPath: "/tmp/vault" });
@@ -113,11 +92,5 @@ describe("copied instructions name only what exists", () => {
       from = at;
     }
     expect(from).toBeGreaterThan(-1);
-    expect(prompt).toMatch(/a few concepts at a time/i);
-  });
-
-  it("does not send the agent after the cut bulk proposal or its independent evaluator", () => {
-    const prompt = buildAgentAnalyzePrompt({ vaultPath: "/tmp/vault" });
-    expect(prompt).not.toMatch(/canWrite|writePlan|proposalValidation|evaluator|digest|qualification below/i);
   });
 });

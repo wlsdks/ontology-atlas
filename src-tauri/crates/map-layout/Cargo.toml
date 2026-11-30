@@ -1,0 +1,21 @@
+[package]
+name = "map-layout"
+version = "0.1.0"
+description = "The Flat map's settled positions: ForceAtlas2 per domain cluster, separation and fit passes"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+# sin, cos, atan2, log and log1p computed the same way on every OS, so a layout is byte-identical
+# on macOS, Windows and Linux. MIT or Apache-2.0; already in the lock.
+libm = "0.2"
+
+[dev-dependencies]
+# The goldens' input files. `float_roundtrip` reads every number back to the exact double the
+# TypeScript writer printed.
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints]
+workspace = true
