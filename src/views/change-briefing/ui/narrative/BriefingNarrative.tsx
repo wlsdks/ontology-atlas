@@ -10,6 +10,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { gitBriefingPullDescriptions, gitBriefingRepositories, gitBriefingSavedPullDescriptions, type SavedPulls, type ChangeBriefing, type PullDescriptions, type PullLookupFailure } from '@/shared/lib/git/tauri-change-briefing';
 import { isLocalEndpointReady, readLocalEndpoint, subscribeLocalEndpointChange } from '@/shared/lib/llm-connection/local-endpoint';
 import { formatPrTime, prCopyDetails } from '../../model/pr-copy';
+import { isSavedReportWarning, pullCooldownActive, savedReadKey, savedReportKey, settlePullRead } from '../../model/pull-read';
 import { authorEvidence, type AuthorEvidenceKind } from '../../model/author-evidence';
 import { narrativeSources, sourcePassages, type NarrativeClaim, type NarrativeSource } from '../../model/narrative';
 import { usePeriodNarrative } from '../../model/use-period-narrative';
@@ -56,7 +57,7 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
   const [prStopped, setPrStopped] = useState(false);
   const [prFailure, setPrFailure] = useArrivalMemory<PullLookupFailure | null>(commitOnly ? null : 'git-pr:github-rate-limit', null);
   const [retryNow, setRetryNow] = useState(() => Date.now());
-  const prCooldown = Date.parse(prFailure?.retryAt ?? '') > retryNow;
+  const prCooldown = pullCooldownActive(prFailure, retryNow);
   useEffect(() => {
     const delay = Date.parse(prFailure?.retryAt ?? '') - Date.now();
     if (!Number.isFinite(delay)) return;
@@ -141,10 +142,10 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
     try {
       const value = await gitBriefingPullDescriptions(data, repository, owned.signal, hasPrDescriptions);
       if (!value) throw new Error();
-      setPrFailure(value.failure?.kind === 'rate-limited' ? value.failure : null);
-      if (clearBefore !== clearRef.current) { value.descriptions = value.descriptions.map(pr => ({ ...pr, copyKind: 'session' })); value.saved = { status: 'unchanged', saved: 0, unsaved: 0, evicted: 0 }; }
-      if ((value.status === 'unavailable' || value.failure) && hasPrDescriptions) setPrError(true);
-      else { setPulls(value); setSavedEntry(null); }
+      const settled = settlePullRead(value, { hadDescriptions: hasPrDescriptions, clearedDuringRead: clearBefore !== clearRef.current });
+      setPrFailure(settled.rateLimit);
+      if (!settled.shown) setPrError(true);
+      else { setPulls(settled.shown); setSavedEntry(null); }
     }
     catch { if (owned.signal.aborted) setPrStopped(true); else setPrError(true); }
     finally { setPrLoading(false); }
@@ -236,11 +237,11 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
       {matchedPulls && hasSavedCopies && <div role="status" className="max-w-prose space-y-1 text-body text-[color:var(--color-text-secondary)]"><p>{t('prSavedReady', { count: matchedPulls.descriptions.length })}</p><p>{t('prSavedUnchecked', { count: matchedPulls.unchecked })}</p></div>}
       {!saved && !matchedPulls && repository && !prLoading && !prError && !prStopped && <p role="status" className="text-body text-[color:var(--color-text-secondary)]">{t('prSavedLoading')}</p>}
       {saved && <div role="status" className="max-w-prose space-y-1 text-body text-[color:var(--color-text-secondary)]">
-        {saved.status !== 'ready' ? <p>{t(saved.status === 'unsupported' ? 'prSavedUnsupported' : 'prSavedUnavailable')}</p> : !saved.pulls?.descriptions.length && <p>{t('prSavedNone')}</p>}
+        {savedReadKey(saved) && <p>{t(savedReadKey(saved)!)}</p>}
         {saved.omitted > 0 && <p>{t('prSavedOmitted', { count: saved.omitted })}</p>}{saved.ignored > 0 && <p>{t('prSavedIgnored', { count: saved.ignored })}</p>}
       </div>}
-      {matchedPulls?.saved && !matchedPulls.descriptions.some(pr => clearedAt && Date.parse(pr.fetchedAt) <= clearedAt) && matchedPulls.saved.status !== 'unchanged' && <div role="status" className="max-w-prose space-y-1 text-body text-[color:var(--color-text-secondary)]">
-        <p>{t(matchedPulls.saved.status === 'saved' ? 'prSavedUpdated' : matchedPulls.saved.status === 'unsupported' ? 'prSavedUnsupported' : matchedPulls.saved.status === 'superseded' ? 'prSaveSuperseded' : 'prSaveFailed', { count: matchedPulls.saved.saved })}</p>
+      {matchedPulls?.saved && !matchedPulls.descriptions.some(pr => clearedAt && Date.parse(pr.fetchedAt) <= clearedAt) && savedReportKey(matchedPulls.saved.status) && <div role="status" className="max-w-prose space-y-1 text-body text-[color:var(--color-text-secondary)]">
+        <p>{t(savedReportKey(matchedPulls.saved.status)!, { count: matchedPulls.saved.saved })}</p>
         {matchedPulls.saved.unsaved > 0 && <p>{t('prSaveTooLarge', { count: matchedPulls.saved.unsaved })}</p>}{matchedPulls.saved.evicted > 0 && <p>{t('prSavedEvicted', { count: matchedPulls.saved.evicted })}</p>}
       </div>}
       {prStopped && <p role="status" className="text-body text-[color:var(--color-text-secondary)]">{t('prCancelled')}</p>}
@@ -261,8 +262,8 @@ export function BriefingNarrative({ data, period, onReadCode, clearedAt, mode, o
     {hasSavedCopies && <p className="text-label text-[color:var(--color-text-secondary)]">{t('savedPrStatus')}</p>}
     {(prError || matchedPulls?.status === 'unavailable') && <p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t(hasPrDescriptions ? 'prRefreshFailed' : 'prUnavailable')}</p>}
     {prFailure && <div id="git-pr-rate-limit" role="status" className="max-w-prose space-y-1 text-body text-[color:var(--color-status-warning)]"><p>{t('prRateLimited')}</p><p>{prFailure.retryAt && Number.isFinite(Date.parse(prFailure.retryAt)) ? t('prRetryAt', { time: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(prFailure.retryAt)) }) : t('prRetryUnknown')}</p></div>}
-    {saved && saved.status !== 'ready' && <p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t(saved.status === 'unsupported' ? 'prSavedUnsupported' : 'prSavedUnavailable')}</p>}
-    {matchedPulls?.saved && ['unavailable', 'unsupported', 'superseded'].includes(matchedPulls.saved.status) && <p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t(matchedPulls.saved.status === 'unsupported' ? 'prSavedUnsupported' : matchedPulls.saved.status === 'superseded' ? 'prSaveSuperseded' : 'prSaveFailed')}</p>}
+    {saved && saved.status !== 'ready' && <p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t(savedReadKey(saved)!)}</p>}
+    {matchedPulls?.saved && isSavedReportWarning(matchedPulls.saved.status) && <p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t(savedReportKey(matchedPulls.saved.status)!)}</p>}
     {matchedPulls && (matchedPulls.status === 'partial' || matchedPulls.unchecked > 0) && <p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t('prUnchecked')}</p>}
     {matchedPulls && matchedPulls.unlinked > 0 && <p role="status" className="max-w-prose text-body text-[color:var(--color-status-warning)]">{t('prUnlinked')}</p>}
     {prLoading && <div role="status" className="flex flex-wrap items-center gap-3"><p>{t('prLoading')}</p><Button className="atlas-touch-floor atlas-touch-floor-wide" variant="outline" size="sm" onClick={() => prController.current?.abort()}>{t('stop')}</Button></div>}

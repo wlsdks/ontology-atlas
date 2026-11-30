@@ -1,6 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { setBriefingMode } from './change-briefing-fixture';
-import { calls, chooseModel, enter, expectCoverage, openCoverage, prepare, readPrs } from './git-pr-briefing-helpers';
+import { calls, chooseModel, enter, expectCoverage, openCoverage, prepare } from './git-pr-briefing-helpers';
+
+/*
+ * Stopping, resuming and retrying only the overview are proven in `period-execution.test.ts`; how
+ * each GitHub failure kind keeps collected PR originals and holds the read button in
+ * `pull-read.test.ts`. These walks keep focus, the Models round trip and a capacity change.
+ */
 
 test('returns to the original when retry removes the rejected-response opener', async ({ page }) => {
   await enter(page); await prepare(page);
@@ -67,37 +73,6 @@ test('reads all fitting records once, then builds an overview from original pass
   expect(await calls(page, 'source_briefing_chat')).toHaveLength(requests.length);
 });
 
-test('keeps completed parts after stop and resumes without resending them', async ({ page }) => {
-  await prepareParts(page);
-  await page.evaluate(() => { (window as unknown as { __briefingProbe: { holdAt: number } }).__briefingProbe.holdAt = 2; });
-  await page.getByRole('button', { name: 'Create period summary', exact: true }).click();
-  await expect.poll(() => calls(page, 'source_briefing_chat').then(values => values.length)).toBe(2);
-  await expectCoverage(page, '1 of');
-  await expect(page.getByTestId('briefing-theme')).toBeVisible();
-  const first = String((await calls(page, 'source_briefing_chat'))[0].args.packet);
-  await page.getByRole('button', { name: 'Stop', exact: true }).click();
-  await page.evaluate(() => { (window as unknown as { __briefingProbe: { release: () => void } }).__briefingProbe.release(); });
-  await expect(page.getByRole('button', { name: 'Continue with remaining parts', exact: true })).toBeVisible();
-  expect(await calls(page, 'source_briefing_chat')).toHaveLength(2);
-  await page.getByRole('button', { name: 'Continue with remaining parts', exact: true }).click();
-  await expectCoverage(page, 'All parts are done.');
-  expect((await calls(page, 'source_briefing_chat')).filter(request => String(request.args.packet) === first)).toHaveLength(1);
-});
-
-test('retries only the overview after preserving every completed part', async ({ page }) => {
-  await prepareParts(page);
-  const parts = Number(await page.getByTestId('briefing-plan-requests').getAttribute('data-reading-parts'));
-  await page.evaluate(number => { (window as unknown as { __briefingProbe: { failAt: number } }).__briefingProbe.failAt = number; }, parts + 1);
-  await page.getByRole('button', { name: 'Create period summary', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Retry overall summary', exact: true })).toBeVisible();
-  expect(await calls(page, 'source_briefing_chat')).toHaveLength(parts + 1);
-  await page.getByRole('button', { name: 'Retry overall summary', exact: true }).click();
-  await expectCoverage(page, 'All parts are done.');
-  const requests = await calls(page, 'source_briefing_chat');
-  expect(requests).toHaveLength(parts + 2);
-  expect(JSON.parse(String(requests.at(-1)!.args.packet)).scope).toBe('overview-from-selected-original-passages');
-});
-
 test('retains attributed old parts but requires a new plan when native capacity changes', async ({ page }) => {
   await prepareParts(page);
   await setBriefingMode(page, 'batch-stale');
@@ -130,49 +105,4 @@ test('waits for an interrupted request to settle across a Models round trip befo
   await page.getByRole('button', { name: 'Continue with remaining parts', exact: true }).click();
   await expectCoverage(page, 'All parts are done.');
   expect(await page.evaluate(() => (window as unknown as { __briefingProbe: { peak: number } }).__briefingProbe.peak)).toBe(1);
-});
-
-for (const mode of ['pr-unavailable', 'pr-error', 'pr-rate-limited', 'pr-partial-failed']) {
-  test(`keeps collected PR originals and the explanation after ${mode} on retry`, async ({ page }) => {
-    await enter(page); await prepare(page);
-    await page.getByRole('button', { name: 'Create period summary', exact: true }).click();
-    const theme = page.getByTestId('briefing-theme');
-    await expect(theme).toContainText('53 ms and 57 ms');
-    await setBriefingMode(page, mode);
-    await readPrs(page);
-    await expect.poll(() => calls(page, 'git_briefing_pull_descriptions').then(values => values.length)).toBe(2);
-    await page.getByTestId('briefing-originals').click();
-    const retry = page.getByRole('button', { name: /^(Read GitHub PR descriptions|Read latest PR descriptions)$/ });
-    if (mode === 'pr-rate-limited') await expect(retry).toBeDisabled();
-    else await expect(retry).toBeEnabled();
-    await page.getByTestId('briefing-summary-mode').click();
-    await expectCoverage(page, '1 PR description read');
-    await expectCoverage(page, 'Prepare a new plan to continue.', true);
-    const citation = theme.getByRole('button', { name: 'Read source Keep map navigation readable', exact: true }).first();
-    await citation.click();
-    await expect(page.getByTestId('briefing-original')).toContainText('Checks: 131 author-reported tests passed.');
-    await page.getByTestId('briefing-original').getByRole('button', { name: 'Back to summary', exact: true }).first().click();
-    await expect(citation).toBeFocused();
-    expect(await calls(page, 'source_briefing_chat')).toHaveLength(1);
-    if (mode === 'pr-rate-limited') return;
-    await setBriefingMode(page, 'pr-empty');
-    await readPrs(page);
-    await expectCoverage(page, '0 PR descriptions read');
-    await expectCoverage(page, 'Prepare a new plan to continue.');
-  });
-}
-
-test('explains GitHub rate limits and keeps local work available without automatic retries', async ({ page }) => {
-  await page.clock.install();
-  await enter(page);
-  await setBriefingMode(page, 'pr-rate-limited');
-  const read = page.getByRole('button', { name: /^(Read GitHub PR descriptions|Read latest PR descriptions)$/ });
-  await read.click();
-  await expect(read).toBeDisabled();
-  await expect(page.locator('#git-pr-rate-limit')).toBeVisible();
-  await page.clock.fastForward(61_000);
-  await expect(read).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Summarize commit messages only', exact: true })).toBeEnabled();
-  expect(await calls(page, 'git_briefing_pull_descriptions')).toHaveLength(1);
-  expect(await calls(page, 'source_briefing_chat')).toHaveLength(0);
 });
