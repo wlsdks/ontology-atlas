@@ -248,8 +248,12 @@ mod tests {
 
     impl FormKeepingDisk {
         fn kind_of(&self, path: &Path) -> Option<EntryKind> {
-            let below = path.strip_prefix(&self.root).ok()?.to_str()?;
-            match below {
+            let below = path
+                .strip_prefix(&self.root)
+                .ok()?
+                .to_str()?
+                .replace('\\', "/");
+            match below.as_str() {
                 "" | "src" => Some(EntryKind::Directory),
                 _ if below == format!("src/{DECOMPOSED}") => Some(EntryKind::File),
                 _ => None,
