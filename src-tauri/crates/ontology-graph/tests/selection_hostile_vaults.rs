@@ -60,8 +60,21 @@ fn ask(graph: &CompiledGraph, operation: &str) -> String {
 /// dozen kilobytes however large the graph is.
 const PAGE_BOUND: usize = 200_000;
 
+/// The timed test's bound counts this machine's cores, so it must have them to itself. Its siblings
+/// here work every core for tens of seconds: run beside them on a three-core runner, the plan took
+/// 7.0 s against a 6.7 s bound with no change to the code (release run 46331732955). The timed test
+/// holds this lock alone; the others share it with each other.
+static CORES: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
+fn sharing_cores() -> std::sync::RwLockReadGuard<'static, ()> {
+    CORES
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 #[test]
 fn a_ring_and_a_chain_ten_thousand_long_answer_every_operation_within_their_limit() {
+    let _cores = sharing_cores();
     for (name, graph) in [
         ("ring", vault(LONG, |number| vec![(number + 1) % LONG])),
         (
@@ -88,6 +101,7 @@ fn a_ring_and_a_chain_ten_thousand_long_answer_every_operation_within_their_limi
 
 #[test]
 fn a_hub_fifty_thousand_nodes_depend_on_is_listed_by_the_limit_not_by_its_degree() {
+    let _cores = sharing_cores();
     let graph = vault(HUB, |number| if number == 0 { Vec::new() } else { vec![0] });
     for operation in WHOLE_GRAPH {
         let text = ask(&graph, operation);
@@ -109,6 +123,9 @@ fn maintenance_plan_on_the_hub_reads_each_body_once_and_answers_within_the_bound
     let cores = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get);
     let bound = std::time::Duration::from_millis(20_000 / cores.min(12) as u64);
     let graph = vault(HUB, |number| if number == 0 { Vec::new() } else { vec![0] });
+    let _cores = CORES
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let best = (0..3)
         .map(|_| {
             let started = std::time::Instant::now();
