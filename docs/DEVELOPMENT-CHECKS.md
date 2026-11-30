@@ -42,12 +42,13 @@ headers of `scripts/ci/classify-change.mjs`, `scripts/ci/run-ci-lane.mjs`,
 under `.github/workflows/`.
 
 Pre-push validates the pushed commit, refuses a checkout that could mask its
-inputs, and runs affected lint, Node and unit tests in parallel with the
-relevant cheap checks. Message-part changes use
+inputs, and runs four lanes in parallel: the type check, lint on the changed
+files, and the unit and Node tests the change maps. Message-part changes use
 their composed catalogue once; cross-package imports also select their frontend
-tests. Relevant documentation-registry and workflow-security checks run locally.
-The whole hook includes preparation in its reported duration. Full contract,
-Knip and browser suites remain CI work. The hook builds a stale MCP program only
+tests. Every other gate (documents, records, workflows, languages, licenses)
+runs in CI only, which ran each of them either way and had seen none of them
+fail in two months. The whole hook includes preparation in its reported
+duration. Full contract, Knip and browser suites remain CI work. The hook builds a stale MCP program only
 when a lane will start it (an `mcp/` or `cli/` change, or a selected script
 test whose imports enter `mcp/`); a Rust-only change runs no Rust in the hook,
 because CI compiles, lints and tests it on every OS it ships on.
@@ -62,8 +63,20 @@ compiles: macOS lints the whole workspace and checks formatting, Windows lints
 the platform crates. The goldens comparison runs on Windows in two shards. Test
 and lint jobs place a debug sidecar (`pnpm mcp:build-binary -- --debug`) for
 Tauri's `externalBin`, so no pull-request job compiles the release profile it
-does not ship; the release sidecar, the installer, its Defender scan and the
-install smoke run after merge on `main` and from the release tag.
+does not ship. A push to `main` reuses the verdict of an earlier run that passed
+every test and lint job on the same tree (the train's or the pull request's,
+`scripts/desktop/find-passing-run-of-tree.mjs`) and tests only a tree nothing
+has tested. The nightly run does the same, then builds the installer, scans and
+installs it, and saves the Rust caches pull requests restore; the release tag
+builds and smokes its own installer.
+
+A release does not rerun the code's tests. Its `require-green-ci` job
+(`scripts/desktop/check-release-ci-runs.mjs`) requires the newest finished
+`Checks` run (push or nightly) and `Windows x64 Beta Check` run (push, nightly
+or manual) on the tag's commit to be green, waits up to 35 minutes for one still
+going, and prints the dispatch command for an absent or red one. The release
+still builds, signs, notarizes, scans, installs and verifies what it ships, and
+checks the shipped MCP program against its size ceiling.
 
 Before merge, a pull request's Checks run what its change can affect plus a fixed
 core: changed-file lint, the typecheck, the contracts whose import graph
@@ -136,14 +149,9 @@ before relying on it.
 
 | Lane | Budget | Measured | What it guards |
 |---|---|---|---|
-| **pre-push, whole hook** | 90 s | **54 s** for one web file, mostly the unit lane; **6 s** for one Rust file, which built the release MCP program for 36 s of 42 s until 2026-11-29 (both measured 2026-11-29 on the MCP-in-Rust branch; 10-15 s on 2026-11-18) | the common failure, found before CI |
-| PR CI `contract` | — | formerly 80 s locally | full ratchets stay in CI; removed from pre-push |
-| PR CI `dead_code` | — | formerly 33 s locally | whole-graph Knip stays in CI; removed from pre-push |
-| pre-push `unit` | — | 6-19 s; skipped when every change since the merge base passed `checks:changed -- --run` on the same content | the tests that import the change |
-| pre-push `source_language` | — | 7 s | Korean in source comments |
-| pre-push `lint` | — | 1-3 s | ESLint on the changed files |
-| pre-push `typecheck` · `comment_refs` · `decisions` | — | ~1 s each | types, code-comment citations, a route with no record |
-| pre-push `licenses` | — | 6-23 s (2026-10-02; alone, then beside nine lanes) | the license allow-list and notice freshness, when a shipped dependency tree changes |
+| **pre-push, whole hook** | 90 s | **50 s** for one web file, three lanes, against 54 s and six lanes before the cut (both 2026-11-30); the unit lane is 49-53 s of it | the common failure, found before CI |
+| pre-push `unit` | — | 49-53 s for one web file (2026-11-30); skipped when every change since the merge base passed `checks:changed -- --run` on the same content | the tests that import the change |
+| pre-push `typecheck` · `lint` · `scripts` | — | 2-8 s · 2-3 s · 14 s for this branch's script tests (2026-11-30) | types, ESLint on the changed files, the Node tests a changed script maps |
 | **PR CI, wall clock** | 8 min | plan 25 s, then the slowest job | — |
 | Checks · Check impact plan | 25 s | 21 s avg | a missing plan is RED |
 | Checks · Types · Lint · Docs | 260 s | 150 s avg / 238 s max | type, lint and documentation gates |
@@ -159,7 +167,9 @@ before relying on it.
 | Native · test Rust on macOS | 480 s | estimated; the whole workspace's debug test build took 3m52s | the app and the platform crates on the shipped OS |
 | Native · goldens on Windows (x2) | 600 s | estimated; the unsharded comparison took 5m24s after a 1m21s build | the port answers the goldens on Windows |
 | Native · test and lint Rust on Windows | 600 s | estimated; the whole workspace's bridge tests took 4m11s | the app and the platform crates on Windows, `windows` lint findings |
-| Windows beta · installer (after merge) | 1800 s | 1,976 s on the last green push (installer 999 s) | the unsigned installer installs, launches and is clean |
+| Native · reuse a passing run of the same tree (push, nightly, manual) | 60 s | estimated; a sparse checkout and a few API reads | the test and lint jobs above skip on a tree an earlier run passed |
+| Windows beta · installer (nightly, manual) | 1800 s | 1,378 s median over 4 runs (2026-11-16 to 11-30) | the unsigned installer installs, launches and is clean |
+| Release · require green CI on the release commit | 1800 s | not yet measured; seconds once the runs on the commit are finished | the release commit passed Checks and the native tests |
 | Windows beta · Rust audit (also in the release) | 40 s | not yet measured alone; its steps took 10 s inside the Windows job | Rust advisories and unsoundness, from a lockfile-only checkout |
 | Dependency audit (manifests, lockfiles, weekly) | 40 s | not yet measured; reads lockfiles, installs nothing | a high production advisory in the app or the bundled MCP server |
 | Checks · Windows install canary | 100 s | derived from the release job's 57 s of shared steps | that **any** change can break `pnpm install` on Windows, which is why it carries no path filter |
