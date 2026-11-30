@@ -8,8 +8,10 @@ import { waitForAnimationsDone, waitForBoxStill } from "../../settle";
 
 /**
  * The map analysis chip reads the project note's `Not mapped yet` line and
- * `.ontology-atlas/map-analysis.jsonl`; each test plants one row of the spec's States table
- * (`docs/specs/2026-11-24-map-analysis-record.md`) in a picked folder.
+ * `.ontology-atlas/map-analysis.jsonl`. Each row of the spec's States table
+ * (`docs/specs/2026-11-24-map-analysis-record.md`) is proven in `map-analysis-chip.test.ts`, and a
+ * label that never blinks as lines arrive in `use-map-analysis-chip.test.tsx`; here a person opens
+ * the panel, watches the share move, and the chip covers no control.
  */
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -101,87 +103,6 @@ test.describe("the map analysis chip", () => {
     await expect(trigger(page)).toBeFocused();
   });
 
-  test("says no analysis is recorded when only the note's line exists", async ({ page }) => {
-    await openPlantedFolder(page, { "storefront.md": withLine(38) });
-    await expect(chip(page)).toHaveAttribute("data-pill", "shareOnly");
-    await expect(chip(page)).toHaveAttribute("data-record", "absent");
-    await trigger(page).click();
-    await expect(page.getByTestId("map-analysis-no-record")).toBeVisible();
-    await expect(page.getByTestId("map-analysis-row")).toHaveCount(0);
-  });
-
-  test("keeps the note's share and says the record cannot be read when no line parses", async ({ page }) => {
-    await openPlantedFolder(page, { "storefront.md": withLine(38), [RECORD_PATH]: "not a record\n{\"v\":9}\n" });
-    await expect(chip(page)).toHaveAttribute("data-pill", "shareOnly");
-    await expect(chip(page)).toHaveAttribute("data-record", "unreadable");
-    await expect(trigger(page)).toContainText("62%");
-    await trigger(page).click();
-    await expect(page.getByTestId("map-analysis-unreadable")).toBeVisible();
-  });
-
-  test("drops the share when the analyses connected no code", async ({ page }) => {
-    await openPlantedFolder(page, { [RECORD_PATH]: record({ number: 1, agoMs: 2 * DAY_MS, offMap: null }) });
-    await expect(chip(page)).toHaveAttribute("data-pill", "noShare");
-    await expect(trigger(page)).not.toContainText("%");
-    await trigger(page).click();
-    await expect(page.getByTestId("map-analysis-row")).toHaveCount(1);
-    await expect(page.getByTestId("map-analysis-share")).toHaveCount(0);
-  });
-
-  test("reads everything on the map once the line is gone and the last count left nothing off", async ({ page }) => {
-    await openPlantedFolder(page, { [RECORD_PATH]: record({ number: 4, agoMs: DAY_MS, offMap: 0, total: 383 }) });
-    await expect(chip(page)).toHaveAttribute("data-pill", "full");
-    await expect(trigger(page)).toContainText("100%");
-    await trigger(page).click();
-    await expect(page.getByTestId("map-analysis-share")).toContainText("383");
-    await expect(page.getByTestId("map-analysis-map-rest"), "nothing is left to map").toHaveCount(0);
-  });
-
-  test("reads as analyzing now while the latest line is minutes old", async ({ page }) => {
-    await openPlantedFolder(page, { "storefront.md": withLine(38), [RECORD_PATH]: record({ number: 2, agoMs: 60_000 }) });
-    await expect(chip(page)).toHaveAttribute("data-pill", "running");
-  });
-
-  test("changes its label once, never blinking, as an agent's lines arrive while the map is open", async ({ page }) => {
-    await openPlantedFolder(page, { "storefront.md": withLine(38), [RECORD_PATH]: record({ number: 2, agoMs: 2 * DAY_MS }) });
-    await expect(chip(page)).toHaveAttribute("data-pill", "full");
-    await trigger(page).click();
-    await expect(page.getByTestId("map-analysis-row")).toHaveCount(1);
-    await waitForAnimationsDone(chip(page));
-
-    await page.evaluate(() => {
-      const frames: string[] = [];
-      const sample = () => {
-        const button = document.querySelector<HTMLElement>('[data-testid="map-analysis-chip-trigger"]');
-        if (button) frames.push(`${Math.round(button.getBoundingClientRect().width)}|${button.textContent ?? ""}`);
-        requestAnimationFrame(sample);
-      };
-      (window as unknown as { __chipFrames: string[] }).__chipFrames = frames;
-      requestAnimationFrame(sample);
-    });
-    const appendLine = (number: number) =>
-      (async () => {
-        const text = (await readDesktopFile(page, RECORD_PATH)) ?? "";
-        const at = new Date().toISOString();
-        const line = JSON.stringify({ v: 1, analysis: `terminal-${number}`, number, session: `terminal-${number}`, origin: "session", startedAt: at, at, agent: "claude-code", sourceCommit: null, sourceDirty: null, abilities: { total: 100, offMap: 38 }, areas: { total: 9, notMapped: 3 }, concepts: { added: 1, changed: 0, removed: 0 } });
-        await writeDesktopFile(page, RECORD_PATH, `${text}${line}\n`);
-        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-      })();
-
-    await appendLine(3);
-    await expect(page.getByTestId("map-analysis-row")).toHaveCount(2, { timeout: 30_000 });
-    await expect(chip(page)).toHaveAttribute("data-pill", "running");
-    await appendLine(4);
-    await expect(page.getByTestId("map-analysis-row")).toHaveCount(3, { timeout: 30_000 });
-    await waitForAnimationsDone(chip(page));
-
-    const frames = await page.evaluate(() => (window as unknown as { __chipFrames: string[] }).__chipFrames);
-    const labels = frames.map((frame) => frame.slice(frame.indexOf("|") + 1)).filter((label, index, list) => index === 0 || label !== list[index - 1]);
-    expect(labels, `the label changed ${labels.length - 1} times: ${labels.join(" -> ")}`).toHaveLength(2);
-    const widths = frames.map((frame) => frame.slice(0, frame.indexOf("|"))).filter((width, index, list) => index === 0 || width !== list[index - 1]);
-    expect(new Set(widths).size, `the width came back to a value it left: ${widths.join(" -> ")}`).toBe(widths.length);
-  });
-
   test("moves the share from the value last drawn when the note's line changes", async ({ page }) => {
     await openPlantedFolder(page, { "storefront.md": withLine(38), [RECORD_PATH]: record({ number: 3, agoMs: 4 * DAY_MS }) });
     await expect(trigger(page)).toContainText("62%");
@@ -251,24 +172,22 @@ test.describe("the map analysis chip", () => {
       return { hidden, overlapping };
     });
 
-  for (const size of [
-    { width: 1040, height: 720 },
-    { width: 1512, height: 900 },
-    { width: 1920, height: 1080 },
-  ]) {
-    test(`overlaps no control at ${size.width}x${size.height}`, async ({ page }) => {
-      await openPlantedFolder(page, { "storefront.md": withLine(38), [RECORD_PATH]: record({ number: 3, agoMs: 4 * DAY_MS }) }, size);
+  test("overlaps no control at any window width, nor with the agent dock open at the minimum", async ({ page }) => {
+    await openPlantedFolder(page, { "storefront.md": withLine(38), [RECORD_PATH]: record({ number: 3, agoMs: 4 * DAY_MS }) });
+    for (const size of [
+      { width: 1512, height: 900 },
+      { width: 1920, height: 1080 },
+      { width: 1040, height: 720 },
+    ]) {
+      await page.setViewportSize(size);
       await expect(chip(page)).toBeVisible();
+      await waitForBoxStill(chip(page));
       await waitForAnimationsDone(chip(page));
       const covered = await coverage(page);
-      expect(covered.hidden, "another surface covers the chip").toEqual([]);
-      expect(covered.overlapping, "the chip overlaps a control").toEqual([]);
-    });
-  }
+      expect(covered.hidden, `another surface covers the chip at ${size.width}x${size.height}`).toEqual([]);
+      expect(covered.overlapping, `the chip overlaps a control at ${size.width}x${size.height}`).toEqual([]);
+    }
 
-  test("overlaps no control at the app's minimum window with the agent dock open", async ({ page }) => {
-    await openPlantedFolder(page, { "storefront.md": withLine(38), [RECORD_PATH]: record({ number: 3, agoMs: 4 * DAY_MS }) }, { width: 1040, height: 720 });
-    await expect(chip(page)).toBeVisible();
     await page.getByTestId("topology-vault-agent-toggle").click();
     const dock = page.getByTestId("vault-agent-panel");
     await expect(dock).toHaveAttribute("data-agent-panel-state", "open");

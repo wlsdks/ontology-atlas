@@ -115,7 +115,11 @@ export interface AcpChatPanelProps {
   mcpServers?: unknown[];
   /** False renders the scaffold without starting the ACP process. */
   sessionEnabled?: boolean;
-  resumeLatest?: boolean;
+  /**
+   * True reopens the folder's latest conversation instead of a blank one. Required, so a new
+   * mount states it: a dock that forgot it would drop the conversation a person left.
+   */
+  resumeLatest: boolean;
   putAway?: boolean;
   /** Only runtimes with a guard; with one entry there is nothing to choose. */
   runtimes?: ReadonlyArray<{ id: string; label: string }>;

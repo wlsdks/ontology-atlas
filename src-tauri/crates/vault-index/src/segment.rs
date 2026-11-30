@@ -18,6 +18,8 @@ fn is_paired_script(c: char) -> bool {
 /// Words of other alphabets stay whole and lowercased; a Hangul, kana or CJK run becomes its
 /// overlapping pairs, so a term inside a longer run is found as a phrase of pairs. O(n).
 pub(crate) fn for_each_token(text: &str, mut emit: impl FnMut(&str)) {
+    #[cfg(test)]
+    tests::CHARACTERS_SEGMENTED.with(|count| count.set(count.get() + text.chars().count()));
     let mut word = String::new();
     let mut pair = String::with_capacity(8);
     let (mut previous, mut run_length) = (None::<char>, 0usize);
@@ -106,6 +108,16 @@ pub(crate) fn match_expression(query: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
+
+    thread_local! {
+        /// Characters `for_each_token` was handed on this thread.
+        pub(super) static CHARACTERS_SEGMENTED: Cell<usize> = const { Cell::new(0) };
+    }
+
+    fn segmented() -> usize {
+        CHARACTERS_SEGMENTED.with(Cell::get)
+    }
 
     fn tokens(text: &str) -> String {
         let mut out = String::new();
@@ -138,9 +150,10 @@ mod tests {
     #[test]
     fn a_pasted_page_is_cut_to_the_query_limits() {
         let page = "alpha ".repeat(200_000);
-        let started = std::time::Instant::now();
+        let before = segmented();
         let expression = match_expression(&page).unwrap();
-        assert!(started.elapsed() < std::time::Duration::from_millis(50));
+        // Sixteen five-letter terms are segmented, not the 1.2 million characters pasted.
+        assert_eq!(segmented() - before, MAX_QUERY_TERMS * "alpha".len());
         assert_eq!(expression.matches("AND").count(), MAX_QUERY_TERMS - 1);
         let hangul = "가".repeat(MAX_QUERY_BYTES);
         let cut = match_expression(&hangul).unwrap();

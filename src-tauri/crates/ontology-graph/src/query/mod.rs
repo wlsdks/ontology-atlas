@@ -31,6 +31,7 @@ use serde::Serialize;
 
 use crate::compiled_graph::CompiledGraph;
 
+pub use containment_steps::containment_reads;
 pub use operation::Operation;
 pub use project_scope_slugs::project_scope_slugs;
 pub use query_error::QueryError;

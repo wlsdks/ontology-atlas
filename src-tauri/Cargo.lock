@@ -3069,7 +3069,6 @@ dependencies = [
  "raw-source-text",
  "regex",
  "repository-survey",
- "rustix",
  "saved-constellations",
  "serde",
  "serde_json",
@@ -3084,7 +3083,6 @@ dependencies = [
  "vault-edit",
  "vault-validation",
  "wiki-pages",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
