@@ -49,6 +49,9 @@ async function openGit(page: Page) {
   await mountDesktopVault(page);
   await page.getByTestId("app-nav-rail-item-git").click();
   await expect(page.getByTestId("atlas-git-location")).toBeVisible({ timeout: 60_000 });
+  // While the route crossfade runs, the page is a snapshot and a hit test lands on the shell, not
+  // on the new page's controls.
+  await expect(page.locator("html.route-crossfade")).toHaveCount(0);
 }
 
 for (const [width, height] of SIZES) {
