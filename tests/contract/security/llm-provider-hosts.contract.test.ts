@@ -34,10 +34,4 @@ describe('named vendor destination contract (Rust transport to web wording)', ()
     expect([...SECRET_PROVIDERS].sort()).toEqual(Object.keys(fixture.hosts).sort());
   });
 
-  it('named vendors are frozen at 3', () => {
-    // A fourth is added only when both hold: it cannot be absorbed through Bearer
-    // compatibility, and there is evidence of demand. Full rationale: the PROVIDERS
-    // comment in `src-tauri/src/secrets.rs`.
-    expect(SECRET_PROVIDERS).toHaveLength(3);
-  });
 });

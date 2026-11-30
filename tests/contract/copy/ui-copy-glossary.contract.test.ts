@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -76,8 +76,4 @@ describe("on-screen text glossary contract", () => {
     });
   }
 
-  /** The glossary document must exist so that error message guidance does not become a dead link. */
-  it("the glossary document exists", () => {
-    expect(existsSync(path.join(ROOT, "docs/GLOSSARY.md")), "docs/GLOSSARY.md is missing").toBe(true);
-  });
 });

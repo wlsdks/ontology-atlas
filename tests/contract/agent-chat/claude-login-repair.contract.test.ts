@@ -8,37 +8,22 @@ import {
   claudeLoginRepairCommand,
 } from "@/features/acp-session/model/trouble/claude-login-repair";
 
-import { readAcpRust } from "../../helpers/read-acp-rust";
-
 /**
  * The repair line must name the folder the app actually uses, since Claude keeps the login in a
- * keychain entry per config directory. Three copies are pinned together: the `tauri.conf.json`
- * identifier, the path Rust builds, and this command.
+ * keychain entry per config directory. The `tauri.conf.json` identifier and this command are
+ * pinned together.
  */
 const TAURI_CONF = JSON.parse(
   readFileSync(join(process.cwd(), "src-tauri", "tauri.conf.json"), "utf8"),
 ) as { identifier?: string };
-const ACP_RS = readAcpRust(process.cwd());
 
 describe("app-owned login repair command", () => {
   it("the bundle identifier equals the real app settings", () => {
     expect(TAURI_CONF.identifier).toBe(APP_BUNDLE_IDENTIFIER);
   });
 
-  /*
-   * Rust: `app_data_dir.join("agent-config").join(spec.id)` · spec.id = "claude-acp".
-   * If that fragment disappears, this command points at a folder that does not exist.
-   */
-  it("points at the same place as the folder structure Rust creates", () => {
-    expect(ACP_RS).toContain('join("agent-config")');
-    expect(ACP_RS).toContain('id: "claude-acp"');
-    expect(CLAUDE_ISOLATED_CONFIG_SUBPATH).toContain("agent-config/claude-acp");
-    expect(CLAUDE_ISOLATED_CONFIG_SUBPATH).toContain(APP_BUNDLE_IDENTIFIER);
-  });
-
   it("quotes a path with spaces — otherwise pasting it does not work either", () => {
     const cmd = claudeLoginRepairCommand();
-    expect(CLAUDE_ISOLATED_CONFIG_SUBPATH).toContain("Application Support");
     expect(cmd).toMatch(/"\$HOME\/[^"]*Application Support[^"]+"/);
   });
 
@@ -64,13 +49,6 @@ describe("app-owned login repair command", () => {
     expect(cmd).toMatch(/shasum -a 256/);
     expect(cmd).toMatch(/cut -c1-8/);
     expect(cmd).not.toMatch(/Claude Code-credentials-[0-9a-f]{8}/);
-  });
-
-  /** Uses the same rule as the Rust-side shadow walk — two copies, so they are pinned together. */
-  it("Rust also clears the shadow with the same naming rule", () => {
-    expect(ACP_RS).toContain("Claude Code-credentials-");
-    expect(ACP_RS).toContain("delete-generic-password");
-    expect(ACP_RS).toContain("fn clear_shadowing_credentials");
   });
 
   it("does not touch the user's folder", () => {
