@@ -108,7 +108,7 @@ export function AcpChatPanelBody({
   noticeActions = null,
   mcpServers,
   sessionEnabled = true,
-  resumeLatest = false,
+  resumeLatest,
   putAway = false,
   runtimes = [],
   onRuntimeChange,
