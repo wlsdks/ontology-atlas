@@ -123,54 +123,6 @@
       "reason": "Row 37: growth_plan's next reads (the reads each node's own Uncertainty section asks for) need the body reader of slice 11; the Rust answer carries none yet. A named gap, not a wanted change."
     },
     {
-      "case": "imports/inspect-architecture-atlas-ontology-vault-as-root",
-      "where": "answer",
-      "id": 1,
-      "path": "result.content[0].text#/measured",
-      "change": 35,
-      "reason": "Unfinished, not decided: a scan root that is not inside a git repository gets no `measured` stamp from the Rust server until slice 11 ports the app's folder probe once for both tools; the JavaScript server stamps it (row 35). The harness names only the text of the answer, so a second difference in this one answer would not show: the brief's judgement is proven by the `architecture_conformance` unit tests and a repository's stamp by `mcp-server/tests/inspects_architecture.rs`."
-    },
-    {
-      "case": "imports/inspect-architecture-atlas-ontology-vault-as-root",
-      "where": "answer",
-      "id": 1,
-      "path": "result.structuredContent.measured",
-      "change": 35,
-      "reason": "Unfinished, not decided: a scan root that is not inside a git repository gets no `measured` stamp from the Rust server until slice 11 ports the app's folder probe once for both tools; the JavaScript server stamps it (row 35). The harness names only the text of the answer, so a second difference in this one answer would not show: the brief's judgement is proven by the `architecture_conformance` unit tests and a repository's stamp by `mcp-server/tests/inspects_architecture.rs`."
-    },
-    {
-      "case": "imports/inspect-architecture-folder-without-git",
-      "where": "answer",
-      "id": 1,
-      "path": "result.content[0].text#/measured",
-      "change": 35,
-      "reason": "Unfinished, not decided: a scan root that is not inside a git repository gets no `measured` stamp from the Rust server until slice 11 ports the app's folder probe once for both tools; the JavaScript server stamps it (row 35). The harness names only the text of the answer, so a second difference in this one answer would not show: the brief's judgement is proven by the `architecture_conformance` unit tests and a repository's stamp by `mcp-server/tests/inspects_architecture.rs`."
-    },
-    {
-      "case": "imports/inspect-architecture-folder-without-git",
-      "where": "answer",
-      "id": 1,
-      "path": "result.structuredContent.measured",
-      "change": 35,
-      "reason": "Unfinished, not decided: a scan root that is not inside a git repository gets no `measured` stamp from the Rust server until slice 11 ports the app's folder probe once for both tools; the JavaScript server stamps it (row 35). The harness names only the text of the answer, so a second difference in this one answer would not show: the brief's judgement is proven by the `architecture_conformance` unit tests and a repository's stamp by `mcp-server/tests/inspects_architecture.rs`."
-    },
-    {
-      "case": "imports/inspect-architecture-profile-by-slug-without-git",
-      "where": "answer",
-      "id": 1,
-      "path": "result.content[0].text#/measured",
-      "change": 35,
-      "reason": "Unfinished, not decided: a scan root that is not inside a git repository gets no `measured` stamp from the Rust server until slice 11 ports the app's folder probe once for both tools; the JavaScript server stamps it (row 35). The harness names only the text of the answer, so a second difference in this one answer would not show: the brief's judgement is proven by the `architecture_conformance` unit tests and a repository's stamp by `mcp-server/tests/inspects_architecture.rs`."
-    },
-    {
-      "case": "imports/inspect-architecture-profile-by-slug-without-git",
-      "where": "answer",
-      "id": 1,
-      "path": "result.structuredContent.measured",
-      "change": 35,
-      "reason": "Unfinished, not decided: a scan root that is not inside a git repository gets no `measured` stamp from the Rust server until slice 11 ports the app's folder probe once for both tools; the JavaScript server stamps it (row 35). The harness names only the text of the answer, so a second difference in this one answer would not show: the brief's judgement is proven by the `architecture_conformance` unit tests and a repository's stamp by `mcp-server/tests/inspects_architecture.rs`."
-    },
-    {
       "case": "safety/confined-reads-descriptor-at-the-transport-limit",
       "where": "answer",
       "id": 1,
