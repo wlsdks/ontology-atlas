@@ -53,7 +53,7 @@ function hookFixture(t, changes) {
 }
 
 test('the hook refuses a different pushed commit and accepts a tag for HEAD', (t) => {
-  const fixture = hookFixture(t, { 'README.md': 'changed\n' });
+  const fixture = hookFixture(t, { 'src/value.ts': 'export const value = 1;\n' });
   const wrong = fixture.run({ input: `refs/heads/other ${fixture.base} refs/heads/other ${fixture.base}\n` });
   assert.equal(wrong.status, 1, wrong.stdout + wrong.stderr);
   assert.deepEqual(fixture.commands(), []);
@@ -118,19 +118,16 @@ test('changed script tests run once and their lint or test failure blocks the pu
   }
 });
 
-test('document registries and workflow guards run only for their inputs and block failures', (t) => {
-  const fixture = hookFixture(t, { 'README.md': 'changed\n', '.github/workflows/probe.yml': 'name: Probe\n' });
-  const green = fixture.run();
-  assert.equal(green.status, 0, green.stdout + green.stderr);
-  const commands = fixture.commands();
-  assert.equal(commands.filter((args) => args[0] === 'dev-checks:check').length, 1);
-  const workflow = commands.filter((args) => args.includes('tests/contract/security/workflow-security.contract.test.ts'));
-  assert.equal(workflow.length, 1);
-  assert.ok(workflow[0].includes('tests/contract/security/github-action-pins.contract.test.ts'));
-  for (const arg of ['dev-checks:check', 'tests/contract/security/workflow-security.contract.test.ts']) {
-    const red = fixture.run({ env: { FAIL_ARGUMENT: arg } });
-    assert.equal(red.status, 1, red.stdout + red.stderr);
-  }
+test('documents, workflows and the lockfile start no lane, so CI alone judges them', (t) => {
+  const fixture = hookFixture(t, {
+    'README.md': 'changed\n',
+    '.github/workflows/probe.yml': 'name: Probe\n',
+    'pnpm-lock.yaml': 'lockfileVersion: 9.0\n',
+  });
+  const result = fixture.run();
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /No type, lint, unit or script lane matches this change/);
+  assert.deepEqual(fixture.commands(), []);
 });
 
 test('unit plan targets only existing changed tests while ignoring package metadata', () => {
@@ -241,39 +238,6 @@ test('planner CLI exits nonzero when the exact Git scope cannot be read', () => 
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 });
 
- test('real pre-push defers full scans and rejects a failing selected lane', () => {
-  const cwd=mkdtempSync(join(tmpdir(),'atlas-hook-'));
-  try {
-    const git=(...args)=>execFileSync('git',args,{cwd,stdio:'pipe'});
-    git('init'); git('config','user.email','test@example.com'); git('config','user.name','Test');
-    writeFileSync(join(cwd,'README.md'),'before'); git('add','.'); git('commit','-m','base');
-    git('update-ref','refs/remotes/origin/main','HEAD');
-    writeFileSync(join(cwd,'README.md'),'after');
-    mkdirSync(join(cwd,'src/entities/docs-vault/data'),{recursive:true});
-    writeFileSync(join(cwd,'src/entities/docs-vault/data/content.json'),'{}');
-    git('add','.'); git('commit','-m','change');
-    const bin=join(cwd,'bin'); mkdirSync(bin);
-    writeFileSync(join(bin,'pnpm'),'#!/bin/sh\ncase "$1" in docs:language) exit "${PROBE_FAILURE:-0}";; source:language) exit "${LANGUAGE_FAILURE:-0}";; esac\nexit 0\n',{mode:0o755});
-    mkdirSync(join(cwd,'scripts/quality/source-language'),{recursive:true});
-    copyFileSync(new URL('../quality/source-language/source-paths.mjs',import.meta.url),join(cwd,'scripts/quality/source-language/source-paths.mjs'));
-    writeNodeShim(bin, { unitCommand: ':', proof: false });
-    const hook=new URL('../../.githooks/pre-push',import.meta.url).pathname;
-    const run=(failure,languageFailure=0)=>spawnSync('sh',[hook],{cwd,encoding:'utf8',input:`refs/heads/test ${String(git('rev-parse','HEAD')).trim()} refs/heads/test ${BASE}\n`,env:{...process.env,PATH:bin+':'+process.env.PATH,PROBE_FAILURE:String(failure),LANGUAGE_FAILURE:String(languageFailure)}});
-    const green=run(0); assert.equal(green.status,0,green.stdout+green.stderr);
-    assert.match(green.stdout,/Running .*docs/); assert.doesNotMatch(green.stdout,/Running .*\b(contract|dead_code|unit)\b/);
-    assert.doesNotMatch(green.stdout,/Running .*source_language/);
-    const red=run(7); assert.equal(red.status,1); assert.match(red.stdout,/FAIL\s+docs/);
-    git('update-ref','refs/remotes/origin/main','HEAD');
-    writeFileSync(join(cwd,'src/entities/docs-vault/data/content.json'),'{}\n');
-    git('add','src/entities/docs-vault/data/content.json'); git('commit','-m','data');
-    const data=run(0); assert.equal(data.status,0,data.stdout+data.stderr);
-    assert.doesNotMatch(data.stdout,/Running .*\b(source_language|comment_refs)\b/);
-    writeFileSync(join(cwd,'probe.rs'),'// source comment\n');
-    git('add','probe.rs'); git('commit','-m','source');
-    const source=run(0,9); assert.equal(source.status,1); assert.match(source.stdout,/FAIL\s+source_language/);
-  } finally {rmSync(cwd,{recursive:true,force:true});}
- });
-
  test('a changed file name reaches eslint as data and is never executed', () => {
   const cwd=mkdtempSync(join(tmpdir(),'atlas-hook-names-'));
   try {
@@ -298,25 +262,6 @@ test('planner CLI exits nonzero when the exact Git scope cannot be read', () => 
   } finally {rmSync(cwd,{recursive:true,force:true});}
  });
 
- test('a lockfile change runs the license lane, and a refused license stops the push', () => {
-  const cwd=mkdtempSync(join(tmpdir(),'atlas-hook-licenses-'));
-  try {
-    const git=(...args)=>execFileSync('git',args,{cwd,stdio:'pipe'});
-    git('init'); git('config','user.email','test@example.com'); git('config','user.name','Test');
-    writeFileSync(join(cwd,'README.md'),'base'); git('add','.'); git('commit','-m','base');
-    git('update-ref','refs/remotes/origin/main','HEAD');
-    writeFileSync(join(cwd,'pnpm-lock.yaml'),'lockfileVersion: 9.0\n'); git('add','.'); git('commit','-m','lock');
-    const bin=join(cwd,'bin'); mkdirSync(bin);
-    writeFileSync(join(bin,'pnpm'),'#!/bin/sh\ncase "$1" in licenses:check) exit "${LICENSE_FAILURE:-0}";; esac\nexit 0\n',{mode:0o755});
-    writeNodeShim(bin, { unitCommand: ':', proof: false });
-    const hook=new URL('../../.githooks/pre-push',import.meta.url).pathname;
-    const run=(failure)=>spawnSync('sh',[hook],{cwd,encoding:'utf8',input:`refs/heads/test ${String(git('rev-parse','HEAD')).trim()} refs/heads/test ${BASE}\n`,env:{...process.env,PATH:bin+':'+process.env.PATH,LICENSE_FAILURE:String(failure)}});
-    const green=run(0); assert.equal(green.status,0,green.stdout+green.stderr);
-    assert.match(green.stdout,/Running .*\blicenses\b/);
-    const red=run(3); assert.equal(red.status,1); assert.match(red.stdout,/FAIL\s+licenses/);
-  } finally {rmSync(cwd,{recursive:true,force:true});}
- });
-
  test('lanes never inherit the pushing repository through GIT_DIR', () => {
   // Git exports GIT_DIR to hooks; a lane that builds a scratch repository in a temp directory must
   // not configure or commit to the real one.
@@ -326,15 +271,15 @@ test('planner CLI exits nonzero when the exact Git scope cannot be read', () => 
     git('init'); git('config','user.email','test@example.com'); git('config','user.name','Owner');
     writeFileSync(join(cwd,'README.md'),'before'); git('add','.'); git('commit','-m','base');
     git('update-ref','refs/remotes/origin/main','HEAD');
-    writeFileSync(join(cwd,'README.md'),'after'); git('add','.'); git('commit','-m','change');
+    mkdirSync(join(cwd,'src')); writeFileSync(join(cwd,'src/probe.ts'),'export {};\n'); git('add','.'); git('commit','-m','change');
     const bin=join(cwd,'bin'); mkdirSync(bin);
-    // The docs lane stands in for any fixture test: a fresh repository in a temp dir.
-    writeFileSync(join(bin,'pnpm'),'#!/bin/sh\ncase "$1" in docs:language) d=$(mktemp -d) && cd "$d" && git init -q . && git config user.name Leak ;; esac\nexit 0\n',{mode:0o755});
+    // The typecheck lane stands in for any fixture test: a fresh repository in a temp dir.
+    writeFileSync(join(bin,'pnpm'),'#!/bin/sh\ncase "$2" in tsc) d=$(mktemp -d) && cd "$d" && git init -q . && git config user.name Leak ;; esac\nexit 0\n',{mode:0o755});
     writeNodeShim(bin, { unitCommand: ':', proof: false });
     const hook=new URL('../../.githooks/pre-push',import.meta.url).pathname;
     const result=spawnSync('sh',[hook],{cwd,encoding:'utf8',input:`refs/heads/test ${String(git('rev-parse','HEAD')).trim()} refs/heads/test ${BASE}\n`,env:{...process.env,PATH:bin+':'+process.env.PATH,GIT_DIR:join(cwd,'.git')}});
     assert.equal(result.status,0,result.stdout+result.stderr);
-    assert.match(result.stdout,/Running .*docs/);
+    assert.match(result.stdout,/Running .*typecheck/);
     assert.equal(git('config','user.name'),'Owner','a lane rewrote the pushing repository\'s config');
   } finally {rmSync(cwd,{recursive:true,force:true});}
  });
