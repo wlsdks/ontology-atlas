@@ -1,0 +1,105 @@
+//! What the WebView and the open folder say to each other, written once here; the TypeScript
+//! copy in `src/shared/lib/open-vault/open-vault-protocol.ts` is generated from these types
+//! (`bindings_tests.rs`).
+
+use serde::{Deserialize, Serialize};
+#[cfg(test)]
+use ts_rs::TS;
+
+/// One open of one folder in one window, at one state of that folder. Every message carries it,
+/// and the WebView drops a message of an open that is not its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct OpenVaultIdentity {
+    pub open_id: u32,
+    /// Goes up by one for each state of the folder Rust holds.
+    pub revision: u32,
+}
+
+/// What a layout or search request carries and its reply repeats: the open and revision it was
+/// asked on, and its number, which a newer request of the same kind outdates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RequestStamp {
+    pub open_id: u32,
+    pub revision: u32,
+    pub request: u32,
+}
+
+/// The requests a newer one of the same kind cancels. A request of one kind never cancels
+/// another kind, so typing never restarts the layout.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum RequestKind {
+    Layout,
+    Search,
+}
+
+/// Every way an open-folder command fails. A command rejects with the code alone, which the
+/// screen localizes (`coded_error.rs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum OpenVaultError {
+    /// The snapshot bytes do not follow the format `snapshot.rs` reads.
+    SnapshotMalformed,
+    /// The message names an open this window has since replaced or never had.
+    StaleOpen,
+    /// The request was asked on a revision the open folder has moved past.
+    StaleRevision,
+    /// A newer request of the same kind, a new open or a closed window outdated this one.
+    Cancelled,
+    LayoutFailed,
+    SearchFailed,
+    ReadFailed,
+}
+
+impl OpenVaultError {
+    #[cfg(test)]
+    pub(crate) const ALL: [OpenVaultError; 7] = [
+        OpenVaultError::SnapshotMalformed,
+        OpenVaultError::StaleOpen,
+        OpenVaultError::StaleRevision,
+        OpenVaultError::Cancelled,
+        OpenVaultError::LayoutFailed,
+        OpenVaultError::SearchFailed,
+        OpenVaultError::ReadFailed,
+    ];
+
+    pub(crate) fn code(self) -> &'static str {
+        match self {
+            OpenVaultError::SnapshotMalformed => "snapshot-malformed",
+            OpenVaultError::StaleOpen => "stale-open",
+            OpenVaultError::StaleRevision => "stale-revision",
+            OpenVaultError::Cancelled => "cancelled",
+            OpenVaultError::LayoutFailed => "layout-failed",
+            OpenVaultError::SearchFailed => "search-failed",
+            OpenVaultError::ReadFailed => "read-failed",
+        }
+    }
+}
+
+impl From<OpenVaultError> for String {
+    fn from(error: OpenVaultError) -> Self {
+        error.code().to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::OpenVaultError;
+
+    /// The screen reads the rejection text and the generated union names the same codes.
+    #[test]
+    fn every_error_code_is_its_serialized_name() {
+        for error in OpenVaultError::ALL {
+            assert_eq!(
+                serde_json::to_value(error).unwrap(),
+                serde_json::Value::String(error.code().to_string())
+            );
+        }
+    }
+}

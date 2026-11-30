@@ -1,0 +1,167 @@
+//! The near-title warning while a person types a new node's title: the one existing node of the
+//! same kind whose title is equal after normalisation (score 1) or shares enough words (the Jaccard
+//! index of the two sets of words). Same-named nodes of different kinds are legitimate.
+//!
+//! This is the editor's rule, not `vault_document::near_titles`, which also counts typos, floors
+//! at 0.3 and lists three; the two answer different questions.
+
+use std::collections::HashSet;
+
+use answer_format::whitespace::collapse_whitespace;
+use icu_properties::props::{GeneralCategory, GeneralCategoryGroup};
+use icu_properties::CodePointMapData;
+
+/// Higher than the read hint's 0.3: this warns while the person types, and false alarms teach
+/// people to ignore it.
+pub const DEFAULT_MIN_SCORE: f64 = 0.6;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SimilarNodeCandidate {
+    pub slug: String,
+    pub title: String,
+    pub kind: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SimilarNodeMatch {
+    /// The candidate's position in the input.
+    pub candidate: usize,
+    /// 1 for an equal title after normalisation, otherwise the share of words in common.
+    pub score: f64,
+}
+
+fn is_word_character(character: char) -> bool {
+    let category = CodePointMapData::<GeneralCategory>::new().get(character);
+    GeneralCategoryGroup::Letter.contains(category)
+        || GeneralCategoryGroup::Number.contains(category)
+}
+
+/// Runs of letters and digits of any script (`\p{L}` and `\p{N}`) of the lower-cased text.
+fn words(text: &str) -> HashSet<String> {
+    text.to_lowercase()
+        .split(|character: char| !is_word_character(character))
+        .filter(|word| !word.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+fn normalize_title(text: &str) -> String {
+    collapse_whitespace(&text.to_lowercase())
+}
+
+fn title_similarity(a: &str, b: &str) -> f64 {
+    let normalized_a = normalize_title(a);
+    let normalized_b = normalize_title(b);
+    if normalized_a.is_empty() || normalized_b.is_empty() {
+        return 0.0;
+    }
+    if normalized_a == normalized_b {
+        return 1.0;
+    }
+    let words_a = words(a);
+    let words_b = words(b);
+    if words_a.is_empty() || words_b.is_empty() {
+        return 0.0;
+    }
+    let shared = words_a.intersection(&words_b).count();
+    if shared == 0 {
+        return 0.0;
+    }
+    let union = words_a.len() + words_b.len() - shared;
+    shared as f64 / union as f64
+}
+
+/// The single highest-scoring close match of the same `kind` for the title being typed, the first
+/// one on a tie; an exact match always counts, partial overlap must reach `min_score`. O(n * w)
+/// for n candidates of w words.
+pub fn find_similar_node_by_title(
+    title: &str,
+    kind: &str,
+    candidates: &[SimilarNodeCandidate],
+    exclude_slug: Option<&str>,
+    min_score: f64,
+) -> Option<SimilarNodeMatch> {
+    if normalize_title(title).is_empty() || kind.is_empty() {
+        return None;
+    }
+    let mut best: Option<SimilarNodeMatch> = None;
+    for (position, candidate) in candidates.iter().enumerate() {
+        if candidate.kind != kind {
+            continue;
+        }
+        if exclude_slug.is_some_and(|slug| !slug.is_empty() && candidate.slug == slug) {
+            continue;
+        }
+        if normalize_title(&candidate.title).is_empty() {
+            continue;
+        }
+        let score = title_similarity(title, &candidate.title);
+        if score == 0.0 || (score < 1.0 && score < min_score) {
+            continue;
+        }
+        if best.as_ref().is_none_or(|held| score > held.score) {
+            best = Some(SimilarNodeMatch {
+                candidate: position,
+                score,
+            });
+        }
+    }
+    best
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn candidate(slug: &str, title: &str, kind: &str) -> SimilarNodeCandidate {
+        SimilarNodeCandidate {
+            slug: slug.into(),
+            title: title.into(),
+            kind: kind.into(),
+        }
+    }
+
+    #[test]
+    fn an_equal_title_of_the_same_kind_wins_and_other_kinds_never_count() {
+        let held = [
+            candidate("a", "Order  Flow", "domain"),
+            candidate("b", "order flow", "capability"),
+            candidate("c", "Order flow review", "capability"),
+        ];
+        let found =
+            find_similar_node_by_title(" ORDER flow", "capability", &held, None, DEFAULT_MIN_SCORE);
+        assert_eq!(
+            found,
+            Some(SimilarNodeMatch {
+                candidate: 1,
+                score: 1.0
+            })
+        );
+        let excluded = find_similar_node_by_title(
+            "order flow",
+            "capability",
+            &held,
+            Some("b"),
+            DEFAULT_MIN_SCORE,
+        );
+        assert_eq!(excluded.map(|found| found.candidate), Some(2));
+    }
+
+    #[test]
+    fn hangul_words_are_words() {
+        // "order cancel" and "order cancel policy".
+        let held = [candidate(
+            "a",
+            "\u{c8fc}\u{bb38} \u{cde8}\u{c18c} \u{c815}\u{cc45}",
+            "capability",
+        )];
+        let found = find_similar_node_by_title(
+            "\u{c8fc}\u{bb38} \u{cde8}\u{c18c}",
+            "capability",
+            &held,
+            None,
+            DEFAULT_MIN_SCORE,
+        );
+        assert_eq!(found.map(|found| found.score), Some(2.0 / 3.0));
+    }
+}
