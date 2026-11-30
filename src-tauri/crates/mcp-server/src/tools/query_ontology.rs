@@ -20,8 +20,10 @@ use crate::dispatch::CallContext;
 use crate::retired_arguments::refuse_retired_query_operation;
 use vault_document::slug_not_found_hint;
 
+use super::agent_brief_meaning::agent_brief_meaning;
 use super::meaning_readiness_facts::meaning_readiness_facts;
 use super::project_graph::project_graph;
+use super::project_meaning_context::project_meaning_context;
 use super::read_vault::{open_root, read_vault};
 use super::vault_validation_facts::{stale_summaries, validation_facts};
 use crate::error::{ErrorCode, MissingNodeDetails, ReceivedValue, ToolError};
@@ -357,16 +359,29 @@ pub fn call(context: &CallContext<'_>, arguments: &Arguments) -> Result<ToolOutp
     if matches!(request.operation.name(), "health" | "workspace_brief") {
         request.selection.outside.meaning = meaning_readiness_facts(context, &graph, documents)?;
     }
+    let mut brief_meaning = None;
     if request.operation.name() == "agent_brief" {
         let operation = request.operation.name();
+        let whole = graph.clone();
         let (project_graph, project) =
             project_graph(graph, request.project.as_deref(), documents, |error| {
                 refusal(error, operation)
             })?;
         graph = project_graph;
+        // The project's scope is judged in the whole graph, as `health` judges it.
+        brief_meaning = project.as_deref().map(|slug| {
+            (
+                slug.to_string(),
+                project_meaning_context(context, &whole, documents, slug, None),
+            )
+        });
         request.project = project;
     }
-    let answer = ontology_graph::run_query(&graph, &request)
+    let mut answer = ontology_graph::run_query(&graph, &request)
         .map_err(|error| refusal(error, request.operation.name()))?;
+    if let (Some((slug, meaning)), Some(brief)) = (brief_meaning, answer.agent_brief_mut()) {
+        let attachment = agent_brief_meaning(context, &meaning, &slug, brief.readiness_status())?;
+        brief.attach_project_meaning(attachment);
+    }
     ToolOutput::json(&answer)
 }

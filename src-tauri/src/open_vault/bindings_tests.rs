@@ -1,0 +1,82 @@
+//! The TypeScript copy of the open-folder messages is generated from the Rust types by `ts-rs`
+//! and committed; this test fails while the two differ. Regenerate with
+//! `OPEN_VAULT_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml open_vault::bindings`.
+
+use std::path::Path;
+
+use ts_rs::{Config, TS};
+
+use super::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
+use super::search::{
+    SearchEvidence, SearchField, SearchReply, SearchRequest, SearchRow, SEARCH_LIMIT_MAX,
+};
+use super::snapshot::{GraphSnapshot, NodeKind, RelationKind, SNAPSHOT_FORMAT_VERSION};
+
+const BINDINGS: &str = "src/shared/lib/open-vault/open-vault-protocol.ts";
+const WRITE_ENV: &str = "OPEN_VAULT_WRITE_BINDINGS";
+
+fn declaration<T: TS>(config: &Config) -> String {
+    format!(
+        "{}export {}\n",
+        T::docs().unwrap_or_default(),
+        T::decl(config)
+    )
+}
+
+fn kind_table<K: serde::Serialize>(name: &str, kind_type: &str, kinds: &[K]) -> String {
+    let names: Vec<String> = kinds
+        .iter()
+        .map(|kind| serde_json::to_string(kind).unwrap())
+        .collect();
+    format!(
+        "/** A kind's byte in a snapshot is its position here. */\nexport const {name}: readonly {kind_type}[] = [{}];\n",
+        names.join(", ")
+    )
+}
+
+fn generated_bindings() -> String {
+    let config = Config::new();
+    [
+        format!(
+            "// Generated from `src-tauri/src/open_vault/` by ts-rs; do not edit. Regenerate with\n// `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml open_vault::bindings`.\n"
+        ),
+        declaration::<OpenVaultIdentity>(&config),
+        declaration::<RequestStamp>(&config),
+        declaration::<RequestKind>(&config),
+        declaration::<OpenVaultError>(&config),
+        declaration::<NodeKind>(&config),
+        declaration::<RelationKind>(&config),
+        declaration::<GraphSnapshot>(&config),
+        format!("export const SNAPSHOT_FORMAT_VERSION = {SNAPSHOT_FORMAT_VERSION};\n"),
+        kind_table("NODE_KINDS", "NodeKind", &NodeKind::ALL),
+        kind_table("RELATION_KINDS", "RelationKind", &RelationKind::ALL),
+        declaration::<SearchRequest>(&config),
+        declaration::<SearchField>(&config),
+        declaration::<SearchEvidence>(&config),
+        declaration::<SearchRow>(&config),
+        declaration::<SearchReply>(&config),
+        format!("export const SEARCH_LIMIT_MAX = {SEARCH_LIMIT_MAX};\n"),
+    ]
+    .join("\n")
+    .lines()
+    .map(|line| format!("{}\n", line.trim_end()))
+    .collect()
+}
+
+#[test]
+fn the_committed_typescript_bindings_match_the_rust_types() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join(BINDINGS);
+    let generated = generated_bindings();
+    if std::env::var_os(WRITE_ENV).is_some() {
+        std::fs::write(&path, &generated).unwrap();
+    }
+    let committed = std::fs::read_to_string(&path)
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
+    assert!(
+        committed == generated,
+        "{BINDINGS} differs from the Rust types; run `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml open_vault::bindings`"
+    );
+}

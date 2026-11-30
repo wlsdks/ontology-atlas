@@ -1,0 +1,26 @@
+[package]
+name = "name-match"
+version = "0.1.0"
+description = "Search by name as the app ranks it: names, display names, summary and id, Hangul typed syllable by syllable or by initial consonants"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+# What JavaScript calls whitespace, for `trim` and `\s` in the rules this crate copies.
+answer-format = { path = "../answer-format" }
+# NFC, as `String.prototype.normalize("NFC")`; the same pin as the other crates of the workspace.
+icu_normalizer = { version = "=2.2.0", default-features = false, features = ["compiled_data"] }
+# The general category behind `\p{L}` and `\p{N}` in the near-title words; already in the lockfile
+# through `icu_normalizer`, Unicode-3.0 like it.
+icu_properties = { version = "=2.2.0", default-features = false, features = ["compiled_data"] }
+# One substring searcher per keystroke, run over every name and summary; Unlicense OR MIT, already
+# in the lockfile.
+memchr = "2"
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[lints]
+workspace = true
