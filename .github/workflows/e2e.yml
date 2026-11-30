@@ -17,16 +17,19 @@
 # five macOS jobs at once: four shards and the surfaces; a sixth job, the quarantined specs, waits
 # for the first slot that frees.
 #
-# A whole run runs the journeys alone. The measurement specs (`tests/e2e/post-merge-specs.ts`)
+# The nightly whole run runs the journeys alone. The measurement specs (`tests/e2e/post-merge-specs.ts`)
 # measure in Chromium what the Mac app draws in WebKit, so `playwright.config.ts` leaves them out
-# of a plan whose browser mode is `full`; a dispatch with `plan_from` runs the ones a change maps to.
+# of a plan whose browser mode is `full`; a dispatch with `plan_from` runs the ones a change maps to,
+# and Sunday's whole run runs them all.
 name: Browser suite
 # Quoted: an unquoted YAML value may not hold ': ', and the title holds one.
 run-name: "${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.plan_from == '')) && 'Browser suite: whole run' || '' }}"
 
 on:
   schedule:
-    - cron: "17 19 * * *"
+    # Every night a whole run of the journeys; on Sunday the same run measures too.
+    - cron: "17 19 * * 1-6"
+    - cron: "17 19 * * 0"
   workflow_dispatch:
     inputs:
       plan_from:
@@ -45,6 +48,9 @@ concurrency:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # The weekly run adds every measurement spec to the whole run (`runsJourneysOnly` in
+  # playwright.config.ts), so a measurement whose code changed runs within a week with nobody asking.
+  PLAYWRIGHT_MEASUREMENTS: ${{ github.event.schedule == '17 19 * * 0' && '1' || '' }}
 
 jobs:
   changes:
@@ -207,8 +213,9 @@ jobs:
     runs-on: macos-15
     # budget: 810s (predicted, not yet measured: the widest of four shards balanced over run
     # 46396810662's timings for the journeys alone, 10.5 minutes, plus setup; the cold path adds the
-    # bounded browser install, whose 12-minute worst case ci-bounded-network.contract.test.ts owns)
-    timeout-minutes: 25
+    # bounded browser install, whose 12-minute worst case ci-bounded-network.contract.test.ts owns).
+    # The weekly measured run adds the measurements: about 21 minutes, predicted the same way.
+    timeout-minutes: 32
     strategy:
       fail-fast: false
       matrix:

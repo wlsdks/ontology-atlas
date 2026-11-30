@@ -95,8 +95,10 @@ titled `Browser suite: whole run` and runs every journey spec on four shards,
 the static-export and web-surface specs on a fifth runner, and the quarantined
 specs on a sixth that waits for the first free slot and never turns the run
 red. The measurement specs (`tests/e2e/post-merge-specs.ts`: frames, motion,
-geometry, width and locale sweeps) stay out of a whole run; they run when
-`checks:changed` or a planned dispatch maps a change to them. A stable release publishes
+geometry, width and locale sweeps) stay out of the nightly whole run; they run
+when `checks:changed` or a planned dispatch maps a change to them, and all of
+them in Sunday's whole run (`PLAYWRIGHT_MEASUREMENTS=1`). Contrast audits are no
+drawing measurement and run every night. A stable release publishes
 only over a green whole run on its own commit. The author proves screens before
 merge: `pnpm checks:changed` names the mapped specs, and they run locally on
 macOS, the nightly's system. To run the mapped specs plus the merge smoke set

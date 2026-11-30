@@ -1,9 +1,10 @@
 /**
  * The measurement specs: frame, motion and performance samples, scale, pixel placement and
  * geometry, and width, locale and text-size sweeps. They measure in Chromium what the Mac app
- * draws in WebKit, so they never run in the whole run (`playwright.config.ts` leaves them out of a
- * plan whose browser mode is `full`). They run when a change maps to them: `pnpm checks:changed`
- * before merge, and a dispatch with `plan_from` after it.
+ * draws in WebKit, so the nightly whole run leaves them out (`runsJourneysOnly` in
+ * `playwright.config.ts`). They run when a change maps to them (`pnpm checks:changed` before merge,
+ * a dispatch with `plan_from` after it), and every one runs in the weekly measured run. Contrast
+ * is no drawing measurement and stays in the nightly with the journeys.
  *
  * `POST_MERGE_SPECS` is the `post-merge` Playwright project. A spec here needs a check rule mapping
  * it to the code it measures, or nothing would ever run it; `e2e-suite-split.contract.test.ts`
@@ -26,8 +27,6 @@ export const POST_MERGE_SPECS = [
   "map/hex-board/map-hex-board.spec.ts",
   "app-shell/route-transition-input.spec.ts",
   // Every route at every width
-  "design-audits/focus-ring-contrast.spec.ts",
-  "design-audits/hover-contrast.spec.ts",
   "gray-area/text-scale.spec.ts",
   "design-audits/overflow-sweep.spec.ts",
   "design-audits/responsive-overflow-audit.spec.ts",
@@ -55,8 +54,7 @@ export const POST_MERGE_SPECS = [
   "library/answers/library-question-desk.spec.ts",
   "git/git-workbench-stacked-floor.spec.ts",
   "design-audits/document-scroll-lock.spec.ts",
-  // Contrast measured route by route, and the probe the geometry audits share
-  "design-audits/contrast-ratchet.spec.ts",
+  // The probe the geometry audits share
   "design-audits/ui-audit-probe.spec.ts",
   // Map drawing, camera and motion
   "map/analysis-workbench.spec.ts",

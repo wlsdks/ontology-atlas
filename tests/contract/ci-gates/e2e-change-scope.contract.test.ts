@@ -4,7 +4,7 @@ import { join, sep } from 'node:path';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { isWholeRun } from '../../../playwright.config';
+import { runsJourneysOnly } from '../../../playwright.config';
 import { buildImpactPlan, encodePlan } from '../../../scripts/ci/classify-change.mjs';
 import { commandsForLane } from '../../../scripts/ci/run-ci-lane.mjs';
 import { POST_MERGE_SPECS } from '../../e2e/post-merge-specs';
@@ -22,7 +22,7 @@ const E2E_DIR = join(ROOT, 'tests', 'e2e');
  * Tests in the whole run. It may only fall: a new screen test must be a journey a person takes,
  * so raising this number is a choice a reviewer sees. Lower it when tests leave.
  */
-const WHOLE_RUN_TESTS = 837;
+const WHOLE_RUN_TESTS = 847;
 
 const MEASURED_SOURCE = 'src/widgets/ontology-map/morph/layout-morph.ts';
 const ITS_MEASUREMENT = 'map/frame-loop/map-layout-morph.spec.ts';
@@ -60,7 +60,7 @@ describe('a whole run runs the journeys and leaves the measurements out', () => 
   }, 120_000);
 
   it('reads the plan as a whole run', () => {
-    expect(isWholeRun({ CI_IMPACT_PLAN: encodePlan(wholeRunPlan) })).toBe(true);
+    expect(runsJourneysOnly({ CI_IMPACT_PLAN: encodePlan(wholeRunPlan) })).toBe(true);
   });
 
   it('lists every spec but the measurements, and no measurement', () => {
@@ -90,10 +90,15 @@ describe('a measurement runs when a change maps to it', () => {
   it('the dispatched shard runs it, under a plan that is not a whole run', () => {
     const [command] = commandsForLane({ lane: 'e2e', plan, base: null, shard: '1/1', prebuilt: true });
     expect(command).toContain(`--only=${ITS_MEASUREMENT}`);
-    expect(isWholeRun({ CI_IMPACT_PLAN: encodePlan(plan) })).toBe(false);
+    expect(runsJourneysOnly({ CI_IMPACT_PLAN: encodePlan(plan) })).toBe(false);
   });
 
   it('runs every spec where no plan is set, as pnpm checks:changed does', () => {
-    expect(isWholeRun({})).toBe(false);
+    expect(runsJourneysOnly({})).toBe(false);
+  });
+
+  it('runs every measurement in the weekly measured run, a whole run that says so', () => {
+    const wholeRun = encodePlan(buildImpactPlan({ forceFull: true }));
+    expect(runsJourneysOnly({ CI_IMPACT_PLAN: wholeRun, PLAYWRIGHT_MEASUREMENTS: '1' })).toBe(false);
   });
 });
