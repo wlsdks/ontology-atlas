@@ -149,9 +149,9 @@ before relying on it.
 
 | Lane | Budget | Measured | What it guards |
 |---|---|---|---|
-| **pre-push, whole hook** | 90 s | 54 s for one web file before the 2026-11-30 cut, mostly the unit lane | the common failure, found before CI |
-| pre-push `unit` | — | 53 s for one web file (2026-11-30); skipped when every change since the merge base passed `checks:changed -- --run` on the same content | the tests that import the change |
-| pre-push `typecheck` · `lint` · `scripts` | — | 8 s · 3 s · seconds (2026-11-30) | types, ESLint on the changed files, the Node tests a changed script maps |
+| **pre-push, whole hook** | 90 s | **50 s** for one web file, three lanes, against 54 s and six lanes before the cut (both 2026-11-30); the unit lane is 49-53 s of it | the common failure, found before CI |
+| pre-push `unit` | — | 49-53 s for one web file (2026-11-30); skipped when every change since the merge base passed `checks:changed -- --run` on the same content | the tests that import the change |
+| pre-push `typecheck` · `lint` · `scripts` | — | 2-8 s · 2-3 s · 14 s for this branch's script tests (2026-11-30) | types, ESLint on the changed files, the Node tests a changed script maps |
 | **PR CI, wall clock** | 8 min | plan 25 s, then the slowest job | — |
 | Checks · Check impact plan | 25 s | 21 s avg | a missing plan is RED |
 | Checks · Types · Lint · Docs | 260 s | 150 s avg / 238 s max | type, lint and documentation gates |
