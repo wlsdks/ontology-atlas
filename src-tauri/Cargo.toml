@@ -32,6 +32,7 @@ members = [
   "crates/project-source",
   "crates/project-meaning",
   "crates/mcp-server",
+  "crates/map-layout",
 ]
 
 # A panic in a sync Tauri command runs on the main thread and takes the app down, so non-test code

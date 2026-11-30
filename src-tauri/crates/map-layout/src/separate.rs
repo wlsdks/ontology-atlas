@@ -1,0 +1,233 @@
+//! Pairwise separation of discs: fixed bodies never move, the others are pushed apart in index
+//! order until every pair keeps its gap or the rounds run out.
+#![expect(
+    clippy::indexing_slicing,
+    reason = "every index is below the body count this module was handed; the caller runs a layout inside catch_unwind"
+)]
+
+use crate::seed::seed_angle;
+
+/// The neighbour list's skin, as a share of the median padded body diameter.
+const SEPARATION_SKIN: f64 = 0.5;
+/// Bodies from which a neighbour list beats testing every pair in each separation round.
+const NEIGHBOUR_LIST_FROM: usize = 96;
+
+#[derive(Clone, Debug)]
+pub struct Body {
+    pub id: String,
+    pub x: f64,
+    pub y: f64,
+    pub r: f64,
+    pub fixed: bool,
+}
+
+/// Each body's later neighbours, ascending: `to[start[i]..start[i + 1]]`.
+struct NeighbourList {
+    start: Vec<usize>,
+    to: Vec<usize>,
+}
+
+/// For each body, the later bodies within `reach` of touching it; fixed pairs are left out. A
+/// sweep over x, then a sort of the pair keys: O(n log n + x-overlapping pairs + listed pairs · log).
+fn neighbour_list(bodies: &[Body], gap: f64, reach: f64) -> NeighbourList {
+    let n = bodies.len();
+    let mut by_left: Vec<usize> = (0..n).collect();
+    by_left.sort_by(|&a, &b| {
+        let (left_a, left_b) = (bodies[a].x - bodies[a].r, bodies[b].x - bodies[b].r);
+        left_a
+            .partial_cmp(&left_b)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut keys: Vec<u64> = Vec::new();
+    for s in 0..n {
+        let i = by_left[s];
+        let p = &bodies[i];
+        let right = p.x + p.r + gap + reach;
+        for &j in &by_left[s + 1..] {
+            let q = &bodies[j];
+            if q.x - q.r >= right {
+                break;
+            }
+            if p.fixed && q.fixed {
+                continue;
+            }
+            let near = p.r + q.r + gap + reach;
+            let dx = q.x - p.x;
+            let dy = q.y - p.y;
+            if dx * dx + dy * dy < near * near {
+                let (low, high) = if i < j { (i, j) } else { (j, i) };
+                keys.push(low as u64 * n as u64 + high as u64);
+            }
+        }
+    }
+    keys.sort_unstable();
+    let mut start = vec![0_usize; n + 1];
+    let mut to = Vec::with_capacity(keys.len());
+    for key in keys {
+        start[(key / n as u64) as usize + 1] += 1;
+        to.push((key % n as u64) as usize);
+    }
+    for i in 0..n {
+        start[i + 1] += start[i];
+    }
+    NeighbourList { start, to }
+}
+
+/// Pushes two bodies apart until they keep `gap`, a fixed one never moving; reports whether they
+/// overlapped.
+fn push_apart(bodies: &mut [Body], i: usize, j: usize, gap: f64) -> bool {
+    let (p, q) = (&bodies[i], &bodies[j]);
+    let need = p.r + q.r + gap;
+    let mut dx = q.x - p.x;
+    let mut dy = q.y - p.y;
+    let squared = dx * dx + dy * dy;
+    if squared >= need * need {
+        return false;
+    }
+    let mut d = libm::sqrt(squared);
+    if d < 1e-6 {
+        let a = seed_angle(&format!("{}|{}", p.id, q.id));
+        dx = libm::cos(a);
+        dy = libm::sin(a);
+        d = 1.0;
+    }
+    let push = need - d;
+    let ux = dx / d;
+    let uy = dy / d;
+    let p_share = if p.fixed {
+        0.0
+    } else if q.fixed {
+        1.0
+    } else {
+        0.5
+    };
+    let q_share = 1.0 - p_share;
+    let p = &mut bodies[i];
+    p.x -= ux * push * p_share;
+    p.y -= uy * push * p_share;
+    let q = &mut bodies[j];
+    q.x += ux * push * q_share;
+    q.y += uy * push * q_share;
+    true
+}
+
+/// Pairwise separation in index order; fixed bodies never move. Below `NEIGHBOUR_LIST_FROM` bodies
+/// every pair is tested, O(rounds · n²); above it a round tests a neighbour list, see `separate_near`.
+pub fn separate(bodies: &mut [Body], gap: f64, rounds: u32) {
+    let n = bodies.len();
+    if n >= NEIGHBOUR_LIST_FROM {
+        separate_near(bodies, gap, rounds);
+        return;
+    }
+    for _ in 0..rounds {
+        let mut moved = false;
+        for i in 0..n {
+            for j in i + 1..n {
+                if bodies[i].fixed && bodies[j].fixed {
+                    continue;
+                }
+                if push_apart(bodies, i, j, gap) {
+                    moved = true;
+                }
+            }
+        }
+        if !moved {
+            return;
+        }
+    }
+}
+
+/// Separation over a neighbour list with a skin, rebuilt when a body has drifted half the skin, so
+/// a round that moves nothing has tested every overlapping pair.
+/// O(rounds · n + rebuilds · n log n + listed pairs).
+fn separate_near(bodies: &mut [Body], gap: f64, rounds: u32) {
+    let n = bodies.len();
+    let mut diameters: Vec<f64> = bodies.iter().map(|b| 2.0 * b.r + gap).collect();
+    diameters.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let skin = SEPARATION_SKIN * diameters[n >> 1];
+    let limit = (skin / 2.0) * (skin / 2.0);
+    let mut built_x = vec![0.0_f64; n];
+    let mut built_y = vec![0.0_f64; n];
+    let mut list: Option<NeighbourList> = None;
+    for _ in 0..rounds {
+        let drifted = list.is_none()
+            || bodies
+                .iter()
+                .zip(built_x.iter().zip(&built_y))
+                .any(|(b, (&x, &y))| {
+                    let (dx, dy) = (b.x - x, b.y - y);
+                    dx * dx + dy * dy > limit
+                });
+        if drifted {
+            list = Some(neighbour_list(bodies, gap, skin));
+            for (b, (x, y)) in bodies
+                .iter()
+                .zip(built_x.iter_mut().zip(built_y.iter_mut()))
+            {
+                *x = b.x;
+                *y = b.y;
+            }
+        }
+        let Some(NeighbourList { start, to }) = &list else {
+            return;
+        };
+        let mut moved = false;
+        for i in 0..n {
+            for &j in &to[start[i]..start[i + 1]] {
+                if push_apart(bodies, i, j, gap) {
+                    moved = true;
+                }
+            }
+        }
+        if !moved {
+            return;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn disc(id: &str, x: f64, y: f64, fixed: bool) -> Body {
+        Body {
+            id: id.to_string(),
+            x,
+            y,
+            r: 1.0,
+            fixed,
+        }
+    }
+
+    #[test]
+    fn a_fixed_body_never_moves_and_the_other_takes_the_whole_push() {
+        let mut bodies = vec![disc("a", 0.0, 0.0, true), disc("b", 0.5, 0.0, false)];
+        separate(&mut bodies, 0.0, 4);
+        assert_eq!((bodies[0].x, bodies[0].y), (0.0, 0.0));
+        assert!((bodies[1].x - 2.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_crowd_past_the_neighbour_list_threshold_ends_with_no_overlap() {
+        let crowd = |count: usize| -> Vec<Body> {
+            (0..count)
+                .map(|k| {
+                    disc(
+                        &format!("b{k}"),
+                        (k % 12) as f64 * 2.0,
+                        (k / 12) as f64 * 2.0,
+                        false,
+                    )
+                })
+                .collect()
+        };
+        let mut many = crowd(120);
+        separate(&mut many, 0.1, 200);
+        for i in 0..many.len() {
+            for j in i + 1..many.len() {
+                let d = ((many[i].x - many[j].x).powi(2) + (many[i].y - many[j].y).powi(2)).sqrt();
+                assert!(d >= 2.1 - 1e-6, "{i} and {j} overlap at {d}");
+            }
+        }
+    }
+}
