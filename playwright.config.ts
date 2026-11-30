@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 
 import { defineConfig, type Project } from '@playwright/test';
 
-import { POST_MERGE_SPECS } from './tests/e2e/post-merge-specs';
+import { POST_MERGE_SPECS, UNMAPPED_MEASUREMENT_SPECS } from './tests/e2e/post-merge-specs';
 import { WEBSITE_SPECS } from './tests/e2e/website-specs';
 import { APP_FOLDER, SITE_FOLDER } from './scripts/lib/web/built-folders.mjs';
 import { foreignServer } from './scripts/lib/ci/playwright-server-owner.mjs';
@@ -59,12 +59,27 @@ export function resolvePlaywrightWorkers(
   return isCI ? CI_STATIC_WORKERS : LOCAL_STATIC_WORKERS;
 }
 
+/**
+ * A whole run (the impact plan's browser mode `full`) runs the journeys alone: the measurement specs
+ * measure in Chromium what the Mac app draws in WebKit, so they run when a change maps to them.
+ */
+export function isWholeRun(env: Record<string, string | undefined>): boolean {
+  if (!env.CI_IMPACT_PLAN) return false;
+  // The planner's `encodeLanePlan`, read here without importing the planner: a config loaded from
+  // outside the repository compiles to CommonJS, where the planner's `import.meta` cannot load.
+  const plan = JSON.parse(Buffer.from(env.CI_IMPACT_PLAN, 'base64url').toString('utf8'));
+  return plan?.lanes?.e2e?.mode === 'full';
+}
+
 const globs = (files: readonly string[]) => files.map((file) => `**/${file}`);
 const inBoth = POST_MERGE_SPECS.filter((file) => (WEBSITE_SPECS as readonly string[]).includes(file));
+const wholeRun = isWholeRun(process.env);
+/** Measurements outside `POST_MERGE_SPECS` keep their project and leave only the whole run. */
+const unmappedMeasurements = wholeRun ? [...UNMAPPED_MEASUREMENT_SPECS] : [];
 
 function projects(): Project[] {
   const app: Project[] = [
-    { name: 'smoke', testIgnore: globs([...POST_MERGE_SPECS, ...WEBSITE_SPECS]), use: { baseURL: appOrigin.origin } },
+    { name: 'smoke', testIgnore: globs([...POST_MERGE_SPECS, ...WEBSITE_SPECS, ...unmappedMeasurements]), use: { baseURL: appOrigin.origin } },
     {
       name: 'post-merge',
       testMatch: globs(POST_MERGE_SPECS.filter((file) => !inBoth.includes(file))),
@@ -74,7 +89,7 @@ function projects(): Project[] {
     },
   ];
   const site: Project[] = [
-    { name: 'website', testMatch: globs(WEBSITE_SPECS), testIgnore: globs(POST_MERGE_SPECS), use: { baseURL: siteOrigin.origin } },
+    { name: 'website', testMatch: globs(WEBSITE_SPECS), testIgnore: globs([...POST_MERGE_SPECS, ...unmappedMeasurements]), use: { baseURL: siteOrigin.origin } },
     {
       name: 'website-post-merge',
       testMatch: globs(inBoth),
@@ -82,7 +97,8 @@ function projects(): Project[] {
       use: { baseURL: siteOrigin.origin },
     },
   ];
-  return [...(runsApp ? app : []), ...(runsSite ? site : [])];
+  const measures = (project: Project) => project.name === 'post-merge' || project.name === 'website-post-merge';
+  return [...(runsApp ? app : []), ...(runsSite ? site : [])].filter((project) => !(wholeRun && measures(project)));
 }
 
 /** What serves each surface: the dev server for both at once, or one static server per built folder. */
@@ -133,8 +149,8 @@ export default defineConfig({
    * screens. Here we only cut the two lists across each other; a new spec in neither list is an app journey
    * in the gate. A website project reads the site folder, the others the app folder.
    *
-   * `pnpm exec playwright test` without filters runs every project, as the nightly whole run does in
-   * CI. A planned dispatch runs its mapped specs and the merge smoke set
+   * `pnpm exec playwright test` without filters runs every project. The nightly whole run leaves the
+   * measurements out (`isWholeRun`). A planned dispatch runs its mapped specs and the merge smoke set
    * (`scripts/ci/merge-smoke-specs.mjs`) by file.
    * Verify wiring is alive via `tests/contract/ci-gates/e2e-suite-split.contract.test.ts`.
    */

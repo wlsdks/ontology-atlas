@@ -2,7 +2,7 @@
 # when `pnpm desktop:release-run` dispatches it, and on any branch an author dispatches by hand.
 # Merging waits only for `Required checks` in checks.yml (owner, 2026-11-22).
 #
-# - A whole run (schedule, or a dispatch with an empty `plan_from`) runs every spec, both
+# - A whole run (schedule, or a dispatch with an empty `plan_from`) runs every journey spec, both
 #   surfaces, the quarantined specs and the quarantine expiry. Its title says so, and
 #   `pnpm desktop:release-browser-gate` admits a stable release only over a green whole run on
 #   that commit.
@@ -14,8 +14,12 @@
 #
 # The specs run on `macos-15`, the system the app ships on and authors run specs on, so a red night
 # reproduces locally. The built folders are built once on Linux and downloaded. A free account runs
-# five macOS jobs at once: four shards and the surfaces; the quarantined specs take the surfaces'
-# slot once it frees, a few minutes in.
+# five macOS jobs at once: four shards and the surfaces; a sixth job, the quarantined specs, waits
+# for the first slot that frees.
+#
+# A whole run runs the journeys alone. The measurement specs (`tests/e2e/post-merge-specs.ts`)
+# measure in Chromium what the Mac app draws in WebKit, so `playwright.config.ts` leaves them out
+# of a plan whose browser mode is `full`; a dispatch with `plan_from` runs the ones a change maps to.
 name: Browser suite
 # Quoted: an unquoted YAML value may not hold ': ', and the title holds one.
 run-name: "${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.plan_from == '')) && 'Browser suite: whole run' || '' }}"
@@ -193,18 +197,18 @@ jobs:
 
   # Four shards of two workers each: a macos-15 runner has three cores, and the free account runs
   # five macOS jobs at once, which the shards and the surfaces fill. A shard's wall time is its
-  # test-seconds over its two workers: run 46396810662 (2026-11-30) summed 9,581 test-seconds into
-  # three shards of 22.4, 32.0 and 27.4 minutes, unbalanced by weights a week old. Its timings now
-  # weight the shards (`pnpm e2e:durations`), which puts four shards at 20 minutes each.
+  # test-seconds over its two workers. Run 46396810662 (2026-11-30) summed 9,581 test-seconds; less
+  # the measurements and the 40 ms faked-runtime answers, a whole run keeps about 5,040, which those
+  # timings (`pnpm e2e:durations`) balance into four shards of 10.5 minutes.
   suite:
     name: Browser suite (macOS ${{ matrix.shard }}/4)
     needs: [changes, build]
     if: ${{ !cancelled() }}
     runs-on: macos-15
-    # budget: 1300s (the widest of four shards rebalanced over run 46396810662's timings, 20.1 minutes,
-    # plus setup; the cold path adds the bounded browser install, whose 12-minute worst case
-    # ci-bounded-network.contract.test.ts owns)
-    timeout-minutes: 32
+    # budget: 810s (predicted, not yet measured: the widest of four shards balanced over run
+    # 46396810662's timings for the journeys alone, 10.5 minutes, plus setup; the cold path adds the
+    # bounded browser install, whose 12-minute worst case ci-bounded-network.contract.test.ts owns)
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

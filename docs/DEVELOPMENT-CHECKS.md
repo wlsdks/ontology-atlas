@@ -91,9 +91,12 @@ succeeded. No browser spec runs before merge. The browser suite (`e2e.yml`)
 runs after merge on `macos-15`: every night at 19:17 UTC on `main`, on a release
 tag when `pnpm desktop:release-run` dispatches it, and on any branch dispatched
 by hand. A whole run (the schedule, or a dispatch with an empty `plan_from`) is
-titled `Browser suite: whole run` and runs every spec on three shards, the
-static-export and web-surface specs on one more runner, and the quarantined
-specs on a fifth, which never turns the run red. A stable release publishes
+titled `Browser suite: whole run` and runs every journey spec on four shards,
+the static-export and web-surface specs on a fifth runner, and the quarantined
+specs on a sixth that waits for the first free slot and never turns the run
+red. The measurement specs (`tests/e2e/post-merge-specs.ts`: frames, motion,
+geometry, width and locale sweeps) stay out of a whole run; they run when
+`checks:changed` or a planned dispatch maps a change to them. A stable release publishes
 only over a green whole run on its own commit. The author proves screens before
 merge: `pnpm checks:changed` names the mapped specs, and they run locally on
 macOS, the nightly's system. To run the mapped specs plus the merge smoke set
