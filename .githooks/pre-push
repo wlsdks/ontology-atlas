@@ -1,5 +1,6 @@
 #!/bin/sh
-# Fast path-scoped checks run in parallel; required CI owns exhaustive evidence.
+# Type check, lint, and the unit and script tests the change maps, in parallel. Every other gate
+# (documents, records, workflows, languages, licenses) runs in CI, which runs it either way.
 # Lane timings are reported, never used as pass/fail criteria.
 
 set -e
@@ -125,9 +126,8 @@ echo "[pre-push] Selecting parallel lanes from $n_changed files changed on this 
 
 TS='\.tsx?$|\.mjs$|tsconfig.*\.json$'
 APP='^src/|^app/'
-DOCS='^docs/|^[A-Z0-9_-]+\.md$|^\.claude/|^\.agents/'
 
-# Materialize once before parallel readers; derived output is never staged.
+# Unit tests read the generated docs vault; derived output is never staged.
 if touched '^docs/|^samples/storefront/|^scripts/(docs-vault/build-docs-vault|lib/(records/record-ledgers|records/po-pilot-records|parse-frontmatter))'; then
   pnpm docs-vault:build || exit 1
 fi
@@ -146,12 +146,6 @@ fi
 if [ -s "$TMP/node-files" ]; then
   lane scripts "xargs -0 pnpm exec node --test -- <'$TMP/node-files'"
 fi
-if [ -f "$TMP/docs-registry" ]; then
-  lane docs_registry 'pnpm dev-checks:check'
-fi
-if [ -f "$TMP/workflows" ]; then
-  lane workflows 'pnpm exec vitest run tests/contract/security/workflow-security.contract.test.ts tests/contract/security/github-action-pins.contract.test.ts'
-fi
 # The import graph selects unit files once; performance and full contract suites stay in CI.
 if [ -n "$UNIT_COMMAND" ] && [ "$UNIT_COMMAND" != ':' ]; then
   if ! touched '^messages/' && node scripts/lib/ci/focused-checks-proof.mjs --covers="$MERGE_BASE"; then
@@ -160,40 +154,10 @@ if [ -n "$UNIT_COMMAND" ] && [ "$UNIT_COMMAND" != ':' ]; then
     lane unit "$UNIT_COMMAND"
   fi
 fi
-touched '^messages/|^scripts/i18n/validate-messages' && lane i18n 'pnpm test:i18n:messages'
-# The lane selector covers agents:check's full subject set: `.codex/**` (the
-# hook/config mirror and the MCP-grant denominator via .codex/config.toml),
-# `.mcp.json` (the other grant denominator), and every nested AGENTS.md (an
-# input of the 32 KiB cap — root plus the largest nested file). With the
-# narrower glob, growing a nested AGENTS.md past the cap passed pre-push
-# silently and only CI's unconditional agents:check caught it (bug sweep
-# 2026-09-01 — the same half-subject-set failure noted here on 2026-08-24).
-touched '^AGENTS\.md$|^CLAUDE\.md$|^\.claude/|^\.agents/|^\.codex/|^\.mcp\.json$|(^|/)AGENTS\.md$' && lane agents 'pnpm agents:check'
-touched "$DOCS" '^src/entities/docs-vault/data/' && lane docs 'pnpm docs:language && pnpm docs:links'
-touched '^mcp/' && lane mcp 'pnpm docs:surface:check'
-touched '^(package\.json|pnpm-lock\.yaml)$' '^src-tauri/Cargo\.(toml|lock)$' '^scripts/licenses/(check-licenses|build-notice)' '^scripts/lib/licenses/(license-policy|third-party-|attribution-marker)' '^scripts/data/license-exceptions\.json$' '^NOTICE\.md$' '^public/third-party-licenses\.txt$' && lane licenses 'pnpm licenses:check && pnpm notice:check'
-# The design system's table of contents is generated from its own headings, and only this file
-# can move it. It was missing here: a section added on 2026-08-28 shipped with a stale contents
-# list through thirteen green lanes, because `docs:check` runs this check and the docs lane
-# above runs three of its five parts.
-touched '^docs/DESIGN-SYSTEM\.md$' && lane design_toc 'pnpm design:toc:check'
-
-# Reuse the scanner's actual source classifier; a failed scope read runs broadly.
-SOURCE_CHANGED=$(node --input-type=module -e '
-  import { execFileSync } from "node:child_process";
-  import { isSupportedSourcePath } from "./scripts/quality/source-language/source-paths.mjs";
-  const paths = execFileSync("git", ["diff", "--name-only", "-z", process.argv[1]], { encoding: "utf8" }).split("\0").filter(Boolean);
-  console.log(paths.some(isSupportedSourcePath) ? "yes" : "no");
-' "$BASE_REF...HEAD" || true)
-if [ "$SOURCE_CHANGED" != "no" ] || touched '^scripts/quality/source-language/|^package\.json$'; then
-  lane source_language 'pnpm source:language'
+if [ "$lane_count" -eq 0 ]; then
+  echo '[pre-push] No type, lint, unit or script lane matches this change; CI runs the rest.'
+  exit 0
 fi
-# A citation can break when its source or its Markdown target changes.
-if [ "$SOURCE_CHANGED" != "no" ] || touched '\.md$'; then
-  lane comment_refs 'node scripts/docs/check-comment-refs.mjs'
-fi
-# Full contract and Knip evidence is owned by the impact-planned PR CI.
-lane decisions 'pnpm decisions:check'
 
 echo "[pre-push] Running $lane_count lanes:$lane_names"
 wait
@@ -241,4 +205,4 @@ if [ "$total" -gt "$BUDGET_SECONDS" ]; then
 else
   echo "[pre-push] All local lanes passed in ${total}s (budget ${BUDGET_SECONDS}s, slowest '$slowest_name' at ${slowest_secs}s)."
 fi
-echo "[pre-push] CI owns the parallel e2e shards and the repo-wide lint pass."
+echo "[pre-push] CI owns the repo-wide lint pass and every other gate."

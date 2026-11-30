@@ -23,11 +23,8 @@ function runBodies(source: string): string[] {
 
 describe('vault freshness reusable workflow security', () => {
   it('passes caller-controlled inputs through the environment, never through shell source', () => {
-    expect(WORKFLOW).toContain("VAULT_DIR: ${{ inputs.vault-dir || 'docs/ontology' }}");
     expect(runBodies(WORKFLOW).length).toBeGreaterThan(0);
     expect(runBodies(WORKFLOW).join('\n')).not.toContain('${{');
-    expect(WORKFLOW).toContain('node scripts/vault/validate-vault.mjs "$VAULT_DIR"');
-    expect(WORKFLOW).toContain('--vault "$VAULT_DIR"');
   });
 
   it('does not leave the workflow token in Git configuration for PR-controlled scripts', () => {

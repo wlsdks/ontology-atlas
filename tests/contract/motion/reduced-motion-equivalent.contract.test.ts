@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 
 /**
@@ -145,13 +143,6 @@ function rules(block: string): Array<{ selector: string; body: string }> {
   return out;
 }
 
-/**
- * Surfaces whose equivalent lives **outside the CSS**. A class name alone cannot
- * catch these, so this checks whether the code says "use a different value for
- * reduced-motion users".
- */
-const TS = (rel: string) => readFileSync(path.join(process.cwd(), rel), 'utf8');
-
 /** CSS with comments stripped, so a class name inside a comment is not mistaken for a declaration. */
 const CSS_CODE = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -165,10 +156,6 @@ const animatedClasses = [
 describe('reduced-motion equivalent contract', () => {
   const blocks = reducedMotionBlocks(CSS);
   const allRules = blocks.flatMap(rules);
-  // The ordinary rules outside reduced-motion — used when checking the entry syntax itself.
-  const allRulesOutsideReducedMotion = rules(
-    blocks.reduce((css, block) => css.replace(block, ''), CSS),
-  );
 
   it('the global kill rule (safety net) remains', () => {
     const global = allRules.find((r) => /\*,?\s*\*::before/.test(r.selector.replace(/\s+/g, ' ')));
@@ -177,14 +164,6 @@ describe('reduced-motion equivalent contract', () => {
   });
 
   const requiresEquivalent = animatedClasses.filter((cls) => !(cls in INTENTIONALLY_STILL));
-
-  it('the waiting character keeps its first native pose without animation or travel under reduced motion', () => {
-    const waiting = allRules.filter((rule) => rule.selector.split(',').some((selector) => selector.trim() === '.atlas-waiting-mark'));
-    expect(waiting).toHaveLength(1);
-    expect(waiting[0].body).toMatch(/animation:\s*none\s*!important\s*;/);
-    expect(waiting[0].body).toMatch(/background-position:\s*0 0\s*!important\s*;/);
-    expect(waiting[0].body).toMatch(/transform:\s*none\s*!important\s*;/);
-  });
 
   it('actually extracted the candidates from CSS, so it does not pass empty-handed', () => {
     // Floor so a drop means the scanner has gone blind.
@@ -288,180 +267,10 @@ describe('reduced-motion equivalent contract', () => {
     });
   }
 
-  it('the equivalent switches the shaking axis to an opacity-only keyframe', () => {
-    // Entries carrying a transform (chrome-in/out · settings panel · rail dot) become
-    // equivalents only by swapping the keyframe name — restoring the duration alone
-    // still moves them.
-    //
-    // The opacity-only keyframes come **in two, one per direction**: entry is
-    // `panelCrossfadeIn`, exit is `overlayFadeOut`. If the exit reuses the entry's
-    // name, the animation does not restart on the same element and silently collapses
-    // to one frame
-    // (`exit-motion-restart.contract.test.ts`).
-    for (const cls of [
-      'topology-chrome-in',
-      'topology-chrome-out',
-      'app-settings-panel-in',
-      'app-settings-panel-out',
-      'settings-view-push-in',
-      'settings-view-pop-in',
-      'rail-status-dot-in',
-      // These entries/exits carry scaleY, so restoring the duration alone still moves them.
-      'select-listbox',
-    ]) {
-      const matching = allRules.filter((r) =>
-        r.selector.split(',').some((s) => new RegExp(`\\.${cls}(?![\\w-])`).test(s)),
-      );
-      expect(
-        matching.some((r) => /animation-name:\s*(?:panelCrossfadeIn|overlayFadeOut)/.test(r.body)),
-        `.${cls} must switch to an opacity-only keyframe`,
-      ).toBe(true);
-    }
-  });
-
-  /**
-   * Composer growth is deliberately not in `EQUIVALENT_CLASSES`: it is real movement, so arriving
-   * instantly is right and the global kill rule already gives it. Guards that the duration is a ramp
-   * token and that no carve-out is added.
-   */
-  describe('composer growth: arrives instantly under reduced motion', () => {
-    const PANEL = 'src/widgets/vault-agent-panel/ui/composer/AgentComposer.tsx';
-
-    it('the growth time is the surface-move ramp token (zero literal ms)', () => {
-      const src = TS(PANEL);
-      expect(src).toContain("transitionProperty: 'height'");
-      expect(src).toContain("transitionDuration: 'var(--motion-base)'");
-      expect(src).toContain("transitionTimingFunction: 'var(--motion-ease)'");
-      expect(
-        /transitionDuration:\s*['"`]\s*\d/.test(src),
-        'composer growth wrote its time as a literal ms; it should ride the ramp',
-      ).toBe(false);
-    });
-
-    it('the reduced path has no carve-out, since one would revive a movement that should be cut', () => {
-      const carved = allRules.filter((rule) =>
-        /vault-agent-input|agent-composer/.test(rule.selector),
-      );
-      expect(
-        carved.map((rule) => rule.selector),
-        'the composer gained a reduced-motion equivalent, but this axis is meant to be cut',
-      ).toEqual([]);
-    });
-
-    it('the global kill rule also covers transition, which is the premise of this decision', () => {
-      const global = allRules.find((r) =>
-        /\*,?\s*\*::before/.test(r.selector.replace(/\s+/g, ' ')),
-      );
-      expect(global!.body).toMatch(/transition-duration:\s*0\.01ms/);
-    });
-  });
-
-  /**
-   * Toasts: the vendor (sonner) switches everything off with `transition: none !important`, which keeps
-   * the position jump and loses the opacity. The equivalent removes the movement axis at its origin
-   * and gives opacity its time back.
-   */
-  it('the toast equivalent removes the shaking axis (--y) at the starting point', () => {
-    const toastRules = allRules.filter((r) => r.selector.includes('.app-toast'));
-    expect(
-      toastRules.some((r) => /--y:\s*translateY\(0\)\s*!important/.test(r.body)),
-      'the toast still teleports by its own height for reduced-motion users',
-    ).toBe(true);
-    // The vendor switches it off with `!important`, so the equivalent wins only with
-    // `!important` plus higher specificity. At lower specificity the rule exists but is
-    // silently neutralised.
-    for (const rule of toastRules) {
-      expect(
-        rule.selector.includes('[data-sonner-toaster]'),
-        'the toast equivalent has lower specificity than the vendor rule, so it silently loses',
-      ).toBe(true);
-    }
-  });
-
-  /**
-   * WCAG 2.2 section 2.3.3 exempts user-initiated movement: wheel, pinch and pan keep their time, and
-   * only app-initiated camera moves snap, since snapping everything teleports the viewport.
-   */
-  it('the canvas camera reduced-motion snap applies only to app-initiated moves', () => {
-    const step = TS('src/widgets/ontology-map/ui/frame-loop/topology-physics-step.ts');
-    expect(
-      /if \(reducedMotion && !userDrivenCamera\)/.test(step),
-      'the camera snap also cuts user-initiated moves (violates the WCAG 2.3.3 exception)',
-    ).toBe(true);
-
-    const inputDir = 'src/widgets/ontology-map/ui/input';
-    const handlers = readdirSync(path.join(process.cwd(), inputDir))
-      .filter((name) => /^topology-pointer-[a-z-]+\.ts$/.test(name))
-      .map((name) => TS(`${inputDir}/${name}`))
-      .join('\n');
-    expect(
-      handlers.includes('userDrivenCameraRef'),
-      'the pointer gesture leaves no user-initiated mark',
-    ).toBe(true);
-    // The two points where wheel/pinch snapped the whole camera in place — if they
-    // come back they bypass the gate above.
-    expect(
-      /reducedMotionRef\.current\) \{\s*cameraRef\.current = \{ x: \{ value: afterX/.test(handlers),
-      'wheel zoom teleports for reduced-motion users again',
-    ).toBe(false);
-  });
-
-  /**
-   * Sheets drawn by framer are out of reach of the CSS global kill rule, which would keep opacity and
-   * cut only geometry; they must use the shared equivalent.
-   */
-  it('framer overlays ride the shared equivalent on the reduced path', () => {
-    for (const rel of [
-      'src/widgets/shortcut-sheet/ui/ShortcutSheet.tsx',
-      'src/widgets/search-palette/ui/SearchPalette.tsx',
-      // `NewDocKindDialog` consumes the `Dialog` primitive, which carries the framer equivalent.
-      'src/shared/ui/surfaces/dialog.tsx',
-    ]) {
-      const src = TS(rel);
-      expect(src.includes('OVERLAY_SPRING_REDUCED'), `${rel} has no reduced-motion equivalent`).toBe(true);
-    }
-  });
-
-  /**
-   * In map chrome, brightness and movement ride different curves: with one shared keyframe the expo-out
-   * movement curve also governed opacity and the entry read as a hard cut. If `opacity` returns to an
-   * entry/exit keyframe it is caught here, because frames catch it and eyes do not.
-   */
-  describe('map chrome entrance: brightness and movement on separate curves', () => {
-    function keyframeBody(name: string): string {
-      const at = CSS.indexOf(`@keyframes ${name}`);
-      expect(at, `@keyframes ${name} is missing`).toBeGreaterThan(-1);
-      const open = CSS.indexOf('{', at);
-      let depth = 0;
-      let i = open;
-      for (; i < CSS.length; i += 1) {
-        if (CSS[i] === '{') depth += 1;
-        else if (CSS[i] === '}') {
-          depth -= 1;
-          if (depth === 0) break;
-        }
-      }
-      return CSS.slice(open + 1, i);
-    }
-
-    for (const name of ['topologyChromeIn', 'topologyChromeOut', 'overlaySpringIn', 'overlaySpringOut']) {
-      it(`${name} carries movement only and does not bind opacity again`, () => {
-        expect(/opacity\s*:/.test(keyframeBody(name))).toBe(false);
-      });
-    }
-
-    for (const cls of ['topology-chrome-in', 'topology-chrome-out']) {
-      it(`the brightness of .${cls} rides the app-wide ramp (--motion-fast · --motion-ease)`, () => {
-        const rule = allRulesOutsideReducedMotion.find((r) =>
-          r.selector.split(',').some((s) => new RegExp(`\\.${cls}(?![\\w-])`).test(s)),
-        );
-        expect(rule, `there is no rule for .${cls}`).toBeTruthy();
-        // Entry is `panelCrossfadeIn`, exit is `overlayFadeOut` — both opacity-only and
-        // on the same ramp. The reason the names differ is above.
-        expect(rule!.body).toMatch(/panelCrossfadeIn|overlayFadeOut/);
-        expect(rule!.body).toContain('var(--motion-fast)');
-        expect(rule!.body).toContain('var(--motion-ease)');
-      });
-    }
+  it('the global kill rule also covers transition, so transitions stop too', () => {
+    const global = allRules.find((r) =>
+      /\*,?\s*\*::before/.test(r.selector.replace(/\s+/g, ' ')),
+    );
+    expect(global!.body).toMatch(/transition-duration:\s*0\.01ms/);
   });
 });

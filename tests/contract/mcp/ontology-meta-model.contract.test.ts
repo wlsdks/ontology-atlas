@@ -5,6 +5,7 @@ import {
   META_MODEL_RULES_EN as APP_META_MODEL_RULES_EN,
 } from "../../../src/features/vault-agent/model/system-prompt";
 import { githubAnchorSlug } from "../../../src/shared/lib/library/github-anchor-slug";
+import containment from "../../fixtures/containment-golden.json";
 import golden from "../../fixtures/meaning-findings-golden.json";
 import { serverGuides, serverInstructions, surfaceTools } from "../server-session/tool-surface";
 
@@ -23,9 +24,9 @@ describe("Atlas meta-model — one public canon reaches every authoring channel"
   });
 
   // The starters were recorded from the script server (`tests/fixtures/meaning-findings-golden.json`).
-  it("there are five authorable kinds, and each starter points to the semantic contract", () => {
+  it("every authorable kind has a starter, and each points to the semantic contract", () => {
     const kinds = Object.keys(golden.starterBodies);
-    expect(kinds).toHaveLength(5);
+    expect([...kinds].sort()).toEqual([...containment.authorableKinds].sort());
     for (const kind of kinds) {
       expect(golden.starterBodies[kind as keyof typeof golden.starterBodies], kind).toContain(LOCAL_SPEC_POINTER);
     }

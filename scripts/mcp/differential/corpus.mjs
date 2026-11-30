@@ -67,3 +67,24 @@ export function shardCases(cases, shard) {
   const count = Number(match[2]);
   return cases.filter((_, at) => at % count === index);
 }
+
+/** Setup steps that plant a file-system shape: a link, a mode, a name, a line ending, a time. */
+const FILE_SYSTEM_STEPS = new Set(['symlink', 'chmod', 'mkdir', 'write-file', 'touch', 'remove']);
+/** Vault fixtures built of hostile names, links, bytes and case spellings. */
+const FILE_SYSTEM_VAULTS = new Set(['edge-hostile', 'edge-names', 'edge-bytes', 'hostile-git', 'loose-names', 'sources-folder-link']);
+
+/**
+ * The cases that touch what differs between file systems (paths, links, line endings, case and
+ * locks), for a system that runs only those (`--file-system-only`, the Windows job): every case a
+ * file-system or platform entry names, every case that plants a file-system shape or runs on a
+ * vault of them, and every write.
+ * @param {{ family: string, name: string, header: object, steps: object[] }[]} cases
+ * @param {Set<string>} named `family/case` of every case a known difference names
+ */
+export function fileSystemCases(cases, named) {
+  return cases.filter((c) =>
+    named.has(`${c.family}/${c.name}`) ||
+    c.family === 'writes' ||
+    FILE_SYSTEM_VAULTS.has(c.header.vault) ||
+    c.steps.some((step) => FILE_SYSTEM_STEPS.has(step.$)));
+}

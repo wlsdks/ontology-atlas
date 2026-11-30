@@ -77,13 +77,5 @@ differential-inputs = []
 mcp-server = { path = ".", features = ["test-hooks"] }
 tempfile = "3"
 
-# A timing test's own thread CPU time, taken beside the wall clock so tests waiting for the same
-# cores do not fail it. Both crates are already built for `confined-files`; only a feature is new.
-[target.'cfg(unix)'.dev-dependencies]
-rustix = { version = "1", default-features = false, features = ["std", "time"] }
-
-[target.'cfg(windows)'.dev-dependencies]
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_System_Threading"] }
-
 [lints]
 workspace = true

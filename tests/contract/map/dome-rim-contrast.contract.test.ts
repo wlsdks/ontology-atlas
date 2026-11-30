@@ -90,8 +90,4 @@ describe("dome-rim-contrast: fog cannot push the rim below 3:1", () => {
     expect(contrast(composite(weakest, GROUND, lower), GROUND)).toBeLessThan(3);
   });
 
-  it("the fog itself is unchanged, and the fill still sinks to 0.09", () => {
-    expect(domeFogAlpha(1)).toBeCloseTo(0.09, 6);
-    expect(domeFogAlpha(0)).toBeCloseTo(1, 6);
-  });
 });

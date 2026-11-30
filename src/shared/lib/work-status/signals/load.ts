@@ -1,4 +1,5 @@
 import type { LoadGroup, LoadRead, LoadTool, MacLoad, SessionLoad, WorktreeLoad } from '../tauri-work-status';
+import type { TrackSession } from '../work-tracks';
 
 /** Tool groups a room's panel lists before `load.moreGroups`. */
 export const LOAD_GROUPS_SHOWN = 5;
@@ -132,4 +133,9 @@ export function nextPressure(previous: LoadPressure, read: LoadRead): LoadPressu
     cpu: nextRun(previous.cpu, cpuFull(mac), FULL_SAMPLES),
     gpu: nextRun(previous.gpu, mac.gpuPercent !== null && mac.gpuPercent >= FULL_PERCENT, FULL_SAMPLES),
   };
+}
+
+/** The pids a load read sends: only By session draws a session's own figures, so only then are any sent. */
+export function loadSessionPids(bySession: boolean, sessions: readonly Pick<TrackSession, 'pid'>[]): number[] {
+  return bySession ? sessions.flatMap(session => (session.pid === null ? [] : [session.pid])) : [];
 }

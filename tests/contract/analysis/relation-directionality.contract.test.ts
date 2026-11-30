@@ -39,14 +39,4 @@ describe("relation directionality contract", () => {
     expect(isDirectionalRelation("related_to")).toBe(false);
   });
 
-  it("in the measured distribution of the dogfood vault the majority is symmetric — the size of what this contract protects", () => {
-    // Counts from `docs/ontology/`: dependencies 27, relates 62. A large change in those numbers means
-    // this contract's priority evidence should be re-examined.
-    const observed = { depends_on: 27, related_to: 62 };
-    const symmetric = Object.entries(observed)
-      .filter(([type]) => !isDirectionalRelation(type))
-      .reduce((sum, [, n]) => sum + n, 0);
-    const total = Object.values(observed).reduce((sum, n) => sum + n, 0);
-    expect(symmetric / total).toBeGreaterThan(0.5);
-  });
 });

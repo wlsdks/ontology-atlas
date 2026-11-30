@@ -154,7 +154,7 @@ libc = "0.2"
 # Owned-descriptor `openat`, `Dir`, `statat`, `linkat`, `renameat`, `unlinkat` and `flock`, and the
 # process calls (`kill`, `getuid`, `getrlimit`), as safe functions. Already in the graph (1.1.6,
 # through confined-files and tempfile); MIT OR Apache-2.0. The features add no crate.
-rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "param", "time"] }
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "param"] }
 
 # Two instances of this app pointed at one vault means two file watchers, two ACP harnesses, two MCP
 # sidecars and two writers against the same Markdown. Vault files are the source of truth here, so

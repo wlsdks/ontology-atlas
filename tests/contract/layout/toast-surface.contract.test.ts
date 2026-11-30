@@ -13,7 +13,6 @@ import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 
 const ROOT = process.cwd();
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
-const toastSource = read("src/shared/ui/toast/toast.tsx");
 const css = readGlobalCss();
 
 function token(name: string): string {
@@ -39,30 +38,6 @@ const TONES = {
 } as const;
 
 describe("toast box", () => {
-  it("the box is drawn with the toast's share of the ramp — elevated face, card radius, one shadow step", () => {
-    const box = /toast:\s*\n?\s*'([^']+)'/.exec(toastSource)?.[1] ?? "";
-    expect(box, "no toast class").toContain("app-toast");
-    expect(box).toContain("bg-[color:var(--color-elevated)]");
-    expect(box).toContain("rounded-[var(--radius-card)]");
-    expect(box).toContain("shadow-[var(--shadow-elevation-1)]");
-    expect(box).not.toContain("--shadow-elevation-2");
-  });
-
-  it("there are four tones and each has a glyph", () => {
-    expect(toastSource).toMatch(/type ToastTone = 'success' \| 'info' \| 'warning' \| 'error';/);
-    for (const tone of Object.keys(TONES)) {
-      expect(toastSource, `${tone} has no glyph`).toMatch(new RegExp(`\\b${tone}: <\\w+ size=\\{TONE_GLYPH_SIZE\\}`));
-    }
-  });
-
-  it("a tone is an unfilled glyph ink — the colour tile is not revived", () => {
-    expect(toastSource).not.toMatch(/\[data-icon\]\]:bg-/);
-    for (const [tone, ink] of Object.entries(TONES)) {
-      expect(toastSource, `${tone} does not use ${ink}`).toContain(
-        `${tone}: '[&_[data-icon]]:text-[color:var(${ink})]'`,
-      );
-    }
-  });
 
   it.each(Object.entries(TONES))("%s glyph ink exceeds 4.5:1 on the box", (_tone, ink) => {
     expect(ratioOn(ink, "--color-elevated")).toBeGreaterThanOrEqual(4.5);

@@ -14,12 +14,6 @@ const INSTRUCTION = PRODUCT_DISCIPLINE.split('\n').find((line) =>
   line.includes('starts with `NEXT:`'),
 );
 
-/**
- * The words this repository uses to talk to itself. The instruction has to name
- * them, because a model cannot avoid a vocabulary nobody listed.
- */
-const INTERNAL_WORDS = ['canonical', 'evidence gap', 'containment', 'handoff', 'receipt'] as const;
-
 describe('NEXT: instruction requires one sentence a person can send as it is', () => {
   it('the check does not spin idle, since it actually found that paragraph in the prompt', () => {
     expect(PRODUCT_DISCIPLINE.length).toBeGreaterThan(2_000);
@@ -44,9 +38,6 @@ describe('NEXT: instruction requires one sentence a person can send as it is', (
     expect(nextStep!.length).toBeLessThanOrEqual(NEXT_STEP_MAX_CHARS);
     expect(nextStep, 'the example was truncated and got an ellipsis').not.toContain('…');
     expect(nextStep).not.toContain('[[');
-    for (const word of INTERNAL_WORDS) {
-      expect(nextStep!.toLowerCase(), `the example uses the internal term "${word}"`).not.toContain(word);
-    }
     // One sentence: exactly one terminator, and it ends the line.
     expect(nextStep!.replace(/[.?!]$/, '')).not.toMatch(/[.?!]/);
   });

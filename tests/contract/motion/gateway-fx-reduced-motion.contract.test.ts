@@ -1,80 +1,66 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+// @vitest-environment jsdom
+import { act, cleanup, render } from "@testing-library/react";
+import { createElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { describe, expect, it } from "vitest";
+import { registerGatedFrameClient } from "@/views/download/lib/page-motion/gateway-frame-loop";
+import { GatewayFx } from "@/views/download/ui/GatewayFx";
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 
+vi.mock("@/views/download/lib/page-motion/gateway-frame-loop", () => ({ registerGatedFrameClient: vi.fn(() => () => {}) }));
+
 /**
- * Under `prefers-reduced-motion` the field draws one static frame, the system pointer stays,
- * and the entrance choreography is replaced by always visible.
+ * Under `prefers-reduced-motion` the download page's field draws one still frame and never starts
+ * its frame loop, and the entrance choreography is replaced by always visible. The pointer half is
+ * tested in `GatewayFx.test.tsx`; the Library's constellation in `constellation-lifecycle.test.ts`.
  */
 
-const repoRoot = join(import.meta.dirname, "..", "..", "..");
-const read = (rel: string): string => readFileSync(join(repoRoot, rel), "utf8");
+/** A 2D context whose every method is a no-op, enough for the field to paint its first frame. */
+function fakeContext(): CanvasRenderingContext2D {
+  const gradient = { addColorStop: vi.fn() };
+  return new Proxy({} as Record<string, unknown>, {
+    get: (target, key) => {
+      if (key in target) return target[key as string];
+      if (key === "createRadialGradient" || key === "createLinearGradient") return () => gradient;
+      return vi.fn();
+    },
+    set: (target, key, value) => {
+      target[key as string] = value;
+      return true;
+    },
+  }) as unknown as CanvasRenderingContext2D;
+}
+
+const prefers = (reduced: boolean) =>
+  vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: reduced && query.includes("reduce"), addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+
+/** Mounts the field and lets the delayed loop start time pass; returns how many loops registered. */
+function loopsAfterMount(reduced: boolean): number {
+  prefers(reduced);
+  render(createElement(GatewayFx));
+  act(() => vi.advanceTimersByTime(5_000));
+  return vi.mocked(registerGatedFrameClient).mock.calls.length;
+}
 
 describe("gateway FX: reduced-motion equivalent", () => {
-  it("(b) the current field does not run the rAF loop under reduced-motion", () => {
-    const fx = read("src/views/download/ui/GatewayFx.tsx");
-    expect(fx).toMatch(/prefers-reduced-motion/);
-    // Reduced-motion branch: one static frame (draw(0)) — the loop starts only in the
-    // else branch.
-    expect(fx).toMatch(/if \(reduced\) \{\s*\n\s*draw\(0\);/);
-    // Under reduced motion the page's own pointer never starts: the system pointer stays, which
-    // has no lag, no links and no click sparks.
-    expect(fx).toMatch(/if \(finePointer && !reduced && /);
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(registerGatedFrameClient).mockClear();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(fakeContext());
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
-  /*
-   * The Library's ambient canvases are checked here because rAF loops are invisible to
-   * `reduced-motion-equivalent.contract.test.ts`, which only scans `app/globals.css` for `animation:`.
-   */
-  /*
-   * The insights figures animate from JavaScript timers, which
-   * `reduced-motion-equivalent.contract.test.ts` cannot see; they must draw finished with zero timers.
-   */
-  it("(d) the growth figures draw finished on the first frame, with no schedule", () => {
-    for (const rel of [
-    ]) {
-      const source = read(rel);
-      // The finished state is *derived at render*, not written from an effect — that is what
-      // makes the still frame the first frame rather than one that arrives after one.
-      // The finished value is whatever the figure calls "all of it"; what this pins is that
-      // it is chosen *in the render expression*, not written by an effect.
-      expect(source, `${rel}: reduced motion is not derived`).toMatch(
-        /reducedMotion \|\| !canWatch \? [\w.]+ :/,
-      );
-      // Both escapes return before any timer is registered.
-      const guard = source.indexOf("if (reducedMotion || !canWatch) return");
-      expect(guard, `${rel}: the reduced-motion guard is gone`).toBeGreaterThan(-1);
-      expect(
-        source.indexOf("setInterval"),
-        `${rel}: a timer is registered before the reduced-motion guard`,
-      ).toBeGreaterThan(guard);
-    }
+  it("the field starts no frame loop under reduced motion", () => {
+    expect(loopsAfterMount(true)).toBe(0);
   });
 
-  it("(c) the Library's ambient canvas draws one still frame under reduced motion", () => {
-    /*
-     * Pins the guarantee, not the lines: the reduced branch draws exactly one frame and registers
-     * no loop or pointer listener before the `else`.
-     */
-    const scene = read("src/views/library/expressive/constellation-scene.ts");
-    const branch = scene.indexOf("if (reduced) {");
-    expect(branch, "the reduced-motion branch is gone").toBeGreaterThan(-1);
-    const elseAt = scene.indexOf("} else {", branch);
-    expect(elseAt, "the reduced branch no longer has an else").toBeGreaterThan(branch);
-    const reducedBranch = scene.slice(branch, elseAt);
-    expect(reducedBranch, "the reduced branch draws no frame").toMatch(/\n\s*draw\(\);/);
-    expect(
-      (reducedBranch.match(/\n\s*draw\(\);/g) ?? []).length,
-      "the reduced branch draws more than one frame",
-    ).toBe(1);
-    for (const forbidden of ["requestAnimationFrame", "addEventListener"]) {
-      expect(
-        reducedBranch.includes(forbidden),
-        `the reduced branch registers ${forbidden}`,
-      ).toBe(false);
-    }
+  it("the field starts its frame loop otherwise, so the test above can fail", () => {
+    expect(loopsAfterMount(false)).toBe(1);
   });
 
   it("(b') the reduced-motion equivalent of the gateway entrance choreography sits after the base-layer kill rule", () => {

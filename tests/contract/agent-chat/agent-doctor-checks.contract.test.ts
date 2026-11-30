@@ -67,7 +67,6 @@ describe('integration check — checks and copy', () => {
   it('the session-mode gate table is the same on screen and in Rust', () => {
     expect(DOCTOR_RS).toMatch(/const SESSION_MODE_GATE: &\[\(&str, &str\)\] = &\[[^\]]*\];/);
     expect(Object.fromEntries(RUST_SESSION_MODE_GATE)).toEqual(GATED_SESSION_MODE);
-    expect(RUST_SESSION_MODE_GATE).toEqual([['codex-acp', 'read-only']]);
   });
 
   for (const [tag, messages] of Object.entries(locales)) {

@@ -79,13 +79,12 @@ fn list_marker_rest(text: &str) -> Option<&str> {
 /// pass instead of one pass per character given back.
 fn list_item(text: &str) -> Option<&str> {
     let rest = list_marker_rest(text)?;
-    let whitespace = rest
-        .chars()
-        .take_while(|character| is_whitespace(*character))
+    let whitespace = characters(rest)
+        .take_while(|(_, character)| is_whitespace(*character))
         .count();
     let mut length = 0;
     let mut after_last_break = 1;
-    for (index, character) in rest.chars().enumerate() {
+    for (index, (_, character)) in characters(rest).enumerate() {
         length = index + 1;
         if is_line_terminator(character) {
             after_last_break = index + 1;
@@ -96,11 +95,18 @@ fn list_item(text: &str) -> Option<&str> {
     if skipped < after_last_break {
         return None;
     }
-    let start = rest
-        .char_indices()
+    let start = characters(rest)
         .nth(skipped)
         .map_or(rest.len(), |(index, _)| index);
     rest.get(start..)
+}
+
+/// The characters of `text` with the offset each starts at; a test thread counts each one read.
+fn characters(text: &str) -> impl Iterator<Item = (usize, char)> + '_ {
+    text.char_indices().inspect(|_| {
+        #[cfg(test)]
+        tests::CHARACTERS_READ.with(|count| count.set(count.get() + 1));
+    })
 }
 
 #[derive(PartialEq, Eq)]
@@ -379,6 +385,12 @@ impl ReadBlock {
 mod tests {
     use super::*;
     use proptest::prelude::*;
+    use std::cell::Cell;
+
+    thread_local! {
+        /// Characters `characters` handed out on this thread.
+        pub(super) static CHARACTERS_READ: Cell<usize> = const { Cell::new(0) };
+    }
 
     /// The expression itself, taking back one whitespace character at a time.
     fn list_item_by_giving_back(text: &str) -> Option<&str> {
@@ -411,13 +423,14 @@ mod tests {
     }
 
     #[test]
-    fn a_dash_and_eighty_thousand_carriage_returns_is_read_at_once() {
-        let text = format!("- {}", "\r".repeat(80_000));
-        let started = std::time::Instant::now();
+    fn a_dash_and_eight_thousand_carriage_returns_is_read_in_one_pass() {
+        let text = format!("- {}", "\r".repeat(8_000));
+        let before = CHARACTERS_READ.with(Cell::get);
         assert_eq!(list_item(&text), None);
         assert_eq!(list_item(&format!("{text}x")), Some("x"));
+        // Three passes over each line: the whitespace, the line breaks and the item's start.
         assert!(
-            started.elapsed() < std::time::Duration::from_secs(1),
+            CHARACTERS_READ.with(Cell::get) - before <= 3 * (2 * text.len() + 1),
             "a line of whitespace is read in one pass"
         );
     }

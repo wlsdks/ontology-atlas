@@ -24,8 +24,9 @@ async function frontmatterOf(page: Page, path: string): Promise<Record<string, u
 
 const keysOf = (frontmatter: Record<string, unknown> | null) => (frontmatter ? Object.keys(frontmatter).sort() : null);
 
-async function undoLatest(page: Page) {
-  await page.getByRole('button', { name: 'Undo' }).last().click();
+/** Sonner draws the newest notice first, and an earlier change's notice can still be up. */
+async function undoFromNotice(page: Page, notice: string) {
+  await page.locator('[data-sonner-toast]').filter({ hasText: notice }).getByRole('button', { name: 'Undo' }).click();
 }
 
 async function openEditMenuItem(page: Page, testId: string) {
@@ -119,7 +120,7 @@ test('a person builds a small ontology by hand on the map, and takes changes bac
     slug: 'capabilities/refunds',
   });
   expect(await readFile(page, 'capabilities/refunds.md')).toContain('\n# Refund requests\n');
-  await undoLatest(page);
+  await undoFromNotice(page, 'Renamed “Refunds” to “Refund requests”');
   await expect.poll(() => readFile(page, 'capabilities/refunds.md'), { timeout: 15_000 }).toBe(beforeRename);
 
   // Delete after the confirmation, then bring it back byte for byte.

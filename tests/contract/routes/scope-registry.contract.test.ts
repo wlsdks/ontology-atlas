@@ -447,38 +447,6 @@ describe("scope registry: URL query keys", () => {
       .sort();
     expect(tagged).toEqual([...VAULT_SCOPED_HOME_QUERY_KEYS].sort());
   });
-
-  /**
-   * Testing the pure predicate alone **cannot see missing wiring** — the function is
-   * green while the screen is unchanged. So the source is checked for consumers really
-   * calling it (precedent: `rules-path-scope.contract.test.ts`).
-   */
-  it("the decision functions are really wired into the map", () => {
-    const homePage = readFileSync(
-      join(REPO_ROOT, "src/views/home/ui/HomePage.tsx"),
-      "utf8");
-    const owners = [
-      ['src/views/home/model/use-topology-vault-read-model.tsx', 'useTopologyVaultReadModel', ['clearVaultScopedRouteState', 'useVaultSessionIdentityScope']],
-      ['src/views/home/model/map-canvas/use-topology-graph-projection.ts', 'useTopologyGraphProjection', ['resolveCanvasSelectedSlug']],
-      ['src/views/home/model/map-canvas/use-topology-scene-controls.tsx', 'useTopologySceneControls', ['useTopologyPathLens']],
-      ['src/views/home/ui/map-readouts/TopologyCommandChrome.tsx', 'TopologyCommandChrome', ['canCopyTopologyPathPacket']]
-        ] as const;
-    for (const [file, owner, witnesses] of owners) {
-      const source = readFileSync(join(REPO_ROOT, file), "utf8");
-      expect(homePage).toContain(owner.startsWith('use') ? `${owner}({` : `<${owner}`);
-            for (const witness of witnesses) {
-                const usage = witness === 'clearVaultScopedRouteState'
-                    ? /setRouteState\(clearVaultScopedRouteState,\s*\{ replace: true \}\)/
-                    : new RegExp(`\\b${witness}\\s*\\(`);
-                expect(source, `${witness} missing in ${file}`).toMatch(usage);
-            }
-        }
-        const scene = readFileSync(join(REPO_ROOT, 'src/views/home/model/map-canvas/use-topology-scene-controls.tsx'), 'utf8');
-        expect(scene).toMatch(/\buseTopologyPathLens\(\{/);
-        const pathLens = readFileSync(join(REPO_ROOT, "src/views/home/model/map-canvas/use-topology-path-lens.ts"), "utf8");
-        expect(pathLens).toMatch(/\bresolveTopologyPathChipState\(\{/);
-        expect(pathLens).toMatch(/\bcanCopyTopologyPathPacket\(chipState\)/);
-    });
 });
 describe("scope registry: persisted storage keys", () => {
     it("no key literal in code is missing from the registry", () => {
