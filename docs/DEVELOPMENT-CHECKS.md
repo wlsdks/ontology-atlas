@@ -157,7 +157,7 @@ before relying on it.
 | Native · portable Rust crates on Linux | 360 s | estimated; ontology-graph's adversarial vaults ran 74 s on an M-series laptop | the crates whose answer is the same on every OS |
 | Native · lint Rust on macOS | 300 s | estimated; clippy took 1m48s | `unix` and macOS-only lint findings, rustfmt |
 | Native · test Rust on macOS | 480 s | estimated; the whole workspace's debug test build took 3m52s | the app and the platform crates on the shipped OS |
-| Native · goldens on Windows | 600 s | estimated; the whole comparison of 364 cases took 5m24s after a 1m21s build, and Windows runs the 144 that touch the file system | the program answers the goldens on Windows where file systems differ |
+| Native · goldens on Windows | 600 s | estimated; the whole comparison of 364 cases took 5m24s after a 1m21s build, and Windows runs the 151 that touch the file system | the program answers the goldens on Windows where file systems differ |
 | Native · test and lint Rust on Windows | 600 s | estimated; the whole workspace's bridge tests took 4m11s | the app and the platform crates on Windows, `windows` lint findings |
 | Windows beta · installer (after merge) | 1800 s | 1,976 s on the last green push (installer 999 s) | the unsigned installer installs, launches and is clean |
 | Windows beta · Rust audit (also in the release) | 40 s | not yet measured alone; its steps took 10 s inside the Windows job | Rust advisories and unsoundness, from a lockfile-only checkout |

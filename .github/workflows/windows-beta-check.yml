@@ -211,15 +211,16 @@ jobs:
 
   # The goldens were recorded on macOS and Linux runs them all (the MCP lane of Checks); Windows runs
   # only the cases that touch what differs between file systems (`--file-system-only`: paths, links,
-  # line endings, case and writes). The comparison needs the program built with `differential-inputs`,
-  # which reads the pinned clock and UID seed, so it cannot be the shipped sidecar. The
+  # line endings, case, writes, and arguments such as `/etc/hosts` or `src\x` that Windows reads its
+  # own way). The comparison needs the program built with `differential-inputs`, which reads the
+  # pinned clock and UID seed, so it cannot be the shipped sidecar. The
   # planted-difference test proves the harness can still fail before the corpus is judged. Separate
   # steps, because a failing command inside one multi-line pwsh step does not fail the step.
   windows-differential:
     name: Compare the MCP program with the goldens on Windows
     if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
     runs-on: windows-2022
-    # budget: 600s (estimated: setup and cache 2 min, the program 2.5 min, 144 of the 364 cases whose
+    # budget: 600s (estimated: setup and cache 2 min, the program 2.5 min, 151 of the 364 cases whose
     # whole comparison took 5m24s; the cold path after a Cargo.lock change compiles every release
     # dependency)
     timeout-minutes: 15
