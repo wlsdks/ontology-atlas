@@ -2,6 +2,7 @@
 import { spawnSync } from "node:child_process";
 
 import { isReleaseTag, parseReleaseTag, RELEASE_TAG_SHAPES } from "../lib/release-tag.mjs";
+import { judgeBrowserRuns, RUN_LIMIT } from "./check-release-browser-gate.mjs";
 
 const DEFAULT_REPO = "wlsdks/ontology-atlas";
 const DEFAULT_WORKFLOW = "release-macos.yml";
@@ -23,7 +24,8 @@ tag as workflow_dispatch input, then watches that exact run to completion. The
 lookup is scoped to the admitted tag commit and workflow_dispatch event so an
 operator does not accidentally watch an unrelated latest run. It also starts the
 whole browser suite (${BROWSER_WORKFLOW}) on the tag, which a stable release
-must pass before it publishes.
+must pass before it publishes, unless the tag's commit already passed a whole
+run: that verdict stands, and a second run would only compete for runners.
 
 A vX.Y.Z-beta.N tag cuts a beta release: a GitHub pre-release with no
 latest.json, which no installed app is offered and /download never names. The
@@ -203,8 +205,16 @@ function dispatchRelease(options) {
 /**
  * Starts the whole browser suite on the tag. A stable release refuses to publish without a whole
  * green run on its commit; a beta does not wait for it. A failed dispatch is reported, never fatal.
+ * A commit whose newest verdict is already a whole green run is left alone: a second run only spends
+ * the runners the release jobs need, and a flake in it would become the newest verdict and refuse
+ * the publish the first run allowed.
  */
-function dispatchBrowserSuite(options) {
+function dispatchBrowserSuite(options, sha) {
+  const standing = standingBrowserVerdict(options, sha);
+  if (standing) {
+    console.log(`[desktop-release-run] not starting ${BROWSER_WORKFLOW} on ${options.tag}: ${standing}`);
+    return;
+  }
   const result = run(ghBin(), ["workflow", "run", BROWSER_WORKFLOW, "--repo", options.repo, "--ref", options.tag], {
     allowFailure: true,
   });
@@ -216,6 +226,35 @@ function dispatchBrowserSuite(options) {
     `[desktop-release-run] could not start ${BROWSER_WORKFLOW} on ${options.tag}: ${(result.stderr || result.stdout || "").trim()}\n` +
       `[desktop-release-run] start it yourself: gh workflow run ${BROWSER_WORKFLOW} --repo ${options.repo} --ref ${options.tag}`,
   );
+}
+
+/** The gate's own verdict on the commit when it already passes, or null when the suite must run. */
+function standingBrowserVerdict(options, sha) {
+  const listed = run(
+    ghBin(),
+    [
+      "run", "list", "--repo", options.repo, "--workflow", BROWSER_WORKFLOW, "--commit", sha,
+      "--limit", String(RUN_LIMIT), "--json", "databaseId,status,conclusion,createdAt,url,event,displayTitle",
+    ],
+    { allowFailure: true },
+  );
+  if (typeof listed !== "string") return null;
+  let runs;
+  try {
+    runs = JSON.parse(listed);
+  } catch {
+    return null;
+  }
+  const artifactsOf = (id) => {
+    const names = run(
+      ghBin(),
+      ["api", `repos/${options.repo}/actions/runs/${id}/artifacts?per_page=100`, "--jq", ".artifacts[].name"],
+      { allowFailure: true },
+    );
+    return typeof names === "string" ? names.split("\n").filter(Boolean) : [];
+  };
+  const verdict = judgeBrowserRuns({ runs, artifactsOf });
+  return verdict.ok ? verdict.message : null;
 }
 
 function findReleaseRun(options, sha) {
@@ -394,7 +433,7 @@ if (options.refreshOnly) {
 function runRelease(options) {
   const sha = resolveTagSha(options);
   dispatchRelease(options);
-  dispatchBrowserSuite(options);
+  dispatchBrowserSuite(options, sha);
   const runInfo = findReleaseRun(options, sha);
   watchRun(options, options.workflow, runInfo);
   if (options.channel === "beta") {

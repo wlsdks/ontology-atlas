@@ -38,6 +38,15 @@ if (args[0] === "workflow" && args[1] === "run" && args[2] === "promote-release.
   save();
   process.exit(0);
 }
+if (args[0] === "run" && args[1] === "list" && args.includes("e2e.yml")) {
+  if (!args.includes("--commit") || !args.includes("${"a".repeat(40)}")) { err("browser runs listed without the tag's commit: " + args.join(" ")); process.exit(2); }
+  out(scenario.browserRuns ?? []);
+  process.exit(0);
+}
+if (args[0] === "api" && String(args[1] ?? "").includes("/artifacts")) {
+  out((scenario.browserArtifacts ?? []).join("\\n"));
+  process.exit(0);
+}
 if (args[0] === "run" && args[1] === "list" && args.includes("promote-release.yml")) {
   if (!state.dispatched) { err("run list queried before dispatch"); process.exit(2); }
   out([
@@ -197,6 +206,35 @@ test("a direct stable cut also starts the whole browser suite on its tag", () =>
     assert.equal(result.status, 0, result.stderr);
     assert.ok(calls().some((call) => call.startsWith("workflow run e2e.yml") && call.includes("--ref v0.1.0")), calls().join("\n"));
     assert.match(result.stdout, /started e2e\.yml on v0\.1\.0/);
+  });
+});
+
+function browserRun(conclusion) {
+  return {
+    databaseId: 5,
+    status: "completed",
+    conclusion,
+    createdAt: "2026-01-01T00:00:00Z",
+    url: "https://github.test/run/5",
+    event: "workflow_dispatch",
+    displayTitle: "Browser suite: whole run",
+  };
+}
+
+test("a stable cut whose commit already passed a whole browser run starts no second one", () => {
+  withFakeGh({ browserRuns: [browserRun("success")] }, (fakeGhPath, calls) => {
+    const result = runReleaseRun(fakeGhPath);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(calls().some((call) => call.startsWith("workflow run e2e.yml")), false, calls().join("\n"));
+    assert.match(result.stdout, /not starting e2e\.yml on v0\.1\.0: .*whole run and passed/);
+  });
+});
+
+test("a stable cut whose newest browser run failed starts the suite again", () => {
+  withFakeGh({ browserRuns: [browserRun("failure")] }, (fakeGhPath, calls) => {
+    const result = runReleaseRun(fakeGhPath);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(calls().some((call) => call.startsWith("workflow run e2e.yml") && call.includes("--ref v0.1.0")), calls().join("\n"));
   });
 });
 
