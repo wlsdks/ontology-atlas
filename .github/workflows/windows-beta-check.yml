@@ -240,23 +240,20 @@ jobs:
       - name: Rust tests of the portable crates
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=portable)
 
-  # The goldens were recorded on macOS; the port holds only if the program answers them on Windows
-  # too (criterion 8 of docs/specs/2026-11-27-mcp-server-in-rust.md). The comparison needs the program
-  # built with `differential-inputs`, which reads the pinned clock and UID seed, so it cannot be the
-  # shipped sidecar. The planted-difference test proves the harness can still fail before the corpus is
-  # judged. Separate steps, because a failing command inside one multi-line pwsh step does not fail the
-  # step.
+  # The goldens were recorded on macOS and Linux runs them all (the MCP lane of Checks); Windows runs
+  # only the cases that touch what differs between file systems (`--file-system-only`: paths, links,
+  # line endings, case and writes). The comparison needs the program built with `differential-inputs`,
+  # which reads the pinned clock and UID seed, so it cannot be the shipped sidecar. The
+  # planted-difference test proves the harness can still fail before the corpus is judged. Separate
+  # steps, because a failing command inside one multi-line pwsh step does not fail the step.
   windows-differential:
-    name: Compare the MCP program with the goldens on Windows ${{ matrix.shard }}/2
+    name: Compare the MCP program with the goldens on Windows
     if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
     runs-on: windows-2022
-    # budget: 600s (estimated: setup and cache 2 min, the program 2.5 min, half of the 5m24s comparison;
-    # the cold path after a Cargo.lock change compiles every release dependency)
+    # budget: 600s (estimated: setup and cache 2 min, the program 2.5 min, 144 of the 364 cases whose
+    # whole comparison took 5m24s; the cold path after a Cargo.lock change compiles every release
+    # dependency)
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -280,7 +277,6 @@ jobs:
         with:
           toolchain: 1.100.0
 
-      # Both shards build the same program, so they share one cache entry.
       - name: Cache Rust build
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
@@ -294,11 +290,19 @@ jobs:
         run: pnpm mcp:differential:build
 
       - name: Differential harness tests on Windows
-        if: matrix.shard == 1
         run: pnpm test:mcp:differential
 
       - name: Compare the MCP program with the goldens on Windows
-        run: pnpm mcp:differential -- --shard=${{ matrix.shard }}/2
+        run: pnpm mcp:differential -- --file-system-only --record-leaves=differential-leaves.json
+
+      # Every differing leaf with both values, for the entry a Windows difference needs.
+      - name: Keep the differing leaves
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: windows-differential-leaves
+          path: differential-leaves.json
+          if-no-files-found: ignore
 
   # A panic in a sync Tauri command aborts the whole app, so `unwrap`, slice indexing and `panic!`
   # outside tests are findings (`[workspace.lints.clippy]` in `src-tauri/Cargo.toml`) and `-D warnings`
