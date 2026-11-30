@@ -1,10 +1,11 @@
-// The goldens: the corpus answers the JavaScript server gave before it was deleted, frozen to
-// `tests/differential/goldens/<family>/<case>.json.gz`, so the Rust server still has something to
-// equal. Comparing (the harness's default mode) runs the chosen server (`--a`, default rust) and
-// compares it with the stored files by the same rules as two live servers; a difference passes only
-// where `declared-changes.json` names it, and an entry that no longer differs fails the run.
-// `--goldens=write` replaces the stored answers with the chosen server's: a case recorded again
-// stops being the JavaScript server's reference, and its declared entries then fail as stale.
+// The goldens: the corpus answers of the Rust server, recorded on macOS and frozen to
+// `tests/differential/goldens/<family>/<case>.json.gz`, so a change of any answer is seen. Comparing
+// (the harness's default mode) runs the chosen server (`--a`, default rust) and compares it with the
+// stored files by the same rules as two live servers; a difference passes only where
+// `known-differences.json` names it (another file system or platform, or a gap the specification
+// names), and an entry that no longer differs fails the run. `--goldens=write` replaces the stored
+// answers with the chosen server's, except an answer a gap entry names: that one keeps the
+// JavaScript server's answer, so the gap stays visible until the server builds it.
 //
 // What is stored is what the comparison reads: the answer lines, the server's own messages, stderr,
 // exit, the folder (kind, mode, hash, and the text of a file the run changed, up to 256 KiB; a file
@@ -13,7 +14,8 @@
 //   - the run's folder is written as `$WORK`;
 //   - a hash of a root path (a project source's `sourceId` is the SHA-256 of its kind and root) is
 //     written as the root's place under `$WORK`, because the same hash cannot be made elsewhere;
-//   - the times of files the run wrote are written as a token;
+//   - the times of files the run wrote are written as a token, and the program's own release
+//     version too, so a release changes no golden;
 //   - a file's hash is the hash of its text as stored, so a file that names the folder hashes alike.
 // Each worker has its own folder, so goldens are written and checked in parallel.
 import { createHash } from 'node:crypto';
@@ -22,11 +24,11 @@ import path from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
 import { HarnessContext, runCaseOnServer } from './case-runner.mjs';
-import { compareRuns, maskOwnTimesInText } from './compare-runs.mjs';
+import { compareRuns, maskOwnTimesInText, maskOwnVersion } from './compare-runs.mjs';
 import { requestCount } from './corpus.mjs';
 import { judgeResults, printVerdict } from './declared-entries.mjs';
 import { snapshotFolder } from './folder-snapshot.mjs';
-import { FILE_SYSTEMS, exceptRulesByFamily, leftOutFor, loadDeclaredChanges, loadLeftOut } from './manifest.mjs';
+import { FILE_SYSTEMS, exceptRulesByFamily, leftOutFor, loadKnownDifferences, loadLeftOut } from './manifest.mjs';
 import { LOCALES, resolveServer } from './servers.mjs';
 import { vaultRelOf } from '../../../tests/differential/support/vault-fixtures.mjs';
 import { absoluteSpellings, fileSystemTraits, replaceWorkFolder, withoutRecordingLink, workFolderLiterals } from './work-folder.mjs';
@@ -91,8 +93,8 @@ function toGolden(run, workDir, { maskRevisions = false, fixtureHashes = new Map
       request: answer.request
         ? withoutOwnTimes(JSON.parse(placeIndependent(JSON.stringify(answer.request), { ...context, ownTimes: new Set() })), run.ownTimes)
         : undefined,
-      response: portable(answer.response),
-      responseBytes: answer.responseBytes === undefined ? undefined : portable(answer.responseBytes),
+      response: maskOwnVersion(portable(answer.response)),
+      responseBytes: answer.responseBytes === undefined ? undefined : maskOwnVersion(portable(answer.responseBytes)),
       directive: answer.directive,
     })),
     serverMessages: run.serverMessages.map((message) => ({ ...message, raw: portable(message.raw), bytes: portable(message.bytes) })),
@@ -140,6 +142,32 @@ export function fromGolden(golden) {
   };
 }
 
+/**
+ * The request ids of each case whose answer a gap entry names (an entry with no file system and no
+ * platform): their stored answers are the JavaScript server's and stay when the goldens are written.
+ */
+function gapAnswers(repoRoot) {
+  const ids = new Map();
+  for (const entry of loadKnownDifferences(repoRoot, { everyPlatform: true })) {
+    if (entry.fileSystem !== undefined || entry.platform !== undefined || entry.where !== 'answer') continue;
+    if (!ids.has(entry.case)) ids.set(entry.case, new Set());
+    ids.get(entry.case).add(JSON.stringify(entry.id ?? null));
+  }
+  return ids;
+}
+
+/** `fresh` with the answers to `ids` taken from the golden stored at `file`, which must hold them. */
+function keepingStoredAnswers(fresh, file, ids) {
+  const stored = existsSync(file) ? JSON.parse(gunzipSync(readFileSync(file)).toString('utf8')) : null;
+  const answers = fresh.answers.map((answer) => {
+    if (!answer.request || !ids.has(JSON.stringify(answer.id ?? null))) return answer;
+    const kept = stored?.answers.find((old) => old.request && JSON.stringify(old.id ?? null) === JSON.stringify(answer.id ?? null));
+    if (!kept) throw new Error(`a gap entry names request ${JSON.stringify(answer.id)}, and ${file} holds no answer to keep for it`);
+    return { ...answer, response: maskOwnVersion(kept.response), responseBytes: maskOwnVersion(kept.responseBytes) };
+  });
+  return { ...fresh, answers };
+}
+
 function goldenFile(directory, caseDef) {
   return path.join(directory, caseDef.family, `${caseDef.name}.json.gz`);
 }
@@ -172,6 +200,7 @@ export async function runGoldens({ repoRoot, workRoot, cases, values, flags, con
     }
   }
   const except = exceptRulesByFamily(repoRoot);
+  const gaps = writing ? gapAnswers(repoRoot) : new Map();
   const results = new Array(cases.length);
   let next = 0;
   const worker = async (index) => {
@@ -196,7 +225,7 @@ export async function runGoldens({ repoRoot, workRoot, cases, values, flags, con
         if (hashes instanceof Error) throw hashes;
         run = await runCaseOnServer({ context, caseDef, server, locale: LOCALES[1], workerDir, leaveOut });
         const unused = leaveOut.filter((step) => !run.leftOut.includes(step));
-        if (unused.length > 0) throw new Error(`declared-changes.json leaves out ${unused.map((step) => JSON.stringify(step)).join(', ')}, which no setup step of the case plants`);
+        if (unused.length > 0) throw new Error(`known-differences.json leaves out ${unused.map((step) => JSON.stringify(step)).join(', ')}, which no setup step of the case plants`);
       } catch (error) {
         console.log(`  FAILED    ${name}: could not run: ${error.stack ?? error}`);
         results[at] = { ...result, broken: String(error.message ?? error), ms: Date.now() - started };
@@ -209,8 +238,9 @@ export async function runGoldens({ repoRoot, workRoot, cases, values, flags, con
       });
       const file = goldenFile(directory, caseDef);
       if (writing) {
+        const written = gaps.has(name) ? keepingStoredAnswers(fresh, file, gaps.get(name)) : fresh;
         mkdirSync(path.dirname(file), { recursive: true });
-        writeFileSync(file, gzipSync(`${JSON.stringify(fresh)}\n`, { level: 9 }));
+        writeFileSync(file, gzipSync(`${JSON.stringify(written)}\n`, { level: 9 }));
       } else if (!existsSync(file)) {
         result.missing = path.relative(repoRoot, file);
         console.log(`  MISSING   ${caseDef.family}/${caseDef.name}: no golden at ${result.missing}`);
@@ -230,8 +260,8 @@ export async function runGoldens({ repoRoot, workRoot, cases, values, flags, con
     return unwritten > 0 ? 1 : 0;
   }
   const ran = results.filter((result) => !result.skipped && !result.broken);
-  const verdict = judgeResults(ran, loadDeclaredChanges(repoRoot, { fileSystem }), ran.map((result) => cases.find((c) => c.family === result.family && c.name === result.name)));
-  printVerdict(verdict, { reason: 'differs as the specification declares (declared-changes.json)' });
+  const verdict = judgeResults(ran, loadKnownDifferences(repoRoot, { fileSystem }), ran.map((result) => cases.find((c) => c.family === result.family && c.name === result.name)));
+  printVerdict(verdict, { reason: 'is a known difference (known-differences.json)' });
   const missing = results.filter((result) => result.missing).length;
   const broken = results.filter((result) => result.broken);
   const skipped = results.filter((result) => result.skipped).length;
@@ -239,7 +269,7 @@ export async function runGoldens({ repoRoot, workRoot, cases, values, flags, con
   for (const result of broken) console.error(`case ${result.family}/${result.name} could not run: ${result.broken}`);
   console.log(
     `\n${ran.length} cases compared with their goldens, ${verdict.failures} differing, ` +
-      `${verdict.expectedCount} declared differences, ${verdict.stale.length} stale entries, ` +
+      `${verdict.expectedCount} known differences, ${verdict.stale.length} stale entries, ` +
       `${missing} without a golden, ${broken.length} could not run, ${skipped} skipped and ` +
       `${stepsLeftOut} setup steps left out where the file system refuses them` +
       `${fileSystem.size > 0 ? ` (${[...fileSystem].join(', ')})` : ''}, server ${server.label}`,
