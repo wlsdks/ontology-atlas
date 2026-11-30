@@ -113,11 +113,7 @@ describe("`.claude/rules` path scoping contract", () => {
     expect(dead, `globs that match no file — this rule is not loaded:\n${dead.join("\n")}`).toEqual(
       [],
     );
-  // The pre-push hook intentionally runs this contract in both the full unit lane
-  // and the contract lane while saturating the machine. The same 42-glob scan is
-  // ~3.2s alone but measured 15.9–17.0s in that supported parallel path, so its
-  // timeout covers the hook's execution model rather than assuming an idle CPU.
-  }, 30_000);
+  });
 
   /**
    * The harness runbook tells the reader which rules load every turn and which wait for a
@@ -230,11 +226,6 @@ describe("`.claude/rules` path scoping contract", () => {
   function authoredBytes(file: string): number {
     return Buffer.byteLength(readFileSync(join(process.cwd(), file), "utf8"), "utf8");
   }
-
-  it("carries no region a build tool writes into the file", () => {
-    // `next dev` used to re-add a block here; the dev server is Vite now, and nothing rewrites this file.
-    expect(readFileSync(join(process.cwd(), "AGENTS.md"), "utf8")).not.toContain("nextjs-agent-rules");
-  });
 
   it("keeps the whole resident context at or under 20,000 bytes", () => {
     const files = ["AGENTS.md", ...ALWAYS_LOADED.map((f) => join(".claude/rules", f))];

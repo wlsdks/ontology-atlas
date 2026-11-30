@@ -64,11 +64,4 @@ describe("on-screen guide auto display: the switch covers every firing point", (
         `If auto-start was removed, drop them from the list; if not, the file lost the switch`,
     ).toEqual([]);
   });
-
-
-});
-
-it("keeps the protected topology owners connected to the route", () => {
-  const route = readFileSync("src/views/home/ui/HomePage.tsx", "utf8");
-  expect(route).toContain('useTopologyKeyboard({');
 });

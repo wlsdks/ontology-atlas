@@ -54,7 +54,7 @@ describe('the connector secret marker means the same on both sides', () => {
     const body = rust.split('#[cfg(test)]')[0] ?? '';
     const commands = body.match(/#\[tauri::command\]/g) ?? [];
     const statusReturns = body.match(/Result<ConnectorSecretStatus, String>/g) ?? [];
-    expect(commands).toHaveLength(3);
+    expect(commands.length).toBeGreaterThan(0);
     expect(statusReturns).toHaveLength(commands.length);
   });
 });

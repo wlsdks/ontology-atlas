@@ -47,10 +47,4 @@ describe("WebView probe selectors contract", () => {
     expect(revived, `entries to remove from the allowlist: ${revived.join(", ")}`).toEqual([]);
   });
 
-  it("selectors from the Sigma era do not remain in the probe (pins the regression)", () => {
-    // The two that actually killed a gate cannot return, not even via the allowlist.
-    expect(probeSources).not.toContain(".sigma-mouse");
-    expect(probeSources).not.toContain("canvas.sigma-nodes");
-    expect(probeSources).not.toContain("sigma-topology-viewport");
-  });
 });

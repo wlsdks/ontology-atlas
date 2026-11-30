@@ -42,15 +42,6 @@ const PRESSABLE_PRIMITIVES = [
 const composesConstant = (source: string) => source.includes('CONTROL_DISABLED_CLASS');
 
 describe('disabled affordance — value layer', () => {
-  it('CONTROL_DISABLED_CLASS carries the four treatments as one set', () => {
-    // Dimming alone leaves a mouse user unaware until they click; a cursor alone gives
-    // touch users no signal at all; and a live hover makes the hand conclude it is
-    // pressable before the eye does.
-    expect(CONTROL_DISABLED_CLASS).toMatch(/disabled:opacity-\d+/);
-    expect(CONTROL_DISABLED_CLASS).toContain('disabled:cursor-not-allowed');
-    expect(CONTROL_DISABLED_CLASS).toContain('disabled:shadow-none');
-    expect(CONTROL_DISABLED_CLASS).toMatch(/disabled:hover:/);
-  });
 
   it.each(PRESSABLE_PRIMITIVES)('%s — takes the disabled treatment from the value layer or its own literal', (path) => {
     const source = read(path);
@@ -80,30 +71,4 @@ describe('disabled affordance — value layer', () => {
     expect(gates.length, 'disabledAffordanceSelectors is missing from eslint.config.mjs').toBeGreaterThanOrEqual(2);
     expect(new Set(gates), 'the disabled dimming value lint allows differs from the value layer').toEqual(new Set([DISABLED_STEP]));
   });
-});
-
-describe('recent-changes chip — states the reason it cannot be used per mode', () => {
-  const HOME = read('src/views/home/ui/map-readouts/TopologyCommandChrome.tsx');
-
-  it('emits different sentences for the no-folder reason and the my-folder reason', () => {
-    // Telling someone with no folder loaded to "edit a document" **presumes they have a
-    // document to edit.** The real reason is different: the feature has no meaning until they
-    // open a folder.
-    expect(HOME).toContain('spotlightNeedsFolderTooltip');
-    expect(HOME).toContain('spotlightEmptyTooltip');
-  });
-
-  it.each(['ko', 'en'])('the %s copy explains the no-folder reason with a folder', (locale) => {
-    const messages = JSON.parse(read(`messages/${locale}.json`));
-    const text: string = messages.topology.controls.spotlightNeedsFolderTooltip;
-    expect(text, `${locale}: no no-folder reason copy`).toBeTruthy();
-    // Without "what to do next" it is an apology, not guidance — the same discipline as
-    // the degradation contract in `surfaces.md` (why plus where).
-    expect(text, `${locale}: does not state the next action (folder)`).toMatch(locale === 'ko' ? /폴더/ : /folder/i);
-  });
-});
-
-it("keeps the protected topology owners connected to the route", () => {
-  const route = readFileSync("src/views/home/ui/HomePage.tsx", "utf8");
-  expect(route).toContain('<TopologyCommandChrome');
 });

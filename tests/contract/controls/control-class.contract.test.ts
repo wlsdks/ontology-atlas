@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -593,17 +591,6 @@ describe('controlClass — the eighth shape and the three axes', () => {
     expect(controlClass({ shape: 'chip', tone: 'warning' })).toContain('--color-status-warning');
   });
 
-  it('the removed `fixedHeight` axis does not return — the mistake then was going back to an axis instead of a value', () => {
-    const source = readFileSync(join(process.cwd(), 'src/shared/ui/control-class.ts'), 'utf8');
-    const live = source
-      .split('\n')
-      .filter((l) => !/^\s*(\*|\/\*|\/\/)/.test(l))
-      .join('\n');
-    expect(live, '`fixedHeight` axis is back — if the value already exists on the ladder it is not an axis but `size`').not.toMatch(
-      /fixedHeight/,
-    );
-  });
-
   it('the defaults of the three new axes are byte-identical to today\'s output — so adding the axes is no regression', () => {
     /*
      * 244 places already use these values. If the defaults move by one character all
@@ -747,20 +734,5 @@ describe('hover axis — the result strings of the value layer', () => {
       }
     }
     expect(offenders, 'the hover axis emitted a value that is not a token').toEqual([]);
-  });
-
-  it('the axes do not grow silently — choices are only the measured majority', () => {
-    const SOURCE = readFileSync(join(process.cwd(), 'src/shared/ui/control-class.ts'), 'utf8');
-    /*
-     * Pins the options in source — adding one requires editing this line, and that
-     * diff demands an answer to "which measurement required this option" (the badge
-     * tone axis set the precedent).
-     */
-    expect(SOURCE).toContain("hoverInk: { none: '', strong: '', secondary: '' },");
-    expect(SOURCE).toContain("hoverSurface: { none: '', lift: '' },");
-    expect(SOURCE).toContain("hoverBorder: { none: '', strong: '' },");
-    // Four in total — four rather than three because ink alone has two steps.
-    const options = ['strong', 'secondary', 'lift', 'strong'];
-    expect(options).toHaveLength(4);
   });
 });

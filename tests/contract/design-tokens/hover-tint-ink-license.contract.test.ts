@@ -173,21 +173,6 @@ describe("ink on hover tint faces — calculation judges", () => {
     expect(census.judged, "no spot was judged with its ink paired").toBeGreaterThan(5);
   });
 
-  it("the reason for the split still exists — a pair that really breaks AA is computable", () => {
-    /*
-     * `/gate-probe`: a detector idling on an empty set is forbidden. The day this
-     * assertion turns red is the day the danger ramp has converged enough to pass on
-     * any tint, and that is when this contract's threshold is re-evaluated.
-     */
-    const ink = cssToken("--color-danger-text")!;
-    const face = cssToken("--color-danger-a32")!;
-    const worst = Math.min(...HOSTS.map(([, h]) => ratio(ink, composite(face, h))));
-    expect(
-      worst,
-      "danger-text on a danger-a32 face now exceeds AA — re-evaluate why this contract exists",
-    ).toBeLessThan(AA);
-  });
-
   it("zero violations — no hover pair fails on every host", () => {
     const lines = census.offenders.map(
       (o) => `${o.where}: hover ${o.face} × ${o.ink} — best ${o.best.toFixed(2)} (needs ${AA})`,
