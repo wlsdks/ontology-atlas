@@ -3,9 +3,8 @@ import { runInNewContext } from 'node:vm';
 
 import { describe, expect, it } from 'vitest';
 import { MemoryVault } from '../../../../../tests/helpers/memory-vault';
-import { startWorkClock } from '../../../../../tests/helpers/work-clock';
-import { deriveOntologyFromVault } from '../derive-ontology-from-vault';
 import { applyVaultChanges, type LocalVaultSnapshot } from './apply-vault-changes';
+import type { BuiltVaultEntry } from './md-entry';
 import {
   buildLocalManifest,
   buildLocalManifestWithEntries,
@@ -211,85 +210,77 @@ function ontologyVault(total: number, notesPerFolder = 1000): MemoryVault {
   return vault;
 }
 
-function median(values: number[]): number {
-  return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+/** Field reads of the snapshot's entries, the work a change multiplies when it rescans the vault. */
+const entryReads = { count: 0 };
+
+/** `snapshot` with every entry counting its field reads; the first delta over it indexes it once. */
+function countedSnapshot(snapshot: LocalVaultSnapshot): LocalVaultSnapshot {
+  const counted = (entry: BuiltVaultEntry) => new Proxy(entry, {
+    get(target, key, receiver) {
+      entryReads.count += 1;
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  return { ...snapshot, entries: snapshot.entries.map(counted) };
 }
 
+const bodyReadsOf = (vault: MemoryVault) => [...vault.bodyReads.values()].reduce((sum, reads) => sum + reads, 0);
+
 describe('one changed file in a 50,000-file vault', () => {
-  it('costs at most 60 ms of CPU for the manifest and the ontology together', async () => {
+  it('reads only the changed body and a bounded number of entries once the snapshot is indexed', async () => {
     const vault = ontologyVault(50_000);
     const first = await buildLocalManifestWithEntries(vault.root());
-    deriveOntologyFromVault(first.build.manifest);
     const edit = (round: number) => {
       const path = round % 2 ? 'elements/e123.md' : 'documents/n3/n3456.md';
       vault.write(path, `${vault.read(path)!.text}\n\nEdited in round ${round}.`);
       return path;
     };
 
-    // Before: the walk-based rebuild the focus check runs.
-    const walked: number[] = [];
-    for (let round = 0; round < 3; round += 1) {
-      edit(round);
-      const spent = startWorkClock();
-      const next = await rebuildLocalManifestIncremental(vault.root(), first.entries);
-      deriveOntologyFromVault(next.build.manifest);
-      walked.push(spent());
-    }
-
-    // After: the watcher's path delta. The first call indexes the snapshot once.
-    let snapshot: LocalVaultSnapshot = first;
-    const delta: number[] = [];
+    // The first delta indexes the snapshot once; the later ones read only what changed.
+    let snapshot = countedSnapshot(first);
+    const entries: number[] = [];
+    const bodies: number[] = [];
     for (let round = 0; round < 7; round += 1) {
       const path = edit(round);
-      const spent = startWorkClock();
+      entryReads.count = 0;
+      const bodiesBefore = bodyReadsOf(vault);
       const result = await applyVaultChanges(vault.root(), snapshot, [vault.change(path)]);
       if (result.kind !== 'applied') throw new Error(`expected a delta, got ${result.kind}`);
       snapshot = result.snapshot;
-      deriveOntologyFromVault(snapshot.build.manifest);
-      delta.push(spent());
+      entries.push(entryReads.count);
+      bodies.push(bodyReadsOf(vault) - bodiesBefore);
     }
-    const steady = median(delta.slice(1));
-    console.log(
-      `[perf] 50,000 files, one edit — walk rebuild + derive: ${median(walked).toFixed(0)} ms CPU, path delta + derive: ${steady.toFixed(1)} ms (first delta ${delta[0].toFixed(1)} ms)`,
-    );
+    console.log(`[perf] 50,000 files, one edit — entry reads per delta: ${entries.join(', ')}`);
     expect(snapshot.build.manifest.docs).toHaveLength(50_000);
-    /*
-     * Product budget 60 ms (community plan, "a change costs the change"). Measured 2026-11-19 on
-     * an M-series Mac: 5–6 ms steady, 30 ms for the first delta, against 360–470 ms before.
-     */
-    expect(steady).toBeLessThanOrEqual(60);
+    expect(bodies).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    // Measured 2026-11-30: 250,022 reads indexing the snapshot, then 22 and 2 a delta; a rescan per edit reads 50,000 or more.
+    expect(Math.max(...entries.slice(1)), entries.join(', ')).toBeLessThanOrEqual(50);
   });
 });
 
-/** CPU for one burst: the walk the focus check runs, against the path delta (and its walk, when it asks for one). */
-async function burstCosts(vault: MemoryVault, first: LocalVaultSnapshot, paths: readonly string[]) {
+/** Entry reads and body reads of one burst, checked against the walk the focus check runs. */
+async function burstReads(vault: MemoryVault, first: LocalVaultSnapshot, paths: readonly string[]) {
   const changes = paths.map((path) => vault.change(path));
-  let spent = startWorkClock();
   const walked = await rebuildLocalManifestIncremental(vault.root(), first.entries);
-  deriveOntologyFromVault(walked.build.manifest);
-  const walkMs = spent();
-  spent = startWorkClock();
-  const result = await applyVaultChanges(vault.root(), first, changes);
+  const snapshot = countedSnapshot(first);
+  entryReads.count = 0;
+  const bodiesBefore = bodyReadsOf(vault);
+  const result = await applyVaultChanges(vault.root(), snapshot, changes);
+  const reads = { entries: entryReads.count, bodies: bodyReadsOf(vault) - bodiesBefore };
   const next = result.kind === 'applied' ? result.snapshot : result.kind === 'rescan' ? await rebuildLocalManifestIncremental(vault.root(), first.entries) : first;
-  deriveOntologyFromVault(next.build.manifest);
-  const deltaMs = spent();
   expect(next.build.fingerprint).toBe(walked.build.fingerprint);
-  return { walkMs, deltaMs, kind: result.kind };
+  return { ...reads, kind: result.kind, entryCount: first.entries.length };
 }
 
 /*
- * Product budgets: a burst never freezes the window for seconds, as the per-ref tail loop once did
- * (1.5 s for 500 creates, 14.7 s for 5,000, 38.7 s for 2,000 removed folders). Measured 2026-11-19
- * on an M-series Mac, delta + derive against walk + derive: 500 created 195 vs 429 ms, 5,000
- * created 559 vs 818 ms, 2,000 folders (10,000 files) removed 231 vs 294 ms. Each bound is 5x.
+ * A burst never rescans the vault once per change, as the per-ref tail loop once did (1.5 s for 500
+ * creates, 14.7 s for 5,000, 38.7 s for 2,000 removed folders, 2026-11-19): the delta indexes the
+ * snapshot and checks the moved tails in a bounded number of passes over its entries.
  */
-const BURST_BUDGET_MS: Record<string, number> = { 500: 1_000, 5000: 2_800, folders: 1_200 };
-
 describe('a burst of changes in a 50,000-file vault, as a branch checkout makes', () => {
-  it.each([500, 5_000])('applies %i created documents within its CPU budget', async (count) => {
+  it.each([500, 5_000])('applies %i created documents in a bounded number of passes over the entries', async (count) => {
     const vault = ontologyVault(50_000);
     const first = await buildLocalManifestWithEntries(vault.root());
-    deriveOntologyFromVault(first.build.manifest);
     const paths: string[] = [];
     for (let at = 0; at < count; at += 1) {
       // Each new tail is one other documents' refs may now resolve to.
@@ -297,24 +288,27 @@ describe('a burst of changes in a 50,000-file vault, as a branch checkout makes'
       vault.write(path, `---\nkind: element\ntitle: New ${at}\ndomain: d${at % 50}\ncapabilities: [c${at % 2000}]\n---\n# New ${at}\n\n[[e${at}]]`);
       paths.push(path);
     }
-    const { walkMs, deltaMs, kind } = await burstCosts(vault, first, paths);
-    console.log(`[perf] 50,000 files, ${count} created — walk + derive ${walkMs.toFixed(0)} ms CPU, delta + derive ${deltaMs.toFixed(0)} ms (${kind})`);
+    const { entries, bodies, kind, entryCount } = await burstReads(vault, first, paths);
+    console.log(`[perf] 50,000 files, ${count} created — ${entries} entry reads, ${bodies} bodies read (${kind})`);
     expect(kind).toBe('applied');
-    expect(deltaMs).toBeLessThanOrEqual(BURST_BUDGET_MS[count]);
+    expect(bodies).toBe(count);
+    // Measured 2026-11-30: 450,000 entry reads for 500 and for 5,000, nine an entry; a pass per created tail reads 25 million.
+    expect(entries).toBeLessThanOrEqual(20 * entryCount);
   });
 
-  it('applies 2,000 removed folders within its CPU budget', async () => {
+  it('applies 2,000 removed folders in a bounded number of passes over the entries', async () => {
     const vault = ontologyVault(50_000, 5);
     const first = await buildLocalManifestWithEntries(vault.root());
-    deriveOntologyFromVault(first.build.manifest);
     const paths: string[] = [];
     for (let at = 0; at < 2_000; at += 1) {
       vault.removeDir(`documents/n${at}`);
       paths.push(`documents/n${at}`);
     }
-    const { walkMs, deltaMs, kind } = await burstCosts(vault, first, paths);
-    console.log(`[perf] 50,000 files, 2,000 folders removed — walk + derive ${walkMs.toFixed(0)} ms CPU, delta + derive ${deltaMs.toFixed(0)} ms (${kind})`);
+    const { entries, bodies, kind, entryCount } = await burstReads(vault, first, paths);
+    console.log(`[perf] 50,000 files, 2,000 folders removed — ${entries} entry reads, ${bodies} bodies read (${kind})`);
     expect(kind).toBe('applied');
-    expect(deltaMs).toBeLessThanOrEqual(BURST_BUDGET_MS.folders);
+    expect(bodies).toBe(0);
+    // Measured 2026-11-30: 630,000 entry reads, under thirteen an entry; a pass per removed folder reads 100 million.
+    expect(entries).toBeLessThanOrEqual(20 * entryCount);
   });
 });

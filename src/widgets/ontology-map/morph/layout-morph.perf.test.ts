@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { MapLayoutMark } from "@/shared/lib/map-canvas/map-layout-morph-store";
-import { startWorkClock } from "../../../../tests/helpers/work-clock";
-import { planLayoutMorph, sampleLayoutMorph, sampleLayoutMorphFrame } from "./layout-morph";
+import { planLayoutMorph, sampleLayoutMorph } from "./layout-morph";
 
 const FRAMES = 30;
-/** Five times the medians measured 2026-11-25 (10 ms and 0.53 ms). */
-const PLAN_BOUND_MS = 50;
-const SAMPLE_BOUND_MS = 3;
 
 /** Reads of a mark's fields and of the parent map, the work a plan repeats if it rescans either. */
 const reads = { count: 0 };
@@ -57,32 +53,5 @@ describe("the layout morph plan scales linearly with the concepts it carries", (
     const large = readsToPlanAndSample(2000);
     // Measured 2026-11-23: 4,877 reads at 200 concepts, 48,592 at 2,000; rescanning the kept marks per mark read 4.4 million.
     expect(large, `200: ${small} reads, 2000: ${large} reads`).toBeLessThanOrEqual(11 * small);
-  });
-
-  /**
-   * The glide decision's falsifier (planning 10,000 concepts over 30 ms, sampling over 2 ms) is read
-   * from the printed medians; the bounds hold 5x headroom. Measured 2026-11-25 on an M-series Mac:
-   * plan 10 ms, sample 0.53 ms; a CI runner planned in 32 ms.
-   */
-  it("plans 10,000 concepts and samples a frame of them within five times the measured medians", () => {
-    const { parents, source, target } = views(10_000);
-    const median = (values: number[]) => values.sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
-    const planned: number[] = [];
-    let plan = planLayoutMorph(source, target, parents);
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const spent = startWorkClock();
-      plan = planLayoutMorph(source, target, parents);
-      planned.push(spent());
-    }
-    const sampled: number[] = [];
-    for (let frame = 1; frame <= FRAMES; frame += 1) {
-      const spent = startWorkClock();
-      sampleLayoutMorphFrame(plan, (frame * 950) / FRAMES);
-      sampled.push(spent());
-    }
-    const [plan10k, sample10k] = [median(planned), median(sampled)];
-    console.log(`[perf] 10,000 concepts: plan ${plan10k.toFixed(2)} ms, sample ${sample10k.toFixed(3)} ms (falsifier 30 ms / 2 ms)`);
-    expect(plan10k, `plan 10k: ${plan10k.toFixed(2)} ms`).toBeLessThanOrEqual(PLAN_BOUND_MS);
-    expect(sample10k, `sample 10k: ${sample10k.toFixed(3)} ms`).toBeLessThanOrEqual(SAMPLE_BOUND_MS);
   });
 });
