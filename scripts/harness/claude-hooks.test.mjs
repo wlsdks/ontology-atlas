@@ -20,6 +20,7 @@ const HOOK_CONFIGS = [
       // Once: a matcher-less SessionStart also fires for the `compact` source,
       // and PreCompact stdout never reaches the model.
       '"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/inject-ontology-summary.sh"',
+      '"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/main-health.sh"',
       '"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/session-length.sh"',
     ],
     expectedPreToolMatchers: ['Bash', 'Edit|Write|MultiEdit|NotebookEdit'],
@@ -47,6 +48,7 @@ const HOOK_CONFIGS = [
       'bash .codex/hooks/fast-sensor.sh',
       // Once: Codex PreCompact/PostCompact output carries no model context.
       'bash .codex/hooks/inject-ontology-summary.sh',
+      'bash .codex/hooks/main-health.sh',
     ],
     expectedPreToolMatchers: [
       'Bash',
