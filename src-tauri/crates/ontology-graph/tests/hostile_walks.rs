@@ -1,15 +1,27 @@
 //! Vaults built to hurt the walks of `query_ontology` that count and list what a node reaches: a
 //! chain and a ring ten thousand long, and a hub fifty thousand nodes lean on. Every answer must
 //! come back with exact totals, lists no longer than `limit`, and no recursion as deep as the graph.
-//! A walk that also names the domain of every node it reaches must take no longer than one that
-//! does not.
+//! A walk that also names the domain of every node it reaches must read each node's containment
+//! once, not climb again from every node.
 
 mod support;
 
-use std::time::{Duration, Instant};
+use std::sync::{PoisonError, RwLock, RwLockReadGuard};
 
-use ontology_graph::{compile, run_query, CompiledGraph, Direction, Operation, QueryRequest};
+use ontology_graph::{
+    compile, containment_reads, run_query, CompiledGraph, Direction, Operation, QueryRequest,
+};
 use support::{node, plant};
+
+/// The counting test reads the process-wide containment counter, which its siblings here also
+/// move, so it holds this lock alone while the others share it with each other.
+static CONTAINMENT_READS: RwLock<()> = RwLock::new(());
+
+fn sharing_containment_reads() -> RwLockReadGuard<'static, ()> {
+    CONTAINMENT_READS
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+}
 
 const CHAIN: usize = 10_000;
 const MANY: usize = 50_000;
@@ -63,6 +75,7 @@ fn len(value: &serde_json::Value) -> usize {
 
 #[test]
 fn a_chain_ten_thousand_long_is_walked_twenty_hops_and_no_further() {
+    let _reads = sharing_containment_reads();
     let graph = vault(CHAIN, "dependencies", |number| {
         if number + 1 < CHAIN {
             vec![number + 1]
@@ -110,6 +123,7 @@ fn a_chain_ten_thousand_long_is_walked_twenty_hops_and_no_further() {
 
 #[test]
 fn a_containment_ring_and_chain_ten_thousand_long_stop_at_the_depth() {
+    let _reads = sharing_containment_reads();
     // The ring is longer than the depth, so the walk stops before it closes and says no cycle;
     // a short ring is closed within the depth and found once.
     let ring = vault(CHAIN, "contains", |number| vec![(number + 1) % CHAIN]);
@@ -151,9 +165,11 @@ fn cycles(
 
 #[test]
 fn a_fan_through_a_hub_costs_the_search_budget_not_the_hub_degree() {
+    let _reads = sharing_containment_reads();
     // Twenty-five thousand nodes lean on a hub that leans on forty thousand others: every state
     // at the hub scanned its forty thousand edges, so the widest search took 17.6 seconds in a
-    // test build to find no cycle. It now takes a few milliseconds.
+    // test build to find no cycle. No node of an acyclic graph is on a cycle, so it now expands
+    // no state at all.
     let (low, middle) = (40_000, 25_000);
     let hub = low + middle;
     let acyclic = |number: usize| match number {
@@ -162,13 +178,8 @@ fn a_fan_through_a_hub_costs_the_search_budget_not_the_hub_degree() {
         _ => Vec::new(),
     };
     let fan = vault(hub + 1, "dependencies", acyclic);
-    let started = Instant::now();
     let found = cycles(&fan, Some(ontology_graph::SEARCH_BUDGET_MAX), Some(20));
-    assert!(
-        started.elapsed() < Duration::from_secs(2),
-        "took {:?}",
-        started.elapsed()
-    );
+    assert_eq!(found["expandedStates"], 0);
     assert_eq!(found["totalCycles"], 0);
     assert_eq!(found["exhaustive"], true);
 
@@ -181,13 +192,8 @@ fn a_fan_through_a_hub_costs_the_search_budget_not_the_hub_degree() {
             acyclic(number)
         }
     });
-    let started = Instant::now();
     let found = cycles(&tangle, Some(ontology_graph::SEARCH_BUDGET_MAX), Some(20));
-    assert!(
-        started.elapsed() < Duration::from_secs(2),
-        "took {:?}",
-        started.elapsed()
-    );
+    assert_eq!(found["expandedStates"], ontology_graph::SEARCH_BUDGET_MAX);
     assert_eq!(found["truncatedByBudget"], true);
     assert_eq!(found["totalCyclesExact"], false);
     assert_eq!(found["evidence"]["reason"], "search_budget");
@@ -198,6 +204,7 @@ fn a_fan_through_a_hub_costs_the_search_budget_not_the_hub_degree() {
 
 #[test]
 fn a_hub_fifty_thousand_nodes_lean_on_is_counted_exactly_and_listed_within_limit() {
+    let _reads = sharing_containment_reads();
     let graph = vault(MANY, "dependencies", |number| {
         if number == 0 {
             Vec::new()
@@ -272,6 +279,7 @@ fn a_hub_fifty_thousand_nodes_lean_on_is_counted_exactly_and_listed_within_limit
 
 #[test]
 fn two_nodes_that_share_a_hub_are_explained_through_it() {
+    let _reads = sharing_containment_reads();
     let graph = vault(MANY, "dependencies", |number| {
         if number == 0 {
             Vec::new()
@@ -291,22 +299,14 @@ fn two_nodes_that_share_a_hub_are_explained_through_it() {
     assert_eq!(explained["commonNeighbors"]["rows"][0]["slug"], slug(0));
 }
 
-/// How long `request` takes to answer, the best of three runs.
-fn time_of(graph: &CompiledGraph, request: &QueryRequest) -> Duration {
-    (0..3)
-        .map(|_| {
-            let started = Instant::now();
-            answer(graph, request);
-            started.elapsed()
-        })
-        .min()
-        .unwrap_or_default()
-}
-
-/// The room `blast_radius` gets beside `impact`: it does the same walk and names a domain per
-/// node. A climb repeated for each node takes seconds where this takes milliseconds.
-fn blast_radius_time_limit(impact: Duration) -> Duration {
-    impact * 10 + Duration::from_millis(250)
+/// How many nodes' containment edges `request` reads to answer, with its answer.
+fn containment_reads_of(
+    graph: &CompiledGraph,
+    request: &QueryRequest,
+) -> (usize, serde_json::Value) {
+    let before = containment_reads();
+    let answered = answer(graph, request);
+    (containment_reads() - before, answered)
 }
 
 /// Capabilities that each hold the next and each depend on one hub, with a domain over the first
@@ -371,40 +371,30 @@ fn project_holding_without_a_domain(count: usize) -> CompiledGraph {
 }
 
 #[test]
-fn blast_radius_names_a_domain_for_every_node_as_fast_as_impact_finds_them() {
-    let chain = chain_leaning_on_a_hub(CHAIN, false);
-    let hub = at("blast_radius", CHAIN);
-    let blast = answer(&chain, &hub);
-    assert_eq!(blast["summary"]["affectedNodes"], CHAIN);
+fn blast_radius_names_a_domain_for_every_node_reading_each_node_s_containment_once() {
+    let _counting = CONTAINMENT_READS
+        .write()
+        .unwrap_or_else(PoisonError::into_inner);
+    // A count needs no size to show: a chain of a thousand is half a million reads for a climb.
+    let long = 1_000;
+    // With no domain anywhere there is nothing to walk down from, so nothing is read.
+    let chain = chain_leaning_on_a_hub(long, false);
+    let (reads, blast) = containment_reads_of(&chain, &at("blast_radius", long));
+    assert_eq!(blast["summary"]["affectedNodes"], long);
     assert_eq!(blast["summary"]["affectedDomains"], 0);
-    let impact = time_of(&chain, &at("impact", CHAIN));
-    let took = time_of(&chain, &hub);
-    assert!(
-        took <= blast_radius_time_limit(impact),
-        "blast_radius took {took:?} on a chain of {CHAIN}, impact {impact:?}"
-    );
+    assert_eq!(reads, 0, "a chain of {long} under no domain");
 
-    let domained = chain_leaning_on_a_hub(CHAIN, true);
-    let hub = at("blast_radius", CHAIN);
-    let blast = answer(&domained, &hub);
-    assert_eq!(blast["summary"]["affectedNodes"], CHAIN);
-    assert_eq!(blast["byDomain"]["domains/core"], CHAIN);
-    let impact = time_of(&domained, &at("impact", CHAIN));
-    let took = time_of(&domained, &hub);
-    assert!(
-        took <= blast_radius_time_limit(impact),
-        "blast_radius took {took:?} under one domain over {CHAIN}, impact {impact:?}"
-    );
+    // One walk down from the domain reads it and each node of the chain once; a climb from every
+    // node would read the chain above it again.
+    let domained = chain_leaning_on_a_hub(long, true);
+    let (reads, blast) = containment_reads_of(&domained, &at("blast_radius", long));
+    assert_eq!(blast["summary"]["affectedNodes"], long);
+    assert_eq!(blast["byDomain"]["domains/core"], long);
+    assert_eq!(reads, long + 1, "a chain of {long} under one domain");
 
     let project = project_holding_without_a_domain(MANY);
-    let hub = at("blast_radius", 0);
-    let blast = answer(&project, &hub);
+    let (reads, blast) = containment_reads_of(&project, &at("blast_radius", 0));
     assert_eq!(blast["summary"]["affectedNodes"], MANY - 1);
     assert_eq!(blast["summary"]["affectedDomains"], 0);
-    let impact = time_of(&project, &at("impact", 0));
-    let took = time_of(&project, &hub);
-    assert!(
-        took <= blast_radius_time_limit(impact),
-        "blast_radius took {took:?} under a project of {MANY}, impact {impact:?}"
-    );
+    assert_eq!(reads, 0, "a project of {MANY} with no domain");
 }
