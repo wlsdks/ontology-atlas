@@ -2,8 +2,19 @@
 //! to what it holds; `domain` leads the other way, from a node to its domain. A node's children
 //! and parents are found from its own edges, so asking about one node never reads the rest.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use crate::compiled_graph::{CompiledGraph, NodeId};
 use crate::query::step::Step;
+
+/// Nodes whose containment edges this process has read, since it started.
+static CONTAINMENT_READS: AtomicUsize = AtomicUsize::new(0);
+
+/// How many times this process has read one node's containment edges: what a lookup done once for
+/// every node saves over a climb repeated from each, counted where the edges are read.
+pub fn containment_reads() -> usize {
+    CONTAINMENT_READS.load(Ordering::Relaxed)
+}
 
 const DOWNWARD: [&str; 4] = ["domains", "capabilities", "elements", "contains"];
 const UPWARD: &str = "domain";
@@ -20,6 +31,7 @@ pub enum Way {
 /// The containment edges at `node` that lead `way`, each with the node on its other end, in the
 /// order of that node and then the edge. A node may be reached by more than one edge.
 pub fn containment_steps(graph: &CompiledGraph, node: NodeId, way: Way) -> Vec<Step> {
+    CONTAINMENT_READS.fetch_add(1, Ordering::Relaxed);
     let mut steps: Vec<Step> = Vec::new();
     let (down_from, up_from) = match way {
         Way::Descendants => (graph.outgoing(node), graph.incoming(node)),

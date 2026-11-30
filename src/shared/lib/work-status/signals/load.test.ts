@@ -7,6 +7,7 @@ import {
   LOAD_GROUPS_SHOWN,
   NO_PRESSURE,
   heaviestRooms,
+  loadSessionPids,
   nextPressure,
   outsideGroupsOf,
   roomLoadOf,
@@ -131,5 +132,13 @@ describe('nextPressure', () => {
     const warned = after([...repeat(FULL_SAMPLES, sample({ cpuCores: 18, gpuPercent: 99, pressure: 'critical' }))]);
     expect([warned.memory.warning, warned.cpu.warning, warned.gpu.warning]).toEqual([true, true, true]);
     expect(nextPressure(warned, FAILED)).toEqual(NO_PRESSURE);
+  });
+});
+
+describe('loadSessionPids', () => {
+  it('sends the pids of sessions with one only when arranged by session, and none by folder', () => {
+    const sessions = [{ pid: 201 }, { pid: null }, { pid: 202 }];
+    expect(loadSessionPids(true, sessions)).toEqual([201, 202]);
+    expect(loadSessionPids(false, sessions)).toEqual([]);
   });
 });

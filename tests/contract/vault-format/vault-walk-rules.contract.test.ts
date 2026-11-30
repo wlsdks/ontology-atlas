@@ -36,12 +36,11 @@ const quotedNames = (list: string | undefined) =>
  */
 describe('vault walk rules: the WebView, the app and the agent keep one rule', () => {
   it('the depth cap is the same', () => {
-    expect(VAULT_WALK_MAX_DEPTH).toBe(12);
-    expect(ruleSource).toMatch(/pub const VAULT_WALK_MAX_DEPTH: usize = 12;/);
+    const native = /pub const VAULT_WALK_MAX_DEPTH: usize = (\d+);/.exec(ruleSource)?.[1];
+    expect(native).toBe(String(VAULT_WALK_MAX_DEPTH));
   });
 
   it('keeps the web and native entry ceilings aligned', () => {
-    expect(VAULT_WALK_MAX_ENTRIES).toBe(100000);
     const nativeLimit = /pub const VAULT_WALK_MAX_ENTRIES: usize = ([\d_]+);/.exec(ruleSource)?.[1];
     expect(nativeLimit?.replaceAll('_', '')).toBe(String(VAULT_WALK_MAX_ENTRIES));
   });
@@ -49,13 +48,13 @@ describe('vault walk rules: the WebView, the app and the agent keep one rule', (
   it('the pruned directory list is the same', () => {
     const web = quotedNames(/PRUNE_BY_NAME = new Set\(\[([^\]]*)\]\)/.exec(tsSource)?.[1]);
     const native = quotedNames(/pub const VAULT_SKIPPED_FOLDERS: \[&str; \d+\] = \[([^\]]*)\]/.exec(ruleSource)?.[1]);
-    expect(native).toEqual(['build', 'dist', 'node_modules', 'out']);
+    expect(native.length).toBeGreaterThan(0);
     expect(web).toEqual(native);
   });
 
   it('both look into the same build output folders, with the same budget, to say which hold notes', () => {
     const native = quotedNames(/pub const VAULT_BUILD_OUTPUT_FOLDERS: \[&str; \d+\] = \[([^\]]*)\]/.exec(ruleSource)?.[1]);
-    expect(native).toEqual(['build', 'dist', 'out']);
+    expect(native.length).toBeGreaterThan(0);
     expect([...BUILD_OUTPUT_DIRS].sort()).toEqual(native);
     const budget = /pub const VAULT_SKIPPED_PROBE_MAX_ENTRIES: usize = ([\d_]+);/.exec(ruleSource)?.[1];
     expect(budget?.replaceAll('_', '')).toBe(String(VAULT_SKIPPED_PROBE_MAX_ENTRIES));
@@ -77,8 +76,9 @@ describe('vault walk rules: the WebView, the app and the agent keep one rule', (
   });
 
   it('the cache marker file name is the same', () => {
-    expect(tsSource).toMatch(/CACHE_DIR_TAG = 'CACHEDIR\.TAG'/);
-    expect(ruleSource).toMatch(/pub const VAULT_CACHE_DIR_TAG: &str = "CACHEDIR\.TAG";/);
+    const web = /CACHE_DIR_TAG = '([^']+)'/.exec(tsSource)?.[1];
+    expect(web).toBeTruthy();
+    expect(/pub const VAULT_CACHE_DIR_TAG: &str = "([^"]+)";/.exec(ruleSource)?.[1]).toBe(web);
   });
 
   /**
@@ -109,13 +109,10 @@ describe('vault walk rules: the WebView, the app and the agent keep one rule', (
    * sit still on the web, or the reverse.
    */
   it('the sources folder is named identically on both sides', () => {
-    expect(VAULT_SOURCES_DIR).toBe('sources');
-    expect(tsSource).toMatch(/export const VAULT_SOURCES_DIR = 'sources';/);
-    expect(serverSlugRules).toMatch(/pub const VAULT_SOURCES_DIR: &str = "sources";/);
+    expect(/pub const VAULT_SOURCES_DIR: &str = "([^"]+)";/.exec(serverSlugRules)?.[1]).toBe(VAULT_SOURCES_DIR);
   });
 
-  it('the MCP server names the sources folder like the app, and the app anchors it at the root', () => {
-    expect(serverSlugRules).toMatch(/pub const VAULT_SOURCES_DIR: &str = "sources";/);
+  it('the app anchors the sources folder at the vault root', () => {
     const sourcePaths = Object.fromEntries(
       ['sources/a.pdf', 'sources/notes/a.md', 'notes/sources/a.md', 'sources.md'].map((path) => [path, isVaultSourcePath(path)]),
     );

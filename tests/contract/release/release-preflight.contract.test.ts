@@ -31,10 +31,8 @@ import { RELEASE_ARTIFACT_STEPS } from "../../../scripts/desktop-release/build-m
  * after a tag exists, and a developer's machine passes them because it already has
  * everything the runner lacks.
  *
- * Where the sibling file `release-sidecar-order.contract.test.ts` locks the
- * sidecar's **order**, this file locks the stretch after it — dependency
- * reproducibility, the updater archive's signing state, and whether the rehearsal
- * covers the workflow without gaps.
+ * This file locks dependency reproducibility, the updater archive's signing state, and whether
+ * the rehearsal covers the workflow without gaps.
  */
 
 const root = process.cwd();
@@ -51,17 +49,12 @@ it("builds Apple Silicon releases on the supported macOS 15 runner", () => {
   expect(runners).toEqual(['macos-15']);
 });
 
-describe("the checker tests that moved to Linux lose no case", () => {
+describe("the checker tests that run on Linux lose no case", () => {
   /**
-   * `test:desktop:check` runs on Linux, where a test that needs a macOS tool skips itself and
-   * reports green. Every such file therefore also runs in the macOS test job.
+   * `test:desktop:check` runs on Linux in Checks, where a test that needs a macOS tool skips itself
+   * and reports green. Every such file therefore also runs in the release's macOS build job.
    */
   const job = (name: string) => workflow.split(`\n  ${name}:\n`)[1]?.split(/\n {2}[a-z][a-z-]*:\n/)[0] ?? "";
-
-  it("runs the checker suite in the Linux gate job", () => {
-    expect(job("test-release-gates")).toContain("runs-on: ubuntu-latest");
-    expect(job("test-release-gates")).toContain("run: pnpm test:desktop:check");
-  });
 
   it("runs on macOS every checker test file that reads the platform or skips a case", () => {
     const files = pkg.scripts["test:desktop:check"]
@@ -77,9 +70,8 @@ describe("the checker tests that moved to Linux lose no case", () => {
 
     const platformBound = files.filter((file) => /process\.platform|os\.platform|(?<![-\w])skip(?![-\w])|\.skip\(|skipIf\(|\.todo\(/.test(readFileSync(join(root, file), "utf8")));
     expect(platformBound.length, "no platform-bound checker test found; this case would idle").toBeGreaterThan(0);
-    expect(job("test-macos")).toContain("runs-on: macos-15");
     for (const file of platformBound) {
-      expect(job("test-macos"), `${file} reads the platform or skips a case and no macOS job runs it`).toContain(file);
+      expect(job("build-macos"), `${file} reads the platform or skips a case and no macOS job runs it`).toContain(file);
     }
   });
 });
@@ -199,12 +191,11 @@ describe("the rehearsal covers every release job", () => {
     );
   });
 
-  it("actually reads the steps of the release gate, macOS test, build and signing jobs", () => {
+  it("actually reads the steps of the build and signing jobs", () => {
     // If the parser silently returns 0 steps, the rehearsal does nothing and goes green.
     expect(steps.length).toBeGreaterThan(10);
-    expect(new Set(steps.map((step) => step.job))).toEqual(new Set(["test-release-gates", "test-macos", "build-macos", "sign-macos"]));
-    expect(steps.map((step) => step.name)).toContain("MCP release gate");
-    expect(steps.map((step) => step.name)).toContain("Build bundled MCP sidecar");
+    expect(new Set(steps.map((step) => step.job))).toEqual(new Set(["build-macos", "sign-macos"]));
+    expect(steps.map((step) => step.name)).toContain("Build release app bundle");
     expect(steps.map((step) => step.name)).toContain("Stage release assets");
   });
 
@@ -234,14 +225,6 @@ describe("the rehearsal covers every release job", () => {
     for (const [name, reason] of Object.entries(REHEARSAL_SKIPS)) {
       expect(reason.length, `the skip reason of ${name} is empty`).toBeGreaterThan(20);
     }
-  });
-
-  it("the rehearsal bakes the sidecar before the first cargo call", () => {
-    // Checks the workflow's order contract (the sibling file) carried over to the rehearsal intact.
-    const names = steps.map((step) => step.name);
-    expect(names.indexOf("Build bundled MCP sidecar")).toBeLessThan(
-      names.indexOf("Native vault bridge tests"),
-    );
   });
 
   it("desktop:release-rehearsal is registered", () => {
