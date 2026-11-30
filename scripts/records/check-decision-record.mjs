@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
 import { parseLedger } from "./decisions-find.mjs";
-import { isCommentOnlyChange } from "../lib/ci/comment-only-change.mjs";
+import { changesServedContract } from "../lib/records/contract-change.mjs";
 import { FIELDS, TEMPLATE, checkLedgerTemplate } from "../lib/records/decision-record-template.mjs";
 import { readLedgerSource } from "../lib/records/record-ledgers.mjs";
 
@@ -140,7 +140,7 @@ const surfaceChanges = entries
 
 function contractCodeChanged({ path, status }) {
   if (status !== "M") return true;
-  return !isCommentOnlyChange(path, git(["show", `${base}:${path}`]), readFileSync(path, "utf8"));
+  return changesServedContract(git(["show", `${base}:${path}`]), readFileSync(path, "utf8"), path);
 }
 
 const contractChanges = entries
