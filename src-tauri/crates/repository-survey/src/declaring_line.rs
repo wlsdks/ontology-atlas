@@ -110,9 +110,13 @@ mod tests {
         // Two thousand whole-word matches after no keyword: the line is looked at once for them all.
         let words = format!("a\nlet {}", "x ".repeat(2_000));
         assert_eq!(declaring_line(&words, "x"), 1);
+        // The class line is asked about at each offset of the name, which follows no space, so a
+        // count below its length means the offsets were looked at past the counter.
+        let looks = KEYWORD_LOOKS.with(Cell::get) - before;
         assert!(
-            KEYWORD_LOOKS.with(Cell::get) - before <= text.len() + spaces.len() + words.len(),
-            "each offset of a line is asked about once"
+            looks <= text.len() + spaces.len() + words.len(),
+            "each offset of a line is asked about once: {looks}"
         );
+        assert!(looks >= name.len(), "every offset is counted: {looks}");
     }
 }
