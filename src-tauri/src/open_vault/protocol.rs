@@ -19,13 +19,6 @@ pub(crate) struct OpenVaultIdentity {
 
 /// What a layout or search request carries and its reply repeats: the open and revision it was
 /// asked on, and its number, which a newer request of the same kind outdates.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the layout and search commands are its first callers"
-    )
-)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -37,13 +30,6 @@ pub(crate) struct RequestStamp {
 
 /// The requests a newer one of the same kind cancels. A request of one kind never cancels
 /// another kind, so typing never restarts the layout.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the layout and search commands are its first callers"
-    )
-)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "kebab-case")]

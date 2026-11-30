@@ -31,6 +31,7 @@ members = [
   "crates/wiki-pages",
   "crates/project-source",
   "crates/project-meaning",
+  "crates/name-match",
   "crates/mcp-server",
 ]
 
@@ -128,6 +129,8 @@ source-scan = { path = "crates/source-scan" }
 confined-files = { path = "crates/confined-files" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
 project-source = { path = "crates/project-source" }
+# The palette's name search over the open folder (`open_vault/search.rs`).
+name-match = { path = "crates/name-match" }
 # Where the analysis records are kept and what a record file is called, which `mcp-server` reads by too.
 analysis-archive-format = { path = "crates/analysis-archive-format" }
 # The built-in bge-m3 model: candle reads `pytorch_model.bin` without executing it; tokenizers and

@@ -6,7 +6,7 @@ import {
 } from "@/entities/knowledge-graph";
 import { type Project, projectDetailAddress } from "@/entities/project";
 import { useProjects } from "@/features/project-data-source";
-import { useOntologyInsight } from "@/features/vault-ontology";
+import { useOntologyInsight, useOpenVaultRevision } from "@/features/vault-ontology";
 import { useGlobalSearchHotkey } from "../lib/use-global-search-hotkey";
 import { GlobalSearch } from "./GlobalSearch";
 
@@ -47,6 +47,7 @@ export function MountedGlobalSearch({
   };
   const { insight } = useOntologyInsight();
   const nodes = insight?.nodes ?? EMPTY_NODES;
+  const searchRevision = useOpenVaultRevision(insight);
   const { projects } = useProjects();
 
   useGlobalSearchHotkey(open, setOpen, { disabled: isControlled && !bindHotkey });
@@ -58,6 +59,7 @@ export function MountedGlobalSearch({
       open={open}
       onOpenChange={setOpen}
       nodes={nodes}
+      searchRevision={searchRevision}
       projects={projects}
       onSelectNode={(node) => {
         if (onSelectNode) {
