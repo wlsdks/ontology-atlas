@@ -1,7 +1,8 @@
 // Captures what the app's TypeScript matchers answer, for `tests/parity.rs`:
 //   node src-tauri/crates/name-match/tests/corpus/write-corpus.mjs
 // writes `tests/fixtures/parity-corpus.json`. With `--keystrokes <folder>` it instead writes 20,000
-// synthetic nodes and a keystroke script there and prints the TypeScript time per keystroke.
+// synthetic nodes and a keystroke script to `<folder>/keystroke-script.json` and prints the
+// TypeScript time per keystroke.
 // The names come from `docs/ontology`, `templates/starter-vault/ko` and a seeded synthetic set; the
 // matchers are imported read-only. Hangul is built from code points, and every non-ASCII character
 // in the fixture is written as a `\u` escape.
@@ -419,8 +420,7 @@ function writeKeystrokes(folder) {
   ];
   const keystrokes = keystrokeScript(typedNames);
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, "nodes.json"), asciiJson(nodes));
-  writeFileSync(join(folder, "keystrokes.json"), asciiJson(keystrokes));
+  writeFileSync(join(folder, "keystroke-script.json"), asciiJson({ nodes, keystrokes }));
 
   const appNodes = nodes.map(asAppNode);
   const build = performance.now();

@@ -1,9 +1,11 @@
 //! Per-keystroke time of the palette search over the nodes and keystroke script that
 //! `tests/corpus/write-corpus.mjs --keystrokes <folder>` writes, beside the TypeScript time it
-//! prints for the same input:
-//!   cargo run --release -p name-match --example keystroke_timing -- <folder>
+//! prints for the same input. The script arrives on standard input, since this crate opens no
+//! file itself:
+//!   cargo run --release -p name-match --example keystroke_timing < <folder>/keystroke-script.json
 
 use std::error::Error;
+use std::io::Read;
 use std::time::Instant;
 
 use name_match::{OntologyIndex, SearchFilter, SearchNode};
@@ -25,10 +27,10 @@ struct ScriptNode {
     project_ids: Vec<String>,
 }
 
-fn read_json<T: for<'de> Deserialize<'de>>(path: &std::path::Path) -> Result<T, Box<dyn Error>> {
-    let text =
-        std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
-    Ok(serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?)
+#[derive(Deserialize)]
+struct KeystrokeScript {
+    nodes: Vec<ScriptNode>,
+    keystrokes: Vec<String>,
 }
 
 /// The nearest-rank quantile of sorted times.
@@ -38,13 +40,9 @@ fn quantile(sorted: &[f64], share: f64) -> f64 {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let folder = std::path::PathBuf::from(
-        std::env::args()
-            .nth(1)
-            .ok_or("usage: keystroke_timing <folder the corpus writer filled>")?,
-    );
-    let nodes: Vec<ScriptNode> = read_json(&folder.join("nodes.json"))?;
-    let keystrokes: Vec<String> = read_json(&folder.join("keystrokes.json"))?;
+    let mut text = String::new();
+    std::io::stdin().read_to_string(&mut text)?;
+    let KeystrokeScript { nodes, keystrokes } = serde_json::from_str(&text)?;
     let nodes: Vec<SearchNode> = nodes
         .into_iter()
         .map(|node| SearchNode {
