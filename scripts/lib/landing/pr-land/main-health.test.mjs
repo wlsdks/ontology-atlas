@@ -20,7 +20,7 @@ describe('scheduled checks on main', () => {
     ['an unreadable run says nothing', browser, null, null],
     ['a red post-merge Checks run says main inherited the red', postMerge, { conclusion: 'failure', createdAt: '2026-10-09T10:00:00Z', url: 'https://x/3' }, /post-merge full Checks run on main failed on 2026-10-09 \(https:\/\/x\/3\)/],
     ['an old green post-merge run is not a stalled schedule', postMerge, { conclusion: 'success', createdAt: '2026-10-01T10:00:00Z', url: 'u' }, null],
-    ['a red Windows check says the release ships that build', windows, { conclusion: 'failure', createdAt: '2026-10-09T10:00:00Z', url: 'https://x/4' }, /post-merge Windows x64 Beta Check on main failed on 2026-10-09 \(https:\/\/x\/4\); .*release ships that Windows installer/],
+    ['a red Windows check says a release of that commit is refused', windows, { conclusion: 'failure', createdAt: '2026-10-09T10:00:00Z', url: 'https://x/4' }, /post-merge Windows x64 Beta Check on main failed on 2026-10-09 \(https:\/\/x\/4\); .*release of that commit is refused/],
     ['an old green Windows check is not a stall: it runs only for a Windows-relevant merge', windows, { conclusion: 'success', createdAt: '2026-10-01T10:00:00Z', url: 'u' }, null],
     ['a red ACP registry check names the command that shows what moved', acp, { conclusion: 'failure', createdAt: '2026-10-08T03:41:00Z', url: 'https://x/2' }, /ACP registry check on main failed on 2026-10-08 .*`pnpm acp:registry:check`/],
   ];

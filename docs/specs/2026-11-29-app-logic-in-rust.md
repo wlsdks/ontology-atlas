@@ -555,3 +555,11 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   floor; the harness marks, named budget rows and site-build cache; slice 6's criteria and doc
   updates; the dated memory figure. `AGENTS.md` and `docs/ARCHITECTURE.md` state the rule for new
   work.
+- 2026-12-01: slices 1 and 2 shipped their pure parts. Search runs in the `name-match` crate
+  behind `open_vault_search`; the TypeScript matchers stay as the palette's fallback until the
+  browser harness stubs that command. The flat layout runs in `map-layout`: 20,000 concepts lay
+  out in 430–480 ms of wall time and 2,000 in 17–27 ms, both inside their targets, but CPU time is
+  2.2 s against the 1.5 s target, because 99.4% of separation calls end at their round limit.
+  The target is missed and kept; the next layout slice cuts the rounds. `serde_json`'s
+  `float_roundtrip`, which `map-layout`'s dev-dependency turns on across the workspace, made a
+  number past `f32` a parse error, so the embedding reader now reads `f64` and narrows.

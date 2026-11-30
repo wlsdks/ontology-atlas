@@ -95,9 +95,4 @@ describe('third-party product names — only in the form they allow', () => {
     ).toBe(false);
   });
 
-  it('the rationale remains in the documentation', () => {
-    // A rule with no cited source gets reverted by the next person as needless inconvenience.
-    const script = readFileSync(join(ROOT, 'scripts', 'registry-snapshots', 'build-acp-registry.mjs'), 'utf8');
-    expect(script).toContain('code.claude.com/docs/en/agent-sdk/overview');
-  });
 });

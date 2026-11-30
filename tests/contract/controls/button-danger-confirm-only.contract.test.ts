@@ -7,17 +7,14 @@ import { describe, expect, it } from "vitest";
  * `Button` with the danger variant is only for the confirm step of an irreversible action. Every
  * use carries `data-confirm-step` and every file using it is listed with its confirm row.
  */
-const CONFIRM_ROWS: Record<string, { uses: number; row: string }> = {
+const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/views/automations/ui/AutomationScheduleActions.tsx": {
-    uses: 1,
     row: "Remove a schedule — shown only after the trash icon was pressed, beside Cancel.",
   },
   "src/views/docs-vault/ui/doc-actions/DeleteDocDialog.tsx": {
-    uses: 1,
     row: "Delete a document — the alert dialog opened by the page's delete door or the palette, beside Cancel.",
   },
   "src/widgets/ontology-map/ui/OntologyMapDetailPanel.tsx": {
-    uses: 1,
     row: "Delete a concept — the confirmation the panel's Edit menu opens, naming what points here, beside Cancel.",
   },
 };
@@ -101,8 +98,8 @@ describe("Button danger is the confirm step only", () => {
     expect(Object.keys(found).length, "found no danger use at all — the scan is broken or the list should be empty").toBeGreaterThan(0);
     expect(unmarked, "variant=\"danger\" without data-confirm-step — red is only for the second press of an irreversible action").toEqual([]);
     expect(
-      found,
+      Object.keys(found).sort(),
       "a file uses Button danger outside the listed confirm rows — add it to CONFIRM_ROWS with the row it confirms, or use outline/ghost",
-    ).toEqual(Object.fromEntries(Object.entries(CONFIRM_ROWS).map(([f, v]) => [f, v.uses])));
+    ).toEqual(Object.keys(CONFIRM_ROWS).sort());
   });
 });

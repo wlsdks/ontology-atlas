@@ -17,6 +17,9 @@ pub struct AttentionAction {
     kind: &'static str,
     severity: &'static str,
     count: usize,
+    /// What the action is about, when one thing is: the gap an assessment names.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target: Option<String>,
     message: String,
 }
 
@@ -33,8 +36,15 @@ impl AttentionAction {
             kind,
             severity,
             count,
+            target: None,
             message,
         }
+    }
+
+    /// The action with the one thing it is about.
+    pub(super) fn about(mut self, target: String) -> Self {
+        self.target = Some(target);
+        self
     }
 
     #[cfg(test)]
@@ -92,13 +102,13 @@ impl OutsideChecks {
             let count = found.error_files + warnings;
             if status != "pass" {
                 needs_attention = true;
-                validation_action = Some(AttentionAction {
-                    id: "vault_validation",
-                    kind: "validate_vault",
-                    severity: if status == "fail" { "fail" } else { "warn" },
+                validation_action = Some(AttentionAction::new(
+                    "vault_validation",
+                    "validate_vault",
+                    if status == "fail" { "fail" } else { "warn" },
                     count,
-                    message: message.clone(),
-                });
+                    message.clone(),
+                ));
             }
             checks.push(HealthCheck::with_paths_checked(
                 "vault_validation",

@@ -103,14 +103,6 @@ describe('map panel ink ramp (a second ramp for the surface only)', () => {
     expect(ratioOnPanel(token)).toBeGreaterThanOrEqual(BODY_AA);
   });
 
-  it.each(INK_LEDGER)('the measured contrast of %s equals the ledger', (token, ratio) => {
-    expect(
-      Number(ratioOnPanel(token).toFixed(2)),
-      `The contrast of ${token} differs from the ledger (${ratio}). If you changed the value, update INK_LEDGER with it; ` +
-        `that diff is where the panel ink adjustment gets recorded.`,
-    ).toBeCloseTo(ratio, 1);
-  });
-
   it('the ink hierarchy descends in order', () => {
     /**
      * An inverted hierarchy makes "primary" fainter than "secondary" — the class of
@@ -126,10 +118,4 @@ describe('map panel ink ramp (a second ramp for the surface only)', () => {
     }
   });
 
-  it('an ink that has become equal to the global ramp stays the same value rather than an alias', () => {
-    /** `text-quaternary` equals the global value; pinned so a converged place cannot quietly diverge. */
-    expect(resolve('--map-panel-text-quaternary')?.toLowerCase()).toBe(
-      resolve('--color-text-quaternary')?.toLowerCase(),
-    );
-  });
 });

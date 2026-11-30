@@ -7,6 +7,7 @@ const props = (vaultRoot: string, extra: Partial<AcpChatPanelProps> = {}): AcpCh
   runtimeId: 'claude',
   runtimeLabel: 'Claude',
   vaultRoot,
+  resumeLatest: false,
   ...extra,
 });
 

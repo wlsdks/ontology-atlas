@@ -67,6 +67,8 @@ fn keyword_then_space(line: &str) -> Vec<bool> {
 }
 
 fn ends_with_keyword(line: &str, bytes: &[u8], at: usize) -> bool {
+    #[cfg(test)]
+    tests::KEYWORD_LOOKS.with(|count| count.set(count.get() + 1));
     KEYWORDS.iter().any(|keyword| {
         line[..at].ends_with(keyword)
             && !at
@@ -79,7 +81,12 @@ fn ends_with_keyword(line: &str, bytes: &[u8], at: usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Instant;
+    use std::cell::Cell;
+
+    thread_local! {
+        /// Offsets this thread asked whether a keyword ends at.
+        pub(super) static KEYWORD_LOOKS: Cell<usize> = const { Cell::new(0) };
+    }
 
     #[test]
     fn a_quoted_name_and_a_declared_name_are_found_and_a_longer_word_is_not() {
@@ -95,11 +102,21 @@ mod tests {
     fn a_name_of_two_hundred_thousand_bytes_is_a_line_scan_not_a_pattern_that_fails() {
         let name = "r".repeat(200_000);
         let text = format!("first\nclass {name}\n");
-        let started = Instant::now();
+        let before = KEYWORD_LOOKS.with(Cell::get);
         assert_eq!(declaring_line(&text, &name), 2);
         assert_eq!(declaring_line("first\nsecond", &name), 1);
         let spaces = format!("a\ndef{}x", " ".repeat(200_000));
         assert_eq!(declaring_line(&spaces, "  "), 2);
-        assert!(started.elapsed().as_millis() < 500);
+        // Two thousand whole-word matches after no keyword: the line is looked at once for them all.
+        let words = format!("a\nlet {}", "x ".repeat(2_000));
+        assert_eq!(declaring_line(&words, "x"), 1);
+        // The class line is asked about at each offset of the name, which follows no space, so a
+        // count below its length means the offsets were looked at past the counter.
+        let looks = KEYWORD_LOOKS.with(Cell::get) - before;
+        assert!(
+            looks <= text.len() + spaces.len() + words.len(),
+            "each offset of a line is asked about once: {looks}"
+        );
+        assert!(looks >= name.len(), "every offset is counted: {looks}");
     }
 }

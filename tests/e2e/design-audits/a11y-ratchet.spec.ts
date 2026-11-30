@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { APP_AUDITED_ROUTES } from "../audited-routes";
-import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { atlasSampleFiles, installDesktopRailRuntime, mountDesktopVault, storefrontSampleFiles } from "../desktop-rail-arrival-harness";
 import { waitForPageSettled } from "../settle";
 import { AXE_PATH } from "../axe-source-path";
 
@@ -19,6 +19,27 @@ const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // The route list is shared with the contrast ratchet; exclusion reasons and contract-test wiring are
 // in that file's doc-block.
 const ROUTES = APP_AUDITED_ROUTES;
+
+/** The node the focus-mode address opens; it must be a concept of the Storefront sample. */
+const FOCUS_NODE_ID = "capability:cart";
+
+/**
+ * Addresses measured in a folder of their own: a project page needs that project, and focus mode a
+ * concept, which the default fixture lacks. `?e2e=1` opens the map probe that proves focus landed.
+ */
+const FOLDER_ROUTES = [
+  { url: "/en/project/fallback/?slug=ontology-atlas", folder: "atlas" },
+  { url: `/ko/topology/?e2e=1&mode=focus&p=${encodeURIComponent(FOCUS_NODE_ID)}`, folder: "storefront" },
+] as const;
+
+/** A window of its own: the app remembers the folder a window chose, so each folder needs one. */
+async function openFolderWindow(browser: Browser, baseURL: string | undefined, folder: "storefront" | "atlas"): Promise<Page> {
+  const context = await browser.newContext({ baseURL, viewport: { width: 1512, height: 900 }, bypassCSP: true });
+  const page = await context.newPage();
+  await installDesktopRailRuntime(page, folder === "atlas" ? atlasSampleFiles() : storefrontSampleFiles(), undefined, { replaceFixture: true });
+  await mountDesktopVault(page, "en");
+  return page;
+}
 
 /**
  * Baseline for the audited routes: 15 of the 17 canonical routes plus both 404 pages. The two excluded
@@ -44,9 +65,8 @@ const MIN_RULES_PASSED_PER_ROUTE = 15;
  */
 const MIN_MAIN_ELEMENTS_PER_ROUTE = 13;
 
-test("accessibility ratchet: zero new rule violations and no growth in existing counts", async ({ page }) => {
-  // Routes went 8 → 17. At 2.5s of settle time per route plus the axe run, this
-  // exceeds the default 60s.
+test("accessibility ratchet: zero new rule violations and no growth in existing counts", async ({ page, browser, baseURL }) => {
+  // At 2.5s of settle time per address plus the axe run, the list exceeds the default 60s.
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1512, height: 900 });
   await installDesktopRailRuntime(page);
@@ -56,23 +76,11 @@ test("accessibility ratchet: zero new rule violations and no growth in existing 
   const thinRuns: string[] = [];
   const emptyBodies: string[] = [];
 
-  for (const route of ROUTES) {
-    const destination = route === "/ko/docs/" ? "/ko/library/?tab=ontology" : route;
-    await page.goto(`${destination}${destination.includes("?") ? "&" : "?"}guides=off`, {
-      waitUntil: "domcontentloaded",
-    });
-    if (route === "/ko/docs/") {
-      await expect(page).toHaveURL(
-        (url) => url.pathname === "/ko/library/" && url.searchParams.get("tab") === "ontology",
-      );
-      await expect(
-        page.locator('#library-workspace-tabpanel-ontology [data-docs-viewer]'),
-      ).toBeVisible();
-    }
+  async function measure(app: Page, route: string) {
     // Measuring before the route has arrived measures an intermediate state.
-    await waitForPageSettled(page);
-    await page.addScriptTag({ path: AXE_PATH });
-    const result = await page.evaluate(async (tags) => {
+    await waitForPageSettled(app);
+    await app.addScriptTag({ path: AXE_PATH });
+    const result = await app.evaluate(async (tags) => {
       type Run = {
         violations: Array<{ id: string; nodes: Array<{ target: string[] }> }>;
         passes: Array<unknown>;
@@ -96,7 +104,7 @@ test("accessibility ratchet: zero new rule violations and no growth in existing 
     }, WCAG_TAGS);
 
     // Shell chrome lives outside `<main>`, so counting here leaves only "the body did not mount".
-    const mainElements = await page.evaluate(
+    const mainElements = await app.evaluate(
       () => document.querySelectorAll("main *").length,
     );
     if (mainElements < MIN_MAIN_ELEMENTS_PER_ROUTE) {
@@ -109,6 +117,40 @@ test("accessibility ratchet: zero new rule violations and no growth in existing 
     for (const v of result.violations) {
       counts.set(v.id, (counts.get(v.id) ?? 0) + v.count);
       if (!samples.has(v.id)) samples.set(v.id, `${route} → ${v.sample}`);
+    }
+  }
+
+  for (const route of ROUTES) {
+    const destination = route === "/ko/docs/" ? "/ko/library/?tab=ontology" : route;
+    await page.goto(`${destination}${destination.includes("?") ? "&" : "?"}guides=off`, {
+      waitUntil: "domcontentloaded",
+    });
+    if (route === "/ko/docs/") {
+      await expect(page).toHaveURL(
+        (url) => url.pathname === "/ko/library/" && url.searchParams.get("tab") === "ontology",
+      );
+      await expect(
+        page.locator('#library-workspace-tabpanel-ontology [data-docs-viewer]'),
+      ).toBeVisible();
+    }
+    await measure(page, route);
+  }
+
+  for (const { url, folder } of FOLDER_ROUTES) {
+    const app = await openFolderWindow(browser, baseURL, folder);
+    try {
+      await app.goto(`${url}&guides=off`, { waitUntil: "domcontentloaded" });
+      if (url.includes("mode=focus")) {
+        await expect
+          .poll(
+            () => app.evaluate(() => (window as unknown as { __atlasMap?: { selection?: () => { nodeId: string | null } } }).__atlasMap?.selection?.().nodeId ?? null),
+            { message: "the focus address did not open its concept, so the audit target is empty" },
+          )
+          .toBe(FOCUS_NODE_ID);
+      }
+      await measure(app, url);
+    } finally {
+      await app.context().close();
     }
   }
 
