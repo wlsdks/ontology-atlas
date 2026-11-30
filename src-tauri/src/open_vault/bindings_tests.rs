@@ -7,6 +7,9 @@ use std::path::Path;
 use ts_rs::{Config, TS};
 
 use super::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind, RequestStamp};
+use super::search::{
+    SearchEvidence, SearchField, SearchReply, SearchRequest, SearchRow, SEARCH_LIMIT_MAX,
+};
 use super::snapshot::{GraphSnapshot, NodeKind, RelationKind, SNAPSHOT_FORMAT_VERSION};
 
 const BINDINGS: &str = "src/shared/lib/open-vault/open-vault-protocol.ts";
@@ -47,6 +50,12 @@ fn generated_bindings() -> String {
         format!("export const SNAPSHOT_FORMAT_VERSION = {SNAPSHOT_FORMAT_VERSION};\n"),
         kind_table("NODE_KINDS", "NodeKind", &NodeKind::ALL),
         kind_table("RELATION_KINDS", "RelationKind", &RelationKind::ALL),
+        declaration::<SearchRequest>(&config),
+        declaration::<SearchField>(&config),
+        declaration::<SearchEvidence>(&config),
+        declaration::<SearchRow>(&config),
+        declaration::<SearchReply>(&config),
+        format!("export const SEARCH_LIMIT_MAX = {SEARCH_LIMIT_MAX};\n"),
     ]
     .join("\n")
     .lines()

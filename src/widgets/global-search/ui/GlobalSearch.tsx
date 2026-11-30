@@ -17,7 +17,9 @@ import {
   type MeaningfulOntologyKind,
 } from "@/entities/knowledge-graph";
 import { CloseButton, controlClass, HighlightedText } from "@/shared/ui";
-import { isPathLikeTitle, matchOntologyNodes, matchProjects } from "../lib/match";
+import { isPathLikeTitle, matchProjects } from "../lib/match";
+import { useOntologySearchPage } from "../model/use-ontology-search-page";
+import type { OpenVaultRevision } from "@/features/vault-ontology";
 import { describeMatchReason, reasonLineClass } from "../lib/match-reason";
 import { focusMapCanvasWhenReady, MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
 
@@ -60,12 +62,15 @@ export interface GlobalSearchProps {
    * (`user-facing-vocabulary.contract.test.ts`).
    */
   onMap?: boolean;
+  /** Rust's revision of `nodes`, which then ranks them; without it the palette ranks by itself. */
+  searchRevision?: OpenVaultRevision | null;
 }
 
 /**
  * Search palette for concepts and projects over one loaded scope, named in the footer. Our matchers
- * (`matchOntologyNodes`, `matchProjects`) score and sort; cmdk only displays and navigates
- * (`shouldFilter={false}`). Item values are `<source>:<id>` to avoid collisions.
+ * score and sort (Rust's `open_vault_search` in the app, `matchOntologyNodes` without it, and
+ * `matchProjects`); cmdk only displays and navigates (`shouldFilter={false}`). Item values are
+ * `<source>:<id>` to avoid collisions.
  */
 export function GlobalSearch({
   open,
@@ -76,6 +81,7 @@ export function GlobalSearch({
   onSelectProject,
   onSelectionFocus,
   onMap = false,
+  searchRevision = null,
 }: GlobalSearchProps) {
   const t = useTranslations("searchWidgets.globalSearch");
   /*
@@ -121,14 +127,15 @@ export function GlobalSearch({
   // Count what the map draws: a `vault-readme` is a document, not a node (same predicate as the
   // recent-changes lens).
   const drawnNodes = useMemo(() => nodes.filter((node) => isGraphDrawnKind(node.kind)), [nodes]);
-  const ontologyPage = useMemo(
-    () =>
-      matchOntologyNodes(searchedQuery, drawnNodes, RESULT_LIMIT, {
-        kinds: selectedKinds,
-        projectIds: selectedProjectIds,
-      }),
-    [searchedQuery, drawnNodes, selectedKinds, selectedProjectIds],
-  );
+  const ontologyPage = useOntologySearchPage({
+    query: searchedQuery,
+    nodes,
+    drawnNodes,
+    kinds: selectedKinds,
+    projectIds: selectedProjectIds,
+    limit: RESULT_LIMIT,
+    revision: searchRevision,
+  });
   const projectPage = useMemo(
     () => (projects ? matchProjects(searchedQuery, projects, RESULT_LIMIT) : EMPTY_PROJECT_PAGE),
     [searchedQuery, projects],

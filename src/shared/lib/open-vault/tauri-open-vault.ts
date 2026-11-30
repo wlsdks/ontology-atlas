@@ -1,7 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
 import { encodeOpenVaultSnapshot } from './encode-snapshot';
-import type { GraphSnapshot, OpenVaultIdentity } from './open-vault-protocol';
+import type { GraphSnapshot, OpenVaultIdentity, SearchReply, SearchRequest } from './open-vault-protocol';
 
 /**
  * The only caller of the `open_vault_*` commands (`src-tauri/src/open_vault/`). The website has
@@ -21,4 +21,12 @@ export function sendOpenVaultSnapshot(openId: number, snapshot: GraphSnapshot): 
   const sent = lastSnapshotSent.then(() => invoke<OpenVaultIdentity>('open_vault_snapshot', body));
   lastSnapshotSent = sent.catch(() => undefined);
   return sent;
+}
+
+/**
+ * One keystroke's name search on the revision `request.stamp` names. Rejects with an
+ * `OpenVaultError` code; `cancelled` means a newer search of this window will answer instead.
+ */
+export function searchOpenVault(request: SearchRequest): Promise<SearchReply> {
+  return invoke<SearchReply>('open_vault_search', { request });
 }

@@ -18,13 +18,6 @@ pub(crate) struct RequestRegistry {
 impl RequestRegistry {
     /// Makes `number` the newest request of `kind`. A number at or below one already seen
     /// arrived late and is refused at once.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the layout and search commands are its first callers"
-        )
-    )]
     pub(crate) fn begin(
         self: &Arc<Self>,
         kind: RequestKind,
@@ -56,13 +49,6 @@ impl RequestRegistry {
 }
 
 /// One request's claim to be the newest of its kind.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the layout and search commands are its first callers"
-    )
-)]
 #[derive(Debug)]
 pub(crate) struct Cancellation {
     registry: Arc<RequestRegistry>,
@@ -70,13 +56,6 @@ pub(crate) struct Cancellation {
     number: u32,
 }
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the layout and search commands are its first callers"
-    )
-)]
 impl Cancellation {
     /// Two atomic loads: cheap enough for every layout iteration and every 1,024 names.
     pub(crate) fn is_cancelled(&self) -> bool {

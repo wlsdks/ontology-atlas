@@ -8,6 +8,7 @@
 pub(crate) mod pool;
 pub(crate) mod protocol;
 mod requests;
+pub(crate) mod search;
 pub(crate) mod snapshot;
 
 #[cfg(test)]
@@ -90,13 +91,6 @@ impl OpenVaults {
 
     /// The snapshot a request was asked on and its claim to be the newest of its kind; refused
     /// when the window has opened another folder or moved past the request's revision.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the layout and search commands are its first callers"
-        )
-    )]
     pub(crate) fn begin_request(
         &self,
         window: &str,
@@ -116,6 +110,15 @@ impl OpenVaults {
         }
         let cancellation = open.requests.begin(kind, stamp.request)?;
         Ok((Arc::clone(&open.snapshot), cancellation))
+    }
+
+    /// The newest snapshot the window's open holds.
+    fn snapshot_of(&self, window: &str) -> Option<Arc<GraphSnapshot>> {
+        self.by_window
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(window)
+            .map(|open| Arc::clone(&open.snapshot))
     }
 
     /// Ends the window's open: a reload or a closed window has nobody left to answer.
@@ -144,5 +147,9 @@ pub(crate) async fn open_vault_snapshot(
     };
     let body = body.clone();
     let message = run_on(Pool::Read, move || decode_snapshot(&body)).await?;
-    Ok(state.accept_snapshot(webview.label(), message)?)
+    let identity = state.accept_snapshot(webview.label(), message)?;
+    if let Some(snapshot) = state.snapshot_of(webview.label()) {
+        search::prepare_name_index(snapshot);
+    }
+    Ok(identity)
 }

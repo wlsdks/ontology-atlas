@@ -99,10 +99,6 @@ pub(crate) struct GraphSnapshot {
 }
 
 impl GraphSnapshot {
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the layout and search jobs are its first readers")
-    )]
     pub(crate) fn node_count(&self) -> usize {
         self.node_kinds.len()
     }

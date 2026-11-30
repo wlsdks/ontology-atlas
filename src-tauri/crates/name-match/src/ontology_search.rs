@@ -9,6 +9,8 @@ use crate::node_name::{id_search_text, NameQuery, NodeNames};
 use crate::text::{js_trim, normalize_for_match};
 
 const SUMMARY_SCORE: u8 = 2;
+/// How many nodes a search reads between two questions to its caller whether it is still wanted.
+pub const NODES_PER_CANCELLATION_CHECK: usize = 1024;
 const ID_SCORE: u8 = 1;
 
 /// One node as the search reads it.
@@ -149,13 +151,18 @@ impl OntologyIndex {
         self.nodes.is_empty()
     }
 
-    fn passes(&self, node: &IndexedNode, filter: &SearchFilter) -> bool {
-        if !filter.kinds.is_empty()
-            && !self
-                .kinds
-                .get(node.kind)
-                .is_some_and(|kind| filter.kinds.contains(kind))
-        {
+    /// Per kind index, whether the filter lets the kind through; `None` lets every kind through.
+    fn allowed_kinds(&self, filter: &SearchFilter) -> Option<Vec<bool>> {
+        (!filter.kinds.is_empty()).then(|| {
+            self.kinds
+                .iter()
+                .map(|kind| filter.kinds.contains(kind))
+                .collect()
+        })
+    }
+
+    fn passes(node: &IndexedNode, allowed_kinds: Option<&[bool]>, filter: &SearchFilter) -> bool {
+        if allowed_kinds.is_some_and(|allowed| !allowed.get(node.kind).copied().unwrap_or(false)) {
             return false;
         }
         filter.project_ids.is_empty()
@@ -207,12 +214,36 @@ impl OntologyIndex {
     /// O(|name| * |query|) check, then the summary and the id; then a stable O(m log m) sort of
     /// the m matches.
     pub fn search(&self, query: &str, limit: usize, filter: &SearchFilter) -> SearchPage {
+        let never = || false;
+        match self.search_until(query, limit, filter, never) {
+            Some(page) => page,
+            None => SearchPage {
+                hits: Vec::new(),
+                total: 0,
+                total_by_kind: BTreeMap::new(),
+            },
+        }
+    }
+
+    /// [`Self::search`], asking `is_cancelled` before every [`NODES_PER_CANCELLATION_CHECK`]
+    /// nodes; `None` once it answers true.
+    pub fn search_until(
+        &self,
+        query: &str,
+        limit: usize,
+        filter: &SearchFilter,
+        mut is_cancelled: impl FnMut() -> bool,
+    ) -> Option<SearchPage> {
         let query = NameQuery::new(query);
         let empty = query.normalized().is_empty();
+        let allowed_kinds = self.allowed_kinds(filter);
         let mut matches: Vec<(usize, u8, Carrier)> = Vec::new();
         let mut per_kind = vec![0usize; self.kinds.len()];
         for (position, node) in self.nodes.iter().enumerate() {
-            if !self.passes(node, filter) {
+            if position % NODES_PER_CANCELLATION_CHECK == 0 && is_cancelled() {
+                return None;
+            }
+            if !Self::passes(node, allowed_kinds.as_deref(), filter) {
                 continue;
             }
             let found = if empty {
@@ -248,11 +279,11 @@ impl OntologyIndex {
             .filter(|(_, count)| *count > 0)
             .map(|(kind, count)| (kind.clone(), count))
             .collect();
-        SearchPage {
+        Some(SearchPage {
             hits,
             total: matches.len(),
             total_by_kind,
-        }
+        })
     }
 }
 
@@ -337,6 +368,27 @@ mod tests {
         assert_eq!(page.total, 1);
         assert_eq!(page.hits.first().map(|hit| hit.node), Some(1));
         assert_eq!(page.hits.first().and_then(|hit| hit.matched.clone()), None);
+    }
+
+    #[test]
+    fn a_search_asks_whether_it_is_wanted_every_1024_nodes_and_stops_when_not() {
+        let nodes: Vec<SearchNode> = (0..3000)
+            .map(|position| node(&format!("n:{position}"), "element", "Order", None))
+            .collect();
+        let index = OntologyIndex::new(&nodes);
+        let mut asked = 0;
+        let page = index.search_until("order", 5, &SearchFilter::default(), || {
+            asked += 1;
+            false
+        });
+        assert_eq!(asked, 3);
+        assert_eq!(page.map(|page| page.total), Some(3000));
+        let mut asked = 0;
+        let stopped = index.search_until("order", 5, &SearchFilter::default(), || {
+            asked += 1;
+            asked == 2
+        });
+        assert_eq!(stopped, None);
     }
 
     #[test]

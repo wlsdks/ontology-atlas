@@ -3641,6 +3641,7 @@ dependencies = [
  "keyring",
  "libc",
  "log",
+ "name-match",
  "notify-debouncer-full",
  "objc2",
  "objc2-app-kit",

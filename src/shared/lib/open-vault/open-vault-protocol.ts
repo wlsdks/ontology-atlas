@@ -62,3 +62,50 @@ export const NODE_KINDS: readonly NodeKind[] = ["project", "domain", "capability
 
 /** A kind's byte in a snapshot is its position here. */
 export const RELATION_KINDS: readonly RelationKind[] = ["contains", "belongs_to", "depends_on", "implements", "uses", "describes", "related_to", "is_a", "other"];
+
+/**
+ * One keystroke's search: the query, the kinds and projects a row must belong to (empty lets
+ * every one through) and how many rows to return.
+ */
+export type SearchRequest = { stamp: RequestStamp, query: string, kinds: Array<NodeKind>, projectIds: Array<string>,
+/**
+ * At most [`SEARCH_LIMIT_MAX`].
+ */
+limit: number, };
+
+/**
+ * Which part of a node carried the match.
+ */
+export type SearchField = "name" | "summary" | "id";
+
+export type SearchEvidence = { field: SearchField,
+/**
+ * The name, summary or id text as written.
+ */
+text: string, };
+
+export type SearchRow = {
+/**
+ * The node's position in the snapshot.
+ */
+node: number,
+/**
+ * 7 exact name to 3 Hangul-aware substring, 2 summary, 1 id, 0 for an empty query.
+ */
+score: number,
+/**
+ * Absent for an empty query, where nothing was matched.
+ */
+matched?: SearchEvidence, };
+
+export type SearchReply = { stamp: RequestStamp, rows: Array<SearchRow>,
+/**
+ * Every match, not only the rows returned.
+ */
+total: number,
+/**
+ * `total` per node kind.
+ */
+totalByKind: Partial<Record<NodeKind, number>>, };
+
+export const SEARCH_LIMIT_MAX = 200;
