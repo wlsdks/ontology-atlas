@@ -25,6 +25,15 @@ export const SCHEDULED_CHECKS = [
     red: 'a suite the pre-merge plan left out is red on main, and every train inherits it until someone fixes it',
     idle: null,
   },
+  {
+    // It runs only after a merge that touches what the Windows build is made from, so an old green
+    // run is not a stall. Its installed-app check runs nowhere else, and a release ships that build.
+    workflow: 'windows-beta-check.yml',
+    event: 'push',
+    name: 'post-merge Windows x64 Beta Check',
+    red: 'the Windows build or its installed-app check is red on main, and a release ships that Windows installer beside the macOS one',
+    idle: null,
+  },
 ];
 const SCHEDULED_RUN_STALE_HOURS = 48;
 

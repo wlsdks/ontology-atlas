@@ -10,7 +10,7 @@ import { runPrLand } from '../../../landing/pr-land.mjs';
 
 describe('scheduled checks on main', () => {
   const now = Date.parse('2026-10-09T12:00:00Z');
-  const [browser, acp, postMerge] = SCHEDULED_CHECKS;
+  const [browser, acp, postMerge, windows] = SCHEDULED_CHECKS;
   const CASES = [
     ['a green run from today says nothing', browser, { conclusion: 'success', createdAt: '2026-10-08T19:17:00Z', url: 'u' }, null],
     ['a red nightly names its day and link, and that a stable release of it cannot publish', browser, { conclusion: 'failure', createdAt: '2026-10-08T19:17:00Z', url: 'https://x/1' }, /nightly browser run on main failed on 2026-10-08 \(https:\/\/x\/1\), with no failing spec annotated \(open the run\); merging continues, but a stable release of that commit cannot publish/],
@@ -20,6 +20,8 @@ describe('scheduled checks on main', () => {
     ['an unreadable run says nothing', browser, null, null],
     ['a red post-merge Checks run says main inherited the red', postMerge, { conclusion: 'failure', createdAt: '2026-10-09T10:00:00Z', url: 'https://x/3' }, /post-merge full Checks run on main failed on 2026-10-09 \(https:\/\/x\/3\)/],
     ['an old green post-merge run is not a stalled schedule', postMerge, { conclusion: 'success', createdAt: '2026-10-01T10:00:00Z', url: 'u' }, null],
+    ['a red Windows check says the release ships that build', windows, { conclusion: 'failure', createdAt: '2026-10-09T10:00:00Z', url: 'https://x/4' }, /post-merge Windows x64 Beta Check on main failed on 2026-10-09 \(https:\/\/x\/4\); .*release ships that Windows installer/],
+    ['an old green Windows check is not a stall: it runs only for a Windows-relevant merge', windows, { conclusion: 'success', createdAt: '2026-10-01T10:00:00Z', url: 'u' }, null],
     ['a red ACP registry check names the command that shows what moved', acp, { conclusion: 'failure', createdAt: '2026-10-08T03:41:00Z', url: 'https://x/2' }, /ACP registry check on main failed on 2026-10-08 .*`pnpm acp:registry:check`/],
   ];
   for (const [name, check, run, expected] of CASES) {
@@ -58,7 +60,7 @@ describe('scheduled checks on main', () => {
       : red(workflow));
     runPrLand(['71'], world.io, () => world.deps);
     const warnings = world.out.filter((line) => line.startsWith('ERROR warning:'));
-    for (const workflow of ['e2e.yml', 'acp-registry.yml', 'checks.yml']) {
+    for (const workflow of ['e2e.yml', 'acp-registry.yml', 'checks.yml', 'windows-beta-check.yml']) {
       assert.ok(warnings.some((line) => line.includes(`https://x/${workflow}`)), workflow);
     }
     const browser = warnings.find((line) => line.includes('https://x/e2e.yml'));
@@ -89,7 +91,7 @@ describe('scheduled checks on main', () => {
         : { conclusion: 'success', createdAt: new Date(world.deps.now()).toISOString(), url: 'u' };
     };
     runPrLand(['73'], world.io, () => world.deps);
-    assert.deepEqual(asked.sort(), ['acp-registry.yml:schedule:false', 'checks.yml:push:false', 'e2e.yml:schedule:true']);
+    assert.deepEqual(asked.sort(), ['acp-registry.yml:schedule:false', 'checks.yml:push:false', 'e2e.yml:schedule:true', 'windows-beta-check.yml:push:false']);
     assert.ok(world.out.some((line) => line.startsWith('ERROR warning:') && line.includes('https://x/browser-push')));
   });
 
