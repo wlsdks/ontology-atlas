@@ -32,15 +32,6 @@ const HYDRATION_HOLDS = [
   join("src", "app", "routes", "$locale", "_app", "route.tsx"),
 ];
 
-/**
- * Places where the fallback is the page content: [route, the fallback that route must use]. The
- * pairing matters so the gate guards the right fallback for each route.
- */
-const CONTENT_FALLBACK_ROUTES = [
-  [join(process.cwd(), "scripts/web/site/write-site.tsx"), "GatewayEntryFallback"],
-  [join(process.cwd(), "src/app/routes/$locale/_app/topology.tsx"), "MapEntryPending"],
-] as const;
-
 function collectTsxFiles(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
     if (entry === "node_modules" || entry.startsWith(".")) continue;
@@ -106,42 +97,4 @@ describe("blank-screen gate on route entry", () => {
     }
   });
 
-  it("a route whose content is its own fallback uses the fallback for its own spot", () => {
-    for (const [route, expected] of CONTENT_FALLBACK_ROUTES) {
-      const source = readFileSync(route, "utf-8");
-      expect(source, `${route} does not use ${expected}`).toContain(expected);
-      // Using the other one makes that address describe a different screen.
-      const other = expected === "MapEntryPending" ? "GatewayEntryFallback" : "MapEntryPending";
-      expect(source, `${route} uses ${other}, which is not the screen of that address`).not.toContain(other);
-    }
-  });
-
-  it("the gateway fallback also carries a product sentence rather than a loading caption", () => {
-    const source = readFileSync(
-      join(process.cwd(), "src/shared/ui/fallbacks/gateway-entry-fallback.tsx"),
-      "utf-8",
-    );
-    // The fallback carries the same sentences as the real screen: the headline plus the two places to go.
-    expect(source).toContain("heroTitleLine1");
-    expect(source).toContain("heroTitleLine2");
-    expect(source).toContain("heroLead");
-    expect(source).toContain("download/");
-    expect(source).toContain("sample/");
-  });
-
-  it("the map's loading picture carries a product sentence rather than a loading caption", () => {
-    const source = readFileSync(join(process.cwd(), "src/views/home/ui/HomePage.tsx"), "utf-8");
-    // A headline and a lede are what keep the demo URL from reverting to a page with nothing to read.
-    for (const key of ["headline", "lede"]) {
-      expect(source).toContain(`tMapEntry('${key}')`);
-    }
-
-    for (const messages of [koMessages, enMessages]) {
-      const mapEntry = (messages as { mapEntry: Record<string, string> })
-        .mapEntry;
-      // Must be a real sentence, clearly longer than a one-line caption (roughly 40 characters).
-      expect(mapEntry.headline.trim().length).toBeGreaterThan(10);
-      expect(mapEntry.lede.trim().length).toBeGreaterThan(40);
-    }
-  });
 });

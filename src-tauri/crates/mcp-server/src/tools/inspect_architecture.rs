@@ -3,9 +3,10 @@
 
 use std::path::Path;
 
+use project_source::{inspect_project_source, SourceKind};
 use source_scan::{
     build_architecture_brief, find_architecture_profiles, read_git_source_state,
-    ArchitectureProfile, ImportScanOptions, MeasuredStamp, ProfileDocument,
+    ArchitectureProfile, GitSourceState, ImportScanOptions, MeasuredStamp, ProfileDocument,
 };
 
 use super::argument_checks::{optional_non_blank_text, optional_positive_integer};
@@ -53,16 +54,28 @@ fn select_profile<'a>(
     }
 }
 
-/// When and by what the measurement was made, and the commit it saw; `None` for a folder that is
-/// not under git, which has no commit to name.
+/// When and by what the measurement was made, and the source it saw: the commit of a repository,
+/// or for a folder git does not answer for, the fingerprint of the probe the app also runs. A
+/// folder the probe cannot read gets no stamp: an absent stamp is honest, a guessed one is not.
 fn measured_stamp(root: &Path) -> Result<Option<MeasuredStamp>, ToolError> {
-    let state = read_git_source_state(root)?;
-    Ok(state.map(|state| {
-        MeasuredStamp::of_git(
-            answer_format::iso_time::to_iso_string(crate::audit::now_ms()),
-            &Surface::embedded().server_version,
-            &state,
-        )
+    let at = answer_format::iso_time::to_iso_string(crate::audit::now_ms());
+    let version = &Surface::embedded().server_version;
+    if let Some(state) = read_git_source_state(root)? {
+        return Ok(Some(MeasuredStamp::of_git(at, version, &state)));
+    }
+    let Ok(probe) = inspect_project_source(root, None) else {
+        return Ok(None);
+    };
+    Ok(Some(match (probe.kind, probe.dirty) {
+        (SourceKind::Git, Some(dirty)) => MeasuredStamp::of_git(
+            at,
+            version,
+            &GitSourceState {
+                revision: probe.revision,
+                dirty,
+            },
+        ),
+        _ => MeasuredStamp::of_folder(at, version, probe.fingerprint),
     }))
 }
 

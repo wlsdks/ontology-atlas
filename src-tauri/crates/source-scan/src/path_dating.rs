@@ -35,8 +35,18 @@ pub struct WantedPath {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DatingCommit {
     pub commit: CommitId,
-    /// The commit time, `%cI`, as git wrote it.
+    /// The commit time, `%cI`, with a zero offset written `Z` (see [`one_utc_form`]).
     pub committed_at: String,
+}
+
+/// `%cI` with a zero offset in one form: older git writes `+00:00` and newer git writes `Z`
+/// for the same instant, so the answer would depend on the installed git. Another offset is
+/// written the same by both and kept, so a commit still says the time zone it was made in.
+fn one_utc_form(committed_at: &str) -> String {
+    committed_at
+        .strip_suffix("+00:00")
+        .or_else(|| committed_at.strip_suffix("-00:00"))
+        .map_or_else(|| committed_at.to_string(), |instant| format!("{instant}Z"))
 }
 
 /// Dates each wanted path, in the order given; a path nothing in the window touched is `None`.
@@ -107,7 +117,7 @@ fn fold_dating(wanted: &[WantedPath], commits: &[TouchedCommit]) -> Vec<Option<D
             let commit = commits.get(reading.dated_by?)?;
             Some(DatingCommit {
                 commit: commit.commit.clone(),
-                committed_at: commit.committed_at.clone(),
+                committed_at: one_utc_form(&commit.committed_at),
             })
         })
         .collect()
@@ -160,6 +170,23 @@ mod tests {
             .get(position)?
             .as_ref()
             .map(|dating| dating.committed_at.as_str())
+    }
+
+    #[test]
+    fn a_zero_offset_reads_the_same_from_every_git_and_another_offset_is_kept() {
+        let history = [
+            commit('b', "2026-09-21T14:13:20+00:00", &[("src/a.ts", "a2")]),
+            commit('a', "2026-09-21T23:13:20+09:00", &[("src/b.ts", "b1")]),
+        ];
+        let dated = fold_dating(
+            &[
+                wanted("src/a.ts", Dating::NewestCommit),
+                wanted("src/b.ts", Dating::NewestCommit),
+            ],
+            &history,
+        );
+        assert_eq!(at(&dated, 0), Some("2026-09-21T14:13:20Z"));
+        assert_eq!(at(&dated, 1), Some("2026-09-21T23:13:20+09:00"));
     }
 
     #[test]

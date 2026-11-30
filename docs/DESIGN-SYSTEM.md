@@ -286,7 +286,7 @@ Spend the loudest motion where it is rarest: hover and typing take ink or a smal
 
 ## Copy and typography
 
-- **Korean breaks between words from one rule**: `:root:lang(ko) body { word-break: keep-all; overflow-wrap: break-word }` in `app/styles/shell.css`, holding from first paint because an inline boot script sets `<html lang>` from the path. New Korean prose adds no `break-keep`; an element that must break anywhere (a path, a hash) declares `break-all` or `[overflow-wrap:anywhere]` (`hangul-word-keep`).
+- **Korean breaks between words from one rule**: `:root:lang(ko) body { word-break: keep-all; overflow-wrap: break-word }` in `app/styles/shell.css`, holding from first paint because an inline boot script sets `<html lang>` from the path. New Korean prose adds no `break-keep`; an element that must break anywhere (a path, a hash) declares `break-all` or `[overflow-wrap:anywhere]` (`cjk-line-rules`).
 - **Caps tracking and mono eyebrows are Latin devices.** `--tracking-caps-*` is zeroed under `:root:is(:lang(ko), :lang(ja), :lang(zh))` on the tokens, not per site. Uppercase plus wide tracking only spreads Hangul blocks, and `font-mono` on a Korean sentence leaves only the spaces monospaced (read as double spaces): wrap just the machine string (path, identifier, shortcut) in a mono span. Bilingual components get the eyebrow from `useLatinEyebrow(tracking)` (`src/shared/lib/locale-text/latin-eyebrow.ts`).
 - One accurate word per thing (`.claude/rules/design.md`, "One word per thing"). Each line of copy stays in one language and tone.
 

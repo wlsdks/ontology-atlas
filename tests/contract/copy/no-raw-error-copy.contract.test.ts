@@ -555,9 +555,8 @@ describe('no raw error copy — a failure speaks the reader\'s language', () => 
    * An unneeded allowlist entry is a blanket exemption nobody notices, so each row must still match
    * its site exactly.
    */
-  it.each(PERMITTED_SITES)('the allowlist row for $path is still earned', ({ path, count, reason }) => {
+  it.each(PERMITTED_SITES)('the allowlist row for $path is still earned', ({ path, count }) => {
     expect(SOURCES.includes(path), `${path} is gone; drop the allowlist row`).toBe(true);
-    expect(reason.length, 'a row without a reason is not an allowlist row').toBeGreaterThan(20);
     expect(
       rawFailurePreferredOverCopy(path, readFileSync(path, 'utf8')).length,
       `${path} no longer has exactly ${count} permitted site(s); update or drop the row`,

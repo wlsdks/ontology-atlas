@@ -115,19 +115,13 @@ function cameraOn(model: DialModel, centreId: string, free: Free) {
 }
 
 /**
- * Timed, not counted: the frame has a 60 Hz requirement, and the clearance and push work it
- * guards runs inside the paint with no count it exposes.
+ * Timed, not counted: the clearance and push work runs inside the paint over its own grid and
+ * rooms, which expose no count, so two stars are compared in one run.
  *
- * The median time of one frame of `domainId`'s star, opened from the overview to `zoom` and
- * settled, while the reader pans it a few px. The open pushes every fan its members cover on the way.
- */
-function frameCpuMs(model: DialModel, domainId: string, free: Free, zoom: number): number {
-  return frameCost(model, domainId, free, zoom).cpuMs;
-}
-
-/**
- * `frameCpuMs`, with the median heap a settled frame leaves allocated before the collector runs, in
- * KiB, and the median time of a frame while the star opens and the camera zooms.
+ * The median time of one settled frame of `domainId`'s star, opened from the overview to `zoom`,
+ * while the reader pans it a few px; the open pushes every fan its members cover on the way. With
+ * it, the median heap a settled frame leaves allocated before the collector runs, in KiB, and the
+ * median time of a frame while the star opens and the camera zooms.
  */
 function frameCost(model: DialModel, domainId: string, free: Free, zoom: number): { cpuMs: number; heapKiB: number; zoomingMs: number } {
   clearDialFrame();
@@ -159,13 +153,6 @@ function frameCost(model: DialModel, domainId: string, free: Free, zoom: number)
 }
 
 /**
- * Measured 2026-11-20 on an Apple-silicon Mac: 1.1 to 3.6 ms per frame, the narrow map at 2.2 the
- * most, where every fan is pushed. Before the push the frame hid those dots and took 1.0 to 1.7 ms;
- * a push that walked every mark of the star for every pushed dot took 71 to 98 ms.
- */
-const BUDGET_MS = 20;
-
-/**
  * How many times the 40-capability star's frames, summed over the four maps and zooms, the
  * 160-capability star's may take on the same machine: it has 4.1 times the marks, so about linear.
  * Measured 2026-11-21 on an Apple-silicon Mac, the 160-capability star took 5.0 to 6.2 ms a settled
@@ -177,11 +164,9 @@ const LARGE_STAR_RATIO = 5;
 
 /**
  * How many times the 40-capability star's frame at the same map and zoom one frame of the
- * 160-capability star may take: the 20 ms budget over the 2.4 ms the small star took at most on the
- * Apple-silicon Mac above, so the large star's frame keeps that budget in the speed of whichever
- * machine runs it. A fixed 20 ms held there but not on a CI runner, whose speed varies about twice
- * over: there the same frame took 11 to 23 ms while the small star took 2.3 to 5.5, 2.4 to 5.7 times
- * as much, and two runs on 2026-11-29 and 11-30 failed at 22.4 and 22.9 ms with no code change.
+ * 160-capability star may take. On a CI runner the large star took 2.4 to 5.7 times as much
+ * (2026-11-29 and 11-30); a push that walked every mark of the star for every pushed dot took
+ * 71 to 98 ms a frame against 1.0 to 1.7 ms (2026-11-20, Apple-silicon Mac).
  */
 const LARGE_STAR_CASE_RATIO = 8;
 
@@ -189,23 +174,11 @@ const CASES = [["narrow", NARROW_FREE, 2.2], ["narrow", NARROW_FREE, 3.4], ["ful
 
 describe("the largest opened star", () => {
   const model = syntheticModel(3, 40, 12);
-  const { capabilities, elements } = domainStarIds(model, "domain:d0");
-
-  it("paints a frame of its 40 capabilities and 480-odd elements within a few ms of CPU, its fans pushed or not", () => {
-    expect(capabilities.length).toBe(40);
-    expect(new Set(elements).size).toBeGreaterThan(450);
-    const measured: string[] = [];
-    let worst = 0;
-    for (const [name, free, zoom] of CASES) {
-      const ms = frameCpuMs(model, "domain:d0", free, zoom);
-      measured.push(`${name} at ${zoom}: ${ms.toFixed(2)} ms`);
-      worst = Math.max(worst, ms);
-    }
-    console.log(`[open-star-push] median CPU per frame: ${measured.join(", ")}`);
-    expect(worst).toBeLessThan(BUDGET_MS);
-  });
 
   it("paints a star four times as large, 160 capabilities and 1,984 elements, in about four times the CPU, every name's clearance and pushed dot included", () => {
+    const { capabilities, elements } = domainStarIds(model, "domain:d0");
+    expect(capabilities.length).toBe(40);
+    expect(new Set(elements).size).toBeGreaterThan(450);
     const large = syntheticModel(3, 160, 12);
     const star = domainStarIds(large, "domain:d0");
     expect(star.capabilities.length).toBe(160);

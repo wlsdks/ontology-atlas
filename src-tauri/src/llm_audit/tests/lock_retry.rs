@@ -3,6 +3,8 @@ use super::*;
 #[cfg(unix)]
 use crate::llm_audit::log_file::{canonical_vault_dir, open_audit_file, ABSORBED_INHERITED_BUSY};
 use crate::llm_audit::log_file::{AUDIT_LOCK_RETRIES, AUDIT_LOCK_RETRY_PAUSE};
+#[cfg(unix)]
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 /// Serializes the two tests that can move the counter.
@@ -38,9 +40,9 @@ fn the_budget_is_spent_and_then_the_lock_still_fails_closed() {
     let canonical = canonical_vault_dir(&vault).unwrap();
     let holder = open_audit_file(&canonical).expect("the first owner takes the lock");
 
-    let started = std::time::Instant::now();
+    let before = ABSORBED_INHERITED_BUSY.load(Ordering::Relaxed);
     let refused = open_audit_file(&canonical);
-    let waited = started.elapsed();
+    let retried = ABSORBED_INHERITED_BUSY.load(Ordering::Relaxed) - before;
 
     drop(holder);
     fs::remove_dir_all(&vault).ok();
@@ -50,15 +52,9 @@ fn the_budget_is_spent_and_then_the_lock_still_fails_closed() {
         Some("audit-log-busy"),
         "a lock we cannot account for still fails closed"
     );
-    assert!(
-        waited >= AUDIT_LOCK_RETRY_PAUSE * AUDIT_LOCK_RETRIES,
-        "the whole budget has to be spent before giving up, not short-circuited; \
-         waited {waited:?}"
-    );
-    // Boundedness, not a stopwatch: a tight ceiling would measure runner load.
-    assert!(
-        waited < Duration::from_secs(1),
-        "the wait has to stay bounded; waited {waited:?}"
+    assert_eq!(
+        retried, AUDIT_LOCK_RETRIES as usize,
+        "the whole budget is spent before giving up, and no more"
     );
 }
 
@@ -66,7 +62,7 @@ fn the_budget_is_spent_and_then_the_lock_still_fails_closed() {
 #[cfg(unix)]
 #[test]
 fn a_reserve_right_after_a_finalize_survives_a_foreign_hold_on_the_log() {
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::AtomicBool;
     use std::sync::Arc;
 
     /// A healthy round releases in microseconds.

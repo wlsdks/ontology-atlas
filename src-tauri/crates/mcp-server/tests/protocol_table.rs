@@ -600,23 +600,17 @@ fn half_a_surrogate_pair_is_replaced_in_a_name_refused_in_an_argument_and_kept_i
     );
 }
 
-/// A tool name of nine million characters is answered at once: nothing measures it against every
-/// allowed name.
+/// A tool name of nine million characters is answered, and so is the call after it. That nothing
+/// measures such a name against every allowed one is counted in `suggestions.rs`.
 #[test]
-fn a_tool_name_of_millions_of_characters_is_answered_at_once() {
+fn a_tool_name_of_millions_of_characters_is_answered() {
     let name = "n".repeat(9_000_000);
     let line = format!(
         "{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{{\"name\":\"{name}\"}}}}\n{}",
         ping(9)
     );
-    let started = std::time::Instant::now();
     let run = rust(&[], &line);
     assert_eq!(run.lines.len(), 2);
-    assert!(
-        started.elapsed() < std::time::Duration::from_secs(5),
-        "{:?}",
-        started.elapsed()
-    );
 }
 
 /// Declared change 4: the fields of an unknown-argument answer are the names as sent. The JavaScript

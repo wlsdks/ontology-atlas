@@ -1427,3 +1427,9 @@ None — the owner delegated the open points and the lead decided them on 2026-1
 - 2026-11-29: row 180 declares the one vault walk: the agent tools skip the same folders as the
   app and undo and stop 12 folders below the root, so the edge-hostile vault's deepest node is gone.
   Row 181 declares `vaultWalk`, which says so in the census and the validation summary.
+- 2026-12-01: rows 35 and 120 are built: a folder without git gets its `measured` stamp, and
+  `agent_brief` carries `projectSource`, `projectSourceRemedy`, `meaningAssessment`, the meaning
+  check and the handoff sentence. Row 37's `agent_brief` half is built with them; `growth_plan`'s
+  `nextReads` stays open, because it needs the Uncertainty-section reader of `vault-document`.
+  The survey reads a decomposed (NFD) file name on Linux, and a zero commit-date offset is
+  written as `Z`. The table above still describes these rows as of their writing.

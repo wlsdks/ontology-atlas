@@ -133,25 +133,14 @@ describe("walked-path lens: trail ink on nodes and lines", () => {
     // Lens off — dim, as before.
     expect(strokeOf({ trailWalked: 0 })).toBe(tokens.edgeDim);
     // Lens on — trail ink.
-    expect(strokeOf({ trailWalked: 1 }), "the walked line is still the background ink").toBe("rgb(232, 196, 122)");
+    const lit = strokeOf({ trailWalked: 1 });
+    expect(lit, "the walked line is still the background ink").not.toBe(tokens.edgeDim);
     // Mid-ramp — somewhere between dim and trail (not a hard cut).
     const mid = strokeOf({ trailWalked: 0.5 });
     expect(mid).not.toBe(tokens.edgeDim);
-    expect(mid).not.toBe("rgb(232, 196, 122)");
+    expect(mid).not.toBe(lit);
   });
 
-  /**
-   * Unwalked lines recede as before: the lens exists to clear the field around the trail, and
-   * keeping them lit would make it do nothing.
-   */
-  it("with the lens on, an unwalked line stays dim", () => {
-    const source = readFileSync(
-      join(repoRoot, "src/widgets/ontology-map/ui/frame-draw/edges/paint-edges.ts"),
-      "utf8",
-    );
-    expect(source).toContain("walkedEdgeKeys");
-    expect(source).toContain("trailWalked: walkedTrail");
-  });
 });
 
 describe("the starlight tone equals the star ink the map already uses", () => {

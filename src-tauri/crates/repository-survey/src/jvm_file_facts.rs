@@ -494,7 +494,7 @@ fn method_names(
         return names;
     }
     let mut at = 0;
-    while let Some(found) = JAVA_METHOD_NAME.captures_at(&head, at) {
+    while let Some(found) = java_method_name_at(&head, at) {
         let (Some(whole), Some(name)) = (found.get(0), found.get(1)) else {
             break;
         };
@@ -515,6 +515,13 @@ fn method_names(
         }
     }
     names
+}
+
+/// The next Java method name in `head` from `at`; a test thread counts each search.
+fn java_method_name_at(head: &str, at: usize) -> Option<regex::Captures<'_>> {
+    #[cfg(test)]
+    tests::NAME_SEARCHES.with(|count| count.set(count.get() + 1));
+    JAVA_METHOD_NAME.captures_at(head, at)
 }
 
 struct Literal {
@@ -1079,6 +1086,12 @@ pub fn annotations_by_method(member: &JvmMember) -> Vec<Vec<usize>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
+
+    thread_local! {
+        /// Searches for a Java method name this thread started.
+        pub(super) static NAME_SEARCHES: Cell<usize> = const { Cell::new(0) };
+    }
 
     #[test]
     fn a_controller_is_read_with_its_literal_paths_and_a_constant_path_is_undecided() {
@@ -1150,13 +1163,13 @@ mod tests {
 
     #[test]
     fn a_name_inside_a_longer_word_is_skipped_once_not_once_per_byte() {
-        let head = format!("9{}( void run()", "a".repeat(100_000));
+        let head = format!("9{}( void run()", "a".repeat(5_000));
         let member = RawMember {
             head_start: 0,
             head_end: head.len(),
             body_close: head.len(),
         };
-        let started = std::time::Instant::now();
+        let before = NAME_SEARCHES.with(Cell::get);
         let names = method_names(&head, &member, &[], false);
         assert_eq!(
             names
@@ -1166,11 +1179,8 @@ mod tests {
             ["run"],
             "the digit-led word is no method name, the later one is"
         );
-        assert!(
-            started.elapsed().as_millis() < 100,
-            "took {:?}",
-            started.elapsed()
-        );
+        // The long word, the method, and the search that finds nothing more.
+        assert_eq!(NAME_SEARCHES.with(Cell::get) - before, 3);
     }
 
     #[test]

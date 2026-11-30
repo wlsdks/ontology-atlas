@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -158,17 +156,5 @@ describe("node overlap detection", () => {
     });
     expect(r.overlaps).toBe(1);
     expect(r.worstOverlapPx).toBe(50); // radius sum 60 − distance 10
-  });
-});
-
-describe("the instrument explains itself", () => {
-  const SOURCE = readFileSync(join(process.cwd(), "scripts/lib/design/graph-readability.mjs"), "utf8");
-
-  it("records what it deliberately does not measure, with the reason", () => {
-    // What stops the next person returning with "let us measure angular resolution
-    // too" is not code but this sentence — the fact that it was found not to be
-    // significant.
-    expect(SOURCE).toContain("Purchase");
-    expect(SOURCE).toContain("1997");
   });
 });

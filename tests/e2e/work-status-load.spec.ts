@@ -1,12 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-import { CLAUDE, CLAUDE_LATER, bridgeCalls, failOnConsoleNoise, main, openWorkStatus, room, setLoad, working, type Row } from "./work-status-bridge";
+import { CLAUDE, CLAUDE_LATER, bridgeCalls, failOnConsoleNoise, main, openWorkStatus, room, working, type Row } from "./work-status-bridge";
 
 /**
- * Load on Work status, with the bridge stubbed: a heavy room says its memory and CPU on its wall,
- * its panel lists the tools and one line for this Mac, a failed or first sample says so and shows
- * no number, the header warns only past its thresholds, and the switch removes it everywhere. Who
- * a process counts for is proven in `src-tauri/src/work_status/load/tests.rs`.
+ * Load on Work status, with the bridge stubbed: the switch removes it everywhere and stops the
+ * reads. Which room shows a load fact, its tool groups, the first and failed samples and the header
+ * thresholds are proven in `src/shared/lib/work-status/signals/load.test.ts`; who a process counts
+ * for in `src-tauri/src/work_status/load/tests.rs`.
  */
 
 const GB = 1_000_000_000;
@@ -26,69 +26,12 @@ const HEAVY = {
 };
 const LIGHT = { memoryBytes: 300 * MB, cpuCores: 0.1, groups: [group("agent", 1, 300 * MB, 0.1)], agentsElsewhere: [{ pid: CLAUDE.pid, worktreeId: "feat-heavy" }] };
 
-function sample(patch: Record<string, unknown> = {}, mac: Record<string, unknown> | null = MAC) {
-  return { status: "read", worktrees: { "feat-heavy": HEAVY, "feat-light": LIGHT }, outside: [group("gradleDaemon", 1, 800 * MB, 0.3)], mac, ...patch };
-}
-
-/** Waits until the page has taken `more` samples beyond those it had taken when called. */
-async function sampled(page: Page, more = 1) {
-  const from = (await bridgeCalls(page)).loadSamples;
-  await expect.poll(async () => (await bridgeCalls(page)).loadSamples, { timeout: 30_000 }).toBeGreaterThanOrEqual(from + more);
+function sample() {
+  return { status: "read", worktrees: { "feat-heavy": HEAVY, "feat-light": LIGHT }, outside: [group("gradleDaemon", 1, 800 * MB, 0.3)], mac: MAC };
 }
 
 test.describe("work status load", () => {
   failOnConsoleNoise();
-
-  test("says a heavy room's load on its wall, and its tools and this Mac in its panel", async ({ page }) => {
-    await openWorkStatus(page, ROWS, {}, { load: sample() });
-    const heavy = room(page, "feat/heavy");
-    await expect(heavy.getByTestId("work-room-load-fact")).toHaveText("2.4 GB · CPU 1.6 cores");
-    await expect(room(page, "feat/light").getByTestId("work-room-load-fact")).toHaveCount(0);
-
-    await heavy.locator("[data-room-press]").click();
-    const panel = page.getByTestId("work-room-panel-load");
-    await expect(panel).toContainText("Memory 2.4 GB · CPU 1.6 of 18 cores");
-    await expect(panel.getByTestId("work-room-panel-load-groups").locator("li")).toHaveCount(6);
-    await expect(panel.getByTestId("work-room-panel-load-groups").locator("li").first()).toHaveText("Node.js ×4 · 900 MB · CPU 0.9");
-    await expect(panel).toContainText("and 2 more kinds");
-    await expect(panel.getByTestId("work-room-panel-mac")).toContainText("This Mac: memory 41.0 GB of 64.0 GB · CPU 4.2 of 18 cores · GPU 31%");
-    await expect(panel.getByTestId("work-room-panel-mac")).toContainText("Running outside every room: Gradle daemon ×1");
-
-    // A room whose agent counts in another folder says so, by the folder's branch.
-    await room(page, "feat/light").locator("[data-room-press]").click();
-    await expect(page.getByTestId("work-room-panel-load")).toContainText("itself is counted in feat/heavy, the folder it was started in.");
-  });
-
-  test("reads before the first CPU figure, says a failed sample failed, and says a missing GPU figure", async ({ page }) => {
-    await openWorkStatus(page, ROWS, {}, { load: sample({ worktrees: { "feat-heavy": { ...HEAVY, cpuCores: null }, "feat-light": LIGHT } }, { ...MAC, gpuPercent: null }) });
-    await room(page, "feat/heavy").locator("[data-room-press]").click();
-    const panel = page.getByTestId("work-room-panel-load");
-    await expect(panel).toContainText("Reading…");
-    await expect(panel.getByTestId("work-room-panel-mac")).toContainText("This Mac did not report GPU use.");
-    await expect(panel.getByTestId("work-room-panel-mac")).not.toContainText("GPU 0%");
-
-    await setLoad(page, { status: "failed", worktrees: {}, outside: [], mac: null });
-    await expect(panel.getByTestId("work-room-panel-load-failed")).toHaveText(
-      "Atlas could not read load from macOS just now and tries again in 5 seconds. Everything else in this room is unaffected.",
-    );
-    await expect(room(page, "feat/heavy").getByTestId("work-room-load-fact")).toHaveCount(0);
-    await expect(page.getByTestId("work-status-alert-memory")).toHaveCount(0);
-  });
-
-  test("warns in the header only past its thresholds, and points at the rooms using the most", async ({ page }) => {
-    await openWorkStatus(page, ROWS, {}, { load: sample({}, { ...MAC, pressure: "warning", cpuCores: 18 }) });
-    // Memory warns on macOS's own level after two samples; CPU only after six at full.
-    await sampled(page, 2);
-    const memory = page.getByTestId("work-status-alert-memory");
-    await expect(memory).toHaveText("Memory is running low");
-    await expect(page.getByTestId("work-status-alert-cpu")).toHaveCount(0);
-    await memory.click();
-    await expect(room(page, "feat/heavy")).toHaveAttribute("data-flash", "true");
-
-    // A failed sample clears every warning: Atlas says less, never more.
-    await setLoad(page, { status: "failed", worktrees: {}, outside: [], mac: null });
-    await expect(memory).toHaveCount(0);
-  });
 
   test("removes load from every room and the header at its switch, and brings it back", async ({ page }) => {
     await openWorkStatus(page, ROWS, {}, { load: sample() });

@@ -1,7 +1,8 @@
 // The committed facts the harness checks the corpus against, under `tests/differential/`:
 //   manifest.json             each family's tools and "equal except" rules;
 //   equal-except-ceiling.json the most those rules may hold (a list that may only shrink);
-//   declared-changes.json     the differences from the goldens the specification declares.
+//   known-differences.json    what the goldens may differ in: another file system or platform,
+//                             and the gaps the specification names.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -10,7 +11,7 @@ import { entryKey } from './declared-entries.mjs';
 
 const DIFFERENTIAL_DIRECTORY = ['tests', 'differential'];
 export const DEFAULT_BASE_REF = 'origin/main';
-const DECLARED_CHANGES = 'declared-changes.json';
+const KNOWN_DIFFERENCES = 'known-differences.json';
 
 function filePath(repoRoot, name) {
   return path.join(repoRoot, ...DIFFERENTIAL_DIRECTORY, name);
@@ -35,38 +36,36 @@ export const FILE_SYSTEMS = Object.freeze([
 ]);
 
 /**
- * The differences from the goldens the specification declares. An entry with a `platform`
- * (`process.platform`, such as `win32`) is a difference only there, and one with a `fileSystem`
- * only where the run's folder has that trait (`fileSystem`, from `fileSystemTraits`); elsewhere
- * neither is looked for, unless `everyPlatform` asks for the whole list.
+ * What the goldens may differ in. An entry with a `platform` (`process.platform`, such as `win32`)
+ * is a difference only there, and one with a `fileSystem` only where the run's folder has that
+ * trait (`fileSystem`, from `fileSystemTraits`); elsewhere neither is looked for, unless
+ * `everyPlatform` asks for the whole list.
  *
  * A `fileSystem` entry is not a change of the server: the goldens hold what macOS's file system
  * did with a name (`CAPABILITIES/NORMAL` opened `capabilities/normal`, a decomposed `Éclair` the
- * composed one, a 360-byte name was a name), and another system answers otherwise, as the script
- * server did there. So it names a `reason` and no row of the specification's table.
+ * composed one, a 360-byte name was a name, a backslash was a letter), and another system answers
+ * otherwise. So it names a `reason` and no row of the specification's table.
  *
- * An entry with `unlessFileSystem` is a change of the server like any other, with its row, that
- * only a file system without that trait can show: a slug with a backslash is a file on macOS and
- * no name on Windows, so the row about such a file is looked for only where names hold a backslash.
+ * An entry with neither is a gap: a row the specification calls unfinished, whose golden answer is
+ * the JavaScript server's, kept when the goldens are written again (`gapAnswers`).
  */
-export function loadDeclaredChanges(repoRoot, { everyPlatform = false, fileSystem = new Set() } = {}) {
-  const entries = existsSync(filePath(repoRoot, DECLARED_CHANGES)) ? (readJson(repoRoot, DECLARED_CHANGES).differences ?? []) : [];
+export function loadKnownDifferences(repoRoot, { everyPlatform = false, fileSystem = new Set() } = {}) {
+  const entries = existsSync(filePath(repoRoot, KNOWN_DIFFERENCES)) ? (readJson(repoRoot, KNOWN_DIFFERENCES).differences ?? []) : [];
   if (everyPlatform) return entries;
   return entries.filter((entry) =>
     (entry.platform === undefined || entry.platform === process.platform) &&
-    (entry.fileSystem === undefined || fileSystem.has(entry.fileSystem)) &&
-    (entry.unlessFileSystem === undefined || !fileSystem.has(entry.unlessFileSystem)));
+    (entry.fileSystem === undefined || fileSystem.has(entry.fileSystem)));
 }
 
 /**
- * What a file system cannot hold, so a run there leaves it out (`leftOut` in declared-changes.json):
+ * What a file system cannot hold, so a run there leaves it out (`leftOut` in known-differences.json):
  * an entry with a `path` is one setup step of the case (the step's `path` as the corpus writes it),
  * one without is the whole case. Each names the `fileSystem` trait that refuses it and a `reason`,
  * and applies only where the run's folder has that trait.
  * @returns {{ case: string, path?: string, fileSystem: string, reason: string }[]}
  */
 export function loadLeftOut(repoRoot, { everyPlatform = false, fileSystem = new Set() } = {}) {
-  const entries = existsSync(filePath(repoRoot, DECLARED_CHANGES)) ? (readJson(repoRoot, DECLARED_CHANGES).leftOut ?? []) : [];
+  const entries = existsSync(filePath(repoRoot, KNOWN_DIFFERENCES)) ? (readJson(repoRoot, KNOWN_DIFFERENCES).leftOut ?? []) : [];
   return everyPlatform ? entries : entries.filter((entry) => fileSystem.has(entry.fileSystem));
 }
 
@@ -84,12 +83,12 @@ export function leftOutProblems(entries) {
   const problems = [];
   for (const entry of entries) {
     const key = `${entry.case}${entry.path === undefined ? '' : ` ${JSON.stringify(entry.path)}`}`;
-    if (typeof entry.case !== 'string' || !entry.case.includes('/')) problems.push(`${DECLARED_CHANGES}: left-out ${key} names no family/case`);
+    if (typeof entry.case !== 'string' || !entry.case.includes('/')) problems.push(`${KNOWN_DIFFERENCES}: left-out ${key} names no family/case`);
     if (!FILE_SYSTEMS.includes(entry.fileSystem)) {
-      problems.push(`${DECLARED_CHANGES}: left-out ${key} names file system "${entry.fileSystem}"; a case is left out only where a probe finds a trait (${FILE_SYSTEMS.join(', ')})`);
+      problems.push(`${KNOWN_DIFFERENCES}: left-out ${key} names file system "${entry.fileSystem}"; a case is left out only where a probe finds a trait (${FILE_SYSTEMS.join(', ')})`);
     }
-    if (typeof entry.reason !== 'string' || entry.reason === '') problems.push(`${DECLARED_CHANGES}: left-out ${key} names no reason`);
-    if (entry.path !== undefined && typeof entry.path !== 'string') problems.push(`${DECLARED_CHANGES}: left-out ${key} has a path that is not a string`);
+    if (typeof entry.reason !== 'string' || entry.reason === '') problems.push(`${KNOWN_DIFFERENCES}: left-out ${key} names no reason`);
+    if (entry.path !== undefined && typeof entry.path !== 'string') problems.push(`${KNOWN_DIFFERENCES}: left-out ${key} has a path that is not a string`);
   }
   return problems;
 }
@@ -191,22 +190,24 @@ export function checkManifest(repoRoot, { baseRef } = {}) {
     }
   }
   const specRows = specificationRows(repoRoot);
-  for (const entry of loadDeclaredChanges(repoRoot, { everyPlatform: true })) {
-    if (entry.unlessFileSystem !== undefined && (!FILE_SYSTEMS.includes(entry.unlessFileSystem) || entry.fileSystem !== undefined)) {
-      problems.push(`${DECLARED_CHANGES}: ${entryKey(entry)} names unless-file-system "${entry.unlessFileSystem}"; it must be one known trait (${FILE_SYSTEMS.join(', ')}) and the entry no fileSystem`);
-    }
+  for (const entry of loadKnownDifferences(repoRoot, { everyPlatform: true })) {
     if (entry.fileSystem !== undefined) {
       if (!FILE_SYSTEMS.includes(entry.fileSystem)) {
-        problems.push(`${DECLARED_CHANGES}: ${entryKey(entry)} names file system "${entry.fileSystem}"; known: ${FILE_SYSTEMS.join(', ')}`);
+        problems.push(`${KNOWN_DIFFERENCES}: ${entryKey(entry)} names file system "${entry.fileSystem}"; known: ${FILE_SYSTEMS.join(', ')}`);
       } else if (entry.change !== undefined || typeof entry.reason !== 'string' || entry.reason === '') {
-        problems.push(`${DECLARED_CHANGES}: ${entryKey(entry)} is a file-system difference, so it names a reason and no row of the specification's table`);
+        problems.push(`${KNOWN_DIFFERENCES}: ${entryKey(entry)} is a file-system difference, so it names a reason and no row of the specification's table`);
       }
       continue;
     }
+    // A platform's own words (an operating system's error number) are no row of the table.
+    if (entry.platform !== undefined && entry.change === undefined) {
+      if (typeof entry.reason !== 'string' || entry.reason === '') problems.push(`${KNOWN_DIFFERENCES}: ${entryKey(entry)} is a platform difference with no row, so it names a reason`);
+      continue;
+    }
     if (!Number.isInteger(entry.change) || typeof entry.reason !== 'string' || entry.reason === '') {
-      problems.push(`${DECLARED_CHANGES}: ${entryKey(entry)} names no row of the specification's table (change) or no reason`);
+      problems.push(`${KNOWN_DIFFERENCES}: ${entryKey(entry)} names no row of the specification's table (change) or no reason`);
     } else if (!specRows.has(entry.change)) {
-      problems.push(`${DECLARED_CHANGES}: ${entryKey(entry)} names row ${entry.change}, which the specification's table does not have`);
+      problems.push(`${KNOWN_DIFFERENCES}: ${entryKey(entry)} names row ${entry.change}, which the specification's table does not have`);
     }
   }
   problems.push(...leftOutProblems(loadLeftOut(repoRoot, { everyPlatform: true })));

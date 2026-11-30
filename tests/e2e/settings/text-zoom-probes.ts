@@ -24,7 +24,6 @@ export async function openRouteInApp(page: Page, route: string): Promise<void> {
 export async function openRouteInAppAtBrowserZoom(page: Page, route: string): Promise<void> {
   await installDesktopRailRuntime(page);
   await page.goto("/ko/?guides=off");
-  await page.waitForLoadState("networkidle");
   await page.getByTestId("first-run-open").click();
   await expect.poll(() => knownDesktopFolderPaths(page), { timeout: 60_000 }).not.toEqual([]);
   await page.goto(route, { waitUntil: "domcontentloaded" });

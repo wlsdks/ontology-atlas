@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 
+/**
+ * Line breaking per script, read from the stylesheet that carries it. Korean keeps its words whole
+ * on `body` under `:root:lang(ko)`; Japanese and Chinese break between any two characters. Each rule
+ * sits outside every `@layer`, where a utility layer would win it back.
+ */
+
 const CSS = readGlobalCss();
 const CJK_LOCALES = ['ja', 'zh'] as const;
+const KOREAN_BODY = /:root:lang\(ko\)\s+body\s*\{/;
 
 function isOutsideLayers(css: string, index: number): boolean {
   const opens = new Set<number>();
@@ -109,5 +116,27 @@ describe('Japanese and Chinese font stacks', () => {
       expect(zh.some((name) => OWN.ja.test(name) && !OWN.zh.test(name)), `zh ${token} lists a ja-only face`).toBe(false);
       expect(ja.some((name) => OWN.zh.test(name) && !OWN.ja.test(name)), `ja ${token} lists a zh-only face`).toBe(false);
     }
+  });
+});
+
+describe("Hangul keeps its words whole", () => {
+  const { at, block } = blockAt(KOREAN_BODY);
+
+  it("declares the rule once, on body, for Korean pages", () => {
+    expect(at, '`:root:lang(ko) body { … }` is missing from app/globals.css').toBeGreaterThan(-1);
+    expect(CSS.match(new RegExp(KOREAN_BODY.source, "g"))).toHaveLength(1);
+  });
+
+  it("keeps words whole and still breaks a run that would overflow", () => {
+    expect(block).toMatch(/word-break:\s*keep-all/);
+    expect(block).toMatch(/overflow-wrap:\s*break-word/);
+  });
+
+  it("sits outside every @layer", () => {
+    expect(isOutsideLayers(CSS, at)).toBe(true);
+  });
+
+  it("is not widened to every locale — keep-all is only word-safe for a spaced script", () => {
+    expect(CSS).not.toMatch(/(^|\n)\s*body\s*\{[^}]*word-break:\s*keep-all/);
   });
 });

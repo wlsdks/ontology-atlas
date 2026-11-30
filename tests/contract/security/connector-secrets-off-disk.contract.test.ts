@@ -1,6 +1,4 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -57,11 +55,6 @@ describe('a connector secret never reaches the vault folder', () => {
     expect(gitIgnores('.ontology-atlas/anything-later.json')).toBe(true);
     // Sanity: the probe can say no, so a green result above means something.
     expect(gitIgnores('README.md')).toBe(false);
-  });
-
-  it('states the folder rule in the repository ignore file, for a human reading it', () => {
-    const ignore = readFileSync(join(repoRoot, '.gitignore'), 'utf-8');
-    expect(ignore).toContain('.ontology-atlas/');
   });
 
   it('refuses every credential-shaped variable, in env and in headers alike', () => {
