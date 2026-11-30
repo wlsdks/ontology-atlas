@@ -74,9 +74,10 @@ A release does not rerun the code's tests. Its `require-green-ci` job
 (`scripts/desktop/check-release-ci-runs.mjs`) requires the newest finished
 `Checks` run (push or nightly) and `Windows x64 Beta Check` run (push, nightly
 or manual) on the tag's commit to be green, waits up to 35 minutes for one still
-going, and prints the dispatch command for an absent or red one. The release
-still builds, signs, notarizes, scans, installs and verifies what it ships, and
-checks the shipped MCP program against its size ceiling.
+going, and prints the next step: a rerun of a red run's failed jobs, or a
+manual Beta Check run where none exists. The release still builds, signs,
+notarizes, scans, installs and verifies what it ships, and checks the shipped
+MCP program against its size ceiling.
 
 Before merge, a pull request's Checks run what its change can affect plus a fixed
 core: changed-file lint, the typecheck, the contracts whose import graph
