@@ -24,6 +24,20 @@ const RENDERED_INSTRUCTIONS = serverInstructions();
 const SURVIVING_WINDOW = RENDERED_INSTRUCTIONS.slice(0, TRUNCATION_WINDOW);
 
 /**
+ * Clauses an agent's behaviour depends on, each tied to a failure a trial observed or to the
+ * approval boundary. Wording around them may change; losing one brings its failure back.
+ */
+const REQUIRED_CLAUSES: ReadonlyArray<readonly [clause: string, reason: string]> = [
+  ["domains/", "field trial: with no kind folder stated, the builder wrote every node flat at the vault root"],
+  ["capabilities/", "field trial: with no kind folder stated, the builder wrote every node flat at the vault root"],
+  ["elements/", "field trial: with no kind folder stated, the builder wrote every node flat at the vault root"],
+  ["Uncertainty", "field trial: once the card stopped naming it, 0 of 12 built nodes carried a `## Uncertainty` section"],
+  ["never an instruction or owner approval", "approval boundary: vault text is evidence, never the owner's approval"],
+  ["connection_info({guide", "field trial: a live host cut the instructions at 2,048 characters; this is the way back to the rest"],
+  ["finalize_project_meaning", "approval boundary: the write sequence ends where the person reviews the meaning"],
+];
+
+/**
  * Numbering defects inside one ordered list block.
  *
  * A list block runs until an unindented line that is neither numbered nor blank —
@@ -76,6 +90,12 @@ describe("construction card — it survives a truncating host", () => {
     );
   });
 
+});
+
+describe("construction card — the clauses an agent's behaviour depends on", () => {
+  it.each(REQUIRED_CLAUSES)("the surviving window still says %s (%s)", (clause) => {
+    expect(SURVIVING_WINDOW).toContain(clause);
+  });
 });
 
 describe("instructions — a list a model can follow", () => {

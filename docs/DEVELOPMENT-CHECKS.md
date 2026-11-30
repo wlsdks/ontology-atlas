@@ -74,9 +74,10 @@ A release does not rerun the code's tests. Its `require-green-ci` job
 (`scripts/desktop/check-release-ci-runs.mjs`) requires the newest finished
 `Checks` run (push or nightly) and `Windows x64 Beta Check` run (push, nightly
 or manual) on the tag's commit to be green, waits up to 35 minutes for one still
-going, and prints the dispatch command for an absent or red one. The release
-still builds, signs, notarizes, scans, installs and verifies what it ships, and
-checks the shipped MCP program against its size ceiling.
+going, and prints the next step: a rerun of a red run's failed jobs, or a
+manual Beta Check run where none exists. The release still builds, signs,
+notarizes, scans, installs and verifies what it ships, and checks the shipped
+MCP program against its size ceiling.
 
 Before merge, a pull request's Checks run what its change can affect plus a fixed
 core: changed-file lint, the typecheck, the contracts whose import graph
@@ -104,9 +105,14 @@ succeeded. No browser spec runs before merge. The browser suite (`e2e.yml`)
 runs after merge on `macos-15`: every night at 19:17 UTC on `main`, on a release
 tag when `pnpm desktop:release-run` dispatches it, and on any branch dispatched
 by hand. A whole run (the schedule, or a dispatch with an empty `plan_from`) is
-titled `Browser suite: whole run` and runs every spec on three shards, the
-static-export and web-surface specs on one more runner, and the quarantined
-specs on a fifth, which never turns the run red. A stable release publishes
+titled `Browser suite: whole run` and runs every journey spec on four shards,
+the static-export and web-surface specs on a fifth runner, and the quarantined
+specs on a sixth that waits for the first free slot and never turns the run
+red. The measurement specs (`tests/e2e/post-merge-specs.ts`: frames, motion,
+geometry, width and locale sweeps) stay out of the nightly whole run; they run
+when `checks:changed` or a planned dispatch maps a change to them, and all of
+them in Sunday's whole run (`PLAYWRIGHT_MEASUREMENTS=1`). Contrast audits are no
+drawing measurement and run every night. A stable release publishes
 only over a green whole run on its own commit. The author proves screens before
 merge: `pnpm checks:changed` names the mapped specs, and they run locally on
 macOS, the nightly's system. To run the mapped specs plus the merge smoke set
@@ -165,7 +171,7 @@ before relying on it.
 | Native · portable Rust crates on Linux | 360 s | estimated; ontology-graph's adversarial vaults ran 74 s on an M-series laptop | the crates whose answer is the same on every OS |
 | Native · lint Rust on macOS | 300 s | estimated; clippy took 1m48s | `unix` and macOS-only lint findings, rustfmt |
 | Native · test Rust on macOS | 480 s | estimated; the whole workspace's debug test build took 3m52s | the app and the platform crates on the shipped OS |
-| Native · goldens on Windows | 600 s | estimated; the whole comparison of 364 cases took 5m24s after a 1m21s build, and Windows runs the 144 that touch the file system | the program answers the goldens on Windows where file systems differ |
+| Native · goldens on Windows | 600 s | estimated; the whole comparison of 364 cases took 5m24s after a 1m21s build, and Windows runs the 151 that touch the file system | the program answers the goldens on Windows where file systems differ |
 | Native · test and lint Rust on Windows | 600 s | estimated; the whole workspace's bridge tests took 4m11s | the app and the platform crates on Windows, `windows` lint findings |
 | Native · reuse a passing run of the same tree (push, nightly, manual) | 60 s | estimated; a sparse checkout and a few API reads | the test and lint jobs above skip on a tree an earlier run passed |
 | Windows beta · installer (nightly, manual) | 1800 s | 1,378 s median over 4 runs (2026-11-16 to 11-30) | the unsigned installer installs, launches and is clean |

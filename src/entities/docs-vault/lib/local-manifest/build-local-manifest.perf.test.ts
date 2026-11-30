@@ -3,6 +3,8 @@ import { runInNewContext } from 'node:vm';
 
 import { describe, expect, it } from 'vitest';
 import { MemoryVault } from '../../../../../tests/helpers/memory-vault';
+import type { VaultDoc } from '../../model/vault-manifest';
+import { deriveOntologyFromVault } from '../derive-ontology-from-vault';
 import { applyVaultChanges, type LocalVaultSnapshot } from './apply-vault-changes';
 import type { BuiltVaultEntry } from './md-entry';
 import {
@@ -224,12 +226,39 @@ function countedSnapshot(snapshot: LocalVaultSnapshot): LocalVaultSnapshot {
   return { ...snapshot, entries: snapshot.entries.map(counted) };
 }
 
+/** Field reads of the documents, the work a derive multiplies when it re-derives the whole vault per edit. */
+const docReads = { count: 0 };
+
+/** `snapshot` with every document counting its field reads, one proxy shared by its entry and the manifest. */
+function countedDocs(snapshot: LocalVaultSnapshot): LocalVaultSnapshot {
+  const proxies = new Map<VaultDoc, VaultDoc>();
+  const counted = (doc: VaultDoc) => {
+    let proxy = proxies.get(doc);
+    if (!proxy) {
+      proxy = new Proxy(doc, {
+        get(target, key, receiver) {
+          docReads.count += 1;
+          return Reflect.get(target, key, receiver);
+        },
+      });
+      proxies.set(doc, proxy);
+    }
+    return proxy;
+  };
+  const { build } = snapshot;
+  return {
+    entries: snapshot.entries.map((entry) => (entry.doc ? { ...entry, doc: counted(entry.doc) } : entry)),
+    build: { ...build, manifest: { ...build.manifest, docs: build.manifest.docs.map(counted) } },
+  };
+}
+
 const bodyReadsOf = (vault: MemoryVault) => [...vault.bodyReads.values()].reduce((sum, reads) => sum + reads, 0);
 
 describe('one changed file in a 50,000-file vault', () => {
-  it('reads only the changed body and a bounded number of entries once the snapshot is indexed', async () => {
+  it('reads only the changed body, a bounded number of entries and a bounded number of documents to re-derive', async () => {
     const vault = ontologyVault(50_000);
-    const first = await buildLocalManifestWithEntries(vault.root());
+    const first = countedDocs(await buildLocalManifestWithEntries(vault.root()));
+    deriveOntologyFromVault(first.build.manifest);
     const edit = (round: number) => {
       const path = round % 2 ? 'elements/e123.md' : 'documents/n3/n3456.md';
       vault.write(path, `${vault.read(path)!.text}\n\nEdited in round ${round}.`);
@@ -240,6 +269,7 @@ describe('one changed file in a 50,000-file vault', () => {
     let snapshot = countedSnapshot(first);
     const entries: number[] = [];
     const bodies: number[] = [];
+    const derived: number[] = [];
     for (let round = 0; round < 7; round += 1) {
       const path = edit(round);
       entryReads.count = 0;
@@ -249,12 +279,17 @@ describe('one changed file in a 50,000-file vault', () => {
       snapshot = result.snapshot;
       entries.push(entryReads.count);
       bodies.push(bodyReadsOf(vault) - bodiesBefore);
+      docReads.count = 0;
+      deriveOntologyFromVault(snapshot.build.manifest);
+      derived.push(docReads.count);
     }
-    console.log(`[perf] 50,000 files, one edit — entry reads per delta: ${entries.join(', ')}`);
+    console.log(`[perf] 50,000 files, one edit — entry reads per delta: ${entries.join(', ')}; document reads per derive: ${derived.join(', ')}`);
     expect(snapshot.build.manifest.docs).toHaveLength(50_000);
     expect(bodies).toEqual([1, 1, 1, 1, 1, 1, 1]);
     // Measured 2026-11-30: 250,022 reads indexing the snapshot, then 22 and 2 a delta; a rescan per edit reads 50,000 or more.
     expect(Math.max(...entries.slice(1)), entries.join(', ')).toBeLessThanOrEqual(50);
+    // Measured 2026-11-30: 2 reads of the unchanged documents a derive, then none; re-deriving the vault reads every one.
+    expect(Math.max(...derived), derived.join(', ')).toBeLessThanOrEqual(50);
   });
 });
 

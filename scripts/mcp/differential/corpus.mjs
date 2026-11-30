@@ -74,10 +74,24 @@ const FILE_SYSTEM_STEPS = new Set(['symlink', 'chmod', 'mkdir', 'write-file', 't
 const FILE_SYSTEM_VAULTS = new Set(['edge-hostile', 'edge-names', 'edge-bytes', 'hostile-git', 'loose-names', 'sources-folder-link']);
 
 /**
+ * A path a system reads its own way: a `..` segment, a leading `/` or `\` (`/etc/hosts` is not
+ * absolute on Windows), a drive prefix, or a backslash (a separator on Windows, a letter elsewhere).
+ */
+const SYSTEM_DEPENDENT_PATH = /(?:^|[/\\])\.\.(?:[/\\]|$)|^[/\\]|^[A-Za-z]:|\\/;
+
+/** Whether a request sends a string argument shaped like such a path, at any depth. */
+function sendsSystemDependentPath(value) {
+  if (typeof value === 'string') return SYSTEM_DEPENDENT_PATH.test(value);
+  if (Array.isArray(value)) return value.some(sendsSystemDependentPath);
+  if (value && typeof value === 'object') return Object.values(value).some(sendsSystemDependentPath);
+  return false;
+}
+
+/**
  * The cases that touch what differs between file systems (paths, links, line endings, case and
  * locks), for a system that runs only those (`--file-system-only`, the Windows job): every case a
  * file-system or platform entry names, every case that plants a file-system shape or runs on a
- * vault of them, and every write.
+ * vault of them, every case whose requests send a path a system reads its own way, and every write.
  * @param {{ family: string, name: string, header: object, steps: object[] }[]} cases
  * @param {Set<string>} named `family/case` of every case a known difference names
  */
@@ -86,5 +100,5 @@ export function fileSystemCases(cases, named) {
     named.has(`${c.family}/${c.name}`) ||
     c.family === 'writes' ||
     FILE_SYSTEM_VAULTS.has(c.header.vault) ||
-    c.steps.some((step) => FILE_SYSTEM_STEPS.has(step.$)));
+    c.steps.some((step) => FILE_SYSTEM_STEPS.has(step.$) || sendsSystemDependentPath(step.params?.arguments)));
 }

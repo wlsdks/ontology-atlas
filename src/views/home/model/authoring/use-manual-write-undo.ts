@@ -42,6 +42,12 @@ export function useManualWriteUndo({
   });
   const lastWriteRef = useRef<ManualWrite | null>(null);
   const writeCountRef = useRef(0);
+  // Only the newest change can be undone, so only its toast may still offer Undo.
+  const undoToastIdRef = useRef<string | null>(null);
+  const withdrawUndoToast = useCallback(() => {
+    if (undoToastIdRef.current !== null) toast.dismiss(undoToastIdRef.current);
+    undoToastIdRef.current = null;
+  }, [toast]);
 
   /** The file's text, `null` when it is gone; one that is not UTF-8 rejects with `not-utf8`. */
   const readText = useCallback(async (slug: string): Promise<string | null> => {
@@ -79,26 +85,28 @@ export function useManualWriteUndo({
         else if (step.action === "create") await writer.createDoc(write.slug, step.content);
         else await writer.saveDoc(write.slug, step.content);
         lastWriteRef.current = null;
+        withdrawUndoToast();
         toast.show(t("manualWrite.undone"), "info");
       } catch {
         toast.show(t("manualWrite.undoFailed"), "error");
       }
     },
-    [readText, t, toast],
+    [readText, t, toast, withdrawUndoToast],
   );
 
   const runManualWrite = useCallback(
     async ({ slug, write, message, written }: ManualWriteRequest) => {
       // A file that is not UTF-8 is refused here, before its write: Undo would put back replacement characters.
       const before = await readText(slug);
+      withdrawUndoToast();
       await write();
       const after = written !== undefined ? written : await readText(slug);
       writeCountRef.current += 1;
       const id = writeCountRef.current;
       lastWriteRef.current = { id, folder: folderRef.current, slug, before, after };
-      toast.show(message, "success", { label: t("manualWrite.undo"), onClick: () => void undo(id) });
+      undoToastIdRef.current = toast.show(message, "success", { label: t("manualWrite.undo"), onClick: () => void undo(id) });
     },
-    [readText, t, toast, undo],
+    [readText, t, toast, undo, withdrawUndoToast],
   );
 
   const undoLastManualWrite = useCallback(() => {

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { RELEASE_CI_WORKFLOWS, judgeWorkflowRuns } from "./check-release-ci-runs.mjs";
+import { RELEASE_CI_WORKFLOWS, judgeWorkflowRuns, nextStepFor } from "./check-release-ci-runs.mjs";
 
 const [checks, beta] = RELEASE_CI_WORKFLOWS;
 const sha = "c".repeat(40);
@@ -53,7 +53,19 @@ test("never reads a pull-request run, and Checks never reads a manual run that m
   assert.equal(judgeWorkflowRuns({ runs: manual, workflow: beta }).state, "success");
 });
 
-test("the command refuses with the dispatch line for each workflow that is not green", () => {
+test("a red run is rerun in place, and only a workflow whose manual runs count is offered one", () => {
+  const red = judgeWorkflowRuns({ runs: [run(7, "2026-11-30T10:00:00Z", "completed", "failure")], workflow: checks });
+  assert.equal(
+    nextStepFor({ workflow: checks, verdict: red, repo: "owner/name", ref: "v9.9.9" }),
+    "Rerun its failed jobs with: gh run rerun 7 --failed --repo owner/name",
+  );
+  const absent = judgeWorkflowRuns({ runs: [], workflow: checks });
+  assert.doesNotMatch(nextStepFor({ workflow: checks, verdict: absent, repo: "owner/name", ref: "v9.9.9" }), /gh workflow run/);
+  const absentBeta = judgeWorkflowRuns({ runs: [], workflow: beta });
+  assert.match(nextStepFor({ workflow: beta, verdict: absentBeta, repo: "owner/name", ref: "v9.9.9" }), /gh workflow run windows-beta-check\.yml/);
+});
+
+test("the command refuses with the next step for each workflow that is not green", () => {
   const dir = mkdtempSync(join(tmpdir(), "release-ci-runs-"));
   try {
     const gh = join(dir, "gh");

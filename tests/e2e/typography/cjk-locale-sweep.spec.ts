@@ -103,7 +103,6 @@ for (const locale of CJK_LOCALES) {
           if (route === 'download') await page.goto(`/${locale}/${route}/?guides=off`, { waitUntil: 'domcontentloaded' });
           else await openRoute(page, `/${locale}/${route}/?guides=off`);
           await expect(page.locator('main, [role="main"], body').first()).toBeVisible();
-          await page.waitForLoadState('networkidle').catch(() => undefined);
           // A screen that reads the folder shows its loading state first; measuring that measures nothing.
           await waitForPageSettled(page);
           await waitFrames(page, 30);
@@ -115,22 +114,26 @@ for (const locale of CJK_LOCALES) {
         });
       }
 
-      for (const pane of SETTINGS_PANES) {
-        test(`settings ${pane} keeps its text whole`, async ({ page }) => {
-          await openFolderThen(page, locale);
-          await openRoute(page, `/${locale}/topology/?guides=off`);
-          await expect(async () => {
-            if (!(await page.getByTestId('app-settings-popover').isVisible())) await page.locator('[data-testid="app-settings-trigger"]:visible').first().click();
-            await expect(page.getByTestId('app-settings-popover')).toBeVisible({ timeout: 2000 });
-          }).toPass({ timeout: 20_000 });
-          await page.getByTestId(`app-settings-nav-${pane}`).click();
-          await expect(page.getByTestId(`app-settings-pane-${pane}`)).toBeVisible();
-          await waitFrames(page, 20);
-          const { clips } = await measure(page);
-          await shot(page, `settings-${pane}`);
-          expect(describeClips(clips)).toEqual([]);
-        });
-      }
+      // One open folder and one popover for every pane: a pane is what changes, so each is measured
+      // in its own step and a clipped pane fails without hiding the ones after it.
+      test('every settings pane keeps its text whole', async ({ page }) => {
+        await openFolderThen(page, locale);
+        await openRoute(page, `/${locale}/topology/?guides=off`);
+        await expect(async () => {
+          if (!(await page.getByTestId('app-settings-popover').isVisible())) await page.locator('[data-testid="app-settings-trigger"]:visible').first().click();
+          await expect(page.getByTestId('app-settings-popover')).toBeVisible({ timeout: 2000 });
+        }).toPass({ timeout: 20_000 });
+        for (const pane of SETTINGS_PANES) {
+          await test.step(`settings ${pane}`, async () => {
+            await page.getByTestId(`app-settings-nav-${pane}`).click();
+            await expect(page.getByTestId(`app-settings-pane-${pane}`)).toBeVisible();
+            await waitFrames(page, 20);
+            const { clips } = await measure(page);
+            await shot(page, `settings-${pane}`);
+            expect.soft(describeClips(clips), `settings ${pane} clips no text`).toEqual([]);
+          });
+        }
+      });
     });
   }
 }
