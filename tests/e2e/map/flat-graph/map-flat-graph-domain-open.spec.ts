@@ -24,8 +24,9 @@ for (const viewport of [{ width: 1410, height: 840 }, { width: 1280, height: 800
       await openDogfoodFlat(page, viewport, dock);
       const domainIds = (await readDial(page)).clusters.map((c) => c.domainId);
       for (const domainId of domainIds) {
-        // Each domain from a fresh overview: with the dock open, Escape closes the dock before it clears a selection.
-        if (domainId !== domainIds[0]) await openDogfoodFlat(page, viewport, dock);
+        // Each domain from the overview. With the dock closed a deselect returns to it (the previous
+        // domain ends with one); with the dock open Escape closes the dock first, so the map reloads.
+        if (dock && domainId !== domainIds[0]) await openDogfoodFlat(page, viewport, dock);
         const elementsOf = await elementsByContainer(page);
         const open = await readOpenTokens(page);
         const apartMax = await tokenOf(page, "--map-graph-domain-apart-max-px");
@@ -68,6 +69,7 @@ for (const viewport of [{ width: 1410, height: 840 }, { width: 1280, height: 800
           await pressAt(page, id, landed.discs.find((d) => d.id === id)!);
           expect((await readDial(page)).zoomRatio, `${id} pressed in the opened star keeps its zoom`).toBeGreaterThanOrEqual(landed.zoomRatio * (1 - 1e-3));
         }
+        if (!dock) await deselect(page);
       }
     });
   }

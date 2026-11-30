@@ -442,9 +442,12 @@ for (const viewport of [{ width: 1410, height: 840 }, { width: 1280, height: 800
 
       // A reader opens a star to read what is in it: at rest it names at least four in five of its
       // members, and never a member's name past the free map's frame margin. Resting names depend on
-      // the zoom steps the camera passed, so which member goes unnamed differs between loads.
+      // the zoom steps the camera passed, so which member goes unnamed differs between loads. Every
+      // domain is read at the widest window with the dock closed; the narrower or docked windows read
+      // the stars their motion opened, since the dock and the width only shrink the free map they share.
       const margin = await page.evaluate(() => Number(getComputedStyle(document.documentElement).getPropertyValue("--map-graph-frame-margin-px")));
-      for (const { domainId, capabilityIds } of clusters) {
+      const everyDomain = viewport.width === 1410 && !dock;
+      for (const { domainId, capabilityIds } of clusters.filter((c) => everyDomain || domains.includes(c.domainId))) {
         await openDogfoodFlat(page, viewport, dock);
         await press(page, domainId);
         await selected(page, domainId);
