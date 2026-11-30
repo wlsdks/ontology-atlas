@@ -9,7 +9,6 @@
 )]
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::time::Instant;
 
 use map_layout::{
@@ -133,12 +132,26 @@ struct Case {
     floor: Vec<Point>,
 }
 
-fn goldens() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/goldens")
+/// The goldens, compiled in: a family crate reads no file outside `confined-files`.
+fn golden_files(name: &str) -> (&'static str, &'static [u8], &'static [u8]) {
+    macro_rules! case {
+        ($name:literal) => {
+            (
+                include_str!(concat!("goldens/", $name, ".json")),
+                include_bytes!(concat!("goldens/", $name, ".golden.f32")).as_slice(),
+                include_bytes!(concat!("goldens/", $name, ".floor.f32")).as_slice(),
+            )
+        };
+    }
+    match name {
+        "repo-vault" => case!("repo-vault"),
+        "synth-2000" => case!("synth-2000"),
+        "synth-20000" => case!("synth-20000"),
+        other => panic!("no golden named {other}"),
+    }
 }
 
-fn read_points(name: &str, kind: &str) -> Vec<Point> {
-    let bytes = std::fs::read(goldens().join(format!("{name}.{kind}.f32"))).unwrap();
+fn read_points(bytes: &[u8]) -> Vec<Point> {
     let (rows, _) = bytes.as_chunks::<8>();
     rows.iter()
         .map(|&[a, b, c, d, e, f, g, h]| Point {
@@ -164,8 +177,8 @@ fn titles(rows: Vec<(String, f64, f64, f64)>) -> HashMap<String, Title> {
 }
 
 fn read_case(name: &'static str) -> Case {
-    let text = std::fs::read_to_string(goldens().join(format!("{name}.json"))).unwrap();
-    let input: GoldenInput = serde_json::from_str(&text).unwrap();
+    let (text, golden, floor) = golden_files(name);
+    let input: GoldenInput = serde_json::from_str(text).unwrap();
     let t = input.tokens;
     let model = DialModel {
         project_id: input.project_id,
@@ -243,8 +256,8 @@ fn read_case(name: &'static str) -> Case {
         tokens,
         frame,
         expected: input.expected,
-        golden: read_points(name, "golden"),
-        floor: read_points(name, "floor"),
+        golden: read_points(golden),
+        floor: read_points(floor),
     }
 }
 
