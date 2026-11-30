@@ -14,7 +14,8 @@
 #
 # The specs run on `macos-15`, the system the app ships on and authors run specs on, so a red night
 # reproduces locally. The built folders are built once on Linux and downloaded. A free account runs
-# five macOS jobs at once: three shards, the surfaces and the quarantined specs.
+# five macOS jobs at once: four shards and the surfaces; the quarantined specs take the surfaces'
+# slot once it frees, a few minutes in.
 name: Browser suite
 # Quoted: an unquoted YAML value may not hold ': ', and the title holds one.
 run-name: "${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.plan_from == '')) && 'Browser suite: whole run' || '' }}"
@@ -120,7 +121,7 @@ jobs:
           retention-days: 1
 
   # The two surfaces that name their own spec file, one after the other on one runner: each is a
-  # single spec, and a runner of its own each would take a sixth macOS slot.
+  # single spec, and a runner of its own each would take a sixth macOS slot from the shards.
   surfaces:
     name: Browser surfaces (macOS)
     needs: [changes, build]
@@ -190,23 +191,24 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Three shards of two workers each: a macos-15 runner has three cores, and the free account runs
-  # five macOS jobs at once, which the shards, the surfaces and the quarantined specs fill. The first
-  # whole run (45020130503, 2026-11-22) took 16.3, 21.3 and 23.3 minutes per shard and 25 minutes
-  # end to end, with no queue; 6,605 test-seconds against 4,071 on Linux. Its timings now weight
-  # the shards (`pnpm e2e:durations`).
+  # Four shards of two workers each: a macos-15 runner has three cores, and the free account runs
+  # five macOS jobs at once, which the shards and the surfaces fill. A shard's wall time is its
+  # test-seconds over its two workers: run 46396810662 (2026-11-30) summed 9,581 test-seconds into
+  # three shards of 22.4, 32.0 and 27.4 minutes, unbalanced by weights a week old. Its timings now
+  # weight the shards (`pnpm e2e:durations`), which puts four shards at 20 minutes each.
   suite:
-    name: Browser suite (macOS ${{ matrix.shard }}/3)
+    name: Browser suite (macOS ${{ matrix.shard }}/4)
     needs: [changes, build]
     if: ${{ !cancelled() }}
     runs-on: macos-15
-    # budget: 1400s (the widest shard of run 45020130503 before rebalancing; the cold path adds
-    # the bounded browser install, whose 12-minute worst case ci-bounded-network.contract.test.ts owns)
-    timeout-minutes: 35
+    # budget: 1300s (the widest of four shards rebalanced over run 46396810662's timings, 20.1 minutes,
+    # plus setup; the cold path adds the bounded browser install, whose 12-minute worst case
+    # ci-bounded-network.contract.test.ts owns)
+    timeout-minutes: 32
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     env:
       ACTIVE: ${{ needs.changes.outputs.playwright != 'skip' }}
       CI_IMPACT_PLAN: ${{ needs.changes.outputs.plan }}
@@ -241,9 +243,9 @@ jobs:
         if: env.ACTIVE == 'true'
         uses: ./.github/actions/setup-playwright
 
-      - name: Run browser evidence (shard ${{ matrix.shard }}/3)
+      - name: Run browser evidence (shard ${{ matrix.shard }}/4)
         if: env.ACTIVE == 'true'
-        run: node scripts/ci/run-ci-lane.mjs --lane=e2e --shard=${{ matrix.shard }}/3
+        run: node scripts/ci/run-ci-lane.mjs --lane=e2e --shard=${{ matrix.shard }}/4
         env:
           CI: true
 

@@ -62,7 +62,7 @@ describe('merging never waits for the browser suite', () => {
   });
 
   it('runs every browser job on macOS and keeps the plan and the build on Linux', () => {
-    expect(jobBlock('suite'), 'the three shards disappeared').toContain('shard: [1, 2, 3]');
+    expect(jobBlock('suite'), 'the four shards disappeared').toContain('shard: [1, 2, 3, 4]');
     for (const id of [...BROWSER_JOB_IDS, 'quarantined']) {
       expect(jobBlock(id), `${id} job is missing`).toMatch(/^ {4}runs-on: macos-15$/m);
     }
