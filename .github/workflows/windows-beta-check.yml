@@ -543,9 +543,10 @@ jobs:
     needs: reuse-tree-verdict
     if: ${{ !cancelled() && needs.reuse-tree-verdict.outputs.run == '' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: macos-15
-    # budget: 480s (estimated: the debug test build took 3m52s for the whole workspace and the platform
-    # crates ran about 3.5 minutes of the 9 measured; the portable crates now run on Linux)
-    timeout-minutes: 12
+    # budget: 600s (measured on main 2026-11-30: the job took 10m03s, the test build 4m33s and the
+    # platform crates 3m35s; a slow macOS runner ran every crate 1.5 to 2.5 times slower and ran out
+    # of a 12-minute limit)
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
