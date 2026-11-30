@@ -90,7 +90,9 @@ pnpm mcp:differential -- [--family=<name>] [--case=<name>] [--concurrency=<n>] [
   names (below), which keeps the stored one.
 - `--file-system-only` runs only the cases that touch what differs between file systems: every case
   a file-system or platform entry names, every case that plants a link, a mode, a folder, a file or a
-  time, every case on a vault of hostile names, links or bytes, and every write. Windows runs these.
+  time, every case on a vault of hostile names, links or bytes, every case whose requests send a path
+  a system reads its own way (a `..` segment, a leading `/` or `\`, a drive prefix, a backslash), and
+  every write. Windows runs these.
 
 ## What may differ
 
