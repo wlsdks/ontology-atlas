@@ -20,7 +20,13 @@ const CLEAR_SIDE = 3;
 /** How many capabilities a folded star names at rest: its largest ones stand for the mass. */
 const FOLDED_STAR_NAMES = 2;
 
-export function admit(input: NameInput, step: number, seed: NameAdmission | null, ceiling: ReadonlySet<string> | null): NameAdmission {
+export function admit(
+  input: NameInput,
+  step: number,
+  seed: NameAdmission | null,
+  ceiling: ReadonlySet<string> | null,
+  held: ReadonlyMap<string, number> | null = seed?.sides ?? null,
+): NameAdmission {
   const { model, layout, tokens } = input;
   const floor = input.zoomFloorScale ?? 0;
   const scale = Math.max(floor, stepScale(step, tokens.zoomStepsPerOctave));
@@ -244,7 +250,7 @@ export function admit(input: NameInput, step: number, seed: NameAdmission | null
   const tryPlace = (cand: Candidate, force: boolean, mayOverprint = force) => {
     const at = anchor(cand.id);
     const all = cand.tries();
-    const kept = seed?.sides.get(cand.id);
+    const kept = held?.get(cand.id);
     // A name the step below placed tries that side first, so names do not trade sides and crowd one another out.
     const tries = kept !== undefined && kept > 0 && kept < all.length ? [all[kept]!, ...all.slice(0, kept), ...all.slice(kept + 1)] : all;
     const lit = polylines.length > 0 && input.lit!.has(cand.id);
@@ -412,7 +418,8 @@ export function admit(input: NameInput, step: number, seed: NameAdmission | null
   };
   /**
    * Names a member on its cheapest side, backed over dots or a line it crosses; its other sides go off
-   * every line first. Among cheapest sides that gain no leader it takes the one that leaves the most
+   * every line first. The side it held at the step beside this one comes before the cheapest while it
+   * is clear and gains no leader. Among cheapest sides that gain no leader it takes the one that leaves the most
    * other members a side toward the hub on each axis, the last a free map cutting the star still
    * holds. The first side ignores spokes: off one it can take a neighbour's last side inside the free
    * map. A placed member's alternates the new name covers are dropped, so the frame never swaps one in
@@ -428,7 +435,14 @@ export function admit(input: NameInput, step: number, seed: NameAdmission | null
     const cheapest = open[0]!;
     const ties = open.filter((i) => costs[i] === costs[cheapest] && (!leads(i) || leads(cheapest)));
     let best = cheapest;
-    if (ties.length > 1) {
+    const lined = (i: number) => crossed(at, all[i]!) || onSpoke(at, all[i]!);
+    const backs = (i: number) => costs[i]! > CLEAR_SIDE || lined(i);
+    // A member keeps the side it held at the step beside this one while that side stays clear and
+    // gains no leader: costs that cross back and forth as the camera zooms would swing its name.
+    const keptSide = held?.get(id);
+    if (keptSide !== undefined && keptSide < all.length && costs[keptSide]! >= 0 && !backs(keptSide) && (!leads(keptSide) || leads(cheapest))) {
+      best = keptSide;
+    } else if (ties.length > 1) {
       const needs = towardSidesOfOthers(member, unplaced);
       let fewest = Infinity;
       for (const i of ties) {
@@ -437,8 +451,6 @@ export function admit(input: NameInput, step: number, seed: NameAdmission | null
         if (taken === 0) break;
       }
     }
-    const lined = (i: number) => crossed(at, all[i]!) || onSpoke(at, all[i]!);
-    const backs = (i: number) => costs[i]! > CLEAR_SIDE || lined(i);
     const order = (i: number) => costs[i]! + (lined(i) && !crossed(at, all[i]!) ? 2 : 0);
     sides.set(id, best);
     for (const n of all[best]!) {

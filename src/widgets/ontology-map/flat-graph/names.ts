@@ -46,7 +46,8 @@ interface NameCache {
   stale: ReadonlyMap<string, number> | null;
   hubCaption: string | null;
   rest: Map<number, NameAdmission>;
-  focus: Map<string, NameAdmission>;
+  /** Per attention (what is lit, the agent's focus, the open star), its admitted steps. */
+  focus: Map<string, Map<number, NameAdmission>>;
 }
 const FOCUS_CACHE_MAX = 32;
 const caches = new WeakMap<FlatGraphLayout, NameCache>();
@@ -94,12 +95,25 @@ export function admittedNames(input: NameInput): NameAdmission {
     caches.set(input.layout, cache);
   }
   if (input.lit !== null || input.agentFocusId !== null || (input.openStarId ?? null) !== null) {
-    const focusKey = `${step}|${input.attentionKey}|${input.agentFocusId ?? ""}|${input.openStarId ?? ""}`;
-    const hit = cache.focus.get(focusKey);
+    const attention = `${input.attentionKey}|${input.agentFocusId ?? ""}|${input.openStarId ?? ""}`;
+    let steps = cache.focus.get(attention);
+    const hit = steps?.get(step);
     if (hit) return hit;
-    if (cache.focus.size >= FOCUS_CACHE_MAX) cache.focus.clear();
-    const made = admit(withSelectedRadius(input), step, null, null);
-    cache.focus.set(focusKey, made);
+    let admitted = 0;
+    for (const held of cache.focus.values()) admitted += held.size;
+    if (admitted >= FOCUS_CACHE_MAX) {
+      cache.focus.clear();
+      steps = undefined;
+    }
+    if (!steps) {
+      steps = new Map();
+      cache.focus.set(attention, steps);
+    }
+    // Under attention a step names what the attention asks, each name on the side it took at the
+    // nearest step shown, so a camera zooming across steps does not swing a name to another side and back.
+    const beside = nearest(steps, step, true) ?? nearest(steps, step, false);
+    const made = admit(withSelectedRadius(input), step, null, null, beside?.sides ?? null);
+    steps.set(step, made);
     return made;
   }
   const hit = cache.rest.get(step);
