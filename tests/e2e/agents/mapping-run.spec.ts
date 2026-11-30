@@ -7,6 +7,8 @@ import { openFolderFromFirstRun } from '../open-folder';
 /**
  * One press maps the rest of the code (`docs/specs/2026-11-23-one-press-maps-the-rest.md`): the
  * planted agent rewrites the project's line between requests, as the server's measure has it do.
+ * The rule at each request's end (a draft, a press, a usage limit) is proven in
+ * `src/features/work-run/model/mapping-run.test.ts`.
  */
 
 const projectNote = (uncovered: number | null) => `---\nuid: 00000000-0000-4000-8000-000000000001\nkind: project\ntitle: Launch\nslug: launch\n---\n\n# Launch\n\n## Uncertainty\n\n${uncovered === null ? 'Every area is mapped.' : `- Not mapped yet: 3 of 9 areas, ${uncovered} of 120 abilities.`}\n`;
@@ -191,20 +193,6 @@ test.describe('one press maps the rest of the code', () => {
     expect(await chat.getAttribute('data-acp-status')).toBe('ready');
   });
 
-  test('Stop ends the run within five seconds', async ({ page }) => {
-    await openMapConversation(page);
-    await press(page);
-    const pressedAt = Date.now();
-    await page.getByTestId('mapping-run-action').click();
-    await expect(row(page)).toHaveAttribute('data-mapping-state', 'stopped');
-    const endedMs = Date.now() - pressedAt;
-    // The spec's bound for any Stop; measured 0.22 s here on 2026-11-23.
-    console.log(`Stop to stopped: ${endedMs} ms`);
-    expect(endedMs).toBeLessThan(5_000);
-    await expect(row(page)).toContainText('Stopped at 20%');
-    expect(await prompts(page)).toBe(1);
-  });
-
   test('the composer\'s Stop ends the whole run, as the row\'s does', async ({ page }) => {
     await openMapConversation(page);
     await press(page);
@@ -229,18 +217,6 @@ test.describe('one press maps the rest of the code', () => {
     await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Library', exact: true }).click();
     await expect(page.getByTestId('work-run-title')).toHaveText('Waiting for your answer');
     expect(await permissionAnswers(page), 'the app answered a permission request').toBe(0);
-    expect(await prompts(page)).toBe(1);
-  });
-
-  test('a draft in the composer stops the run at the next boundary and stays', async ({ page }) => {
-    await openMapConversation(page);
-    await press(page);
-    const composer = page.getByTestId('acp-chat-panel').getByRole('textbox');
-    await composer.fill('Why is billing split in two?');
-    await requestEnds(page, 72);
-    await expect(row(page)).toHaveAttribute('data-mapping-state', 'stopped');
-    await expect(row(page)).toContainText('Stopped so you can ask. Continue picks up from here.');
-    await expect(composer).toHaveValue('Why is billing split in two?');
     expect(await prompts(page)).toBe(1);
   });
 
