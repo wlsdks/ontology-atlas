@@ -711,13 +711,6 @@
       "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 74: Row 74: the maintenance plan is asked about the touched nodes only, so a finding about a node just written is never cut by the first hundred steps of the whole vault's plan; a line can appear that the script server dropped."
     },
     {
-      "case": "safety/rename-over-an-existing-file-keeps-the-more-private-mode",
-      "where": "folder",
-      "path": "vault/capabilities/checkout.md",
-      "fileSystem": "no-permission-bits",
-      "reason": "Windows keeps one read-only bit, so a private mode macOS keeps is not there; the golden holds the macOS answer of row 137: Row 137: a rename that overwrites a concept writes the bits both files have, so a private node renamed over an open one is not left open; the script server kept the target's bits."
-    },
-    {
       "case": "evidence/read-source-office-and-tables",
       "where": "answer",
       "id": 11,
@@ -3812,6 +3805,30 @@
       "path": "result.structuredContent.concepts[0].error",
       "platform": "win32",
       "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "survey/analyze-repo-structure-hostile-tree",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text",
+      "fileSystem": "names-refuse-control-characters",
+      "reason": "NTFS cannot hold a line break in a name, so the two files whose names carry one are not planted on Windows (leftOut): the breadth map counts 14 files and 51 lines where macOS counts 16 and 53."
+    },
+    {
+      "case": "survey/analyze-repo-structure-hostile-tree",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text",
+      "fileSystem": "names-refuse-control-characters",
+      "reason": "NTFS cannot hold a line break in a name, so the two files whose names carry one are not planted on Windows (leftOut): the breadth map counts 14 files and 51 lines where macOS counts 16 and 53."
+    },
+    {
+      "case": "survey/analyze-repo-structure-hostile-tree",
+      "where": "answer",
+      "id": 5,
+      "path": "result.content[0].text",
+      "fileSystem": "names-refuse-control-characters",
+      "reason": "NTFS cannot hold a line break in a name, so the two files whose names carry one are not planted on Windows (leftOut): the breadth map counts 14 files and 51 lines where macOS counts 16 and 53."
     }
   ]
 }
