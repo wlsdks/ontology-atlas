@@ -66,7 +66,7 @@ Tauri's `externalBin`, so no pull-request job compiles the release profile it
 does not ship. A push to `main` reuses the verdict of an earlier run that passed
 every test and lint job on the same tree (the train's or the pull request's,
 `scripts/desktop/find-passing-run-of-tree.mjs`) and tests only a tree nothing
-has tested. The nightly run tests everything, builds the installer, scans and
+has tested. The nightly run does the same, then builds the installer, scans and
 installs it, and saves the Rust caches pull requests restore; the release tag
 builds and smokes its own installer.
 
@@ -167,7 +167,7 @@ before relying on it.
 | Native · test Rust on macOS | 480 s | estimated; the whole workspace's debug test build took 3m52s | the app and the platform crates on the shipped OS |
 | Native · goldens on Windows (x2) | 600 s | estimated; the unsharded comparison took 5m24s after a 1m21s build | the port answers the goldens on Windows |
 | Native · test and lint Rust on Windows | 600 s | estimated; the whole workspace's bridge tests took 4m11s | the app and the platform crates on Windows, `windows` lint findings |
-| Native · reuse a passing run of the same tree (push, manual) | 60 s | estimated; a sparse checkout and a few API reads | the test and lint jobs above skip on a tree an earlier run passed |
+| Native · reuse a passing run of the same tree (push, nightly, manual) | 60 s | estimated; a sparse checkout and a few API reads | the test and lint jobs above skip on a tree an earlier run passed |
 | Windows beta · installer (nightly, manual) | 1800 s | 1,378 s median over 4 runs (2026-11-16 to 11-30) | the unsigned installer installs, launches and is clean |
 | Release · require green CI on the release commit | 1800 s | not yet measured; seconds once the runs on the commit are finished | the release commit passed Checks and the native tests |
 | Windows beta · Rust audit (also in the release) | 40 s | not yet measured alone; its steps took 10 s inside the Windows job | Rust advisories and unsoundness, from a lockfile-only checkout |

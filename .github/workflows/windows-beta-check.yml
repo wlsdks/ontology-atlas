@@ -18,8 +18,8 @@ name: Windows x64 Beta Check
 #
 # A push to `main` reuses the verdict of the run that already passed every job on the same tree
 # (the train's or the pull request's), found by `scripts/desktop/find-passing-run-of-tree.mjs`; it
-# tests only a tree nothing has tested. The nightly run tests everything, builds the installer and
-# saves the Rust caches on `main`, the only ref whose caches every pull request can restore.
+# tests only a tree nothing has tested. The nightly run tests a tree nothing has tested, builds the
+# installer and saves the Rust caches on `main`, the only ref whose caches every pull request can restore.
 # `release-macos.yml` reads this workflow's verdict on the tag's commit instead of testing again.
 #
 # Draft and merge group (2026-09-12). A draft pull request runs nothing here either: `pnpm pr:land`
@@ -152,11 +152,12 @@ jobs:
       - name: Audit Rust dependencies
         run: cargo audit --file src-tauri/Cargo.lock --deny unsound --ignore RUSTSEC-2024-0429
 
-  # A push or a manual run skips the test and lint jobs when an earlier run passed every one of them
-  # on this same tree; nothing else here can change their verdict.
+  # Any run but a pull request's skips the test and lint jobs when an earlier run passed every one of
+  # them on this same tree; nothing else here can change their verdict. A night with no merge then
+  # costs the installer alone.
   reuse-tree-verdict:
     name: Find a passing run of this tree
-    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.event.pull_request.draft == false }}
+    if: ${{ github.event_name != 'pull_request' && github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
     # budget: 60s (estimated: a sparse checkout and a few GitHub API reads)
     timeout-minutes: 2
