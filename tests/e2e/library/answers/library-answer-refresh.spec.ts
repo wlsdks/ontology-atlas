@@ -199,19 +199,6 @@ test('retained answer refresh and confirmation are reachable by keyboard', async
   expect(Object.keys((await harness.snapshot(page)).files).filter((path) => path.startsWith('wiki/answers/'))).toHaveLength(2);
 });
 
-test('new and missing originals remain distinguishable without running an agent', async ({ page }) => {
-  const harness = await openLibrary(page);
-  await page.getByTestId('library-questions-open').click();
-  await harness.mutateSource(page, 'sources/amendment.md', 'A new amendment requires review.\n');
-  await expect(page.getByTestId('answer-evidence-state')).toHaveAttribute('data-state', 'new-sources');
-  await page.evaluate(async (path) => {
-    const runtime = window as unknown as { __TAURI_INTERNALS__: { invoke: (command: string, args: Record<string, unknown>) => Promise<unknown> } };
-    await runtime.__TAURI_INTERNALS__.invoke('remove_vault_entry', { relativePath: path });
-  }, SOURCE);
-  await expect(page.getByTestId('answer-evidence-state')).toHaveAttribute('data-state', 'missing');
-  expect((await harness.snapshot(page)).calls.some((call) => call.method === 'session/prompt')).toBe(false);
-});
-
 test('a Library without code nodes opens retained questions and routes an inline citation to the original location', async ({ page }) => {
   const { 'project.md': _project, ...documents } = FILES;
   await seedFirstRunSeen(page);

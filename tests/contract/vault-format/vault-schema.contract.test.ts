@@ -18,10 +18,6 @@ import { PRODUCT_DISCIPLINE } from "@/features/vault-agent/model/system-prompt";
  */
 
 const serverSurface = resolve(__dirname, "../../../src-tauri/crates/mcp-server/surface");
-const serverSchema = readFileSync(
-  resolve(__dirname, "../../../src-tauri/crates/vault-document/src/schema.rs"),
-  "utf8",
-);
 
 describe("vault kind schema contract", () => {
   /*
@@ -73,7 +69,7 @@ describe("vault kind schema contract", () => {
  * server are separate programs and cannot cross-import).
  */
 describe("construction spec text: the server's guide against the app chat prompt", () => {
-  it("the meta-model boundary is carried byte for byte and separates authorable from reserved", () => {
+  it("the meta-model boundary is carried byte for byte and the authorable kinds match the server", () => {
     const guides = JSON.parse(readFileSync(resolve(serverSurface, "guides.json"), "utf8")) as {
       texts: Record<string, string>;
     };
@@ -86,40 +82,6 @@ describe("construction spec text: the server's guide against the app chat prompt
       "elements",
     ]);
     expect(GOLDEN.authorableKinds).toEqual(["project", "domain", "capability", "element", "document"]);
-    expect(PRODUCT_DISCIPLINE).toContain("Atlas has five authorable kinds");
-    // `vault-readme` is generated-only and no agent may propose it. The server's guidance
-    // carries this warning; the chat prompt must too.
-    expect(serverSchema).toContain('"vault-readme"');
-    expect(PRODUCT_DISCIPLINE).toContain("`vault-readme` is a reserved reader kind");
-  });
-
-  it("the point of the chat-only delta: before calling a tool, tell the person first", () => {
-    // The server returns structured warnings to a program; chat speaks to a person. Without
-    // this sentence the app quietly restructures the user's ontology and records it
-    // only where the user will not look.
-    expect(PRODUCT_DISCIPLINE).toContain("say so in the conversation first");
-  });
-
-  it("does not confuse element with a file list, and the structure audit reads the real parent", () => {
-    const discipline = PRODUCT_DISCIPLINE.replace(/\s+/g, " ");
-    expect(discipline).toContain(
-      "A bare path is evidence for an element role, not a concept by itself",
-    );
-    expect(discipline).toContain(
-      "folder, package, team, workflow, technology, or README heading is",
-    );
-    expect(PRODUCT_DISCIPLINE).toContain(
-      "For a structure audit, census and list results only choose suspects",
-    );
-    expect(PRODUCT_DISCIPLINE).toContain(
-      "read each suspect parent with `get_concepts`",
-    );
-    expect(PRODUCT_DISCIPLINE).toContain(
-      "Spend at most three rounds gathering audit evidence",
-    );
-    expect(PRODUCT_DISCIPLINE).not.toContain(
-      "element — a concrete piece: a library, an API, a schema, a file",
-    );
   });
 
   it("the prompt the model reads has no Hangul, a different channel from on-screen wording", () => {

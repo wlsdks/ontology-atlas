@@ -153,21 +153,15 @@ fn a_windows_file_keeps_its_line_endings_and_mark_through_a_write() {
 }
 
 /// A block-list item that is only carriage returns once took the reader's time to the square of the
-/// line's length (80,000 of them: 9.2 seconds in one `get_concepts`). The whole document is read
-/// in one pass now, and a line of that kind is read for what it is.
+/// line's length (80,000 of them: 9.2 seconds in one `get_concepts`). The one pass is counted in
+/// `frontmatter/block.rs`; here a line of that kind is read for what it is.
 #[test]
-fn a_list_item_of_eighty_thousand_carriage_returns_is_read_at_once() {
+fn a_list_item_of_eighty_thousand_carriage_returns_is_read_for_what_it_is() {
     let text = format!(
         "---\nkind: domain\nitems:\n- {}\nafter: kept\n---\nbody\n",
         "\r".repeat(80_000)
     );
-    let started = std::time::Instant::now();
     let document = Document::from_text(&text);
     assert_eq!(document.frontmatter().text("after"), Some("kept"));
     assert_eq!(document.parts().concat(), text, "the parts are the file");
-    assert!(
-        started.elapsed() < std::time::Duration::from_secs(2),
-        "read in {:?}",
-        started.elapsed()
-    );
 }

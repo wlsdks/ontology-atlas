@@ -35,7 +35,7 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 18] = [
+const FAMILY: [(&str, &[&str]); 20] = [
     ("analysis-archive-format", &[]),
     (
         "answer-format",
@@ -278,6 +278,16 @@ const FAMILY: [(&str, &[&str]); 18] = [
             "uuid",
         ],
     ),
+    (
+        "name-match",
+        &[
+            "answer-format",
+            "icu_normalizer",
+            "icu_properties",
+            "memchr",
+        ],
+    ),
+    ("map-layout", &["libm"]),
 ];
 
 const CANONICAL_CLIPPY: &str = include_str!("family_clippy.toml");

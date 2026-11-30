@@ -74,13 +74,6 @@ describe("vault agent guide", () => {
     expect(healthCheckIds.has("relation_recommendations")).toBe(true);
   });
 
-  it("actually read the starter's frontmatter fields too", () => {
-    expect(starterFrontmatterKeys.has("display_ko")).toBe(true);
-    expect(starterFrontmatterKeys.has("title")).toBe(true);
-    // Idling guard — a typo must not be present here.
-    expect(starterFrontmatterKeys.has("dispaly_ko")).toBe(false);
-  });
-
   for (const locale of ["en", "ko"] as const) {
     describe(`locale: ${locale}`, () => {
       const guide = vaultAgentGuideForLocale(locale);

@@ -86,11 +86,12 @@ import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
 /**
  * How long every native answer takes.
  *
- * Not zero: a stub that answers immediately makes a per-visit cold start unobservable, and the
- * gate would then pass on the defect. Not seconds either — the point is to reproduce a normal
- * answer, not a pathological one.
+ * Not zero: a stub that answers immediately hides a screen that asks again on every visit, so a
+ * spec could not see that defect. Two frames or more, so the screen paints its state between
+ * the ask and the answer. Not more: opening a folder waits on about eight answers in a row, and
+ * every spec pays that chain. A spec that must hold a state on screen uses `holdDesktopReads`.
  */
-export const NATIVE_LATENCY_MS = 120;
+export const NATIVE_LATENCY_MS = 40;
 
 export const DESKTOP_VAULT_ROOT = "/Users/probe/atlas-vault";
 
@@ -1251,7 +1252,7 @@ export async function emitNativeEvent(page: Page, event: string, payload: unknow
  */
 export async function mountDesktopVault(page: Page, locale: string = "en"): Promise<void> {
   await page.goto(`/${locale}/?guides=off`);
-  await page.waitForLoadState("networkidle");
+  // The press waits until the door is actionable; a quiet network is no condition of the door's.
   await page.getByTestId("first-run-open").click();
   await page.getByTestId("app-nav-rail").waitFor({ timeout: 60_000 });
 }

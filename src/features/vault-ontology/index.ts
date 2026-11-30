@@ -16,4 +16,6 @@ export {
 } from './model/use-map-evidence-states';
 export { useRecheckedConcepts } from './model/use-rechecked-concepts';
 export { OntologyLiveBaselineInit } from './ui/OntologyLiveBaselineInit';
+export { OpenVaultRevisionSender } from './ui/OpenVaultRevisionSender';
+export { useOpenVaultRevision, type OpenVaultRevision } from './model/open-vault-revision';
 export { RecentChangesNeedsVaultDialog } from './ui/RecentChangesNeedsVaultDialog';

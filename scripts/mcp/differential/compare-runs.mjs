@@ -14,14 +14,15 @@ const OWN_TIME = '<own-file-time>';
 const OWN_VERSION = '<own-version>';
 /**
  * The program's own release version where it names itself (`serverInfo`, `connection_info`'s
- * `server`, an architecture export's `tool`), quotes escaped to any depth. Goldens keep the
- * version they were recorded at; `protocol_table.rs` checks the version against the registry.
+ * `server`, an architecture export's `tool`), quotes escaped to any depth. A golden stores the
+ * token, never a version, so a release cannot break one; `protocol_table.rs` checks the version
+ * against the registry.
  */
 const OWN_VERSION_FIELD = /(\\*"name\\*":\\*"ontology-atlas(?:-mcp)?\\*",\\*"version\\*":\\*")[^"\\]+/g;
 
 /** Replaces the program's own release version in an answer line by one token. */
-function maskOwnVersion(text) {
-  return text.replace(OWN_VERSION_FIELD, `$1${OWN_VERSION}`);
+export function maskOwnVersion(text) {
+  return typeof text === 'string' ? text.replace(OWN_VERSION_FIELD, `$1${OWN_VERSION}`) : text;
 }
 
 /**

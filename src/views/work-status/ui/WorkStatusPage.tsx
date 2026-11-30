@@ -13,7 +13,7 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
 import { buildWorkTracks, folderName, planRooms, withActivity } from '@/shared/lib/work-status/work-tracks';
 import { withAgentSessions } from '@/shared/lib/work-status/signals/sessions';
-import { heaviestRooms } from '@/shared/lib/work-status/signals/load';
+import { heaviestRooms, loadSessionPids } from '@/shared/lib/work-status/signals/load';
 import { withChangeSigns } from '@/shared/lib/work-status/signals/pulse';
 import { listedFolders, sessionsByPidOf } from '@/shared/lib/work-status/signals/session-lines';
 import { sessionNameOf } from '@/shared/lib/work-status/signals/session-name';
@@ -78,11 +78,7 @@ export function WorkStatusPage() {
   // A counted change is a sign of work: it keeps a held room from dozing, and promotes none.
   const signsOfWork = useMemo(() => withChangeSigns(seenRunningAt, pulse.worktrees), [seenRunningAt, pulse.worktrees]);
   const arrange = workshopArrangement.use();
-  // Only By session draws a session's own figures, so only then are its pids sent.
-  const sessionPids = useMemo(
-    () => (arrange === 'session' && tracks ? tracks.sessions.flatMap(session => (session.pid === null ? [] : [session.pid])) : []),
-    [arrange, tracks],
-  );
+  const sessionPids = useMemo(() => loadSessionPids(arrange === 'session', tracks?.sessions ?? []), [arrange, tracks]);
   const load = useWorktreeLoad(readyRoot, loadOn, sessionPids);
   const live = useMemo<BuildingLive>(() => ({
     sessions: { sessionsByPid: sessionsByPidOf(tracks?.sessions ?? []), listedIn: listedFolders(sessionList.rows), since },

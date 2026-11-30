@@ -1,89 +1,37 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+// @vitest-environment jsdom
+import { renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
-import { describe, expect, it } from "vitest";
+import { useTopologyMapInstrumentation } from "@/widgets/ontology-map/ui/loop/use-topology-map-instrumentation";
 
 /**
- * `window.__atlasMap` is the only way automation can tell the map apart from outside. If it vanishes
- * the harness falls back to cursor sweeping, and if its `e2e` gate goes it attaches for every user.
+ * `window.__atlasMap` is how automation reads the map from outside. It must exist only under the
+ * `e2e` query, and leave with the map: without the gate the diagnostic window becomes product
+ * surface for every user. The accessors themselves are exercised by the e2e specs that call them.
  */
-const INSTRUMENTATION = join(
-  process.cwd(),
-  "src/widgets/ontology-map/ui/loop/use-topology-map-instrumentation.ts",
-);
+type Sources = Parameters<typeof useTopologyMapInstrumentation>[0];
 
-const source = readFileSync(INSTRUMENTATION, "utf8");
-const loop = readFileSync(join(process.cwd(), "src/widgets/ontology-map/ui/loop/use-topology-loop.ts"), "utf8");
+/** Every ref the hook reads, empty: the accessors are lazy, so mounting reads none of them. */
+const emptyRefs = () => new Proxy({}, { get: () => ({ current: null }) });
+const sources = (): Sources =>
+  ({ scene: emptyRefs(), interaction: emptyRefs(), activity: emptyRefs(), lens: emptyRefs() }) as unknown as Sources;
+
+const atlasMap = () => (window as unknown as { __atlasMap?: unknown }).__atlasMap;
 
 describe("map inspection hook (window.__atlasMap)", () => {
-  it("the production loop installs the inspection hook", () => {
-    expect(loop).toMatch(/import\s*\{\s*useTopologyMapInstrumentation\s*\}\s*from\s*["']\.\/use-topology-map-instrumentation["']/);
-    expect(loop).toMatch(/\buseTopologyMapInstrumentation\(\{/);
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("attaches under the e2e query and leaves on unmount", () => {
+    window.history.replaceState(null, "", "/?e2e=1");
+    const view = renderHook(() => useTopologyMapInstrumentation(sources()));
+    expect(atlasMap()).toBeDefined();
+    view.unmount();
+    expect(atlasMap()).toBeUndefined();
   });
 
-  it("attaches only when the `e2e` query is present, never as a permanent exposure", () => {
-    expect(source).toContain("__atlasMap");
-    // The gate must have this shape. Delete the condition and the diagnostic window becomes product surface.
-    expect(source).toMatch(/URLSearchParams\(window\.location\.search\)\.has\("e2e"\)/);
-  });
-
-  it("removes the accessor, so nothing is left on the global after unmount", () => {
-    expect(source).toMatch(/delete\s+\(window as unknown as \{\s*__atlasMap\?: typeof hook;?\s*\}\)\.__atlasMap/);
-  });
-
-  /**
-   * This list is the reach of what can be distinguished from outside. Each missing
-   * entry is a blind spot for automated checking, and in that blind spot a person has
-   * to look at the screen instead.
-   */
-  const REQUIRED_ACCESSORS = [
-    "nodes:", // What is where, and what can be dragged
-    "edges:", // Where the lines run — the only input for whether the map reads *as a graph*
-    "interaction:", // Whether the current drag is a node or the background
-    "backing:", // Is the resolution cap actually applied
-    "camera:", // Where the map is looking
-    "selection:", // What is selected
-    "chips:", // Does a chip's claim match reality
-  ] as const;
-
-  it.each(REQUIRED_ACCESSORS)("`%s` accessor exists", (accessor) => {
-    expect(source).toMatch(new RegExp(`\\b${accessor}\\s*\\(\\)\\s*=>`));
-  });
-
-  it("edges expose their control points, since measuring the chord would count crossings that are not on screen", () => {
-    // Keep the public coordinate fields. Accuracy is checked against actual
-    // canvas stroke commands in map-neural-edge-picking.spec.ts; pinning the old
-    // endpoint-offset formula here had preserved a different curve than paint.
-    expect(source).toMatch(/controlX:\s*toScreenX\(/);
-    expect(source).toMatch(/controlY:\s*toScreenY\(/);
-  });
-
-  it("nodes expose their screen radius, since overlap cannot be counted without a radius", () => {
-    // Must be **the same expression** as the drawing side: radiusForKind ×
-    // magnitudeScale × camera zoom × the 3D radius factor (Neural's painted cell from
-    // `neuralRadiusScale`, otherwise the frame's perspective s; 1 in 2D).
-    expect(source).toMatch(
-      /radius:\s*tokens\s*\n?\s*\?\s*radiusForKind\(n\.kind, tokens\) \*\s*\n?\s*n\.magnitudeScale \*\s*\n?\s*camera\.scale\.value \*\s*\n?\s*\([^)]*\n?[\s\S]*?neuralRadiusScale\(world, n, dOff\.s,[\s\S]*?: dOff\.s\)/,
-    );
-  });
-
-  it("exposes `draggable`, which differs from a hover hit saying whether it can be grabbed", () => {
-    // A pointer cursor still fails to grab a node that is absent from the simulation; it becomes a pan.
-    // Without this field the harness cannot see the difference.
-    expect(source).toMatch(/draggable:\s*sim\?\.hasNode/);
-  });
-
-  it("Neural reports which painter drew it, and its WebGL probe attaches only under `e2e` and leaves on unmount", () => {
-    const stage = readFileSync(join(process.cwd(), "src/widgets/ontology-map/neural-gl/neural-gl-stage.ts"), "utf8");
-    expect(source).toMatch(/painter:\s*neuralPainterOf\(canvasRef\.current\)/);
-    expect(stage).toMatch(/params\.has\("e2e"\)[^;]*\?\s*installNeuralGlProbe\(/);
-    expect(stage).toMatch(/dispose\(\)\s*\{[^}]*removeProbe\?\.\(\)/);
-  });
-
-  it("the chip reports the claim and the actual side by side", () => {
-    // With `claimedCount` but no `shownChildren`, the mismatch of "says +24 and draws
-    // 1" is invisible from outside — a defect that actually occurred.
-    expect(source).toMatch(/\bclaimedCount:\s*chip\.count/);
-    expect(source).toMatch(/\bshownChildren:\s*shown/);
+  it("never attaches without the e2e query", () => {
+    const view = renderHook(() => useTopologyMapInstrumentation(sources()));
+    expect(atlasMap()).toBeUndefined();
+    view.unmount();
   });
 });
