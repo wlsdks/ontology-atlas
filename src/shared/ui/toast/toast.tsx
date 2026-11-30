@@ -40,17 +40,18 @@ interface ToastMetadata {
 }
 
 interface ToastApi {
+  /** Returns the toast's id, which `dismiss` takes to clear that toast alone. */
   show: (
     message: string,
     tone?: ToastTone,
     action?: ToastAction,
     metadata?: ToastMetadata,
-  ) => void;
+  ) => string;
   /**
-   * Clears every toast before a blocking surface opens, so a dialog is never read with a toast
-   * floating above its scrim.
+   * Clears the toast `show` named, or with no id every toast before a blocking surface opens,
+   * so a dialog is never read with a toast floating above its scrim.
    */
-  dismiss: () => void;
+  dismiss: (id?: string) => void;
 }
 
 /**
@@ -248,18 +249,19 @@ export function useToast(): ToastApi {
       switch (tone) {
         case 'error':
           sonnerToast.error(message, options);
-          return;
+          break;
         case 'warning':
           sonnerToast.warning(message, options);
-          return;
+          break;
         case 'info':
           sonnerToast.info(message, options);
-          return;
+          break;
         case 'success':
         default:
           sonnerToast.success(message, options);
       }
+      return id;
     },
-    dismiss: () => sonnerToast.dismiss(),
+    dismiss: (id?: string) => sonnerToast.dismiss(id),
   };
 }
