@@ -454,6 +454,24 @@
       "reason": "The pull hook's script starts it as a detached child by path, so no module imports it.",
       "consumer": "scripts/mcp/server-build/rebuild-after-pull.mjs",
       "witness": "scripts/mcp/server-build/run-server-build.mjs"
+    },
+    {
+      "key": "frontend:runtime:exports:src/shared/lib/open-vault/open-vault-protocol.ts:SEARCH_LIMIT_MAX",
+      "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the WebView does not read this binding yet.",
+      "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
+      "witness": "SEARCH_LIMIT_MAX"
+    },
+    {
+      "key": "frontend:runtime:types:src/shared/lib/open-vault/open-vault-protocol.ts:OpenVaultError",
+      "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the WebView does not read this binding yet.",
+      "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
+      "witness": "OpenVaultError"
+    },
+    {
+      "key": "frontend:runtime:types:src/shared/lib/open-vault/open-vault-protocol.ts:RequestKind",
+      "reason": "ts-rs writes the whole open-vault protocol from Rust, so the file is regenerated, never trimmed by hand; the WebView does not read this binding yet.",
+      "consumer": "src-tauri/src/open_vault/bindings_tests.rs",
+      "witness": "RequestKind"
     }
   ]
 }
