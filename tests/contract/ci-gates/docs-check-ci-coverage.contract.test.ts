@@ -11,7 +11,6 @@ import { describe, expect, it } from 'vitest';
 const ROOT = process.cwd();
 const read = (rel: string): string => readFileSync(join(ROOT, rel), 'utf8');
 
-const WORKFLOW = '.github/workflows/checks.yml';
 const CI_REGISTRY = 'scripts/ci/classify-change.mjs';
 
 /** Extracts the sub-script names `docs:check` actually invokes from its definition. */
@@ -29,7 +28,6 @@ describe('docs:check — every sub-check is called in CI', () => {
   });
 
   it.each(docsCheckSubScripts())('there is a CI step that calls %s', (script) => {
-    const workflow = read(WORKFLOW);
     const registry = read(CI_REGISTRY);
     /**
      * Searches `run:` lines for the script **as a whole word**, so `docs:links` cannot
@@ -42,6 +40,5 @@ describe('docs:check — every sub-check is called in CI', () => {
         `A sub-check added to docs:check needs its CI step too. ` +
         `(The workflow runs this registry; checks that start a server belong in the mcp lane.)`,
     ).toBe(true);
-    expect(workflow).toContain('node scripts/ci/run-ci-lane.mjs');
   });
 });

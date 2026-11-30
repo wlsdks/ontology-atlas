@@ -562,7 +562,13 @@ test('token, toc, and package gates reach the PRs that touch their inputs', () =
   // part-only change must plan the same token gate and styling sweep.
   const part = buildImpactPlan({ files: ['app/styles/tokens.css'] });
   assert.ok(part.lanes.gates.commands.includes('pnpm check:tokens'));
-  assert.deepEqual(part.lanes.e2e.specs, ['tests/e2e/design-audits/overflow-sweep.spec.ts']);
+  // A token sets contrast and widths, so its change also runs the contrast and width measurements.
+  assert.deepEqual(part.lanes.e2e.specs, [
+    'tests/e2e/design-audits/focus-ring-contrast.spec.ts',
+    'tests/e2e/design-audits/hover-contrast.spec.ts',
+    'tests/e2e/design-audits/overflow-sweep.spec.ts',
+    'tests/e2e/design-audits/responsive-overflow-audit.spec.ts',
+  ]);
   assert.equal(part.lanes.e2e.webSurface, true);
 
   const toc = buildImpactPlan({ files: ['docs/DESIGN-SYSTEM.md'] });

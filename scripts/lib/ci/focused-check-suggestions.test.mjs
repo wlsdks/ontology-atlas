@@ -1067,6 +1067,9 @@ describe('focused check suggestions', () => {
       'pnpm check:tokens',
       TOKEN_GATES_COMMAND,
       'pnpm exec playwright test tests/e2e/design-audits/overflow-sweep.spec.ts',
+      'pnpm exec playwright test tests/e2e/design-audits/responsive-overflow-audit.spec.ts',
+      'pnpm exec playwright test tests/e2e/design-audits/hover-contrast.spec.ts',
+      'pnpm exec playwright test tests/e2e/design-audits/focus-ring-contrast.spec.ts',
     ]);
   });
 

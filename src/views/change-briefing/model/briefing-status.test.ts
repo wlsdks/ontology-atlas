@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
-import { briefingStatus, needsSourceChoice } from './briefing-status';
+import { briefingStatus, digestPartialCount, needsSourceChoice } from './briefing-status';
 
 const read = (status: ChangeBriefing['status'], commits = 0) => ({ root: '/repo', hasRange: true, error: false, loading: false, data: { status, commits: Array.from({ length: commits }) } as unknown as ChangeBriefing });
 
@@ -25,5 +25,19 @@ describe('briefingStatus', () => {
     expect(needsSourceChoice('noSource')).toBe(true);
     expect(needsSourceChoice('sourceUngranted')).toBe(true);
     expect(needsSourceChoice('noHistory')).toBe(false);
+  });
+});
+
+describe('digestPartialCount', () => {
+  const partial = (partialReasons: string[], commits = 20) => ({ ...read('partial', commits).data, partialReasons });
+  it('counts the newest changes a commit or byte limit kept, and says limited for another cause', () => {
+    expect(digestPartialCount(partial(['commit-limit']))).toBe(20);
+    expect(digestPartialCount(partial(['byte-limit'], 7))).toBe(7);
+    expect(digestPartialCount(partial(['rename-limit']))).toBe('limited');
+  });
+
+  it('says nothing of a complete read or no read', () => {
+    expect(digestPartialCount({ ...read('measured', 3).data, partialReasons: [] })).toBeNull();
+    expect(digestPartialCount(null)).toBeNull();
   });
 });

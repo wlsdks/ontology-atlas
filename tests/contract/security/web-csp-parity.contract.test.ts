@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -55,7 +56,8 @@ describe('the web policy beside the app policy', () => {
 describe('the inline scripts of a built document', () => {
   it('run by hash only, never by a blanket allowance', () => {
     const script = parse(webContentSecurityPolicy([inlineScriptHash('var a=1;')])).get('script-src');
-    expect(script).toEqual(["'self'", "'sha256-gaaMFNHZyRta8zB2VHkWLMP4tMxJ+d8v3dTW7nw2r6M='"]);
+    const expected = `'sha256-${createHash('sha256').update('var a=1;').digest('base64')}'`;
+    expect(script).toEqual(["'self'", expected]);
     expect(web.get('script-src')).toEqual(["'self'"]);
   });
 });

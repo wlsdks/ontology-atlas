@@ -429,10 +429,15 @@ fn take_messages(pending: &mut Vec<u8>, searched: &mut usize) -> Vec<Inbound> {
     let mut messages = Vec::new();
     let mut start = 0;
     let mut from = *searched;
-    while let Some(offset) = pending
-        .get(from..)
-        .and_then(|rest| rest.iter().position(|byte| *byte == b'\n'))
-    {
+    loop {
+        let rest = pending.get(from..).unwrap_or_default();
+        let found = rest.iter().position(|byte| *byte == b'\n');
+        #[cfg(test)]
+        tests::BYTES_SEARCHED
+            .with(|count| count.set(count.get() + found.map_or(rest.len(), |offset| offset + 1)));
+        let Some(offset) = found else {
+            break;
+        };
         let end = from + offset;
         let mut line = pending.get(start..end).unwrap_or_default();
         if let Some(without_return) = line.strip_suffix(b"\r") {
@@ -453,7 +458,13 @@ fn take_messages(pending: &mut Vec<u8>, searched: &mut usize) -> Vec<Inbound> {
 mod tests {
     use super::*;
     use crate::runtime::Modes;
+    use std::cell::Cell;
     use std::time::{Duration, Instant};
+
+    thread_local! {
+        /// Bytes `take_messages` looked through for a line end on this thread.
+        pub(super) static BYTES_SEARCHED: Cell<usize> = const { Cell::new(0) };
+    }
 
     const PING: &[u8] = b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}";
 
@@ -475,13 +486,17 @@ mod tests {
     fn a_long_line_arriving_in_small_pieces_is_scanned_once() {
         let mut pending = Vec::new();
         let mut searched = 0;
-        let started = Instant::now();
-        for _ in 0..4096 {
+        let before = BYTES_SEARCHED.with(Cell::get);
+        for _ in 0..512 {
             pending.extend_from_slice(&[b'x'; 1024]);
             assert!(take_messages(&mut pending, &mut searched).is_empty());
         }
-        assert_eq!(searched, 4096 * 1024);
-        assert!(started.elapsed() < Duration::from_secs(2));
+        assert_eq!(searched, 512 * 1024);
+        assert_eq!(
+            BYTES_SEARCHED.with(Cell::get) - before,
+            512 * 1024,
+            "each byte is looked at once, not once per piece after it"
+        );
     }
 
     fn session() -> Arc<Session> {

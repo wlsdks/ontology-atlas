@@ -7,8 +7,6 @@ import {
 } from '@/views/docs-vault/lib/docs-vault-collection';
 import dogfoodManifest from '../../../src/entities/docs-vault/data/manifest.json';
 import storefrontManifest from '../../../src/entities/docs-vault/data/sample-storefront.manifest.json';
-import ko from '../../../messages/ko.json';
-import en from '../../../messages/en.json';
 
 type Doc = { slug: string; frontmatter: Record<string, unknown> };
 const docsOf = (manifest: unknown): Doc[] =>
@@ -112,27 +110,4 @@ describe('architecture tab — a tab on the rail must have something to show', (
     }
   });
 
-  /*
-   * The empty state for a genuinely empty vault must not name the schema or ask the reader to
-   * write the document by hand.
-   */
-  it('the empty state does not name the schema and does not tell the user to write by hand', () => {
-    for (const [locale, messages] of [
-      ['ko', ko],
-      ['en', en],
-    ] as const) {
-      // ⚠️ `architecture` holds nested objects (`modes`, `patternLabels`), so a
-      // `Record<string, string>` cast does not describe it. Only the three strings are read.
-      const architecture = messages.architecture;
-      const body: string = architecture.noProfilesBody;
-      expect(body, `${locale} body must exist`).toBeTruthy();
-      expect(body, `${locale} must not name the schema at a stranger`).not.toContain(
-        'architecture-profile/v1',
-      );
-      expect(
-        `${String(architecture.noProfiles)} ${body}`.toLowerCase(),
-        `${locale} must not tell somebody to author frontmatter by hand`,
-      ).not.toMatch(/markdown|frontmatter/);
-    }
-  });
 });

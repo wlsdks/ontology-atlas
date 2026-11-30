@@ -146,6 +146,7 @@ async function bootSession(
     runtimeLabel: 'Claude Code',
     vaultRoot: '/vault',
     mcpServers: [{ name: 'atlas-vault' }],
+    resumeLatest: false,
   } satisfies ComponentProps<typeof AcpChatPanel>;
   const view = render(
     <AcpChatPanel
@@ -241,6 +242,7 @@ describe('chat panel: draws only what happened', () => {
   it('a work mode that was never measured does not look safe', async () => {
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Code"
         vaultRoot="/vault"
@@ -272,6 +274,7 @@ describe('chat panel: draws only what happened', () => {
   it('the model and work mode do not become a fixed width that collides with the empty box or the stop button', async () => {
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Code"
         vaultRoot="/vault"
@@ -2221,7 +2224,7 @@ describe('chat panel: never starts two adapters', () => {
    * would start another adapter and strand the first, so only one session may open.
    */
   it('opens only one session even when called again while starting', async () => {
-    render(<AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Agent" vaultRoot="/vault" />);
+    render(<AcpChatPanel resumeLatest={false} runtimeId="claude-acp" runtimeLabel="Claude Agent" vaultRoot="/vault" />);
 
     // Wait until the first handshake goes out — that moment is 「launching」.
     await waitFor(() => expect(bridge.sent.some((m) => m.method === 'initialize')).toBe(true));
@@ -2242,6 +2245,7 @@ describe('chat panel: never starts two adapters', () => {
      */
     const { rerender } = render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Agent"
         vaultRoot="/vault"
@@ -2253,6 +2257,7 @@ describe('chat panel: never starts two adapters', () => {
     for (let i = 0; i < 3; i += 1) {
       rerender(
         <AcpChatPanel
+          resumeLatest={false}
           runtimeId="claude-acp"
           runtimeLabel="Claude Agent"
           vaultRoot="/vault"
@@ -2483,6 +2488,7 @@ describe('chat panel: errors are told in human words with a next step', () => {
     /* The error is only `acp session closed` with the clue in stderr; it must read as the install branch. */
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Code"
         vaultRoot="/vault"
@@ -2511,6 +2517,7 @@ describe('chat panel: errors are told in human words with a next step', () => {
   it('the card provides the very action it asked for, and retry really starts a new session', async () => {
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Code"
         vaultRoot="/vault"
@@ -2607,6 +2614,7 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
   it('says that it is downloading with measured progress (MB) and withdraws it when ready', async () => {
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Code"
         vaultRoot="/vault"
@@ -2644,6 +2652,7 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
   it('builds the indicator from progress notices alone even if the first notice was missed, since a notice sent before subscribing can be lost', async () => {
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Code"
         vaultRoot="/vault"
@@ -2662,6 +2671,7 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
   it('previews the first asks, not yet pressable, while the tool opens, and the composer names the picked concept', async () => {
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Code"
         vaultRoot="/vault"
@@ -2685,6 +2695,7 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
   it('an ordinary start with no download also waits in the middle of the screen, since one chip at the top right is not enough', async () => {
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Code"
         vaultRoot="/vault"
@@ -2791,7 +2802,7 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
   });
 
   it('holds a request pressed while the agent starts, shows it, and sends it once when ready', async () => {
-    render(<AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} />);
+    render(<AcpChatPanel resumeLatest={false} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} />);
     await waitFor(() => expect(bridge.sent.some((m) => m.method === 'initialize')).toBe(true));
     const prompts = () => bridge.sent.filter((m) => m.method === 'session/prompt');
 
@@ -2817,13 +2828,13 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
 
   it('drops a held request when the runtime changes, putting it back in the box unsent', async () => {
     const props = { runtimeLabel: 'Claude Code', vaultRoot: '/vault', mcpServers: [{ name: 'atlas-vault' }] };
-    const view = render(<AcpChatPanel runtimeId="claude-acp" {...props} />);
+    const view = render(<AcpChatPanel resumeLatest={false} runtimeId="claude-acp" {...props} />);
     await waitFor(() => expect(bridge.sent.some((m) => m.method === 'initialize')).toBe(true));
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Summarise the budget page' } });
     fireEvent.click(screen.getByTestId('acp-chat-send'));
     await screen.findByTestId('acp-starting-held');
 
-    view.rerender(<AcpChatPanel runtimeId="codex-acp" {...props} />);
+    view.rerender(<AcpChatPanel resumeLatest={false} runtimeId="codex-acp" {...props} />);
     expect(screen.queryByTestId('acp-starting-held')).toBeNull();
     expect(screen.getByRole('textbox')).toHaveValue('Summarise the budget page');
     replyTo('initialize', { protocolVersion: 1 });
@@ -2834,7 +2845,7 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
   });
 
   it('puts a held request back in the box when the person stops the start', async () => {
-    render(<AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} />);
+    render(<AcpChatPanel resumeLatest={false} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} />);
     await waitFor(() => expect(bridge.sent.some((m) => m.method === 'initialize')).toBe(true));
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Summarise the budget page' } });
     fireEvent.click(screen.getByTestId('acp-chat-send'));
@@ -2848,6 +2859,7 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
   it('takes a held request back into the box, and an opening request shows while it waits', async () => {
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Code"
         vaultRoot="/vault"
@@ -2868,6 +2880,7 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
   it('sends the opening request first and puts a held request back in the box instead of queueing it', async () => {
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Code"
         vaultRoot="/vault"
@@ -2900,6 +2913,7 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
   it('the first words carried in by the door go out once, after the session is ready', async () => {
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Code"
         vaultRoot="/vault"
@@ -2976,6 +2990,7 @@ describe('suggestions for an empty conversation: draws only what concerns this f
   it('draws a finished empty conversation from the first frame of the dock, with only the connection waiting behind', () => {
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Agent"
         vaultRoot="/vault"
@@ -3197,6 +3212,7 @@ describe('suggestions for a finished conversation: connect the answer to the nex
   it('offers no next steps after a turn the app composed', async () => {
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Code"
         vaultRoot="/vault"
@@ -3516,6 +3532,7 @@ describe('node names in an answer: linked to the map', () => {
     const hovered: (string | null)[] = [];
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Agent"
         vaultRoot="/vault"
@@ -3584,6 +3601,7 @@ describe('tool line: says which node was touched', () => {
     const hovered: (string | null)[] = [];
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Agent"
         vaultRoot="/vault"
@@ -3621,6 +3639,7 @@ describe('tool line: says which node was touched', () => {
   it('touching an unknown node writes nothing, so it never points at something that does not exist', async () => {
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Agent"
         vaultRoot="/vault"
@@ -4044,6 +4063,7 @@ describe('dying while answering and being fully finished are different statement
      */
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Code"
         vaultRoot="/vault"
@@ -4080,7 +4100,7 @@ describe('dying while answering and being fully finished are different statement
   });
 
   it.each([false, true])('states profile uncertainty with server consent %s', async (serverGate) => {
-    render(<AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault"
+    render(<AcpChatPanel resumeLatest={false} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault"
       mcpServers={[{ name: 'atlas-vault', env: serverGate ? [{ name: 'OATLAS_WRITE_CONSENT', value: 'on' }] : [] }]} />);
     await waitFor(() => expect(bridge.sent.some(m => m.method === 'initialize')).toBe(true));
     replyTo('initialize', { protocolVersion: 1 });
@@ -4202,6 +4222,7 @@ describe('chat panel: announces only while a turn is running', () => {
     const seen: Array<{ state: string; summary: string | null } | null> = [];
     render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Code"
         vaultRoot="/vault"
@@ -4234,6 +4255,7 @@ describe('chat panel: announces only while a turn is running', () => {
     const toolSeen: Array<{ id: string } | null> = [];
     const view = render(
       <AcpChatPanel
+        resumeLatest={false}
         runtimeId="claude-acp"
         runtimeLabel="Claude Code"
         vaultRoot="/vault"
@@ -4480,10 +4502,10 @@ describe('chat panel: a seated request stands as only a readable sentence, and t
     } else fireEvent.change(screen.getByRole('textbox'), { target: { value: expected } });
     await waitFor(() => expect(mode === 'edited' ? saved.text.startsWith(expected) : saved.text === '').toBe(true));
     cleanup();bridge.sent.length=0;
-    const view=render(<AcpChatPanel runtimeId="codex-acp" runtimeLabel="Codex" vaultRoot="/vault" sessionEnabled={false} prefillRequest={prefillRequest} draftStore={draftStore}/>);
+    const view=render(<AcpChatPanel resumeLatest={false} runtimeId="codex-acp" runtimeLabel="Codex" vaultRoot="/vault" sessionEnabled={false} prefillRequest={prefillRequest} draftStore={draftStore}/>);
     expect(screen.getByRole('textbox')).toHaveValue(expected);
     expect(bridge.sent.some((m) => m.method === 'session/prompt')).toBe(false);
-    view.rerender(<AcpChatPanel runtimeId="codex-acp" runtimeLabel="Codex" vaultRoot="/vault" sessionEnabled={false} prefillRequest={{text:'A fresh investigation.\n\nScope:\nnew evidence',nonce:2}} draftStore={draftStore}/>);
+    view.rerender(<AcpChatPanel resumeLatest={false} runtimeId="codex-acp" runtimeLabel="Codex" vaultRoot="/vault" sessionEnabled={false} prefillRequest={{text:'A fresh investigation.\n\nScope:\nnew evidence',nonce:2}} draftStore={draftStore}/>);
     expect(screen.getByRole('textbox')).toHaveValue('A fresh investigation.');
   });
 
@@ -4564,6 +4586,7 @@ describe('AcpChatPanel — a connection that never finishes starting', () => {
     runtimeLabel: 'Claude Code',
     vaultRoot: '/vault',
     mcpServers: [{ name: 'atlas-vault' }],
+    resumeLatest: false,
   } satisfies ComponentProps<typeof AcpChatPanel>;
 
   it('offers Stop while the tool starts, and stopping keeps the draft and offers Connect again', async () => {
@@ -4727,12 +4750,12 @@ describe('a conversation that is not kept, while a kept turn writes in its folde
 
   it('starts no agent until that turn ends', async () => {
     const stop = vi.fn();
-    keptPanels.seat('library:/vault:claude-acp', { runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: '/vault', parksTurns: 'chosen' });
+    keptPanels.seat('library:/vault:claude-acp', { runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: '/vault', parksTurns: 'chosen', resumeLatest: false });
     const report = keptPanels.busyReporter('library:/vault:claude-acp');
     act(() => report(true, false, true, stop));
     const startsBefore = bridge.starts;
 
-    render(<AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} />);
+    render(<AcpChatPanel resumeLatest={false} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} />);
     expect(screen.getByTestId('acp-folder-busy')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('acp-folder-busy-stop'));
     expect(stop).toHaveBeenCalledTimes(1);

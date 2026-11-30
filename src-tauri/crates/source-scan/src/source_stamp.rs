@@ -1,8 +1,6 @@
 //! The state of the source a measurement saw, as a stamp that travels with it: the commit and
-//! whether the working tree had changes. A folder that is not under git has no commit to name;
-//! its fingerprint hashes every file's bytes, which this crate does not read (it reads source
-//! only through `confined-files`, and that never opens hidden or credential-named files), so such
-//! a folder has no stamp rather than one the app's own probe could not reproduce.
+//! whether the working tree had changes, or for a folder that is not under git the fingerprint the
+//! app's source probe gives it (`project-source`, which reads sizes and times and no file's bytes).
 
 use std::path::Path;
 
@@ -51,6 +49,18 @@ impl MeasuredStamp {
                 revision: state.revision.chars().take(REVISION_LENGTH).collect(),
                 dirty: state.dirty,
             },
+        }
+    }
+
+    /// The stamp of a measurement of a folder with no commit, named by its `sha256:` fingerprint.
+    pub fn of_folder(at: String, tool_version: &str, fingerprint: String) -> Self {
+        Self {
+            at,
+            tool: MeasuredTool {
+                name: "ontology-atlas",
+                version: tool_version.to_string(),
+            },
+            source: MeasuredSource::Folder { fingerprint },
         }
     }
 }

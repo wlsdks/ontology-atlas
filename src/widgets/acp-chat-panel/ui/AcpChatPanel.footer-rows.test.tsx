@@ -47,6 +47,7 @@ function replyTo(method: string, result: unknown) {
 async function bootPanel() {
   render(
     <AcpChatPanel
+      resumeLatest={false}
       runtimeId="claude-acp"
       runtimeLabel="Claude Code"
       vaultRoot="/vault"
