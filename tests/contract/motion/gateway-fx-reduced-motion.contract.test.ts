@@ -24,35 +24,6 @@ describe("gateway FX: reduced-motion equivalent", () => {
     expect(fx).toMatch(/if \(finePointer && !reduced && /);
   });
 
-  /*
-   * The Library's ambient canvases are checked here because rAF loops are invisible to
-   * `reduced-motion-equivalent.contract.test.ts`, which only scans `app/globals.css` for `animation:`.
-   */
-  /*
-   * The insights figures animate from JavaScript timers, which
-   * `reduced-motion-equivalent.contract.test.ts` cannot see; they must draw finished with zero timers.
-   */
-  it("(d) the growth figures draw finished on the first frame, with no schedule", () => {
-    for (const rel of [
-    ]) {
-      const source = read(rel);
-      // The finished state is *derived at render*, not written from an effect — that is what
-      // makes the still frame the first frame rather than one that arrives after one.
-      // The finished value is whatever the figure calls "all of it"; what this pins is that
-      // it is chosen *in the render expression*, not written by an effect.
-      expect(source, `${rel}: reduced motion is not derived`).toMatch(
-        /reducedMotion \|\| !canWatch \? [\w.]+ :/,
-      );
-      // Both escapes return before any timer is registered.
-      const guard = source.indexOf("if (reducedMotion || !canWatch) return");
-      expect(guard, `${rel}: the reduced-motion guard is gone`).toBeGreaterThan(-1);
-      expect(
-        source.indexOf("setInterval"),
-        `${rel}: a timer is registered before the reduced-motion guard`,
-      ).toBeGreaterThan(guard);
-    }
-  });
-
   it("(c) the Library's ambient canvas draws one still frame under reduced motion", () => {
     /*
      * Pins the guarantee, not the lines: the reduced branch draws exactly one frame and registers
