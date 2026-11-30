@@ -148,12 +148,12 @@ fn a_pull_stops_when_cancelled() {
         ])
     });
     let cancel = AtomicBool::new(false);
-    let started = Instant::now();
+    // Unheeded, the cancel would leave the stub's held stream to the one-second silence limit,
+    // which answers `TimedOut`.
     let outcome = curl_runner(&stub.base()).pull(&vault, "bge-m3", &cancel, &mut |_| {
         cancel.store(true, Ordering::Relaxed)
     });
     assert_eq!(outcome, Err(EmbedError::Cancelled));
-    assert!(started.elapsed() < Duration::from_secs(3));
     assert_eq!(audit_lines(&vault)[1]["download"]["ended"], "stopped");
     std::fs::remove_dir_all(&vault).ok();
 }
@@ -168,13 +168,27 @@ fn a_pull_stream_is_cut_at_its_byte_and_silence_limits() {
         curl_runner(&flood.base()).pull(&vault, "bge-m3", &AtomicBool::new(false), &mut |_| {}),
         Err(EmbedError::ResponseTooLarge)
     );
+    // The whole-pull limit is set past the stub's six-second hold, so only the one-second silence
+    // limit can answer `TimedOut`; unheeded, the stream ends when the stub lets go.
     let silent = Stub::start(|| Reply::Trickle(vec![line.into()]));
-    let started = Instant::now();
+    let silence_only = LocalRunner::connect_with(
+        &silent.base(),
+        "bge-m3",
+        &loopback_resolver,
+        Arc::new(CurlTransport),
+        Timeouts {
+            pull: StreamLimits {
+                total: Duration::from_secs(60),
+                ..FAST.pull
+            },
+            ..FAST
+        },
+    )
+    .unwrap();
     assert_eq!(
-        curl_runner(&silent.base()).pull(&vault, "bge-m3", &AtomicBool::new(false), &mut |_| {}),
+        silence_only.pull(&vault, "bge-m3", &AtomicBool::new(false), &mut |_| {}),
         Err(EmbedError::TimedOut)
     );
-    assert!(started.elapsed() < Duration::from_secs(4));
     std::fs::remove_dir_all(&vault).ok();
 }
 
@@ -186,12 +200,10 @@ fn pull_progress_stays_linear_and_bounded_over_eighty_thousand_digests() {
         })
         .collect();
     let mut tracker = PullTracker::default();
-    let started = Instant::now();
     for line in &lines {
         tracker.read(line);
     }
-    let elapsed = started.elapsed();
-    assert!(elapsed < Duration::from_millis(100), "{elapsed:?}");
+    // The cap on distinct layers is what keeps a flood of digests linear.
     assert_eq!(tracker.error.as_deref(), Some("too-many-layers"));
 
     // Updates to the same layers replace their share of the running sums.

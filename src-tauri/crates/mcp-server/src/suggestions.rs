@@ -34,6 +34,8 @@ pub fn closest_allowed_value<S: AsRef<str>>(input: &str, allowed: &[S]) -> Optio
         return None;
     }
     let input_units: Vec<u16> = input.encode_utf16().collect();
+    #[cfg(test)]
+    tests::UNITS_READ.with(|count| count.set(count.get() + input_units.len()));
     if input_units.len() > longest_reach {
         return None;
     }
@@ -57,6 +59,12 @@ pub fn closest_allowed_value<S: AsRef<str>>(input: &str, allowed: &[S]) -> Optio
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
+
+    thread_local! {
+        /// UTF-16 units of an input this thread read before measuring it.
+        pub(super) static UNITS_READ: Cell<usize> = const { Cell::new(0) };
+    }
 
     const TOOLS: [&str; 5] = [
         "list_concepts",
@@ -125,13 +133,13 @@ mod tests {
     fn a_name_of_millions_of_characters_is_refused_without_being_measured() {
         let name = "x".repeat(9_000_000);
         let wide = "😀".repeat(2_000_000);
-        let started = std::time::Instant::now();
+        let before = UNITS_READ.with(Cell::get);
         assert_eq!(closest_allowed_value(&name, &TOOLS), None);
         assert_eq!(closest_allowed_value(&wide, &TOOLS), None);
-        assert!(
-            started.elapsed() < std::time::Duration::from_millis(100),
-            "took {:?}",
-            started.elapsed()
+        assert_eq!(
+            UNITS_READ.with(Cell::get) - before,
+            0,
+            "a name that long is refused by its byte count, before a unit is read"
         );
     }
 

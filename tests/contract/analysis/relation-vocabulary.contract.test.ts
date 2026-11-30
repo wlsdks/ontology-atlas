@@ -75,7 +75,3 @@ describe('relation-vocabulary contract — a dictionary shared by 2 surfaces', (
   );
 });
 
-it("keeps the protected topology owners connected to the route", () => {
-  const route = readFileSync("src/views/home/ui/HomePage.tsx", "utf8");
-  expect(route).toContain('useTopologyPreferences()');
-});

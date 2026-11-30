@@ -91,6 +91,7 @@ function renderMapConversation(props: { openingRequest?: { text: string; nonce: 
     <>
       <AcpChatPanelKeeper />
       <AcpChatPanel
+        resumeLatest={false}
         keepKey={`map:${FOLDER}:claude-acp`}
         runtimeId="claude-acp"
         runtimeLabel="Claude Agent"
@@ -191,7 +192,7 @@ describe('the map conversation maps the rest of the code from one press', () => 
     view.rerender(
       <>
         <AcpChatPanelKeeper />
-        <AcpChatPanel keepKey={`map:${FOLDER}:claude-acp`} runtimeId="claude-acp" runtimeLabel="Claude Agent" vaultRoot={FOLDER} />
+        <AcpChatPanel resumeLatest={false} keepKey={`map:${FOLDER}:claude-acp`} runtimeId="claude-acp" runtimeLabel="Claude Agent" vaultRoot={FOLDER} />
       </>,
     );
     expect(await screen.findByTestId('mapping-run-row')).toHaveAttribute('data-mapping-state', 'notStarted');
@@ -222,7 +223,7 @@ describe('the map conversation maps the rest of the code from one press', () => 
     render(
       <>
         <AcpChatPanelKeeper />
-        <AcpChatPanel keepKey={`library:${FOLDER}:claude-acp`} runtimeId="claude-acp" runtimeLabel="Claude Agent" vaultRoot={FOLDER} />
+        <AcpChatPanel resumeLatest={false} keepKey={`library:${FOLDER}:claude-acp`} runtimeId="claude-acp" runtimeLabel="Claude Agent" vaultRoot={FOLDER} />
       </>,
     );
     await agentStarts(1);

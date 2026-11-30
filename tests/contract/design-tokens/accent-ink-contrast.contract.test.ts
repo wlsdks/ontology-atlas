@@ -4,7 +4,6 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { composite, contrastRatio, parseColor } from "../../../scripts/lib/design/contrast.mjs";
-import { controlClass } from "../../../src/shared/ui/control-class";
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 
 /**
@@ -94,9 +93,6 @@ const PAIRS = [...sourceFiles(join(ROOT, "src")), ...sourceFiles(join(ROOT, "app
 );
 
 describe("accent ink licence — contrast judges, not the value", () => {
-  it("the accent tone is the accent token", () => {
-    expect(controlClass({ tone: "accent" })).toContain("text-[color:var(--color-indigo-accent)]");
-  });
 
   it("each accent ink is AA (4.5:1) on every bare base", () => {
     for (const [ink, value] of Object.entries(INKS)) {

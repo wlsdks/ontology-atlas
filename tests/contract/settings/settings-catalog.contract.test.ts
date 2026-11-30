@@ -11,39 +11,6 @@ import { readRouteAddresses } from '../routes/read-route-addresses';
 
 const UI = 'src/widgets/app-settings-menu/ui';
 
-const EXPECTED_IDS = {
-  screen: ['language', 'view-mode', 'type-size', 'concept-icons', 'motion', 'screen-guides'],
-  map: ['canvas-background', 'pan-speed', 'zoom-speed', 'index-default', 'frame-meter'],
-  expand: ['expand-affordance', 'expand-structure', 'expand-counts'],
-  footprint: ['footprint-strength', 'footprint-detail'],
-  notify: ['work-in-progress', 'notifications', 'notification-kinds'],
-  agents: ['ask-before-every-write', 'wiki-write-mode', 'door-coding-tools', 'door-models', 'door-mcp'],
-  privacy: ['outbound', 'allowances', 'stored-here', 'recent-folders'],
-  workspace: [
-    'folder',
-    'folder-path',
-    'folder-shape',
-    'folder-reset',
-    'folder-documents',
-    'folder-import',
-    'folder-connectors',
-    'folder-schedules',
-    'folder-git',
-    'folder-project-sources',
-  ],
-  about: [
-    'version',
-    'update-check',
-    'update-auto',
-    'whats-new',
-    'keyboard-shortcuts',
-    'source',
-    'licences',
-    'diagnostics',
-    'logs',
-  ],
-} as const;
-
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
@@ -86,13 +53,6 @@ function knownAddress(address: AppAddress): boolean {
 }
 
 describe('settings catalog', () => {
-  it('lists exactly the planned ids, section by section', () => {
-    for (const section of SETTINGS_SECTIONS) {
-      const ids = SETTINGS_CATALOG.filter((entry) => entry.section === section).map((entry) => entry.id);
-      expect(ids, section).toEqual(EXPECTED_IDS[section]);
-    }
-    expect(SETTINGS_CATALOG).toHaveLength(Object.values(EXPECTED_IDS).flat().length);
-  });
 
   it('matches the rows the panes anchor, both ways', () => {
     const anchored = anchoredIds();

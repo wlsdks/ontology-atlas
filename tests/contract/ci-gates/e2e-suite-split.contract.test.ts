@@ -124,31 +124,13 @@ describe('the post-merge sweep list holds only specs that exist', () => {
   });
 });
 
-const UNMAPPED_POST_MERGE_SPECS = [
-  'app-shell/route-cycle-leak.spec.ts',
-  'app-shell/route-transition-input.spec.ts',
-  'design-audits/focus-ring-contrast.spec.ts',
-  'design-audits/hover-contrast.spec.ts',
-  'design-audits/responsive-overflow-audit.spec.ts',
-  'map/camera/camera-transition.spec.ts',
-  'map/chrome/map-trail.spec.ts',
-  'map/flat-graph/map-flat-graph-scale.spec.ts',
-  'map/frame-loop/map-frame-allocation.spec.ts',
-  'map/frame-loop/map-hover-release.spec.ts',
-  'map/frame-loop/map-sleep-frames.spec.ts',
-  'map/hex-board/map-hex-board.spec.ts',
-  'map/hex-board/map-hex-frame-work.spec.ts',
-  'map/neural/map-neural-grip.spec.ts',
-  'map/neural/map-neural-lit.spec.ts',
-  'typography/cjk-locale-sweep.spec.ts',
-];
-
 describe('post-merge specs reach the pull requests that change their owner', () => {
-  it('maps every post-merge spec to a source owner unless it is a named sweep', async () => {
+  // A whole run leaves the measurements out, so a spec here that no rule maps would never run.
+  it('maps every post-merge spec to a source owner', async () => {
     const registry = await importCheckRules();
     const commands = [...registry.rules, ...registry.escalations].map((rule) => rule.command).join('\n');
     const unmapped = POST_MERGE_SPECS.filter((file) => !commands.includes(`tests/e2e/${file}`));
-    expect([...unmapped].sort()).toEqual(UNMAPPED_POST_MERGE_SPECS);
+    expect([...unmapped].sort()).toEqual([]);
   });
 });
 

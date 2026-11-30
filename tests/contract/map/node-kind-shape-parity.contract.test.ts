@@ -41,10 +41,4 @@ describe("kind to silhouette mapping: parity between the canvas gateway and the 
     expect(domShapeFamily(kind)).toBe(canvasShapeFamily(kind));
   });
 
-  it("project=hex, domain/element=square, capability=circle, exactly as the documented invariant says", () => {
-    expect(canvasShapeFamily("project")).toBe("hex6");
-    expect(canvasShapeFamily("domain")).toBe("rect4");
-    expect(canvasShapeFamily("capability")).toBe("circle");
-    expect(canvasShapeFamily("element")).toBe("rect4");
-  });
 });

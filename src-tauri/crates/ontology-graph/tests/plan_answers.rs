@@ -4,8 +4,6 @@
 
 mod support;
 
-use std::time::{Duration, Instant};
-
 use ontology_graph::{
     compile, run_query, CompiledGraph, Direction, Operation, QueryError, QueryRequest,
 };
@@ -346,7 +344,6 @@ fn a_plan_refuses_what_the_operation_refuses() {
 #[test]
 fn a_search_over_a_ring_of_cycles_is_counted_once_per_node_and_stops_when_nothing_is_new() {
     let ring = vault(30, |number| vec![(number + 1) % 30, (number + 2) % 30]);
-    let started = Instant::now();
     let planned = plan(
         &ring,
         "path",
@@ -357,12 +354,16 @@ fn a_search_over_a_ring_of_cycles_is_counted_once_per_node_and_stops_when_nothin
             ..call("query_plan")
         },
     );
-    assert!(started.elapsed() < Duration::from_secs(5));
     assert_eq!(planned["estimate"]["reachableWithinDepth"], 29);
     let levels = planned["estimate"]["frontierByDepth"]
         .as_array()
-        .expect("levels")
-        .len();
+        .expect("levels");
+    let expanded: u64 = levels
+        .iter()
+        .map(|level| level["frontierNodes"].as_u64().expect("a count"))
+        .sum();
+    assert_eq!(expanded, 30, "each node of the ring is expanded once");
+    let levels = levels.len();
     assert!(
         levels < 20,
         "the search ends when it reaches nothing new: {levels} levels"

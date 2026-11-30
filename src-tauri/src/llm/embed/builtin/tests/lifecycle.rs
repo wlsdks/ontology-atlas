@@ -247,7 +247,7 @@ fn a_worker_that_dies_mid_batch_fails_the_batch_and_the_next_call_starts_another
 }
 
 #[test]
-fn a_stop_mid_batch_returns_within_a_second_and_keeps_a_worker_that_gave_up() {
+fn a_stop_mid_batch_is_answered_as_cancelled_and_keeps_a_worker_that_gave_up() {
     let (model, log, _) = fake();
     let vault = temp_dir("stop-vault");
     let mut session = Embedder::start_build(&model, &vault, plan(4, 100)).unwrap();
@@ -257,14 +257,12 @@ fn a_stop_mid_batch_returns_within_a_second_and_keeps_a_worker_that_gave_up() {
             wait_until("the batch reaching the worker", || {
                 !log.texts.lock().unwrap().is_empty()
             });
-            let at = Instant::now();
             stop.store(true, Ordering::SeqCst);
-            at
         });
+        // Unheeded, the stop leaves the slow text to finish, and the batch answers vectors.
         let result = session.embed_batch_until(&["slow"], &stop);
-        let stopped_at = stopping.join().unwrap();
+        stopping.join().unwrap();
         assert_eq!(result, Err(EmbedError::Cancelled));
-        assert!(stopped_at.elapsed() < Duration::from_secs(1));
     });
     assert_eq!(model.state(), WorkerState::Loaded);
     assert_eq!(session.embed_batch(&["wave"]).unwrap().len(), 1);
@@ -284,15 +282,13 @@ fn a_worker_that_ignores_a_stop_is_killed_and_replaced() {
             wait_until("the batch reaching the worker", || {
                 !log.texts.lock().unwrap().is_empty()
             });
-            let at = Instant::now();
             stop.store(true, Ordering::SeqCst);
-            at
         });
         let result = session.embed_batch_until(&["hang"], &stop);
-        let stopped_at = stopping.join().unwrap();
+        stopping.join().unwrap();
         assert_eq!(result, Err(EmbedError::Cancelled));
-        assert!(stopped_at.elapsed() < QUICK.stop + Duration::from_secs(1));
     });
+    assert!(log.killed.load(Ordering::SeqCst), "the worker was killed");
     assert_eq!(model.state(), WorkerState::NotRunning);
     assert_eq!(session.embed_batch(&["wave"]).unwrap().len(), 1);
     assert_eq!(launches(&log), 2);
@@ -411,19 +407,13 @@ fn a_conversion_in_a_worker_passes_its_progress_on_and_honours_a_stop() {
     let launch = ThreadLaunch::new();
     let mut seen = Vec::new();
     let stop = AtomicBool::new(false);
-    let started = std::thread::scope(|scope| {
-        let stopping = scope.spawn(|| {
-            std::thread::sleep(Duration::from_millis(100));
-            stop.store(true, Ordering::SeqCst);
-            Instant::now()
-        });
-        let result = convert_in_worker(&launch, QUICK, &stop, &mut |done, total| {
-            seen.push((done, total))
-        });
-        assert_eq!(result, Err(EmbedError::Cancelled));
-        stopping.join().unwrap()
+    // The stop comes once the worker has reported half; unheeded, the fake gives up waiting and
+    // reports the rest.
+    let result = convert_in_worker(&launch, QUICK, &stop, &mut |done, total| {
+        seen.push((done, total));
+        stop.store(true, Ordering::SeqCst);
     });
-    assert!(started.elapsed() < Duration::from_secs(1));
+    assert_eq!(result, Err(EmbedError::Cancelled));
     assert_eq!(seen, [(1, 2)]);
 
     launch.gate.open();

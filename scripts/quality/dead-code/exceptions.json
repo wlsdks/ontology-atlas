@@ -212,6 +212,18 @@
       "witness": "mod.id"
     },
     {
+      "key": "scripts:runtime:exports:scripts/migrations/2026-05-04-trim-frontmatter-values.mjs:description",
+      "reason": "The migration runner imports every migration module dynamically and lists its description.",
+      "consumer": "scripts/vault/migrate-vault.mjs",
+      "witness": "mod.description"
+    },
+    {
+      "key": "scripts:runtime:exports:scripts/migrations/2026-05-04-trim-frontmatter-values.mjs:id",
+      "reason": "The migration runner imports every migration module dynamically and selects it by id.",
+      "consumer": "scripts/vault/migrate-vault.mjs",
+      "witness": "mod.id"
+    },
+    {
       "key": "scripts:runtime:files:scripts/brand/install-brand-icons.mjs:scripts/brand/install-brand-icons.mjs",
       "reason": "Manual brand-raster installer is intentionally invoked from the brand asset procedure.",
       "consumer": "docs/design/brand.md",

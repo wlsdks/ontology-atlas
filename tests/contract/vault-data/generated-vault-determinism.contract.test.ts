@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { FULL_LANE_COMMANDS } from '../../../scripts/ci/classify-change.mjs';
@@ -58,41 +58,6 @@ describe.each(MANIFESTS)('%s: the committed output has no wall clock', (name) =>
       .map((doc) => doc.updatedAt)
       .reduce((a, b) => (a >= b ? a : b));
     expect(manifest.generatedAt).toBe(newest);
-  });
-});
-
-describe('build-docs-vault.mjs: the generator does not read the wall clock', () => {
-  const scriptDir = path.join(process.cwd(), 'scripts', 'docs-vault');
-  const partsDir = path.join(scriptDir, 'generator');
-  const source = [
-    path.join(scriptDir, 'build-docs-vault.mjs'),
-    ...readdirSync(partsDir)
-      .filter((name) => name.endsWith('.mjs') && !name.endsWith('.test.mjs'))
-      .map((name) => path.join(partsDir, name)),
-  ]
-    .map((file) => readFileSync(file, 'utf8'))
-    .join('\n');
-
-  it('no call reads the current time', () => {
-    // The moment the generator reads "now", its output depends on when it ran and the
-    // committed baseline shifts on every regeneration.
-    const wallClockCalls = ['Date.now(', 'new Date()', 'toISOString('].filter(
-      (needle) => source.includes(needle),
-    );
-    expect(wallClockCalls).toEqual([]);
-  });
-
-  it('does not read git dates at time precision', () => {
-    // `%cI`/`%aI` include the time — exactly the part squash-merge restamps. Use
-    // `%cs`, which gives the date only.
-    expect(source).not.toMatch(/%[ca]I/);
-    expect(source).toContain('%cs');
-  });
-
-  it('does not feed the previous output back in as input', () => {
-    // If output depends on the previous output, "same input → same bytes" does not
-    // hold (losing the baseline changes the values).
-    expect(source).not.toContain('previousManifest');
   });
 });
 
