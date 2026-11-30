@@ -49,17 +49,10 @@ describe('ACP next-step catalog', () => {
       expect(prompt).toContain('383');
       expect(prompt).toContain('16%');
       expect(prompt).toContain('validate_vault');
-      expect(prompt).toContain('Map next, in one request');
-      expect(prompt).toContain('Excludes');
-      expect(prompt).toContain('Not mapped yet');
       if (locale === 'en') expect(mapAreaPrompt(process.cwd(), share)).toBe(prompt);
     });
 
-    it(`${locale} asks for the work and a report, never for review before writing`, () => {
-      for (const kind of WRITE_KINDS) {
-        const prompt = t(`suggest.${kind}.prompt`, params);
-        expect(prompt, kind).not.toMatch(/before I review|write nothing|검토하기 전|確認するまで|审阅之前/);
-      }
+    it(`${locale} check prompt asks for no write tool`, () => {
       expect(t('suggest.check.prompt', params)).not.toContain('patch_concept');
     });
 

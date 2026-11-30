@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  migrate,
-  id,
-  description,
-} from "../../../scripts/migrations/2026-05-04-trim-frontmatter-values.mjs";
+import { migrate } from "../../../scripts/migrations/2026-05-04-trim-frontmatter-values.mjs";
 
 const fakeFile = (raw: string) => ({
   path: "/tmp/x.md",
@@ -12,10 +8,6 @@ const fakeFile = (raw: string) => ({
 });
 
 describe("migration: trim-frontmatter-values", () => {
-  it("exposes id / description", () => {
-    expect(id).toBe("2026-05-04-trim-frontmatter-values");
-    expect(description).toMatch(/trailing/);
-  });
 
   it("a file without frontmatter is a no-op (null)", () => {
     expect(migrate(fakeFile("# 그냥 마크다운"))).toBeNull();

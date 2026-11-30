@@ -14,7 +14,7 @@
  * Toasts are absent: the check accepts sonner's `data-sonner-toast` as their declaration.
  */
 
-export const TRANSIENT_SURFACE_ATTR = "data-transient-surface" as const;
+const TRANSIENT_SURFACE_ATTR = "data-transient-surface" as const;
 
 export type TransientSurfaceKind = "anchored" | "menu" | "sheet" | "notice" | "hint";
 

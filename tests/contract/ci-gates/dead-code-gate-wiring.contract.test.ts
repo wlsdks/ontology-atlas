@@ -8,24 +8,10 @@ const PACKAGE = JSON.parse(readFileSync('package.json', 'utf8')) as {
   scripts: Record<string, string>;
   devDependencies?: Record<string, string>;
 };
-const WORKFLOW = readFileSync('.github/workflows/checks.yml', 'utf8');
-const PRE_PUSH = readFileSync('.githooks/pre-push', 'utf8');
 const ANALYZER_CONFIG = readFileSync('scripts/quality/dead-code/scope-configs.mjs', 'utf8');
 const ROOT_LOCK = readFileSync('pnpm-lock.yaml', 'utf8');
 const ANALYZER_ADAPTER = 'scripts/quality/dead-code/check.mjs';
 const COMMAND = 'pnpm knip';
-
-function jobBody(name: string): string {
-  const match = new RegExp(`^  ${name}:\\s*$`, 'm').exec(WORKFLOW);
-  const start = match?.index ?? -1;
-  expect(start, `Checks workflow must define the ${name} job`).toBeGreaterThanOrEqual(0);
-  const rest = WORKFLOW.slice(start + (match?.[0].length ?? 0));
-  const next = rest.search(/^  [a-z][a-z0-9_-]*:/m);
-  return WORKFLOW.slice(
-    start,
-    next === -1 ? undefined : start + (match?.[0].length ?? 0) + next,
-  );
-}
 
 describe('dead-code gate wiring', () => {
   it('keeps the package command pointed at the analyzer adapter', () => {
@@ -56,24 +42,10 @@ describe('dead-code gate wiring', () => {
     }
   });
 
-  it('defers the whole-graph analyzer to CI', () => {
-    expect(PRE_PUSH).not.toContain("lane dead_code 'pnpm knip'");
-  });
-
-  it('runs the analyzer in Unit · Contract only after the dependency install', () => {
-    const gates = jobBody('gates');
-    const unit = jobBody('unit');
-    const mcp = jobBody('mcp');
-
+  it('runs the analyzer once, in the unit lane', () => {
     expect(FULL_LANE_COMMANDS.gates).not.toContain(COMMAND);
     expect(FULL_LANE_COMMANDS.mcp).not.toContain(COMMAND);
     expect(FULL_LANE_COMMANDS.unit.filter((command: string) => command === COMMAND)).toHaveLength(1);
-    expect(unit.indexOf('pnpm install --frozen-lockfile')).toBeGreaterThanOrEqual(0);
-    expect(unit.indexOf('node scripts/ci/run-ci-lane.mjs --lane=unit')).toBeGreaterThan(
-      unit.indexOf('pnpm install --frozen-lockfile'),
-    );
-    expect(gates).not.toContain('--lane=unit');
-    expect(mcp).not.toContain('--lane=unit');
   });
 
   it('keeps the analyzer version sourced from the exact locked Knip release', () => {

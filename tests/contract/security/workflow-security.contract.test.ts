@@ -364,14 +364,14 @@ describe("workflow security contract", () => {
     expect(publish.indexOf(pin, edit)).toBeGreaterThan(edit);
   });
 
-  it("runs the release tests beside the builds without secrets, and staging still waits for them", () => {
+  it("runs the CI gate beside the builds without secrets or writes, and staging still waits for it", () => {
     const release = all.find((w) => w.name === "release-macos.yml")!.source;
-    for (const jobName of ["test-release-gates", "test-macos", "test-windows", "build-mcp-programs"]) {
+    for (const jobName of ["require-green-ci", "build-mcp-programs"]) {
       const header = jobHeader(release, jobName);
       const block = jobBlock(release, jobName);
       expect(header, `${jobName} admission dependency`).toMatch(/needs:\s*admit-release/);
       expect(header, `${jobName} must stay outside the secret environment`).not.toMatch(/environment:/);
-      expect(header).not.toMatch(/^    permissions:/m);
+      expect(header.match(/^      [a-z-]+: write$/gm) ?? [], `${jobName} must not write`).toEqual([]);
       expect(expressions(block).filter((body) => SECRETS.test(body))).toEqual([]);
       expect(block, `${jobName} trusted checkout`).toContain("ref: ${{ needs.admit-release.outputs.release_sha }}");
       expect(block).toMatch(/^\s+persist-credentials: false$/m);
@@ -383,9 +383,7 @@ describe("workflow security contract", () => {
     const needed = /^    needs: \[(.+)\]$/m.exec(stage)![1].split(",").map((name) => name.trim());
     expect(needed).toEqual([
       "admit-release",
-      "test-release-gates",
-      "test-macos",
-      "test-windows",
+      "require-green-ci",
       "check-release-credentials",
       "build-macos",
       "sign-macos",
