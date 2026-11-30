@@ -178,7 +178,7 @@ pub struct NameMatch {
 #[derive(Debug, Clone)]
 enum HangulQuery {
     /// Initial consonants, spaces dropped.
-    Initials(Finder<'static>),
+    Initials(Box<Finder<'static>>),
     /// Hangul typed syllable by syllable, as NFC code units, trimmed.
     Typed(Vec<u16>),
     None,
@@ -196,7 +196,9 @@ impl NameQuery {
     /// `normalized` is a `normalize_for_match` result.
     pub fn from_normalized(normalized: String) -> Self {
         let hangul = if is_chosung_query(&normalized) {
-            HangulQuery::Initials(Finder::new(normalized.replace(' ', "").as_bytes()).into_owned())
+            HangulQuery::Initials(Box::new(
+                Finder::new(normalized.replace(' ', "").as_bytes()).into_owned(),
+            ))
         } else if contains_hangul(&normalized) {
             let needle = nfc(&normalized);
             let needle = js_trim(&needle);

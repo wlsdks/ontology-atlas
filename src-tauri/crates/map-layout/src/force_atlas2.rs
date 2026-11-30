@@ -1,7 +1,8 @@
 //! ForceAtlas2 with anti-collision sizes, as `graphology-layout-forceatlas2` 0.10.1 runs it: node
 //! state in `f32` rows, arithmetic in `f64`, the same Barnes-Hut quadtree and the same order of
 //! every sum. One iteration costs O(n²) exactly, or O(n log n) from `BARNES_HUT_BODIES` bodies.
-// Adapted from graphology-layout-forceatlas2 0.10.1 (iterate.js, helpers.js), MIT, Guillaume Plique.
+// Adapted from https://github.com/graphology/graphology/tree/master/src/layout-forceatlas2 (MIT, © Guillaume Plique)
+// version 0.10.1, iterate.js and helpers.js.
 #![expect(
     clippy::indexing_slicing,
     reason = "every index is a row this module built from the body list; the caller runs a layout inside catch_unwind"
