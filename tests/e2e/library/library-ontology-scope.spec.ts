@@ -1,9 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installDesktopRailRuntime, mountDesktopVault } from '../desktop-rail-arrival-harness';
-import {
-  MIXED_LIBRARY_VAULT,
-  WIKI_ONLY_LIBRARY_VAULT,
-} from '../fixtures/library-ontology-scope';
+import { MIXED_LIBRARY_VAULT } from '../fixtures/library-ontology-scope';
+
+/*
+ * Which documents Library Ontology holds (the five schema kinds, never a path or `describes:`) is
+ * proven in `src/views/docs-vault/lib/docs-vault-collection.test.ts`; these walks keep the reader
+ * switch, tabs and pins across scopes, and the return to the map.
+ */
 
 async function loadVault(page: Page, seed: Record<string, string>) {
   await installDesktopRailRuntime(page, seed, undefined, { replaceFixture: true });
@@ -18,14 +21,6 @@ async function openOntology(page: Page, slug?: string) {
   await expect(page.getByRole('heading', { level: 1, name: 'Ontology' })).toBeVisible();
 }
 
-async function expectCensus(page: Page, text: string) {
-  const trigger = page.getByTestId('vault-chip-menu-trigger');
-  await trigger.click();
-  await expect(page.getByTestId('vault-chip-census')).toContainText(text);
-  await trigger.click();
-  await expect(page.getByTestId('vault-chip-census')).toBeHidden();
-}
-
 async function pinCurrentDocument(page: Page) {
   await page.getByRole('button', { name: 'Open palette (search · commands · tags)' }).click();
   const palette = page.getByRole('dialog', { name: 'Ontology documents palette' });
@@ -37,52 +32,6 @@ async function pinCurrentDocument(page: Page) {
   await search.press('Enter');
   await expect(palette).toHaveCount(0);
 }
-
-test('Library Ontology exposes only the five explicit schema kinds', async ({ page }) => {
-  await loadVault(page, MIXED_LIBRARY_VAULT);
-  await openOntology(page);
-
-  await expectCensus(page, '5 documents');
-  for (const id of ['all', 'guides', 'ontology']) {
-    await expect(page.getByTestId(`docs-sidebar-collection-${id}`)).toHaveCount(0);
-  }
-
-  for (const folder of ['capabilities', 'domains', 'elements']) {
-    await page.getByRole('button', { name: new RegExp(folder) }).first().click();
-  }
-  for (const title of [
-    'Ontology boundary fixture',
-    'Settlement',
-    'Payments',
-    'Settlement worker',
-    'Settlement decision',
-  ]) {
-    await expect(page.getByRole('button', { name: title, exact: true }).first()).toBeVisible();
-  }
-  for (const title of [
-    'Vault instructions',
-    'Architecture profile',
-    'Plain note in ontology folder',
-    'Describes-only note',
-    'Ordinary wiki note',
-  ]) {
-    await expect(
-      page.getByTestId('docs-vault-doc-list').getByRole('button', { name: title, exact: true }),
-    ).toHaveCount(0);
-  }
-
-  await page.getByTestId('docs-sidebar-search-toggle').click();
-  await page.getByPlaceholder('Find by name or path').fill('Plain note in ontology folder');
-  await expect(page.getByText('0 results').first()).toBeVisible();
-
-  await page.getByTestId('docs-sidebar-new-doc').click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  for (const kind of ['Domain', 'Capability', 'Element', 'Document']) {
-    await expect(dialog.getByRole('button', { name: kind, exact: true })).toBeVisible();
-  }
-  await expect(dialog.getByRole('button')).toHaveCount(5);
-});
 
 test('out-of-scope URLs and crosslinks use one exact Document reader and return cleanly', async ({ page }) => {
   await loadVault(page, MIXED_LIBRARY_VAULT);
@@ -150,17 +99,6 @@ test('pinned, recent, and restored tabs stay inside the ontology scope', async (
   await expect(page.locator('[data-docs-header-zone="tabs"]')).toContainText('Settlement');
   await expect(page.locator('[data-docs-header-zone="tabs"]')).toContainText('Payments');
   await expect(page.locator('[data-docs-header-zone="tabs"]')).not.toContainText('Vault instructions');
-});
-
-test('a wiki-only vault leaves Ontology empty and restores no ordinary tab', async ({ page }) => {
-  await loadVault(page, WIKI_ONLY_LIBRARY_VAULT);
-  await page.goto('/en/docs/?source=local&slug=README');
-  await expect(page.getByRole('heading', { level: 1, name: 'Document' })).toHaveCount(1);
-  await expect(page.locator('[data-docs-header-zone="tabs"]')).toContainText('Vault instructions');
-  await openOntology(page);
-  await expectCensus(page, '0 documents');
-  await expect(page.locator('[data-docs-header-zone="tabs"]')).not.toContainText('Vault instructions');
-  await expect(page.getByRole('heading', { level: 1, name: 'Ontology' })).toHaveCount(1);
 });
 
 test('returning from Library keeps the selected map concept and search', async ({ page }) => {

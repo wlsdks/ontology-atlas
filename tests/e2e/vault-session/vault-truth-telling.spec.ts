@@ -4,8 +4,9 @@ import { waitForAnimationsDone } from "../settle";
 import { BROKEN_VAULT } from "../fixtures/broken-vault";
 
 /**
- * Defective-vault reader diagnostics: exact errors, untyped documents and map evidence; a healthy
- * sample cannot exercise these.
+ * Defective-vault map evidence, read in the reader a person opens. Errors beside the file and a
+ * kind-less document's own problem are proven in `DocFrontmatterBlock.test.tsx`; which documents
+ * get a map address in `topology-address-for-doc.test.ts` and `ontology-address-for-doc.test.ts`.
  */
 
 async function loadVault(page: Page, seed: Record<string, string>) {
@@ -69,37 +70,6 @@ async function measureDoc(page: Page, title: string, expectFile: string) {
 }
 
 test.describe("defective vault: does the screen state the check result", () => {
-  test("(2) errors show beside the file, not only warnings", async ({ page }) => {
-    await loadVault(page, BROKEN_VAULT);
-    await openDocument(page, "capabilities/checkout");
-    const checkout = await measureDoc(page, "결제하기", "capabilities/checkout.md");
-    console.log("[doc/checkout]", JSON.stringify(checkout));
-    expect(checkout.hasBlock).toBe(true);
-    const severities = checkout.diagnostics.map((d) => d.severity);
-    expect(severities, "missing-uid is an error; showing only warnings is exactly backwards").toContain(
-      "error",
-    );
-    expect(severities, "warnings on the same document must keep showing").toContain("warning");
-  });
-
-  test("(3) a document without kind states its own problem", async ({ page }) => {
-    await loadVault(page, BROKEN_VAULT);
-    await openDocument(page, "notes/handover");
-    const note = await measureDoc(page, "인수인계 메모", "notes/handover.md");
-    console.log("[doc/handover]", JSON.stringify(note));
-    expect(
-      note.hasBlock,
-      "without kind the block itself was not drawn, so the most common path to disappearing stays silent",
-    ).toBe(true);
-    expect(note.diagnostics.length).toBeGreaterThan(0);
-
-    await openDocument(page, "elements/ghost");
-    const ghost = await measureDoc(page, "유령 모듈", "elements/ghost.md");
-    console.log("[doc/ghost]", JSON.stringify(ghost));
-    expect(ghost.hasBlock, "the same holds when kind is empty").toBe(true);
-    expect(ghost.diagnostics.map((d) => d.severity)).toContain("error");
-  });
-
   test("(4) a document absent from the map claims no map evidence and has no dead CTA", async ({
     page,
   }) => {

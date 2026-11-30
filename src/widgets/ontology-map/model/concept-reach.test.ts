@@ -127,6 +127,16 @@ describe("readConceptReach", () => {
     expect(reach?.domainUnits).toEqual({ capabilities: label.capabilityIds.length, elements: label.elementCount });
   });
 
+  it.each(VAULTS)("counts every domain and capability of the %s vault as the map's count line does", (_name, manifest) => {
+    const { graphNodes, graphEdges, model } = vaultGraph(manifest);
+    const ids = graphNodes.filter((n) => n.kind === "domain" || n.kind === "capability").map((n) => n.id);
+    expect(ids.length).toBeGreaterThan(10);
+    for (const id of ids) {
+      const reach = readConceptReach(graphNodes, graphEdges, id)!;
+      expect({ id, needs: reach.needs.length, neededBy: reach.neededBy.length }).toEqual({ id, ...cachedGraphAttention(model, id, true).reach });
+    }
+  });
+
   it("has no reach for a project or a concept the map does not draw", () => {
     expect(readConceptReach(nodes, edges, "project:shop")).toBeNull();
     expect(readConceptReach(nodes, edges, "document:adr-1")).toBeNull();

@@ -2,12 +2,15 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   CROWDED_SOURCE,
-  HOOKLESS_SOURCE,
-  MISSING_CODEX_HOOK_SOURCE,
-  UNRESOLVED_HOOK_SOURCE,
   installHarnessRuntime,
   mountHarnessVault,
 } from "../harness-tab-fixture";
+
+/*
+ * How each hook, script and copy is filed and judged (a command with no script, a Codex hook's
+ * approval gate, unwired scripts, a copy that differs from its twin) is proven in
+ * `src/widgets/harness-setup/model/harness-setup.test.ts`; these keep the page's layout and focus.
+ */
 
 type SetupOptions = { source?: Record<string, string>; locale?: string; viewport?: { width: number; height: number } };
 
@@ -27,43 +30,6 @@ const problemChip = (page: Page, kind: string) =>
   page.getByTestId("harness-problems").locator(`[data-harness-problem="${kind}"]`);
 
 test.describe("harness Setup files and statuses", () => {
-  test("a hook command that runs no script file is shown as written, with no status and no problem", async ({ page }) => {
-    await openSetup(page, { source: UNRESOLVED_HOOK_SOURCE });
-    await expect(page.getByTestId("harness-problems")).toHaveCount(0);
-    await category(page, "hooks").click();
-    const row = items(page).filter({ hasText: "npx prettier --write ." });
-    await expect(row).toBeVisible();
-    await expect(row.locator("[data-harness-status]")).toHaveCount(0);
-    await row.click();
-    const detail = page.getByTestId("harness-item-detail");
-    await expect(detail).toContainText("PostToolUse");
-    await expect(detail.locator("[data-harness-status]")).toHaveCount(0);
-  });
-
-  test("a Codex hook says it needs approval in Codex beside its own status", async ({ page }) => {
-    await openSetup(page, { source: MISSING_CODEX_HOOK_SOURCE, locale: "en" });
-    await expect(category(page, "blockingHooks")).toHaveAttribute("aria-selected", "true");
-    const codexHooks = page.getByTestId("harness-items").locator('[data-harness-item*=".codex/hooks.json"]');
-    await expect(codexHooks).toHaveCount(2);
-    for (const row of await codexHooks.all()) {
-      await expect(row.locator('[data-harness-status="approval"]')).toHaveText("Needs approval in Codex");
-    }
-    await expect(category(page, "blockingHooks").locator("[data-harness-problem-count]")).toHaveAttribute("data-harness-problem-count", "2");
-    await expect(page.getByTestId("harness-problems")).toContainText("2 problems");
-  });
-
-  test("a repository with no hooks has no problems and lists its scripts on disk as not wired", async ({ page }) => {
-    await openSetup(page, { source: HOOKLESS_SOURCE, locale: "en" });
-    await expect(page.getByTestId("harness-problems")).toHaveCount(0);
-    for (const id of ["contextHooks", "blockingHooks", "hooks", "otherHooks"]) {
-      await expect(category(page, id)).toHaveCount(0);
-    }
-    const unwired = category(page, "unwiredHooks");
-    await expect(unwired.locator("[data-harness-group-count]")).toHaveText("2");
-    await unwired.click();
-    await expect(items(page).first().locator('[data-harness-status="unwired"]')).toHaveText("Not wired");
-  });
-
   test("a crowded repository keeps the page inside the window and scrolls its lists", async ({ page }) => {
     await openSetup(page, { source: CROWDED_SOURCE });
     const blocking = category(page, "blockingHooks");
@@ -77,20 +43,6 @@ test.describe("harness Setup files and statuses", () => {
       .toBeGreaterThan(0);
     const box = (await page.getByTestId("harness-setup").boundingBox())!;
     expect(box.y + box.height, "the Setup slot grew past the window").toBeLessThanOrEqual(900);
-  });
-
-  test("Claude and Codex copies that differ are a neutral fact that opens side by side", async ({ page }) => {
-    await openSetup(page, { locale: "en" });
-    await expect(page.getByTestId("harness-problems").locator("[data-harness-problem]")).toHaveCount(1);
-    await expect(problemChip(page, "hook-missing")).toHaveCount(1);
-    await category(page, "skills").click();
-    await item(page, "skill:.claude/skills/po-pass").click();
-    const detail = page.getByTestId("harness-item-detail");
-    await expect(detail.locator('[data-harness-status="copy"]')).toHaveText("Differs from Codex copy");
-    const diff = page.getByTestId("harness-drift-diff");
-    await expect(diff).toContainText(".claude/skills/po-pass/SKILL.md");
-    await expect(diff).toContainText(".agents/skills/po-pass/SKILL.md");
-    await expect(diff.locator('[data-harness-drift-line="only-here"]').first()).toBeVisible();
   });
 
   test("at phone width the items follow the categories and a file opens in a dialog that returns focus", async ({ page }) => {
