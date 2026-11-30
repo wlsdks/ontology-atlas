@@ -9,8 +9,8 @@
 # - A dispatch naming `plan_from=<main sha>` plans like a pull request against that commit: the
 #   mapped specs plus the merge smoke set (`scripts/ci/merge-smoke-specs.mjs`). That is the opt-in
 #   for a change whose screens should be measured before it merges.
-# - `pnpm pr:land` and every train body name the newest scheduled run's failing specs while it is
-#   red (`scripts/lib/landing/pr-land/main-health.mjs`).
+# - `pnpm pr:land`, every train body and every agent session's start (`pnpm main:health`) name the
+#   newest scheduled run's failing specs while it is red (`scripts/lib/landing/pr-land/main-health.mjs`).
 #
 # The specs run on `macos-15`, the system the app ships on and authors run specs on, so a red night
 # reproduces locally. The built folders are built once on Linux and downloaded. A free account runs
