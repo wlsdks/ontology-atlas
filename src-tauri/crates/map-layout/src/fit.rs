@@ -5,6 +5,7 @@
 //! of b bodies and n members with R separation rounds; elements are O(E).
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::cluster::{
     element_fan_radius, estimate_footprint, layout_cluster, ClusterInput, LocalCluster, Partner,
@@ -75,6 +76,7 @@ struct GraphBasis<'a> {
     domains: Vec<DomainBasis<'a>>,
     centres: HashMap<String, Point>,
     degree: HashMap<&'a str, u32>,
+    threads: usize,
 }
 
 /// Places a domain graph in world space. Domains go through ForceAtlas2 around the project, each
@@ -83,18 +85,23 @@ struct GraphBasis<'a> {
 /// domain's title block is kept clear at the scale the fit will show; the graph is fitted once more
 /// to the name rows alone, and that picture wins when the full titles outgrow the area or it shows
 /// clearly larger.
+///
+/// Clusters are laid out on up to `threads` threads (0 and 1 mean the caller's thread alone); the
+/// result is the same bytes for any count.
 pub fn layout_flat_graph(
     model: &DialModel,
     order: &[String],
     tokens: &LayoutTokens,
     pins: Option<&Pins>,
     frame: Option<&Frame>,
+    threads: usize,
 ) -> FlatLayout {
     let area = frame.and_then(|f| f.area_px);
     let aspect = area.map_or(tokens.aspect, |a| {
         MAX_ASPECT.min(MIN_ASPECT.max(a.width / a.height))
     });
-    let basis = graph_basis(model, order, tokens, pins, aspect);
+    let mut basis = graph_basis(model, order, tokens, pins, aspect);
+    basis.threads = threads.max(1);
     let full = FitFrame::of(frame);
     let name_rows = frame.and_then(|f| {
         f.compact_titles.as_ref().map(|titles| FitFrame {
@@ -374,7 +381,48 @@ fn graph_basis<'a>(
         domains,
         centres,
         degree,
+        threads: 1,
     }
+}
+
+/// `items.iter().map(f).collect()` on up to `threads` threads: each takes the next unclaimed item,
+/// and the results are put back in item order, so the output does not depend on the thread count.
+fn map_in_order<T: Sync, R: Send>(
+    items: &[T],
+    threads: usize,
+    f: impl Fn(&T) -> R + Sync,
+) -> Vec<R> {
+    let threads = threads.min(items.len());
+    if threads <= 1 {
+        return items.iter().map(f).collect();
+    }
+    let next = AtomicUsize::new(0);
+    let mut placed: Vec<(usize, R)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        let k = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(item) = items.get(k) else {
+                            return done;
+                        };
+                        done.push((k, f(item)));
+                    }
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| {
+                worker
+                    .join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            })
+            .collect()
+    });
+    placed.sort_by_key(|&(k, _)| k);
+    placed.into_iter().map(|(_, r)| r).collect()
 }
 
 fn fallback_title(tokens: &LayoutTokens) -> Title {
@@ -419,29 +467,25 @@ fn place_graph(
     let member_clearance = frame.cap_disc_px * member_world_per_px;
     let mut centres = basis.centres.clone();
     let origin = Point { x: 0.0, y: 0.0 };
-    let locals: Vec<LocalCluster> = basis
-        .domains
-        .iter()
-        .map(|d| {
-            let centre = pinned
-                .contains_key(d.id)
-                .then(|| centres.get(d.id).copied().unwrap_or(origin));
-            let input = ClusterInput {
-                dependencies: &d.dependencies,
-                domain_id: d.id,
-                items: &d.items,
-                outward: d.outward,
-                partners: &d.partners,
-                degree: &basis.degree,
-                pinned,
-                centre,
-                title: title_at(d.id, member_world_per_px),
-                room: room_of(d.id),
-                member_clearance,
-            };
-            layout_cluster(&input, tokens)
-        })
-        .collect();
+    let locals: Vec<LocalCluster> = map_in_order(&basis.domains, basis.threads, |d| {
+        let centre = pinned
+            .contains_key(d.id)
+            .then(|| centres.get(d.id).copied().unwrap_or(origin));
+        let input = ClusterInput {
+            dependencies: &d.dependencies,
+            domain_id: d.id,
+            items: &d.items,
+            outward: d.outward,
+            partners: &d.partners,
+            degree: &basis.degree,
+            pinned,
+            centre,
+            title: title_at(d.id, member_world_per_px),
+            room: room_of(d.id),
+            member_clearance,
+        };
+        layout_cluster(&input, tokens)
+    });
     let footprints: HashMap<String, f64> = basis
         .domains
         .iter()

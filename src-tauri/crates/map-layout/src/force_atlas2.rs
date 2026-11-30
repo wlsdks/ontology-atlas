@@ -325,28 +325,46 @@ fn repulse_barnes_hut(rows: &mut [f32], regions: &[Region]) {
     }
 }
 
+/// Exact anti-collision repulsion over every pair. A fixed body never moves, so a pair of two fixed
+/// bodies is skipped and a fixed body's own force is never summed: every movable body's sums stay
+/// as they were, in the same order.
 fn repulse_exact(rows: &mut [f32]) {
     let order = rows.len();
     for n1 in (0..order).step_by(PPN) {
+        let fixed1 = rows[n1 + NODE_FIXED] == 1.0;
+        let (x1, y1, size1, mass1) = (
+            read(rows, n1 + NODE_X),
+            read(rows, n1 + NODE_Y),
+            read(rows, n1 + NODE_SIZE),
+            read(rows, n1 + NODE_MASS),
+        );
+        let (mut dx1, mut dy1) = (rows[n1 + NODE_DX], rows[n1 + NODE_DY]);
         for n2 in (0..n1).step_by(PPN) {
-            let xd = read(rows, n1 + NODE_X) - read(rows, n2 + NODE_X);
-            let yd = read(rows, n1 + NODE_Y) - read(rows, n2 + NODE_Y);
-            let distance = libm::sqrt(xd * xd + yd * yd)
-                - read(rows, n1 + NODE_SIZE)
-                - read(rows, n2 + NODE_SIZE);
-            let masses = SCALING_RATIO * read(rows, n1 + NODE_MASS) * read(rows, n2 + NODE_MASS);
+            let fixed2 = rows[n2 + NODE_FIXED] == 1.0;
+            if fixed1 && fixed2 {
+                continue;
+            }
+            let xd = x1 - read(rows, n2 + NODE_X);
+            let yd = y1 - read(rows, n2 + NODE_Y);
+            let distance = libm::sqrt(xd * xd + yd * yd) - size1 - read(rows, n2 + NODE_SIZE);
             let factor = if distance > 0.0 {
-                masses / distance / distance
+                SCALING_RATIO * mass1 * read(rows, n2 + NODE_MASS) / distance / distance
             } else if distance < 0.0 {
-                100.0 * SCALING_RATIO * read(rows, n1 + NODE_MASS) * read(rows, n2 + NODE_MASS)
+                100.0 * SCALING_RATIO * mass1 * read(rows, n2 + NODE_MASS)
             } else {
                 continue;
             };
-            add(rows, n1 + NODE_DX, xd * factor);
-            add(rows, n1 + NODE_DY, yd * factor);
-            add(rows, n2 + NODE_DX, -(xd * factor));
-            add(rows, n2 + NODE_DY, -(yd * factor));
+            if !fixed1 {
+                dx1 = (f64::from(dx1) + xd * factor) as f32;
+                dy1 = (f64::from(dy1) + yd * factor) as f32;
+            }
+            if !fixed2 {
+                add(rows, n2 + NODE_DX, -(xd * factor));
+                add(rows, n2 + NODE_DY, -(yd * factor));
+            }
         }
+        rows[n1 + NODE_DX] = dx1;
+        rows[n1 + NODE_DY] = dy1;
     }
 }
 

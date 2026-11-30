@@ -119,21 +119,63 @@ pub fn separate(bodies: &mut [Body], gap: f64, rounds: u32) {
         separate_near(bodies, gap, rounds);
         return;
     }
+    separate_pairs(bodies, gap, rounds);
+}
+
+/// The pair test over positions copied into flat arrays, with `push_apart`'s arithmetic inlined:
+/// the same pushes in the same order, with no per-pair borrow of the bodies.
+fn separate_pairs(bodies: &mut [Body], gap: f64, rounds: u32) {
+    let n = bodies.len();
+    let mut xs: Vec<f64> = bodies.iter().map(|b| b.x).collect();
+    let mut ys: Vec<f64> = bodies.iter().map(|b| b.y).collect();
+    let rs: Vec<f64> = bodies.iter().map(|b| b.r).collect();
+    let fixed: Vec<bool> = bodies.iter().map(|b| b.fixed).collect();
     for _ in 0..rounds {
         let mut moved = false;
         for i in 0..n {
             for j in i + 1..n {
-                if bodies[i].fixed && bodies[j].fixed {
+                if fixed[i] && fixed[j] {
                     continue;
                 }
-                if push_apart(bodies, i, j, gap) {
-                    moved = true;
+                let need = rs[i] + rs[j] + gap;
+                let mut dx = xs[j] - xs[i];
+                let mut dy = ys[j] - ys[i];
+                let squared = dx * dx + dy * dy;
+                if squared >= need * need {
+                    continue;
                 }
+                let mut d = libm::sqrt(squared);
+                if d < 1e-6 {
+                    let a = seed_angle(&format!("{}|{}", bodies[i].id, bodies[j].id));
+                    dx = libm::cos(a);
+                    dy = libm::sin(a);
+                    d = 1.0;
+                }
+                let push = need - d;
+                let ux = dx / d;
+                let uy = dy / d;
+                let p_share = if fixed[i] {
+                    0.0
+                } else if fixed[j] {
+                    1.0
+                } else {
+                    0.5
+                };
+                let q_share = 1.0 - p_share;
+                xs[i] -= ux * push * p_share;
+                ys[i] -= uy * push * p_share;
+                xs[j] += ux * push * q_share;
+                ys[j] += uy * push * q_share;
+                moved = true;
             }
         }
         if !moved {
-            return;
+            break;
         }
+    }
+    for (b, (x, y)) in bodies.iter_mut().zip(xs.into_iter().zip(ys)) {
+        b.x = x;
+        b.y = y;
     }
 }
 
