@@ -99,7 +99,8 @@ versions", "Release runbook") explains each gate; these are the commands.
 
 **Beta, then promotion.** A beta release is a GitHub pre-release: no
 `latest.json`, so no installed app is offered it, and `/download` never names
-it. The cut also starts the whole browser suite on the tag. Promotion needs no
+it. The cut also starts the whole browser suite on the tag, unless its commit
+already passed a whole run, whose verdict stands. Promotion needs no
 waiting period, only that browser run green on the beta's commit; it publishes
 the beta's bytes unchanged.
 
