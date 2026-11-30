@@ -5,8 +5,10 @@
  * plan whose browser mode is `full`). They run when a change maps to them: `pnpm checks:changed`
  * before merge, and a dispatch with `plan_from` after it.
  *
- * `POST_MERGE_SPECS` is the `post-merge` Playwright project. A new spec defaults to the journeys;
- * `e2e-suite-split.contract.test.ts` keeps this list, the projects and the workflow in step.
+ * `POST_MERGE_SPECS` is the `post-merge` Playwright project. A spec here needs a check rule mapping
+ * it to the code it measures, or nothing would ever run it; `e2e-suite-split.contract.test.ts`
+ * holds that, and keeps this list, the projects and the workflow in step. A new spec defaults to
+ * the journeys.
  */
 export const POST_MERGE_SPECS = [
   // Frame, motion and performance instruments sampling wall-clock time
@@ -56,14 +58,6 @@ export const POST_MERGE_SPECS = [
   // Contrast measured route by route, and the probe the geometry audits share
   "design-audits/contrast-ratchet.spec.ts",
   "design-audits/ui-audit-probe.spec.ts",
-] as const;
-
-/**
- * Measurements no `scripts/lib/check-rules` entry maps to a source yet. They stay in the projects
- * they had, out of the whole run with the list above, and run when their own spec changes or by
- * name. Each moves into `POST_MERGE_SPECS` once a rule maps the code it measures.
- */
-export const UNMAPPED_MEASUREMENT_SPECS = [
   // Map drawing, camera and motion
   "map/analysis-workbench.spec.ts",
   "map/camera/map-pan-zoom-speed.spec.ts",
@@ -98,3 +92,4 @@ export const UNMAPPED_MEASUREMENT_SPECS = [
   "gateway/harness-film.spec.ts",
   "gateway/moru-download-hero.spec.ts",
 ] as const;
+

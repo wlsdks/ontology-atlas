@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 
 import { defineConfig, type Project } from '@playwright/test';
 
-import { POST_MERGE_SPECS, UNMAPPED_MEASUREMENT_SPECS } from './tests/e2e/post-merge-specs';
+import { POST_MERGE_SPECS } from './tests/e2e/post-merge-specs';
 import { WEBSITE_SPECS } from './tests/e2e/website-specs';
 import { APP_FOLDER, SITE_FOLDER } from './scripts/lib/web/built-folders.mjs';
 import { foreignServer } from './scripts/lib/ci/playwright-server-owner.mjs';
@@ -74,12 +74,10 @@ export function isWholeRun(env: Record<string, string | undefined>): boolean {
 const globs = (files: readonly string[]) => files.map((file) => `**/${file}`);
 const inBoth = POST_MERGE_SPECS.filter((file) => (WEBSITE_SPECS as readonly string[]).includes(file));
 const wholeRun = isWholeRun(process.env);
-/** Measurements outside `POST_MERGE_SPECS` keep their project and leave only the whole run. */
-const unmappedMeasurements = wholeRun ? [...UNMAPPED_MEASUREMENT_SPECS] : [];
 
 function projects(): Project[] {
   const app: Project[] = [
-    { name: 'smoke', testIgnore: globs([...POST_MERGE_SPECS, ...WEBSITE_SPECS, ...unmappedMeasurements]), use: { baseURL: appOrigin.origin } },
+    { name: 'smoke', testIgnore: globs([...POST_MERGE_SPECS, ...WEBSITE_SPECS]), use: { baseURL: appOrigin.origin } },
     {
       name: 'post-merge',
       testMatch: globs(POST_MERGE_SPECS.filter((file) => !inBoth.includes(file))),
@@ -89,7 +87,7 @@ function projects(): Project[] {
     },
   ];
   const site: Project[] = [
-    { name: 'website', testMatch: globs(WEBSITE_SPECS), testIgnore: globs([...POST_MERGE_SPECS, ...unmappedMeasurements]), use: { baseURL: siteOrigin.origin } },
+    { name: 'website', testMatch: globs(WEBSITE_SPECS), testIgnore: globs(POST_MERGE_SPECS), use: { baseURL: siteOrigin.origin } },
     {
       name: 'website-post-merge',
       testMatch: globs(inBoth),

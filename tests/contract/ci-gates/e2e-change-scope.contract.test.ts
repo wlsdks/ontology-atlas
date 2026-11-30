@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { isWholeRun } from '../../../playwright.config';
 import { buildImpactPlan, encodePlan } from '../../../scripts/ci/classify-change.mjs';
 import { commandsForLane } from '../../../scripts/ci/run-ci-lane.mjs';
-import { POST_MERGE_SPECS, UNMAPPED_MEASUREMENT_SPECS } from '../../e2e/post-merge-specs';
+import { POST_MERGE_SPECS } from '../../e2e/post-merge-specs';
 
 /**
  * The browser suite's scope: a whole run (nightly, release gate) runs the journeys, and a
@@ -27,7 +27,7 @@ const WHOLE_RUN_TESTS = 837;
 const MEASURED_SOURCE = 'src/widgets/ontology-map/morph/layout-morph.ts';
 const ITS_MEASUREMENT = 'map/frame-loop/map-layout-morph.spec.ts';
 
-const measurements = new Set<string>([...POST_MERGE_SPECS, ...UNMAPPED_MEASUREMENT_SPECS]);
+const measurements = new Set<string>(POST_MERGE_SPECS);
 const specsOnDisk = readdirSync(E2E_DIR, { recursive: true })
   .map((entry) => String(entry).split(sep).join('/'))
   .filter((entry) => entry.endsWith('.spec.ts'));
