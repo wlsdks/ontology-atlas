@@ -428,10 +428,14 @@ mod tests {
         let before = CHARACTERS_READ.with(Cell::get);
         assert_eq!(list_item(&text), None);
         assert_eq!(list_item(&format!("{text}x")), Some("x"));
-        // Three passes over each line: the whitespace, the line breaks and the item's start.
+        // Three passes over each line at most: the whitespace, the line breaks and the item's
+        // start. The line-break pass reads every character of both lines, so a count below that
+        // means the characters were read past the counter.
+        let read = CHARACTERS_READ.with(Cell::get) - before;
         assert!(
-            CHARACTERS_READ.with(Cell::get) - before <= 3 * (2 * text.len() + 1),
-            "a line of whitespace is read in one pass"
+            read <= 3 * (2 * text.len() + 1),
+            "a line of whitespace is read in one pass: {read}"
         );
+        assert!(read >= 2 * text.len(), "every character is counted: {read}");
     }
 }
