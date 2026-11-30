@@ -3554,30 +3554,6 @@
       "path": "vault/.ontology-atlas/map-analysis.jsonl",
       "fileSystem": "case-sensitive",
       "reason": "A write to CAPABILITIES/NORMAL makes a new node where macOS opened capabilities/normal, so the activity and analysis logs gain a line."
-    },
-    {
-      "case": "survey/analyze-repo-structure-hostile-tree",
-      "where": "answer",
-      "id": 2,
-      "path": "result.content[0].text",
-      "fileSystem": "normalization-sensitive",
-      "reason": "The decomposed name of src/payment/cafe with a combining accent is listed, and its export cafe is not read where the file system keeps the decomposed form apart; macOS, which recorded the golden, reads it."
-    },
-    {
-      "case": "survey/analyze-repo-structure-hostile-tree",
-      "where": "answer",
-      "id": 3,
-      "path": "result.content[0].text",
-      "fileSystem": "normalization-sensitive",
-      "reason": "The decomposed name of src/payment/cafe with a combining accent is listed, and its export cafe is not read where the file system keeps the decomposed form apart; macOS, which recorded the golden, reads it."
-    },
-    {
-      "case": "survey/analyze-repo-structure-hostile-tree",
-      "where": "answer",
-      "id": 5,
-      "path": "result.content[0].text",
-      "fileSystem": "normalization-sensitive",
-      "reason": "The decomposed name of src/payment/cafe with a combining accent is listed, and its export cafe is not read where the file system keeps the decomposed form apart; macOS, which recorded the golden, reads it."
     }
   ]
 }
