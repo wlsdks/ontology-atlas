@@ -120,6 +120,8 @@ test('a person builds a small ontology by hand on the map, and takes changes bac
     slug: 'capabilities/refunds',
   });
   expect(await readFile(page, 'capabilities/refunds.md')).toContain('\n# Refund requests\n');
+  // Only the newest change can be undone, so the relation's notice no longer offers Undo.
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Relation added' })).toHaveCount(0);
   await undoFromNotice(page, 'Renamed “Refunds” to “Refund requests”');
   await expect.poll(() => readFile(page, 'capabilities/refunds.md'), { timeout: 15_000 }).toBe(beforeRename);
 
