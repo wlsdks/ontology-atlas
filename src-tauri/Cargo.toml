@@ -31,6 +31,7 @@ members = [
   "crates/wiki-pages",
   "crates/project-source",
   "crates/project-meaning",
+  "crates/name-match",
   "crates/mcp-server",
 ]
 
