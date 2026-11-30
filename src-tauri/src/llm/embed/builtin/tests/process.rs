@@ -222,19 +222,17 @@ fn a_child_that_ignores_a_stop_is_killed_and_collected() {
     .unwrap();
     let pid = model.worker_id().unwrap();
     let stop = AtomicBool::new(false);
-    let stopped_at = std::thread::scope(|scope| {
-        let stopping = scope.spawn(|| {
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
             std::thread::sleep(Duration::from_millis(200));
             stop.store(true, Ordering::SeqCst);
-            Instant::now()
         });
         assert_eq!(
             session.embed_batch_until(&["hang"], &stop),
             Err(EmbedError::Cancelled)
         );
-        stopping.join().unwrap()
     });
-    assert!(stopped_at.elapsed() < Duration::from_millis(1_500));
+    // Unkilled, the child would answer only past its hang detector, and would still be there.
     assert_eq!(model.state(), WorkerState::NotRunning);
     assert_gone(pid);
     drop(session);

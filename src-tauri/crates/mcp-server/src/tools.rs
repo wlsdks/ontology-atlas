@@ -13,6 +13,7 @@ use crate::error::ToolError;
 use crate::write_checkpoint::Permit;
 use crate::write_tool::WriteTool;
 
+mod agent_brief_meaning;
 mod analyze_repo_structure;
 mod argument_checks;
 mod compile_ontology;
@@ -33,6 +34,7 @@ mod list_concepts;
 mod meaning_readiness_facts;
 mod project_graph;
 mod project_meaning_context;
+mod project_source_remedy;
 mod project_source_scope;
 mod query_ontology;
 mod read_source;

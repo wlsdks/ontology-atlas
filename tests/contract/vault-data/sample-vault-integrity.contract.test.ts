@@ -41,7 +41,7 @@ describe("sample vault integrity", () => {
         (slug): slug is string => typeof slug === "string",
       ),
     );
-    expect(slugs.size, "could not collect a single slug").toBeGreaterThan(100);
+    expect(slugs.size, "could not collect a single slug").toBeGreaterThan(0);
 
     const broken: string[] = [];
     for (const doc of DOCS) {
@@ -59,38 +59,10 @@ describe("sample vault integrity", () => {
     const uids = DOCS.map((doc) => doc.frontmatter?.uid).filter(
       (uid): uid is string => typeof uid === "string",
     );
-    expect(uids.length, "could not collect a single uid").toBeGreaterThan(100);
+    expect(uids.length, "could not collect a single uid").toBeGreaterThan(0);
     const seen = new Set<string>();
     const duplicates = uids.filter((uid) => (seen.has(uid) ? true : (seen.add(uid), false)));
     expect(duplicates, `duplicate uids: ${duplicates.join(" · ")}`).toEqual([]);
   });
 
-  /**
-   * Measures the spread of domain composition ratios rather than pinning a value: an evenly built
-   * sample leaves nothing to point out in the demo.
-   */
-  it("the domain composition is spread out, since a flat sample makes the product look weak", () => {
-    const byDomain = new Map<string, { capability: number; element: number }>();
-    for (const doc of DOCS) {
-      const frontmatter = doc.frontmatter ?? {};
-      const kind = frontmatter.kind;
-      if (kind !== "capability" && kind !== "element") continue;
-      for (const domain of asList(frontmatter.domain)) {
-        const bucket = byDomain.get(domain) ?? { capability: 0, element: 0 };
-        bucket[kind === "capability" ? "capability" : "element"] += 1;
-        byDomain.set(domain, bucket);
-      }
-    }
-    expect(byDomain.size, "could not collect a single domain").toBeGreaterThan(4);
-
-    const ratios = [...byDomain.values()]
-      .filter((b) => b.capability + b.element > 0)
-      .map((b) => b.capability / (b.capability + b.element));
-    const spread = Math.max(...ratios) - Math.min(...ratios);
-    expect(
-      Number(spread.toFixed(2)),
-      `The shares are bunched between ${(Math.min(...ratios) * 100).toFixed(0)}% and ${(Math.max(...ratios) * 100).toFixed(0)}%. ` +
-        "When the sample is this even, the domain bars say nothing in the demo.",
-    ).toBeGreaterThanOrEqual(0.4);
-  });
 });

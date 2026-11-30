@@ -3,10 +3,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { seedFirstRunSeen } from '../first-run-seed';
 import { installLibraryWorkHarness, type LibraryWorkRuntimeId } from '../library-work-harness';
 
-/** Each message is the one `readAcpTrouble` classifies into that kind. */
+/**
+ * Which card a trouble kind draws (door or retry, the sign-in repair) is proven in
+ * `ErrorCard.test.tsx`; this walk proves the door reaches Agents from a failed start.
+ */
 const LAUNCH = 'spawn npx ENOENT';
-const NETWORK = 'fetch failed: ECONNREFUSED';
-const AUTH = 'Failed to authenticate: OAuth session expired (authentication_failed)';
 
 async function openDockWithFailingStart(page: Page, startError: string, runtimeId?: LibraryWorkRuntimeId) {
   await page.setViewportSize({ width: 1512, height: 982 });
@@ -52,30 +53,3 @@ test('the card that cannot offer a retry offers the screen it names instead', as
   await door.click();
   await expect(page).toHaveURL(/\/en\/agents/);
 });
-
-test('a kind whose retry can work keeps the retry, and gets no door', async ({ page }) => {
-  const card = await openDockWithFailingStart(page, NETWORK);
-  await expect(card).toBeVisible();
-  await expect(card).toHaveAttribute('data-trouble', 'network');
-  await expect(card.getByTestId('acp-chat-error-retry')).toBeVisible();
-  await expect(card.getByTestId('acp-chat-error-agents')).toHaveCount(0);
-});
-
-// The harness's default runtime id is in no chat registry, so it stands for a tool the card does not know.
-const SIGN_IN_REPAIR: ReadonlyArray<{ runtimeId?: LibraryWorkRuntimeId; hint: RegExp; command: RegExp | null }> = [
-  { runtimeId: 'claude-acp', hint: /keychain entry/, command: /^security delete-generic-password/ },
-  { runtimeId: 'codex-acp', hint: /codex login/, command: /^codex login$/ },
-  { hint: /where you set it up/, command: null },
-];
-
-for (const { runtimeId, hint, command } of SIGN_IN_REPAIR) {
-  test(`a sign-in trouble names the repair for ${runtimeId ?? 'an unknown tool'}`, async ({ page }) => {
-    const card = await openDockWithFailingStart(page, AUTH, runtimeId);
-    await expect(card).toHaveAttribute('data-trouble', 'auth');
-    await expect(card).toContainText(hint);
-    await card.getByTestId('acp-chat-error-details').click();
-    const repair = card.getByTestId('acp-chat-auth-repair');
-    if (command) await expect(repair).toHaveText(command);
-    else await expect(repair).toHaveCount(0);
-  });
-}

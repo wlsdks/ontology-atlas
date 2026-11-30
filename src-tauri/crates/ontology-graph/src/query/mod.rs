@@ -31,15 +31,17 @@ use serde::Serialize;
 
 use crate::compiled_graph::CompiledGraph;
 
+pub use containment_steps::containment_reads;
 pub use operation::Operation;
 pub use project_scope_slugs::project_scope_slugs;
 pub use query_error::QueryError;
 pub use relation_set::RELATION_TYPE_VALUES;
 pub use request::{Direction, QueryRequest, SEARCH_BUDGET_MAX};
 pub use selection::{
-    is_match_nodes, match_nodes, parse_ignore_patterns, project_holdings, LineSpan, NodeSort,
-    OutsideFacts, ProjectHoldings, ProjectMeaningFacts, SelectionArguments, SelectionOperation,
-    SelectionRequest, SourceNow, StaleSummary, UncertaintyRead, VaultValidationFacts, WitnessesNow,
+    is_match_nodes, match_nodes, parse_ignore_patterns, project_holdings, AgentBriefAnswer,
+    LineSpan, NodeSort, OutsideFacts, ProjectHoldings, ProjectMeaningAttachment,
+    ProjectMeaningFacts, SelectionArguments, SelectionOperation, SelectionRequest, SourceNow,
+    StaleSummary, UncertaintyRead, VaultValidationFacts, WitnessesNow,
 };
 pub use walks::WalkOperation;
 
@@ -76,6 +78,20 @@ pub struct QueryAnswer<'a> {
     operation: OperationAnswer<'a>,
     #[serde(rename = "compiledSummary")]
     compiled_summary: CompiledSummary<'a>,
+}
+
+impl<'a> QueryAnswer<'a> {
+    /// The brief, when the operation was `agent_brief`, for the tool layer to attach what only it
+    /// reads.
+    pub fn agent_brief_mut(&mut self) -> Option<&mut AgentBriefAnswer<'a>> {
+        match &mut self.operation {
+            OperationAnswer::Selection(answer) => match answer.as_mut() {
+                selection::SelectionAnswer::AgentBrief(brief) => Some(brief),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
 }
 
 /// Answers the call from `graph`. The operation that reads an analysis record is refused by name:

@@ -32,6 +32,13 @@ const FILES = {
   'wiki/returns.md': page,
 };
 
+/*
+ * Which row a passage found by meaning becomes and its reason are proven in
+ * `src/features/library/lib/questions/question-desk.test.ts`; a runner that did not answer held for
+ * the line in `search-failure.test.ts`; warming once per folder in `use-vector-search.warm.test.ts`;
+ * the coverage popover in `LibraryQuestionDesk.test.tsx`. These walks keep the two doors into setup
+ * and the field's one top edge.
+ */
 const found = (fields: Partial<VectorFound>): VectorFound => ({
   state: 'ok', failure: null, hits: [], staleDropped: 0, filesReady: 1240, filesTotal: 2000, busy: false, ...fields,
 });
@@ -72,58 +79,6 @@ const top = async (page: Page, testId: string) => {
   return (await read())[1];
 };
 
-test('a passage only meaning found is a row of its first sentence, its file and line, and Similar meaning', async ({ page }) => {
-  const question = 'Is unsealed merchandise accepted?';
-  const harness = await openDesk(page, {
-    status: LIBRARY_VECTOR_SCRIPT.ready,
-    foundByQuestion: { [question]: found({ hits: [{ path: 'sources/returns.md', lineStart: 7, lineEnd: 9, heading: 'Exceptions', score: 0.71 }] }) },
-  }, BUILTIN);
-  await ask(page, question);
-  await expect(rows(page)).toHaveCount(1);
-  const row = rows(page).first();
-  await expect(row.locator('[data-lead-sentence]')).toHaveText('Opened items cannot go back.');
-  await expect(row.locator('[data-lead-where]')).toContainText('returns.md');
-  await expect(row.locator('[data-lead-where]')).toContainText('line 8');
-  await expect(row.locator('[data-lead-reason]')).toHaveText(/^·\s*Similar meaning$/);
-  await expect(row.locator('[data-lead-sentence] .font-\\[var\\(--font-weight-emphasis\\)\\]')).toHaveCount(0);
-  const searches = await callsOf(harness, page, 'vault_vectors_search');
-  expect(searches.map((call) => call.params)).toEqual([{ rootPath: VAULT_ROOT, source: { kind: 'builtin' }, question, limit: 24, prefixes: ['wiki/', 'sources/'] }]);
-});
-
-test('a word lead inside a passage found by meaning is one row, counted once, for both reasons', async ({ page }) => {
-  const question = 'How long is the window?';
-  await openDesk(page, {
-    status: LIBRARY_VECTOR_SCRIPT.ready,
-    foundByQuestion: { [question]: found({ hits: [{ path: 'sources/returns.md', lineStart: 1, lineEnd: 3, heading: 'Returns', score: 0.9 }] }) },
-  }, BUILTIN);
-  await ask(page, question);
-  await expect(page.getByTestId('question-desk-results-head')).toContainText('1 passage found');
-  await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page).first().locator('[data-lead-sentence]')).toHaveText('Refund window is 15 days.');
-  await expect(rows(page).first().locator('[data-lead-reason]')).toHaveText(/^·\s*Same words · similar meaning$/);
-});
-
-test('a folder with nothing set up asks by words alone: no reason on a row, and no search or warm call', async ({ page }) => {
-  const harness = await openDesk(page);
-  await page.getByTestId('question-desk-input').focus();
-  await ask(page, 'When is a refund approved?');
-  await expect(rows(page)).toHaveCount(3);
-  await expect(page.locator('[data-lead-reason]')).toHaveCount(0);
-  expect(await callsOf(harness, page, 'vault_vectors_search')).toEqual([]);
-  expect(await callsOf(harness, page, 'vault_vectors_warm')).toEqual([]);
-});
-
-test('the field warms the model on its first focus in a ready folder, and only then', async ({ page }) => {
-  const harness = await openDesk(page, { status: LIBRARY_VECTOR_SCRIPT.ready }, BUILTIN);
-  const field = page.getByTestId('question-desk-input');
-  await field.focus();
-  await expect.poll(async () => (await callsOf(harness, page, 'vault_vectors_warm')).map((call) => call.params)).toEqual([{ source: { kind: 'builtin' } }]);
-  await field.blur();
-  await field.focus();
-  await ask(page, 'When is a refund approved?');
-  expect(await callsOf(harness, page, 'vault_vectors_warm')).toHaveLength(1);
-});
-
 test('when the model is gone the word rows stand, the line and one sentence say so, and the one Download again asks in the dialog first', async ({ page }) => {
   const harness = await openDesk(page, {
     status: LIBRARY_VECTOR_SCRIPT.ready,
@@ -151,58 +106,6 @@ test('when the model is gone the word rows stand, the line and one sentence say 
     .toEqual([{ rootPath: VAULT_ROOT, enabled: true, source: { kind: 'builtin' }, download: true }]);
 });
 
-test('says Ollama did not answer when the runner is down, and nothing when meaning is not ready', async ({ page }) => {
-  const harness = await openDesk(page, { status: LIBRARY_VECTOR_SCRIPT.ready, found: found({ state: 'failed', failure: 'runnerDown' }) }, BUILTIN);
-  const statusReads = (await callsOf(harness, page, 'vault_vectors_status')).length;
-  const line = page.getByTestId('meaning-desk-line');
-  await ask(page, 'When is a refund approved?');
-  await expect(page.getByTestId('question-desk-meaning-notice')).toHaveText('Ollama did not answer, so these results match words only.');
-  // The app leaves the folder's status at ready; the line holds what the search learned.
-  await expect(line).toHaveAttribute('data-state', 'runnerDown');
-  expect(await callsOf(harness, page, 'vault_vectors_status')).toHaveLength(statusReads);
-  // Until a search answers, or the app's next status event.
-  await harness.setVectorFound(page, found({ hits: [] }));
-  await ask(page, 'When was a refund approved?');
-  await expect(line).toHaveAttribute('data-state', 'ready');
-  await harness.setVectorFound(page, found({ state: 'failed', failure: 'runnerDown' }));
-  await ask(page, 'Who approves a refund?');
-  await expect(line).toHaveAttribute('data-state', 'runnerDown');
-  await harness.emitVectorStatus(page, LIBRARY_VECTOR_SCRIPT.ready);
-  await expect(line).toHaveAttribute('data-state', 'ready');
-  await harness.setVectorFound(page, found({ state: 'notReady' }));
-  await ask(page, 'When is the refund approved?');
-  await expect(page.getByTestId('question-desk-meaning-notice')).toHaveCount(0);
-  await expect(page.locator('[data-lead-reason]')).toHaveCount(0);
-});
-
-test('the coverage popover names meaning coverage only when it was partial, and left-out passages when meaning took part', async ({ page }) => {
-  const harness = await openDesk(page, {
-    status: LIBRARY_VECTOR_SCRIPT.ready,
-    // One passage the app left out because its file changed.
-    found: found({ staleDropped: 1, hits: [{ path: 'sources/returns.md', lineStart: 1, lineEnd: 2, heading: 'Returns', score: 0.9 }] }),
-  }, BUILTIN);
-  await ask(page, 'When is a refund approved?');
-  await page.getByTestId('question-desk-coverage-info').click();
-  const popover = page.getByTestId('question-desk-coverage-info-popover');
-  await expect(popover).toContainText('By meaning: 1,240 of 2,000 files');
-  await expect(popover).toContainText('1 passage from a changed file was left out');
-  await page.keyboard.press('Escape');
-
-  // Every file prepared: the count would read as a second scope beside the desk's own.
-  await harness.setVectorFound(page, found({ filesReady: 2000, staleDropped: 1, hits: [{ path: 'sources/returns.md', lineStart: 1, lineEnd: 2, heading: 'Returns', score: 0.9 }] }));
-  await ask(page, 'When are refunds approved?');
-  await page.getByTestId('question-desk-coverage-info').click();
-  await expect(popover).toContainText('1 passage from a changed file was left out');
-  await expect(popover).not.toContainText('By meaning');
-  await page.keyboard.press('Escape');
-
-  await harness.setVectorFound(page, found({ state: 'notReady' }));
-  await ask(page, 'When is the refund approved?');
-  await page.getByTestId('question-desk-coverage-info').click();
-  await expect(popover).toBeVisible();
-  await expect(popover).not.toContainText('By meaning');
-});
-
 test('no match with nothing set up offers Set up first, which opens the dialog on Cancel', async ({ page }) => {
   await openDesk(page);
   await ask(page, 'Who owns the lunar migration?');
@@ -218,14 +121,6 @@ test('no match with nothing set up offers Set up first, which opens the dialog o
   await setup.click();
   await expect(page.getByTestId('meaning-setup-dialog')).toBeVisible();
   await expect(page.getByTestId('meaning-setup-cancel')).toBeFocused();
-});
-
-test('no match when meaning took part says neither these words nor this meaning matched', async ({ page }) => {
-  await openDesk(page, { status: LIBRARY_VECTOR_SCRIPT.ready, found: found({}) }, BUILTIN);
-  await ask(page, 'Who owns the lunar migration?');
-  const unknown = page.getByTestId('question-desk-unknown');
-  await expect(unknown).toContainText('No passage in the files searched matches these words or this meaning.');
-  await expect(unknown.getByTestId('question-desk-meaning-setup')).toHaveCount(0);
 });
 
 const LINE_STATES: Array<[string, VectorStatus]> = [

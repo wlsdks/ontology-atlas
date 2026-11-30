@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * The differential harness: sends a server the corpus of requests and compares every answer line,
- * the written folders, the server's own messages, stderr and exit with the goldens the JavaScript
- * server recorded before it was deleted, or with a second live server.
+ * the written folders, the server's own messages, stderr and exit with the goldens the Rust server
+ * recorded on macOS, or with a second live server.
  *
  *   node scripts/mcp/differential/differential.mjs [--a=rust] [--family=<name>] [--case=<name>]
  *   ... --goldens=write             store the server's answers as the goldens
@@ -12,13 +12,14 @@
  *   ... --goldens-dir=<folder>      read or write the goldens elsewhere
  *   ... --stats                     corpus size per family
  *   ... --shard=<index>/<count>     only that share of the selected cases, for parallel CI jobs
+ *   ... --file-system-only          only the cases that touch what differs between file systems
  *   ... --record-expected=<file>    write every difference found as declared-entry stubs
  *   ... --record-leaves=<file>      write every differing leaf with both values and whether an entry excuses it
  *   ... --base-ref=<ref>            the branch the ceiling may only shrink against (default origin/main)
  *   ... --assume-file-system=<trait,...>  compare as if the folder also had these traits (`fileSystemTraits`)
  *
  * Servers: rust (the program built with the `differential-inputs` feature), cmd:<command line>.
- * Against the goldens a difference passes only where `declared-changes.json` names it; two live
+ * Against the goldens a difference passes only where `known-differences.json` names it; two live
  * servers must be equal. Exit 1 on any other difference, and on a declared entry that no longer
  * differs.
  */
@@ -27,10 +28,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { loadCorpus, requestCount, shardCases } from './corpus.mjs';
+import { fileSystemCases, loadCorpus, requestCount, shardCases } from './corpus.mjs';
 import { judgeResults, printVerdict } from './declared-entries.mjs';
 import { runGoldens } from './goldens.mjs';
-import { DEFAULT_BASE_REF, checkManifest, exceptRulesByFamily } from './manifest.mjs';
+import { DEFAULT_BASE_REF, checkManifest, exceptRulesByFamily, loadKnownDifferences, loadLeftOut } from './manifest.mjs';
 import { runPairs } from './run-pairs.mjs';
 import { LOCALES, resolveServer } from './servers.mjs';
 import { reachThroughLink } from './work-folder.mjs';
@@ -91,11 +92,18 @@ async function comparePair(common, values, flags) {
   return verdict.failures > 0 ? 1 : 0;
 }
 
+/** `family/case` of every case a file-system or platform entry, or a left-out name, is about. */
+function casesWithPlatformEntries(repoRoot) {
+  const entries = loadKnownDifferences(repoRoot, { everyPlatform: true }).filter((entry) => entry.fileSystem !== undefined || entry.platform !== undefined);
+  return new Set([...entries, ...loadLeftOut(repoRoot, { everyPlatform: true })].map((entry) => entry.case));
+}
+
 async function main() {
   const { flags, values } = parseArguments(process.argv.slice(2));
   // Every run reaches its folders through a link, as the goldens' macOS temporary folder was (`work-folder.mjs`).
   const workRoot = reachThroughLink(values['work-dir'] ?? mkdtempSync(path.join(os.tmpdir(), 'oatlas-differential-')));
-  const selected = loadCorpus(repoRoot, { family: values.family, caseName: values.case, directory: values['corpus-dir'] });
+  const loaded = loadCorpus(repoRoot, { family: values.family, caseName: values.case, directory: values['corpus-dir'] });
+  const selected = flags.has('file-system-only') ? fileSystemCases(loaded, casesWithPlatformEntries(repoRoot)) : loaded;
   // A declared entry is judged stale only for a case that ran, so a shard checks its own cases alone.
   const cases = values.shard === undefined ? selected : shardCases(selected, values.shard);
   if (cases.length === 0) {

@@ -240,6 +240,19 @@ describe('buildHarnessSetup — hooks are sorted by the step their event runs in
     expect(setup.items.get('file:.claude/hooks/h.sh')?.unwired).toBe(true);
   });
 
+  it('marks every Codex hook as needing approval in Codex and counts each missing script once', async () => {
+    const setup = await setupOf({}, {
+      '.codex/hooks.json': JSON.stringify({ hooks: { PreToolUse: [
+        { matcher: 'Bash', hooks: [{ type: 'command', command: 'bash .codex/hooks/block-unsafe-git.sh' }] },
+        { matcher: 'Bash', hooks: [{ type: 'command', command: 'bash .codex/hooks/block-npm-publish.sh' }] },
+      ] } }),
+    });
+    const codexRows = groupsOf(setup).flatMap(({ group }) => group.items).filter((item) => item.namedBy === '.codex/hooks.json');
+    expect(codexRows.map((item) => item.label).sort()).toEqual(['.codex/hooks/block-npm-publish.sh', '.codex/hooks/block-unsafe-git.sh']);
+    expect(codexRows.every((item) => item.approvalGate === true)).toBe(true);
+    expect(setup.problems.map((problem) => problem.kind)).toEqual(['hook-missing', 'hook-missing']);
+  });
+
   it('counts a settings file with only allow rules as allow rules, with no deny or ask', async () => {
     const setup = await setupOf({ permissions: { allow: ['Bash(pnpm test:*)', 'Read(./src/**)'] } });
     expect(setup.items.get('permissions:.claude/settings.json')?.permissionCounts).toEqual({ allow: 2, ask: 0, deny: 0 });

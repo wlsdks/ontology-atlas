@@ -14,7 +14,7 @@ import { composedNames } from '../../scripts/mcp/differential/case-runner.mjs';
 import { compareRuns } from '../../scripts/mcp/differential/compare-runs.mjs';
 import { diffSnapshots } from '../../scripts/mcp/differential/folder-snapshot.mjs';
 import { fromGolden, unquotedGitPath, withoutLeftOut } from '../../scripts/mcp/differential/goldens.mjs';
-import { checkManifest, leftOutFor, leftOutProblems, loadDeclaredChanges, loadLeftOut } from '../../scripts/mcp/differential/manifest.mjs';
+import { checkManifest, leftOutFor, leftOutProblems, loadKnownDifferences, loadLeftOut } from '../../scripts/mcp/differential/manifest.mjs';
 import {
   absoluteSpellings,
   fileSystemTraits,
@@ -101,7 +101,7 @@ test('a git listing names a decomposed file as the composed name macOS git lists
 function repositoryWith(entries) {
   const root = mkdtempSync(path.join(scratch, 'repo-'));
   mkdirSync(path.join(root, 'tests', 'differential'), { recursive: true });
-  writeFileSync(path.join(root, 'tests', 'differential', 'declared-changes.json'), JSON.stringify({ differences: entries }));
+  writeFileSync(path.join(root, 'tests', 'differential', 'known-differences.json'), JSON.stringify({ differences: entries }));
   return root;
 }
 
@@ -109,20 +109,17 @@ test('a file-system entry is looked for only where the run folder has its trait'
   const folding = { case: 'safety/x', where: 'answer', id: 1, path: 'result.content[0].text', fileSystem: 'case-sensitive', reason: 'folded' };
   const change = { case: 'safety/x', where: 'answer', id: 2, path: 'result.content[0].text', change: 1, reason: 'row 1' };
   const root = repositoryWith([folding, change]);
-  assert.deepEqual(loadDeclaredChanges(root, { fileSystem: new Set() }), [change]);
-  assert.deepEqual(loadDeclaredChanges(root, { fileSystem: new Set(['normalization-sensitive']) }), [change]);
-  assert.deepEqual(loadDeclaredChanges(root, { fileSystem: new Set(['case-sensitive']) }), [folding, change]);
-  assert.deepEqual(loadDeclaredChanges(root, { everyPlatform: true }), [folding, change]);
+  assert.deepEqual(loadKnownDifferences(root, { fileSystem: new Set() }), [change]);
+  assert.deepEqual(loadKnownDifferences(root, { fileSystem: new Set(['normalization-sensitive']) }), [change]);
+  assert.deepEqual(loadKnownDifferences(root, { fileSystem: new Set(['case-sensitive']) }), [folding, change]);
+  assert.deepEqual(loadKnownDifferences(root, { everyPlatform: true }), [folding, change]);
 });
 
-test('an unless-file-system entry is a row looked for only where the run folder lacks its trait', () => {
-  const asLetter = { case: 'safety/x', where: 'answer', id: 1, path: 'result.content[0].text', change: 75, reason: 'row 75', unlessFileSystem: 'names-refuse-backslash' };
+test('a platform entry is looked for only on its platform', () => {
   const windowsOnly = { case: 'safety/x', where: 'answer', id: 2, path: 'result.content[0].text', change: 68, reason: 'row 68', platform: 'win32' };
-  const root = repositoryWith([asLetter, windowsOnly]);
-  const elsewhere = process.platform === 'win32' ? [windowsOnly] : [];
-  assert.deepEqual(loadDeclaredChanges(root, { fileSystem: new Set() }), [asLetter, ...elsewhere]);
-  assert.deepEqual(loadDeclaredChanges(root, { fileSystem: new Set(['names-refuse-backslash']) }), elsewhere);
-  assert.deepEqual(loadDeclaredChanges(root, { everyPlatform: true }), [asLetter, windowsOnly]);
+  const root = repositoryWith([windowsOnly]);
+  assert.deepEqual(loadKnownDifferences(root, { fileSystem: new Set() }), process.platform === 'win32' ? [windowsOnly] : []);
+  assert.deepEqual(loadKnownDifferences(root, { everyPlatform: true }), [windowsOnly]);
 });
 
 test('a link to /etc/hosts is planted at a hosts file that exists, and recorded as /etc/hosts', () => {
@@ -150,7 +147,7 @@ test('a case-sensitive entry names a reason and no row; an unknown file system i
     copyFileSync(path.join(repoRoot, file), path.join(copy, file));
   }
   const problemsWith = (entry) => {
-    writeFileSync(path.join(copy, 'tests', 'differential', 'declared-changes.json'), JSON.stringify({ differences: [entry] }));
+    writeFileSync(path.join(copy, 'tests', 'differential', 'known-differences.json'), JSON.stringify({ differences: [entry] }));
     return checkManifest(copy);
   };
   const folding = { case: 'safety/x', where: 'answer', id: 1, path: 'result.content[0].text', fileSystem: 'case-sensitive', reason: 'folded' };

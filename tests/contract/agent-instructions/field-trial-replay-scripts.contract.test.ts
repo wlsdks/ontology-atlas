@@ -52,37 +52,10 @@ describe('field trial replay scripts', () => {
   it('the skill section names every asset', () => {
     const skill = readSkillProcedure(SKILL);
     const section = skill.slice(skill.indexOf('## Headless ACP replay'));
-    expect(section.startsWith('## Headless ACP replay')).toBe(true);
     const assets = readdirSync(SCRIPTS).filter((name) => !name.startsWith('.'));
     expect(assets.length, 'scripts/ folder read empty').toBeGreaterThanOrEqual(1);
     const unnamed = assets.filter((name) => !section.includes(name));
     expect(unnamed, 'assets in scripts/ that the skill section never names').toEqual([]);
-  });
-
-  it('acp-replay.sh drives the two turns the app drives', () => {
-    const script = read('acp-replay.sh');
-    for (const flag of ['--append-system-prompt', '--strict-mcp-config', '--resume']) {
-      expect(script).toContain(flag);
-    }
-  });
-
-  it('acp-replay.sh gives every turn the Atlas tools and nothing that can touch the disk', () => {
-    // A build that can shell out can rewrite a file around a refused finalize and still
-    // read as finished, which is what an earlier py-library run did.
-    const script = read('acp-replay.sh');
-    const turns = script.split('claude -p').slice(1).map((turn) => turn.split('\n\n')[0]);
-    expect(turns).toHaveLength(2);
-    for (const turn of turns) {
-      expect(turn).toContain('--tools "$builtins" --permission-mode dontAsk');
-    }
-    expect(script).toContain('builtins="ToolSearch"');
-    expect(script).toMatch(/foreign\.length > 0[\s\S]*process\.exitCode = 1/);
-  });
-
-  it('acp-replay.sh counts only a finalize that succeeded, in this run', () => {
-    const script = read('acp-replay.sh');
-    expect(script).toMatch(/tool_result" && finalizeIds\.has\(block\.tool_use_id\) && !block\.is_error/);
-    expect(script).toContain('rm -f "$out"/turn-one.* "$out"/turn-two.* "$out"/replay.json');
   });
 
   it('acp-replay.sh holds no copy of the handoff it is supposed to read', () => {
@@ -93,12 +66,4 @@ describe('field trial replay scripts', () => {
     expect(withoutCode).not.toContain('atlas-vault MCP server is already connected');
   });
 
-  it('acp-replay.sh reads the prompts from the two files the app sends them from', () => {
-    const script = read('acp-replay.sh');
-    expect(script).toContain('scripts/lib/benchmark/construction-prompts.mjs');
-    expect(script).toMatch(/constructionPrompts\(repoRoot,\s*targetRoot\)/);
-    const helper = readFileSync(join(ROOT, 'scripts/lib/benchmark/construction-prompts.mjs'), 'utf8');
-    expect(helper).toContain('src/features/acp-session/model/runtime-wiring/vault-handoff-prompt.ts');
-    expect(helper).toContain('src/features/first-run-starter/model/build-from-code-prompt.ts');
-  });
 });

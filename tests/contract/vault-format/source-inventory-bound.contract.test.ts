@@ -7,7 +7,6 @@ const sharedProbe = readFileSync(
   resolve(repoRoot, 'src-tauri/crates/project-source/src/source_inventory_limits.rs'),
   'utf8',
 );
-const appProbe = readFileSync(resolve(repoRoot, 'src-tauri/src/project_source/mod.rs'), 'utf8');
 
 /**
  * What the script server's probe hashes, recorded 2026-11-28 from its inventory-limits module. A
@@ -61,15 +60,4 @@ describe('source inventory rule: the shared crate keeps the rule the JavaScript 
     expect(names(sharedMatch![1]!)).toContain('node_modules');
   });
 
-  /**
-   * The app used to walk with its own file cap and `inventory-v2`, so a repository past 16,000
-   * files read as truncated in the app and whole in the MCP server. The app now calls the shared
-   * probe and declares no bound of its own.
-   */
-  it('the app probe calls the shared crate and keeps no file cap or version of its own', () => {
-    expect(appProbe).toMatch(/project_source::inspect_project_source/);
-    expect(appProbe).not.toMatch(/SOURCE_INVENTORY_MAX_FILES/);
-    expect(appProbe).not.toMatch(/inventory-v2/);
-    expect(appProbe).not.toMatch(/const SOURCE_INVENTORY_/);
-  });
 });

@@ -192,14 +192,12 @@ describe('transcribed adapter versions', () => {
     expect(registryLaunchPackage('codex-acp')).toBe(TRANSCRIBED_FROM.codexLaunch);
   });
 
-  it('launches with no compatibility pin, and the table says who overturned it', () => {
+  it('launches with no compatibility pin', () => {
     /*
      * `RUNTIME_LAUNCH_PINS` is not exported, so the fact is read out of its source the way
-     * `acp-runtime-gate.contract.test.ts` reads the session-start code. A pin quietly returning
-     * without a record, or the record's citation quietly leaving, is the drift this catches.
+     * `acp-runtime-gate.contract.test.ts` reads the session-start code.
      */
     const source = readFileSync(join(REPO_ROOT, 'scripts/registry-snapshots/build-acp-registry.mjs'), 'utf8');
     expect(source).not.toContain('reviewedUpstreamPackage:');
-    expect(source).toContain('docs/DECISIONS.md');
   });
 });

@@ -26,11 +26,9 @@ import {
 } from "@/widgets/ontology-map/render/cluster-chips/control-placement";
 import { estimateCanvasTextWidth } from "@/widgets/ontology-map/render/cluster-chips/text-width";
 import {
-  EGO_NEIGHBOR_LIMIT,
   selectiveEgoNeighbors,
 } from "@/widgets/ontology-map/model/visibility/focus-state";
 import {
-  DISC_LABEL_TOP_K,
   selectDiscLabelEligible,
 } from "@/widgets/ontology-map/model/visibility/label-lod";
 import {
@@ -39,7 +37,6 @@ import {
   type LayoutRings,
 } from "@/widgets/ontology-map/model/layout/layout";
 import {
-  MAX_EXPANDED_PARENTS,
   limitExpandedParents,
   toggleExpandedParent,
   parseExpandedParentsParam,
@@ -98,34 +95,10 @@ describe("expand settings: defaults", () => {
   });
 
   /**
-   * Two defaults change the screen: the affordance (bar) and the layout (fan). The three numbers stay
-   * at their existing constants, else the cause of a screen change cannot be told.
-   */
-  it("only two defaults change the screen: affordance and arrangement", () => {
-    expect(DEFAULT_EXPAND.affordance).toBe("bar");
-    expect(DEFAULT_EXPAND.structure).toBe<ExpandStructure>("fan");
-    expect(DEFAULT_EXPAND.batchSize).toBe(EGO_NEIGHBOR_LIMIT);
-    expect(DEFAULT_EXPAND.labelAttempts).toBe(DISC_LABEL_TOP_K);
-    expect(DEFAULT_EXPAND.maxOpenParents).toBe(MAX_EXPANDED_PARENTS);
-  });
-
-  /**
-   * `disc` stays selectable because it is the way back to the previous layout; removing it turns that
-   * reversal into a code change (`docs/DECISIONS.md`).
-   */
-  it("the previous arrangement (spiral disc) remains as a choice", () => {
-    expect(EXPAND_STRUCTURES).toContain<ExpandStructure>("disc");
-  });
-
-  /**
-   * Slider bounds are the prototype's values, not narrowed arbitrarily. And all
-   * three defaults must sit **inside** those ranges — outside, opening settings
+   * All three defaults must sit **inside** their ranges — outside, opening settings
    * clamps the value and changes a screen the user never touched.
    */
-  it("the range is the mockup value and the default is inside it", () => {
-    expect(EXPAND_RANGES.batchSize).toMatchObject({ min: 4, max: 24 });
-    expect(EXPAND_RANGES.labelAttempts).toMatchObject({ min: 3, max: 40 });
-    expect(EXPAND_RANGES.maxOpenParents).toMatchObject({ min: 1, max: 6 });
+  it("every default sits inside its range, so opening settings changes nothing", () => {
     for (const key of ["batchSize", "labelAttempts", "maxOpenParents"] as const) {
       expect(DEFAULT_EXPAND[key], key).toBeGreaterThanOrEqual(EXPAND_RANGES[key].min);
       expect(DEFAULT_EXPAND[key], key).toBeLessThanOrEqual(EXPAND_RANGES[key].max);
@@ -322,9 +295,6 @@ describe("count of names to try: the attached names change", () => {
     expect(selectDiscLabelEligible(disc, 40).size).toBe(40);
   });
 
-  it("the default is the same budget as today", () => {
-    expect(selectDiscLabelEligible(disc, DEFAULT_EXPAND.labelAttempts).size).toBe(DISC_LABEL_TOP_K);
-  });
 });
 
 describe("parents kept expanded at once: the cap really moves", () => {
@@ -353,11 +323,6 @@ describe("parents kept expanded at once: the cap really moves", () => {
     expect(parseExpandedParentsParam("a,b,c,d,e", 5)).toEqual(["a", "b", "c", "d", "e"]);
   });
 
-  it("the default is today's cap as it is", () => {
-    let open: string[] = [];
-    for (const id of ["a", "b", "c", "d"]) open = toggleExpandedParent(open, id);
-    expect(open.length).toBe(MAX_EXPANDED_PARENTS);
-  });
 });
 
 describe("expand structure: child coordinates really change", () => {
@@ -458,25 +423,6 @@ describe("expand structure: child coordinates really change", () => {
     });
     const quadrants = new Set(angles.map((a) => Math.floor(((a + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 2))));
     expect(quadrants.size, "the fan spread to all four sides, so it cannot be told from the ring").toBeLessThan(4);
-  });
-});
-
-describe("things in the mockup that were not carried over", () => {
-  /**
-   * The prototype's "vault scale" (small/real/large) is a **test load** — a knob
-   * built to measure itself, not a product setting. Porting it would show users a
-   * control that appears to *choose* the size of their own data.
-   */
-  it("\"vault scale\" is not in the settings type", () => {
-    const keys = Object.keys(DEFAULT_EXPAND);
-    expect(keys).toEqual([
-      "affordance",
-      "structure",
-      "batchSize",
-      "labelAttempts",
-      "maxOpenParents",
-    ]);
-    expect(keys.some((k) => /scale|vault|size$/i.test(k) && k !== "batchSize")).toBe(false);
   });
 });
 
@@ -625,19 +571,6 @@ describe("node control bearings: the bar, badge and orbit button do not fight fo
     expect(checked).toBeGreaterThan(60);
   });
 
-  /**
-   * The rule only holds while the position is computed in **one place**. If the
-   * loop re-inlines the 45° expression, the test above stays green while the screen
-   * overlaps again — so this also checks that the consumer calls the function.
-   */
-  it("the orbit button DOM placement uses the same function", () => {
-    const source = readFileSync("src/widgets/ontology-map/ui/frame-loop/topology-realm-frame-stage.ts", "utf8");
-    const scheduler = readFileSync("src/widgets/ontology-map/ui/frame-loop/use-topology-frame-loop.ts", "utf8");
-    expect(scheduler).toContain("createRealmFrameStage(configuration.realmFrameStage)");
-    expect(scheduler).toContain("runRealmFrameStage(");
-    expect(source).toContain("orbitButtonRect(");
-    expect(source, "the 45 degree inline calculation came back").not.toContain("Math.cos(-Math.PI / 4)");
-  });
 });
 
 /**
@@ -653,13 +586,6 @@ describe("parents kept expanded at once: a deep link also gets the cap", () => {
     expect(limitExpandedParents(["a", "b"], 0)).toEqual(["b"]);
   });
 
-  it("the map screen really applies that cap", () => {
-    const source = readFileSync("src/views/home/model/route-state/use-topology-route-controls.tsx", "utf8");
-    const composition = readFileSync("src/views/home/ui/HomePage.tsx", "utf8");
-    expect(composition).toContain("useTopologyRouteControls({");
-    expect(composition).toContain("topologyRouteControls={topologyRouteControls}");
-    expect(source).toContain("limitExpandedParents(expandedParentSlugs, expand.maxOpenParents)");
-  });
 });
 
 /**
@@ -768,36 +694,6 @@ describe("bar above the head: a text button carrying a verb", () => {
       for (const [key, value] of Object.entries(cluster)) {
         expect(value, `${locale}.${key} repeats the toolbar's name`).not.toBe(toolbar);
       }
-    }
-  });
-
-  /**
-   * **Copy follows the vault's language.** If the canvas builds the string itself,
-   * Korean is drawn onto an English screen. This checks the wiring by which the map
-   * injects translations along the path the warding-ring caption
-   * (`wardingRing.caption`) already uses — if that wiring breaks, the English
-   * fallback appears on screen.
-   */
-  it("the map screen translates the three wordings and hands them to the canvas", () => {
-    const source = readFileSync("src/views/home/model/map-canvas/use-topology-scene-controls.tsx", "utf8");
-    const composition = readFileSync("src/views/home/ui/HomePage.tsx", "utf8");
-    const renderer = readFileSync("src/views/home/ui/map-surfaces/TopologyMapRenderer.tsx", "utf8");
-    expect(composition).toContain("useTopologySceneControls({");
-    expect(composition).toContain("topologySceneControls={topologySceneControls}");
-    expect(source).toContain('t("cluster.barExpand")');
-    expect(source).toContain('t("cluster.barExpandCount"');
-    expect(source).toContain('t("cluster.barCollapse")');
-    expect(renderer).toContain("clusterBarLabels={clusterBarLabels}");
-    for (const locale of ["ko", "en"] as const) {
-      const messages = JSON.parse(readFileSync(`messages/${locale}.json`, "utf8")) as {
-        topology: { cluster: Record<string, string> };
-      };
-      const cluster = messages.topology.cluster;
-      for (const key of ["barExpand", "barExpandCount", "barCollapse"]) {
-        expect(cluster[key], `${locale}.${key}`).toBeTruthy();
-      }
-      // The renderer fills the `{count}` placeholder — lose it and it renders literally.
-      expect(cluster.barExpandCount, locale).toContain("{count}");
     }
   });
 

@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { pickPublishedRelease } from '../../../scripts/download/stage-hosted-updater-manifest.mjs';
+
 const root = process.cwd();
 const read = (file: string) => readFileSync(path.join(root, file), 'utf8');
 
@@ -39,9 +41,11 @@ describe('installed-app updater feed', () => {
     );
     expect(stagers).toEqual(['deploy-pages.yml']);
 
-    const stager = read('scripts/download/stage-hosted-updater-manifest.mjs');
-    expect(stager).toContain('entry?.prerelease !== true');
-    expect(stager).toContain("parseReleaseTag(entry.tag_name).channel === 'stable'");
-    expect(stager).toMatch(/const published = releases\.filter\(isStableRelease\)/);
+    const newest = pickPublishedRelease([
+      { tag_name: 'v9.0.0', draft: false, prerelease: true, published_at: '2026-09-03T00:00:00Z' },
+      { tag_name: 'v9.0.1-beta.1', draft: false, prerelease: false, published_at: '2026-09-02T00:00:00Z' },
+      { tag_name: 'v8.9.0', draft: false, prerelease: false, published_at: '2026-09-01T00:00:00Z' },
+    ]);
+    expect(newest.tag_name, 'a pre-release or beta tag reached the stable feed').toBe('v8.9.0');
   });
 });

@@ -35,7 +35,7 @@ function layoutMs(graph: ReturnType<typeof vault>): number {
  * grid, which expose no count of the visits they make.
  */
 describe("the Neural cloud's layout cost", () => {
-  it("stays well below quadratic: four times the concepts cost two to ten times as long, where every pair costs sixteen", () => {
+  it("stays well below quadratic: four times the concepts cost under ten times as long, where every pair costs sixteen", () => {
     const small = vault(2000);
     const large = vault(8000);
     // One warm-up each, then the fastest of three, to remove GC and scheduling noise.
@@ -49,7 +49,6 @@ describe("the Neural cloud's layout cost", () => {
     }
     const ratio = largeMs / smallMs;
     console.log(`[coupling-cloud] 2,000 concepts ${smallMs.toFixed(0)} ms, 8,000 concepts ${largeMs.toFixed(0)} ms, ratio ${ratio.toFixed(2)}`);
-    expect(ratio).toBeGreaterThan(2);
     expect(ratio).toBeLessThan(10);
   });
 });

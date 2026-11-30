@@ -13,7 +13,10 @@ struct Body {
 struct Row {
     #[serde(default)]
     index: Option<usize>,
-    embedding: Vec<f32>,
+    // Read wide and narrowed below: under serde_json's `float_roundtrip` feature,
+    // which any crate built alongside can switch on, an `f32` field refuses a
+    // number beyond f32 as a parse error instead of reading it as infinite.
+    embedding: Vec<f64>,
 }
 
 pub(super) fn parse_embeddings(
@@ -22,7 +25,7 @@ pub(super) fn parse_embeddings(
     expected_dimensions: Option<usize>,
 ) -> Result<Vec<Vec<f32>>, EmbedError> {
     // serde_json refuses `NaN` and `Infinity` tokens; a number beyond f32 becomes
-    // infinite and is caught below.
+    // infinite when narrowed and is caught below.
     let body: Body =
         serde_json::from_str(text).map_err(|_| EmbedError::ResponseInvalid("not-json"))?;
     if body.data.len() != count {
@@ -37,7 +40,12 @@ pub(super) fn parse_embeddings(
         if slot.is_some() {
             return Err(EmbedError::ResponseInvalid("index"));
         }
-        *slot = Some(row.embedding);
+        *slot = Some(
+            row.embedding
+                .into_iter()
+                .map(|value| value as f32)
+                .collect(),
+        );
     }
     check_vectors(
         slots.into_iter().flatten().collect(),

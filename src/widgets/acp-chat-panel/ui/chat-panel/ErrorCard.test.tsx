@@ -17,12 +17,16 @@ const AUTH_ERROR = 'Internal error: Failed to authenticate: OAuth session expire
 const doctor = { scanButton: null, result: null } as unknown as ReturnType<typeof useAgentDoctor>;
 
 function renderAuthCard(runtimeId: string) {
-  const trouble = readAcpTrouble(AUTH_ERROR);
+  return renderCard(AUTH_ERROR, runtimeId);
+}
+
+function renderCard(error: string, runtimeId = 'claude-acp') {
+  const trouble = readAcpTrouble(error);
   const repair = authRepairOf(runtimeId);
   render(
     <ErrorCard
       t={t}
-      error={AUTH_ERROR}
+      error={error}
       diagnostics={[]}
       trouble={trouble}
       troubleHintKey={troubleHintKeyOf(trouble, false, repair.tool)}
@@ -56,5 +60,21 @@ describe('the sign-in card speaks for the session\'s own tool', () => {
     expect(card.textContent).toContain('trouble.auth.hintOther');
     expect(screen.queryByTestId('acp-chat-auth-repair')).toBeNull();
     expect(card.textContent).not.toContain('security delete-generic-password');
+  });
+});
+
+describe('the next step a trouble card offers', () => {
+  it('replaces the retry with a door to Agents when the tool could not be launched', () => {
+    const card = renderCard('spawn npx ENOENT');
+    expect(card.dataset.trouble).toBe('launch');
+    expect(screen.getByTestId('acp-chat-error-agents')).toBeTruthy();
+    expect(screen.queryByTestId('acp-chat-error-retry')).toBeNull();
+  });
+
+  it('keeps the retry and offers no door when a retry can work', () => {
+    const card = renderCard('fetch failed: ECONNREFUSED');
+    expect(card.dataset.trouble).toBe('network');
+    expect(screen.getByTestId('acp-chat-error-retry')).toBeTruthy();
+    expect(screen.queryByTestId('acp-chat-error-agents')).toBeNull();
   });
 });

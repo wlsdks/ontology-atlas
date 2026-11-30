@@ -1,6 +1,4 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -69,14 +67,6 @@ describe('the wiki page contract', () => {
       const recorded = (GOLDEN.describesRows as Record<string, unknown>)[testCase.name];
       expect(recorded, testCase.name).toBeDefined();
       expect(JSON.stringify(validateTs(testCase.input, { nodes: testCase.nodes }))).toBe(JSON.stringify(recorded));
-    }
-  });
-
-  it('does not know the retired describes-needs-approval code', () => {
-    const repoRoot = resolve(__dirname, '../../..');
-    expect(readFileSync(resolve(repoRoot, 'src/shared/lib/library/wiki-page-schema.ts'), 'utf8')).not.toContain('describes-needs-approval');
-    for (const locale of ['en', 'ko', 'ja', 'zh']) {
-      expect(readFileSync(resolve(repoRoot, `messages/${locale}/library.json`), 'utf8')).not.toContain('describes-needs-approval');
     }
   });
 

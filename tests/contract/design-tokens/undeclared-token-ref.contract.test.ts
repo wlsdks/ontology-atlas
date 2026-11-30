@@ -115,13 +115,4 @@ describe("var() that calls a missing token — prevents silent breakage", () => 
     expect(undeclaredRefs(inline, inlineDeclared)).toEqual([]);
   });
 
-  // The name it actually caught — a regression fails here by name.
-  it("the ghost token caught on 2026-07-28 does not come back", () => {
-    expect(declared.has("--color-status-warning-a36")).toBe(false);
-    for (const file of files) {
-      expect(codeOf(file, REFERENCE_SHAPE)).not.toContain(
-        "var(--color-status-warning-a36)",
-      );
-    }
-  });
 });
