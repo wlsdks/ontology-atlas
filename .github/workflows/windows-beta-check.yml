@@ -16,14 +16,11 @@ name: Windows x64 Beta Check
 #
 # ⚠️ This job does not build the `.exe` users receive. That is built by the `build-windows` job in `release-macos.yml` from tags. The artifacts uploaded here are early-warning copies — so narrowing the trigger does not weaken release verification.
 #
-# Why this also runs on a push to `main` (2026-09-04). The Rust cache below never produced a
-# hit: `gh cache list` showed one 813 MB entry per `refs/pull/<n>/merge` and none for
-# `refs/heads/main`, because GitHub lets a run restore only caches saved on its own ref or on
-# the default branch, and this workflow ran on pull requests alone. Every PR therefore rebuilt
-# every dependency crate: 644–675 s for the release bundle and 161–178 s for `cargo test`
-# across the last three green runs (17–20 min per job). A `main` run after each merge that
-# touches these paths saves the cache where every later PR can read it. The `paths` list is
-# duplicated on purpose: workflow triggers cannot share a YAML anchor.
+# A push to `main` reuses the verdict of the run that already passed every job on the same tree
+# (the train's or the pull request's), found by `scripts/desktop/find-passing-run-of-tree.mjs`; it
+# tests only a tree nothing has tested. The nightly run tests everything, builds the installer and
+# saves the Rust caches on `main`, the only ref whose caches every pull request can restore.
+# `release-macos.yml` reads this workflow's verdict on the tag's commit instead of testing again.
 #
 # Draft and merge group (2026-09-12). A draft pull request runs nothing here either: `pnpm pr:land`
 # merges main in, runs the local lanes and marks the pull request ready, and `ready_for_review` is
@@ -56,6 +53,7 @@ on:
       - "tests/differential/**"
       - "scripts/download/stage-windows-release-assets.mjs"
       - "scripts/desktop/check-app-folder.mjs"
+      - "scripts/desktop/find-passing-run-of-tree.mjs"
       - "scripts/verify-windows/**"
       - "scripts/lib/packaging/mcp-binary.mjs"
       - "scripts/lib/verify-macos/**"
@@ -63,7 +61,6 @@ on:
       - "scripts/lib/web/website-only-files.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
-      - "tests/contract/release/windows-desktop-release.contract.test.ts"
   push:
     branches:
       - main
@@ -84,6 +81,7 @@ on:
       - "tests/differential/**"
       - "scripts/download/stage-windows-release-assets.mjs"
       - "scripts/desktop/check-app-folder.mjs"
+      - "scripts/desktop/find-passing-run-of-tree.mjs"
       - "scripts/verify-windows/**"
       - "scripts/lib/packaging/mcp-binary.mjs"
       - "scripts/lib/verify-macos/**"
@@ -91,7 +89,8 @@ on:
       - "scripts/lib/web/website-only-files.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
-      - "tests/contract/release/windows-desktop-release.contract.test.ts"
+  schedule:
+    - cron: "41 18 * * *"
   workflow_dispatch:
 
 permissions:
@@ -153,6 +152,36 @@ jobs:
       - name: Audit Rust dependencies
         run: cargo audit --file src-tauri/Cargo.lock --deny unsound --ignore RUSTSEC-2024-0429
 
+  # A push or a manual run skips the test and lint jobs when an earlier run passed every one of them
+  # on this same tree; nothing else here can change their verdict.
+  reuse-tree-verdict:
+    name: Find a passing run of this tree
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.event.pull_request.draft == false }}
+    runs-on: ubuntu-latest
+    # budget: 60s (estimated: a sparse checkout and a few GitHub API reads)
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.find.outputs.run }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/desktop
+
+      - name: Find a passing run of this tree
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/desktop/find-passing-run-of-tree.mjs
+          --repo="$GITHUB_REPOSITORY" --workflow=windows-beta-check.yml
+          --tree="$(git rev-parse 'HEAD^{tree}')" --exclude-run="$GITHUB_RUN_ID"
+          --exempt-job="Find a passing run of this tree" --exempt-job="Verify unsigned Windows x64 beta"
+
   # ── Where each Rust check runs (2026-11-29) ─────────────────────────────────────────────────
   #
   # One job did everything per OS, and the work it repeated set every Rust pull request's time: the
@@ -173,11 +202,12 @@ jobs:
   #   exist, no test starts it (the MCP tests start the binary Cargo builds for them), and a debug
   #   build reuses the dependencies the test build compiles anyway.
   # - The goldens are compared in two shards, each building the one program they need.
-  # - The release sidecar, the installer, the Defender scan and the install smoke run after merge,
-  #   on a push to `main` (and from the tag in `release-macos.yml`), as before.
+  # - The release sidecar, the installer, the Defender scan and the install smoke run nightly, and
+  #   from the tag in `release-macos.yml`.
   test-rust-linux:
     name: Test portable Rust crates on Linux
-    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    needs: reuse-tree-verdict
+    if: ${{ !cancelled() && needs.reuse-tree-verdict.outputs.run == '' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: ubuntu-latest
     # budget: 360s (estimated: the portable crates compile in about 1 minute warm and ontology-graph's
     # adversarial vaults ran 74 s on an M-series laptop; a Cargo.lock change compiles the dependencies cold)
@@ -278,7 +308,8 @@ jobs:
   # headers installed. Rustfmt is not per-OS, so it runs once, on macOS.
   test-rust-windows:
     name: Test and lint Rust on Windows
-    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    needs: reuse-tree-verdict
+    if: ${{ !cancelled() && needs.reuse-tree-verdict.outputs.run == '' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: windows-2022
     # budget: 900s (measured on 2026-11-29: eleven runs took 12 to 15 minutes, the tests step alone
     # 649s, once the platform crates grew; the cold path after a Cargo.lock change compiles every
@@ -327,7 +358,6 @@ jobs:
 
       # `pnpm test:desktop:bridge` in three parts: its cargo call runs the platform crates only (the
       # portable ones run on Linux), and its release sidecar build is the one the step above replaces.
-      # `release-macos.yml` still runs the whole script on Windows before a release.
       - name: Native vault bridge unit tests on Windows
         run: pnpm exec vitest run src/shared/lib/vault-folder/native-vault src/entities/local-fs-handle/api/store.test.ts src/entities/vault-session/model/local-vault/agent-config-status.test.ts
 
@@ -343,12 +373,12 @@ jobs:
       - name: Manifest from cached rows equals manifest from files
         run: node scripts/perf/vault-rows-equality.mjs
 
-  # After merge only: the installer is 17 of this workflow's minutes (999 s on the last green push) and
-  # proves packaging, not code a pull request can break in a way the jobs above miss. The shipped
-  # sidecar is built and spawn-checked here, in the release profile the installer carries.
+  # Nightly and on a manual run only: the installer is 23 runner-minutes and proves packaging, which the
+  # release's `build-windows` job proves again on the artifact it ships. The shipped sidecar is built
+  # and spawn-checked here, in the release profile the installer carries.
   build-windows-beta:
     name: Verify unsigned Windows x64 beta
-    if: ${{ github.event_name != 'pull_request' && github.event.pull_request.draft == false }}
+    if: ${{ github.event_name != 'pull_request' && github.event_name != 'push' && github.event.pull_request.draft == false }}
     runs-on: windows-2022
     # budget: 1800s for a Cargo.lock change, which misses the Rust cache: two such installer builds
     # (run 44338069364, run 44341464787) were cut at 17 min. A warm push to main takes about 20 min.
@@ -465,7 +495,8 @@ jobs:
   # for this public repository. Lint and tests are two jobs so neither waits for the other.
   lint-rust-macos:
     name: Lint Rust on macOS
-    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    needs: reuse-tree-verdict
+    if: ${{ !cancelled() && needs.reuse-tree-verdict.outputs.run == '' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: macos-15
     # budget: 300s (estimated: clippy took 1m48s after the release sidecar; the debug sidecar compiles the
     # program's crates once more in about a minute warm)
@@ -503,7 +534,8 @@ jobs:
 
   test-rust-macos:
     name: Test Rust on macOS
-    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    needs: reuse-tree-verdict
+    if: ${{ !cancelled() && needs.reuse-tree-verdict.outputs.run == '' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: macos-15
     # budget: 480s (estimated: the debug test build took 3m52s for the whole workspace and the platform
     # crates ran about 3.5 minutes of the 9 measured; the portable crates now run on Linux)
