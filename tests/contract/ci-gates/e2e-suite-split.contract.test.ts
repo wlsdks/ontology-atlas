@@ -5,6 +5,13 @@ import { join, sep } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
+// The CI job that runs this file carries its own impact plan, which would load the config as a
+// journeys-only run; these tests read the config every project is declared in.
+vi.hoisted(() => {
+  delete process.env.CI_IMPACT_PLAN;
+  delete process.env.PLAYWRIGHT_MEASUREMENTS;
+});
+
 import playwrightConfig, { resolvePlaywrightWorkers } from '../../../playwright.config';
 import { importCheckRules } from '../../../scripts/lib/ci/focused-check-suggestions.mjs';
 import { MERGE_SMOKE_SPECS } from '../../../scripts/ci/merge-smoke-specs.mjs';

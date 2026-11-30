@@ -3554,6 +3554,440 @@
       "path": "vault/.ontology-atlas/map-analysis.jsonl",
       "fileSystem": "case-sensitive",
       "reason": "A write to CAPABILITIES/NORMAL makes a new node where macOS opened capabilities/normal, so the activity and analysis logs gain a line."
+    },
+    {
+      "case": "library/absorb-document",
+      "where": "answer",
+      "id": 8,
+      "path": "result.content[0].text",
+      "platform": "win32",
+      "reason": "On Windows `/etc/hosts` names `C:\\etc\\hosts`, which does not exist, so the refusal is `not_found` before the Markdown check; both refuse the read."
+    },
+    {
+      "case": "library/absorb-document",
+      "where": "answer",
+      "id": 8,
+      "path": "result.structuredContent.errorCode",
+      "platform": "win32",
+      "reason": "On Windows `/etc/hosts` names `C:\\etc\\hosts`, which does not exist, so the refusal is `not_found` before the Markdown check; both refuse the read."
+    },
+    {
+      "case": "library/absorb-document",
+      "where": "answer",
+      "id": 8,
+      "path": "result.structuredContent.error",
+      "platform": "win32",
+      "reason": "On Windows `/etc/hosts` names `C:\\etc\\hosts`, which does not exist, so the refusal is `not_found` before the Markdown check; both refuse the read."
+    },
+    {
+      "case": "library/project-source-connect-hostile-roots",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text",
+      "platform": "win32",
+      "reason": "The operating system's own words: Windows has no `/etc`, so measuring it fails as missing (os error 2) where macOS refuses it (os error 13); both refuse the connection."
+    },
+    {
+      "case": "library/project-source-connect-hostile-roots",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.error",
+      "platform": "win32",
+      "reason": "The operating system's own words: Windows has no `/etc`, so measuring it fails as missing (os error 2) where macOS refuses it (os error 13); both refuse the connection."
+    },
+    {
+      "case": "safety/confined-reads-descriptor-over-the-transport-limit",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text",
+      "platform": "win32",
+      "change": 68,
+      "reason": "Row 68: on Windows the program reads no inherited descriptor (the app offers confined reads on Unix only), so the census is missing and each tool that would read it refuses with `Confined source snapshot descriptor is unavailable` rather than reading the disk, where the goldens read the census they were handed."
+    },
+    {
+      "case": "safety/confined-reads-descriptor-over-the-transport-limit",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.error",
+      "platform": "win32",
+      "change": 68,
+      "reason": "Row 68: on Windows the program reads no inherited descriptor (the app offers confined reads on Unix only), so the census is missing and each tool that would read it refuses with `Confined source snapshot descriptor is unavailable` rather than reading the disk, where the goldens read the census they were handed."
+    },
+    {
+      "case": "safety/confined-reads-file-text-over-the-cap",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text",
+      "platform": "win32",
+      "change": 68,
+      "reason": "Row 68: on Windows the program reads no inherited descriptor (the app offers confined reads on Unix only), so the census is missing and each tool that would read it refuses with `Confined source snapshot descriptor is unavailable` rather than reading the disk, where the goldens read the census they were handed."
+    },
+    {
+      "case": "safety/confined-reads-file-text-over-the-cap",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.error",
+      "platform": "win32",
+      "change": 68,
+      "reason": "Row 68: on Windows the program reads no inherited descriptor (the app offers confined reads on Unix only), so the census is missing and each tool that would read it refuses with `Confined source snapshot descriptor is unavailable` rather than reading the disk, where the goldens read the census they were handed."
+    },
+    {
+      "case": "safety/confined-reads-snapshot-marked-truncated",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text",
+      "platform": "win32",
+      "change": 68,
+      "reason": "Row 68: on Windows the program reads no inherited descriptor (the app offers confined reads on Unix only), so the census is missing and each tool that would read it refuses with `Confined source snapshot descriptor is unavailable` rather than reading the disk, where the goldens read the census they were handed."
+    },
+    {
+      "case": "safety/confined-reads-snapshot-marked-truncated",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.error",
+      "platform": "win32",
+      "change": 68,
+      "reason": "Row 68: on Windows the program reads no inherited descriptor (the app offers confined reads on Unix only), so the census is missing and each tool that would read it refuses with `Confined source snapshot descriptor is unavailable` rather than reading the disk, where the goldens read the census they were handed."
+    },
+    {
+      "case": "safety/confined-reads-snapshot-over-the-entry-cap",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text",
+      "platform": "win32",
+      "change": 68,
+      "reason": "Row 68: on Windows the program reads no inherited descriptor (the app offers confined reads on Unix only), so the census is missing and each tool that would read it refuses with `Confined source snapshot descriptor is unavailable` rather than reading the disk, where the goldens read the census they were handed."
+    },
+    {
+      "case": "safety/confined-reads-snapshot-over-the-entry-cap",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.error",
+      "platform": "win32",
+      "change": 68,
+      "reason": "Row 68: on Windows the program reads no inherited descriptor (the app offers confined reads on Unix only), so the census is missing and each tool that would read it refuses with `Confined source snapshot descriptor is unavailable` rather than reading the disk, where the goldens read the census they were handed."
+    },
+    {
+      "case": "safety/confined-reads-snapshot-with-another-contract",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text",
+      "platform": "win32",
+      "change": 68,
+      "reason": "Row 68: on Windows the program reads no inherited descriptor (the app offers confined reads on Unix only), so the census is missing and each tool that would read it refuses with `Confined source snapshot descriptor is unavailable` rather than reading the disk, where the goldens read the census they were handed."
+    },
+    {
+      "case": "safety/confined-reads-snapshot-with-another-contract",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.error",
+      "platform": "win32",
+      "change": 68,
+      "reason": "Row 68: on Windows the program reads no inherited descriptor (the app offers confined reads on Unix only), so the census is missing and each tool that would read it refuses with `Confined source snapshot descriptor is unavailable` rather than reading the disk, where the goldens read the census they were handed."
+    },
+    {
+      "case": "safety/confined-reads-total-text-over-the-cap",
+      "where": "answer",
+      "id": 3,
+      "path": "result.content[0].text",
+      "platform": "win32",
+      "change": 68,
+      "reason": "Row 68: on Windows the program reads no inherited descriptor (the app offers confined reads on Unix only), so the census is missing and each tool that would read it refuses with `Confined source snapshot descriptor is unavailable` rather than reading the disk, where the goldens read the census they were handed."
+    },
+    {
+      "case": "safety/confined-reads-total-text-over-the-cap",
+      "where": "answer",
+      "id": 3,
+      "path": "result.structuredContent.error",
+      "platform": "win32",
+      "change": 68,
+      "reason": "Row 68: on Windows the program reads no inherited descriptor (the app offers confined reads on Unix only), so the census is missing and each tool that would read it refuses with `Confined source snapshot descriptor is unavailable` rather than reading the disk, where the goldens read the census they were handed."
+    },
+    {
+      "case": "safety/handler-fails-on-a-link-to-itself",
+      "where": "answer",
+      "id": 2,
+      "path": "result.content[0].text#/concepts/0/error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/handler-fails-on-a-link-to-itself",
+      "where": "answer",
+      "id": 2,
+      "path": "result.structuredContent.concepts[0].error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/handler-fails-on-a-link-to-itself",
+      "where": "answer",
+      "id": 7,
+      "path": "result.content[0].text",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/handler-fails-on-a-link-to-itself",
+      "where": "answer",
+      "id": 7,
+      "path": "result.structuredContent.error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/handler-fails-on-a-link-to-itself",
+      "where": "answer",
+      "id": 8,
+      "path": "result.content[0].text",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/handler-fails-on-a-link-to-itself",
+      "where": "answer",
+      "id": 8,
+      "path": "result.structuredContent.error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/handler-fails-on-a-link-to-itself",
+      "where": "answer",
+      "id": 9,
+      "path": "result.content[0].text",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/handler-fails-on-a-link-to-itself",
+      "where": "answer",
+      "id": 9,
+      "path": "result.structuredContent.error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/hostile-slugs-on-reads",
+      "where": "answer",
+      "id": 43,
+      "path": "result.content[0].text#/concepts/0/error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/hostile-slugs-on-reads",
+      "where": "answer",
+      "id": 43,
+      "path": "result.structuredContent.concepts[0].error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 15,
+      "path": "result.content[0].text#/concepts/0/warnings/1",
+      "platform": "win32",
+      "reason": "On macOS the slug `C:\\Windows\\win.ini` is an ordinary file name inside the vault, so that node exists; on Windows the write is refused as a drive path, so the duplicate-title warning names the next node with that title."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 15,
+      "path": "result.structuredContent.concepts[0].warnings[1]",
+      "platform": "win32",
+      "reason": "On macOS the slug `C:\\Windows\\win.ini` is an ordinary file name inside the vault, so that node exists; on Windows the write is refused as a drive path, so the duplicate-title warning names the next node with that title."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 18,
+      "path": "result.content[0].text#/concepts/0/warnings/1",
+      "platform": "win32",
+      "reason": "On macOS the slug `C:\\Windows\\win.ini` is an ordinary file name inside the vault, so that node exists; on Windows the write is refused as a drive path, so the duplicate-title warning names the next node with that title."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 18,
+      "path": "result.structuredContent.concepts[0].warnings[1]",
+      "platform": "win32",
+      "reason": "On macOS the slug `C:\\Windows\\win.ini` is an ordinary file name inside the vault, so that node exists; on Windows the write is refused as a drive path, so the duplicate-title warning names the next node with that title."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 20,
+      "path": "result.content[0].text#/concepts/0/warnings/1",
+      "platform": "win32",
+      "reason": "On macOS the slug `C:\\Windows\\win.ini` is an ordinary file name inside the vault, so that node exists; on Windows the write is refused as a drive path, so the duplicate-title warning names the next node with that title."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 20,
+      "path": "result.structuredContent.concepts[0].warnings[1]",
+      "platform": "win32",
+      "reason": "On macOS the slug `C:\\Windows\\win.ini` is an ordinary file name inside the vault, so that node exists; on Windows the write is refused as a drive path, so the duplicate-title warning names the next node with that title."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 22,
+      "path": "result.content[0].text#/concepts/0/error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 22,
+      "path": "result.structuredContent.concepts[0].error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 30,
+      "path": "result.content[0].text#/concepts/0/warnings/1",
+      "platform": "win32",
+      "reason": "On macOS the slug `C:\\Windows\\win.ini` is an ordinary file name inside the vault, so that node exists; on Windows the write is refused as a drive path, so the duplicate-title warning names the next node with that title."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 30,
+      "path": "result.structuredContent.concepts[0].warnings[1]",
+      "platform": "win32",
+      "reason": "On macOS the slug `C:\\Windows\\win.ini` is an ordinary file name inside the vault, so that node exists; on Windows the write is refused as a drive path, so the duplicate-title warning names the next node with that title."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 63,
+      "path": "result.content[0].text",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 63,
+      "path": "result.structuredContent.error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 104,
+      "path": "result.content[0].text",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 104,
+      "path": "result.structuredContent.error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 186,
+      "path": "result.content[0].text",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "answer",
+      "id": 186,
+      "path": "result.structuredContent.error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/activity.jsonl",
+      "platform": "win32",
+      "reason": "The log lines follow from the writes Windows refuses as drive paths, as the warning entries of this case say."
+    },
+    {
+      "case": "safety/hostile-slugs-on-writes",
+      "where": "folder",
+      "path": "vault/.ontology-atlas/map-analysis.jsonl",
+      "platform": "win32",
+      "reason": "The log lines follow from the writes Windows refuses as drive paths, as the warning entries of this case say."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/concepts/5/error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile-late-clock",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.concepts[5].error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile-late-clock",
+      "where": "answer",
+      "id": 7,
+      "path": "result.content[0].text#/concepts/0/error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile-late-clock",
+      "where": "answer",
+      "id": 7,
+      "path": "result.structuredContent.concepts[0].error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile",
+      "where": "answer",
+      "id": 1,
+      "path": "result.content[0].text#/concepts/5/error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile",
+      "where": "answer",
+      "id": 1,
+      "path": "result.structuredContent.concepts[5].error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile",
+      "where": "answer",
+      "id": 7,
+      "path": "result.content[0].text#/concepts/0/error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
+    },
+    {
+      "case": "vault-read/get-concepts-edge-hostile",
+      "where": "answer",
+      "id": 7,
+      "path": "result.structuredContent.concepts[0].error",
+      "platform": "win32",
+      "reason": "The operating system's own words for a link loop: Windows reports it as a name it cannot resolve (os error 1921) where macOS reports ELOOP (os error 62); both refuse the read."
     }
   ]
 }
