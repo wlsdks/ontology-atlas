@@ -11,6 +11,10 @@ use std::thread::JoinHandle;
 
 pub(super) const DIMENSIONS: usize = 8;
 
+/// How long a fake waits for a stop or a kill before it gives up and answers as if neither came,
+/// so a stop that never takes effect fails the test's assertions instead of hanging it.
+const HANG_DETECTOR: Duration = Duration::from_secs(30);
+
 /// What the fake did, across every worker one launch started.
 #[derive(Default)]
 pub(super) struct Log {
@@ -85,7 +89,8 @@ impl Models for FakeModels {
         on_progress: &mut dyn FnMut(u64, u64),
     ) -> Result<(), EmbedError> {
         on_progress(1, 2);
-        while !*self.gate.open.lock().unwrap() {
+        let started = Instant::now();
+        while !*self.gate.open.lock().unwrap() && started.elapsed() < HANG_DETECTOR {
             if stop.load(Ordering::SeqCst) {
                 return Err(EmbedError::Cancelled);
             }
@@ -157,7 +162,11 @@ impl Model for FakeModel {
                 }
                 // Ignores a stop, so only a kill ends it.
                 "hang" => {
+                    let started = Instant::now();
                     while !self.killed.load(Ordering::SeqCst) {
+                        if started.elapsed() >= HANG_DETECTOR {
+                            return Err(EmbedError::Inference("never killed".into()));
+                        }
                         std::thread::sleep(Duration::from_millis(5));
                     }
                     return Err(EmbedError::Inference("killed".into()));
