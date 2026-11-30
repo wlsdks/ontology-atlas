@@ -27,7 +27,7 @@ export const SCHEDULED_CHECKS = [
   },
   {
     // It runs only after a merge that touches what the Windows build is made from, so an old green
-    // run is not a stall. Its installed-app check runs nowhere else, and a release ships that build.
+    // run is not a stall. A release reads this verdict on its commit instead of testing the Rust again.
     workflow: 'windows-beta-check.yml',
     event: 'push',
     name: 'post-merge Windows x64 Beta Check',

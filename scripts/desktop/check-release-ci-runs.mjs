@@ -64,6 +64,23 @@ export function judgeWorkflowRuns({ runs, workflow }) {
   return { ok: true, state: "success", run: finished, message: `${workflow.label} passed on this commit${where}.` };
 }
 
+/**
+ * The command that can turn a refused verdict green. A red run is rerun in place, which keeps the event
+ * that made it count; a manual run is offered only where the gate counts one.
+ *
+ * @param {{ workflow: { file: string, events: Set<string> }, verdict: { state: string, run: { databaseId?: number, url?: string } | null }, repo: string, ref: string }} input
+ */
+export function nextStepFor({ workflow, verdict, repo, ref }) {
+  if (verdict.state === "red" && verdict.run?.databaseId) {
+    return `Rerun its failed jobs with: gh run rerun ${verdict.run.databaseId} --failed --repo ${repo}`;
+  }
+  if (verdict.state === "running") return `Wait for ${verdict.run?.url ?? "that run"} to finish.`;
+  if (workflow.events.has("workflow_dispatch")) {
+    return `Start a run with: gh workflow run ${workflow.file} --repo ${repo} --ref ${ref}`;
+  }
+  return "Wait for the push or nightly run on this commit; a manual run of this workflow does not count.";
+}
+
 function fail(message) {
   console.error(`[release-ci-runs] ${message}`);
   process.exit(1);
@@ -125,7 +142,7 @@ async function main() {
     fail(
       refused
         .map(({ workflow, verdict }) =>
-          `${options.sha}: ${verdict.message}\n  Start a run with: gh workflow run ${workflow.file} --repo ${options.repo} --ref ${ref}`,
+          `${options.sha}: ${verdict.message}\n  ${nextStepFor({ workflow, verdict, repo: options.repo, ref })}`,
         )
         .join("\n") + "\nA release ships only from a commit whose CI passed; rerun this job once the runs are green.",
     );
