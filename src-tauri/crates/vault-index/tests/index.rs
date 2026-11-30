@@ -471,20 +471,16 @@ fn an_edit_not_yet_indexed_never_shows_its_old_words() {
     assert_eq!((found.hits.len(), found.stale), (0, 1));
 }
 
+/// How much of the page is read is counted where the query is cut, in `segment.rs`; here the
+/// index answers such a query at all.
 #[test]
-fn a_pasted_page_as_a_query_answers_at_once() {
+fn a_pasted_page_as_a_query_is_answered() {
     let vault = TempVault::new("long-query");
     write_corpus(&vault.root, 200, 47);
     sync_all(&vault, Check::IfInterrupted);
     let searcher = Searcher::open(&vault.root).unwrap().unwrap();
     let page = "graph ".repeat(200_000);
-    let started = Instant::now();
     searcher.search(&page, 20).unwrap();
-    assert!(
-        started.elapsed().as_millis() < 1000,
-        "took {:?}",
-        started.elapsed()
-    );
 }
 
 #[cfg(windows)]

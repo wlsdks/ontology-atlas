@@ -21,3 +21,12 @@ export function briefingStatus({ root, hasRange, error, loading, data }: { root:
 
 /** Statuses a person settles by choosing the code folder: none connected, its grant lost, or unreadable. */
 export const needsSourceChoice = (status: BriefingStatus | null): boolean => status === 'noSource' || status === 'sourceUngranted' || status === 'sourceUnavailable';
+
+/**
+ * What a partial read says above the digest: how many of the newest changes it counted when a
+ * commit or byte limit cut it, `limited` for any other cause, or null for a complete read.
+ */
+export function digestPartialCount(data: Pick<ChangeBriefing, 'status' | 'partialReasons' | 'commits'> | null): number | 'limited' | null {
+  if (data?.status !== 'partial') return null;
+  return data.partialReasons.some(reason => reason === 'commit-limit' || reason === 'byte-limit') ? data.commits.length : 'limited';
+}

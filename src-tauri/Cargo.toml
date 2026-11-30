@@ -31,7 +31,9 @@ members = [
   "crates/wiki-pages",
   "crates/project-source",
   "crates/project-meaning",
+  "crates/name-match",
   "crates/mcp-server",
+  "crates/map-layout",
 ]
 
 # A panic in a sync Tauri command runs on the main thread and takes the app down, so non-test code
@@ -64,6 +66,9 @@ tauri = { version = "2.11.6", features = ["test"] }
 zip = { version = "9", default-features = false }
 # The pause points a test parks a racing edit at (`read_snapshot_pausing`); never in a release build.
 confined-files = { path = "crates/confined-files", features = ["test-hooks"] }
+# Writes the TypeScript copy of the open-folder messages from their Rust types
+# (`open_vault/bindings_tests.rs`); MIT. A test dependency only, so the app ships without it.
+ts-rs = "12.0.1"
 
 [dependencies]
 # 2.11.6 is the floor: earlier 2.x let another webview read queued channel payloads
@@ -113,6 +118,9 @@ tauri-plugin-window-state = "2.4.1"
 # directly adds zero new supply-chain surface (same rationale as objc2).
 log = "0.4"
 vault-index = { path = "crates/vault-index" }
+# The open folder's three thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
+# vault-document and candle): no new crate.
+rayon = "1"
 # What an agent turn changed, kept so the person can put it back without Git.
 agent-undo = { path = "crates/agent-undo" }
 # The one implementation of what the MCP server also answers: git reads and the dating of cited
@@ -122,6 +130,8 @@ source-scan = { path = "crates/source-scan" }
 confined-files = { path = "crates/confined-files" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
 project-source = { path = "crates/project-source" }
+# The palette's name search over the open folder (`open_vault/search.rs`).
+name-match = { path = "crates/name-match" }
 # Where the analysis records are kept and what a record file is called, which `mcp-server` reads by too.
 analysis-archive-format = { path = "crates/analysis-archive-format" }
 # The built-in bge-m3 model: candle reads `pytorch_model.bin` without executing it; tokenizers and
@@ -144,7 +154,7 @@ libc = "0.2"
 # Owned-descriptor `openat`, `Dir`, `statat`, `linkat`, `renameat`, `unlinkat` and `flock`, and the
 # process calls (`kill`, `getuid`, `getrlimit`), as safe functions. Already in the graph (1.1.6,
 # through confined-files and tempfile); MIT OR Apache-2.0. The features add no crate.
-rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "param", "time"] }
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "param"] }
 
 # Two instances of this app pointed at one vault means two file watchers, two ACP harnesses, two MCP
 # sidecars and two writers against the same Markdown. Vault files are the source of truth here, so

@@ -6,7 +6,9 @@ import { CLAUDE, CLAUDE_LATER, NOW_S, bridgeCalls, failOnConsoleNoise, main, ope
  * The Workshop by session (`docs/specs/2026-11-25-workshop-sessions-view.md`), with the bridge
  * stubbed: one block per session from what the page already reads, a shared folder's changes never
  * shown as one session's, each session's own state, the switch remembered and the building one
- * press away. Which sessions a projection finds is proven in `signals/session-board.test.ts`.
+ * press away. Which sessions a projection finds, their order as a wait moves and the folders a
+ * block lists are proven in `signals/session-board.test.ts`; which pids a load read sends in
+ * `signals/load.test.ts`.
  */
 
 const PLANTED = "ATLAS_PLANTED_7f3c";
@@ -83,46 +85,6 @@ test.describe("work status by session", () => {
     await expect(page.getByTestId("work-session-without")).toHaveText("1 folder without a session");
   });
 
-  test("frames a waiting session, counts sessions in the header and keeps every block in place when the wait moves", async ({ page }) => {
-    await openBySession(page);
-    await expect(block(page, "first in shared")).toHaveAttribute("data-waiting", "true");
-    const order = await page.getByTestId("work-session-block-name").allTextContents();
-    const alert = page.getByTestId("work-status-alert-waiting");
-    await expect(alert).toHaveText("1 waiting for you");
-    await alert.click();
-    await expect(block(page, "first in shared")).toHaveAttribute("data-flash", "true");
-    await expect(page.getByTestId("work-room").first()).toBeHidden();
-
-    await setSessions(page, LISTED.map(each => (each.pid === 201 ? { ...each, state: "working" } : each.pid === CLAUDE.pid ? { ...each, state: "waitingAnswer" } : each)));
-    await expect(block(page, "solo work")).toHaveAttribute("data-waiting", "true");
-    await expect(block(page, "first in shared")).toHaveAttribute("data-waiting", "false");
-    expect(await page.getByTestId("work-session-block-name").allTextContents()).toEqual(order);
-  });
-
-  test("lists three of a session's folders and shows the rest by folder, outlined", async ({ page }) => {
-    await openBySession(page);
-    const holder = block(page, "holds five");
-    await expect(holder.getByTestId("work-session-folder")).toHaveCount(3);
-    await holder.getByTestId("work-session-more-folders").click();
-    await expect(page.getByTestId("work-session-board")).toHaveCount(0);
-    await expect(page.getByTestId("work-status-arrange-folder")).toHaveAttribute("aria-selected", "true");
-    for (const branch of HELD) await expect(room(page, branch).first()).toHaveAttribute("data-flash", "true");
-  });
-
-  test("says less when the session list says nothing, and shows no name with names off", async ({ page }) => {
-    await openBySession(page, []);
-    await expect(blocks(page)).toHaveCount(4);
-    await expect(page.getByTestId("work-session-block-name")).toHaveText(["Claude Code 1", "Claude Code 2", "Claude Code 3", "Claude Code 4"]);
-    for (const state of await page.getByTestId("work-session-block-state").allTextContents()) expect(state).toMatch(/^(Working|Resting)/);
-
-    await setSessions(page, LISTED.map(each => ({ ...each, name: PLANTED_NAME })));
-    await expect(page.getByTestId("work-session-board")).toContainText(PLANTED_NAME);
-    await page.getByTestId("work-status-reads-open").click();
-    await page.getByTestId("work-status-read-names").getByRole("radio", { name: "Off" }).click();
-    await page.keyboard.press("Escape");
-    await expect(page.locator("body")).not.toContainText(PLANTED_NAME);
-  });
-
   test("remembers the choice and nothing else, and keeps the building one press away", async ({ page }) => {
     await openBySession(page, LISTED.map(each => ({ ...each, name: PLANTED_NAME })));
     const before = (await bridgeCalls(page)).sent.length;
@@ -149,47 +111,5 @@ test.describe("work status by session", () => {
     await page.getByTestId("work-status-choose").click();
     await expect(room(page, "feat/solo")).toBeVisible();
     await expect(page.getByTestId("work-status-arrange-folder")).toHaveAttribute("aria-selected", "true");
-  });
-
-  test("shows each session's own memory and CPU, sends session pids only By session, and drops them with load off", async ({ page }) => {
-    const MB = 1_000_000;
-    const group = (tool: string, count: number, megabytes: number) => ({ tool, count, memoryBytes: megabytes * MB, cpuCores: 0.1 });
-    const own = (megabytes: number, cpuCores: number, groups: unknown[]) => ({ memoryBytes: megabytes * MB, cpuCores, groups });
-    const load = {
-      status: "read", worktrees: {}, outside: [], mac: null,
-      sessions: {
-        [CLAUDE.pid]: own(1200, 0.4, [group("agent", 1, 600), group("node", 3, 500), group("rust", 1, 100)]),
-        201: own(700, 0.2, [group("agent", 1, 700)]),
-        202: own(300, 1.5, [group("agent", 1, 200), group("git", 2, 100)]),
-      },
-    };
-    const loadAsks = async () => (await bridgeCalls(page)).sent.map(each => JSON.parse(each) as { sessionPids?: number[] }).filter(each => each.sessionPids !== undefined);
-    await openWorkStatus(page, ROWS, ACTIVITY, { load });
-    await setSessions(page, LISTED);
-    await expect.poll(async () => (await loadAsks()).length, { timeout: 30_000 }).toBeGreaterThan(0);
-    expect((await loadAsks()).every(ask => ask.sessionPids?.length === 0), "By folder sends no session pid").toBe(true);
-
-    await page.getByTestId("work-status-arrange-session").click();
-    await expect.poll(async () => (await loadAsks()).at(-1)?.sessionPids ?? [], { timeout: 30_000 })
-      .toEqual(expect.arrayContaining([CLAUDE.pid, 201, 202, CLAUDE_LATER.pid]));
-    const solo = block(page, "solo work").getByTestId("work-session-block-load");
-    await expect(solo.locator("span")).toHaveText(["Memory 1.2 GB", "CPU 0.4 cores", "Node.js ×3 · Rust build ×1"]);
-    // Two sessions in one folder: each its own tree, neither a share of the folder.
-    await expect(block(page, "first in shared").getByTestId("work-session-block-load")).toContainText("CPU 0.2 cores");
-    await expect(block(page, "first in shared").getByTestId("work-session-block-load")).not.toContainText("×");
-    await expect(block(page, "second in shared").getByTestId("work-session-block-load").locator("span")).toHaveText(["Memory 300 MB", "CPU 1.5 cores", "Git ×2"]);
-    // A session Rust did not answer for shows no line rather than a zero.
-    await expect(block(page, "holds five").getByTestId("work-session-block-load")).toHaveCount(0);
-
-    await page.getByTestId("work-status-reads-open").click();
-    await page.getByTestId("work-status-read-load").getByRole("radio", { name: "Off" }).click();
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("work-session-block-load")).toHaveCount(0);
-  });
-
-  test("says no session works here when only worktrees nobody holds remain", async ({ page }) => {
-    await openBySession(page, [], [main, row("feat/nobody"), row("feat/left", { lock: { ...locked(CLAUDE, 5), state: "stale" } })]);
-    await expect(page.getByTestId("work-session-none")).toContainText("No agent session is working in repo");
-    await expect(page.getByTestId("work-session-without")).toHaveText("2 folders without a session");
   });
 });

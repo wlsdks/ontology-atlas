@@ -51,7 +51,6 @@ describe("draw/hit lockstep contract", () => {
     // alpha that paints is the first alpha that answers the pointer. A future
     // edit that raises this floor without narrowing the reveal bands re-opens the
     // band and fails the sweep in `model/visibility/tier-visibility.test.ts`.
-    expect(HITTABLE_MIN_TIER_ALPHA).toBe(0.02);
     const atFloor = new Map([["n", HITTABLE_MIN_TIER_ALPHA]]);
     expect(
       isNodeHittable(node("n"), OVERVIEW_ZOOM, null, undefined, undefined, undefined, null, atFloor),

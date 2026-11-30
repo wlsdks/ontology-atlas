@@ -70,7 +70,7 @@ describe('validation stays linear as a folder grows', () => {
    * Openings that never close: each match attempt used to scan to the end of the line or
    * body, so a 320 KB page took 4 s (2026-11-19). The validator now stops at the next `[`. Measured 2026-11-19 on an M-series Mac: 0-3 ms at the largest size; the budget is
    * far above that and catches a return of the quadratic shape, not machine speed. Timed: a regular
-   * expression's backtracking has no count to read.
+   * expression's backtracking has no count to read, so the time is compared at two sizes in one run.
    */
   const head = ['---', 'title: t', 'created_by: human', 'compiled_at: 2026-01-01T00:00:00Z', 'sources: []',
     'source_hash: {}', 'status: draft', 'summary: s.', '---', '', '## Summary', '', ''].join('\n');
@@ -96,7 +96,7 @@ describe('validation stays linear as a folder grows', () => {
   };
 
   for (const [name, make] of Object.entries(unclosed)) {
-    it(`judges a 320 KB page of ${name} well under 500 ms, growing near-linearly`, () => {
+    it(`judges a 320 KB page of ${name} in time growing near-linearly`, () => {
       const small = head + make(5000) + tail;
       const large = head + make(20000) + tail;
       const largeMs = best(large);
@@ -104,17 +104,17 @@ describe('validation stays linear as a folder grows', () => {
       // sub-millisecond timer noise out of the ratio.
       const ratio = largeMs / Math.max(best(small), 0.5);
       console.log(`[wiki-schema perf] ${name}: ${large.length} bytes in ${largeMs.toFixed(1)} ms, ratio ${ratio.toFixed(1)}`);
-      expect(largeMs).toBeLessThan(500);
       expect(ratio).toBeLessThan(8);
     });
   }
 
   /**
    * Every page written from one source: naming every partner was k² findings, 11.8 s and 5.5 GB
-   * for 4,000 pages (2026-11-19). Each page now names ten and counts the rest. Measured
-   * 2026-11-19: 41 ms for 4,000 pages; the budget catches the quadratic shape returning.
-   * No growth ratio: at tens of milliseconds GC noise swings it from 5 to 12 on one machine. The
-   * findings count guards the k² naming; the time guards pairing that names nothing.
+   * for 4,000 pages (2026-11-19). Each page now names ten and counts the rest. The findings count
+   * guards the k² naming. The time guards pairing that names nothing, which the validator's own
+   * structures hide: eight times the pages cost about eight times as long, and pairing every page
+   * sixty-four. Four times the pages left too little room, since at tens of milliseconds collector
+   * noise swings that ratio from 5 to 12.
    */
   it('one source shared by thousands of pages stays linear', () => {
     const folder = (size: number) =>
@@ -122,9 +122,10 @@ describe('validation stays linear as a folder grows', () => {
         path: `wiki/p-${index}.md`,
         raw: `---\ntitle: p${index}\nsources: [sources/one.pdf]\n---\n\n## Summary\n\nAbout [[wiki/hub]].\n`,
       }));
+    const small = folder(500);
     const large = folder(4000);
-    validateFolderTs(large);
     const time = (pages: Array<{ path: string; raw: string }>) => {
+      validateFolderTs(pages);
       let fastest = Infinity;
       for (let run = 0; run < 5; run += 1) {
         const spent = startWorkClock();
@@ -133,9 +134,10 @@ describe('validation stays linear as a folder grows', () => {
       }
       return fastest;
     };
+    const smallMs = Math.max(time(small), 0.5);
     const largeMs = time(large);
-    console.log(`[wiki-schema perf] one shared source: 4,000 pages in ${largeMs.toFixed(1)} ms`);
-    expect(largeMs).toBeLessThan(1500);
+    console.log(`[wiki-schema perf] one shared source: 500 pages in ${smallMs.toFixed(1)} ms, 4,000 in ${largeMs.toFixed(1)} ms`);
+    expect(largeMs / smallMs).toBeLessThan(24);
     expect(validateFolderTs(large)[0]!.problems.length).toBeLessThan(20);
   });
 

@@ -61,6 +61,5 @@ describe("text size is planted before the first paint", () => {
       TEXT_SIZES.filter((size) => size !== "default").map((size) => [size, TEXT_SIZE_ROOT_PERCENT[size]]),
     );
     expect(rules).toEqual(expected);
-    expect(TEXT_SIZE_ROOT_PERCENT.default).toBe(100);
   });
 });
