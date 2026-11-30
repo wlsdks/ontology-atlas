@@ -88,3 +88,37 @@ describe("undo of a manual write from the keyboard", () => {
     expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoChanged", "error");
   });
 });
+
+describe("the Undo a notice offers", () => {
+  it("leaves the screen before the next change is written, since only the newest change can be undone", async () => {
+    const { vault, toast, hook, edit } = setup();
+    toast.show.mockReturnValueOnce("notice:first");
+    await edit();
+    expect(toast.dismiss).not.toHaveBeenCalled();
+
+    let dismissedWhenWritten = false;
+    await act(() =>
+      hook.result.current.runManualWrite({
+        slug: "domains/a",
+        write: async () => {
+          dismissedWhenWritten = toast.dismiss.mock.calls.some(([id]) => id === "notice:first");
+          await vault.saveDoc("domains/a", "newer");
+        },
+        message: "saved again",
+      }),
+    );
+    expect(dismissedWhenWritten).toBe(true);
+  });
+
+  it("leaves the screen once its change is undone", async () => {
+    const { toast, hook, edit } = setup();
+    toast.show.mockReturnValueOnce("notice:first");
+    await edit();
+
+    await act(async () => {
+      hook.result.current.undoLastManualWrite();
+    });
+    expect(toast.dismiss).toHaveBeenCalledWith("notice:first");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info");
+  });
+});
