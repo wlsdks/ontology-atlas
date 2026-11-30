@@ -1,0 +1,691 @@
+//! The layout's passes: place the domains once, then lay out every cluster and spread them again
+//! at each title scale until the picture fits the area with every title block clear.
+//!
+//! Cost: O(I·D²) for the domains once, then O(P·D·(I·b² + R·n²)) for P ≤ 20 passes over D clusters
+//! of b bodies and n members with R separation rounds; elements are O(E).
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use crate::cluster::{
+    element_fan_radius, estimate_footprint, layout_cluster, ClusterInput, LocalCluster, Partner,
+};
+use crate::domains::{place_domains, spread_domains, Spread};
+use crate::seed::{by_id, golden_angle, hypot, seed_angle};
+use crate::{
+    direct_item_id, grow, AreaPx, Bounds, CapabilityDependency, Cluster, DialModel, FittedScales,
+    FlatLayout, Frame, Item, LayoutTokens, OrderedPoints, Pins, Point, Title,
+};
+
+const MIN_ASPECT: f64 = 0.6;
+const MAX_ASPECT: f64 = 2.6;
+/// Layout passes that grow the title reservation until it covers the names at the fitted scale.
+const TITLE_PASSES: u32 = 6;
+const TITLE_PASS_MARGIN: f64 = 1.04;
+/// A steeper secant means the titles alone outgrow the area: a larger reservation only shrinks the
+/// fit, so the passes stop.
+const MAX_TITLE_SLOPE: f64 = 0.9;
+/// Captions that fit still rest when the name rows alone show the picture this many times larger.
+const COMPACT_TITLE_GAIN: f64 = 1.25;
+/// The first secant starts from an unscaled guess, so the passes never stop on it.
+const FIRST_SECANT_PASS: u32 = 2;
+/// Passes that keep members off the titles at the shown scale where the reservation could not reach it.
+const MEMBER_PASSES: u32 = 4;
+
+/// The frame one fit keeps clear: the area and one set of title blocks.
+#[derive(Clone, Copy)]
+struct FitFrame<'a> {
+    area: Option<AreaPx>,
+    titles: Option<&'a HashMap<String, Title>>,
+    cap_disc_px: f64,
+    hub_px: f64,
+}
+
+impl<'a> FitFrame<'a> {
+    fn of(frame: Option<&'a Frame>) -> Self {
+        match frame {
+            Some(f) => FitFrame {
+                area: f.area_px,
+                titles: Some(&f.titles),
+                cap_disc_px: f.cap_disc_px,
+                hub_px: f.hub_px,
+            },
+            None => FitFrame {
+                area: None,
+                titles: None,
+                cap_disc_px: 0.0,
+                hub_px: 0.0,
+            },
+        }
+    }
+}
+
+/// One domain's share of every pass: its items, where it sits, and what pulls on its members.
+struct DomainBasis<'a> {
+    id: &'a str,
+    items: Vec<Item>,
+    outward: f64,
+    partners: Vec<Partner>,
+    dependencies: Vec<&'a CapabilityDependency>,
+}
+
+/// What every pass of one layout shares. O(D² · I + C + deps).
+struct GraphBasis<'a> {
+    model: &'a DialModel,
+    aspect: f64,
+    domains: Vec<DomainBasis<'a>>,
+    centres: HashMap<String, Point>,
+    degree: HashMap<&'a str, u32>,
+    threads: usize,
+}
+
+/// Places a domain graph in world space. Domains go through ForceAtlas2 around the project, each
+/// domain's capabilities through a local ForceAtlas2 with partner domains as weak far anchors, and
+/// elements on a golden-angle fan. With a frame, the clusters spread to its aspect and every
+/// domain's title block is kept clear at the scale the fit will show; the graph is fitted once more
+/// to the name rows alone, and that picture wins when the full titles outgrow the area or it shows
+/// clearly larger.
+///
+/// Clusters are laid out on up to `threads` threads (0 and 1 mean the caller's thread alone); the
+/// result is the same bytes for any count.
+pub fn layout_flat_graph(
+    model: &DialModel,
+    order: &[String],
+    tokens: &LayoutTokens,
+    pins: Option<&Pins>,
+    frame: Option<&Frame>,
+    threads: usize,
+) -> FlatLayout {
+    let area = frame.and_then(|f| f.area_px);
+    let aspect = area.map_or(tokens.aspect, |a| {
+        MAX_ASPECT.min(MIN_ASPECT.max(a.width / a.height))
+    });
+    let mut basis = graph_basis(model, order, tokens, pins, aspect);
+    basis.threads = threads.max(1);
+    let full = FitFrame::of(frame);
+    let name_rows = frame.and_then(|f| {
+        f.compact_titles.as_ref().map(|titles| FitFrame {
+            titles: Some(titles),
+            ..full
+        })
+    });
+    let titled = match (pins, name_rows) {
+        (Some(p), Some(rows)) if p.compact_titles => rows,
+        _ => full,
+    };
+    if let Some((pins, fitted)) = pins.and_then(|p| p.fitted_at.map(|f| (p, f))) {
+        if fitted.area_width_px == area.map(|a| a.width)
+            && fitted.area_height_px == area.map(|a| a.height)
+        {
+            let mut layout = place_graph(
+                &basis,
+                tokens,
+                Some(pins),
+                titled,
+                fitted.world_per_px,
+                fitted.member_world_per_px,
+            );
+            layout.compact_titles = pins.compact_titles;
+            layout.fitted_at = Some(fitted);
+            return layout;
+        }
+    }
+    let Some(name_rows) = name_rows else {
+        return fit_graph(&basis, tokens, pins, full).layout;
+    };
+    if let Some(pins) = pins.filter(|p| !p.positions.is_empty()) {
+        let mut layout = fit_graph(&basis, tokens, Some(pins), titled).layout;
+        layout.compact_titles = pins.compact_titles;
+        return layout;
+    }
+    let full_fit = fit_graph(&basis, tokens, pins, full);
+    let compact_fit = fit_graph(&basis, tokens, pins, name_rows);
+    if full_fit.titles_hold && full_fit.shown <= compact_fit.shown * COMPACT_TITLE_GAIN {
+        return full_fit.layout;
+    }
+    let mut layout = if compact_fit.shown <= full_fit.shown {
+        compact_fit.layout
+    } else {
+        full_fit.layout
+    };
+    layout.compact_titles = true;
+    layout
+}
+
+struct Fitted {
+    layout: FlatLayout,
+    titles_hold: bool,
+    shown: f64,
+}
+
+/// One fit of the graph to the frame's titles: whether the fitted scale keeps every title block
+/// clear, and the world units it shows per px.
+fn fit_graph(
+    basis: &GraphBasis<'_>,
+    tokens: &LayoutTokens,
+    pins: Option<&Pins>,
+    frame: FitFrame<'_>,
+) -> Fitted {
+    let shown_of = |l: &FlatLayout| match frame.area {
+        None => 1.0,
+        Some(a) => 1.0_f64
+            .max((l.extent.max_x - l.extent.min_x) / a.width)
+            .max((l.extent.max_y - l.extent.min_y) / a.height),
+    };
+    let mut world_per_px = 1.0;
+    let mut layout = place_graph(basis, tokens, pins, frame, world_per_px, world_per_px);
+    let mut shown = shown_of(&layout);
+    let (mut before_at, mut before_shown) = (world_per_px, shown);
+    let mut pass = 1;
+    while pass < TITLE_PASSES && shown > world_per_px {
+        let slope = if pass == 1 {
+            0.0
+        } else {
+            (shown - before_shown) / (world_per_px - before_at).max(1e-6)
+        };
+        let outgrown = slope >= MAX_TITLE_SLOPE;
+        if outgrown && pass > FIRST_SECANT_PASS {
+            break;
+        }
+        let fixed_point = if outgrown {
+            shown
+        } else {
+            (shown - slope * world_per_px) / (1.0 - slope)
+        };
+        before_at = world_per_px;
+        before_shown = shown;
+        world_per_px = shown.max(fixed_point) * TITLE_PASS_MARGIN;
+        layout = place_graph(basis, tokens, pins, frame, world_per_px, world_per_px);
+        shown = shown_of(&layout);
+        pass += 1;
+    }
+    let titles_hold = shown <= world_per_px;
+    let mut member_world_per_px = world_per_px;
+    let mut pass = 0;
+    while pass < MEMBER_PASSES && shown > member_world_per_px {
+        member_world_per_px = shown * TITLE_PASS_MARGIN;
+        layout = place_graph(
+            basis,
+            tokens,
+            pins,
+            frame,
+            world_per_px,
+            member_world_per_px,
+        );
+        shown = shown_of(&layout);
+        pass += 1;
+    }
+    layout.fitted_at = Some(FittedScales {
+        world_per_px,
+        member_world_per_px,
+        area_width_px: frame.area.map(|a| a.width),
+        area_height_px: frame.area.map(|a| a.height),
+    });
+    Fitted {
+        layout,
+        titles_hold,
+        shown,
+    }
+}
+
+fn items_of(
+    model: &DialModel,
+    capabilities: &HashMap<&str, &[String]>,
+    domain_index: usize,
+) -> Vec<Item> {
+    let Some(d) = model.domains.get(domain_index) else {
+        return Vec::new();
+    };
+    let sorted = |ids: &[String]| {
+        let mut ids = ids.to_vec();
+        ids.sort_by(|a, b| by_id(a, b));
+        ids
+    };
+    let mut items: Vec<Item> = sorted(&d.capability_ids)
+        .into_iter()
+        .map(|id| {
+            let element_ids = sorted(capabilities.get(id.as_str()).copied().unwrap_or(&[]));
+            Item {
+                id,
+                domain_id: d.id.clone(),
+                direct: false,
+                element_ids,
+            }
+        })
+        .collect();
+    if !d.direct_element_ids.is_empty() {
+        items.push(Item {
+            id: direct_item_id(&d.id),
+            domain_id: d.id.clone(),
+            direct: true,
+            element_ids: sorted(&d.direct_element_ids),
+        });
+    }
+    items
+}
+
+fn graph_basis<'a>(
+    model: &'a DialModel,
+    order: &[String],
+    tokens: &LayoutTokens,
+    pins: Option<&Pins>,
+    aspect: f64,
+) -> GraphBasis<'a> {
+    let domain_index: HashMap<&str, usize> = model
+        .domains
+        .iter()
+        .enumerate()
+        .map(|(k, d)| (d.id.as_str(), k))
+        .collect();
+    let capabilities: HashMap<&str, &[String]> = model
+        .capabilities
+        .iter()
+        .map(|c| (c.id.as_str(), c.element_ids.as_slice()))
+        .collect();
+    let in_order: Vec<(&'a str, usize)> = order
+        .iter()
+        .filter_map(|id| {
+            domain_index
+                .get(id.as_str())
+                .and_then(|&k| model.domains.get(k).map(|d| (d.id.as_str(), k)))
+        })
+        .collect();
+    let ids: Vec<&str> = in_order.iter().map(|&(id, _)| id).collect();
+    let items: Vec<Vec<Item>> = in_order
+        .iter()
+        .map(|&(_, k)| items_of(model, &capabilities, k))
+        .collect();
+    let estimates: HashMap<&str, f64> = ids
+        .iter()
+        .zip(&items)
+        .map(|(&id, items)| (id, estimate_footprint(items, tokens)))
+        .collect();
+    let centres = place_domains(model, &ids, &estimates, pins, tokens, aspect);
+
+    let mut weights: HashMap<&str, HashMap<&str, f64>> =
+        ids.iter().map(|&id| (id, HashMap::new())).collect();
+    for f in &model.flows {
+        if let Some(w) = weights.get_mut(f.a.as_str()) {
+            *w.entry(f.b.as_str()).or_insert(0.0) += f.total;
+        }
+        if let Some(w) = weights.get_mut(f.b.as_str()) {
+            *w.entry(f.a.as_str()).or_insert(0.0) += f.total;
+        }
+    }
+    let mut domain_of_item: HashMap<&str, &str> = HashMap::new();
+    let item_ids: Vec<Vec<String>> = items
+        .iter()
+        .map(|list| list.iter().map(|it| it.id.clone()).collect())
+        .collect();
+    for (&id, list) in ids.iter().zip(&item_ids) {
+        for item in list {
+            domain_of_item.insert(item.as_str(), id);
+        }
+    }
+    let mut dependencies: HashMap<&str, Vec<&'a CapabilityDependency>> =
+        ids.iter().map(|&id| (id, Vec::new())).collect();
+    for dep in &model.capability_dependencies {
+        let from = domain_of_item.get(dep.from.as_str()).copied();
+        let to = domain_of_item.get(dep.to.as_str()).copied();
+        if let Some(list) = from.and_then(|d| dependencies.get_mut(d)) {
+            list.push(dep);
+        }
+        if let Some(to) = to.filter(|&t| Some(t) != from) {
+            if let Some(list) = dependencies.get_mut(to) {
+                list.push(dep);
+            }
+        }
+    }
+    let origin = Point { x: 0.0, y: 0.0 };
+    let domains = ids
+        .iter()
+        .zip(items)
+        .map(|(&id, items)| {
+            let c = centres.get(id).copied().unwrap_or(origin);
+            let outward = if model.project_id.is_some() && hypot(c.x, c.y) > 1e-6 {
+                libm::atan2(c.y, c.x)
+            } else {
+                seed_angle(id)
+            };
+            let mut partners: Vec<(&str, f64)> = weights
+                .get(id)
+                .map(|w| w.iter().map(|(&k, &v)| (k, v)).collect())
+                .unwrap_or_default();
+            partners.sort_by(|a, b| by_id(a.0, b.0));
+            let partners = partners
+                .into_iter()
+                .filter_map(|(other, _)| {
+                    centres.get(other).map(|o| Partner {
+                        domain_id: other.to_string(),
+                        angle: libm::atan2(o.y - c.y, o.x - c.x),
+                    })
+                })
+                .collect();
+            DomainBasis {
+                id,
+                items,
+                outward,
+                partners,
+                dependencies: dependencies.remove(id).unwrap_or_default(),
+            }
+        })
+        .collect();
+    let mut degree: HashMap<&str, u32> = HashMap::new();
+    for dep in &model.capability_dependencies {
+        *degree.entry(dep.from.as_str()).or_insert(0) += 1;
+        *degree.entry(dep.to.as_str()).or_insert(0) += 1;
+    }
+    GraphBasis {
+        model,
+        aspect,
+        domains,
+        centres,
+        degree,
+        threads: 1,
+    }
+}
+
+/// `items.iter().map(f).collect()` on up to `threads` threads: each takes the next unclaimed item,
+/// and the results are put back in item order, so the output does not depend on the thread count.
+fn map_in_order<T: Sync, R: Send>(
+    items: &[T],
+    threads: usize,
+    f: impl Fn(&T) -> R + Sync,
+) -> Vec<R> {
+    let threads = threads.min(items.len());
+    if threads <= 1 {
+        return items.iter().map(f).collect();
+    }
+    let next = AtomicUsize::new(0);
+    let mut placed: Vec<(usize, R)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        let k = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(item) = items.get(k) else {
+                            return done;
+                        };
+                        done.push((k, f(item)));
+                    }
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| {
+                worker
+                    .join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            })
+            .collect()
+    });
+    placed.sort_by_key(|&(k, _)| k);
+    placed.into_iter().map(|(_, r)| r).collect()
+}
+
+fn fallback_title(tokens: &LayoutTokens) -> Title {
+    Title {
+        half_width_px: tokens.title_half_px,
+        top_px: tokens.title_drop_px - tokens.title_half_px / 2.0,
+        bottom_px: tokens.title_drop_px + tokens.title_half_px / 2.0,
+    }
+}
+
+fn place_graph(
+    basis: &GraphBasis<'_>,
+    tokens: &LayoutTokens,
+    pins: Option<&Pins>,
+    frame: FitFrame<'_>,
+    world_per_px: f64,
+    member_world_per_px: f64,
+) -> FlatLayout {
+    let model = basis.model;
+    let no_pins = HashMap::new();
+    let pinned = pins.map_or(&no_pins, |p| &p.positions);
+    let title_at = |id: &str, scale: f64| {
+        let t = frame
+            .titles
+            .and_then(|titles| titles.get(id))
+            .copied()
+            .unwrap_or_else(|| fallback_title(tokens));
+        Bounds {
+            min_x: -t.half_width_px * scale,
+            max_x: t.half_width_px * scale,
+            min_y: t.top_px * scale,
+            max_y: t.bottom_px * scale,
+        }
+    };
+    let room_of = |id: &str| {
+        let t = title_at(id, world_per_px);
+        hypot(t.min_x, t.min_y)
+            .max(hypot(t.max_x, t.min_y))
+            .max(hypot(t.min_x, t.max_y))
+            .max(hypot(t.max_x, t.max_y))
+    };
+    let member_clearance = frame.cap_disc_px * member_world_per_px;
+    let mut centres = basis.centres.clone();
+    let origin = Point { x: 0.0, y: 0.0 };
+    let locals: Vec<LocalCluster> = map_in_order(&basis.domains, basis.threads, |d| {
+        let centre = pinned
+            .contains_key(d.id)
+            .then(|| centres.get(d.id).copied().unwrap_or(origin));
+        let input = ClusterInput {
+            dependencies: &d.dependencies,
+            domain_id: d.id,
+            items: &d.items,
+            outward: d.outward,
+            partners: &d.partners,
+            degree: &basis.degree,
+            pinned,
+            centre,
+            title: title_at(d.id, member_world_per_px),
+            room: room_of(d.id),
+            member_clearance,
+        };
+        layout_cluster(&input, tokens)
+    });
+    let footprints: HashMap<String, f64> = basis
+        .domains
+        .iter()
+        .zip(&locals)
+        .map(|(d, local)| (d.id.to_string(), local.footprint))
+        .collect();
+    let spread = Spread {
+        footprints: &footprints,
+        pinned,
+        has_hub: model.project_id.is_some(),
+        hub_clearance: tokens.hub_clearance.max(frame.hub_px * world_per_px),
+        aspect: basis.aspect,
+    };
+    spread_domains(&mut centres, &spread, tokens);
+
+    let mut positions = OrderedPoints::default();
+    let mut item_at = OrderedPoints::default();
+    if let Some(project) = &model.project_id {
+        positions.set(project, origin);
+    }
+    let hub_reach = if model.project_id.is_some() {
+        tokens.domain_clearance
+    } else {
+        0.0
+    };
+    let mut extent = Bounds {
+        min_x: -hub_reach,
+        min_y: -hub_reach,
+        max_x: hub_reach,
+        max_y: hub_reach,
+    };
+    let mut clusters = Vec::with_capacity(basis.domains.len());
+    let golden = golden_angle();
+    for (d, local) in basis.domains.iter().zip(&locals) {
+        let centre = centres.get(d.id).copied().unwrap_or(origin);
+        positions.set(d.id, centre);
+        for item in &d.items {
+            let offset = local.offsets.get(&item.id).copied().unwrap_or(origin);
+            let at = Point {
+                x: centre.x + offset.x,
+                y: centre.y + offset.y,
+            };
+            item_at.set(&item.id, at);
+            if !item.direct {
+                positions.set(&item.id, at);
+            }
+            let outward = if hypot(offset.x, offset.y) > 1e-6 {
+                libm::atan2(offset.y, offset.x)
+            } else {
+                seed_angle(&item.id)
+            };
+            fan_elements(
+                &mut positions,
+                at,
+                outward,
+                &item.element_ids,
+                tokens,
+                golden,
+            );
+            grow(
+                &mut extent,
+                at,
+                local.reach.get(&item.id).copied().unwrap_or(0.0),
+            );
+        }
+        grow(&mut extent, centre, tokens.domain_clearance / 2.0);
+        let title = title_at(d.id, world_per_px);
+        grow(
+            &mut extent,
+            Point {
+                x: centre.x + title.min_x,
+                y: centre.y + title.min_y,
+            },
+            0.0,
+        );
+        grow(
+            &mut extent,
+            Point {
+                x: centre.x + title.max_x,
+                y: centre.y + title.max_y,
+            },
+            0.0,
+        );
+        clusters.push(Cluster {
+            domain_id: d.id.to_string(),
+            centre,
+            footprint: local.footprint,
+            items: d.items.clone(),
+        });
+    }
+
+    let mut orphan_ids: Vec<String> = model
+        .orphan_ids
+        .iter()
+        .filter(|id| !positions.has(id) && Some(*id) != model.project_id.as_ref())
+        .cloned()
+        .collect();
+    orphan_ids.sort_by(|a, b| by_id(a, b));
+    if !orphan_ids.is_empty() {
+        let pitch = tokens.orphan_pitch;
+        let radius = pitch * libm::sqrt(orphan_ids.len() as f64);
+        let centre = orphan_corner(&extent, &clusters, radius, tokens.cluster_gap);
+        for (k, id) in orphan_ids.iter().enumerate() {
+            let k = k as f64;
+            let r = pitch * libm::sqrt(k + 0.5);
+            positions.set(
+                id,
+                Point {
+                    x: centre.x + libm::cos(k * golden) * r,
+                    y: centre.y + libm::sin(k * golden) * r,
+                },
+            );
+        }
+        grow(&mut extent, centre, radius + pitch);
+    }
+    FlatLayout {
+        positions: positions.entries,
+        item_at: item_at.entries,
+        clusters,
+        orphan_ids,
+        extent,
+        compact_titles: false,
+        fitted_at: None,
+    }
+}
+
+fn fan_elements(
+    positions: &mut OrderedPoints,
+    at: Point,
+    outward: f64,
+    element_ids: &[String],
+    tokens: &LayoutTokens,
+    golden: f64,
+) {
+    let count = element_ids.len();
+    let room = element_fan_radius(count, tokens);
+    let hole = tokens.element_hole;
+    for (j, id) in element_ids.iter().enumerate() {
+        let j = j as f64;
+        let r = if count == 1 {
+            hole
+        } else {
+            libm::sqrt(hole * hole + (room * room - hole * hole) * ((j + 0.5) / count as f64))
+        };
+        let angle = outward + j * golden;
+        positions.set(
+            id,
+            Point {
+                x: at.x + libm::cos(angle) * r,
+                y: at.y + libm::sin(angle) * r,
+            },
+        );
+    }
+}
+
+fn corners_of(extent: &Bounds, offset: f64) -> [Point; 4] {
+    [
+        Point {
+            x: extent.max_x + offset,
+            y: extent.max_y + offset,
+        },
+        Point {
+            x: extent.min_x - offset,
+            y: extent.max_y + offset,
+        },
+        Point {
+            x: extent.max_x + offset,
+            y: extent.min_y - offset,
+        },
+        Point {
+            x: extent.min_x - offset,
+            y: extent.min_y - offset,
+        },
+    ]
+}
+
+/// The corner whose orphan disc keeps the most room from every cluster; ties go to the first. An
+/// empty corner inside the extent wins over one outside it, so orphans do not widen the overview.
+fn orphan_corner(extent: &Bounds, clusters: &[Cluster], radius: f64, gap: f64) -> Point {
+    let room_at = |p: Point| {
+        clusters.iter().fold(f64::INFINITY, |least, c| {
+            least.min(hypot(c.centre.x - p.x, c.centre.y - p.y) - c.footprint)
+        })
+    };
+    let pick = |corners: [Point; 4]| {
+        let mut best = corners[0];
+        let mut best_room = f64::NEG_INFINITY;
+        for corner in corners {
+            let room = room_at(corner);
+            if room > best_room + 1e-6 {
+                best = corner;
+                best_room = room;
+            }
+        }
+        (best, best_room)
+    };
+    let (inside, inside_room) = pick(corners_of(extent, -(radius + gap)));
+    if inside_room >= radius + gap {
+        inside
+    } else {
+        pick(corners_of(extent, radius + gap)).0
+    }
+}
