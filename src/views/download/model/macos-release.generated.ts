@@ -55,16 +55,16 @@ export interface WindowsRelease {
 export const MACOS_RELEASE: MacosRelease = {
   published: true,
   prerelease: false,
-  tag: "v2.8.0",
-  publishedAt: "2026-11-30T04:17:22Z",
-  releaseUrl: "https://github.com/wlsdks/ontology-atlas/releases/tag/v2.8.0",
+  tag: "v2.8.1",
+  publishedAt: "2026-11-30T13:36:16Z",
+  releaseUrl: "https://github.com/wlsdks/ontology-atlas/releases/tag/v2.8.1",
   assets: [
     {
       arch: "aarch64",
-      fileName: "ontology-atlas_2.8.0_aarch64.dmg",
-      sizeBytes: 28969862,
-      sha256: "631e8bb7e6d6bd7f76c28df74734d22d4cd3ce4979e8e74c6bdce8554406bdc5",
-      downloadUrl: "https://github.com/wlsdks/ontology-atlas/releases/download/v2.8.0/ontology-atlas_2.8.0_aarch64.dmg",
+      fileName: "ontology-atlas_2.8.1_aarch64.dmg",
+      sizeBytes: 28970901,
+      sha256: "8c3156f83021646f3bc9615a5fb0e5b5052b38aafc911556200ca74eba5fb5e6",
+      downloadUrl: "https://github.com/wlsdks/ontology-atlas/releases/download/v2.8.1/ontology-atlas_2.8.1_aarch64.dmg",
     },
   ],
 };
@@ -72,16 +72,16 @@ export const MACOS_RELEASE: MacosRelease = {
 export const WINDOWS_RELEASE: WindowsRelease = {
   published: true,
   prerelease: false,
-  tag: "v2.8.0",
-  publishedAt: "2026-11-30T04:17:22Z",
-  releaseUrl: "https://github.com/wlsdks/ontology-atlas/releases/tag/v2.8.0",
+  tag: "v2.8.1",
+  publishedAt: "2026-11-30T13:36:16Z",
+  releaseUrl: "https://github.com/wlsdks/ontology-atlas/releases/tag/v2.8.1",
   assets: [
     {
       arch: "x64",
-      fileName: "ontology-atlas_2.8.0_windows_x64-setup.exe",
-      sizeBytes: 21208761,
-      sha256: "fb606f43f1e9cc3adaf0bd092d6f401f2cef3cc2d621dd0216983960b30712d6",
-      downloadUrl: "https://github.com/wlsdks/ontology-atlas/releases/download/v2.8.0/ontology-atlas_2.8.0_windows_x64-setup.exe",
+      fileName: "ontology-atlas_2.8.1_windows_x64-setup.exe",
+      sizeBytes: 21209872,
+      sha256: "dbdcdb86c57e1f2d7881a4e0d8992bfb511724e9ee1038b19800b5410a4fe950",
+      downloadUrl: "https://github.com/wlsdks/ontology-atlas/releases/download/v2.8.1/ontology-atlas_2.8.1_windows_x64-setup.exe",
       signed: false,
     },
   ],

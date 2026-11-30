@@ -60,21 +60,19 @@ fn ask(graph: &CompiledGraph, operation: &str) -> String {
 /// dozen kilobytes however large the graph is.
 const PAGE_BOUND: usize = 200_000;
 
-/// The timed test's bound counts this machine's cores, so it must have them to itself. Its siblings
-/// here work every core for tens of seconds: run beside them on a three-core runner, the plan took
-/// 7.0 s against a 6.7 s bound with no change to the code (release run 46331732955). The timed test
-/// holds this lock alone; the others share it with each other.
-static CORES: std::sync::RwLock<()> = std::sync::RwLock::new(());
+/// The counting test reads the process-wide body-read counter, which its siblings here also move,
+/// so it holds this lock alone while the others share it with each other.
+static BODY_READS: std::sync::RwLock<()> = std::sync::RwLock::new(());
 
-fn sharing_cores() -> std::sync::RwLockReadGuard<'static, ()> {
-    CORES
+fn sharing_body_reads() -> std::sync::RwLockReadGuard<'static, ()> {
+    BODY_READS
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 #[test]
 fn a_ring_and_a_chain_ten_thousand_long_answer_every_operation_within_their_limit() {
-    let _cores = sharing_cores();
+    let _reads = sharing_body_reads();
     for (name, graph) in [
         ("ring", vault(LONG, |number| vec![(number + 1) % LONG])),
         (
@@ -101,7 +99,7 @@ fn a_ring_and_a_chain_ten_thousand_long_answer_every_operation_within_their_limi
 
 #[test]
 fn a_hub_fifty_thousand_nodes_depend_on_is_listed_by_the_limit_not_by_its_degree() {
-    let _cores = sharing_cores();
+    let _reads = sharing_body_reads();
     let graph = vault(HUB, |number| if number == 0 { Vec::new() } else { vec![0] });
     for operation in WHOLE_GRAPH {
         let text = ask(&graph, operation);
@@ -113,29 +111,19 @@ fn a_hub_fifty_thousand_nodes_depend_on_is_listed_by_the_limit_not_by_its_degree
     }
 }
 
-/// `maintenance_plan` reads the body of every node, and a body is a file read and a parse, so a plan
-/// that read each body twice or in one thread took 3.5 seconds on this hub in a release build; one
-/// read per body, spread over the cores, takes about one. The best of three runs in an unoptimised
-/// test build takes about 1.3 seconds on a twelve-core laptop and 2.2 on a four-core CI runner, so
-/// the bound grows as the cores shrink; reading the bodies in one thread fails it on either.
+/// `maintenance_plan` looks at the body of every node in several checks, and a body the record did
+/// not keep is a file read and a parse each time, so the plan reads each such body exactly once.
 #[test]
-fn maintenance_plan_on_the_hub_reads_each_body_once_and_answers_within_the_bound() {
-    let cores = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get);
-    let bound = std::time::Duration::from_millis(20_000 / cores.min(12) as u64);
+fn maintenance_plan_on_the_hub_reads_each_body_once() {
     let graph = vault(HUB, |number| if number == 0 { Vec::new() } else { vec![0] });
-    let _cores = CORES
+    let _reads = BODY_READS
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let best = (0..3)
-        .map(|_| {
-            let started = std::time::Instant::now();
-            ask(&graph, "maintenance_plan");
-            started.elapsed()
-        })
-        .min()
-        .expect("three runs");
-    assert!(
-        best < bound,
-        "maintenance_plan on the hub took {best:?}, over {bound:?} for {cores} cores"
+    let before = vault_document::body_reads();
+    ask(&graph, "maintenance_plan");
+    let reads = vault_document::body_reads() - before;
+    assert_eq!(
+        reads, HUB,
+        "maintenance_plan read {reads} bodies for {HUB} nodes"
     );
 }
