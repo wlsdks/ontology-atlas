@@ -2,8 +2,15 @@ import { validateAiSettingsMarkers } from "./ai-settings-contract.mjs";
 import { markerNumber } from "./relation-marker-validators.mjs";
 import { normalizeTopologySelectedParam, webviewWorkbenchMarkersForPath } from "./webview-env.mjs";
 
+/**
+ * What the map's container says in `data-map-engine` (`src/widgets/ontology-map/ui/OntologyMap.tsx`).
+ * The probe compiled into the app (`src-tauri/src/webview_verify/dom_marker_probe.js`) reads its pixels
+ * only for this name, so the three must agree; the payload-contract test reads both files to hold them.
+ */
+export const ONTOLOGY_MAP_ENGINE = "canvas-2d";
+
 export function validateOntologyMapCanvasEvidence(markers) {
-  if (markers?.topologyMapEngine !== "v2") return null;
+  if (markers?.topologyMapEngine !== ONTOLOGY_MAP_ENGINE) return null;
   if (markerNumber(markers, "ontologyMapCanvasInkPixels") <= 0) {
     return "WebView did not report rendered pixels for the ontology-map canvas";
   }
@@ -230,7 +237,7 @@ export function validateWebviewVerifyPayload(payload, {
     }
   }
   const topologyMapEngine = payload.markers.topologyMapEngine ?? "";
-  if (webviewPath.includes("/topology") && topologyMapEngine !== "v2") {
+  if (webviewPath.includes("/topology") && topologyMapEngine !== ONTOLOGY_MAP_ENGINE) {
     return `WebView did not report the ontology-map engine (${topologyMapEngine || "missing"})`;
   }
   const ontologyMapCanvasEvidenceError = validateOntologyMapCanvasEvidence(payload.markers);

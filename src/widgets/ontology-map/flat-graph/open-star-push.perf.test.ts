@@ -175,6 +175,16 @@ const BUDGET_MS = 20;
  */
 const LARGE_STAR_RATIO = 5;
 
+/**
+ * How many times the 40-capability star's frame at the same map and zoom one frame of the
+ * 160-capability star may take: the 20 ms budget over the 2.4 ms the small star took at most on the
+ * Apple-silicon Mac above, so the large star's frame keeps that budget in the speed of whichever
+ * machine runs it. A fixed 20 ms held there but not on a CI runner, whose speed varies about twice
+ * over: there the same frame took 11 to 23 ms while the small star took 2.3 to 5.5, 2.4 to 5.7 times
+ * as much, and two runs on 2026-11-29 and 11-30 failed at 22.4 and 22.9 ms with no code change.
+ */
+const LARGE_STAR_CASE_RATIO = 8;
+
 const CASES = [["narrow", NARROW_FREE, 2.2], ["narrow", NARROW_FREE, 3.4], ["full-width", FULL_FREE, 2.2], ["full-width", FULL_FREE, 3.4]] as const;
 
 describe("the largest opened star", () => {
@@ -209,7 +219,7 @@ describe("the largest opened star", () => {
       small += base.cpuMs;
       big += cost.cpuMs;
       measured.push(`${name} at ${zoom}: ${cost.cpuMs.toFixed(2)} ms against ${base.cpuMs.toFixed(2)}, ${cost.heapKiB.toFixed(0)} KiB a frame, ${cost.zoomingMs.toFixed(2)} ms zooming`);
-      expect(cost.cpuMs, `${name} at ${zoom}`).toBeLessThan(BUDGET_MS);
+      expect(cost.cpuMs, `${name} at ${zoom}`).toBeLessThan(LARGE_STAR_CASE_RATIO * base.cpuMs);
     }
     console.log(`[open-star-push] 160/1984 median CPU per frame: ${measured.join("; ")}; ${(big / small).toFixed(2)} times the 40/484 star`);
     expect(big / small).toBeLessThan(LARGE_STAR_RATIO);

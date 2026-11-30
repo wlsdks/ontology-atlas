@@ -60,7 +60,7 @@
                               const topologyMapEngineEl = document.querySelector("[data-map-engine]");
                               const topologyMapEngine = topologyMapEngineEl?.getAttribute("data-map-engine") || "";
                               const ontologyMapCanvasInkPixels = (() => {
-                                if (topologyMapEngine !== "v2") return 0;
+                                if (topologyMapEngine !== "canvas-2d") return 0;
                                 const canvas = topologyMapEngineEl?.querySelector(
                                   'canvas[data-testid="ontology-map-canvas"]'
                                 );

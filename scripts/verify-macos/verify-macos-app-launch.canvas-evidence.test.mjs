@@ -7,7 +7,7 @@ test("WebView evidence proves the current ontology-map canvas renderer", () => {
     href: "tauri://localhost/ko/topology/",
     bodyText: "Atlas 지도 INDEX 74 개념",
     markers: {
-      topologyMapEngine: "v2",
+      topologyMapEngine: "canvas-2d",
       topologyMapViewportVisible: true,
       topologyMapCanvasCount: 1,
       ontologyMapCanvasInkPixels: 128,
@@ -18,7 +18,7 @@ test("WebView evidence proves the current ontology-map canvas renderer", () => {
     proof: "ontology-map-canvas-render",
     status: "proved",
     route: "/ko/topology/",
-    engine: "v2",
+    engine: "canvas-2d",
     viewportVisible: true,
     canvasCount: 1,
     inkPixels: 128,
@@ -32,7 +32,7 @@ test("v2 canvas evidence stays incomplete without rendered pixels", () => {
     href: "tauri://localhost/ko/topology/",
     bodyText: "Atlas 지도 INDEX 74 개념",
     markers: {
-      topologyMapEngine: "v2",
+      topologyMapEngine: "canvas-2d",
       topologyMapViewportVisible: true,
       topologyMapCanvasCount: 1,
       ontologyMapCanvasInkPixels: 0,

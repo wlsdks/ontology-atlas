@@ -46,7 +46,7 @@ test("WebView verification payload parser skips empty in-flight snapshots", () =
     bodyChildren: 19,
     readyState: "complete",
     markers: {
-      topologyMapEngine: "v2",
+      topologyMapEngine: "canvas-2d",
     },
     width: 1100,
     height: 768,
@@ -70,7 +70,7 @@ test("WebView verification waits for the latest snapshot that passes route gates
     markers: {
       mapNav: true,
       libraryNav: true,
-      topologyMapEngine: "v2",
+      topologyMapEngine: "canvas-2d",
       ontologyMapCanvasInkPixels: 0,
       topologyStagePanClickCancelPx: 7,
     },

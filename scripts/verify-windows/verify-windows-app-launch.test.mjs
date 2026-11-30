@@ -17,7 +17,7 @@ const payloadLine = ({ markers, ...overrides } = {}) => {
       verificationFixtureVault: VAULT,
       mapNav: true,
       libraryNav: true,
-      topologyMapEngine: "v2",
+      topologyMapEngine: "canvas-2d",
       ontologyMapCanvasInkPixels: 4200,
       topologyStagePanClickCancelPx: 7,
       ...markers,
