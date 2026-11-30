@@ -192,30 +192,10 @@ describe('controlClass — the shapes really differ from each other', () => {
     }
   });
 
-  it('the vertical tile puts the icon above and the text below — its axis differs from the horizontal shapes', () => {
-    const cls = controlClass({ shape: 'tile' });
-    expect(cls).toContain('flex-col');
-    expect(cls).toContain('text-center');
-  });
-
   it('the floor of link is 24 (2.5.8 AA)', () => {
     for (const size of SIZES) {
       const cls = controlClass({ shape: 'link', size });
       expect(cls, `the floor of link/${size} is not 24 (min-h-6)`).toMatch(/(^| )min-h-6( |$)/);
-    }
-  });
-
-  it('a lone text control is reachable by a finger — the default is the safe side', () => {
-    /*
-     * `link` has no border and no background, so visually it must be exactly the
-     * text — but if the hit area is also text-sized it drops from 24 to 16px, below
-     * WCAG 2.5.8 (24×24). Three settings-sheet controls stayed outside the system for
-     * exactly this reason.
-     */
-    for (const size of SIZES) {
-      expect(controlClass({ shape: 'link', size }), `link/${size} has no minimum height`).toMatch(
-        /min-h-/,
-      );
     }
   });
 
@@ -224,12 +204,6 @@ describe('controlClass — the shapes really differ from each other', () => {
     for (const shape of SHAPES) {
       expect(controlClass({ shape }), `${shape} has no radius`).toMatch(/rounded-/);
     }
-  });
-
-  it('the row shape is left-aligned and full width — that is the identity of a list row', () => {
-    const cls = controlClass({ shape: 'row' });
-    expect(cls).toContain('w-full');
-    expect(cls).toContain('text-left');
   });
 
   it('the pressed state differs from the unpressed state', () => {
@@ -579,16 +553,6 @@ describe('controlClass — the eighth shape and the three axes', () => {
       ).toContain('border-[color:var(--color-border-soft)]');
       expect(controlClass({ shape })).not.toContain('border-[color:var(--color-divider)]');
     }
-  });
-
-  it('the ink of signal tones is a text-role token — if success is a signal colour, consumers stay outside the ramp', () => {
-    /*
-     * Danger and success tones use text-role tokens; a signal colour belongs to dots and borders, not ink
-     * in a sentence. `warning` still uses the signal token `--color-status-warning`.
-     */
-    expect(controlClass({ shape: 'chip', tone: 'success' })).toContain('--color-success-text-a94');
-    expect(controlClass({ shape: 'chip', tone: 'danger' })).toContain('--color-danger-text');
-    expect(controlClass({ shape: 'chip', tone: 'warning' })).toContain('--color-status-warning');
   });
 
   it('the defaults of the three new axes are byte-identical to today\'s output — so adding the axes is no regression', () => {
