@@ -26,6 +26,7 @@ mod llm;
 mod llm_audit;
 mod lower_hex;
 mod meaning_transition_archive;
+mod open_vault;
 mod planning;
 mod project_source;
 mod rfc3339;
@@ -189,6 +190,7 @@ pub fn run() {
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(AcpSessions::default())
         .manage(planning::PlanningSession::default())
+        .manage(open_vault::OpenVaults::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
@@ -196,6 +198,9 @@ pub fn run() {
                 agent_undo::end_open_turns();
                 // A reload forgets its conversations, so their tool children go with them.
                 vault_agent_tools::close_window(Some(webview.label()));
+                webview
+                    .state::<open_vault::OpenVaults>()
+                    .forget_window(webview.label());
             }
         })
         .setup(move |app| {
@@ -378,6 +383,7 @@ pub fn run() {
             library::reveal::reveal_sources_folder,
             library::dropped::arm_source_drop,
             vault::watch::start_vault_watch,
+            open_vault::open_vault_snapshot,
             app_shell::app_log::log_webview_error,
             secrets::secret_set,
             secrets::secret_status,
@@ -528,6 +534,9 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             llm::requests::cancel_owner(Some(&label));
             audit_read::cancel_owner(Some(&label));
             vault_agent_tools::close_window(Some(&label));
+            app_handle
+                .state::<open_vault::OpenVaults>()
+                .forget_window(&label);
         }
         RunEvent::WindowEvent {
             event: tauri::WindowEvent::DragDrop(drop),
