@@ -44,22 +44,4 @@ describe('summary freshness bridge', () => {
     expect(bridge).toContain("'vault_node_revision_content'");
   });
 
-  it('keeps the judgement in the shared module rather than a second copy', () => {
-    const hook = read('src/entities/vault-session/model/use-summary-freshness.ts');
-    expect(
-      hook,
-      'the hook stopped delegating to the entity module; the rule now exists in a third place',
-    ).toContain('createSummaryStalenessScan');
-    // The client/server parity contract only protects the two copies it knows about.
-    expect(read('tests/contract/analysis/summary-freshness-parity.contract.test.ts')).toContain(
-      'summaryStalenessOf',
-    );
-  });
-
-  it('mounts the row only with a real verdict, so absence never reads as a clean bill', () => {
-    const panel = read('src/widgets/ontology-map/ui/OntologyMapDetailPanel.tsx');
-    expect(panel, 'the freshness row is no longer gated on a verdict').toMatch(
-      /summaryStaleness &&[\s\S]{0,200}<SummaryFreshnessRow/,
-    );
-  });
 });

@@ -538,7 +538,6 @@ export async function installHarnessRuntime(
 /** Opens the installed-app entry point and mounts the fixture vault through the native picker. */
 export async function mountHarnessVault(page: Page): Promise<void> {
   await page.goto("/ko/?guides=off");
-  await page.waitForLoadState("networkidle");
   await page.getByTestId("first-run-open").click();
   await page.getByTestId("app-nav-rail").waitFor({ timeout: 60_000 });
 }

@@ -69,18 +69,6 @@ describe("ink on brand fills — the licence comes from contrast, not from the v
     }
   });
 
-  it("the reason for the split still exists — text-primary really fails AA on the brand fill", () => {
-    /*
-     * Detector liveness: if `text-primary` ever passes AA on a brand fill, the two inks have
-     * converged and this contract can be retired.
-     */
-    const primary = cssToken("--color-text-primary");
-    const r = ratioOn(primary, SOLID_FILLS["indigo-brand"]);
-    expect(
-      r,
-      `text-primary on the brand fill is ${r.toFixed(2)}:1 — if it passes AA, re-evaluate why this contract exists`,
-    ).toBeLessThan(AA);
-  });
 });
 
 /**

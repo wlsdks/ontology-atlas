@@ -176,19 +176,14 @@ describe("motion token mirror: CSS ramp and JS copy", () => {
       }
     }
     expect(offenders, `the exit curve reached an entrance:\n${offenders.join("\n")}`).toEqual([]);
-    /*
-     * 20 seconds: this case runs a backtracking regex over the whole of `app/globals.css` and exceeds the
-     * 5-second default under machine load.
-     */
-  }, 20_000);
+  });
 
   it("the overlay spring is a value copy of the CSS token", () => {
     const response = Number(cssVar("--overlay-spring-response"));
     const damping = Number(cssVar("--overlay-spring-damping"));
     expect(OVERLAY_SPRING.duration).toBeCloseTo(response, 6);
-    // damping 1.0 = critically damped = zero overshoot, expressed in framer as `bounce: 0`.
-    expect(damping).toBeCloseTo(1, 6);
-    expect(OVERLAY_SPRING.bounce).toBe(0);
+    // framer's `bounce` is one minus the damping ratio the CSS token carries.
+    expect(OVERLAY_SPRING.bounce).toBeCloseTo(1 - damping, 6);
   });
 
   it("the reduced-motion equivalent takes the same time as fast, keeping the information axis and removing only the movement axis", () => {

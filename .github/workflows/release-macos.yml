@@ -104,66 +104,39 @@ jobs:
           echo "release_sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
           echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
 
-  # The gates that do not produce the artifact run beside the builds instead of before
-  # them. `stage-macos` needs every test job, so a red gate still stops the draft release.
-  # None of them enters `release-signing`: no step here reads a secret.
-  test-release-gates:
-    name: Verify release gates
+  # The code's tests ran on this commit before the tag: `Checks` on the push to main, the native Rust
+  # tests in `Windows x64 Beta Check`. The release reads both verdicts instead of running them again,
+  # and builds, signs and tests the artifact it ships. `stage-macos` needs this job, so a red or
+  # absent verdict still stops the draft release. **When blocked**: follow the printed dispatch
+  # command, wait for that run, then rerun this job.
+  require-green-ci:
+    name: Require green CI on the release commit
     needs: admit-release
     runs-on: ubuntu-latest
-    # budget: 1200s (v2.2.3: these steps took 104 s on the macOS runner; the MCP program is built
-    # from a cold target here, which no run has timed yet)
-    timeout-minutes: 20
+    # budget: 1800s (waits for a run still going on the commit; reading finished verdicts takes seconds)
+    timeout-minutes: 40
+    permissions:
+      actions: read
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          fetch-depth: 0
           persist-credentials: false
           ref: ${{ needs.admit-release.outputs.release_sha }}
+          sparse-checkout: scripts/desktop
 
-      - name: Setup Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-
-      - name: Enable Corepack pnpm
-        run: |
-          corepack enable
-          corepack prepare pnpm@10.34.9 --activate
-          pnpm --version
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # The release gate starts the server the way an agent does, through `mcp/src/index.js`,
-      # which starts the Rust program this step builds.
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
-        with:
-          toolchain: 1.100.0
-
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
-        with:
-          workspaces: src-tauri
-
-      - name: Build the MCP program
-        run: pnpm mcp:build-binary
-
-      - name: MCP release gate
-        run: pnpm dogfood:release-gate
-
-      - name: Desktop checker tests
-        run: pnpm test:desktop:check
-
-      - name: Desktop runtime split tests
-        run: pnpm test:desktop:runtime
+      - name: Require green Checks and Windows x64 Beta Check runs on the release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
+          RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
+        run: node scripts/desktop/check-release-ci-runs.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tag="$RELEASE_TAG" --wait-minutes=35
 
   # The `.mcpb` bundle carries a program for each system and architecture it has carried, each
   # built on a runner of that architecture (no cross-compiling): the macOS arm64 and Windows x64
   # programs come from the app builds. A static musl program starts on any Linux of its
-  # architecture, where one built by the gate job links the runner's glibc. No secret is read here.
+  # architecture, where a program built on a glibc runner would need that runner's glibc. No secret is read here.
   build-mcp-programs:
     name: Build the ${{ matrix.target }} MCP program for the bundle
     needs: admit-release
@@ -311,97 +284,6 @@ jobs:
           security delete-keychain "$RUNNER_TEMP/app-signing.keychain-db" 2>/dev/null || true
           rm -f "$RUNNER_TEMP/apple-developer-id.p12" "$RUNNER_TEMP/AuthKey.p8"
 
-  test-macos:
-    name: Verify macOS native bridge
-    needs: admit-release
-    runs-on: macos-15
-    # budget: 600s (v2.3.0: cancelled at 7 min with the native bridge tests still compiling the
-    # grown src-tauri crates from a cold target; setup took 66 s)
-    timeout-minutes: 14
-    steps:
-      - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-          ref: ${{ needs.admit-release.outputs.release_sha }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-
-      - name: Enable Corepack pnpm
-        run: |
-          corepack enable
-          corepack prepare pnpm@10.34.9 --activate
-          pnpm --version
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
-        with:
-          toolchain: 1.100.0
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # Two cases in this file run `codesign` and skip themselves off macOS, so the Linux
-      # run of the checker tests does not cover them.
-      - name: Checker tests that need codesign
-        run: node --test scripts/verify-macos/verify-macos-install-smoke.test.mjs
-
-      # `tauri.conf.json` declares the MCP sidecar as `externalBin`, so every cargo call,
-      # the `cargo test` below included, needs that file to exist first.
-      - name: Build bundled MCP sidecar
-        run: pnpm mcp:build-binary
-
-      # Pull requests split these tests by OS (`windows-beta-check.yml`: the portable crates on Linux, the
-      # app and platform crates on macOS and Windows); the tag reruns the whole workspace here.
-      - name: Native vault bridge tests
-        run: pnpm test:desktop:bridge
-
-  test-windows:
-    name: Verify Windows native bridge
-    needs: admit-release
-    runs-on: windows-2022
-    # budget: 900s (v2.3.0: cancelled at 10 min with the native bridge tests still compiling from
-    # a cold target; main's warm-cache Windows check spends 405 s in the same step)
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-          ref: ${{ needs.admit-release.outputs.release_sha }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-
-      - name: Enable Corepack pnpm
-        shell: pwsh
-        run: |
-          corepack enable
-          corepack prepare pnpm@10.34.9 --activate
-          pnpm --version
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
-        with:
-          toolchain: 1.100.0
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Windows release contract tests
-        run: node --test scripts/lib/packaging/mcp-binary.test.mjs scripts/download/stage-windows-release-assets.test.mjs scripts/packaging/verify-mcp-binary.test.mjs scripts/packaging/rust-mcp-program.test.mjs
-
-      - name: Build and verify Windows MCP sidecar
-        run: pnpm mcp:build-binary
-
-      - name: Native bridge tests on Windows
-        run: pnpm test:desktop:bridge
-
   # The build steps run third-party build code in a job that references no secret. The
   # bundle they produce is still executed in `sign-macos` (exact-case probe, install smoke).
   # A signing or notarization failure reruns that short job alone.
@@ -464,6 +346,11 @@ jobs:
       - name: Desktop runtime doctor
         run: pnpm desktop:doctor -- --require-runtime
 
+      # Two cases in this file run `codesign` and skip themselves off macOS, so the Linux
+      # run of the checker tests does not cover them.
+      - name: Checker tests that need codesign
+        run: node --test scripts/verify-macos/verify-macos-install-smoke.test.mjs
+
       - name: Verify release source commit
         run: pnpm desktop:release-source -- --mode=pin --tag="${RELEASE_TAG}" --sha="${RELEASE_SHA}"
         env:
@@ -502,6 +389,11 @@ jobs:
           path: ${{ runner.temp }}/macos-unsigned.tar
           if-no-files-found: error
           retention-days: 1
+
+      # The bundle build left the shipped MCP program, in the true release profile, where the
+      # program-size gate reads it.
+      - name: Keep the shipped MCP program within its size ceiling
+        run: pnpm mcp:program-size:check
 
   # A missing or malformed signing secret fails here in under a minute, beside the build,
   # not after it. This job holds every signing secret, so it runs nothing but one repository
@@ -885,9 +777,9 @@ jobs:
   # and verified here; nothing is visible to users yet.
   stage-macos:
     name: Stage Draft Desktop Release
-    if: ${{ always() && needs.admit-release.result == 'success' && needs.test-release-gates.result == 'success' && needs.test-macos.result == 'success' && needs.test-windows.result == 'success' && needs.check-release-credentials.result == 'success' && needs.build-macos.result == 'success' && needs.sign-macos.result == 'success' && needs.build-windows.result == 'success' && needs.build-mcp-programs.result == 'success' && needs.sign-macos-mcp-program.result == 'success' && needs.audit-rust.result == 'success' }}
+    if: ${{ always() && needs.admit-release.result == 'success' && needs.require-green-ci.result == 'success' && needs.check-release-credentials.result == 'success' && needs.build-macos.result == 'success' && needs.sign-macos.result == 'success' && needs.build-windows.result == 'success' && needs.build-mcp-programs.result == 'success' && needs.sign-macos-mcp-program.result == 'success' && needs.audit-rust.result == 'success' }}
     runs-on: ubuntu-latest
-    needs: [admit-release, test-release-gates, test-macos, test-windows, check-release-credentials, build-macos, sign-macos, build-windows, build-mcp-programs, sign-macos-mcp-program, audit-rust]
+    needs: [admit-release, require-green-ci, check-release-credentials, build-macos, sign-macos, build-windows, build-mcp-programs, sign-macos-mcp-program, audit-rust]
     # budget: 120s
     timeout-minutes: 3
     permissions:

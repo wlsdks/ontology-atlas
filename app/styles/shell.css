@@ -112,7 +112,7 @@ body *::-webkit-scrollbar {
 /*
  * `keep-all` on `body` so Korean breaks between words, scoped to `:lang(ko)` (set before first paint
  * by `LANG_BOOT`). Elements that break anywhere override it. Unlayered like the caps override.
- * Gate: `tests/contract/typography/hangul-word-keep.contract.test.ts`.
+ * Gate: `tests/contract/typography/cjk-line-rules.contract.test.ts`.
  */
 :root:lang(ko) body {
   word-break: keep-all;

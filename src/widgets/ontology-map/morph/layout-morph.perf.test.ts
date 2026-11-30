@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { MapLayoutMark } from "@/shared/lib/map-canvas/map-layout-morph-store";
-import { startWorkClock } from "../../../../tests/helpers/work-clock";
-import { planLayoutMorph, sampleLayoutMorph, sampleLayoutMorphFrame } from "./layout-morph";
+import type { Glide } from "./glide";
+import { planLayoutMorph, sampleLayoutMorph, type LayoutMorphPlan } from "./layout-morph";
 
 const FRAMES = 30;
-/** Five times the medians measured 2026-11-25 (10 ms and 0.53 ms). */
-const PLAN_BOUND_MS = 50;
-const SAMPLE_BOUND_MS = 3;
 
 /** Reads of a mark's fields and of the parent map, the work a plan repeats if it rescans either. */
 const reads = { count: 0 };
@@ -51,6 +48,31 @@ function readsToPlanAndSample(n: number): number {
   return reads.count;
 }
 
+/** Element reads of the plan's arrays, the work a frame repeats if it rescans the tracks per track. */
+const elementReads = { count: 0 };
+
+function countedElements<T extends object>(array: T): T {
+  return new Proxy(array, {
+    // No receiver: a typed array's `length` getter refuses a proxy as `this`.
+    get(target, key) {
+      if (typeof key === "string" && /^\d+$/.test(key)) elementReads.count += 1;
+      return Reflect.get(target, key);
+    },
+  });
+}
+
+/** `plan` with every array a frame reads counting its element reads. */
+function countedPlan(plan: LayoutMorphPlan): LayoutMorphPlan {
+  const arrays = <T extends object>(record: T): T => Object.fromEntries(Object.entries(record).map(([key, value]) => [
+    key, ArrayBuffer.isView(value) || Array.isArray(value) ? countedElements(value as object) : value,
+  ])) as T;
+  return {
+    ...arrays(plan),
+    groups: plan.groups.map((group) => ({ ...group, members: countedElements(group.members) })),
+    glide: arrays<Glide>(plan.glide),
+  };
+}
+
 describe("the layout morph plan scales linearly with the concepts it carries", () => {
   it("reads each mark and parent a bounded number of times, so ten times the concepts cost at most eleven times the reads", () => {
     const small = readsToPlanAndSample(200);
@@ -59,30 +81,14 @@ describe("the layout morph plan scales linearly with the concepts it carries", (
     expect(large, `200: ${small} reads, 2000: ${large} reads`).toBeLessThanOrEqual(11 * small);
   });
 
-  /**
-   * The glide decision's falsifier (planning 10,000 concepts over 30 ms, sampling over 2 ms) is read
-   * from the printed medians; the bounds hold 5x headroom. Measured 2026-11-25 on an M-series Mac:
-   * plan 10 ms, sample 0.53 ms; a CI runner planned in 32 ms.
-   */
-  it("plans 10,000 concepts and samples a frame of them within five times the measured medians", () => {
-    const { parents, source, target } = views(10_000);
-    const median = (values: number[]) => values.sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
-    const planned: number[] = [];
-    let plan = planLayoutMorph(source, target, parents);
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const spent = startWorkClock();
-      plan = planLayoutMorph(source, target, parents);
-      planned.push(spent());
-    }
-    const sampled: number[] = [];
-    for (let frame = 1; frame <= FRAMES; frame += 1) {
-      const spent = startWorkClock();
-      sampleLayoutMorphFrame(plan, (frame * 950) / FRAMES);
-      sampled.push(spent());
-    }
-    const [plan10k, sample10k] = [median(planned), median(sampled)];
-    console.log(`[perf] 10,000 concepts: plan ${plan10k.toFixed(2)} ms, sample ${sample10k.toFixed(3)} ms (falsifier 30 ms / 2 ms)`);
-    expect(plan10k, `plan 10k: ${plan10k.toFixed(2)} ms`).toBeLessThanOrEqual(PLAN_BOUND_MS);
-    expect(sample10k, `sample 10k: ${sample10k.toFixed(3)} ms`).toBeLessThanOrEqual(SAMPLE_BOUND_MS);
+  it("samples a frame reading each track's plan a bounded number of times", () => {
+    const { parents, source, target } = views(2000);
+    const plan = countedPlan(planLayoutMorph(source, target, parents));
+    const tracks = plan.ids.length;
+    elementReads.count = 0;
+    for (let frame = 1; frame <= FRAMES; frame += 1) sampleLayoutMorph(plan, (frame * 950) / FRAMES);
+    const perFrame = elementReads.count / FRAMES;
+    // Measured 2026-11-30: 58,563 reads a frame for 1,867 tracks, 31 a track; a frame that rescans the tracks for each track reads millions.
+    expect(perFrame, `${perFrame} reads a frame for ${tracks} tracks`).toBeLessThanOrEqual(50 * tracks);
   });
 });

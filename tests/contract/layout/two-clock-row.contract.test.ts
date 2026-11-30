@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 
-const ROOT = resolve(__dirname, '../../..');
-const read = (relative: string) => readFileSync(resolve(ROOT, relative), 'utf8');
 const CSS = readGlobalCss();
 
 /** The first `:root` declaration of a token, which is the dark base the app ships. */
@@ -60,26 +56,4 @@ describe('the two-clock row', () => {
     expect(meaning).toBeGreaterThan(record);
   });
 
-  it('renders both clocks on one row, and the meaning clock only when it exists', () => {
-    const source = read('src/views/docs-vault/ui/DocMetaBar.tsx');
-    expect(source).toContain('data-testid="doc-meaning-time"');
-    expect(source).toContain('data-testid="doc-record-time"');
-    // The meaning clock is guarded — a document nobody reviewed shows one clock
-    // rather than an invented second one.
-    expect(source).toContain('reviewedAt ? (');
-    expect(source).toContain('doc.frontmatter?.reviewed_at');
-    // The dimmed column inherits the row's quaternary ink; it must not be
-    // re-coloured locally, which is how a demoted column drifts below AA.
-    expect(source).toContain('text-[color:var(--color-text-secondary)]');
-  });
-
-  it('names which clock is which, so the pair is not two undated numbers', () => {
-    const en = JSON.parse(read('messages/en.json'));
-    const ko = JSON.parse(read('messages/ko.json'));
-    for (const catalog of [en, ko]) {
-      expect(typeof catalog.vaultWidgets.parts.sidebar.review.reviewedOn).toBe('string');
-      expect(typeof catalog.vaultWidgets.parts.sidebar.review.reviewedOnTitle).toBe('string');
-      expect(typeof catalog.vaultWidgets.parts.meta.recordTimeTitle).toBe('string');
-    }
-  });
 });

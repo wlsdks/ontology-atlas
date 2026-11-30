@@ -59,8 +59,23 @@ export function resolvePlaywrightWorkers(
   return isCI ? CI_STATIC_WORKERS : LOCAL_STATIC_WORKERS;
 }
 
+/**
+ * The nightly whole run (the impact plan's browser mode `full`) runs the journeys alone: the
+ * measurement specs measure in Chromium what the Mac app draws in WebKit, so they run when a change
+ * maps to them. The weekly scheduled run sets `PLAYWRIGHT_MEASUREMENTS=1` and runs them all, so none
+ * goes more than a week after its code changed without a run.
+ */
+export function runsJourneysOnly(env: Record<string, string | undefined>): boolean {
+  if (!env.CI_IMPACT_PLAN || env.PLAYWRIGHT_MEASUREMENTS === '1') return false;
+  // The planner's `encodeLanePlan`, read here without importing the planner: a config loaded from
+  // outside the repository compiles to CommonJS, where the planner's `import.meta` cannot load.
+  const plan = JSON.parse(Buffer.from(env.CI_IMPACT_PLAN, 'base64url').toString('utf8'));
+  return plan?.lanes?.e2e?.mode === 'full';
+}
+
 const globs = (files: readonly string[]) => files.map((file) => `**/${file}`);
 const inBoth = POST_MERGE_SPECS.filter((file) => (WEBSITE_SPECS as readonly string[]).includes(file));
+const journeysOnly = runsJourneysOnly(process.env);
 
 function projects(): Project[] {
   const app: Project[] = [
@@ -82,7 +97,8 @@ function projects(): Project[] {
       use: { baseURL: siteOrigin.origin },
     },
   ];
-  return [...(runsApp ? app : []), ...(runsSite ? site : [])];
+  const measures = (project: Project) => project.name === 'post-merge' || project.name === 'website-post-merge';
+  return [...(runsApp ? app : []), ...(runsSite ? site : [])].filter((project) => !(journeysOnly && measures(project)));
 }
 
 /** What serves each surface: the dev server for both at once, or one static server per built folder. */
@@ -133,8 +149,8 @@ export default defineConfig({
    * screens. Here we only cut the two lists across each other; a new spec in neither list is an app journey
    * in the gate. A website project reads the site folder, the others the app folder.
    *
-   * `pnpm exec playwright test` without filters runs every project, as the nightly whole run does in
-   * CI. A planned dispatch runs its mapped specs and the merge smoke set
+   * `pnpm exec playwright test` without filters runs every project. The nightly whole run leaves the
+   * measurements out (`runsJourneysOnly`). A planned dispatch runs its mapped specs and the merge smoke set
    * (`scripts/ci/merge-smoke-specs.mjs`) by file.
    * Verify wiring is alive via `tests/contract/ci-gates/e2e-suite-split.contract.test.ts`.
    */

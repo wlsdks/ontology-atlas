@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 
 use confined_files::{names_hidden_or_credential_file, EntryKind, SourceFiles};
 
+use crate::git_ignored_paths::nfc;
+
 /// A file or folder, never a path outside the root.
 pub struct SurveyFiles<'files> {
     source: &'files (dyn SourceFiles + Sync),
@@ -79,19 +81,51 @@ impl<'files> SurveyFiles<'files> {
     /// `path` as a repository-relative name when it names a `wanted` entry inside the root with
     /// no link on the way, else `None`.
     pub fn entry(&self, path: &str, wanted: EntryKind) -> Option<String> {
+        self.located(path, wanted).map(|(normal, _)| normal)
+    }
+
+    /// The repository-relative name of a `wanted` entry and where it is on the disk. The survey
+    /// names files in NFC, which a disk that keeps the form of a name (Linux) does not open when
+    /// the file was written decomposed; a part not found as written is looked for among its
+    /// folder's names by its NFC form, and taken only when exactly one name has it.
+    fn located(&self, path: &str, wanted: EntryKind) -> Option<(String, PathBuf)> {
         let normal = Self::relative_path(path)?;
         let mut cursor = self.root().to_path_buf();
         for part in normal.split('/') {
-            cursor = cursor.join(part);
-            match self.source.link_kind(&cursor) {
+            let mut next = cursor.join(part);
+            let mut kind = self.source.link_kind(&next);
+            if matches!(kind, Ok(None)) {
+                if let Some(spelled) = self.spelled_in_another_form(&cursor, part) {
+                    next = cursor.join(spelled);
+                    kind = self.source.link_kind(&next);
+                }
+            }
+            match kind {
                 Ok(Some(EntryKind::Symlink)) | Ok(None) | Err(_) => return None,
                 Ok(Some(_)) => {}
             }
+            cursor = next;
         }
         match self.source.kind(&cursor) {
-            Ok(Some(kind)) if kind == wanted => Some(normal),
+            Ok(Some(kind)) if kind == wanted => Some((normal, cursor)),
             _ => None,
         }
+    }
+
+    /// The one name in `folder` that is `part` in another Unicode normalization form. One listing
+    /// of the folder, read only for a part the disk did not find as written.
+    fn spelled_in_another_form(&self, folder: &Path, part: &str) -> Option<String> {
+        if part.is_ascii() {
+            return None;
+        }
+        let composed = nfc(part);
+        let listing = self.source.list_directory(folder).ok()?;
+        let mut same = listing
+            .entries
+            .into_iter()
+            .filter(|entry| entry.name != part && nfc(&entry.name) == composed);
+        let only = same.next()?;
+        same.next().is_none().then_some(only.name)
     }
 
     pub fn file(&self, path: &str) -> Option<String> {
@@ -105,10 +139,10 @@ impl<'files> SurveyFiles<'files> {
     /// The text of a confined file, cut to `limit` UTF-16 units; empty when the path is refused
     /// or the file cannot be read (a file over the source reader's byte cap is among them).
     pub fn text(&self, path: &str, limit: usize) -> String {
-        let Some(normal) = self.file(path) else {
+        let Some((_, on_disk)) = self.located(path, EntryKind::File) else {
             return String::new();
         };
-        match self.source.read_text(&self.absolute(&normal)) {
+        match self.source.read_text(&on_disk) {
             Ok(text) => answer_format::utf16::prefix(&text, limit).to_string(),
             Err(_) => String::new(),
         }
@@ -168,6 +202,7 @@ impl<'files> SurveyFiles<'files> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use confined_files::{DirectoryEntry, DirectoryListing, SourceReadError};
 
     #[test]
     fn a_path_that_could_leave_the_root_or_reach_a_private_file_has_no_name() {
@@ -201,5 +236,76 @@ mod tests {
             SurveyFiles::relative_path("src\\bin\\main.rs").as_deref(),
             Some("src/bin/main.rs")
         );
+    }
+
+    /// A disk that opens a name only in the form it was written in, as Linux does, holding one
+    /// file whose name was written decomposed.
+    struct FormKeepingDisk {
+        root: PathBuf,
+    }
+
+    const DECOMPOSED: &str = "cafe\u{301}.ts";
+
+    impl FormKeepingDisk {
+        fn kind_of(&self, path: &Path) -> Option<EntryKind> {
+            let below = path.strip_prefix(&self.root).ok()?.to_str()?;
+            match below {
+                "" | "src" => Some(EntryKind::Directory),
+                _ if below == format!("src/{DECOMPOSED}") => Some(EntryKind::File),
+                _ => None,
+            }
+        }
+    }
+
+    impl SourceFiles for FormKeepingDisk {
+        fn root(&self) -> &Path {
+            &self.root
+        }
+
+        fn kind(&self, path: &Path) -> Result<Option<EntryKind>, SourceReadError> {
+            Ok(self.kind_of(path))
+        }
+
+        fn link_kind(&self, path: &Path) -> Result<Option<EntryKind>, SourceReadError> {
+            Ok(self.kind_of(path))
+        }
+
+        fn regular_file_exists(&self, path: &Path) -> Result<bool, SourceReadError> {
+            Ok(self.kind_of(path) == Some(EntryKind::File))
+        }
+
+        fn read_text(&self, path: &Path) -> Result<std::borrow::Cow<'_, str>, SourceReadError> {
+            match self.kind_of(path) {
+                Some(EntryKind::File) => Ok("export const cafe = 1;\n".into()),
+                _ => Err(SourceReadError::Absent),
+            }
+        }
+
+        fn list_directory(&self, path: &Path) -> Result<DirectoryListing, SourceReadError> {
+            let name = if path == self.root.join("src") {
+                DECOMPOSED
+            } else {
+                "src"
+            };
+            Ok(DirectoryListing {
+                entries: vec![DirectoryEntry {
+                    name: name.to_string(),
+                    kind: self.kind_of(&path.join(name)).unwrap_or(EntryKind::File),
+                }],
+                credential_named_files: Vec::new(),
+            })
+        }
+    }
+
+    #[test]
+    fn a_file_named_decomposed_is_read_by_its_composed_name_on_a_disk_that_keeps_the_form() {
+        let disk = FormKeepingDisk {
+            root: PathBuf::from("/repository"),
+        };
+        let files = SurveyFiles::new(&disk);
+        let composed = "src/caf\u{e9}.ts";
+        assert_eq!(files.file(composed).as_deref(), Some(composed));
+        assert_eq!(files.text(composed, 100), "export const cafe = 1;\n");
+        assert_eq!(files.text("src/other.ts", 100), "");
     }
 }

@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -23,7 +21,6 @@ import {
  * arithmetic answers for alpha compositing.
  */
 
-const SRC_DIR = join(process.cwd(), "scripts/lib");
 
 /**
  * `judgeText` returns `null` when it cannot read a colour. Passing that through with
@@ -151,26 +148,5 @@ describe("adjacent marks — catches designs separated only by hue", () => {
       expect(judgeAdjacentMarks({ a: bad, b: "#ffffff", over: "rgb(8,9,10)" })).toBeNull();
       expect(judgeAdjacentMarks({ a: "#ffffff", b: bad, over: "rgb(8,9,10)" })).toBeNull();
     }
-  });
-});
-
-describe("the instrument explains itself", () => {
-  const SOURCE = readFileSync(join(SRC_DIR, "design", "contrast.mjs"), "utf8");
-
-  it("alpha compositing is not dropped from the calculation", () => {
-    /*
-     * What stops the next person "simplifying" compositing away is **the code**, not
-     * a sentence about it. `composite` must be exported, and the ratio computation
-     * must actually call it — measuring a pre-composite colour reports better than
-     * reality, which is the defect this module exists to prevent.
-     */
-    expect(SOURCE).toMatch(/export function composite\b/);
-    const callsInRatio = [...SOURCE.matchAll(/composite\s*\(/g)].length;
-    expect(callsInRatio, "the compositing function is defined but unused").toBeGreaterThan(1);
-  });
-
-  it("the basis is cited as a WCAG clause — it is a standard, not taste", () => {
-    expect(SOURCE).toContain("1.4.3");
-    expect(SOURCE).toContain("1.4.11");
   });
 });

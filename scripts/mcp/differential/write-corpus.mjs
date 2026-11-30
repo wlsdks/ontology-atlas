@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 import { buildCorpus } from './corpus-definitions.mjs';
 import { describeWholeAnswerEntries } from './declared-entries.mjs';
-import { loadDeclaredChanges, loadManifest } from './manifest.mjs';
+import { loadKnownDifferences, loadManifest } from './manifest.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const corpusRoot = path.join(repoRoot, 'tests', 'differential', 'corpus');
@@ -58,7 +58,7 @@ function main() {
       process.exit(1);
     }
     console.log(`corpus current: ${files.size} cases`);
-    console.log(`declared-changes.json: ${describeWholeAnswerEntries(loadDeclaredChanges(repoRoot, { everyPlatform: true }))}`);
+    console.log(`known-differences.json: ${describeWholeAnswerEntries(loadKnownDifferences(repoRoot, { everyPlatform: true }))}`);
     return;
   }
   rmSync(corpusRoot, { recursive: true, force: true });

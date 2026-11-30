@@ -5,16 +5,20 @@
 //!
 //! The answer is about one project: the tool layer compiles only what that project holds
 //! (`project_holdings`) and puts this operation to that graph. The project's source connection and
-//! its meaning assessment belong to the project-source tools and are not part of this answer.
+//! its meaning assessment are read by the project-source tools; the tool layer attaches them
+//! (`AgentBriefAnswer::attach_project_meaning`) once it knows the readiness the assessment judges.
 
 use std::borrow::Cow;
 use std::collections::HashSet;
 
+use answer_format::json::RawJson;
 use indexmap::IndexMap;
 use serde::Serialize;
 use vault_document::frontmatter::Value;
 
 use super::graph_summary::top_hub_ids;
+use super::health::HealthCheck;
+use super::outside_checks::AttentionAction;
 use super::workspace_brief::{
     workspace_brief_of, BriefHealth, BriefSummary, NextAction, ProjectMaps,
 };
@@ -33,6 +37,13 @@ const NO_OTHER_SLUG: &str = "<other-slug>";
 const DEPENDENCY_RELATIONS: [&str; 3] = ["dependencies", "depends_on", "relates"];
 
 const WORKFLOW_GUIDE_PATH: &str = "docs/AGENT-GRAPH-WORKFLOW.md";
+
+const SEMANTIC_READINESS: &str = "Semantic readiness is separate: before calling the ontology current, read projectSource.currentness, meaningAssessment.status and the competency witnesses.";
+
+const MEANING_NOT_CURRENT: &str = "Meaning evidence is not current and complete; review the assessment before treating structural readiness as ontology readiness.";
+
+/// The score a brief whose meaning is not current keeps at most: structure alone cannot earn more.
+const SCORE_WITHOUT_CURRENT_MEANING: u32 = 75;
 
 const MCP_UNAVAILABLE_GUIDANCE: &str = "read the vault's Markdown files directly, write nothing to the vault, and tell the person the Atlas connection is missing; the app's Connect a coding agent dialog restores it.";
 
@@ -216,6 +227,86 @@ pub struct AgentBriefAnswer<'a> {
     docs: BriefDocs,
     #[serde(rename = "handoffPrompt")]
     handoff_prompt: String,
+    #[serde(rename = "projectSource", skip_serializing_if = "Option::is_none")]
+    project_source: Option<Box<RawJson>>,
+    #[serde(
+        rename = "projectSourceRemedy",
+        skip_serializing_if = "Option::is_none"
+    )]
+    project_source_remedy: Option<Box<RawJson>>,
+    #[serde(rename = "meaningAssessment", skip_serializing_if = "Option::is_none")]
+    meaning_assessment: Option<Box<RawJson>>,
+}
+
+/// What the tool layer read of the project's source connection and meaning, each as its own tool
+/// answers it, with the two facts of the assessment the brief's verdict reads.
+pub struct ProjectMeaningAttachment {
+    pub project_source: Box<RawJson>,
+    pub project_source_remedy: Box<RawJson>,
+    pub meaning_assessment: Box<RawJson>,
+    pub is_current: bool,
+    /// The gap the assessment names first, if it names one.
+    pub top_gap: Option<String>,
+}
+
+impl AgentBriefAnswer<'_> {
+    pub fn project_slug(&self) -> &str {
+        &self.project_slug
+    }
+
+    /// The structural readiness, which the meaning assessment judges its structure dimension by.
+    pub fn readiness_status(&self) -> &'static str {
+        self.readiness.status
+    }
+
+    /// The brief with the project's source and meaning. Meaning that is not current makes the
+    /// brief need attention: one more check, and the action that asks for review comes first.
+    pub fn attach_project_meaning(&mut self, meaning: ProjectMeaningAttachment) {
+        if !meaning.is_current {
+            let target = meaning
+                .top_gap
+                .unwrap_or_else(|| "assessment_input_invalid".to_string());
+            self.status = "needs_attention";
+            if self.readiness.status == "ready" {
+                self.readiness.status = "needs_attention";
+            }
+            self.readiness.score = self.readiness.score.min(SCORE_WITHOUT_CURRENT_MEANING);
+            self.health.status = "needs_attention";
+            self.health.checks.push(HealthCheck::new(
+                "meaning_assessment",
+                "warn",
+                1,
+                MEANING_NOT_CURRENT.to_string(),
+            ));
+            let action = AttentionAction::new(
+                "meaning_assessment",
+                "meaning_assessment",
+                "warn",
+                1,
+                MEANING_NOT_CURRENT.to_string(),
+            )
+            .about(target);
+            self.next_actions.insert(0, NextAction::Outside(action));
+        }
+        self.readiness.health_checks = self.health.checks.len();
+        self.project_source = Some(meaning.project_source);
+        self.project_source_remedy = Some(meaning.project_source_remedy);
+        self.meaning_assessment = Some(meaning.meaning_assessment);
+        self.handoff_prompt = handoff_prompt(
+            &self.readiness,
+            &self.graph,
+            self.status,
+            &self.first_calls,
+            HasMeaning::Yes,
+        );
+    }
+}
+
+/// Whether the brief carries the project's source and meaning, which the prompt then points at.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HasMeaning {
+    Yes,
+    No,
 }
 
 /// The neighbour a first relation check proposes an edge to: the node the entry point already
@@ -263,12 +354,14 @@ fn handoff_prompt(
     graph: &BriefSummary<'_>,
     status: &str,
     first_calls: &[ToolCall<'_>],
+    has_meaning: HasMeaning,
 ) -> String {
     let calls: Vec<String> = first_calls
         .iter()
         .enumerate()
         .map(|(index, call)| format!("{}. {}", index + 1, call.line()))
         .collect();
+    let semantic = (has_meaning == HasMeaning::Yes).then(|| SEMANTIC_READINESS.to_string());
     [
         "Use the ontology-atlas MCP server as the shared codebase graph memory before editing.".to_string(),
         "uid is the permanent identity of a node and slug its current address; graph relations and graph-operation inputs stay slug-based.".to_string(),
@@ -279,6 +372,10 @@ fn handoff_prompt(
             graph.node_count(),
             graph.edge_count()
         ),
+    ]
+    .into_iter()
+    .chain(semantic)
+    .chain([
         format!("When the ontology-atlas MCP server is unavailable: {MCP_UNAVAILABLE_GUIDANCE}"),
         String::new(),
         "Run these first-contact MCP calls in order (`entrypoints` lists the nodes to start from):".to_string(),
@@ -286,7 +383,8 @@ fn handoff_prompt(
         String::new(),
         "Treat Definition and Includes lists as bounded claims, not inventories: never say only, all, every or exactly unless the body cites a source-backed boundary, and keep a qualifier such as bounded packet or selected evidence inside the same claim.".to_string(),
         "Run relation_check before add_relations and find_backlinks before rename_concept or merge_concepts; writeGuardrails lists the calls. connection_info({guide:\"construction\"}) has the kind and relation rules and connection_info({guide:\"write_safety\"}) the write gates.".to_string(),
-    ]
+    ])
+    .collect::<Vec<_>>()
     .join("\n")
 }
 
@@ -421,6 +519,7 @@ pub fn agent_brief<'a>(
         &workspace.summary,
         workspace.status,
         &first_calls,
+        HasMeaning::No,
     );
     let entrypoints = hubs
         .iter()
@@ -461,5 +560,8 @@ pub fn agent_brief<'a>(
             },
         },
         handoff_prompt: prompt,
+        project_source: None,
+        project_source_remedy: None,
+        meaning_assessment: None,
     })
 }
