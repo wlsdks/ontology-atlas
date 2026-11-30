@@ -31,7 +31,7 @@ export const SCHEDULED_CHECKS = [
     workflow: 'windows-beta-check.yml',
     event: 'push',
     name: 'post-merge Windows x64 Beta Check',
-    red: 'the Windows build or its installed-app check is red on main, and a release ships that Windows installer beside the macOS one',
+    red: 'the Rust tests or lint on Windows or macOS are red on main, and a release of that commit is refused until they pass',
     idle: null,
   },
 ];
