@@ -127,13 +127,14 @@ describe("stepEmphasis", () => {
   const RISE_TAU = 0.09;
   const DECAY_TAU = 0.15;
 
-  it("preserves the original ramp arithmetic at rest and for unusual timing inputs", () => {
+  it("keeps the ramp arithmetic, landing on the target within a ten-thousandth, for unusual timing inputs", () => {
     for (const current of [-0, 0, 0.3, 1, Infinity, NaN]) {
       for (const dt of [0, 1 / 144, -1, Infinity, NaN]) {
         for (const tau of [0, 0.15, -0.15, Infinity, NaN]) {
           for (const active of [false, true]) {
             const target = active ? 1 : 0;
-            const expected = current + (target - current) * (1 - Math.exp(-dt / tau));
+            const raw = current + (target - current) * (1 - Math.exp(-dt / tau));
+            const expected = Math.abs(target - raw) < 1e-4 ? target : raw;
             expect(stepEmphasis(current, active, true, dt, tau, tau)).toEqual(expected);
             expect(stepFocusRamp(current, active, dt, tau)).toEqual(expected);
             if (active) expect(stepEmphasis(current, true, false, dt, tau, tau)).toEqual(current);
@@ -168,6 +169,31 @@ describe("stepEmphasis", () => {
     }
     expect(emphasis).toBeGreaterThan(0.99);
     expect(emphasis).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("a ramp lands on its target", () => {
+  // A ramp left a hair short of 0 or 1 stores a boxed fraction per node every frame. Landing
+  // exactly lets the map store small integers and see that its scene is still.
+  it("reaches exactly 1 and exactly 0 within two seconds at 60 frames a second", () => {
+    for (const step of [
+      (v: number, up: boolean) => stepEmphasis(v, up, true, 1 / 60, 0.09, 0.15),
+      (v: number, up: boolean) => stepFocusRamp(v, up, 1 / 60, 0.16),
+    ]) {
+      let up = 0;
+      let down = 1;
+      for (let frame = 0; frame < 120; frame += 1) {
+        up = step(up, true);
+        down = step(down, false);
+      }
+      expect(up).toBe(1);
+      expect(down).toBe(0);
+    }
+  });
+
+  it("moves as before while it is still visibly short of the target", () => {
+    expect(stepFocusRamp(0.99, true, 1 / 60, 0.16)).toBeCloseTo(0.99 + 0.01 * (1 - Math.exp(-1 / 60 / 0.16)), 12);
+    expect(stepFocusRamp(0.99, true, 1 / 60, 0.16)).toBeLessThan(1);
   });
 });
 

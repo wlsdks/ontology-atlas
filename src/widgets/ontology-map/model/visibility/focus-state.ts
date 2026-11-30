@@ -241,6 +241,18 @@ export function scheduleRipple(
 }
 
 /**
+ * How near its target a ramp lands on it. Exponential smoothing reaches 1 only after about 200
+ * frames and 0 after thousands, crawling through fractions no alpha or colour shows, and the map
+ * steps every node's ramps until they are on target (`topology-physics-step.ts`). A ten-thousandth
+ * of the way shows nothing.
+ */
+const RAMP_LANDING = 1e-4;
+
+function landOnTarget(next: number, target: number): number {
+  return Math.abs(target - next) < RAMP_LANDING ? target : next;
+}
+
+/**
  * One exponential-smoothing step: rises toward 1 while in the active ego set with the
  * ripple started, else decays. Taus are `--map-emphasis-rise-tau` (0.09)
  * and `--map-emphasis-decay-tau` (0.15).
@@ -257,7 +269,7 @@ export function stepEmphasis(
   const target = isInActiveEgoSet ? 1 : 0;
   const tau = isInActiveEgoSet ? riseTau : decayTau;
   if (currentEmphasis === target && Number.isFinite(dt) && dt >= 0 && tau > 0) return target;
-  return currentEmphasis + (target - currentEmphasis) * (1 - Math.exp(-dt / tau));
+  return landOnTarget(currentEmphasis + (target - currentEmphasis) * (1 - Math.exp(-dt / tau)), target);
 }
 
 /** Rides the same ramp as the dim colour, so ink and presence move as one. */
@@ -274,7 +286,7 @@ export function egoRestSink(focusRamp: number, restAlpha: number): number {
 export function stepFocusRamp(current: number, focusActive: boolean, dt: number, tau: number): number {
   const target = focusActive ? 1 : 0;
   if (current === target && Number.isFinite(dt) && dt >= 0 && tau > 0) return target;
-  return current + (target - current) * (1 - Math.exp(-dt / tau));
+  return landOnTarget(current + (target - current) * (1 - Math.exp(-dt / tau)), target);
 }
 
 export function createFocusRampClock(): (focusKey: string, dt: number, now: number, previousDrawnAt: number) => number {

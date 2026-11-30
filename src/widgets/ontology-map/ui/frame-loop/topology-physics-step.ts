@@ -270,13 +270,17 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
       !!activeEgoId && (node.id === activeEgoId || world.neighborMap.get(activeEgoId)?.has(node.id) === true);
     const isInActiveEgoSet = isNodeEmphasisActive(node.id, focusedNodeId, isHoverEgoMember, panelEmphasisNodeId);
     const rippleHasStarted = now >= (rippleStartById.get(node.id) ?? 0);
-    const previous = emphasisById.get(node.id) ?? 0;
-    emphasisById.set(
-      node.id,
-      reducedMotion
-        ? (isInActiveEgoSet && rippleHasStarted ? 1 : 0)
-        : stepEmphasis(previous, isInActiveEgoSet, rippleHasStarted, rampDt, tokens.emphasisRiseTau, tokens.emphasisDecayTau),
-    );
+    // Every ramp below is stepped only while it is off its target. On target a step returns the
+    // same value, but V8 boxes the fractional arguments of a call it does not inline, so stepping
+    // all four per node made a still 3,000-concept map allocate about 85 KB a frame.
+    const storedEmphasis = emphasisById.get(node.id);
+    if (reducedMotion) emphasisById.set(node.id, isInActiveEgoSet && rippleHasStarted ? 1 : 0);
+    else if (storedEmphasis !== (isInActiveEgoSet ? 1 : 0)) {
+      emphasisById.set(
+        node.id,
+        stepEmphasis(storedEmphasis ?? 0, isInActiveEgoSet, rippleHasStarted, rampDt, tokens.emphasisRiseTau, tokens.emphasisDecayTau),
+      );
+    }
 
     // Ego tier-reveal ramp: while a node is focused, it + its 1-hop
     // neighbors ramp toward full reveal (consumed by
@@ -284,34 +288,35 @@ export function stepTopologyPhysics(input: PhysicsStepInput): PhysicsStepResult 
     // the semantic-zoom tier gate itself hasn't opened yet at this zoomRatio.
     const isEgoMember =
       focusedNodeId !== null && (node.id === focusedNodeId || neighborsOfFocused?.has(node.id) === true);
-    const previousReveal = egoRevealById.get(node.id) ?? 0;
+    const storedReveal = egoRevealById.get(node.id);
     // The ego reveal has its own taus so children land with the camera dive; the fast decay is deliberate.
-    egoRevealById.set(
-      node.id,
-      reducedMotion
-        ? (isEgoMember ? 1 : 0)
-        : stepEmphasis(previousReveal, isEgoMember, true, rampDt, tokens.egoRevealRiseTau, tokens.egoRevealDecayTau),
-    );
+    if (reducedMotion) egoRevealById.set(node.id, isEgoMember ? 1 : 0);
+    else if (storedReveal !== (isEgoMember ? 1 : 0)) {
+      egoRevealById.set(
+        node.id,
+        stepEmphasis(storedReveal ?? 0, isEgoMember, true, rampDt, tokens.egoRevealRiseTau, tokens.egoRevealDecayTau),
+      );
+    }
 
     // Click-focus color ramp — one exp-smoothing step toward "scene focused"
     // (1) or not (0). Reduced motion snaps to the end state (the color swap
     // still lands, just without the interpolated journey).
-    const previousFocusRamp = focusRampById.get(node.id) ?? 0;
-    focusRampById.set(
-      node.id,
-      reducedMotion ? (focusActive ? 1 : 0) : stepFocusRamp(previousFocusRamp, focusActive, rampDt, tokens.focusDimTau),
-    );
+    const storedFocusRamp = focusRampById.get(node.id);
+    if (reducedMotion) focusRampById.set(node.id, focusActive ? 1 : 0);
+    else if (storedFocusRamp !== (focusActive ? 1 : 0)) {
+      focusRampById.set(node.id, stepFocusRamp(storedFocusRamp ?? 0, focusActive, rampDt, tokens.focusDimTau));
+    }
 
     // New-node appear ramp: rise every present node's value toward 1
     // (seed 0 for fresh nodes / 1 for existing set upstream). Reuses the ego
     // reveal's rise τ so a new node resolves with the same cadence content does.
-    const previousAppear = appearById.get(node.id) ?? 1;
+    const storedAppear = appearById.get(node.id);
     const assemblyAppear = tierAssemblyAppear(world, node.kind, now, node.id);
-    appearById.set(
-      node.id,
-      assemblyAppear ??
-        (reducedMotion ? 1 : stepEmphasis(previousAppear, true, true, dt, tokens.egoRevealRiseTau, tokens.egoRevealRiseTau)),
-    );
+    if (assemblyAppear !== null) appearById.set(node.id, assemblyAppear);
+    else if (reducedMotion) appearById.set(node.id, 1);
+    else if (storedAppear !== 1) {
+      appearById.set(node.id, stepEmphasis(storedAppear ?? 1, true, true, dt, tokens.egoRevealRiseTau, tokens.egoRevealRiseTau));
+    }
   }
 
   advanceTopologyComets(world, world.edges, dt, reducedMotion, focusedNodeId, tokens, ambientFactor);
