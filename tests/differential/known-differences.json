@@ -450,25 +450,9 @@
       "case": "safety/hostile-slugs-on-writes",
       "where": "answer",
       "id": 16,
-      "path": "result.content[0].text#/concepts/0/warnings/1",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 75: Row 75: a write that names a file it cannot use (a loop, a folder named like a node, a name too long, an unreadable file, a name with a backslash) answers in one sentence without an absolute path and with the code the site earns; a backslash is a letter in a name where the separator is a slash."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 16,
       "path": "result.content[0].text#/findings",
       "fileSystem": "names-refuse-backslash",
       "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 74: Row 74: the maintenance plan is asked about the touched nodes only, so a finding about a node just written is never cut by the first hundred steps of the whole vault's plan; a line can appear that the script server dropped."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 16,
-      "path": "result.structuredContent.concepts[0].warnings[1]",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 75: Row 75: a write that names a file it cannot use (a loop, a folder named like a node, a name too long, an unreadable file, a name with a backslash) answers in one sentence without an absolute path and with the code the site earns; a backslash is a letter in a name where the separator is a slash."
     },
     {
       "case": "safety/hostile-slugs-on-writes",
@@ -713,46 +697,6 @@
     {
       "case": "safety/hostile-slugs-on-writes",
       "where": "answer",
-      "id": 89,
-      "path": "result.content[0].text#/captured/body",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 72: Row 72: a write answers with what moved and the next step for the nodes it touched (coverage difference, one next action, referrer keys, a 200-character excerpt) instead of the whole-vault measures the script server attached."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 89,
-      "path": "result.content[0].text#/captured/bodyExcerpt",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 72: Row 72: a write answers with what moved and the next step for the nodes it touched (coverage difference, one next action, referrer keys, a 200-character excerpt) instead of the whole-vault measures the script server attached."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 89,
-      "path": "result.structuredContent.captured.body",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 72: Row 72: a write answers with what moved and the next step for the nodes it touched (coverage difference, one next action, referrer keys, a 200-character excerpt) instead of the whole-vault measures the script server attached."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 89,
-      "path": "result.structuredContent.captured.bodyExcerpt",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 72: Row 72: a write answers with what moved and the next step for the nodes it touched (coverage difference, one next action, referrer keys, a 200-character excerpt) instead of the whole-vault measures the script server attached."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 8,
-      "path": "result.content[0].text#/concepts/0/warnings/1",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 75: Row 75: a write that names a file it cannot use (a loop, a folder named like a node, a name too long, an unreadable file, a name with a backslash) answers in one sentence without an absolute path and with the code the site earns; a backslash is a letter in a name where the separator is a slash."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
       "id": 8,
       "path": "result.content[0].text#/findings",
       "fileSystem": "names-refuse-backslash",
@@ -762,113 +706,9 @@
       "case": "safety/hostile-slugs-on-writes",
       "where": "answer",
       "id": 8,
-      "path": "result.structuredContent.concepts[0].warnings[1]",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 75: Row 75: a write that names a file it cannot use (a loop, a folder named like a node, a name too long, an unreadable file, a name with a backslash) answers in one sentence without an absolute path and with the code the site earns; a backslash is a letter in a name where the separator is a slash."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 8,
       "path": "result.structuredContent.findings",
       "fileSystem": "names-refuse-backslash",
       "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 74: Row 74: the maintenance plan is asked about the touched nodes only, so a finding about a node just written is never cut by the first hundred steps of the whole vault's plan; a line can appear that the script server dropped."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 90,
-      "path": "result.content[0].text#/captured/body",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 72: Row 72: a write answers with what moved and the next step for the nodes it touched (coverage difference, one next action, referrer keys, a 200-character excerpt) instead of the whole-vault measures the script server attached."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 90,
-      "path": "result.content[0].text#/captured/bodyExcerpt",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 72: Row 72: a write answers with what moved and the next step for the nodes it touched (coverage difference, one next action, referrer keys, a 200-character excerpt) instead of the whole-vault measures the script server attached."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 90,
-      "path": "result.structuredContent.captured.body",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 72: Row 72: a write answers with what moved and the next step for the nodes it touched (coverage difference, one next action, referrer keys, a 200-character excerpt) instead of the whole-vault measures the script server attached."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 90,
-      "path": "result.structuredContent.captured.bodyExcerpt",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 72: Row 72: a write answers with what moved and the next step for the nodes it touched (coverage difference, one next action, referrer keys, a 200-character excerpt) instead of the whole-vault measures the script server attached."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 98,
-      "path": "result.content[0].text#/backlinksAtDelete",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 72: Row 72: a write answers with what moved and the next step for the nodes it touched (coverage difference, one next action, referrer keys, a 200-character excerpt) instead of the whole-vault measures the script server attached."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 98,
-      "path": "result.content[0].text#/captured/body",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 72: Row 72: a write answers with what moved and the next step for the nodes it touched (coverage difference, one next action, referrer keys, a 200-character excerpt) instead of the whole-vault measures the script server attached."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 98,
-      "path": "result.content[0].text#/captured/bodyExcerpt",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 72: Row 72: a write answers with what moved and the next step for the nodes it touched (coverage difference, one next action, referrer keys, a 200-character excerpt) instead of the whole-vault measures the script server attached."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 98,
-      "path": "result.content[0].text#/forced",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 75: Row 75: a write that names a file it cannot use (a loop, a folder named like a node, a name too long, an unreadable file, a name with a backslash) answers in one sentence without an absolute path and with the code the site earns; a backslash is a letter in a name where the separator is a slash."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 98,
-      "path": "result.structuredContent.backlinksAtDelete",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 72: Row 72: a write answers with what moved and the next step for the nodes it touched (coverage difference, one next action, referrer keys, a 200-character excerpt) instead of the whole-vault measures the script server attached."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 98,
-      "path": "result.structuredContent.captured.body",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 72: Row 72: a write answers with what moved and the next step for the nodes it touched (coverage difference, one next action, referrer keys, a 200-character excerpt) instead of the whole-vault measures the script server attached."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 98,
-      "path": "result.structuredContent.captured.bodyExcerpt",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 72: Row 72: a write answers with what moved and the next step for the nodes it touched (coverage difference, one next action, referrer keys, a 200-character excerpt) instead of the whole-vault measures the script server attached."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 98,
-      "path": "result.structuredContent.forced",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows refuses a backslash in a file name, so a name macOS held is no file there; the golden holds the macOS answer of row 75: Row 75: a write that names a file it cannot use (a loop, a folder named like a node, a name too long, an unreadable file, a name with a backslash) answers in one sentence without an absolute path and with the code the site earns; a backslash is a letter in a name where the separator is a slash."
     },
     {
       "case": "safety/rename-over-an-existing-file-keeps-the-more-private-mode",
@@ -1977,22 +1817,6 @@
       "where": "answer",
       "id": 98,
       "path": "result.structuredContent.filePath",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 98,
-      "path": "result.structuredContent.forced",
-      "fileSystem": "names-refuse-backslash",
-      "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
-    },
-    {
-      "case": "safety/hostile-slugs-on-writes",
-      "where": "answer",
-      "id": 98,
-      "path": "result.structuredContent.backlinksAtDelete",
       "fileSystem": "names-refuse-backslash",
       "reason": "Windows reads a backslash as a folder separator, so there a slug holding one names no file: the server refuses it (`tools/writes/slug_refusal.rs`, commit 87b8b6b66f: a row of add_concepts answers ok false with the refusal, patch_concept and delete_concept answer it as their error) and writes nothing, where macOS holds the backslash as a letter and the goldens wrote, patched and deleted a file of that name."
     },

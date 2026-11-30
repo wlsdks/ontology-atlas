@@ -467,7 +467,7 @@ ship, are held to the license policy but not listed.
 
 `isbot`
 
-## Adapted code (0)
+## Adapted code (1)
 
-No source file carries code adapted from a third party.
+- `src-tauri/crates/map-layout/src/force_atlas2.rs`: adapted from <https://github.com/graphology/graphology/tree/master/src/layout-forceatlas2> under MIT, © Guillaume Plique
 
