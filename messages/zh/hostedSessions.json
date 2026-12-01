@@ -6,6 +6,10 @@
     "leaveTerminal": "按 {shortcut} 离开终端。",
     "otherSystems": "Atlas 只在 macOS 上用终端启动代理。在这台电脑上，工作室仍会显示你在自己的终端中启动的代理。"
   },
+  "pane": {
+    "openRowDetail": "详情",
+    "hideThisTerminal": "隐藏终端"
+  },
   "switch": {
     "off": "在这台电脑上，Atlas 不会启动代理。",
     "turnOn": "打开",
@@ -17,7 +21,7 @@
     "offNote": "关闭后无法再启动新的代理。已在运行的代理会继续运行，直到你结束它们。"
   },
   "consent": {
-    "files": "代理可以修改这个工作树中的文件，就像在你自己的终端中一样。",
+    "files": "与在你自己的终端中一样，代理可以从这个工作树开始读取和修改你的文件。你已允许 Atlas 访问的文件夹，代理无需询问即可打开。",
     "endsOnQuit": "退出 Atlas 时，代理也会结束。",
     "talkNotRead": "Atlas 不读取你和代理之间说的内容。",
     "rebuildEnds": "这个开发版本在代码改变时会重新启动，在其中启动的代理也会随之结束。"
@@ -61,7 +65,15 @@
     "linesDropped": "这个终端达到了 10 MiB 的内存上限。较早的行已删除，保留了 {count} 行。",
     "screenCleared": "这个终端仅屏幕就超过了 10 MiB 的内存上限，屏幕已清空。代理继续运行，下一次输出会重新绘制。",
     "copy": "复制为文本",
-    "copied": "已复制。文本只包含代码和数字，不包含终端显示的内容。"
+    "copied": "已复制。文本只包含此详情显示的内容，不包含终端显示的内容。"
+  },
+  "rowDetailLabel": {
+    "life": "状态",
+    "evidence": "依据",
+    "helpers": "辅助代理",
+    "wordsIgnored": "忽略的信号",
+    "environmentReadFrom": "环境读取自",
+    "agentToolVersion": "代理工具版本"
   },
   "end": {
     "button": "结束",
@@ -94,10 +106,14 @@
     "toolForm": "它使用的一个工具请求你输入。",
     "approval": "它请求你的批准。请在它的终端中回答。",
     "replied": "它已回复，正在等待你的下一条指令。",
+    "needsYouSetting": "代理在等你回复时通知我",
+    "macWillAsk": "macOS 会询问一次是否允许 Atlas 显示通知。",
+    "macRefused": "macOS 不允许 Atlas 显示通知。请在“系统设置”的“通知”中打开。",
+    "openNotificationSettings": "打开通知设置",
     "finishedTurns": "代理完成回复时也通知我"
   },
   "error": {
-    "toolNotOnPath": "用你的 shell 设置找不到 {tool}。请安装它，或确认登录 shell 会把它的文件夹加入 PATH，然后按“重新读取设置”。",
+    "toolNotOnPath": "在你的 shell 设置的 PATH 中找不到 {tool}。请确认它已安装，并且 shell 配置文件会把它的文件夹加入 PATH。如果你刚刚修改了配置文件，请按“重新读取设置”。",
     "limit": "{count} 个代理正在运行，这是 Atlas 一次能容纳的上限。结束一个才能启动新的。",
     "terminalsOff": "在这台电脑上，Atlas 不会启动代理。要启动，请在工作室中打开。",
     "worktreeNotListed": "Git 不再列出这个工作树，所以没有启动任何东西。",

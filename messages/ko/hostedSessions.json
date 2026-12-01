@@ -6,6 +6,10 @@
     "leaveTerminal": "{shortcut}를 누르면 터미널에서 나와요.",
     "otherSystems": "Atlas는 macOS에서만 터미널로 에이전트를 시작해요. 이 컴퓨터에서도 작업실은 내 터미널에서 시작한 에이전트를 그대로 보여 줘요."
   },
+  "pane": {
+    "openRowDetail": "자세히",
+    "hideThisTerminal": "터미널 숨기기"
+  },
   "switch": {
     "off": "이 컴퓨터에서는 Atlas가 에이전트를 시작하지 않아요.",
     "turnOn": "켜기",
@@ -17,7 +21,7 @@
     "offNote": "끄면 새로 시작할 수 없어요. 이미 실행 중인 에이전트는 직접 끝낼 때까지 계속 실행돼요."
   },
   "consent": {
-    "files": "에이전트는 내 터미널에서처럼 이 워크트리의 파일을 바꿀 수 있어요.",
+    "files": "에이전트는 내 터미널에서처럼 이 워크트리부터 시작해 내 파일을 읽고 바꿀 수 있어요. Atlas에 허용한 폴더는 에이전트에게도 묻지 않고 열려요.",
     "endsOnQuit": "Atlas를 종료하면 에이전트도 끝나요.",
     "talkNotRead": "Atlas는 나와 에이전트가 주고받는 말을 읽지 않아요.",
     "rebuildEnds": "이 개발 빌드는 코드가 바뀌면 다시 시작되고, 그때 여기서 시작한 에이전트도 끝나요."
@@ -61,7 +65,15 @@
     "linesDropped": "이 터미널이 메모리 한도 10 MiB에 닿았어요. 오래된 줄은 지웠고 {count}줄이 남아 있어요.",
     "screenCleared": "이 터미널의 화면만으로 메모리 한도 10 MiB를 넘어서 화면을 비웠어요. 에이전트는 계속 실행되고, 다음 출력부터 다시 그려져요.",
     "copy": "텍스트로 복사",
-    "copied": "복사했어요. 코드와 숫자만 들어 있고 터미널에 나온 내용은 들어 있지 않아요."
+    "copied": "복사했어요. 이 상세에 보이는 내용만 들어 있고 터미널에 나온 내용은 들어 있지 않아요."
+  },
+  "rowDetailLabel": {
+    "life": "상태",
+    "evidence": "근거",
+    "helpers": "도우미",
+    "wordsIgnored": "무시한 신호",
+    "environmentReadFrom": "환경을 읽은 곳",
+    "agentToolVersion": "에이전트 도구 버전"
   },
   "end": {
     "button": "끝내기",
@@ -94,10 +106,14 @@
     "toolForm": "에이전트가 쓰는 도구가 입력을 요청해요.",
     "approval": "승인을 요청해요. 터미널에서 답하세요.",
     "replied": "답변을 마치고 다음 지시를 기다려요.",
+    "needsYouSetting": "에이전트가 내 답을 기다리면 알림 받기",
+    "macWillAsk": "macOS가 Atlas의 알림을 허용할지 한 번 물어요.",
+    "macRefused": "macOS가 Atlas의 알림을 막고 있어요. 시스템 설정의 알림에서 켜세요.",
+    "openNotificationSettings": "알림 설정 열기",
     "finishedTurns": "에이전트가 답변을 마쳤을 때도 알림 받기"
   },
   "error": {
-    "toolNotOnPath": "셸 설정으로 {tool}를 찾지 못했어요. 설치하거나, 로그인 셸이 그 폴더를 PATH에 넣는지 확인한 뒤 설정 다시 읽기를 누르세요.",
+    "toolNotOnPath": "셸이 정한 PATH에서 {tool}를 찾지 못했어요. 설치되어 있는지, 셸 프로필이 그 폴더를 PATH에 넣는지 확인하세요. 프로필을 방금 바꿨다면 설정 다시 읽기를 누르세요.",
     "limit": "에이전트 {count}개가 실행 중이에요. Atlas가 한 번에 맡을 수 있는 최대치예요. 하나를 끝내야 새로 시작할 수 있어요.",
     "terminalsOff": "이 컴퓨터에서는 Atlas가 에이전트를 시작하지 않아요. 시작하려면 작업실에서 켜세요.",
     "worktreeNotListed": "Git이 이 워크트리를 더 이상 보여 주지 않아서 아무것도 시작하지 않았어요.",

@@ -6,6 +6,10 @@
     "leaveTerminal": "Press {shortcut} to leave the terminal.",
     "otherSystems": "Atlas starts agents in terminals on macOS only. On this computer, Workshop still shows the agents you start in your own terminal."
   },
+  "pane": {
+    "openRowDetail": "Details",
+    "hideThisTerminal": "Hide terminal"
+  },
   "switch": {
     "off": "Atlas does not start agents on this computer.",
     "turnOn": "Turn on",
@@ -17,7 +21,7 @@
     "offNote": "Turning this off stops new starts. Agents already running keep running until you end them."
   },
   "consent": {
-    "files": "The agent can change files in its worktree, as it would in your own terminal.",
+    "files": "The agent can read and change your files, starting in this worktree, as in your own terminal. Folders you allowed Atlas open for it without asking.",
     "endsOnQuit": "The agent ends when Atlas quits.",
     "talkNotRead": "Atlas does not read what you and the agent say to each other.",
     "rebuildEnds": "This development build restarts when its code changes, and agents started in it end then."
@@ -61,7 +65,15 @@
     "linesDropped": "This terminal reached its 10 MiB memory limit. Older lines were dropped; {count, plural, one {# line is} other {# lines are}} kept.",
     "screenCleared": "This terminal's screen alone passed its 10 MiB memory limit and was cleared. The agent keeps running, and its next output draws again.",
     "copy": "Copy as text",
-    "copied": "Copied. The text holds codes and counts, never what the terminal showed."
+    "copied": "Copied. The text holds what this detail shows, never what the terminal showed."
+  },
+  "rowDetailLabel": {
+    "life": "Life",
+    "evidence": "Evidence",
+    "helpers": "Helpers",
+    "wordsIgnored": "Words ignored",
+    "environmentReadFrom": "Environment read from",
+    "agentToolVersion": "Agent tool version"
   },
   "end": {
     "button": "End",
@@ -94,10 +106,14 @@
     "toolForm": "A tool it uses asks for your input.",
     "approval": "It asks for your approval. Answer it in its terminal.",
     "replied": "It replied and waits for your next prompt.",
+    "needsYouSetting": "Notify me when an agent needs you",
+    "macWillAsk": "macOS asks once whether Atlas may show notifications.",
+    "macRefused": "macOS does not let Atlas show notifications. Turn them on in System Settings, under Notifications.",
+    "openNotificationSettings": "Open Notifications settings",
     "finishedTurns": "Also notify me when an agent finishes a reply"
   },
   "error": {
-    "toolNotOnPath": "Atlas could not find {tool} with your shell's settings. Install it, or check that your login shell adds its folder to PATH, then press Read settings again.",
+    "toolNotOnPath": "Atlas could not find {tool} on the PATH your shell sets. Check that it is installed and that your shell profile adds its folder to PATH. If you changed the profile just now, press Read settings again.",
     "limit": "{count, plural, one {# agent is} other {# agents are}} running, the most Atlas holds at once. End one to start another.",
     "terminalsOff": "Atlas does not start agents on this computer. Turn this on in Workshop to start one.",
     "worktreeNotListed": "Git no longer lists this worktree, so nothing was started.",
