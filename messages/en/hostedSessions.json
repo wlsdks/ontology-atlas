@@ -1,0 +1,123 @@
+{
+  "panel": {
+    "title": "Agents started here",
+    "empty": "No agent is running in an Atlas terminal. Choose a worktree and press Start an agent here.",
+    "macMemoryFree": "Free memory on this Mac: {amount}",
+    "leaveTerminal": "Press {shortcut} to leave the terminal.",
+    "otherSystems": "Atlas starts agents in terminals on macOS only. On this computer, Workshop still shows the agents you start in your own terminal."
+  },
+  "pane": {
+    "openRowDetail": "Details",
+    "hideThisTerminal": "Hide terminal"
+  },
+  "switch": {
+    "off": "Atlas does not start agents on this computer.",
+    "turnOn": "Turn on",
+    "confirmQuestion": "Let Atlas start agents on this computer?",
+    "confirm": "Turn on",
+    "cancel": "Cancel",
+    "on": "Atlas can start agents on this computer.",
+    "turnOff": "Turn off",
+    "offNote": "Turning this off stops new starts. Agents already running keep running until you end them."
+  },
+  "consent": {
+    "files": "The agent can read and change your files, starting in this worktree, as in your own terminal. Folders you allowed Atlas open for it without asking.",
+    "endsOnQuit": "The agent ends when Atlas quits.",
+    "talkNotRead": "Atlas does not read what you and the agent say to each other.",
+    "rebuildEnds": "This development build restarts when its code changes, and agents started in it end then."
+  },
+  "start": {
+    "button": "Start an agent here",
+    "title": "Start {tool} in {branch}",
+    "folder": "Folder",
+    "confirm": "Start",
+    "cancel": "Cancel",
+    "starting": "Starting",
+    "environment": "Your shell's settings were read at {time}. Variables a folder hook adds when you enter a folder are not included.",
+    "readSettingsAgain": "Read settings again"
+  },
+  "headline": {
+    "ended": "Ended",
+    "failed": "Stopped by itself with an error",
+    "lost": "Ended when Atlas stopped",
+    "noWordYet": "Running. No word from this agent yet: look at its terminal",
+    "signIn": "Needs you: sign in",
+    "replyFailed": "Needs you: the reply failed",
+    "limitEnded": "Needs you: the usage limit has reset",
+    "question": "Needs you: question",
+    "planDecision": "Needs you: a plan to approve",
+    "toolForm": "Needs you: a tool asks for input",
+    "approval": "Needs you: approval",
+    "several": "Needs you: {count, plural, one {# thing} other {# things}}",
+    "keyUnheard": "A key was pressed in the terminal. No word since",
+    "working": "Working",
+    "readyFirst": "Ready. Waiting for your first prompt",
+    "replied": "Replied. Waiting for your next prompt",
+    "running": "Running"
+  },
+  "detail": {
+    "noWordYet": "It may be asking whether to trust this folder, or its hooks are off.",
+    "helpers": "{count, plural, one {# helper is} other {# helpers are}} working.",
+    "lost": "Atlas stopped without quitting: a crash, a forced quit or a rebuild. The agent's terminal closed with it. Programs it left may still be running; they show below as processes. To continue, start the agent in this worktree again and use its own resume.",
+    "environmentLogin": "Your shell's interactive settings did not finish loading, so the agent got your login settings only. Tools those settings add may be missing.",
+    "environmentSeed": "Your shell's settings did not finish loading, so the agent got a minimal environment. Tools your settings add may be missing.",
+    "hearsNothing": "Atlas hears nothing from this session: the folder for its notices could not be made on this Mac. The row cannot say why the agent waits; look at its terminal.",
+    "linesDropped": "This terminal reached its 10 MiB memory limit. Older lines were dropped; {count, plural, one {# line is} other {# lines are}} kept.",
+    "screenCleared": "This terminal's screen alone passed its 10 MiB memory limit and was cleared. The agent keeps running, and its next output draws again.",
+    "copy": "Copy as text",
+    "copied": "Copied. The text holds what this detail shows, never what the terminal showed."
+  },
+  "rowDetailLabel": {
+    "life": "Life",
+    "evidence": "Evidence",
+    "helpers": "Helpers",
+    "wordsIgnored": "Words ignored",
+    "environmentReadFrom": "Environment read from",
+    "agentToolVersion": "Agent tool version"
+  },
+  "end": {
+    "button": "End",
+    "result": "Ended {count, plural, one {# program} other {# programs}}. {running, plural, one {# listed program is} other {# listed programs are}} still running.",
+    "detached": "Programs the agent detached earlier may still be running, and Atlas cannot see them.",
+    "dismiss": "Dismiss"
+  },
+  "changes": {
+    "open": "Open in Changes"
+  },
+  "next": {
+    "label": "Next agent that needs you",
+    "none": "No agent needs you right now."
+  },
+  "quit": {
+    "question": "{count, plural, one {# agent will end.} other {# agents will end.}} Quit Atlas?",
+    "quit": "Quit",
+    "stay": "Stay"
+  },
+  "update": {
+    "agentsThatEnd": "Installing ends {count, plural, one {# agent} other {# agents}} running in Workshop."
+  },
+  "notify": {
+    "title": "The agent in {branch} needs you",
+    "signIn": "Its agent tool asks you to sign in.",
+    "replyFailed": "Its reply failed. Look at its terminal.",
+    "limitEnded": "Its usage limit has reset. It continues when you tell it to.",
+    "question": "It asks you a question. Answer it in its terminal.",
+    "planDecision": "It offers a plan for you to approve or change.",
+    "toolForm": "A tool it uses asks for your input.",
+    "approval": "It asks for your approval. Answer it in its terminal.",
+    "replied": "It replied and waits for your next prompt.",
+    "needsYouSetting": "Notify me when an agent needs you",
+    "macWillAsk": "macOS asks once whether Atlas may show notifications.",
+    "macRefused": "macOS does not let Atlas show notifications. Turn them on in System Settings, under Notifications.",
+    "openNotificationSettings": "Open Notifications settings",
+    "finishedTurns": "Also notify me when an agent finishes a reply"
+  },
+  "error": {
+    "toolNotOnPath": "Atlas could not find {tool} on the PATH your shell sets. Check that it is installed and that your shell profile adds its folder to PATH. If you changed the profile just now, press Read settings again.",
+    "limit": "{count, plural, one {# agent is} other {# agents are}} running, the most Atlas holds at once. End one to start another.",
+    "terminalsOff": "Atlas does not start agents on this computer. Turn this on in Workshop to start one.",
+    "worktreeNotListed": "Git no longer lists this worktree, so nothing was started.",
+    "notGranted": "Atlas no longer has access to this repository, so nothing was started. Choose the repository folder again to grant access.",
+    "nothingStarted": "The agent did not start, and nothing was left running. Copy as text for the reason."
+  }
+}

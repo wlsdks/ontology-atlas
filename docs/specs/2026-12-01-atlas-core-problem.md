@@ -236,7 +236,7 @@ typed prompt, and reviewing is one press away in Changes for that repository.
 Each names the step it belongs to.
 
 15. *First version.* One key, from anywhere in Workshop, goes to the next session that needs the
-    person, the oldest wait first, and opens its terminal. *Fails if* it lands on a session whose
+    person, the longest wait first, and opens its terminal. *Fails if* it lands on a session whose
     headline is not "Needs you", or skips one that is.
 16. *Rows that say why (step 2).* A system notification is raised only when a session starts needing
     the person: once per wait, naming the reason. None is raised for a finished turn, a helper or a
@@ -582,3 +582,4 @@ outside the repository.
 - 2026-12-01: added what users of comparable tools report (problems 1.14 to 1.18, 2.11 to 2.13,
   the REPORTED mark), "What only Atlas does", and criteria 15 to 19 of goal 1 and 10 to 12 of
   goal 2. Where they fall in the order is decided in the architecture, section 14.
+- 2026-12-01: "the longest wait first" in criterion 15.
