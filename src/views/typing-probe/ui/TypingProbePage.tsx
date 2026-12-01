@@ -32,7 +32,7 @@ const CHECKS: readonly Check[] = [
   {
     id: 'enter-composing',
     title: 'Enter while composing does not send early',
-    how: 'Type a syllable and, while it is still underlined, press Enter. The log shows the composition ending, then the syllable, then exactly one carriage return; the syllable is not lost or sent twice.',
+    how: 'Type a syllable and, while it is still underlined, press Enter. The log shows the Enter keydown, the composition ending, the syllable, then exactly one carriage return; the syllable is not lost or sent twice.',
   },
   {
     id: 'shift-enter',
@@ -178,9 +178,8 @@ export function TypingProbePage() {
     const onFocusOut = () => addLog('event', 'blur: the terminal lost focus');
     const onCompositionStart = () => addLog('event', 'compositionstart');
     const onCompositionEnd = (event: CompositionEvent) => addLog('event', `compositionend, data "${event.data}"`);
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Enter') addLog('event', `keydown Enter (isComposing ${event.isComposing}, shift ${event.shiftKey}, keyCode ${event.keyCode})`);
-    };
+    const onKeyDown = (event: KeyboardEvent) =>
+      addLog('event', `keydown ${event.key} (isComposing ${event.isComposing}, shift ${event.shiftKey}, keyCode ${event.keyCode})`);
     host.addEventListener('focusin', onFocusIn);
     host.addEventListener('focusout', onFocusOut);
     host.addEventListener('compositionstart', onCompositionStart);
