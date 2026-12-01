@@ -207,6 +207,7 @@ What each contributor command answers, sorted by command.
 
 | Command | What it answers |
 |---|---|
+| `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary` | Rewrites the register of crates and routes in `docs/ARCHITECTURE.md` from `cargo metadata` and the route trees. Without the variable the same test fails on a hand edit of the register, a crate whose manifest states no `kind` or `domain` under `[package.metadata.atlas]`, an edge from a crate to a later kind (foundation, rule, service, program), a service crate depending on another, a rule-to-rule edge not on `RULE_EDGES`, or a listed edge that is gone |
 | `node scripts/ci/quarantine.mjs run-browser` · `run-unit` · `check-expiry [--today=YYYY-MM-DD]` · `prove <file>` | Run the quarantined Playwright specs or Vitest files and print passed or failed per file; fail when an entry in `tests/quarantine.json` is past its `expires` day; repeat one file 65 times in batches of 5, 10 and 50, stopping at the first failure, as the evidence that a fix holds |
 | `node scripts/ci/run-playwright-ci.mjs --help` | Browser shard options, including `--only` for a named set of spec files, without discovering or running tests; unknown options fail before execution |
 | `node scripts/ci/rust-test-crates.mjs --set=portable` · `--set=platform` | The `-p <crate>` arguments for the Rust crates that test once on Linux (no OS branch, no file system or process in their sources) and for the app and the crates that test on macOS and Windows |

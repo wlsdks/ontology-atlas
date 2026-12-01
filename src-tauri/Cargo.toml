@@ -6,6 +6,10 @@ authors = ["ontology-atlas contributors"]
 edition = "2021"
 license = "MIT"
 
+[package.metadata.atlas]
+kind = "program"
+domain = "shell"
+
 [workspace]
 # The `mcp-server` family crates depend on neither `tauri` nor an async runtime, so the app can
 # link them; `mcp-server` alone builds the `ontology-atlas-mcp` program.

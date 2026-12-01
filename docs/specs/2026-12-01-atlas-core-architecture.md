@@ -174,7 +174,9 @@ it.
 
 Programs compose the rest: `ontology-atlas` (the app: the shell, compositions, and the domain
 folders that have not moved yet), `mcp-server` (the tool server), `notice-helper`, later
-`terminal-keeper`, and the test-only `stand-in-agent`.
+`terminal-keeper`, and the test-only `stand-in-agent`. The register states this as a fourth kind,
+`program`, and gives crates that belong to no one domain (`answer-format`, `mcp-server`) the domain
+`shared` (record `4ad7e639`); `confined-files`, like the app's `confined_files.rs`, is in Vault.
 
 **Stated against today's crates** (MEASURED `cargo metadata`; PRIOR a reviewer's own count). With
 all 24 crates placed, the rule-to-rule edges are eleven, and they are the frozen list:
@@ -456,8 +458,8 @@ the page only translates it. First match wins.
 | 6 | `open` holds only `AwaitsPrompt` | with `turns` at zero: "Ready. Waiting for your first prompt"; otherwise "Replied. Waiting for your next prompt" |
 | 7 | otherwise | "Running" |
 
-That is seven rows and about sixteen strings a locale (three for row 1, seven reasons and a count
-form for row 3, two for row 6). A headline's message takes no parameter other than a count, which is
+That is seven rows and seventeen strings a locale (three for row 1, one for row 2, seven reasons and a
+count form for row 3, one each for rows 4, 5 and 7, two for row 6). A headline's message takes no parameter other than a count, which is
 what makes "no path, process id or protocol word in a headline" a mechanical check.
 
 **Order.** Hook words are sent without waiting, so two fired a few milliseconds apart can arrive
@@ -631,8 +633,9 @@ Consequences that hold everywhere:
 1. **A file under app data is never trusted to say that the person consented.** Allowances and their
    counters carry a keyed hash under a key held in the keychain (8.1). With the keeper, the app
    socket's secret is in the keychain too.
-2. **A hosted agent gains nothing from Atlas that the person's own terminal would not give it.** It
-   is handed a token that can move its own row's light and nothing else.
+2. **A hosted agent can do what the person's own terminal lets it do, and one thing more: folders
+   the person allowed Atlas open for it without asking**, because macOS charges its file access to
+   Atlas (7.8). It is handed a token that can move its own row's light and nothing else.
 3. **A state light can be falsified by a program of the same person** (the token is in its
    environment). That is accepted and written in the exception; nothing can be driven with it.
 4. **The vault is the person's.** Another program editing a note is not something Atlas prevents;
@@ -1117,10 +1120,10 @@ views/work-status                       layout and address only; it composes the
  ├─ (today's board, unchanged)          outside sessions; marks a process that is a hosted session
  ├─ widgets/hosted-sessions-panel       rows, the start press, the switch's line; takes the terminal as a child
  │    ├─ entities/hosted-session        sessions_list, built from HostedSessions; the reader of a terminal's output
- │    ├─ features/session-start         session_begin       exception "hosted-agent-terminal"
- │    ├─ features/session-end           session_finish, session_dismiss
+ │    ├─ features/hosted-session-start         session_begin       exception "hosted-agent-terminal"
+ │    ├─ features/hosted-session-end           session_finish, session_dismiss
  │    └─ "Open in Changes"              opens Changes for that repository; the row names the branch
- └─ widgets/session-terminal            draws one terminal; holds no call of its own
+ └─ widgets/hosted-session-terminal            draws one terminal; holds no call of its own
       ├─ entities/hosted-session        terminal_bytes (bytes), terminal_ack, terminal_detach
       └─ features/session-typing        terminal_keys (in order), terminal_resize
 ```
@@ -1170,13 +1173,17 @@ the process boundary that lets agents survive a quit is the next step (7.9).
 | name the branch on the row and open Changes for that repository in one press | open Changes on one worktree; show a diff inside Workshop; merge or clean a worktree |
 | end a session and every program Atlas can list under it, with `SIGTERM` | force-end with `SIGKILL` |
 | ask once before Atlas's own Quit ends agents | survive Atlas quitting: **agents end when Atlas quits, updates, is rebuilt or crashes** |
-| go to the next session that needs the person with one key, the oldest wait first (problem 1.15) | answer from a notification |
+| go to the next session that needs the person with one key, the longest wait first (problem 1.15) | answer from a notification |
 | show one terminal at a time | show two to four side by side (problem 1.14): slice W4, right after W3 (section 14) |
 | run on macOS | run on Windows or Linux: one honest line there |
 
-**System notifications** (problem 1.16), from step 2, when rows can say why: one notification when
-a session starts needing the person, naming the reason; none for a finished turn, a helper, or a
-request the agent tool approved by itself, unless the person turns finished turns on. The fold
+**System notifications** (problem 1.16), from step 2, when rows can say why, and only after the
+person turns them on in the panel (the hold of 2026-08-24, `docs/DECISIONS.md:5279`, narrowed by
+record 1 with its four no-gos kept): one notification when a session starts needing the person,
+naming the reason; none for a finished turn, a helper, or a request the agent tool approved by
+itself, unless the person also turns finished turns on. A body holds the branch and a fixed
+sentence, never vault text or agent output; a click focuses Atlas and opens that session's
+terminal and sends nothing. The fold
 already knows each of these (3.7), so the rule is a function of a status change and is tested on
 the stand-in agent's scripts. Users of other tools turn noisy notices off and then miss real waits
 (REPORTED).
@@ -1197,7 +1204,7 @@ calls are shaped as messages.
 | the terminal holder, `src-tauri/src/terminal_holder/` | a module of the app crate | the in-process implementation of `KeeperLink`. It owns the `session-terminals` objects, runs each session's fold, feeds the fold with words from the notice socket and keys from what is typed, and reports a status only when it changed. It is in the app crate because it needs the terminal crate, which a service crate may not depend on. This code becomes the keeper's body in step 4 |
 | `notice-helper` | program, standard library only | sends one token and one word, drains its input unread, exits |
 | `stand-in-agent` | test program, never bundled | a scripted program that behaves like an agent tool at the terminal and hook level, and knows at every step what is truly open |
-| page | `entities/hosted-session`, `features/session-start`, `features/session-end`, `features/session-typing`, `widgets/session-terminal`, `widgets/hosted-sessions-panel`, the shell's quit question | 6.5 |
+| page | `entities/hosted-session`, `features/hosted-session-start`, `features/hosted-session-end`, `features/session-typing`, `widgets/hosted-session-terminal`, `widgets/hosted-sessions-panel`, the shell's quit question | 6.5 |
 
 Commands and streams (entries in the table of names):
 
@@ -1248,7 +1255,9 @@ board's own count test asks for it.
    the others in C1.
 4. **Which program.** The app resolves the tool's fixed name to an absolute path with the lookup the
    Agents screen already uses (`acp/detection/command_lookup.rs`), so both screens name the same
-   program.
+   program, **with the captured shell's `PATH` (step 5) as the lookup's inherited `PATH`**: a tool
+   found only on that `PATH` is found, and with two candidates the first on that `PATH` wins, as
+   in the person's own terminal.
 5. **The environment is the person's shell's environment at login, started from a seed.** The shell
    named in the account record runs once as a login and interactive shell, **in the person's home
    folder**, with one constant command that prints its environment between two markers; the command
@@ -1286,7 +1295,7 @@ board's own count test asks for it.
    never sends a key.
 10. **A limit on sessions and a hard ceiling on memory.** The limit is 40 sessions, the person's own
     number. **Each session's terminal may hold at most 10 MiB**, counted the way an allocator
-    counts, for everything its screen model and parser keep; forty hold at most 400 MiB and, at
+    counts, for everything its screen model and parser keep; forty hold at most 410 MiB and, at
     ordinary widths, half of that (200 MiB by the allocator, 140 MB resident). History is 1,000
     lines and is cut early when a session reaches its ceiling. How the ceiling is kept is in 7.4;
     the numbers and the check are in section 18 (MEASURED E20, E24).
@@ -1347,7 +1356,7 @@ keys ──► terminal_keys (in order) ──► the fold's key parser ──�
   drawn. Past 256 KiB of unacknowledged bytes the stream stops and, when the page catches up, sends
   a fresh snapshot. The model is the truth, so dropped bytes lose nothing; no query needs rescuing
   from the gap, because the model saw every byte.
-- **Libraries.** Model: `alacritty_terminal` 0.26.0 (Apache-2.0), unless P3 chooses `vt100` 0.18.1 (MIT), which writes its own snapshot (section 14, decision 4). PTY: `portable-pty` 0.9.0 (MIT).
+- **Libraries.** Model: `alacritty_terminal` 0.26.0 (Apache-2.0), chosen by measurement in P3 (section 14, decision 4). PTY: `portable-pty` 0.9.0 (MIT).
   Drawing: `@xterm/xterm` 6.0.0 (MIT) with `@xterm/addon-unicode11` 0.9.0 (MIT) switched on, because
   without it 5 of 15 everyday strings (emoji, some symbols) ended in a different column than the
   model's (PRIOR a reviewer's probe). The graphemes add-on is not used. The WebGL renderer is not
@@ -1457,7 +1466,8 @@ keys ──► terminal_keys (in order) ──► the fold's key parser ──�
    answers nothing, has a read limit and a size limit, and can only move the status of the session
    whose token is shown. Socket paths are limited to 104 bytes on macOS; for a long home path the
    folder is instead `atlas-sessions-<channel>` in the person's own per-user temporary folder, mode
-   0700, or the socket is not created and rows say so (PRIOR E4).
+   0700, or the socket is not created and rows say so (PRIOR E4). Only the socket moves: the line
+   file of 7.7 always stays under app data, never in the temporary folder.
 5. **The word table is data in the start plan.** For each word: raise a reason, release a reason,
    release the turn reasons, working, quiet, activity, a helper started or finished, whether a raise
    counts as "from a notice", whether a turn opens or closes, and whether reasons are counted. The
@@ -1652,8 +1662,8 @@ other worktrees than the one `pnpm desktop:dev` watches, or from a built app.
 | Where | What | How long |
 |---|---|---|
 | the channel's sessions folder (0700): `<app data>/sessions/<channel>/`, or the per-user temporary folder for a long home path (7.6) | the notice socket file, named anew for each run; no content | while the app runs; leftovers removed at the next start |
-| the same folder, one file (0600) | for each hosted session now alive: repository, worktree id, tool, start time (7.7) | a line until its session ends; the file is emptied at a quit |
-| `<app data>/settings.json` (0600), owned by Consent | the terminals switch | until changed |
+| `<app data>/sessions/<channel>/`, one file (0600), always under app data and never in the temporary folder | for each hosted session now alive: repository, worktree id, tool, start time (7.7) | a line until its session ends, or, for a session Atlas lost, until its "Ended when Atlas stopped" row is dismissed; the four ways a line leaves are in 7.7 |
+| `<app data>/settings.json` (0600), owned by Consent | the terminals switch; whether notifications are on, and whether finished turns notify (step 2) | until changed |
 | **nowhere** | terminal bytes, history, the screen, hook payloads, an agent's own session id, anything a person or an agent said | |
 
 Local-first promise 3 gains one item, stated in record 1: which worktrees have an agent Atlas
@@ -1693,20 +1703,20 @@ written in the spec's own pull request, before any code, 5.9):
 
 | | |
 |---|---|
-| Run | the program the existing lookup resolves for the fixed name `claude`, by absolute path with an argument array; and the person's shell from the account record, once per start, in the home folder, with one constant command called by absolute path that prints its environment |
-| When | only on the person's press in Workshop, with the terminals switch on |
+| Run | the program the existing lookup resolves for the fixed name `claude` on the captured shell's `PATH`, by absolute path with an argument array; and the person's shell from the account record, once per app run and again on the person's press to read it again, in the home folder, with one constant command called by absolute path that prints its environment. The `verify` channel runs only the stand-in agent, from one fixed place in the build tree |
+| When | only on the person's press in Workshop, with the terminals switch on. Rust cannot tell a press from a script in the page; the guard is the content policy that runs only the bundle's own script (`tests/contract/security/web-csp-parity.contract.test.ts`) |
 | Where | a worktree Git lists for a granted repository; never a folder from the page |
-| Not sandboxed | the person's own tool needs the network and the files, as in their own terminal; macOS charges its file access to Atlas |
-| Passed to the agent | answers to its terminal queries, made only of Atlas's fixed values and never more than 64 KiB waiting; the captured environment; two variables of Atlas's (notice socket path, session token); hook entries for this session on its command line. The agent also inherits Atlas's raised limit on open files in place of the shell's own |
-| Read from the agent | one word per hook event; nothing from a hook's payload |
-| Carried | its terminal bytes: drawn, held in memory, read only as terminal control sequences |
+| Not sandboxed | the person's own tool needs the network and the files, as in their own terminal; macOS charges its file access to Atlas: a folder allowed to Atlas opens for it without a prompt |
+| Passed to the agent | answers to its terminal queries, made only of Atlas's fixed values and never more than 64 KiB waiting; the captured environment; `TERM`, `COLORTERM` and `TERM_PROGRAM`; two variables of Atlas's (notice socket path, session token); hook entries for this session on its command line. The agent also inherits Atlas's raised limit on open files in place of the shell's own |
+| Read from the agent | one word per hook event; nothing from a hook's payload. The fifth exception's session-file reads skip every session whose root is a hosted session's root |
+| Carried | its terminal bytes: drawn, held in memory, read only as terminal control sequences. Typed input is parsed only to tell Enter, a digit, a lone Escape and Ctrl+C from other bytes |
 | Read from the Mac | at spawn, the root's pid and start time; at End, one listing of the session's programs (7.7): pid, parent, group, terminal, owner, start time |
-| Signal | at End, at Atlas's Quit and before an update's restart: the PTY closed, then `SIGTERM` to each listed program after the check below |
-| Kept | the notice socket file; one settings value; one line per live session (place, tool, start time) |
+| Signal | at End, at Atlas's Quit, on the exit path of Dock Quit, logout and a Mac restart, and before an update's restart: the PTY closed, then `SIGTERM` to each listed program after the check below |
+| Kept | the notice socket file; in `<app data>/settings.json` the switch and the two notification settings; one line per live session (place, tool, start time), always under app data |
 | Said on screen | before a start: it ends when Atlas quits. Before Atlas's own Quit with agents alive: how many will end. After End, always: programs an agent detached earlier may still be running and Atlas cannot see them |
 | Never | `SIGKILL`, `SIGSTOP`; a signal to pid 1 or less, to Atlas or its ancestors, to another user's process, or to a pid whose start time, owner or parent changed; a listing by process group once the root has been collected; a program outside a session Atlas started; a settings, transcript or session file opened or written; a captured environment value in the page, a log or a file; a clipboard read answered; a listening port; the network |
 | Platforms | macOS |
-| Gate | no planted marker leaves the terminal road; no listening port; the tool's settings file byte-identical before and after; a wrong token moves nothing; a variable planted in the app's environment is absent from the agent; a stranger holding an exited root's number is not signalled |
+| Gate | no planted marker leaves the terminal road; no listening port; the tool's settings file byte-identical before and after; a wrong token moves nothing; a variable planted in the app's environment is absent from the agent; a stranger holding an exited root's number is not signalled; a planted session file of a hosted stand-in is never opened; a `file:`, custom-scheme or `javascript:` link opens nothing |
 
 One amendment to an existing exception: the third (agent processes) returns one new field, so a
 process that is, or sits under, a hosted session carries that session's id and Workshop draws the
@@ -2009,7 +2019,7 @@ their checks are in section 18.
 |---|---|
 | A signal has no content | topics are declared only through the `topics!` macro, which asserts each field's type; a compile-fail test holds a text field |
 | A handler's name and types come from its entry | the `command!` macro compares the two names at compile time; a compile-fail test holds a handler built from the wrong entry |
-| A rule or service crate names no file and no process entry point | the lint family: the crate carries the family's `clippy.toml`, and `family_boundary.rs` holds the copies equal and proves each line can fail. Foundation crates are the test's owners and are the only crates exempt |
+| A rule or service crate names no file and no process entry point | the lint family: the crate carries the family's `clippy.toml`, and `family_boundary.rs` holds the copies equal and proves each line can fail. The four owners (`confined-files`, `hardened-git`, `vault-index`, `agent-undo`) are the only crates exempt; the vocabulary crates of the foundation kind carry the lint file too |
 | A call or a fake from the page has the right types | `call`, `open` and `fakeCommand` are typed from the generated table; two files of wrong lines must fail |
 
 ### 9.2 Checks over structure
@@ -2221,10 +2231,12 @@ to its lead: the generated file moves (a rename, with its importers and its expo
 
 - **memory has a hard ceiling**: 10 MiB a session's terminal, 410 MiB for forty, by the allocator;
   history is cut early at the ceiling (7.4, budget 3);
-- **"Needs you" stays.** It is Atlas's own wording since commit `efbcfbc4a` of 2026-11-21 (the Work
-  status spec; the phrase was already in a guide, a message file and a panel at that commit), before
-  either project of section 15 was studied. Record 1 says so in one sentence, and says that the
-  phrase also occurs in one of them. The other strings that matched were renamed (section 15);
+- **"Needs you" stays.** It is ordinary English, and every alternative weighed also occurs in the
+  studied checkouts ("Waiting for you" 29 / 77, "Your turn" 32 / 0). It has been Atlas's wording in
+  a code comment since `5823523986` (2026-09-12) and in the Work status spec's title since
+  `3c4a233df4` (2026-11-22), both before either project of section 15 was studied; it first ships
+  as a label in the Workshop terminals change, and it also occurs in one studied project. Record 1
+  says so. The other strings that matched were renamed (section 15);
 - **closing the last window with a hosted agent alive is a Quit** and asks the same question; End
   waits at most two seconds after its signal (7.7);
 - **one line per live session stays on disk**, with local-first promise 3 amended in the same pull
@@ -2276,13 +2288,20 @@ before work starts (added after the user research of problem 1.14 to 1.18):
    its own spec and record: from a session's row, what its worktree changed against its base, with
    the concepts, decisions and wiki pages the changed files belong to. *Why:* this is the part no
    terminal tool has.
-4. **The screen model is chosen by measurement before T2** (slice P3). `vt100` 0.18.1 (MIT) ships
-   writers that turn its screen back into bytes (`state_formatted`, `contents_formatted`,
-   `input_mode_formatted`, read on docs.rs), which is the piece 7.4 says T2 must otherwise write for
-   `alacritty_terminal`. P3 runs both against the same fixtures: snapshot fidelity at every byte
-   offset, budget 3's memory fixtures, parse CPU, and the nine start-up queries. The cheaper one that
-   passes every fixture is chosen and written down; E24's numbers hold only for the library they
-   measured.
+4. **The screen model stays `alacritty_terminal` 0.26.0, measured in P3 against `vt100` 0.18.1.**
+   The hope was that `vt100`'s own writers (`state_formatted` and its kin) would spare T2 the
+   snapshot writer. They do not: they missed the screen at 2,126 of 2,825 cut points (no history, no
+   primary screen under the alternate one, no focus reporting, no scroll region). `vt100` is cheaper
+   (1.9 against 5.0 MiB a session at 120x40) but fails two fixtures no writer can fix: three of 22
+   everyday strings end in a different column than the page's terminal, and its cells cannot hold
+   strikethrough, links, line drawing or bold with dim, so a re-attached screen would differ from the
+   live one; its writer also clones the model, up to 28.9 MiB more while it writes. `alacritty`
+   matched all 22 strings and, with a writer of about 220 lines and a forwarding handler, 0 of 2,825
+   cut points and 1,000 of 1,000 history lines. What P3 found T2 must also hold: a cut never falls
+   inside a grapheme; a snapshot of 3 to 4 MiB is sent in pieces under budget 5; the scroll region is
+   tracked per screen (the library keeps one, the page's terminal one per buffer); the second device
+   attributes reply carries Atlas's version, not the library's; tab stops, palette changes, shift-out
+   and the keyboard-flag stack are restored or named as not restored.
 5. **A panic in one session ends that session, not the app.** Every thread a session owns runs its
    loop under an unwind guard; a panic ends that session as `Failed` with the reason "Atlas's
    terminal code failed", releases its descriptors, and leaves every other session running. The
@@ -2376,6 +2395,7 @@ review re-checked the table and found it exact. The gate that counts is `pnpm li
 | `untrusted` (through `ring`) | 0.9.0 | ISC | no | same |
 | `keyring` | 3.6.3 | MIT OR Apache-2.0 | no (already a direct dependency) | the keeper; the allowance key |
 | `security-framework` | 3.7.0 | MIT OR Apache-2.0 | no | the keeper's channel check |
+| `tauri-plugin-notification` | 2.8.1 | Apache-2.0 OR MIT (read on crates.io, 2026-12-01) | yes | the notifications of step 2 (N3); Rust raises them, so the page package is not added |
 
 Nothing needs a decision: no MPL and nothing from the "boundary" row. Not added: a store or cache
 library for the page, a protocol crate for conversations, a database, a crate for the clock or for
@@ -2427,11 +2447,11 @@ at:
 - **Ordinary words, left as they are:** `SignIn`, `Approval`, `Question`, `Working`, `Quiet`,
   `Ended`, `Failed`, `Lost`, `touched`; and `session-start`, which follows the agent tool's own
   event name.
-- **"Needs you" is kept on purpose.** It is Atlas's own wording: the title of the Work status spec
-  committed as `efbcfbc4a` on 2026-11-21, ten days before the study, and at that commit already in a
-  guide, a message file and a panel. The phrase also occurs in the agent IDE as a label. Record 1
-  states both facts in one sentence. The owner left the choice to the lead; the alternative was to
-  rename a phrase the product already ships.
+- **"Needs you" is kept on purpose.** It is ordinary English, and every alternative weighed also
+  occurs ("Waiting for you" 29 / 77, "Your turn" 32 / 0). It has been Atlas's wording in a code
+  comment since `5823523986` (2026-09-12) and in the Work status spec's title since `3c4a233df4`
+  (2026-11-22), both before the study; it first ships as a label in the Workshop terminals change.
+  The phrase also occurs in the agent IDE as a label. Record 1 states these facts in one sentence.
 
 P0 writes the copy in four locales from this list and runs the same count over its final strings
 before its pull request.
@@ -2675,7 +2695,7 @@ named step.
 | **Size of the app** | accepted as measured | M a program with a PTY, a screen model and reader threads is 0.4 MB larger, stripped, than an empty one (the app's binary today: 44.9 MB). The web terminal is 489 KB (120 KB compressed) and its width add-on 52 KB (16 KB), loaded on demand. The helper depends on the standard library only. 15 package names are new to the lock file and 3 more are a second version of one already there | the helper's dependency closure is the standard library; the packaging slice writes the sizes before and after into its pull request | N2, R1 |
 | **Responsiveness under load**: forty sessions printing while the map is open | parsing runs on each session's own thread, never on the main thread or in the page; the page receives bytes for the one terminal on screen, bounded by what it has acknowledged; a signal goes out only when a headline changes | M 3 to 4 ms of CPU per MiB in Rust, 16 ns a word (E20, E21, E24); the page takes 6 to 22 ms per MiB and the crossing 4 ms at 16 KiB frames (a reviewer's probe, E6). A the page stays smooth with the map open | for a session not on screen, 0 bytes reach the page; one changed row redraws one row. Once, in the walk: forty stand-in agents printing while the map is used | T2, W1, R2 |
 | **Accessibility** | the session list is a list whose rows carry their headline as text; a change to "Needs you" is announced once, politely, not once per word. Every act is reachable from the keyboard. A terminal takes Tab and Escape for itself, so entering it is an explicit key and one stated shortcut always leaves it; the panel shows that shortcut. The activity mark does not move under the system's reduced-motion setting | D in the approved screens. A the web terminal's screen-reader mode works with VoiceOver in the WebView | a keyboard-only browser spec starts, opens, leaves and ends a session without a pointer; `pnpm ui:audit`; one VoiceOver pass in the walk | D1, W3, W2, R2 |
-| **Localization** | four locales (VERIFIED `messages/`: en, ja, ko, zh). A headline is a closed code the page translates: about sixteen strings a locale, and no sentence is built from parts other than a count. Rust sends no prose for these screens, which is one reason the page draws the quit question. The panel's copy is in message files of its own | D; A Korean input in the WebView, until the probe | the existing locale parity check over the new files; the typing probe's list | W3, N3, P2 |
+| **Localization** | four locales (VERIFIED `messages/`: en, ja, ko, zh). A headline is a closed code the page translates: seventeen strings a locale, and no sentence is built from parts other than a count. Rust sends no prose for these screens, which is one reason the page draws the quit question. The panel's copy is in message files of its own | D; A Korean input in the WebView, until the probe | the existing locale parity check over the new files; the typing probe's list | W3, N3, P2 |
 | **Testability** | every domain function runs with no window; the stand-in agent replaces a real one; page fakes are typed from the generated table, so there is no hand-kept third copy; one suite runs on both implementations of `KeeperLink` | M the reviewers' probes | 9.1 and 9.2 | C0, A0, W1 |
 | **Observability without telemetry** | nothing is sent anywhere. What exists is local: the detail behind each row (evidence, counters, helpers, where the environment came from, words ignored), failures as a code with the machine's own detail, and the app's existing local log. No terminal byte, environment value or hook payload is ever written to a log | D | planted markers stay on their road (9.2); the app opens no connection (the no-port gate and the existing audit tests) | T4b |
 | **Maintainability for one person** | no slice adds more than one crate. Step 1 adds four crates, one test program and one app module; step 2 adds one program; the next step adds two. **What can be deleted later:** the line file and its "Ended when Atlas stopped" rows (with the keeper); the copied repository choice and the one path parameter (with C1); the switch (after it defaults on and a release has passed); the legacy list (at zero); the page's conversation client (one release after B0d) | D | a new crate must be registered in `family_boundary.rs`, which the lead owns; each "deleted later" item is a line in the slice that deletes it | the lead |
@@ -2702,3 +2722,7 @@ named step.
 - 2026-12-01: the open choices decided by the lead (section 14): W4 panes after W3; after the beta,
   review, then survival, then bots; P3 chooses the screen model by measurement; a panic ends one
   session, not the app.
+- 2026-12-01: P3 measured the screen model: `alacritty_terminal` stays and decision 4 says why
+  `vt100` was not taken; the register's `program` kind and `shared` domain are stated in 3.1; 9.1
+  names the four owners as the only crates exempt from the lint; 410 MiB in 7.3; the line file
+  follows 7.7; feature and widget folders renamed after the name count.

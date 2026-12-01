@@ -6,6 +6,10 @@ edition = "2021"
 license = "MIT"
 publish = false
 
+[package.metadata.atlas]
+kind = "rule"
+domain = "library"
+
 [dependencies]
 answer-format = { path = "../answer-format" }
 # A page's frontmatter and body, parsed as the vault parses every file.
