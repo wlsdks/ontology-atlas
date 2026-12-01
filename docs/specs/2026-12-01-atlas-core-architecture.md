@@ -174,7 +174,9 @@ it.
 
 Programs compose the rest: `ontology-atlas` (the app: the shell, compositions, and the domain
 folders that have not moved yet), `mcp-server` (the tool server), `notice-helper`, later
-`terminal-keeper`, and the test-only `stand-in-agent`.
+`terminal-keeper`, and the test-only `stand-in-agent`. The register states this as a fourth kind,
+`program`, and gives crates that belong to no one domain (`answer-format`, `mcp-server`) the domain
+`shared` (record `4ad7e639`); `confined-files`, like the app's `confined_files.rs`, is in Vault.
 
 **Stated against today's crates** (MEASURED `cargo metadata`; PRIOR a reviewer's own count). With
 all 24 crates placed, the rule-to-rule edges are eleven, and they are the frozen list:
@@ -1117,10 +1119,10 @@ views/work-status                       layout and address only; it composes the
  ├─ (today's board, unchanged)          outside sessions; marks a process that is a hosted session
  ├─ widgets/hosted-sessions-panel       rows, the start press, the switch's line; takes the terminal as a child
  │    ├─ entities/hosted-session        sessions_list, built from HostedSessions; the reader of a terminal's output
- │    ├─ features/session-start         session_begin       exception "hosted-agent-terminal"
- │    ├─ features/session-end           session_finish, session_dismiss
+ │    ├─ features/hosted-session-start         session_begin       exception "hosted-agent-terminal"
+ │    ├─ features/hosted-session-end           session_finish, session_dismiss
  │    └─ "Open in Changes"              opens Changes for that repository; the row names the branch
- └─ widgets/session-terminal            draws one terminal; holds no call of its own
+ └─ widgets/hosted-session-terminal            draws one terminal; holds no call of its own
       ├─ entities/hosted-session        terminal_bytes (bytes), terminal_ack, terminal_detach
       └─ features/session-typing        terminal_keys (in order), terminal_resize
 ```
@@ -1170,7 +1172,7 @@ the process boundary that lets agents survive a quit is the next step (7.9).
 | name the branch on the row and open Changes for that repository in one press | open Changes on one worktree; show a diff inside Workshop; merge or clean a worktree |
 | end a session and every program Atlas can list under it, with `SIGTERM` | force-end with `SIGKILL` |
 | ask once before Atlas's own Quit ends agents | survive Atlas quitting: **agents end when Atlas quits, updates, is rebuilt or crashes** |
-| go to the next session that needs the person with one key, the oldest wait first (problem 1.15) | answer from a notification |
+| go to the next session that needs the person with one key, the longest wait first (problem 1.15) | answer from a notification |
 | show one terminal at a time | show two to four side by side (problem 1.14): slice W4, right after W3 (section 14) |
 | run on macOS | run on Windows or Linux: one honest line there |
 
@@ -1197,7 +1199,7 @@ calls are shaped as messages.
 | the terminal holder, `src-tauri/src/terminal_holder/` | a module of the app crate | the in-process implementation of `KeeperLink`. It owns the `session-terminals` objects, runs each session's fold, feeds the fold with words from the notice socket and keys from what is typed, and reports a status only when it changed. It is in the app crate because it needs the terminal crate, which a service crate may not depend on. This code becomes the keeper's body in step 4 |
 | `notice-helper` | program, standard library only | sends one token and one word, drains its input unread, exits |
 | `stand-in-agent` | test program, never bundled | a scripted program that behaves like an agent tool at the terminal and hook level, and knows at every step what is truly open |
-| page | `entities/hosted-session`, `features/session-start`, `features/session-end`, `features/session-typing`, `widgets/session-terminal`, `widgets/hosted-sessions-panel`, the shell's quit question | 6.5 |
+| page | `entities/hosted-session`, `features/hosted-session-start`, `features/hosted-session-end`, `features/session-typing`, `widgets/hosted-session-terminal`, `widgets/hosted-sessions-panel`, the shell's quit question | 6.5 |
 
 Commands and streams (entries in the table of names):
 
@@ -1286,7 +1288,7 @@ board's own count test asks for it.
    never sends a key.
 10. **A limit on sessions and a hard ceiling on memory.** The limit is 40 sessions, the person's own
     number. **Each session's terminal may hold at most 10 MiB**, counted the way an allocator
-    counts, for everything its screen model and parser keep; forty hold at most 400 MiB and, at
+    counts, for everything its screen model and parser keep; forty hold at most 410 MiB and, at
     ordinary widths, half of that (200 MiB by the allocator, 140 MB resident). History is 1,000
     lines and is cut early when a session reaches its ceiling. How the ceiling is kept is in 7.4;
     the numbers and the check are in section 18 (MEASURED E20, E24).
@@ -1347,7 +1349,7 @@ keys ──► terminal_keys (in order) ──► the fold's key parser ──�
   drawn. Past 256 KiB of unacknowledged bytes the stream stops and, when the page catches up, sends
   a fresh snapshot. The model is the truth, so dropped bytes lose nothing; no query needs rescuing
   from the gap, because the model saw every byte.
-- **Libraries.** Model: `alacritty_terminal` 0.26.0 (Apache-2.0), unless P3 chooses `vt100` 0.18.1 (MIT), which writes its own snapshot (section 14, decision 4). PTY: `portable-pty` 0.9.0 (MIT).
+- **Libraries.** Model: `alacritty_terminal` 0.26.0 (Apache-2.0), chosen by measurement in P3 (section 14, decision 4). PTY: `portable-pty` 0.9.0 (MIT).
   Drawing: `@xterm/xterm` 6.0.0 (MIT) with `@xterm/addon-unicode11` 0.9.0 (MIT) switched on, because
   without it 5 of 15 everyday strings (emoji, some symbols) ended in a different column than the
   model's (PRIOR a reviewer's probe). The graphemes add-on is not used. The WebGL renderer is not
@@ -1652,7 +1654,7 @@ other worktrees than the one `pnpm desktop:dev` watches, or from a built app.
 | Where | What | How long |
 |---|---|---|
 | the channel's sessions folder (0700): `<app data>/sessions/<channel>/`, or the per-user temporary folder for a long home path (7.6) | the notice socket file, named anew for each run; no content | while the app runs; leftovers removed at the next start |
-| the same folder, one file (0600) | for each hosted session now alive: repository, worktree id, tool, start time (7.7) | a line until its session ends; the file is emptied at a quit |
+| the same folder, one file (0600) | for each hosted session now alive: repository, worktree id, tool, start time (7.7) | a line until its session ends, or, for a session Atlas lost, until its "Ended when Atlas stopped" row is dismissed; the four ways a line leaves are in 7.7 |
 | `<app data>/settings.json` (0600), owned by Consent | the terminals switch | until changed |
 | **nowhere** | terminal bytes, history, the screen, hook payloads, an agent's own session id, anything a person or an agent said | |
 
@@ -2009,7 +2011,7 @@ their checks are in section 18.
 |---|---|
 | A signal has no content | topics are declared only through the `topics!` macro, which asserts each field's type; a compile-fail test holds a text field |
 | A handler's name and types come from its entry | the `command!` macro compares the two names at compile time; a compile-fail test holds a handler built from the wrong entry |
-| A rule or service crate names no file and no process entry point | the lint family: the crate carries the family's `clippy.toml`, and `family_boundary.rs` holds the copies equal and proves each line can fail. Foundation crates are the test's owners and are the only crates exempt |
+| A rule or service crate names no file and no process entry point | the lint family: the crate carries the family's `clippy.toml`, and `family_boundary.rs` holds the copies equal and proves each line can fail. The four owners (`confined-files`, `hardened-git`, `vault-index`, `agent-undo`) are the only crates exempt; the vocabulary crates of the foundation kind carry the lint file too |
 | A call or a fake from the page has the right types | `call`, `open` and `fakeCommand` are typed from the generated table; two files of wrong lines must fail |
 
 ### 9.2 Checks over structure
@@ -2276,13 +2278,20 @@ before work starts (added after the user research of problem 1.14 to 1.18):
    its own spec and record: from a session's row, what its worktree changed against its base, with
    the concepts, decisions and wiki pages the changed files belong to. *Why:* this is the part no
    terminal tool has.
-4. **The screen model is chosen by measurement before T2** (slice P3). `vt100` 0.18.1 (MIT) ships
-   writers that turn its screen back into bytes (`state_formatted`, `contents_formatted`,
-   `input_mode_formatted`, read on docs.rs), which is the piece 7.4 says T2 must otherwise write for
-   `alacritty_terminal`. P3 runs both against the same fixtures: snapshot fidelity at every byte
-   offset, budget 3's memory fixtures, parse CPU, and the nine start-up queries. The cheaper one that
-   passes every fixture is chosen and written down; E24's numbers hold only for the library they
-   measured.
+4. **The screen model stays `alacritty_terminal` 0.26.0, measured in P3 against `vt100` 0.18.1.**
+   The hope was that `vt100`'s own writers (`state_formatted` and its kin) would spare T2 the
+   snapshot writer. They do not: they missed the screen at 2,126 of 2,825 cut points (no history, no
+   primary screen under the alternate one, no focus reporting, no scroll region). `vt100` is cheaper
+   (1.9 against 5.0 MiB a session at 120x40) but fails two fixtures no writer can fix: three of 22
+   everyday strings end in a different column than the page's terminal, and its cells cannot hold
+   strikethrough, links, line drawing or bold with dim, so a re-attached screen would differ from the
+   live one; its writer also clones the model, up to 28.9 MiB more while it writes. `alacritty`
+   matched all 22 strings and, with a writer of about 220 lines and a forwarding handler, 0 of 2,825
+   cut points and 1,000 of 1,000 history lines. What P3 found T2 must also hold: a cut never falls
+   inside a grapheme; a snapshot of 3 to 4 MiB is sent in pieces under budget 5; the scroll region is
+   tracked per screen (the library keeps one, the page's terminal one per buffer); the second device
+   attributes reply carries Atlas's version, not the library's; tab stops, palette changes, shift-out
+   and the keyboard-flag stack are restored or named as not restored.
 5. **A panic in one session ends that session, not the app.** Every thread a session owns runs its
    loop under an unwind guard; a panic ends that session as `Failed` with the reason "Atlas's
    terminal code failed", releases its descriptors, and leaves every other session running. The
@@ -2702,3 +2711,7 @@ named step.
 - 2026-12-01: the open choices decided by the lead (section 14): W4 panes after W3; after the beta,
   review, then survival, then bots; P3 chooses the screen model by measurement; a panic ends one
   session, not the app.
+- 2026-12-01: P3 measured the screen model: `alacritty_terminal` stays and decision 4 says why
+  `vt100` was not taken; the register's `program` kind and `shared` domain are stated in 3.1; 9.1
+  names the four owners as the only crates exempt from the lint; 410 MiB in 7.3; the line file
+  follows 7.7; feature and widget folders renamed after the name count.
