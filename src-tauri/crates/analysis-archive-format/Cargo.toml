@@ -6,6 +6,10 @@ edition = "2021"
 license = "MIT"
 publish = false
 
+[package.metadata.atlas]
+kind = "rule"
+domain = "connected-source"
+
 [dependencies]
 
 [lints]

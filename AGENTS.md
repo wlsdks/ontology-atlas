@@ -26,6 +26,7 @@ meaning to source evidence. Structural health is not accepted meaning.
   until `docs/specs/2026-11-29-app-logic-in-rust.md` moves them; add no new
   TypeScript copy, nor a new graphology use.
 - MCP internals split by responsibility.
+- Crate kinds and register: `docs/ARCHITECTURE.md`.
 - State is React/URL/in-memory; IndexedDB stores only the vault handle. The
   app's derived index (OS cache) is rebuildable and never canonical.
   Only the app opens a folder.
