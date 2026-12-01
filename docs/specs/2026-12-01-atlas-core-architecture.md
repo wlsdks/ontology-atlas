@@ -66,7 +66,7 @@ One word per thing, so that no two domains share one (problem 3.13).
 | **Outside session** | a session the agent tool reports that Atlas did not start (today's Workshop rows) |
 | **Start plan** | what the app decides for one hosted session: program, arguments, folder, hook entries, word table |
 | **Word** | one closed token a hook sends ("approval-asked"); the only thing Atlas reads from a hook |
-| **Standing** | what a hosted session tells the person: alive or not, working or not, what it waits for, how Atlas knows |
+| **Status** | what a hosted session tells the person: alive or not, working or not, what it waits for, how Atlas knows |
 | **Terminal holder** | the part of the app process that holds hosted terminals and runs each session's fold in the first version; its code becomes the keeper's body |
 | **Terminal keeper** | the separate program that will hold hosted terminals so they outlive the app (the next step, 7.9) |
 | **Standing job** | work that starts without a press: a built-in round or a person-made bot |
@@ -74,6 +74,25 @@ One word per thing, so that no two domains share one (problem 3.13).
 | **Allowance** | the person's yes, on this computer, to one exact definition of a standing job |
 
 Each new name here was chosen by counting occurrences in the two studied projects (section 15).
+
+**The same things in the words most developers use.** A reader who knows other tools can map the
+names above as follows. These are explanations, not names of Atlas's code.
+
+| Here | Usually called |
+|---|---|
+| Fact sheet | a snapshot or view model the backend builds for one part of a screen |
+| Signal | an invalidation event: "refetch this", with no payload |
+| Door | an entry point, or trust boundary |
+| Port | an interface (ports and adapters) |
+| Composition | an orchestrator, or use case, that joins two domains |
+| Mandate | the permission policy of one agent turn |
+| Start plan | a launch configuration |
+| Word | a hook event, reduced to one fixed token |
+| Status | the session state shown on a row |
+| Terminal holder | the PTY host |
+| Terminal keeper | a session daemon that outlives the app |
+| Standing job, run | a scheduled job or automation, one execution of it |
+| Allowance | a local approval of one exact definition |
 
 ---
 
@@ -87,7 +106,7 @@ Each new name here was chosen by counting occurrences in the two studied project
 | 4 | How does one agent turn run? | One turn engine in Rust for every runner, under a mandate Rust builds and enforces. Goal 2 is a file that produces a mandate. Built after the first Workshop screen. | 3.8, 8 |
 | 5 | How does a change reach every screen? | The owner of a fact numbers its states and publishes a signal. A fact sheet names the topics it was built from. One fan-out on the page. Five roads for data, chosen by size and rate. | 5 |
 | 6 | How do the types stay true? | The open folder's merged surface is the seed: one table of names, one revision idea, one generated folder, one staleness rule. Existing commands are typed where they are. Test fakes are typed from the same table. | 5 |
-| 7 | What does a session tell the person? | Standing: three questions answered separately, a closed list of reasons, and a small table from standing to one headline. The table from an agent's words to reasons is data the app sends, not code. | 3.7, 7.6 |
+| 7 | What does a session tell the person? | Status: three questions answered separately, a closed list of reasons, and a small table from status to one headline. The table from an agent's words to reasons is data the app sends, not code. | 3.7, 7.6 |
 | 8 | How is a screen built? | From fact sheets at two depths. State has four homes on the page and no fifth. | 6 |
 | 9 | What keeps it true? | Compile-time rules, checks over `cargo metadata`, the lint family, and counts that may only fall, each added by the slice that first needs it. | 9 |
 | 10 | How do we get there? | One track at a time. First a terminal the owner can see and use; then rows that say why; then a beta; then survival; then conversations and bots. | [slice plan](./2026-12-01-atlas-core-slices.md) |
@@ -191,7 +210,7 @@ which slice moves it; where it says "stays", the family is typed where it is (5.
 | **Library** | sources and imports, wiki pages and the rules a page must meet, drafts waiting for review, collections | crates `wiki-pages`, `document-absorption`, `raw-source-text`; app folders `library/`, `planning/`; page rules in `src/features/library/` | page rules move to `wiki-pages` with B1 and the in-flight spec's slice 4 |
 | **Connected source** | the code folder a project node describes: the binding and its read grant, what the code says (survey, exact reads, scan), what the map still lacks against it, findings, the meaning analysis and its archive | crates `project-source`, `source-scan`, `source-reads`, `repository-survey`, `build-depth`, `meaning-findings`, `project-meaning`, `analysis-archive-format`; app folders `project_source/`, `code_reader/`, `gray_area/`, `meaning_transition_archive/`, `analysis_archive.rs` | stays; typed in place when Projects or the code reader next changes |
 | **Repository** | one Git checkout: worktrees, branches, status, history, change lists, pull-request and CI facts; creating and removing a worktree | `hardened-git`; app folder `git/` (14,732 lines, 41 commands); `work_status/worktrees.rs`, `activity.rs` | service crate `repository-state`, a rewrite that knows nothing of agents (C1); `git/` typed in place |
-| **Hosted sessions** | sessions Atlas started: their standing (3.7), their terminals | nothing | `session-progress`, `session-terminals`, `hosted-sessions`, `notice-helper`, and the terminal holder in the app crate; later `keeper-protocol` and `terminal-keeper` (section 7) |
+| **Hosted sessions** | sessions Atlas started: their status (3.7), their terminals | nothing | `session-progress`, `session-terminals`, `hosted-sessions`, `notice-helper`, and the terminal holder in the app crate; later `keeper-protocol` and `terminal-keeper` (section 7) |
 | **Machine** | the person's own processes and load; outside sessions; leftovers | app folders `work_status/` (7,538 lines, exceptions three, five, six, nine), `system_calls/` | stays; on the lease with C1 |
 | **Conversations** | a dialogue with an agent through a protocol or an API key: the connection, its turns, a pending request for permission, the turn's events, the mandate being enforced | page: `src/features/acp-session/` (5,744 lines); app folders `acp/session/` (with `permission_verdict.rs`), `llm/` without `embed/`, `vault_agent_tools/` | service crate `turn-engine` with two runners (B0), merged with the in-flight spec's slice 5 |
 | **Standing work** | bots and built-in rounds, their triggers, what is due, claims, ceilings, runs | page: `src/views/library/lib/rounds/`, `src/features/library-rounds/`, `src/entities/library-round/` | service crate `standing-work` (B1); the bot file's schema in `vault-document` (B2) |
@@ -335,13 +354,13 @@ picker**, and the picker's command answers with an id; that is the target the co
 toward. The 149 path parameters of today (89 of them the vault's root) fall family by family as each
 is typed; the vault's root is the last, because the in-flight spec owns that surface.
 
-### 3.7 Standing: what a session, a turn and a job tell the person
+### 3.7 Status: what a session, a turn and a job tell the person
 
 Three questions answered separately, plus where the answer came from. It is part of the domain map
 because "something waits for the person" is owned by three domains and joined once.
 
 ```rust
-pub struct SessionStanding {
+pub struct HostedSessionStatus {
     pub life: Life,           // Starting | Alive | Ended | Failed | Lost     from the process itself; Lost: 7.7
     pub doing: Doing,         // Working | Quiet | Unknown                   from words
     pub waiting: Waiting,
@@ -424,7 +443,7 @@ row simply never leaves "no word yet".
   often: whether an interrupted helper's finish word comes. If it does not, the count needs a faster
   way back before the beta, and that is a decision. A session start resets the count in any case.
 
-**From standing to the one headline a row shows.** `session-progress` computes a closed `Headline`;
+**From status to the one headline a row shows.** `session-progress` computes a closed `Headline`;
 the page only translates it. First match wins.
 
 | # | When | Headline (English) |
@@ -529,6 +548,12 @@ the API-key agent in `src-tauri/src/llm/agent_turn/`. Two engines would mean two
 - **A yes is for what was shown.** An answer names the request it answers and a hash of what was
   shown; if either differs, nothing runs and the card is shown again. This is the repository's own
   rule for writes (`expected_mtime`, decision 2026-08-17 (26)).
+- **A card holds the turn** (problem 2.11). While a card is open the engine sends the agent nothing
+  and accepts no second request from it, so the agent cannot reword around the card and the person
+  never chases a moving request. A lasting yes, when the person chooses one, is scoped to one act on
+  one target (this tool on this folder, this address), never to every act of a tool. Users of other
+  bot tools report that approvals tied to changing wording push them to "always allow" (REPORTED);
+  the hold is the answer, not a looser match.
 - **Never choose a lasting allow for the person** (kept: decision 2026-11-16's falsifier).
 - **Secrets are placed by the engine into lines the engine composed.** `acp_send(line)` and the
   substitution of secrets into a page-composed line are deleted.
@@ -918,7 +943,7 @@ In the first version there is no wire: `hosted-sessions` talks to the terminal h
 
 - **Three kinds of traffic on one socket.** *Requests* from the app carry a number and get one
   answer with that number (start, end, resize, attach, detach, list). *Events* from the keeper carry
-  none (a standing changed, a session ended). *Bytes* flow both ways as their own frames (terminal
+  none (a status changed, a session ended). *Bytes* flow both ways as their own frames (terminal
   output with its position in the stream; typed input), and the app acknowledges output by position,
   which is what lets the keeper drop and send a fresh snapshot instead of queueing without end.
 - **Framing.** One byte for the kind, four for the length, then the body; a length over a fixed
@@ -1145,7 +1170,16 @@ the process boundary that lets agents survive a quit is the next step (7.9).
 | name the branch on the row and open Changes for that repository in one press | open Changes on one worktree; show a diff inside Workshop; merge or clean a worktree |
 | end a session and every program Atlas can list under it, with `SIGTERM` | force-end with `SIGKILL` |
 | ask once before Atlas's own Quit ends agents | survive Atlas quitting: **agents end when Atlas quits, updates, is rebuilt or crashes** |
+| go to the next session that needs the person with one key, the oldest wait first (problem 1.15) | answer from a notification |
+| show one terminal at a time | show two to four side by side (problem 1.14): slice W4, right after W3 (section 14) |
 | run on macOS | run on Windows or Linux: one honest line there |
+
+**System notifications** (problem 1.16), from step 2, when rows can say why: one notification when
+a session starts needing the person, naming the reason; none for a finished turn, a helper, or a
+request the agent tool approved by itself, unless the person turns finished turns on. The fold
+already knows each of these (3.7), so the rule is a function of a status change and is tested on
+the stand-in agent's scripts. Users of other tools turn noisy notices off and then miss real waits
+(REPORTED).
 
 Terminals are held **inside the app process**. That removes, from the path to the first screen, the
 separate program, the keychain secret, the proof and the locked frames: three security slices that
@@ -1158,9 +1192,9 @@ calls are shaped as messages.
 | Part | Kind | Holds |
 |---|---|---|
 | `session-terminals` | foundation: the only crate that opens a terminal, starts a program in it or signals one | PTYs, one reader thread and one writer thread per session, the screen model, the query responder, the snapshot writer, the environment capture, the end rule, the notice socket's listener. No async runtime |
-| `session-progress` | rule | the standing types and the headline table of 3.7 (final from step 1); the fold from words and keys to standing; the parser that says which typed bytes are a key |
+| `session-progress` | rule | the status types and the headline table of 3.7 (final from step 1); the fold from words and keys to status; the parser that says which typed bytes are a key |
 | `hosted-sessions` | service | the app's list of sessions and their ids, the topic, the domain functions behind the commands, the tool adapters (each builds a start plan), the `KeeperLink` port **and the message types it carries**. No separate protocol crate yet: a crate for a wire that does not exist would have one caller. `keeper-protocol` is cut out of this crate in the slice that adds the wire (S1) |
-| the terminal holder, `src-tauri/src/terminal_holder/` | a module of the app crate | the in-process implementation of `KeeperLink`. It owns the `session-terminals` objects, runs each session's fold, feeds the fold with words from the notice socket and keys from what is typed, and reports a standing only when it changed. It is in the app crate because it needs the terminal crate, which a service crate may not depend on. This code becomes the keeper's body in step 4 |
+| the terminal holder, `src-tauri/src/terminal_holder/` | a module of the app crate | the in-process implementation of `KeeperLink`. It owns the `session-terminals` objects, runs each session's fold, feeds the fold with words from the notice socket and keys from what is typed, and reports a status only when it changed. It is in the app crate because it needs the terminal crate, which a service crate may not depend on. This code becomes the keeper's body in step 4 |
 | `notice-helper` | program, standard library only | sends one token and one word, drains its input unread, exits |
 | `stand-in-agent` | test program, never bundled | a scripted program that behaves like an agent tool at the terminal and hook level, and knows at every step what is truly open |
 | page | `entities/hosted-session`, `features/session-start`, `features/session-end`, `features/session-typing`, `widgets/session-terminal`, `widgets/hosted-sessions-panel`, the shell's quit question | 6.5 |
@@ -1169,7 +1203,7 @@ Commands and streams (entries in the table of names):
 
 | Entry | Kind | Does |
 |---|---|---|
-| `sessions_list` | fact sheet, built from `HostedSessions` | every hosted session with its standing, repository, worktree and tool; whether the switch is on; the limit |
+| `sessions_list` | fact sheet, built from `HostedSessions` | every hosted session with its status, repository, worktree and tool; whether the switch is on; the limit |
 | `session_begin` | command | starts one session (7.3) |
 | `session_finish` | command | the end rule (7.7); answers how many programs were ended and how many are still running |
 | `session_dismiss` | command | removes an ended or lost row and frees its screen |
@@ -1272,7 +1306,7 @@ keys ──► terminal_keys (in order) ──► the fold's key parser ──�
   ms after each short read cut throughput from 5.2 MB/s to 0.3 MB/s (PRIOR E3). A reader with
   nothing to read is blocked in the kernel and costs nothing: forty idle terminals used no
   measurable CPU in ten seconds (MEASURED E23).
-- **Only an attached terminal streams.** A session nobody looks at sends standing only.
+- **Only an attached terminal streams.** A session nobody looks at sends status only.
 - **Attaching and letting go are explicit.** Opening `terminal_bytes` for a session attaches this
   window to it and **replaces this window's earlier attachment to that session**, so a reload cannot
   leave two. `terminal_detach` closes one. When a window's page loads again, the shell drops every
@@ -1313,7 +1347,7 @@ keys ──► terminal_keys (in order) ──► the fold's key parser ──�
   drawn. Past 256 KiB of unacknowledged bytes the stream stops and, when the page catches up, sends
   a fresh snapshot. The model is the truth, so dropped bytes lose nothing; no query needs rescuing
   from the gap, because the model saw every byte.
-- **Libraries.** Model: `alacritty_terminal` 0.26.0 (Apache-2.0). PTY: `portable-pty` 0.9.0 (MIT).
+- **Libraries.** Model: `alacritty_terminal` 0.26.0 (Apache-2.0), unless P3 chooses `vt100` 0.18.1 (MIT), which writes its own snapshot (section 14, decision 4). PTY: `portable-pty` 0.9.0 (MIT).
   Drawing: `@xterm/xterm` 6.0.0 (MIT) with `@xterm/addon-unicode11` 0.9.0 (MIT) switched on, because
   without it 5 of 15 everyday strings (emoji, some symbols) ended in a different column than the
   model's (PRIOR a reviewer's probe). The graphemes add-on is not used. The WebGL renderer is not
@@ -1381,7 +1415,7 @@ keys ──► terminal_keys (in order) ──► the fold's key parser ──�
 - **Which bytes are a key.** `session-progress` parses the input side: Enter, a digit, a lone Escape
   and Ctrl+C are keys; a mouse report, a focus report, an arrow or other control sequence, and
   anything inside a bracketed paste are not (PRIOR a reviewer's probe). What a key does to the
-  standing is in 3.7: Enter or a digit removes an open `Approval` and marks other open dialog
+  status is in 3.7: Enter or a digit removes an open `Approval` and marks other open dialog
   reasons as touched; Escape or Ctrl+C removes every open dialog reason, and while the agent works
   records that a key was pressed. It is parsing code on a security surface: built on Opus, with an
   independent review.
@@ -1420,7 +1454,7 @@ keys ──► terminal_keys (in order) ──► the fold's key parser ──�
    file name is new for every run of the app**, and at start the app removes every other socket file
    in its channel's folder, so a file left by a crash is never mistaken for a live socket. It
    accepts one short line: a session's token and a word of bounded length and a fixed alphabet. It
-   answers nothing, has a read limit and a size limit, and can only move the standing of the session
+   answers nothing, has a read limit and a size limit, and can only move the status of the session
    whose token is shown. Socket paths are limited to 104 bytes on macOS; for a long home path the
    folder is instead `atlas-sessions-<channel>` in the person's own per-user temporary folder, mode
    0700, or the socket is not created and rows say so (PRIOR E4).
@@ -1736,7 +1770,7 @@ Inside the locked channel the keeper states its channel and the app refuses a di
 - *Start:* always after the person's press, never by itself, so a keeper that dies at start cannot
   loop. Its output goes to its own log, never to a pipe the app holds.
 - *Greeting:* after the proof each side sends its protocol number, channel and build; the keeper
-  then sends every session with its standing, so a late app misses nothing.
+  then sends every session with its status, so a late app misses nothing.
 - *App quits or crashes:* the keeper and its sessions keep running. *App returns:* it reads the
   secret from the keychain, proves itself, takes the session list, and the page re-attaches from the
   model. Workshop says how many agents ran while Atlas was closed. The file of 7.7 and its "Ended
@@ -1770,7 +1804,11 @@ lock.
 sessions. An empty keeper of an older build is stopped and replaced. A busy keeper on a protocol the
 app can no longer speak: Workshop says that N agents run on an older Atlas and offers "End all
 agents". The start plan and word table travel with each start, so an old keeper starts and folds new
-sessions the new way (5.10).
+sessions the new way (5.10). **No keeper is ever unseen** (problem 1.18): an older keeper's every
+session has a row, the older keeper exits when its last session ends, and at most one older keeper
+may be alive beside the current one; a third build's update ends the oldest after the same quit
+question. Users of a tool whose holders outlive updates report hidden agents and large amounts of
+swap (REPORTED); the walk on two betas counts the keepers alive after each update.
 
 **A known hazard, to settle on two ordinary betas** (no new signing workflow). macOS charges a
 child's privacy access to the app at the path it was started from; a keeper that first touches a
@@ -1829,7 +1867,7 @@ goes back to the owner.
 | E21 | folding one word: 16 ns; the session list at 40 rows: 13.3 KiB; one signal: 66 B |
 | E22 | page memory per web terminal with the default renderer (section 18); its WebGL figures are withdrawn |
 | E23 | 1, 16 and 40 idle terminals: no measurable CPU; 0.3 MB each |
-| **E25** | the standing rules of 3.7 written out and run: the paid turn's order gives the eighteen expected headlines; a fresh session, an interrupted agent, a question of three keys, a question dismissed with Escape, a helper whose finish never comes and an automatic denial in either order come out right; over fifteen scripts, adjacent swaps leave three kinds of pair, each listed with its reason; 10 signals for the paid turn's 14 words |
+| **E25** | the status rules of 3.7 written out and run: the paid turn's order gives the eighteen expected headlines; a fresh session, an interrupted agent, a question of three keys, a question dismissed with Escape, a helper whose finish never comes and an automatic denial in either order come out right; over fifteen scripts, adjacent swaps leave three kinds of pair, each listed with its reason; 10 signals for the paid turn's 14 words |
 | **E24** | a hard ceiling of 10 MiB a session, by a counting allocator, on 22 fixtures (7.4, section 18): highest steady figure 9.64 MiB |
 
 Still unproven, and what each blocks:
@@ -1923,6 +1961,12 @@ due ─► claimed ─► checked ─► started ─► turn ─► settled ─�
 3. **Checked.** The allowance file's generation must be the keychain's current one, the entry's
    keyed hash must verify, and its definition hash must match the file now, not when the app opened.
    A ceiling that is reached refuses the run and says which; nothing is shortened or rounded.
+   Ceilings count runs a day, minutes a run, and **tokens a run and a day** (money where the runner
+   can count it; problem 2.12). A run that reaches a token ceiling mid-turn ends as "cut off" and
+   says which. Every closing line records what the run used. A bot with no run due makes no model
+   call: the clock is one timer for the next due time, never a heartbeat that asks a model. How many
+   runs may be alive at once is a number the bot spec states with its reason (problem 2.13); a run
+   that waits says so on the bot's page.
 4. **Started.** Standing work builds the mandate and asks Conversations through `TurnRunner`. Atlas
    wraps the person's text with its own fixed rules on every run.
 5. **Turn.** The tool server starts in the mode the file allows; every request outside the mandate
@@ -2049,7 +2093,7 @@ the owner asked, starting from `main`:
    contract seed; the typing probe, with the owner typing; **rendered screens of the panel in every
    state, shown to the owner and approved before the panel is built**.
 2. **A terminal in Workshop** (the first thing the owner can see and use): the contract seed, the
-   standing types, the terminal crate, the session service, the shell with the terminal holder and
+   status types, the terminal crate, the session service, the shell with the terminal holder and
    the quit question, the page link, the widget, the panel.
 3. **Rows that say why:** the fold, the helper and notice socket, headlines, forty sessions.
 4. **Onto a beta:** packaging, the walk.
@@ -2126,9 +2170,10 @@ to its lead: the generated file moves (a rename, with its importers and its expo
    own Quit asks, and so does closing the last window; the update offer names the count; a row says
    "Ended when Atlas stopped" after a crash or a rebuild; the start dialog says the rest; the next
    step removes the loss.
-5. **Typing Korean in a web terminal.** *Answer:* the probe runs first, with the owner typing; if it
-   fails, the widget changes shape (section 18.3 names the alternative) before terminal code is
-   written.
+5. **Typing Korean in a web terminal.** A tool built on the same web terminal library keeps
+   receiving Korean input bugs (REPORTED, problem 1.9). *Answer:* the probe runs first, with the
+   owner typing; if it fails, the widget changes shape (section 18.3 names the alternative) before
+   terminal code is written.
 6. **The contract seed is designed with three users in mind and built by one.** *Answer:* a compiled
    design note first; it builds only what its first entries use; the in-flight spec's stream is its
    second user before shapes harden.
@@ -2212,7 +2257,37 @@ up to 16 KiB (7.4).
 | 7 | Bots: a new vault contract, the allowance, drafts | the bot spec | B2 |
 | 8 to 11 | A new worktree on a press; answering from the row; an agent may ask for a session; force end | each when wanted | |
 
-**Still open, for the owner:** nothing blocks the paper slices.
+**Decided by the lead on 2026-12-01**, on the owner's word that every remaining choice is decided
+before work starts (added after the user research of problem 1.14 to 1.18):
+
+1. **Several terminals at once** (problem 1.14, the largest request users of other tools make). D1
+   draws the panel with room for up to four panes; the first version ships one pane and the
+   next-waiting key; slice W4 adds two to four panes right after W3. P2 reads the page's memory with
+   four panes in the app's own WebView, and that reading is W4's budget. *Why:* the request is the
+   largest, and one pane first keeps the first screen as near as it was.
+2. **After the beta: review, then survival, then bots.** The order after step 3 is C1 with the
+   review step (below), then step 4, then track B. *Why:* the first version's loss is loud and
+   bounded (7.7), while without the review step a person who already runs agents elsewhere has no
+   reason to move them into Atlas, and survival would be built for nobody. *Falsifier:* if the walk
+   on the beta finds losing agents the larger annoyance than a wrong headline or a missing review,
+   step 4 moves first; if a wrong headline is the largest, the word table comes before either.
+3. **Review in the product's own terms** (problem 1.12, criterion 19; "What only Atlas does" in the
+   problem definition). C1 (Changes on one worktree) right after the beta, then a review step with
+   its own spec and record: from a session's row, what its worktree changed against its base, with
+   the concepts, decisions and wiki pages the changed files belong to. *Why:* this is the part no
+   terminal tool has.
+4. **The screen model is chosen by measurement before T2** (slice P3). `vt100` 0.18.1 (MIT) ships
+   writers that turn its screen back into bytes (`state_formatted`, `contents_formatted`,
+   `input_mode_formatted`, read on docs.rs), which is the piece 7.4 says T2 must otherwise write for
+   `alacritty_terminal`. P3 runs both against the same fixtures: snapshot fidelity at every byte
+   offset, budget 3's memory fixtures, parse CPU, and the nine start-up queries. The cheaper one that
+   passes every fixture is chosen and written down; E24's numbers hold only for the library they
+   measured.
+5. **A panic in one session ends that session, not the app.** Every thread a session owns runs its
+   loop under an unwind guard; a panic ends that session as `Failed` with the reason "Atlas's
+   terminal code failed", releases its descriptors, and leaves every other session running. The
+   release profile unwinds today (`src-tauri/Cargo.toml` sets no `panic`), and stays so while hosted
+   terminals live in the app process.
 
 Not for the owner now: where a bot's "when" lives (default: in its file; the bot spec decides).
 
@@ -2262,19 +2337,21 @@ that they are first-party under the root license.
 > first and a separate holder only for survival; hooks passed on the command line for one session,
 > with no settings file written; a helper that reads nothing and sends one word; the word table as
 > data the app sends; one answerer for terminal queries, in the model; nothing a session said on
-> disk; no trust accepted for the person; standing as three questions with a bounded "cannot tell";
+> disk; no trust accepted for the person; status as three questions with a bounded "cannot tell";
 > and, for survival, proof by a keychain-held secret with locked frames.
 
 **Names.** Chosen by counting, case-insensitively, in both checkouts. Zero occurrences in both:
 `terminal-keeper`, `keeper-protocol`, `session-progress`, `session-terminals`, `hosted-sessions`,
 `notice-helper`, `turn-engine`, `standing-work`, `repository-state`, `atlas-contract`, `core-link`,
-`KeeperLink`, `WaitReason`, "notice socket", "app socket", "fact sheet", "mandate", "word table",
-"stand-in agent", "rule crate", "service crate". One occurrence in one checkout, as an ordinary
-phrase: "start plan", "locked frame", "screen request". Earlier candidates that occur there as names
-were replaced before this document was written. Kept although common English or already Atlas's own:
-signal, topic, door, stream, port, allowance (`round-allowance.ts`), turn (`turn-run.ts`), "needs
-you" (the title of the Work status spec, which is the provenance to cite), "connected source"
-(Atlas's `connect_project_source`).
+`KeeperLink`, `WaitReason`, `HostedSessionStatus`, "notice socket", "app socket", "fact sheet",
+"mandate", "word table", "stand-in agent", "rule crate", "service crate". One occurrence in one
+checkout, as an ordinary phrase: "start plan", "locked frame", "screen request". Earlier candidates
+that occur there as names were replaced before this document was written. Kept although common
+English or already Atlas's own: status (a session's state on its row; the type is
+`HostedSessionStatus` because the shorter name occurs in one checkout as a name), signal, topic,
+door, stream, port, allowance (`round-allowance.ts`), turn (`turn-run.ts`), "needs you" (the title
+of the Work status spec, which is the provenance to cite), "connected source" (Atlas's
+`connect_project_source`).
 
 **Numbers.** These documents carry no number from either project. Every figure in sections 5.11 and
 18 was measured for this design, in experiments kept outside the repository; frame size and flush
@@ -2617,3 +2694,11 @@ named step.
 
 - 2026-12-01: first version. It states the structure after six independent reviews, so that the next
   slice (P0) can write the Workshop terminals spec against it.
+- 2026-12-01: polish after reading what users of comparable tools report. Session "standing" is now
+  "status", so "standing" means only a standing job; section 0 maps each name to the word most
+  developers use. Added the card that holds a turn (3.8), the next-waiting key and the notification
+  rule (7.1), "no keeper is ever unseen" (7.9), token ceilings and the number of runs at once
+  (8.2), and three decisions for the owner (section 14).
+- 2026-12-01: the open choices decided by the lead (section 14): W4 panes after W3; after the beta,
+  review, then survival, then bots; P3 chooses the screen model by measurement; a panic ends one
+  session, not the app.
