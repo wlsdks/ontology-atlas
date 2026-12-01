@@ -6,6 +6,10 @@ edition = "2021"
 license = "MIT"
 publish = false
 
+[package.metadata.atlas]
+kind = "foundation"
+domain = "record"
+
 [dependencies]
 # The one rule for when a file's stamp can stand for its content (`is_settled_at`).
 confined-files = { path = "../confined-files" }

@@ -66,6 +66,7 @@ fork.
 | Work status | `src/shared/lib/work-status/tauri-work-status.ts`, `src-tauri/src/work_status/` | runs Git and reads the lock holder's start time, which no page could |
 | Agent undo | `src/shared/lib/agent-undo/tauri-agent-undo.ts`, `src-tauri/src/agent_undo.rs`, `src-tauri/crates/agent-undo/` | copies the vault's Markdown and two binding files into the app's data folder as an agent turn starts, and puts a turn's write groups back through the person's writer; no Git |
 | API-key agent tools | `src/shared/lib/llm-connection/tauri-vault-agent-tools.ts`, `src-tauri/src/vault_agent_tools.rs` | runs the bundled MCP server per conversation for a granted vault, allowlisted to the construction profile plus `get_constellation`; each reply it sends is in the local audit log |
+| Hosted agent sessions (specified, not built) | `src/entities/hosted-session/`, `src-tauri/src/terminal_holder/`, `src-tauri/crates/session-terminals/` | starts the person's agent tool in a terminal in a listed worktree on a press, draws it and carries what the person types; macOS only (thirteenth exception below) |
 
 Reads, runs and writes outside the vault are written exceptions, each with its
 gate and record, in `.claude/rules/surface-exceptions.md`.

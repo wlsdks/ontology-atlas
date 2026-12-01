@@ -6,6 +6,10 @@ edition = "2021"
 license = "MIT"
 publish = false
 
+[package.metadata.atlas]
+kind = "rule"
+domain = "vault"
+
 [dependencies]
 # sin, cos, atan2, log and log1p computed the same way on every OS, so a layout is byte-identical
 # on macOS, Windows and Linux. MIT or Apache-2.0; already in the lock.

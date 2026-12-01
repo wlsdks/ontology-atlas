@@ -6,6 +6,10 @@ edition = "2021"
 license = "MIT"
 publish = false
 
+[package.metadata.atlas]
+kind = "program"
+domain = "shared"
+
 [lib]
 name = "mcp_server"
 path = "src/lib.rs"

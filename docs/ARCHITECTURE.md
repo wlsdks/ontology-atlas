@@ -213,6 +213,101 @@ terminals come first (decision
 Nothing in it is built yet; where it and the code differ, the code is today's
 truth.
 
+### Crates: three kinds, and the register
+
+Every workspace crate states its kind and its domain in its manifest, under
+`[package.metadata.atlas]`, as the architecture's sections 3.1 and 3.2 place it
+(decision
+`docs/records/decisions/2026-12-01-crate-kinds-and-domains-4ad7e639-a411-4a90-9a51-06a31917f848.md`):
+
+- **foundation**: the only doors to the outside (a file in a granted folder,
+  `git`, a store of its own on disk) and the vocabulary every crate shares. It
+  depends only on other foundation crates.
+- **rule**: pure rules over what foundation hands it, with no state between
+  calls; it carries the family's lint file. It depends on foundation crates, and
+  on another rule crate only along the eleven edges `RULE_EDGES` lists, a list
+  that only shrinks.
+- **service**: state that lives while the app runs, and the topics that announce
+  it. It depends on foundation and rule crates and never on another service
+  crate; services meet through a fact, a composition or a port. None exists yet.
+- **program**: the app (`ontology-atlas`) and the tool server (`mcp-server`)
+  compose the rest; no program depends on another.
+
+A domain is one of the architecture's thirteen (`vault`, `library`,
+`connected-source`, `repository`, `hosted-sessions`, `machine`,
+`conversations`, `standing-work`, `agent-setup`, `harness`,
+`consent-and-settings`, `record`, `shell`) or `shared`, for a crate that serves
+every domain and owns none of their facts. The page calls the app through Tauri
+commands typed where they are; no dispatcher stands in front of them.
+`src-tauri/crates/confined-files/tests/family_boundary.rs` reads kinds, domains
+and edges from `cargo metadata`, fails for a crate with no kind or domain and
+for every edge its kinds forbid, and writes the register below, which a hand
+edit fails.
+
+<!-- register:start: written from cargo metadata and the route trees by `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary`; change a manifest or a route, never these lines -->
+
+Crates, by kind, from `[package.metadata.atlas]` in each manifest:
+
+| Crate | Kind | Domain | Folder |
+|---|---|---|---|
+| `agent-undo` | foundation | record | `src-tauri/crates/agent-undo` |
+| `answer-format` | foundation | shared | `src-tauri/crates/answer-format` |
+| `confined-files` | foundation | vault | `src-tauri/crates/confined-files` |
+| `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
+| `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
+| `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |
+| `analysis-archive-format` | rule | connected-source | `src-tauri/crates/analysis-archive-format` |
+| `build-depth` | rule | connected-source | `src-tauri/crates/build-depth` |
+| `document-absorption` | rule | library | `src-tauri/crates/document-absorption` |
+| `map-layout` | rule | vault | `src-tauri/crates/map-layout` |
+| `meaning-findings` | rule | connected-source | `src-tauri/crates/meaning-findings` |
+| `name-match` | rule | vault | `src-tauri/crates/name-match` |
+| `ontology-graph` | rule | vault | `src-tauri/crates/ontology-graph` |
+| `project-meaning` | rule | connected-source | `src-tauri/crates/project-meaning` |
+| `project-source` | rule | connected-source | `src-tauri/crates/project-source` |
+| `raw-source-text` | rule | library | `src-tauri/crates/raw-source-text` |
+| `repository-survey` | rule | connected-source | `src-tauri/crates/repository-survey` |
+| `saved-constellations` | rule | vault | `src-tauri/crates/saved-constellations` |
+| `source-reads` | rule | connected-source | `src-tauri/crates/source-reads` |
+| `source-scan` | rule | connected-source | `src-tauri/crates/source-scan` |
+| `vault-edit` | rule | vault | `src-tauri/crates/vault-edit` |
+| `vault-validation` | rule | vault | `src-tauri/crates/vault-validation` |
+| `wiki-pages` | rule | library | `src-tauri/crates/wiki-pages` |
+| `mcp-server` | program | shared | `src-tauri/crates/mcp-server` |
+| `ontology-atlas` | program | shell | `src-tauri` |
+
+Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-route-tree.gen.ts`):
+
+| Route | Layout | In the app | File |
+|---|---|---|---|
+| `/` | `_app` | yes | `src/app/routes/$locale/_app/index.tsx` |
+| `/$` | `_app` | yes | `src/app/routes/$locale/_app/$.tsx` |
+| `/agents` | `_app` | yes | `src/app/routes/$locale/_app/agents.tsx` |
+| `/architecture` | `_app` | yes | `src/app/routes/$locale/_app/architecture.tsx` |
+| `/automations` | `_app` | yes | `src/app/routes/$locale/_app/automations.tsx` |
+| `/changelog` | `_site` | yes | `src/app/routes/$locale/_site/changelog.tsx` |
+| `/changes` | `_app` | yes | `src/app/routes/$locale/_app/changes.tsx` |
+| `/docs` | `_app` | yes | `src/app/routes/$locale/_app/docs.tsx` |
+| `/download` | `_site` | no | `src/app/routes/$locale/_site/download.tsx` |
+| `/git` | `_app` | yes | `src/app/routes/$locale/_app/git.tsx` |
+| `/guide` | `_site` | yes | `src/app/routes/$locale/_site/guide/index.tsx` |
+| `/guide/[segment]` | `_site` | yes | `src/app/routes/$locale/_site/guide/$segment.tsx` |
+| `/library` | `_app` | yes | `src/app/routes/$locale/_app/library.tsx` |
+| `/mcp` | `_app` | yes | `src/app/routes/$locale/_app/mcp.tsx` |
+| `/ontology` | `_app` | yes | `src/app/routes/$locale/_app/ontology/index.tsx` |
+| `/ontology/edit` | `_app` | yes | `src/app/routes/$locale/_app/ontology/edit.tsx` |
+| `/ontology/insights` | `_app` | yes | `src/app/routes/$locale/_app/ontology/insights.tsx` |
+| `/ontology/studio` | `_app` | yes | `src/app/routes/$locale/_app/ontology/studio.tsx` |
+| `/planning` | `_app` | yes | `src/app/routes/$locale/_app/planning.tsx` |
+| `/project/fallback` | `_app` | yes | `src/app/routes/$locale/_app/project/fallback.tsx` |
+| `/project/new` | `_app` | yes | `src/app/routes/$locale/_app/project/new.tsx` |
+| `/projects` | `_app` | yes | `src/app/routes/$locale/_app/projects.tsx` |
+| `/sample` | `_site` | no | `src/app/routes/$locale/_site/sample.tsx` |
+| `/topology` | `_app` | yes | `src/app/routes/$locale/_app/topology.tsx` |
+| `/work-status` | `_app` | yes | `src/app/routes/$locale/_app/work-status.tsx` |
+
+<!-- register:end -->
+
 ### Derived index (installed app)
 
 `src-tauri/crates/vault-index` keeps one SQLite file per vault, `search.sqlite`,
