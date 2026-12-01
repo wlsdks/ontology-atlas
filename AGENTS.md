@@ -26,6 +26,13 @@ meaning to source evidence. Structural health is not accepted meaning.
   until `docs/specs/2026-11-29-app-logic-in-rust.md` moves them; add no new
   TypeScript copy, nor a new graphology use.
 - MCP internals split by responsibility.
+- A Rust crate is foundation (the only doors to files, `git` and its own
+  store, plus shared vocabulary), rule (pure; rule-to-rule edges only on a
+  list that shrinks) or service (state while the app runs; never depends on
+  another service); programs compose them. Each manifest states `kind` and
+  `domain` under `[package.metadata.atlas]`;
+  `src-tauri/crates/confined-files/tests/family_boundary.rs` holds the edges
+  and writes the register in `docs/ARCHITECTURE.md`.
 - State is React/URL/in-memory; IndexedDB stores only the vault handle. The
   app's derived index (OS cache) is rebuildable and never canonical.
   Only the app opens a folder.

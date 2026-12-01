@@ -6,6 +6,10 @@ edition = "2021"
 license = "MIT"
 publish = false
 
+[package.metadata.atlas]
+kind = "rule"
+domain = "library"
+
 [dependencies]
 answer-format = { path = "../answer-format" }
 # A DOCX or XLSX is a ZIP of DEFLATE streams. The app already links this exact version (png,

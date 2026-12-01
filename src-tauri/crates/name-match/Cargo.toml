@@ -6,6 +6,10 @@ edition = "2021"
 license = "MIT"
 publish = false
 
+[package.metadata.atlas]
+kind = "rule"
+domain = "vault"
+
 [dependencies]
 # What JavaScript calls whitespace, for `trim` and `\s` in the rules this crate copies.
 answer-format = { path = "../answer-format" }

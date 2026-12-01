@@ -6,6 +6,10 @@ edition = "2021"
 license = "MIT"
 publish = false
 
+[package.metadata.atlas]
+kind = "foundation"
+domain = "vault"
+
 [dependencies]
 # A Windows path without the `\\?\` prefix `canonicalize` adds, so a real path prints and compares
 # as Node's `realpath` does. A no-op elsewhere. CC0-1.0 or MIT or Apache-2.0; already linked.

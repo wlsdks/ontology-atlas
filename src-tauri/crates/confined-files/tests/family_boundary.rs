@@ -12,7 +12,14 @@
 //! `mcp-server` is a family crate for the first check. It has no `clippy.toml` yet: its feature
 //! gated test hooks and its tests spawn and write on purpose, and the server slice that owns
 //! them adds the file together with the `allow` for those (see `CLIPPY_PENDING`).
+//!
+//! 3. Who may depend on whom: every workspace crate states its kind and its domain under
+//!    `[package.metadata.atlas]` in its manifest, and an edge between two workspace crates goes
+//!    only where its two kinds allow (`structure_offences`). The same answer of `cargo metadata`
+//!    writes the register of crates and routes in `docs/ARCHITECTURE.md`, which a hand edit fails
+//!    (`the_register_in_the_architecture_document_is_generated`).
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -349,6 +356,29 @@ fn crates_folder() -> PathBuf {
         .to_path_buf()
 }
 
+/// `cargo metadata --no-deps` for the whole workspace: every crate, its manifest's metadata and
+/// its direct dependencies.
+fn workspace_metadata() -> Value {
+    let manifest = crates_folder().join("../Cargo.toml");
+    let output = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+        .args([
+            "metadata",
+            "--no-deps",
+            "--format-version",
+            "1",
+            "--manifest-path",
+        ])
+        .arg(&manifest)
+        .output()
+        .expect("cargo metadata runs");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice(&output.stdout).expect("metadata is JSON")
+}
+
 /// Every offence in a `cargo metadata --no-deps` answer.
 fn dependency_offences(metadata: &Value) -> Vec<String> {
     let mut offences = Vec::new();
@@ -390,24 +420,7 @@ fn package(name: &str, dependencies: &[(&str, Option<&str>)]) -> Value {
 
 #[test]
 fn every_family_crate_depends_only_on_what_its_list_names() {
-    let manifest = crates_folder().join("../Cargo.toml");
-    let output = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
-        .args([
-            "metadata",
-            "--no-deps",
-            "--format-version",
-            "1",
-            "--manifest-path",
-        ])
-        .arg(&manifest)
-        .output()
-        .expect("cargo metadata runs");
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let metadata: Value = serde_json::from_slice(&output.stdout).expect("metadata is JSON");
+    let metadata = workspace_metadata();
     let seen: Vec<&str> = metadata["packages"]
         .as_array()
         .expect("packages")
@@ -766,5 +779,434 @@ fn a_write_handler_that_goes_around_its_permit_fails_clippy_with_the_servers_own
             !report.lines().any(|line| line.contains(allowed)),
             "{allowed} was refused:\n{report}"
         );
+    }
+}
+
+/// The kinds a crate states, in the order an edge may point: a crate depends on crates of its own
+/// kind or an earlier one, never a later one (architecture spec, 3.1).
+const KINDS: [&str; 4] = ["foundation", "rule", "service", "program"];
+
+/// The thirteen domains of the architecture spec (3.2), and `shared` for a crate that serves every
+/// domain and owns none of their facts.
+const DOMAINS: [&str; 14] = [
+    "vault",
+    "library",
+    "connected-source",
+    "repository",
+    "hosted-sessions",
+    "machine",
+    "conversations",
+    "standing-work",
+    "agent-setup",
+    "harness",
+    "consent-and-settings",
+    "record",
+    "shell",
+    "shared",
+];
+
+/// The only edges from a rule crate to another rule crate. The list only shrinks: a new edge needs
+/// a line here and its reason in the pull request, and a line whose edge is gone fails until it is
+/// removed.
+const RULE_EDGES: [(&str, &str); 11] = [
+    ("vault-validation", "build-depth"),
+    ("vault-validation", "meaning-findings"),
+    ("vault-validation", "source-scan"),
+    ("project-meaning", "ontology-graph"),
+    ("project-meaning", "project-source"),
+    ("build-depth", "repository-survey"),
+    ("build-depth", "source-reads"),
+    ("build-depth", "source-scan"),
+    ("source-reads", "repository-survey"),
+    ("source-reads", "source-scan"),
+    ("repository-survey", "source-scan"),
+];
+
+/// A workspace crate's stated kind and domain.
+struct Placement {
+    kind: String,
+    domain: String,
+}
+
+/// Each workspace crate that states a known kind and domain, by name, and an offence for every
+/// crate that does not.
+fn placements(metadata: &Value) -> (BTreeMap<String, Placement>, Vec<String>) {
+    let mut placed = BTreeMap::new();
+    let mut offences = Vec::new();
+    for package in metadata["packages"].as_array().into_iter().flatten() {
+        let name = package["name"].as_str().unwrap_or_default();
+        let atlas = |key: &str| {
+            package
+                .get("metadata")
+                .and_then(|metadata| metadata.get("atlas"))
+                .and_then(|atlas| atlas.get(key))
+                .and_then(Value::as_str)
+        };
+        let kind = stated(name, "kind", atlas("kind"), &KINDS, &mut offences);
+        let domain = stated(name, "domain", atlas("domain"), &DOMAINS, &mut offences);
+        if let (Some(kind), Some(domain)) = (kind, domain) {
+            placed.insert(
+                name.to_string(),
+                Placement {
+                    kind: kind.to_string(),
+                    domain: domain.to_string(),
+                },
+            );
+        }
+    }
+    (placed, offences)
+}
+
+/// `value` when it is one of `known`; otherwise an offence naming the crate and the key.
+fn stated<'a>(
+    name: &str,
+    key: &str,
+    value: Option<&'a str>,
+    known: &[&str],
+    offences: &mut Vec<String>,
+) -> Option<&'a str> {
+    match value {
+        Some(value) if known.contains(&value) => Some(value),
+        Some(value) => {
+            offences.push(format!(
+                "{name} states {key} \"{value}\"; [package.metadata.atlas] {key} is one of {known:?}"
+            ));
+            None
+        }
+        None => {
+            offences.push(format!(
+                "{name} states no {key}: add {key} (one of {known:?}) under [package.metadata.atlas] in its Cargo.toml"
+            ));
+            None
+        }
+    }
+}
+
+/// Why the edge `from` -> `to` between two workspace crates of the given kinds is not allowed, or
+/// nothing when it is.
+fn edge_offence(from: &str, from_kind: &str, to: &str, to_kind: &str) -> Option<String> {
+    let rank = |kind: &str| KINDS.iter().position(|known| *known == kind);
+    match (from_kind, to_kind) {
+        ("service", "service") => Some(format!(
+            "service crate {from} depends on service crate {to}: services meet through a fact, a composition or a port, never a dependency"
+        )),
+        ("rule", "rule") if !RULE_EDGES.contains(&(from, to)) => Some(format!(
+            "rule crate {from} depends on rule crate {to}, an edge not on RULE_EDGES in family_boundary.rs: remove the dependency, or add the line with its reason in the pull request"
+        )),
+        ("program", "program") => Some(format!(
+            "program {from} depends on program {to}: move what both need into a rule crate"
+        )),
+        _ if rank(to_kind) > rank(from_kind) => Some(format!(
+            "{from_kind} crate {from} depends on {to_kind} crate {to}: a crate depends only on its own kind or an earlier one ({})",
+            KINDS.join(", ")
+        )),
+        _ => None,
+    }
+}
+
+/// Every offence against the crate structure in a `cargo metadata --no-deps` answer: a crate with
+/// no known kind or domain, and every non-dev edge between workspace crates its kinds forbid.
+fn structure_offences(metadata: &Value) -> Vec<String> {
+    let (placed, mut offences) = placements(metadata);
+    for package in metadata["packages"].as_array().into_iter().flatten() {
+        let name = package["name"].as_str().unwrap_or_default();
+        let Some(from) = placed.get(name) else {
+            continue;
+        };
+        for dependency in package["dependencies"].as_array().into_iter().flatten() {
+            let depends_on = dependency["name"].as_str().unwrap_or_default();
+            if dependency["kind"].as_str() == Some("dev") || depends_on == name {
+                continue;
+            }
+            let Some(to) = placed.get(depends_on) else {
+                continue;
+            };
+            offences.extend(edge_offence(name, &from.kind, depends_on, &to.kind));
+        }
+    }
+    offences
+}
+
+fn placed_package(name: &str, atlas: Value, dependencies: &[(&str, Option<&str>)]) -> Value {
+    let mut placed = package(name, dependencies);
+    if let Some(fields) = placed.as_object_mut() {
+        fields.insert("metadata".to_string(), json!({ "atlas": atlas }));
+    }
+    placed
+}
+
+/// The rule can fail: each forbidden shape is named, and the shapes the structure allows are not.
+#[test]
+fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_named() {
+    let rule = |domain: &str| json!({ "kind": "rule", "domain": domain });
+    let service = json!({ "kind": "service", "domain": "repository" });
+    let foundation = json!({ "kind": "foundation", "domain": "vault" });
+
+    let no_kind = json!({ "packages": [
+        placed_package("brand-new-rule", json!({ "domain": "vault" }), &[]),
+        package("no-table-at-all", &[]),
+    ]});
+    let offences = structure_offences(&no_kind);
+    assert_eq!(offences.len(), 3, "{offences:?}");
+    assert!(
+        offences[0].starts_with("brand-new-rule states no kind"),
+        "{offences:?}"
+    );
+    assert!(
+        offences[1].starts_with("no-table-at-all states no kind"),
+        "{offences:?}"
+    );
+    assert!(
+        offences[2].starts_with("no-table-at-all states no domain"),
+        "{offences:?}"
+    );
+
+    let service_to_service = json!({ "packages": [
+        placed_package("turn-engine", service.clone(), &[("standing-work", None)]),
+        placed_package("standing-work", service.clone(), &[]),
+    ]});
+    let offences = structure_offences(&service_to_service);
+    assert_eq!(offences.len(), 1, "{offences:?}");
+    assert!(
+        offences[0].starts_with("service crate turn-engine depends on service crate standing-work"),
+        "{offences:?}"
+    );
+
+    let unlisted_rule_edge = json!({ "packages": [
+        placed_package("source-scan", rule("connected-source"), &[("wiki-pages", None)]),
+        placed_package("wiki-pages", rule("library"), &[]),
+    ]});
+    let offences = structure_offences(&unlisted_rule_edge);
+    assert_eq!(offences.len(), 1, "{offences:?}");
+    assert!(
+        offences[0].starts_with(
+            "rule crate source-scan depends on rule crate wiki-pages, an edge not on RULE_EDGES"
+        ),
+        "{offences:?}"
+    );
+
+    let upward = json!({ "packages": [
+        placed_package("confined-files", foundation.clone(), &[("source-scan", None)]),
+        placed_package("source-scan", rule("connected-source"), &[]),
+    ]});
+    assert_eq!(structure_offences(&upward).len(), 1);
+
+    let unknown = json!({ "packages": [
+        placed_package("odd", json!({ "kind": "helper", "domain": "elsewhere" }), &[]),
+    ]});
+    assert_eq!(structure_offences(&unknown).len(), 2);
+
+    let fine = json!({ "packages": [
+        placed_package("source-reads", rule("connected-source"), &[("source-scan", None), ("confined-files", None)]),
+        placed_package("source-scan", rule("connected-source"), &[("wiki-pages", Some("dev"))]),
+        placed_package("wiki-pages", rule("library"), &[]),
+        placed_package("confined-files", foundation, &[("confined-files", Some("dev"))]),
+        placed_package("agent-undo", json!({ "kind": "foundation", "domain": "record" }), &[("confined-files", None)]),
+        placed_package("turn-engine", service, &[("source-reads", None), ("confined-files", None)]),
+        placed_package("ontology-atlas", json!({ "kind": "program", "domain": "shell" }), &[("turn-engine", None), ("tauri", None)]),
+    ]});
+    assert_eq!(structure_offences(&fine), Vec::<String>::new());
+}
+
+#[test]
+fn every_workspace_crate_states_its_kind_and_domain_and_every_edge_is_allowed() {
+    let metadata = workspace_metadata();
+    assert_eq!(structure_offences(&metadata), Vec::<String>::new());
+    let (placed, _) = placements(&metadata);
+    assert!(
+        placed.len() >= 25,
+        "only {} workspace crates were placed",
+        placed.len()
+    );
+    for (from, to) in RULE_EDGES {
+        let edge_exists = metadata["packages"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|package| package["name"].as_str() == Some(from))
+            .flat_map(|package| {
+                package["dependencies"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+            })
+            .any(|dependency| {
+                dependency["name"].as_str() == Some(to)
+                    && dependency["kind"].as_str() != Some("dev")
+            });
+        assert!(
+            edge_exists,
+            "RULE_EDGES lists {from} -> {to}, which is no longer a dependency: remove the line"
+        );
+    }
+}
+
+/// The register's first line; it also says how to write the register again.
+const REGISTER_START: &str = "<!-- register:start: written from cargo metadata and the route trees by `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary`; change a manifest or a route, never these lines -->";
+const REGISTER_END: &str = "<!-- register:end -->";
+
+fn repository_root() -> PathBuf {
+    crates_folder()
+        .parent()
+        .and_then(Path::parent)
+        .expect("the repository root")
+        .to_path_buf()
+}
+
+/// The route ids (`/$locale/_app/topology`) a committed TanStack route tree declares.
+fn route_ids(tree: &str) -> Vec<String> {
+    let body = tree
+        .split("export interface FileRoutesById {")
+        .nth(1)
+        .and_then(|rest| rest.split('}').next())
+        .unwrap_or_default();
+    body.lines()
+        .filter_map(|line| line.trim().strip_prefix('\'')?.split('\'').next())
+        .map(str::to_string)
+        .collect()
+}
+
+/// A screen's route id as `docs/ARCHITECTURE.md` writes the address, with its layout folder:
+/// `/$locale/_site/guide/$segment` is `/guide/[segment]` in `_site`. Layouts and the language
+/// redirects are not screens.
+fn route_address(id: &str) -> Option<(String, String)> {
+    let inside = id.strip_prefix("/$locale/")?;
+    let (layout, rest) = inside.split_once('/')?;
+    let segments: Vec<String> = rest
+        .split('/')
+        .filter(|segment| !segment.is_empty())
+        .map(|segment| match segment.strip_prefix('$') {
+            Some(param) if !param.is_empty() => format!("[{param}]"),
+            _ => segment.to_string(),
+        })
+        .collect();
+    Some((layout.to_string(), format!("/{}", segments.join("/"))))
+}
+
+/// One row of the route register: address, layout folder, whether the app's tree has it, file.
+type RouteRow = (String, String, bool, String);
+
+/// Every screen of the route trees under `root`, sorted by address.
+fn route_rows(root: &Path) -> Vec<RouteRow> {
+    let read_tree = |file: &str| {
+        lf_line_ends(&fs::read_to_string(root.join("src/app").join(file)).expect("a route tree"))
+    };
+    let in_the_app = route_ids(&read_tree("app-route-tree.gen.ts"));
+    let mut routes: Vec<RouteRow> = route_ids(&read_tree("route-tree.gen.ts"))
+        .into_iter()
+        .filter_map(|id| {
+            let (layout, address) = route_address(&id)?;
+            let file = if id.ends_with('/') {
+                format!("src/app/routes{id}index.tsx")
+            } else {
+                format!("src/app/routes{id}.tsx")
+            };
+            assert!(root.join(&file).is_file(), "{id} has no route file {file}");
+            Some((address, layout, in_the_app.contains(&id), file))
+        })
+        .collect();
+    routes.sort();
+    routes
+}
+
+/// The register of crates and routes, from its first marker to its last.
+fn register(metadata: &Value, root: &Path) -> String {
+    let (placed, _) = placements(metadata);
+    let mut crates: Vec<(usize, String, String, String)> = metadata["packages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|package| {
+            let name = package["name"].as_str()?;
+            let placement = placed.get(name)?;
+            let manifest = PathBuf::from(package["manifest_path"].as_str()?);
+            let folder = manifest.parent()?.strip_prefix(root).ok()?;
+            let rank = KINDS.iter().position(|kind| *kind == placement.kind)?;
+            Some((
+                rank,
+                name.to_string(),
+                placement.domain.clone(),
+                folder.to_string_lossy().replace('\\', "/"),
+            ))
+        })
+        .collect();
+    crates.sort();
+    assert_eq!(crates.len(), placed.len(), "a placed crate has no folder");
+    let routes = route_rows(root);
+    assert!(
+        routes.len() > 15,
+        "the route tree gave {} screens",
+        routes.len()
+    );
+
+    let mut text = format!("{REGISTER_START}\n\n");
+    text.push_str("Crates, by kind, from `[package.metadata.atlas]` in each manifest:\n\n");
+    text.push_str("| Crate | Kind | Domain | Folder |\n|---|---|---|---|\n");
+    for (rank, name, domain, folder) in &crates {
+        let kind = KINDS.get(*rank).copied().unwrap_or_default();
+        text.push_str(&format!("| `{name}` | {kind} | {domain} | `{folder}` |\n"));
+    }
+    text.push_str(
+        "\nRoutes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-route-tree.gen.ts`):\n\n",
+    );
+    text.push_str("| Route | Layout | In the app | File |\n|---|---|---|---|\n");
+    for (address, layout, app, file) in &routes {
+        let app = if *app { "yes" } else { "no" };
+        text.push_str(&format!(
+            "| `{address}` | `{layout}` | {app} | `{file}` |\n"
+        ));
+    }
+    text.push_str(&format!("\n{REGISTER_END}"));
+    text
+}
+
+/// The register's span in the document, from its first marker to the end of its last.
+fn register_span(document: &str) -> Option<std::ops::Range<usize>> {
+    let start = document.find("<!-- register:start")?;
+    let end = start + document.get(start..)?.find(REGISTER_END)? + REGISTER_END.len();
+    Some(start..end)
+}
+
+#[test]
+fn the_register_in_the_architecture_document_is_generated() {
+    let root = repository_root();
+    let path = root.join("docs/ARCHITECTURE.md");
+    let document = lf_line_ends(&fs::read_to_string(&path).expect("docs/ARCHITECTURE.md"));
+    let span =
+        register_span(&document).expect("docs/ARCHITECTURE.md has the register's two markers");
+    let expected = register(&workspace_metadata(), &root);
+    if std::env::var_os("ATLAS_WRITE_REGISTER").is_some() {
+        let mut written = document.clone();
+        written.replace_range(span, &expected);
+        fs::write(&path, written).expect("write docs/ARCHITECTURE.md");
+        return;
+    }
+    let found = document.get(span).unwrap_or_default();
+    assert!(
+        found == expected,
+        "the register in docs/ARCHITECTURE.md differs from cargo metadata and the route trees; \
+         change the manifest or the route, then run ATLAS_WRITE_REGISTER=1 cargo test \
+         --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary\n\
+         --- in the document\n{found}\n--- generated\n{expected}"
+    );
+}
+
+#[test]
+fn a_route_id_reads_as_the_documented_address() {
+    let cases = [
+        ("/$locale/_app/", Some(("_app", "/"))),
+        ("/$locale/_app/ontology/", Some(("_app", "/ontology"))),
+        ("/$locale/_app/$", Some(("_app", "/$"))),
+        (
+            "/$locale/_site/guide/$segment",
+            Some(("_site", "/guide/[segment]")),
+        ),
+        ("/$locale/_app", None),
+        ("/$locale", None),
+        ("/", None),
+    ];
+    for (id, expected) in cases {
+        let expected = expected.map(|(layout, address)| (layout.to_string(), address.to_string()));
+        assert_eq!(route_address(id), expected, "{id}");
     }
 }
