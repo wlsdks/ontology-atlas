@@ -1,0 +1,107 @@
+{
+  "panel": {
+    "title": "在这里启动的代理",
+    "empty": "没有代理在 Atlas 的终端中运行。选择一个工作树，然后按“在这里启动代理”。",
+    "macMemoryFree": "这台 Mac 的可用内存：{amount}",
+    "leaveTerminal": "按 {shortcut} 离开终端。",
+    "otherSystems": "Atlas 只在 macOS 上用终端启动代理。在这台电脑上，工作室仍会显示你在自己的终端中启动的代理。"
+  },
+  "switch": {
+    "off": "在这台电脑上，Atlas 不会启动代理。",
+    "turnOn": "打开",
+    "confirmQuestion": "要让 Atlas 在这台电脑上启动代理吗？",
+    "confirm": "打开",
+    "cancel": "取消",
+    "on": "在这台电脑上，Atlas 可以启动代理。",
+    "turnOff": "关闭",
+    "offNote": "关闭后无法再启动新的代理。已在运行的代理会继续运行，直到你结束它们。"
+  },
+  "consent": {
+    "files": "代理可以修改这个工作树中的文件，就像在你自己的终端中一样。",
+    "endsOnQuit": "退出 Atlas 时，代理也会结束。",
+    "talkNotRead": "Atlas 不读取你和代理之间说的内容。",
+    "rebuildEnds": "这个开发版本在代码改变时会重新启动，在其中启动的代理也会随之结束。"
+  },
+  "start": {
+    "button": "在这里启动代理",
+    "title": "在 {branch} 中启动 {tool}",
+    "folder": "文件夹",
+    "confirm": "启动",
+    "cancel": "取消",
+    "starting": "正在启动",
+    "environment": "已在 {time} 读取你的 shell 设置。进入文件夹时由文件夹钩子添加的变量不包括在内。",
+    "readSettingsAgain": "重新读取设置"
+  },
+  "headline": {
+    "ended": "已结束",
+    "failed": "因错误自行停止",
+    "lost": "随 Atlas 停止而结束",
+    "noWordYet": "运行中。这个代理还没有消息：请查看它的终端",
+    "signIn": "等你回复：登录",
+    "replyFailed": "等你回复：回复失败",
+    "limitEnded": "等你回复：用量限额已重置",
+    "question": "等你回复：提问",
+    "planDecision": "等你回复：待批准的计划",
+    "toolForm": "等你回复：工具请求输入",
+    "approval": "等你回复：批准",
+    "several": "等你回复：{count} 项",
+    "keyUnheard": "终端中按了一个键。此后没有消息",
+    "working": "工作中",
+    "readyFirst": "已就绪。等待你的第一条指令",
+    "replied": "已回复。等待你的下一条指令",
+    "running": "运行中"
+  },
+  "detail": {
+    "noWordYet": "它可能在询问是否信任这个文件夹，或者它的钩子已关闭。",
+    "helpers": "{count} 个助手正在工作。",
+    "lost": "Atlas 未经退出流程就停止了：崩溃、强制退出或重新构建。代理的终端也随之关闭。它留下的程序可能仍在运行，会作为进程显示在下方。要继续，请在这个工作树中重新启动代理，并使用它自己的恢复功能。",
+    "environmentLogin": "你的 shell 交互设置没有读取完成，所以代理只得到了登录设置。这些设置添加的工具可能缺失。",
+    "environmentSeed": "你的 shell 设置没有读取完成，所以代理只得到了最小环境。你的设置添加的工具可能缺失。",
+    "hearsNothing": "Atlas 收不到这个会话的消息：无法在这台 Mac 上创建通知文件夹。这一行无法说明代理在等什么，请查看它的终端。",
+    "linesDropped": "这个终端达到了 10 MiB 的内存上限。较早的行已删除，保留了 {count} 行。",
+    "screenCleared": "这个终端仅屏幕就超过了 10 MiB 的内存上限，屏幕已清空。代理继续运行，下一次输出会重新绘制。",
+    "copy": "复制为文本",
+    "copied": "已复制。文本只包含代码和数字，不包含终端显示的内容。"
+  },
+  "end": {
+    "button": "结束",
+    "result": "已结束 {count} 个程序。列出的程序中有 {running} 个仍在运行。",
+    "detached": "代理之前分离出去的程序可能仍在运行，Atlas 看不到它们。",
+    "dismiss": "移除"
+  },
+  "changes": {
+    "open": "在变更中打开"
+  },
+  "next": {
+    "label": "下一个等你回复的代理",
+    "none": "现在没有代理在等你回复。"
+  },
+  "quit": {
+    "question": "{count} 个代理将会结束。要退出 Atlas 吗？",
+    "quit": "退出",
+    "stay": "留下"
+  },
+  "update": {
+    "agentsThatEnd": "安装会结束工作室中正在运行的 {count} 个代理。"
+  },
+  "notify": {
+    "title": "{branch} 中的代理在等你回复",
+    "signIn": "它的代理工具请你登录。",
+    "replyFailed": "它的回复失败了。请查看它的终端。",
+    "limitEnded": "它的用量限额已重置。你发出指令后它会继续。",
+    "question": "它向你提了一个问题。请在它的终端中回答。",
+    "planDecision": "它给出了一个计划，等你批准或修改。",
+    "toolForm": "它使用的一个工具请求你输入。",
+    "approval": "它请求你的批准。请在它的终端中回答。",
+    "replied": "它已回复，正在等待你的下一条指令。",
+    "finishedTurns": "代理完成回复时也通知我"
+  },
+  "error": {
+    "toolNotOnPath": "用你的 shell 设置找不到 {tool}。请安装它，或确认登录 shell 会把它的文件夹加入 PATH，然后按“重新读取设置”。",
+    "limit": "{count} 个代理正在运行，这是 Atlas 一次能容纳的上限。结束一个才能启动新的。",
+    "terminalsOff": "在这台电脑上，Atlas 不会启动代理。要启动，请在工作室中打开。",
+    "worktreeNotListed": "Git 不再列出这个工作树，所以没有启动任何东西。",
+    "notGranted": "Atlas 已无法访问这个仓库，所以没有启动任何东西。请重新选择仓库文件夹以授予访问权限。",
+    "nothingStarted": "代理没有启动，也没有留下正在运行的东西。原因请用“复制为文本”查看。"
+  }
+}
