@@ -1807,8 +1807,8 @@ agents". The start plan and word table travel with each start, so an old keeper 
 sessions the new way (5.10). **No keeper is ever unseen** (problem 1.18): an older keeper's every
 session has a row, the older keeper exits when its last session ends, and at most one older keeper
 may be alive beside the current one; a third build's update ends the oldest after the same quit
-question. Users of a tool whose holders outlive updates report hidden agents and swap in the tens of
-gigabytes (REPORTED); the walk on two betas counts the keepers alive after each update.
+question. Users of a tool whose holders outlive updates report hidden agents and large amounts of
+swap (REPORTED); the walk on two betas counts the keepers alive after each update.
 
 **A known hazard, to settle on two ordinary betas** (no new signing workflow). macOS charges a
 child's privacy access to the app at the path it was started from; a keeper that first touches a
