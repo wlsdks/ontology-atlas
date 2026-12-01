@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root';
 import { Route as IndexRouteImport } from './routes/index';
 import { Route as LocaleRouteRouteImport } from './routes/$locale/route';
+import { Route as TypingProbeRouteImport } from './routes/typing-probe';
 import { Route as LocaleAppRouteRouteImport } from './routes/$locale/_app/route';
 import { Route as LocaleSiteRouteRouteImport } from './routes/$locale/_site/route';
 import { Route as LocaleAppIndexRouteImport } from './routes/$locale/_app/index';
@@ -47,6 +48,11 @@ const IndexRoute = IndexRouteImport.update({
 const LocaleRouteRoute = LocaleRouteRouteImport.update({
   id: '/$locale',
   path: '/$locale',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const TypingProbeRoute = TypingProbeRouteImport.update({
+  id: '/typing-probe',
+  path: '/typing-probe',
   getParentRoute: () => rootRouteImport,
 } as any);
 const LocaleAppRouteRoute = LocaleAppRouteRouteImport.update({
@@ -188,6 +194,7 @@ const LocaleSiteGuideSegmentRoute = LocaleSiteGuideSegmentRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute;
   '/$locale': typeof LocaleRouteRouteWithChildren;
+  '/typing-probe': typeof TypingProbeRoute;
   '/$locale/$': typeof LocaleAppSplatRoute;
   '/$locale/agents': typeof LocaleAppAgentsRoute;
   '/$locale/architecture': typeof LocaleAppArchitectureRoute;
@@ -217,6 +224,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute;
   '/$locale': typeof LocaleAppIndexRoute;
+  '/typing-probe': typeof TypingProbeRoute;
   '/$locale/$': typeof LocaleAppSplatRoute;
   '/$locale/agents': typeof LocaleAppAgentsRoute;
   '/$locale/architecture': typeof LocaleAppArchitectureRoute;
@@ -246,6 +254,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   '/': typeof IndexRoute;
   '/$locale': typeof LocaleRouteRouteWithChildren;
+  '/typing-probe': typeof TypingProbeRoute;
   '/$locale/_app': typeof LocaleAppRouteRouteWithChildren;
   '/$locale/_site': typeof LocaleSiteRouteRouteWithChildren;
   '/$locale/_app/$': typeof LocaleAppSplatRoute;
@@ -279,6 +288,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/$locale'
+    | '/typing-probe'
     | '/$locale/$'
     | '/$locale/agents'
     | '/$locale/architecture'
@@ -308,6 +318,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/$locale'
+    | '/typing-probe'
     | '/$locale/$'
     | '/$locale/agents'
     | '/$locale/architecture'
@@ -336,6 +347,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/$locale'
+    | '/typing-probe'
     | '/$locale/_app'
     | '/$locale/_site'
     | '/$locale/_app/$'
@@ -368,6 +380,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   LocaleRouteRoute: typeof LocaleRouteRouteWithChildren;
+  TypingProbeRoute: typeof TypingProbeRoute;
 }
 
 declare module '@tanstack/react-router' {
@@ -384,6 +397,13 @@ declare module '@tanstack/react-router' {
       path: '/$locale';
       fullPath: '/$locale';
       preLoaderRoute: typeof LocaleRouteRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/typing-probe': {
+      id: '/typing-probe';
+      path: '/typing-probe';
+      fullPath: '/typing-probe';
+      preLoaderRoute: typeof TypingProbeRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     '/$locale/_app': {
@@ -665,6 +685,7 @@ const LocaleRouteRouteWithChildren = LocaleRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LocaleRouteRoute: LocaleRouteRouteWithChildren,
+  TypingProbeRoute: TypingProbeRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
