@@ -24,6 +24,11 @@ right at once, and this document says what "right" means for each in a way that 
   do not become two more apps inside the app. Solved means: a fact shown in two tabs is the same
   fact, every message between the page and Rust is a Rust type with generated TypeScript, every fact
   has one owner, and each of these fails in CI when it stops being true.
+- **Why Atlas and not another tool.** Other tools already run many agents in terminals and run
+  bots on a schedule. Atlas earns a place only by what they do not do: a waiting agent's reason
+  that can be trusted, review of what it changed in the product's own terms, bots whose limits hold
+  in Rust and whose results are drafts, and all of it local with no account (section 1, "What
+  only Atlas does").
 - Section 5 lists the forces no answer may break (local-first, the written exceptions, measured
   memory and CPU); section 6 ranks the questions the design must answer.
 
@@ -39,6 +44,9 @@ Marks on every claim:
 - **VERIFIED**: read in the named file and line.
 - **PRIOR**: measured by an experiment (E*n*) or by a reviewer's probe; taken as evidence, not
   re-run. The experiments and probes are kept outside the repository; their numbers are quoted here.
+- **REPORTED**: written by users of comparable tools in their public issue trackers, read on
+  2026-12-01 (issues ranked by reactions and comments). It says what people ask for, not what
+  Atlas does. The study notes are kept outside the repository and no tool is named here.
 - **ASSUMED**: not checked. Each is listed again in section 7.
 
 Words. **Page**: the WebView and its TypeScript. **App process**: the Rust program that owns the
@@ -91,6 +99,33 @@ repository keys of problem 3.9.
 **The moment that hurts most today** (owner, in the task): going back and forth between an outside
 terminal and Atlas. Atlas sees agents; the person acts on them somewhere else.
 
+### What only Atlas does
+
+A desktop tool that runs many agents in terminals across worktrees already exists and is widely
+used, and so do self-hosted bot workspaces. What their users ask for most (REPORTED) is, in order:
+seeing several agents at once; a "needs me" signal they can trust; never losing a session silently;
+staying fast with many terminals; and input that behaves like a native terminal. Bot users ask for
+narrow permissions, a draft before anything leaves, hard cost ceilings, and software that stays
+local and open. A Workshop that only matches the first list gives person A no reason to switch.
+
+Atlas is different in four ways, and each slice must carry at least one of them:
+
+1. **Review in the product's own terms.** From a waiting or finished agent, one press reaches what it
+   changed, in files and in the map's words: which concepts, decisions and wiki pages its change
+   touches. Reviewing is the most frequent act after answering (problem 1.12), and Atlas already owns
+   Changes and the map; no terminal tool does.
+2. **A status that can be trusted.** A row says why an agent waits, from a closed list of reasons,
+   says so when Atlas cannot tell, and never claims "needs you" without evidence (goal 1, criteria 3
+   and 4). Users of other tools turn their notices off because they are noisy (REPORTED).
+3. **Bots with limits that hold.** A bot's permissions are refused in Rust, its results are drafts,
+   and its ceilings refuse instead of shortening (goal 2).
+4. **Local, with no account, for good.** Data stays ordinary Markdown in the person's folder; nothing
+   needs a sign-in or a licence server (`.claude/rules/local-first.md`). Bot users' loudest complaint
+   is a project that closed its source or added a sign-in after they adopted it (REPORTED).
+
+*Fails if* a slice's acceptance is met equally by a tool the person already has and the slice adds
+none of the four; such a slice is cut or reshaped before it is built.
+
 ---
 
 ## 2. Goal 1: work with agents inside Workshop
@@ -112,11 +147,16 @@ needs an answer and why, open its terminal, answer there, and get from its row t
 | 1.6 | The person's agent tools are not on the path of a program started from Finder, so a naive start does not find `claude`. | PRIOR E11 (login-only shell: not found; login and interactive: found) |
 | 1.7 | One agent can be told, by text planted in what it reads, to act on another. Any channel Atlas adds between sessions is a new way to do that. | PRIOR a reviewer's probe: a peer check by executable was passed 10 of 10 |
 | 1.8 | A person's "no" to an approval produces no event from the agent tool, so a state light can stick. | PRIOR E15 |
-| 1.9 | Typing Korean in a web terminal is a known source of defects. | ASSUMED until the typing probe |
+| 1.9 | Typing Korean in a web terminal is a known source of defects. | REPORTED: a tool built on the same web terminal library keeps receiving Korean input bugs (a syllable appears only after Space; text doubled, then gone; characters dropped). ASSUMED for Atlas's own WebView until the typing probe |
 | 1.10 | "Needs you" has many causes: a tool approval, a question, a plan to approve, a sandboxed command asking for network access, a tool server asking for input, the folder-trust dialog, a finished reply, a turn that failed, a usage limit that ended while the Mac slept, sign-in. With subagents, events arrive from several agents at once, and an approval carries no id that a later "tool finished" could be matched to. | PRIOR two reviews (the tool's hooks reference, read); PRIOR E15 (no tool id on the approval event); MEASURED E18: the main agent's reply finished while a helper still ran with an approval open inside it, a helper's result came back as a turn beginning that nobody typed, and the question tool arrived as an approval request |
 | 1.11 | In a folder the person has not trusted, the agent tool's trust dialog comes before every hook, with "No, exit" preselected. A session in a new worktree is silent from its first moment, and a stray Enter ends it. | PRIOR E2; MEASURED E17 (zero hook events, the tool exited 0.8 s after Enter) |
 | 1.12 | From a session there is no path to what it changed (moment A4) or to finishing the work (A5). Reviewing is the second most frequent act after answering. | By construction: Workshop rows link to no change list today (VERIFIED the non-goals above) |
 | 1.13 | Starting work at scale: forty agents are forty presses and forty typed prompts; the owner's usual way is a lead agent that starts workers. | PRIOR a review |
+| 1.14 | Seeing several agents at once is the largest request users make of a multi-agent terminal tool: several worktrees' terminals side by side, or one project per window. The first version shows one terminal at a time. | REPORTED (the two most-voted feature requests) |
+| 1.15 | With twenty agents, the person works through a queue of waiting ones. There is no way to go to the next agent that needs them; they scan the list each time. | REPORTED (a request for a key to the next waiting agent) |
+| 1.16 | Notices fail in both directions. A notice for every finished turn or helper teaches people to turn notices off; an auto-approved prompt that still raises "attention" does the same; and a missed real wait is the opposite failure. Atlas has no rule for when it raises a system notification. | REPORTED (several reports, both directions) |
+| 1.17 | Losing agents is the loss people feel most. In one report a restart left 2 of more than 130 sessions while an orchestrating agent believed the others were still running. The first version ends every agent on quit, update and development rebuild: loudly, but every time. | REPORTED; the first version's trade, 7.1 of the architecture |
+| 1.18 | A holder that outlives updates can leave older copies running: hidden agent processes and swap in the tens of gigabytes. On this Mac, three terminal holders of different builds of one such tool were alive at once on 2026-12-01, the oldest for 3 days 17 hours. | REPORTED; MEASURED `ps` on the owner's Mac |
 
 ### Solved means, first version (each can fail)
 
@@ -191,6 +231,30 @@ typed prompt, and reviewing is one press away in Changes for that repository.
     channel between the app and the terminal holder. *Fails if* the recorded attack is granted
     anything.
 
+### Solved means, added from what users report (each can fail)
+
+Each names the step it belongs to.
+
+15. *First version.* One key, from anywhere in Workshop, goes to the next session that needs the
+    person, the oldest wait first, and opens its terminal. *Fails if* it lands on a session whose
+    headline is not "Needs you", or skips one that is.
+16. *Rows that say why (step 2).* A system notification is raised only when a session starts needing
+    the person: once per wait, naming the reason. None is raised for a finished turn, a helper or a
+    request the agent tool approved by itself, unless the person turns finished turns on. *Fails
+    if*, on the stand-in agent's scripts, a word that leaves the headline outside "Needs you" raises
+    a notice, or one wait raises two.
+17. *Survival.* After an update exactly one terminal holder runs; the sessions of the older one are
+    handed over, or ended and listed as ended. *Fails if* a program started by an older build is
+    alive and on no row.
+18. *Several at once (slice W4, right after the first screen; architecture section 14).* Two to four sessions are
+    visible side by side, each typed into in place. *Fails if* the page's memory in the app's own
+    WebView, with four panes shown over forty sessions in turn, passes the figure the typing probe
+    sets for it.
+19. *Review in the product's own terms (right after the beta; architecture section 14).* From a session's row,
+    one press shows what its worktree changed against its base, with the concepts, decisions and
+    wiki pages the changed files belong to. *Fails if* it opens on another worktree, or lists files
+    with no map terms where the vault maps those files.
+
 ### Non-goals
 
 - A code editor, a file tree that edits, or a debugger. "IDE" here means the place where agents
@@ -207,6 +271,10 @@ typed prompt, and reviewing is one press away in Changes for that repository.
 - An agent starting, typing into or approving a session. "An agent may ask for a session, and the
   person approves it" is a later decision of its own.
 - Windows and Linux terminals in the first rounds: one honest line there. Remote machines.
+- Several accounts for one agent tool, and moving to another account at a usage limit. Users of
+  other tools ask for it (REPORTED); the agent tool's own sign-in owns accounts.
+- Creating a worktree for every task by default. Users of other tools ask to turn that off
+  (REPORTED); a start in Atlas is always in a worktree that already exists.
 
 ---
 
@@ -231,6 +299,9 @@ and read what it produced before it counts.
 | 2.8 | The record of what ran is in three files with three writers and no shared key: the pass ledger (page), the tool-write log (tool server), the model-call log (app process). None says which job or what started it. | VERIFIED `src/entities/library-round/model/round-ledger.ts`; `src-tauri/crates/mcp-server/src/audit/activity_log.rs`; `src-tauri/src/llm_audit.rs` |
 | 2.9 | A bot file is an instruction that can arrive by `git pull`. | By construction; today's answer for schedules is an allowance per computer keyed by the whole definition (VERIFIED `src/shared/lib/connectors/machine-approvals.ts`) |
 | 2.10 | Goal 1 and goal 2 meet. A hosted agent is an unsandboxed program of the person: it can write any file the person can, including a bot file in the vault and Atlas's own files under app data. Today's allowance is in the page's `localStorage`; a plain file would be no better. Text planted in what a hosted agent reads could write a bot and its allowance and gain an unattended run whose connector secrets Rust resolves from the keychain, which the terminal agent could not read itself. | VERIFIED `machine-approvals.ts:56, 105`; PRIOR a review; PRIOR E8 (a keychain item is readable without a prompt only by the program that created it) |
+| 2.11 | An approval tied to the agent's exact wording pushes people to "always allow": the agent rewords its request on every retry, the card never matches, and the lasting allow is the only way out. Atlas's rule "a yes is for what was shown" (architecture 3.8) carries the same risk if a turn may retry around an open card. | REPORTED |
+| 2.12 | Cost runs with nobody present. A bot that wakes on a timer can spend money while idle, even when its file says it is paused; people lose a week's quota in hours and ask which job spent it. Today's ceilings count runs and minutes, not tokens or money, and the ledger does not say what a run used. | REPORTED; VERIFIED the ceilings of 2.7 |
+| 2.13 | Strictly one run at a time makes a short job wait behind a long one; with many bots the wait is minutes. Today's rule is one run at a time. | REPORTED; VERIFIED `src/views/library/lib/rounds/use-rounds-runner.ts:97` ("runs due rounds one at a time") |
 
 ### Solved means (each can fail)
 
@@ -258,6 +329,19 @@ and read what it produced before it counts.
    what waits for them; person A can open the exact tool list, the record and the file. *Fails if*,
    on a fixture bot, any of the five is missing from the page, or the page shows a path or a tool's
    name before the detail is opened.
+10. A yes is for an act and its target, not for the agent's wording. While a card is open the turn
+    waits and cannot retry around it, so what the person read is what runs. A lasting yes, when the
+    person chooses one, names one act on one target (this tool on this folder, this address), never
+    every act of a tool. *Fails if* a turn sends a second request while a card is open, a yes runs a
+    different act or target, or a lasting yes covers a target it does not name.
+11. Cost has ceilings that refuse. Each bot states a ceiling of tokens a run and a day (and money,
+    where the runner can count it); a run that reaches one ends as "cut off" and says which. Every
+    run's record says what it used. A bot with no run due makes no model call. *Fails if*, with the
+    test's clock, an idle bot calls a model, a run passes its ceiling, or a run's record has no
+    usage line.
+12. How many runs may be alive at once is a stated number with its reason, and a run that waits for
+    another says so on the bot's page. *Fails if* a waiting run shows as "running", or more runs are
+    alive than the number allows.
 
 ### Non-goals
 
@@ -471,6 +555,8 @@ a full redraw. Gates are counts, never milliseconds (VERIFIED `architecture.md`)
 | The counts of section 4 hold on `main`, not only on the parked tree | re-run the listed commands before each count's first slice |
 | Page memory in the real WebView is close to what headless browsers showed | one reading in the typing probe after forty show-and-leave cycles; count checks in the app |
 | The agent tool applies its hook matchers as its reference says | the first minutes of the walk on a beta; a reserve word table if not |
+| Two to four web terminals on screen at once fit the page's memory in the app's own WebView | the typing probe's memory reading, taken also with four panes |
+| What users of comparable tools report is what Atlas's own users will meet | the walk on a beta counts how often agents were lost, how often a headline was wrong, and how often the person scanned the list instead of using the next-waiting key |
 
 ---
 
@@ -483,8 +569,16 @@ a real agent tool (E18), after an earlier real turn (E15), supplied what rows 1.
 about hooks. The experiments, the probes and the review reports are kept outside the repository;
 this document quotes their numbers.
 
+On the same day, the public issue trackers of a widely used multi-agent terminal tool and of a
+self-hosted bot workspace were read, ranked by reactions and comments, to check this problem against
+what their users ask for. Rows marked REPORTED come from that reading; the notes and links are kept
+outside the repository.
+
 ---
 
 ## Revisions
 
 - 2026-12-01: first version, stating the problem as it stands after six independent reviews.
+- 2026-12-01: added what users of comparable tools report (problems 1.14 to 1.18, 2.11 to 2.13,
+  the REPORTED mark), "What only Atlas does", and criteria 15 to 19 of goal 1 and 10 to 12 of
+  goal 2. Where they fall in the order is decided in the architecture, section 14.
