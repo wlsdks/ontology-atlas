@@ -141,6 +141,13 @@ today: the feature is behind a switch, off by default (criterion 12). A person w
 in Atlas and quits Atlas loses that agent; the dialog, the quit question and the update offer say so
 before, and the rows after a crash say so afterwards.
 
+**The Work status spec's non-goals that change** (`docs/specs/2026-11-21-work-status-destination.md:914-924`,
+record `d3de3e43`): "starting an agent" is reversed for an existing worktree on the person's press;
+"typing to an agent, answering it" is reversed for hosted sessions, where Atlas carries keystrokes
+and composes none; "sending a message into a running session" is narrowed to what the person types
+into a hosted terminal, with still no way into a session Atlas did not start; "the tool or command an
+agent asks approval for" stays hidden.
+
 | Way to give back the ability | Value | Usability | Feasibility | Local-first | Verdict |
 |---|---|---|---|---|---|
 | **Status quo**: agents in the person's own terminal, Workshop reads their session list every 10 s | rows late and Claude Code only; no way from a row to the agent | two apps, the trip the owner names | works today | holds | loses: it is the problem |
