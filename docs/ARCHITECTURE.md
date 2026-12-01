@@ -199,6 +199,20 @@ to the crates the MCP server uses and to two new ones, `map-layout` and
 and deletes each TypeScript copy as it moves (decision
 `docs/records/decisions/2026-11-29-app-logic-in-rust-70acd733-6536-4bc6-9547-7b13aa167f38.md`).
 
+### Core architecture (planned)
+
+`docs/specs/2026-12-01-atlas-core-architecture.md` is the structure new work
+follows: thirteen domains that each own their facts, crates of three kinds
+(foundation, rule, service; no service crate depends on another), domains
+meeting through a fact, then a composition, then a port, and count and size
+budgets for memory and CPU. Its problem definition
+(`docs/specs/2026-12-01-atlas-core-problem.md`) and slice plan
+(`docs/specs/2026-12-01-atlas-core-slices.md`) order the work; Workshop's agent
+terminals come first (decision
+`docs/records/decisions/2026-12-01-atlas-core-architecture-b6aa98bb-dbd1-4ab4-9d92-86d7fcd5e2e5.md`).
+Nothing in it is built yet; where it and the code differ, the code is today's
+truth.
+
 ### Derived index (installed app)
 
 `src-tauri/crates/vault-index` keeps one SQLite file per vault, `search.sqlite`,
