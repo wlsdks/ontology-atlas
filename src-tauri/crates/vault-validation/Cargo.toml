@@ -6,6 +6,10 @@ edition = "2021"
 license = "MIT"
 publish = false
 
+[package.metadata.atlas]
+kind = "rule"
+domain = "vault"
+
 [dependencies]
 answer-format = { path = "../answer-format" }
 build-depth = { path = "../build-depth" }
