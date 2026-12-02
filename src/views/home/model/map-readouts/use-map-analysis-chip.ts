@@ -19,6 +19,12 @@ function turnCompletedAt(status: LocalVaultState["agentActivityStatus"]): number
   return Number.isFinite(atMs) ? atMs : null;
 }
 
+function latestLineAtMs(record: LocalVaultState["mapAnalysisRecord"]): number | null {
+  const latest = record.kind === "read" ? record.analyses.at(-1) : undefined;
+  const atMs = latest ? Date.parse(latest.at) : Number.NaN;
+  return Number.isFinite(atMs) ? atMs : null;
+}
+
 function nextLocalMidnightMs(nowMs: number): number {
   const next = new Date(nowMs);
   next.setHours(24, 0, 0, 0);
@@ -35,7 +41,14 @@ export function useMapAnalysisChip(vault: LocalVault, folderPath: string | null)
   const mappingRun = useFolderMappingRun(folderPath ?? "");
   const pressRunning = mappingRun !== null && isMappingActive(mappingRun);
   const turnRunning = isAgentTurnRunning(vault.agentActivityStatus);
-  const turnCompletedAtMs = turnCompletedAt(vault.agentActivityStatus);
+  // The app clears its heartbeat when a turn ends: the record's last line when it goes is that turn's.
+  const lastLineAtMs = latestLineAtMs(vault.mapAnalysisRecord);
+  const [turnEnd, setTurnEnd] = useState({ folderPath, running: turnRunning, finishedLineAtMs: null as number | null });
+  if (turnEnd.folderPath !== folderPath) setTurnEnd({ folderPath, running: turnRunning, finishedLineAtMs: null });
+  else if (turnEnd.running !== turnRunning) {
+    setTurnEnd({ folderPath, running: turnRunning, finishedLineAtMs: turnRunning ? turnEnd.finishedLineAtMs : lastLineAtMs });
+  }
+  const turnCompletedAtMs = turnCompletedAt(vault.agentActivityStatus) ?? turnEnd.finishedLineAtMs;
   const loaded = vault.status === "loaded" ? vault.manifest : null;
   const projects = useMemo(() => (loaded?.docs ?? []).filter((doc) => doc.frontmatter.kind === "project"), [loaded]);
   const mapEmpty = useMemo(() => !(loaded?.docs ?? []).some((doc) => isConceptKind(doc.frontmatter.kind)), [loaded]);
