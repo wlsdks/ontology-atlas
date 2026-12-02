@@ -75,13 +75,6 @@ fn choose_terminal_credential(carriers: &[CredentialCarrier]) -> Option<usize> {
     Some(index)
 }
 
-/// A login signed in for the app's folder, or refreshed there, is newer than the terminal's and
-/// stays; an unknown stamp on either side keeps the terminal's, as before an app sign-in existed.
-#[cfg(any(target_os = "macos", test))]
-fn app_login_is_newer(app_written: Option<&str>, terminal_written: Option<&str>) -> bool {
-    matches!((app_written, terminal_written), (Some(app), Some(terminal)) if app > terminal)
-}
-
 /// The digest is the only form of the secret compared, logged or kept.
 #[cfg(any(target_os = "macos", test))]
 fn credential_digest(secret: &str) -> String {
@@ -160,6 +153,12 @@ fn merge_oauth_account(
 /// session, because that item shadows the linked file. Failure is silent.
 /// The secret rides one `security` argv, as when Claude Code writes the item itself; only its digest is logged.
 pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
+    // A login the person made for this folder is theirs; copying or linking the terminal's over
+    // it would undo the sign-in. Reset removes the mark and returns the folder to the mirror.
+    if crate::acp::isolation::signed_in_here(config_dir) {
+        log::info!("acp login kept: signed in for the app's folder");
+        return true;
+    }
     #[allow(unused_mut)]
     let mut mirrored = false;
     #[cfg(target_os = "macos")]
@@ -228,19 +227,8 @@ pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
             ]);
             let installed = bounded_output(read_app, KEYCHAIN_PROBE_TIMEOUT)
                 .map(|secret| credential_digest(secret.trim_end_matches(['\n', '\r'])));
-            let app_written = installed.as_ref().and_then(|_| {
-                let mut show_app = std::process::Command::new("security");
-                show_app.args(["find-generic-password", "-s", &app_service, "-a", &account]);
-                parse_keychain_written(&bounded_output(show_app, KEYCHAIN_PROBE_TIMEOUT)?)
-            });
             if installed.as_deref() == Some(carrier.digest.as_str()) {
                 log::info!("acp login already matches {}", carrier.label);
-                mirrored = true;
-            } else if app_login_is_newer(app_written.as_deref(), carrier.written.as_deref()) {
-                log::info!(
-                    "acp login kept: the app's own login is newer than {}",
-                    carrier.label
-                );
                 mirrored = true;
             } else {
                 let mut write = std::process::Command::new("security");

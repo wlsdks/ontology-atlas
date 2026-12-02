@@ -1,7 +1,7 @@
 mod credential_mirror;
 mod sign_in;
 
-pub(crate) use sign_in::sign_in_isolated;
+pub(crate) use sign_in::{sign_in_isolated, signed_in_here, stop_sign_in};
 
 use std::path::{Path, PathBuf};
 
@@ -274,13 +274,7 @@ fn clear_shadowing_credentials(config_dir: &Path, cli: Option<&Path>, path_env: 
         let Some(cli) = cli else {
             return;
         };
-        let mut probe = std::process::Command::new(cli);
-        crate::child_process::no_console::hide_console(&mut probe);
-        crate::child_process::working_dir::run_from_temp_dir(&mut probe);
-        probe
-            .args(["auth", "status"])
-            .env("PATH", path_env)
-            .env("CLAUDE_CONFIG_DIR", config_dir);
+        let probe = isolated_status_command(cli, config_dir, path_env);
         let Some(stdout) = bounded_output(probe, LOGIN_PROBE_TIMEOUT) else {
             return;
         };
@@ -291,6 +285,7 @@ fn clear_shadowing_credentials(config_dir: &Path, cli: Option<&Path>, path_env: 
         let _ = std::process::Command::new("security")
             .args(["delete-generic-password", "-s", &service])
             .output();
+        sign_in::forget_signed_in_here(config_dir);
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -321,20 +316,33 @@ pub(crate) fn remove_shadow_credentials(config_dir: &Path) {
     }
 }
 
+/// `claude auth status` for the app's folder, in the session's cleared environment: an
+/// inherited `ANTHROPIC_API_KEY` answers "logged in" for a folder the session cannot use.
+fn isolated_status_command(cli: &Path, config_dir: &Path, path_env: &str) -> std::process::Command {
+    let mut command = std::process::Command::new(cli);
+    crate::child_process::no_console::hide_console(&mut command);
+    crate::child_process::working_dir::run_from_temp_dir(&mut command);
+    super::launch::runtime_environment::apply_runtime_environment(
+        &mut command,
+        "claude-acp",
+        path_env,
+    );
+    command
+        .args(["auth", "status"])
+        .env("CLAUDE_CONFIG_DIR", config_dir);
+    command
+}
+
 /// Measures the folder the app uses, not the user's. `None` when it cannot ask.
 pub(crate) fn probe_isolated_logged_out(
     cli: &Path,
     config_dir: &Path,
     path_env: &str,
 ) -> Option<bool> {
-    let mut command = std::process::Command::new(cli);
-    crate::child_process::no_console::hide_console(&mut command);
-    crate::child_process::working_dir::run_from_temp_dir(&mut command);
-    command
-        .args(["auth", "status"])
-        .env("PATH", path_env)
-        .env("CLAUDE_CONFIG_DIR", config_dir);
-    let stdout = bounded_output(command, LOGIN_PROBE_TIMEOUT)?;
+    let stdout = bounded_output(
+        isolated_status_command(cli, config_dir, path_env),
+        LOGIN_PROBE_TIMEOUT,
+    )?;
     // Unparseable is neither logged in nor out.
     serde_json::from_str::<serde_json::Value>(stdout.trim())
         .ok()?

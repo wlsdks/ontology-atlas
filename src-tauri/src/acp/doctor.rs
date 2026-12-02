@@ -301,11 +301,7 @@ pub(crate) fn repair(ctx: &DoctorContext<'_>, check_id: &str) -> Result<(), Stri
                 ctx.path_env,
             )
             .map_err(|reason| format!("repair-failed:{reason}"))?;
-            if acp::isolation::sign_in_isolated(cli, &dir, ctx.path_env) {
-                Ok(())
-            } else {
-                Err("repair-failed:sign-in".to_string())
-            }
+            acp::isolation::sign_in_isolated(cli, &dir, ctx.path_env)
         }
         "npx-cache" => {
             let entry =

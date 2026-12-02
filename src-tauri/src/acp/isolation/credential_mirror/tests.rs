@@ -244,17 +244,3 @@ fn the_compact_stamp_is_utc_seconds_without_separators() {
     let first = time::OffsetDateTime::from_unix_timestamp(0).unwrap();
     assert_eq!(compact_utc_stamp(first), "19700101000000");
 }
-
-#[test]
-fn an_app_login_newer_than_the_terminals_is_kept_and_an_older_one_is_replaced() {
-    assert!(app_login_is_newer(
-        Some("20261202131500"),
-        Some("20260901080000")
-    ));
-    assert!(!app_login_is_newer(
-        Some("20260901080000"),
-        Some("20261202131500")
-    ));
-    assert!(!app_login_is_newer(None, Some("20261202131500")));
-    assert!(!app_login_is_newer(Some("20261202131500"), None));
-}

@@ -1,25 +1,67 @@
-use std::path::Path;
-use std::process::{Command, Stdio};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// A browser sign-in a person completes by hand; past this the attempt is abandoned.
-pub(crate) const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 const SIGN_IN_POLL: Duration = Duration::from_millis(200);
+
+/// Written into the app's folder only after a sign-in made there succeeds. Its presence is the
+/// one proof the folder's login is the person's own app sign-in and not a mirrored copy, so the
+/// mirror leaves that login alone; reset deletes the folder and the mark with it.
+const SIGNED_IN_HERE_MARK: &str = ".atlas-signed-in-here";
+
+/// The attempt in flight, so a second press is refused and app exit can end it.
+static RUNNING: Mutex<Option<Arc<Mutex<Child>>>> = Mutex::new(None);
+
+pub(crate) fn signed_in_here(config_dir: &Path) -> bool {
+    mark_path(config_dir).is_file()
+}
+
+pub(crate) fn forget_signed_in_here(config_dir: &Path) {
+    let _ = std::fs::remove_file(mark_path(config_dir));
+}
+
+fn mark_path(config_dir: &Path) -> PathBuf {
+    config_dir.join(SIGNED_IN_HERE_MARK)
+}
 
 /// Claude Code's own subscription sign-in, the command `claude-agent-acp` offers its clients
 /// (`auth login --claudeai`), run against the app's folder so the login lands where sessions
-/// read it. Output is never read: it names the account. `true` only on exit 0.
-pub(crate) fn sign_in_isolated(cli: &Path, config_dir: &Path, path_env: &str) -> bool {
-    sign_in_with(sign_in_command(cli, config_dir, path_env), SIGN_IN_TIMEOUT)
+/// read it. Output is never read: it names the account. `Ok` only on exit 0.
+pub(crate) fn sign_in_isolated(
+    cli: &Path,
+    config_dir: &Path,
+    path_env: &str,
+) -> Result<(), String> {
+    sign_in_with(sign_in_command(cli, config_dir, path_env), SIGN_IN_TIMEOUT)?;
+    std::fs::write(mark_path(config_dir), b"").map_err(|err| format!("repair-failed:mark:{err}"))
+}
+
+/// Ends an attempt still waiting on the browser; called on app exit.
+pub(crate) fn stop_sign_in() {
+    let running = RUNNING.lock().ok().and_then(|mut slot| slot.take());
+    if let Some(child) = running {
+        if let Ok(mut child) = child.lock() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
 }
 
 fn sign_in_command(cli: &Path, config_dir: &Path, path_env: &str) -> Command {
     let mut command = Command::new(cli);
     crate::child_process::no_console::hide_console(&mut command);
     crate::child_process::working_dir::run_from_temp_dir(&mut command);
+    // The session's cleared environment, or an inherited API key signs the attempt in instead.
+    crate::acp::launch::runtime_environment::apply_runtime_environment(
+        &mut command,
+        "claude-acp",
+        path_env,
+    );
     command
         .args(["auth", "login", "--claudeai"])
-        .env("PATH", path_env)
         .env("CLAUDE_CONFIG_DIR", config_dir)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -27,73 +69,55 @@ fn sign_in_command(cli: &Path, config_dir: &Path, path_env: &str) -> Command {
     command
 }
 
-fn sign_in_with(mut command: Command, limit: Duration) -> bool {
-    let started = Instant::now();
-    let Ok(mut child) = command.spawn() else {
-        log::info!("acp sign-in: spawn failed");
-        return false;
+fn sign_in_with(mut command: Command, limit: Duration) -> Result<(), String> {
+    let child = {
+        let mut slot = RUNNING
+            .lock()
+            .map_err(|_| "repair-failed:sign-in".to_string())?;
+        if slot.is_some() {
+            return Err("repair-failed:sign-in-running".to_string());
+        }
+        let child = command
+            .spawn()
+            .map_err(|_| "repair-failed:sign-in".to_string())?;
+        let child = Arc::new(Mutex::new(child));
+        *slot = Some(Arc::clone(&child));
+        child
     };
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => {
+    let started = Instant::now();
+    let outcome = loop {
+        let polled = child.lock().map(|mut child| child.try_wait());
+        match polled {
+            Ok(Ok(Some(status))) => {
                 log::info!(
                     "acp sign-in: exit={:?} duration_ms={}",
                     status.code(),
                     started.elapsed().as_millis()
                 );
-                return status.success();
+                break status.success();
             }
-            Ok(None) if started.elapsed() >= limit => {
-                let _ = child.kill();
-                let _ = child.wait();
+            Ok(Ok(None)) if started.elapsed() >= limit => {
+                if let Ok(mut child) = child.lock() {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                }
                 log::info!("acp sign-in: abandoned after {}s", limit.as_secs());
-                return false;
+                break false;
             }
-            Ok(None) => std::thread::sleep(SIGN_IN_POLL),
-            Err(_) => return false,
+            Ok(Ok(None)) => std::thread::sleep(SIGN_IN_POLL),
+            _ => break false,
+        }
+    };
+    if let Ok(mut slot) = RUNNING.lock() {
+        // Only this attempt's entry; app exit may already have taken it.
+        if slot.as_ref().is_some_and(|held| Arc::ptr_eq(held, &child)) {
+            *slot = None;
         }
     }
+    outcome
+        .then_some(())
+        .ok_or_else(|| "repair-failed:sign-in".to_string())
 }
 
 #[cfg(all(test, unix))]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_sign_in_counts_only_when_the_command_exits_zero() {
-        assert!(sign_in_with(
-            Command::new("/usr/bin/true"),
-            Duration::from_secs(5)
-        ));
-        assert!(!sign_in_with(
-            Command::new("/usr/bin/false"),
-            Duration::from_secs(5)
-        ));
-    }
-
-    #[test]
-    fn a_sign_in_nobody_finishes_is_abandoned_at_its_limit() {
-        let mut sleeper = Command::new("/bin/sleep");
-        sleeper.arg("30");
-        assert!(!sign_in_with(sleeper, Duration::from_millis(300)));
-    }
-
-    #[test]
-    fn the_sign_in_runs_against_the_app_folder_and_reads_no_output() {
-        let command = sign_in_command(
-            Path::new("/opt/claude"),
-            Path::new("/app/agent-config/claude-acp"),
-            "/bin",
-        );
-        let args: Vec<_> = command
-            .get_args()
-            .map(|arg| arg.to_string_lossy().to_string())
-            .collect();
-        assert_eq!(args, ["auth", "login", "--claudeai"]);
-        let config = command
-            .get_envs()
-            .find(|(key, _)| *key == "CLAUDE_CONFIG_DIR")
-            .and_then(|(_, value)| value.map(|value| value.to_string_lossy().to_string()));
-        assert_eq!(config.as_deref(), Some("/app/agent-config/claude-acp"));
-    }
-}
+mod tests;

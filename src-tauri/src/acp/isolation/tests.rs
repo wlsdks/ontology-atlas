@@ -252,6 +252,28 @@ fn prepare_isolated_config_without_credentials_does_not_invent_a_link() {
 }
 
 #[test]
+fn a_folder_signed_in_from_the_app_keeps_its_login_and_links_no_terminal_file() {
+    let base = std::env::temp_dir().join(format!("atlas-acp-signed-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let app_data = base.join("appdata");
+    let home = base.join("home");
+    std::fs::create_dir_all(home.join(".claude")).expect("home");
+    std::fs::write(home.join(".claude").join(".credentials.json"), "{\"t\":1}").expect("file");
+    let dir = app_data.join("agent-config").join("claude-acp");
+    std::fs::create_dir_all(&dir).expect("folder");
+    std::fs::write(dir.join(".atlas-signed-in-here"), b"").expect("mark");
+
+    let dir =
+        prepare_isolated_config("claude-acp", &app_data, Some(&home), None, "").expect("prepared");
+    assert!(
+        std::fs::symlink_metadata(dir.join(".credentials.json")).is_err(),
+        "the terminal's login was linked over the app's own sign-in"
+    );
+    assert!(signed_in_here(&dir));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
 fn guarded_runtime_isolation_failure_blocks_launch_preparation() {
     let nonce = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
