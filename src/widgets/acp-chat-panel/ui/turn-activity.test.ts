@@ -116,6 +116,20 @@ describe('turnActivity', () => {
     expect(turnActivity(kindOpen, 0, 'atlas-vault', true).label).toEqual({ kind: 'known', text: 'reclassifyNode' });
   });
 
+  it('counts writes and names the call when Codex titles it server-colon-tool', () => {
+    const events: AcpEvent[] = [
+      user,
+      tool('t1', 'atlas-vault: add_concepts', 'execute', 'completed',
+        { server: 'atlas-vault', tool: 'add_concepts', arguments: { concepts: [] } },
+        { result: { content: mcpText({ concepts: [{ slug: 'domains/a', ok: true, changed: true }, { slug: 'domains/b', ok: true, changed: true }] }) }, error: null }),
+      tool('t2', 'atlas-vault: analyze_repo_structure', 'execute', 'in_progress',
+        { server: 'atlas-vault', tool: 'analyze_repo_structure', arguments: {} }),
+    ];
+    const activity = turnActivity(events, 0, 'atlas-vault', true);
+    expect(activity.written).toEqual({ concepts: 2, relations: 0 });
+    expect(activity.label?.kind, 'the raw server-colon title reached the screen').toBe('known');
+  });
+
   it('counts a concept once when the turn writes it again', () => {
     const events: AcpEvent[] = [
       user,
