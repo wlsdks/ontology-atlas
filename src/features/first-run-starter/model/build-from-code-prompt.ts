@@ -6,6 +6,13 @@
  * The map's start step sends the same turn; it names the code folder outright, or the agent
  * hunts for it with commands outside it, and each of those stops on a permission card.
  */
+const FIRST_MAP_OPENING = 'Build a first map of ';
+
+/** Whether a turn is the one `buildFromCodePrompt` writes, so a transcript can show it as one line. */
+export function isBuildFromCodePrompt(text: string): boolean {
+  return text.startsWith(FIRST_MAP_OPENING);
+}
+
 export function buildFromCodePrompt(
   rootPath: string | null,
   folderName: string | null,
@@ -25,7 +32,7 @@ export function buildFromCodePrompt(
       : `${rootPath} (the vault sits inside it, at ${rootPath}/atlas)`;
   const readInside = rootPath ?? 'that folder';
   return [
-    `Build a first map of ${codeRoot}.`,
+    `${FIRST_MAP_OPENING}${codeRoot}.`,
     '',
     `Read the code and docs through this server's \`analyze_repo_structure\` and your own file read and`,
     `search tools, always with an absolute path inside ${readInside}. A read-only command on named files`,

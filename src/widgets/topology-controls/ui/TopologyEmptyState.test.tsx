@@ -39,6 +39,17 @@ describe("TopologyEmptyState", () => {
    * the offer
    * is a dead end; the link itself is asserted, not only the count.
    */
+  it('says an agent is drawing the first map, and offers no create door, while its turn runs on an empty folder', () => {
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <TopologyEmptyState conceptCount={0} agentBuilding canCreateNode onCreateNode={() => {}} />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole("status", { name: new RegExp(EMPTY.titleAgentBuilding) })).toBeInTheDocument();
+    expect(screen.queryByText(EMPTY.titleNoProjects), 'the folder was called empty while the agent filled it').not.toBeInTheDocument();
+    expect(screen.queryByTestId("empty-create-node")).not.toBeInTheDocument();
+  });
+
   it('does not suggest browsing when there are no concepts', () => {
     renderEmpty(0);
     expect(screen.queryByText(EMPTY.ctaTree)).not.toBeInTheDocument();

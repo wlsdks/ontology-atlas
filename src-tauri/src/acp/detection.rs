@@ -37,6 +37,8 @@ pub(crate) struct AcpRuntimeStatus {
     /// Without isolation the user's global settings apply and there is no permission
     /// gate; the UI must say so.
     pub isolated: bool,
+    /// The app can install it into its own folder (`INSTALLABLE_CLI`).
+    pub installable: bool,
 }
 
 /// One answer for display and launch, or the UI names one program and runs another.
@@ -134,6 +136,7 @@ pub(crate) fn detect_runtimes(
                     RegistryLaunch::Binary { .. } => None,
                 },
                 isolated: isolation_for(&agent.id).is_some(),
+                installable: crate::acp::install::cli::installable_package(&agent.id).is_some(),
             }
         })
         .collect()

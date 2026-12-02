@@ -88,7 +88,7 @@ describe('a mapping run in the Runs list', () => {
     const unsubscribe = subscribeAgentChatIntent(opened);
     fireEvent.click(within(dialog).getByTestId('work-runs-open'));
     expect(within(dialog).getByTestId('work-runs-open')).toHaveTextContent('Continue');
-    expect(opened).toHaveBeenCalledExactlyOnceWith(null, null);
+    expect(opened).toHaveBeenCalledExactlyOnceWith(null, null, null);
     unsubscribe();
     fireEvent.click(within(dialog).getByTestId('work-runs-close-run'));
     expect(workRuns.read().runs.has(KEY)).toBe(false);

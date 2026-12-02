@@ -1,3 +1,4 @@
+import type { useAcpRuntimeController } from "./agent/use-acp-runtime-controller";
 import type { useTopologyAgentOrchestration } from "./agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "./authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "./use-topology-canvas-focus";
@@ -12,7 +13,7 @@ import { type AcpMapIntent } from "@/widgets/acp-chat-panel";
 import { useCallback, useMemo } from "react";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { restoreTopologyFocusAfterDatasheetClose } from "../lib/keyboard/topology-focus-return";
-import { resolveTopologyNodeClickRouteState, selectTopologyPathRouteState } from "./route-state/url-state";
+import { resolveTopologyNodeClickRouteState } from "./route-state/url-state";
 
 interface Options {
   setExpandAllActive: React.Dispatch<React.SetStateAction<boolean>>;
@@ -32,6 +33,7 @@ interface Options {
     | "setNodePopoverDismissed"
     | "chatNodeIndex"
   >;
+  acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpPresentationVisibleRef">;
 }
 
 type SelectOptions = { preserveImpact?:boolean;keepIndexOpen?:boolean;exitPath?:boolean | 'when-complete' };
@@ -68,7 +70,7 @@ function selectFromCurrentContext(context:React.RefObject<SelectionContext>,slug
 export function useTopologyNavigationActions({
   setExpandAllActive, setRouteState, topologyCanvasFocus, topologyPreferences,
   topologyAuthoring, topologyGraphProjection, topologyIndexPresentation, topologySourceReadiness,
-  topologyAgentOrchestration, topologyInspectorState
+  topologyAgentOrchestration, topologyInspectorState, acpRuntimeController
 }: Options) {
   const { interactionSelectedSlugRef, setFullDetailSlug, setSelectedRelationActive, setNodePopoverDismissed } = topologyCanvasFocus;
   const { neural } = topologyPreferences;
@@ -87,8 +89,8 @@ export function useTopologyNavigationActions({
   const handleSelect=useMemo(()=>selectFromCurrentContext.bind(null,selectionContext),[selectionContext]);
 
   const handleAcpMapIntent = useAcpMapIntent({
-    chatNodeIndex: topologyCanvasFocus.chatNodeIndex, handleSelect, interactionSelectedSlugRef, setExpandAllActive, setFullDetailSlug,
-    setMeaningEditorState, setRouteState, setSelectedEdge, setSelectedRelationActive,
+    chatNodeIndex: topologyCanvasFocus.chatNodeIndex, handleSelect,
+    presentationVisibleRef: acpRuntimeController.acpPresentationVisibleRef, setExpandAllActive, setMeaningEditorState,
   });
 
   const handleChatSuggestionAction = useCallback((suggestion: ChatSuggestion): boolean => {
@@ -136,51 +138,25 @@ export function useTopologyNavigationActions({
 }
 
 function useAcpMapIntent({
-  chatNodeIndex, handleSelect, interactionSelectedSlugRef, setExpandAllActive, setFullDetailSlug,
-  setMeaningEditorState, setRouteState, setSelectedEdge, setSelectedRelationActive,
+  chatNodeIndex, handleSelect, presentationVisibleRef, setExpandAllActive, setMeaningEditorState,
 }: {
   chatNodeIndex: ReadonlyMap<string, string>;
   handleSelect: (slug: string) => void;
-  interactionSelectedSlugRef: { current: string | null };
+  presentationVisibleRef: { readonly current: boolean };
   setExpandAllActive: Options["setExpandAllActive"];
-  setFullDetailSlug: (slug: string | null) => void;
   setMeaningEditorState: Options["topologyAuthoring"]["setMeaningEditorState"];
-  setRouteState: Options["setRouteState"];
-  setSelectedEdge: Options["topologyAuthoring"]["setSelectedEdge"];
-  setSelectedRelationActive: (active: boolean) => void;
 }) {
   return useCallback(
     (intent: AcpMapIntent) => {
-      if (intent.kind === "focus") {
-        const nodeId = chatNodeIndex.get(intent.slug);
-        if (!nodeId) return;
-        setMeaningEditorState(null);
-        setExpandAllActive(false);
-        handleSelect(nodeId);
-        return;
-      }
-
-      const sourceId = chatNodeIndex.get(intent.from);
-      const targetId = chatNodeIndex.get(intent.to);
-      if (!sourceId || !targetId || sourceId === targetId) return;
-      interactionSelectedSlugRef.current = null;
-      setExpandAllActive(false);
+      // The agent's own reads never select; a scene the person steps to in the open presentation
+      // does (docs/records/decisions/2026-12-02-agent-reads-select-nothing-736b0901-ca74-46e9-979c-f67d4c21cd73.md).
+      if (!presentationVisibleRef.current || intent.kind !== "focus") return;
+      const nodeId = chatNodeIndex.get(intent.slug);
+      if (!nodeId) return;
       setMeaningEditorState(null);
-      // Reading the relation under review must not discard its typed context.
-      // A different path still clears the previous relation selection.
-      setSelectedEdge((current) => current && (
-        (current.sourceId === sourceId && current.targetId === targetId) ||
-        (current.sourceId === targetId && current.targetId === sourceId)
-      ) ? current : null);
-      setFullDetailSlug(null);
-      setSelectedRelationActive(false);
-      setRouteState((current) =>
-        selectTopologyPathRouteState(current, {
-          sourceSlug: sourceId,
-          targetSlug: targetId,
-        }),
-      );
+      setExpandAllActive(false);
+      handleSelect(nodeId);
     },
-    [chatNodeIndex, handleSelect, interactionSelectedSlugRef, setExpandAllActive, setFullDetailSlug, setMeaningEditorState, setRouteState, setSelectedEdge, setSelectedRelationActive],
+    [chatNodeIndex, handleSelect, presentationVisibleRef, setExpandAllActive, setMeaningEditorState],
   );
 }

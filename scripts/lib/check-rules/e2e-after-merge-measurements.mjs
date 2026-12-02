@@ -48,6 +48,13 @@ export const rules = [
   spec(5306, 'map/flat-graph/map-flat-graph-deselect-refit.spec.ts', 'the Flat glide back to the overview changed', [...FLAT, ...CAMERA]),
   // Camera and input
   spec(5310, 'map/camera/camera-transition.spec.ts', 'the map camera transition changed', CAMERA),
+  spec(5311, 'map/agent-built-map.spec.ts', "refitting a map an agent grows, or what the agent's reads do to the map, changed", [
+    under(`${MAP}/ui/world/lifecycle`),
+    /^src\/views\/home\/model\/use-topology-navigation-actions\.tsx$/,
+    /^src\/views\/home\/model\/agent\/use-acp-runtime-controller\.ts$/,
+    /^src\/features\/acp-session\/model\/map-presentation\/map-intent\.ts$/,
+    /^src\/widgets\/acp-chat-panel\/ui\/chat-panel\/turn\/use-turn-reports\.ts$/,
+  ]),
   spec(5312, 'map/camera/map-pan-zoom-speed.spec.ts', 'drag and zoom speed on the map changed', [...CAMERA, under(`${MAP}/ui/input`)]),
   // The frame loop
   spec(5320, 'map/frame-loop/map-frame-allocation.spec.ts', 'per-frame work on the map changed', FRAME_LOOP),

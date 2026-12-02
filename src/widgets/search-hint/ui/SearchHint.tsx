@@ -34,6 +34,8 @@ interface Props {
   realmChip?: ReactNode;
   trailChip?: ReactNode;
   constellationControl?: ReactNode;
+  /** Search, arrange, view and saved views have nothing to act on before the first concept. */
+  mapHasNoConcepts?: boolean;
 }
 
 const subscribe = () => () => {};
@@ -55,6 +57,7 @@ export function SearchHint({
   realmChip,
   trailChip,
   constellationControl,
+  mapHasNoConcepts = false,
 }: Props) {
   const t = useTranslations('searchWidgets.hint');
   const isMac = useSyncExternalStore(subscribe, getIsMac, getIsMacServer);
@@ -114,6 +117,7 @@ export function SearchHint({
       data-search-lane-shadow-token="--chrome-shadow"
     >
       <div className="flex min-w-0 items-center justify-end gap-[var(--topology-chrome-gap)] md:justify-start">
+        {!mapHasNoConcepts ? (
         <div className={cn("pointer-events-auto shrink-0 items-center gap-[var(--topology-chrome-gap)]", phoneFocusSuppressed && realmChip ? "hidden xl:flex" : "flex")} data-testid="topology-tool-tile-group">
         {onToggleExpandAll ? (
           <div className="hidden md:block">
@@ -241,6 +245,7 @@ export function SearchHint({
           {t('searchLabel')}
         </ChromeChip>
         </div>
+        ) : null}
         {realmChip || pathChip || trailChip || analysisChip ? (
           // The status chips are what yields. From `xl` the group takes its natural
           // width up to `max-w-md`, or the path chip shrinks to one letter; past that

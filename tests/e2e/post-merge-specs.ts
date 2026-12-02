@@ -57,6 +57,7 @@ export const POST_MERGE_SPECS = [
   // The probe the geometry audits share
   "design-audits/ui-audit-probe.spec.ts",
   // Map drawing, camera and motion
+  "map/agent-built-map.spec.ts",
   "map/analysis-workbench.spec.ts",
   "map/camera/map-pan-zoom-speed.spec.ts",
   "map/chrome/map-utility-tiles-pressable.spec.ts",

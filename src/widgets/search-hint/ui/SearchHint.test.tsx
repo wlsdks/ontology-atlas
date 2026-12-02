@@ -17,6 +17,14 @@ beforeEach(() => {
 });
 
 describe("SearchHint", () => {
+  it("offers no map tools while the map has no concept, and keeps the analysis chip", () => {
+    render(
+      <SearchHint onOpenSearch={vi.fn()} onRelayout={vi.fn()} mapHasNoConcepts analysisChip={<span data-testid="analysis" />} />,
+    );
+    expect(screen.queryByTestId("topology-tool-tile-group")).toBeNull();
+    expect(screen.getByTestId("analysis")).toBeInTheDocument();
+  });
+
   it("names the map-view picker and describes the current map view in its tooltip", async () => {
     window.localStorage.setItem("atlas.appearance.view3d", "on");
 

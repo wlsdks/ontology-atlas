@@ -86,3 +86,25 @@ describe("the map analysis chip before the first concept", () => {
     expect(result.current).toBeNull();
   });
 });
+
+describe("the map analysis chip when an in-app turn ends", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(START_MS);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("settles as soon as the turn that wrote the last line is gone, since the app clears its heartbeat", () => {
+    const text = `${line(START_MS - 30_000, 5)}\n`;
+    const { result, rerender } = renderHook(
+      ({ vault }) => useMapAnalysisChip(vault as unknown as Vault, null),
+      { initialProps: { vault: vaultWith(text, workingAgent) } },
+    );
+    expect(result.current?.pill.kind).toBe("starting");
+    vi.setSystemTime(START_MS + 5_000);
+    rerender({ vault: vaultWith(text, idleAgent) });
+    expect(result.current?.pill.kind, "read as analysing for ten minutes after the turn ended").toBe("full");
+  });
+});
