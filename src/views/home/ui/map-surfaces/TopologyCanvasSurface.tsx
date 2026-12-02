@@ -14,6 +14,7 @@ import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-r
 
 import { useLiftClearOfWorkCard } from "@/features/work-run";
 import { RecentChangesNeedsVaultDialog } from "@/features/vault-ontology";
+import { isAgentTurnRunning } from "@/entities/vault-session";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
 import { ChromeTile, Surface, Tooltip, controlClass } from "@/shared/ui";
@@ -209,6 +210,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                   reason={topologyOverlayState.emptyReason}
                   canCreateNode={canCreateNode}
                   onCreateNode={openCreateNode}
+                  agentBuilding={isAgentTurnRunning(vault.agentActivityStatus)}
                 />
               </SilentSuspense>
             ) : null}

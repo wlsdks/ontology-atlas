@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import type { LocalVaultState } from "@/entities/vault-session";
+import { isAgentTurnRunning, type LocalVaultState } from "@/entities/vault-session";
 import { isMappingActive, useFolderMappingRun } from "@/features/work-run";
 import { widestProjectLine } from "@/shared/lib/vault-document/mapping-share";
 import { mapAnalysisChipModel, type MapAnalysisChipModel } from "../../lib/map-analysis/map-analysis-chip";
@@ -11,11 +11,6 @@ const CONCEPT_KINDS: ReadonlySet<string> = new Set(["project", "domain", "capabi
 
 function isConceptKind(kind: unknown): boolean {
   return typeof kind === "string" && CONCEPT_KINDS.has(kind);
-}
-
-/** The app writes the heartbeat when a turn starts and clears it when the turn ends. */
-function isTurnRunning(status: LocalVaultState["agentActivityStatus"]): boolean {
-  return status.heartbeat !== null && status.valid && !status.stale && status.heartbeat.state !== "complete";
 }
 
 function turnCompletedAt(status: LocalVaultState["agentActivityStatus"]): number | null {
@@ -39,7 +34,7 @@ function nextLocalMidnightMs(nowMs: number): number {
 export function useMapAnalysisChip(vault: LocalVault, folderPath: string | null): MapAnalysisChipModel | null {
   const mappingRun = useFolderMappingRun(folderPath ?? "");
   const pressRunning = mappingRun !== null && isMappingActive(mappingRun);
-  const turnRunning = isTurnRunning(vault.agentActivityStatus);
+  const turnRunning = isAgentTurnRunning(vault.agentActivityStatus);
   const turnCompletedAtMs = turnCompletedAt(vault.agentActivityStatus);
   const loaded = vault.status === "loaded" ? vault.manifest : null;
   const projects = useMemo(() => (loaded?.docs ?? []).filter((doc) => doc.frontmatter.kind === "project"), [loaded]);
