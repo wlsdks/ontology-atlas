@@ -2,16 +2,16 @@
   "panel": {
     "title": "ここで開始したエージェント",
     "empty": "Atlasのターミナルで動いているエージェントはありません。ワークツリーを選んで「ここでエージェントを開始」を押してください。",
-    "macMemoryFree": "このMacの空きメモリ：{amount}",
     "leaveTerminal": "{shortcut}でターミナルから出ます。",
     "otherSystems": "Atlasがターミナルでエージェントを開始するのはmacOSだけです。このコンピュータでも、作業室は自分のターミナルで開始したエージェントを表示します。"
   },
   "pane": {
     "openRowDetail": "詳細",
-    "size": "コミット{commits} · 未コミットのファイル{files}",
     "columnOpen": "このエージェントを表示",
     "columnClose": "このエージェントを隠す",
-    "backToRows": "一覧へ"
+    "backToRows": "一覧へ",
+    "commits": "コミット{count}",
+    "uncommitted": "未コミットのファイル{count}"
   },
   "switch": {
     "off": "このコンピュータでは、Atlasはエージェントを開始しません。",
@@ -37,21 +37,23 @@
     "cancel": "キャンセル",
     "starting": "開始中",
     "environment": "シェルの設定を{time}に読みました。フォルダに入ったときにフォルダのフックが加える変数は含まれません。",
-    "readSettingsAgain": "設定をもう一度読む"
+    "readSettingsAgain": "設定をもう一度読む",
+    "name": "名前（任意）",
+    "nameHint": "エージェントの一覧にブランチの代わりに表示されます。20文字まで入力でき、エージェントには渡されません。"
   },
   "headline": {
     "ended": "終了",
-    "failed": "エラーで自ら停止",
+    "failed": "エラーで停止",
     "lost": "Atlasの停止とともに終了",
     "noWordYet": "ターミナルを見てください。まだ知らせがありません",
-    "signIn": "返答待ち：サインイン",
-    "replyFailed": "返答待ち：応答の失敗",
-    "limitEnded": "返答待ち：利用上限のリセット",
-    "question": "返答待ち：質問",
-    "planDecision": "返答待ち：計画の承認",
-    "toolForm": "返答待ち：ツールへの入力",
-    "approval": "返答待ち：承認",
-    "several": "返答待ち：{count}件",
+    "signIn": "サインインを待っています",
+    "replyFailed": "応答が失敗しました",
+    "limitEnded": "利用上限がリセットされました",
+    "question": "質問への返答を待っています",
+    "planDecision": "計画の承認を待っています",
+    "toolForm": "ツールへの入力を待っています",
+    "approval": "承認を待っています",
+    "several": "{count}件の返答を待っています",
     "keyUnheard": "キーを押しました。その後の知らせなし",
     "working": "作業中",
     "readyFirst": "準備完了。最初の指示を待っています",
@@ -117,7 +119,9 @@
     "macWillAsk": "Atlasの通知を許可するかどうかを、macOSが一度だけ確認します。",
     "macRefused": "macOSがAtlasの通知を許可していません。システム設定の「通知」でオンにしてください。",
     "openNotificationSettings": "通知設定を開く",
-    "finishedTurns": "エージェントが応答を終えたときも通知する"
+    "finishedTurns": "エージェントが応答を終えたときも通知する",
+    "titleFailed": "{branch}のエージェントがエラーで停止しました",
+    "failed": "最後の画面がターミナルに残っています。"
   },
   "error": {
     "toolNotOnPath": "シェルが設定するPATHで{tool}が見つかりませんでした。インストールされているか、シェルのプロファイルがそのフォルダをPATHに加えているか確認してください。プロファイルを変更したばかりなら、「設定をもう一度読む」を押してください。",
@@ -131,26 +135,18 @@
     "terminal": "ターミナル"
   },
   "hostedList": {
-    "count": "エージェント{count}",
-    "order": "開始した順",
+    "count": "エージェント<n>{count}</n>",
     "start": "エージェントを開始",
-    "ended": "終了{count}",
     "clearEnded": "すべて片付ける",
-    "settings": "ターミナルの設定"
-  },
-  "waitCard": {
-    "count": "返答待ち{count}",
-    "order": "待ち時間の長い順",
-    "word": "次",
-    "more": "ほか{count}件",
-    "above": "上に返答待ち{count}",
-    "below": "下に返答待ち{count}"
+    "settings": "ターミナルの設定",
+    "below": "下に{parts}"
   },
   "clock": {
-    "waitMinutes": "{count}分経過",
+    "waitMinutes": "{count}分",
     "minutesBack": "{count}分前",
     "hoursBack": "{count}時間前",
-    "yesterday": "昨日"
+    "yesterday": "昨日",
+    "waitHours": "{count}時間"
   },
   "helpers": {
     "count": "ヘルパーエージェント{count}個"
@@ -180,16 +176,27 @@
     "hour": "直近1時間に受け取った状態",
     "now": "今",
     "hourSentence": "直近1時間：{parts}",
-    "commits": "コミット{count}件",
-    "commitsGloss": "保存済みの変更、まだ統合前",
-    "files": "未コミットのファイル{count}個",
-    "filesGloss": "まだ保存していない変更",
     "more": "ほか{count}個",
     "nothingChanged": "まだ何も変わっていません。",
     "beganAt": "{time}に開始",
     "hidList": "ウィンドウが狭いため、エージェントの一覧を隠しました。この欄を閉じると再び表示されます。",
     "changesUnread": "このワークツリーのコミットとファイルを読めませんでした。この欄を閉じて開き直すと、もう一度読みます。",
-    "sameAsBase": "このワークツリーは{branch}にあるため、統合を待つコミットはありません。"
+    "running": "動いているもの",
+    "columns": "<m>メモリ</m><c>CPU</c>",
+    "self": "エージェント",
+    "stop": "{name}を停止",
+    "loadOff": "AtlasがメモリとCPUを読んでいないため、数値がありません。作業室の上部にある「この画面が読むもの」でオンにできます。",
+    "cleanup": "整理",
+    "measuring": "計測中",
+    "sizeAtLeast": "{size}以上",
+    "trash": "ゴミ箱に入れる",
+    "cleanupUnread": "このワークツリーのビルドフォルダを読めませんでした。この欄を閉じて開き直すと、もう一度読みます。",
+    "changed": "変わったもの",
+    "uncommitted": "コミット前<n>{count}</n>",
+    "committed": "コミット済み<n>{count}</n>",
+    "overlap": "「{name}」も変更",
+    "overlapMany": "ほかのエージェント{count}個も変更",
+    "newFile": "新規ファイル"
   },
   "hour": {
     "working": "作業{count}分",
@@ -204,7 +211,7 @@
     "keyUnheard": "ターミナルでキーを押しました。その後、知らせは受け取っていません。",
     "noWordYet": "このエージェントからまだ知らせがありません。ターミナルを見てください。",
     "several": "{count}件があなたの返答を待っています。",
-    "failed": "エラーで自ら停止しました。最後の画面がターミナルに残っています。",
+    "failed": "エラーで停止しました。最後の画面がターミナルに残っています。",
     "lost": "Atlasの停止とともに終了しました。"
   },
   "heard": {
@@ -227,11 +234,42 @@
     "stopped": "エラーで停止"
   },
   "startPicker": {
-    "title": "{repo} · エージェントのいないワークツリー{count}",
+    "title": "{repo}：エージェントのいないワークツリー{count}個",
     "newestCommit": "最後のコミットは{ago}",
     "mainFolder": "メインのフォルダ",
     "hint": "開始前に一度確認します",
     "close": "閉じる",
     "none": "Gitが示すすべてのワークツリーに、すでにエージェントがいます。"
+  },
+  "group": {
+    "waiting": "返答待ち<n>{count}</n>",
+    "working": "作業中<n>{count}</n>",
+    "resting": "休止中<n>{count}</n>",
+    "ended": "終了<n>{count}</n>",
+    "free": "エージェントのいないワークツリー<n>{count}</n>"
+  },
+  "foot": {
+    "macMemory": "Macのメモリ{used} / {total} GB",
+    "agents": "エージェント{amount} GB",
+    "agentsCpu": "エージェントのCPU {percent}%",
+    "memoryTight": "メモリが逼迫",
+    "memoryLow": "メモリ不足",
+    "loadOff": "メモリの読み取りはオフ"
+  },
+  "trash": {
+    "question": "{branch}の{size}をゴミ箱に入れますか？",
+    "what": "Gitが無視するビルド結果とキャッシュのフォルダ{count}個です。コミットしたファイルと未コミットのファイルはそのまま残ります。",
+    "restore": "ゴミ箱から元に戻せます。このフォルダを使っているプログラムは、作り直すか失敗することがあります。",
+    "keep": "そのままにする",
+    "done": "{size}をゴミ箱に入れました。元に戻すには、Finderのゴミ箱で「戻す」を選んでください。",
+    "partial": "フォルダ{count}個のうち{moved}個をゴミ箱に入れました。残りは一覧を読んだ後に変わったか移動できなかったため、元の場所にあります。",
+    "failed": "何も移動していません。macOSがこれらのフォルダをゴミ箱に入れられませんでした。フォルダは元の場所にあります。このディスクにゴミ箱があるか確認して、もう一度お試しください。"
+  },
+  "stop": {
+    "question": "{name}を停止しますか？",
+    "what": "Atlasがこのプログラムに終了を求めます。エージェントは動き続け、プログラムを再び開始することがあります。",
+    "confirm": "停止",
+    "stillRunning": "{name}はまだ動いています。終了の求めに応じませんでした。もう一度試すか、エージェントのターミナルで停止してください。",
+    "gone": "何も停止していません。そのプログラムはすでに終了したか、Atlasが読んだものではなくなりました。"
   }
 }

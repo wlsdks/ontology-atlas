@@ -2,16 +2,16 @@
   "panel": {
     "title": "Agents started here",
     "empty": "No agent is running in an Atlas terminal. Choose a worktree and press Start an agent here.",
-    "macMemoryFree": "Free memory on this Mac: {amount}",
     "leaveTerminal": "Press {shortcut} to leave the terminal.",
     "otherSystems": "Atlas starts agents in terminals on macOS only. On this computer, Workshop still shows the agents you start in your own terminal."
   },
   "pane": {
     "openRowDetail": "Details",
-    "size": "Commits {commits} · Uncommitted files {files}",
     "columnOpen": "Show this agent",
     "columnClose": "Hide this agent",
-    "backToRows": "Back to list"
+    "backToRows": "Back to list",
+    "commits": "Commits {count}",
+    "uncommitted": "Uncommitted files {count}"
   },
   "switch": {
     "off": "Atlas does not start agents on this computer.",
@@ -37,21 +37,23 @@
     "cancel": "Cancel",
     "starting": "Starting",
     "environment": "Your shell's settings were read at {time}. Variables a folder hook adds when you enter a folder are not included.",
-    "readSettingsAgain": "Read settings again"
+    "readSettingsAgain": "Read settings again",
+    "name": "Name (optional)",
+    "nameHint": "Shown in the agent list in place of the branch. Up to 20 characters. Atlas does not pass it to the agent."
   },
   "headline": {
     "ended": "Ended",
-    "failed": "Stopped by itself with an error",
+    "failed": "Stopped with an error",
     "lost": "Ended when Atlas stopped",
     "noWordYet": "Look at its terminal. No word yet",
-    "signIn": "Needs you: sign in",
-    "replyFailed": "Needs you: the reply failed",
-    "limitEnded": "Needs you: the usage limit has reset",
-    "question": "Needs you: question",
-    "planDecision": "Needs you: a plan to approve",
-    "toolForm": "Needs you: a tool asks for input",
-    "approval": "Needs you: approval",
-    "several": "Needs you: {count, plural, one {# thing} other {# things}}",
+    "signIn": "Waiting for you to sign in",
+    "replyFailed": "The reply failed",
+    "limitEnded": "The usage limit has reset",
+    "question": "Waiting for your answer",
+    "planDecision": "Waiting for you to approve the plan",
+    "toolForm": "Waiting for input to a tool",
+    "approval": "Waiting for your approval",
+    "several": "Waiting on {count, plural, one {# thing} other {# things}}",
     "keyUnheard": "Key pressed. No word since",
     "working": "Working",
     "readyFirst": "Ready. Waiting for your first prompt",
@@ -117,7 +119,9 @@
     "macWillAsk": "macOS asks once whether Atlas may show notifications.",
     "macRefused": "macOS does not let Atlas show notifications. Turn them on in System Settings, under Notifications.",
     "openNotificationSettings": "Open Notifications settings",
-    "finishedTurns": "Also notify me when an agent finishes a reply"
+    "finishedTurns": "Also notify me when an agent finishes a reply",
+    "titleFailed": "The agent in {branch} stopped with an error",
+    "failed": "Its last screen is still in the terminal."
   },
   "error": {
     "toolNotOnPath": "Atlas could not find {tool} on the PATH your shell sets. Check that it is installed and that your shell profile adds its folder to PATH. If you changed the profile just now, press Read settings again.",
@@ -131,26 +135,18 @@
     "terminal": "Terminal"
   },
   "hostedList": {
-    "count": "Agents {count}",
-    "order": "in start order",
+    "count": "Agents <n>{count}</n>",
     "start": "Start agent",
-    "ended": "Ended {count}",
     "clearEnded": "Dismiss all",
-    "settings": "Terminal settings"
-  },
-  "waitCard": {
-    "count": "Needs you {count}",
-    "order": "longest wait first",
-    "word": "Next",
-    "more": "{count} more",
-    "above": "{count} waiting above",
-    "below": "{count} waiting below"
+    "settings": "Terminal settings",
+    "below": "Below: {parts}"
   },
   "clock": {
     "waitMinutes": "{count}m",
     "minutesBack": "{count}m ago",
     "hoursBack": "{count}h ago",
-    "yesterday": "yesterday"
+    "yesterday": "yesterday",
+    "waitHours": "{count}h"
   },
   "helpers": {
     "count": "{count, plural, one {# helper agent} other {# helper agents}}"
@@ -180,16 +176,27 @@
     "hour": "States heard over the last hour",
     "now": "now",
     "hourSentence": "Last hour: {parts}",
-    "commits": "Commits {count}",
-    "commitsGloss": "saved changes, not merged yet",
-    "files": "Uncommitted files {count}",
-    "filesGloss": "changes not saved yet",
     "more": "{count} more",
     "nothingChanged": "Nothing has changed yet.",
     "beganAt": "Started at {time}",
     "hidList": "The window is narrow, so the agent list is hidden. Close this column to see it again.",
     "changesUnread": "Atlas could not read this worktree's commits and files. Close and open this column to read them again.",
-    "sameAsBase": "This worktree is on {branch}, so no commit waits to be merged."
+    "running": "Running",
+    "columns": "<m>Memory</m><c>CPU</c>",
+    "self": "Agent",
+    "stop": "Stop {name}",
+    "loadOff": "Atlas is not reading memory or CPU, so no figures show. Turn the reading on under What this screen reads, at the top of Workshop.",
+    "cleanup": "Clean up",
+    "measuring": "Counting",
+    "sizeAtLeast": "at least {size}",
+    "trash": "Move to Trash",
+    "cleanupUnread": "Atlas could not read this worktree's build folders. Close and open this column to read them again.",
+    "changed": "What changed",
+    "uncommitted": "Not committed <n>{count}</n>",
+    "committed": "Committed <n>{count}</n>",
+    "overlap": "‘{name}’ changed it too",
+    "overlapMany": "{count} other agents changed it too",
+    "newFile": "new file"
   },
   "hour": {
     "working": "working {count} min",
@@ -204,7 +211,7 @@
     "keyUnheard": "You pressed a key in its terminal. Atlas has heard nothing since.",
     "noWordYet": "No word from this agent yet. Look at its terminal.",
     "several": "{count} things need you.",
-    "failed": "It stopped by itself with an error. Its last screen is still in the terminal.",
+    "failed": "It stopped with an error. Its last screen is still in the terminal.",
     "lost": "It ended when Atlas stopped."
   },
   "heard": {
@@ -227,11 +234,42 @@
     "stopped": "Stopped with an error"
   },
   "startPicker": {
-    "title": "{repo} · worktrees with no agent: {count}",
+    "title": "{repo}: {count, plural, one {# worktree} other {# worktrees}} with no agent",
     "newestCommit": "last commit {ago}",
     "mainFolder": "main folder",
     "hint": "Asks once before starting",
     "close": "Close",
     "none": "Every worktree Git lists already has an agent here."
+  },
+  "group": {
+    "waiting": "Needs you <n>{count}</n>",
+    "working": "Working <n>{count}</n>",
+    "resting": "Resting <n>{count}</n>",
+    "ended": "Ended <n>{count}</n>",
+    "free": "Worktrees with no agent <n>{count}</n>"
+  },
+  "foot": {
+    "macMemory": "Mac memory {used} / {total} GB",
+    "agents": "Agents {amount} GB",
+    "agentsCpu": "Agents' CPU {percent}%",
+    "memoryTight": "Memory is tight",
+    "memoryLow": "Memory is very low",
+    "loadOff": "Memory reading is off"
+  },
+  "trash": {
+    "question": "Move {size} from {branch} to the Trash?",
+    "what": "These are {count, plural, one {# folder} other {# folders}} of build output and caches that Git ignores. Your committed and uncommitted files stay.",
+    "restore": "You can put them back from the Trash. A program that is using one of these folders may build it again or fail.",
+    "keep": "Keep",
+    "done": "Moved {size} to the Trash. To undo, open the Trash in Finder and choose Put Back.",
+    "partial": "Moved {moved} of {count} folders to the Trash. The others changed after Atlas listed them or could not be moved, and are still in place.",
+    "failed": "Nothing was moved: macOS could not put these folders in the Trash. They are still in place. Check that this disk has a Trash, then try again."
+  },
+  "stop": {
+    "question": "Stop {name}?",
+    "what": "Atlas asks the program to end. The agent keeps running and may start it again.",
+    "confirm": "Stop",
+    "stillRunning": "{name} is still running. It did not act on the request to end. Try again, or stop it in the agent's terminal.",
+    "gone": "Nothing was stopped: that program has already ended or is no longer the one Atlas listed."
   }
 }
