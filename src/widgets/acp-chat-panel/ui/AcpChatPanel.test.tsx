@@ -2903,6 +2903,30 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
     expect(prompts()).toHaveLength(1);
   });
 
+  it('shows an opening request the app wrote as its one line, while the agent receives the whole instruction', async () => {
+    render(
+      <AcpChatPanel
+        resumeLatest={false}
+        runtimeId="claude-acp"
+        runtimeLabel="Claude Code"
+        vaultRoot="/vault"
+        mcpServers={[{ name: 'atlas-vault' }]}
+        openingRequest={{ text: 'Build a first map of /repo.\n\nRead the code and docs first.', shown: 'Map the code in repo', nonce: 12 }}
+      />,
+    );
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'initialize')).toBe(true));
+    expect(screen.getByTestId('acp-starting-opening')).toHaveTextContent('Map the code in repo');
+    replyTo('initialize', { protocolVersion: 1 });
+    await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/new')).toBe(true));
+    replyTo('session/new', { sessionId: 's-1' });
+    const prompts = () => bridge.sent.filter((m) => m.method === 'session/prompt') as Array<{ params?: { prompt?: Array<{ text?: string }> } }>;
+    await waitFor(() => expect(prompts()).toHaveLength(1));
+    expect(prompts()[0]?.params?.prompt?.[0]?.text).toContain('Read the code and docs first.');
+    const request = await screen.findByText('Map the code in repo', { selector: '[data-acp-entry="user"]' });
+    expect(request).toHaveAttribute('data-user-request', 'app-written');
+    expect(screen.queryByText(/Read the code and docs first/, { selector: '[data-acp-entry="user"]' }), 'the instruction filled the transcript as the person\'s own words').toBeNull();
+  });
+
   it('the waiting indicator disappears when ready', async () => {
     await bootSession();
     expect(screen.queryByTestId('acp-starting')).toBeNull();

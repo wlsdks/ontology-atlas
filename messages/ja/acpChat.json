@@ -235,6 +235,7 @@
     "fetch": "取得"
   },
   "fullRequest": "依頼の全文",
+  "firstMapRequest": "コードを読んで最初の地図を作って",
   "seatedDetail": "この画面が追加した指示{lines}件",
   "toolRepeat": "同じ呼び出しを{count}回",
   "toolOutcome": {

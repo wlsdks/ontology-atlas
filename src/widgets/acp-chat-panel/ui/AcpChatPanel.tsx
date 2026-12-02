@@ -659,7 +659,7 @@ export function AcpChatPanelBody({
             download={download}
             suggestions={mapping.driving ? NO_SUGGESTIONS : suggestions}
             seatedRequestWaiting={seatedRequestWaiting}
-            openingLead={openingWaiting && openingRequest ? splitAppRequest(openingRequest.text).lead : null}
+            openingLead={openingWaiting && openingRequest ? (openingRequest.shown ?? splitAppRequest(openingRequest.text).lead) : null}
             heldLead={heldRequest?.lead ?? null}
             onTakeBack={() => {
               returnHeld();

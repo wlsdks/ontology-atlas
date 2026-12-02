@@ -18,6 +18,8 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
   const requestedAcpRuntimeRef = useRef<string | null>(null);
   const [agentOpeningRequest, setAgentOpeningRequest] = useState<{
     text: string;
+    /** The transcript's one line for an instruction the app wrote. */
+    shown?: string;
     nonce: number;
     scopeKey?: string;
     investigation?: InvestigationSendGuard;
