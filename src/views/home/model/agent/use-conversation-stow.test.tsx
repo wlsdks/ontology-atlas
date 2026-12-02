@@ -10,13 +10,12 @@ function useDockWithReader(initial: ConversationDoors) {
   const [doors, setDoors] = useState(initial);
   const [mounted, setChatMounted] = useState(false);
   const door = (name: keyof ConversationDoors) => (open: boolean) => setDoors((current) => ({ ...current, [name]: open }));
-  const agentDockOpen = doors.acpDockFrameOpen || doors.meaningWorkbenchOpen || doors.vaultAgentOpen || doors.acpChatOpen;
+  const agentDockOpen = doors.acpDockFrameOpen || doors.vaultAgentOpen || doors.acpChatOpen;
   const { putAway, returnedOnItsOwn } = useConversationStow({
     room,
     agentDockOpen,
     doors,
     setAcpDockFrameOpen: door("acpDockFrameOpen"),
-    setMeaningWorkbenchOpen: door("meaningWorkbenchOpen"),
     setVaultAgentOpen: door("vaultAgentOpen"),
     setAcpChatOpen: door("acpChatOpen"),
     setChatMounted,
@@ -24,8 +23,8 @@ function useDockWithReader(initial: ConversationDoors) {
   return { room, doors, openConversation: () => setDoors((current) => ({ ...current, acpDockFrameOpen: true, acpChatOpen: true })), mounted, putAway, returnedOnItsOwn };
 }
 
-const conversationOpen: ConversationDoors = { acpDockFrameOpen: true, meaningWorkbenchOpen: false, vaultAgentOpen: false, acpChatOpen: true };
-const allClosed: ConversationDoors = { acpDockFrameOpen: false, meaningWorkbenchOpen: false, vaultAgentOpen: false, acpChatOpen: false };
+const conversationOpen: ConversationDoors = { acpDockFrameOpen: true, vaultAgentOpen: false, acpChatOpen: true };
+const allClosed: ConversationDoors = { acpDockFrameOpen: false, vaultAgentOpen: false, acpChatOpen: false };
 
 describe("useConversationStow", () => {
   it("puts the conversation away while the reader holds the room and brings it back as it was, without taking focus", () => {

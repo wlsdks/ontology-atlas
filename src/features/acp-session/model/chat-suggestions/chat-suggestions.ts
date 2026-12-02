@@ -157,3 +157,14 @@ export function chatSuggestions(input: SuggestionInput): ChatSuggestion[] {
   const check: ChatSuggestion = { kind: 'check', params: { count: input.nodeCount } };
   return [...repairs.slice(0, SUGGESTION_LIMIT), check];
 }
+
+/** Repairs that polish concepts already on the map. A changed source (`update`) stays: what the map says has gone stale. */
+const POLISHES_THE_MAP: ReadonlySet<SuggestionKind> = new Set(['readRules', 'dependencies', 'standAlone', 'rename', 'check']);
+
+/**
+ * While the panel offers to map the rest of the code, that offer is the one next step: the repairs
+ * step back so two lists do not both claim it. A picked concept's rows and a first build stay.
+ */
+export function nextStepsBesideCodeToMap(suggestions: readonly ChatSuggestion[], codeLeftToMap: boolean): ChatSuggestion[] {
+  return codeLeftToMap ? suggestions.filter((suggestion) => !POLISHES_THE_MAP.has(suggestion.kind)) : [...suggestions];
+}

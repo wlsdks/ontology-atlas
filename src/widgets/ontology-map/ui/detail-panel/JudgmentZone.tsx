@@ -9,11 +9,11 @@ import { panelActionClass } from "./PanelFooter";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 
 /** The one emphasised thing in the panel, named on its root as `data-panel-emphasis`. */
-export type PanelEmphasis = "none" | "judgment" | "open-document" | "meaning-review" | "project-source";
+export type PanelEmphasis = "none" | "judgment" | "open-document" | "project-source";
 
 export interface JudgmentAction {
   label: string;
-  emphasis: "open-document" | "meaning-review";
+  emphasis: "open-document";
   address?: AppAddress;
   onSelect?: () => void;
 }

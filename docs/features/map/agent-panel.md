@@ -65,35 +65,19 @@ arguments and is never previewed; such a read is not sent. The MCP server does n
 editing `## Competency answers`; the system prompt still asks the model not to.
 
 #### Agent Panel — From What to Say First to Next Steps (2026-07-27, Desktop App Only)
-- **Conversation and Review results share one context dock.** The agent tile is the
-  map toolbar's one door to it, Conversation is its first tab, and a selected
-  concept's panel carries **Ask** in its footer. A selected concept exposes Ontology
-  review, and it opens on Review results; **Ask AI to review** and the offer to
-  fill missing connection reasons stand above the saved results. Review results is a short list (2026-11-16): a count of
-  what to check, one line saying these are the AI's guesses, and one row per
-  finding with its title and two lines of detail; a line about changed documents
-  appears only when the review's basis is stale or cannot be confirmed. Pressing
-  a row selects the finding's target on the map and replaces the list with that
-  finding: its full text, **Have it fixed** (on the map's ontology review only: one
-  request that names the record and the finding's position, never its text, and
-  whose writes follow the folder's approval setting), **Keep for later** and
-  **Dismiss** with an optional reason, and its source documents as plain rows.
-  The map marks the findings while the tab shows a run whose basis is current.
-  The original answer, the evidence as it was read, the request details, export
-  and the meaning-judgement archive sit behind **Record details**, a centre
-  dialog. A requested review that finishes
-  while its conversation is in view opens as its result; a save that finishes
-  anywhere else arrives as a toast with a link. The map dock has no criteria tab
-  (2026-11-16): the concept panel and its full detail already show a concept's
-  definition and connections. Relation captions are drawn while the dock is open, except on containment: the line from a domain to its member already says it.
-  The recorded meaning judgments appear below the results only when there are some.
-  Explicit AI review actions capture immutable Markdown records in the active
-  folder; an ordinary chat turn writes none, and ordinary drafts still require Send. Historical answers, source/profile
-  snapshots, observed Architecture measurements, and reasoned keep/dismiss
-  records remain inspectable. Qualified current questions may mark map labels
-  with `?`; no report or review automatically edits meaning. Architecture and
-  Analysis use the same archive and keep their ACP conversation mounted across
-  context sections. [Record contract and limits](../../contracts/analysis-records.md).
+- **The map's dock is the conversation alone** (2026-12-02). The agent tile is
+  the map toolbar's one door to it, and a selected concept's panel carries
+  **Ask** in its footer. It draws no tab strip, no review request and no review
+  results; the map draws no review marks. The concept panel and its full detail
+  show a concept's definition and connections. Relation captions are drawn while
+  the dock is open, except on containment: the line from a domain to its member
+  already says it. A gray-area investigation answered here is still recorded as
+  an immutable Markdown record in the active folder, and a finished save arrives
+  as a toast; an ordinary chat turn writes none, and drafts still require Send.
+  Architecture keeps its own review: the same dock widget there holds
+  Conversation, its criteria and Review results, a short list of findings with
+  **Keep for later**, **Dismiss** and **Record details**, over the same archive.
+  [Record contract and limits](../../contracts/analysis-records.md).
 - **Task meaning review in the source workbench** — Summary, comparison and full
   details retain the originating task, complete qualifiers and visible omitted
   coverage. Every requested field and batch item can be inspected. Trusted

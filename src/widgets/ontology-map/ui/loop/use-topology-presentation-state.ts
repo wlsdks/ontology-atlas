@@ -14,7 +14,6 @@ import type { UseTopologyLoopArgs } from "./topology-loop-contract";
 
 interface Dependencies {
   relationCaptions: UseTopologyLoopArgs["relationCaptions"];
-  reviewQuestionIds: UseTopologyLoopArgs["reviewQuestionIds"];
   previewEdge: NonNullable<OntologyMapProps["previewEdge"]> | null;
   glyphSet: GlyphSet;
   canvasBackground: CanvasBackground;
@@ -35,7 +34,6 @@ interface Dependencies {
 
 export function useTopologyPresentationState({
   relationCaptions,
-  reviewQuestionIds,
   previewEdge,
   glyphSet,
   canvasBackground,
@@ -54,7 +52,7 @@ export function useTopologyPresentationState({
   tierReveal,
 }: Dependencies) {
 
-  const annotationRef = useRef({ captions: relationCaptions, questions: reviewQuestionIds });
+  const annotationRef = useRef({ captions: relationCaptions });
 
   const previewEdgePropRef = useRef(previewEdge);
 

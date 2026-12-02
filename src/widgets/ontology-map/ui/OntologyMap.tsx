@@ -102,7 +102,6 @@ export interface OntologyMapProps {
   edges: readonly OntologyMapEdge[];
   /** Optional diagnostic annotations; these never change the force graph or ontology. */
   relationCaptions?: ReadonlyMap<string, string> | null;
-  reviewQuestionIds?: ReadonlySet<string> | null;
   focus: OntologyMapFocus;
   /**
    * Which vault this graph came from; a changed value re-fits the overview. The source is the trigger (`useVaultIdentityScope()` in `features/vault-scope`),
@@ -455,7 +454,6 @@ export function OntologyMap(props: OntologyMapProps) {
       nodes,
       edges,
       relationCaptions: props.relationCaptions,
-      reviewQuestionIds: props.reviewQuestionIds,
       onWalkDeadEnd: handleWalkDeadEnd,
       wheelIntent,
       navigationSpeed,

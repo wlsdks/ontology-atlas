@@ -121,7 +121,6 @@ export interface UseTopologyLoopArgs {
   /** Edge selection = pair focus (show only endpoints, selected edge pale indigo). */
   selectedEdge?: { sourceId: string; targetId: string; relationType?: string; } | null;
   relationCaptions?: ReadonlyMap<string, string> | null;
-  reviewQuestionIds?: ReadonlySet<string> | null;
   previewEdge?: OntologyMapProps["previewEdge"];
   /**
    * Density gate — the set of parent slugs the user has expanded (URL

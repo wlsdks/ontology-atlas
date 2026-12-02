@@ -1,5 +1,4 @@
 {
-  "meaningTitle": "온톨로지 검토",
   "architectureTitle": "아키텍처 검토",
   "close": "검토 패널 닫기",
   "closeConversation": "대화 닫기",
@@ -43,7 +42,6 @@
   "definitionMissing": "짧은 요약이 없어요. 원문에서 역할과 범위를 확인할 수 있어요.",
   "openDefinition": "정의와 경계 읽기",
   "rationaleMissingShort": "이유 없음",
-  "meaningPrompt": "이 온톨로지의 비즈니스 의미를 Atlas 읽기 도구만 사용해 검토해 주세요. 관련 정의와 경계를 get_concepts(body: \"full\")로 읽으세요. 빠진 정의, 섞인 책임, 모순된 관계, 연결 이유와 비즈니스 규칙의 빈칸을 설명해 주세요. 기록된 사실, 가설, 모르는 내용을 구분하고 정확한 slug를 인용하세요. 폴더를 수정하지 마세요.",
   "architecturePrompt": "기록된 비즈니스 책임과 현재 구현에 비추어 아키텍처를 분석해 주세요. 프로필과 관련 개념을 Atlas 전체 본문으로 읽고 지원되는 아키텍처 도구로 소스를 검사하세요. 정해진 의존 규칙과 다른 연결, 변경 영향, 분석하지 못한 범위와 구체적인 유지보수 개선안을 근거와 함께 설명하세요. 기준 없는 유지보수 백분율을 만들지 마세요. 이 분석 중 온톨로지와 코드를 수정하지 마세요.",
   "basis": {
     "current": "기록 당시 근거와 일치",
@@ -66,7 +64,6 @@
   "measurementScope": "기록 당시 검사와 선언된 규칙의 결과예요. 유지보수성을 판단하기 전에 분석하지 못한 범위도 확인하세요.",
   "observationDetails": "측정과 의존 관계 근거",
   "loadingHistory": "검토 결과를 읽고 있어요…",
-  "targetSelectedSheet": "지도에서 해당 항목을 선택했어요. 이 창을 닫으면 볼 수 있어요.",
   "viewSaved": "저장된 결과 보기",
   "profileSnapshot": "검토 당시 아키텍처 정의",
   "outcome": {
@@ -75,9 +72,6 @@
     "failed": "실패"
   },
   "readCoverage": "이번 검토에 전체 본문 근거 {count}개를 보관했어요. 아직 살펴보지 않은 범위가 남을 수 있어요.",
-  "targetUnavailable": "현재 지도에서 이 대상을 찾지 못했어요. 기록 당시 근거를 확인하거나 새로 검토를 요청하세요.",
-  "fillNotes": "빠진 연결 이유 {count}개 채우기",
-  "relationNotesPrompt": "이 범위에서 이유가 비어 있는 연결마다, 그 연결이 성립하는 까닭을 한 문장으로 `relation_notes`에 적어 주세요. Atlas 도구만 써요. 연결마다 두 문서를 get_concepts(body: \"full\")로 읽고, 대상을 나열한 쪽(출발 문서)에 patch_concept(expected_mtime 포함, 다른 키는 그대로)로 제안해요. 이 폴더가 쓰는 언어로 적고, 'A가 B를 포함한다'처럼 연결을 되풀이하는 문장은 이유가 아니에요. 문서에 까닭이 없으면 적지 말고 미해결 질문으로 남기세요. `domain:` 되가리킴은 부모의 포함과 같은 연결이므로 부모 문서에만 적고 자식 쪽에는 적지 마세요. 이번 턴에는 최대 {limit}개까지, 끝에 몇 개가 남았는지 말해 주세요.",
   "meaningTransitions": {
     "artifactReadFailed": "저장된 근거를 읽지 못했어요",
     "readFailed": "의미 판단 기록을 읽지 못했어요",
@@ -171,9 +165,7 @@
   "basisStaleLine": "이 검토 뒤에 문서가 바뀌었어요. 새로 검토하면 지금 내용으로 다시 봐요.",
   "basisUnknownLine": "지금 내용과 같은지 확인하지 못했어요.",
   "backToList": "확인할 것",
-  "haveFixed": "고치게 하기",
   "sourceDocuments": "근거 문서 {count}개",
   "recordDetails": "기록 상세",
-  "fixPrompt": "{recordId}로 기록된 Atlas 검토의 {position}번째 질문을 고쳐 주세요.\nquery_ontology(operation: \"analysis_record\", recordId: \"{recordId}\")로 기록을 읽고 findings의 {position}번째 항목을 찾으세요. 그 질문의 근거 문서를 Atlas 도구(get_concepts, body: \"full\")로 읽으세요. 무엇이 틀렸고 어떻게 고칠지 먼저 문장으로 제안한 다음, patch_concept 같은 Atlas 쓰기 도구로 반영하세요. 문서에 고칠 근거가 없는 곳은 쓰지 말고 열린 질문으로 남기세요.",
   "closeRecord": "기록 상세 닫기"
 }

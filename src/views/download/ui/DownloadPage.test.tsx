@@ -462,7 +462,7 @@ describe('DownloadPage', () => {
       'Planning',
       'Automations',
       'Projects',
-      'Changes',
+      enMessages.navRail.changes,
       'Git',
     ]);
 

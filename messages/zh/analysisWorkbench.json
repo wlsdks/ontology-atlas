@@ -1,5 +1,4 @@
 {
-  "meaningTitle": "本体审阅",
   "architectureTitle": "架构审阅",
   "close": "关闭工作台",
   "closeConversation": "关闭对话",
@@ -43,7 +42,6 @@
   "definitionMissing": "没有可用的定义预览。",
   "openDefinition": "阅读定义与边界",
   "rationaleMissingShort": "无理由",
-  "meaningPrompt": "仅使用 Atlas 的读取工具，审阅此本体中的业务语义。用 get_concepts(body: \"full\") 读取相关的定义和边界。说明缺失的定义、混杂的职责、相互矛盾的关系、缺少的理由和缺失的业务规则。区分已记录的事实、假设和未知。不要修改文件夹。引用时使用准确的 slug。",
   "architecturePrompt": "对照已记录的业务职责和当前实现，分析这个架构。用 Atlas 的完整正文读取方式读取规则配置和相关概念，再通过受支持的架构工具检查源码。用依据说明依赖违反、改动影响、未知的覆盖范围和具体的可维护性改进。不要编造可维护性百分比。本次分析期间不要修改本体或代码。",
   "basis": {
     "current": "捕获的基准一致",
@@ -66,7 +64,6 @@
   "measurementScope": "这些数字描述的是已记录的扫描及其声明的规则。得出可维护性的结论之前，先看未知的覆盖范围。",
   "observationDetails": "度量与依赖依据",
   "loadingHistory": "正在加载审阅结果…",
-  "targetSelectedSheet": "目标已在地图上选中。关闭此面板即可看到。",
   "viewSaved": "打开已保存的结果",
   "profileSnapshot": "审阅时的架构规则配置",
   "outcome": {
@@ -75,9 +72,6 @@
     "failed": "失败"
   },
   "readCoverage": "本次审阅保留了 {count} 份完整的概念正文。范围内的其他部分可能尚未检视。",
-  "targetUnavailable": "当前地图上没有这个目标。请查看它记录的依据，或重新请求审阅。",
-  "fillNotes": "补写 {count} 条缺失的关联理由",
-  "relationNotesPrompt": "仅使用 Atlas 工具，把此范围内每个关联背后缺失的理由写成一句话，放进 `relation_notes`。对每个理由为空的关系：先用 get_concepts(body: \"full\") 读取两端文档，再对来源文档（frontmatter 中列出目标的那份）使用 patch_concept 提出备注，传入 expected_mtime 并保留其他所有键；使用该文件夹自身的语言书写。备注要说明这个主张在此代码库中为何成立，而不是说 A 包含 B 或依赖 B。文档没有给出理由时，什么都不写，并把这一对列入未决问题。`domain:` 反向指针与父级的包含关系共用同一条理由：只写在父文档上，绝不写在子文档上。本轮最多写 {limit} 条备注；结束时说明还剩多少条。",
   "meaningTransitions": {
     "artifactReadFailed": "无法读取已保存的依据",
     "readFailed": "无法读取语义判断记录",
@@ -171,9 +165,7 @@
   "basisStaleLine": "这次审阅之后文档有变化。重新审阅会按现在的内容再看一遍。",
   "basisUnknownLine": "无法确认是否与当前文档一致。",
   "backToList": "待确认",
-  "haveFixed": "让它修正",
   "sourceDocuments": "依据文档 {count} 份",
   "recordDetails": "记录详情",
-  "fixPrompt": "请修正记录为 {recordId} 的 Atlas 审阅中的第 {position} 个问题。\n用 query_ontology(operation: \"analysis_record\", recordId: \"{recordId}\") 读取该记录，并找到 findings 中的第 {position} 项。用 Atlas 工具（get_concepts，body: \"full\"）阅读该问题的依据文档。先用句子说明哪里有误、打算如何修正，再用 patch_concept 等 Atlas 写入工具应用修正。文档中没有修正依据的地方不要写入，留作未解决的问题。",
   "closeRecord": "关闭记录详情"
 }

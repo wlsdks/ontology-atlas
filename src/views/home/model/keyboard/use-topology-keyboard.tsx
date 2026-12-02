@@ -32,7 +32,7 @@ interface Options {
   noFolderSettled: ReturnType<typeof useFirstRunNoFolderSettled>;
   requestVaultOpen: () => void;
   topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "agentDockOpen" | "closeVaultAgent">;
-  homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "workbenchOpenRef">;
+  homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "acpDockFrameOpenRef">;
   topologyExplorationLenses: Pick<ReturnType<typeof useTopologyExplorationLenses>, "routedConstellation" | "setActiveConstellation">;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleExitRealm">;
   topologyInspectorState: Pick<ReturnType<typeof useTopologyInspectorState>, "nodePopoverVisible">;
@@ -78,7 +78,7 @@ export function useTopologyKeyboard({
   const { handleExitRealm } = topologyRouteControls;
   const { routedConstellation, setActiveConstellation } = topologyExplorationLenses;
   const { agentDockOpen, closeVaultAgent } = topologyAgentOrchestration;
-  const { workbenchOpenRef } = homeWorkbenchController;
+  const { acpDockFrameOpenRef } = homeWorkbenchController;
 
 
   // One Escape closes one surface in `resolveTopologyEscLadderAction` order, the shortcut sheet's
@@ -99,7 +99,7 @@ export function useTopologyKeyboard({
       return;
     }
     const action = resolveTopologyEscLadderAction({
-      workbenchOpen: workbenchOpenRef.current.agent || workbenchOpenRef.current.meaning,
+      workbenchOpen: acpDockFrameOpenRef.current,
       realmActive: resolvedRealmSlug !== null,
       selectedEdgeActive: selectedEdge !== null,
       contextMenuOpen: contextMenuNode !== null,

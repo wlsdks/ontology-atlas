@@ -69,9 +69,9 @@ afterEach(() => {
 describe('before a press the row offers Start', () => {
   it('states the count, the estimate and, while every write asks, that each change waits', () => {
     const on = renderRow(null);
-    expect(text('mapping-run-title')).toBe('Map the rest of the code');
-    expect(text('mapping-run-body')).toBe('24 of the 120 abilities found in the code are on the map (20%). About 6 requests to your agent, about 24 minutes.');
-    expect(text('mapping-run-approval')).toBe('Each change waits for your answer. Turn off Ask before every write in Settings to let them run by themselves.');
+    expect(text('mapping-run-title')).toBe(en.workCard.mapping.startTitle);
+    for (const figure of ['120', '24', '20%', '6 requests', '24 minutes']) expect(text('mapping-run-body')).toContain(figure);
+    expect(text('mapping-run-approval')).toBe(en.workCard.mapping.approvalLine);
     expect(screen.getByRole('button', { name: 'Start' })).toBe(action());
     fireEvent.click(screen.getByTestId('mapping-run-title'));
     expect(on.onStart).not.toHaveBeenCalled();
@@ -84,16 +84,16 @@ describe('before a press the row offers Start', () => {
 
   it('says what goes through by itself while writes apply without a card', () => {
     renderRow(null, { writesWithoutCard: true });
-    expect(text('mapping-run-approval')).toBe('Adding, changing and up to five removals a turn go through by themselves, and you can undo them. Overwriting waits for your answer.');
+    expect(text('mapping-run-approval')).toBe(en.workCard.mapping.approvalAuto);
   });
 
   it('shortened, keeps its title, its share on the map, what waits for an answer and Start on one line', () => {
     const on = renderRow(null, { collapsed: true });
     expect(screen.getByTestId('mapping-run-row')).toHaveAttribute('data-collapsed', 'true');
-    expect(text('mapping-run-title')).toBe('Map the rest of the code');
+    expect(text('mapping-run-title')).toBe(en.workCard.mapping.startTitle);
     expect(text('mapping-run-body')).toBe('20% mapped');
     expect(text('mapping-run-approval')).toBe('Asks first');
-    expect(screen.getByTestId('mapping-run-approval')).toHaveAttribute('title', 'Each change waits for your answer. Turn off Ask before every write in Settings to let them run by themselves.');
+    expect(screen.getByTestId('mapping-run-approval')).toHaveAttribute('title', en.workCard.mapping.approvalLine);
     expect(screen.queryByTestId('mapping-run-collapse')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(on.onStart).toHaveBeenCalledTimes(1);
@@ -129,7 +129,7 @@ describe('before a press the row offers Start', () => {
     title.focus();
     fireEvent.click(title);
     expect(screen.getByTestId('mapping-run-row')).not.toHaveAttribute('data-collapsed');
-    expect(text('mapping-run-approval')).toBe('Each change waits for your answer. Turn off Ask before every write in Settings to let them run by themselves.');
+    expect(text('mapping-run-approval')).toBe(en.workCard.mapping.approvalLine);
     expect(document.activeElement).toBe(screen.getByTestId('mapping-run-collapse'));
     fireEvent.click(screen.getByTestId('mapping-run-collapse'));
     expect(document.activeElement).toBe(screen.getByTestId('mapping-run-title'));
@@ -150,16 +150,16 @@ describe('before a press the row offers Start', () => {
 
   it('speaks Korean', () => {
     renderRow(null, { locale: 'ko' });
-    expect(text('mapping-run-title')).toBe('코드의 나머지를 지도에 올리기');
-    expect(text('mapping-run-body')).toBe('코드에서 찾은 기능 120개 중 24개(20%)가 지도에 있어요. 에이전트 요청 약\u00a06번, 24분 정도 걸려요.');
-    expect(text('mapping-run-approval')).toBe('바꿀 때마다 답을 기다려요. 설정에서 쓰기 전에 매번 묻기를 끄면 혼자 진행해요.');
+    expect(text('mapping-run-title')).toBe(ko.workCard.mapping.startTitle);
+    for (const figure of ['120개', '24개', '20%', '6번', '24분']) expect(text('mapping-run-body')).toContain(figure);
+    expect(text('mapping-run-approval')).toBe(ko.workCard.mapping.approvalLine);
     expect(text('mapping-run-action')).toBe('시작');
     expect(screen.getByRole('button', { name: '간단히 보기' })).toBeInTheDocument();
   });
 
   it('speaks Korean about what goes through by itself', () => {
     renderRow(null, { locale: 'ko', writesWithoutCard: true });
-    expect(text('mapping-run-approval')).toBe('추가, 수정, 한 번에 다섯 개까지의 삭제는 혼자 진행하고 되돌릴 수 있어요. 덮어쓰기는 답을 기다려요.');
+    expect(text('mapping-run-approval')).toBe(ko.workCard.mapping.approvalAuto);
   });
 });
 

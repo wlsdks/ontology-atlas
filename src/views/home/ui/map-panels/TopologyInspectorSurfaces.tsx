@@ -1,5 +1,4 @@
 import type { useAcpRuntimeController } from "../../model/agent/use-acp-runtime-controller";
-import type { useHomeWorkbenchController } from "../../model/use-home-workbench-controller";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../../model/use-topology-canvas-focus";
@@ -52,7 +51,6 @@ interface TopologyInspectorSurfacesProps {
   tSummaryFreshness: ReturnType<typeof useTranslations<"summaryFreshness">>;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleEnterRealm">;
   acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpPresentationVisible">;
-  homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "openMeaningWorkbench">;
   topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "askAgentAboutSelectedNode">;
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "canvasSelectedGraphNode" | "resolvedRealmSlug">;
   topologySourceActions: Pick<
@@ -134,7 +132,7 @@ interface TopologyInspectorSurfacesProps {
     | "deleteReferrers"
     | "deleteConcept"
   >;
-  topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t" | "tKinds" | "tWorkbench" | "audiencePlain" | "activeLocale">;
+  topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t" | "tKinds" | "audiencePlain" | "activeLocale">;
   topologyCreateIntent: Pick<ReturnType<typeof useTopologyCreateIntent>, "createNodeDefaults" | "openCreateNode">;
   topologyExplorationLenses: Pick<ReturnType<typeof useTopologyExplorationLenses>, "drawerProject">;
   codeReaderRoom: CodeReaderRoom;
@@ -145,14 +143,14 @@ export function TopologyInspectorSurfaces({
   projectsError, heldProjectsError, renderProjects, impactMode, tEditProvenance, tSummaryFreshness,
   topologyPreferences, topologyAuthoring, topologyKeyboard, topologyNavigationActions,
   topologyInspectorState, topologyCanvasFocus, topologyVaultReadModel, topologySourceReadiness,
-  topologySourceActions, topologyGraphProjection, topologyAgentOrchestration, homeWorkbenchController,
+  topologySourceActions, topologyGraphProjection, topologyAgentOrchestration,
   acpRuntimeController, topologyRouteControls, topologyExplorationLenses, topologyCreateIntent,
   codeReaderRoom
 }: TopologyInspectorSurfacesProps) {
   const { drawerProject } = topologyExplorationLenses;
   const { createNodeDefaults, openCreateNode } = topologyCreateIntent;
 
-  const { t, tKinds, tWorkbench, audiencePlain, activeLocale } = topologyPreferences;
+  const { t, tKinds, audiencePlain, activeLocale } = topologyPreferences;
   const {
     createNodeOpen, nodeEditTarget, setMeaningEditorState, meaningEditorSource, openMeaningEditor, canCreateNode,
     heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview, applyMeaningEditor,
@@ -181,7 +179,6 @@ export function TopologyInspectorSurfaces({
   } = topologySourceActions;
   const { canvasSelectedGraphNode, resolvedRealmSlug } = topologyGraphProjection;
   const { askAgentAboutSelectedNode } = topologyAgentOrchestration;
-  const { openMeaningWorkbench } = homeWorkbenchController;
   const { acpPresentationVisible } = acpRuntimeController;
   const { handleEnterRealm } = topologyRouteControls;
   const panelShown = Boolean(!grayAreaOpen && nodePanelMounted && panelDatasheetModel);
@@ -490,7 +487,6 @@ export function TopologyInspectorSurfaces({
               onSaveDescription={conceptWritable ? saveConceptDescription : undefined}
               deleteConcept={conceptWritable ? { referrers: deleteReferrers, onDelete: deleteConcept } : undefined}
               onAskAgent={askAgentAboutSelectedNode}
-              meaningReview={{ label: tWorkbench('meaningTitle'), onOpen: openMeaningWorkbench }}
               suppressPrimaryAction={acpPresentationVisible}
               onClose={handleDatasheetClose}
               projectSource={projectSource.view}
