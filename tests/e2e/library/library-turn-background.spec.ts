@@ -142,7 +142,6 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     await goToMap(page);
     await rail(page).getByTestId("app-nav-rail-item-library").click();
     await expect(page.getByTestId("library-agent-dock")).toBeVisible();
-    await page.getByTestId("library-open-sources").click();
     await expect(page.getByTestId("library-progress-continue")).toBeDisabled();
     await expect(card(page)).toHaveCount(0);
 

@@ -757,9 +757,8 @@ export async function openLibraryWorkScenario(
   const harness = await installLibraryWorkHarness(page, options);
   await page.goto("/en/");
   await page.getByRole("button", { name: /Open (?:a|my) folder/i }).click();
-  await page.getByRole("heading", { name: "Map" }).waitFor();
+  await page.getByRole("heading", { name: "Map", exact: true, level: 1 }).waitFor();
   await page.goto("/en/library/?guides=off&e2e=1");
-  await page.getByTestId("library-open-sources").click();
   await page.getByTestId("library-progress-continue").click();
   await page.getByTestId("library-agent-dock").waitFor();
   await page.getByTestId("acp-chat-panel").waitFor();

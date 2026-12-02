@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import en from "../../../../messages/en.json" with { type: "json" };
+
 import { seedFirstRunSeen } from "../../first-run-seed";
 import {
   installLocalCompileHarness,
@@ -99,8 +101,7 @@ async function openLocalCompile(page: Page, selectPage = false, options: Paramet
   await expect(page.getByRole("heading", { name: "Map", level: 1 })).toBeVisible({
     timeout: 30_000,
   });
-  await page.getByTestId("app-nav-rail").getByRole("link", { name: "Library" }).click();
-  await expect(page.getByTestId("library-sources")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("app-nav-rail-item-library").click();
   await page.getByTestId("library-workspace-wiki").click();
   await expect(page.getByTestId("library-wiki")).toBeVisible({ timeout: 30_000 });
   /*
@@ -113,12 +114,12 @@ async function openLocalCompile(page: Page, selectPage = false, options: Paramet
     await expect(page.getByTestId('library-page')).toHaveAttribute('data-library-state', 'wiki');
     await page.getByTestId('library-index-home').click();
   }
+  await page.getByTestId('library-open-sources').click();
   /*
    * On the home the brain picker stands in the guide's Compile step; Escape leaves the walk on the
    * home.
    */
   if (options?.detectedRuntime) {
-    await page.getByTestId('library-open-sources').click();
     await page.getByTestId('library-guide-open').click();
     await expect(page.getByTestId('library-guide-popover').getByTestId('library-compile-brain')).toContainText('probe-model');
     await page.keyboard.press('Escape');
@@ -129,7 +130,6 @@ async function openLocalCompile(page: Page, selectPage = false, options: Paramet
     return raw ? (JSON.parse(raw) as { baseUrl?: unknown; model?: unknown }) : null;
   });
   expect(endpoint).toEqual({ baseUrl: "http://127.0.0.1:11434/v1", model: "probe-model" });
-  await page.getByTestId('library-open-sources').click();
   await expect(page.getByTestId("library-progress-continue")).toBeEnabled({ timeout: 30_000 });
   await page.getByTestId("library-progress-continue").click();
   const checkpointDirectory = process.env.ATLAS_LOCAL_WIKI_EVIDENCE;
@@ -379,7 +379,7 @@ test.describe("local Compile carries existing Wiki context safely", () => {
     expect(written.files[LOCAL_COMPILE_WIKI_PATH]).toContain("migrated remains unconfirmed");
     expect(written.calls.some((call) => call.method === "acp_start")).toBe(false);
     expect(errors).toEqual([]);
-    await page.getByRole('button', { name: 'Back to Library' }).click();
+    await page.getByRole('button', { name: en.library.localCompile.back }).click();
     await expect(page.getByTestId('library-local-review')).toHaveCount(0);
     // Writing starts from the Sources band with nothing open, so the review returns there.
     await expect(page.getByTestId('library-page')).toHaveAttribute('data-library-state', 'nothing-open');

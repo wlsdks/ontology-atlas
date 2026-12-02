@@ -35,7 +35,7 @@ test('an answer still being written survives a visit to another screen', async (
   await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
   expect(await sessionStarts(page)).toBe(1);
 
-  await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Library', exact: true }).click();
+  await page.getByTestId('app-nav-rail-item-library').click();
   await expect(page).toHaveURL(/\/library\//);
   await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
   const filler = Array.from({ length: 80 }, (_, index) => `Checked page ${index + 1}.`).join('\n\n');
@@ -58,7 +58,7 @@ test('a conversation at rest is not kept running after its screen is left', asyn
 
   await openMapChat(page);
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
-  await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Library', exact: true }).click();
+  await page.getByTestId('app-nav-rail-item-library').click();
   await expect(page).toHaveURL(/\/library\//);
   await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(0);
 });

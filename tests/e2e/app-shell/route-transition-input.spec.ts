@@ -102,7 +102,7 @@ test("after crossing from the rail to the library, the arriving door accepts a p
     (window as unknown as { __presses: { at: number; on: string }[] }).__presses.length = 0;
   });
   await page.evaluate(WATCH);
-  await rail.getByRole("link", { name: "Library" }).click({ noWaitAfter: true });
+  await rail.getByTestId("app-nav-rail-item-library").click({ noWaitAfter: true });
 
   // Wait, in the page, for the arriving door to be laid out — then for the crossfade's own
   // budget on top of it. `page.waitForFunction` polls on animation frames.

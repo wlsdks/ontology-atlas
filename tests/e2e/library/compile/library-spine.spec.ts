@@ -312,7 +312,7 @@ async function openLocalRouteLibrary(page: Page, keepLocalAddress: boolean) {
   await page.goto('/en/?guides=off', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: /Open (?:a|my) folder/i }).click();
   await expect(page.getByRole('heading', { name: 'Map', level: 1 })).toBeVisible({ timeout: 30_000 });
-  await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Library' }).click();
+  await page.getByTestId('app-nav-rail-item-library').click();
   await page.getByTestId('library-open-sources').click();
   await page.getByTestId('sources-overview').waitFor({ timeout: 30_000 });
 }

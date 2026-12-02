@@ -148,7 +148,7 @@ test.describe('one press maps the rest of the code', () => {
     await expect(page.getByTestId('acp-chat-history-item')).toHaveAttribute('data-session-id', 'library-acp-session-1');
     await page.getByTestId('acp-chat-history-scrim').click();
 
-    await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Library', exact: true }).click();
+    await page.getByTestId('app-nav-rail-item-library').click();
     await expect(page).toHaveURL(/\/library\//);
     await expect(page.getByTestId('work-run-figures')).toContainText('80 of 120 abilities on the map');
     await requestEnds(page, 10);
@@ -214,7 +214,7 @@ test.describe('one press maps the rest of the code', () => {
     await expect(page.getByTestId('acp-permission-card')).toBeVisible();
     await expect(row(page)).toHaveAttribute('data-mapping-state', 'asking');
     await expect(row(page)).toContainText('Waiting for your answer');
-    await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Library', exact: true }).click();
+    await page.getByTestId('app-nav-rail-item-library').click();
     await expect(page.getByTestId('work-run-title')).toHaveText('Waiting for your answer');
     expect(await permissionAnswers(page), 'the app answered a permission request').toBe(0);
     expect(await prompts(page)).toBe(1);
@@ -224,7 +224,7 @@ test.describe('one press maps the rest of the code', () => {
     await openMapConversation(page);
     await press(page);
     await page.getByTestId('topology-vault-agent-toggle').click();
-    await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Library', exact: true }).click();
+    await page.getByTestId('app-nav-rail-item-library').click();
     await expect(page).toHaveURL(/\/library\//);
     // The map tile carries the run while it is away from the map, by the folder its driver keys it with.
     await expect(page.getByTestId('app-nav-rail-ring-map')).toBeVisible();

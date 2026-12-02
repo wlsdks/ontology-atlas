@@ -135,7 +135,7 @@ test('the ontology list keeps one glyph column and one text line, and its fold m
   expect(xs[0]).toBeLessThan(openX);
   await expect(page.getByTestId('docs-vault-doc-list')).toHaveAttribute('data-doc-list-state', 'collapsed');
 
-  await page.getByTestId('library-open-sources').click();
+  await page.getByTestId('library-workspace-wiki').click();
   await expect(page.getByTestId('library-index')).toBeVisible();
   await page.evaluate(() => {
     const seen: Array<string | null> = [];
@@ -176,7 +176,7 @@ test('a legacy document link and the last unsaved keystroke survive a Library ta
   await page.getByTestId('library-ontology-documents').click();
   await page.getByRole('tab', { name: 'Edit', exact: true }).click();
   await expect(editor).toHaveValue(`${original}\n\nUnsaved Library round trip.`);
-  await page.getByTestId('library-open-sources').click();
+  await page.getByTestId('library-workspace-wiki').click();
   await expect(page.getByTestId('library-index')).toBeVisible();
   await page.getByTestId('library-workspace-ontology').click();
   await expect(page).toHaveURL(/tab=ontology/);

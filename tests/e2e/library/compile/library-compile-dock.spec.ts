@@ -171,9 +171,8 @@ async function openFolder(page: Page) {
   await page.getByRole("heading", { name: "Map", level: 1 }).waitFor({ timeout: 30_000 });
   // Walk back the way a person would, rather than reloading: the rail link keeps the
   // open folder in the session instead of asking the restore to find it again.
-  await page.getByTestId("app-nav-rail").getByRole("link", { name: "Library" }).click();
-  await page.getByTestId("library-sources").waitFor({ timeout: 30_000 });
-  /* Compile is the Wiki half's door; the column opens on Sources, so press the switch first. */
+  await page.getByTestId("app-nav-rail-item-library").click();
+  /* Compile is the Wiki's door; from the Sources place the Wiki tab leads there, on the Wiki it is the home. */
   await page.getByTestId("library-workspace-wiki").click();
   await page.getByTestId("library-wiki").waitFor({ timeout: 30_000 });
 }

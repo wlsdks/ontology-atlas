@@ -198,7 +198,7 @@ export async function openLibraryCheckFolder(page: Page) {
   await door.first().waitFor({ timeout: 25_000 });
   await door.first().click();
   await page.getByRole("heading", { name: "Map", level: 1 }).waitFor({ timeout: 30_000 });
-  const rail = page.getByTestId("app-nav-rail").getByRole("link", { name: "Library" });
+  const rail = page.getByTestId("app-nav-rail-item-library");
   if (await rail.isVisible().catch(() => false)) await rail.click();
   else await page.goto("/en/library/?guides=off");
   await page.getByTestId("library-sources").waitFor({ timeout: 30_000 });
