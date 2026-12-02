@@ -609,7 +609,7 @@ export function AcpChatPanelBody({
     ? `linear-gradient(to bottom, ${transcriptScrolled ? 'transparent 0, black var(--tabbar-edge-fade)' : 'black 0'}, ${jumpShown ? 'black calc(100% - var(--chrome-tile-size) - var(--tabbar-edge-fade)), transparent calc(100% - var(--chrome-tile-size))' : 'black 100%'})`
     : undefined;
 
-  const { transcriptItems, markdownComponents, foldedAnswerIds, lastWorkGroupId, liveToolIds } =
+  const { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds } =
     useTranscriptModel({ events, error, status, lastUserEventIndex, knownSlugs, onHoverSlug, answerFold });
   const awaitingToolId = status === 'thinking' ? pending?.request.toolCallId ?? null : null;
 
@@ -659,7 +659,7 @@ export function AcpChatPanelBody({
             download={download}
             suggestions={mapping.driving ? NO_SUGGESTIONS : suggestions}
             seatedRequestWaiting={seatedRequestWaiting}
-            openingLead={openingWaiting && openingRequest ? splitAppRequest(openingRequest.text).lead : null}
+            openingLead={openingWaiting && openingRequest ? (openingRequest.shown ?? splitAppRequest(openingRequest.text).lead) : null}
             heldLead={heldRequest?.lead ?? null}
             onTakeBack={() => {
               returnHeld();
@@ -698,7 +698,7 @@ export function AcpChatPanelBody({
           liveToolIds={liveToolIds}
           awaitingToolId={awaitingToolId}
           declinedToolIds={declinedToolIds}
-          lastWorkGroupId={lastWorkGroupId}
+          thoughts={thoughts}
           answerFold={answerFold}
           foldedAnswerIds={foldedAnswerIds}
         />

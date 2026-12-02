@@ -60,6 +60,7 @@ export function useOpeningRequest({
   const restartedOpeningNonceRef = useRef<number | null>(null);
   const openingNonce = openingRequest?.nonce ?? null;
   const openingText = openingRequest?.text ?? null;
+  const openingShown = openingRequest?.shown;
   const openingInvestigation = openingRequest?.investigation;
   useEffect(() => {
     const sendHeldWhenReady = () => {
@@ -108,8 +109,8 @@ export function useOpeningRequest({
         if (sent) onOpeningRequestSent?.(openingNonce);
         else onOpeningRequestRejected?.(openingNonce);
       });
-    } else void send(openingText).then(() => setSentOpeningNonce(openingNonce));
-  }, [openingNonce, openingText, openingInvestigation, openingScopeMismatch, runtimeId, vaultRoot, liveOpeningRequest, status, pending, send, sendInvestigation, switchSession, markConnectStopped, onOpeningRequestSent, onOpeningRequestRejected, connectStoppedRef, setHistoryOpen, heldRequest, sendHeldRequest, onOpeningTakesTurn]);
+    } else void send(openingText, openingShown).then(() => setSentOpeningNonce(openingNonce));
+  }, [openingNonce, openingText, openingShown, openingInvestigation, openingScopeMismatch, runtimeId, vaultRoot, liveOpeningRequest, status, pending, send, sendInvestigation, switchSession, markConnectStopped, onOpeningRequestSent, onOpeningRequestRejected, connectStoppedRef, setHistoryOpen, heldRequest, sendHeldRequest, onOpeningTakesTurn]);
 
   const openingWaiting = openingNonce !== null && Boolean(openingText) && !openingScopeMismatch
     && sentOpeningNonce !== openingNonce

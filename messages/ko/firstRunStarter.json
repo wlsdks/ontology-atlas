@@ -28,10 +28,12 @@
   "buildFromCodeReuseGo": "이어서 쓰기",
   "buildFromCodeCreating": "만드는 중…",
   "buildFromCodeCancel": "취소",
+  "buildFromCodeOpenAsIs": "그대로 열기",
   "buildFromCodeFailed": "폴더를 만들지 못했어요. 이 코드 폴더에 쓸 수 있는지 확인해 주세요.",
   "errorPermissionDenied": "macOS가 「{folder}」 폴더를 보호하고 있어요. 시스템 설정 → 개인정보 보호 및 보안 → 파일 및 폴더에서 Ontology Atlas에 접근을 허용한 뒤 다시 열어 주세요.",
   "errorPermissionDeniedThisFolder": "이",
   "buildFromCodeSteppedUp": "고른 폴더는 온톨로지 폴더예요. 그 폴더가 들어 있는 코드 폴더로 한 단계 올라갔어요.",
+  "buildFromCodeAtlasHoldsCode": "이 코드 폴더에는 코드가 든 atlas 폴더가 이미 있어서 지도를 둘 수 없어요. 폴더를 그대로 열거나, 그 폴더 이름을 먼저 바꿔 주세요.",
   "buildFromCodeSafety": "코드는 그대로 두고, 이 폴더만 새로 생겨요.",
   "buildFromCodeSafetyReuse": "새로 만들지 않고, 이미 있는 폴더를 그대로 써요."
 }

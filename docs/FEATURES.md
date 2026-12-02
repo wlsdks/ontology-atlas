@@ -122,7 +122,8 @@ original answer and evidence sit behind **Record details**.
 A concept's definition, connections and recorded reasons are read in its
 panel and full detail, not in the dock. Selecting a relation while the dock is
 open shows its card beside the dock.
-Agent reads of that same relation retain the review target. Opening a current
+The agent's own reads leave the selection and the review target as they are
+(`docs/features/map/agent-panel.md`). Opening a current
 evidence document exits path selection and opens its full detail.
 Escape also dismisses a review during its opening transition, preserving the
 map selection and path beneath it; nested search and document surfaces close first.

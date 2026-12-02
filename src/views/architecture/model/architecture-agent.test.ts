@@ -22,6 +22,7 @@ function runtime(over: Partial<AcpRuntimeStatus> = {}): AcpRuntimeStatus {
     adapterPath: '/bin/claude-acp',
     adapterPackage: null,
     isolated: true,
+    installable: false,
     ...over,
   };
 }

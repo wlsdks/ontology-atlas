@@ -44,6 +44,8 @@ export interface AcpRuntimeStatus {
    * session mode cannot guard MCP writes, so only isolated runtimes open in-app chat.
    */
   isolated: boolean;
+  /** The app can install it into its own folder after showing the pinned command. */
+  installable: boolean;
 }
 
 /** One `claude auth status` launch measured 88 MB; answers are reused this long. */

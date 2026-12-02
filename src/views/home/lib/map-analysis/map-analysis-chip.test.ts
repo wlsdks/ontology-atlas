@@ -23,7 +23,7 @@ const analysis = (number: number, fields: Partial<MapAnalysis> = {}): MapAnalysi
 });
 const read = (...analyses: MapAnalysis[]): MapAnalysisRecordState => ({ kind: 'read', analyses, readAtMs: NOW });
 const line = (abilitiesUncovered: number, abilitiesTotal = 100) => ({ abilitiesUncovered, abilitiesTotal });
-const base = { hasProject: true, noteFigures: line(38), record: read(analysis(3)), pressRunning: false, turnRunning: false, mapEmpty: false, nowMs: NOW };
+const base = { hasProject: true, noteFigures: line(38), record: read(analysis(3)), pressRunning: false, turnRunning: false, turnCompletedAtMs: null, mapEmpty: false, nowMs: NOW };
 
 describe('the map analysis chip', () => {
   it('is not drawn without a project, or with neither a line nor a record', () => {
@@ -70,6 +70,26 @@ describe('the map analysis chip', () => {
     expect(recent?.runningUntilMs).toBe(at + MAP_ANALYSIS_RUNNING_WINDOW_MS);
     const settled = mapAnalysisChipModel({ ...base, record: read(analysis(4, { at: new Date(at).toISOString() })), nowMs: at + MAP_ANALYSIS_RUNNING_WINDOW_MS });
     expect(settled?.pill).toEqual({ kind: 'full', percent: 62, number: 4, when: { kind: 'today' } });
+  });
+
+  it('stops reading as running once the in-app turn that wrote the last line has finished', () => {
+    const at = NOW - 60_000;
+    const lines = read(analysis(4, { at: new Date(at).toISOString() }));
+    const finished = mapAnalysisChipModel({ ...base, record: lines, turnCompletedAtMs: at + 1_000 });
+    expect(finished?.pill).toEqual({ kind: 'full', percent: 62, number: 4, when: { kind: 'today' } });
+    expect(finished?.runningUntilMs).toBeNull();
+    const earlierTurn = mapAnalysisChipModel({ ...base, record: lines, turnCompletedAtMs: at - 1_000 });
+    expect(earlierTurn?.pill.kind, 'a turn that ended before the line cannot have finished it').toBe('running');
+  });
+
+  it('reads a first build in progress as analyzing now, without the share its half-written note implies', () => {
+    const at = new Date(NOW - 60_000).toISOString();
+    const firstBuild = mapAnalysisChipModel({ ...base, noteFigures: line(98), record: read(analysis(1, { at })), turnRunning: true });
+    expect(firstBuild?.pill).toEqual({ kind: 'starting' });
+    const laterRun = mapAnalysisChipModel({ ...base, record: read(analysis(1), analysis(2, { at })), turnRunning: true });
+    expect(laterRun?.pill).toEqual({ kind: 'running', percent: 62 });
+    const secondRun = mapAnalysisChipModel({ ...base, record: read(analysis(1)), turnRunning: true });
+    expect(secondRun?.pill, 'a run on a folder mapped days ago is not its first build').toEqual({ kind: 'running', percent: 62 });
   });
 
   it('reads as analyzing now from the turn that starts a first map, before any concept is written', () => {

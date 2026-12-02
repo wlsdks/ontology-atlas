@@ -40,3 +40,24 @@ export async function resolvePickedVaultFolder(
 
   return { rootPath: candidate, redirected: true };
 }
+
+/** A build manifest in the root: Git alone is not enough, since a vault is often a repository too. */
+const CODE_PROJECT_MANIFESTS = new Set([
+  'package.json', 'Cargo.toml', 'go.mod', 'pyproject.toml', 'setup.py', 'requirements.txt',
+  'pom.xml', 'build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts',
+  'Gemfile', 'composer.json', 'Package.swift', 'mix.exs', 'CMakeLists.txt', 'deno.json',
+]);
+
+/** Root entries that already make the folder a map: its concepts, its documents wiki, or the app's records. */
+const MAP_ROOT_ENTRIES = new Set([
+  'project.md', 'projects', 'domains', 'capabilities', 'elements', 'wiki', 'sources', '.ontology-atlas',
+]);
+
+/**
+ * A picked folder that is code with no map of its own: its map belongs in `<project>/atlas`,
+ * never among the code. Reads root entry names only.
+ */
+export function isCodeProjectWithoutMap(rootEntryNames: readonly string[]): boolean {
+  if (rootEntryNames.some((name) => MAP_ROOT_ENTRIES.has(name))) return false;
+  return rootEntryNames.some((name) => CODE_PROJECT_MANIFESTS.has(name) || /\.(sln|csproj)$/.test(name));
+}
