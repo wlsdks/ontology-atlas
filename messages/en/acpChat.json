@@ -417,7 +417,7 @@
     "plan": "Plan only",
     "auto": "Auto",
     "dontask": "Deny without asking",
-    "read-only": "Read only"
+    "read-only": "Writes through Atlas only"
   },
   "modeHint": {
     "default": "Asks you before anything that could be risky.",

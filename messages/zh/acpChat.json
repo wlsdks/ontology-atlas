@@ -417,7 +417,7 @@
     "plan": "仅规划",
     "auto": "自动",
     "dontask": "不询问直接拒绝",
-    "read-only": "只读"
+    "read-only": "仅通过 Atlas 写入"
   },
   "modeHint": {
     "default": "任何可能有风险的操作都会先问你。",
