@@ -14,11 +14,13 @@
     "uncommitted": "未コミットのファイル{count}"
   },
   "switch": {
+    "label": "Atlasにエージェントを開始させる",
     "off": "このコンピュータでは、Atlasはエージェントを開始しません。",
     "turnOn": "オンにする",
     "confirmQuestion": "このコンピュータでAtlasにエージェントを開始させますか？",
     "confirm": "オンにする",
     "cancel": "キャンセル",
+    "whereOff": "「設定」の「ターミナル」でオフにできます。",
     "on": "このコンピュータでは、Atlasがエージェントを開始できます。",
     "turnOff": "オフにする",
     "offNote": "オフにすると新しく開始できません。動いているエージェントは、終了するまで動き続けます。"
@@ -132,13 +134,13 @@
     "nothingStarted": "エージェントは開始されず、動いたまま残ったものはありません。理由は「テキストとしてコピー」で確認してください。"
   },
   "seat": {
-    "terminal": "ターミナル"
+    "terminal": "ターミナル",
+    "settings": "ターミナルの設定"
   },
   "hostedList": {
     "count": "エージェント<n>{count}</n>",
     "start": "エージェントを開始",
     "clearEnded": "すべて片付ける",
-    "settings": "ターミナルの設定",
     "below": "下に{parts}"
   },
   "clock": {

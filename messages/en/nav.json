@@ -85,6 +85,7 @@
       "footprint": "History",
       "notify": "Notifications",
       "agents": "Agents",
+      "terminal": "Terminal",
       "privacy": "Privacy · data",
       "workspace": "Ontology folder",
       "about": "About"
@@ -96,6 +97,7 @@
       "footprint": "Each concept you open gets a number in the order you opened it, and light runs along each line in the direction you went. Saved on this computer.",
       "notify": "What the app shows and tells you while an agent works. Saved on this computer.",
       "agents": "How agent pages land, and where coding agents, models and MCP servers are set up. Saved on this computer.",
+      "terminal": "Whether Atlas may start agents in its terminals on this computer. Saved on this computer.",
       "privacy": "Outbound transfers, the allow list and saved settings, all on this computer.",
       "workspace": "The ontology folder you opened and what it keeps. Files in .ontology-atlas/ move with the folder; Git leaves them out by default.",
       "about": "The current version, what changed, and troubleshooting."

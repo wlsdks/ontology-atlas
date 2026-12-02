@@ -1178,7 +1178,7 @@ the process boundary that lets agents survive a quit is the next step (7.9).
 | run on macOS | run on Windows or Linux: one honest line there |
 
 **System notifications** (problem 1.16), from step 2, when rows can say why, and only after the
-person turns them on in the panel (the hold of 2026-08-24, `docs/DECISIONS.md:5279`, narrowed by
+person turns them on in the app's Settings, in its Terminal section (the hold of 2026-08-24, `docs/DECISIONS.md:5279`, narrowed by
 record 1 with its four no-gos kept): one notification when a session starts needing the person,
 naming the reason; none for a finished turn, a helper, or a request the agent tool approved by
 itself, unless the person also turns finished turns on. A body holds the branch and a fixed

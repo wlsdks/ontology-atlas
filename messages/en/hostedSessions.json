@@ -14,11 +14,13 @@
     "uncommitted": "Uncommitted files {count}"
   },
   "switch": {
+    "label": "Let Atlas start agents",
     "off": "Atlas does not start agents on this computer.",
     "turnOn": "Turn on",
     "confirmQuestion": "Let Atlas start agents on this computer?",
     "confirm": "Turn on",
     "cancel": "Cancel",
+    "whereOff": "You can turn this off in Settings, under Terminal.",
     "on": "Atlas can start agents on this computer.",
     "turnOff": "Turn off",
     "offNote": "Turning this off stops new starts. Agents already running keep running until you end them."
@@ -132,13 +134,13 @@
     "nothingStarted": "The agent did not start, and nothing was left running. Copy as text for the reason."
   },
   "seat": {
-    "terminal": "Terminal"
+    "terminal": "Terminal",
+    "settings": "Terminal settings"
   },
   "hostedList": {
     "count": "Agents <n>{count}</n>",
     "start": "Start agent",
     "clearEnded": "Dismiss all",
-    "settings": "Terminal settings",
     "below": "Below: {parts}"
   },
   "clock": {
