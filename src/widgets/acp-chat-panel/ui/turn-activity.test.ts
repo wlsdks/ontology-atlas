@@ -150,4 +150,27 @@ describe('turnActivity', () => {
     ];
     expect(turnActivity(events, 0, 'atlas-vault', true).written).toEqual(NOTHING_WRITTEN);
   });
+
+  describe('a first-map turn read as four steps', () => {
+    const firstMap: AcpEvent = { kind: 'user', id: 'u2', text: 'Build a first map of /repo (the vault sits inside it, at /repo/atlas).\n\nRead the code.' };
+    const written = (id: string, name: string, rows: unknown) =>
+      tool(id, `mcp__atlas-vault__${name}`, 'other', 'completed', undefined, mcpText(rows));
+
+    it('steps from reading to concepts, relations and finishing only on the calls the agent made', () => {
+      const reading = [firstMap, tool('t1', 'mcp__atlas-vault__analyze_repo_structure', 'other', 'in_progress')];
+      expect(turnActivity(reading, 0, 'atlas-vault', true).buildStep).toBe(1);
+      const concepts = [...reading, written('t2', 'add_concepts', { concepts: [{ slug: 'domains/a', ok: true, changed: true }] })];
+      expect(turnActivity(concepts, 0, 'atlas-vault', true).buildStep).toBe(2);
+      const relations = [...concepts, written('t3', 'add_relations', { relations: [{ ok: true, changed: true }] })];
+      expect(turnActivity(relations, 0, 'atlas-vault', true).buildStep).toBe(3);
+      const checkBetween = [...relations, tool('t4', 'mcp__atlas-vault__validate_vault', 'other', 'completed'), written('t5', 'add_concepts', { concepts: [{ slug: 'domains/b', ok: true, changed: true }] })];
+      expect(turnActivity(checkBetween, 0, 'atlas-vault', true).buildStep, 'a later concept write moved the build backwards').toBe(3);
+      const finishing = [...checkBetween, tool('t6', 'mcp__atlas-vault__finalize_project_meaning', 'other', 'in_progress')];
+      expect(turnActivity(finishing, 0, 'atlas-vault', true).buildStep).toBe(4);
+    });
+
+    it('gives any other turn no steps', () => {
+      expect(turnActivity([user], 0, 'atlas-vault', true).buildStep).toBeUndefined();
+    });
+  });
 });

@@ -259,6 +259,13 @@
       "both": "已写入 {concepts} 个概念 · {relations} 条关系",
       "concepts": "已写入 {concepts} 个概念",
       "relations": "已写入 {relations} 条关系"
+    },
+    "buildStep": {
+      "line": "{step}/{total} · {name}",
+      "read": "正在读代码",
+      "concepts": "正在写概念",
+      "relations": "正在连接关系",
+      "finish": "正在检查并收尾"
     }
   },
   "workGroup": "思考过程",

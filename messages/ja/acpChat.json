@@ -259,6 +259,13 @@
       "both": "概念{concepts}件・関係{relations}件を書き込み",
       "concepts": "概念{concepts}件を書き込み",
       "relations": "関係{relations}件を書き込み"
+    },
+    "buildStep": {
+      "line": "{step}/{total} · {name}",
+      "read": "コードを読んでいます",
+      "concepts": "概念を書いています",
+      "relations": "関係をつないでいます",
+      "finish": "点検して仕上げています"
     }
   },
   "workGroup": "思考の過程",

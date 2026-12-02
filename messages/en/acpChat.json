@@ -259,6 +259,13 @@
       "both": "Wrote {concepts, plural, one {# concept} other {# concepts}} · {relations, plural, one {# relation} other {# relations}}",
       "concepts": "Wrote {concepts, plural, one {# concept} other {# concepts}}",
       "relations": "Wrote {relations, plural, one {# relation} other {# relations}}"
+    },
+    "buildStep": {
+      "line": "{step}/{total} · {name}",
+      "read": "Reading the code",
+      "concepts": "Writing concepts",
+      "relations": "Linking relations",
+      "finish": "Checking and finishing"
     }
   },
   "workGroup": "Thought process",

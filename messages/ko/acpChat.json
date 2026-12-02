@@ -259,6 +259,13 @@
       "both": "개념 {concepts}개 · 관계 {relations}개 씀",
       "concepts": "개념 {concepts}개 씀",
       "relations": "관계 {relations}개 씀"
+    },
+    "buildStep": {
+      "line": "{step}/{total} · {name}",
+      "read": "코드 읽는 중",
+      "concepts": "개념 쓰는 중",
+      "relations": "관계 잇는 중",
+      "finish": "점검하고 마무리하는 중"
     }
   },
   "workGroup": "생각 과정",
