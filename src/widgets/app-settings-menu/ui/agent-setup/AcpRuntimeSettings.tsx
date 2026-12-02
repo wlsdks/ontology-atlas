@@ -28,6 +28,9 @@ import {
   SettingsRow,
 } from '../settings-primitives';
 
+/** Mirrors `SIGNS_IN_FOR_A_FOLDER` in `src-tauri/src/acp/doctor.rs`: its check offers a sign-in. */
+const SIGNS_IN_FROM_THE_APP = new Set(['claude-acp']);
+
 /**
  * The coding agents this machine can invoke: each row says whether the tool can be used here and
  * what to do if not. Confirmed tools come first (`cli-unknown`, `src-tauri/src/acp/detection.rs`,
@@ -672,7 +675,9 @@ function RuntimeRow({
         label={runtime.label}
         caption={
           runtime.state === 'login-needed'
-            ? t('loginHint')
+            ? showDoctor && SIGNS_IN_FROM_THE_APP.has(runtime.id)
+              ? t('loginHintSignIn')
+              : t('loginHint')
             : runtime.state === 'login-unknown'
               ? t('loginUnknownHint')
               : undefined

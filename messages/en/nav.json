@@ -152,6 +152,7 @@
       "openChat": "Open a chat with this agent",
       "openChatShort": "Open a chat",
       "loginHint": "Run it once in a terminal to sign in, then it is ready.",
+      "loginHintSignIn": "Press Check connection to sign in from the app.",
       "loginUnknownHint": "Atlas asked this agent whether you are signed in and got no answer back. The agent is still installed, so a chat opens; if it turns you away, sign in once in a terminal.",
       "diskNote": "Starting a chat gives Atlas its own settings folder for that agent inside the app, so your own settings for it are left alone. The login you already did is linked, not copied, so you do not have to sign in again. The original stays in one place.",
       "nextHeading": "{count, plural, one {# agent} other {# agents}} you can get ready",

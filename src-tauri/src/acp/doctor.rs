@@ -73,7 +73,12 @@ pub(crate) const REPAIRABLE_IDS: &[&str] = &[
     "config-dir",
     "credentials-link",
     "shadow-keychain",
+    "login",
 ];
+
+/// Only Claude Code signs in for a folder (`auth login` under `CLAUDE_CONFIG_DIR`); Codex links
+/// the terminal's login file, so its sign-in stays in the terminal.
+const SIGNS_IN_FOR_A_FOLDER: &[&str] = &["claude-acp"];
 
 /// Copy of `GATED_SESSION_MODE` in `src/features/acp-session/model/runtime-wiring/runtime-gate.ts`, held
 /// by `tests/contract/agent-chat/agent-doctor-checks.contract.test.ts` against drift. Codex's `read-only`
@@ -206,8 +211,9 @@ pub(crate) fn diagnose(ctx: &DoctorContext<'_>) -> Vec<AcpCheck> {
         );
     }
 
+    let can_sign_in = SIGNS_IN_FOR_A_FOLDER.contains(&ctx.runtime_id) && ctx.cli.is_some();
     out.push(match ctx.isolated_logged_out {
-        Some(true) => AcpCheck::problem("login", false, None),
+        Some(true) => AcpCheck::problem("login", can_sign_in, None),
         Some(false) => AcpCheck::ok("login", None),
         None => AcpCheck::unknown("login", None),
     });
@@ -281,6 +287,26 @@ pub(crate) fn repair(ctx: &DoctorContext<'_>, check_id: &str) -> Result<(), Stri
             .map(|_| ())
             .map_err(|reason| format!("repair-failed:{reason}"))
         }
+        "login" => {
+            let cli = ctx
+                .cli
+                .filter(|_| SIGNS_IN_FOR_A_FOLDER.contains(&ctx.runtime_id))
+                .ok_or_else(|| "repair-failed:no-sign-in".to_string())?;
+            // The folder must exist and carry its gate before the login lands in it.
+            let dir = acp::isolation::prepare_isolated_config(
+                ctx.runtime_id,
+                ctx.app_data_dir,
+                ctx.home,
+                ctx.cli,
+                ctx.path_env,
+            )
+            .map_err(|reason| format!("repair-failed:{reason}"))?;
+            if acp::isolation::sign_in_isolated(cli, &dir, ctx.path_env) {
+                Ok(())
+            } else {
+                Err("repair-failed:sign-in".to_string())
+            }
+        }
         "npx-cache" => {
             let entry =
                 npx_entry_path(ctx).ok_or_else(|| "repair-failed:no-npx-entry".to_string())?;
@@ -290,9 +316,8 @@ pub(crate) fn repair(ctx: &DoctorContext<'_>, check_id: &str) -> Result<(), Stri
     }
 }
 
-/// There is no app-side login, so this deletes only what the app created (config
-/// folder, link, keychain item) and rebuilds, or the next session starts without
-/// a gate or fails.
+/// Deletes only what the app created (config folder, link, keychain item, a login made in the
+/// app included) and rebuilds, or the next session starts without a gate or fails.
 pub(crate) fn reset_connection(ctx: &DoctorContext<'_>) -> Result<(), String> {
     let Some(dir) = isolated_dir(ctx) else {
         // Nothing app-created to delete, so success.
@@ -505,11 +530,32 @@ mod tests {
         let c = ctx(&base, None);
         assert!(repair(&c, "login")
             .unwrap_err()
-            .starts_with("not-repairable"));
+            .starts_with("repair-failed:no-sign-in"));
         assert!(repair(&c, "cli").unwrap_err().starts_with("not-repairable"));
         assert!(repair(&c, "made-up")
             .unwrap_err()
             .starts_with("not-repairable"));
+    }
+
+    #[test]
+    fn a_signed_out_claude_folder_offers_its_sign_in_and_codex_does_not() {
+        let base = std::env::temp_dir().join(format!("atlas-doctor-s-{}", std::process::id()));
+        let cli = Path::new("/usr/bin/true");
+        let login = |runtime_id: &'static str| {
+            let c = DoctorContext {
+                runtime_id,
+                cli: Some(cli),
+                launcher: Some(cli),
+                isolated_logged_out: Some(true),
+                ..ctx(&base, None)
+            };
+            diagnose(&c)
+                .into_iter()
+                .find(|check| check.id == "login")
+                .map(|check| (check.state, check.fixable))
+        };
+        assert_eq!(login("claude-acp"), Some(("problem", true)));
+        assert_eq!(login("codex-acp").map(|(_, fixable)| fixable), Some(false));
     }
 
     #[test]

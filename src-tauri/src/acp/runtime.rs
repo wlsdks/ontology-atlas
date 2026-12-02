@@ -37,13 +37,25 @@ pub(crate) fn acp_detect_runtimes(
     let managed_node_bin = app_data_for_paths
         .as_deref()
         .and_then(acp::install::node::managed_node_bin_dir);
-    acp::detection::detect_runtimes(
+    let mut runtimes = acp::detection::detect_runtimes(
         home.as_deref(),
         path.as_deref(),
         &probe,
         managed_bin.as_deref(),
         managed_node_bin.as_deref(),
-    )
+    );
+    // The terminal's login is only what the app copies; a login made for the app's own folder
+    // signs its sessions in just as well, so it answers before "login needed" is shown.
+    for runtime in runtimes.iter_mut() {
+        if runtime.state == "login-needed" && runtime.id == "claude-acp" {
+            if let Ok(ctx) = doctor_context(&app, &runtime.id) {
+                if ctx.isolated_logged_out == Some(false) {
+                    runtime.state = "ready".to_string();
+                }
+            }
+        }
+    }
+    runtimes
 }
 
 /// Only known values are sent: `received`/`total` for the Node download, npm's last
