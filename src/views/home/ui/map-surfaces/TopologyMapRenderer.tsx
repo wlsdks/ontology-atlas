@@ -1,4 +1,3 @@
-import type { useTopologyAnalysisReview } from "../../model/agent/use-topology-analysis-review";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../../model/use-topology-canvas-focus";
 import type { useTopologyCreateIntent } from "../../model/authoring/use-topology-create-intent";
@@ -60,7 +59,7 @@ export interface TopologyMapRendererProps {
   topologyInspectorState: Pick<ReturnType<typeof useTopologyInspectorState>, "nodePanelMounted">;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "expandedParentSet" | "handleToggleCluster" | "handleEnterRealm">;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleClose" | "handleSelect">;
-  topologyAnalysisReview: Pick<ReturnType<typeof useTopologyAnalysisReview>, "mapRelationCaptions" | "mapReviewQuestionIds">;
+  mapRelationCaptions: ReadonlyMap<string, string> | null;
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "ontologyMapGraph" | "canvasSelectedSlug" | "resolvedRealmSlug" | "synthEvidence">;
   topologyPreferences: Pick<
     ReturnType<typeof useTopologyPreferences>,
@@ -122,7 +121,7 @@ export function TopologyMapRenderer({
   localGraphRoot, mapEntryTicket, expandAllActive, mapAssemblesOnOpen, combinedFitToken, growthReplayToken, setGrowthReplaying,
   topologyRelayoutToken, setTopologyVisibleCount, footprintVisitedIds, footprintLensActiveRef,
   footprintBrushNodeIdRef, ontologySearchOpen, topologyInspectorState, topologyRouteControls,
-  topologyNavigationActions, topologyAnalysisReview, topologyGraphProjection, topologyPreferences,
+  topologyNavigationActions, mapRelationCaptions, topologyGraphProjection, topologyPreferences,
   topologyVaultReadModel, topologyAuthoring, topologySceneControls, topologyCanvasFocus, topologyExplorationLenses,
   topologyIndexPresentation, topologyCreateIntent, impactLensActive, selectionReframeToken,
 }: TopologyMapRendererProps) {
@@ -148,7 +147,6 @@ export function TopologyMapRenderer({
   const { constellationFitToken, routedConstellation, spotlightExpandedParents } = topologyExplorationLenses;
   const { renderedIndexState } = topologyIndexPresentation;
   const { openCreateNode } = topologyCreateIntent;
-  const { mapRelationCaptions, mapReviewQuestionIds } = topologyAnalysisReview;
   const { handleClose, handleSelect } = topologyNavigationActions;
   const { expandedParentSet, handleToggleCluster, handleEnterRealm } = topologyRouteControls;
   const { nodePanelMounted } = topologyInspectorState;
@@ -277,7 +275,6 @@ export function TopologyMapRenderer({
             loadProgress={arriving ? loadProgress : null}
             placingTierRead={placingTierRead}
             relationCaptions={mapRelationCaptions}
-            reviewQuestionIds={mapReviewQuestionIds}
             walkNoticeLabel={tTopologyKeyboardWalk("deadEnd")}
             focus={{ selectedSlug: canvasSelectedSlug }}
             dataSourceKey={deeplinkSourceReady || arriving ? vaultIdentity : null}

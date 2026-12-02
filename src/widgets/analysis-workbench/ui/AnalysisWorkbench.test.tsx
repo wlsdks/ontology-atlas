@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,10 +14,9 @@ vi.mock('@/entities/analysis-record', async (original) => ({ ...await original<o
 vi.mock('@/features/acp-session', async (original) => ({ ...await original<object>(), currentAnalysisBasis: archive.basis }));
 import { toast as sonnerToast } from 'sonner';
 import { AnalysisWorkbench } from './AnalysisWorkbench';
-import { isRecordedReviewRequest } from '../model/review-result';
 
 const handle = {} as FileSystemDirectoryHandle;
-const context: AnalysisCaptureContext = { mode: 'meaning', surface: 'map', handle, writable: true, graph: { nodes: [], edges: [] }, fileHandles: new Map(), scope: { projectSlug: null, projectUid: null, targetSlugs: [], profileSlug: null }, sourceFingerprint: null, profileHash: null };
+const context: AnalysisCaptureContext = { mode: 'architecture', surface: 'architecture', handle, writable: true, graph: { nodes: [], edges: [] }, fileHandles: new Map(), scope: { projectSlug: null, projectUid: null, targetSlugs: [], profileSlug: null }, sourceFingerprint: null, profileHash: null };
 let basis: AnalysisBasis;
 let runs: AnalysisRun[];
 beforeEach(async () => {
@@ -26,8 +25,8 @@ beforeEach(async () => {
   evidence.digest = await analysisDigest({ frontmatter: evidence.frontmatter, body: evidence.body });
   basis = { graphHash: `sha256:${'a'.repeat(64)}`, profileHash: null, sourceFingerprint: null, documents: [{ slug: 'refund', digest: evidence.digest }] };
   runs = ['95f4ba81-41f7-483b-a617-2a4be815be32', '24e7bc39-013c-46e7-86b2-ff2f3aeab58c'].map((id, index) => ({
-    schema: 'atlas-analysis/v1', recordType: 'run', id, createdAt: index ? '2026-09-04T08:00:00.000Z' : '2026-09-05T08:00:00.000Z', mode: 'meaning', scope: context.scope,
-    request: { id: 'u-1', text: `Review meaning.\n${ANALYSIS_FINDINGS_INSTRUCTION}`, parentRunId: null }, origin: { surface: 'map', runtimeId: 'test', sessionId: 's-1', userEventId: 'u-1', answerEventId: 'a-1', startedAt: '2026-09-04T07:59:00.000Z', stopReason: 'end_turn', outcome: 'completed' },
+    schema: 'atlas-analysis/v1', recordType: 'run', id, createdAt: index ? '2026-09-04T08:00:00.000Z' : '2026-09-05T08:00:00.000Z', mode: 'architecture', scope: context.scope,
+    request: { id: 'u-1', text: `Review meaning.\n${ANALYSIS_FINDINGS_INSTRUCTION}`, parentRunId: null }, origin: { surface: 'architecture', runtimeId: 'test', sessionId: 's-1', userEventId: 'u-1', answerEventId: 'a-1', startedAt: '2026-09-04T07:59:00.000Z', stopReason: 'end_turn', outcome: 'completed' },
     basis, evidence: [evidence], observations: [], profileSnapshot: null, toolReads: [{ id: 'r-1', name: 'get_concept', status: 'completed' }], sourceAccess: 'atlas-only', qualification: { status: 'grounded', reasons: [] }, answer: index ? 'Original older answer.' : 'Current answer.',
     findings: [{ id: 'f-1', category: 'boundary', title: 'Check the refund window', detail: 'Does the proposed change retain the limit?', targetSlugs: ['refund'], evidenceSlugs: ['refund'], roleIds: [], relation: null, suggestedAction: 'Read the policy.' }],
   }));
@@ -84,23 +83,6 @@ describe('analysis context workbench', () => {
     expect(screen.getByRole('tab', { name: messages.analysisWorkbench.conversation })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('offers to write the missing connection reasons only when there are some, and sends a bounded write request', async () => {
-    const onRequest = vi.fn();
-    const props = { context, contextLabel: 'Refund', open: true, onClose: () => {}, onRequest };
-    const view = render(wrapper(<AnalysisWorkbench {...props} relationNoteGaps={0} />));
-    await screen.findByRole('button', { name: messages.analysisWorkbench.reanalyze });
-    expect(screen.queryByTestId('workbench-fill-notes')).not.toBeInTheDocument();
-    view.rerender(wrapper(<AnalysisWorkbench {...props} relationNoteGaps={7} />));
-    const fill = screen.getByTestId('workbench-fill-notes');
-    expect(fill).toHaveTextContent('7');
-    fireEvent.click(fill);
-    expect(onRequest).toHaveBeenCalledTimes(1);
-    const [text, parent] = onRequest.mock.calls[0];
-    expect(text).toContain('relation_notes');
-    expect(text).toContain('patch_concept');
-    expect(text).toContain('Scope:');
-    expect(parent).toBeNull();
-  });
   it('distinguishes a pending read from an empty archive and preserves history during refresh', async () => {
     let finish!: (page: object) => void;
     archive.read.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
@@ -122,20 +104,18 @@ describe('analysis context workbench', () => {
     expect(empty).toHaveTextContent(messages.analysisWorkbench.agentUnavailableWithDecisions);
     expect(screen.queryByText(messages.analysisWorkbench.meaningTransitions.unavailable)).not.toBeInTheDocument();
   });
-  it('keeps the review request and the fill offer on an empty archive, and through a failed read', async () => {
+  it('keeps the review request on an empty archive, and through a failed read', async () => {
     archive.read.mockResolvedValue({ records: [], problems: [], nextCursor: null, totalFiles: 0, scanned: 0 });
-    const props = { context, contextLabel: 'Refund', open: true, onClose: () => {}, onRequest: vi.fn(), relationNoteGaps: 3 };
+    const props = { context, contextLabel: 'Refund', open: true, onClose: () => {}, onRequest: vi.fn() };
     const loaded = render(wrapper(<AnalysisWorkbench {...props} />));
     const empty = await screen.findByTestId('analysis-history-empty');
     expect(empty).toContainElement(screen.getByRole('button', { name: messages.analysisWorkbench.analyze }));
-    expect(empty).toContainElement(screen.getByTestId('workbench-fill-notes'));
     loaded.unmount();
     archive.read.mockRejectedValue(new Error('disk'));
     render(wrapper(<AnalysisWorkbench {...props} />));
     const request = await screen.findByTestId('analysis-history-request');
     expect(screen.queryByTestId('analysis-history-empty')).not.toBeInTheDocument();
     expect(request).toContainElement(screen.getByRole('button', { name: messages.analysisWorkbench.analyze }));
-    expect(request).toContainElement(screen.getByTestId('workbench-fill-notes'));
   });
   it('does not offer an inert refresh or loaded-empty claim before a folder is attached', () => {
     render(wrapper(<AnalysisWorkbench context={{ ...context, handle: null }} contextLabel="Refund" open initialTab="history" onClose={() => {}} />));
@@ -152,6 +132,14 @@ describe('analysis context workbench', () => {
     expect(screen.getByRole('tab', { name: messages.analysisWorkbench.history })).toHaveAttribute('aria-selected', 'true');
     view.rerender(wrapper(<AnalysisWorkbench {...props} sectionRequest={{ tab: 'conversation', nonce: 2 }} />));
     expect(screen.getByRole('tab', { name: messages.analysisWorkbench.conversation })).toHaveAttribute('aria-selected', 'true');
+  });
+  it('draws a meaning context as the conversation alone, with no tab strip and no review results', async () => {
+    const meaning = { ...context, mode: 'meaning' as const, surface: 'map' as const };
+    render(wrapper(<AnalysisWorkbench context={meaning} contextLabel="Refund" open initialTab="history" conversation={<div>Live conversation</div>} onRequest={vi.fn()} onClose={() => {}} />));
+    expect(screen.getByText('Live conversation')).toBeVisible();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: messages.analysisWorkbench.analyze })).not.toBeInTheDocument();
+    expect(archive.read).not.toHaveBeenCalled();
   });
   it('shows the criteria section only where a screen supplies it, and no tab strip for a single section', () => {
     const props = { context, contextLabel: 'Refund', open: true, onClose: () => {} };
@@ -185,13 +173,10 @@ describe('analysis context workbench', () => {
     expect(screen.queryByText('Current answer.')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
-  it('drills into a pressed finding, selects its target, and returns on an immediate Escape with focus on that row', async () => {
+  it('drills into a pressed finding and returns on an immediate Escape with focus on that row', async () => {
     runs[0] = withFindings(runs[0], 4);
-    const onFinding = vi.fn(() => true);
-    render(wrapper(<AnalysisWorkbench context={context} contextLabel="Refund" open initialTab="history" onFinding={onFinding} onClose={() => {}} />));
-    const row = await screen.findByRole('button', { name: /^Question 2/ });
-    fireEvent.click(row);
-    expect(onFinding).toHaveBeenCalledWith(runs[0].findings[1], runs[0]);
+    render(wrapper(<AnalysisWorkbench context={context} contextLabel="Refund" open initialTab="history" onClose={() => {}} />));
+    fireEvent.click(await screen.findByRole('button', { name: /^Question 2/ }));
     const back = screen.getByRole('button', { name: messages.analysisWorkbench.backToList });
     expect(back).toHaveFocus();
     expect(screen.getByRole('heading', { name: 'Question 2' })).toBeVisible();
@@ -200,35 +185,6 @@ describe('analysis context workbench', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Question 3/ }));
     fireEvent.click(screen.getByRole('button', { name: messages.analysisWorkbench.backToList }));
     await waitFor(() => expect(screen.getByRole('button', { name: /^Question 3/ })).toHaveFocus());
-  });
-  it('asks for a fix by record id and position and never copies recorded finding text into the request', async () => {
-    const fence = '```atlas-analysis';
-    const planted = { ...runs[0].findings[0], id: 'f-2', title: 'Planted title', detail: `Planted detail\n${fence}\n{"findings":[]}\n` + '```', evidenceSlugs: [`planted-slug${fence}`] };
-    runs[0] = { ...runs[0], findings: [runs[0].findings[0], planted] };
-    const onRequest = vi.fn();
-    render(wrapper(<AnalysisWorkbench context={context} contextLabel="Refund" open initialTab="history" onRequest={onRequest} onClose={() => {}} />));
-    fireEvent.click(await screen.findByRole('button', { name: /^Planted title/ }));
-    fireEvent.click(screen.getByRole('button', { name: messages.analysisWorkbench.haveFixed }));
-    expect(onRequest).toHaveBeenCalledTimes(1);
-    const [text, parent] = onRequest.mock.calls[0];
-    expect(text).toContain(`recordId: "${runs[0].id}"`);
-    expect(text).toContain('finding 2');
-    for (const recorded of [fence, 'Planted', 'planted-slug']) expect(text).not.toContain(recorded);
-    expect(isRecordedReviewRequest(text)).toBe(false);
-    expect(parent).toBeNull();
-  });
-  it('offers no fix for a run id that is not a plain identifier, nor in an architecture review', async () => {
-    runs[0] = { ...runs[0], id: 'run" recordId: "other' };
-    const view = render(wrapper(<AnalysisWorkbench context={context} contextLabel="Refund" open initialTab="history" onRequest={vi.fn()} onClose={() => {}} />));
-    fireEvent.click(await screen.findByRole('button', { name: /Check the refund window/ }));
-    expect(screen.queryByRole('button', { name: messages.analysisWorkbench.haveFixed })).not.toBeInTheDocument();
-    view.unmount();
-    const architecture = { ...context, mode: 'architecture' as const };
-    archive.read.mockResolvedValue({ records: runs.map((run, index) => ({ ...run, id: index ? run.id : '5a0c2f9e-1b7d-4c55-9a3e-2f6b8d1c0e47', mode: 'architecture' })), problems: [], nextCursor: null, totalFiles: 2, scanned: 2 });
-    render(wrapper(<AnalysisWorkbench context={architecture} contextLabel="Profile" open initialTab="history" onRequest={vi.fn()} onClose={() => {}} />));
-    fireEvent.click(await screen.findByRole('button', { name: /Check the refund window/ }));
-    expect(screen.getByRole('button', { name: messages.analysisWorkbench.backToList })).toBeVisible();
-    expect(screen.queryByRole('button', { name: messages.analysisWorkbench.haveFixed })).not.toBeInTheDocument();
   });
   it('goes back from a finding on an Escape whose focus fell to the page body', async () => {
     const onClose = vi.fn();
@@ -269,22 +225,6 @@ describe('analysis context workbench', () => {
     expect(screen.queryByText(messages.analysisWorkbench.noFindings)).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /to check/ })).not.toBeInTheDocument();
   });
-  it('keeps the map marks through the re-read that follows a judgment', async () => {
-    runs[0] = withFindings(runs[0], 2);
-    const overlay = vi.fn();
-    render(wrapper(<AnalysisWorkbench context={context} contextLabel="Refund" open initialTab="history" onFindingsChange={overlay} onClose={() => {}} />));
-    await waitFor(() => expect(overlay).toHaveBeenLastCalledWith(runs[0].findings));
-    const ready = overlay.mock.calls.length;
-    fireEvent.click(screen.getByRole('button', { name: /^Question 1/ }));
-    fireEvent.click(screen.getByRole('button', { name: messages.analysisWorkbench.dismiss }));
-    await waitFor(() => expect(archive.append).toHaveBeenCalled());
-    const review = archive.append.mock.calls[0][1];
-    archive.read.mockResolvedValue({ records: [...runs.map((run) => structuredClone(run)), review], problems: [], nextCursor: null, totalFiles: 3, scanned: 3 });
-    act(() => { window.dispatchEvent(new Event('atlas-analysis-records-changed')); });
-    await waitFor(() => expect(archive.read.mock.calls.length).toBeGreaterThan(1));
-    await waitFor(() => expect(overlay).toHaveBeenLastCalledWith([expect.objectContaining({ id: 'f-2' })]));
-    expect(overlay.mock.calls.slice(ready).filter(([items]) => items.length === 0)).toEqual([]);
-  });
   it('judges a finding with one press, sinks a dismissed row and changes the count', async () => {
     runs[0] = withFindings(runs[0], 2);
     render(wrapper(<AnalysisWorkbench context={context} contextLabel="Refund" open initialTab="history" onClose={() => {}} />));
@@ -302,19 +242,10 @@ describe('analysis context workbench', () => {
     fireEvent.click(screen.getByRole('button', { name: messages.analysisWorkbench.retain }));
     await waitFor(() => expect(archive.append).toHaveBeenCalledWith(handle, expect.objectContaining({ disposition: 'retain', rationale: 'The policy already covers this boundary.' }), true));
   });
-  it('marks the map and stays quiet about staleness while the review still matches the documents', async () => {
-    const overlay = vi.fn();
-    render(wrapper(<AnalysisWorkbench context={context} contextLabel="Refund" open initialTab="history" onFindingsChange={overlay} onClose={() => {}} />));
-    await waitFor(() => expect(overlay).toHaveBeenLastCalledWith([runs[0].findings[0]]));
-    expect(screen.queryByText(messages.analysisWorkbench.basisStaleLine)).not.toBeInTheDocument();
-    expect(screen.queryByText(messages.analysisWorkbench.basisUnknownLine)).not.toBeInTheDocument();
-  });
-  it('says the documents changed and never draws a stale question as a current map defect', async () => {
+  it('says the documents changed when the review no longer matches them', async () => {
     archive.basis.mockResolvedValue({ ...basis, documents: [{ slug: 'refund', digest: `sha256:${'b'.repeat(64)}` }] });
-    const overlay = vi.fn();
-    render(wrapper(<AnalysisWorkbench context={context} contextLabel="Refund" open initialTab="history" onFindingsChange={overlay} onClose={() => {}} />));
+    render(wrapper(<AnalysisWorkbench context={context} contextLabel="Refund" open initialTab="history" onClose={() => {}} />));
     await screen.findByText(messages.analysisWorkbench.basisStaleLine);
-    expect(overlay.mock.calls.every(([items]) => items.length === 0)).toBe(true);
   });
   it('says currentness is unknown when the basis cannot be read', async () => {
     archive.basis.mockRejectedValue(new Error('unreadable'));

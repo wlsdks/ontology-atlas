@@ -44,10 +44,7 @@ async function dockAtRest(page: Page): Promise<void> {
 /** Opens the dock from the chrome's toggle, or, with a concept selected, from its panel, which covers the toggle. */
 async function openDock(page: Page): Promise<void> {
   if (await page.evaluate(() => window.__atlasMap!.selection().nodeId) === null) await page.getByTestId("topology-vault-agent-toggle").click();
-  else {
-    await page.getByTestId("map-detail-panel-more-menu-trigger").click();
-    await page.getByTestId("map-detail-panel-action-meaning").click();
-  }
+  else await page.getByTestId("map-detail-panel-action-ask-agent").click();
   await expect(page.getByTestId("analysis-workbench")).toBeVisible();
   await dockAtRest(page);
   await waitForMapStill(page, { what: "camera" });

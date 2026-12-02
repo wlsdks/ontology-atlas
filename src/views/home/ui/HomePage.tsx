@@ -4,7 +4,8 @@ import { useTopologyAgentActivity } from "../model/agent/use-topology-agent-acti
 import { useChatSuggestions } from "../model/agent/use-chat-suggestions";
 import { useChangedSourceConcepts } from "../model/use-changed-source-concepts";
 import { useTopologyAgentOrchestration } from "../model/agent/use-topology-agent-orchestration";
-import { useTopologyAnalysisReview } from "../model/agent/use-topology-analysis-review";
+import { useMapRelationCaptions } from "../model/agent/use-map-relation-captions";
+import { useTopologyTurnCapture } from "../model/agent/use-topology-turn-capture";
 import { useTopologyAssetPreload } from "../model/map-canvas/use-topology-asset-preload";
 import { useTopologyAuthoring } from "../model/authoring/use-topology-authoring";
 import { useTopologyCanvasFocus } from "../model/use-topology-canvas-focus";
@@ -138,7 +139,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const [routeState, setRouteState] = useHomeRouteState(search);
   useMapViewSync(routeState.mapView, setRouteState);
   const homeWorkbenchController = useHomeWorkbenchController();
-  const { setAcpChatOpen, acpDockFrameOpen, meaningWorkbenchOpen, reviewUsesSheet } = homeWorkbenchController;
+  const { setAcpChatOpen, acpDockFrameOpen, agentDockUsesSheet } = homeWorkbenchController;
   /**
    * True only in the installed app with a key present (`null` = not known yet): a locked panel on a
    * machine without a key breaks the intent of "in view".
@@ -361,8 +362,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     () => navRailContextAddresses(datasheetModel?.documentAddress ?? null),
     [datasheetModel?.documentAddress],
   );
-  // Ambient chrome yields to a surface being read: the datasheet or either right dock.
-  const readoutStepsAside = Boolean(datasheetModel) || acpDockFrameOpen || meaningWorkbenchOpen;
+  // Ambient chrome yields to a surface being read: the datasheet or the agent dock.
+  const readoutStepsAside = Boolean(datasheetModel) || acpDockFrameOpen;
   useNavRailContextAddresses(railContextAddresses);
   const codeReaderRoom = useCodeReaderRoom();
   const topologyIndexPresentation = useTopologyIndexPresentation({
@@ -475,10 +476,11 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   const { drawerOpen } = topologySceneControls;
   useTopologyAssetPreload({ preloadedImageUrlsRef, selectedSlug, topologyGraphProjection });
-  const topologyAnalysisReview = useTopologyAnalysisReview({
-    setExpandAllActive, setRouteState, topologyVaultReadModel, homeWorkbenchController,
-    topologyAuthoring, topologyPreferences, topologyCanvasFocus, topologyNavigationActions,
-    investigationBasis: acpRuntimeController.investigationBasis,
+  const topologyTurnCapture = useTopologyTurnCapture({
+    topologyVaultReadModel, investigationBasis: acpRuntimeController.investigationBasis,
+  });
+  const mapRelationCaptions = useMapRelationCaptions({
+    agentDockOpen: acpDockFrameOpen, topologyPreferences, topologyVaultReadModel,
   });
 
   return (
@@ -492,13 +494,13 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       // which the reservation reads, so the right number is filled in here. The two branches
       // never open at once.
       style={
-        acpDockFrameOpen || runtimeChatOpen || meaningWorkbenchOpen
+        acpDockFrameOpen || runtimeChatOpen
           ? ({ '--agent-panel-width': `${chatWidth.width}px` } as CSSProperties)
           : undefined
       }
       className="relative flex h-full w-full overflow-hidden bg-[color:var(--color-canvas)]"
     >
-      <div className="relative h-full flex-1 overflow-hidden" inert={reviewUsesSheet && (meaningWorkbenchOpen || acpDockFrameOpen)}>
+      <div className="relative h-full flex-1 overflow-hidden" inert={agentDockUsesSheet && acpDockFrameOpen}>
         <h1 className="sr-only">
           {t('srHeading')}
         </h1>
@@ -614,7 +616,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           topologyAgentOrchestration={topologyAgentOrchestration}
           topologyPreferences={topologyPreferences}
           topologyGraphProjection={topologyGraphProjection}
-          topologyAnalysisReview={topologyAnalysisReview}
+          mapRelationCaptions={mapRelationCaptions}
           topologyNavigationActions={topologyNavigationActions}
           topologyRouteControls={topologyRouteControls}
           topologyInspectorState={topologyInspectorState}
@@ -644,7 +646,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           topologySourceActions={topologySourceActions}
           topologyGraphProjection={topologyGraphProjection}
           topologyAgentOrchestration={topologyAgentOrchestration}
-          homeWorkbenchController={homeWorkbenchController}
           acpRuntimeController={acpRuntimeController}
           topologyRouteControls={topologyRouteControls}
           topologyExplorationLenses={topologyExplorationLenses}
@@ -678,7 +679,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         homeWorkbenchController={homeWorkbenchController}
         acpRuntimeController={acpRuntimeController}
         topologyAgentActivity={topologyAgentActivity}
-        topologyAnalysisReview={topologyAnalysisReview}
+        topologyTurnCapture={topologyTurnCapture}
         topologyAuthoring={topologyAuthoring}
         topologyCanvasFocus={topologyCanvasFocus}
       />

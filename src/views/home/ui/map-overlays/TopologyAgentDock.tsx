@@ -3,7 +3,7 @@ import type { useAcpRuntimeController } from "../../model/agent/use-acp-runtime-
 import type { useHomeWorkbenchController } from "../../model/use-home-workbench-controller";
 import type { useTopologyAgentActivity } from "../../model/agent/use-topology-agent-activity";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
-import type { useTopologyAnalysisReview } from "../../model/agent/use-topology-analysis-review";
+import type { useTopologyTurnCapture } from "../../model/agent/use-topology-turn-capture";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../../model/use-topology-canvas-focus";
 import type { useTopologyNavigationActions } from "../../model/use-topology-navigation-actions";
@@ -20,7 +20,6 @@ import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { useTranslations } from 'use-intl';
 import { subjectSuggestions } from "@/features/acp-session";
 import { createChatDraftStore, reportChatDraftPresence, type ChatDraftPresence } from "../../model/agent/chat-draft-store";
-import { resolveAnalysisFindingTarget } from '../../model/agent/analysis-finding-target';
 const VaultAgentPanel = lazy(() => import("@/widgets/vault-agent-panel").then((m) => ({ default: m.VaultAgentPanel })));
 
 interface TopologyAgentDockProps {
@@ -29,14 +28,9 @@ interface TopologyAgentDockProps {
   routeState: import("@/views/home/model/route-state/url-state").HomeRouteState;
   topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "chatKnownSlugs" | "chatKnownRelations" | "handleChatHoverSlug">;
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "edgePanelModel" | "selectedEdge" | "setAcpRelationPreview">;
-  topologyAnalysisReview: Pick<
-    ReturnType<typeof useTopologyAnalysisReview>,
-    | "meaningAnalysisContext"
-    | "analysisCapture"
-    | "relationNoteGaps"
-    | "openAnalysisEvidence"
-    | "showAnalysisRelation"
-    | "captureTaskBaseline"
+  topologyTurnCapture: Pick<
+    ReturnType<typeof useTopologyTurnCapture>,
+    "meaningAnalysisContext" | "analysisCapture" | "captureTaskBaseline"
   >;
   topologyAgentActivity: Pick<
     ReturnType<typeof useTopologyAgentActivity>,
@@ -61,18 +55,7 @@ interface TopologyAgentDockProps {
   >;
   homeWorkbenchController: Pick<
     ReturnType<typeof useHomeWorkbenchController>,
-    | "meaningWorkbenchPresence"
-    | "acpDockFrameOpen"
-    | "meaningWorkbenchOpen"
-    | "reviewUsesSheet"
-    | "acpChatOpen"
-    | "workbenchSectionRequest"
-    | "setMeaningWorkbenchOpen"
-    | "setAnalysisFindings"
-    | "setAnalysisParentRunId"
-    | "setAnalysisParentRequestText"
-    | "setAcpDockFrameOpen"
-    | "setAcpChatOpen"
+    "acpDockFrameOpen" | "agentDockUsesSheet" | "acpChatOpen"
   >;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect" | "handleChatSuggestionAction" | "handleAcpMapIntent">;
   topologyAgentOrchestration: Pick<
@@ -82,9 +65,6 @@ interface TopologyAgentDockProps {
     | "vaultAgentScreenContext"
     | "askPrefill"
     | "runtimeChatOpen"
-    | "handleWorkbenchSectionChange"
-    | "agentChatUsesRuntime"
-    | "openVaultAgent"
     | "businessFlowRequest"
     | "conversationReturnedOnItsOwn"
     | "conversationPutAway"
@@ -102,7 +82,7 @@ interface TopologyAgentDockProps {
 export function TopologyAgentDock({
   vaultAgentPrefill: incomingPrefill, chatSuggestions, routeState, topologyVaultReadModel, topologyPreferences,
   topologyAgentOrchestration, topologyNavigationActions, homeWorkbenchController, acpRuntimeController,
-  topologyAgentActivity, topologyAnalysisReview, topologyAuthoring, topologyCanvasFocus
+  topologyAgentActivity, topologyTurnCapture, topologyAuthoring, topologyCanvasFocus
 }: TopologyAgentDockProps) {
   const tGray=useTranslations('grayArea');
   const [investigationRefused,setInvestigationRefused]=useState(false);
@@ -111,25 +91,17 @@ export function TopologyAgentDock({
   const { t, tWorkbench } = topologyPreferences;
   const {
     keyChatOpen, closeVaultAgent, vaultAgentScreenContext, askPrefill, runtimeChatOpen,
-    handleWorkbenchSectionChange, agentChatUsesRuntime, openVaultAgent, businessFlowRequest,
-    conversationReturnedOnItsOwn, conversationPutAway
+    businessFlowRequest, conversationReturnedOnItsOwn, conversationPutAway
   } = topologyAgentOrchestration;
   const { handleSelect, handleChatSuggestionAction, handleAcpMapIntent } = topologyNavigationActions;
-  const {
-    meaningWorkbenchPresence, acpDockFrameOpen, meaningWorkbenchOpen, reviewUsesSheet, acpChatOpen,
-    workbenchSectionRequest, setMeaningWorkbenchOpen, setAnalysisFindings, setAnalysisParentRunId,
-    setAnalysisParentRequestText, setAcpDockFrameOpen, setAcpChatOpen
-  } = homeWorkbenchController;
+  const { acpDockFrameOpen, agentDockUsesSheet, acpChatOpen } = homeWorkbenchController;
   const {
     chatMounted, chatWidth, scheduleAcpSessionStart, setChatMounted, agentOpeningRequest,
     setAgentOpeningRequest, acpRuntime, acpRuntimes, chooseAcpRuntime, setAcpPresentationVisible,investigationBasis
   } = acpRuntimeController;
   const { acpTurnStartedAtRef, acpMcpServers, handleAcpTurnActivityChange, handleAcpWorkReceipt } = topologyAgentActivity;
-  const {
-    meaningAnalysisContext, analysisCapture, relationNoteGaps, openAnalysisEvidence, showAnalysisRelation,
-    captureTaskBaseline
-  } = topologyAnalysisReview;
-  const { edgePanelModel, selectedEdge, setAcpRelationPreview } = topologyAuthoring;
+  const { meaningAnalysisContext, analysisCapture, captureTaskBaseline } = topologyTurnCapture;
+  const { edgePanelModel, setAcpRelationPreview } = topologyAuthoring;
   const draftStore = useMemo(() => createChatDraftStore(vault.handle), [vault.handle]);
   const draftContextKey=JSON.stringify([gitVaultPath,vaultAgentPrefill?.nonce,investigationBasis?.nonce]);
   const [draftContext,setDraftContext]=useState<ChatDraftPresence>(null);
@@ -145,8 +117,6 @@ export function TopologyAgentDock({
     () => composerSubject && subjectRef ? subjectSuggestions({ slug: subjectRef, label: composerSubject }) : chatSuggestions,
     [chatSuggestions, composerSubject, subjectRef],
   );
-  // An empty history tab ends the surface under its card (see AnalysisWorkbench).
-  const [workbenchFitsContent, setWorkbenchFitsContent] = useState(false);
   const { chatKnownSlugs, chatKnownRelations, handleChatHoverSlug } = topologyCanvasFocus;
 
 
@@ -183,12 +153,12 @@ export function TopologyAgentDock({
     </ErrorBoundary>
     {/* The user's own coding agent, sharing the key branch's slot; it stands beside the map, never
        over it. */}
-    {gitVaultPath || meaningWorkbenchPresence.mounted ? (
+    {gitVaultPath ? (
       <div
         data-agent-dock-frame="true"
-        data-right-dock={acpDockFrameOpen || chatMounted || meaningWorkbenchOpen ? "chat" : undefined}
+        data-right-dock={acpDockFrameOpen || chatMounted ? "chat" : undefined}
         style={{
-          width: acpDockFrameOpen || meaningWorkbenchOpen ? reviewUsesSheet ? '100%' : `${chatWidth.width}px` : "0px",
+          width: acpDockFrameOpen ? agentDockUsesSheet ? '100%' : `${chatWidth.width}px` : "0px",
           ...agentDockReflowStyle("width"),
         }}
         onTransitionEnd={(event) => {
@@ -199,9 +169,9 @@ export function TopologyAgentDock({
         }}
         className="absolute right-0 top-0 bottom-[var(--topology-mobile-bottom-tab-reserve)] z-30 min-h-0 shrink-0 overflow-hidden bg-[color:var(--color-canvas)] lg:relative lg:inset-auto lg:z-auto"
       >
-        {runtimeChatOpen || chatMounted || meaningWorkbenchPresence.mounted ? (
+        {runtimeChatOpen || chatMounted ? (
           <Surface
-            open={acpDockFrameOpen || meaningWorkbenchOpen}
+            open={acpDockFrameOpen}
             as="aside"
             motion="overlay"
             // Mount and open are separate so the exit animation runs. A running turn stays mounted
@@ -210,10 +180,7 @@ export function TopologyAgentDock({
             data-agent-dock-surface="inset"
             data-toast-wall="right"
             style={{
-              width: reviewUsesSheet ? 'calc(100% - var(--chrome-inset) * 2)' : `calc(${chatWidth.width}px - var(--chrome-inset))`,
-              // An empty archive ends under its card instead of leaving the dock bare; every other
-              // view keeps the full column.
-              ...(workbenchFitsContent ? { bottom: 'auto', maxHeight: 'calc(100% - var(--chrome-inset))' } : null),
+              width: agentDockUsesSheet ? 'calc(100% - var(--chrome-inset) * 2)' : `calc(${chatWidth.width}px - var(--chrome-inset))`,
             }}
             // Only the outer frame animates, or the pinned content re-wraps every frame.
             className={`${AGENT_DOCK_INSET_SURFACE_CLASS} flex min-h-0 shrink-0 flex-col p-4`}
@@ -243,38 +210,9 @@ export function TopologyAgentDock({
                 conversationLabel={investigationLabel??preparedContext}
                 contextLabel={edgePanelModel?.sentence ?? selectedOntologyNode?.display ?? selectedOntologyNode?.title ?? tWorkbench('wholeProject')}
                 contextKind={edgePanelModel ? null : selectedOntologyNode?.kind ?? null}
-                open={acpDockFrameOpen || meaningWorkbenchOpen}
+                open={acpDockFrameOpen}
                 requestNonce={agentOpeningRequest?.nonce}
-                sectionRequest={workbenchSectionRequest}
-                relationNoteGaps={relationNoteGaps}
-                onSectionChange={handleWorkbenchSectionChange}
-                onFitContentChange={setWorkbenchFitsContent}
-                initialTab={meaningWorkbenchOpen ? 'history' : 'conversation'}
-                onClose={() => { setMeaningWorkbenchOpen(false); closeVaultAgent(); }}
-                onEvidence={openAnalysisEvidence}
-                onFindingsChange={setAnalysisFindings}
-                onFinding={(finding) => {
-                  const target = resolveAnalysisFindingTarget(finding, ontologyInsight);
-                  if (!target) return false;
-                  if (target.kind === 'edge') showAnalysisRelation(target.edge);
-                  else handleSelect(target.nodeId);
-                  return true;
-                }}
-                onRequest={agentChatUsesRuntime ? (text, parentRunId) => {
-                  setAnalysisParentRunId(parentRunId);
-                  const focus = selectedOntologyNode ? `${selectedOntologyNode.display ?? selectedOntologyNode.title} (${resolveNodeAgentTarget(selectedOntologyNode).ref ?? selectedOntologyNode.id})` : selectedEdge ? edgePanelModel?.sentence ?? '' : tWorkbench('wholeProject');
-                  const relation = selectedEdge ? `\nSelected relation: ${JSON.stringify({
-                    from: resolveNodeAgentTarget(ontologyInsight?.nodes.find((node) => node.id === selectedEdge.sourceId)).ref,
-                    to: resolveNodeAgentTarget(ontologyInsight?.nodes.find((node) => node.id === selectedEdge.targetId)).ref,
-                    type: selectedEdge.relationType,
-                  })}` : '';
-                  const requestText = `${tWorkbench('meaningTitle')}: ${focus}${relation}\n${text}`;
-                  setAnalysisParentRequestText(parentRunId ? requestText : null);
-                  setAgentOpeningRequest({ text: requestText, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
-                  if (acpDockFrameOpen || meaningWorkbenchOpen) {
-                    setChatMounted(true); setAcpDockFrameOpen(true); setAcpChatOpen(true);
-                  } else openVaultAgent();
-                } : undefined}
+                onClose={closeVaultAgent}
                 conversation={acpRuntime && gitVaultPath ? <>
                   {investigationRefused?<p role="status" className="mb-2 text-caption text-[color:var(--color-text-secondary)]">{tGray('continuation.refused')}</p>:null}
                   <AcpChatPanel

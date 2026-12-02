@@ -111,8 +111,7 @@ test("no map utility tile is left visible under an open panel", async ({ page })
     return { x: c.left + node.x, y: c.top + node.y };
   });
   await page.mouse.click(capability.x, capability.y);
-  await page.getByTestId("map-detail-panel-more-menu-trigger").click();
-  await page.getByTestId("map-detail-panel-action-meaning").click();
+  await page.getByTestId("map-detail-panel-action-ask-agent").click();
   await expect(page.getByTestId("analysis-workbench")).toBeVisible();
   await waitForMapStill(page);
   await openRelationCard();

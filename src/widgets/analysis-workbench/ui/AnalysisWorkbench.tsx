@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
-import { analysisArchiveWritable, analysisScopeKey, appendAnalysisRecord, compareAnalysisBasis, latestFindingReview, readAnalysisHistory, serializeAnalysisRecord, verifyAnalysisEvidence, type AnalysisCompatibility, type AnalysisFinding, type AnalysisRecord, type AnalysisRun } from '@/entities/analysis-record';
+import { analysisArchiveWritable, appendAnalysisRecord, compareAnalysisBasis, latestFindingReview, readAnalysisHistory, serializeAnalysisRecord, verifyAnalysisEvidence, type AnalysisCompatibility, type AnalysisFinding, type AnalysisRecord, type AnalysisRun } from '@/entities/analysis-record';
 import { ANALYSIS_FINDINGS_INSTRUCTION, currentAnalysisBasis, requestsAnalysisFindings, type AnalysisCaptureContext, type AnalysisSaveState } from '@/features/acp-session';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -25,8 +25,6 @@ type Tab = 'meaning' | 'history' | 'conversation';
 const KNOWN_KINDS = ['project', 'domain', 'capability', 'element', 'document', 'vault-readme'];
 const EMPTY_RECORDS: AnalysisRecord[] = [];
 const EMPTY_PROBLEMS: string[] = [];
-/* The fix request names its record by id inside a quoted argument; anything else is not offered. */
-const PLAIN_RECORD_ID = /^[A-Za-z0-9_-]{1,200}$/;
 
 /**
  * Module-level on purpose: the workbench unmounts when its dock closes, and a saved record must not
@@ -38,7 +36,7 @@ function InlineAlert({ children }: { children: ReactNode }) {
   return <p role="alert" className="rounded-card border border-[color:var(--color-danger-a32)] bg-[color:var(--color-danger-a08)] px-3 py-2 text-label leading-label text-[color:var(--color-danger-text)]">{children}</p>;
 }
 
-export function AnalysisWorkbench({ context, contextLabel, conversationLabel = null, contextKind = null, open, requestNonce, sectionRequest, onSectionChange, onFitContentChange, initialTab = 'history', facts, conversation, onRequest, relationNoteGaps = 0, onClose, onEvidence, onFinding, onFindingsChange, capture, returnFocusSelector, takesFocusOnOpen = true }: {
+export function AnalysisWorkbench({ context, contextLabel, conversationLabel = null, contextKind = null, open, requestNonce, sectionRequest, onSectionChange, initialTab = 'history', facts, conversation, onRequest, onClose, onEvidence, capture, returnFocusSelector, takesFocusOnOpen = true }: {
   context: AnalysisCaptureContext;
   contextLabel: string;
   conversationLabel?: string | null;
@@ -46,29 +44,17 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
   open: boolean;
   requestNonce?: number;
   sectionRequest?: { tab: Tab; nonce: number };
-  /**
-   * True while the open view is a short designed state (the empty history archive), so the host can
-   * end under it.
-   */
-  onFitContentChange?: (fits: boolean) => void;
   onSectionChange?: (tab: Tab) => void;
   initialTab?: Tab;
   facts?: ReactNode;
   conversation?: ReactNode;
   capture?: { state: AnalysisSaveState | null; setState: (state: AnalysisSaveState) => void };
   onRequest?: (text: string, parentRunId: string | null) => void;
-  /**
-   * Relations in scope with an empty `relation_notes`; above zero the results section offers to
-   * have the agent write them.
-   */
-  relationNoteGaps?: number;
   onClose: () => void;
   returnFocusSelector?: string;
   /** False when the panel comes back on its own, so focus stays where the person is. */
   takesFocusOnOpen?: boolean;
   onEvidence?: (slug: string) => void;
-  onFinding?: (finding: AnalysisFinding, run: AnalysisRun) => boolean;
-  onFindingsChange?: (findings: readonly AnalysisFinding[]) => void;
 }) {
   const t = useTranslations('analysisWorkbench');
   const kindLabel = useTranslations('kinds');
@@ -111,7 +97,10 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
       ? sectionRequest.tab : requestNonce !== undefined && section.nonce !== requestNonce ? 'conversation' : section.tab;
     setSection({ nonce: requestNonce, viewNonce: sectionRequest?.nonce, tab: requestedTab });
   }
-  const tab = section.tab;
+  /* The map's meaning dock is the conversation alone, so review results exist only for architecture:
+   * `docs/records/decisions/2026-12-02-map-dock-conversation-only-df5426f8-07cc-4e89-998f-5dd7ad910c3f.md`. */
+  const conversationOnly = context.mode === 'meaning';
+  const tab = conversationOnly ? 'conversation' : section.tab;
   const sectionRequestNonce = sectionRequest?.nonce;
   const setTab = useCallback((next: Tab) => setSection({ nonce: requestNonce, viewNonce: sectionRequestNonce, tab: next }), [requestNonce, sectionRequestNonce]);
   useEffect(() => { onSectionChange?.(tab); }, [onSectionChange, tab]);
@@ -123,7 +112,6 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
   const [error, setError] = useState<{ sentence: string; detail: string | null } | null>(null);
   const failWith = (sentence: string, failure: unknown) =>
     setError({ sentence, detail: failure instanceof Error ? failure.message : String(failure) });
-  const [notice, setNotice] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const saveState = capture?.state ?? null;
   const setSaveState = capture?.setState;
@@ -147,9 +135,6 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
   /* An unreadable record is not an empty archive: it may be the only review there is. */
   const emptyArchive = !runs.length && Boolean(context.handle) && loaded?.handle === context.handle && !olderPage && !readPending && !error && !problems.length;
   const saved = saveState?.handle === context.handle ? saveState : null;
-  const fitsContent = open && tab === 'history' && emptyArchive;
-  useEffect(() => { onFitContentChange?.(fitsContent); }, [fitsContent, onFitContentChange]);
-  useEffect(() => () => onFitContentChange?.(false), [onFitContentChange]);
   /*
    * A requested review that finishes in front of the person opens as its result; any other saved
    * record arrives as a toast. The foot keeps only saving in progress or an error with retry.
@@ -158,15 +143,14 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
   useEffect(() => {
     if (saved?.status !== 'saved' || announcedSaveIds.has(saved.id)) return;
     announcedSaveIds.add(saved.id);
+    if (conversationOnly) { toast.show(t('save.saved'), 'success'); return; }
     const showResult = () => { setSelectedId(saved.id); setTab('history'); };
     const watchedReview = open && tab === 'conversation' && !!saved.record && requestsAnalysisFindings(saved.record.request.text);
     if (watchedReview) { showResult(); toast.show(t('save.saved'), 'success'); return; }
     toast.show(t('save.saved'), 'success', { label: t('viewSaved'), onClick: showResult });
-  }, [saved, open, tab, t, toast, setSelectedId, setTab]);
-  const sameScope = selected ? analysisScopeKey(selected.mode, selected.scope) === analysisScopeKey(context.mode, context.scope) : false;
+  }, [saved, conversationOnly, open, tab, t, toast, setSelectedId, setTab]);
   /* Records are create-only, so a re-read run with the same id keeps its checked basis. */
   const compatibility = checked && checked.run.id === selected?.id && checked.context === context ? checked.state : null;
-  const overlayReady = !!selected && selected.qualification.status === 'grounded' && sameScope && compatibility?.status === 'current';
   const historyShown = open && tab === 'history';
   const dispositionOf = (run: AnalysisRun, finding: AnalysisFinding): FindingDisposition | null => latestFindingReview(records, run.id, finding.id)?.disposition ?? null;
   const dismissedFindings = selected ? selected.findings.filter((finding) => dispositionOf(selected, finding) === 'dismiss') : [];
@@ -223,12 +207,6 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
       }).catch(() => { if (!cancelled) setChecked({ run: selected, context, state: { status: 'unknown', reasons: ['evidence_check_failed'] } }); });
     return () => { cancelled = true; };
   }, [context, open, selected]);
-  useEffect(() => {
-    const visible = historyShown && overlayReady && selected
-      ? selected.findings.filter((finding) => latestFindingReview(records, selected.id, finding.id)?.disposition !== 'dismiss') : [];
-    onFindingsChange?.(visible);
-  }, [onFindingsChange, historyShown, overlayReady, records, selected]);
-  useEffect(() => () => onFindingsChange?.([]), [onFindingsChange]);
   /*
    * Capture phase: the map closes its review on any Escape nobody prevented, and a text click
    * leaves focus outside every element handler of this panel.
@@ -244,7 +222,7 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
       /* A text click leaves focus on the body or the route container, an ancestor of this panel. */
       if (!panel || !(target instanceof Node) || !(panel.contains(target) || target.contains(panel))) return;
       event.preventDefault(); event.stopPropagation();
-      returnRowRef.current = findingId; setNotice(null); setView(LIST_VIEW);
+      returnRowRef.current = findingId; setView(LIST_VIEW);
     };
     window.addEventListener('keydown', goBack, true);
     return () => window.removeEventListener('keydown', goBack, true);
@@ -259,42 +237,23 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
     if (findingId) [...panel.querySelectorAll<HTMLElement>(`[data-review-view="${LIST_VIEW}"]:not([inert]) [data-finding-row]`)].find((row) => row.dataset.findingRow === findingId)?.focus();
   }, [shownView]);
 
-  /*
-   * Asks the agent to write missing relation reasons through patch_concept; each write still stops
-   * at a permission card.
-   */
-  function requestNotes() {
-    onRequest?.(`${t('relationNotesPrompt', { limit: 12 })}\nScope: ${JSON.stringify(context.scope)}.`, null);
-    setTab('conversation');
-  }
   function request(followUp: boolean) {
     const parent = followUp ? selected : null;
-    const instruction = context.mode === 'architecture' ? t('architecturePrompt') : t('meaningPrompt');
     const scope = JSON.stringify(context.scope);
     const previous = parent ? `\nContinue analysis ${parent.id}. Read it with query_ontology(operation: "analysis_record", recordId: "${parent.id}"). Recheck its evidence. Preserve disputed and unresolved questions.` : '';
     const language = new Intl.DisplayNames(['en'], { type: 'language' }).of(locale) ?? locale;
     const responseLanguage = `Write the answer, finding titles, explanations and suggested next steps in ${language} (${locale}). Keep schema keys, enum values, identifiers, paths and exact source quotations unchanged. Explain quoted evidence in ${language}.`;
-    onRequest?.(`${instruction}\nScope: ${scope}.${previous}\n${ANALYSIS_FINDINGS_INSTRUCTION}\n${responseLanguage}`, parent?.id ?? null);
+    onRequest?.(`${t('architecturePrompt')}\nScope: ${scope}.${previous}\n${ANALYSIS_FINDINGS_INSTRUCTION}\n${responseLanguage}`, parent?.id ?? null);
     setTab('conversation');
   }
   function openFinding(run: AnalysisRun, finding: AnalysisFinding) {
-    if (onFinding && !onFinding(finding, run)) { setNotice(null); setError({ sentence: t('targetUnavailable'), detail: null }); }
-    else {
-      setError(null);
-      setNotice(onFinding && !window.matchMedia('(min-width: 1024px)').matches ? t('targetSelectedSheet') : null);
-    }
+    setError(null);
     setReviewText('');
     setView(`${run.id}:${finding.id}`);
   }
   function backToList(findingId: string) {
     returnRowRef.current = findingId;
-    setNotice(null);
     setView(LIST_VIEW);
-  }
-  /* Names the record and position only: recorded text may hold the findings fence, and must never make this a review. */
-  function requestFix(run: AnalysisRun, finding: AnalysisFinding) {
-    onRequest?.(t('fixPrompt', { recordId: run.id, position: run.findings.indexOf(finding) + 1 }), null);
-    setTab('conversation');
   }
   /* The record schema accepts an empty rationale, so one press judges and a reason is optional. */
   async function review(finding: AnalysisFinding, disposition: FindingDisposition) {
@@ -323,8 +282,6 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  const fillNotesChip = onRequest && relationNoteGaps > 0 && context.mode === 'meaning'
-    ? <Chip size="lg" data-testid="workbench-fill-notes" onClick={requestNotes}>{t('fillNotes', { count: relationNoteGaps })}</Chip> : null;
   const refreshButton = context.handle ? <IconButton size="lg" hoverSurface="lift" hoverInk="strong" label={t('refresh')} onClick={() => void refresh()}><RotateCcw size={ICON_SIZE.sm} aria-hidden /></IconButton> : null;
   function findingList(run: AnalysisRun, leaving: boolean) {
     const status = compatibility?.status;
@@ -342,7 +299,6 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
           : <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{new Date(run.createdAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}</span>}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {onRequest ? <Chip size="lg" tone="onAccent" onClick={() => request(false)}>{t('reanalyze')}</Chip> : null}
-          {fillNotesChip}
           {refreshButton}
         </div>
       </div>
@@ -362,13 +318,13 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
     const { run, finding } = target;
     return <FindingDetail finding={finding} disposition={dispositionOf(run, finding)} evidence={evidenceConcepts(run, finding)}
       reason={reviewText} busy={busy} onReasonChange={setReviewText} onBack={() => backToList(finding.id)}
-      onFix={onRequest && context.mode === 'meaning' && PLAIN_RECORD_ID.test(run.id) ? () => requestFix(run, finding) : null} onJudge={writable ? (disposition) => void review(finding, disposition) : null}
+      onJudge={writable ? (disposition) => void review(finding, disposition) : null}
       onEvidence={onEvidence ?? null} />;
   }
   const subjectKind = contextKind && !(tab === 'conversation' && conversationLabel) ? contextKind : null;
   /** The lit tab already says "conversation", so beside a kind the eyebrow keeps only the kind. */
   const conversationNamedByTab = tab === 'conversation' && subjectKind !== null;
-  const hasTabStrip = Boolean(conversation || facts);
+  const hasTabStrip = !conversationOnly && Boolean(conversation || facts);
   /** A lone section is no tab panel: no tab in the document would label it. */
   const loneSectionRole = hasTabStrip ? null : { role: undefined, 'aria-labelledby': undefined };
   /* The dialog sits outside the section: Escape inside it must not bubble to the section's close. */
@@ -380,7 +336,7 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
      * subject.
      */}
     <header className="relative flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-2 pr-8">
-      <div className="min-w-0 flex-1 basis-36"><p data-testid="analysis-workbench-eyebrow" className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-label leading-label text-[color:var(--color-text-secondary)]">{conversationNamedByTab ? null : <><span>{t(tab === 'conversation' ? 'conversationTitle' : context.mode === 'meaning' ? 'meaningTitle' : 'architectureTitle')}</span>{subjectKind ? <span aria-hidden className="text-[color:var(--color-text-quaternary)]">·</span> : null}</>}{subjectKind ? <><span className="inline-flex items-center gap-1 text-[color:var(--color-text-tertiary)]"><OntologyMapKindGlyph kind={subjectKind} size={11} />{kindLabel(KNOWN_KINDS.includes(subjectKind) ? subjectKind : 'unknown')}</span></> : null}</p><h2 className="break-words text-title font-[var(--font-weight-strong)]">{tab === 'conversation' ? conversationLabel ?? contextLabel : contextLabel}</h2></div>
+      <div className="min-w-0 flex-1 basis-36"><p data-testid="analysis-workbench-eyebrow" className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-label leading-label text-[color:var(--color-text-secondary)]">{conversationNamedByTab ? null : <><span>{t(tab === 'conversation' ? 'conversationTitle' : 'architectureTitle')}</span>{subjectKind ? <span aria-hidden className="text-[color:var(--color-text-quaternary)]">·</span> : null}</>}{subjectKind ? <><span className="inline-flex items-center gap-1 text-[color:var(--color-text-tertiary)]"><OntologyMapKindGlyph kind={subjectKind} size={11} />{kindLabel(KNOWN_KINDS.includes(subjectKind) ? subjectKind : 'unknown')}</span></> : null}</p><h2 className="break-words text-title font-[var(--font-weight-strong)]">{tab === 'conversation' ? conversationLabel ?? contextLabel : contextLabel}</h2></div>
       {/*
        * TabBar, not SegmentedControl: these are views, not a value; panels carry the matching
        * workbench-tabpanel-* id.
@@ -397,7 +353,6 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
       <InlineAlert>{error.sentence}</InlineAlert>
       {error.detail ? <FailureDetail summary={t('errorDetails')} detail={error.detail} /> : null}
     </div> : null}
-    {notice ? <p role="status" className="text-label leading-label text-[color:var(--color-text-secondary)]">{notice}</p> : null}
     {tab === 'meaning' && facts ? <div role="tabpanel" id="workbench-tabpanel-meaning" aria-labelledby="workbench-tab-meaning" className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-2 pr-1">
       <div className="flex flex-col gap-2">
         <p className="text-body leading-body text-[color:var(--color-text-primary)]">{t('architectureCriteria')}</p>
@@ -424,7 +379,6 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
         </span>}
         action={<>
           {onRequest ? <Chip size="lg" tone="onAccent" onClick={() => request(false)}>{t('analyze')}</Chip> : null}
-          {fillNotesChip}
           {refreshButton}
           {onRequest ? <p className="basis-full text-balance pt-1 text-label leading-label text-[color:var(--color-text-secondary)]">{t('diagnosticOnly')}</p> : null}
         </>}
@@ -437,7 +391,6 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
       </div> : null}
       {onRequest && (error || problems.length > 0) && !runs.length ? <div data-testid="analysis-history-request" className="flex flex-wrap items-center gap-2">
         <Chip size="lg" tone="onAccent" onClick={() => request(false)}>{t('analyze')}</Chip>
-        {fillNotesChip}
       </div> : null}
       {selected ? <div className="grid">
         {[shownView, ...(leavingView !== null && leavingView !== shownView ? [leavingView] : [])].map((key) => {
@@ -449,7 +402,7 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
       </div> : null}
       {runs.length ? null : <MeaningTransitionHistory handle={context.handle} open={historyShown} onStateChange={setDecisionArchive} />}
     </div> : null}
-    {conversation ? <div role="tabpanel" id="workbench-tabpanel-conversation" aria-labelledby="workbench-tab-conversation" className={cn('min-h-0 flex-1 flex-col', tab === 'conversation' ? 'flex' : 'hidden')} inert={tab !== 'conversation'}>{conversation}</div> : null}
+    {conversation ? <div role="tabpanel" id="workbench-tabpanel-conversation" aria-labelledby="workbench-tab-conversation" {...loneSectionRole} className={cn('min-h-0 flex-1 flex-col', tab === 'conversation' ? 'flex' : 'hidden')} inert={tab !== 'conversation'}>{conversation}</div> : null}
     {saved && saved.status !== 'saved' ? <div role="status" data-testid="analysis-workbench-save" className="flex shrink-0 flex-wrap items-center gap-2 text-caption text-[color:var(--color-text-secondary)]">
       <span className="min-w-0 break-keep">{t(`save.${saved.status}`)}</span>
       {saved.status === 'error' ? <>
