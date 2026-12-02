@@ -7,7 +7,6 @@ import type { CodeReaderRoom } from "../inspector/use-code-reader-room";
 /** Which of the dock's doors were open when the conversation was put away. */
 export interface ConversationDoors {
   acpDockFrameOpen: boolean;
-  meaningWorkbenchOpen: boolean;
   vaultAgentOpen: boolean;
   acpChatOpen: boolean;
 }
@@ -17,7 +16,6 @@ interface Options {
   agentDockOpen: boolean;
   doors: ConversationDoors;
   setAcpDockFrameOpen: (open: boolean) => void;
-  setMeaningWorkbenchOpen: (open: boolean) => void;
   setVaultAgentOpen: (open: boolean) => void;
   setAcpChatOpen: (open: boolean) => void;
   setChatMounted: (mounted: boolean) => void;
@@ -35,7 +33,6 @@ export function useConversationStow({
   agentDockOpen,
   doors,
   setAcpDockFrameOpen,
-  setMeaningWorkbenchOpen,
   setVaultAgentOpen,
   setAcpChatOpen,
   setChatMounted,
@@ -51,7 +48,6 @@ export function useConversationStow({
       if (stowedRef.current !== null) return;
       stowedRef.current = { ...doorsRef.current };
       setAcpDockFrameOpen(false);
-      setMeaningWorkbenchOpen(false);
       setVaultAgentOpen(false);
       setAcpChatOpen(false);
       return;
@@ -59,14 +55,13 @@ export function useConversationStow({
     const stowed = stowedRef.current;
     stowedRef.current = null;
     if (state !== "none" || stowed === null) return;
-    if (!stowed.acpDockFrameOpen && !stowed.meaningWorkbenchOpen && !stowed.vaultAgentOpen && !stowed.acpChatOpen) return;
+    if (!stowed.acpDockFrameOpen && !stowed.vaultAgentOpen && !stowed.acpChatOpen) return;
     setReturnedOnItsOwn(true);
     setChatMounted(true);
     setAcpDockFrameOpen(stowed.acpDockFrameOpen);
-    setMeaningWorkbenchOpen(stowed.meaningWorkbenchOpen);
     setVaultAgentOpen(stowed.vaultAgentOpen);
     setAcpChatOpen(stowed.acpChatOpen);
-  }, [state, doorsRef, setAcpDockFrameOpen, setMeaningWorkbenchOpen, setVaultAgentOpen, setAcpChatOpen, setChatMounted]);
+  }, [state, doorsRef, setAcpDockFrameOpen, setVaultAgentOpen, setAcpChatOpen, setChatMounted]);
 
   useEffect(() => {
     const dockWasOpen = dockWasOpenRef.current;

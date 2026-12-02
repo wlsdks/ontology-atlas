@@ -83,7 +83,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     glyphSet = "geometric", canvasBackground = "dot", view3d = false, mapArrangement = DEFAULT_MAP_ARRANGEMENT, detailPanelVisible = false, footprint = null,
     expand = DEFAULT_EXPAND, wheelIntent = "zoom", navigationSpeed = DEFAULT_MAP_NAVIGATION_SPEED, ambientSleepDelayMs,
     onWalkDeadEnd = null, domeEvidence, neuralLabels = null, dialLabels, evidenceStates, impactLens, onFlatDialChange, onHiddenDependenciesChange,
-    relationCaptions, reviewQuestionIds, flatRingMemory = null, loadProgress = null, placingTierRead = false,
+    relationCaptions, flatRingMemory = null, loadProgress = null, placingTierRead = false,
   } = args;
   const {
     getRealmCaption, getClusterBarLabels, realmTransitionRef, realmDataRef, realmActiveHandedOffRef,
@@ -106,7 +106,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     tierRevealRef,
   } = useTopologyPresentationState({
     relationCaptions,
-    reviewQuestionIds,
     previewEdge,
     glyphSet,
     canvasBackground,
@@ -272,7 +271,6 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     selectedEdge,
     annotationRef,
     relationCaptions,
-    reviewQuestionIds,
   });
   const domeEvidenceRef = useRef<ReadonlyMap<string, "current" | "stale" | "unknown"> | null>(domeEvidence ?? null);
   const domeLodRef = useRef<StrataLodState>(createStrataLodState());

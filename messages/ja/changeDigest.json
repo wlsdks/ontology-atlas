@@ -26,5 +26,13 @@
   "timelineWeeks": "週別のマージ",
   "groupsByScope": "スコープ別の変更",
   "groupsByDirectory": "ディレクトリ別の変更",
-  "close": "閉じる"
+  "close": "閉じる",
+  "reach": {
+    "title": "マップで変わったところ",
+    "share": "変更{changes, number}件のうち{onMap, number}件が、マップにある概念のコードを変えました",
+    "count": "{count, number}件",
+    "none": "この期間の変更は、マップにある概念のコードを変えていません。",
+    "more": "ほかに概念{count, number}件",
+    "offMap": "マップ外のコードだけを変えた変更{count, number}件"
+  }
 }

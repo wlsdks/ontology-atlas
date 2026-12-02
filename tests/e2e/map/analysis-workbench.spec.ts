@@ -4,27 +4,12 @@ import { FIT_LOCALES } from '../locales';
 import { atlasSampleFiles, installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
 import { openMapOnApp, READY_AGENT } from './open-map-on-app';
 import { storefrontSampleFiles } from './storefront-sample-files';
-import { waitForAnimationsDone, waitForMapSettled } from '../settle';
-import reviewRecord from '../../fixtures/review-record-four-findings.json' with { type: 'json' };
+import { waitForMapSettled } from '../settle';
 
-/** The folder is the Online Store sample unless a spec plants its own files over the shared fixture folder. */
-async function openOnApp(page: Page, address: string, planted?: Record<string, string>) {
+async function openOnApp(page: Page, address: string) {
   const sample = address.includes('/architecture/') ? atlasSampleFiles() : storefrontSampleFiles();
-  await installDesktopRailRuntime(page, planted ?? sample, READY_AGENT, planted ? {} : { replaceFixture: true });
-  if (planted) await serveAnalysisRecords(page, planted);
+  await installDesktopRailRuntime(page, sample, READY_AGENT, { replaceFixture: true });
   await openMapOnApp(page, address);
-}
-
-/** The faked runtime lists a planted review record but does not answer the native reader for it; this does. */
-async function serveAnalysisRecords(page: Page, planted: Record<string, string>) {
-  await page.addInitScript((records) => {
-    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> } }).__TAURI_INTERNALS__;
-    const inner = internals.invoke.bind(internals);
-    internals.invoke = (command, args = {}) => {
-      const text = command === 'read_analysis_record_text' ? records[`.ontology-atlas/analyses/${String(args.fileName)}`] : undefined;
-      return text === undefined ? inner(command, args) : Promise.resolve(text);
-    };
-  }, planted);
 }
 
 type CaptionBox = { edgeId: string; text: string; minX: number; maxX: number; minY: number; maxY: number };
@@ -46,11 +31,10 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-test('a selected concept opens the review dock, which draws bounded directional relation captions while it is open', async ({ page }) => {
+test('the open agent dock draws bounded directional relation captions on the map', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 945 });
   await openOnApp(page, '/en/topology/?e2e=1&guides=off&p=capability%3Acart&open=domain%3Aorder%2Cproject%3Astorefront');
-  await page.getByTestId('map-detail-panel-more-menu-trigger').click();
-  await page.getByTestId('map-detail-panel-action-meaning').click();
+  await page.getByTestId('map-detail-panel-action-ask-agent').click();
   const workbench = page.getByTestId('analysis-workbench');
   await expect(workbench).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __atlasMap?: { relationCaptions?: () => CaptionBox[] } }).__atlasMap?.relationCaptions?.().length ?? 0)).toBeGreaterThan(0);
@@ -63,7 +47,7 @@ test('a selected concept opens the review dock, which draws bounded directional 
   expect(proof.captions.length).toBeLessThanOrEqual(24);
   expect(proof.captions.some((caption) => /[→↘↓↙←↖↑↗]/u.test(caption.text))).toBe(true);
   expect(proof.overlaps).toEqual([]);
-  await workbench.getByRole('button', { name: en.analysisWorkbench.close }).click();
+  await page.getByTestId('analysis-workbench-close').click();
   await expect(workbench).toBeHidden();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __atlasMap?: { relationCaptions?: () => CaptionBox[] } }).__atlasMap?.relationCaptions?.().length ?? -1)).toBe(0);
 });
@@ -109,70 +93,6 @@ test('Architecture exposes version history without requiring an agent process', 
   await expect(page.getByTestId('analysis-workbench')).toBeVisible();
   await expect(page.getByRole('tab', { name: en.analysisWorkbench.history })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('architecture-inspector')).toBeHidden();
-});
-
-/**
- * One saved review run with four findings, written where the folder keeps review results. It is a
- * recorded file: its document digest and graph hash are fixed (a hash no folder produces, so the
- * review reads as older than the documents).
- */
-function reviewRecordFiles(): Record<string, string> {
-  return { [`.ontology-atlas/analyses/${reviewRecord.fileName}`]: reviewRecord.text };
-}
-
-test.describe('review results as a short list', () => {
-  test.use({ viewport: { width: 1410, height: 840 } });
-  test('four findings fit as rows; a row drills in, Escape returns to it, and the record details hold the answer', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await openOnApp(page, '/en/topology/?guides=off&e2e=1', reviewRecordFiles());
-    await page.getByTestId('topology-vault-agent-toggle').click();
-    await page.getByRole('tab', { name: en.analysisWorkbench.history }).click();
-    const list = page.getByTestId('review-finding-list');
-    const rows = list.getByRole('button', { name: /^Question \d/ });
-    await expect(rows).toHaveCount(4, { timeout: 15_000 });
-    await expect(list.getByRole('heading', { name: '4 to check' })).toBeVisible();
-    await expect(list.getByText(en.analysisWorkbench.basisStaleLine)).toBeVisible();
-    await expect(page.getByTestId('analysis-workbench').locator('details, summary')).toHaveCount(0);
-    await waitForAnimationsDone(page.getByTestId('analysis-workbench'));
-    const fit = await page.locator('#workbench-tabpanel-history').evaluate((panel) => ({ scroll: panel.scrollHeight, client: panel.clientHeight, width: panel.getBoundingClientRect().width }));
-    expect(fit.scroll, `the list scrolls inside a ${fit.width}px panel`).toBeLessThanOrEqual(fit.client);
-
-    await rows.nth(1).focus();
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('analysis-workbench')).toBeVisible();
-    await expect(rows.nth(1)).toBeFocused();
-
-    await rows.nth(2).click();
-    const back = page.getByRole('button', { name: en.analysisWorkbench.backToList, exact: true });
-    await expect(back).toBeFocused();
-    await expect(page.getByRole('heading', { name: /^Question 3/ })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '1 source document' })).toBeVisible();
-    await back.click();
-    await expect(rows.nth(2)).toBeFocused();
-
-    // A text click leaves focus on the page; Escape still steps back one level, not out of the review.
-    await rows.nth(0).click();
-    await page.locator('[data-review-view="finding"]').getByText(/^Finding 1 explains/).click();
-    await page.keyboard.press('Escape');
-    await expect(rows.nth(0)).toBeFocused();
-    await expect(page.getByTestId('analysis-workbench')).toBeVisible();
-
-    const door = page.getByRole('button', { name: en.analysisWorkbench.recordDetails, exact: true });
-    await door.click();
-    const dialog = page.getByRole('dialog', { name: en.analysisWorkbench.recordDetails });
-    await expect(dialog).toContainText('The original answer from the agent.');
-    await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-    await expect(door).toBeFocused();
-    await expect(page.getByTestId('analysis-workbench')).toBeVisible();
-
-    await door.click();
-    await dialog.getByText('The original answer from the agent.').click();
-    await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-    await expect(page.getByTestId('analysis-workbench')).toBeVisible();
-  });
 });
 
 test.describe('keyboard review at the app minimum window', () => {

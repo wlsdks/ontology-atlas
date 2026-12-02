@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { ChangedThisConversation } from '@/features/agent-undo';
-import { authRepairOf, isSendableSuggestion, readAcpTrouble, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
+import { authRepairOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTrouble, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
 import { useGrantedVaultFiles } from '@/entities/vault-session';
@@ -316,6 +316,9 @@ export function AcpChatPanelBody({
     setSlashDismissed(true);
     inputRef.current?.focus();
   };
+  /* The map conversation's offer to map the rest of the code is the one next step while it shows. */
+  const [codeLeftToMap, setCodeLeftToMap] = useState(false);
+  const offeredSuggestions = useMemo(() => nextStepsBesideCodeToMap(suggestions, codeLeftToMap), [codeLeftToMap, suggestions]);
   const {
     nextSteps,
     postTurnNextSteps,
@@ -325,7 +328,7 @@ export function AcpChatPanelBody({
     sendAsPerson,
   } = usePersonTurns({
     events,
-    suggestions,
+    suggestions: offeredSuggestions,
     send,
     setPresentationOpen,
     onPresentationVisibilityChange,
@@ -657,7 +660,7 @@ export function AcpChatPanelBody({
           <StartingState
             t={t}
             download={download}
-            suggestions={mapping.driving ? NO_SUGGESTIONS : suggestions}
+            suggestions={mapping.driving ? NO_SUGGESTIONS : offeredSuggestions}
             seatedRequestWaiting={seatedRequestWaiting}
             openingLead={openingWaiting && openingRequest ? (openingRequest.shown ?? splitAppRequest(openingRequest.text).lead) : null}
             heldLead={heldRequest?.lead ?? null}
@@ -773,6 +776,7 @@ export function AcpChatPanelBody({
           writesWithoutCard={writesWithoutCard}
           canStart={!busy && pending === null && !folderBusy && heldRequest === null && !openingWaiting}
           seated={!putAway}
+          onShownChange={setCodeLeftToMap}
         />
       ) : null}
       {beforeComposer ? (
@@ -950,7 +954,7 @@ function useMappingWork(
 }
 
 /** The row and the folder's figures; only the map conversation renders it, inside the folder's provider. */
-function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writesWithoutCard, canStart, seated }: {
+function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writesWithoutCard, canStart, seated, onShownChange }: {
   folder: string;
   runtimeId: string;
   mapping: MappingRunDriver;
@@ -958,6 +962,7 @@ function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writes
   writesWithoutCard: boolean;
   canStart: boolean;
   seated: boolean;
+  onShownChange: (shown: boolean) => void;
 }) {
   const figures = useFolderMappingFigures();
   const limitAhead = usePressingLimit(runtimeId);
@@ -968,6 +973,10 @@ function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writes
   const { run } = mapping;
   const shown = run !== null || (figures.resting?.figures.abilitiesUncovered ?? 0) > 0;
   useMappingStage(folder, shown && seated);
+  useEffect(() => {
+    onShownChange(shown);
+    return () => onShownChange(false);
+  }, [onShownChange, shown]);
   if (!shown) return null;
   return (
     <MappingRunRow

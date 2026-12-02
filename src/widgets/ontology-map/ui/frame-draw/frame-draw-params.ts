@@ -49,7 +49,6 @@ export interface FrameDrawParams {
   selectedEdge: EdgePairFocus | null;
   relationCaptions?: ReadonlyMap<string, string> | null;
   captionFoldedIds?: ReadonlySet<string> | null;
-  reviewQuestionIds?: ReadonlySet<string> | null;
   previewEdge: {
     sourceId: string;
     targetId: string;

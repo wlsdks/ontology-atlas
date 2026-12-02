@@ -26,5 +26,13 @@
   "timelineWeeks": "주별 머지",
   "groupsByScope": "스코프별 변경",
   "groupsByDirectory": "디렉터리별 변경",
-  "close": "닫기"
+  "close": "닫기",
+  "reach": {
+    "title": "지도에서 바뀐 곳",
+    "share": "변경 {changes, number}건 중 {onMap, number}건이 지도에 있는 개념의 코드를 바꿨어요",
+    "count": "{count, number}건",
+    "none": "이 기간의 변경은 지도에 있는 개념의 코드를 바꾸지 않았어요.",
+    "more": "개념 {count, number}개 더",
+    "offMap": "지도 밖 코드만 바꾼 변경 {count, number}건"
+  }
 }

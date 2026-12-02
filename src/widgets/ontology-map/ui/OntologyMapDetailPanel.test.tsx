@@ -97,7 +97,6 @@ function renderPanel(
     projectSource?: ProjectSourceView | null;
     onProjectSourceAction?: () => void | Promise<void>;
     onAskAgent?: () => void;
-    meaningReview?: { label: string; onOpen: () => void };
     suppressPrimaryAction?: boolean;
     onEditRelations?: () => void;
     onCreateLinked?: () => void;
@@ -160,7 +159,6 @@ function panelElement(
       onHoverEvidence={overrides.onHoverEvidence}
       onCopyHandoff={overrides.onCopyHandoff ?? (() => {})}
       onAskAgent={overrides.onAskAgent}
-      meaningReview={overrides.meaningReview}
       suppressPrimaryAction={overrides.suppressPrimaryAction}
       onEditRelations={overrides.onEditRelations}
       onCreateLinked={overrides.onCreateLinked}
@@ -893,13 +891,11 @@ describe("OntologyMapDetailPanel: judgment and the one emphasised thing", () => 
     neededBy: [],
     other: [],
   });
-  const meaningReview = { label: "Meaning review", onOpen: vi.fn() };
 
   it("a calm concept holds no filled control and no judgment block", () => {
     renderPanel(vi.fn(), {
       kind: "capability",
       review: noReview,
-      meaningReview,
       onAskAgent: vi.fn(),
       groups: reasonedGroups(["checkout needs it"]),
       reach: reachOf(1),
@@ -939,32 +935,15 @@ describe("OntologyMapDetailPanel: judgment and the one emphasised thing", () => 
     expect(filledControls()).toHaveLength(0);
   });
 
-  it("connections without a reason name the count alone where no agent can write them", () => {
+  it("connections without a reason name the count alone, with no action", () => {
     renderPanel(undefined, {
       kind: "capability",
-      meaningReview,
-      groups: reasonedGroups(["first is explained", undefined, undefined]),
-      reach: reachOf(3),
-    });
-    expect(screen.getByTestId("map-detail-panel-judgment")).toHaveTextContent("2 relations have no reason written");
-    expect(screen.queryByTestId("map-detail-panel-judgment-action")).not.toBeInTheDocument();
-  });
-
-  it("connections without a reason offer meaning review as the row's quiet action", () => {
-    const onOpen = vi.fn();
-    renderPanel(undefined, {
-      kind: "capability",
-      meaningReview: { label: "Meaning review", onOpen },
       onAskAgent: vi.fn(),
       groups: reasonedGroups(["first is explained", undefined, undefined]),
       reach: reachOf(3),
     });
     expect(screen.getByTestId("map-detail-panel-judgment")).toHaveTextContent("2 relations have no reason written");
-    const action = screen.getByTestId("map-detail-panel-judgment-action");
-    expect(screen.getByTestId("map-detail-panel")).toHaveAttribute("data-panel-emphasis", "meaning-review");
-    expect(filledControls()).toHaveLength(0);
-    fireEvent.click(action);
-    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("map-detail-panel-judgment-action")).not.toBeInTheDocument();
   });
 
   it("keeps every later fact behind one plain more control", () => {
@@ -1016,19 +995,6 @@ describe("OntologyMapDetailPanel: judgment and the one emphasised thing", () => 
 });
 
 describe("OntologyMapDetailPanel — footer menus", () => {
-  it("puts meaning review first in the more menu, then the handoff copy", () => {
-    const onOpen = vi.fn();
-    renderPanel(undefined, { meaningReview: { label: "Meaning review", onOpen }, onAskAgent: vi.fn() });
-    fireEvent.click(screen.getByTestId("map-detail-panel-more-menu-trigger"));
-    const items = [...screen.getByTestId("map-detail-panel-more-menu").querySelectorAll('[role="menuitem"]')].map((item) => item.getAttribute("data-testid"));
-    expect(items.slice(0, 2)).toEqual([
-      "map-detail-panel-action-meaning",
-      "map-detail-panel-action-handoff",
-    ]);
-    fireEvent.click(screen.getByTestId("map-detail-panel-action-meaning"));
-    expect(onOpen).toHaveBeenCalledTimes(1);
-  });
-
   it("asks the agent from the footer in one press, and only where an agent exists", () => {
     const onAskAgent = vi.fn();
     const { unmount } = renderPanel(undefined, { onAskAgent });

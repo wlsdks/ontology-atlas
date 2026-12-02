@@ -23,9 +23,9 @@ function frameWidthOwners(source: string): string[] {
           ? value.properties.find((property) => ts.isPropertyAssignment(property) && property.name.getText(file) === 'width') : null;
         if (width && ts.isPropertyAssignment(width) && ts.isConditionalExpression(width.initializer)) {
           const condition = width.initializer.condition;
-          if (ts.isBinaryExpression(condition) && condition.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
-            for (const part of [condition.left, condition.right]) if (ts.isIdentifier(part)) owners.push(part.text);
-          }
+          const parts = ts.isBinaryExpression(condition) && condition.operatorToken.kind === ts.SyntaxKind.BarBarToken
+            ? [condition.left, condition.right] : [condition];
+          for (const part of parts) if (ts.isIdentifier(part)) owners.push(part.text);
           expect(width.initializer.whenFalse.getText(file)).toMatch(/^['"]0px['"]$/);
         }
       }
@@ -133,10 +133,9 @@ describe('one chat window: which branch owns it', () => {
     expect(agentSource).toMatch(
       /if \(agentChatUsesRuntime\)[\s\S]{0,220}setAcpDockFrameOpen\(true\)/,
     );
-    expect(frameWidthOwners(dockSource)).toEqual(['acpDockFrameOpen', 'meaningWorkbenchOpen']);
-    // The route must also claim the frame width when the meaning section is closed.
-    const missingRuntime = dockSource.replace('width: acpDockFrameOpen || meaningWorkbenchOpen', 'width: meaningWorkbenchOpen');
-    expect(frameWidthOwners(missingRuntime)).not.toEqual(['acpDockFrameOpen', 'meaningWorkbenchOpen']);
+    expect(frameWidthOwners(dockSource)).toEqual(['acpDockFrameOpen']);
+    const missingRuntime = dockSource.replace('width: acpDockFrameOpen ?', 'width: chatMounted ?');
+    expect(frameWidthOwners(missingRuntime)).not.toEqual(['acpDockFrameOpen']);
   });
 
   it('a flow request only fills the composer in both branches and never auto-sends', () => {

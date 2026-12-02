@@ -15,7 +15,6 @@ import {
   Orbit,
   PencilLine,
   Plus,
-  ScanSearch,
   Trash2,
 } from "lucide-react";
 import { useTranslations } from "use-intl";
@@ -77,7 +76,6 @@ export function OntologyMapDetailPanel({
   onSaveDescription,
   deleteConcept,
   onAskAgent,
-  meaningReview,
   discoveryAction,
   codeRow,
   suppressPrimaryAction = false,
@@ -173,15 +171,7 @@ export function OntologyMapDetailPanel({
       ? [{ id: "changed-since-review" as const, line: tReview("changedPlain"), action: openDocument }]
       : []),
     ...(review?.unverifiable ? [{ id: "unverifiable" as const, line: tReview("unverifiablePlain") }] : []),
-    ...(reasonsMissing > 0
-      ? [{
-          id: "reasons-missing" as const,
-          line: tPanel("reasonsMissing", { count: reasonsMissing }),
-          action: meaningReview && onAskAgent
-            ? { label: meaningReview.label, emphasis: "meaning-review" as const, onSelect: meaningReview.onOpen }
-            : undefined,
-        }]
-      : []),
+    ...(reasonsMissing > 0 ? [{ id: "reasons-missing" as const, line: tPanel("reasonsMissing", { count: reasonsMissing }) }] : []),
     ...(mtimeConflict ? [{ id: "edit-conflict" as const, line: <span role="status">{labels.editConflictMessage}</span> }] : []),
     ...(summaryLine ? [{ id: "summary" as const, line: summaryLine }] : []),
   ];
@@ -229,9 +219,6 @@ export function OntologyMapDetailPanel({
       : []),
   ];
   const moreActions: DetailActionItem[] = [
-    ...(meaningReview
-      ? [{ label: meaningReview.label, icon: <ScanSearch size={ICON_SIZE.sm} aria-hidden />, testId: "map-detail-panel-action-meaning", onSelect: meaningReview.onOpen }]
-      : []),
     ...(showInlineHandoff
       ? [{ label: labels.actionCopyHandoff, icon: <Copy size={ICON_SIZE.sm} aria-hidden />, testId: "map-detail-panel-action-handoff", onSelect: () => onCopyHandoff(handoffText) }]
       : []),

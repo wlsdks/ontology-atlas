@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { chatSuggestions, isSendableSuggestion, READ_BATCH_LIMIT, readRuleBatch, subjectSuggestions, SUGGESTION_LIMIT } from './chat-suggestions';
+import { chatSuggestions, isSendableSuggestion, nextStepsBesideCodeToMap, READ_BATCH_LIMIT, readRuleBatch, subjectSuggestions, SUGGESTION_LIMIT, type ChatSuggestion } from './chat-suggestions';
 import { capabilitiesWithoutDependency, capabilitiesWithoutReadRule, codeShapedTitles, readsLikeCode } from './measured-facts';
 
 /** A row exists only when its number was counted from the map and is above zero. */
@@ -184,5 +184,18 @@ describe('reading capabilities whose body cites no read lines', () => {
       doc('capabilities/unmeasured', 'capability'),
       doc('domains/billing', 'domain', false),
     ])).toEqual({ unread: [{ slug: 'capabilities/unread', domain: 'domains/billing' }], measured: 2 });
+  });
+});
+
+describe('next steps beside the offer to map the rest of the code', () => {
+  const rows = (...kinds: string[]) => kinds.map((kind) => ({ kind, params: {} }) as ChatSuggestion);
+
+  it('leaves only what is not polishing the map while code is left to map', () => {
+    const kept = nextStepsBesideCodeToMap(rows('readRules', 'dependencies', 'update', 'check', 'explainSubject'), true);
+    expect(kept.map((row) => row.kind)).toEqual(['update', 'explainSubject']);
+  });
+
+  it('keeps every repair once the code is on the map', () => {
+    expect(nextStepsBesideCodeToMap(rows('readRules', 'check'), false)).toHaveLength(2);
   });
 });

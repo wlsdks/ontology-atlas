@@ -1,5 +1,4 @@
 {
-  "meaningTitle": "Ontology review",
   "architectureTitle": "Architecture review",
   "close": "Close workbench",
   "closeConversation": "Close conversation",
@@ -43,7 +42,6 @@
   "definitionMissing": "A definition preview is not available.",
   "openDefinition": "Read definition and boundaries",
   "rationaleMissingShort": "No reason",
-  "meaningPrompt": "Review the business meaning in this ontology, using only Atlas reads. Read relevant definitions and boundaries with get_concepts(body: \"full\"). Explain missing definitions, mixed responsibilities, contradictory relations, missing rationale, and absent business rules. Distinguish recorded facts, hypotheses and unknowns. Do not modify the vault. Use exact slugs in citations.",
   "architecturePrompt": "Analyze this architecture against its recorded business responsibilities and current implementation. Read the profile and related concepts with full-body Atlas reads, then inspect the source through the supported architecture tools. Explain dependency violations, change impact, unknown coverage and concrete maintainability improvements with evidence. Do not invent a maintainability percentage. Do not modify ontology or code during this analysis.",
   "basis": {
     "current": "Captured basis matches",
@@ -66,7 +64,6 @@
   "measurementScope": "These counts describe the recorded scan and its declared rules. Read unknown coverage before drawing a conclusion about maintainability.",
   "observationDetails": "Measurement and dependency evidence",
   "loadingHistory": "Loading review results…",
-  "targetSelectedSheet": "The target is selected on the map. Close this panel to see it.",
   "viewSaved": "Open saved result",
   "profileSnapshot": "Architecture profile at review time",
   "outcome": {
@@ -75,9 +72,6 @@
     "failed": "Failed"
   },
   "readCoverage": "{count, plural, one {# full concept body was} other {# full concept bodies were}} retained for this review. Other scope may remain unexamined.",
-  "targetUnavailable": "This target is unavailable on the current map. Inspect its recorded evidence or request a new review.",
-  "fillNotes": "{count, plural, one {Write # missing connection reason} other {Write # missing connection reasons}}",
-  "relationNotesPrompt": "Write the missing reason behind each connection in this scope as one sentence in `relation_notes`, using Atlas tools only. For every relation whose rationale is empty: read both documents with get_concepts(body: \"full\"), then propose the note with patch_concept on the SOURCE document (the one whose frontmatter lists the target), passing expected_mtime and keeping every other key; write in the folder's own language. A note says why the claim holds in this codebase, never that A contains or depends on B. Where the documents give no reason, write nothing and list the pair under open questions. A `domain:` back-pointer shares its reason with the parent's containment: write it on the parent document only, never on the child. At most {limit, plural, one {# note} other {# notes}} in this turn; end by saying how many remain.",
   "meaningTransitions": {
     "artifactReadFailed": "Could not read the saved evidence",
     "readFailed": "Could not read the meaning decision records",
@@ -171,9 +165,7 @@
   "basisStaleLine": "Documents changed after this review. A new review reads them as they are now.",
   "basisUnknownLine": "Could not confirm this still matches the documents.",
   "backToList": "To check",
-  "haveFixed": "Have it fixed",
   "sourceDocuments": "{count, plural, one {# source document} other {# source documents}}",
   "recordDetails": "Record details",
-  "fixPrompt": "Fix finding {position} of the Atlas review recorded as {recordId}.\nRead the record with query_ontology(operation: \"analysis_record\", recordId: \"{recordId}\") and take finding {position} from its findings. Read that finding's source documents with Atlas tools (get_concepts with body \"full\"). First say in sentences what is wrong and how you would correct it, then apply the correction with the Atlas write tools such as patch_concept. Where the documents give no reason for a correction, write nothing there and leave it as an open question.",
   "closeRecord": "Close record details"
 }

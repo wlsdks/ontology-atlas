@@ -43,19 +43,14 @@ interface Options {
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "setCreateNodeOpen">;
   homeWorkbenchController: Pick<
     ReturnType<typeof useHomeWorkbenchController>,
-    | "workbenchOpenRef"
-    | "requestWorkbenchSection"
+    | "acpDockFrameOpenRef"
     | "setAcpChatOpen"
     | "setAcpDockFrameOpen"
     | "setVaultAgentOpen"
-    | "setMeaningWorkbenchOpen"
-    | "setAnalysisParentRunId"
-    | "setAnalysisParentRequestText"
     | "acpChatOpen"
     | "vaultAgentOpen"
     | "acpDockFrameOpen"
-    | "meaningWorkbenchOpen"
-    | "reviewUsesSheet"
+    | "agentDockUsesSheet"
   >;
   acpRuntimeController: Pick<
     ReturnType<typeof useAcpRuntimeController>,
@@ -97,9 +92,8 @@ export function useTopologyAgentOrchestration({
     pendingAgentChatRuntimeId
   } = acpRuntimeController;
   const {
-    workbenchOpenRef, requestWorkbenchSection, setAcpChatOpen, setAcpDockFrameOpen, setVaultAgentOpen,
-    setMeaningWorkbenchOpen, setAnalysisParentRunId, setAnalysisParentRequestText,
-    acpChatOpen, vaultAgentOpen, acpDockFrameOpen, meaningWorkbenchOpen, reviewUsesSheet
+    acpDockFrameOpenRef, setAcpChatOpen, setAcpDockFrameOpen, setVaultAgentOpen,
+    acpChatOpen, vaultAgentOpen, acpDockFrameOpen, agentDockUsesSheet
   } = homeWorkbenchController;
   const { setCreateNodeOpen } = topologyAuthoring;
   const { businessFlowRequestText } = topologyPreferences;
@@ -129,29 +123,21 @@ export function useTopologyAgentOrchestration({
   const agentChatUsesRuntime = Boolean(acpRuntime && gitVaultPath);
 
   const openVaultAgent = useCallback(() => {
-    const alreadyOpen = workbenchOpenRef.current.agent || workbenchOpenRef.current.meaning;
-    requestWorkbenchSection('conversation');
+    const alreadyOpen = acpDockFrameOpenRef.current;
     if (!alreadyOpen) cancelAcpSessionStart();
     if (agentChatUsesRuntime) {
       setChatMounted(true);
       if (!alreadyOpen) setAcpChatOpen(false);
-      else if (!workbenchOpenRef.current.agent) setAcpChatOpen(true);
       setAcpDockFrameOpen(true);
       setVaultAgentOpen(false);
     } else {
       setAcpDockFrameOpen(false);
-      setMeaningWorkbenchOpen(false);
       setVaultAgentOpen(true);
       setAcpChatOpen(false);
     }
     setOntologySearchOpen(false);
     setCreateNodeOpen(false);
-  }, [workbenchOpenRef, requestWorkbenchSection, cancelAcpSessionStart, agentChatUsesRuntime, setOntologySearchOpen, setCreateNodeOpen, setChatMounted, setAcpChatOpen, setAcpDockFrameOpen, setVaultAgentOpen, setMeaningWorkbenchOpen]);
-  const handleWorkbenchSectionChange = useCallback((tab: 'meaning' | 'history' | 'conversation') => {
-    if (tab === 'conversation' && agentChatUsesRuntime && !workbenchOpenRef.current.agent) {
-      setChatMounted(true); setAcpDockFrameOpen(true); setAcpChatOpen(true);
-    }
-  }, [agentChatUsesRuntime, setAcpChatOpen, setAcpDockFrameOpen, setChatMounted, workbenchOpenRef]);
+  }, [acpDockFrameOpenRef, cancelAcpSessionStart, agentChatUsesRuntime, setOntologySearchOpen, setCreateNodeOpen, setChatMounted, setAcpChatOpen, setAcpDockFrameOpen, setVaultAgentOpen]);
 
   const firstWordsLabels = useMemo<FirstWordsLabels>(
     () => ({
@@ -242,15 +228,12 @@ export function useTopologyAgentOrchestration({
     setVaultAgentOpen(false);
     setAcpChatOpen(false);
     setVaultAgentPrefill(null);
-    setMeaningWorkbenchOpen(false);
     setAgentOpeningRequest(null);
-    setAnalysisParentRunId(null);
-    setAnalysisParentRequestText(null);
     setRouteState(
       { askIntent: null, askBusinessFlow: false },
       { replace: true },
     );
-  }, [agentDockTouchedRef, cancelAcpSessionStart, setChatMounted, setAcpDockFrameOpen, setVaultAgentOpen, setAcpChatOpen, setVaultAgentPrefill, setMeaningWorkbenchOpen, setAgentOpeningRequest, setAnalysisParentRunId, setAnalysisParentRequestText, setRouteState]);
+  }, [agentDockTouchedRef, cancelAcpSessionStart, setChatMounted, setAcpDockFrameOpen, setVaultAgentOpen, setAcpChatOpen, setVaultAgentPrefill, setAgentOpeningRequest, setRouteState]);
 
   const {
     runtime: runtimeChatOpen,
@@ -262,17 +245,16 @@ export function useTopologyAgentOrchestration({
     keyOpen: vaultAgentOpen,
     hasAskIntent: Boolean(askPrefill),
   });
-  const agentDockOpen = agentChatOpen || acpDockFrameOpen || meaningWorkbenchOpen;
+  const agentDockOpen = agentChatOpen || acpDockFrameOpen;
   const conversationDoors = useMemo(
-    () => ({ acpDockFrameOpen, meaningWorkbenchOpen, vaultAgentOpen, acpChatOpen }),
-    [acpDockFrameOpen, meaningWorkbenchOpen, vaultAgentOpen, acpChatOpen],
+    () => ({ acpDockFrameOpen, vaultAgentOpen, acpChatOpen }),
+    [acpDockFrameOpen, vaultAgentOpen, acpChatOpen],
   );
   const { putAway: conversationPutAway, returnedOnItsOwn: conversationReturnedOnItsOwn } = useConversationStow({
     room: codeReaderRoom,
     agentDockOpen,
     doors: conversationDoors,
     setAcpDockFrameOpen,
-    setMeaningWorkbenchOpen,
     setVaultAgentOpen,
     setAcpChatOpen,
     setChatMounted,
@@ -310,7 +292,7 @@ export function useTopologyAgentOrchestration({
   // ResizeObserver missed the replacement node and left the variable unset.
   useEffect(() => {
     const root = document.documentElement;
-    if (!agentDockOpen || reviewUsesSheet) {
+    if (!agentDockOpen || agentDockUsesSheet) {
       root.style.removeProperty(RIGHT_DOCK_WIDTH_VAR);
       return undefined;
     }
@@ -318,7 +300,7 @@ export function useTopologyAgentOrchestration({
     return () => {
       root.style.removeProperty(RIGHT_DOCK_WIDTH_VAR);
     };
-  }, [agentDockOpen, reviewUsesSheet, chatWidth.width]);
+  }, [agentDockOpen, agentDockUsesSheet, chatWidth.width]);
 
   // The settings Agents section's "open a chat with this tool" names the runtime; the same door
   // opens it.
@@ -376,7 +358,7 @@ export function useTopologyAgentOrchestration({
   return {
     closeVaultAgent, agentDockOpen, runtimeChatOpen, openVaultAgent, handleIndexTabExpandFromAgent,
     analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, askAgentAboutSelectedNode, keyChatOpen,
-    vaultAgentScreenContext, askPrefill, handleWorkbenchSectionChange, businessFlowRequest,
+    vaultAgentScreenContext, askPrefill, businessFlowRequest,
     conversationReturnedOnItsOwn, conversationPutAway
   };
 }

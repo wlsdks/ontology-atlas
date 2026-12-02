@@ -35,14 +35,13 @@ export const FindingRow = forwardRef<HTMLButtonElement, {
   </button>;
 });
 
-export function FindingDetail({ finding, disposition, evidence, reason, busy, onBack, onFix, onJudge, onReasonChange, onEvidence }: {
+export function FindingDetail({ finding, disposition, evidence, reason, busy, onBack, onJudge, onReasonChange, onEvidence }: {
   finding: AnalysisFinding;
   disposition: FindingDisposition | null;
   evidence: readonly EvidenceConcept[];
   reason: string;
   busy: boolean;
   onBack: () => void;
-  onFix: (() => void) | null;
   onJudge: ((disposition: FindingDisposition) => void) | null;
   onReasonChange: (reason: string) => void;
   onEvidence: ((slug: string) => void) | null;
@@ -59,15 +58,12 @@ export function FindingDetail({ finding, disposition, evidence, reason, busy, on
       {disposition ? <span className="self-start"><DispositionBadge disposition={disposition} /></span> : null}
       <div className="flex flex-col gap-2 text-body leading-body text-[color:var(--color-text-primary)]">{paragraphs.map((paragraph, index) => <p key={index} className="whitespace-pre-wrap break-words">{paragraph}</p>)}</div>
     </div>
-    {onFix || onJudge ? <div className="flex flex-col gap-2">
+    {onJudge ? <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        {onFix ? <Chip size="lg" tone="onAccent" onClick={onFix}>{t('haveFixed')}</Chip> : null}
-        {onJudge ? <>
-          <Chip size="lg" hoverBorder="strong" disabled={busy} onClick={() => onJudge('retain')}>{t('retain')}</Chip>
-          <Chip size="lg" hoverBorder="strong" disabled={busy} onClick={() => onJudge('dismiss')}>{t('dismiss')}</Chip>
-        </> : null}
+        <Chip size="lg" hoverBorder="strong" disabled={busy} onClick={() => onJudge('retain')}>{t('retain')}</Chip>
+        <Chip size="lg" hoverBorder="strong" disabled={busy} onClick={() => onJudge('dismiss')}>{t('dismiss')}</Chip>
       </div>
-      {onJudge ? <Textarea label={t('reviewReason')} className="w-full" rows={2} value={reason} onChange={(event) => onReasonChange(event.target.value)} /> : null}
+      <Textarea label={t('reviewReason')} className="w-full" rows={2} value={reason} onChange={(event) => onReasonChange(event.target.value)} />
     </div> : null}
     {evidence.length ? <section className="flex flex-col gap-1">
       <h4 className={SECTION_LABEL}>{t('sourceDocuments', { count: evidence.length })}</h4>

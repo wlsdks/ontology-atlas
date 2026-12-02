@@ -59,7 +59,7 @@ export function LibraryStartStage({
     className: "gap-1.5",
   });
   return (
-    <div data-testid="library-start-stage" className="mx-auto flex w-full max-w-[40rem] flex-col gap-6">
+    <div data-testid="library-start-stage" className="mx-auto flex h-fit w-full max-w-[40rem] flex-col gap-6 pb-14">
       <header className="flex flex-col gap-2">
         <h1 className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t("start.title")}</h1>
         <p className="text-body-lg text-[color:var(--color-text-secondary)]">
