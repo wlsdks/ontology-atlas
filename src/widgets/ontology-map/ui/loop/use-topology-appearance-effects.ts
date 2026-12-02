@@ -37,9 +37,8 @@ interface Dependencies {
   tierReveal: TierRevealConfig;
   selectedEdgeRef: RefObject<{ sourceId: string; targetId: string; relationType?: string; } | null>;
   selectedEdge: { sourceId: string; targetId: string; relationType?: string; } | null;
-  annotationRef: RefObject<{ captions: ReadonlyMap<string, string> | null | undefined; questions: ReadonlySet<string> | null | undefined; }>;
+  annotationRef: RefObject<{ captions: ReadonlyMap<string, string> | null | undefined; }>;
   relationCaptions: UseTopologyLoopArgs["relationCaptions"];
-  reviewQuestionIds: UseTopologyLoopArgs["reviewQuestionIds"];
 }
 
 export function useTopologyAppearanceEffects({
@@ -65,7 +64,6 @@ export function useTopologyAppearanceEffects({
   selectedEdge,
   annotationRef,
   relationCaptions,
-  reviewQuestionIds,
 }: Dependencies) {
 
   useEffect(() => {
@@ -158,8 +156,8 @@ export function useTopologyAppearanceEffects({
   }, [lastActiveMsRef, selectedEdge, selectedEdgeRef]);
 
   useEffect(() => {
-    annotationRef.current = { captions: relationCaptions, questions: reviewQuestionIds };
+    annotationRef.current = { captions: relationCaptions };
     lastActiveMsRef.current = performance.now();
-  }, [annotationRef, relationCaptions, reviewQuestionIds, lastActiveMsRef]);
+  }, [annotationRef, relationCaptions, lastActiveMsRef]);
 
 }

@@ -87,7 +87,7 @@ interface Dependencies {
   hoverReleasedRef: RefObject<string | null>;
   hoveredEdgeRef: RefObject<{ sourceId: string; targetId: string; relationType: string; declaredBySlug: string | null; } | null>;
   selectedEdgeRef: RefObject<{ sourceId: string; targetId: string; relationType?: string; } | null>;
-  annotationRef: RefObject<{ captions: ReadonlyMap<string, string> | null | undefined; questions: ReadonlySet<string> | null | undefined; }>;
+  annotationRef: RefObject<{ captions: ReadonlyMap<string, string> | null | undefined; }>;
   previewEdgeHeldRef: RefObject<NonNullable<OntologyMapProps["previewEdge"]> | null>;
   previewAlphaRef: RefObject<number>;
   previewCommitRef: RefObject<number>;
@@ -413,7 +413,6 @@ export function createPresentationFrameStage({ domeRuntimeRef,
             relationCaptions: annotationRef.current.captions,
             // A view that draws every concept still captions only what the flat map would.
             captionFoldedIds: modeShowsEveryNode ? (captionGateFold ?? frameClusteredIds) : null,
-            reviewQuestionIds: annotationRef.current.questions,
             previewEdge: previewEdgeHeldRef.current && previewAlphaRef.current > 0.001
                 ? {
                     ...previewEdgeHeldRef.current,

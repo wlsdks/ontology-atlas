@@ -70,7 +70,7 @@ interface LabelPayload {
 export function paintLabels(frame: FrameInputs, focus: FrameFocus, alpha: NodeAlpha, layer: NodeLayer, chipReservations: readonly ReservedBox[]): SafeRect {
   const { tokens, panelInsets, viewportWidth, viewportHeight, zoomRatio, clusterChips, world,
     expand, focusedNodeId, previewEdge, clusteredIds, selectedEdge, mapLensKind, spotlightIds,
-    hoveredNodeId, spotlightRamp, camera, reviewQuestionIds, agentFocusNodeId, labelPresentById,
+    hoveredNodeId, spotlightRamp, camera, agentFocusNodeId, labelPresentById,
     now, reducedMotion, appearById, pathLensActive, constellationLensActive, spotlightSink,
     isTrailKept, lensNodeEgoState, realmParallaxOffsetFor, domeOn, nodeFrameAt, labelScale } = frame;
   const { camX, camY, camScale, halfW, halfH, neighborsOfFocused, egoAllNormal } = focus;
@@ -165,7 +165,7 @@ export function paintLabels(frame: FrameInputs, focus: FrameFocus, alpha: NodeAl
     const screenRadius =
       drawnScreenRadiusById.get(node.id) ?? radiusForKind(node.kind, tokens) * camera.scale.value;
     const anchorY = resolveLabelBaselineY(node.kind, screen.y, screenRadius, labelScale);
-    const text = ellipsizeToWidth(reviewQuestionIds?.has(node.id) ? `? ${node.label}` : node.label, tokens.labelMaxWidth * labelScale, (candidate) => measureLabelWidth(ctx, node.kind, candidate, labelScale));
+    const text = ellipsizeToWidth(node.label, tokens.labelMaxWidth * labelScale, (candidate) => measureLabelWidth(ctx, node.kind, candidate, labelScale));
     const width = measureLabelWidth(ctx, node.kind, text, labelScale);
     const fontSize = scaledLabelFontSize(node.kind, labelScale);
     const agentFocus = agentFocusNodeId !== null && node.id === agentFocusNodeId;
