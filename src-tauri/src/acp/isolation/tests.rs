@@ -320,3 +320,35 @@ fn every_isolation_entry_points_at_a_real_registry_agent() {
         assert!(!spec.config_env.is_empty() && !spec.credentials_file.is_empty());
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn the_app_folder_status_check_ignores_an_inherited_environment() {
+    use std::os::unix::fs::PermissionsExt;
+    let base = std::env::temp_dir().join(format!("atlas-acp-status-env-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).expect("base");
+    // Stands in for an inherited API key, which answers "logged in" for any folder.
+    let cli = base.join("claude");
+    std::fs::write(
+        &cli,
+        "#!/bin/sh\nif [ -n \"$ATLAS_STATUS_PLANTED\" ]; then echo '{\"loggedIn\":true}'; else echo '{\"loggedIn\":false}'; fi\n",
+    )
+    .expect("fake cli");
+    std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).expect("executable");
+    std::env::set_var("ATLAS_STATUS_PLANTED", "1");
+    let logged_out = probe_isolated_logged_out(&cli, &base, "/bin");
+    std::env::remove_var("ATLAS_STATUS_PLANTED");
+    assert_eq!(logged_out, Some(true));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn clearing_the_app_item_returns_a_signed_in_folder_to_the_terminal() {
+    let dir = std::env::temp_dir().join(format!("atlas-acp-forget-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("folder");
+    std::fs::write(dir.join(".atlas-signed-in-here"), b"").expect("mark");
+    remove_shadow_credentials(&dir);
+    assert!(!signed_in_here(&dir));
+    let _ = std::fs::remove_dir_all(&dir);
+}

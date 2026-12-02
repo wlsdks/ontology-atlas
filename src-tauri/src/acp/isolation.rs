@@ -285,7 +285,6 @@ fn clear_shadowing_credentials(config_dir: &Path, cli: Option<&Path>, path_env: 
         let _ = std::process::Command::new("security")
             .args(["delete-generic-password", "-s", &service])
             .output();
-        sign_in::forget_signed_in_here(config_dir);
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -295,6 +294,9 @@ fn clear_shadowing_credentials(config_dir: &Path, cli: Option<&Path>, path_env: 
 
 /// Unconditional, because it runs only on an explicit "reconnect".
 pub(crate) fn remove_shadow_credentials(config_dir: &Path) {
+    // The item is the app's own sign-in when marked; without it the mark would keep the folder
+    // from following the terminal again.
+    sign_in::forget_signed_in_here(config_dir);
     #[cfg(target_os = "macos")]
     {
         let service = claude_credentials_service(config_dir);
