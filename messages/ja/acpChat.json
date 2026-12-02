@@ -512,8 +512,8 @@
   "mapRun": {
     "requestLine": "{part, number}回目の依頼 · {gained, plural, =0 {マップに新しく載せた機能なし} other {機能{gained, number}個をマップに載せた}} · {duration}",
     "earlier": "以前の依頼 · {count, number}件",
-    "historyRow": "コードの残りをマップに載せる · 依頼{count, number}件",
-    "listTitle": "コードの残りをマップに載せた依頼",
+    "historyRow": "マップにまだないコードの機能を追加する · 依頼{count, number}件",
+    "listTitle": "マップにないコードの機能を追加した依頼",
     "listItem": "{part, number}回目の依頼",
     "close": "閉じる"
   },
