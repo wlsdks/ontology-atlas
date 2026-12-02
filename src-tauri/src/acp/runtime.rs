@@ -37,13 +37,45 @@ pub(crate) fn acp_detect_runtimes(
     let managed_node_bin = app_data_for_paths
         .as_deref()
         .and_then(acp::install::node::managed_node_bin_dir);
-    acp::detection::detect_runtimes(
+    let mut runtimes = acp::detection::detect_runtimes(
         home.as_deref(),
         path.as_deref(),
         &probe,
         managed_bin.as_deref(),
         managed_node_bin.as_deref(),
-    )
+    );
+    // A sign-in made for the app's own folder signs its sessions in although the terminal is
+    // signed out; only that folder is asked, and only when the app made the login there.
+    if let Some(app_data) = app_data_for_paths.as_deref() {
+        let folder = app_data.join("agent-config").join("claude-acp");
+        let dirs = acp::detection::command_lookup::candidate_bin_dirs(
+            home.as_deref(),
+            path.as_deref(),
+            &probe,
+            managed_bin.as_deref(),
+            managed_node_bin.as_deref(),
+        );
+        let path_env = std::env::join_paths(dirs.iter())
+            .map(|joined| joined.to_string_lossy().to_string())
+            .unwrap_or_default();
+        for runtime in runtimes.iter_mut() {
+            if runtime.id != "claude-acp" || runtime.state != "login-needed" {
+                continue;
+            }
+            let signed_in = acp::isolation::signed_in_here(&folder)
+                && runtime.cli_path.as_deref().is_some_and(|cli| {
+                    acp::isolation::probe_isolated_logged_out(
+                        std::path::Path::new(cli),
+                        &folder,
+                        &path_env,
+                    ) == Some(false)
+                });
+            if signed_in {
+                runtime.state = "ready".to_string();
+            }
+        }
+    }
+    runtimes
 }
 
 /// Only known values are sent: `received`/`total` for the Node download, npm's last
@@ -389,20 +421,31 @@ pub(crate) fn acp_diagnose(
 }
 
 /// Only `fixable` items arrive.
-#[tauri::command(async)]
-pub(crate) fn acp_repair(
+#[tauri::command]
+pub(crate) async fn acp_repair(
     app: tauri::AppHandle,
     runtime_id: String,
     check_id: String,
 ) -> Result<Vec<doctor::AcpCheck>, String> {
-    let ctx = doctor_context(&app, &runtime_id)?;
+    // A sign-in waits on the person's browser for minutes; it must not hold an async worker.
+    tauri::async_runtime::spawn_blocking(move || repair_blocking(&app, &runtime_id, &check_id))
+        .await
+        .map_err(|err| format!("repair-failed:{err}"))?
+}
+
+fn repair_blocking(
+    app: &tauri::AppHandle,
+    runtime_id: &str,
+    check_id: &str,
+) -> Result<Vec<doctor::AcpCheck>, String> {
+    let ctx = doctor_context(app, runtime_id)?;
     // A download in flight looks broken on disk; deleting it would pull the files from under npm.
     if check_id == "npx-cache" && ctx.adapter_fetching {
         return Err("repair-failed:downloading".to_string());
     }
-    doctor::repair(&ctx.borrow(), &check_id)?;
+    doctor::repair(&ctx.borrow(), check_id)?;
     // Return the re-verified state, never a bare claim of success.
-    let after = doctor_context(&app, &runtime_id)?;
+    let after = doctor_context(app, runtime_id)?;
     Ok(doctor::diagnose(&after.borrow()))
 }
 

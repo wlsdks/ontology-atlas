@@ -239,7 +239,7 @@ export function buildAcpPresentationTrace({
     }
     const call = parseAtlasToolCall(tool.title, tool.rawInput);
     const observedReadKind = tool.toolKind === 'read' || tool.toolKind === 'search';
-    const observedCodexMcpKind = call?.titleStyle === 'dotted' && tool.toolKind === 'execute';
+    const observedCodexMcpKind = call?.titleStyle === 'envelope' && tool.toolKind === 'execute';
     if (
       !call
       || !PRESENTATION_READ_TOOLS.has(call.name)

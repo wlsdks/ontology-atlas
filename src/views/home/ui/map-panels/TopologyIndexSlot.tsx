@@ -273,7 +273,6 @@ export function TopologyIndexSlot({
               labels={{
                 label: t("index.label"),
                 expandAria: t("index.expandAria"),
-                agentSyncTitle: t("index.agentSync"),
               }}
             />
           )}

@@ -4,6 +4,7 @@ import { withoutErrorEcho } from '@/features/acp-session';
 
 import { groupEvents } from '../../group-events';
 import { chatMarkdownComponents } from '../../chat-markdown/chat-markdown-components';
+import { transcriptThoughts } from './transcript-thoughts';
 import type { SessionState } from '../chat-panel-props';
 
 interface TranscriptModelOptions {
@@ -49,13 +50,7 @@ export function useTranscriptModel({
     }
     return ids;
   }, [answerFold, transcriptItems]);
-  const lastWorkGroupId = useMemo(() => {
-    for (let index = transcriptItems.length - 1; index >= 0; index -= 1) {
-      const item = transcriptItems[index];
-      if (item.kind === 'workGroup') return item.id;
-    }
-    return undefined;
-  }, [transcriptItems]);
+  const thoughts = useMemo(() => transcriptThoughts(transcriptItems, status === 'thinking'), [transcriptItems, status]);
 
   const liveToolIds = useMemo(() => {
     const ids = new Set<string>();
@@ -68,5 +63,5 @@ export function useTranscriptModel({
     }
     return ids;
   }, [events, lastUserEventIndex, status]);
-  return { transcriptItems, markdownComponents, foldedAnswerIds, lastWorkGroupId, liveToolIds };
+  return { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds };
 }

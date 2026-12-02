@@ -88,6 +88,14 @@ describe('canonicalToolTitle: one spelling for both adapters', () => {
     expect(isVaultTool(title, OURS)).toBe(true);
   });
 
+  it('rewrites the server-colon title newer Codex adapters send, when the envelope agrees', () => {
+    const title = canonicalToolTitle('atlas-vault: list_concepts', envelope);
+    expect(title).toBe('mcp__atlas-vault__list_concepts');
+    expect(toolLabel(title, OURS)).toEqual({ kind: 'known', text: 'read' });
+    expect(canonicalToolTitle('atlas-vault: list_concepts', { ...envelope, tool: 'delete_concept' })).toBe('atlas-vault: list_concepts');
+    expect(canonicalToolTitle('Web search: atlas-vault', envelope)).toBe('Web search: atlas-vault');
+  });
+
   it('leaves a dotted title alone when the envelope is absent or names another call', () => {
     const title = 'mcp.atlas-vault.list_concepts';
     expect(canonicalToolTitle(title, undefined)).toBe(title);

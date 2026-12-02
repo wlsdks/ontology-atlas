@@ -10,8 +10,11 @@ import type { useBuildFromCode } from '../model/use-build-from-code';
 /** A centred modal: the path, warning and two controls do not fit the ~240px INDEX column. Nothing is created until the button is pressed, with the exact path on screen. */
 export function BuildFromCodeConfirmDialog({
   build,
+  onOpenAsIs,
 }: {
   build: ReturnType<typeof useBuildFromCode>;
+  /** A folder picked to open may still be opened as it is, such as a docs site with a manifest. */
+  onOpenAsIs?: () => void;
 }) {
   const t = useTranslations('firstRunStarter');
   const failureSentence = useFailureSentence();
@@ -47,6 +50,15 @@ export function BuildFromCodeConfirmDialog({
         </p>
       ) : null}
 
+      {build.atlasHoldsCode ? (
+        <p
+          data-testid="build-from-code-atlas-holds-code"
+          className="mt-1 text-label leading-label text-[color:var(--color-status-warning)]"
+        >
+          {t('buildFromCodeAtlasHoldsCode')}
+        </p>
+      ) : null}
+
       {/* `<wbr>` after each separator: the path wraps only there, because `break-all` split tokens and `dir="rtl"` hid its beginning. */}
       <code
         data-testid="build-from-code-path"
@@ -71,6 +83,23 @@ export function BuildFromCodeConfirmDialog({
       ) : null}
 
       <div className="mt-4 flex items-center justify-end gap-2">
+        {onOpenAsIs ? (
+          <button
+            type="button"
+            data-testid="build-from-code-open-as-is"
+            disabled={creating}
+            onClick={onOpenAsIs}
+            className={controlClass({
+              shape: 'card',
+              size: 'md',
+              hoverBorder: 'strong',
+              hoverInk: 'strong',
+              className: 'mr-auto justify-center whitespace-nowrap',
+            })}
+          >
+            {t('buildFromCodeOpenAsIs')}
+          </button>
+        ) : null}
         <button
           type="button"
           data-testid="build-from-code-cancel"
@@ -86,29 +115,31 @@ export function BuildFromCodeConfirmDialog({
         >
           {t('buildFromCodeCancel')}
         </button>
-        <button
-          type="button"
-          data-testid="build-from-code-go"
-          disabled={creating}
-          onClick={() => {
-            void build.confirm();
-          }}
-          className={controlClass({
-            shape: 'card',
-            size: 'md',
-            tone: 'accent',
-            hoverBorder: 'strong',
-            hoverInk: 'strong',
-            className:
-              'justify-center whitespace-nowrap border-[color:var(--color-indigo-line-a45)]',
-          })}
-        >
-          {creating
-            ? t('buildFromCodeCreating')
-            : build.reusesExisting
-              ? t('buildFromCodeReuseGo')
-              : t('buildFromCodeCreateGo')}
-        </button>
+        {build.atlasHoldsCode ? null : (
+          <button
+            type="button"
+            data-testid="build-from-code-go"
+            disabled={creating}
+            onClick={() => {
+              void build.confirm();
+            }}
+            className={controlClass({
+              shape: 'card',
+              size: 'md',
+              tone: 'accent',
+              hoverBorder: 'strong',
+              hoverInk: 'strong',
+              className:
+                'justify-center whitespace-nowrap border-[color:var(--color-indigo-line-a45)]',
+            })}
+          >
+            {creating
+              ? t('buildFromCodeCreating')
+              : build.reusesExisting
+                ? t('buildFromCodeReuseGo')
+                : t('buildFromCodeCreateGo')}
+          </button>
+        )}
       </div>
     </Dialog>
   );

@@ -64,6 +64,7 @@ interface TopologyCommandChromeProps {
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleExitRealm" | "indexPanelCollapsedStored" | "handleChangeIndexDefaultCollapsed">;
   topologySceneControls: Pick<
     ReturnType<typeof useTopologySceneControls>,
+    | "topologyOverlayState"
     | "handleToggleExpandAll"
     | "pathChipLabel"
     | "pathChipOutcome"
@@ -139,7 +140,7 @@ export function TopologyCommandChrome({
   } = topologyVaultReadModel;
   const { canvasSelectedSlug, resolvedRealmSlug, realmTitle } = topologyGraphProjection;
   const { openVaultAgent, agentDockOpen, closeVaultAgent } = topologyAgentOrchestration;
-  const { handleToggleExpandAll, pathChipLabel, pathChipOutcome, pathChipState, pathPacketCopied, copyPathPacket, handleClearPath } = topologySceneControls;
+  const { topologyOverlayState, handleToggleExpandAll, pathChipLabel, pathChipOutcome, pathChipState, pathPacketCopied, copyPathPacket, handleClearPath } = topologySceneControls;
   const { handleExitRealm, indexPanelCollapsedStored, handleChangeIndexDefaultCollapsed } = topologyRouteControls;
   const { handleSelect } = topologyNavigationActions;
   const { acpLiveWork } = topologyAgentActivity;
@@ -317,6 +318,7 @@ export function TopologyCommandChrome({
             // Below `md` expanded INDEX is a full-bleed sheet, so the top chrome column is demoted
             // like the utility lane.
             phoneSheetSuppressed={renderedIndexState === "expanded"}
+            mapHasNoConcepts={topologyOverlayState.kind === "structural-empty" && topologyOverlayState.emptyReason === "no-projects"}
             onOpenSearch={() => {
               setOntologySearchOpen(true);
             }}

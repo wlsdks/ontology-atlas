@@ -55,6 +55,8 @@ export interface AcpTurnWork {
 
 export interface OpeningRequest {
   text: string;
+  /** The one line the transcript shows for an instruction the app wrote; the agent receives `text`. */
+  shown?: string;
   nonce: number;
   scopeKey?: string;
   investigation?: InvestigationSendGuard;

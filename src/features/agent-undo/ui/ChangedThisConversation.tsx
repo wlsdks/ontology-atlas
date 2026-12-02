@@ -4,6 +4,7 @@ import type { UndoChangedGroup } from '@/shared/lib/agent-undo';
 import { controlClass } from '@/shared/ui';
 
 import { useConversationChanges } from '../model/use-conversation-changes';
+import { conceptsMade } from '../model/concepts-made';
 import { undoReasonKey } from '../model/undo-reason';
 
 /**
@@ -32,6 +33,8 @@ export function ChangedThisConversation({
   const fileCount = new Set(groups.flatMap((group) => group.files.map((file) => file.path))).size;
   const blocked = turnRunning || undoing !== null;
   const refusedPaths = refused.flatMap((group) => group.edited);
+  // What the agent made leads; the file count and the undo stay beside it.
+  const made = conceptsMade(groups);
 
   return (
     <section
@@ -41,7 +44,14 @@ export function ChangedThisConversation({
     >
       <header className="flex items-center justify-between gap-2">
         <p className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] [word-break:keep-all]">
-          {t('heading')}
+          {made
+            ? t('made', {
+                list: (['domains', 'capabilities', 'elements'] as const)
+                  .filter((kind) => made[kind] > 0)
+                  .map((kind) => t(`madeKind.${kind}`, { count: made[kind] }))
+                  .join(' · '),
+              })
+            : t('heading')}
           <span className="ml-2 text-label tracking-label font-normal text-[color:var(--color-text-tertiary)]">
             {t('fileCount', { count: fileCount })}
           </span>

@@ -235,6 +235,7 @@
     "fetch": "Fetch"
   },
   "fullRequest": "Full request",
+  "firstMapRequest": "Read the code and build the first map",
   "seatedDetail": "{lines, plural, one {# instruction added by this screen} other {# instructions added by this screen}}",
   "toolRepeat": "Repeated {count, plural, one {# time} other {# times}}",
   "toolOutcome": {
@@ -258,6 +259,13 @@
       "both": "Wrote {concepts, plural, one {# concept} other {# concepts}} · {relations, plural, one {# relation} other {# relations}}",
       "concepts": "Wrote {concepts, plural, one {# concept} other {# concepts}}",
       "relations": "Wrote {relations, plural, one {# relation} other {# relations}}"
+    },
+    "buildStep": {
+      "line": "{step}/{total} · {name}",
+      "read": "Reading the code",
+      "concepts": "Writing concepts",
+      "relations": "Linking relations",
+      "finish": "Checking and finishing"
     }
   },
   "workGroup": "Thought process",
@@ -416,7 +424,7 @@
     "plan": "Plan only",
     "auto": "Auto",
     "dontask": "Deny without asking",
-    "read-only": "Read only"
+    "read-only": "Writes through Atlas only"
   },
   "modeHint": {
     "default": "Asks you before anything that could be risky.",
@@ -430,6 +438,9 @@
     "scanning": "Checking",
     "fix": "Fix",
     "fixing": "Fixing",
+    "signIn": "Sign in",
+    "signingIn": "Signing in in your browser",
+    "signInHint": "The terminal's sign-in wasn't found. Press Sign in to open your browser; once you sign in there, the app uses it at once.",
     "reset": "Reconnect",
     "resetting": "Reconnecting",
     "install": "Install for this app",
@@ -509,5 +520,10 @@
   "limitNear": {
     "fiveHour": "{percent, number}% of 5-hour limit",
     "weekly": "{percent, number}% of weekly limit"
+  },
+  "thoughts": {
+    "open": "{count, plural, one {# thought} other {# thoughts}}",
+    "title": "What the agent thought",
+    "close": "Close"
   }
 }

@@ -470,6 +470,7 @@ pub fn run() {
                 audit_read::cancel_owner(None);
                 vault::vectors::stop_all_on_exit();
                 terminate_all_acp_sessions(app_handle);
+                acp::isolation::stop_sign_in();
                 vault_agent_tools::close_window(None);
                 if let Some(fetches) =
                     app_handle.try_state::<acp::install::adapter::AdapterFetches>()
