@@ -72,7 +72,43 @@ fn carrier(label: &str, digest: &str, written: Option<&str>) -> CredentialCarrie
         digest: digest.to_string(),
         written: written.map(str::to_string),
         account: None,
+        expires_at_ms: None,
     }
+}
+
+#[test]
+fn the_login_that_lapses_last_wins_over_a_newer_write() {
+    // Measured: a status check rewrote an expired login's item after the live one refreshed.
+    let mut dead = carrier(
+        "Claude Code-credentials-252947db",
+        "aaa",
+        Some("20261202140644"),
+    );
+    dead.expires_at_ms = Some(1_792_585_112_640);
+    let mut live = carrier(
+        "Claude Code-credentials-6001dc82",
+        "bbb",
+        Some("20261202070258"),
+    );
+    live.expires_at_ms = Some(1_796_208_000_000);
+    assert_eq!(choose_terminal_credential(&[dead, live]), Some(1));
+}
+
+#[test]
+fn a_login_without_an_expiry_leaves_the_choice_to_the_newest_write() {
+    let mut dated = carrier("a", "aaa", Some("20261202070258"));
+    dated.expires_at_ms = Some(1_796_208_000_000);
+    let undated = carrier("b", "bbb", Some("20261202140644"));
+    assert_eq!(choose_terminal_credential(&[dated, undated]), Some(1));
+}
+
+#[test]
+fn the_expiry_is_read_from_the_stored_login() {
+    assert_eq!(
+        login_expires_at_ms(r#"{"claudeAiOauth":{"accessToken":"x","expiresAt":1796208000000}}"#),
+        Some(1_796_208_000_000)
+    );
+    assert_eq!(login_expires_at_ms("not json"), None);
 }
 
 #[test]
@@ -185,12 +221,14 @@ fn the_mirror_is_filed_under_the_account_claude_code_itself_reads() {
         digest: "369750".to_string(),
         written: Some("20260919165359".to_string()),
         account: Some("probe".to_string()),
+        expires_at_ms: None,
     };
     let file = CredentialCarrier {
         label: "/Users/probe/.claude/.credentials.json".to_string(),
         digest: "811a39".to_string(),
         written: Some("20260919091918".to_string()),
         account: None,
+        expires_at_ms: None,
     };
     let home = Path::new("/Users/probe");
     assert_eq!(

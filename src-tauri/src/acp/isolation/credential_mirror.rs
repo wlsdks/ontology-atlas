@@ -86,11 +86,14 @@ struct CredentialCarrier {
     pub(crate) written: Option<String>,
     /// The account half of the item name decides whether Claude Code reads it; `None` for a file.
     pub(crate) account: Option<String>,
+    /// When the login's access token lapses, in Unix milliseconds; `None` when it does not say.
+    pub(crate) expires_at_ms: Option<i64>,
 }
 
-/// Agreeing carriers name the login; disagreeing ones are decided by the newest
-/// write (the terminal rewrites the one it uses); anything else is `None` and nothing
-/// is installed. Stamps must share one clock (UTC), and `claude auth status` cannot arbitrate.
+/// Agreeing carriers name the login. Disagreeing ones are decided by the login that lapses
+/// last: a login in use is refreshed, while a status check alone rewrites a dead one's item and
+/// makes it look newest. Without every expiry, the newest write decides (UTC stamps); anything
+/// else is `None` and nothing is installed.
 #[cfg(any(target_os = "macos", test))]
 fn choose_terminal_credential(carriers: &[CredentialCarrier]) -> Option<usize> {
     let first = carriers.first()?;
@@ -99,6 +102,23 @@ fn choose_terminal_credential(carriers: &[CredentialCarrier]) -> Option<usize> {
         .all(|carrier| carrier.digest == first.digest)
     {
         return Some(0);
+    }
+    if carriers
+        .iter()
+        .all(|carrier| carrier.expires_at_ms.is_some())
+    {
+        let latest = carriers
+            .iter()
+            .filter_map(|carrier| carrier.expires_at_ms)
+            .max()?;
+        let mut lapsing_last = carriers
+            .iter()
+            .enumerate()
+            .filter(|(_, carrier)| carrier.expires_at_ms == Some(latest));
+        let (index, winner) = lapsing_last.next()?;
+        if !lapsing_last.any(|(_, carrier)| carrier.digest != winner.digest) {
+            return Some(index);
+        }
     }
     if carriers.iter().any(|carrier| carrier.written.is_none()) {
         return None;
@@ -116,6 +136,16 @@ fn choose_terminal_credential(carriers: &[CredentialCarrier]) -> Option<usize> {
         return None;
     }
     Some(index)
+}
+
+/// `claudeAiOauth.expiresAt` of a stored login, read in memory and never logged.
+#[cfg(any(target_os = "macos", test))]
+fn login_expires_at_ms(secret: &str) -> Option<i64> {
+    serde_json::from_str::<serde_json::Value>(secret)
+        .ok()?
+        .get("claudeAiOauth")?
+        .get("expiresAt")?
+        .as_i64()
 }
 
 /// The digest is the only form of the secret compared, logged or kept.
@@ -237,6 +267,7 @@ pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
                 digest: credential_digest(&secret),
                 written,
                 account,
+                expires_at_ms: login_expires_at_ms(&secret),
             });
             secrets.push(secret);
             documents.push(document);
@@ -250,6 +281,7 @@ pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
                     digest: credential_digest(&secret),
                     written: file_written(&terminal_file),
                     account: None,
+                    expires_at_ms: login_expires_at_ms(&secret),
                 });
                 secrets.push(secret);
                 documents.push(home.join(".claude.json"));
