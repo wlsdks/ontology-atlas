@@ -1,4 +1,5 @@
 import { atlasCallIntent, parseAtlasToolCall, readToolCommandArgument, readToolFallbackTarget, type AcpEvent } from '@/features/acp-session';
+import { isBuildFromCodePrompt } from '@/features/first-run-starter';
 
 import { canonicalToolTitle, commandRowWords, toolLabel, withKindFallback, type ToolLabel } from './tool-label';
 
@@ -15,7 +16,14 @@ export interface TurnActivity {
   steps: number;
   /** Distinct concepts and relations this turn's finished vault writes report as written. */
   written: TurnWrites;
+  /** A first-map turn's step, from the calls it made; absent on any other turn. */
+  buildStep?: BuildStep;
 }
+
+/** Reading the code, writing concepts, linking relations, finishing the project's meaning. */
+export type BuildStep = 1 | 2 | 3 | 4;
+export const BUILD_STEPS = 4;
+const FINISHING_TOOLS = new Set(['finalize_project_meaning']);
 
 export interface TurnWrites {
   concepts: number;
@@ -136,22 +144,29 @@ export function turnActivity(
   const writtenSets: WrittenSets = { concepts: new Set(), relations: new Set() };
   let open: ToolEvent | null = null;
   let last: AcpEvent | null = null;
+  let finishing = false;
   for (let index = lastUserEventIndex + 1; index < events.length; index += 1) {
     const event = events[index];
     last = event;
     if (event.kind !== 'tool') continue;
     steps += 1;
     collectWrites(writtenSets, event, String(index));
+    if (!finishing && FINISHING_TOOLS.has(parseAtlasToolCall(event.title, event.rawInput)?.name ?? '')) finishing = true;
     if (!SETTLED.has(event.status)) open = event;
   }
   const written: TurnWrites = { concepts: writtenSets.concepts.size, relations: writtenSets.relations.size };
+  const request = events[lastUserEventIndex];
+  const buildStep: BuildStep | undefined = request?.kind === 'user' && isBuildFromCodePrompt(request.text)
+    ? finishing ? 4 : written.relations > 0 ? 3 : written.concepts > 0 ? 2 : 1
+    : undefined;
+  const result = (activity: Omit<TurnActivity, 'buildStep'>): TurnActivity => (buildStep ? { ...activity, buildStep } : activity);
   if (open) {
     const title = canonicalToolTitle(open.title, open.rawInput);
     const label = withKindFallback(toolLabel(title, vaultServerName, open.rawInput), title, vaultServerName, open.toolKind);
     const command = commandRowWords(label, readToolCommandArgument(open.rawInput));
-    if (command) return { kind: kindOf(open, command.label), label: command.label, target: command.target, steps, written };
-    return { kind: kindOf(open, label), label, target: readToolFallbackTarget(open.rawInput)?.value ?? null, steps, written };
+    if (command) return result({ kind: kindOf(open, command.label), label: command.label, target: command.target, steps, written });
+    return result({ kind: kindOf(open, label), label, target: readToolFallbackTarget(open.rawInput)?.value ?? null, steps, written });
   }
   const answering = textArriving && last?.kind === 'agent' && last.text.trim().length > 0;
-  return { kind: answering ? 'answering' : 'thinking', label: null, target: null, steps, written };
+  return result({ kind: answering ? 'answering' : 'thinking', label: null, target: null, steps, written });
 }

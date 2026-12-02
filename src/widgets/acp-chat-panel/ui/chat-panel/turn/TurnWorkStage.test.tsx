@@ -98,3 +98,13 @@ it('says what the turn has written once it has written something, and only then'
   rerender(<TurnWorkStage t={t} work={work('writing', 'turn-1', { steps: 6, written: { concepts: 0, relations: 2 } })} />);
   expect(count()).toHaveTextContent('work.wrote.relations:{"relations":2}');
 });
+
+it('lights the steps a first map has reached and names the one it is on', () => {
+  const { rerender } = render(<TurnWorkStage t={t} work={work('writing', 'turn-9', { buildStep: 2 })} />);
+  expect(screen.getByTestId('acp-turn-work-build-step')).toHaveAttribute('data-build-step', '2');
+  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
+  rerender(<TurnWorkStage t={t} work={work('writing', 'turn-9', { buildStep: 3 })} />);
+  expect(screen.getByRole('progressbar'), 'a new step left the bar where it was').toHaveAttribute('aria-valuenow', '50');
+  rerender(<TurnWorkStage t={t} work={work('thinking', 'turn-10')} />);
+  expect(screen.queryByTestId('acp-turn-work-build-step')).toBeNull();
+});

@@ -458,7 +458,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const topologyNavigationActions = useTopologyNavigationActions({
     setExpandAllActive, setRouteState, topologyCanvasFocus, topologyPreferences,
     topologyAuthoring, topologyGraphProjection, topologyIndexPresentation, topologySourceReadiness,
-    topologyAgentOrchestration, topologyInspectorState
+    topologyAgentOrchestration, topologyInspectorState, acpRuntimeController
   });
   const topologyKeyboard = useTopologyKeyboard({
     setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen, ontologySearchOpen,
@@ -583,6 +583,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         <TopologyCanvasSurface
           localGraphRoot={localGraphRoot}
           acpRuntimeLabel={acpRuntimeLabel}
+          inAppTurnRunning={Boolean(topologyAgentActivity.acpLiveWork)}
           mapEntryTicket={mapEntryTicket}
           expandAllActive={expandAllActive}
           mapAssemblesOnOpen={!isDeeplinkRouteState(routeState)}

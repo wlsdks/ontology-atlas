@@ -1,5 +1,5 @@
 import { useAgentDoctor } from '@/features/acp-doctor';
-import { MessageSquare, RefreshCw, Search } from 'lucide-react';
+import { Download, LogIn, MessageSquare, RefreshCw, Search } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -29,6 +29,30 @@ import {
 } from '../settings-primitives';
 
 /**
+ * The agents people ask for by name, in this order, kept in their own group above the shelf so
+ * a known name is never buried among forty. Data, not a ranking of quality.
+ */
+const FEATURED_RUNTIME_IDS = [
+  'gemini',
+  'github-copilot-cli',
+  'grok-build',
+  'muse-code',
+  'cursor',
+  'qwen-code',
+  'opencode',
+  'goose',
+  'amp-acp',
+  'kimi',
+];
+
+function featuredFirst(runtimes: AcpRuntimeStatus[]): AcpRuntimeStatus[] {
+  return FEATURED_RUNTIME_IDS.flatMap((id) => runtimes.filter((runtime) => runtime.id === id));
+}
+
+/** Mirrors `SIGNS_IN_FOR_A_FOLDER` in `src-tauri/src/acp/doctor.rs`: its check offers a sign-in. */
+const SIGNS_IN_FROM_THE_APP = new Set(['claude-acp']);
+
+/**
  * The coding agents this machine can invoke: each row says whether the tool can be used here and
  * what to do if not. Confirmed tools come first (`cli-unknown`, `src-tauri/src/acp/detection.rs`,
  * keeps unverified ones out). Only measured runners run isolated and ask before touching files
@@ -53,6 +77,8 @@ export function AcpRuntimeSettings({
     null,
   );
   const [checking, setChecking] = useState(false);
+  /* The first pass skips the login check, so `login-unknown` then means "not asked yet". */
+  const [loginChecked, setLoginChecked] = useState(false);
   /*
    * Expanded when nothing is confirmed, since the install instructions live in these rows;
    * collapsing only keeps a long list from burying a short one.
@@ -68,6 +94,7 @@ export function AcpRuntimeSettings({
     setChecking(true);
     try {
       setRuntimes(await detectAcpRuntimes({ probeLogin: true, force: true }));
+      setLoginChecked(true);
     } finally {
       setChecking(false);
     }
@@ -85,7 +112,9 @@ export function AcpRuntimeSettings({
       if (cancelled) return;
       setRuntimes(fast);
       void detectAcpRuntimes({ probeLogin: true }).then((full) => {
-        if (!cancelled && full) setRuntimes(full);
+        if (cancelled || !full) return;
+        setRuntimes(full);
+        setLoginChecked(true);
       });
     });
     return () => {
@@ -95,10 +124,12 @@ export function AcpRuntimeSettings({
 
   const ready = (runtimes ?? []).filter((r) => isRuntimeUsable(r.state));
   const others = (runtimes ?? []).filter((r) => !isRuntimeUsable(r.state));
-  const nextUp = others
+  const featured = featuredFirst(others);
+  const unfeatured = others.filter((r) => !FEATURED_RUNTIME_IDS.includes(r.id));
+  const nextUp = unfeatured
     .filter((r) => r.state !== 'cli-unknown')
     .sort((a, b) => nextStepRank(a.state) - nextStepRank(b.state));
-  const undetectable = others.filter((r) => r.state === 'cli-unknown');
+  const undetectable = unfeatured.filter((r) => r.state === 'cli-unknown');
   /*
    * On the page a chat-capable tool keeps its row, in registry order, before it is ready: it is
    * named once, and arriving changes its ink and last slot in place instead of moving it.
@@ -252,6 +283,7 @@ export function AcpRuntimeSettings({
                   page={embedded}
                   lead={runtime.id === leadId}
                   oneOfSeveralChats={chatCount > 1}
+                  loginChecked={loginChecked}
                 />
               ))
             )}
@@ -271,6 +303,21 @@ export function AcpRuntimeSettings({
          * reaching the ready tools, it goes back behind the chip.
          */
         <>
+          {featured.length > 0 ? (
+            <SettingsGroup
+              label={t('featuredHeading')}
+              testId="app-settings-runtimes-featured"
+            >
+              {featured.map((runtime) => (
+                <RuntimeRow
+                  key={runtime.id}
+                  runtime={runtime}
+                  onOpenChat={onOpenChat}
+                  onRuntimesChanged={() => void refresh()}
+                />
+              ))}
+            </SettingsGroup>
+          ) : null}
           {shelf.length > 0 ? (
             <section
               className="min-w-0"
@@ -553,8 +600,10 @@ function RuntimeRow({
   page = false,
   lead = false,
   oneOfSeveralChats = false,
+  loginChecked = true,
 }: {
   runtime: AcpRuntimeStatus;
+  loginChecked?: boolean;
   onOpenChat: (runtimeId: string) => void;
   onRuntimesChanged?: () => void;
   lead?: boolean;
@@ -571,7 +620,9 @@ function RuntimeRow({
    * versioned, child-process only, and started by the person. No install command is copied here.
    */
   const website = isUsable ? null : runtime.website;
-  const showInstall = website !== null && runtime.state !== 'login-needed';
+  /* An agent the app can install offers that, with the pinned command shown first by the check. */
+  const offersInstall = !guarded && runtime.installable && runtime.state === 'cli-missing';
+  const showInstall = website !== null && runtime.state !== 'login-needed' && !offersInstall;
   const install = usePanelPresence(page && showInstall);
   const slot = isUsable && guarded ? 'chat' : runtime.state;
   const { leaving } = useSurfaceSwap(page ? slot : '');
@@ -583,6 +634,33 @@ function RuntimeRow({
   const doctor = useAgentDoctor(runtime.id, onRuntimesChanged);
   const mark = runtimeMark(runtime);
   const showDoctor = guarded;
+  const offersSignIn = showDoctor && SIGNS_IN_FROM_THE_APP.has(runtime.id) && runtime.state === 'login-needed';
+  const signInButton = (
+    <Chip
+      size="lg"
+      tone="accent"
+      data-testid={`app-settings-runtime-sign-in-${runtime.id}`}
+      disabled={doctor.signingIn}
+      onClick={() => void doctor.signIn()}
+      className={cn('shrink-0', LEAD_CHIP)}
+    >
+      <LogIn size={ICON_SIZE.md} aria-hidden />
+      {doctor.signingIn ? t('signingIn') : t('signIn')}
+    </Chip>
+  );
+  const installButton = (
+    <Chip
+      size="lg"
+      tone={lead ? 'accent' : 'secondary'}
+      data-testid={`app-settings-runtime-install-here-${runtime.id}`}
+      disabled={doctor.scanning}
+      onClick={() => void doctor.scan()}
+      className={cn('shrink-0', lead && LEAD_CHIP)}
+    >
+      <Download size={ICON_SIZE.md} aria-hidden />
+      {t('installHere')}
+    </Chip>
+  );
 
   /*
    * Filled while it is the tab's one chat; beside another chat each takes the tint, so no tool
@@ -603,8 +681,12 @@ function RuntimeRow({
   );
   /* A state, not a control (`RowStateBadge`, as on the MCP tab), so it does not outshout the action. */
   const badge = (state: AcpRuntimeStatus['state'], copy = false) => (
-    <RowStateBadge ready={state === 'ready'} data-runtime-state={copy ? undefined : state}>
-      {t(`state.${state}`)}
+    <RowStateBadge ready={state === 'ready' && guarded} data-runtime-state={copy ? undefined : state}>
+      {state === 'ready' && !guarded
+        ? t('state.installedNoChat')
+        : state === 'login-unknown' && !loginChecked
+          ? t('state.loginChecking')
+          : t(`state.${state}`)}
     </RowStateBadge>
   );
   /* Someone whose chat will not open at all comes here, not only to the chat's problem card. */
@@ -638,6 +720,7 @@ function RuntimeRow({
   const control = page ? (
     <span className="flex items-center gap-2">
       {install.mounted ? installLink(install.exiting) : null}
+      {offersSignIn ? signInButton : null}
       {showDoctor ? doctor.scanButton : null}
       <span className="grid min-w-24 justify-items-end" data-testid={`app-settings-runtime-slot-${runtime.id}`}>
         <span key={slot} className={cn('col-start-1 row-start-1', leaving !== null && 'motion-swap-in')}>
@@ -654,6 +737,8 @@ function RuntimeRow({
     <span className="flex items-center gap-2">
       {isUsable && guarded ? chat() : null}
       {showInstall ? installLink() : null}
+      {offersInstall ? installButton : null}
+      {offersSignIn ? signInButton : null}
       {showDoctor ? doctor.scanButton : null}
       {badge(runtime.state)}
     </span>
@@ -672,9 +757,13 @@ function RuntimeRow({
         label={runtime.label}
         caption={
           runtime.state === 'login-needed'
-            ? t('loginHint')
+            ? offersSignIn
+              ? t('loginHintSignIn')
+              : t('loginHint')
             : runtime.state === 'login-unknown'
-              ? t('loginUnknownHint')
+              ? loginChecked
+                ? t('loginUnknownHint')
+                : t('loginChecking')
               : undefined
         }
         testId={`app-settings-runtime-${runtime.id}`}
@@ -683,7 +772,7 @@ function RuntimeRow({
         monogram={runtime.label}
         control={control}
       />
-      {showDoctor ? (
+      {showDoctor || offersInstall ? (
         <Surface open={Boolean(doctor.result)} className="min-w-0 px-4 pb-3">
           {doctor.result}
         </Surface>

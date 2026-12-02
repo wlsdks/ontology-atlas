@@ -16,6 +16,7 @@ describe('agent map navigation during relation review', () => {
       topologyAuthoring: { setHoverEdge: vi.fn(), setMeaningEditorState: vi.fn(), setSelectedEdge },
       topologyPreferences: { neural: false },
       topologyCanvasFocus: { interactionSelectedSlugRef: { current: null }, setFullDetailSlug: vi.fn(), setSelectedRelationActive: vi.fn(), setNodePopoverDismissed: vi.fn(), chatNodeIndex: new Map() },
+      acpRuntimeController: { acpPresentationVisibleRef: { current: false } },
     } as Parameters<typeof useTopologyNavigationActions>[0];
     const { result } = renderHook(() => useTopologyNavigationActions(options));
 
@@ -40,6 +41,7 @@ describe('agent map navigation during relation review', () => {
       topologyAuthoring: { setHoverEdge: vi.fn(), setMeaningEditorState: vi.fn(), setSelectedEdge: vi.fn() },
       topologyPreferences: { neural: false },
       topologyCanvasFocus: { interactionSelectedSlugRef, setFullDetailSlug: vi.fn(), setSelectedRelationActive: vi.fn(), setNodePopoverDismissed, chatNodeIndex: new Map() },
+      acpRuntimeController: { acpPresentationVisibleRef: { current: false } },
     } as Parameters<typeof useTopologyNavigationActions>[0];
     const { result } = renderHook(() => useTopologyNavigationActions(options));
 
@@ -50,27 +52,48 @@ describe('agent map navigation during relation review', () => {
     expect(interactionSelectedSlugRef.current).toBeNull();
     expect(setNodePopoverDismissed).not.toHaveBeenCalled();
   });
+});
 
-  it.each([['source', 'target', true], ['target', 'source', true], ['source', 'other', false]] as const)(
-    'keeps the inspected relation only when the read path joins its endpoints: %s to %s', (from, to, retained) => {
-      const relation = { sourceId: 'a', targetId: 'b', relationType: 'contains', declaredBySlug: 'source' };
-      let selected: typeof relation | null = relation;
-      const setRouteState = vi.fn();
-      const options = {
-        setExpandAllActive: vi.fn(), setRouteState,
-        topologyInspectorState: { panelDatasheetModel: null },
-        topologyAgentOrchestration: { closeVaultAgent: vi.fn() },
-        topologySourceReadiness: { unboundProjectSource: null },
-        topologyIndexPresentation: { beginExpandedIndexSelection: vi.fn() },
-        topologyGraphProjection: { projectBySlug: new Map() },
-        topologyAuthoring: { setHoverEdge: vi.fn(), setMeaningEditorState: vi.fn(), setSelectedEdge: (next: typeof selected | ((current: typeof selected) => typeof selected)) => { selected = typeof next === 'function' ? next(selected) : next; } },
-        topologyPreferences: { neural: false },
-        topologyCanvasFocus: { interactionSelectedSlugRef: { current: null }, setFullDetailSlug: vi.fn(), setSelectedRelationActive: vi.fn(), setNodePopoverDismissed: vi.fn(), chatNodeIndex: new Map([['source', 'a'], ['target', 'b'], ['other', 'c']]) },
-      } as Parameters<typeof useTopologyNavigationActions>[0];
-      const { result } = renderHook(() => useTopologyNavigationActions(options));
-      act(() => result.current.handleAcpMapIntent({ kind: 'path', from, to, toolCallId: 'read-path' }));
-      expect(selected).toEqual(retained ? relation : null);
-      expect(setRouteState).toHaveBeenCalledOnce();
-    },
-  );
+describe('what the agent reads moves the map only when a person steps to it', () => {
+  function mapIntentOptions(presentationOpen: boolean) {
+    const setRouteState = vi.fn();
+    const setSelectedEdge = vi.fn();
+    const options = {
+      setExpandAllActive: vi.fn(), setRouteState,
+      topologyInspectorState: { panelDatasheetModel: null },
+      topologyAgentOrchestration: { closeVaultAgent: vi.fn() },
+      topologySourceReadiness: { unboundProjectSource: null },
+      topologyIndexPresentation: { beginExpandedIndexSelection: vi.fn() },
+      topologyGraphProjection: { projectBySlug: new Map() },
+      topologyAuthoring: { setHoverEdge: vi.fn(), setMeaningEditorState: vi.fn(), setSelectedEdge },
+      topologyPreferences: { neural: false },
+      topologyCanvasFocus: { interactionSelectedSlugRef: { current: null }, setFullDetailSlug: vi.fn(), setSelectedRelationActive: vi.fn(), setNodePopoverDismissed: vi.fn(), chatNodeIndex: new Map([['projects/framo', 'project:framo'], ['capabilities/cart', 'capability:cart']]) },
+      acpRuntimeController: { acpPresentationVisibleRef: { current: presentationOpen } },
+    } as Parameters<typeof useTopologyNavigationActions>[0];
+    return { options, setRouteState, setSelectedEdge };
+  }
+
+  it("selects nothing for the agent's own read of one concept during its turn", () => {
+    const { options, setRouteState } = mapIntentOptions(false);
+    const { result } = renderHook(() => useTopologyNavigationActions(options));
+    act(() => result.current.handleAcpMapIntent({ kind: 'focus', slug: 'projects/framo', toolCallId: 'read-project' }));
+    expect(setRouteState).not.toHaveBeenCalled();
+  });
+
+  it("leaves the route and the inspected relation alone for the agent's path read", () => {
+    const { options, setRouteState, setSelectedEdge } = mapIntentOptions(false);
+    const { result } = renderHook(() => useTopologyNavigationActions(options));
+    act(() => result.current.handleAcpMapIntent({ kind: 'path', from: 'projects/framo', to: 'capabilities/cart', toolCallId: 'read-path' }));
+    expect(setRouteState).not.toHaveBeenCalled();
+    expect(setSelectedEdge).not.toHaveBeenCalled();
+  });
+
+  it('selects the concept of the scene a person steps to in the open flow presentation', () => {
+    const { options, setRouteState } = mapIntentOptions(true);
+    const { result } = renderHook(() => useTopologyNavigationActions(options));
+    act(() => result.current.handleAcpMapIntent({ kind: 'focus', slug: 'projects/framo', toolCallId: 'read-project' }));
+    expect(setRouteState).toHaveBeenCalledOnce();
+    const update = setRouteState.mock.calls[0]![0] as (route: Record<string, unknown>) => { selectedSlug: string | null };
+    expect(update({ selectedSlug: null, analysisMode: 'overview', pathSourceSlug: null, pathTargetSlug: null, impactMode: 'none' }).selectedSlug).toBe('project:framo');
+  });
 });

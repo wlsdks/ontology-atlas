@@ -192,7 +192,7 @@ export function EmptyState({ t, seatedRequestWaiting, suggestions, canSend, prov
       <p
         data-testid="acp-chat-empty"
         data-acp-empty={seatedRequestWaiting ? 'seated' : 'open'}
-        className="break-keep text-center text-label leading-prose text-[color:var(--color-text-quaternary)]"
+        className="break-keep text-center text-body leading-prose text-[color:var(--color-text-secondary)]"
       >
         {t(seatedRequestWaiting ? 'emptySeatedHint' : 'emptyHint')}
       </p>
@@ -212,7 +212,7 @@ export function EmptyState({ t, seatedRequestWaiting, suggestions, canSend, prov
       ) : null}
       <p
         data-testid="acp-chat-provider-note"
-        className="break-keep text-center text-caption leading-caption text-[color:var(--color-text-tertiary)]"
+        className="break-keep text-center text-label leading-label text-[color:var(--color-text-tertiary)]"
       >
         {providerNote}
       </p>

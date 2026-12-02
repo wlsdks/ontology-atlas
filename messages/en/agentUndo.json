@@ -1,5 +1,11 @@
 {
   "heading": "Changed this conversation",
+  "made": "Made {list}",
+  "madeKind": {
+    "domains": "{count, plural, one {# domain} other {# domains}}",
+    "capabilities": "{count, plural, one {# capability} other {# capabilities}}",
+    "elements": "{count, plural, one {# element} other {# elements}}"
+  },
   "fileCount": "{count, plural, one {# file} other {# files}}",
   "undoAll": "Undo all",
   "undo": "Undo",

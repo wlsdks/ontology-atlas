@@ -84,6 +84,11 @@ const VALID_STATES: ReadonlySet<string> = new Set([
   "complete",
 ]);
 
+/** An in-app turn on this folder is running: the app writes the heartbeat as it starts and marks it complete as it ends. */
+export function isAgentTurnRunning(status: AgentActivityStatus): boolean {
+  return status.heartbeat !== null && status.valid && !status.stale && status.heartbeat.state !== "complete";
+}
+
 export function emptyAgentActivityStatus(): AgentActivityStatus {
   return {
     sourcePath: AGENT_ACTIVITY_RELATIVE_PATH,
