@@ -3,9 +3,15 @@ use std::path::{Path, PathBuf};
 /// Only CLIs meeting all four conditions of `.claude/rules/surfaces.md`
 /// ("Installing an agent tool for the user"): version pinned and installed under the
 /// app's own prefix, never global npm or the system PATH.
+/// An agent whose registry launch is its own npm package installs that same pinned package,
+/// so the session later runs exactly what was installed.
 const INSTALLABLE_CLI: &[(&str, &str)] = &[
     ("claude-acp", "@anthropic-ai/claude-code@2.1.237"),
     ("codex-acp", "@openai/codex@0.148.0"),
+    ("gemini", "@google/gemini-cli@0.71.1"),
+    ("github-copilot-cli", "@github/copilot@1.0.117"),
+    ("grok-build", "@xai-official/grok@1.0.98"),
+    ("qwen-code", "@qwen-code/qwen-code@0.29.1"),
 ];
 
 pub(crate) fn installable_package(runtime_id: &str) -> Option<&'static str> {

@@ -66,6 +66,7 @@ own. The rail tile, the composer's limit note and the mapping row read them.
   1 MiB of complete UTF-8 output, and apply their existing deadline to both the
   output pipe and process exit. Expired, oversized or unreadable output remains
   unknown; a partial response cannot authorize deleting working credential links.
+- **Popular agents** — Gemini, GitHub Copilot, Grok, Muse, Cursor, Qwen, opencode, goose, Amp and Kimi sit in their own group above the rest. The ones whose registry launch is their own npm package (Gemini, Copilot, Grok, Qwen) install from the row: the press shows the pinned command first, then installs into the app's folder. The rest link to their own install guide. In-app chat still opens only for runtimes whose permission gate was measured.
 - **App-specific installation** — Downloads Node and tools only inside the app folder. Fixes versions, and after downloading Node, **compares hashes** (if mismatched, delete and stop). Shows the original text before executing anything. Progress and completion remain on screen — even if you close and reopen the window.
 - **Reconnection** — Deletes only what the app created and recreates it. This is not "logout" of the terminal: it deletes the app's own keychain item, a sign-in made in the app included, and relinks the login the user did in the terminal.
 

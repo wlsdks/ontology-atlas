@@ -3,10 +3,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const bridge = vi.hoisted(() => ({
   detect: vi.fn(),
+  diagnose: vi.fn(async () => []),
 }));
 
 vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   detectAcpRuntimes: bridge.detect,
+}));
+
+vi.mock('@/features/acp-doctor/model/acp-doctor', async (importActual) => ({
+  ...(await importActual<typeof import('@/features/acp-doctor/model/acp-doctor')>()),
+  diagnoseAgent: bridge.diagnose,
 }));
 
 vi.mock('use-intl', () => ({
@@ -34,6 +40,7 @@ function makeRuntime(over: {
   icon?: string | null;
   brandInk?: string | null;
   website?: string | null;
+  installable?: boolean;
 }) {
   return {
     id: over.id,
@@ -50,6 +57,7 @@ function makeRuntime(over: {
     adapterPath: null,
     adapterPackage: null,
     isolated: over.isolated ?? false,
+    installable: over.installable ?? false,
   };
 }
 
@@ -108,7 +116,7 @@ describe('runtime list: what works now comes first', () => {
     // The disclosure is about what opening a chat writes to disk, and a chat opens only for a
     // tool this screen confirmed and guards. With none, the hint was a lone question mark
     // beside a list that says no tool was found.
-    bridge.detect.mockResolvedValue([makeRuntime({ id: 'cursor', state: 'cli-missing' })]);
+    bridge.detect.mockResolvedValue([makeRuntime({ id: 'auggie', state: 'cli-missing' })]);
     render(<AcpRuntimeSettings embedded />);
     await waitFor(() => expect(screen.getByText('noneReady')).toBeInTheDocument());
     expect(screen.queryByTestId('app-settings-runtimes-disk-note')).toBeNull();
@@ -206,14 +214,14 @@ describe('runtime list: what works now comes first', () => {
   it('expands ready tools and collapses tools that need installing', async () => {
     bridge.detect.mockResolvedValue([
       makeRuntime({ id: 'claude-acp', isolated: true, verified: true }),
-      makeRuntime({ id: 'cursor', state: 'cli-missing' }),
+      makeRuntime({ id: 'auggie', state: 'cli-missing' }),
       makeRuntime({ id: 'devin', state: 'binary-missing' }),
     ]);
     render(<AcpRuntimeSettings />);
 
     await waitFor(() => expect(screen.getByTestId('app-settings-runtime-claude-acp')).toBeInTheDocument());
     // What is behind the door is not on screen yet — 38 rows are not poured out as one block.
-    expect(screen.queryByTestId('app-settings-runtime-cursor')).toBeNull();
+    expect(screen.queryByTestId('app-settings-runtime-auggie')).toBeNull();
     // It opens a dialog, so it announces `aria-haspopup="dialog"`, not expanded or collapsed.
     expect(screen.getByTestId('app-settings-runtimes-others-toggle')).toHaveAttribute(
       'aria-haspopup',
@@ -225,23 +233,23 @@ describe('runtime list: what works now comes first', () => {
   it('lists every remaining tool in the dialog, filterable by search', async () => {
     bridge.detect.mockResolvedValue([
       makeRuntime({ id: 'claude-acp', isolated: true }),
-      makeRuntime({ id: 'cursor', state: 'cli-missing' }),
-      makeRuntime({ id: 'gemini', state: 'cli-missing' }),
+      makeRuntime({ id: 'auggie', state: 'cli-missing' }),
+      makeRuntime({ id: 'kilo', state: 'cli-missing' }),
     ]);
     render(<AcpRuntimeSettings />);
     await waitFor(() => expect(screen.getByTestId('app-settings-runtimes-others-toggle')).toBeInTheDocument());
 
     fireEvent.click(screen.getByTestId('app-settings-runtimes-others-toggle'));
     expect(screen.getByTestId('app-settings-runtimes-others-dialog')).toBeInTheDocument();
-    expect(screen.getByTestId('app-settings-runtime-cursor')).toBeInTheDocument();
-    expect(screen.getByTestId('app-settings-runtime-gemini')).toBeInTheDocument();
+    expect(screen.getByTestId('app-settings-runtime-auggie')).toBeInTheDocument();
+    expect(screen.getByTestId('app-settings-runtime-kilo')).toBeInTheDocument();
 
     // Search matches label and description together.
     fireEvent.change(screen.getByTestId('app-settings-runtimes-others-search'), {
-      target: { value: 'curs' },
+      target: { value: 'aug' },
     });
-    expect(screen.getByTestId('app-settings-runtime-cursor')).toBeInTheDocument();
-    expect(screen.queryByTestId('app-settings-runtime-gemini')).toBeNull();
+    expect(screen.getByTestId('app-settings-runtime-auggie')).toBeInTheDocument();
+    expect(screen.queryByTestId('app-settings-runtime-kilo')).toBeNull();
 
     fireEvent.change(screen.getByTestId('app-settings-runtimes-others-search'), {
       target: { value: 'nothing-matches-this' },
@@ -255,13 +263,13 @@ describe('runtime list: what the app cannot block', () => {
     // What is held is that no per-row repetition appears.
     bridge.detect.mockResolvedValue([
       makeRuntime({ id: 'claude-acp', isolated: true }),
-      makeRuntime({ id: 'gemini', isolated: false }),
-      makeRuntime({ id: 'cursor', isolated: false }),
+      makeRuntime({ id: 'kilo', isolated: false }),
+      makeRuntime({ id: 'auggie', isolated: false }),
     ]);
     render(<AcpRuntimeSettings />);
-    await waitFor(() => expect(screen.getByTestId('app-settings-runtime-gemini')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('app-settings-runtime-kilo')).toBeInTheDocument());
 
-    for (const id of ['claude-acp', 'gemini', 'cursor']) {
+    for (const id of ['claude-acp', 'kilo', 'auggie']) {
       const row = screen.getByTestId(`app-settings-runtime-${id}`);
       // The only visible badge is the state.
       const visible = [...row.querySelectorAll('[data-runtime-state], [data-runtime-guarded]')];
@@ -273,8 +281,8 @@ describe('runtime list: what the app cannot block', () => {
     // Including `sr-only` copies, which a screen reader would hear on every row.
     bridge.detect.mockResolvedValue([
       makeRuntime({ id: 'claude-acp', isolated: true }),
-      makeRuntime({ id: 'gemini', isolated: false }),
-      makeRuntime({ id: 'cursor', isolated: false }),
+      makeRuntime({ id: 'kilo', isolated: false }),
+      makeRuntime({ id: 'auggie', isolated: false }),
     ]);
     render(<AcpRuntimeSettings />);
     const note = await screen.findByTestId('app-settings-runtimes-guard-note');
@@ -296,7 +304,7 @@ describe('runtime list: what the app cannot block', () => {
     // The names come from the data, so the sentence stays true as guarded tools change.
     bridge.detect.mockResolvedValue([
       makeRuntime({ id: 'claude-acp', isolated: true }),
-      makeRuntime({ id: 'gemini', isolated: false }),
+      makeRuntime({ id: 'kilo', isolated: false }),
     ]);
     render(<AcpRuntimeSettings />);
     const note = await screen.findByTestId('app-settings-runtimes-guard-note');
@@ -335,12 +343,12 @@ describe('runtime list: what the app cannot block', () => {
 
   it("states a row's status once, in one badge", async () => {
     // Saying the same thing twice makes that row's ink teach nothing new.
-    bridge.detect.mockResolvedValue([makeRuntime({ id: 'cursor', state: 'cli-missing', isolated: true })]);
+    bridge.detect.mockResolvedValue([makeRuntime({ id: 'auggie', state: 'cli-missing', isolated: true })]);
     render(<AcpRuntimeSettings />);
     await waitFor(() => expect(screen.getByTestId('app-settings-runtimes')).toBeInTheDocument());
 
     fireEvent.click(screen.getByTestId('app-settings-runtimes-others-toggle'));
-    const row = screen.getByTestId('app-settings-runtime-cursor');
+    const row = screen.getByTestId('app-settings-runtime-auggie');
     expect(row.textContent?.match(/state\.cli-missing/g) ?? []).toHaveLength(1);
   });
 
@@ -417,7 +425,7 @@ describe('runtime list: what the app cannot block', () => {
 
 describe('runtime list: unavailable states', () => {
   it('says what to do when no runtime is usable', async () => {
-    bridge.detect.mockResolvedValue([makeRuntime({ id: 'cursor', state: 'cli-missing' })]);
+    bridge.detect.mockResolvedValue([makeRuntime({ id: 'auggie', state: 'cli-missing' })]);
     render(<AcpRuntimeSettings />);
     await waitFor(() => expect(screen.getByText('noneReady')).toBeInTheDocument());
     expect(screen.getByText('noneReadyCaption')).toBeInTheDocument();
@@ -448,7 +456,7 @@ describe('runtime list: installation stays with the vendor', () => {
    */
   it("links a not-ready row to the tool's official install guide", async () => {
     bridge.detect.mockResolvedValue([
-      makeRuntime({ id: 'goose', state: 'cli-missing', isolated: false }),
+      makeRuntime({ id: 'harn', state: 'cli-missing', isolated: false }),
     ]);
     render(<AcpRuntimeSettings />);
     fireEvent.click(await screen.findByTestId('app-settings-runtimes-others-toggle'));
@@ -470,7 +478,7 @@ describe('runtime list: installation stays with the vendor', () => {
   it('does not copy install commands onto the screen', async () => {
     // A copied command goes stale and reads as vouched for.
     bridge.detect.mockResolvedValue([
-      makeRuntime({ id: 'goose', state: 'cli-missing', isolated: false }),
+      makeRuntime({ id: 'harn', state: 'cli-missing', isolated: false }),
     ]);
     render(<AcpRuntimeSettings />);
     fireEvent.click(await screen.findByTestId('app-settings-runtimes-others-toggle'));
@@ -571,21 +579,21 @@ describe('runtime rows: marks, columns and the result block', () => {
 
   it('draws initials on the shared plate when no product mark is known', async () => {
     bridge.detect.mockResolvedValue([
-      { ...makeRuntime({ id: 'gemini', state: 'cli-missing' }), label: 'Gemini CLI' },
-      { ...makeRuntime({ id: 'goose', state: 'cli-missing' }), label: 'Goose' },
+      { ...makeRuntime({ id: 'kilo', state: 'cli-missing' }), label: 'Gemini CLI' },
+      { ...makeRuntime({ id: 'harn', state: 'cli-missing' }), label: 'Goose' },
       makeRuntime({ id: 'claude-acp', isolated: true, icon: '/acp-icons/claude-acp.svg' }),
     ]);
     render(<AcpRuntimeSettings embedded />);
     await screen.findByTestId('app-settings-runtime-claude-acp');
     fireEvent.click(screen.getByTestId('app-settings-runtimes-others-toggle'));
 
-    const gemini = screen.getByTestId('app-settings-runtime-gemini');
-    const goose = screen.getByTestId('app-settings-runtime-goose');
+    const kilo = screen.getByTestId('app-settings-runtime-kilo');
+    const harn = screen.getByTestId('app-settings-runtime-harn');
     // Two tools starting with G stay two different tiles.
-    expect(gemini.querySelector('[data-vendor-mark="monogram"]')).toHaveTextContent(/^GC$/);
-    expect(goose.querySelector('[data-vendor-mark="monogram"]')).toHaveTextContent(/^G$/);
+    expect(kilo.querySelector('[data-vendor-mark="monogram"]')).toHaveTextContent(/^GC$/);
+    expect(harn.querySelector('[data-vendor-mark="monogram"]')).toHaveTextContent(/^G$/);
     // The letters sit on VendorMark's own empty plate, not a hand-drawn copy of it.
-    const plate = gemini.querySelector('[data-vendor-mark="empty"]');
+    const plate = kilo.querySelector('[data-vendor-mark="empty"]');
     expect(plate).not.toBeNull();
     expect(plate?.parentElement?.querySelector('[data-vendor-mark="monogram"]')).not.toBeNull();
   });
@@ -593,7 +601,7 @@ describe('runtime rows: marks, columns and the result block', () => {
   it('gives every state badge the same floor so the badges form one column', async () => {
     bridge.detect.mockResolvedValue([
       makeRuntime({ id: 'claude-acp', isolated: true }),
-      makeRuntime({ id: 'cursor', state: 'cli-missing' }),
+      makeRuntime({ id: 'auggie', state: 'cli-missing' }),
     ]);
     render(<AcpRuntimeSettings embedded />);
     await screen.findByTestId('app-settings-runtime-claude-acp');
@@ -601,7 +609,7 @@ describe('runtime rows: marks, columns and the result block', () => {
 
     // On the page the last slot holds the badge or the chat press, so the floor is the slot's.
     expect(screen.getByTestId('app-settings-runtime-slot-claude-acp')).toHaveClass('min-w-24', 'justify-items-end');
-    const badge = screen.getByTestId('app-settings-runtime-cursor').querySelector('[data-runtime-state]');
+    const badge = screen.getByTestId('app-settings-runtime-auggie').querySelector('[data-runtime-state]');
     expect(badge).toHaveClass('min-w-18', 'justify-center');
   });
 
@@ -612,8 +620,8 @@ describe('pending chat setup guidance', () => {
     bridge.detect.mockResolvedValue([
       makeRuntime({ id: 'claude-acp', isolated: true, state: 'login-needed' }),
       makeRuntime({ id: 'codex-acp', isolated: true }),
-      makeRuntime({ id: 'gemini' }),
-      makeRuntime({ id: 'cursor', state: 'cli-missing' }),
+      makeRuntime({ id: 'kilo' }),
+      makeRuntime({ id: 'auggie', state: 'cli-missing' }),
     ]);
     render(<AcpRuntimeSettings embedded />);
     const note = await screen.findByTestId('app-settings-runtimes-page-note');
@@ -626,7 +634,7 @@ describe('the other-tools shelf', () => {
     bridge.detect.mockResolvedValue([
       makeRuntime({ id: 'claude-acp', isolated: true }),
       makeRuntime({ id: 'amp', state: 'cli-unknown' }),
-      makeRuntime({ id: 'cursor', state: 'cli-missing' }),
+      makeRuntime({ id: 'auggie', state: 'cli-missing' }),
       makeRuntime({ id: 'devin', state: 'binary-missing' }),
       makeRuntime({ id: 'codex-acp', isolated: true, state: 'login-needed' }),
       makeRuntime({ id: 'zed', state: 'cli-unknown' }),
@@ -636,7 +644,7 @@ describe('the other-tools shelf', () => {
     const next = screen.getByTestId('app-settings-runtimes-others-shelf');
     expect(
       within(next).getAllByRole('button').map((b) => b.getAttribute('data-testid')),
-    ).toEqual(['app-settings-runtimes-tile-cursor', 'app-settings-runtimes-tile-devin']);
+    ).toEqual(['app-settings-runtimes-tile-auggie', 'app-settings-runtimes-tile-devin']);
     // A chat-capable tool waiting for its sign-in keeps its row instead of a tile.
     expect(screen.getByTestId('app-settings-runtime-codex-acp')).toBeInTheDocument();
     const unknown = screen.getByTestId('app-settings-runtimes-unknown-shelf');
@@ -668,24 +676,24 @@ describe('the other-tools shelf', () => {
   it('names every other tool on the page as a tile, without its row controls', async () => {
     bridge.detect.mockResolvedValue([
       makeRuntime({ id: 'claude-acp', isolated: true }),
-      makeRuntime({ id: 'cursor', state: 'cli-missing', website: 'https://example.com' }),
-      makeRuntime({ id: 'gemini', state: 'cli-missing', website: 'https://example.com' }),
+      makeRuntime({ id: 'auggie', state: 'cli-missing', website: 'https://example.com' }),
+      makeRuntime({ id: 'kilo', state: 'cli-missing', website: 'https://example.com' }),
     ]);
     render(<AcpRuntimeSettings embedded />);
     await screen.findByTestId('app-settings-runtime-claude-acp');
     const shelf = screen.getByTestId('app-settings-runtimes-others-shelf');
-    expect(within(shelf).getByTestId('app-settings-runtimes-tile-cursor')).toBeInTheDocument();
-    expect(within(shelf).getByTestId('app-settings-runtimes-tile-gemini')).toBeInTheDocument();
+    expect(within(shelf).getByTestId('app-settings-runtimes-tile-auggie')).toBeInTheDocument();
+    expect(within(shelf).getByTestId('app-settings-runtimes-tile-kilo')).toBeInTheDocument();
     // Setting a tool up still happens in the dialog: no install link or badge row on the page.
     expect(within(shelf).queryByTestId('app-settings-runtime-install')).toBeNull();
-    expect(screen.queryByTestId('app-settings-runtime-cursor')).toBeNull();
+    expect(screen.queryByTestId('app-settings-runtime-auggie')).toBeNull();
   });
 
   it('keeps a chat-capable tool in its row before it is ready, then puts the press in its state slot', async () => {
     bridge.detect.mockResolvedValue([
       makeRuntime({ id: 'claude-acp', isolated: true, state: 'cli-missing' }),
       makeRuntime({ id: 'codex-acp', isolated: true, state: 'login-needed' }),
-      makeRuntime({ id: 'cursor', state: 'cli-missing' }),
+      makeRuntime({ id: 'auggie', state: 'cli-missing' }),
     ]);
     render(<AcpRuntimeSettings embedded />);
     const row = await screen.findByTestId('app-settings-runtime-claude-acp');
@@ -700,7 +708,7 @@ describe('the other-tools shelf', () => {
     bridge.detect.mockResolvedValue([
       makeRuntime({ id: 'claude-acp', isolated: true }),
       makeRuntime({ id: 'codex-acp', isolated: true, state: 'login-needed' }),
-      makeRuntime({ id: 'cursor', state: 'cli-missing' }),
+      makeRuntime({ id: 'auggie', state: 'cli-missing' }),
     ]);
     fireEvent.click(screen.getByTestId('app-settings-runtimes-recheck'));
     const slot = screen.getByTestId('app-settings-runtime-slot-claude-acp');
@@ -711,17 +719,42 @@ describe('the other-tools shelf', () => {
   it('a tile opens the dialog already searched to that tool', async () => {
     bridge.detect.mockResolvedValue([
       makeRuntime({ id: 'claude-acp', isolated: true }),
-      makeRuntime({ id: 'cursor', state: 'cli-missing' }),
-      makeRuntime({ id: 'gemini', state: 'cli-missing' }),
+      makeRuntime({ id: 'auggie', state: 'cli-missing' }),
+      makeRuntime({ id: 'kilo', state: 'cli-missing' }),
     ]);
     render(<AcpRuntimeSettings embedded />);
-    fireEvent.click(await screen.findByTestId('app-settings-runtimes-tile-cursor'));
+    fireEvent.click(await screen.findByTestId('app-settings-runtimes-tile-auggie'));
     expect(screen.getByTestId('app-settings-runtimes-others-dialog')).toBeInTheDocument();
-    expect(screen.getByTestId('app-settings-runtimes-others-search')).toHaveValue('cursor');
+    expect(screen.getByTestId('app-settings-runtimes-others-search')).toHaveValue('auggie');
     // The dialog names its errand; the count stays with the shelf heading on the page.
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('othersDialogTitle');
     expect(screen.getByText(`nextHeading:${JSON.stringify({ count: 2 })}`)).toBeInTheDocument();
-    expect(screen.getByTestId('app-settings-runtime-cursor')).toBeInTheDocument();
-    expect(screen.queryByTestId('app-settings-runtime-gemini')).toBeNull();
+    expect(screen.getByTestId('app-settings-runtime-auggie')).toBeInTheDocument();
+    expect(screen.queryByTestId('app-settings-runtime-kilo')).toBeNull();
+  });
+});
+
+describe('popular agents', () => {
+  it('lists a known agent in its own group and installs it from the row instead of linking away', async () => {
+    bridge.detect.mockResolvedValue([
+      makeRuntime({ id: 'claude-acp', isolated: true, verified: true }),
+      makeRuntime({ id: 'some-tool', state: 'cli-missing' }),
+      makeRuntime({ id: 'grok-build', state: 'cli-missing', installable: true }),
+      makeRuntime({ id: 'muse-code', state: 'binary-missing' }),
+    ]);
+    render(<AcpRuntimeSettings />);
+
+    const featured = await screen.findByTestId('app-settings-runtimes-featured');
+    expect(within(featured).getByTestId('app-settings-runtime-grok-build')).toBeVisible();
+    expect(within(featured).getByTestId('app-settings-runtime-muse-code')).toBeVisible();
+    expect(within(featured).queryByTestId('app-settings-runtime-some-tool')).toBeNull();
+
+    const grok = within(featured).getByTestId('app-settings-runtime-grok-build');
+    expect(within(grok).queryByTestId('app-settings-runtime-install')).toBeNull();
+    fireEvent.click(within(grok).getByTestId('app-settings-runtime-install-here-grok-build'));
+    await waitFor(() => expect(bridge.diagnose).toHaveBeenCalledWith('grok-build'));
+
+    const muse = within(featured).getByTestId('app-settings-runtime-muse-code');
+    expect(within(muse).getByTestId('app-settings-runtime-install')).toBeVisible();
   });
 });

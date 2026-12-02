@@ -170,7 +170,7 @@ export function useAgentDoctor(
       <Stethoscope size={ICON_SIZE.md} aria-hidden />
       {busy === 'scan' ? t('scanning') : t('scan')}
     </Chip>
-    {/* Reconnect, not log out: the app has no login of its own, so a logout would erase someone else's login. Offered only after check results, or it reads as a sign of trouble. */}
+    {/* Reconnect, not log out of the terminal: it rebuilds only what the app made. Offered only after check results, or it reads as a sign of trouble. */}
     {checks && !prerequisiteBlocked ? (
       <Chip
         size="lg"
@@ -452,5 +452,5 @@ export function useAgentDoctor(
       </div>
     ) : null;
 
-  return { scanButton, result };
+  return { scanButton, result, scan: run, scanning: busy === 'scan' };
 }
