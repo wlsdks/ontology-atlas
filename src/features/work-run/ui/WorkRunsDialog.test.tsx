@@ -54,8 +54,8 @@ afterEach(() => {
 
 describe('a mapping run in the Runs list', () => {
   it.each([
-    ['en', 'Mapping the rest of the code', 'Request 2·48 of 120 abilities on the map (40%)·about 6 minutes left'],
-    ['ko', '코드의 나머지를 지도에 올리는 중', '요청 2번째·기능 120개 중 48개(40%)·약 6분 남음'],
+    ['en', 'Filling in the code features missing from the map', 'Request 2·48 of 120 abilities on the map (40%)·about 6 minutes left'],
+    ['ko', '지도에 아직 없는 코드 기능을 채우는 중', '요청 2번째·기능 120개 중 48개(40%)·약 6분 남음'],
   ] as const)('lists the run with its count on the map, what the agent reads and Stop in %s', (locale, title, figuresLine) => {
     plantRunning();
     renderList(locale);

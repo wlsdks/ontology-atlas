@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import en from '../../../messages/en.json' with { type: 'json' };
 
 import { seedFirstRunSeen } from '../first-run-seed';
 import { installLibraryWorkHarness } from '../library-work-harness';
@@ -50,11 +51,13 @@ async function heartbeatAnalyses(page: Page): Promise<Array<string | null>> {
 }
 
 const row = (page: Page) => page.getByTestId('mapping-run-row');
+/** The row's and the history's name for one press, read from the catalog: the figures are what these tests check. */
+const RUN_NAME = en.workCard.mapping.startTitle;
 
 /** The requests the open conversation shows: one line each; the instruction the agent receives only once asked for. */
 const requestLines = (page: Page) => page.getByTestId('acp-chat-panel').locator('[data-acp-entry="user"]');
 async function expectOneRequestLine(page: Page, part: number) {
-  await expect(requestLines(page)).toHaveText([`Map the rest of the code · request ${part}`]);
+  await expect(requestLines(page)).toHaveText([`${RUN_NAME} · request ${part}`]);
   await expect(page.getByTestId('acp-chat-panel')).not.toContainText('Map the next part now');
 }
 
@@ -67,7 +70,8 @@ async function openMapConversation(page: Page) {
   await page.goto('/en/topology/?guides=off');
   await page.getByTestId('topology-vault-agent-toggle').click();
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
-  await expect(row(page)).toContainText('24 of the 120 abilities found in the code are on the map (20%)');
+  await expect(row(page)).toContainText(RUN_NAME);
+  for (const figure of ['120 features', 'only 24 (20%)']) await expect(row(page)).toContainText(figure);
 }
 
 async function press(page: Page) {
@@ -142,7 +146,7 @@ test.describe('one press maps the rest of the code', () => {
     ]);
     await page.getByTestId('acp-chat-history').click();
     await expect(page.getByTestId('acp-chat-history-run')).toHaveCount(1);
-    await expect(page.getByTestId('acp-chat-history-run')).toContainText(/^Map the rest of the code · [23] requests/);
+    await expect(page.getByTestId('acp-chat-history-run')).toContainText(new RegExp(`^${RUN_NAME} · [23] requests`));
     // The only other row is the conversation the dock opened before the press.
     await expect(page.getByTestId('acp-chat-history-item')).toHaveCount(1);
     await expect(page.getByTestId('acp-chat-history-item')).toHaveAttribute('data-session-id', 'library-acp-session-1');

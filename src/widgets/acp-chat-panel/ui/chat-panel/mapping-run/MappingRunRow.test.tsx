@@ -138,7 +138,7 @@ describe('before a press the row offers Start', () => {
   it('shortened, still shows a run in full once one starts', () => {
     renderRow(secondRequest(), { collapsed: true });
     expect(screen.getByTestId('mapping-run-row')).not.toHaveAttribute('data-collapsed');
-    expect(text('mapping-run-title')).toBe('Mapping the rest of the code');
+    expect(text('mapping-run-title')).toBe(en.workCard.mapping.title);
   });
 
   it('cannot be pressed while a turn of this conversation runs', () => {
@@ -197,7 +197,7 @@ describe('a run shows how far it has come, and the same control stops it', () =>
   it('names the request, the count on the map and the time left, with its bar', () => {
     const on = renderRow(secondRequest());
     expect(screen.getByTestId('mapping-run-row')).toHaveAttribute('data-mapping-state', 'running');
-    expect(text('mapping-run-title')).toBe('Mapping the rest of the code');
+    expect(text('mapping-run-title')).toBe(en.workCard.mapping.title);
     expect(text('mapping-run-body')).toBe('Request 2' + '48 of 120 abilities on the map (40%)' + 'about 6 minutes left');
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
     expect(screen.queryByTestId('mapping-run-collapse')).toBeNull();
@@ -226,7 +226,7 @@ describe('a run shows how far it has come, and the same control stops it', () =>
 
   it('speaks Korean while running', () => {
     renderRow(secondRequest(), { locale: 'ko' });
-    expect(text('mapping-run-title')).toBe('코드의 나머지를 지도에 올리는 중');
+    expect(text('mapping-run-title')).toBe(ko.workCard.mapping.title);
     expect(text('mapping-run-body')).toBe('요청 2번째' + '기능 120개 중 48개(40%)' + '약 6분 남음');
     expect(text('mapping-run-action')).toBe('중지');
   });

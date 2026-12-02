@@ -148,7 +148,7 @@ export async function gotoOriginals(page: Page, url: string) {
 }
 
 export async function openChangesFromRail(page: Page) {
-  await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Changes', exact: true }).click();
+  await page.getByTestId('app-nav-rail-item-changes').click();
   await openOriginals(page);
 }
 
