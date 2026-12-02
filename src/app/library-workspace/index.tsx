@@ -46,7 +46,7 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const t = useTranslations('library');
   const format = useFormatter();
   const navigate = useNavigate({ from: '/$locale' });
-  const vault = useLocalVaultState('handle', 'manifest', 'status');
+  const vault = useLocalVaultState('handle', 'manifest', 'partialTotal', 'status');
   const wikiCount = useMemo(() => selectWikiPages(vault.manifest?.docs ?? []).length, [vault.manifest?.docs]);
   const preferredSegment = useLibraryIndexSegment();
   const requested = search.tab;
@@ -55,6 +55,11 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const tab: LibraryTab = requested === 'ontology' || requested === 'sources' || requested === 'wiki'
     ? requested
     : preferredSegment ?? firstLibraryIndexSegment({ sources: sourceCount, wikiPages: wikiCount });
+  // The first place is chosen once, from the folder as first read with something in it: a compile writing page 1 must not move the person.
+  const folderRead = vault.status === 'loaded' && vault.manifest !== null && vault.partialTotal === 0 && sourceCount + wikiCount > 0;
+  useEffect(() => {
+    if (folderRead && preferredSegment === null) writeLibraryIndexSegment(firstLibraryIndexSegment({ sources: sourceCount, wikiPages: wikiCount }));
+  }, [folderRead, preferredSegment, sourceCount, wikiCount]);
   const ontologyView: OntologyView = search.ontologyView ?? 'documents';
   useEffect(() => whenIdle(() => void loadOntologyPage()), []);
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
@@ -160,8 +165,9 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
                 activeKey={stripKey}
                 onSelect={(next) => selectTab(next as LibraryTab)}
                 onReselect={() => {
-                  showLibraryHomeRef.current?.();
+                  // From Sources the press only changes place, so an open source passage stays open.
                   if (tab === 'sources') selectTab('wiki');
+                  else showLibraryHomeRef.current?.();
                 }}
                 idPrefix="library-workspace"
                 testId="library-workspace-tabs"
