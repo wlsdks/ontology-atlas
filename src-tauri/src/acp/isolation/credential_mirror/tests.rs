@@ -17,13 +17,53 @@ fn claude_keychain_service_matches_the_two_measured_items() {
 
 #[test]
 fn both_keychain_items_the_terminal_could_use_are_gathered_not_ranked() {
-    let services = terminal_login_services(Path::new("/Users/probe"));
+    let services: Vec<String> = terminal_login_services(Path::new("/Users/probe"))
+        .into_iter()
+        .map(|(service, _)| service)
+        .collect();
     // Listing order is not a ranking; `choose_terminal_credential` decides.
     assert!(services.contains(&"Claude Code-credentials".to_string()));
     assert!(services.contains(&claude_credentials_service(
         &Path::new("/Users/probe").join(".claude")
     )));
     assert_eq!(services.len(), 2);
+}
+
+#[test]
+fn a_terminal_profiles_login_is_gathered_with_its_own_account_document() {
+    let home = crate::acp::test_support::scratch("profile-login");
+    let root = TERMINAL_PROFILE_ROOT
+        .iter()
+        .fold(home.clone(), |path, part| path.join(part));
+    let profile = root.join("73d813fe").join("home");
+    std::fs::create_dir_all(&profile).expect("profile home");
+    // A profile without its home folder holds no login and is skipped.
+    std::fs::create_dir_all(root.join("unfinished")).expect("bare profile");
+
+    let services = terminal_login_services(&home);
+
+    assert_eq!(services.len(), 3);
+    assert!(services.contains(&(
+        claude_credentials_service(&profile),
+        profile.join(".claude.json")
+    )));
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn profile_reads_stop_at_the_bound() {
+    let home = crate::acp::test_support::scratch("profile-bound");
+    let root = TERMINAL_PROFILE_ROOT
+        .iter()
+        .fold(home.clone(), |path, part| path.join(part));
+    for index in 0..MAX_TERMINAL_PROFILES + 4 {
+        std::fs::create_dir_all(root.join(format!("p{index:02}")).join("home")).expect("profile");
+    }
+    assert_eq!(
+        terminal_profile_config_dirs(&home).len(),
+        MAX_TERMINAL_PROFILES
+    );
+    let _ = std::fs::remove_dir_all(&home);
 }
 
 fn carrier(label: &str, digest: &str, written: Option<&str>) -> CredentialCarrier {

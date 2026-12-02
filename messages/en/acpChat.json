@@ -440,7 +440,7 @@
     "fixing": "Fixing",
     "signIn": "Sign in",
     "signingIn": "Signing in in your browser",
-    "signInHint": "The terminal's sign-in wasn't found. Press Sign in to open your browser; once you sign in there, the app uses it at once.",
+    "signInHint": "The app couldn't use the terminal's Claude sign-in. If the terminal is signed in, press Reconnect to bring it over again; otherwise press Sign in and sign in in your browser, and the app uses it at once.",
     "reset": "Reconnect",
     "resetting": "Reconnecting",
     "install": "Install for this app",
