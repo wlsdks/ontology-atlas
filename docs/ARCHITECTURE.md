@@ -755,9 +755,8 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   (`source_import.rs`), one import's placing of each file (`import_run.rs`), where a copy may
   land and which names are taken (`import_destination.rs`), the confined writer
   (`source_copy.rs`), the stop flags and one-copy-per-folder claim (`running_imports.rs`),
-  and Finder reveal (`reveal.rs`). It writes nothing outside `<vault>/sources/` (the Rust
-  `planning` destination is unreachable since Planning folded into the Wiki), and its discovery
-  walk contains no writer.
+  and Finder reveal (`reveal.rs`). It writes nothing outside `<vault>/sources/`, and its
+  discovery walk contains no writer.
 - **The Wiki and the map's Documents view (2026-12-03).**
   `src/app/library-workspace/` composes `src/views/library/` for the Wiki (its pages, and its
   Sources place reached from the index rather than a tab). `src/app/map-documents-workspace/`

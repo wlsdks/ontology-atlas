@@ -16,7 +16,6 @@ async function answerConnectorCommands(page: Page) {
     const invoke = bridge.invoke.bind(bridge);
     const stored = new Set<string>();
     bridge.invoke = (command, args = {}) => {
-      if (command === 'planning_supported') return Promise.resolve(true);
       if (command === 'resolve_connector_runtimes') return Promise.resolve([{ name: 'npx', path: '/test/runtime/npx' }]);
       const secretRef = String(args.secretRef);
       if (command === 'connector_secret_set') stored.add(secretRef);

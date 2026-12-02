@@ -2,8 +2,6 @@ use crate::library::dropped;
 use crate::library::fixture_folder::{
     fixture_with_vault, import_offered, offer_as_picked, plant_file, take_drop_turn,
 };
-#[cfg(unix)]
-use crate::library::import_destination::ImportDestination;
 use crate::library::import_destination::SOURCES_DIR;
 use crate::library::source_import::import_source_files;
 #[cfg(unix)]
@@ -26,7 +24,7 @@ fn the_same_offered_file_ticked_twice_reports_one_add_and_one_duplicate() {
     fs::write(&picked, b"%PDF-1.7 once\n").unwrap();
 
     let offered = offer_as_picked(&picked);
-    let results = import_source_files(root_path, vec![offered.clone(), offered], None).unwrap();
+    let results = import_source_files(root_path, vec![offered.clone(), offered]).unwrap();
     assert_eq!(results[0].status, "added");
     assert_eq!(results[1].status, "duplicate");
     assert_eq!(
@@ -50,7 +48,7 @@ fn an_offered_file_that_has_since_gone_missing_says_so() {
 
     let offered = offer_as_picked(&picked);
     fs::remove_file(&picked).unwrap();
-    let results = import_source_files(root_path, vec![offered], None).unwrap();
+    let results = import_source_files(root_path, vec![offered]).unwrap();
     assert_eq!(results[0].status, "failed");
     assert_eq!(results[0].reason.as_deref(), Some("source-missing"));
     let _ = fs::remove_dir_all(&root);
@@ -82,7 +80,7 @@ fn exhausted_source_names_preserve_originals_and_the_last_free_slot_still_works(
         fs::write(&picked, b"new selected original").unwrap();
         let offered = offer_as_picked(&picked);
         let outcome =
-            import_source_files(vault.to_string_lossy().into_owned(), vec![offered], None).unwrap();
+            import_source_files(vault.to_string_lossy().into_owned(), vec![offered]).unwrap();
         for index in 1..=occupied {
             let name = if index == 1 {
                 "source.txt".to_string()
@@ -129,13 +127,7 @@ fn a_linked_folder_inside_sources_is_refused_not_followed() {
         )
         .unwrap(),
     );
-    let results = import_sources(
-        &vault,
-        vec![key],
-        ImportDestination::Sources,
-        &ImportControl::default(),
-    )
-    .unwrap();
+    let results = import_sources(&vault, vec![key], &ImportControl::default()).unwrap();
     assert_eq!(
         results[0].reason.as_deref(),
         Some("import-destination-not-a-folder")
