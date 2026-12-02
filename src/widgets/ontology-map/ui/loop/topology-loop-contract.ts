@@ -60,7 +60,7 @@ export interface UseTopologyLoopArgs {
   relayoutToken: number;
   /**
    * The first-map reveal: on increment every node starts at the spine centre (the project's position) and springs home, so
-   * the moment reads as "my documents gathered". It fires on bootstrap completion only, never on an ordinary load, and snaps under reduced motion.
+   * the moment reads as "the map gathered". It fires only when a caller increments it, never on an ordinary load, and snaps under reduced motion.
    */
   revealToken?: number;
   onSelectEdge?: (edge: { sourceId: string; targetId: string; relationType: string; declaredBySlug: string | null; }) => void;

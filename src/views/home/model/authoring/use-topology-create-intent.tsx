@@ -15,7 +15,7 @@ interface Options {
   setDocsDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
   topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "setFullDetailSlug">;
-  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "canCreateNode" | "createNodeOpen" | "bootstrapOpen" | "setCreateNodeOpen" | "createSelection">;
+  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "canCreateNode" | "createNodeOpen" | "setCreateNodeOpen" | "createSelection">;
 }
 
 export interface CreateNodeDefaults {
@@ -28,17 +28,15 @@ export function useTopologyCreateIntent({
   analysisMode, createNodeIntent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen,
   setShortcutsOpen, setDocsDrawerOpen, setRouteState, topologyAuthoring, topologyCanvasFocus
 }: Options) {
-  const { canCreateNode, createNodeOpen, bootstrapOpen, setCreateNodeOpen, createSelection } = topologyAuthoring;
+  const { canCreateNode, createNodeOpen, setCreateNodeOpen, createSelection } = topologyAuthoring;
   const { setFullDetailSlug } = topologyCanvasFocus;
 
   const topologyShortcutHelpPhoneVisible =
     analysisMode !== "path" && analysisMode !== "health";
   const createNodePending = createNodeIntent && !canCreateNode;
-  // The create card sits beside the map like the concept panel, so only these two dim it.
-  const topologyCreateNodeBlockingActive = createNodePending || bootstrapOpen;
-  const topologyBlockingOverlayState = bootstrapOpen
-    ? "bootstrap-from-docs"
-    : createNodePending
+  // The create card sits beside the map like the concept panel, so only a pending create dims it.
+  const topologyCreateNodeBlockingActive = createNodePending;
+  const topologyBlockingOverlayState = createNodePending
       ? "create-node-pending-vault"
       : ontologySearchOpen
         ? "global-search"

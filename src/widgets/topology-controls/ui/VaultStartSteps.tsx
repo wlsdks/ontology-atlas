@@ -7,7 +7,6 @@ import {
   Cable,
   CircleAlert,
   ClipboardCopy,
-  Map as MapIcon,
   MessageSquare,
   Plus,
   Sparkles,
@@ -22,7 +21,7 @@ import { MapStartStage } from "./MapStartStage";
  * step can be skipped, the last one ends the card). Creation waits for success.
  */
 
-export type StartStepId = "docs" | "agent" | "analyze" | "starter" | "manual";
+export type StartStepId = "agent" | "analyze" | "starter" | "manual";
 
 export interface VaultStartStepsProps {
   agentConnected?: boolean;
@@ -37,9 +36,6 @@ export interface VaultStartStepsProps {
   scaffolding?: boolean;
   scaffoldFailed?: boolean;
   onCreateNode: (kind: "project" | "domain") => void;
-  docsFoundCount?: number;
-  sourceFileCount?: number;
-  onStartFromDocs?: (() => void) | null;
   onFinish?: () => void;
   indexExpanded?: boolean;
 }
@@ -56,9 +52,6 @@ export function VaultStartSteps({
   scaffolding = false,
   scaffoldFailed = false,
   onCreateNode,
-  docsFoundCount = 0,
-  sourceFileCount = 0,
-  onStartFromDocs = null,
   onFinish,
   indexExpanded = false,
 }: VaultStartStepsProps) {
@@ -69,34 +62,14 @@ export function VaultStartSteps({
   const [acted, setActed] = useState<ReadonlySet<StartStepId>>(new Set());
 
   const agentReady = agentConnected || acpRuntimeLabel !== null;
-  const hasDocs = docsFoundCount > 0 && onStartFromDocs !== null;
 
   /**
-   * Codebase versus documents by plain comparison; a misread costs one Skip, since the steps are a
-   * sequence.
-   */
-  const codeDominant = sourceFileCount > docsFoundCount;
-
-  /**
-   * Step order from what the folder holds: `analyze` leads for a codebase and may lead without an
-   * agent because it degrades to a paste instruction.
+   * The agent's analysis leads: it reads the code and documents and writes the map. Without an
+   * in-app agent it degrades to a paste instruction, and connecting one is the next step.
    */
   const steps = useMemo<StartStepId[]>(
-    () =>
-      codeDominant
-        ? [
-            "analyze",
-            "agent",
-            ...(hasDocs ? (["docs"] as StartStepId[]) : []),
-            onScaffoldStarter ? "starter" : "manual",
-          ]
-        : [
-            ...(hasDocs ? (["docs"] as StartStepId[]) : []),
-            "agent",
-            "analyze",
-            onScaffoldStarter ? "starter" : "manual",
-          ],
-    [codeDominant, hasDocs, onScaffoldStarter],
+    () => ["analyze", "agent", onScaffoldStarter ? "starter" : "manual"],
+    [onScaffoldStarter],
   );
 
   const scaffoldActive = scaffolding || scaffoldFailed;
@@ -114,44 +87,28 @@ export function VaultStartSteps({
   const currentDone = current === "agent" ? agentReady : acted.has(current);
 
   const body = scaffoldFailed ? t("starter.failedBody") :
-    current === "docs"
-      ? t("docs.body", { count: docsFoundCount })
-      : current === "agent"
-        ? acpRuntimeLabel
-          ? t("agent.bodyFound", { runtime: acpRuntimeLabel })
-          : t("agent.bodyMissing")
-        : current === "analyze"
-          ? onSendAnalyzeToAgent
-            ? t("analyze.bodyAgent")
-            : t("analyze.bodyCopy")
-          : current === "starter"
-            ? t("starter.body")
-            : t("manual.body");
+    current === "agent"
+      ? acpRuntimeLabel
+        ? t("agent.bodyFound", { runtime: acpRuntimeLabel })
+        : t("agent.bodyMissing")
+      : current === "analyze"
+        ? onSendAnalyzeToAgent
+          ? t("analyze.bodyAgent")
+          : t("analyze.bodyCopy")
+        : current === "starter"
+          ? t("starter.body")
+          : t("manual.body");
 
   const title = scaffoldFailed ? t("starter.failedTitle") :
-    current === "docs"
-      ? t("docs.title")
-      : current === "agent"
-        ? t("agent.title")
-        : current === "analyze"
-          ? t("analyze.title")
-          : current === "starter"
-            ? t("starter.title")
-            : t("manual.title");
+    current === "agent"
+      ? t("agent.title")
+      : current === "analyze"
+        ? t("analyze.title")
+        : current === "starter"
+          ? t("starter.title")
+          : t("manual.title");
 
   const primary = (() => {
-    if (current === "docs") {
-      return {
-        label: t("docs.cta"),
-        icon: <MapIcon size={ICON_SIZE.sm} aria-hidden />,
-        testId: "start-step-cta-docs",
-        disabled: false,
-        run: () => {
-          onStartFromDocs?.();
-          advance();
-        },
-      };
-    }
     if (current === "agent") {
       return {
         /*

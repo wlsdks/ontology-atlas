@@ -28,7 +28,7 @@ interface TopologyIndexSlotProps {
   topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "handleIndexTabExpandFromAgent">;
   acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpRuntimes">;
   topologySourceReadiness: Pick<ReturnType<typeof useTopologySourceReadiness>, "unboundProjectSource" | "projectSourceReadiness">;
-  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "canCreateNode" | "agentAttributedRecentNodeId" | "bootstrapPlan" | "setBootstrapOpen" | "addConceptInGroup">;
+  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "canCreateNode" | "agentAttributedRecentNodeId" | "addConceptInGroup">;
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t" | "audiencePlain" | "setAudiencePlain" | "kindCountsTitle">;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleExitRealm" | "handleEnterRealm" | "handleIndexCollapse">;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect">;
@@ -77,7 +77,7 @@ export function TopologyIndexSlot({
   const { handleSelect } = topologyNavigationActions;
   const { handleExitRealm, handleEnterRealm, handleIndexCollapse } = topologyRouteControls;
   const { t, audiencePlain, setAudiencePlain, kindCountsTitle } = topologyPreferences;
-  const { canCreateNode, agentAttributedRecentNodeId, bootstrapPlan, setBootstrapOpen, addConceptInGroup } = topologyAuthoring;
+  const { canCreateNode, agentAttributedRecentNodeId, addConceptInGroup } = topologyAuthoring;
   const { unboundProjectSource, projectSourceReadiness } = topologySourceReadiness;
   const { acpRuntimes } = acpRuntimeController;
   const { handleIndexTabExpandFromAgent } = topologyAgentOrchestration;
@@ -199,9 +199,6 @@ export function TopologyIndexSlot({
                   onWindowChange={(next) =>
                     setRouteState((current) => ({ ...current, recentWindow: next }))
                   }
-                  // `bootstrapPlan` exists once a vault loads, so this row opens the bootstrap
-                  // dialog on a populated map too.
-                  uncatalogedDocCount={bootstrapPlan?.elements.length ?? 0}
                   brokenDocCount={brokenDocCount}
                   unboundProjectNodeId={unboundProjectSource?.nodeId ?? null}
                   noProjectsYet={projectSourceReadiness.state === "no-projects"}
@@ -211,11 +208,6 @@ export function TopologyIndexSlot({
                   agentAvailable={acpRuntimes.length > 0}
                   openedInsidePickedFolder={vault.openedInsidePickedFolder ?? null}
                   onDismissOpenedInside={vault.dismissOpenedInsideNotice}
-                  onPromoteUncatalogedDocs={
-                    bootstrapPlan && bootstrapPlan.elements.length > 0
-                      ? () => setBootstrapOpen(true)
-                      : undefined
-                  }
                   labels={{
                     label: t("index.label"),
                     fold: t("index.fold"),
@@ -254,10 +246,6 @@ export function TopologyIndexSlot({
                     windowChip30: t("index.windowChipDays", { days: 30 }),
                     windowChipsAria: t("index.windowChipsAria"),
                     agentBadge: t("index.agentBadge"),
-                    uncatalogedDocsLabel: t("index.uncatalogedDocsLabel", {
-                      count: bootstrapPlan?.elements.length ?? 0,
-                    }),
-                    uncatalogedDocsAction: t("index.uncatalogedDocsAction"),
                     brokenDocsLabel: t("index.brokenDocsLabel", { count: brokenDocCount }),
                     brokenDocsAction: t("index.brokenDocsAction"),
                     holdsSelection: tConceptIndex("holdsSelection"),

@@ -50,8 +50,8 @@ export function useFirstRunStarter({ mapSelectionActive = false }: { mapSelectio
   const build = useBuildFromCode({
     openRecord: vault.openRecent,
     handoff: useCallback((location: ProjectVaultLocation) => {
-      requestAgentChat(null, buildFromCodePrompt(location.projectRoot, null));
-    }, []),
+      requestAgentChat(null, buildFromCodePrompt(location.projectRoot, null, undefined, locale));
+    }, [locale]),
   });
 
   const busy =

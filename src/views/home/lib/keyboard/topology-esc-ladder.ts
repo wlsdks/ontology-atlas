@@ -9,11 +9,6 @@ export interface TopologyEscLadderInput {
   /** Defense in depth: focus may have left the composer while it still blocks the page. */
   createNodeOpen: boolean;
   /**
-   * An `aria-modal` blocking surface answers before the rungs below, or Escape releases a selection
-   * under it.
-   */
-  bootstrapOpen: boolean;
-  /**
    * The palette closes itself; returning "none" keeps one keypress from also deselecting the node
    * below.
    */
@@ -35,7 +30,6 @@ export type TopologyEscLadderAction =
   | "close-edge-popover"
   | "close-context-menu"
   | "close-create-node"
-  | "close-bootstrap"
   | "close-full-detail"
   | "close-relation-lens"
   | "close-node-popover"
@@ -58,7 +52,6 @@ export function resolveTopologyEscLadderAction(
     if (input.searchOpen) return "none";
     if (input.contextMenuOpen) return "close-context-menu";
     if (input.createNodeOpen) return "close-create-node";
-    if (input.bootstrapOpen) return "close-bootstrap";
     if (input.fullDetailOpen) return "close-full-detail";
     return "close-workbench";
   }
@@ -66,7 +59,6 @@ export function resolveTopologyEscLadderAction(
   if (input.selectedEdgeActive) return "close-edge-popover";
   if (input.contextMenuOpen) return "close-context-menu";
   if (input.createNodeOpen) return "close-create-node";
-  if (input.bootstrapOpen) return "close-bootstrap";
   if (input.searchOpen) return "none";
   if (input.fullDetailOpen) return "close-full-detail";
   if (input.selectedRelationActive) return "close-relation-lens";

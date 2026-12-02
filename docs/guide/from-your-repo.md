@@ -37,8 +37,9 @@ you can undo them; with **Ask before every write** on in Settings, each one asks
 first.
 
 **Getting started.** When you open a folder that has no map yet, a card on the
-map walks you through a few steps. In a code folder, the first step is **Let an
-agent draft the map from your code**. When a coding agent is ready in the app,
+map walks you through a few steps. The first step is **Let an agent map your
+code**: the agent reads the project's code and documents and writes the whole
+map in one run, without stopping to ask. When a coding agent is ready in the app,
 **Ask agent** puts the request into the agent chat beside the map, and you
 press **Send** yourself. Otherwise, **Copy prompt** copies the same request for
 the agent you run in your terminal. Later steps connect an agent and then
@@ -107,8 +108,8 @@ then rewrites the original as a short pointer file that keeps the sections it
 did not absorb. Architecture sections are only proposed, never written
 automatically.
 
-If the folder already holds Markdown documents that are not on the map, the
-**Getting started** card adds a step, **Build the map from my documents**.
+Markdown documents without Atlas frontmatter never turn into a map by their
+folders. The agent reads them as evidence beside the code.
 
 Next: [Reading the map](/guide/reading-the-map), and later
 [Keep the map current as code changes](/guide/growing-vault).

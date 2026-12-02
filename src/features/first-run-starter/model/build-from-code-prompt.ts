@@ -3,17 +3,35 @@
  * Breadth before depth, in one run: the agent lists every ability from the outlines and docs (the survey's list is a floor, not the inventory) and places each; then each capability is read by symbol, and the prompt asks for the rule with the cite of the lines that hold it.
  * The agent says the outline and writes it in the same run; each write applies without a card unless the person turned on Ask before every write. Titles are the words a teammate says aloud.
  * English, in the person's voice, because it lands in the transcript as their turn.
+ * The map's start step sends the same turn; it names the code folder outright, or the agent
+ * hunts for it with commands outside it, and each of those stops on a permission card.
  */
 export function buildFromCodePrompt(
   rootPath: string | null,
   folderName: string | null,
+  /** The opened folder when it is the code folder itself; omitted, the vault is `<rootPath>/atlas`. */
+  vaultPath?: string | null,
+  /** The app's locale: the agent answers in its language, which an English turn would not set. */
+  locale?: string,
 ): string {
   const target = rootPath ?? (folderName ? `the folder named "${folderName}"` : 'this folder');
-  // The vault lives inside the project (`<project>/atlas`), so the survey target is its parent,
-  // or an agent surveys only the files Atlas just seeded.
-  const codeRoot = rootPath ? `${rootPath} (the vault sits inside it, at ${rootPath}/atlas)` : target;
+  // With the vault at `<project>/atlas` the survey target is its parent, or an agent surveys only
+  // the files Atlas just seeded.
+  const vaultIsTheCodeFolder = Boolean(rootPath && vaultPath && vaultPath === rootPath);
+  const codeRoot = !rootPath
+    ? target
+    : vaultIsTheCodeFolder
+      ? `${rootPath} (the vault is this folder too: write only its Markdown, never its code)`
+      : `${rootPath} (the vault sits inside it, at ${rootPath}/atlas)`;
+  const readInside = rootPath ?? 'that folder';
   return [
     `Build a first map of ${codeRoot}.`,
+    '',
+    `Read the code and docs through this server's \`analyze_repo_structure\` and your own file read and`,
+    `search tools, always with an absolute path inside ${readInside}. A read-only command on named files`,
+    `inside it (\`ls\`, \`find\`, \`cat\`, \`head\`, \`git log\`) runs too; search text with your search tool, not`,
+    '`grep -r`. Any other command, or a path outside it, stops the run until I allow it, and I may not be watching.',
+    ...replyLanguageLines(locale),
     '',
     'I want the whole product on the map first, then how each part works. Work in this order, in one go:',
     '1. Breadth. Call `analyze_repo_structure` on the folder and skip the vault folder. When it lists',
@@ -44,6 +62,8 @@ export function buildFromCodePrompt(
     '   `finalize_project_meaning` with its five `answers`, and tell me what the folder holds and what',
     '   is still unopened. The',
     '   app may ask me to allow a write; that is not a reason to stop and ask me here.',
+    '   Finish every step in this one turn: never end it with a question or a request for my',
+    '   approval. I review the map afterwards and can undo any write.',
     '',
     'Name each node the way a teammate would say it aloud, in words from the docs, README, interface',
     'text or command help: no file path, camelCase, snake_case, file extension or class suffix in a',
@@ -62,4 +82,12 @@ export function buildFromCodePrompt(
     'every ability, ask which other ability must have run, be configured or be present first, and link',
     'them with a why that cites the read lines. Never write both directions between one pair.',
   ].join('\n');
+}
+
+const REPLY_LANGUAGE: Readonly<Record<string, string>> = { ko: 'Korean', ja: 'Japanese', zh: 'Chinese' };
+
+/** English needs no line: the turn itself is English. */
+function replyLanguageLines(locale: string | undefined): string[] {
+  const language = locale ? REPLY_LANGUAGE[locale.split('-')[0] ?? ''] : undefined;
+  return language ? [`Talk to me in ${language}: every message you write to me in this conversation.`] : [];
 }

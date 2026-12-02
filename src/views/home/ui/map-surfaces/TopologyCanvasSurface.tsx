@@ -61,7 +61,7 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpRuntime">;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
-    "createNodeOpen" | "agentConnect" | "bootstrapPlan" | "setBootstrapOpen" | "canCreateNode"
+    "createNodeOpen" | "agentConnect" | "canCreateNode"
   >;
   topologySceneControls: Pick<
     ReturnType<typeof useTopologySceneControls>,
@@ -111,7 +111,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
     topologyOverlayState, handleScaffoldStarter, starterScaffolding, starterRecoveryActive, starterScaffoldFailed, dismissStarterRecovery, emptyTopologyNodeCount,
     clearTopologyFilters, topologyRenderState, mapMountTaskReady, drawerOpen, realmActive
   } = topologySceneControls;
-  const { createNodeOpen, agentConnect, bootstrapPlan, setBootstrapOpen, canCreateNode } = topologyAuthoring;
+  const { createNodeOpen, agentConnect, canCreateNode } = topologyAuthoring;
   const { acpRuntime } = acpRuntimeController;
   const {
     vault, changedSlugs, recentNeedsVaultOpen, setRecentNeedsVaultOpen, needsVaultReason, setNeedsVaultReason
@@ -167,8 +167,8 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
              engine at all. */}
           {(topologyOverlayState.kind === "structural-empty" || starterRecoveryActive) && !createNodeOpen ? (
             <StartStackClearOfWorkCard>
-            {/* A writable vault gets the progressive start checklist, its first step bootstrap when
-               documents exist. Hidden while a conversation is open; closing the panel brings it back. */}
+            {/* A writable vault gets the progressive start checklist, its first step the agent's
+               analysis. Hidden while a conversation is open; closing the panel brings it back. */}
             {startStepsVisible ? (
               <SilentSuspense>
                 <VaultStartSteps
@@ -186,13 +186,6 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                   }
                   scaffolding={starterScaffolding}
                   scaffoldFailed={starterScaffoldFailed}
-                  docsFoundCount={bootstrapPlan?.elements.length ?? 0}
-                  sourceFileCount={vault.manifest?.sourceFileCount ?? 0}
-                  onStartFromDocs={
-                    bootstrapPlan && bootstrapPlan.elements.length > 0
-                      ? () => setBootstrapOpen(true)
-                      : undefined
-                  }
                   analyzePrompt={analyzePrompt}
                   // Seats the instruction in the chat composer instead of making the user copy; a
                   // person still sends it.
@@ -216,12 +209,6 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                   reason={topologyOverlayState.emptyReason}
                   canCreateNode={canCreateNode}
                   onCreateNode={openCreateNode}
-                  docsFoundCount={bootstrapPlan?.elements.length ?? 0}
-                  onStartFromDocs={
-                    bootstrapPlan && bootstrapPlan.elements.length > 0
-                      ? () => setBootstrapOpen(true)
-                      : undefined
-                  }
                 />
               </SilentSuspense>
             ) : null}

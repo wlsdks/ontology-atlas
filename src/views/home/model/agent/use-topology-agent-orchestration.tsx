@@ -8,13 +8,15 @@ import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model
 
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { buildBusinessFlowRequest, nodeIntent, screenIntentFor, sentenceForIntent, type FirstWordsLabels, type ScreenContextSnapshot } from "@/features/vault-agent";
-import { buildAgentAnalyzePrompt } from "@/shared/config/agent/agent-prompts";
+import { projectRootForVault } from "@/features/acp-session";
+import { buildFromCodePrompt } from "@/features/first-run-starter";
 import { consumeQueuedAgentChatIntent, subscribeAgentChatIntent } from "@/shared/lib/agent-chat/agent-chat-intent";
 import { RIGHT_DOCK_WIDTH_VAR } from "@/shared/lib/overlays/right-dock-reserve";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useAgentDockDefaultOpen } from "@/shared/lib/llm-connection/use-agent-dock-default";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useLocale } from "use-intl";
 import { agentChatDoor, type VaultAgentPrefill } from "./agent-chat-door";
 import { planRouteAskDockSync, type RouteAskDockRequest } from "./route-ask-dock-sync";
 import { useConversationStow } from "./use-conversation-stow";
@@ -281,17 +283,13 @@ export function useTopologyAgentOrchestration({
     handleIndexTabExpand();
   }, [agentDockOpen, closeVaultAgent, handleIndexTabExpand]);
 
-  /** Built here because it must carry the vault path; an i18n string alone names no folder. */
-  const analyzePrompt = useMemo(
-    () =>
-      buildAgentAnalyzePrompt({
-        vaultPath:
-          (vaultHandle ? getTauriVaultRootPath(vaultHandle) : null) ??
-          vaultHandle?.name ??
-          null,
-      }),
-    [vaultHandle],
-  );
+  const locale = useLocale();
+  /** The first-run door's turn, pointed at the code: the project above `<project>/atlas`, else the folder itself. */
+  const analyzePrompt = useMemo(() => {
+    const vaultPath = vaultHandle ? getTauriVaultRootPath(vaultHandle) ?? null : null;
+    const codeRoot = vaultPath ? projectRootForVault(vaultPath) ?? vaultPath : null;
+    return buildFromCodePrompt(codeRoot, vaultHandle?.name ?? null, vaultPath, locale);
+  }, [vaultHandle, locale]);
 
   const sendAnalyzeToAgent = useCallback(() => {
     setVaultAgentPrefill({ text: analyzePrompt, nonce: Date.now() });

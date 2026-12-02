@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
 import { dogfoodVaultFiles } from "./dogfood-vault-files";
-import { activeTestId, arrive, capture, pickDomain, rectOf } from "./map-canvas-interaction-harness";
+import { activeTestId, arrive, capture, pickDomain } from "./map-canvas-interaction-harness";
 import { waitForAnimationsDone, waitForMapStill, waitFrames } from "../settle";
 
 test.describe("map canvas focus on the dogfood vault", () => {
@@ -75,28 +75,6 @@ test.describe("map canvas focus on the dogfood vault", () => {
         await waitForAnimationsDone(fullDetail);
         await page.keyboard.press("Escape");
         await expect.poll(() => activeTestId(page)).toBe("map-detail-panel-open-full-detail");
-    });
-    test("MC-09/MC-10a: adding to an existing map says so, matches its sibling dialog, and returns focus", async ({ page }) => {
-        await arrive(page, { width: 1512, height: 949 }, { "notes/loose-note.md": "# A loose note\n\nNo frontmatter yet.\n" });
-        const row = page.getByTestId("topology-index-uncataloged-docs");
-        await expect(row).toBeVisible({ timeout: 30000 });
-        await row.click();
-        const panel = page.getByTestId("ontology-bootstrap-panel");
-        await expect(panel).toBeVisible();
-        await expect(panel).toHaveAttribute("aria-label", "지도에 추가");
-        await expect(page.getByTestId("ontology-bootstrap-title")).toHaveCount(0);
-        // Focus opens inside the dialog on the first folder choice, never on body.
-        await expect
-            .poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-testid="ontology-bootstrap-panel"]')))
-            .toBe(true);
-        expect(await activeTestId(page)).toMatch(/^ontology-bootstrap-domain-/);
-        const confirm = page.getByTestId("ontology-bootstrap-confirm");
-        await expect(confirm).toContainText("지도에 추가");
-        expect(Math.round((await rectOf(page, "ontology-bootstrap-confirm"))!.h)).toBe(40);
-        await capture(page, "mc09-add-to-map");
-        await page.keyboard.press("Escape");
-        await expect(panel).toHaveCount(0);
-        await expect.poll(() => activeTestId(page)).toBe("topology-index-uncataloged-docs");
     });
     test("MC-17: every picker view is kept in the address", async ({ page }) => {
         await arrive(page, { width: 1512, height: 949 });

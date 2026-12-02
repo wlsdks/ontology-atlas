@@ -1,4 +1,5 @@
 import { useCallback, useRef } from 'react';
+import { useLocale } from 'use-intl';
 
 import { isGuardedRuntime } from '@/features/acp-session';
 import { buildFromCodePrompt, type ProjectVaultLocation } from '@/features/first-run-starter';
@@ -10,6 +11,7 @@ import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
  * one the folder still opens and nothing is queued, so no request waits to be sent later.
  */
 export function useCodeProjectHandoff() {
+  const locale = useLocale();
   const agentReady = useRef<Promise<boolean> | null>(null);
 
   const prepare = useCallback(() => {
@@ -28,11 +30,11 @@ export function useCodeProjectHandoff() {
   const handoff = useCallback((location: ProjectVaultLocation) => {
     void (agentReady.current ?? Promise.resolve(false)).then((ready) => {
       if (!ready) return;
-      const prompt = buildFromCodePrompt(location.projectRoot, null);
+      const prompt = buildFromCodePrompt(location.projectRoot, null, undefined, locale);
       /* The map may not be mounted yet; its next mount reads the queued request. */
       if (!requestAgentChat(null, prompt)) queueAgentChatIntent(null, prompt);
     });
-  }, []);
+  }, [locale]);
 
   return { prepare, handoff };
 }

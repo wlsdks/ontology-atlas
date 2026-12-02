@@ -85,7 +85,6 @@ export interface TopologyMapRendererProps {
     ReturnType<typeof useTopologyAuthoring>,
     | "createNodeOpen"
     | "canCreateNode"
-    | "mapRevealToken"
     | "setHoverEdge"
     | "setSelectedEdge"
     | "handleHoverEdge"
@@ -138,7 +137,7 @@ export function TopologyMapRenderer({
     [arriving, ontologyInsight],
   );
   const {
-    createNodeOpen, canCreateNode, mapRevealToken, setHoverEdge, setSelectedEdge, handleHoverEdge, selectedEdge,
+    createNodeOpen, canCreateNode, setHoverEdge, setSelectedEdge, handleHoverEdge, selectedEdge,
     mapRelationPreview, setMeaningEditorState, agentFocusNodeId, handleHoverCluster,
   } = topologyAuthoring;
   const {
@@ -292,7 +291,6 @@ export function TopologyMapRenderer({
             constellationFocusId={routedConstellation?.id ?? null}
             selectionReframeToken={selectionReframeToken}
             relayoutToken={topologyRelayoutToken}
-            revealToken={mapRevealToken}
             onSelectEdge={(edge) => {
               setFullDetailSlug(null);
               setHoverEdge(null);
