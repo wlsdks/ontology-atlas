@@ -720,6 +720,7 @@ function RuntimeRow({
   const control = page ? (
     <span className="flex items-center gap-2">
       {install.mounted ? installLink(install.exiting) : null}
+      {offersSignIn ? signInButton : null}
       {showDoctor ? doctor.scanButton : null}
       <span className="grid min-w-24 justify-items-end" data-testid={`app-settings-runtime-slot-${runtime.id}`}>
         <span key={slot} className={cn('col-start-1 row-start-1', leaving !== null && 'motion-swap-in')}>

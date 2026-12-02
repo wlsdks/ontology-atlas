@@ -629,6 +629,14 @@ describe('pending chat setup guidance', () => {
   });
 });
 
+describe('signing Claude in from its row', () => {
+  it('offers the sign-in its caption names on the page as well as in the dialog', async () => {
+    bridge.detect.mockResolvedValue([makeRuntime({ id: 'claude-acp', isolated: true, state: 'login-needed' })]);
+    render(<AcpRuntimeSettings embedded />);
+    expect(await screen.findByTestId('app-settings-runtime-sign-in-claude-acp')).toBeInTheDocument();
+  });
+});
+
 describe('the other-tools shelf', () => {
   it('puts what a person can make ready first — a sign-in, then installs — and says the undetectable state once', async () => {
     bridge.detect.mockResolvedValue([

@@ -44,8 +44,9 @@ pub(crate) fn acp_detect_runtimes(
         managed_bin.as_deref(),
         managed_node_bin.as_deref(),
     );
-    // A sign-in made for the app's own folder signs its sessions in although the terminal is
-    // signed out; only that folder is asked, and only when the app made the login there.
+    // Sessions run in the app's own folder, not the terminal's default one. A signed-out default
+    // folder is therefore not the answer: the folder gets what a session start gives it (the
+    // terminal login copied in, or the person's own sign-in kept), then that folder is asked.
     if let Some(app_data) = app_data_for_paths.as_deref() {
         let folder = app_data.join("agent-config").join("claude-acp");
         let dirs = acp::detection::command_lookup::candidate_bin_dirs(
@@ -62,14 +63,19 @@ pub(crate) fn acp_detect_runtimes(
             if runtime.id != "claude-acp" || runtime.state != "login-needed" {
                 continue;
             }
-            let signed_in = acp::isolation::signed_in_here(&folder)
-                && runtime.cli_path.as_deref().is_some_and(|cli| {
-                    acp::isolation::probe_isolated_logged_out(
-                        std::path::Path::new(cli),
-                        &folder,
-                        &path_env,
-                    ) == Some(false)
-                });
+            let Some(cli) = runtime.cli_path.as_deref().map(std::path::Path::new) else {
+                continue;
+            };
+            let prepared = acp::isolation::prepare_isolated_config(
+                "claude-acp",
+                app_data,
+                home.as_deref(),
+                Some(cli),
+                &path_env,
+            );
+            let signed_in = prepared.is_ok()
+                && acp::isolation::probe_isolated_logged_out(cli, &folder, &path_env)
+                    == Some(false);
             if signed_in {
                 runtime.state = "ready".to_string();
             }

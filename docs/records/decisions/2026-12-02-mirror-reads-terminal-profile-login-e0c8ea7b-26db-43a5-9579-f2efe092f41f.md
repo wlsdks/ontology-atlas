@@ -12,6 +12,7 @@ date: 2026-12-02
 - Among disagreeing carriers, the login whose access token lapses last wins (`claudeAiOauth.expiresAt`, read in memory and never logged). Measured on the owner's machine: a `claude auth status` against the expired `~/.claude` login rewrote its keychain item, so the newest-write rule of 2026-09-08 copied the dead login. Newest write decides only when a carrier carries no expiry.
 - The account document comes from the chosen carrier's own folder.
 - Nothing else in a profile folder is read.
+- Detection no longer trusts the terminal's default folder for Claude. When that folder is signed out, detection first prepares the app's folder the way a session start does, then asks that folder. A session can then open exactly when the screen says it can. This replaces the rule in `d9954ecc` that only a folder with the sign-in mark is asked.
 - A folder that the person signed in from the app keeps its own login until they press Reconnect.
 **Dissent**: listing another program's folder is a read outside the vault. It is bounded to folder names under one fixed root and the keychain items those names compute. With several profiles on different accounts, the most recently refreshed one wins, which may not be the one the person means.
 **Falsifier**: an app session that bills a different account than the terminal the person last used.
