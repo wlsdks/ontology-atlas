@@ -114,16 +114,12 @@ Project source-path repair opens the exact affected concept and its recorded
 relative path. Missing, stale or out-of-project targets require remeasurement;
 copied handoffs keep that target without disclosing the private source root.
 
-Ontology review on the map opens the saved review results; in the installed app
-**Ask AI to review** and the offer to fill missing connection reasons stand above
-them. The results are a short list of findings to check; a finding opens in
-place with **Have it fixed**, **Keep for later** and **Dismiss**, and the
-original answer and evidence sit behind **Record details**.
+The map's agent dock is the conversation alone: it has no review request,
+review results or review marks on the map.
 A concept's definition, connections and recorded reasons are read in its
 panel and full detail, not in the dock. Selecting a relation while the dock is
 open shows its card beside the dock.
-Agent reads of that same relation retain the review target. Opening a current
-evidence document exits path selection and opens its full detail.
+Agent reads of that same relation retain the review target.
 Escape also dismisses a review during its opening transition, preserving the
 map selection and path beneath it; nested search and document surfaces close first.
 Analysis requests use the interface language for explanatory prose and findings,
