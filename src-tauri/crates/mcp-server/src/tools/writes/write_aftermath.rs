@@ -381,16 +381,22 @@ pub fn coverage_change(before: Option<&Coverage>, after: Option<&Coverage>) -> O
     })
 }
 
-/// The counts one map analysis line carries, from the coverage after the write.
+/// The counts one map analysis line carries, from the coverage after the write. A repository too
+/// small to be listed as areas still has its surveyed abilities: those not on the map are the ones
+/// no node places, names or excludes.
 pub fn share_counts(coverage: Option<&Coverage>, source: SourceState) -> ShareCounts {
     ShareCounts {
         source_commit: source.commit,
         source_dirty: source.dirty,
-        abilities: coverage.and_then(|c| {
-            c.areas.as_ref().map(|a| AbilityShare {
+        abilities: coverage.and_then(|c| match c.areas.as_ref() {
+            Some(a) => Some(AbilityShare {
                 total: a.abilities as u64,
                 off_map: a.uncovered as u64,
-            })
+            }),
+            None => (c.breadth.abilities > 0).then_some(AbilityShare {
+                total: c.breadth.abilities as u64,
+                off_map: c.breadth.unplaced.len() as u64,
+            }),
         }),
         areas: coverage.and_then(|c| {
             c.areas.as_ref().map(|a| AreaShare {
@@ -495,5 +501,20 @@ mod tests {
         );
         assert!(coverage_change(Some(&coverage(3, 1)), Some(&coverage(3, 1))).is_none());
         assert!(coverage_change(None, Some(&coverage(3, 1))).is_none());
+    }
+
+    #[test]
+    fn a_repository_without_areas_counts_its_surveyed_abilities_as_the_share() {
+        let counts = share_counts(Some(&coverage(1, 3)), SourceState::default());
+        let abilities = counts.abilities.expect("a share without areas");
+        assert_eq!((abilities.total, abilities.off_map), (4, 1));
+        assert!(counts.areas.is_none());
+        let mut nothing_surveyed = coverage(0, 0);
+        nothing_surveyed.breadth.abilities = 0;
+        assert!(
+            share_counts(Some(&nothing_surveyed), SourceState::default())
+                .abilities
+                .is_none()
+        );
     }
 }

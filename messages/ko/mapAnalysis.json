@@ -4,6 +4,8 @@
     "shareOnly": "지도에 {percent, number}% · 분석 기록 없음",
     "noShare": "{number, number}차 분석 · {when}",
     "running": "지도에 {percent, number}% · 지금 분석 중",
+    "runningNoShare": "{number, number}차 분석 · 지금 분석 중",
+    "starting": "지금 코드 분석 중",
     "changed": "지도에 {percent, number}% · {number, number}차 분석 뒤 파일 {files, number}개 바뀜",
     "label": "코드 분석. {summary}. 누르면 분석 기록이 열려요."
   },
@@ -24,6 +26,7 @@
     "rowFirst": "지도에 {after, number}% · 개념 {added, number}개 추가, {changed, number}개 수정",
     "rowNoShare": "개념 {added, number}개 추가, {changed, number}개 수정",
     "earlier": "이전 분석 {count, number}건은 이 폴더의 .ontology-atlas/map-analysis.jsonl 파일에 있어요.",
+    "starting": "에이전트가 코드를 읽고 있어요. 첫 개념을 쓰면 몇 번째 분석인지와 코드 중 얼마나 지도에 올랐는지가 여기에 나와요.",
     "noRecord": "이 폴더에는 아직 분석 기록이 없어요. 다음에 에이전트가 지도에 개념을 추가하면 그때부터 기록해요.",
     "where": "이 기록은 이 폴더의 .ontology-atlas/map-analysis.jsonl 파일에 저장돼요. Git은 기본으로 이 파일을 제외해서, 폴더를 다른 곳에 복제하면 그곳에서는 기록이 새로 시작돼요.",
     "unreadable": "Atlas가 .ontology-atlas/map-analysis.jsonl 파일을 읽지 못해서 분석 목록을 보여 주지 못해요. 위 숫자는 프로젝트 노트에서 읽은 값이에요. 다음 분석은 이 파일에 그대로 이어서 기록돼요."

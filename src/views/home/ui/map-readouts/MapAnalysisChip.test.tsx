@@ -74,4 +74,19 @@ describe("the map analysis chip in the app", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     document.removeEventListener("keydown", outerEscape);
   });
+
+  it("says the agent is reading the code, not that nothing is recorded, before its first concept", () => {
+    render(
+      <IntlProvider locale="en" messages={en} timeZone="UTC">
+        <MapAnalysisChip
+          model={{ ...model(0), pill: { kind: "starting" }, share: null, counted: null, record: "absent" }}
+          onMapTheRest={() => {}}
+        />
+      </IntlProvider>,
+    );
+    expect(screen.getByTestId("map-analysis-chip-trigger").textContent).toBe(en.mapAnalysis.pill.starting);
+    fireEvent.click(screen.getByTestId("map-analysis-chip-trigger"));
+    expect(screen.getByTestId("map-analysis-starting")).toBeInTheDocument();
+    expect(screen.queryByTestId("map-analysis-no-record")).not.toBeInTheDocument();
+  });
 });

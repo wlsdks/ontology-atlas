@@ -24,7 +24,10 @@ export type MapAnalysisPill =
   | { kind: 'full'; percent: number; number: number; when: MapAnalysisWhen }
   | { kind: 'shareOnly'; percent: number }
   | { kind: 'noShare'; number: number; when: MapAnalysisWhen }
-  | { kind: 'running'; percent: number };
+  | { kind: 'running'; percent: number }
+  | { kind: 'runningNoShare'; number: number }
+  /** A turn on this folder is running and has written nothing counted yet: the first map's start. */
+  | { kind: 'starting' };
 
 export interface MapAnalysisRow {
   id: string;
@@ -47,7 +50,7 @@ export interface MapAnalysisChipModel {
   rows: MapAnalysisRow[];
   earlier: number;
   record: MapAnalysisRecordState['kind'];
-  /** Abilities still off the map; mapping the rest is offered only above zero. */
+  /** Abilities the project note lists off the map, which the mapping run reads; mapping the rest is offered only above zero. */
   offMap: number;
   /** When the pill stops reading as running unless another line arrives; null when it does not run on the record's time. */
   runningUntilMs: number | null;
@@ -61,6 +64,10 @@ export interface MapAnalysisChipInput {
   record: MapAnalysisRecordState;
   /** A press of Map the rest of the code is sending requests for this folder. */
   pressRunning: boolean;
+  /** An in-app agent turn on this folder is running (its heartbeat is fresh and not complete). */
+  turnRunning: boolean;
+  /** The folder holds no concept yet, so a running turn can only be drawing a first map. */
+  mapEmpty: boolean;
   nowMs: number;
 }
 
@@ -97,15 +104,24 @@ function rowsOf(analyses: readonly MapAnalysis[]): MapAnalysisRow[] {
   return rows.reverse();
 }
 
-/** Null when the chip is not drawn: no project, or neither a share nor a readable record to speak of. */
+function startingModel(record: MapAnalysisRecordState['kind']): MapAnalysisChipModel {
+  return { pill: { kind: 'starting' }, share: null, counted: null, rows: [], earlier: 0, record, offMap: 0, runningUntilMs: null };
+}
+
+/**
+ * Null when the chip is not drawn: neither a share nor a readable record to speak of, and no turn
+ * running on an empty map that could start one.
+ */
 export function mapAnalysisChipModel(input: MapAnalysisChipInput): MapAnalysisChipModel | null {
-  if (!input.hasProject) return null;
+  const starting = input.turnRunning && input.mapEmpty ? startingModel(input.record.kind) : null;
+  if (!input.hasProject) return starting;
   const analyses = input.record.kind === 'read' ? input.record.analyses : [];
   const latest = analyses.at(-1) ?? null;
   const latestCounted = [...analyses].reverse().find((analysis) => analysis.abilities !== null) ?? null;
   // The note's line wins: it travels with the folder, and a hand edit or merge is newer than the record.
-  const share = mappingShare(input.noteFigures) ?? (input.noteFigures === null && latestCounted ? mappingShare(figuresOf(latestCounted)) : null);
-  if (share === null && latest === null) return null;
+  const noteShare = mappingShare(input.noteFigures);
+  const share = noteShare ?? (input.noteFigures === null && latestCounted ? mappingShare(figuresOf(latestCounted)) : null);
+  if (share === null && latest === null) return starting;
 
   const latestAtMs = latest ? Date.parse(latest.at) : null;
   // A line dated after the clock is not "now": only a line from the last window counts.
@@ -119,6 +135,7 @@ export function mapAnalysisChipModel(input: MapAnalysisChipInput): MapAnalysisCh
 
   let pill: MapAnalysisPill;
   if (share !== null && running) pill = { kind: 'running', percent: share.percent };
+  else if (running && latest) pill = { kind: 'runningNoShare', number: latest.number };
   else if (share !== null && latest && when) pill = { kind: 'full', percent: share.percent, number: latest.number, when };
   else if (share !== null) pill = { kind: 'shareOnly', percent: share.percent };
   else pill = { kind: 'noShare', number: latest!.number, when: when! };
@@ -131,7 +148,7 @@ export function mapAnalysisChipModel(input: MapAnalysisChipInput): MapAnalysisCh
     rows: rows.slice(0, MAP_ANALYSIS_ROWS_SHOWN),
     earlier: Math.max(0, rows.length - MAP_ANALYSIS_ROWS_SHOWN),
     record: input.record.kind,
-    offMap: share ? share.total - share.mapped : 0,
+    offMap: noteShare ? noteShare.total - noteShare.mapped : 0,
     runningUntilMs: input.pressRunning ? null : runningUntilMs,
   };
 }
