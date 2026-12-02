@@ -68,7 +68,7 @@ export function LibraryEmptyFolderStage({
   );
 
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 justify-center overflow-auto px-5 pt-14 pb-10 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)]">
+    <div className="relative flex min-h-0 min-w-0 flex-1 justify-center overflow-auto px-5 pt-14 max-lg:pb-[var(--topology-mobile-bottom-tab-reserve)]">
       <LibraryStartStage
         folderName={handle.name}
         fileManager={fileManager}
