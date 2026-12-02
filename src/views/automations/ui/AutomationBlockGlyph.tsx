@@ -19,5 +19,5 @@ const BLOCK_ICONS: Record<ChainBlock, LucideIcon> = {
 /** The small tile that tells blocks apart by shape before their names are read. */
 export function AutomationBlockGlyph({ block }: { block: ChainBlock }) {
   const Icon = BLOCK_ICONS[block];
-  return <span aria-hidden className={styles.glyph}><Icon size={ICON_SIZE.sm} /></span>;
+  return <span aria-hidden className={styles.glyph}><Icon size={ICON_SIZE.lg} /></span>;
 }

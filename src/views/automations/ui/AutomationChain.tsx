@@ -84,7 +84,7 @@ const ChainCell = forwardRef<HTMLButtonElement, {
               <span id={nameId} className="line-clamp-3 text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] break-keep">
                 {t(`block.${block}.name`)}
               </span>
-              {summary ? <span className="line-clamp-2 break-words text-label leading-label text-[color:var(--color-text-tertiary)]">{summary}</span> : null}
+              {summary ? <span className="line-clamp-3 break-words text-label leading-label text-[color:var(--color-text-tertiary)]">{summary}</span> : null}
             </span>
           ) : (
             <span id={nameId} className="text-body leading-body text-[color:var(--color-text-tertiary)]">{t(emptyKey)}</span>
