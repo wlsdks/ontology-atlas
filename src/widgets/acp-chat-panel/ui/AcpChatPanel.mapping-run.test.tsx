@@ -242,6 +242,19 @@ describe('the map conversation maps the rest of the code from one press', () => 
     expect(screen.queryByTestId('acp-chat-suggestion-check')).toBeNull();
   });
 
+  it('sets the row on the empty conversation\'s stage, where nothing else asks to be pressed', async () => {
+    vault.uncovered = 96;
+    render(
+      <>
+        <AcpChatPanelKeeper />
+        <AcpChatPanel resumeLatest={false} keepKey={`map:${FOLDER}:claude-acp`} runtimeId="claude-acp" runtimeLabel="Claude Agent" vaultRoot={FOLDER} />
+      </>,
+    );
+    await agentStarts(1);
+    const row = await screen.findByTestId('mapping-run-row');
+    expect(screen.getByTestId('acp-chat-stage-next-step')).toContainElement(row);
+  });
+
   it('offers no row outside the map conversation', async () => {
     vault.uncovered = 96;
     render(
