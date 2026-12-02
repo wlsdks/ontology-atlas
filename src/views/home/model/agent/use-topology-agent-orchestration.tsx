@@ -18,6 +18,7 @@ import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { agentChatDoor, type VaultAgentPrefill } from "./agent-chat-door";
+import { isHeldChatRequestForOpenFolder } from "./held-chat-request";
 import { planRouteAskDockSync, type RouteAskDockRequest } from "./route-ask-dock-sync";
 import { useConversationStow } from "./use-conversation-stow";
 import type { CodeReaderRoom } from "../inspector/use-code-reader-room";
@@ -321,21 +322,23 @@ export function useTopologyAgentOrchestration({
 
   // The settings Agents section's "open a chat with this tool" names the runtime; the same door
   // opens it.
+  const pendingAgentChatVaultRootRef = useRef<string | null>(null);
   useEffect(() => {
-    const accept = (runtimeId: string | null, prompt: string | null) => {
+    const accept = (runtimeId: string | null, prompt: string | null, vaultRoot: string | null) => {
       const target = runtimeId ?? acpRuntime?.id ?? null;
       requestedAcpRuntimeRef.current = target;
       setAcpRuntimeId(target);
       // Held until the dock mounts, or the panel never receives it.
       pendingAgentChatPromptRef.current = prompt;
+      pendingAgentChatVaultRootRef.current = vaultRoot;
       setPendingAgentChatRuntimeId(target);
       return true;
     };
     const queued = consumeQueuedAgentChatIntent();
-    if (queued) window.queueMicrotask(() => accept(queued.runtimeId, queued.prompt));
-    return subscribeAgentChatIntent((runtimeId,prompt)=>{
-      if(runtimeId===null&&!agentChatUsesRuntime)return false;
-      return accept(runtimeId,prompt);
+    if (queued) window.queueMicrotask(() => accept(queued.runtimeId, queued.prompt, queued.vaultRoot));
+    return subscribeAgentChatIntent((runtimeId,prompt,vaultRoot)=>{
+      if(runtimeId===null&&!agentChatUsesRuntime&&vaultRoot===null)return false;
+      return accept(runtimeId,prompt,vaultRoot);
     });
   }, [acpRuntime?.id, agentChatUsesRuntime, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAcpRuntimeId, setPendingAgentChatRuntimeId]);
 
@@ -343,7 +346,8 @@ export function useTopologyAgentOrchestration({
     if (
       pendingAgentChatRuntimeId === undefined ||
       (pendingAgentChatRuntimeId !== null && acpRuntime?.id !== pendingAgentChatRuntimeId) ||
-      !agentChatUsesRuntime
+      !agentChatUsesRuntime ||
+      !isHeldChatRequestForOpenFolder(pendingAgentChatVaultRootRef.current, gitVaultPath)
     ) {
       return;
     }
@@ -355,6 +359,7 @@ export function useTopologyAgentOrchestration({
       openVaultAgent();
       const prompt = pendingAgentChatPromptRef.current;
       pendingAgentChatPromptRef.current = null;
+      pendingAgentChatVaultRootRef.current = null;
       if (prompt) setAgentOpeningRequest({ text: prompt, shown: firstMapShown(prompt), nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
       setPendingAgentChatRuntimeId(undefined);
     });

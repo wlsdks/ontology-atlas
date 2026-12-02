@@ -193,6 +193,7 @@ describe('FirstRunPage', () => {
         expect(agentMocks.queueAgentChatIntent).toHaveBeenCalledWith(
           null,
           expect.stringContaining('/Users/me/dev/shop'),
+          '/Users/me/dev/shop/atlas',
         );
       });
     });

@@ -31,8 +31,8 @@ export function useCodeProjectHandoff() {
     void (agentReady.current ?? Promise.resolve(false)).then((ready) => {
       if (!ready) return;
       const prompt = buildFromCodePrompt(location.projectRoot, null, undefined, locale);
-      /* The map may not be mounted yet; its next mount reads the queued request. */
-      if (!requestAgentChat(null, prompt)) queueAgentChatIntent(null, prompt);
+      /* The map may not be mounted yet, or may still show the previous folder; it holds the request until this one opens. */
+      if (!requestAgentChat(null, prompt, location.vaultRoot)) queueAgentChatIntent(null, prompt, location.vaultRoot);
     });
   }, [locale]);
 
