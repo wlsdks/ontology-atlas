@@ -34,6 +34,8 @@ const HubRail = lazy(() => import("@/widgets/topology-controls").then((m) => ({ 
 
 type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   acpRuntimeLabel: string | null;
+  /** The in-app agent's turn is running; known here before its heartbeat file is read back. */
+  inAppTurnRunning: boolean;
   setFitViewToken: React.Dispatch<React.SetStateAction<number>>;
   setShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
@@ -94,7 +96,7 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
 export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   const navigate = useNavigate({ from: "/$locale" });
   const {
-    localGraphRoot, acpRuntimeLabel, setFitViewToken, setShortcutsOpen, analysisMode, growthReplaying,
+    localGraphRoot, acpRuntimeLabel, inAppTurnRunning, setFitViewToken, setShortcutsOpen, analysisMode, growthReplaying,
     setGrowthReplayToken, renderProjects, leftPanelCollapsed, localGraphStack, setLocalGraphStack,
     heldLocalGraphStack, topologyVisibleCount, readoutStepsAside,
     requestVaultOpen, topologyCanvasFocus, topologySceneControls, topologyAuthoring,
@@ -210,7 +212,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                   reason={topologyOverlayState.emptyReason}
                   canCreateNode={canCreateNode}
                   onCreateNode={openCreateNode}
-                  agentBuilding={isAgentTurnRunning(vault.agentActivityStatus)}
+                  agentBuilding={inAppTurnRunning || isAgentTurnRunning(vault.agentActivityStatus)}
                 />
               </SilentSuspense>
             ) : null}

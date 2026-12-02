@@ -581,6 +581,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         <TopologyCanvasSurface
           localGraphRoot={localGraphRoot}
           acpRuntimeLabel={acpRuntimeLabel}
+          inAppTurnRunning={Boolean(topologyAgentActivity.acpLiveWork)}
           mapEntryTicket={mapEntryTicket}
           expandAllActive={expandAllActive}
           mapAssemblesOnOpen={!isDeeplinkRouteState(routeState)}
