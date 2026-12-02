@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildAgentAnalyzePrompt } from "@/shared/config/agent/agent-prompts";
+import { buildFromCodePrompt } from "@/features/first-run-starter";
 
 import { advertisedToolNames } from "../server-session/tool-surface";
 
@@ -38,6 +38,8 @@ const NOT_TOOLS = new Set([
   "relates_to",
   // Agent config file names.
   "mcp_config",
+  // The naming rule forbids identifier styles by name.
+  "snake_case",
 ]);
 
 function citedToolNames(prompt: string): string[] {
@@ -57,7 +59,8 @@ describe("copied instructions name only what exists", () => {
   });
 
   for (const [label, prompt] of [
-    ["analyze", buildAgentAnalyzePrompt({ vaultPath: "/tmp/vault" })],
+    ["first map", buildFromCodePrompt("/tmp/vault", null, "/tmp/vault")],
+    ["first map beside the code", buildFromCodePrompt("/tmp/vault", null)],
   ] as const) {
     it(`every tool the ${label} prompt calls is registered in the MCP`, () => {
       const unknown = citedToolNames(prompt).filter((n) => !registered.has(n));
@@ -70,27 +73,20 @@ describe("copied instructions name only what exists", () => {
   }
 
   it("when the path is unknown the prompt leaves no null or undefined slot", () => {
-    const prompt = buildAgentAnalyzePrompt({ vaultPath: null });
+    const prompt = buildFromCodePrompt(null, null);
     expect(prompt).not.toMatch(/\bnull\b|\bundefined\b/);
   });
 
-  /**
-   * The only route to a written vault is the reviewed batch: the tools that land it are the ones
-   * the server serves, named in the order the construction card runs them.
-   */
-  it("names the reviewed-batch write path in order, each tool one the server serves", () => {
-    const prompt = buildAgentAnalyzePrompt({ vaultPath: "/tmp/vault" });
-    const path = ["add_concepts", "add_relations", "validate_vault", "connect_project_source", "finalize_project_meaning"];
+  /** The writes land in the same turn, in the order the construction card runs them. */
+  it("names the write path in order, each tool one the server serves", () => {
+    const prompt = buildFromCodePrompt("/tmp/vault", null);
+    const path = ["validate_vault", "connect_project_source", "finalize_project_meaning"];
+    let from = -1;
     for (const tool of path) {
       expect(registered.has(tool), `${tool} must still be a tool the server serves`).toBe(true);
-    }
-    // validate_vault is also named in step 1, so each tool is searched for after the one before it.
-    let from = prompt.indexOf("add_concepts");
-    for (const tool of path.slice(1)) {
-      const at = prompt.indexOf(tool, from);
+      const at = prompt.indexOf(tool, from + 1);
       expect(at, `${tool} follows the tool before it in the prompt`).toBeGreaterThan(from);
       from = at;
     }
-    expect(from).toBeGreaterThan(-1);
   });
 });

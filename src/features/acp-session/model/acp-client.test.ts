@@ -206,6 +206,23 @@ describe('ACP client: answers only what we declared', () => {
 });
 
 describe('ACP client: permission policy', () => {
+  it('judges a shell command by its command text, and hands the card that verdict', async () => {
+    const t = fakeTransport();
+    const askUser = vi.fn(async () => null);
+    const verdict = vi.fn(alwaysAsk);
+    const commandVerdict = vi.fn(async () => 'allow-inside-code-folder' as const);
+    createAcpClient(t.transport, { verdict, commandVerdict, askUser });
+
+    const shell = permissionRequest('/code', 10, 'execute');
+    shell.params.toolCall.rawInput = { command: 'ls -la /code', description: 'List files' } as never;
+    t.emit(shell);
+    await vi.waitFor(() => expect(outcomeOf(t.sent, 10)).toBeTruthy());
+
+    expect(commandVerdict).toHaveBeenCalledWith('ls -la /code', null);
+    expect(verdict).not.toHaveBeenCalled();
+    expect(askUser).toHaveBeenCalledWith(expect.objectContaining({ pathVerdict: 'allow-inside-code-folder' }));
+  });
+
   it('allows in-vault **reads** on behalf of the app (asking every time would make conversation impossible)', async () => {
     const t = fakeTransport();
     const askUser = vi.fn(async () => null);

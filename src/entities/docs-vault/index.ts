@@ -60,13 +60,11 @@ export {
 } from './lib/projects/project-frontmatter';
 export {
   buildNewNodeDoc,
-  generateNodeUid,
   VAULT_CREATED_BY_HUMAN,
 } from './lib/authoring/build-vault-markdown';
 export {
   deriveArrivedOntology,
   deriveOntologyFromVault,
-  slugifyName,
 } from './lib/derive-ontology-from-vault';
 export { createSummaryStalenessScan, daysBehind, SUMMARY_KINDS } from './lib/summary-freshness';
 export type { SummaryStaleness } from './lib/summary-freshness';

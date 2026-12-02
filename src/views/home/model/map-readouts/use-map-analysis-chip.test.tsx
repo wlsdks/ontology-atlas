@@ -23,11 +23,15 @@ const line = (atMs: number, added: number) =>
     concepts: { added, changed: 0, removed: 0 },
   });
 
+const idleAgent = { heartbeat: null, valid: false, stale: false };
+const workingAgent = { heartbeat: { state: "editing" }, valid: true, stale: false };
+
 /** The folder as the vault hook hands it over after a reread: the record read at the clock of that moment. */
-const vaultWith = (text: string) => ({
+const vaultWith = (text: string, agentActivityStatus: object = idleAgent) => ({
   status: "loaded" as const,
   manifest: { docs: [{ slug: "storefront", frontmatter: { kind: "project" }, notMappedAreas: null }] },
   mapAnalysisRecord: mapAnalysisRecordFromText(text),
+  agentActivityStatus,
 });
 type Vault = Parameters<typeof useMapAnalysisChip>[0];
 
@@ -57,5 +61,28 @@ describe("the map analysis chip as an agent's lines arrive", () => {
       rerender({ vault: vaultWith(text) });
     }
     expect(painted.every((kind) => kind === "running"), `painted ${painted.join(", ")}`).toBe(true);
+  });
+});
+
+describe("the map analysis chip before the first concept", () => {
+  const emptyFolder = (agentActivityStatus: object) => ({
+    ...vaultWith("", agentActivityStatus),
+    manifest: { docs: [] },
+  });
+
+  it("says the code is being analyzed while an agent turn runs in a folder with no map yet", () => {
+    const { result } = renderHook(() => useMapAnalysisChip(emptyFolder(workingAgent) as unknown as Vault, null));
+    expect(result.current?.pill.kind).toBe("starting");
+  });
+
+  it("says nothing about analysis while a turn runs on a map that already holds a concept", () => {
+    const notes = { ...emptyFolder(workingAgent), manifest: { docs: [{ slug: "idea", frontmatter: { kind: "project" } }] } };
+    const { result } = renderHook(() => useMapAnalysisChip(notes as unknown as Vault, null));
+    expect(result.current?.pill.kind).not.toBe("starting");
+  });
+
+  it("draws nothing in a folder with no map while no turn runs", () => {
+    const { result } = renderHook(() => useMapAnalysisChip(emptyFolder(idleAgent) as unknown as Vault, null));
+    expect(result.current).toBeNull();
   });
 });

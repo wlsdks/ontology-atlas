@@ -195,6 +195,21 @@ export async function acpPermissionVerdict(
   return typeof verdict === 'string' && KNOWN_VERDICTS.has(verdict) ? verdict as AcpPermissionVerdict : 'ask';
 }
 
+/**
+ * Rust's verdict on a shell command: `allow-inside-code-folder` only for a chain of read-only programs
+ * whose every path stays in the session's code folder or vault. No bridge or an unknown answer is `ask`.
+ */
+export async function acpCommandVerdict(
+  sessionId: string,
+  command: string,
+  cwd: string | null,
+): Promise<AcpPermissionVerdict> {
+  const invoke = nativeInvoke();
+  if (!invoke) return 'ask';
+  const verdict = await invoke<unknown>('acp_command_verdict', { sessionId, command, cwd });
+  return verdict === 'allow-inside-code-folder' ? verdict : 'ask';
+}
+
 type AcpStreamEvent =
   | { kind: 'message'; line: string }
   | { kind: 'stderr'; line: string }

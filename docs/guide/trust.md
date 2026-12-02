@@ -87,7 +87,12 @@ Who approves a write depends on where the agent runs:
 - **In the app's agent chat**, a Markdown edit in the folder and each Atlas
   write go ahead without asking, and you can undo them. These still wait for
   **Allow once** or **Deny**:
-  - shell commands and paths outside the folder;
+  - shell commands and paths outside the folder, except reading, searching and
+    read-only commands such as `ls`, `cat`, `find` or `git log` inside the
+    project the folder belongs to; a recursive `grep` and a command that could
+    write or start another program still ask. The agent never reads the
+    project's `.git` folder, `.env` files, keys or other secret-looking files:
+    its searches skip them and a direct read is refused;
   - hidden files, agent instruction files and other kinds of file;
   - a file undo does not copy, which is also one the map and the agent do not list:
     inside more than 12 nested folders, under `node_modules`, `out`, `build` or `dist`,

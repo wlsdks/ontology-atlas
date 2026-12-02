@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useLocale } from 'use-intl';
 
 import {
+  acpCommandVerdict,
   acpPermissionVerdict,
   listenToAcpSession,
   prepareAcpAdapter,
@@ -457,6 +458,7 @@ export function useAcpSession({
         // Pass the name only when wired, or someone else's `atlas-vault` server would inherit the auto-allow.
         vaultMcpServerName: hasVaultMcp ? VAULT_MCP_SERVER_NAME : undefined,
         verdict: (filePath) => acpPermissionVerdict(acpSessionId, filePath),
+        commandVerdict: (command, cwd) => acpCommandVerdict(acpSessionId, command, cwd),
         askUser,
         onProtocolNotice: (message) => keepDiagnostic(message),
       });

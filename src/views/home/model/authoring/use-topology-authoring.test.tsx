@@ -7,14 +7,6 @@ import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 // domain" node gets.
 // Heavy collaborators are stubbed.
 vi.mock("../agent/use-agent-connect-model", () => ({ useAgentConnectModel: () => ({}) }));
-vi.mock("./use-bootstrap-flow", () => ({
-  useBootstrapFlow: () => ({
-    bootstrapOpen: false,
-    setBootstrapOpen: vi.fn(),
-    bootstrapPlan: null,
-    runBootstrap: vi.fn(),
-  }),
-}));
 vi.mock("./use-topology-edge-interactions", () => ({
   useTopologyEdgeInteractions: () => ({
     selectedEdge: null,

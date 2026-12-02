@@ -231,11 +231,7 @@
     "crossViewHint": "만든 개념은 온톨로지 문서에서도 그대로 볼 수 있어요.",
     "ctaCreateNode": "개념 추가하기",
     "ctaTree": "개념 둘러보기",
-    "ctaOpenVaultPicker": "온톨로지 폴더 열기",
-    "kickerDocsFound": "온톨로지 폴더 · 문서 {count}개",
-    "titleDocsFound": "문서를 찾았어요. 아직 지도에는 없어요",
-    "bodyDocsFound": "이 폴더에서 마크다운 {count}개를 찾았어요. 파일 맨 위 정보칸에 종류 표시가 아직 없어서 지도에 올라오지 않았을 뿐이에요.",
-    "ctaStartFromDocs": "내 문서로 지도 만들기"
+    "ctaOpenVaultPicker": "온톨로지 폴더 열기"
   },
   "errorBanner": {
     "retry": "다시 시도"
@@ -267,8 +263,6 @@
     "windowChipsAria": "최근 변경 기간 선택",
     "recentEmptyHint": "최근 {days}일 안에 바뀐 개념이 없어요",
     "agentBadge": "에이전트가 방금",
-    "uncatalogedDocsLabel": "지도에 없는 문서 {count}개",
-    "uncatalogedDocsAction": "지도에 추가",
     "brokenDocsLabel": "문제가 있는 문서 {count}개",
     "brokenDocsAction": "온톨로지 문서 열기",
     "tidyHeading": "확인 필요",
@@ -285,26 +279,6 @@
   },
   "deeplinkNotFound": "개념을 찾을 수 없어요: {query}",
   "businessFlowRequest": "Atlas의 온톨로지 읽기 도구만 사용해 이 온톨로지의 비즈니스 흐름을 설명해줘. shell·파일·소스·웹·다른 도구는 호출하지 마.\n\n정확히 여섯 개의 ### 제목과 각 한 문단으로 답해:\n1) 이 제품이 왜 존재하는가.\n2) 어느 도메인이 무엇을 책임지는가.\n3) 주요 capability가 어떤 비즈니스 흐름을 만드는가.\n4) 그 capability가 element나 path에서 어떻게 구현되는가.\n5) 선언된 dependency가 어떤 영향을 설명하며 무엇이 unknown인가.\n6) 다음 사람이 유지해야 할 partial, visible-gap, stale, unverified 한계는 무엇인가.\n\n규칙:\n- 먼저 전체 지도를 보고 대표 의미→구현 체인 하나를 골라. 모든 개념을 열거하지 마.\n- get_concepts(body: full)로 최대 12개 개념만 읽어.\n- 모든 문단은 이번 턴에 본문 전체를 읽은 정확한 전체 개념 슬러그를 하나 이상 적어.\n- from --type--> to 관계는 현재 온톨로지에 실제로 있을 때만 적어.\n- partial, visible-gap, unknown 한정을 끝까지 유지해.\n- capability의 제외를 제품 전체 범위로 넓히지 마.\n- 답할 수 없으면 이유와 함께 모른다고 말하고, 다른 지식으로 메우지 마.",
-  "bootstrap": {
-    "heading": "내 문서로 지도 만들기",
-    "headingAddToMap": "지도에 추가",
-    "confirmAddToMap": "문서 {count, number}개 지도에 추가",
-    "projectName": "프로젝트 이름",
-    "folders": "지도에 올릴 폴더",
-    "folderDocCount": "문서 {count}개",
-    "summary": "문서 {count}개의 맨 위에 종류 표시를 추가하고, 프로젝트 파일({projectFile}) 1개를 새로 만들어요.",
-    "summaryExistingProject": "문서 {count}개의 맨 위에 종류 표시를 추가하고, 폴더는 이미 있는 프로젝트 파일({projectFile})에 더해요. 프로젝트 파일을 새로 만들지 않아요.",
-    "bodyUntouched": "문서 본문은 바꾸지 않아요. 모든 변경은 내 폴더 안에서만 일어나고, git으로 언제든 되돌릴 수 있어요.",
-    "alreadyTyped": "이미 지도에 올라온 문서 {count}개는 그대로 둬요.",
-    "runtimeSkills": "에이전트가 쓰는 스킬 파일 {count}개는 건드리지 않아요. 에이전트가 관리하는 파일이에요.",
-    "agentPointers": "에이전트 지침 파일 {count}개(AGENTS.md, CLAUDE.md)는 건드리지 않아요. 이 폴더를 어떻게 쓰는지 에이전트에게 알려 주는 파일이라 개념이 아니에요.",
-    "libraryFiles": "자료실 파일 {count}개(sources/, wiki/)는 건드리지 않아요. 자료는 받은 그대로 두고, 위키 문서는 Atlas가 이미 그 자료에 대해 쓴 문서예요.",
-    "confirm": "지도 만들기",
-    "cancel": "닫기",
-    "errorPrefix": "저장하지 못했어요:",
-    "toastDone": "문서 {count}개로 첫 지도를 만들었어요",
-    "toastAdded": "문서 {count}개를 지도에 더했어요"
-  },
   "edgePanel": {
     "kicker": "관계",
     "declaredBy": "기록한 문서",
@@ -411,9 +385,9 @@
       "runtimeReady": "앱 안에서 바로 대화할 수 있어요"
     },
     "analyze": {
-      "title": "코드를 읽고 지도 초안 만들기",
-      "bodyAgent": "에이전트가 이 폴더의 코드를 읽고 프로젝트·도메인·역량을 제안해요. 쓰는 것은 이 폴더의 마크다운이지 코드가 아니고, 되돌릴 수 있어요.",
-      "bodyCopy": "프롬프트를 복사해서 쓰고 있는 에이전트에 붙여넣으면 돼요. 승인 전에는 아무것도 쓰지 않고, 쓰는 것도 이 폴더의 마크다운이지 코드가 아니에요.",
+      "title": "코드를 읽고 지도 만들기",
+      "bodyAgent": "에이전트가 프로젝트의 코드와 문서를 읽고 지도를 끝까지 그려요. 중간에 묻지 않고 이어서 하고, 쓰는 것은 이 폴더의 마크다운이지 코드가 아니라서 나중에 되돌릴 수 있어요.",
+      "bodyCopy": "프롬프트를 복사해 쓰고 있는 에이전트에 붙여넣으면 코드와 문서를 읽고 지도를 그려요. 쓰는 것은 이 폴더의 마크다운이지 코드가 아니에요.",
       "ctaAgent": "에이전트에게 요청",
       "ctaCopy": "프롬프트 복사",
       "ctaCopied": "복사했어요. 에이전트에 붙여넣으세요",
@@ -432,11 +406,6 @@
       "title": "직접 시작하기",
       "body": "에이전트 없이 직접 시작해도 돼요. 첫 프로젝트를 하나 만들면 거기서부터 지도가 그려져요.",
       "cta": "첫 프로젝트 만들기"
-    },
-    "docs": {
-      "title": "이 폴더의 문서로 시작하기",
-      "body": "이 폴더에서 아직 지도에 없는 문서 {count}개를 찾았어요. 그대로 지도에 올릴 수 있어요.",
-      "cta": "내 문서로 지도 만들기"
     },
     "next": "다음"
   },

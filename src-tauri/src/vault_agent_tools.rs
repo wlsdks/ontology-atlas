@@ -162,16 +162,20 @@ fn bundled_program(agent: Option<&str>) -> Result<Program, String> {
 }
 
 /// The folder Atlas made the vault in: `<project>/atlas`, as the ACP chat pins it
-/// (`projectRootForVault`), and only while that project is a granted source. Without it the
-/// server finds the repository by itself, which for `<project>/atlas` may be the vault alone.
-fn project_root(vault: &Path) -> Option<PathBuf> {
+/// (`projectRootForVault`), and only while that project is a granted source and not a position
+/// the picker refuses (home, a system folder). Without it the server finds the repository by
+/// itself, which for `<project>/atlas` may be the vault alone.
+pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
     if vault.file_name()? != "atlas" {
         return None;
     }
     let parent = vault.parent()?;
     // A vault at a filesystem root has no project above it.
     parent.parent()?;
-    crate::vault::grants::is_source_granted(parent).then(|| parent.to_path_buf())
+    (crate::vault::grants::is_source_granted(parent)
+        && crate::vault_root_rejection(parent).is_none()
+        && !crate::harness_source::bound_inside_a_hidden_folder(parent))
+    .then(|| parent.to_path_buf())
 }
 
 /// Only what the server and the `git` it reads with need; nothing of the app's own environment.

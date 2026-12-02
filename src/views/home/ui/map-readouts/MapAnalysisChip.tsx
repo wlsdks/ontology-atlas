@@ -31,6 +31,10 @@ function pillLabel(t: Translate, pill: MapAnalysisPill, percent: number): string
       return t("pill.shareOnly", { percent });
     case "running":
       return t("pill.running", { percent });
+    case "runningNoShare":
+      return t("pill.runningNoShare", { number: pill.number });
+    case "starting":
+      return t("pill.starting");
     case "noShare":
       return t("pill.noShare", { number: pill.number, when: whenLabel(t, pill.when) });
   }
@@ -172,7 +176,12 @@ export function MapAnalysisChip({ model, onMapTheRest }: MapAnalysisChipProps) {
               ) : null}
             </section>
           ) : null}
-          {record === "absent" ? (
+          {model.pill.kind === "starting" ? (
+            <p className="text-body leading-body text-[color:var(--color-text-secondary)]" data-testid="map-analysis-starting">
+              {t("panel.starting")}
+            </p>
+          ) : null}
+          {record === "absent" && model.pill.kind !== "starting" ? (
             <div className="flex flex-col gap-1" data-testid="map-analysis-no-record">
               <p className="text-body leading-body text-[color:var(--color-text-secondary)]">{t("panel.noRecord")}</p>
               <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t("panel.where")}</p>

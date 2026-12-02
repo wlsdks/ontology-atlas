@@ -1,15 +1,9 @@
 import { CloseButton, controlClass } from "@/shared/ui";
-import type { ComponentProps } from "react";
-import { OntologyBootstrapForm } from "../create/OntologyBootstrapForm";
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 interface TopologyBlockingOverlaysProps {
   t: Translate;
-  bootstrapOpen: boolean;
-  bootstrapPlan: ComponentProps<typeof OntologyBootstrapForm>["plan"] | null;
-  closeBootstrap: () => void;
-  runBootstrap: ComponentProps<typeof OntologyBootstrapForm>["onConfirm"];
   closeCreateNode: () => void;
   createNodePending: boolean;
   openDocsDrawer: () => void;
@@ -19,52 +13,6 @@ export function TopologyBlockingOverlays(props: TopologyBlockingOverlaysProps) {
   const { t } = props;
   return (
     <>
-      {props.bootstrapOpen && props.bootstrapPlan ? (
-        <>
-          <button
-            type="button"
-            aria-label={t("bootstrap.cancel")}
-            className="absolute inset-0 z-[var(--z-map-scrim)] cursor-default bg-[color:var(--topology-blocking-backdrop-surface)] transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none"
-            data-interactive-overlay="true"
-            data-testid="ontology-bootstrap-backdrop"
-            data-backdrop-contract="blocks-map-and-closes-composer"
-            data-backdrop-surface-token="--topology-blocking-backdrop-surface"
-            onClick={props.closeBootstrap}
-          />
-          <div
-          // eslint-disable-next-line no-restricted-syntax -- the map composer stays in the map scrim layer; a body portal at the dialog layer would break the chrome order on the map
-            role="dialog"
-            aria-modal="true"
-            aria-label={props.bootstrapPlan.existingProjectSlug ? t("bootstrap.headingAddToMap") : t("bootstrap.heading")}
-            tabIndex={-1}
-            className="absolute left-1/2 top-[var(--topology-blocking-composer-top)] z-30 max-h-[var(--topology-blocking-composer-max-height)] w-[var(--topology-blocking-composer-width)] -translate-x-1/2 overflow-y-auto"
-            data-testid="ontology-bootstrap-panel"
-            data-attention-role="blocking-composer"
-            data-placement-contract="centered-blocking-edit"
-            data-surface-role="blocking-edit-surface"
-            data-elevation-contract="solid-panel-over-dimmed-map"
-            data-size-contract="bounded-centered-composer"
-            data-top-token="--topology-blocking-composer-top"
-            data-width-token="--topology-blocking-composer-width"
-            data-max-height-token="--topology-blocking-composer-max-height"
-          >
-            <OntologyBootstrapForm plan={props.bootstrapPlan} onCancel={props.closeBootstrap} onConfirm={props.runBootstrap} labels={{
-              heading: t("bootstrap.heading"), headingAddToMap: t("bootstrap.headingAddToMap"),
-              projectName: t("bootstrap.projectName"), folders: t("bootstrap.folders"),
-              folderDocCount: (count) => t("bootstrap.folderDocCount", { count }),
-              summary: (docCount, projectFile) => t("bootstrap.summary", { count: docCount, projectFile }),
-              summaryExistingProject: (docCount, projectFile) => t("bootstrap.summaryExistingProject", { count: docCount, projectFile }),
-              bodyUntouched: t("bootstrap.bodyUntouched"),
-              alreadyTyped: (count) => t("bootstrap.alreadyTyped", { count }),
-              runtimeSkills: (count) => t("bootstrap.runtimeSkills", { count }),
-              agentPointers: (count) => t("bootstrap.agentPointers", { count }),
-              libraryFiles: (count) => t("bootstrap.libraryFiles", { count }), confirm: t("bootstrap.confirm"),
-              confirmAddToMap: (count) => t("bootstrap.confirmAddToMap", { count }),
-              cancel: t("bootstrap.cancel"), errorPrefix: t("bootstrap.errorPrefix")
-            }} />
-          </div>
-        </>
-      ) : null}
       {props.createNodePending ? (
         <>
           <button

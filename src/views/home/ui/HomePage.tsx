@@ -258,8 +258,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   }, [openVault]);
   const topologyAuthoring = useTopologyAuthoring({ setRouteState, meaningEditorIntent, meaningEditParam, toast, topologyVaultReadModel, topologyPreferences });
   const {
-    bootstrapOpen, nodeEditTarget, agentActivityStatus, agentFocusNodeId,
-    closeCreateNode, setBootstrapOpen, bootstrapPlan, runBootstrap
+    nodeEditTarget, agentActivityStatus, agentFocusNodeId, closeCreateNode,
   } = topologyAuthoring;
   const combinedFitToken = fitViewToken;
   // Static export cannot vary page metadata, so the selected context reaches the tab title here.
@@ -556,8 +555,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             topologyExplorationLenses={topologyExplorationLenses}
           />
           <TopologyBlockingOverlays
-            t={t} bootstrapOpen={bootstrapOpen} bootstrapPlan={bootstrapPlan}
-            closeBootstrap={() => setBootstrapOpen(false)} runBootstrap={runBootstrap}
+            t={t}
             closeCreateNode={closeCreateNode}
             createNodePending={Boolean(createNodePending)} openDocsDrawer={() => setDocsDrawerOpen(true)}
           />

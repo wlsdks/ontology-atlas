@@ -66,7 +66,7 @@ pub(crate) fn authorized_source_root(
 /// The binding file is writable by the page and by an agent, so a root it names inside a dot,
 /// `*.git` or secret-named folder below the grant would make that folder's files read as plain
 /// ones. A root the person picked there is its own grant, with nothing below it to check.
-fn bound_inside_a_hidden_folder(root: &Path) -> bool {
+pub(crate) fn bound_inside_a_hidden_folder(root: &Path) -> bool {
     let Some(granted) = crate::vault::grants::nearest_granted_root(root) else {
         return false;
     };

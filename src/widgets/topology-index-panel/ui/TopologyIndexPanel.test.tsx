@@ -86,8 +86,6 @@ const labels = {
   segmentRecentAria: "Filter by recent changes",
   recentEmptyHint: "Nothing changed in the last 7 days",
   agentBadge: "Agent just now",
-  uncatalogedDocsLabel: "0 docs not on the map",
-  uncatalogedDocsAction: "Promote",
   brokenDocsLabel: "2 docs the checks caught",
   brokenDocsAction: "Open the library",
   openedInsideLabel: 'opened-inside',
@@ -829,58 +827,17 @@ describe("TopologyIndexPanel", () => {
         onCollapse={() => {}}
         labels={labels}
         brokenDocCount={6}
-        uncatalogedDocCount={1}
-        onPromoteUncatalogedDocs={() => {}}
         vaultLoaded
       />,
     );
     const section = screen.getByTestId("topology-index-tidy");
     expect(section).toHaveAccessibleName(labels.tidyHeading);
     const rows = section.querySelectorAll("li");
-    expect(rows).toHaveLength(2);
-    expect(section.querySelector('[data-testid="topology-index-uncataloged-docs"]')).not.toBeNull();
+    expect(rows).toHaveLength(1);
     expect(section.querySelector('[data-testid="topology-index-broken-docs"]')).not.toBeNull();
     // One row grammar: every row wears the same classes.
     const classes = new Set([...section.querySelectorAll("a, button")].map((domElement) => domElement.className));
     expect(classes.size).toBe(1);
-  });
-
-  it("P4c: renders the uncataloged-docs row only when count > 0 and a handler is given", () => {
-    const onPromote = vi.fn();
-    const { rerender } = render(
-      <TopologyIndexPanel
-        treeResult={buildFixtureTree()}
-        totalConcepts={4}
-        totalRelations={3}
-        domainCount={1}
-        changedSlugs={new Set()}
-        selectedId={null}
-        onSelect={() => {}}
-        onCollapse={() => {}}
-        labels={labels}
-        uncatalogedDocCount={0}
-        onPromoteUncatalogedDocs={onPromote}
-      />,
-    );
-    expect(screen.queryByTestId("topology-index-uncataloged-docs")).not.toBeInTheDocument();
-
-    rerender(
-      <TopologyIndexPanel
-        treeResult={buildFixtureTree()}
-        totalConcepts={4}
-        totalRelations={3}
-        domainCount={1}
-        changedSlugs={new Set()}
-        selectedId={null}
-        onSelect={() => {}}
-        onCollapse={() => {}}
-        labels={labels}
-        uncatalogedDocCount={3}
-        onPromoteUncatalogedDocs={onPromote}
-      />,
-    );
-    fireEvent.click(screen.getByTestId("topology-index-uncataloged-docs"));
-    expect(onPromote).toHaveBeenCalledTimes(1);
   });
 
   it('does not render the visible count in the header, only the sr-only census', () => {
@@ -977,13 +934,12 @@ describe("TopologyIndexPanel", () => {
           onSelect={() => {}}
           onCollapse={() => {}}
           labels={labels}
-          uncatalogedDocCount={3}
-          onPromoteUncatalogedDocs={() => {}}
+          brokenDocCount={3}
           vaultLoaded={false}
         />,
       );
       expect(screen.queryByTestId("topology-index-dusty-nodes")).not.toBeInTheDocument();
-      expect(screen.queryByTestId("topology-index-uncataloged-docs")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("topology-index-broken-docs")).not.toBeInTheDocument();
     });
 
     it("shows maintenance rows once vaultLoaded is true", () => {
@@ -998,13 +954,12 @@ describe("TopologyIndexPanel", () => {
           onSelect={() => {}}
           onCollapse={() => {}}
           labels={labels}
-          uncatalogedDocCount={3}
-          onPromoteUncatalogedDocs={() => {}}
+          brokenDocCount={3}
           vaultLoaded
         />,
       );
       expect(screen.queryByTestId("topology-index-dusty-nodes")).not.toBeInTheDocument();
-      expect(screen.getByTestId("topology-index-uncataloged-docs")).toBeInTheDocument();
+      expect(screen.getByTestId("topology-index-broken-docs")).toBeInTheDocument();
     });
 
     /* The map's one quiet line for documents the checks caught. */
@@ -1438,8 +1393,6 @@ describe("TopologyIndexPanel at rest", () => {
         recentChanges={{ ids: new Set(), agentAttributedNodeId: null }}
         sourceName="my-vault"
         sourceLoadProgress={null}
-        uncatalogedDocCount={3}
-        onPromoteUncatalogedDocs={() => {}}
         brokenDocCount={2}
         unboundProjectNodeId="project:root"
         vaultLoaded
@@ -1453,6 +1406,6 @@ describe("TopologyIndexPanel at rest", () => {
       "project:root",
       "domain:onboarding",
     ]);
-    expect(screen.getByTestId("topology-index-tidy").querySelectorAll("li")).toHaveLength(2);
+    expect(screen.getByTestId("topology-index-tidy").querySelectorAll("li")).toHaveLength(1);
   });
 });

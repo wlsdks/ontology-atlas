@@ -7,7 +7,6 @@ import {
 const BASE: TopologyEscLadderInput = {
   contextMenuOpen: false,
   createNodeOpen: false,
-  bootstrapOpen: false,
   searchOpen: false,
   fullDetailOpen: false,
   selectedRelationActive: false,
@@ -229,34 +228,5 @@ describe("resolveTopologyEscLadderAction", () => {
       hasLocalGraphRoot: true,
     });
     expect(step3).toBe("pop-local-graph");
-  });
-});
-
-/**
- * The bootstrap panel is a dialog too; the shortcut sheet promises Escape closes one surface at a
- * time.
- */
-describe("bootstrap panel answers first as a blocking surface", () => {
-  it("Escape closes it while open", () => {
-    expect(
-      resolveTopologyEscLadderAction({ ...BASE, bootstrapOpen: true }),
-    ).toBe("close-bootstrap");
-  });
-
-  it("the panel wins even over a selection below", () => {
-    expect(
-      resolveTopologyEscLadderAction({
-        ...BASE,
-        bootstrapOpen: true,
-        hasSelection: true,
-        nodePopoverOpen: true,
-      }),
-    ).toBe("close-bootstrap");
-  });
-
-  it("lower rungs answer normally while it is closed", () => {
-    expect(
-      resolveTopologyEscLadderAction({ ...BASE, bootstrapOpen: false, hasSelection: true }),
-    ).toBe("deselect");
   });
 });

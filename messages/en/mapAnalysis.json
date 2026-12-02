@@ -4,6 +4,8 @@
     "shareOnly": "{percent, number}% on the map · no analysis recorded",
     "noShare": "Analysis {number, number} · {when}",
     "running": "{percent, number}% on the map · analyzing now",
+    "runningNoShare": "Analysis {number, number} · analyzing now",
+    "starting": "Analyzing the code now",
     "changed": "{percent, number}% on the map · {files, plural, one {# file} other {# files}} changed since analysis {number, number}",
     "label": "Code analysis. {summary}. Press to see each analysis."
   },
@@ -24,6 +26,7 @@
     "rowFirst": "{after, number}% on the map · {added, plural, one {# concept} other {# concepts}} added, {changed, number} changed",
     "rowNoShare": "{added, plural, one {# concept} other {# concepts}} added, {changed, number} changed",
     "earlier": "{count, plural, one {# earlier analysis is} other {# earlier analyses are}} in .ontology-atlas/map-analysis.jsonl in this folder.",
+    "starting": "The agent is reading the code. Once it writes the first concepts, this shows which analysis it is and how much of the code is on the map.",
     "noRecord": "No analysis is recorded in this folder yet. The next time an agent adds to the map, Atlas starts the record.",
     "where": "Atlas keeps this record in .ontology-atlas/map-analysis.jsonl in this folder. Git leaves that file out by default, so another copy of the folder starts its own record.",
     "unreadable": "Atlas could not read .ontology-atlas/map-analysis.jsonl, so no analysis is listed. The share above comes from the project note. The next analysis adds to the file as it is."

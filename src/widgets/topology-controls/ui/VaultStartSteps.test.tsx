@@ -20,9 +20,9 @@ function renderSteps(props: Partial<VaultStartStepsProps> = {}) {
 const card = () => screen.getByTestId("vault-start-steps");
 
 describe('start steps show one at a time', () => {
-  it('starts an empty folder with connecting an agent as the first of three', () => {
+  it('starts with the agent reading the code, the first of three', () => {
     renderSteps({ onScaffoldStarter: vi.fn() });
-    expect(card().dataset.step).toBe("agent");
+    expect(card().dataset.step).toBe("analyze");
     expect(card().dataset.stepTotal).toBe("3");
     expect(screen.getByTestId("start-step-progress").textContent).toContain("1 / 3");
   });
@@ -36,7 +36,7 @@ describe('start steps show one at a time', () => {
 
   it('offers skip on every step', () => {
     renderSteps({ onScaffoldStarter: vi.fn() });
-    for (const expected of ["agent", "analyze", "starter"]) {
+    for (const expected of ["analyze", "agent", "starter"]) {
       expect(card().dataset.step).toBe(expected);
       fireEvent.click(screen.getByTestId("start-step-skip"));
     }
@@ -45,8 +45,8 @@ describe('start steps show one at a time', () => {
   it('dismisses the card after the last step', () => {
     const onFinish = vi.fn();
     renderSteps({ onScaffoldStarter: vi.fn(), onFinish });
-    fireEvent.click(screen.getByTestId("start-step-skip")); // agent → analyze
-    fireEvent.click(screen.getByTestId("start-step-skip")); // analyze → starter
+    fireEvent.click(screen.getByTestId("start-step-skip")); // analyze → agent
+    fireEvent.click(screen.getByTestId("start-step-skip")); // agent → starter
     expect(onFinish).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("start-step-skip")); // starter → the end
     expect(onFinish).toHaveBeenCalledTimes(1);
@@ -57,7 +57,7 @@ describe('start steps show one at a time', () => {
     expect(screen.queryByTestId("start-step-back")).toBeNull();
     fireEvent.click(screen.getByTestId("start-step-skip"));
     fireEvent.click(screen.getByTestId("start-step-back"));
-    expect(card().dataset.step).toBe("agent");
+    expect(card().dataset.step).toBe("analyze");
   });
 });
 
@@ -70,6 +70,7 @@ describe('the agent step says what the app knows', () => {
       acpRuntimeInk: "#D97757",
       onOpenAgentConnect,
     });
+    fireEvent.click(screen.getByTestId("start-step-skip")); // analyze → agent
     /* The found tool has its own row with the vendor's mark. */
     const runtimeRow = screen.getByTestId("start-step-runtime");
     expect(runtimeRow.textContent).toContain("Claude Agent");
@@ -81,12 +82,14 @@ describe('the agent step says what the app knows', () => {
 
   it('labels the secondary button Next instead of Skip on a completed step', () => {
     renderSteps({ acpRuntimeLabel: "Claude Agent" });
+    fireEvent.click(screen.getByTestId("start-step-skip")); // analyze → agent
     expect(screen.getByTestId("start-step-skip").textContent).toBe("다음");
   });
 
   it('uses the same link when no runner was found', () => {
     const onOpenAgentConnect = vi.fn();
     renderSteps({ acpRuntimeLabel: null, onOpenAgentConnect });
+    fireEvent.click(screen.getByTestId("start-step-skip")); // analyze → agent
     expect(card().dataset.agentReady).toBe("false");
     expect(screen.getByTestId("start-step-skip").textContent).toBe("건너뛰기");
     fireEvent.click(screen.getByTestId("start-step-cta-agent"));
@@ -98,7 +101,6 @@ describe('the analysis step depends on where the prompt is pasted', () => {
   it('fills the in-app composer instead of asking to copy when chat exists', () => {
     const onSendAnalyzeToAgent = vi.fn();
     renderSteps({ acpRuntimeLabel: "Claude Agent", onSendAnalyzeToAgent });
-    fireEvent.click(screen.getByTestId("start-step-skip")); // agent → analyze
     expect(card().dataset.step).toBe("analyze");
     fireEvent.click(screen.getByTestId("start-step-cta-analyze"));
     expect(onSendAnalyzeToAgent).toHaveBeenCalledTimes(1);
@@ -106,7 +108,7 @@ describe('the analysis step depends on where the prompt is pasted', () => {
 
   it('offers copy to someone who must paste elsewhere', () => {
     renderSteps({ onSendAnalyzeToAgent: null });
-    fireEvent.click(screen.getByTestId("start-step-skip"));
+    expect(screen.getByTestId("start-step-cta-analyze")).toBeEnabled();
     expect(screen.getByTestId("start-step-cta-analyze").textContent).toContain("복사");
   });
 });
@@ -149,10 +151,10 @@ describe('the last step names what it creates', () => {
     expect(cta.textContent).toBe("만드는 중…");
   });
 
-  it('keeps a failed starter retry separate from newly discovered documents', async () => {
+  it('holds a failed starter on its own retry card', async () => {
     const onFinish = vi.fn();
     const onScaffoldStarter = vi.fn().mockResolvedValue(true);
-    renderSteps({ scaffoldFailed: true, docsFoundCount: 7, onStartFromDocs: vi.fn(), onScaffoldStarter, onFinish });
+    renderSteps({ scaffoldFailed: true, onScaffoldStarter, onFinish });
     expect(card().dataset.step).toBe("starter");
     expect(screen.getByRole("alert")).toBe(screen.getByTestId("start-step-scaffold-error"));
     expect(screen.queryByTestId("start-step-progress")).toBeNull();
@@ -173,61 +175,14 @@ describe('the last step names what it creates', () => {
   });
 });
 
-describe('existing docs in the folder become the first step', () => {
-  it('shows four steps with the docs first when docs exist', () => {
-    const onStartFromDocs = vi.fn();
-    renderSteps({ docsFoundCount: 12, onStartFromDocs, onScaffoldStarter: vi.fn() });
-    expect(card().dataset.step).toBe("docs");
-    expect(card().dataset.stepTotal).toBe("4");
-    expect(screen.getByTestId("start-step-body").textContent).toContain("12");
-    fireEvent.click(screen.getByTestId("start-step-cta-docs"));
-    expect(onStartFromDocs).toHaveBeenCalledTimes(1);
-  });
-
-  it('omits the docs step for an empty folder', () => {
-    renderSteps({ docsFoundCount: 0, onScaffoldStarter: vi.fn() });
-    expect(card().dataset.step).toBe("agent");
-  });
-});
-
-describe('code comes first when there is more code than docs', () => {
-  it('puts the read-code step first when sources outnumber docs', () => {
-    renderSteps({ docsFoundCount: 1, sourceFileCount: 5, onStartFromDocs: vi.fn(), onScaffoldStarter: vi.fn() });
-    expect(card().dataset.step).toBe("analyze");
-    // The documents step is not dropped, only demoted: one README is still worth mapping.
-    expect(card().dataset.stepTotal).toBe("4");
-  });
-
-  it('puts the code step first even without a connected agent by giving a prompt to paste', () => {
-    // It may lead precisely because it degrades on its own rather than disabling itself.
-    renderSteps({ docsFoundCount: 1, sourceFileCount: 5, onStartFromDocs: vi.fn(), onScaffoldStarter: vi.fn() });
-    expect(card().dataset.step).toBe("analyze");
-    expect(screen.getByTestId("start-step-cta-analyze")).toBeEnabled();
-  });
-
-  it('keeps the order when docs outnumber code', () => {
-    renderSteps({ docsFoundCount: 12, sourceFileCount: 2, onStartFromDocs: vi.fn(), onScaffoldStarter: vi.fn() });
-    expect(card().dataset.step).toBe("docs");
-  });
-
-  it('lets docs win a tie', () => {
-    renderSteps({ docsFoundCount: 3, sourceFileCount: 3, onStartFromDocs: vi.fn(), onScaffoldStarter: vi.fn() });
-    expect(card().dataset.step).toBe("docs");
-  });
-
-  it('shows three steps with code first when there is only code', () => {
-    renderSteps({ docsFoundCount: 0, sourceFileCount: 9, onScaffoldStarter: vi.fn() });
-    expect(card().dataset.step).toBe("analyze");
-    expect(card().dataset.stepTotal).toBe("3");
-  });
-
-  it('keeps every step skippable in any order', () => {
-    renderSteps({ docsFoundCount: 1, sourceFileCount: 5, onStartFromDocs: vi.fn(), onScaffoldStarter: vi.fn() });
-    expect(card().dataset.step).toBe("analyze");
-    fireEvent.click(screen.getByTestId("start-step-skip"));
-    expect(card().dataset.step).toBe("agent");
-    fireEvent.click(screen.getByTestId("start-step-skip"));
-    expect(card().dataset.step).toBe("docs");
+// Untyped Markdown never draws a map by folder; only the agent's reading of code and docs does.
+describe('no step turns documents into a map by their folders', () => {
+  it('has no documents step, whatever the folder holds', () => {
+    renderSteps({ onScaffoldStarter: vi.fn() });
+    for (let step = 0; step < 3; step += 1) {
+      expect(screen.queryByTestId("start-step-cta-docs")).toBeNull();
+      fireEvent.click(screen.getByTestId("start-step-skip"));
+    }
   });
 });
 

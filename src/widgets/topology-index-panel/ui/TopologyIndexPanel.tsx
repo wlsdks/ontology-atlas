@@ -82,8 +82,6 @@ interface TopologyIndexPanelLabels {
   windowChip30?: string;
   windowChipsAria?: string;
   agentBadge: string;
-  uncatalogedDocsLabel: string;
-  uncatalogedDocsAction: string;
   brokenDocsLabel: string;
   brokenDocsAction: string;
   tidyHeading: string;
@@ -118,7 +116,6 @@ export interface TopologyIndexPanelProps {
     ids: ReadonlySet<string>;
     agentAttributedNodeId: string | null;
   } | null;
-  uncatalogedDocCount?: number;
   brokenDocCount?: number;
   /**
    * The node id of a project with no code folder bound, for the first-run door only; the project's
@@ -130,7 +127,6 @@ export interface TopologyIndexPanelProps {
   openedInsidePickedFolder?: string | null;
   agentAvailable?: boolean;
   onDismissOpenedInside?: () => void;
-  onPromoteUncatalogedDocs?: (() => void) | null;
   /**
    * Domain size from the graph BFS census (`computeDomainCensusRows`), the same numbers as
    * /projects and insights; omitted, the tree walk is used.
@@ -179,7 +175,6 @@ export function TopologyIndexPanel({
   labels,
   className,
   recentChanges = null,
-  uncatalogedDocCount,
   brokenDocCount,
   unboundProjectNodeId = null,
   noProjectsYet = false,
@@ -188,7 +183,6 @@ export function TopologyIndexPanel({
   openedInsidePickedFolder = null,
   agentAvailable = false,
   onDismissOpenedInside,
-  onPromoteUncatalogedDocs = null,
   onEnablePlainMode,
   domainCensus = null,
   lens: lensProp,
@@ -329,15 +323,6 @@ export function TopologyIndexPanel({
     address?: AppAddress;
     onClick?: () => void;
   }> = [];
-  if (vaultLoaded && uncatalogedDocCount && uncatalogedDocCount > 0 && onPromoteUncatalogedDocs) {
-    tidyRows.push({
-      key: "uncataloged",
-      testId: "topology-index-uncataloged-docs",
-      label: labels.uncatalogedDocsLabel,
-      action: labels.uncatalogedDocsAction,
-      onClick: onPromoteUncatalogedDocs,
-    });
-  }
   if (vaultLoaded && brokenDocCount && brokenDocCount > 0) {
     tidyRows.push({
       key: "broken",

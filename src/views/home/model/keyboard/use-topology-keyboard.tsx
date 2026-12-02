@@ -19,7 +19,6 @@ import { resolveTopologyEscLadderAction } from "../../lib/keyboard/topology-esc-
 import { useFocusReturnOnClose } from "./use-focus-return-on-close";
 
 const CANVAS_RETURN = ["ontology-map-canvas"] as const;
-const BOOTSTRAP_RETURN = ["topology-index-uncataloged-docs", "ontology-map-canvas"] as const;
 const FULL_DETAIL_RETURN = ["map-detail-panel-open-full-detail", "ontology-map-canvas"] as const;
 
 interface Options {
@@ -53,8 +52,6 @@ interface Options {
     | "closeCreateNode"
     | "selectedEdge"
     | "createNodeOpen"
-    | "bootstrapOpen"
-    | "setBootstrapOpen"
     | "acpTurnActivityFrame"
     | "canCreateNode"
     | "undoLastManualWrite"
@@ -71,7 +68,7 @@ export function useTopologyKeyboard({
 }: Options) {
   const { canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
   const { handleClose } = topologyNavigationActions;
-  const { setSelectedEdge, closeCreateNode, selectedEdge, createNodeOpen, bootstrapOpen, setBootstrapOpen, acpTurnActivityFrame, canCreateNode, undoLastManualWrite } = topologyAuthoring;
+  const { setSelectedEdge, closeCreateNode, selectedEdge, createNodeOpen, acpTurnActivityFrame, canCreateNode, undoLastManualWrite } = topologyAuthoring;
   const {
     contextMenuNode, fullDetailOpen, selectedRelationActive, closeContextMenu, setFullDetailSlug,
     setSelectedRelationActive, setNodePopoverDismissed
@@ -107,7 +104,6 @@ export function useTopologyKeyboard({
       selectedEdgeActive: selectedEdge !== null,
       contextMenuOpen: contextMenuNode !== null,
       createNodeOpen,
-      bootstrapOpen,
       searchOpen: ontologySearchOpen,
       fullDetailOpen,
       selectedRelationActive,
@@ -133,9 +129,6 @@ export function useTopologyKeyboard({
         break;
       case "close-create-node":
         closeCreateNode();
-        break;
-      case "close-bootstrap":
-        setBootstrapOpen(false);
         break;
       case "close-full-detail":
         setFullDetailSlug(null);
@@ -169,7 +162,6 @@ export function useTopologyKeyboard({
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
-  useFocusReturnOnClose(bootstrapOpen, BOOTSTRAP_RETURN);
   useFocusReturnOnClose(createNodeOpen, CANVAS_RETURN);
   useFocusReturnOnClose(fullDetailOpen, FULL_DETAIL_RETURN);
 

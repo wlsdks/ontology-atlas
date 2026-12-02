@@ -23,7 +23,7 @@ const analysis = (number: number, fields: Partial<MapAnalysis> = {}): MapAnalysi
 });
 const read = (...analyses: MapAnalysis[]): MapAnalysisRecordState => ({ kind: 'read', analyses, readAtMs: NOW });
 const line = (abilitiesUncovered: number, abilitiesTotal = 100) => ({ abilitiesUncovered, abilitiesTotal });
-const base = { hasProject: true, noteFigures: line(38), record: read(analysis(3)), pressRunning: false, nowMs: NOW };
+const base = { hasProject: true, noteFigures: line(38), record: read(analysis(3)), pressRunning: false, turnRunning: false, mapEmpty: false, nowMs: NOW };
 
 describe('the map analysis chip', () => {
   it('is not drawn without a project, or with neither a line nor a record', () => {
@@ -70,6 +70,29 @@ describe('the map analysis chip', () => {
     expect(recent?.runningUntilMs).toBe(at + MAP_ANALYSIS_RUNNING_WINDOW_MS);
     const settled = mapAnalysisChipModel({ ...base, record: read(analysis(4, { at: new Date(at).toISOString() })), nowMs: at + MAP_ANALYSIS_RUNNING_WINDOW_MS });
     expect(settled?.pill).toEqual({ kind: 'full', percent: 62, number: 4, when: { kind: 'today' } });
+  });
+
+  it('reads as analyzing now from the turn that starts a first map, before any concept is written', () => {
+    const starting = mapAnalysisChipModel({ ...base, hasProject: false, noteFigures: null, record: { kind: 'absent' }, turnRunning: true, mapEmpty: true });
+    expect(starting?.pill).toEqual({ kind: 'starting' });
+    expect(starting?.offMap).toBe(0);
+  });
+
+  it('says nothing about analysis for a turn on a map that already has concepts but no record', () => {
+    expect(mapAnalysisChipModel({ ...base, hasProject: false, noteFigures: null, record: { kind: 'absent' }, turnRunning: true })).toBeNull();
+    expect(mapAnalysisChipModel({ ...base, noteFigures: null, record: { kind: 'absent' }, turnRunning: true })).toBeNull();
+  });
+
+  it('reads as analyzing now with the analysis number while a run writes without a share', () => {
+    const at = new Date(NOW - 60_000).toISOString();
+    const model = mapAnalysisChipModel({ ...base, noteFigures: null, record: read(analysis(1, { at, abilities: null })) });
+    expect(model?.pill).toEqual({ kind: 'runningNoShare', number: 1 });
+  });
+
+  it('offers mapping the rest only from the project note, which the mapping run reads', () => {
+    const recordOnly = mapAnalysisChipModel({ ...base, noteFigures: null });
+    expect(recordOnly?.share).toEqual({ mapped: 62, total: 100, percent: 62 });
+    expect(recordOnly?.offMap).toBe(0);
   });
 
   it('never reads a line dated after the clock as analyzing now', () => {

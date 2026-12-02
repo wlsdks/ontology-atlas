@@ -128,7 +128,7 @@ export interface OntologyMapProps {
   selectionReframeToken?: number;
   /** Increment to force a full relayout. */
   relayoutToken: number;
-  /** The first-map reveal trigger (incremented when bootstrap completes). */
+  /** The first-map reveal: increment to gather every node out of the project position. */
   revealToken?: number;
   /** An edge click (at a point that missed every node). */
   onSelectEdge?: (edge: { sourceId: string; targetId: string; relationType: string; declaredBySlug: string | null;

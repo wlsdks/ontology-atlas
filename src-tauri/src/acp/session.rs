@@ -1,5 +1,6 @@
 pub(crate) mod agent_process;
 pub(crate) mod permission_verdict;
+pub(crate) mod shell_lookup;
 
 use crate::acp;
 use crate::vault::scope::{canonical_root, vault_root_rejection};
@@ -478,26 +479,42 @@ fn permission_verdict_for_session(
 }
 
 /// The code folder of the vault's one project binding, after every check a Harness read relies
-/// on (`authorized_source_root`); none when the vault binds no project or more than one.
+/// on (`authorized_source_root`); none when it binds more than one. Before any binding (a first map
+/// is still being drawn) it is the granted project a `<project>/atlas` vault sits in.
 fn connected_code_folder(vault_root: &Path) -> Option<PathBuf> {
-    let text = crate::gray_area::scope::read_text(
+    let projects = bound_projects(vault_root);
+    match projects.as_slice() {
+        [] => crate::vault_agent_tools::project_root(vault_root),
+        [project] => {
+            crate::harness_source::authorized_source_root(&vault_root.to_string_lossy(), project)
+                .ok()
+        }
+        _ => None,
+    }
+}
+
+/// The distinct project slugs `.ontology-atlas/project-sources.json` binds; empty when it is absent
+/// or unreadable.
+fn bound_projects(vault_root: &Path) -> Vec<String> {
+    let Ok(text) = crate::gray_area::scope::read_text(
         vault_root,
         Path::new(".ontology-atlas/project-sources.json"),
-    )
-    .ok()?;
-    let data: serde_json::Value = serde_json::from_str(&text).ok()?;
-    let mut projects: Vec<&str> = data
-        .get("bindings")?
-        .as_array()?
-        .iter()
-        .filter_map(|binding| binding.get("projectSlug")?.as_str())
+    ) else {
+        return Vec::new();
+    };
+    let Ok(data) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return Vec::new();
+    };
+    let mut projects: Vec<String> = data
+        .get("bindings")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|binding| Some(binding.get("projectSlug")?.as_str()?.to_string()))
         .collect();
     projects.sort_unstable();
     projects.dedup();
-    let [project] = projects.as_slice() else {
-        return None;
-    };
-    crate::harness_source::authorized_source_root(&vault_root.to_string_lossy(), project).ok()
+    projects
 }
 
 #[tauri::command]
@@ -508,6 +525,40 @@ pub(crate) fn acp_permission_verdict(
 ) -> String {
     let verdict = permission_verdict_for_session(&sessions, &session_id, file_path.as_deref());
     verdict_wire_name(verdict).to_string()
+}
+
+/// `allow-inside-code-folder` when a shell command only reads inside the session's code folder or
+/// vault (`shell_lookup`), else `ask`. `cwd` is where the adapter says it runs; without one it runs
+/// in the vault, the session's working folder.
+#[tauri::command]
+pub(crate) fn acp_command_verdict(
+    sessions: State<'_, AcpSessions>,
+    session_id: String,
+    command: String,
+    cwd: Option<String>,
+) -> String {
+    use acp::session::permission_verdict::PermissionVerdict;
+    let reads = command_reads_inside_project(&sessions, &session_id, &command, cwd.as_deref());
+    verdict_wire_name(if reads {
+        PermissionVerdict::AllowInsideCodeFolder
+    } else {
+        PermissionVerdict::Ask
+    })
+    .to_string()
+}
+
+fn command_reads_inside_project(
+    sessions: &AcpSessions,
+    session_id: &str,
+    command: &str,
+    cwd: Option<&str>,
+) -> bool {
+    let Ok(vault_root) = sessions.vault_root(session_id) else {
+        return false;
+    };
+    let code_root = connected_code_folder(&vault_root).unwrap_or_else(|| vault_root.clone());
+    let base = cwd.map_or_else(|| vault_root.clone(), PathBuf::from);
+    acp::session::shell_lookup::is_read_only_lookup(&code_root, &vault_root, &base, command)
 }
 
 /// The exact strings `tauri-acp.ts` declares as `AcpPermissionVerdict`.
@@ -866,6 +917,39 @@ mod tests {
 
         bind(&[]);
         assert_eq!(connected_code_folder(&vault), None, "no binding gives none");
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn before_any_binding_the_granted_project_above_an_atlas_vault_is_the_code_folder() {
+        use crate::vault::grants::{grant_source_root, EnforcedScope};
+        let base =
+            std::env::temp_dir().join(format!("atlas-acp-code-project-{}", std::process::id()));
+        std::fs::create_dir_all(base.join("product/atlas")).unwrap();
+        std::fs::create_dir_all(base.join("plain/notes")).unwrap();
+        let base = std::fs::canonicalize(&base).unwrap();
+        let (project, vault) = (base.join("product"), base.join("product/atlas"));
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+
+        assert_eq!(
+            connected_code_folder(&vault),
+            None,
+            "a project that is not a granted source gives none"
+        );
+        grant_source_root(&project);
+        assert_eq!(
+            connected_code_folder(&vault),
+            Some(project.clone()),
+            "the granted project the vault sits in is the code folder"
+        );
+        grant_source_root(&base.join("plain"));
+        assert_eq!(
+            connected_code_folder(&base.join("plain/notes")),
+            None,
+            "a vault not named atlas has no project above it"
+        );
 
         let _ = std::fs::remove_dir_all(&base);
     }

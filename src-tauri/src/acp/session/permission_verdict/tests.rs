@@ -178,15 +178,23 @@ fn a_plain_dot_path_is_hidden_and_an_ordinary_one_is_not() {
 }
 
 #[test]
-fn only_a_file_read_inside_the_code_folder_passes_never_a_folder_sweep_or_a_dot_or_secret_file() {
+fn a_file_or_folder_inside_the_code_folder_passes_even_a_dot_one_never_git_or_a_secret() {
     let base = std::env::temp_dir().join(format!("atlas-acp-code-{}", std::process::id()));
     let code = base.join("code");
     let outside = base.join("outside");
     std::fs::create_dir_all(code.join("src")).unwrap();
     std::fs::create_dir_all(code.join(".git")).unwrap();
+    std::fs::create_dir_all(code.join(".github").join("workflows")).unwrap();
+    std::fs::create_dir_all(code.join(".docker")).unwrap();
     std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(code.join(".github").join("workflows").join("ci.yml"), "").unwrap();
+    std::fs::write(code.join(".gitignore"), "").unwrap();
+    std::fs::write(code.join(".docker").join("config.json"), "").unwrap();
     std::fs::write(code.join("src").join("main.rs"), "").unwrap();
     std::fs::write(code.join(".env"), "").unwrap();
+    for login in [".envrc", ".dev.vars", ".mcp.json", ".my.cnf"] {
+        std::fs::write(code.join(login), "").unwrap();
+    }
     std::fs::write(code.join(".git").join("config"), "").unwrap();
     std::fs::write(outside.join("secret.txt"), "").unwrap();
     #[cfg(unix)]
@@ -203,19 +211,35 @@ fn only_a_file_read_inside_the_code_folder_passes_never_a_folder_sweep_or_a_dot_
         "a source file reads without asking"
     );
     assert!(
-        !at(code.clone()),
-        "a sweep of the folder itself asks, since it would reach dot files"
+        at(code.clone()),
+        "the folder itself passes, so a search of the code runs"
+    );
+    assert!(at(code.join("src")), "a folder below it passes too");
+    assert!(!at(code.join(".git")), "the Git folder itself asks");
+    assert!(
+        at(code.join(".github").join("workflows").join("ci.yml")),
+        "a file in a dot folder of the project reads"
     );
     assert!(
-        !at(code.join("src")),
-        "a sweep of a folder below it asks too"
+        at(code.join(".gitignore")),
+        "a dot file of the project reads"
+    );
+    assert!(
+        !at(code.join(".docker").join("config.json")),
+        "a credential folder asks"
     );
     assert!(
         !at(code.join("src").join("missing.rs")),
         "a file that does not exist asks"
     );
-    assert!(!at(code.join(".env")), "a dot file asks");
-    assert!(!at(code.join(".git").join("config")), "a dot folder asks");
+    assert!(!at(code.join(".env")), "an env file asks");
+    for login in [".envrc", ".dev.vars", ".mcp.json", ".my.cnf"] {
+        assert!(!at(code.join(login)), "{login} holds a login and asks");
+    }
+    assert!(
+        !at(code.join(".git").join("config")),
+        "a file in the Git folder asks"
+    );
     assert!(
         !at(outside.join("secret.txt")),
         "a file outside the code folder asks"
@@ -270,6 +294,13 @@ fn a_code_folder_file_whose_name_marks_a_key_or_setting_still_asks() {
     ] {
         assert!(!plant(name), "{name} asks");
     }
+    for folder in ["repo.git", "secrets"] {
+        let path = code.join(folder);
+        assert!(
+            !inside_code_folder(&root, Some(path.to_str().unwrap())),
+            "the folder {folder} asks"
+        );
+    }
     assert!(
         plant("tokens/colors.css"),
         "a folder of design tokens is not a key"
@@ -287,7 +318,7 @@ fn a_code_folder_file_whose_name_marks_a_key_or_setting_still_asks() {
         let link = code.join("src").join("settings.txt");
         assert!(
             !inside_code_folder(&root, Some(link.to_str().unwrap())),
-            "a link inside that lands on a dot file asks"
+            "a link inside that lands on an env file asks"
         );
     }
 

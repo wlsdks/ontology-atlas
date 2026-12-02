@@ -113,7 +113,7 @@ const BASE: Record<string, FakeFile> = {
 };
 
 describe('rebuildLocalManifestIncremental equivalence', () => {
-  /** Walk counters must survive the incremental path; the first-run card reads `sourceFileCount`. */
+  /** Walk counters must survive the incremental path; planning a change reads `sourceFileCount`. */
   it('matches a full rebuild in a folder with source files', async () => {
     const withCode = {
       ...BASE,

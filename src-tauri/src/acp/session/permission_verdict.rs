@@ -41,9 +41,9 @@ pub(crate) fn permission_verdict(vault_root: &Path, file_path: Option<&str>) -> 
     }
 }
 
-/// Whether `file_path` is an existing regular file in the vault's connected code folder once links
-/// resolve, unpadded, with no dot, `*.git` or secret-looking component below it. A folder never passes: a sweep
-/// of it would reach the dot and secret files this refuses one by one. A write still asks.
+/// Whether `file_path` is an existing regular file or folder in the vault's code folder once links
+/// resolve, unpadded, with no `*.git`, credential or secret-looking component below it. A folder passes so a
+/// search can run there; the screen passes only reads and searches, and a write still asks.
 pub(crate) fn inside_code_folder(source_root: &Path, file_path: Option<&str>) -> bool {
     let Some(text) = file_path else {
         return false;
@@ -62,37 +62,65 @@ pub(crate) fn inside_code_folder(source_root: &Path, file_path: Option<&str>) ->
         return false;
     }
     let resolved = resolve_for_comparison(raw);
-    if !std::fs::metadata(&resolved).is_ok_and(|meta| meta.is_file()) {
+    let Ok(meta) = std::fs::metadata(&resolved) else {
         return false;
-    }
+    };
     let Ok(below) = resolved.strip_prefix(source_root).map(Path::to_path_buf) else {
         return false;
     };
-    let names: Option<Vec<&str>> = below
+    let Some(names) = below
         .components()
         .map(|part| match part {
             std::path::Component::Normal(name) => name.to_str(),
             _ => None,
         })
-        .collect();
-    let Some((file_name, folders)) = names.as_deref().and_then(<[&str]>::split_last) else {
+        .collect::<Option<Vec<&str>>>()
+    else {
         return false;
     };
-    folders.iter().all(|name| ordinary_name(name))
+    if meta.is_dir() {
+        return names.iter().all(|name| ordinary_name(name));
+    }
+    let Some((file_name, folders)) = names.split_last() else {
+        return false;
+    };
+    meta.is_file()
+        && folders.iter().all(|name| ordinary_name(name))
         && ordinary_name(file_name)
         && !secret_word_in_file_name(file_name)
 }
 
-fn ordinary_name(name: &str) -> bool {
-    !name.starts_with('.')
-        && !name.to_ascii_lowercase().ends_with(".git")
+/// A name below the code folder the agent may read without a card. Dot folders such as `.github`
+/// pass; `.git`, Harness's secret names and the credential folders below do not.
+pub(super) fn ordinary_name(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    !lower.ends_with(".git")
+        && !CREDENTIAL_NAMES.contains(&lower.as_str())
         && !crate::harness_source::scope::is_denied_name(name)
         && !SECRET_FRAGMENTS
             .iter()
             .any(|fragment| name.to_lowercase().contains(fragment))
 }
 
-fn is_hidden_or_control(c: char) -> bool {
+/// Folders and files that hold registry, cloud, cluster, database or MCP logins, beyond Harness's
+/// own list.
+const CREDENTIAL_NAMES: &[&str] = &[
+    ".docker",
+    ".kube",
+    ".azure",
+    ".gcloud",
+    ".config",
+    ".hg",
+    ".svn",
+    ".envrc",
+    ".dev.vars",
+    ".yarnrc.yml",
+    ".terraformrc",
+    ".my.cnf",
+    ".mcp.json",
+];
+
+pub(super) fn is_hidden_or_control(c: char) -> bool {
     c.is_control()
         || matches!(c, '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{200B}'..='\u{200F}'
             | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{FEFF}')
@@ -130,7 +158,7 @@ const SECRET_FRAGMENTS: &[&str] = &[
 
 /// A file (not folder) name holding one of these words, split at `.`, `-`, `_` and spaces:
 /// `prod.env`, `deploy_key`, `github-token.txt`. A folder such as `tokens/` may hold design tokens.
-fn secret_word_in_file_name(name: &str) -> bool {
+pub(super) fn secret_word_in_file_name(name: &str) -> bool {
     const WORDS: &[&str] = &["env", "token", "tokens", "key", "keys", "private"];
     name.to_lowercase()
         .split(['.', '-', '_', ' '])
@@ -140,7 +168,7 @@ fn secret_word_in_file_name(name: &str) -> bool {
 /// Canonicalizes the deepest existing ancestor and re-appends the rest: a new file
 /// cannot be canonicalized (`/var` vs `/private/var`), yet an inside link pointing
 /// outside must resolve.
-fn resolve_for_comparison(path: &Path) -> PathBuf {
+pub(super) fn resolve_for_comparison(path: &Path) -> PathBuf {
     if let Ok(canonical) = std::fs::canonicalize(path) {
         return canonical;
     }

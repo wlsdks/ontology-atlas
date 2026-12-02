@@ -300,6 +300,7 @@ pub fn run() {
             acp::session::acp_send,
             acp::session::acp_stop,
             acp::session::acp_permission_verdict,
+            acp::session::acp_command_verdict,
             vault::location::pick_vault_directory,
             project_source::access::pick_source_directory,
             planning::commands::planning_supported,

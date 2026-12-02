@@ -16,10 +16,11 @@ Relation light on focus and path: [`light.md`](light.md).
 
 ### How much of the code is on the map, and since when
 
-From `md` up, the map's top row carries one chip for a folder with a project:
+From `md` up, the map's top row carries one chip for a folder with a project,
+or for a folder with no concept yet while an in-app agent turn runs in it:
 the share of the code's abilities on the map, which analysis counted it and
 how long ago ("62% on the map · Analysis 3 · 4 days ago"). The share is the
-project note's `Not mapped yet` line; the analyses come from
+project note's `Not mapped yet` line, else the latest counted analysis; the analyses come from
 `.ontology-atlas/map-analysis.jsonl`, which the MCP server appends after each
 concept write (`mcp/README.md`, "The map analysis record"). Nothing else is
 measured: there is no completeness score.
@@ -27,10 +28,15 @@ measured: there is no completeness score.
 Pressing the chip opens a short panel under it and keeps the chip pressed; a
 second press, Escape or a press outside closes it. The panel gives the share
 in counts, when it was counted, the five newest analyses with the share before
-and after each, and the next step: **Map the rest of the code**. Without a record the chip says no
+and after each, and the next step: **Map the rest of the code**, offered only from the note's line,
+which that run reads. Without a record the chip says no
 analysis was recorded and the panel says where the record comes from; a record
 that cannot be read says so and keeps the note's share. A line under ten
-minutes old, or a press that is mapping, reads as analyzing now. The app reads
+minutes old, or a press that is mapping, reads as analyzing now, with the share
+or, before one is counted, the analysis number. While a turn runs in a folder
+with no concept or record yet (its heartbeat is fresh, `.ontology-atlas/agent-activity.json`),
+the chip reads "Analyzing the code now" and its panel says the agent is reading
+the code; it leaves when the turn ends. The app reads
 the file's last 1 MiB, never writes it, and rereads it on the folder watch.
 
 ### Optional continued analysis

@@ -21,7 +21,6 @@ import { renameTitleHeading, replaceLeadParagraph } from "./lead-paragraph";
 import { useManualWriteUndo } from "./use-manual-write-undo";
 import { selectTopologyNodeRouteState } from "../route-state/url-state";
 import { useAgentConnectModel } from "../agent/use-agent-connect-model";
-import { useBootstrapFlow } from "./use-bootstrap-flow";
 import { useTopologyEdgeInteractions } from "./use-topology-edge-interactions";
 
 interface Options {
@@ -299,7 +298,6 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     }));
   }, [setRouteState, setCreateNodeOpen]);
   const canCreateNode = vault.manifest !== null;
-  const [mapRevealToken, setMapRevealToken] = useState(0);
   const {
     selectedEdge, setSelectedEdge, edgePanelModel, edgePanelOpen, heldEdgePanelModel,
     setHoverEdge, handleHoverEdge, hoverEdgeCardModel, handleHoverCluster, clusterHoverCardModel,
@@ -313,16 +311,6 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
   const agentConnect = useAgentConnectModel({ agentActivityStatus });
   // The AI connection sheet never opens by itself after a folder opens: a modal over the first map
   // makes the first interaction "close". Connection intent comes only from a click.
-  const { bootstrapOpen, setBootstrapOpen, bootstrapPlan, runBootstrap } = useBootstrapFlow({
-    vault,
-    onCompleted: ({ addedToExisting, elementCount }) => {
-      setMapRevealToken((n) => n + 1);
-      toast.show(
-        t(addedToExisting ? "bootstrap.toastAdded" : "bootstrap.toastDone", { count: elementCount }),
-        "success",
-      );
-    },
-  });
   const createNode = useCallback(
     async (input: CreateNodeInput, { keepOpen = false }: { keepOpen?: boolean } = {}): Promise<boolean> => {
       let built: { slug: string; markdown: string };
@@ -539,13 +527,13 @@ export function useTopologyAuthoring({ setRouteState, meaningEditorIntent, meani
     }
   }, [nodeEditTarget, runManualWrite, selectedOntologyNode, setRouteState, t, toast, vault]);
   return {
-    canCreateNode, createNodeOpen, bootstrapOpen, setCreateNodeOpen, nodeEditTarget, agentActivityStatus,
+    canCreateNode, createNodeOpen, setCreateNodeOpen, nodeEditTarget, agentActivityStatus,
     agentFocusNodeId, agentServer, acpTurnActivityFrame, setAcpTurnActivityFrame, nodeBody,
     saveNodeExplanation, meaningEditorState, meaningEditorSource, edgePanelOpen, setHoverEdge,
-    setMeaningEditorState, setSelectedEdge, closeCreateNode, selectedEdge, setBootstrapOpen, bootstrapPlan,
-    runBootstrap, createNode, createNodeDomainOptions, createNodeExistingConcepts, createSelection,
+    setMeaningEditorState, setSelectedEdge, closeCreateNode, selectedEdge,
+    createNode, createNodeDomainOptions, createNodeExistingConcepts, createSelection,
     runManualWrite, undoLastManualWrite, addConceptInGroup, renameConcept, saveConceptDescription, deleteReferrers, deleteConcept,
-    agentAttributedRecentNodeId, agentConnect, mapRevealToken, handleHoverEdge, mapRelationPreview,
+    agentAttributedRecentNodeId, agentConnect, handleHoverEdge, mapRelationPreview,
     handleHoverCluster, openMeaningEditor, heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview,
     applyMeaningEditor, closeMeaningEditor, meaningEditorRelations, removeIncomingRelation, hoverEdgeCardModel, clusterHoverCardModel, heldEdgePanelModel,
     edgePanelModel, setAcpRelationPreview

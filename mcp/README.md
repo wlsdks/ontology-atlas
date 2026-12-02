@@ -1083,7 +1083,9 @@ title or code: `v` (1), `analysis` and `session` ids, `number`, `origin`
 when it is shaped like a runtime id such as `codex-acp`, else null),
 `sourceCommit` and `sourceDirty` of the connected code, `abilities`
 (`total`, `offMap`) and `areas` (`total`, `notMapped`), measured as
-`validate_vault` measures them at that moment, and `concepts` (`added`,
+`validate_vault` measures them at that moment (a repository too small to be
+listed as areas counts its surveyed abilities: `offMap` is those no node
+places, names or excludes), and `concepts` (`added`,
 `changed`, `removed`) for the session so far. `null` means not measured, for
 example with no code connected.
 

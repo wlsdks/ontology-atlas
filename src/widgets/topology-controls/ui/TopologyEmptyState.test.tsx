@@ -152,29 +152,4 @@ describe("TopologyEmptyState", () => {
     expect(onCreateNode).toHaveBeenCalledTimes(1);
   });
 
-  it('makes start-from-docs the primary CTA and demotes the macOS notice when docs exist', () => {
-    const onStartFromDocs = vi.fn();
-    render(
-      <IntlProvider locale="ko" messages={koMessages}>
-        <TopologyEmptyState conceptCount={0} docsFoundCount={4} onStartFromDocs={onStartFromDocs} />
-      </IntlProvider>,
-    );
-    const button = screen.getByTestId("empty-start-from-docs");
-    expect(button).toHaveTextContent("내 문서로 지도 만들기");
-    // The misdirection that offered an app install to someone who just opened a vault disappears on this branch.
-    expect(screen.queryByText(/macOS/)).not.toBeInTheDocument();
-    // The user's documents are acknowledged first (both the kicker and the body).
-    expect(screen.getAllByText(/4개/).length).toBeGreaterThanOrEqual(1);
-    button.click();
-    expect(onStartFromDocs).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows no bootstrap CTA when docsFoundCount is 0', () => {
-    render(
-      <IntlProvider locale="ko" messages={koMessages}>
-        <TopologyEmptyState conceptCount={0} docsFoundCount={0} onStartFromDocs={vi.fn()} />
-      </IntlProvider>,
-    );
-    expect(screen.queryByTestId("empty-start-from-docs")).not.toBeInTheDocument();
-  });
 });

@@ -39,17 +39,15 @@ Deleted, foreign, ambiguous or changed claims ask for a new measurement before
 navigation. The compact inspector and full-detail action share this resolution;
 opening the concept performs no document write.
 
-## 2. Bootstrap from existing docs
+## 2. Existing docs are evidence, not a map
 
-Opening a folder that has markdown but no `kind:` frontmatter shows a topology
-empty state that acknowledges the found documents and offers **Build the map from
-my documents** — a blocking dialog that proposes candidates from the already scanned
-manifest (root README → project title · 1-depth folders → domains · each doc →
-element with `domain:`), and on confirm writes only frontmatter to the accepted
-docs (bodies untouched) plus one new `project.md`. Candidate derivation is pure:
-`src/features/docs-vault-local/lib/bootstrap-candidates.ts`, the in-app
-equivalent of MCP `analyze_repo_structure`, so both ingress paths converge on
-the same shape. The dialog never says "ontology".
+Markdown without `kind:` frontmatter never becomes a map by its folders. The
+first map comes from an agent reading the code and the docs together: the
+start card's first step and the **Build ontology from code** door send the one
+prompt in `src/features/first-run-starter/model/build-from-code-prompt.ts`,
+which asks the agent to finish the map in one turn without stopping for
+approval. Typed documents (an ontology that already follows the Atlas spec)
+draw as soon as the folder opens.
 
 ## 3. Meaning and time surfaces
 
@@ -86,9 +84,9 @@ the same shape. The dialog never says "ontology".
 - **Magnitude & type scale** — domain/capability radii encode descendant
   count (log-compressed); labels/engraved numerals scale sub-linearly with
   zoom (widthCache keys include quantized font size).
-- **First-map reveal** — after "Build the map from my documents", nodes assemble out
-  of the project position and spring-settle into place (reduced-motion
-  arrives instantly).
+- **First-map reveal** — the map widget's `revealToken` assembles nodes out
+  of the project position and spring-settles them (reduced-motion arrives
+  instantly). No screen increments it today.
 - **Idle frame gate** — the canvas stops physics+paint after 1.2s of true
   idle and then schedules no frames; input, new data, a resize, a theme or
   motion-preference change, and `requestOntologyMapFrame()` wake it.

@@ -4,19 +4,115 @@ use crate::acp::registry::registry_agent;
 /// App sessions must not inherit global settings with pre-allowed `Bash(*)` or `Write(*)`.
 #[test]
 fn isolated_config_never_inherits_a_permissive_allow_list() {
-    let settings: serde_json::Value = serde_json::from_str(ISOLATED_CLAUDE_SETTINGS)
+    let settings: serde_json::Value = serde_json::from_str(&isolated_claude_settings())
         .expect("isolated settings must be valid JSON");
     let perms = &settings["permissions"];
     assert_eq!(
         perms["defaultMode"], "default",
         "model self-approval removes the gate"
     );
-    for key in ["allow", "deny", "ask"] {
+    for key in ["allow", "ask"] {
         assert_eq!(
             perms[key].as_array().map(|a| a.len()),
             Some(0),
             "{key} is not empty; pre-allowed entries pass in every mode"
         );
+    }
+    let deny = perms["deny"].as_array().expect("a deny list");
+    assert!(
+        deny.iter()
+            .all(|rule| rule.as_str().is_some_and(|r| r.starts_with("Read(//**/"))),
+        "deny holds only read rules for secret files"
+    );
+}
+
+/// The agent's own search skips secret files wherever they sit, and still reads ordinary source,
+/// prose and the vault's own concept files that only mention a secret word.
+#[test]
+fn secret_files_are_denied_to_the_agent_tools_and_ordinary_ones_are_not() {
+    let patterns = secret_read_patterns();
+    let denied = |path: &str| {
+        let lower = path.to_lowercase();
+        let names: Vec<&str> = lower.split('/').collect();
+        patterns
+            .iter()
+            .any(|pattern| match pattern.strip_suffix("/**") {
+                Some(folder) => names[..names.len() - 1]
+                    .iter()
+                    .any(|name| name_matches(folder.as_bytes(), name.as_bytes())),
+                None => names
+                    .iter()
+                    .any(|name| name_matches(pattern.as_bytes(), name.as_bytes())),
+            })
+    };
+    for secret in [
+        ".env",
+        "src/.env.local",
+        "prod.env",
+        ".envrc",
+        ".mcp.json",
+        "certs/server.pem",
+        "deploy_key",
+        "config/secrets.yml",
+        ".git/config",
+        ".aws/credentials",
+        "config/github-token.txt",
+        "gcp-key.json",
+        "master-key.json",
+        "access_token.json",
+        "token.txt",
+        "service.keys",
+        "config/private.json",
+        "config/prod.env.json",
+        "config/env.production",
+        "db_password.yaml",
+        "api_key.conf",
+        "credentials.csv",
+        "passwords.csv",
+        "secrets.db",
+        "k8s/kubeconfig.yaml",
+        "htpasswd",
+        ".claude/settings.local.json",
+    ] {
+        assert!(denied(secret), "{secret} is readable by the agent");
+    }
+    for ordinary in [
+        "src/app.ts",
+        "app/styles/tokens.css",
+        ".github/workflows/ci.yml",
+        ".gitignore",
+        "src/db/primary_key.rs",
+        "src/auth/PasswordResetForm.tsx",
+        "src/ui/SecretsPanel.tsx",
+        "src/api/ApiKeyController.ts",
+        "src/secrets/manager.ts",
+        "src/vite-env.d.ts",
+        "src/private/router.ts",
+        "atlas/capabilities/password-reset.md",
+        "atlas/capabilities/api-key-rotation.md",
+        "atlas/domains/credentials.md",
+        "package.json",
+    ] {
+        assert!(!denied(ordinary), "{ordinary} is hidden from the agent");
+    }
+}
+
+/// One name against one pattern part: `*` is any run of characters, `[...]` one of them.
+fn name_matches(pattern: &[u8], name: &[u8]) -> bool {
+    match pattern.split_first() {
+        None => name.is_empty(),
+        Some((b'*', rest)) => (0..=name.len()).any(|i| name_matches(rest, &name[i..])),
+        Some((b'[', rest)) => {
+            let Some(end) = rest.iter().position(|&c| c == b']') else {
+                return false;
+            };
+            name.split_first().is_some_and(|(first, tail)| {
+                rest[..end].contains(first) && name_matches(&rest[end + 1..], tail)
+            })
+        }
+        Some((head, rest)) => name
+            .split_first()
+            .is_some_and(|(first, tail)| first == head && name_matches(rest, tail)),
     }
 }
 
@@ -114,7 +210,7 @@ fn prepare_isolated_config_writes_our_settings_and_links_credentials() {
     let dir = prepare_isolated_config("claude-acp", &app_data, Some(&home), None, "").unwrap();
     assert_eq!(
         std::fs::read_to_string(dir.join("settings.json")).unwrap(),
-        ISOLATED_CLAUDE_SETTINGS
+        isolated_claude_settings()
     );
     #[cfg(unix)]
     {
@@ -135,7 +231,7 @@ fn prepare_isolated_config_writes_our_settings_and_links_credentials() {
     let dir2 = prepare_isolated_config("claude-acp", &app_data, Some(&home), None, "").unwrap();
     assert_eq!(
         std::fs::read_to_string(dir2.join("settings.json")).unwrap(),
-        ISOLATED_CLAUDE_SETTINGS,
+        isolated_claude_settings(),
         "re-preparing must restore our settings"
     );
 
