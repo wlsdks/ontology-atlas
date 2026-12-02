@@ -13,13 +13,15 @@ interface AgentChatIntentDetail {
    * turn and every write still stops at the permission card.
    */
   prompt?: string | null;
+  /** The folder whose map the request is for; the map holds it until that folder is the one open. */
+  vaultRoot?: string | null;
 }
 
 /** True only when the currently mounted workbench explicitly accepts this request. */
-export function requestAgentChat(runtimeId:string|null=null,prompt:string|null=null):boolean {
+export function requestAgentChat(runtimeId:string|null=null,prompt:string|null=null,vaultRoot:string|null=null):boolean {
   if(typeof window==='undefined')return false;
   return !window.dispatchEvent(new CustomEvent<AgentChatIntentDetail>(AGENT_CHAT_INTENT_EVENT,{
-    cancelable:true,detail:{runtimeId,prompt},
+    cancelable:true,detail:{runtimeId,prompt,vaultRoot},
   }));
 }
 
@@ -34,12 +36,13 @@ export function queueAgentChatIntent(
    */
   runtimeId: string | null,
   prompt: string | null = null,
+  vaultRoot: string | null = null,
 ): void {
   if (typeof window === 'undefined') return;
   try {
     window.sessionStorage.setItem(
       AGENT_CHAT_INTENT_QUEUE_KEY,
-      JSON.stringify({ runtimeId, prompt } satisfies AgentChatIntentDetail),
+      JSON.stringify({ runtimeId, prompt, vaultRoot } satisfies AgentChatIntentDetail),
     );
   } catch {
     // Navigation still proceeds. The map will simply have no queued request.
@@ -49,7 +52,11 @@ export function queueAgentChatIntent(
 export interface QueuedAgentChatIntent {
   runtimeId: string | null;
   prompt: string | null;
+  vaultRoot: string | null;
 }
+
+const textOrNull = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() ? value : null;
 
 /** Returns `undefined` when no valid queued request exists. Always clears the slot. */
 export function consumeQueuedAgentChatIntent(): QueuedAgentChatIntent | undefined {
@@ -75,6 +82,7 @@ export function consumeQueuedAgentChatIntent(): QueuedAgentChatIntent | undefine
       // A malformed or absent prompt degrades to an ordinary open rather than failing the whole
       // request — the door's first promise is the conversation, the sentence is the convenience.
       prompt,
+      vaultRoot: textOrNull(parsed.vaultRoot),
     };
   } catch {
     return undefined;
@@ -82,7 +90,7 @@ export function consumeQueuedAgentChatIntent(): QueuedAgentChatIntent | undefine
 }
 
 export function subscribeAgentChatIntent(
-  handler: (runtimeId: string | null, prompt: string | null) => void | boolean,
+  handler: (runtimeId: string | null, prompt: string | null, vaultRoot: string | null) => void | boolean,
 ): () => void {
   if (typeof window === 'undefined') return () => {};
   const listener = (event: Event) => {
@@ -90,6 +98,7 @@ export function subscribeAgentChatIntent(
     const accepted=handler(
       detail?.runtimeId ?? null,
       typeof detail?.prompt === 'string' && detail.prompt.trim() ? detail.prompt : null,
+      textOrNull(detail?.vaultRoot),
     );
     if(accepted===true)event.preventDefault();
   };

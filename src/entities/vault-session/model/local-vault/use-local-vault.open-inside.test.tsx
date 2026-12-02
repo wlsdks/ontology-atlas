@@ -19,6 +19,11 @@ const mocks = vi.hoisted(() => ({
   pickedPath: '/Users/dana/my-product' as string | null,
   /** Directory listings by absolute path; a missing key means "not a directory". */
   listings: {} as Record<string, string[]>,
+  /** Every entry name of a folder, files included, by absolute path. */
+  entries: {} as Record<string, string[]>,
+  /** Resolves the picker when called; null while the picker is still up. */
+  releasePicker: null as (() => void) | null,
+  holdPicker: false,
   /** Every handle `createTauriVaultHandle` was asked to build, in order. */
   createdHandles: [] as string[],
   putRecords: [] as Array<{ name: string; desktopRootPath?: string }>,
@@ -30,6 +35,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
     if (!names) throw new Error(`not a directory: ${rootPath}`);
     return names;
   },
+  listTauriEntryNames: async (rootPath: string) => mocks.entries[rootPath] ?? [],
   tauriVaultPathExists: async () => true,
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => ({
@@ -39,8 +45,10 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => ({
   },
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => ({
-  pickTauriVaultDirectory: async () =>
-    mocks.pickedPath === null ? null : { name: 'picked', __picked: true },
+  pickTauriVaultDirectory: async () => {
+    if (mocks.holdPicker) await new Promise<void>((release) => { mocks.releasePicker = release; });
+    return mocks.pickedPath === null ? null : { name: 'picked', __picked: true };
+  },
   vaultRootRejectionReason: () => null,
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
@@ -71,6 +79,9 @@ const MAP_FILES = ['orders.md', 'billing.md'];
 beforeEach(() => {
   mocks.pickedPath = '/Users/dana/my-product';
   mocks.listings = {};
+  mocks.entries = {};
+  mocks.holdPicker = false;
+  mocks.releasePicker = null;
   mocks.createdHandles = [];
   mocks.putRecords = [];
 });
@@ -142,5 +153,49 @@ describe('opening a folder: a person who picked a project expects the map inside
 
     expect(mocks.putRecords, 'remembered as a vault a folder nobody picked').toHaveLength(0);
     expect(result.current.openedInsidePickedFolder).toBeNull();
+  });
+});
+
+describe('opening a code folder that has no map yet', () => {
+  it('opens nothing and asks to confirm a map beside the code', async () => {
+    mocks.entries['/Users/dana/my-product'] = ['package.json', 'src', 'README.md'];
+    const { result } = renderHook(() => useLocalVaultInternal());
+
+    await act(async () => {
+      await result.current.open();
+    });
+
+    expect(mocks.putRecords, 'the code folder itself became the map, so the agent writes among the code').toHaveLength(0);
+    expect(result.current.pickedCodeProject).toBe('/Users/dana/my-product');
+  });
+
+  it('never diverts the folder a creation door picked, whose shape the person already chose', async () => {
+    mocks.entries['/Users/dana/my-product'] = ['package.json', 'src'];
+    const { result } = renderHook(() => useLocalVaultInternal());
+
+    await act(async () => {
+      await result.current.open({ starter: { locale: 'en', shape: { map: false, wiki: true } } });
+    });
+
+    expect(result.current.pickedCodeProject).toBeNull();
+    expect(mocks.putRecords, 'the chosen wiki shape was dropped for a code map').toHaveLength(1);
+  });
+
+  it('keeps the open folder drawn while the picker is still up', async () => {
+    mocks.holdPicker = true;
+    const { result } = renderHook(() => useLocalVaultInternal());
+    const before = result.current.status;
+
+    let opening: Promise<unknown> = Promise.resolve();
+    act(() => {
+      opening = result.current.open();
+    });
+    await waitFor(() => expect(mocks.releasePicker).not.toBeNull());
+    expect(result.current.status, 'the map was cleared before any folder was chosen').toBe(before);
+
+    await act(async () => {
+      mocks.releasePicker?.();
+      await opening;
+    });
   });
 });

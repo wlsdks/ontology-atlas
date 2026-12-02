@@ -23,13 +23,56 @@ pub(super) fn claude_credentials_service(config_dir: &Path) -> String {
 #[cfg(any(target_os = "macos", test))]
 const DEFAULT_CLAUDE_CREDENTIALS_SERVICE: &str = "Claude Code-credentials";
 
-/// Not a precedence list; `choose_terminal_credential` decides.
+/// Where a terminal manager keeps one Claude config folder per profile, each with its own login;
+/// a terminal it opens sets `CLAUDE_CONFIG_DIR` to `<profile>/home`, which the app never sees.
 #[cfg(any(target_os = "macos", test))]
-fn terminal_login_services(home: &Path) -> Vec<String> {
-    vec![
-        DEFAULT_CLAUDE_CREDENTIALS_SERVICE.to_string(),
-        claude_credentials_service(&home.join(".claude")),
-    ]
+const TERMINAL_PROFILE_ROOT: &[&str] =
+    &["Library", "Application Support", "orca", "claude-profiles"];
+
+/// Bounds the keychain reads one session start may make.
+#[cfg(any(target_os = "macos", test))]
+const MAX_TERMINAL_PROFILES: usize = 16;
+
+/// `<root>/<profile>/home` folders that exist, sorted so the reads are stable; links are not followed.
+#[cfg(any(target_os = "macos", test))]
+fn terminal_profile_config_dirs(home: &Path) -> Vec<std::path::PathBuf> {
+    let root = TERMINAL_PROFILE_ROOT
+        .iter()
+        .fold(home.to_path_buf(), |path, part| path.join(part));
+    let Ok(entries) = std::fs::read_dir(&root) else {
+        return Vec::new();
+    };
+    let mut dirs: Vec<std::path::PathBuf> = entries
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .map(|entry| entry.path().join("home"))
+        .filter(|dir| std::fs::symlink_metadata(dir).is_ok_and(|meta| meta.is_dir()))
+        .collect();
+    dirs.sort();
+    dirs.truncate(MAX_TERMINAL_PROFILES);
+    dirs
+}
+
+/// Each keychain item a terminal's Claude could sign in with, beside the `.claude.json` that
+/// names its account. Not a precedence list; `choose_terminal_credential` decides.
+#[cfg(any(target_os = "macos", test))]
+fn terminal_login_services(home: &Path) -> Vec<(String, std::path::PathBuf)> {
+    let home_document = home.join(".claude.json");
+    let mut services = vec![
+        (
+            DEFAULT_CLAUDE_CREDENTIALS_SERVICE.to_string(),
+            home_document.clone(),
+        ),
+        (
+            claude_credentials_service(&home.join(".claude")),
+            home_document,
+        ),
+    ];
+    services.extend(terminal_profile_config_dirs(home).into_iter().map(|dir| {
+        let document = dir.join(".claude.json");
+        (claude_credentials_service(&dir), document)
+    }));
+    services
 }
 
 /// Compared by digest and write time, never by handling the secret again.
@@ -43,11 +86,14 @@ struct CredentialCarrier {
     pub(crate) written: Option<String>,
     /// The account half of the item name decides whether Claude Code reads it; `None` for a file.
     pub(crate) account: Option<String>,
+    /// When the login's access token lapses, in Unix milliseconds; `None` when it does not say.
+    pub(crate) expires_at_ms: Option<i64>,
 }
 
-/// Agreeing carriers name the login; disagreeing ones are decided by the newest
-/// write (the terminal rewrites the one it uses); anything else is `None` and nothing
-/// is installed. Stamps must share one clock (UTC), and `claude auth status` cannot arbitrate.
+/// Agreeing carriers name the login. Disagreeing ones are decided by the login that lapses
+/// last: a login in use is refreshed, while a status check alone rewrites a dead one's item and
+/// makes it look newest. Without every expiry, the newest write decides (UTC stamps); anything
+/// else is `None` and nothing is installed.
 #[cfg(any(target_os = "macos", test))]
 fn choose_terminal_credential(carriers: &[CredentialCarrier]) -> Option<usize> {
     let first = carriers.first()?;
@@ -56,6 +102,23 @@ fn choose_terminal_credential(carriers: &[CredentialCarrier]) -> Option<usize> {
         .all(|carrier| carrier.digest == first.digest)
     {
         return Some(0);
+    }
+    if carriers
+        .iter()
+        .all(|carrier| carrier.expires_at_ms.is_some())
+    {
+        let latest = carriers
+            .iter()
+            .filter_map(|carrier| carrier.expires_at_ms)
+            .max()?;
+        let mut lapsing_last = carriers
+            .iter()
+            .enumerate()
+            .filter(|(_, carrier)| carrier.expires_at_ms == Some(latest));
+        let (index, winner) = lapsing_last.next()?;
+        if !lapsing_last.any(|(_, carrier)| carrier.digest != winner.digest) {
+            return Some(index);
+        }
     }
     if carriers.iter().any(|carrier| carrier.written.is_none()) {
         return None;
@@ -73,6 +136,16 @@ fn choose_terminal_credential(carriers: &[CredentialCarrier]) -> Option<usize> {
         return None;
     }
     Some(index)
+}
+
+/// `claudeAiOauth.expiresAt` of a stored login, read in memory and never logged.
+#[cfg(any(target_os = "macos", test))]
+fn login_expires_at_ms(secret: &str) -> Option<i64> {
+    serde_json::from_str::<serde_json::Value>(secret)
+        .ok()?
+        .get("claudeAiOauth")?
+        .get("expiresAt")?
+        .as_i64()
 }
 
 /// The digest is the only form of the secret compared, logged or kept.
@@ -153,6 +226,12 @@ fn merge_oauth_account(
 /// session, because that item shadows the linked file. Failure is silent.
 /// The secret rides one `security` argv, as when Claude Code writes the item itself; only its digest is logged.
 pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
+    // A login the person made for this folder is theirs; copying or linking the terminal's over
+    // it would undo the sign-in. Reset removes the mark and returns the folder to the mirror.
+    if crate::acp::isolation::signed_in_here(config_dir) {
+        log::info!("acp login kept: signed in for the app's folder");
+        return true;
+    }
     #[allow(unused_mut)]
     let mut mirrored = false;
     #[cfg(target_os = "macos")]
@@ -167,7 +246,8 @@ pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
         // The file counts as a carrier beside the keychain items.
         let mut secrets: Vec<String> = Vec::new();
         let mut carriers: Vec<CredentialCarrier> = Vec::new();
-        for service in terminal_login_services(home) {
+        let mut documents: Vec<PathBuf> = Vec::new();
+        for (service, document) in terminal_login_services(home) {
             let mut read = std::process::Command::new("security");
             read.args(["find-generic-password", "-s", &service, "-w"]);
             let Some(secret) = bounded_output(read, KEYCHAIN_PROBE_TIMEOUT) else {
@@ -187,8 +267,10 @@ pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
                 digest: credential_digest(&secret),
                 written,
                 account,
+                expires_at_ms: login_expires_at_ms(&secret),
             });
             secrets.push(secret);
+            documents.push(document);
         }
         let terminal_file = home.join(".claude").join(".credentials.json");
         if let Ok(secret) = std::fs::read_to_string(&terminal_file) {
@@ -199,13 +281,15 @@ pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
                     digest: credential_digest(&secret),
                     written: file_written(&terminal_file),
                     account: None,
+                    expires_at_ms: login_expires_at_ms(&secret),
                 });
                 secrets.push(secret);
+                documents.push(home.join(".claude.json"));
             }
         }
 
-        let chosen = choose_terminal_credential(&carriers)
-            .and_then(|at| Some((carriers.get(at)?, secrets.get(at)?)));
+        let chosen_at = choose_terminal_credential(&carriers);
+        let chosen = chosen_at.and_then(|at| Some((carriers.get(at)?, secrets.get(at)?)));
         if let Some((carrier, chosen_secret)) = chosen {
             let account = mirror_account(&carriers, home);
             // Skip when identical so a locked keychain is not prompted. Reads are
@@ -269,7 +353,10 @@ pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
             );
         }
 
-        let terminal_document = std::fs::read_to_string(home.join(".claude.json"))
+        let terminal_document_path = chosen_at
+            .and_then(|at| documents.get(at).cloned())
+            .unwrap_or_else(|| home.join(".claude.json"));
+        let terminal_document = std::fs::read_to_string(terminal_document_path)
             .ok()
             .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
         if let Some(terminal_document) = terminal_document {

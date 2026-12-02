@@ -92,16 +92,18 @@ export function withKindFallback(
   return kind ? { kind: 'kind', text: kind } : label;
 }
 
-const DOTTED_MCP_TITLE = /^mcp\.([^.]+)\.([^.]+)$/;
+/** Codex's two spellings of an MCP call: `mcp.<server>.<tool>`, and `<server>: <tool>` in newer adapters. */
+const CODEX_MCP_TITLE = /^(?:mcp\.([^.]+)\.([^.]+)|([^\s:]+): (\S+))$/;
 
 /**
- * Codex titles a call `mcp.<server>.<tool>` and titles ordinary commands as well, so the dotted
- * spelling becomes `mcp__<server>__<tool>` only when the call's own envelope names the same tool.
+ * Codex titles ordinary commands as well, so either Codex spelling becomes
+ * `mcp__<server>__<tool>` only when the call's own envelope names the same tool.
  */
 export function canonicalToolTitle(title: string, rawInput: unknown): string {
-  const dotted = DOTTED_MCP_TITLE.exec(title.trim());
-  if (!dotted || !rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) return title;
-  const [, server, tool] = dotted;
+  const codex = CODEX_MCP_TITLE.exec(title.trim());
+  if (!codex || !rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) return title;
+  const server = codex[1] ?? codex[3];
+  const tool = codex[2] ?? codex[4];
   const envelope = rawInput as Record<string, unknown>;
   return envelope.server === server && envelope.tool === tool ? `mcp__${server}__${tool}` : title;
 }

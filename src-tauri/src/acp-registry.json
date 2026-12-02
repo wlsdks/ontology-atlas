@@ -433,7 +433,7 @@
       "verified": false,
       "icon": "/acp-icons/grok-build.svg",
       "brandInk": null,
-      "cli": null,
+      "cli": "grok",
       "launch": {
         "kind": "npx",
         "package": "@xai-official/grok@1.0.98",
@@ -632,7 +632,7 @@
       "verified": false,
       "icon": "/acp-icons/muse-code.svg",
       "brandInk": null,
-      "cli": null,
+      "cli": "muse",
       "launch": {
         "kind": "binary",
         "command": "muse",

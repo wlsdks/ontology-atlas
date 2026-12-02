@@ -245,3 +245,17 @@ The fourteenth, `hosted-worktree-facts`, Terminal seat only, specified, not buil
 | Gate, record | terminals spec criteria 5, 7; `01b5d13d`; macOS only |
 
 Another folder, act or timer needs a record.
+
+## Agents: a terminal profile's Claude login
+
+The fifteenth, for the app's Claude login mirror (2026-09-08), built:
+
+| | |
+|---|---|
+| Read | folder names under `~/Library/Application Support/orca/claude-profiles/`, at most 16, sorted, no link followed; per `<profile>/home`, the keychain item Claude Code names after that folder, and `oauthAccount` from its `.claude.json` once that login is chosen |
+| How | the mirror's own `security` reads; carriers compared by digest, chosen by the login that lapses last; the secret is held in memory only to install it in the app's item |
+| Never | any other file in a profile folder; a secret, digest or path in a payload; a write to a profile folder or its keychain item |
+| Gate | `a_terminal_profiles_login_is_gathered_with_its_own_account_document`, `profile_reads_stop_at_the_bound`, `the_login_that_lapses_last_wins_over_a_newer_write` in `src-tauri/src/acp/isolation/credential_mirror/tests.rs` |
+| Record | `e0c8ea7b` |
+
+Another root, file or field needs a new decision record.

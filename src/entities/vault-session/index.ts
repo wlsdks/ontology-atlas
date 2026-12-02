@@ -9,6 +9,7 @@ export type {
   AgentActivityState,
   AgentActivityStatus,
 } from './model/agent-activity-status';
+export { isAgentTurnRunning } from './model/agent-activity-status';
 export { useAgentServer } from './model/use-agent-server';
 export { useSummaryFreshness } from './model/use-summary-freshness';
 export {
