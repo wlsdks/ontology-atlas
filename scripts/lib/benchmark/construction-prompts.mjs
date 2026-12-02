@@ -9,7 +9,7 @@ const PARTS = [
     'ANSWER_LANGUAGE_SLOT', 'VAULT_HANDOFF_BASE', 'VAULT_MCP_SENTENCE',
     'VAULT_CONSTRUCTION_SENTENCE', 'vaultHandoffPrompt',
   ]],
-  ['src/features/first-run-starter/model/build-from-code-prompt.ts', ['buildFromCodePrompt']],
+  ['src/features/first-run-starter/model/build-from-code-prompt.ts', ['FIRST_MAP_OPENING', 'REPLY_LANGUAGE', 'replyLanguageLines', 'buildFromCodePrompt']],
 ];
 
 export function constructionPrompts(checkout, target, locale = 'en') {
