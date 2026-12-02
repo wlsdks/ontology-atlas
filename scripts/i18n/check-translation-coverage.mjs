@@ -111,7 +111,6 @@ export const ACCEPTED = {
       'settings.projectForm.fields.tagsPlaceholder': 'an example tag list',
     },
     'keep-terms': {
-      'analysisWorkbench.relationNotesPrompt': 'the Korean prompt names the field without the word frontmatter',
       'docsVault.desktopWelcome.contractFilesBody': 'the Korean text names the command git diff in lowercase',
       'gatewayNav.readFullSource': 'the Korean text says repository where English names GitHub',
       'metadata.descriptions.guide': 'the Korean text uses the short product name Atlas',

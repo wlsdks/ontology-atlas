@@ -26,7 +26,7 @@ interface Options {
   analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
   selectedSlug: string | null;
   topologyIndexPresentation: Pick<ReturnType<typeof useTopologyIndexPresentation>, "agentDockRequestedOpen" | "renderedIndexState">;
-  homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "meaningWorkbenchOpen" | "acpDockFrameOpen" | "reviewUsesSheet">;
+  homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "acpDockFrameOpen" | "agentDockUsesSheet">;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
     | "nodeBody"
@@ -64,7 +64,7 @@ export function useTopologyInspectorState({
   } = topologyCanvasFocus;
   const { ontologyInsight, handoffSource, selectedOntologyNode, changedSlugs, vault } = topologyVaultReadModel;
   const { nodeBody, nodeEditTarget, saveNodeExplanation, meaningEditorState, meaningEditorSource, createNodeOpen, edgePanelOpen } = topologyAuthoring;
-  const { meaningWorkbenchOpen, acpDockFrameOpen, reviewUsesSheet } = homeWorkbenchController;
+  const { acpDockFrameOpen, agentDockUsesSheet } = homeWorkbenchController;
   const { agentDockRequestedOpen, renderedIndexState } = topologyIndexPresentation;
 
   const handleSetPathSource = useCallback(
@@ -178,7 +178,6 @@ export function useTopologyInspectorState({
   );
   const nodePopoverVisible =
     selectedNodeFocusActive &&
-    !meaningWorkbenchOpen &&
     !acpDockFrameOpen &&
     !selectedRelationActive &&
     !createNodeOpen &&
@@ -205,7 +204,7 @@ export function useTopologyInspectorState({
   }, [detailCloseButtonRef, detailKeyboardTargetRef, panelDatasheetModel?.nodeId, panelOpen]);
   // A dismissed panel leaves the selection but frees the rail, so the tiles come back.
   const selectedNodeOwnsRightRail =
-    selectedNodeFocusActive && !nodePopoverDismissed && !meaningWorkbenchOpen && !acpDockFrameOpen;
+    selectedNodeFocusActive && !nodePopoverDismissed && !acpDockFrameOpen;
   // The connection card stands where the node inspector does, beside an open dock too, so the
   // right-rail tiles and activity chip step aside.
   const selectedEdgeOwnsRightRail = edgePanelOpen;
@@ -217,7 +216,7 @@ export function useTopologyInspectorState({
       : selectedSlug
         ? "compact-focus"
         : "visible";
-  const topologyUtilityChromeCompact = reviewUsesSheet || agentDockRequestedOpen;
+  const topologyUtilityChromeCompact = agentDockUsesSheet || agentDockRequestedOpen;
   const searchLaneCrowded = isSearchLaneCrowded({
     viewportBelowCrowdedWidth: useViewportBelow(SEARCH_LANE_CROWDED_BELOW_PX),
     indexExpanded: renderedIndexState === "expanded",

@@ -1,5 +1,4 @@
 {
-  "meaningTitle": "オントロジーのレビュー",
   "architectureTitle": "アーキテクチャのレビュー",
   "close": "ワークベンチを閉じる",
   "closeConversation": "会話を閉じる",
@@ -43,7 +42,6 @@
   "definitionMissing": "定義のプレビューはありません。",
   "openDefinition": "定義と境界を読む",
   "rationaleMissingShort": "理由なし",
-  "meaningPrompt": "このオントロジーのビジネス上の意味をレビューしてください。Atlasの読み取りだけを使い、関連する定義と境界をget_concepts(body: \"full\")で読みます。定義の欠落、責務の混在、矛盾するつながり、理由の欠落、ビジネスルールの不在を説明してください。記録された事実、仮説、不明点を区別してください。Vaultは変更しないでください。引用には正確なスラッグを使ってください。",
   "architecturePrompt": "このアーキテクチャを、記録されたビジネス上の責務と現在の実装に照らして分析してください。本文全体を読むAtlasの読み取りでプロファイルと関連する概念を読み、対応するアーキテクチャツールでソースを検査します。依存違反、変更の影響、不明な範囲、具体的な保守性の改善を、根拠とともに説明してください。保守性の割合を作り出さないでください。この分析中に、オントロジーやコードを変更しないでください。",
   "basis": {
     "current": "取得時の基準と一致",
@@ -66,7 +64,6 @@
   "measurementScope": "この数は、記録されたスキャンとその宣言済みルールに基づきます。保守性について結論を出す前に、不明な範囲を確認してください。",
   "observationDetails": "計測と依存の根拠",
   "loadingHistory": "レビュー結果を読み込み中…",
-  "targetSelectedSheet": "対象がマップで選択されました。確認するにはこのパネルを閉じてください。",
   "viewSaved": "保存した結果を開く",
   "profileSnapshot": "レビュー時点のアーキテクチャプロファイル",
   "outcome": {
@@ -75,9 +72,6 @@
     "failed": "失敗"
   },
   "readCoverage": "このレビューでは、概念の本文全体を{count}件保持しました。それ以外の範囲は未確認の可能性があります。",
-  "targetUnavailable": "この対象は、現在のマップにありません。記録された根拠を確認するか、新しくレビューを依頼してください。",
-  "fillNotes": "不足しているつながりの理由を{count}件書く",
-  "relationNotesPrompt": "この範囲の各つながりの背景にある、不足している理由を、Atlasのツールだけを使って`relation_notes`に1文で書いてください。理由が空のつながりごとに、両方の文書をget_concepts(body: \"full\")で読み、ソース側の文書（frontmatterが対象を挙げている方）にpatch_conceptでノートを提案します。その際はexpected_mtimeを渡し、ほかのキーはすべて保持してください。フォルダ自身の言語で書きます。ノートには、このコードベースでその主張が成り立つ理由を書き、AがBを含む、または依存するとは書かないでください。文書に理由が示されていない場合は何も書かず、そのペアを未解決の問いに挙げてください。`domain:`の逆向きポインターは、親の包含と理由を共有します。親の文書にだけ書き、子には書かないでください。このターンでは最大{limit}件とし、最後に残り件数を伝えてください。",
   "meaningTransitions": {
     "artifactReadFailed": "保存された根拠を読み取れませんでした",
     "readFailed": "意味判断の記録を読み取れませんでした",
@@ -171,9 +165,7 @@
   "basisStaleLine": "このレビューの後に文書が変わりました。新しくレビューすると、現在の内容で見直します。",
   "basisUnknownLine": "現在の内容と一致するか確認できませんでした。",
   "backToList": "確認すること",
-  "haveFixed": "修正を依頼",
   "sourceDocuments": "根拠の文書{count}件",
   "recordDetails": "記録の詳細",
-  "fixPrompt": "{recordId}として記録されたAtlasのレビューの{position}番目の問いを修正してください。\nquery_ontology(operation: \"analysis_record\", recordId: \"{recordId}\")で記録を読み、findingsの{position}番目の項目を確認してください。その問いの根拠の文書をAtlasのツール（get_concepts、body: \"full\"）で読んでください。何が誤っていて、どう直すかをまず文章で提案し、そのあとpatch_conceptなどのAtlasの書き込みツールで反映してください。文書に修正の根拠がない箇所は書かず、未解決の問いとして残してください。",
   "closeRecord": "記録の詳細を閉じる"
 }

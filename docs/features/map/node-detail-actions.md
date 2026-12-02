@@ -13,7 +13,7 @@ routes: [/topology]
   in one screen at 1512x949 and 1920x1080: a header, the definition, whether a
   person must settle something, and the two reach lists. Its root names the one
   emphasised thing in `data-panel-emphasis` (`none`, `judgment`,
-  `open-document`, `meaning-review`, `project-source`); a calm concept has no
+  `open-document`, `project-source`); a calm concept has no
   filled control.
 - The header is one meta line (kind, the direct owner, one time fact) and the
   name on up to two lines. A capability's owner is its domain and an element's
@@ -28,7 +28,7 @@ routes: [/topology]
   confirmation whose file could not be read, connections without a recorded
   reason, then the edit conflict and summary lines. The first fact is one row
   of the panel's row height: a warning icon, the sentence and its action
-  (**Open document**, or **Ontology review** for missing reasons) as a quiet
+  (**Open document**; connections without a reason have none) as a quiet
   chip at the right edge, set off by a hairline, never a filled or bordered
   box. The rest open under a plain "+N more". A concept with no review mark
   shows no row and no review word. A project's source receipt sits below it,
@@ -42,7 +42,7 @@ routes: [/topology]
   **Delete** (a domain also **Add a concept inside**); rename and description
   edit in place and save on `Enter`, delete first names what still points here,
   and each write's toast offers **Undo** (`meaning-editor.md`). **More** starts with
-  **Ontology review**, then **Copy prompt**, then explore overlooked areas, the
+  **Copy prompt**, then explore overlooked areas, the
   document and the realm. A project whose code check is current shows
   that status alone; **Copy prompt** stays in **More**. A menu opens directly above its trigger with their right edges
   aligned, on the app's raised menu surface with the popover shadow and a
