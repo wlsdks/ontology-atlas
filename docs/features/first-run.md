@@ -39,6 +39,12 @@ code folder and finishing the map included, apply without a card unless Ask
 before every write is on. It does not launch a step-by-step popup tour. The
 optional automatic folder-opening guide remains controlled in Screen settings.
 
+Opening a code folder from any door (the rail's folder switcher, the first-run Open) whose root
+holds a build manifest and no map shows the same confirm as Build from code, with the exact
+`<project>/atlas` path; nothing is written until Create, which opens that folder and asks the agent
+for the first map. A bare Git repository or a folder of Markdown opens as it is, and the open map
+stays drawn while the folder picker is up.
+
 Entering Map from another screen reveals the existing start actions for an empty
 folder or concepts without relationships. These states do not mount a canvas, so
 the committed start screen completes navigation instead of waiting for a draw.

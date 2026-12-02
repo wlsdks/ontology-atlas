@@ -25,6 +25,7 @@ function buildWith(errorText: string | null): ReturnType<typeof useBuildFromCode
     pickedMapFolder: false,
     errorText,
     chooseProject: vi.fn(async () => undefined),
+    offerProject: vi.fn(async () => undefined),
     confirm: vi.fn(async () => undefined),
     reset: vi.fn(),
   };

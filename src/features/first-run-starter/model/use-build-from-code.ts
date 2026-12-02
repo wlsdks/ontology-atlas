@@ -52,6 +52,27 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
 
   const reset = useCallback(() => setState(IDLE), []);
 
+  /** Shows the confirm for a folder already chosen, such as a code folder picked to open. */
+  const offerProject = useCallback(async (picked: string | null) => {
+    const pickedMapFolder = pickedTheMapFolder(picked);
+    const location = projectVaultLocation(
+      pickedMapFolder ? (picked ?? '').replace(/[/\\]+[^/\\]+$/, '') : picked,
+    );
+    if (!location) {
+      setState({ ...IDLE, errorText: '' });
+      return;
+    }
+    // Listing is a read, so it needs no consent, and it decides between create and reuse copy.
+    let reusesExisting = false;
+    try {
+      reusesExisting = projectAlreadyHasVault(await listTauriDirectoryNames(location.projectRoot));
+    } catch {
+      // An unreadable project is not fatal: confirm still shows the path, and the create below
+      // surfaces a permission problem.
+    }
+    setState({ stage: 'confirm', location, reusesExisting, pickedMapFolder, errorText: null });
+  }, []);
+
   const chooseProject = useCallback(async () => {
     setState({ ...IDLE, stage: 'choosing' });
     try {
@@ -61,28 +82,11 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
         setState(IDLE);
         return;
       }
-      const picked = getTauriVaultRootPath(handle) ?? null;
-      const pickedMapFolder = pickedTheMapFolder(picked);
-      const location = projectVaultLocation(
-        pickedMapFolder ? (picked ?? '').replace(/[/\\]+[^/\\]+$/, '') : picked,
-      );
-      if (!location) {
-        setState({ ...IDLE, errorText: '' });
-        return;
-      }
-      // Listing is a read, so it needs no consent, and it decides between create and reuse copy.
-      let reusesExisting = false;
-      try {
-        reusesExisting = projectAlreadyHasVault(await listTauriDirectoryNames(location.projectRoot));
-      } catch {
-        // An unreadable project is not fatal: confirm still shows the path, and the create below
-        // surfaces a permission problem.
-      }
-      setState({ stage: 'confirm', location, reusesExisting, pickedMapFolder, errorText: null });
+      await offerProject(getTauriVaultRootPath(handle) ?? null);
     } catch (error) {
       setState({ ...IDLE, errorText: failureCodeOrEmpty(error) });
     }
-  }, []);
+  }, [offerProject]);
 
   /** Reachable only from `confirm`. */
   const confirm = useCallback(async () => {
@@ -108,7 +112,7 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
     }
   }, [state.location, state.stage, openRecord, handoff]);
 
-  return { ...state, chooseProject, confirm, reset };
+  return { ...state, chooseProject, offerProject, confirm, reset };
 }
 
 /** Never the thrown English, which cannot know the reader's language. */

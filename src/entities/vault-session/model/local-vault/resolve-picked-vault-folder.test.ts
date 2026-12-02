@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { resolvePickedVaultFolder } from './resolve-picked-vault-folder';
+import { isCodeProjectWithoutMap, resolvePickedVaultFolder } from './resolve-picked-vault-folder';
 
 describe('finding the map inside a picked folder: a person picks a project and expects to see the map', () => {
   const vaultInside = (names: Record<string, string[]>) =>
@@ -64,5 +64,29 @@ describe('finding the map inside a picked folder: a person picks a project and e
     const read = vaultInside({ '/Users/dana/my-product/atlas': ['a.md'] });
     const result = await resolvePickedVaultFolder('/Users/dana/my-product/', read);
     expect(result.rootPath).toBe('/Users/dana/my-product/atlas');
+  });
+});
+
+describe('a picked code project with no map yet gets its map beside the code, never in its root', () => {
+  it.each([
+    ['a package manifest', ['package.json', 'src', 'README.md']],
+    ['a Rust manifest', ['Cargo.toml', 'src']],
+    ['a Gradle build', ['build.gradle.kts', 'app']],
+    ['a Python project', ['pyproject.toml', 'pkg']],
+  ])('treats a folder with %s and no concepts as a code project', (_label, names) => {
+    expect(isCodeProjectWithoutMap(names)).toBe(true);
+  });
+
+  it.each([
+    ['a project concept', ['package.json', 'project.md']],
+    ['a domains folder', ['package.json', 'domains']],
+    ['the app records folder', ['package.json', '.ontology-atlas']],
+  ])('opens the folder itself when it already holds %s', (_label, names) => {
+    expect(isCodeProjectWithoutMap(names)).toBe(false);
+  });
+
+  it('opens a folder of plain Markdown, or a bare Git repository, as it is', () => {
+    expect(isCodeProjectWithoutMap(['notes.md', 'wiki'])).toBe(false);
+    expect(isCodeProjectWithoutMap(['.git', 'README.md'])).toBe(false);
   });
 });

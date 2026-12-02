@@ -54,6 +54,9 @@ export function useVaultChoice({
    * they picked so the screen can say so. `null` means nothing was substituted.
    */
   const [openedInsidePickedFolder, setOpenedInsidePickedFolder] = useState<string | null>(null);
+  /** A picked code folder with no map, waiting for the person to confirm `<project>/atlas`. */
+  const [pickedCodeProject, setPickedCodeProject] = useState<string | null>(null);
+  const dismissPickedCodeProject = useCallback(() => setPickedCodeProject(null), []);
   const [recentVaults, setRecentVaults] = useState<LocalFsHandleRecord[]>([]);
 
   const refreshRecentVaults = useCallback(async () => {
@@ -71,27 +74,32 @@ export function useVaultChoice({
     let session = vaultReadSessionRef.current;
     const isCurrent = () => mountedRef.current && pickerSequenceRef.current === pickerSequence &&
       vaultReadSessionRef.current === session;
-    setState((s) => ({
-      ...s,
-      status: 'opening',
-      errorMessage: null,
-      errorCode: null,
-    }));
     try {
-      // `null` outside the app (no runtime to ask) reads as a cancelled picker.
+      // `null` outside the app (no runtime to ask) reads as a cancelled picker. The open map stays
+      // drawn while the picker is up: nothing has been chosen yet.
       const handle = await pickTauriVaultDirectory();
       if (!isCurrent()) return NOT_OPENED;
       if (!handle) {
         setState(previousState);
         return NOT_OPENED;
       }
-      session = beginVaultReadSession(handle);
       /*
        * Picking the project means its map: `resolve-picked-vault-folder.ts` narrows to `atlas/`
-       * and says why it is never silent.
+       * and says why it is never silent. Code with no map is handed to the create confirm.
        */
       const resolvedHandle = await resolveVaultHandle(handle);
       if (!isCurrent()) return NOT_OPENED;
+      if (resolvedHandle.codeProjectRoot !== null) {
+        setPickedCodeProject(resolvedHandle.codeProjectRoot);
+        return NOT_OPENED;
+      }
+      setState((s) => ({
+        ...s,
+        status: 'opening',
+        errorMessage: null,
+        errorCode: null,
+      }));
+      session = beginVaultReadSession(handle);
       const openHandle = resolvedHandle.handle;
       session.handle = openHandle;
       setOpenedInsidePickedFolder(resolvedHandle.redirectedFrom);
@@ -397,6 +405,8 @@ export function useVaultChoice({
     restoreAttempted,
     storedVaultRecord,
     openedInsidePickedFolder,
+    pickedCodeProject,
+    dismissPickedCodeProject,
     setOpenedInsidePickedFolder,
     recentVaults,
     open,

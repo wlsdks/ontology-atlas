@@ -1,11 +1,12 @@
 import { verifyHandlePermission, type LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import {
   listTauriDirectoryNames,
+  listTauriEntryNames,
   tauriVaultPathExists,
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { resolvePickedVaultFolder } from './resolve-picked-vault-folder';
+import { isCodeProjectWithoutMap, resolvePickedVaultFolder } from './resolve-picked-vault-folder';
 
 /**
  * Does the stored absolute path still resolve to a directory? `missing` means the folder moved or
@@ -32,11 +33,13 @@ export async function tauriVaultRecordResolves(
 interface ResolvedVaultHandle {
   handle: FileSystemDirectoryHandle;
   redirectedFrom: string | null;
+  /** Set instead of opening: the picked folder is code with no map, so its map goes in `atlas/`. */
+  codeProjectRoot: string | null;
 }
 
 export async function resolveVaultHandle(handle: FileSystemDirectoryHandle): Promise<ResolvedVaultHandle> {
   const pickedPath = getTauriVaultRootPath(handle);
-  if (!pickedPath) return { handle, redirectedFrom: null };
+  if (!pickedPath) return { handle, redirectedFrom: null, codeProjectRoot: null };
 
   const resolved = await resolvePickedVaultFolder(pickedPath, async (candidate) => {
     try {
@@ -45,11 +48,16 @@ export async function resolveVaultHandle(handle: FileSystemDirectoryHandle): Pro
       return null;
     }
   });
-  if (!resolved.redirected) return { handle, redirectedFrom: null };
-  return {
-    handle: createTauriVaultHandle(resolved.rootPath),
-    redirectedFrom: pickedPath,
-  };
+  if (resolved.redirected) {
+    return { handle: createTauriVaultHandle(resolved.rootPath), redirectedFrom: pickedPath, codeProjectRoot: null };
+  }
+  let rootNames: readonly string[] = [];
+  try {
+    rootNames = await listTauriEntryNames(pickedPath);
+  } catch {
+    // An unreadable listing opens the folder as picked, which reports its own access problem.
+  }
+  return { handle, redirectedFrom: null, codeProjectRoot: isCodeProjectWithoutMap(rootNames) ? pickedPath : null };
 }
 
 export function verifyRead(
