@@ -18,6 +18,12 @@ function isTurnRunning(status: LocalVaultState["agentActivityStatus"]): boolean 
   return status.heartbeat !== null && status.valid && !status.stale && status.heartbeat.state !== "complete";
 }
 
+function turnCompletedAt(status: LocalVaultState["agentActivityStatus"]): number | null {
+  if (!status.valid || status.heartbeat?.state !== "complete") return null;
+  const atMs = Date.parse(status.heartbeat.updatedAt);
+  return Number.isFinite(atMs) ? atMs : null;
+}
+
 function nextLocalMidnightMs(nowMs: number): number {
   const next = new Date(nowMs);
   next.setHours(24, 0, 0, 0);
@@ -34,6 +40,7 @@ export function useMapAnalysisChip(vault: LocalVault, folderPath: string | null)
   const mappingRun = useFolderMappingRun(folderPath ?? "");
   const pressRunning = mappingRun !== null && isMappingActive(mappingRun);
   const turnRunning = isTurnRunning(vault.agentActivityStatus);
+  const turnCompletedAtMs = turnCompletedAt(vault.agentActivityStatus);
   const loaded = vault.status === "loaded" ? vault.manifest : null;
   const projects = useMemo(() => (loaded?.docs ?? []).filter((doc) => doc.frontmatter.kind === "project"), [loaded]);
   const mapEmpty = useMemo(() => !(loaded?.docs ?? []).some((doc) => isConceptKind(doc.frontmatter.kind)), [loaded]);
@@ -44,8 +51,8 @@ export function useMapAnalysisChip(vault: LocalVault, folderPath: string | null)
   const model = useMemo(() => {
     if (!loaded) return null;
     const widest = widestProjectLine(projects.map((doc) => ({ project: doc.slug, figures: doc.notMappedAreas ?? null })));
-    return mapAnalysisChipModel({ hasProject: projects.length > 0, noteFigures: widest?.figures ?? null, record, pressRunning, turnRunning, mapEmpty, nowMs });
-  }, [loaded, projects, record, pressRunning, turnRunning, mapEmpty, nowMs]);
+    return mapAnalysisChipModel({ hasProject: projects.length > 0, noteFigures: widest?.figures ?? null, record, pressRunning, turnRunning, turnCompletedAtMs, mapEmpty, nowMs });
+  }, [loaded, projects, record, pressRunning, turnRunning, turnCompletedAtMs, mapEmpty, nowMs]);
   const wakeAtMs = model ? Math.min(model.runningUntilMs ?? Number.POSITIVE_INFINITY, nextLocalMidnightMs(nowMs)) : null;
   useEffect(() => {
     if (wakeAtMs === null) return undefined;
