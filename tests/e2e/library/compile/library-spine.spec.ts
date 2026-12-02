@@ -82,6 +82,7 @@ async function openLibraryHome(page: Page, files: Record<string, string> = FILES
   await page.goto('/en/');
   await page.getByRole('button', { name: /Open (?:a|my) folder|폴더 열기/i }).click();
   await page.getByTestId('app-nav-rail-item-library').click();
+  await page.getByTestId('library-open-sources').click();
   await page.getByTestId('sources-overview').waitFor();
 }
 
@@ -219,6 +220,7 @@ test.describe('the Library spine names one lead step', () => {
     await page.goto('/en/');
     await page.getByRole('button', { name: /Open (?:a|my) folder|폴더 열기/i }).click();
     await page.getByTestId('app-nav-rail-item-library').click();
+    await page.getByTestId('library-open-sources').click();
     await page.getByTestId('sources-overview').waitFor();
     await page.getByTestId('library-guide-open').click();
 
