@@ -282,24 +282,39 @@ export function createAcpClient(
   };
 
   const unsubscribe = transport.subscribe(ingest);
+  /** Set by `initialize`: whether the agent takes ACP's standard `systemPrompt` field. */
+  let agentTakesSystemPrompt = false;
+  const systemPromptParams = (append: string | undefined) => {
+    if (!append) return {};
+    // The standard field only where the agent advertises it (codex-acp reads nothing else);
+    // older agents still read the `_meta` form.
+    return agentTakesSystemPrompt
+      ? { systemPrompt: { mode: 'append', content: [{ type: 'text', text: append }] } }
+      : { _meta: { systemPrompt: { append } } };
+  };
 
   return {
-    initialize: () =>
-      call('initialize', {
+    initialize: async () => {
+      const result = await call('initialize', {
         protocolVersion: 1,
-    // File and terminal capabilities are not declared; undeclared means "unsupported" (the ACP initialization convention).
+        // File and terminal capabilities are not declared; undeclared means "unsupported" (the ACP initialization convention).
         clientCapabilities: {},
-      }),
+        clientInfo: {
+          name: 'ontology-atlas',
+          title: 'Ontology Atlas',
+          version: import.meta.env.ATLAS_PUBLIC_RELEASE_VERSION ?? 'unknown',
+        },
+      });
+      agentTakesSystemPrompt = advertisesSystemPrompt(result);
+      return result;
+    },
     newSession: async (params) => {
       correlation.clear();
       const result = await call('session/new', {
         cwd: params.cwd,
         mcpServers: params.mcpServers ?? [],
-        // The adapter takes an append through `_meta.systemPrompt` (only `append` flows through); the default instructions are
-        // not replaced because they are what make that tool itself.
-        ...(params.appendSystemPrompt
-          ? { _meta: { systemPrompt: { append: params.appendSystemPrompt } } }
-          : {}),
+        // Appended, never replacing: the agent's own instructions are what make that tool itself.
+        ...systemPromptParams(params.appendSystemPrompt),
       });
       const sessionId = typeof result.sessionId === 'string' ? result.sessionId : null;
       if (!sessionId) throw new Error('session/new response missing sessionId');
@@ -332,9 +347,7 @@ export function createAcpClient(
         sessionId: params.sessionId,
         cwd: params.cwd,
         mcpServers: params.mcpServers ?? [],
-        ...(params.appendSystemPrompt
-          ? { _meta: { systemPrompt: { append: params.appendSystemPrompt } } }
-          : {}),
+        ...systemPromptParams(params.appendSystemPrompt),
       });
       // Some adapters do not return `sessionId`, so the requested value is kept.
       const sessionId =
@@ -371,4 +384,14 @@ export function createAcpClient(
       correlation.clear();
     },
   };
+}
+
+/** `agentCapabilities.sessionCapabilities.systemPrompt` in the `initialize` result. */
+export function advertisesSystemPrompt(result: Record<string, unknown>): boolean {
+  const agent = result.agentCapabilities;
+  if (!agent || typeof agent !== 'object') return false;
+  const session = (agent as Record<string, unknown>).sessionCapabilities;
+  if (!session || typeof session !== 'object') return false;
+  const systemPrompt = (session as Record<string, unknown>).systemPrompt;
+  return systemPrompt !== undefined && systemPrompt !== null && systemPrompt !== false;
 }

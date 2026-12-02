@@ -1,5 +1,11 @@
 {
   "heading": "この会話で変わったファイル",
+  "made": "{list}を作りました",
+  "madeKind": {
+    "domains": "ドメイン{count}個",
+    "capabilities": "ケイパビリティ{count}個",
+    "elements": "要素{count}個"
+  },
   "fileCount": "{count}件のファイル",
   "undoAll": "すべて元に戻す",
   "undo": "元に戻す",

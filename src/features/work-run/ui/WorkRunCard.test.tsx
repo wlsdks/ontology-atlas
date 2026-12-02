@@ -253,7 +253,7 @@ describe('a mapping run on the work card', () => {
     const unsubscribe = subscribeAgentChatIntent(opened);
     renderCard();
     fireEvent.click(screen.getByTestId('work-run-review'));
-    expect(opened).toHaveBeenCalledExactlyOnceWith(null, null);
+    expect(opened).toHaveBeenCalledExactlyOnceWith(null, null, null);
     expect(push).not.toHaveBeenCalled();
     unsubscribe();
   });
@@ -270,7 +270,7 @@ describe('a mapping run on the work card', () => {
     const opened = vi.fn(() => true);
     const unsubscribe = subscribeAgentChatIntent(opened);
     act(() => vi.advanceTimersByTime(MAP_CONVERSATION_WAIT_MS));
-    expect(opened).toHaveBeenCalledExactlyOnceWith(null, null);
+    expect(opened).toHaveBeenCalledExactlyOnceWith(null, null, null);
     expect(notYet.mock.calls.every((call) => call[0] === null && call[1] === null)).toBe(true);
     unsubscribe();
   });
@@ -389,7 +389,7 @@ describe('a mapping run on the work card', () => {
     const unsubscribe = subscribeAgentChatIntent(opened);
     renderCard();
     fireEvent.click(screen.getByTestId('work-run-continue'));
-    expect(opened).toHaveBeenCalledExactlyOnceWith(null, null);
+    expect(opened).toHaveBeenCalledExactlyOnceWith(null, null, null);
     expect(mappingRun()).toMatchObject({ phase: 'stopped', requestsSent: 2 });
     unsubscribe();
   });

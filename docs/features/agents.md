@@ -61,13 +61,14 @@ change only when an update arrives: no timer, no file, no request of Atlas's
 own. The rail tile, the composer's limit note and the mapping row read them.
 
 - **List** — Tools actually verified on this device are shown first, others are collapsed.
-- **Connection check** — Re-evaluate eight steps (does tool exist · can it launch · does it ask outside folder · is downloaded item intact · app-side settings · credential link · old login records · login). **Fixable things are fixed right there.** For unfixable ones, write what the human needs to do.
+- **Connection check** — Re-evaluate eight steps (does tool exist · can it launch · does it ask outside folder · is downloaded item intact · app-side settings · credential link · old login records · login). **Fixable things are fixed right there.** For unfixable ones, write what the human needs to do. A signed-out Claude folder offers Sign in: the app runs Claude Code's own `auth login --claudeai` for its folder and the person signs in in their browser; Codex keeps the terminal hint, because its folder links the terminal's login file. Before a Claude session the app copies the terminal's login, including one kept in a terminal profile folder (`~/Library/Application Support/orca/claude-profiles/<id>/home`); the most recently refreshed login wins.
   CLI and Keychain probes drain stdout while the command runs, accept at most
   1 MiB of complete UTF-8 output, and apply their existing deadline to both the
   output pipe and process exit. Expired, oversized or unreadable output remains
   unknown; a partial response cannot authorize deleting working credential links.
+- **Popular agents** — Gemini, GitHub Copilot, Grok, Muse, Cursor, Qwen, opencode, goose, Amp and Kimi sit in their own group above the rest. The ones whose registry launch is their own npm package (Gemini, Copilot, Grok, Qwen) install from the row: the press shows the pinned command first, then installs into the app's folder. The rest link to their own install guide. In-app chat still opens only for runtimes whose permission gate was measured.
 - **App-specific installation** — Downloads Node and tools only inside the app folder. Fixes versions, and after downloading Node, **compares hashes** (if mismatched, delete and stop). Shows the original text before executing anything. Progress and completion remain on screen — even if you close and reopen the window.
-- **Reconnection** — Deletes only what the app created and recreates it. This is not "logout": this app has no app-side login, and links to the login the user did in the terminal, using it as-is.
+- **Reconnection** — Deletes only what the app created and recreates it. This is not "logout" of the terminal: it deletes the app's own keychain item, a sign-in made in the app included, and relinks the login the user did in the terminal.
 
 **Why it came out of settings**: Settings is **where you choose values**, and this is **an operational task with progress state**. A modal blocks the background and owns Esc, preventing you from seeing the map while receiving 52MB. **The ontology folder remains in settings** (the axis a folder answers is different). API keys live in the Models tab below.
 

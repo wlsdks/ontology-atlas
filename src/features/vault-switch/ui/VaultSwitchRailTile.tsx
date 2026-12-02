@@ -201,17 +201,18 @@ export function VaultSwitchRailTile() {
   const handle = vault.handle;
   if (!handle || (vaultStatus !== 'loaded' && !busy)) return null;
 
-  const name = handle.name;
   // The absolute path is knowable only on the desktop - a web FSA handle has no path.
   const path = getTauriVaultRootPath(handle) ?? null;
   const currentKey = recentVaultRowKey({
     id: 'current',
     handle,
     desktopRootPath: path ?? undefined,
-    name,
+    name: handle.name,
     createdAt: 0,
     lastAccessedAt: 0,
   });
+  // The name the folder was saved under, which a map made inside a code project takes from it.
+  const name = vault.recentVaults.find((record) => recentVaultRowKey(record) === currentKey)?.name ?? handle.name;
   const alternatives = vault.recentVaults.filter(
     (record) => recentVaultRowKey(record) !== currentKey,
   );

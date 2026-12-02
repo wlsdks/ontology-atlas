@@ -1,5 +1,11 @@
 {
   "heading": "本次对话改动的文件",
+  "made": "已创建 {list}",
+  "madeKind": {
+    "domains": "{count} 个领域",
+    "capabilities": "{count} 个能力",
+    "elements": "{count} 个元素"
+  },
   "fileCount": "{count} 个文件",
   "undoAll": "全部撤销",
   "undo": "撤销",

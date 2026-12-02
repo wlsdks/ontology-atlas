@@ -235,6 +235,7 @@
     "fetch": "获取"
   },
   "fullRequest": "完整请求",
+  "firstMapRequest": "读代码并绘制第一张地图",
   "seatedDetail": "此页面添加了 {lines} 条指令",
   "toolRepeat": "重复了 {count} 次",
   "toolOutcome": {
@@ -258,6 +259,13 @@
       "both": "已写入 {concepts} 个概念 · {relations} 条关系",
       "concepts": "已写入 {concepts} 个概念",
       "relations": "已写入 {relations} 条关系"
+    },
+    "buildStep": {
+      "line": "{step}/{total} · {name}",
+      "read": "正在读代码",
+      "concepts": "正在写概念",
+      "relations": "正在连接关系",
+      "finish": "正在检查并收尾"
     }
   },
   "workGroup": "思考过程",
@@ -416,7 +424,7 @@
     "plan": "仅规划",
     "auto": "自动",
     "dontask": "不询问直接拒绝",
-    "read-only": "只读"
+    "read-only": "仅通过 Atlas 写入"
   },
   "modeHint": {
     "default": "任何可能有风险的操作都会先问你。",
@@ -430,6 +438,9 @@
     "scanning": "检查中",
     "fix": "修复",
     "fixing": "修复中",
+    "signIn": "登录",
+    "signingIn": "正在浏览器中登录",
+    "signInHint": "此应用无法使用终端的 Claude 登录。如果终端已登录，请点击「重新连接」再次获取；否则点击「登录」在浏览器中登录，应用会立即使用。",
     "reset": "重新连接",
     "resetting": "重新连接中",
     "install": "为此应用安装",
@@ -509,5 +520,10 @@
   "limitNear": {
     "fiveHour": "5 小时限额已用 {percent, number}%",
     "weekly": "每周限额已用 {percent, number}%"
+  },
+  "thoughts": {
+    "open": "思考 {count} 条",
+    "title": "智能体的思考",
+    "close": "关闭"
   }
 }

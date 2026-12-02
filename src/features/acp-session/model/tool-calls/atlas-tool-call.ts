@@ -5,7 +5,8 @@ import { VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
 export interface AtlasToolCall {
   name: string;
   input: Record<string, unknown> | null;
-  titleStyle: 'double-underscore' | 'dotted';
+  /** `envelope`: a Codex call whose `rawInput` wraps the arguments with its server and tool. */
+  titleStyle: 'double-underscore' | 'envelope';
 }
 
 /**
@@ -30,8 +31,9 @@ function record(value: unknown): Record<string, unknown> | null {
 }
 
 /**
- * Claude exposes `mcp__server__tool` with arguments in `rawInput`; Codex `mcp.server.tool` as an `execute` row wrapping them.
- * The dotted form is accepted only when the envelope agrees character-for-character with the title,
+ * Claude exposes `mcp__server__tool` with arguments in `rawInput`; Codex `mcp.server.tool` or, in newer
+ * adapters, `server: tool` as an `execute` row wrapping them.
+ * Codex's forms are accepted only when the envelope agrees character-for-character with the title,
  * so an arbitrary execute row cannot impersonate an Atlas read.
  */
 export function parseAtlasToolCall(
@@ -51,21 +53,21 @@ export function parseAtlasToolCall(
       };
     }
 
-    const dottedPrefix = `mcp.${server}.`;
-    if (!title.startsWith(dottedPrefix)) continue;
-    const name = title.slice(dottedPrefix.length);
+    const envelopePrefix = [`mcp.${server}.`, `${server}: `].find((prefix) => title.startsWith(prefix));
+    if (!envelopePrefix) continue;
+    const name = title.slice(envelopePrefix.length);
     const envelope = record(rawInput);
     const input = record(envelope?.arguments);
     if (
       !name
-      || name.includes('.')
+      || /[.\s]/.test(name)
       || envelope?.server !== server
       || envelope.tool !== name
       || input === null
     ) {
       return null;
     }
-    return { name, input, titleStyle: 'dotted' };
+    return { name, input, titleStyle: 'envelope' };
   }
   return null;
 }
