@@ -4,13 +4,15 @@ import type { DialMemory } from "../../../dial/dial-shapes";
 import { isTierAssembling } from "../../../morph/tier-assembly";
 import type { FlatRingMemoryStore } from "../../loop/topology-loop-contract";
 import type { TopologyWorld } from "../topology-world";
-import { overviewEntryArea } from "../../camera/target/fit-targets";
+import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
+import { computeOverviewCameraTarget, overviewEntryArea } from "../../camera/target/fit-targets";
 import { useTopologyWorldLifecycle } from "./use-topology-world-lifecycle";
 
 const builds = vi.hoisted(() => ({ worlds: new Map<unknown, unknown>(), pending: [] as (() => void)[], dialInputs: [] as unknown[] }));
 const MAP_TOKENS = vi.hoisted(() => ({
   hysteresisPx: 4, cameraSpringAngFreqTransition: 1, overviewEntryRatio: 0.9,
   safeInsetLeft: 40, safeInsetRight: 60, safeInsetTop: 30, safeInsetBottom: 20,
+  cameraScaleMin: 0.05, cameraScaleMax: 4, cameraSmallGraphScaleMax: 1.5,
 }));
 vi.mock("../../../tokens/topology-read-tokens", () => ({ readOntologyMapTokensOrNull: () => MAP_TOKENS }));
 vi.mock("../../../flat-graph/tokens", () => ({ readFlatGraphTokens: () => ({ paint: { domainNamePx: 12 } }) }));
@@ -51,6 +53,14 @@ function worldOf(memory: DialMemory) {
     nodes, nodeById: new Map(nodes.map((n) => [n.id, n])), edges: [], bounds, spineBounds: bounds,
     dial: { model: {}, scene: { memory, graph: null } },
   } as unknown as TopologyWorld;
+}
+function worldSpanning(bounds: { minX: number; maxX: number; minY: number; maxY: number }) {
+  const nodes = ["a", "b"].map((id, index) => {
+    const x = index === 0 ? bounds.minX : bounds.maxX;
+    const y = index === 0 ? bounds.minY : bounds.maxY;
+    return { id, kind: "domain", x, y, homeX: x, homeY: y, parentId: null };
+  });
+  return { nodes, nodeById: new Map(nodes.map((n) => [n.id, n])), edges: [], bounds, spineBounds: bounds, dial: null } as unknown as TopologyWorld;
 }
 function storeOf(): FlatRingMemoryStore & { written: DialMemory[] } {
   const written: DialMemory[] = [];
@@ -123,5 +133,47 @@ describe("useTopologyWorldLifecycle with a build spanning several slices", () =>
     expect(isTierAssembling(folder)).toBe(true);
     expect(folderStore.written).not.toContain(sampleMemory);
     hook.unmount();
+  });
+});
+
+describe("useTopologyWorldLifecycle when the open folder's world is rebuilt larger", () => {
+  type CameraTarget = ReturnType<typeof computeOverviewCameraTarget>;
+  const VIEWPORT = { width: 1000, height: 800, dpr: 1 };
+  const overviewOf = (world: TopologyWorld) => computeOverviewCameraTarget(world.bounds, VIEWPORT.width, VIEWPORT.height, MAP_TOKENS as unknown as OntologyMapTokens, world.nodes.length);
+
+  function growFolder(between: (cameraTargetRef: { current: CameraTarget | null }) => void) {
+    const firstNodes: never[] = [];
+    const grownNodes: never[] = [];
+    const first = worldSpanning({ minX: -100, maxX: 100, minY: -80, maxY: 80 });
+    const grown = worldSpanning({ minX: -1200, maxX: 800, minY: -900, maxY: 700 });
+    builds.worlds.set(firstNodes, first);
+    builds.worlds.set(grownNodes, grown);
+    const worldRef = ref<TopologyWorld | null>(null);
+    const fixed = { ...fixedRefs(worldRef), viewportRef: ref(VIEWPORT), cameraTargetRef: ref<CameraTarget | null>(null) };
+    const hook = renderHook((live: { nodes: never[] }) => {
+      useTopologyWorldLifecycle({ ...fixed, ...live, dataSourceKey: "lifecycle-growth-folder", flatRingMemory: storeOf(), edges: [] } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+    }, { initialProps: { nodes: firstNodes } });
+    turn();
+    const firstOverview = { ...fixed.cameraTargetRef.current! };
+    between(fixed.cameraTargetRef);
+    hook.rerender({ nodes: grownNodes });
+    turn();
+    hook.unmount();
+    return { fixed, first, grown, firstOverview };
+  }
+
+  it("aims the grown world's overview while the camera still rests on the first one", () => {
+    const { fixed, first, grown, firstOverview } = growFolder(() => {});
+    expect(firstOverview).toEqual(overviewOf(first));
+    expect(overviewOf(grown), "the grown world needs another overview").not.toEqual(overviewOf(first));
+    expect(fixed.cameraTargetRef.current).toEqual(overviewOf(grown));
+  });
+
+  it("leaves a camera that was framed elsewhere where it is", () => {
+    const framed = { tx: 40, ty: -20, tscale: 1.2 };
+    const { fixed } = growFolder((cameraTargetRef) => {
+      cameraTargetRef.current = framed;
+    });
+    expect(fixed.cameraTargetRef.current).toEqual(framed);
   });
 });
