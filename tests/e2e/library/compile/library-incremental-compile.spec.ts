@@ -36,7 +36,7 @@ test("a current source write-up revises an outdated related page; approval updat
   await browser.goto("/en/?guides=off");
   await browser.getByRole("button", { name: /Open (?:a|my) folder/i }).click();
   await browser.getByTestId("app-nav-rail-item-library").click();
-  await browser.getByTestId("library-workspace-sources").click();
+  await browser.getByTestId("library-open-sources").click();
   /* The waiting line sits under the guide's Compile step; Escape returns the walk to the home. */
   await browser.getByTestId("library-guide-open").click();
   await expect(browser.getByText("1 existing page needs rechecking", { exact: false }).first()).toBeVisible();
@@ -45,7 +45,7 @@ test("a current source write-up revises an outdated related page; approval updat
   await browser.getByRole("button", { name: /Release research/ }).first().click();
   await captureEvidence(browser, "01-before-compile");
   await browser.getByTestId("library-index-home").click();
-  await browser.getByTestId("library-workspace-sources").click();
+  await browser.getByTestId("library-open-sources").click();
   /* Every source has a page, so the band says done; the recheck is the guide's Compile step. */
   await browser.getByTestId("library-guide-open").click();
   await expect(browser.getByTestId("library-stage-compile-button")).toBeEnabled();

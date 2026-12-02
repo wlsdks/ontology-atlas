@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useLocale, type useTranslations } from "use-intl";
 
-import { CloudDownload, FilePlus2, LayoutDashboard, Search, X } from "lucide-react";
+import { ArrowLeft, CloudDownload, FilePlus2, LayoutDashboard, Search, X } from "lucide-react";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
 import type { LibraryUiModel, LintFinding } from "@/features/library";
@@ -13,7 +13,6 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import {
   readLibraryIndexQuery,
   writeLibraryIndexQuery,
-  writeLibraryIndexSegment,
   type LibraryIndexSegment,
 } from "@/shared/lib/preferences/library-preferences";
 import { useVaultIndexHits } from "@/shared/lib/vault-folder/vault-index/use-vault-index-hits";
@@ -92,8 +91,10 @@ export interface LibrarySectionProps {
   } | null;
   /** The first row of either list: the tab's home, and the way out of an open page. */
   home?: IndexHomeRow | null;
-  /** The switch above is exclusive: the inactive list renders nothing, so its rows leave the tab order. */
+  /** Which list the index shows: the inactive one renders nothing, so its rows leave the tab order. */
   segment: LibraryIndexSegment;
+  /** Moves the index between the Wiki's pages and its separate Sources place. */
+  onSegmentChange: (segment: LibraryIndexSegment) => void;
   busy: boolean;
   /** Sources the Continue request in flight named; their rows show it running, then their check draws. */
   runningSources?: ReadonlySet<string>;
@@ -125,6 +126,7 @@ export function LibrarySection({
   report = null,
   home = null,
   segment,
+  onSegmentChange,
   busy,
   runningSources = NO_SOURCES,
   stateFilter = null,
@@ -208,6 +210,18 @@ export function LibrarySection({
       // No `min-h-0` and no overflow: the column above owns the one scroller, and a section that could shrink can cut a row in half.
       <section data-testid="library-sources" className={cn("flex flex-col pb-1", searchHost ? "pt-1.5" : "pt-3")}>
         {searchHost && searchField ? createPortal(searchField, searchHost) : searchField}
+        <div className={`flex flex-col ${INDEX_LIST_INSET}`}>
+          <RowButton
+            data-testid="library-sources-back"
+            onClick={() => onSegmentChange("wiki")}
+            hoverSurface="lift"
+            hoverInk="strong"
+            className={cn("w-full justify-start", INDEX_ROW_INSET)}
+          >
+            <IndexGlyph><ArrowLeft size={ICON_SIZE.sm} className="opacity-60" aria-hidden /></IndexGlyph>
+            <span className="min-w-0 truncate">{t("workspace.wiki")}</span>
+          </RowButton>
+        </div>
         {home ? (
           // The Sources list's own row, so the home stands on the same text line as the doors and files under it.
           <div className={`flex flex-col pb-1 ${INDEX_LIST_INSET}`}>
@@ -337,7 +351,7 @@ export function LibrarySection({
             {/* Not while reading is unfinished: this note is a finished answer and must not print under a line saying `0/6`. */}
             {needle && search.phase !== "reading" && visibleSources.length === 0 && visiblePages.length > 0 ? (
               <ListNote testId="library-search-other-half-note">
-                <OtherSegmentLink count={visiblePages.length} segment="wiki" t={t} />
+                <OtherSegmentLink count={visiblePages.length} segment="wiki" onSwitch={onSegmentChange} t={t} />
               </ListNote>
             ) : null}
             {groupFilter && stateFilter && listedSources.length === 0 && visibleSources.length > 0 ? (
@@ -358,7 +372,7 @@ export function LibrarySection({
             className="px-3 pb-1 text-caption leading-body text-[color:var(--color-text-tertiary)] [word-break:keep-all]"
           >
             {needle && visiblePages.length > 0 ? (
-              <OtherSegmentLink count={visiblePages.length} segment="wiki" t={t} />
+              <OtherSegmentLink count={visiblePages.length} segment="wiki" onSwitch={onSegmentChange} t={t} />
             ) : (
               t("sources.empty")
             )}
@@ -395,6 +409,11 @@ export function LibrarySection({
         checkUnseen={report?.unseen ?? false}
         runningText={t("report.running")}
         unseenText={t("report.unseen")}
+        sources={{
+          label: t("workspace.sources"),
+          count: model.sources.length.toLocaleString(locale),
+          onOpen: () => onSegmentChange("sources"),
+        }}
       />
       <div aria-hidden className="mx-4 h-px flex-none bg-[color:var(--color-divider)]" />
       <WikiIndex
@@ -404,13 +423,13 @@ export function LibrarySection({
         selectedSlug={selectedSlug}
         onOpenPage={onSelect}
         onOpenCheckResults={report?.onOpen ?? (() => {})}
-        onEmptyPress={hasSources ? () => writeLibraryIndexSegment("sources") : onAddFiles}
+        onEmptyPress={hasSources ? () => onSegmentChange("sources") : onAddFiles}
         readingCount={readingCount}
         matches={needle ? visiblePages : null}
       />
       {needle && search.phase !== "reading" && visiblePages.length === 0 && visibleSources.length > 0 ? (
         <ListNote testId="library-search-other-half-note">
-          <OtherSegmentLink count={visibleSources.length} segment="sources" t={t} />
+          <OtherSegmentLink count={visibleSources.length} segment="sources" onSwitch={onSegmentChange} t={t} />
         </ListNote>
       ) : null}
       {needle && search.phase !== "reading" && visiblePages.length === 0 && visibleSources.length === 0 && model.wikiPages.length > 0 ? (

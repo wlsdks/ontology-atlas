@@ -1,5 +1,5 @@
 {
-  "title": "資料室",
+  "title": "Wiki",
   "questionDesk": {
     "meaning": {
       "words": "単語で検索しています",
@@ -245,7 +245,7 @@
     }
   },
   "workActivity": {
-    "title": "確認された資料室の作業",
+    "title": "確認されたWikiの作業",
     "now": "実行中",
     "latest": "最新の確認",
     "compactLatest": "最近のエージェント作業",
@@ -282,7 +282,7 @@
     "body": "{agent}が資料を読んでWikiページを書きます。Wikiページの文ごとに、どの資料から来たかが書かれます。",
     "agentFallback": "コーディングエージェント",
     "bodyWikiOnly": "このフォルダにはWikiページがありますが、資料はまだありません。Wikiページのもとになった文書を追加すると、文ごとにどの資料から来たかを書けます。",
-    "where": "資料室には「{folder}」フォルダ内のsourcesフォルダにあるファイルだけが表示されます。{fileManagerName}で直接入れることもできます。",
+    "where": "Wikiには「{folder}」フォルダ内のsourcesフォルダにあるファイルだけが表示されます。{fileManagerName}で直接入れることもできます。",
     "copyNote": "sourcesフォルダの外にあるファイルはコピーして追加します。元のファイルは移動も削除もしません。",
     "reveal": "{fileManager, select, finder {Finderで表示} explorer {エクスプローラーで表示} other {ファイルマネージャーで表示}}",
     "fileManagerName": "{fileManager, select, finder {Finder} explorer {エクスプローラー} other {ファイルマネージャー}}",
@@ -348,7 +348,7 @@
     }
   },
   "usage": {
-    "where": "資料室の資料はすべて「{folder}」フォルダ内のsourcesフォルダにあるファイルです。{fileManagerName}で追加や削除をすると、資料室にもそのまま反映されます。",
+    "where": "Wikiの資料はすべて「{folder}」フォルダ内のsourcesフォルダにあるファイルです。{fileManagerName}で追加や削除をすると、Wikiにもそのまま反映されます。",
     "copy": "「ファイルを追加」、ドラッグ＆ドロップ、「すべてコピー」は、ファイルをsourcesフォルダにコピーします。元のフォルダ構成はそのまま保たれ、元のファイルは移動も削除もしません。",
     "read": "Atlasは資料をどこにも送りません。Wikiページの作成や質問をエージェントに任せたときだけ、そのエージェントが資料を読み、読んだ内容はそのエージェントのサービスに送られることがあります。"
   },
@@ -742,7 +742,7 @@
     },
     "replaces": "すでにあるページを置き換えます",
     "comparePage": "ページを比較",
-    "back": "資料室に戻る",
+    "back": "Wikiに戻る",
     "previewPage": "ページをプレビュー",
     "version": "ページのバージョン",
     "before": "変更前のページ",
@@ -885,8 +885,8 @@
     "refreshFailed": "更新の下書きを依頼できませんでした。しばらくしてからもう一度試してください。"
   },
   "workspace": {
-    "aria": "資料室の表示",
-    "title": "資料室",
+    "aria": "Wikiの表示",
+    "title": "Wiki",
     "sources": "資料",
     "sourcesCount": "資料ファイル",
     "wiki": "Wiki",

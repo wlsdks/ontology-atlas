@@ -64,7 +64,7 @@ const WEBVIEW_MCP_WORKBENCH_MARKERS = [
  * the eyebrow or one of the two section headers it always draws.
  */
 const WEBVIEW_LIBRARY_WORKBENCH_MARKERS = [
-  /Library|자료실/,
+  /Wiki|위키/,
   /In this folder|이 폴더 안|Sources|자료|Wiki|위키/i,
 ];
 

@@ -149,6 +149,10 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, showHo
     }
   }, [onSegmentChange, workVaultScope]);
   useImperativeHandle(showHomeRef, () => () => choose(null), [choose]);
+  const changeSegment = useCallback((next: LibraryIndexSegment) => {
+    writeLibraryIndexSegment(next);
+    onSegmentChange?.(next);
+  }, [onSegmentChange]);
   const [workBusy, setBusy] = useState(false);
   const sourceCopyScope = useVaultIdentityScope();
   // A copy outlives this page, so its store answers; while it runs no other import may start.
@@ -444,7 +448,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, showHo
     >
       <h1 className="sr-only">{indexTitle}</h1>
       <LibraryIndexColumn
-        segment={segment} toolsHost={toolsHost} t={t} localVault={localVault} workVaultScope={workVaultScope}
+        segment={segment} onSegmentChange={changeSegment} toolsHost={toolsHost} t={t} localVault={localVault} workVaultScope={workVaultScope}
         handle={handle} nativeVaultRootPath={nativeVaultRootPath}
         mobileBrowseOpen={mobileBrowseOpen} setMobileBrowseOpen={setMobileBrowseOpen}
         mobileBrowseBackRef={mobileBrowseBackRef} browseFocusPendingRef={browseFocusPendingRef}

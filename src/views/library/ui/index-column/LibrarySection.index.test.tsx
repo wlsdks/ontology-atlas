@@ -47,6 +47,7 @@ function Harness({ onNewPage = null, report = null, model = MODEL }: { onNewPage
       report={report}
       /* The views and the index are the wiki half of the column; the switch above it decides. */
       segment="wiki"
+      onSegmentChange={() => {}}
       busy={false}
       t={t}
     />
@@ -186,7 +187,7 @@ describe("the wiki half of the column is an index: a tool row, two views, the gr
 });
 
 describe("a search whose matches sit on the other half of the switch", () => {
-  function SourcesHarness({ model }: { model: LibraryUiModel }) {
+  function SourcesHarness({ model, onSegmentChange }: { model: LibraryUiModel; onSegmentChange: (segment: "sources" | "wiki") => void }) {
     const t = useTranslations("library");
     return (
       <LibrarySection
@@ -203,6 +204,7 @@ describe("a search whose matches sit on the other half of the switch", () => {
         onNewPage={null}
         report={null}
         segment="sources"
+        onSegmentChange={onSegmentChange}
         busy={false}
         t={t}
       />
@@ -210,7 +212,7 @@ describe("a search whose matches sit on the other half of the switch", () => {
   }
 
   it("names the matches on the other list and switches there, instead of an empty list under a count", () => {
-    window.localStorage.removeItem("atlas.library.index-segment");
+    const onSegmentChange = vi.fn();
     const model = {
       ...MODEL,
       sources: [{ path: "sources/quotes.csv", name: "quotes.csv", format: "csv", size: 10, state: "compiled", citedBy: [] }],
@@ -218,7 +220,7 @@ describe("a search whose matches sit on the other half of the switch", () => {
     } as unknown as LibraryUiModel;
     render(
       <IntlProvider locale="en" messages={enMessages}>
-        <SourcesHarness model={model} />
+        <SourcesHarness model={model} onSegmentChange={onSegmentChange} />
       </IntlProvider>,
     );
     fireEvent.change(screen.getByTestId("library-search"), { target: { value: "sash" } });
@@ -226,6 +228,49 @@ describe("a search whose matches sit on the other half of the switch", () => {
     const door = screen.getByTestId("library-search-other-half");
     expect(door).toHaveTextContent("Show 1 wiki page");
     fireEvent.click(door);
-    expect(window.localStorage.getItem("atlas.library.index-segment")).toBe("wiki");
+    expect(onSegmentChange).toHaveBeenCalledWith("wiki");
+  });
+});
+
+describe("the Sources place inside the Wiki", () => {
+  function PlaceHarness({ segment, onSegmentChange }: { segment: "sources" | "wiki"; onSegmentChange: (segment: "sources" | "wiki") => void }) {
+    const t = useTranslations("library");
+    return (
+      <LibrarySection
+        model={{ ...MODEL, sources: [{ path: "sources/a.md", name: "a.md", format: "md", size: 1, state: "compiled", citedBy: [] }] } as unknown as LibraryUiModel}
+        selectedSlug={null}
+        selectedSourcePath={null}
+        onSelect={() => {}}
+        onOpenSource={() => {}}
+        sourceHandles={new Map()}
+        vaultScope="test"
+        onAddFiles={() => {}}
+        onFindDocuments={() => {}}
+        onImportFromService={() => {}}
+        segment={segment}
+        onSegmentChange={onSegmentChange}
+        busy={false}
+        t={t}
+      />
+    );
+  }
+
+  it("opens from a Sources row in the page index, with no switch beside the lists", () => {
+    const onSegmentChange = vi.fn();
+    mount(<PlaceHarness segment="wiki" onSegmentChange={onSegmentChange} />);
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    const row = screen.getByTestId("library-open-sources");
+    expect(row).toHaveTextContent(enMessages.library.workspace.sources);
+    fireEvent.click(row);
+    expect(onSegmentChange).toHaveBeenCalledWith("sources");
+  });
+
+  it("leads back to the pages from its own first row", () => {
+    const onSegmentChange = vi.fn();
+    mount(<PlaceHarness segment="sources" onSegmentChange={onSegmentChange} />);
+    const back = screen.getByTestId("library-sources-back");
+    expect(back).toHaveTextContent(enMessages.library.workspace.wiki);
+    fireEvent.click(back);
+    expect(onSegmentChange).toHaveBeenCalledWith("wiki");
   });
 });

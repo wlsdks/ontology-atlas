@@ -2,12 +2,8 @@ import { useEffect, useRef, type Dispatch, type ReactNode, type RefObject, type 
 import { useTranslations } from "use-intl";
 import { createPortal } from "react-dom";
 import { useVaultSessionIdentityScope, type LocalVaultState } from "@/entities/vault-session";
-import {
-  writeLibraryIndexSegment,
-  type LibraryIndexSegment,
-} from "@/shared/lib/preferences/library-preferences";
+import type { LibraryIndexSegment } from "@/shared/lib/preferences/library-preferences";
 import { cn } from "@/shared/lib/cn";
-import { SegmentedControl } from "@/shared/ui/fields/segmented-control";
 import { Chip } from "@/shared/ui";
 import { useToast } from "@/shared/ui/toast/toast";
 import { LibrarySection, type SourceGroupFilter } from "../index-column/LibrarySection";
@@ -63,13 +59,14 @@ function usePageGone({ openWikiSlug, docs, reading, onGone, t }: {
 }
 
 export function LibraryIndexColumn({
-  segment, toolsHost, t, localVault, workVaultScope, handle, nativeVaultRootPath,
+  segment, onSegmentChange, toolsHost, t, localVault, workVaultScope, handle, nativeVaultRootPath,
   mobileBrowseOpen, setMobileBrowseOpen, mobileBrowseBackRef, browseFocusPendingRef, searchHost,
   setSearchHost, setSourceCitation, sourceCitation, runningSources, lintRunning, reportUnseen,
   choose, busy, docs, model, openImport, narrowShowsReader, indexTitle,
   reader, sources, home, turns, indexColumn, stateFilter, groupFilter, headerDoors,
 }: {
   segment: LibraryIndexSegment | undefined;
+  onSegmentChange: (segment: LibraryIndexSegment) => void;
   toolsHost: HTMLElement | null;
   t: ReturnType<typeof useTranslations<"library">>;
   localVault: Pick<LocalVaultState, 'partialTotal' | 'sourceHandles'>;
@@ -157,27 +154,6 @@ export function LibraryIndexColumn({
             <LibraryHeader t={t} title={indexTitle} titleHidden={Boolean(segment)} doors={headerDoors} />
           )}
           {segment ? <div ref={setSearchHost} data-testid="library-search-host" className="mt-2 min-w-0" /> : null}
-          {!segment ? <SegmentedControl
-            ariaLabel={t("index.aria")}
-            value={indexSegment}
-            onChange={(next: LibraryIndexSegment) => writeLibraryIndexSegment(next)}
-            size="lg"
-            fill
-            testId="library-index-segment"
-            className="mt-3"
-            options={[
-              {
-                value: "sources",
-                label: t("index.sources", { count: model.sources.length }),
-                testId: "library-index-segment-sources",
-              },
-              {
-                value: "wiki",
-                label: t("index.wiki", { count: model.wikiPages.length }),
-                testId: "library-index-segment-wiki",
-              },
-            ]}
-          /> : null}
         </div>
         <div
           data-testid="library-index-scroll"
@@ -190,6 +166,7 @@ export function LibraryIndexColumn({
             model={model}
             searchHost={segment ? searchHost : null}
             segment={indexSegment}
+            onSegmentChange={onSegmentChange}
             selectedSlug={opened?.kind === "wiki" ? opened.slug : null}
             selectedSourcePath={opened?.kind === "source" ? opened.path : null}
             selectedSourceAnchor={

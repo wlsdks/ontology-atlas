@@ -77,7 +77,7 @@
     "readyLead": "{total, number} 个文件",
     "ready": "已可按语义搜索",
     "ask": "提问",
-    "openLibrary": "打开资料库",
+    "openLibrary": "打开 Wiki",
     "filesPrepared": "已准备的文件"
   },
   "mapping": {

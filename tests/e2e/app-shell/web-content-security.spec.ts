@@ -43,7 +43,7 @@ async function openFolderInLibrary(page: Page) {
   await mountDesktopVault(page);
   await expect(page.getByTestId('first-run-starter')).toHaveCount(0);
   await page.getByTestId('app-nav-rail-item-library').click();
-  await expect(page.getByTestId('library-workspace-sources')).toBeVisible();
+  await expect(page.getByTestId('library-open-sources')).toBeVisible();
 }
 
 test.describe('the static site under its own policy', () => {

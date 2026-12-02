@@ -54,7 +54,7 @@ test('ordinary Library questions can be explicitly filed and do not impersonate 
 
   // A completed explicit request remains in the dock's opening envelope. Its kind
   // must not leak into the next ordinary question or its retained answer title.
-  await page.getByTestId('library-workspace-sources').click();
+  await page.getByTestId('library-open-sources').click();
   await page.getByTestId('library-progress-continue').click();
   await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
   await expect(page.getByTestId('library-progress-continue')).toBeDisabled();

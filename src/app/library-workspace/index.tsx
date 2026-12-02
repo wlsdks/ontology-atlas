@@ -8,6 +8,7 @@ import { selectWikiPages } from '@/entities/docs-vault';
 import { useNavigate } from '@tanstack/react-router';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import {
+  firstLibraryIndexSegment,
   useLibraryIndexSegment,
   writeLibraryIndexSegment,
 } from '@/shared/lib/preferences/library-preferences';
@@ -50,7 +51,10 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const preferredSegment = useLibraryIndexSegment();
   const requested = search.tab;
   // `?tab=rounds` and `?tab=collections` are answered by the route before this renders.
-  const tab: LibraryTab = requested === 'ontology' || requested === 'sources' || requested === 'wiki' ? requested : preferredSegment;
+  const sourceCount = vault.manifest?.sources?.length ?? 0;
+  const tab: LibraryTab = requested === 'ontology' || requested === 'sources' || requested === 'wiki'
+    ? requested
+    : preferredSegment ?? firstLibraryIndexSegment({ sources: sourceCount, wikiPages: wikiCount });
   const ontologyView: OntologyView = search.ontologyView ?? 'documents';
   useEffect(() => whenIdle(() => void loadOntologyPage()), []);
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
@@ -58,7 +62,7 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const ontologyRef = useRef<HTMLDivElement | null>(null);
   const previousTab = useRef(tab);
-  const resourceCount = (vault.manifest?.sources?.length ?? 0) + wikiCount;
+  const resourceCount = sourceCount + wikiCount;
   const previousResources = useRef({ handle, count: resourceCount });
   useLayoutEffect(() => {
     const previous = previousResources.current;
@@ -84,6 +88,8 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
     if (next === 'sources' || next === 'wiki') writeLibraryIndexSegment(next);
     void navigate({ to: '/$locale/library/', search: { ...search, tab: next }, hash: true, resetScroll: false });
   }, [navigate, search, tab]);
+  // Sources is a place inside the Wiki, not a tab of its own: the strip names the Wiki for both.
+  const stripKey = tab === 'ontology' ? 'ontology' : 'wiki';
   // The tab already shown takes its own press back to its home, so an open page needs no close control.
   const showLibraryHomeRef = useRef<(() => void) | null>(null);
   const selectOntologyView = (next: OntologyView) => {
@@ -151,19 +157,15 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
               <TabBar
                 variant="segmented"
                 ariaLabel={t('workspace.aria')}
-                activeKey={tab}
+                activeKey={stripKey}
                 onSelect={(next) => selectTab(next as LibraryTab)}
-                onReselect={() => showLibraryHomeRef.current?.()}
+                onReselect={() => {
+                  showLibraryHomeRef.current?.();
+                  if (tab === 'sources') selectTab('wiki');
+                }}
                 idPrefix="library-workspace"
                 testId="library-workspace-tabs"
                 items={[
-                  {
-                    key: 'sources',
-                    label: t('workspace.sources'),
-                    count: vault.manifest ? format.number(vault.manifest.sources?.length ?? 0) : undefined,
-                    countTitle: t('workspace.sourcesCount'),
-                    testId: 'library-workspace-sources',
-                  },
                   {
                     key: 'wiki',
                     label: t('workspace.wiki'),
@@ -191,9 +193,9 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
       </div>
       <div
         key={tab === 'sources' || tab === 'wiki' ? 'library' : tab}
-        id={'library-workspace-tabpanel-' + tab}
+        id={'library-workspace-tabpanel-' + stripKey}
         role="tabpanel"
-        aria-labelledby={'library-workspace-tab-' + tab}
+        aria-labelledby={'library-workspace-tab-' + stripKey}
         ref={panelRef}
         data-testid="library-workspace-panel"
         className={`flex min-h-0 flex-1 ${styles.panel}`}

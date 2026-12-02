@@ -118,7 +118,7 @@ async function openLocalCompile(page: Page, selectPage = false, options: Paramet
    * home.
    */
   if (options?.detectedRuntime) {
-    await page.getByTestId('library-workspace-sources').click();
+    await page.getByTestId('library-open-sources').click();
     await page.getByTestId('library-guide-open').click();
     await expect(page.getByTestId('library-guide-popover').getByTestId('library-compile-brain')).toContainText('probe-model');
     await page.keyboard.press('Escape');
@@ -129,7 +129,7 @@ async function openLocalCompile(page: Page, selectPage = false, options: Paramet
     return raw ? (JSON.parse(raw) as { baseUrl?: unknown; model?: unknown }) : null;
   });
   expect(endpoint).toEqual({ baseUrl: "http://127.0.0.1:11434/v1", model: "probe-model" });
-  await page.getByTestId('library-workspace-sources').click();
+  await page.getByTestId('library-open-sources').click();
   await expect(page.getByTestId("library-progress-continue")).toBeEnabled({ timeout: 30_000 });
   await page.getByTestId("library-progress-continue").click();
   const checkpointDirectory = process.env.ATLAS_LOCAL_WIKI_EVIDENCE;

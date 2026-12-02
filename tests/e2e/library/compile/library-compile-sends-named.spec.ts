@@ -20,7 +20,7 @@ async function openSources(page: Page): Promise<LibraryWorkHarness> {
   await page.getByRole("button", { name: /Open (?:a|my) folder/i }).click();
   await page.getByRole("heading", { name: "Map" }).waitFor();
   await page.goto("/en/library/?guides=off&e2e=1");
-  await page.getByTestId("library-workspace-sources").click();
+  await page.getByTestId("library-open-sources").click();
   return harness;
 }
 

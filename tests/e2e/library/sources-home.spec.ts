@@ -171,7 +171,7 @@ test.describe("the Sources home", () => {
       });
       observer.observe(document.body, { childList: true, subtree: true });
     });
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
     await expect(decks).toBeVisible();
     const first = await page.evaluate(() => (window as unknown as { __firstDecksShare?: string }).__firstDecksShare);
     expect(first).toBe(await decks.textContent());

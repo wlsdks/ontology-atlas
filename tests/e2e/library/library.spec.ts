@@ -207,7 +207,7 @@ test.describe("the Library destination", () => {
     await expect(tree).toBeVisible({ timeout: 25_000 });
     await expect(tree).not.toContainText("quarter-plan.pdf");
     await expect(tree).not.toContainText("budget.xlsx");
-    await expect(page.getByTestId("library-workspace-sources")).toBeVisible();
+    await expect(page.getByTestId("library-open-sources")).toBeVisible();
     await expect(page.getByTestId("docs-sidebar-library-link")).toHaveCount(0);
   });
 
@@ -612,7 +612,7 @@ test.describe("the Library pane", () => {
     await page.getByTestId("library-index-home").click();
     await expect(page.getByTestId("library-question-desk")).toBeVisible();
     await expect(page.getByTestId("sources-overview")).toHaveCount(0);
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
     await expect(page.getByTestId("library-reader-landing")).toBeVisible();
     await expect(page.getByTestId("sources-overview")).toBeVisible();
   });
@@ -647,13 +647,10 @@ test.describe("the Library pane", () => {
     await expect(wiki).toHaveCount(0);
     await expect(page.getByTestId("library-add-files")).toBeVisible();
 
-    // The tabs name both lists with their counts, so nothing is lost by drawing one.
-    await expect(page.getByTestId("library-workspace-sources")).toHaveAccessibleName("Sources, 12");
+    // Sources is a place inside the Wiki: the strip keeps naming the Wiki, and one row leads back.
     await expect(page.getByTestId("library-workspace-wiki")).toHaveAccessibleName("Wiki, 8");
-    await expect(page.getByTestId("library-workspace-sources")).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    await expect(page.getByTestId("library-workspace-wiki")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("library-sources-back")).toBeVisible();
 
     // 2 — exactly one box inside the index scrolls, and it is the column itself.
     const scrollers = await aside.evaluate((element) =>
@@ -767,7 +764,7 @@ test.describe("the Library pane", () => {
       const header = document.querySelector('[data-testid="library-header"]')!;
       const tools = document.querySelector('[data-testid="library-strip-tools"]')!;
       const strip = tools.closest("[data-page-header-row]")!;
-      const tab = document.querySelector('[data-testid="library-workspace-sources"]')!.getBoundingClientRect();
+      const tab = document.querySelector('[data-testid="library-workspace-wiki"]')!.getBoundingClientRect();
       const controls = [...header.querySelectorAll("button")].filter((button) => button.getBoundingClientRect().width > 0);
       const last = controls[controls.length - 1]!.getBoundingClientRect();
       return {
@@ -811,7 +808,7 @@ test.describe("the Library pane", () => {
     await expect(home).toBeFocused();
 
     /* 4 — The Sources tab's home row is its overview. */
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
     await expect(home).toHaveText("Overview");
     await page.getByTestId("library-source-sources/report-01.pdf").click();
     await expect(page.getByTestId("library-page")).toHaveAttribute("data-library-state", "source");
@@ -848,7 +845,7 @@ test.describe("the Library pane", () => {
     await expect(page.getByTestId("library-reader-landing")).toHaveCount(0);
     await expect(page.getByTestId("library-reader")).toBeFocused();
     await page.getByTestId("library-index-home").click();
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
     await page.getByTestId("library-find-documents").click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -901,7 +898,7 @@ for (const viewport of [{ label: "1040x720", width: 1040, height: 720 }]) {
      * A dialog that asks clears the toast: `handleFindDocuments` calls `useToast().dismiss()` first, so
      * no toast floats above the scrim. The `size="viewport"` case is in `library-answer-refresh.spec.ts`.
      */
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
     await page.getByTestId("library-find-documents").click();
     await expect(page.getByTestId("find-documents-list")).toBeVisible();
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
