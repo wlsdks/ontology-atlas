@@ -450,10 +450,10 @@ the page only translates it. First match wins.
 
 | # | When | Headline (English) |
 |---|---|---|
-| 1 | `life` is `Ended` / `Failed` / `Lost` | "Ended" / "Stopped by itself with an error" / "Ended when Atlas stopped" |
-| 2 | no word has arrived yet | "Running. No word from this agent yet: look at its terminal" (detail: it may be asking to trust this folder, or its hooks are off) |
-| 3 | `open` holds a blocking reason, in this order: `SignIn`, `ReplyFailed`, `LimitEnded`, `Question`, `PlanDecision`, `ToolForm`, `Approval` | "Needs you: question" and so on; with more than one reason open, how many |
-| 4 | `key_unheard` | "A key was pressed in the terminal. No word since" |
+| 1 | `life` is `Ended` / `Failed` / `Lost` | "Ended" / "Stopped with an error" / "Ended when Atlas stopped" |
+| 2 | no word has arrived yet | "Look at its terminal. No word yet" (detail: it may be asking to trust this folder, or its hooks are off) |
+| 3 | `open` holds a blocking reason, in this order: `SignIn`, `ReplyFailed`, `LimitEnded`, `Question`, `PlanDecision`, `ToolForm`, `Approval` | "Waiting for your answer" and so on; with more than one reason open, how many |
+| 4 | `key_unheard` | "Key pressed. No word since" |
 | 5 | `doing` is `Working` | "Working" (detail: with N helpers) |
 | 6 | `open` holds only `AwaitsPrompt` | with `turns` at zero: "Ready. Waiting for your first prompt"; otherwise "Replied. Waiting for your next prompt" |
 | 7 | otherwise | "Running" |
@@ -474,7 +474,7 @@ E25), and the list starts with them:
 |---|---|
 | a session start and a turn beginning | the first version passes no first prompt, and a person types the next one. Passing a first prompt (7.10) has to remove this entry first |
 | a request and its own closing word | the closing word is caused by a person answering the request |
-| the permission notice and a closing word | the notice comes about six seconds after a request and every key puts it off. If it does come after the answer, the row says "Needs you: approval" from a notice until the next finished reply; the walk looks for it |
+| the permission notice and a closing word | the notice comes about six seconds after a request and every key puts it off. If it does come after the answer, the row says "Waiting for your approval" from a notice until the next finished reply; the walk looks for it |
 
 The slice that builds the fold owns the list; a new kind of pair is a decision.
 
@@ -489,7 +489,7 @@ and on the trace of the paid turn (E18, written out by hand as words):
   list of allowed differences. It has three entries, all taken as decisions here (the owner left
   them to the lead):
   1. **Two approvals open at once and one key.** Atlas cannot know which was answered, so the row
-     says "A key was pressed in the terminal. No word since" and then "Working" while one still
+     says "Key pressed. No word since" and then "Working" while one still
      waits, until that dialog's notice or the next request.
   2. **A dialog with several parts, half answered, while another word arrives** (a helper's tool
      finishes). The touched reason is released, and the row leaves "Needs you" while the dialog
@@ -1178,7 +1178,7 @@ the process boundary that lets agents survive a quit is the next step (7.9).
 | run on macOS | run on Windows or Linux: one honest line there |
 
 **System notifications** (problem 1.16), from step 2, when rows can say why, and only after the
-person turns them on in the panel (the hold of 2026-08-24, `docs/DECISIONS.md:5279`, narrowed by
+person turns them on in the app's Settings, in its Terminal section (the hold of 2026-08-24, `docs/DECISIONS.md:5279`, narrowed by
 record 1 with its four no-gos kept): one notification when a session starts needing the person,
 naming the reason; none for a finished turn, a helper, or a request the agent tool approved by
 itself, unless the person also turns finished turns on. A body holds the branch and a fixed
@@ -1526,7 +1526,7 @@ things follow.
 2. *A second table, built only from forms that have run.* The approval entry with no matcher sends
    `approval-asked` for every tool, the question tool included; the question tool's own entry sends
    `question-asked`; helper words count nothing. Under it a question raises both reasons and the row
-   says "Needs you: question" (the headline order puts `Question` first); reasons are not counted; a
+   says "Waiting for your answer" (the headline order puts `Question` first); reasons are not counted; a
    reply that finishes while a helper works says "Replied" until the helper's next word. It is a
    second data file for the same engine.
 3. *Which one ships is the first thing the walk on a beta decides* (slice R2): one approval of a
@@ -1536,10 +1536,10 @@ things follow.
 **The paid turn as a test.** The order E18 observed is written out by hand as eighteen words with
 the headline expected after each (it holds no text of the conversation; the
 [slice plan](./2026-12-01-atlas-core-slices.md), section 12, has the list), and the fold must give
-those headlines: "Ready. Waiting for your first prompt", "Working", "Needs you: approval" from the
-helper's request **through** the main reply's finish, "A key was pressed in the terminal. No word
+those headlines: "Ready. Waiting for your first prompt", "Working", "Waiting for your approval" from the
+helper's request **through** the main reply's finish, "Key pressed. No word
 since" after the key, "Working" on the tool's finish, "Replied" for the instant between the helper's
-finish and the turn its result begins, "Needs you: question" through the key that answers it,
+finish and the turn its result begins, "Waiting for your answer" through the key that answers it,
 "Working" on its closing word, "Replied. Waiting for your next prompt", "Ended".
 
 **Assumed about dialogs.** A dialog of the tool is answered by keys. If a tool ever takes a mouse
@@ -1570,7 +1570,7 @@ an hour. The rule is written so it cannot happen:
 
 1. **At spawn** the root's process id and its start time are recorded (7.3).
 2. **The root is watched without being collected.** Its exit is noticed, which is what turns the row
-   to "Ended" or "Stopped by itself with an error", by a wait that leaves the child in place (the
+   to "Ended" or "Stopped with an error", by a wait that leaves the child in place (the
    system's wait with its no-collect flag, on a thread asleep in the kernel; the PTY library's own
    wait would collect it and is never called). Atlas does not collect it until the session is ended
    or dismissed. While it is not collected its number cannot be given to another program.

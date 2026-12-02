@@ -2,20 +2,25 @@
   "panel": {
     "title": "在这里启动的代理",
     "empty": "没有代理在 Atlas 的终端中运行。选择一个工作树，然后按“在这里启动代理”。",
-    "macMemoryFree": "这台 Mac 的可用内存：{amount}",
     "leaveTerminal": "按 {shortcut} 离开终端。",
     "otherSystems": "Atlas 只在 macOS 上用终端启动代理。在这台电脑上，工作室仍会显示你在自己的终端中启动的代理。"
   },
   "pane": {
     "openRowDetail": "详情",
-    "hideThisTerminal": "隐藏终端"
+    "columnOpen": "显示此代理",
+    "columnClose": "隐藏此代理",
+    "backToRows": "回到列表",
+    "commits": "提交 {count}",
+    "uncommitted": "未提交的文件 {count}"
   },
   "switch": {
+    "label": "让 Atlas 启动代理",
     "off": "在这台电脑上，Atlas 不会启动代理。",
     "turnOn": "打开",
     "confirmQuestion": "要让 Atlas 在这台电脑上启动代理吗？",
     "confirm": "打开",
     "cancel": "取消",
+    "whereOff": "可以在“设置”的“终端”中关闭。",
     "on": "在这台电脑上，Atlas 可以启动代理。",
     "turnOff": "关闭",
     "offNote": "关闭后无法再启动新的代理。已在运行的代理会继续运行，直到你结束它们。"
@@ -34,22 +39,24 @@
     "cancel": "取消",
     "starting": "正在启动",
     "environment": "已在 {time} 读取你的 shell 设置。进入文件夹时由文件夹钩子添加的变量不包括在内。",
-    "readSettingsAgain": "重新读取设置"
+    "readSettingsAgain": "重新读取设置",
+    "name": "名称（可选）",
+    "nameHint": "在代理列表中代替分支显示。最多 20 个字符，不会传给代理。"
   },
   "headline": {
     "ended": "已结束",
-    "failed": "因错误自行停止",
+    "failed": "出错停止",
     "lost": "随 Atlas 停止而结束",
-    "noWordYet": "运行中。这个代理还没有消息：请查看它的终端",
-    "signIn": "等你回复：登录",
-    "replyFailed": "等你回复：回复失败",
-    "limitEnded": "等你回复：用量限额已重置",
-    "question": "等你回复：提问",
-    "planDecision": "等你回复：待批准的计划",
-    "toolForm": "等你回复：工具请求输入",
-    "approval": "等你回复：批准",
-    "several": "等你回复：{count} 项",
-    "keyUnheard": "终端中按了一个键。此后没有消息",
+    "noWordYet": "请查看它的终端。还没有消息",
+    "signIn": "等你登录",
+    "replyFailed": "回复失败了",
+    "limitEnded": "用量限额已重置",
+    "question": "等你回答提问",
+    "planDecision": "等你批准计划",
+    "toolForm": "等你为工具输入",
+    "approval": "等你批准",
+    "several": "有 {count} 项在等你",
+    "keyUnheard": "按了键。此后没有消息",
     "working": "工作中",
     "readyFirst": "已就绪。等待你的第一条指令",
     "replied": "已回复。等待你的下一条指令",
@@ -57,8 +64,8 @@
   },
   "detail": {
     "noWordYet": "它可能在询问是否信任这个文件夹，或者它的钩子已关闭。",
-    "helpers": "{count} 个助手正在工作。",
-    "lost": "Atlas 未经退出流程就停止了：崩溃、强制退出或重新构建。代理的终端也随之关闭。它留下的程序可能仍在运行，会作为进程显示在下方。要继续，请在这个工作树中重新启动代理，并使用它自己的恢复功能。",
+    "helpers": "它启动的 {count} 个辅助代理正在工作。",
+    "lost": "Atlas 未经退出流程就停止了：崩溃、强制退出或重新构建。代理的终端也随之关闭。它留下的程序可能仍在运行，会作为进程显示在“按文件夹”视图中。要继续，请在这个工作树中重新启动代理，并使用它自己的恢复功能。",
     "environmentLogin": "你的 shell 交互设置没有读取完成，所以代理只得到了登录设置。这些设置添加的工具可能缺失。",
     "environmentSeed": "你的 shell 设置没有读取完成，所以代理只得到了最小环境。你的设置添加的工具可能缺失。",
     "hearsNothing": "Atlas 收不到这个会话的消息：无法在这台 Mac 上创建通知文件夹。这一行无法说明代理在等什么，请查看它的终端。",
@@ -79,7 +86,11 @@
     "button": "结束",
     "result": "已结束 {count} 个程序。列出的程序中有 {running} 个仍在运行。",
     "detached": "代理之前分离出去的程序可能仍在运行，Atlas 看不到它们。",
-    "dismiss": "移除"
+    "dismiss": "移除",
+    "question": "要结束 {branch} 中的代理吗？",
+    "stops": "代理及其启动的程序会结束。它的工作会停在当前位置。",
+    "keeps": "文件夹中的文件和提交会保留，{count} 个未提交的文件也不会被删除。",
+    "keep": "保持运行"
   },
   "changes": {
     "open": "在变更中打开"
@@ -110,7 +121,9 @@
     "macWillAsk": "macOS 会询问一次是否允许 Atlas 显示通知。",
     "macRefused": "macOS 不允许 Atlas 显示通知。请在“系统设置”的“通知”中打开。",
     "openNotificationSettings": "打开通知设置",
-    "finishedTurns": "代理完成回复时也通知我"
+    "finishedTurns": "代理完成回复时也通知我",
+    "titleFailed": "{branch} 中的代理因出错而停止",
+    "failed": "最后的画面仍留在终端中。"
   },
   "error": {
     "toolNotOnPath": "在你的 shell 设置的 PATH 中找不到 {tool}。请确认它已安装，并且 shell 配置文件会把它的文件夹加入 PATH。如果你刚刚修改了配置文件，请按“重新读取设置”。",
@@ -119,5 +132,146 @@
     "worktreeNotListed": "Git 不再列出这个工作树，所以没有启动任何东西。",
     "notGranted": "Atlas 已无法访问这个仓库，所以没有启动任何东西。请重新选择仓库文件夹以授予访问权限。",
     "nothingStarted": "代理没有启动，也没有留下正在运行的东西。原因请用“复制为文本”查看。"
+  },
+  "seat": {
+    "terminal": "终端",
+    "settings": "终端设置"
+  },
+  "hostedList": {
+    "count": "代理 <n>{count}</n>",
+    "start": "启动代理",
+    "clearEnded": "全部清除",
+    "below": "下方：{parts}"
+  },
+  "clock": {
+    "waitMinutes": "{count} 分钟",
+    "minutesBack": "{count} 分钟前",
+    "hoursBack": "{count} 小时前",
+    "yesterday": "昨天",
+    "waitHours": "{count} 小时"
+  },
+  "helpers": {
+    "count": "{count} 个辅助代理"
+  },
+  "headlineShort": {
+    "approval": "批准",
+    "question": "提问",
+    "planDecision": "计划",
+    "toolForm": "工具输入",
+    "replyFailed": "回复失败",
+    "limitEnded": "限额已重置",
+    "signIn": "登录",
+    "several": "{count} 项",
+    "noWordYet": "没有消息",
+    "keyUnheard": "没有消息",
+    "replied": "已回复",
+    "readyFirst": "已就绪",
+    "working": "工作中",
+    "running": "运行中",
+    "ended": "已结束",
+    "failed": "出错停止",
+    "lost": "随 Atlas 结束"
+  },
+  "side": {
+    "title": "此代理",
+    "heardWhen": "于 {time} 收到。",
+    "hour": "过去一小时收到的状态",
+    "now": "现在",
+    "hourSentence": "过去一小时：{parts}",
+    "more": "另外 {count} 个",
+    "nothingChanged": "还没有任何更改。",
+    "beganAt": "{time} 启动",
+    "hidList": "窗口较窄，已隐藏代理列表。关闭此栏后会重新显示。",
+    "changesUnread": "无法读取这个工作树的提交和文件。关闭并重新打开此栏即可再次读取。",
+    "running": "正在运行",
+    "columns": "<m> 内存 </m><c>CPU</c>",
+    "self": "代理",
+    "stop": "停止 {name}",
+    "loadOff": "Atlas 没有读取内存和 CPU，所以没有数值。可以在工作室顶部的“此画面读取的内容”中打开。",
+    "cleanup": "清理",
+    "measuring": "统计中",
+    "sizeAtLeast": "至少 {size}",
+    "trash": "移到废纸篓",
+    "cleanupUnread": "无法读取这个工作树的构建文件夹。关闭并重新打开此栏即可再次读取。",
+    "changed": "更改内容",
+    "uncommitted": "未提交 <n>{count}</n>",
+    "committed": "已提交 <n>{count}</n>",
+    "overlap": "“{name}”也改了",
+    "overlapMany": "另有 {count} 个代理也改了",
+    "newFile": "新文件"
+  },
+  "hour": {
+    "working": "工作 {count} 分钟",
+    "needs": "等你回复 {count} 分钟",
+    "idle": "等待指令 {count} 分钟",
+    "unknown": "没有消息 {count} 分钟"
+  },
+  "lead": {
+    "working": "正在工作。",
+    "readyFirst": "已就绪。请在它的终端中输入第一条指令。",
+    "running": "正在运行。Atlas 无法得知更多情况。",
+    "keyUnheard": "你在它的终端中按了一个键。此后 Atlas 没有收到任何消息。",
+    "noWordYet": "这个代理还没有消息。请查看它的终端。",
+    "several": "有 {count} 项在等你回复。",
+    "failed": "它因出错而停止。最后的画面仍留在终端中。",
+    "lost": "它随 Atlas 停止而结束。"
+  },
+  "heard": {
+    "label": "Atlas 收到的消息",
+    "none": "还没有收到消息",
+    "approval": "请求批准",
+    "question": "提问",
+    "planDecision": "提出计划",
+    "toolForm": "工具请求输入",
+    "replyFailed": "回复失败",
+    "limitEnded": "用量限额已重置",
+    "signIn": "请求登录",
+    "toolDone": "工具运行完毕",
+    "prompt": "收到指令",
+    "key": "你按了一个键",
+    "helpersStarted": "启动了 {count} 个辅助代理",
+    "started": "已启动",
+    "replied": "回复完毕",
+    "ended": "已结束",
+    "stopped": "因错误停止"
+  },
+  "startPicker": {
+    "title": "{repo}：{count} 个没有代理的工作树",
+    "newestCommit": "最近提交 {ago}",
+    "mainFolder": "主文件夹",
+    "hint": "启动前会询问一次",
+    "close": "关闭",
+    "none": "Git 列出的每个工作树都已有代理。"
+  },
+  "group": {
+    "waiting": "等你回复 <n>{count}</n>",
+    "working": "工作中 <n>{count}</n>",
+    "resting": "空闲中 <n>{count}</n>",
+    "ended": "已结束 <n>{count}</n>",
+    "free": "没有代理的工作树 <n>{count}</n>"
+  },
+  "foot": {
+    "macMemory": "Mac 内存 {used} / {total} GB",
+    "agents": "代理 {amount} GB",
+    "agentsCpu": "代理的 CPU {percent}%",
+    "memoryTight": "内存紧张",
+    "memoryLow": "内存不足",
+    "loadOff": "内存读取已关闭"
+  },
+  "trash": {
+    "question": "要把 {branch} 中的 {size} 移到废纸篓吗？",
+    "what": "这是 Git 忽略的 {count} 个构建产物和缓存文件夹。已提交和未提交的文件都会保留。",
+    "restore": "可以从废纸篓放回原处。正在使用这些文件夹的程序可能会重新生成它们，也可能失败。",
+    "keep": "保留",
+    "done": "已将 {size} 移到废纸篓。要撤销，请在访达的废纸篓中选择“放回原处”。",
+    "partial": "已将 {count} 个文件夹中的 {moved} 个移到废纸篓。其余的在 Atlas 列出后发生了变化或无法移动，仍在原处。",
+    "failed": "没有移动任何内容：macOS 无法把这些文件夹放入废纸篓。它们仍在原处。请确认此磁盘有废纸篓，然后重试。"
+  },
+  "stop": {
+    "question": "要停止 {name} 吗？",
+    "what": "Atlas 会请求这个程序结束。代理会继续运行，并可能再次启动它。",
+    "confirm": "停止",
+    "stillRunning": "{name} 仍在运行。它没有响应结束请求。请重试，或在代理的终端中停止它。",
+    "gone": "没有停止任何程序：那个程序已经结束，或已不是 Atlas 列出的那个。"
   }
 }
