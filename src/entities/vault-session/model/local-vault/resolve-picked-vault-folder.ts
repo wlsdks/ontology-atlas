@@ -48,8 +48,10 @@ const CODE_PROJECT_MANIFESTS = new Set([
   'Gemfile', 'composer.json', 'Package.swift', 'mix.exs', 'CMakeLists.txt', 'deno.json',
 ]);
 
-/** Root entries that already make the folder a map: its concepts, or the app's records. */
-const MAP_ROOT_ENTRIES = new Set(['project.md', 'domains', 'capabilities', 'elements', '.ontology-atlas']);
+/** Root entries that already make the folder a map: its concepts, its documents wiki, or the app's records. */
+const MAP_ROOT_ENTRIES = new Set([
+  'project.md', 'projects', 'domains', 'capabilities', 'elements', 'wiki', 'sources', '.ontology-atlas',
+]);
 
 /**
  * A picked folder that is code with no map of its own: its map belongs in `<project>/atlas`,

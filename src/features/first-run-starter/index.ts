@@ -8,4 +8,3 @@ export { BuildFromCodeConfirmDialog } from './ui/BuildFromCodeConfirmDialog';
 export { useBuildFromCode } from './model/use-build-from-code';
 export { buildFromCodePrompt } from './model/build-from-code-prompt';
 export type { ProjectVaultLocation } from './model/project-vault-location';
-export { PickedCodeProjectDialog } from './ui/PickedCodeProjectDialog';

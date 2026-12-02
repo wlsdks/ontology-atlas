@@ -30,6 +30,8 @@ export interface BuildFromCodeState {
   location: ProjectVaultLocation | null;
   reusesExisting: boolean;
   pickedMapFolder: boolean;
+  /** A folder picked to open already has an `atlas/` without Markdown: source code, never a map. */
+  atlasHoldsCode: boolean;
   errorText: string | null;
 }
 
@@ -44,6 +46,7 @@ const IDLE: BuildFromCodeState = {
   location: null,
   reusesExisting: false,
   pickedMapFolder: false,
+  atlasHoldsCode: false,
   errorText: null,
 };
 
@@ -52,9 +55,12 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
 
   const reset = useCallback(() => setState(IDLE), []);
 
-  /** Shows the confirm for a folder already chosen, such as a code folder picked to open. */
-  const offerProject = useCallback(async (picked: string | null) => {
-    const pickedMapFolder = pickedTheMapFolder(picked);
+  /**
+   * Shows the confirm for a folder already chosen. `asPicked`: a code folder picked to open, which
+   * the opener already found has no map, so its own name and any `atlas/` in it are taken as they are.
+   */
+  const offerProject = useCallback(async (picked: string | null, { asPicked = false }: { asPicked?: boolean } = {}) => {
+    const pickedMapFolder = !asPicked && pickedTheMapFolder(picked);
     const location = projectVaultLocation(
       pickedMapFolder ? (picked ?? '').replace(/[/\\]+[^/\\]+$/, '') : picked,
     );
@@ -70,7 +76,11 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
       // An unreadable project is not fatal: confirm still shows the path, and the create below
       // surfaces a permission problem.
     }
-    setState({ stage: 'confirm', location, reusesExisting, pickedMapFolder, errorText: null });
+    // The opener redirects into an `atlas/` that holds Markdown, so one still here holds none.
+    const atlasHoldsCode = asPicked && reusesExisting;
+    setState({
+      stage: 'confirm', location, reusesExisting: reusesExisting && !atlasHoldsCode, pickedMapFolder, atlasHoldsCode, errorText: null,
+    });
   }, []);
 
   const chooseProject = useCallback(async () => {
@@ -91,7 +101,7 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
   /** Reachable only from `confirm`. */
   const confirm = useCallback(async () => {
     const location = state.location;
-    if (!location || state.stage !== 'confirm') return;
+    if (!location || state.stage !== 'confirm' || state.atlasHoldsCode) return;
     setState((s) => ({ ...s, stage: 'creating', errorText: null }));
     try {
       await ensureTauriChildDirectory(location.projectRoot, PROJECT_VAULT_DIR);
@@ -110,7 +120,7 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
       // Staying on `confirm` keeps the path and button, so a fixable failure is one press from retry.
       setState((s) => ({ ...s, stage: 'confirm', errorText: failureCodeOrEmpty(error) }));
     }
-  }, [state.location, state.stage, openRecord, handoff]);
+  }, [state.location, state.stage, state.atlasHoldsCode, openRecord, handoff]);
 
   return { ...state, chooseProject, offerProject, confirm, reset };
 }

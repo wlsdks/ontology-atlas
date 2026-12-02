@@ -37,7 +37,11 @@ interface ResolvedVaultHandle {
   codeProjectRoot: string | null;
 }
 
-export async function resolveVaultHandle(handle: FileSystemDirectoryHandle): Promise<ResolvedVaultHandle> {
+/** `detectCodeProject`: only the folder picker asks, since a recent or restored folder was already chosen as a map. */
+export async function resolveVaultHandle(
+  handle: FileSystemDirectoryHandle,
+  { detectCodeProject = false }: { detectCodeProject?: boolean } = {},
+): Promise<ResolvedVaultHandle> {
   const pickedPath = getTauriVaultRootPath(handle);
   if (!pickedPath) return { handle, redirectedFrom: null, codeProjectRoot: null };
 
@@ -51,6 +55,7 @@ export async function resolveVaultHandle(handle: FileSystemDirectoryHandle): Pro
   if (resolved.redirected) {
     return { handle: createTauriVaultHandle(resolved.rootPath), redirectedFrom: pickedPath, codeProjectRoot: null };
   }
+  if (!detectCodeProject) return { handle, redirectedFrom: null, codeProjectRoot: null };
   let rootNames: readonly string[] = [];
   try {
     rootNames = await listTauriEntryNames(pickedPath);

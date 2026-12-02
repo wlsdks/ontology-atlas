@@ -28,10 +28,12 @@
   "buildFromCodeReuseGo": "続ける",
   "buildFromCodeCreating": "作成中…",
   "buildFromCodeCancel": "キャンセル",
+  "buildFromCodeOpenAsIs": "そのまま開く",
   "buildFromCodeFailed": "フォルダを作成できませんでした。このコードフォルダに書き込めるか確認してください。",
   "errorPermissionDenied": "macOSがフォルダ「{folder}」を保護しています。システム設定の「プライバシーとセキュリティ」にある「ファイルとフォルダ」でOntology Atlasを許可し、もう一度開いてください。",
   "errorPermissionDeniedThisFolder": "このフォルダ",
   "buildFromCodeSteppedUp": "そのフォルダはオントロジーフォルダだったため、Atlasはそれを含むコードフォルダを使いました。",
+  "buildFromCodeAtlasHoldsCode": "このコードフォルダには、コードが入ったatlasフォルダがすでにあるため、地図を置けません。フォルダをそのまま開くか、先にそのフォルダ名を変えてください。",
   "buildFromCodeSafety": "コードには触れません。新しくなるのはこのフォルダだけです。",
   "buildFromCodeSafetyReuse": "新規作成はありません。既存のフォルダをそのまま使います。"
 }

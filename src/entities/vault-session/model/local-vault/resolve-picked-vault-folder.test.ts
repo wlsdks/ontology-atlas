@@ -81,6 +81,8 @@ describe('a picked code project with no map yet gets its map beside the code, ne
     ['a project concept', ['package.json', 'project.md']],
     ['a domains folder', ['package.json', 'domains']],
     ['the app records folder', ['package.json', '.ontology-atlas']],
+    ['a projects folder', ['package.json', 'projects']],
+    ['a documents wiki', ['requirements.txt', 'wiki', 'sources']],
   ])('opens the folder itself when it already holds %s', (_label, names) => {
     expect(isCodeProjectWithoutMap(names)).toBe(false);
   });

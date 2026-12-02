@@ -169,6 +169,18 @@ describe('opening a code folder that has no map yet', () => {
     expect(result.current.pickedCodeProject).toBe('/Users/dana/my-product');
   });
 
+  it('never diverts the folder a creation door picked, whose shape the person already chose', async () => {
+    mocks.entries['/Users/dana/my-product'] = ['package.json', 'src'];
+    const { result } = renderHook(() => useLocalVaultInternal());
+
+    await act(async () => {
+      await result.current.open({ starter: { locale: 'en', shape: { map: false, wiki: true } } });
+    });
+
+    expect(result.current.pickedCodeProject).toBeNull();
+    expect(mocks.putRecords, 'the chosen wiki shape was dropped for a code map').toHaveLength(1);
+  });
+
   it('keeps the open folder drawn while the picker is still up', async () => {
     mocks.holdPicker = true;
     const { result } = renderHook(() => useLocalVaultInternal());

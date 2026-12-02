@@ -33,7 +33,6 @@ import { emptyState, type VaultSessionCore } from './vault-state';
 
 export function useVaultChoice({
   setState,
-  stateRef,
   setAwaitingVaultChoice,
   vaultReadSessionRef,
   pickerSequenceRef,
@@ -68,8 +67,6 @@ export function useVaultChoice({
    * the folder is first shown if it holds no documents. The result says whether each landed.
    */
   const open = useCallback(async (options: VaultOpenOptions = {}): Promise<VaultOpenResult> => {
-    // A cancelled picker is not a state change: restore the exact status from before it opened.
-    const previousState = stateRef.current;
     const pickerSequence = ++pickerSequenceRef.current;
     let session = vaultReadSessionRef.current;
     const isCurrent = () => mountedRef.current && pickerSequenceRef.current === pickerSequence &&
@@ -79,15 +76,14 @@ export function useVaultChoice({
       // drawn while the picker is up: nothing has been chosen yet.
       const handle = await pickTauriVaultDirectory();
       if (!isCurrent()) return NOT_OPENED;
-      if (!handle) {
-        setState(previousState);
-        return NOT_OPENED;
-      }
+      // Nothing changed while the picker was up, so a cancel leaves the state as it now is.
+      if (!handle) return NOT_OPENED;
       /*
        * Picking the project means its map: `resolve-picked-vault-folder.ts` narrows to `atlas/`
        * and says why it is never silent. Code with no map is handed to the create confirm.
        */
-      const resolvedHandle = await resolveVaultHandle(handle);
+      // A creation door already chose the folder's shape, so its folder is never diverted.
+      const resolvedHandle = await resolveVaultHandle(handle, { detectCodeProject: !options.starter });
       if (!isCurrent()) return NOT_OPENED;
       if (resolvedHandle.codeProjectRoot !== null) {
         setPickedCodeProject(resolvedHandle.codeProjectRoot);
@@ -123,10 +119,7 @@ export function useVaultChoice({
       return loaded ? { opened: true, ...loaded } : NOT_OPENED;
     } catch (error) {
       if (!isCurrent()) return NOT_OPENED;
-      if (isPickerAbort(error)) {
-        setState(previousState);
-        return NOT_OPENED;
-      }
+      if (isPickerAbort(error)) return NOT_OPENED;
       // A "cannot be a vault root" rejection is not a failure: the cause string `vault-root-rejected:filesystem-root` would
       // read badly, and "please try again" is false guidance when every retry gives the same result.
       const rejection = vaultRootRejectionReason(error);
@@ -151,7 +144,7 @@ export function useVaultChoice({
       }));
       return NOT_OPENED;
     }
-  }, [beginVaultReadSession, load, refreshRecentVaults, stateRef, mountedRef, pickerSequenceRef, setState, vaultReadSessionRef]);
+  }, [beginVaultReadSession, load, refreshRecentVaults, mountedRef, pickerSequenceRef, setState, vaultReadSessionRef]);
 
   const openRecent = useCallback(
     async (record: LocalFsHandleRecord, options: VaultOpenOptions = {}): Promise<VaultOpenResult> => {
