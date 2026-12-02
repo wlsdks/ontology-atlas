@@ -38,6 +38,26 @@ function show(turnRunning = false) {
 describe('Changed this conversation', () => {
   afterEach(() => tauri.invoke.mockReset());
 
+  it('leads with the concepts the conversation made, by kind, before its file count', async () => {
+    const firstMap: UndoConversationChanges = {
+      conversationId: 'chat',
+      groups: [{
+        id: '1-1', turn: 1, undone: false,
+        files: [
+          { path: 'domains/billing.md', change: 'created', editedSince: false },
+          { path: 'capabilities/pay.md', change: 'created', editedSince: false },
+          { path: 'capabilities/refund.md', change: 'created', editedSince: false },
+        ],
+      }],
+      unrecorded: false,
+    };
+    tauri.invoke.mockImplementation((command: string) =>
+      command === 'agent_undo_changes' ? Promise.resolve(firstMap) : Promise.reject(new Error(`unexpected ${command}`)));
+    show();
+    const box = await screen.findByTestId('agent-undo-changes');
+    expect(within(box).getByText(/Made 1 domain · 2 capabilities/)).toBeInTheDocument();
+  });
+
   it('undoes a rename as one group, and keeps a group whose file the person edited out of reach', async () => {
     let stored = rename;
     tauri.invoke.mockImplementation((command: string) => {

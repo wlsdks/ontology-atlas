@@ -43,6 +43,7 @@ import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/
 import { resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useInstallNotice } from "@/features/acp-doctor";
 import { VaultSwitchRailTile } from "@/features/vault-switch";
+import { PickedCodeProjectDialog } from "@/views/first-run";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { ShellFrame, useShellSetup } from "./ShellFrame";
 import { MapNavigationOverlay } from "./MapNavigationOverlay";
@@ -308,6 +309,7 @@ function AppNavRailSlot() {
         not. Screens that answer a key themselves claim it (`ShellKeyboardSurfaces`).
       */}
       <ShellKeyboardSurfaces disabled={railHidden} />
+      <PickedCodeProjectDialog />
     </>
   );
 }

@@ -1,7 +1,7 @@
 {
-  "title": "Changes",
-  "navLabel": "Changes",
-  "intro": "Committed code changes, grouped by the capabilities recorded in this folder.",
+  "title": "Merged",
+  "navLabel": "Merged",
+  "intro": "Code changes merged into main, by day or release, and the capabilities on the map they touched.",
   "project": "Project",
   "period": "Period",
   "day": "Day",

@@ -6,10 +6,12 @@ import { WorkTrail } from '@/shared/motion/status-glyphs/WorkTrail';
 import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
 import { CELEBRATION_MOTIONS, PLAY_ROW_FRAMES, WORK_ROW_FRAMES } from '@/shared/ui/marks/moru/moru-rows';
 
-import type { TurnActivity, TurnWrites } from '../../turn-activity';
+import { BUILD_STEPS, type TurnActivity, type TurnWrites } from '../../turn-activity';
 import { workingShimmer } from '../../working-ink';
 import { celebrationClip, stageClip } from './moru-playlist';
 import type { ChatT, SessionState } from '../chat-panel-props';
+
+const BUILD_STEP_NAMES = ['read', 'concepts', 'relations', 'finish'] as const;
 
 const STAGE_ROWS = [...Object.keys(WORK_ROW_FRAMES), ...Object.keys(PLAY_ROW_FRAMES), ...CELEBRATION_MOTIONS];
 
@@ -33,6 +35,7 @@ const sameWork = (a: TurnWork, b: TurnWork) =>
   && a.activity.steps === b.activity.steps
   && a.activity.written.concepts === b.activity.written.concepts
   && a.activity.written.relations === b.activity.written.relations
+  && a.activity.buildStep === b.activity.buildStep
   && a.plan?.done === b.plan?.done
   && a.plan?.total === b.plan?.total;
 
@@ -130,13 +133,23 @@ export function TurnWorkStage({ t, work }: { t: ChatT; work: TurnWork | null }) 
             {done ? null : activity.target}
           </span>
           <div className="mt-1 w-40 max-w-full">
+            {/* A first map lights one node per step it reached; the agent's own plan wins when it reports one. */}
             <WorkTrail
               phase={done ? 'done' : 'running'}
-              done={plan?.done ?? 0}
-              total={plan?.total ?? null}
+              done={plan?.done ?? (activity.buildStep ? activity.buildStep - 1 : 0)}
+              total={plan?.total ?? (activity.buildStep ? BUILD_STEPS : null)}
               label={t('work.progressLabel')}
             />
           </div>
+          {activity.buildStep && !done ? (
+            <span
+              data-testid="acp-turn-work-build-step"
+              data-build-step={activity.buildStep}
+              className="max-w-full truncate text-label leading-label text-[color:var(--color-text-primary)]"
+            >
+              {t('work.buildStep.line', { step: activity.buildStep, total: BUILD_STEPS, name: t(`work.buildStep.${BUILD_STEP_NAMES[activity.buildStep - 1]}`) })}
+            </span>
+          ) : null}
           <span
             data-testid="acp-turn-work-count"
             className="h-[var(--leading-label)] max-w-full truncate text-label leading-label tabular-nums text-[color:var(--color-text-secondary)]"

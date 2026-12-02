@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
+import { READY_AGENT } from "../open-map-on-app";
 import { waitForMapStill } from "../../settle";
 
 /**
@@ -21,7 +22,8 @@ test("no map utility tile is left visible under an open panel", async ({ page })
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 1512, height: 982 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await installDesktopRailRuntime(page);
+  // The map's dock is the coding agent's conversation, so it opens only with an agent ready.
+  await installDesktopRailRuntime(page, {}, READY_AGENT);
   await page.goto("/ko/?guides=off&e2e=1", { waitUntil: "domcontentloaded" });
   await page.getByTestId("first-run-open").click();
   await waitForMapStill(page);
@@ -111,8 +113,7 @@ test("no map utility tile is left visible under an open panel", async ({ page })
     return { x: c.left + node.x, y: c.top + node.y };
   });
   await page.mouse.click(capability.x, capability.y);
-  await page.getByTestId("map-detail-panel-more-menu-trigger").click();
-  await page.getByTestId("map-detail-panel-action-meaning").click();
+  await page.getByTestId("map-detail-panel-action-ask-agent").click();
   await expect(page.getByTestId("analysis-workbench")).toBeVisible();
   await waitForMapStill(page);
   await openRelationCard();

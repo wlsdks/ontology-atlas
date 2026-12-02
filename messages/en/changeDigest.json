@@ -26,5 +26,13 @@
   "timelineWeeks": "Merged by week",
   "groupsByScope": "Changes by scope",
   "groupsByDirectory": "Changes by directory",
-  "close": "Close"
+  "close": "Close",
+  "reach": {
+    "title": "Where the map changed",
+    "share": "{onMap, number} of {changes, number} changes touched code a concept on the map records",
+    "count": "{count, plural, one {# change} other {# changes}}",
+    "none": "No change in this period touched code a concept on the map records.",
+    "more": "{count, plural, one {# more concept} other {# more concepts}}",
+    "offMap": "{count, plural, one {# change touched only code off the map} other {# changes touched only code off the map}}"
+  }
 }

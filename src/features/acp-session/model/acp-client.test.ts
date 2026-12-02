@@ -929,3 +929,35 @@ describe('ACP client: an unanswered request eventually ends', () => {
     }
   });
 });
+
+describe('appended instructions', () => {
+  async function sessionParams(agentCapabilities: Record<string, unknown>) {
+    const channel = fakeTransport();
+    const client = createAcpClient(channel.transport, { verdict: alwaysAsk, askUser: async () => null });
+    const initialized = client.initialize();
+    await Promise.resolve();
+    channel.reply({ protocolVersion: 1, agentCapabilities });
+    await initialized;
+    const created = client.newSession({ cwd: '/vault', appendSystemPrompt: 'Write only inside this folder.' });
+    await Promise.resolve();
+    const request = channel.sent.find((message) => message.method === 'session/new');
+    channel.reply({ sessionId: 's1' });
+    await created;
+    return request?.params as Record<string, unknown>;
+  }
+
+  it('use the standard systemPrompt field when the agent advertises it, which codex-acp alone reads', async () => {
+    const params = await sessionParams({ sessionCapabilities: { systemPrompt: {} } });
+    expect(params.systemPrompt).toEqual({
+      mode: 'append',
+      content: [{ type: 'text', text: 'Write only inside this folder.' }],
+    });
+    expect(params._meta).toBeUndefined();
+  });
+
+  it('fall back to the _meta form for an agent that does not advertise the field', async () => {
+    const params = await sessionParams({});
+    expect(params.systemPrompt).toBeUndefined();
+    expect(params._meta).toEqual({ systemPrompt: { append: 'Write only inside this folder.' } });
+  });
+});

@@ -9,15 +9,16 @@ import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { buildBusinessFlowRequest, nodeIntent, screenIntentFor, sentenceForIntent, type FirstWordsLabels, type ScreenContextSnapshot } from "@/features/vault-agent";
 import { projectRootForVault } from "@/features/acp-session";
-import { buildFromCodePrompt } from "@/features/first-run-starter";
+import { buildFromCodePrompt, isBuildFromCodePrompt } from "@/features/first-run-starter";
 import { consumeQueuedAgentChatIntent, subscribeAgentChatIntent } from "@/shared/lib/agent-chat/agent-chat-intent";
 import { RIGHT_DOCK_WIDTH_VAR } from "@/shared/lib/overlays/right-dock-reserve";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useAgentDockDefaultOpen } from "@/shared/lib/llm-connection/use-agent-dock-default";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { useLocale } from "use-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { agentChatDoor, type VaultAgentPrefill } from "./agent-chat-door";
+import { isHeldChatRequestForOpenFolder } from "./held-chat-request";
 import { planRouteAskDockSync, type RouteAskDockRequest } from "./route-ask-dock-sync";
 import { useConversationStow } from "./use-conversation-stow";
 import type { CodeReaderRoom } from "../inspector/use-code-reader-room";
@@ -42,19 +43,14 @@ interface Options {
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "setCreateNodeOpen">;
   homeWorkbenchController: Pick<
     ReturnType<typeof useHomeWorkbenchController>,
-    | "workbenchOpenRef"
-    | "requestWorkbenchSection"
+    | "acpDockFrameOpenRef"
     | "setAcpChatOpen"
     | "setAcpDockFrameOpen"
     | "setVaultAgentOpen"
-    | "setMeaningWorkbenchOpen"
-    | "setAnalysisParentRunId"
-    | "setAnalysisParentRequestText"
     | "acpChatOpen"
     | "vaultAgentOpen"
     | "acpDockFrameOpen"
-    | "meaningWorkbenchOpen"
-    | "reviewUsesSheet"
+    | "agentDockUsesSheet"
   >;
   acpRuntimeController: Pick<
     ReturnType<typeof useAcpRuntimeController>,
@@ -96,9 +92,8 @@ export function useTopologyAgentOrchestration({
     pendingAgentChatRuntimeId
   } = acpRuntimeController;
   const {
-    workbenchOpenRef, requestWorkbenchSection, setAcpChatOpen, setAcpDockFrameOpen, setVaultAgentOpen,
-    setMeaningWorkbenchOpen, setAnalysisParentRunId, setAnalysisParentRequestText,
-    acpChatOpen, vaultAgentOpen, acpDockFrameOpen, meaningWorkbenchOpen, reviewUsesSheet
+    acpDockFrameOpenRef, setAcpChatOpen, setAcpDockFrameOpen, setVaultAgentOpen,
+    acpChatOpen, vaultAgentOpen, acpDockFrameOpen, agentDockUsesSheet
   } = homeWorkbenchController;
   const { setCreateNodeOpen } = topologyAuthoring;
   const { businessFlowRequestText } = topologyPreferences;
@@ -128,29 +123,21 @@ export function useTopologyAgentOrchestration({
   const agentChatUsesRuntime = Boolean(acpRuntime && gitVaultPath);
 
   const openVaultAgent = useCallback(() => {
-    const alreadyOpen = workbenchOpenRef.current.agent || workbenchOpenRef.current.meaning;
-    requestWorkbenchSection('conversation');
+    const alreadyOpen = acpDockFrameOpenRef.current;
     if (!alreadyOpen) cancelAcpSessionStart();
     if (agentChatUsesRuntime) {
       setChatMounted(true);
       if (!alreadyOpen) setAcpChatOpen(false);
-      else if (!workbenchOpenRef.current.agent) setAcpChatOpen(true);
       setAcpDockFrameOpen(true);
       setVaultAgentOpen(false);
     } else {
       setAcpDockFrameOpen(false);
-      setMeaningWorkbenchOpen(false);
       setVaultAgentOpen(true);
       setAcpChatOpen(false);
     }
     setOntologySearchOpen(false);
     setCreateNodeOpen(false);
-  }, [workbenchOpenRef, requestWorkbenchSection, cancelAcpSessionStart, agentChatUsesRuntime, setOntologySearchOpen, setCreateNodeOpen, setChatMounted, setAcpChatOpen, setAcpDockFrameOpen, setVaultAgentOpen, setMeaningWorkbenchOpen]);
-  const handleWorkbenchSectionChange = useCallback((tab: 'meaning' | 'history' | 'conversation') => {
-    if (tab === 'conversation' && agentChatUsesRuntime && !workbenchOpenRef.current.agent) {
-      setChatMounted(true); setAcpDockFrameOpen(true); setAcpChatOpen(true);
-    }
-  }, [agentChatUsesRuntime, setAcpChatOpen, setAcpDockFrameOpen, setChatMounted, workbenchOpenRef]);
+  }, [acpDockFrameOpenRef, cancelAcpSessionStart, agentChatUsesRuntime, setOntologySearchOpen, setCreateNodeOpen, setChatMounted, setAcpChatOpen, setAcpDockFrameOpen, setVaultAgentOpen]);
 
   const firstWordsLabels = useMemo<FirstWordsLabels>(
     () => ({
@@ -241,15 +228,12 @@ export function useTopologyAgentOrchestration({
     setVaultAgentOpen(false);
     setAcpChatOpen(false);
     setVaultAgentPrefill(null);
-    setMeaningWorkbenchOpen(false);
     setAgentOpeningRequest(null);
-    setAnalysisParentRunId(null);
-    setAnalysisParentRequestText(null);
     setRouteState(
       { askIntent: null, askBusinessFlow: false },
       { replace: true },
     );
-  }, [agentDockTouchedRef, cancelAcpSessionStart, setChatMounted, setAcpDockFrameOpen, setVaultAgentOpen, setAcpChatOpen, setVaultAgentPrefill, setMeaningWorkbenchOpen, setAgentOpeningRequest, setAnalysisParentRunId, setAnalysisParentRequestText, setRouteState]);
+  }, [agentDockTouchedRef, cancelAcpSessionStart, setChatMounted, setAcpDockFrameOpen, setVaultAgentOpen, setAcpChatOpen, setVaultAgentPrefill, setAgentOpeningRequest, setRouteState]);
 
   const {
     runtime: runtimeChatOpen,
@@ -261,17 +245,16 @@ export function useTopologyAgentOrchestration({
     keyOpen: vaultAgentOpen,
     hasAskIntent: Boolean(askPrefill),
   });
-  const agentDockOpen = agentChatOpen || acpDockFrameOpen || meaningWorkbenchOpen;
+  const agentDockOpen = agentChatOpen || acpDockFrameOpen;
   const conversationDoors = useMemo(
-    () => ({ acpDockFrameOpen, meaningWorkbenchOpen, vaultAgentOpen, acpChatOpen }),
-    [acpDockFrameOpen, meaningWorkbenchOpen, vaultAgentOpen, acpChatOpen],
+    () => ({ acpDockFrameOpen, vaultAgentOpen, acpChatOpen }),
+    [acpDockFrameOpen, vaultAgentOpen, acpChatOpen],
   );
   const { putAway: conversationPutAway, returnedOnItsOwn: conversationReturnedOnItsOwn } = useConversationStow({
     room: codeReaderRoom,
     agentDockOpen,
     doors: conversationDoors,
     setAcpDockFrameOpen,
-    setMeaningWorkbenchOpen,
     setVaultAgentOpen,
     setAcpChatOpen,
     setChatMounted,
@@ -291,17 +274,25 @@ export function useTopologyAgentOrchestration({
     return buildFromCodePrompt(codeRoot, vaultHandle?.name ?? null, vaultPath, locale);
   }, [vaultHandle, locale]);
 
+  const tChat = useTranslations("acpChat");
+  /** The transcript shows the first-map instruction as one line in the app's language; the agent reads all of it. */
+  const firstMapShown = useCallback(
+    (prompt: string) => (isBuildFromCodePrompt(prompt) ? tChat("firstMapRequest") : undefined),
+    [tChat],
+  );
+
+  // One press sends: the panel holds the request through the download and connect, then sends it.
   const sendAnalyzeToAgent = useCallback(() => {
-    setVaultAgentPrefill({ text: analyzePrompt, nonce: Date.now() });
+    setAgentOpeningRequest({ text: analyzePrompt, shown: firstMapShown(analyzePrompt), nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
     openVaultAgent();
-  }, [analyzePrompt, openVaultAgent, setVaultAgentPrefill]);
+  }, [analyzePrompt, firstMapShown, gitVaultPath, openVaultAgent, setAgentOpeningRequest]);
 
   // Publishes the dock width for floating map cards (`right-dock-reserve.ts`) and the top-centred
   // toaster (`app/globals.css`). It reads `chatWidth`, the state the dock draws from, because a
   // ResizeObserver missed the replacement node and left the variable unset.
   useEffect(() => {
     const root = document.documentElement;
-    if (!agentDockOpen || reviewUsesSheet) {
+    if (!agentDockOpen || agentDockUsesSheet) {
       root.style.removeProperty(RIGHT_DOCK_WIDTH_VAR);
       return undefined;
     }
@@ -309,25 +300,27 @@ export function useTopologyAgentOrchestration({
     return () => {
       root.style.removeProperty(RIGHT_DOCK_WIDTH_VAR);
     };
-  }, [agentDockOpen, reviewUsesSheet, chatWidth.width]);
+  }, [agentDockOpen, agentDockUsesSheet, chatWidth.width]);
 
   // The settings Agents section's "open a chat with this tool" names the runtime; the same door
   // opens it.
+  const pendingAgentChatVaultRootRef = useRef<string | null>(null);
   useEffect(() => {
-    const accept = (runtimeId: string | null, prompt: string | null) => {
+    const accept = (runtimeId: string | null, prompt: string | null, vaultRoot: string | null) => {
       const target = runtimeId ?? acpRuntime?.id ?? null;
       requestedAcpRuntimeRef.current = target;
       setAcpRuntimeId(target);
       // Held until the dock mounts, or the panel never receives it.
       pendingAgentChatPromptRef.current = prompt;
+      pendingAgentChatVaultRootRef.current = vaultRoot;
       setPendingAgentChatRuntimeId(target);
       return true;
     };
     const queued = consumeQueuedAgentChatIntent();
-    if (queued) window.queueMicrotask(() => accept(queued.runtimeId, queued.prompt));
-    return subscribeAgentChatIntent((runtimeId,prompt)=>{
-      if(runtimeId===null&&!agentChatUsesRuntime)return false;
-      return accept(runtimeId,prompt);
+    if (queued) window.queueMicrotask(() => accept(queued.runtimeId, queued.prompt, queued.vaultRoot));
+    return subscribeAgentChatIntent((runtimeId,prompt,vaultRoot)=>{
+      if(runtimeId===null&&!agentChatUsesRuntime&&vaultRoot===null)return false;
+      return accept(runtimeId,prompt,vaultRoot);
     });
   }, [acpRuntime?.id, agentChatUsesRuntime, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAcpRuntimeId, setPendingAgentChatRuntimeId]);
 
@@ -335,7 +328,8 @@ export function useTopologyAgentOrchestration({
     if (
       pendingAgentChatRuntimeId === undefined ||
       (pendingAgentChatRuntimeId !== null && acpRuntime?.id !== pendingAgentChatRuntimeId) ||
-      !agentChatUsesRuntime
+      !agentChatUsesRuntime ||
+      !isHeldChatRequestForOpenFolder(pendingAgentChatVaultRootRef.current, gitVaultPath)
     ) {
       return;
     }
@@ -347,13 +341,14 @@ export function useTopologyAgentOrchestration({
       openVaultAgent();
       const prompt = pendingAgentChatPromptRef.current;
       pendingAgentChatPromptRef.current = null;
-      if (prompt) setAgentOpeningRequest({ text: prompt, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
+      pendingAgentChatVaultRootRef.current = null;
+      if (prompt) setAgentOpeningRequest({ text: prompt, shown: firstMapShown(prompt), nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
       setPendingAgentChatRuntimeId(undefined);
     });
     return () => {
       cancelled = true;
     };
-  }, [pendingAgentChatRuntimeId, acpRuntime?.id, agentChatUsesRuntime, openVaultAgent, gitVaultPath, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAgentOpeningRequest, setPendingAgentChatRuntimeId, agentDockTouchedRef]);
+  }, [pendingAgentChatRuntimeId, acpRuntime?.id, agentChatUsesRuntime, openVaultAgent, gitVaultPath, firstMapShown, pendingAgentChatPromptRef, requestedAcpRuntimeRef, setAgentOpeningRequest, setPendingAgentChatRuntimeId, agentDockTouchedRef]);
 
   // Opens through the same door, since a branch picked here would make two chat panels.
   useEffect(() => {
@@ -363,7 +358,7 @@ export function useTopologyAgentOrchestration({
   return {
     closeVaultAgent, agentDockOpen, runtimeChatOpen, openVaultAgent, handleIndexTabExpandFromAgent,
     analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, askAgentAboutSelectedNode, keyChatOpen,
-    vaultAgentScreenContext, askPrefill, handleWorkbenchSectionChange, businessFlowRequest,
+    vaultAgentScreenContext, askPrefill, businessFlowRequest,
     conversationReturnedOnItsOwn, conversationPutAway
   };
 }

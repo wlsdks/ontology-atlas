@@ -26,5 +26,13 @@
   "timelineWeeks": "按周的合并",
   "groupsByScope": "按范围的变更",
   "groupsByDirectory": "按目录的变更",
-  "close": "关闭"
+  "close": "关闭",
+  "reach": {
+    "title": "地图上变化的地方",
+    "share": "{changes, number} 个变更中有 {onMap, number} 个改动了地图上概念的代码",
+    "count": "{count, number} 个",
+    "none": "这段时间的变更没有改动地图上概念的代码。",
+    "more": "还有 {count, number} 个概念",
+    "offMap": "{count, number} 个变更只改动了地图之外的代码"
+  }
 }

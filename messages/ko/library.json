@@ -307,12 +307,12 @@
     }
   },
   "found": {
-    "title": "문서 {count, number}개를 찾았어요",
-    "titleTruncated": "문서를 {count, number}개 넘게 찾았어요",
-    "where": "「{folder}」 폴더 안, sources 폴더 밖 · 파일 이름·형식·크기로만 찾았어요 · {folderCounts}",
+    "title": "이 폴더에 자료로 쓸 만한 문서가 {count, number}개 있어요",
+    "titleTruncated": "이 폴더에 자료로 쓸 만한 문서가 {count, number}개 넘게 있어요",
+    "where": "위키는 sources 폴더 안의 파일만 읽어요. 이 문서들은 그 밖에 있어서, sources 폴더로 복사해야 자료가 돼요. 원본은 그대로 둬요 · {folderCounts}",
     "folderCount": "{folder} {count, number}",
-    "copyAll": "{count, plural, =1 {sources 폴더로 복사} other {#개 모두 sources 폴더로 복사}}",
-    "choose": "복사할 파일 고르기"
+    "copyAll": "{count, plural, =1 {자료로 복사} other {#개 모두 자료로 복사}}",
+    "choose": "골라서 복사"
   },
   "drop": {
     "confirmLarge": "{count, plural, other {파일 #개({size})를 sources 폴더로 복사할까요?}} 원래 파일은 그대로 남아요.",

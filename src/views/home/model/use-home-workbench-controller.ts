@@ -1,39 +1,15 @@
-import type { AnalysisFinding } from "@/entities/analysis-record";
-import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { LG_BREAKPOINT_PX, useViewportBelow } from "@/shared/lib/use-viewport-below";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
-
-export type WorkbenchSection = "history" | "conversation";
+import { useLayoutEffect, useRef, useState } from "react";
 
 export function useHomeWorkbenchController() {
   const [vaultAgentOpen, setVaultAgentOpen] = useState(false);
   const [acpChatOpen, setAcpChatOpen] = useState(false);
   const [acpDockFrameOpen, setAcpDockFrameOpen] = useState(false);
-  const [meaningWorkbenchOpen, setMeaningWorkbenchOpen] = useState(false);
-  const meaningWorkbenchPresence = usePanelPresence(meaningWorkbenchOpen);
-  const reviewUsesSheet = useViewportBelow(LG_BREAKPOINT_PX);
-  const [analysisParentRunId, setAnalysisParentRunId] = useState<string | null>(null);
-  const [analysisParentRequestText, setAnalysisParentRequestText] = useState<string | null>(null);
-  const [workbenchSectionRequest, setWorkbenchSectionRequest] = useState<{
-    tab: WorkbenchSection;
-    nonce: number;
-  }>({ tab: "history", nonce: 0 });
-  const workbenchOpenRef = useRef({ agent: false, meaning: false });
+  const agentDockUsesSheet = useViewportBelow(LG_BREAKPOINT_PX);
+  const acpDockFrameOpenRef = useRef(false);
   useLayoutEffect(() => {
-    workbenchOpenRef.current = {
-      agent: acpDockFrameOpen,
-      meaning: meaningWorkbenchOpen,
-    };
-  }, [acpDockFrameOpen, meaningWorkbenchOpen]);
-  const requestWorkbenchSection = useCallback((tab: WorkbenchSection) => {
-    setWorkbenchSectionRequest((current) => ({ tab, nonce: current.nonce + 1 }));
-  }, []);
-  const openMeaningWorkbench = useCallback(() => {
-    setVaultAgentOpen(false);
-    setMeaningWorkbenchOpen(true);
-    requestWorkbenchSection("history");
-  }, [requestWorkbenchSection]);
-  const [analysisFindings, setAnalysisFindings] = useState<readonly AnalysisFinding[]>([]);
+    acpDockFrameOpenRef.current = acpDockFrameOpen;
+  }, [acpDockFrameOpen]);
 
   return {
     vaultAgentOpen,
@@ -42,19 +18,7 @@ export function useHomeWorkbenchController() {
     setAcpChatOpen,
     acpDockFrameOpen,
     setAcpDockFrameOpen,
-    meaningWorkbenchOpen,
-    setMeaningWorkbenchOpen,
-    meaningWorkbenchPresence,
-    reviewUsesSheet,
-    analysisParentRunId,
-    setAnalysisParentRunId,
-    analysisParentRequestText,
-    setAnalysisParentRequestText,
-    workbenchSectionRequest,
-    workbenchOpenRef,
-    requestWorkbenchSection,
-    openMeaningWorkbench,
-    analysisFindings,
-    setAnalysisFindings,
+    acpDockFrameOpenRef,
+    agentDockUsesSheet,
   };
 }

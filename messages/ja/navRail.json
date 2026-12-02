@@ -9,7 +9,7 @@
   "agents": "エージェント",
   "mcp": "MCP",
   "git": "Git",
-  "changes": "変更",
+  "changes": "マージ履歴",
   "workStatus": "作業室",
   "usage": {
     "agentFallback": "エージェント",

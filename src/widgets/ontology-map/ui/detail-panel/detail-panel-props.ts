@@ -133,11 +133,6 @@ export interface OntologyMapDetailPanelProps {
    * clicked, so two entry points cannot diverge. Without a bridge (web) it is not injected and handoff copy becomes the primary action.
    */
   onAskAgent?: () => void;
-  /**
-   * Opens the shared meaning context without sending a model request: the first `⋯` item, and the
-   * judgment action when connections have no reason written.
-   */
-  meaningReview?: { label: string; onOpen: () => void };
   discoveryAction?: { label: string; onOpen: () => void };
   /**
    * The concept's code in the app: the file its document names and how many line ranges it cites.

@@ -1,5 +1,5 @@
 {
-  "title": "변경",
+  "title": "머지 기록",
   "sourcePrompt": "Git 저장소를 고르면 커밋과 PR 설명을 볼 수 있어요. 온톨로지는 없어도 돼요.",
   "chooseRepository": "Git 저장소 선택",
   "sourceUnavailable": "저장소를 읽을 수 없거나 폴더 접근 권한이 만료됐어요. 날짜는 그대로이니 저장소를 다시 선택하세요.",

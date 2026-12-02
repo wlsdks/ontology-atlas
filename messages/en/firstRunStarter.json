@@ -28,10 +28,12 @@
   "buildFromCodeReuseGo": "Continue",
   "buildFromCodeCreating": "Creating…",
   "buildFromCodeCancel": "Cancel",
+  "buildFromCodeOpenAsIs": "Open as it is",
   "buildFromCodeFailed": "The folder could not be created. Check that you can write to this code folder.",
   "errorPermissionDenied": "macOS is protecting the folder “{folder}”. Allow Ontology Atlas in System Settings under Privacy & Security, then Files and Folders, and open it again.",
   "errorPermissionDeniedThisFolder": "this one",
   "buildFromCodeSteppedUp": "That folder is an ontology folder, so Atlas used the code folder that contains it.",
+  "buildFromCodeAtlasHoldsCode": "This code folder already has an atlas folder holding code, so a map cannot go there. Open the folder as it is, or rename that folder first.",
   "buildFromCodeSafety": "Your code is left alone; only this folder is new.",
   "buildFromCodeSafetyReuse": "Nothing new is created; the existing folder is used as it is."
 }

@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 import { FolderOpen, Network, Plus } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { controlClass } from '@/shared/ui';
+import { WorkProgress } from '@/shared/motion/status-glyphs/WorkProgress';
 import { MapStartStage } from './MapStartStage';
 
 export function TopologyEmptyState({
@@ -10,15 +11,21 @@ export function TopologyEmptyState({
   reason,
   canCreateNode = false,
   onCreateNode,
+  agentBuilding = false,
 }: {
   conceptCount: number;
   reason?: 'no-projects' | 'no-relations';
+  /** An agent turn is drawing this folder's first map, so it is not empty for long. */
+  agentBuilding?: boolean;
   canCreateNode?: boolean;
   onCreateNode?: () => void;
 }) {
   const t = useTranslations('topology.empty');
   /* The graph's node count; named for what it is so the copy does not leak the `project` kind. */
   const isNoProjects = reason ? reason === 'no-projects' : conceptCount === 0;
+  const building = agentBuilding && isNoProjects;
+  const title = building ? t('titleAgentBuilding') : isNoProjects ? t('titleNoProjects') : t('titleNoDeps');
+  const body = building ? t('bodyAgentBuilding') : isNoProjects ? t('bodyNoProjectsPicker') : t('bodyNoDeps');
   const kicker = isNoProjects
     ? t('kicker', { count: conceptCount })
     : t('kickerNoDeps', { count: conceptCount });
@@ -47,7 +54,7 @@ export function TopologyEmptyState({
       <div
         className="pointer-events-auto flex w-[min(380px,calc(100vw-2rem))] flex-col rounded-[var(--radius-panel)] border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] p-5 shadow-[var(--shadow-elevation-1)]"
         role="status"
-        aria-label={isNoProjects ? t('titleNoProjects') : t('titleNoDeps')}
+        aria-label={title}
         aria-live="polite"
       >
         {/* Prose is left-aligned; a centred paragraph leaves both edges ragged. */}
@@ -55,10 +62,10 @@ export function TopologyEmptyState({
           {kicker}
         </p>
         <h2 className="mt-2 text-title font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
-          {isNoProjects ? t('titleNoProjects') : t('titleNoDeps')}
+          {title}
         </h2>
         <p className="mt-2 text-body leading-body text-[color:var(--color-text-tertiary)]">
-          {isNoProjects ? t('bodyNoProjectsPicker') : t('bodyNoDeps')}
+          {body}
         </p>
         {/* Only when concepts exist; with none it points at things the person does not have. */}
         {isNoProjects ? null : (
@@ -66,34 +73,40 @@ export function TopologyEmptyState({
             {t('crossViewHint')}
           </p>
         )}
-        <div className="mt-4 flex flex-col gap-1.5 border-t border-[color:var(--color-divider)] pt-4">
-          {/* The one create door; without an open folder, opening the folder above is the door. */}
-          {canCreateNode && onCreateNode ? (
-            <button
-              type="button"
-              onClick={() => onCreateNode()}
-              data-testid="empty-create-node"
-              className={PRIMARY}
-            >
-              <Plus size={ICON_SIZE.md} aria-hidden="true" />
-              {t('ctaCreateNode')}
-            </button>
-          ) : null}
-          {/*
-           * Only when concepts exist: `/ontology/` redirects back here, so with none it is a round
-           * trip.
-           */}
-          {isNoProjects ? null : (
-            <Link to="/$locale/ontology/" className={SECONDARY}>
-              <Network size={ICON_SIZE.md} aria-hidden="true" />
-              {t('ctaTree')}
+        {building ? (
+          <div className="mt-4 border-t border-[color:var(--color-divider)] pt-4">
+            <WorkProgress phase="running" done={0} total={null} label={title} />
+          </div>
+        ) : (
+          <div className="mt-4 flex flex-col gap-1.5 border-t border-[color:var(--color-divider)] pt-4">
+            {/* The one create door; without an open folder, opening the folder above is the door. */}
+            {canCreateNode && onCreateNode ? (
+              <button
+                type="button"
+                onClick={() => onCreateNode()}
+                data-testid="empty-create-node"
+                className={PRIMARY}
+              >
+                <Plus size={ICON_SIZE.md} aria-hidden="true" />
+                {t('ctaCreateNode')}
+              </button>
+            ) : null}
+            {/*
+             * Only when concepts exist: `/ontology/` redirects back here, so with none it is a round
+             * trip.
+             */}
+            {isNoProjects ? null : (
+              <Link to="/$locale/ontology/" className={SECONDARY}>
+                <Network size={ICON_SIZE.md} aria-hidden="true" />
+                {t('ctaTree')}
+              </Link>
+            )}
+            <Link to="/$locale/docs/" className={SECONDARY}>
+              <FolderOpen size={ICON_SIZE.md} aria-hidden="true" />
+              {t('ctaOpenVaultPicker')}
             </Link>
-          )}
-          <Link to="/$locale/docs/" className={SECONDARY}>
-            <FolderOpen size={ICON_SIZE.md} aria-hidden="true" />
-            {t('ctaOpenVaultPicker')}
-          </Link>
-        </div>
+          </div>
+        )}
       </div>
     </MapStartStage>
   );

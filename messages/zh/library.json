@@ -307,12 +307,12 @@
     }
   },
   "found": {
-    "title": "找到 {count, number} 份文档",
-    "titleTruncated": "找到 {count, number} 份以上文档",
-    "where": "位于“{folder}”文件夹内、sources 文件夹之外 · 仅按文件名、格式和大小查找 · {folderCounts}",
+    "title": "此文件夹中有 {count, number} 份文档可以用作资料",
+    "titleTruncated": "此文件夹中有超过 {count, number} 份文档可以用作资料",
+    "where": "Wiki 只读取 sources 文件夹中的文件。这些文档在它之外，复制到 sources 文件夹后才会成为资料。原文件保持不变 · {folderCounts}",
     "folderCount": "{folder} {count, number}",
-    "copyAll": "{count, plural, =1 {复制到 sources 文件夹} other {将全部 # 份复制到 sources 文件夹}}",
-    "choose": "选择要复制的文件"
+    "copyAll": "{count, plural, =1 {复制为资料} other {将全部 # 份复制为资料}}",
+    "choose": "选择后复制"
   },
   "drop": {
     "confirmLarge": "{count, plural, other {要将 # 个文件（{size}）复制到 sources 文件夹吗？}}原文件保持不变。",

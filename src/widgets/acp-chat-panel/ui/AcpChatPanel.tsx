@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { ChangedThisConversation } from '@/features/agent-undo';
-import { authRepairOf, isSendableSuggestion, readAcpTrouble, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
+import { authRepairOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTrouble, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
 import { useGrantedVaultFiles } from '@/entities/vault-session';
@@ -316,6 +316,9 @@ export function AcpChatPanelBody({
     setSlashDismissed(true);
     inputRef.current?.focus();
   };
+  /* The map conversation's offer to map the rest of the code is the one next step while it shows. */
+  const [codeLeftToMap, setCodeLeftToMap] = useState(false);
+  const offeredSuggestions = useMemo(() => nextStepsBesideCodeToMap(suggestions, codeLeftToMap), [codeLeftToMap, suggestions]);
   const {
     nextSteps,
     postTurnNextSteps,
@@ -325,7 +328,7 @@ export function AcpChatPanelBody({
     sendAsPerson,
   } = usePersonTurns({
     events,
-    suggestions,
+    suggestions: offeredSuggestions,
     send,
     setPresentationOpen,
     onPresentationVisibilityChange,
@@ -609,9 +612,23 @@ export function AcpChatPanelBody({
     ? `linear-gradient(to bottom, ${transcriptScrolled ? 'transparent 0, black var(--tabbar-edge-fade)' : 'black 0'}, ${jumpShown ? 'black calc(100% - var(--chrome-tile-size) - var(--tabbar-edge-fade)), transparent calc(100% - var(--chrome-tile-size))' : 'black 100%'})`
     : undefined;
 
-  const { transcriptItems, markdownComponents, foldedAnswerIds, lastWorkGroupId, liveToolIds } =
+  const { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds } =
     useTranscriptModel({ events, error, status, lastUserEventIndex, knownSlugs, onHoverSlug, answerFold });
   const awaitingToolId = status === 'thinking' ? pending?.request.toolCallId ?? null : null;
+  const emptyStage = events.length === 0 && status !== 'starting' && !connectStopped && !folderBusy;
+  const mappingOnStage = emptyStage && mapping.run === null;
+  const mappingRow = mapsTheRest && vaultRoot ? (
+    <MapConversationMapping
+      folder={vaultRoot}
+      runtimeId={runtimeId}
+      mapping={mapping}
+      figuresRef={figuresRef}
+      writesWithoutCard={writesWithoutCard}
+      canStart={!busy && pending === null && !folderBusy && heldRequest === null && !openingWaiting}
+      seated={!putAway}
+      onShownChange={setCodeLeftToMap}
+    />
+  ) : null;
 
   return (
     <section
@@ -657,9 +674,9 @@ export function AcpChatPanelBody({
           <StartingState
             t={t}
             download={download}
-            suggestions={mapping.driving ? NO_SUGGESTIONS : suggestions}
+            suggestions={mapping.driving ? NO_SUGGESTIONS : offeredSuggestions}
             seatedRequestWaiting={seatedRequestWaiting}
-            openingLead={openingWaiting && openingRequest ? splitAppRequest(openingRequest.text).lead : null}
+            openingLead={openingWaiting && openingRequest ? (openingRequest.shown ?? splitAppRequest(openingRequest.text).lead) : null}
             heldLead={heldRequest?.lead ?? null}
             onTakeBack={() => {
               returnHeld();
@@ -676,9 +693,10 @@ export function AcpChatPanelBody({
             }}
           />
         ) : null}
-        {events.length === 0 && status !== 'starting' && !connectStopped && !folderBusy ? (
+        {emptyStage ? (
           <EmptyState
             t={t}
+            nextStep={mappingOnStage ? mappingRow : null}
             seatedRequestWaiting={seatedRequestWaiting}
             suggestions={mapping.driving ? NO_SUGGESTIONS : nextSteps}
             canSend={canSend}
@@ -698,7 +716,7 @@ export function AcpChatPanelBody({
           liveToolIds={liveToolIds}
           awaitingToolId={awaitingToolId}
           declinedToolIds={declinedToolIds}
-          lastWorkGroupId={lastWorkGroupId}
+          thoughts={thoughts}
           answerFold={answerFold}
           foldedAnswerIds={foldedAnswerIds}
         />
@@ -764,17 +782,7 @@ export function AcpChatPanelBody({
         <ChangedThisConversation rootPath={vaultRoot} conversationId={sessionId} turnRunning={busy} />
       </div>
 
-      {mapsTheRest && vaultRoot ? (
-        <MapConversationMapping
-          folder={vaultRoot}
-          runtimeId={runtimeId}
-          mapping={mapping}
-          figuresRef={figuresRef}
-          writesWithoutCard={writesWithoutCard}
-          canStart={!busy && pending === null && !folderBusy && heldRequest === null && !openingWaiting}
-          seated={!putAway}
-        />
-      ) : null}
+      {mappingOnStage ? null : mappingRow}
       {beforeComposer ? (
         <div data-testid="acp-chat-before-composer" className="flex shrink-0 flex-wrap items-center gap-1 pb-1.5">
           {beforeComposer}
@@ -950,7 +958,7 @@ function useMappingWork(
 }
 
 /** The row and the folder's figures; only the map conversation renders it, inside the folder's provider. */
-function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writesWithoutCard, canStart, seated }: {
+function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writesWithoutCard, canStart, seated, onShownChange }: {
   folder: string;
   runtimeId: string;
   mapping: MappingRunDriver;
@@ -958,6 +966,7 @@ function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writes
   writesWithoutCard: boolean;
   canStart: boolean;
   seated: boolean;
+  onShownChange: (shown: boolean) => void;
 }) {
   const figures = useFolderMappingFigures();
   const limitAhead = usePressingLimit(runtimeId);
@@ -968,6 +977,10 @@ function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writes
   const { run } = mapping;
   const shown = run !== null || (figures.resting?.figures.abilitiesUncovered ?? 0) > 0;
   useMappingStage(folder, shown && seated);
+  useEffect(() => {
+    onShownChange(shown);
+    return () => onShownChange(false);
+  }, [onShownChange, shown]);
   if (!shown) return null;
   return (
     <MappingRunRow

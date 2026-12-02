@@ -28,10 +28,12 @@
   "buildFromCodeReuseGo": "继续",
   "buildFromCodeCreating": "正在创建…",
   "buildFromCodeCancel": "取消",
+  "buildFromCodeOpenAsIs": "按原样打开",
   "buildFromCodeFailed": "无法创建文件夹。请确认你可以写入这个代码文件夹。",
   "errorPermissionDenied": "macOS 正在保护文件夹“{folder}”。请在系统设置的“隐私与安全性”下的“文件和文件夹”中允许 Ontology Atlas，然后重新打开。",
   "errorPermissionDeniedThisFolder": "这个",
   "buildFromCodeSteppedUp": "所选文件夹本身是本体文件夹，因此 Atlas 改用包含它的代码文件夹。",
+  "buildFromCodeAtlasHoldsCode": "此代码文件夹中已有一个包含代码的 atlas 文件夹，因此无法在那里放置地图。请按原样打开此文件夹，或先重命名那个文件夹。",
   "buildFromCodeSafety": "你的代码不会被改动，只会新增这个文件夹。",
   "buildFromCodeSafetyReuse": "不会新建任何内容，直接使用现有文件夹。"
 }

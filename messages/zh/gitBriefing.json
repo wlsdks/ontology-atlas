@@ -1,5 +1,5 @@
 {
-  "title": "变更",
+  "title": "合并记录",
   "sourcePrompt": "选择一个 Git 仓库，查看它的提交和 PR 描述。本体不是必需的。",
   "chooseRepository": "选择 Git 仓库",
   "sourceUnavailable": "无法读取此仓库，或文件夹访问权限已过期。日期已保留，请重新选择。",

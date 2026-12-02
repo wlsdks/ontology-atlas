@@ -1,12 +1,12 @@
 {
   "pill": {
-    "full": "マップに{percent, number}% · {number, number}回目の分析 · {when}",
-    "shareOnly": "マップに{percent, number}% · 分析の記録なし",
+    "full": "コード機能の{percent, number}%がマップに · {number, number}回目の分析 · {when}",
+    "shareOnly": "コード機能の{percent, number}%がマップにあります",
     "noShare": "{number, number}回目の分析 · {when}",
-    "running": "マップに{percent, number}% · 分析中",
+    "running": "コード機能の{percent, number}%がマップに · 分析中",
     "runningNoShare": "{number, number}回目の分析 · 分析中",
     "starting": "コードを分析中",
-    "changed": "マップに{percent, number}% · {number, number}回目の分析以降に{files, number}ファイル変更",
+    "changed": "コード機能の{percent, number}%がマップに · {number, number}回目の分析以降に{files, number}ファイル変更",
     "label": "コード分析。{summary}。押すと各回の分析を表示します。"
   },
   "when": {

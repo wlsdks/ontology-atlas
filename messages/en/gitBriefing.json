@@ -1,5 +1,5 @@
 {
-  "title": "Changes",
+  "title": "Merged",
   "sourcePrompt": "Choose a Git repository to see its commits and PR descriptions. An ontology is optional.",
   "chooseRepository": "Choose Git repository",
   "sourceUnavailable": "Cannot read this repository, or its folder permission expired. Choose it again; your dates are kept.",

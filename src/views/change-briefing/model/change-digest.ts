@@ -35,8 +35,12 @@ export interface DigestGroup {
 export type NotableReason = { kind: 'revert' } | { kind: 'breaking' } | { kind: 'reach'; count: number } | { kind: 'size'; count: number };
 export interface NotableChange { change: DigestChange; reason: NotableReason }
 
+/** How many changes touched each recorded concept, most first, and how many touched none. */
+export interface MapReach { concepts: { id: string; changes: number }[]; offMap: number }
+
 export interface ChangeDigest {
   changes: number;
+  reach: MapReach;
   files: number;
   grouping: 'label' | 'directory';
   groups: DigestGroup[];
@@ -153,10 +157,22 @@ function newestFirst(changes: readonly DigestChange[]) {
   return changes.map((change, index) => ({ change, index })).sort((a, b) => time(b.change) - time(a.change) || a.index - b.index).map(entry => entry.change);
 }
 
-function rankedConcepts(changes: readonly DigestChange[]) {
+function conceptCounts(changes: readonly DigestChange[]) {
   const counts = new Map<string, number>();
   for (const change of changes) for (const concept of change.concepts) counts.set(concept, (counts.get(concept) ?? 0) + 1);
-  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([concept]) => concept);
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+function rankedConcepts(changes: readonly DigestChange[]) {
+  return conceptCounts(changes).map(([concept]) => concept);
+}
+
+/** O(changes × concepts + concepts log concepts). */
+export function mapReach(changes: readonly DigestChange[]): MapReach {
+  return {
+    concepts: conceptCounts(changes).map(([id, count]) => ({ id, changes: count })),
+    offMap: changes.filter(change => change.concepts.length === 0).length,
+  };
 }
 
 function pickNotable(changes: readonly DigestChange[]): NotableChange[] {
@@ -216,6 +232,7 @@ export function buildChangeDigest(commits: readonly BriefingCommit[], conceptsBy
   if (rest.length) groups.push(group('other', '', rest));
   return {
     changes: changes.length,
+    reach: mapReach(changes),
     files: new Set(commits.flatMap(commit => commit.paths)).size,
     grouping,
     groups,

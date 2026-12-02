@@ -307,12 +307,12 @@
     }
   },
   "found": {
-    "title": "{count, plural, one {Found # document} other {Found # documents}}",
-    "titleTruncated": "Found {count, number} or more documents",
-    "where": "In {folder}, outside the sources folder · found by file name, format and size · {folderCounts}",
+    "title": "{count, plural, one {# document in this folder could be a source} other {# documents in this folder could be sources}}",
+    "titleTruncated": "More than {count, number} documents in this folder could be sources",
+    "where": "The wiki reads only files inside the sources folder. These sit outside it, so copy them in to use them; the originals stay where they are · {folderCounts}",
     "folderCount": "{folder} {count, number}",
-    "copyAll": "{count, plural, one {Copy it into the sources folder} other {Copy all # into the sources folder}}",
-    "choose": "Choose files to copy"
+    "copyAll": "{count, plural, one {Copy it in as a source} other {Copy all # in as sources}}",
+    "choose": "Choose which to copy"
   },
   "drop": {
     "confirmLarge": "{count, plural, one {Copy # file ({size}) into the sources folder?} other {Copy # files ({size}) into the sources folder?}} The original files stay where they are.",

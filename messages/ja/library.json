@@ -307,12 +307,12 @@
     }
   },
   "found": {
-    "title": "文書が{count, number}件見つかりました",
-    "titleTruncated": "文書が{count, number}件以上見つかりました",
-    "where": "「{folder}」フォルダ内、sourcesフォルダの外 · ファイル名・形式・サイズだけで探しました · {folderCounts}",
+    "title": "このフォルダに資料として使える文書が{count, number}件あります",
+    "titleTruncated": "このフォルダに資料として使える文書が{count, number}件以上あります",
+    "where": "Wikiはsourcesフォルダ内のファイルだけを読みます。これらの文書はその外にあるので、sourcesフォルダにコピーすると資料になります。元のファイルはそのままです · {folderCounts}",
     "folderCount": "{folder} {count, number}",
-    "copyAll": "{count, plural, =1 {sourcesフォルダにコピー} other {#件すべてsourcesフォルダにコピー}}",
-    "choose": "コピーするファイルを選ぶ"
+    "copyAll": "{count, plural, =1 {資料としてコピー} other {#件すべて資料としてコピー}}",
+    "choose": "選んでコピー"
   },
   "drop": {
     "confirmLarge": "{count, plural, other {#件のファイル（{size}）をsourcesフォルダにコピーしますか？}}元のファイルはそのまま残ります。",

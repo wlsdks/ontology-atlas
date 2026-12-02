@@ -9,7 +9,7 @@
   "agents": "Agents",
   "mcp": "MCP",
   "git": "Git",
-  "changes": "Changes",
+  "changes": "Merged",
   "workStatus": "Workshop",
   "usage": {
     "agentFallback": "Your agent",

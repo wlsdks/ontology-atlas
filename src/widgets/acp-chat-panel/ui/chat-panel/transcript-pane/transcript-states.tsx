@@ -175,8 +175,10 @@ export function FolderBusyState({ t, onStop }: { t: ChatT; onStop: () => void })
   );
 }
 
-export function EmptyState({ t, seatedRequestWaiting, suggestions, canSend, providerNote, onChoose, onDone, onEscape }: {
+export function EmptyState({ t, seatedRequestWaiting, suggestions, canSend, providerNote, nextStep, onChoose, onDone, onEscape }: {
   t: ChatT;
+  /** The one thing to do next in this folder, set on the stage instead of above the composer. */
+  nextStep?: ReactNode;
   seatedRequestWaiting: boolean;
   suggestions: readonly ChatSuggestion[];
   canSend: boolean;
@@ -188,14 +190,15 @@ export function EmptyState({ t, seatedRequestWaiting, suggestions, canSend, prov
 }) {
   const showSteps = suggestions.length > 0 && !seatedRequestWaiting;
   return (
-    <div className={cn('agent-panel-stage-swap m-auto grid gap-3', showSteps ? 'w-full max-w-[44ch]' : 'max-w-[34ch]')}>
+    <div className={cn('agent-panel-stage-swap m-auto grid gap-3', nextStep ? 'w-full max-w-[52ch]' : showSteps ? 'w-full max-w-[44ch]' : 'max-w-[34ch]')}>
       <p
         data-testid="acp-chat-empty"
         data-acp-empty={seatedRequestWaiting ? 'seated' : 'open'}
-        className="break-keep text-center text-label leading-prose text-[color:var(--color-text-quaternary)]"
+        className="break-keep text-center text-body leading-prose text-[color:var(--color-text-secondary)]"
       >
         {t(seatedRequestWaiting ? 'emptySeatedHint' : 'emptyHint')}
       </p>
+      {nextStep ? <div data-testid="acp-chat-stage-next-step" className="pt-2">{nextStep}</div> : null}
 
       {showSteps ? (
         <SuggestionRows
@@ -212,7 +215,7 @@ export function EmptyState({ t, seatedRequestWaiting, suggestions, canSend, prov
       ) : null}
       <p
         data-testid="acp-chat-provider-note"
-        className="break-keep text-center text-caption leading-caption text-[color:var(--color-text-tertiary)]"
+        className="break-keep text-center text-label leading-label text-[color:var(--color-text-tertiary)]"
       >
         {providerNote}
       </p>

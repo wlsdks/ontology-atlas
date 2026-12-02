@@ -23,7 +23,7 @@ interface Options {
   meaningEditorIntent: boolean;
   indexState: import("@/widgets/topology-index-panel/lib/index-panel-state").IndexPanelState | null;
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "canCreateNode" | "selectedEdge">;
-  homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "meaningWorkbenchOpen" | "acpDockFrameOpen" | "vaultAgentOpen">;
+  homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "acpDockFrameOpen" | "vaultAgentOpen">;
   topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight">;
   topologyRouteControls: Pick<
     ReturnType<typeof useTopologyRouteControls>,
@@ -43,7 +43,7 @@ export function useTopologyIndexPresentation({
   const { nodePopoverDismissed, nodePopoverPositionerRef, lastCanvasPointerRef } = topologyCanvasFocus;
   const { setIndexPreference, setIndexManualExpandWhileEmpty, baseRenderedIndexState, indexManualExpandWhileEmpty } = topologyRouteControls;
   const { ontologyInsight } = topologyVaultReadModel;
-  const { meaningWorkbenchOpen, acpDockFrameOpen, vaultAgentOpen } = homeWorkbenchController;
+  const { acpDockFrameOpen, vaultAgentOpen } = homeWorkbenchController;
   const { canCreateNode, selectedEdge } = topologyAuthoring;
 
   // Bound to the datasheet being shown, so after the first Esc (popover closed, selection kept)
@@ -102,7 +102,6 @@ export function useTopologyIndexPresentation({
   // The stored preference is untouched; a URL ask intent follows the same rule from its first
   // frame.
   const agentDockRequestedOpen =
-    meaningWorkbenchOpen ||
     acpDockFrameOpen ||
     vaultAgentOpen ||
     Boolean(routeState.askIntent || routeState.askBusinessFlow);

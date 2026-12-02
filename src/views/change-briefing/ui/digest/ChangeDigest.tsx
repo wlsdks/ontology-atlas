@@ -11,6 +11,7 @@ import type { TimelineUnit } from '../../model/digest-timeline';
 import { ConceptLinks, DigestGroups, KindsBar, KindsLine, PAGE_SIZE, type DigestSelection } from './DigestGroups';
 import { DigestSummarySeat } from './DigestSummarySeat';
 import { DigestTimeline } from './DigestTimeline';
+import { MapReach } from './MapReach';
 
 export type { DigestSelection } from './DigestGroups';
 
@@ -73,6 +74,7 @@ export function ChangeDigest({ digest, range, unit, selection, onSelection, part
       </div>}
     </HeadlineBand>
     {afterHeadline}
+    <MapReach reach={digest.reach} changes={digest.changes} conceptTitle={conceptTitle} />
     {digest.notable.length > 0 && <NotableCards notable={digest.notable} conceptTitle={conceptTitle} formatTime={formatTime} onReveal={reveal} />}
     <DigestSummarySeat />
     <DigestGroups digest={digest} selection={selection} onSelection={onSelection} conceptTitle={conceptTitle} formatTime={formatTime} pullUrl={pullUrl} onOpen={onOpen} />

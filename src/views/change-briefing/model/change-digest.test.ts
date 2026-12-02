@@ -208,3 +208,16 @@ describe('one change opened where it is listed', () => {
     expect(directoryCounts(['src/a.ts', 'src/b.ts', 'src/a.ts', 'docs/x.md', 'README.md'])).toEqual([['src', 2], ['.', 1], ['docs', 1]]);
   });
 });
+
+describe('where on the map the changes landed', () => {
+  it('counts the changes that touched each recorded concept, most first, and those that touched none', () => {
+    const one = change('fix(map): one', { paths: ['src/map/a.ts'] });
+    const two = change('fix(map): two', { paths: ['src/map/a.ts', 'src/library/b.ts'] });
+    const three = change('fix(cli): three', { paths: ['scripts/c.mjs'] });
+    const concepts = new Map([['src/map/a.ts', ['map']], ['src/library/b.ts', ['library']]]);
+    expect(buildChangeDigest([one, two, three], concepts).reach).toEqual({
+      concepts: [{ id: 'map', changes: 2 }, { id: 'library', changes: 1 }],
+      offMap: 1,
+    });
+  });
+});

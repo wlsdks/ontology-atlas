@@ -112,6 +112,8 @@ const UNDERLYING_CLI = {
   'qwen-code': 'qwen',
   kimi: 'kimi',
   junie: 'junie',
+  'grok-build': 'grok',
+  'muse-code': 'muse',
 };
 
 function pickLaunch(distribution) {
