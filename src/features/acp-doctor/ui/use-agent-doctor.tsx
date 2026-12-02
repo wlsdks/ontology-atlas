@@ -452,5 +452,13 @@ export function useAgentDoctor(
       </div>
     ) : null;
 
-  return { scanButton, result, scan: run, scanning: busy === 'scan' };
+  return {
+    scanButton,
+    result,
+    scan: run,
+    scanning: busy === 'scan',
+    /** The `login` fix without a scan first: the row already knows the folder is signed out. */
+    signIn: () => fix('login'),
+    signingIn: busy === 'login',
+  };
 }

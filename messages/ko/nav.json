@@ -143,7 +143,9 @@
         "binary-missing": "직접 설치",
         "cli-unknown": "확인 못 함",
         "login-needed": "로그인 필요",
-        "login-unknown": "로그인 확인 못 함"
+        "login-unknown": "로그인 확인 못 함",
+        "installedNoChat": "설치됨",
+        "loginChecking": "로그인 확인 중"
       },
       "guardedExplainer": "지금 앱 안에서 대화를 시도할 수 있는 에이전트는 {names}예요. 일부 에이전트는 연결 설정에만 쓸 수 있어요.",
       "guardedExplainerNone": "지금 앱 안에서 대화를 시도할 수 있는 에이전트가 없어요. 일부 에이전트는 연결 설정에만 쓸 수 있어요.",
@@ -153,7 +155,10 @@
       "openChat": "이 에이전트로 대화 열기",
       "openChatShort": "대화 열기",
       "loginHint": "터미널에서 한 번 실행해 로그인하면 쓸 수 있어요.",
-      "loginHintSignIn": "「연결 확인」을 누르면 앱에서 바로 로그인할 수 있어요.",
+      "loginHintSignIn": "「로그인」을 누르면 브라우저가 열려요. 거기서 로그인하면 앱이 그 로그인을 바로 써요.",
+      "signingIn": "브라우저에서 로그인하는 중",
+      "signIn": "로그인",
+      "loginChecking": "로그인돼 있는지 확인하고 있어요.",
       "loginUnknownHint": "이 에이전트에 로그인돼 있는지 확인했지만 답을 받지 못했어요. 에이전트는 설치돼 있어서 대화는 열려요. 열다가 거절되면 터미널에서 한 번 로그인하세요.",
       "diskNote": "대화를 시작하면 Atlas가 그 에이전트용 설정 폴더를 앱 안에 따로 만들어요. 그 에이전트에 해 둔 기존 설정은 그대로예요. 이미 한 로그인은 복사하지 않고 링크만 걸어서, 다시 로그인하지 않아도 돼요. 원본은 그대로 한 곳에 있어요.",
       "featuredHeading": "주요 에이전트",

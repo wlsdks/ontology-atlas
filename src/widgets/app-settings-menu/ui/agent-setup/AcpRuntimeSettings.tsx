@@ -1,5 +1,5 @@
 import { useAgentDoctor } from '@/features/acp-doctor';
-import { Download, MessageSquare, RefreshCw, Search } from 'lucide-react';
+import { Download, LogIn, MessageSquare, RefreshCw, Search } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -77,6 +77,8 @@ export function AcpRuntimeSettings({
     null,
   );
   const [checking, setChecking] = useState(false);
+  /* The first pass skips the login check, so `login-unknown` then means "not asked yet". */
+  const [loginChecked, setLoginChecked] = useState(false);
   /*
    * Expanded when nothing is confirmed, since the install instructions live in these rows;
    * collapsing only keeps a long list from burying a short one.
@@ -92,6 +94,7 @@ export function AcpRuntimeSettings({
     setChecking(true);
     try {
       setRuntimes(await detectAcpRuntimes({ probeLogin: true, force: true }));
+      setLoginChecked(true);
     } finally {
       setChecking(false);
     }
@@ -109,7 +112,9 @@ export function AcpRuntimeSettings({
       if (cancelled) return;
       setRuntimes(fast);
       void detectAcpRuntimes({ probeLogin: true }).then((full) => {
-        if (!cancelled && full) setRuntimes(full);
+        if (cancelled || !full) return;
+        setRuntimes(full);
+        setLoginChecked(true);
       });
     });
     return () => {
@@ -278,6 +283,7 @@ export function AcpRuntimeSettings({
                   page={embedded}
                   lead={runtime.id === leadId}
                   oneOfSeveralChats={chatCount > 1}
+                  loginChecked={loginChecked}
                 />
               ))
             )}
@@ -594,8 +600,10 @@ function RuntimeRow({
   page = false,
   lead = false,
   oneOfSeveralChats = false,
+  loginChecked = true,
 }: {
   runtime: AcpRuntimeStatus;
+  loginChecked?: boolean;
   onOpenChat: (runtimeId: string) => void;
   onRuntimesChanged?: () => void;
   lead?: boolean;
@@ -626,6 +634,20 @@ function RuntimeRow({
   const doctor = useAgentDoctor(runtime.id, onRuntimesChanged);
   const mark = runtimeMark(runtime);
   const showDoctor = guarded;
+  const offersSignIn = showDoctor && SIGNS_IN_FROM_THE_APP.has(runtime.id) && runtime.state === 'login-needed';
+  const signInButton = (
+    <Chip
+      size="lg"
+      tone="accent"
+      data-testid={`app-settings-runtime-sign-in-${runtime.id}`}
+      disabled={doctor.signingIn}
+      onClick={() => void doctor.signIn()}
+      className={cn('shrink-0', LEAD_CHIP)}
+    >
+      <LogIn size={ICON_SIZE.md} aria-hidden />
+      {doctor.signingIn ? t('signingIn') : t('signIn')}
+    </Chip>
+  );
   const installButton = (
     <Chip
       size="lg"
@@ -659,8 +681,12 @@ function RuntimeRow({
   );
   /* A state, not a control (`RowStateBadge`, as on the MCP tab), so it does not outshout the action. */
   const badge = (state: AcpRuntimeStatus['state'], copy = false) => (
-    <RowStateBadge ready={state === 'ready'} data-runtime-state={copy ? undefined : state}>
-      {t(`state.${state}`)}
+    <RowStateBadge ready={state === 'ready' && guarded} data-runtime-state={copy ? undefined : state}>
+      {state === 'ready' && !guarded
+        ? t('state.installedNoChat')
+        : state === 'login-unknown' && !loginChecked
+          ? t('state.loginChecking')
+          : t(`state.${state}`)}
     </RowStateBadge>
   );
   /* Someone whose chat will not open at all comes here, not only to the chat's problem card. */
@@ -711,6 +737,7 @@ function RuntimeRow({
       {isUsable && guarded ? chat() : null}
       {showInstall ? installLink() : null}
       {offersInstall ? installButton : null}
+      {offersSignIn ? signInButton : null}
       {showDoctor ? doctor.scanButton : null}
       {badge(runtime.state)}
     </span>
@@ -729,11 +756,13 @@ function RuntimeRow({
         label={runtime.label}
         caption={
           runtime.state === 'login-needed'
-            ? showDoctor && SIGNS_IN_FROM_THE_APP.has(runtime.id)
+            ? offersSignIn
               ? t('loginHintSignIn')
               : t('loginHint')
             : runtime.state === 'login-unknown'
-              ? t('loginUnknownHint')
+              ? loginChecked
+                ? t('loginUnknownHint')
+                : t('loginChecking')
               : undefined
         }
         testId={`app-settings-runtime-${runtime.id}`}
