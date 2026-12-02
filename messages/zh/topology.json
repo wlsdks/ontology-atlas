@@ -250,7 +250,6 @@
     "sourceDocumentsReading": "已读 {read}/{total} 篇文档",
     "censusRelations": "关系",
     "censusDomains": "领域",
-    "agentSync": "智能体正在更新",
     "capabilitiesShort": "能力",
     "elementsShort": "元素",
     "domainCountTitle": "属于多个领域的概念会在每个领域各计一次：徽标之和可能超过总数。",

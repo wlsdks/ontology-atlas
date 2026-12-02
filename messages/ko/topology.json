@@ -250,7 +250,6 @@
     "sourceDocumentsReading": "문서 {total}개 중 {read}개 읽는 중",
     "censusRelations": "관계",
     "censusDomains": "도메인",
-    "agentSync": "에이전트가 갱신 중",
     "capabilitiesShort": "역량",
     "elementsShort": "요소",
     "domainCountTitle": "여러 도메인에 속한 개념은 각 도메인에 한 번씩 세어져요. 배지 합이 전체 개념 수보다 클 수 있어요",

@@ -250,7 +250,6 @@
     "sourceDocumentsReading": "文書{total}件中{read}件を読み取り中",
     "censusRelations": "つながり",
     "censusDomains": "ドメイン",
-    "agentSync": "エージェントが更新中",
     "capabilitiesShort": "ケイパ",
     "elementsShort": "要素",
     "domainCountTitle": "複数のドメインに属する概念はドメインごとに数えるため、バッジの合計が全体の数を超えることがあります。",

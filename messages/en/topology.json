@@ -250,7 +250,6 @@
     "sourceDocumentsReading": "reading {read} of {total, plural, one {# document} other {# documents}}",
     "censusRelations": "relations",
     "censusDomains": "domains",
-    "agentSync": "Agent is updating",
     "capabilitiesShort": "caps",
     "elementsShort": "elems",
     "domainCountTitle": "Concepts in multiple domains are counted once per domain: badge sums can exceed the total census.",
