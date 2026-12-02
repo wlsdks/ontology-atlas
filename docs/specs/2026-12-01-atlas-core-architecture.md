@@ -451,9 +451,9 @@ the page only translates it. First match wins.
 | # | When | Headline (English) |
 |---|---|---|
 | 1 | `life` is `Ended` / `Failed` / `Lost` | "Ended" / "Stopped by itself with an error" / "Ended when Atlas stopped" |
-| 2 | no word has arrived yet | "Running. No word from this agent yet: look at its terminal" (detail: it may be asking to trust this folder, or its hooks are off) |
+| 2 | no word has arrived yet | "Look at its terminal. No word yet" (detail: it may be asking to trust this folder, or its hooks are off) |
 | 3 | `open` holds a blocking reason, in this order: `SignIn`, `ReplyFailed`, `LimitEnded`, `Question`, `PlanDecision`, `ToolForm`, `Approval` | "Needs you: question" and so on; with more than one reason open, how many |
-| 4 | `key_unheard` | "A key was pressed in the terminal. No word since" |
+| 4 | `key_unheard` | "Key pressed. No word since" |
 | 5 | `doing` is `Working` | "Working" (detail: with N helpers) |
 | 6 | `open` holds only `AwaitsPrompt` | with `turns` at zero: "Ready. Waiting for your first prompt"; otherwise "Replied. Waiting for your next prompt" |
 | 7 | otherwise | "Running" |
@@ -489,7 +489,7 @@ and on the trace of the paid turn (E18, written out by hand as words):
   list of allowed differences. It has three entries, all taken as decisions here (the owner left
   them to the lead):
   1. **Two approvals open at once and one key.** Atlas cannot know which was answered, so the row
-     says "A key was pressed in the terminal. No word since" and then "Working" while one still
+     says "Key pressed. No word since" and then "Working" while one still
      waits, until that dialog's notice or the next request.
   2. **A dialog with several parts, half answered, while another word arrives** (a helper's tool
      finishes). The touched reason is released, and the row leaves "Needs you" while the dialog
@@ -1537,7 +1537,7 @@ things follow.
 the headline expected after each (it holds no text of the conversation; the
 [slice plan](./2026-12-01-atlas-core-slices.md), section 12, has the list), and the fold must give
 those headlines: "Ready. Waiting for your first prompt", "Working", "Needs you: approval" from the
-helper's request **through** the main reply's finish, "A key was pressed in the terminal. No word
+helper's request **through** the main reply's finish, "Key pressed. No word
 since" after the key, "Working" on the tool's finish, "Replied" for the instant between the helper's
 finish and the turn its result begins, "Needs you: question" through the key that answers it,
 "Working" on its closing word, "Replied. Waiting for your next prompt", "Ended".

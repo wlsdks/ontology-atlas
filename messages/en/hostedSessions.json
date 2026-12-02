@@ -8,7 +8,10 @@
   },
   "pane": {
     "openRowDetail": "Details",
-    "hideThisTerminal": "Hide terminal"
+    "size": "Commits {commits} · Uncommitted files {files}",
+    "columnOpen": "Show this agent",
+    "columnClose": "Hide this agent",
+    "backToRows": "Back to list"
   },
   "switch": {
     "off": "Atlas does not start agents on this computer.",
@@ -40,7 +43,7 @@
     "ended": "Ended",
     "failed": "Stopped by itself with an error",
     "lost": "Ended when Atlas stopped",
-    "noWordYet": "Running. No word from this agent yet: look at its terminal",
+    "noWordYet": "Look at its terminal. No word yet",
     "signIn": "Needs you: sign in",
     "replyFailed": "Needs you: the reply failed",
     "limitEnded": "Needs you: the usage limit has reset",
@@ -49,7 +52,7 @@
     "toolForm": "Needs you: a tool asks for input",
     "approval": "Needs you: approval",
     "several": "Needs you: {count, plural, one {# thing} other {# things}}",
-    "keyUnheard": "A key was pressed in the terminal. No word since",
+    "keyUnheard": "Key pressed. No word since",
     "working": "Working",
     "readyFirst": "Ready. Waiting for your first prompt",
     "replied": "Replied. Waiting for your next prompt",
@@ -57,8 +60,8 @@
   },
   "detail": {
     "noWordYet": "It may be asking whether to trust this folder, or its hooks are off.",
-    "helpers": "{count, plural, one {# helper is} other {# helpers are}} working.",
-    "lost": "Atlas stopped without quitting: a crash, a forced quit or a rebuild. The agent's terminal closed with it. Programs it left may still be running; they show below as processes. To continue, start the agent in this worktree again and use its own resume.",
+    "helpers": "{count, plural, one {# helper agent it started is} other {# helper agents it started are}} working.",
+    "lost": "Atlas stopped without quitting: a crash, a forced quit or a rebuild. The agent's terminal closed with it. Programs it left may still be running; they show as processes in the By folder view. To continue, start the agent in this worktree again and use its own resume.",
     "environmentLogin": "Your shell's interactive settings did not finish loading, so the agent got your login settings only. Tools those settings add may be missing.",
     "environmentSeed": "Your shell's settings did not finish loading, so the agent got a minimal environment. Tools your settings add may be missing.",
     "hearsNothing": "Atlas hears nothing from this session: the folder for its notices could not be made on this Mac. The row cannot say why the agent waits; look at its terminal.",
@@ -79,7 +82,11 @@
     "button": "End",
     "result": "Ended {count, plural, one {# program} other {# programs}}. {running, plural, one {# listed program is} other {# listed programs are}} still running.",
     "detached": "Programs the agent detached earlier may still be running, and Atlas cannot see them.",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "question": "End the agent in {branch}?",
+    "stops": "The agent and the programs it started end. Its work stops where it is.",
+    "keeps": "The folder's files and commits stay. Its {count} uncommitted files are not deleted.",
+    "keep": "Keep running"
   },
   "changes": {
     "open": "Open in Changes"
@@ -119,5 +126,112 @@
     "worktreeNotListed": "Git no longer lists this worktree, so nothing was started.",
     "notGranted": "Atlas no longer has access to this repository, so nothing was started. Choose the repository folder again to grant access.",
     "nothingStarted": "The agent did not start, and nothing was left running. Copy as text for the reason."
+  },
+  "seat": {
+    "terminal": "Terminal"
+  },
+  "hostedList": {
+    "count": "Agents {count}",
+    "order": "in start order",
+    "start": "Start agent",
+    "ended": "Ended {count}",
+    "clearEnded": "Dismiss all",
+    "settings": "Terminal settings"
+  },
+  "waitCard": {
+    "count": "Needs you {count}",
+    "order": "longest wait first",
+    "word": "Next",
+    "more": "{count} more",
+    "above": "{count} waiting above",
+    "below": "{count} waiting below"
+  },
+  "clock": {
+    "waitMinutes": "{count}m",
+    "minutesBack": "{count}m ago",
+    "hoursBack": "{count}h ago",
+    "yesterday": "yesterday"
+  },
+  "helpers": {
+    "count": "{count, plural, one {# helper agent} other {# helper agents}}"
+  },
+  "headlineShort": {
+    "approval": "Approval",
+    "question": "Question",
+    "planDecision": "Plan",
+    "toolForm": "Tool input",
+    "replyFailed": "Reply failed",
+    "limitEnded": "Limit reset",
+    "signIn": "Sign in",
+    "several": "{count} things",
+    "noWordYet": "No word",
+    "keyUnheard": "No word",
+    "replied": "Replied",
+    "readyFirst": "Ready",
+    "working": "Working",
+    "running": "Running",
+    "ended": "Ended",
+    "failed": "Error",
+    "lost": "Ended with Atlas"
+  },
+  "side": {
+    "title": "This agent",
+    "heardWhen": "Heard at {time}.",
+    "hour": "States heard over the last hour",
+    "now": "now",
+    "hourSentence": "Last hour: {parts}",
+    "commits": "Commits {count}",
+    "commitsGloss": "saved changes, not merged yet",
+    "files": "Uncommitted files {count}",
+    "filesGloss": "changes not saved yet",
+    "more": "{count} more",
+    "nothingChanged": "Nothing has changed yet.",
+    "beganAt": "Started at {time}",
+    "hidList": "The window is narrow, so the agent list is hidden. Close this column to see it again.",
+    "changesUnread": "Atlas could not read this worktree's commits and files. Close and open this column to read them again.",
+    "sameAsBase": "This worktree is on {branch}, so no commit waits to be merged."
+  },
+  "hour": {
+    "working": "working {count} min",
+    "needs": "needing you {count} min",
+    "idle": "waiting for a prompt {count} min",
+    "unknown": "no word {count} min"
+  },
+  "lead": {
+    "working": "It is working.",
+    "readyFirst": "It is ready. Type your first prompt in its terminal.",
+    "running": "It is running. Atlas can tell nothing else about it.",
+    "keyUnheard": "You pressed a key in its terminal. Atlas has heard nothing since.",
+    "noWordYet": "No word from this agent yet. Look at its terminal.",
+    "several": "{count} things need you.",
+    "failed": "It stopped by itself with an error. Its last screen is still in the terminal.",
+    "lost": "It ended when Atlas stopped."
+  },
+  "heard": {
+    "label": "Heard by Atlas",
+    "none": "Nothing heard yet",
+    "approval": "Asked for approval",
+    "question": "Asked a question",
+    "planDecision": "Offered a plan",
+    "toolForm": "A tool asked for input",
+    "replyFailed": "Reply failed",
+    "limitEnded": "Usage limit reset",
+    "signIn": "Asked to sign in",
+    "toolDone": "Tool finished",
+    "prompt": "Got your prompt",
+    "key": "You pressed a key",
+    "helpersStarted": "Started {count} helper agents",
+    "started": "Started",
+    "replied": "Replied",
+    "ended": "Ended",
+    "stopped": "Stopped with an error"
+  },
+  "startPicker": {
+    "title": "{repo} · worktrees with no agent: {count}",
+    "newestCommit": "last commit {ago}",
+    "mainFolder": "main folder",
+    "hint": "Asks once before starting",
+    "close": "Close",
+    "none": "Every worktree Git lists already has an agent here."
   }
 }

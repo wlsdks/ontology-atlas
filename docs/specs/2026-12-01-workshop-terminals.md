@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: agents
 date: 2026-12-01
-decisions: [d3de3e43-1ee3-4763-a13a-ce0a9a784408]
+decisions: [d3de3e43-1ee3-4763-a13a-ce0a9a784408, d966966e-e400-43fa-aa21-8d51cbbad18f]
 ---
 
 # Workshop terminals: your agents in terminals inside Atlas
@@ -12,24 +12,30 @@ decisions: [d3de3e43-1ee3-4763-a13a-ce0a9a784408]
 **In one minute.** Today you run your coding agents in some other terminal and come back to Atlas
 to see which one needs you. This spec makes Workshop the place where they run.
 
-- **What you do.** In Workshop, let Atlas start agents on this computer, once. Then, on any
-  worktree Git lists for a repository you gave Atlas, press **Start an agent here**. Atlas starts
-  your own Claude Code in a real terminal in that worktree, with your shell's settings. You type
-  to it there, exactly as in your own terminal, Korean included.
+- **What you do.** In Workshop, let Atlas start agents on this computer, once. Workshop's view
+  switch then has a first seat, **Terminal**, beside By folder and By session. There, press **Start
+  agent** and pick a worktree Git lists for a repository you gave Atlas (or press **Start an agent
+  here** beside it, or on its room in By folder). Atlas starts your own Claude Code in a real terminal in
+  that worktree, with your shell's settings. The terminal sits in the middle of the screen, and you
+  type to it there, exactly as in your own terminal, Korean included.
 - **What a row tells you.** Each agent has a row with its branch and one line that says what it is
-  doing or why it waits ("Needs you: approval", "Ready. Waiting for your first prompt"). When Atlas
-  cannot tell, the row says so ("A key was pressed in the terminal. No word since"). One key jumps
-  to the next agent that needs you, the longest wait first.
+  doing or why it waits ("Needs you: approval", "Ready. Waiting for your first prompt"), and how long
+  it has waited. When Atlas cannot tell, the row says so ("Key pressed. No word since"). One
+  key, or the card at the top of the list, jumps to the next agent that needs you, the longest wait
+  first. A column beside the terminal says why in a full sentence and what the agent changed.
 - **What it gives up on purpose.** Agents end when Atlas quits. Atlas asks once before its own Quit
   ends them, and after a crash or a rebuild each row says "Ended when Atlas stopped". Keeping agents
   alive across a quit is the next step, not this one.
 - **What is kept.** Nothing anyone says in a terminal. On disk there is one line per running agent
   (which worktree, which tool, when it started), so a row can tell you what happened after a crash.
+  In memory only, for the last hour, the names and times of the signals Atlas heard, which draw
+  the column's hour strip and the line under the terminal.
 - **Order.** This is slice P0 of the [slice plan](./2026-12-01-atlas-core-slices.md). It answers
   goal 1 of the [problem definition](./2026-12-01-atlas-core-problem.md); how it is built is the
   [architecture](./2026-12-01-atlas-core-architecture.md), sections 3.7 and 7. Decision record 1
   (`d3de3e43`) and the written exception `hosted-agent-terminal` land with it. The screens are
-  drawn as pictures first (slice D1) and built only after the owner approves them.
+  drawn as pictures first and built only after the owner approves them: D1's layout was turned
+  down, and the second drawing, direction A, was approved on 2026-12-02.
 
 Words used below, from the architecture's section 0. **Hosted session**: one agent program in a
 terminal Atlas started. **Outside session**: one Atlas did not start (today's Workshop rows).
@@ -76,6 +82,12 @@ steps in the slice plan, section 12); on the owner's Mac on 2026-12-01, three te
 different builds of another tool alive at once (problem 1.18). Not observed: anyone using a hosted
 terminal in Atlas, because none exists. **The first capture is D1's pictures**, and the first use is
 the walk on a beta (R2), which counts how often agents were lost and how often a headline was wrong.
+Observed on 2026-12-02: the owner's verdict on D1's list-beside-terminal pictures, that something
+about them was off, and the owner's approval of direction A's second drawing (list, terminal,
+closable column) after an independent review of three directions; the designer then drew every
+state of the States table, ko and en, at 1440 × 900 and 1040 × 720, with an index from each picture
+to its state and copy keys. Those pictures are the screens W3 matches; they are attached to the
+pull request, never committed.
 
 ## Today
 
@@ -120,6 +132,18 @@ What the code does today, read for this spec:
   Today's Workshop rows say "Waiting for your approval" and "Waiting for your answer"
   (`messages/en/workStatus.json:108-109`); its Korean count label for waiting sessions is the one
   the new headlines reuse (`messages/ko/workStatus.json:23`).
+- The app's window is never narrower than 1040 × 720 (`src-tauri/tauri.conf.json:20-21`), so the
+  narrow state is drawn at 1040, not 900.
+- Workshop's view switch has two seats, By folder and By session, kept as a remembered choice whose
+  only values are `folder` and `session`, `folder` by default
+  (`src/shared/lib/preferences/work-status-preferences.ts:60-68`); the switch shows only while the
+  building has rooms (`src/views/work-status/ui/WorkStatusPage.tsx:158-160, 220-234`).
+- One worktree's newest commits beyond the base branch (at most twenty, with subjects) and its
+  uncommitted files (at most sixty, last changed first) are already read on request by Work status,
+  two `git` processes one at a time (`src/shared/lib/work-status/tauri-work-status.ts:60-73, 142-145`).
+- `docs/DESIGN-SYSTEM.md:314` held "reviving the app-embedded terminal dock" as a Don't with no
+  exception; the dock was a plain shell at the bottom of every screen, removed earlier
+  (`docs/CHANGELOG.md:1070`). This change re-scopes it to allow Workshop's Terminal seat only.
 - Unknown: how the person's own Claude Code version behaves at a word the table only read about
   (the rows marked "read" in architecture 7.6); the walk on a beta settles them.
 
@@ -231,8 +255,8 @@ From the architecture, 7.1:
   shows all of it.
 - **Memory: at most 10 MiB a session's terminal**, counted the way an allocator counts, and at most
   410 MiB for forty. When a session reaches its ceiling the oldest history is cut first and the
-  row's detail says how many lines were kept (`detail.linesDropped`); if the screen alone is over,
-  it is cleared and the detail says so (`detail.screenCleared`).
+  column's Details says how many lines were kept (`detail.linesDropped`); if the screen alone is
+  over, it is cleared and Details says so (`detail.screenCleared`).
 - **Which program.** Atlas looks up `claude` with the same lookup the Agents screen uses, on the
   `PATH` the person's shell sets (the captured environment), so a tool found only on that `PATH` is
   found, and of two candidates the first on that `PATH` wins, as in the person's own terminal. The
@@ -242,15 +266,91 @@ From the architecture, 7.1:
   (`source-briefing:repository`) through one small shared function and opens Changes. Changes then
   briefs that repository by period, as it does today; it does not open on the worktree. The row
   names the branch so the person knows what to look for.
-- **Layout (decided with D1's pictures).** Rows sit on the left, and an open terminal takes the
-  board's place; hiding the pane (`pane.hideThisTerminal`) brings the board back and leaves the
-  agent running. Rows keep their start order and never move under the pointer; ⌘J, not the order,
-  finds the longest wait. The header's waiting count includes hosted rows on "Needs you", so the
-  person sees one number of things waiting for them. A row's detail is a centred dialog from
-  **Details**, never a row that expands. The start press sits in each room of today's board through
-  a slot `src/widgets/work-tracks/` offers and the Workshop page fills. The terminal's 16-colour
-  palette has no token today; W2 chooses it from existing tokens, or adds a token with its
-  `docs/DESIGN-SYSTEM.md` entry.
+- **Layout (direction A, approved 2026-12-02; it replaces the layout decided with D1's pictures).**
+  - *A seat, not a hidden board.* With the switch on, Workshop's view switch gains a first seat,
+    **Terminal** (`seat.terminal`), before By folder and By session; the remembered choice gains the
+    value `terminal`. With the switch off the seat is absent, a remembered `terminal` reads as
+    `folder`, and Workshop opens on By folder exactly as today. There is no "hide terminal" press:
+    the board is one press away in By folder, and leaving the seat leaves every agent running.
+  - *Three regions.* Left, the agent list (`hostedList.count`, `hostedList.order`): one row per
+    agent in start order, never moving under the pointer; each row is state mark, branch, then the
+    headline, and a right slot that holds a time only (the wait's age, `clock.waitMinutes`, for
+    "Needs you"; the last word's age, or the start's before any word, for no-word, key-pressed and
+    idle rows; nothing for working rows; `end.dismiss` for ended, failed and lost rows). A working
+    row with helpers reads `headline.working` · `helpers.count`. Ended, failed and lost rows sit once
+    in a group at the list's foot (`hostedList.ended`, `hostedList.clearEnded`). At the list's top
+    one pressable card does what ⌘J does (`waitCard.count`, `waitCard.order`, ⌘J; `waitCard.word`,
+    the next branch, its age, `waitCard.more`). The list head holds **Start agent**
+    (`hostedList.start`) and no search; the foot holds `panel.macMemoryFree` and a gear,
+    `hostedList.settings`, that opens one popover with `switch.on`, **Turn off**, `switch.offNote`
+    and the notification settings. Centre, the focus: the real terminal of the selected agent, under
+    a pane head (state mark, branch, headline, wait age, `pane.size` while there is room,
+    `changes.open`, the column toggle `pane.columnOpen` / `pane.columnClose`) and over one line,
+    `heard.label`, of the newest things Atlas heard with clock times, and ⌘Esc with
+    `pane.backToRows`. Right, the closable column `side.title`, which replaces D1's centred detail
+    dialog (state 30).
+  - *Nothing over the terminal.* No Atlas colour, mark, box or element is drawn over terminal
+    content or positioned from it; an agent's own dialog is terminal output on the cell grid, in the
+    terminal's palette. A terminal with fewer rows of output than its height draws from the top.
+  - *Widths.* The terminal is never narrower than 636 px (80 columns). The list is 312 px and the
+    column 333 px; both are open beside the terminal from a 1,344 px window; from 1,284 to 1,343 px
+    the list is 252 px; under 1,284 px opening the column hides the list and the column says so
+    first (`side.hidList`), and closing it brings the list back. At 1440 × 900 the column starts
+    closed only when the person closed it; at 1040 × 720 it starts closed. Rows are two lines
+    (56 px) and turn one line (31 px, `headlineShort.*` then the age) when the live rows at 56 px
+    exceed the list's height, judged on a change of row count or window size only, never while the
+    pointer is in the list. Waits scrolled out of view are counted by a bar above or below the rows
+    (`waitCard.above`, `waitCard.below`); pressing one scrolls to the nearest waiting row and
+    selects nothing. With sessions in more than one repository, rows are grouped under each
+    repository's name, start order inside.
+  - *Fitting.* Five rules decide what gives way when room runs short, in this order: the pane head
+    drops `pane.size` before anything else; the heard line keeps as many of the newest items as fit
+    and drops the oldest whole; a short column folds its two lists to their headings, then drops
+    the hour strip, and always keeps its sentence; the card drops `waitCard.more` before it cuts
+    the branch; a terminal with fewer rows than its height draws from the top.
+  - *Where the keys go.* Terminal focused: the pane head's lower edge is `--color-indigo-accent`
+    and the heard line shows ⌘Esc with `pane.backToRows`. List focused: the row carries the focus
+    ring and the edge is `--color-divider`. The change takes `--motion-fast`, instant under reduced
+    motion.
+  - *Kept from D1.* The header's waiting count includes hosted rows on "Needs you", so the person
+    sees one number in every view; By folder and By session have no card. The board's rooms keep
+    **Start an agent here** through a slot `src/widgets/work-tracks/` offers and the Workshop page
+    fills. The terminal's 16-colour palette has no token today; W2 chooses it from existing tokens,
+    or adds a token with its `docs/DESIGN-SYSTEM.md` entry.
+- **Ages, and the one tick.** A row, the card and the pane head show a wait's age
+  (`clock.waitMinutes`) and a last word's age (`clock.minutesBack`, `clock.hoursBack`,
+  `clock.yesterday`, and Work status's existing `monitor.justNow`), from two times each session's
+  sheet row carries: when its wait began and when its last word arrived. One shared 60-second
+  tick, alive only while the Terminal seat is on screen and the window visible, redraws those
+  texts; it calls nothing, raises nothing, and no headline, row order or ⌘J target reads it, so
+  criterion 3's "no timer" holds for every headline. Everything else stays signal-driven. Outside
+  the Terminal seat the page holds no timer.
+- **What Atlas heard, in memory only.** For each live session the terminal holder keeps a list of
+  what it folded: the time and fixed name of each word, key event and process exit, with the
+  headline after it. **At most 256 entries a session, none older than 61 minutes** (the oldest
+  leaves first), and the headline in force before the oldest entry, so the last hour can be drawn;
+  about 6 KiB a session and 240 KiB for forty. It is never on disk, in a signal, in the fact
+  sheet, in a log or in copied text beyond what the column shows, and it holds no conversation
+  content: only names from the word table's closed list. It goes when the session's row is
+  dismissed or Atlas quits. The page reads it for the selected session only, when the column opens,
+  the selection changes, or that session's own signal arrives. It draws the column's hour strip
+  (`side.hour`, `side.now`; minutes per state described by `side.hourSentence` from `hour.*`, no
+  legend) and the heard line (`heard.*`, consecutive repeats merged as "×N").
+- **The column, top to bottom.** `side.hidList` when it hid the list; the plain reason sentence
+  (for a "Needs you" reason its `notify.<reason>` body, `lead.several` for two or more;
+  `detail.helpers` while helpers work; otherwise the `lead.*` sentence of the headline:
+  `lead.working`, `lead.readyFirst`, `lead.running`, `lead.keyUnheard`, `lead.noWordYet`,
+  `lead.failed`, `lead.lost`, or `notify.replied`) and `side.heardWhen`; `consent.talkNotRead`;
+  the hour strip and its sentence; `side.commits` with `side.commitsGloss` and the newest subjects
+  (`side.more` for the rest), `side.files` with `side.filesGloss` and the last-changed files, or
+  `side.nothingChanged`; the folder and `side.beganAt`; the closed disclosure
+  `pane.openRowDetail` (the six `rowDetailLabel.*` fields, `start.folder` with the exact folder,
+  `detail.environment*`, `detail.linesDropped` or `detail.screenCleared`); `detail.copy` at the left
+  and **End** alone at the right. Commits and files come from Work status's existing worktree read,
+  run when the column opens, the selection changes, or the session's headline changes; never from a
+  hosted-session command (budget 19 holds).
+- **End asks once.** `end.question` with `end.stops` and `end.keeps`; **Keep running**
+  (`end.keep`) is the default and takes Return and Escape, **End** is the danger button.
 - **Keys.** The next-waiting key is **⌘J**, and **⌘Esc** leaves a terminal; both work inside a
   terminal, because a terminal takes Tab and Escape for itself and never receives a ⌘ key. ⌘J has
   its own listener ahead of the page's other key handlers and acts on ⌘ alone, since Ctrl+J is an
@@ -259,55 +359,77 @@ From the architecture, 7.1:
 
 ## Flow
 
-1. When the person opens Workshop with the switch off, Atlas shows today's Workshop unchanged and,
-   above it, one line, `switch.off`, with **Turn on**.
+1. When the person opens Workshop with the switch off, Atlas shows today's Workshop unchanged, on
+   By folder with today's two seats, and, above the board, one line, `switch.off`, with **Turn on**.
 2. When the person presses Turn on, Atlas shows `switch.confirmQuestion` with the three sentences
    `consent.files`, `consent.endsOnQuit` and `consent.talkNotRead` (and `consent.rebuildEnds` in a
-   development build), and **Turn on** / **Cancel**. Turn on writes the one switch value; the line
-   becomes `switch.on` with **Turn off** and `switch.offNote`.
-3. When the person presses **Start an agent here** on a worktree, Atlas shows the start dialog: the
-   title `start.title` with the tool and branch, the worktree's folder under `start.folder`, the
-   same three (or four) sentences, `start.environment` with **Read settings again**, and **Start**
-   / **Cancel**.
+   development build), and **Turn on** / **Cancel**. Turn on writes the one switch value, the view
+   switch gains the **Terminal** seat (`seat.terminal`) first, and Workshop shows it. From then on
+   `switch.on`, **Turn off** and `switch.offNote` live in the popover the list foot's gear
+   (`hostedList.settings`) opens.
+3. When the person opens the Terminal seat with no session, the centre lists the worktrees Git
+   lists that have no hosted agent, per repository (`startPicker.title`), each with
+   `startPicker.newestCommit` (or `startPicker.mainFolder`) and **Start an agent here**
+   (`start.button`), and the list says `panel.empty`. When the person presses **Start agent** in the
+   list head, Atlas opens the same worktrees as one popover under it, the first row focused, with
+   `startPicker.hint` and **Close**; arrows move, Escape closes, and with no such worktree it says
+   `startPicker.none`. When the person presses a row, or Enter, or **Start an agent here** in the
+   centre or on a room in By folder, Atlas shows the start dialog: the title `start.title` with the
+   tool and branch, the worktree's folder under `start.folder`, the same three (or four) sentences,
+   `start.environment` with **Read settings again**, and **Start** / **Cancel**.
 4. When the person presses Start, Atlas starts their Claude Code in a terminal in that worktree,
-   shows a row with the branch and `headline.noWordYet`, and opens the terminal beside the rows.
-   Nothing is typed into it; if the tool asks whether to trust the folder, the person answers in
-   the terminal (step 1 of the slices: every row says this until step 2 brings words).
+   switches to the Terminal seat, adds a row at the end of the list with the branch and
+   `headline.noWordYet`, selects it and puts the focus in its terminal. Nothing is typed into it; if
+   the tool asks whether to trust the folder, the person answers in the terminal (step 1 of the
+   slices: every row says this until step 2 brings words).
 5. When the agent's hooks send words (step 2), Atlas folds them and the row's headline follows the
    table of architecture 3.7: `headline.readyFirst` at start, `headline.working`, a
-   `headline.<reason>` when it stops for the person, `headline.replied` after a reply.
-6. When a row enters "Needs you", Atlas announces it once to assistive technology. From step 2 the
-   panel shows the setting `notify.needsYouSetting`, off, with `notify.macWillAsk` under it until
-   macOS has been asked. When the person turns it on, Atlas asks macOS once; if macOS refuses, the
-   setting goes back off and the panel shows `notify.macRefused` with
-   `notify.openNotificationSettings`. With it on, Atlas raises one
-   system notification per wait (`notify.title` and `notify.<reason>`), and only then offers the
-   second setting `notify.finishedTurns`, off, which adds `notify.replied`. A body holds the
-   branch and the reason's fixed sentence, never vault text or agent output. Clicking a
-   notification brings Atlas forward and opens that session's terminal; it sends nothing to the
-   agent. Both settings are kept beside the switch in `<app data>/settings.json`.
-7. When the person presses ⌘J anywhere in Workshop, Atlas opens the terminal of the oldest session
-   whose headline is "Needs you"; pressed again, the next; when none waits it shows `next.none` and
-   opens nothing.
-8. When the person types in an open terminal, Atlas carries the keys to the agent in order; ⌘Esc
-   moves focus back to the rows. When the person presses a link in the terminal's output, Atlas
-   opens it in the browser only if it is an `http` or `https` address; any other link, such as
-   `file:` or `javascript:`, opens nothing.
+   `headline.<reason>` when it stops for the person, `headline.replied` after a reply. Each word goes
+   into the session's heard list in memory, and the heard line under its terminal shows the newest.
+6. When a row enters "Needs you", Atlas announces it once to assistive technology, the row's mark,
+   words and age turn to the waiting colour, and the card counts it. From step 2 the settings
+   popover shows `notify.needsYouSetting`, off, with `notify.macWillAsk` under it until macOS has
+   been asked. When the person turns it on, Atlas asks macOS once; if macOS refuses, the setting
+   goes back off and the popover shows `notify.macRefused` with `notify.openNotificationSettings`.
+   With it on, Atlas raises one system notification per wait (`notify.title` and
+   `notify.<reason>`), and only then offers the second setting `notify.finishedTurns`, off, which
+   adds `notify.replied`. A body holds the branch and the reason's fixed sentence, never vault
+   text, a commit subject or agent output. Clicking a notification brings Atlas forward on the
+   Terminal seat with that session selected; it sends nothing to the agent. Both settings are kept
+   beside the switch in `<app data>/settings.json`.
+7. When the person presses ⌘J anywhere in Workshop, or the card, Atlas moves to the Terminal seat,
+   selects the session with the longest wait whose headline is "Needs you" and puts the focus in its
+   terminal; pressed again, the next. Answering moves no row: the card counts down and names the
+   next. When none waits the card shows `next.none`, the key announces it, and nothing opens.
+8. When the person presses a row, Atlas shows that session's terminal at its live screen and keeps
+   the focus in the list; Enter moves it into the terminal. When the person types in the terminal,
+   Atlas carries the keys to the agent in order; ⌘Esc moves focus back to the list. When the person
+   presses a link in the terminal's output, Atlas opens it in the browser only if it is an `http` or
+   `https` address; any other link, such as `file:` or `javascript:`, opens nothing.
 9. **When the evidence is missing or the agent is wrong**: if the person presses Escape while the
-   agent works, or answers a dialog Atlas cannot match, the row says `headline.keyUnheard` until the
-   next word; if no word ever arrives (an untrusted folder, hooks off), the row stays on
-   `headline.noWordYet` and its detail says why that may be (`detail.noWordYet`); if Atlas could not
-   make the folder for notices, the detail says `detail.hearsNothing`. Atlas never answers for the
-   agent.
-10. When the person presses **Open in Changes**, Atlas opens Changes for that repository.
-11. When the person presses **End**, Atlas ends the session by the end rule and the row says
-    `headline.ended` with `end.result` and, always, `end.detached`; **Dismiss** removes the row.
-12. When the person quits Atlas (menu, ⌘Q, tray) or closes the last window with an agent alive,
+   agent works, or answers a dialog Atlas cannot match, the row says `headline.keyUnheard` and the
+   column `lead.keyUnheard` until the next word; if no word ever arrives (an untrusted folder, hooks
+   off), the row stays on `headline.noWordYet` and the column says `lead.noWordYet` and why that may
+   be (`detail.noWordYet`); if Atlas could not make the folder for notices, the column says
+   `detail.hearsNothing`. If Work status cannot read the worktree's commits and files, the column
+   says `side.changesUnread` and keeps the rest. Atlas never answers for the agent.
+10. When the person presses **Open in Changes** in the pane head, Atlas opens Changes for that
+    repository.
+11. When the person presses the column toggle, Atlas opens or closes the column `side.title`; at a
+    window under 1,284 px opening it hides the list with `side.hidList`. The choice is kept for the
+    app's run.
+12. When the person presses **End** in the column, Atlas asks `end.question` with `end.stops` and
+    `end.keeps`, **Keep running** focused. On End, Atlas ends the session by the end rule; the row
+    says `headline.ended` and joins the ended group once the pointer is outside the list, and the
+    column says `end.result` and, always, `end.detached`. **Dismiss** removes one ended row,
+    **Dismiss all** every ended row; neither touches a folder or a file.
+13. When the person quits Atlas (menu, ⌘Q, tray) or closes the last window with an agent alive,
     Atlas shows `quit.question` with **Stay**, the default that Return takes, and **Quit**, the
     danger button; Quit ends every session and quits, Stay keeps everything, and a second Quit while the question is open quits.
-13. When Atlas starts after a crash, a forced quit or a development rebuild, each session that was
-    alive shows `headline.lost` with `detail.lost` and **Dismiss**.
-14. When an update is offered with agents alive, the offer's body is `update.agentsThatEnd` in place
+14. When Atlas starts after a crash, a forced quit or a development rebuild, each session that was
+    alive shows a row in the ended group, `headline.lost` with **Dismiss**; selected, the column
+    says `detail.lost`.
+15. When an update is offered with agents alive, the offer's body is `update.agentsThatEnd` in place
     of its usual text (the offer is a fixed card of at most two body lines); installing
     ends them by the rule first.
 
@@ -315,48 +437,60 @@ From the architecture, 7.1:
 
 The website opens no folder and runs no agent (`.claude/rules/surfaces.md`), so every web cell is
 the same: **Out of scope: the website shows the app-only page; it reads no session and has no
-switch.** Each macOS cell is what D1 draws, in dark mode, en and ko, at a wide and a narrow window,
-built only from existing primitives and tokens. W3 matches D1's approved pictures state by state;
-the pictures are attached to this spec's pull request once the owner approves them, never
-committed.
+switch.** Each macOS cell is what direction A's approved pictures draw (Person and moment), in dark
+mode, ko and en, at 1440 × 900 and at the app's smallest window, 1040 × 720, built only from
+existing primitives and tokens; the designer's index names the picture of each state and the copy
+keys it shows. W3 matches those pictures state by state; states 46 to 50 are not drawn and are
+built from the nearest drawn one and this table. The pictures are attached to this spec's pull
+request, never committed. "The column" is `side.title`; "the heard line" is the line under the
+terminal; "the settings popover" is the one `hostedList.settings` opens.
 
 | # | State | Web | macOS app: what the person sees, and can do next |
 |---|---|---|---|
-| 1 | The switch off | Out of scope (above) | today's Workshop, with one line `switch.off` and **Turn on** above the board |
+| 1 | The switch off | Out of scope (above) | today's Workshop on By folder, with its two seats only, one line `switch.off` and **Turn on** above the board |
 | 2 | The switch's confirm | Out of scope | a dialog: `switch.confirmQuestion`, the three `consent.*` sentences, **Turn on** / `switch.cancel` |
-| 3 | On, no session | Out of scope | `switch.on`, **Turn off**; `panel.empty`; each worktree shows **Start an agent here** |
+| 3 | On, no session | Out of scope | the Terminal seat: the centre lists the worktrees without a hosted agent under `startPicker.title`, each with `startPicker.newestCommit` (`clock.minutesBack`, `clock.hoursBack`, `clock.yesterday`) or `startPicker.mainFolder` and **Start an agent here**; the list says `panel.empty` under **Start agent**; its foot shows `panel.macMemoryFree` and the gear, whose popover holds `switch.on`, **Turn off** and `switch.offNote` |
 | 4 | Start dialog, release build | Out of scope | `start.title`, `start.folder` and the folder, `consent.files`, `consent.endsOnQuit`, `consent.talkNotRead`, `start.environment` with **Read settings again**; **Start** / **Cancel** |
 | 5 | Start dialog, development build | Out of scope | as 4, plus `consent.rebuildEnds` |
-| 6 | A session starting | Out of scope | **Start** shows `start.starting` and is not pressable twice; the row appears with its branch |
-| 7 | No word yet | Out of scope | `headline.noWordYet`; detail `detail.noWordYet`; open its terminal |
-| 8 | Ready for the first prompt | Out of scope | `headline.readyFirst`; open its terminal and type |
-| 9 to 15 | Needs you, one reason each | Out of scope | `headline.approval`, `.question`, `.planDecision`, `.toolForm`, `.replyFailed`, `.limitEnded`, `.signIn`; the row is marked as waiting; ⌘J reaches it |
-| 16 | Needs you, two reasons at once | Out of scope | `headline.several` with the count; the detail lists both reasons |
-| 17 | A key was pressed | Out of scope | `headline.keyUnheard`; it lasts until the next word |
-| 18 | Working, with helpers | Out of scope | `headline.working`; detail `detail.helpers`; the activity mark moves (still under reduced motion) |
-| 19 | Replied | Out of scope | `headline.replied` |
-| 20 | Running, nothing else known | Out of scope | `headline.running` |
-| 21 | Ended, with both counts | Out of scope | `headline.ended`, `end.result`, `end.detached`; **Dismiss**; leftover programs show as ordinary process rows of today's board, which is out of view while a terminal is open, so until the pane is hidden `end.result`'s count is the only place they appear |
-| 22 | Stopped by itself with an error | Out of scope | `headline.failed`; its terminal's last screen stays readable; **Dismiss** |
-| 23 | Ended when Atlas stopped | Out of scope | `headline.lost`, `detail.lost`; **Dismiss** |
+| 6 | A session starting | Out of scope | **Start** shows `start.starting` and is not pressable twice; the row appears at the list's end with its branch, selected, its terminal in the centre with the focus |
+| 7 | No word yet | Out of scope | row `headline.noWordYet` and the start's age; the column says `lead.noWordYet` and `detail.noWordYet`, `side.nothingChanged`; the heard line says `heard.none` |
+| 8 | Ready for the first prompt | Out of scope | `headline.readyFirst`; the column says `lead.readyFirst`; the heard line `heard.started`; press the row, Enter, type |
+| 9 to 15 | Needs you, one reason each | Out of scope | `headline.approval`, `.question`, `.planDecision`, `.toolForm`, `.replyFailed`, `.limitEnded`, `.signIn`; the row's mark, words and `clock.waitMinutes` in the waiting colour; the card counts it; the column opens with its `notify.<reason>` sentence and `side.heardWhen`; the heard line names it (`heard.approval`, `heard.question`, `heard.planDecision`, `heard.toolForm`, `heard.replyFailed`, `heard.limitEnded`, `heard.signIn`); ⌘J or the card reaches it |
+| 16 | Needs you, two reasons at once | Out of scope | `headline.several` with the count; the column says `lead.several`, then one `notify.<reason>` sentence per reason |
+| 17 | A key was pressed | Out of scope | `headline.keyUnheard`; the column says `lead.keyUnheard`; the heard line `heard.key`; it lasts until the next word |
+| 18 | Working, with helpers | Out of scope | `headline.working` · `helpers.count`; the column says `detail.helpers`; the heard line `heard.helpersStarted`; the working mark moves (still under reduced motion), in secondary ink, so the waiting mark is the only bright one |
+| 19 | Replied | Out of scope | `headline.replied`, with `clock.minutesBack`; the column says `notify.replied`; the heard line `heard.replied` |
+| 20 | Running, nothing else known | Out of scope | `headline.running`; the column says `lead.running`; the heard line `heard.none` |
+| 21 | Ended, with both counts | Out of scope | after the end question's End: the row says `headline.ended` and joins the ended group once the pointer leaves the list; selected, its terminal's last screen stays readable, the heard line says `heard.ended`, and the column says `end.result` and `end.detached`; **Dismiss**. Leftover programs show as ordinary process rows in By folder, one press away |
+| 22 | Stopped by itself with an error | Out of scope | `headline.failed` in the ended group; the column says `lead.failed`; the heard line `heard.stopped`; its terminal's last screen stays readable; **Dismiss** |
+| 23 | Ended when Atlas stopped | Out of scope | `headline.lost` in the ended group; selected, the pane shows `lead.lost` and `detail.lost` in place of a terminal, with **Start an agent here** and **Dismiss**; the column keeps the worktree's commits and files |
 | 24 | The tool not found | Out of scope | the start dialog keeps its place and shows `error.toolNotOnPath` with **Read settings again**; no row |
-| 25 | The limit reached | Out of scope | the start dialog shows `error.limit` (count 40); no row |
+| 25 | The limit reached | Out of scope | the start dialog shows `error.limit` (count 40) over forty one-line rows; no row |
 | 26 | Refused: switch off, worktree gone, repository not granted, start failed | Out of scope | `error.terminalsOff`, `error.worktreeNotListed`, `error.notGranted`, `error.nothingStarted`; no row; the list is as before |
-| 27 | The environment fell back | Out of scope | the row is normal; its detail says `detail.environmentLogin` or `detail.environmentSeed` |
-| 28 | Atlas hears nothing from this session | Out of scope | `headline.noWordYet`; detail `detail.hearsNothing` |
-| 29 | A terminal open beside forty rows | Out of scope | rows on one side, the terminal where the board was, `panel.leaveTerminal` with ⌘Esc; the pane's `pane.openRowDetail` and `pane.hideThisTerminal`, which brings the board back; room left for up to four panes (W4) |
-| 30 | A row's detail with its copy press | Out of scope | a centred dialog from **Details**: the six `rowDetailLabel.*` fields and `start.folder` with the exact folder; **Copy as text**, then `detail.copied`; Close |
-| 31 | The Mac's free memory | Out of scope | once for the panel: `panel.macMemoryFree` from the Machine domain's existing reading |
-| 32 | History cut at the memory ceiling | Out of scope | the row is normal; detail `detail.linesDropped`; or `detail.screenCleared` |
-| 33 | Next-waiting key, none waits | Out of scope | `next.none`, announced; focus stays where it was |
+| 27 | The environment fell back | Out of scope | the row is normal; the column's `pane.openRowDetail`, open, says `detail.environmentLogin` or `detail.environmentSeed` beside the six `rowDetailLabel.*` fields |
+| 28 | Atlas hears nothing from this session | Out of scope | `headline.noWordYet`; the column says `lead.noWordYet` and `detail.hearsNothing`; the heard line `heard.none` |
+| 29 | Forty rows, one terminal | Out of scope | one-line rows (`headlineShort.*` and the age), the card with its count and next, `waitCard.above` and `waitCard.below` for waits out of view; the terminal in the centre; the heard line with ⌘Esc and `pane.backToRows`; room is kept for up to four panes (W4) |
+| 30 | The column's details and copy press | Out of scope | the column with `pane.openRowDetail` open: the six `rowDetailLabel.*` fields and `start.folder` with the exact folder; **Copy as text**, then `detail.copied`; closed with `pane.columnClose` |
+| 31 | The Mac's free memory | Out of scope | once, at the list's foot: `panel.macMemoryFree` from the Machine domain's existing reading |
+| 32 | History cut at the memory ceiling | Out of scope | the row is normal; `pane.openRowDetail`, open, says `detail.linesDropped` or `detail.screenCleared` |
+| 33 | Next-waiting key, none waits | Out of scope | `next.none` on the card, announced; focus stays where it was |
 | 34 | The quit question | Out of scope | over whatever screen is open: `quit.question`; **Stay** is the default and takes Return, **Quit** is the danger button |
 | 35 | The update offer with agents alive | Out of scope | today's offer, its title as today and its body replaced by `update.agentsThatEnd`; install or later, as today |
-| 36 | A narrow window | Out of scope | rows above, the terminal below at full width; ⌘Esc returns to the rows |
-| 37 | Another system's one line | Out of scope | on Windows and Linux, Workshop as today plus `panel.otherSystems`; no switch, no start press |
-| 38 | Notifications off, macOS not yet asked (step 2) | Out of scope | `notify.needsYouSetting`, off, with `notify.macWillAsk`; turning it on asks macOS |
-| 39 | macOS refused notifications | Out of scope | the setting back off, `notify.macRefused` with `notify.openNotificationSettings`, which opens that pane of System Settings; the person turns them on there and ticks the setting again |
-| 40 | Notifications on | Out of scope | the setting on, and `notify.finishedTurns`, off; a new wait raises `notify.title` with its `notify.<reason>` |
-| 41 | A notification clicked | Out of scope | Atlas comes forward with that session's terminal open; nothing is typed |
+| 36 | A narrow window | Out of scope | at 1440 × 900 with the column closed: the terminal takes its room and the pane head shows `pane.size`, `changes.open` and `pane.columnOpen`. At 1040 × 720: the list (one-line rows) beside the terminal, the column closed; opening it hides the list (state 44), and closing it brings the list back; the terminal keeps at least 80 columns |
+| 37 | Another system's one line | Out of scope | on Windows and Linux, Workshop as today plus `panel.otherSystems`; no switch, no Terminal seat, no start press |
+| 38 | Notifications off, macOS not yet asked (step 2) | Out of scope | the settings popover: `switch.on`, **Turn off**, `switch.offNote`, then `notify.needsYouSetting`, off, with `notify.macWillAsk`; turning it on asks macOS |
+| 39 | macOS refused notifications | Out of scope | the settings popover: the setting back off, `notify.macRefused` with `notify.openNotificationSettings`, which opens that pane of System Settings; the person turns them on there and ticks the setting again |
+| 40 | Notifications on | Out of scope | the settings popover: the setting on, and `notify.finishedTurns`, off; a new wait raises `notify.title` with its `notify.<reason>` |
+| 41 | A notification clicked | Out of scope | Atlas comes forward on the Terminal seat with that session selected; nothing is typed |
+| 42 | The end question | Out of scope | over a dim: `end.question`, `end.stops`, `end.keeps`; **Keep running** is the default and takes Return and Escape, **End** is the danger button |
+| 43 | The worktree picker | Out of scope | under **Start agent**: `startPicker.title` per repository, each worktree without a hosted agent with `startPicker.newestCommit` or `startPicker.mainFolder`, the first focused, `startPicker.hint`, **Close**; Enter or a press opens state 4; with none, `startPicker.none` |
+| 44 | The list hidden at 1040 × 720 | Out of scope | the column open beside the terminal, its first line `side.hidList`; closing the column brings the list back |
+| 45 | The ended group | Out of scope | at the list's foot, `hostedList.ended` and **Dismiss all**; each ended, failed or lost row with `headlineShort.ended`, `.failed` or `.lost` and **Dismiss**; selected, the column says `end.result` and `end.detached` |
+| 46 | The column closed | Out of scope | the terminal takes the room; the pane head shows `pane.size` before `changes.open`; the toggle reads `pane.columnOpen`; the heard line, the card and the marks stay |
+| 47 | Commits and files unreadable | Out of scope | the column's changes block says `side.changesUnread`; the rest of the column as usual; closing and opening the column reads again |
+| 48 | The worktree on the base branch | Out of scope | the column says `side.sameAsBase` in place of the commits; the files as usual |
+| 49 | Sessions in two or more repositories | Out of scope | the list groups rows under each repository's name, start order inside; the card and ⌘J span every group |
+| 50 | The switch turned off with agents running | Out of scope | the Terminal seat stays while any hosted session lives, with **Start agent** refused (`error.terminalsOff`); the seat leaves the view switch when the last row is dismissed |
 
 ## Copy
 
@@ -366,27 +500,66 @@ other than a count. All keys are under the namespace `hostedSessions`.
 
 | Key | Where it appears | English |
 |---|---|---|
-| `panel.title` | the panel's heading | Agents started here |
-| `panel.empty` | the panel with no session | No agent is running in an Atlas terminal. Choose a worktree and press Start an agent here. |
-| `panel.macMemoryFree` | once in the panel | Free memory on this Mac: {amount} |
-| `panel.leaveTerminal` | beside an open terminal | Press {shortcut} to leave the terminal. |
-| `pane.openRowDetail` | the open terminal's header | Details |
-| `pane.hideThisTerminal` | the same header's close press, which hides the pane and leaves the agent running | Hide terminal |
+| `seat.terminal` | the view switch's first seat, with the switch on | Terminal |
+| `panel.title` | the agent list's accessible name | Agents started here |
+| `panel.empty` | the list with no session | No agent is running in an Atlas terminal. Choose a worktree and press Start an agent here. |
+| `panel.macMemoryFree` | once, at the list's foot | Free memory on this Mac: {amount} |
+| `panel.leaveTerminal` | the ⌘Esc hint's accessible name | Press {shortcut} to leave the terminal. |
 | `panel.otherSystems` | Windows and Linux | Atlas starts agents in terminals on macOS only. On this computer, Workshop still shows the agents you start in your own terminal. |
-| `switch.off` | the switch's line, off | Atlas does not start agents on this computer. |
+| `hostedList.count` / `hostedList.order` | the list head | Agents {count} / in start order |
+| `hostedList.start` | the list head's press, which opens the worktree picker | Start agent |
+| `hostedList.ended` / `hostedList.clearEnded` | the ended group's heading and its press | Ended {count} / Dismiss all |
+| `hostedList.settings` | the gear in the list's foot, and the popover it opens | Terminal settings |
+| `waitCard.count` / `waitCard.order` | the card's first line, before ⌘J | Needs you {count} / longest wait first |
+| `waitCard.word` / `waitCard.more` | its second line, before the branch and after the age | Next / {count} more |
+| `waitCard.above` / `waitCard.below` | the bars for waits scrolled out of view | {count} waiting above / {count} waiting below |
+| `clock.waitMinutes` | a waiting row's right slot, the card and the pane head | {count}m |
+| `clock.minutesBack` / `clock.hoursBack` / `clock.yesterday` | an idle or no-word row's right slot; a picker row's last commit; under a minute, Work status's `monitor.justNow` | {count}m ago / {count}h ago / yesterday |
+| `helpers.count` | a working row after `headline.working`, and a one-line row | {count, plural, one {# helper agent} other {# helper agents}} |
+| `pane.size` | the pane head, while there is room | Commits {commits} · Uncommitted files {files} |
+| `pane.columnOpen` / `pane.columnClose` | the column toggle's accessible name and tooltip; the second also on the column's close press | Show this agent / Hide this agent |
+| `pane.backToRows` | after ⌘Esc at the heard line's end, with the terminal focused | Back to list |
+| `pane.openRowDetail` | the column's closed disclosure for the technical facts | Details |
+| `heard.label` | the heard line under the terminal | Heard by Atlas |
+| `heard.none` | the heard line before any word | Nothing heard yet |
+| `heard.started` / `heard.prompt` / `heard.toolDone` / `heard.helpersStarted` | the heard line, one name per word, with its clock time (step 2) | Started / Got your prompt / Tool finished / Started {count} helper agents |
+| `heard.approval` / `heard.question` / `heard.planDecision` / `heard.toolForm` | same | Asked for approval / Asked a question / Offered a plan / A tool asked for input |
+| `heard.replyFailed` / `heard.limitEnded` / `heard.signIn` / `heard.replied` | same | Reply failed / Usage limit reset / Asked to sign in / Replied |
+| `heard.key` / `heard.ended` / `heard.stopped` | same, for a key and the end of the program | You pressed a key / Ended / Stopped with an error |
+| `side.title` | the column's heading | This agent |
+| `side.hidList` | the column's first line, when it hid the list | The window is narrow, so the agent list is hidden. Close this column to see it again. |
+| `side.heardWhen` | under the column's sentence | Heard at {time}. |
+| `lead.working` / `lead.readyFirst` / `lead.running` | the column's sentence | It is working. / It is ready. Type your first prompt in its terminal. / It is running. Atlas can tell nothing else about it. |
+| `lead.keyUnheard` / `lead.noWordYet` | same | You pressed a key in its terminal. Atlas has heard nothing since. / No word from this agent yet. Look at its terminal. |
+| `lead.several` / `lead.failed` / `lead.lost` | same | {count} things need you. / It stopped by itself with an error. Its last screen is still in the terminal. / It ended when Atlas stopped. |
+| `side.hour` / `side.now` | the hour strip's two ends (step 2) | States heard over the last hour / now |
+| `side.hourSentence` | under the hour strip, and its accessible name; `{parts}` joins the `hour.*` parts that are not zero | Last hour: {parts} |
+| `hour.working` / `hour.needs` / `hour.idle` / `hour.unknown` | the parts of that sentence | working {count} min / needing you {count} min / waiting for a prompt {count} min / no word {count} min |
+| `side.commits` / `side.commitsGloss` | the changes block's first heading and its gloss | Commits {count} / saved changes, not merged yet |
+| `side.files` / `side.filesGloss` | its second heading and gloss | Uncommitted files {count} / changes not saved yet |
+| `side.more` | under a cut list | {count} more |
+| `side.nothingChanged` | the changes block with no commit and no file | Nothing has changed yet. |
+| `side.sameAsBase` | in place of the commits, for a worktree on the base branch (not drawn) | This worktree is on {branch}, so no commit waits to be merged. |
+| `side.changesUnread` | in place of the changes block when Work status could not read them (not drawn) | Atlas could not read this worktree's commits and files. Close and open this column to read them again. |
+| `side.beganAt` | under the folder | Started at {time} |
+| `switch.off` | the switch's line above the board in By folder, off | Atlas does not start agents on this computer. |
 | `switch.turnOn` | its press | Turn on |
 | `switch.confirmQuestion` | the confirm's title | Let Atlas start agents on this computer? |
 | `switch.confirm` / `switch.cancel` | the confirm's presses | Turn on / Cancel |
-| `switch.on` | the switch's line, on | Atlas can start agents on this computer. |
+| `switch.on` | the settings popover's first line | Atlas can start agents on this computer. |
 | `switch.turnOff` | its press | Turn off |
 | `switch.offNote` | under it | Turning this off stops new starts. Agents already running keep running until you end them. |
 | `consent.files` | the confirm and the start dialog | The agent can read and change your files, starting in this worktree, as in your own terminal. Folders you allowed Atlas open for it without asking. |
 | `consent.endsOnQuit` | same | The agent ends when Atlas quits. |
-| `consent.talkNotRead` | same | Atlas does not read what you and the agent say to each other. |
+| `consent.talkNotRead` | same, and in the column | Atlas does not read what you and the agent say to each other. |
 | `consent.rebuildEnds` | same, development build only | This development build restarts when its code changes, and agents started in it end then. |
-| `start.button` | each worktree | Start an agent here |
+| `start.button` | each worktree in the Terminal seat's centre, each room in By folder, a lost session's pane | Start an agent here |
+| `startPicker.title` | the worktree picker and the empty centre, per repository | {repo} · worktrees with no agent: {count} |
+| `startPicker.newestCommit` / `startPicker.mainFolder` | a picker row's right side | last commit {ago} / main folder |
+| `startPicker.hint` / `startPicker.close` | the picker's foot | Asks once before starting / Close |
+| `startPicker.none` | the picker with nothing to start (not drawn) | Every worktree Git lists already has an agent here. |
 | `start.title` | the start dialog | Start {tool} in {branch} |
-| `start.folder` | the dialog's folder label | Folder |
+| `start.folder` | the dialog's folder label, and the folder's label under the column's details | Folder |
 | `start.confirm` / `start.cancel` | the dialog's presses | Start / Cancel |
 | `start.starting` | Start while starting | Starting |
 | `start.environment` | the dialog's detail | Your shell's settings were read at {time}. Variables a folder hook adds when you enter a folder are not included. |
@@ -394,7 +567,7 @@ other than a count. All keys are under the namespace `hostedSessions`.
 | `headline.ended` | row | Ended |
 | `headline.failed` | row | Stopped by itself with an error |
 | `headline.lost` | row | Ended when Atlas stopped |
-| `headline.noWordYet` | row | Running. No word from this agent yet: look at its terminal |
+| `headline.noWordYet` | row | Look at its terminal. No word yet |
 | `headline.signIn` | row | Needs you: sign in |
 | `headline.replyFailed` | row | Needs you: the reply failed |
 | `headline.limitEnded` | row | Needs you: the usage limit has reset |
@@ -403,43 +576,50 @@ other than a count. All keys are under the namespace `hostedSessions`.
 | `headline.toolForm` | row | Needs you: a tool asks for input |
 | `headline.approval` | row | Needs you: approval |
 | `headline.several` | row, two or more reasons | Needs you: {count, plural, one {# thing} other {# things}} |
-| `headline.keyUnheard` | row | A key was pressed in the terminal. No word since |
+| `headline.keyUnheard` | row | Key pressed. No word since |
 | `headline.working` | row | Working |
 | `headline.readyFirst` | row | Ready. Waiting for your first prompt |
 | `headline.replied` | row | Replied. Waiting for your next prompt |
 | `headline.running` | row | Running |
-| `detail.noWordYet` | row detail | It may be asking whether to trust this folder, or its hooks are off. |
-| `detail.helpers` | row detail | {count, plural, one {# helper is} other {# helpers are}} working. |
-| `detail.lost` | row detail | Atlas stopped without quitting: a crash, a forced quit or a rebuild. The agent's terminal closed with it. Programs it left may still be running; they show below as processes. To continue, start the agent in this worktree again and use its own resume. |
-| `detail.environmentLogin` | row detail | Your shell's interactive settings did not finish loading, so the agent got your login settings only. Tools those settings add may be missing. |
-| `detail.environmentSeed` | row detail | Your shell's settings did not finish loading, so the agent got a minimal environment. Tools your settings add may be missing. |
-| `detail.hearsNothing` | row detail | Atlas hears nothing from this session: the folder for its notices could not be made on this Mac. The row cannot say why the agent waits; look at its terminal. |
-| `detail.linesDropped` | row detail | This terminal reached its 10 MiB memory limit. Older lines were dropped; {count, plural, one {# line is} other {# lines are}} kept. |
-| `detail.screenCleared` | row detail | This terminal's screen alone passed its 10 MiB memory limit and was cleared. The agent keeps running, and its next output draws again. |
-| `detail.copy` | the detail's press | Copy as text |
-| `rowDetailLabel.life` / `rowDetailLabel.evidence` / `rowDetailLabel.helpers` | the detail dialog's first three field labels | Life / Evidence / Helpers |
+| `headlineShort.approval` / `headlineShort.question` / `headlineShort.planDecision` / `headlineShort.toolForm` | a one-line row (forty rows), before the age | Approval / Question / Plan / Tool input |
+| `headlineShort.signIn` / `headlineShort.replyFailed` / `headlineShort.limitEnded` / `headlineShort.several` | same | Sign in / Reply failed / Limit reset / {count} things |
+| `headlineShort.noWordYet` / `headlineShort.keyUnheard` / `headlineShort.working` / `headlineShort.readyFirst` / `headlineShort.replied` / `headlineShort.running` | same | No word / No word / Working / Ready / Replied / Running |
+| `headlineShort.ended` / `headlineShort.failed` / `headlineShort.lost` | same, in the ended group | Ended / Error / Ended with Atlas |
+| `detail.noWordYet` | the column | It may be asking whether to trust this folder, or its hooks are off. |
+| `detail.helpers` | the column's sentence while helpers work | {count, plural, one {# helper agent it started is} other {# helper agents it started are}} working. |
+| `detail.lost` | a lost session's pane | Atlas stopped without quitting: a crash, a forced quit or a rebuild. The agent's terminal closed with it. Programs it left may still be running; they show as processes in the By folder view. To continue, start the agent in this worktree again and use its own resume. |
+| `detail.environmentLogin` | the column's details | Your shell's interactive settings did not finish loading, so the agent got your login settings only. Tools those settings add may be missing. |
+| `detail.environmentSeed` | the column's details | Your shell's settings did not finish loading, so the agent got a minimal environment. Tools your settings add may be missing. |
+| `detail.hearsNothing` | the column | Atlas hears nothing from this session: the folder for its notices could not be made on this Mac. The row cannot say why the agent waits; look at its terminal. |
+| `detail.linesDropped` | the column's details | This terminal reached its 10 MiB memory limit. Older lines were dropped; {count, plural, one {# line is} other {# lines are}} kept. |
+| `detail.screenCleared` | the column's details | This terminal's screen alone passed its 10 MiB memory limit and was cleared. The agent keeps running, and its next output draws again. |
+| `detail.copy` | the column's press, at its left | Copy as text |
+| `rowDetailLabel.life` / `rowDetailLabel.evidence` / `rowDetailLabel.helpers` | the first three field labels in the column's details | Life / Evidence / Helpers |
 | `rowDetailLabel.wordsIgnored` / `rowDetailLabel.environmentReadFrom` / `rowDetailLabel.agentToolVersion` | its next three | Words ignored / Environment read from / Agent tool version |
 | `detail.copied` | after it | Copied. The text holds what this detail shows, never what the terminal showed. |
-| `end.button` | row | End |
-| `end.result` | row after End | Ended {count, plural, one {# program} other {# programs}}. {running, plural, one {# listed program is} other {# listed programs are}} still running. |
-| `end.detached` | row after End, always | Programs the agent detached earlier may still be running, and Atlas cannot see them. |
-| `end.dismiss` | ended, failed or lost row | Dismiss |
-| `changes.open` | row | Open in Changes |
-| `next.label` | the key's label and tooltip | Next agent that needs you |
-| `next.none` | when none waits | No agent needs you right now. |
+| `end.button` | the column, alone at its right; the end question's danger press | End |
+| `end.question` | the end question's title | End the agent in {branch}? |
+| `end.stops` / `end.keeps` | its two sentences | The agent and the programs it started end. Its work stops where it is. / The folder's files and commits stay. Its {count} uncommitted files are not deleted. |
+| `end.keep` | its default press | Keep running |
+| `end.result` | the column after End | Ended {count, plural, one {# program} other {# programs}}. {running, plural, one {# listed program is} other {# listed programs are}} still running. |
+| `end.detached` | the column after End, always | Programs the agent detached earlier may still be running, and Atlas cannot see them. |
+| `end.dismiss` | an ended, failed or lost row; a lost session's pane | Dismiss |
+| `changes.open` | the pane head, at every width | Open in Changes |
+| `next.label` | the key's label, and the card's accessible name and tooltip | Next agent that needs you |
+| `next.none` | the card and the key, when none waits | No agent needs you right now. |
 | `quit.question` | the quit question | {count, plural, one {# agent will end.} other {# agents will end.}} Quit Atlas? |
 | `quit.quit` / `quit.stay` | its presses | Quit / Stay |
 | `update.agentsThatEnd` | the update offer | Installing ends {count, plural, one {# agent} other {# agents}} running in Workshop. |
 | `notify.title` | a notification's title (step 2) | The agent in {branch} needs you |
-| `notify.signIn` | its body, per reason | Its agent tool asks you to sign in. |
+| `notify.signIn` | its body, per reason, and the column's sentence | Its agent tool asks you to sign in. |
 | `notify.replyFailed` | same | Its reply failed. Look at its terminal. |
 | `notify.limitEnded` | same | Its usage limit has reset. It continues when you tell it to. |
 | `notify.question` | same | It asks you a question. Answer it in its terminal. |
 | `notify.planDecision` | same | It offers a plan for you to approve or change. |
 | `notify.toolForm` | same | A tool it uses asks for your input. |
 | `notify.approval` | same | It asks for your approval. Answer it in its terminal. |
-| `notify.replied` | only with finished turns on | It replied and waits for your next prompt. |
-| `notify.needsYouSetting` | the panel's notification setting, off until turned on (step 2) | Notify me when an agent needs you |
+| `notify.replied` | only with finished turns on; always the column's sentence after a reply | It replied and waits for your next prompt. |
+| `notify.needsYouSetting` | the settings popover's notification setting, off until turned on (step 2) | Notify me when an agent needs you |
 | `notify.macWillAsk` | under it, until macOS has been asked | macOS asks once whether Atlas may show notifications. |
 | `notify.macRefused` | under it, when macOS refused | macOS does not let Atlas show notifications. Turn them on in System Settings, under Notifications. |
 | `notify.openNotificationSettings` | its press | Open Notifications settings |
@@ -452,27 +632,41 @@ other than a count. All keys are under the namespace `hostedSessions`.
 | `error.nothingStarted` | the start dialog | The agent did not start, and nothing was left running. Copy as text for the reason. |
 
 The headline strings are seventeen: three for an ended life, one for "no word yet", seven reasons
-and one count form, one each for a key, working and running, and two for a reply. The announcement
-of a new "Needs you" uses `notify.title` and its reason's `notify.*` body, so a screen reader and a
-notification say the same words.
+and one count form, one each for a key, working and running, and two for a reply. Every headline
+has one short form (`headlineShort.*`), a closed list of its own, never a headline cut in code; a
+working row with helpers adds `helpers.count`. The heard line names the words that change what a
+person would do (a prompt, a request, a finished tool, a reply, helpers starting, a failure, a
+key, the program's end) with the `heard.*` names; the other words of the word table (a compaction,
+a refusal, a closing word, a notice, a helper's finish) are folded but not named, so the line skips
+them. One thing keeps one word: a helper is always a "helper agent", and Korean uses one word for
+each thing in every string, fixing the one place (`detail.helpers`) that used another. The
+announcement of a new "Needs you" uses `notify.title` and its reason's `notify.*` body, so a
+screen reader, a notification and the column say the same words. ko and en are exactly as the
+approved pictures draw them; ja and zh are drafts. Three keys (`side.sameAsBase`,
+`side.changesUnread`, `startPicker.none`) are for states the pictures do not draw.
 
 ## Edge cases
 
-- **Zero sessions**: state 3. **One**: the terminal opens beside its row. **Forty**: state 29; the
-  41st start shows `error.limit`. **Longest names**: a branch over 120 bytes and a worktree id over
-  64 are cut with a mark, never inside a Hangul syllable; a repository's path appears once in the
+- **Zero sessions**: state 3. **One**: the terminal opens beside its row in the Terminal seat.
+  **Forty**: state 29; the 41st start shows `error.limit`; forty heard lists hold at most 240 KiB.
+  **An hour strip with under an hour**: the strip is drawn against the full hour, empty
+  before the start, and `side.hourSentence` counts only the minutes since the start. **Longest
+  names**: a branch over 120 bytes and a worktree id over 64 are cut with a mark, never inside a Hangul syllable; a repository's path appears once in the
   session list, and 40 rows on the longest-names fixture fit in 32 KiB (budget 11).
 - **First run**: the switch is off and nothing new starts, loads or opens a socket until the first
   start (budget 22). The first start captures the shell's environment once for the app's run.
 - **Hangul**: typed Korean commits each syllable once and Enter while composing does not send early
-  (P2, then W2); a Hangul branch name is drawn whole; decomposed Hangul output is counted in the
-  memory ceiling.
+  (P2, then W2); a Hangul branch name is drawn whole, and a branch cut in a 252 px list is cut
+  between syllables with the whole name on hover and in the pane head; decomposed Hangul output is
+  counted in the memory ceiling.
 - **A moved, renamed or unreadable folder**: a worktree Git no longer lists is refused at start
   (`error.worktreeNotListed`); a repository no longer granted is refused (`error.notGranted`), and
   at the next start its lines are deleted unshown. A worktree removed while its agent runs keeps
-  its row until the agent ends.
+  its row until the agent ends; its column says `side.changesUnread`.
 - **Two acts at once**: Start is not pressable twice while starting; End pressed twice ends once;
-  quit while an End waits shares that one wait; a second Quit while the question is open quits.
+  quit while an End waits shares that one wait; a second Quit while the question is open quits; a
+  row that ends while the pointer is in the list stays in place until the pointer leaves; ⌘J pressed
+  while the end question is open does nothing until it is answered.
 - **Offline**: Atlas needs no network. The agent tool may; a failed reply shows
   `headline.replyFailed` once its word arrives.
 - **A damaged or newer file**: a truncated settings or line file starts the app with the switch off
@@ -493,11 +687,20 @@ notification say the same words.
 - An agent starting, typing into or approving a session, or a session Atlas did not start.
 - Windows and Linux terminals: one line (state 37).
 - System notifications in step 1: they arrive with words in step 2 (N3).
+- The hour strip and the heard line in step 1: they draw words, which arrive in step 2 (N3); in
+  step 1 the heard line says `heard.none` and the column has no hour strip.
+- A per-row activity chart of files changed: it needs a watcher on every worktree, which the
+  budgets forbid; the hour strip, from words already heard, is the one chart, for one session.
+- Tabs in the column (files, checks, ports): the column holds one agent's facts; Changes holds the
+  review.
+- Moving to the next wait by itself after an answer: Atlas cannot tell that the person answered,
+  only that a key was pressed.
 
 ## Acceptance criteria
 
 1. **Given** the switch off, **when** every existing Workshop spec runs, **then** each passes
-   unchanged and the app holds no new socket or thread; **given** it on, **when** the person starts
+   unchanged, Workshop opens on By folder with its two seats even with `terminal` remembered, and
+   the app holds no new socket or thread; **given** it on, **when** the person starts
    an agent on a listed worktree, **then** the stand-in agent runs there with the fixture tool found,
    a fixture found only on the captured shell's `PATH` is found, of two candidates the first on that
    `PATH` wins, and no planted app variable is in its environment (criteria 1, 12; T1, T4a, T4b
@@ -510,10 +713,17 @@ notification say the same words.
    differences and the committed pairs, with no clock advanced, for one session and for forty, and
    no headline message takes a parameter other than a count (3, 4, 5, 11; N0, N1 tests, N3 spec,
    W3's message check).
-4. **Given** a session, **when** the person presses Open in Changes, **then** Changes opens with
-   that row's repository chosen, and the row shows its branch (6; W3 browser spec).
-5. **Given** the six-program script, **when** the person presses End, **then** five programs end,
-   the row shows `end.result` with 5 and 1 and `end.detached`, within two seconds of the test's
+4. **Given** a session, **when** the person presses Open in Changes in the pane head, at 1440 × 900
+   and at 1040 × 720, with the column open and closed, **then** Changes opens with that row's
+   repository chosen, and the row and the pane head show its branch; **and**, at both sizes, with
+   the longest branch, forty rows and a full column, the five fit rules hold: the pane head drops
+   `pane.size` before anything else, the heard line keeps as many of the newest items as fit and no
+   cut item, a short column folds its two lists to headings, then drops the hour strip, and keeps
+   its sentence, the card drops `waitCard.more` before it cuts the branch, and a terminal with fewer
+   rows than its height draws from the top (6; W3 browser spec, a geometry check per rule).
+5. **Given** the six-program script, **when** the person presses End and answers the end question
+   with Keep running, **then** nothing ends; **when** they answer End, **then** five programs end,
+   the column shows `end.result` with 5 and 1 and `end.detached`, within two seconds of the test's
    clock, and no stranger holding the root's old number is signalled (7; T3 tests, W3 spec).
 6. **Given** a live session, **when** the person presses ⌘Q, closes the last window, or is offered an
    update, **then** the question or the count appears and nothing ends before the answer; **and**,
@@ -523,11 +733,16 @@ notification say the same words.
 7. **Given** a stand-in that prints a marker and one planted in its environment, **when** the
    session runs, is copied as text and ends, **then** neither marker is in any signal, fact sheet,
    log, copied text or file under app data, a wrong token moves no row, a planted session file for
-   the stand-in is never opened, and planted OSC 8 links with a `file:`, a custom-scheme and a
-   `javascript:` address open nothing on a press (9, 10; T4b, N2, W2 tests, W3).
+   the stand-in is never opened, planted OSC 8 links with a `file:`, a custom-scheme and a
+   `javascript:` address open nothing on a press, the heard list holds only names from the word
+   table's closed list and is in no file under app data, and no element of the page is positioned
+   or coloured from terminal content: a stand-in that draws a dialog box adds no page element and
+   moves none (9, 10; T4b, N2, W2 tests, W3 spec).
 8. **Given** three sessions on "Needs you" that began waiting in a known order, **when** the person
-   presses ⌘J from the rows and from inside a terminal, **then** the oldest opens, then the next,
-   and with none waiting `next.none` is announced and nothing opens (15; W3 keyboard-only spec);
+   presses ⌘J from the list, from By folder and from inside a terminal, or presses the card,
+   **then** the Terminal seat shows the oldest with the focus in its terminal, then the next, a key
+   pressed in a terminal moves no row, and with none waiting `next.none` is announced and nothing
+   opens (15; W3 keyboard-only spec);
    **given** the 40 scripts, **when** they run with notifications off, then on, then with finished
    turns on, **then** off raises none and asks macOS nothing, on raises one per wait naming its
    reason with no marker from the vault or the agent in its body, finished turns add
@@ -568,17 +783,17 @@ plan stays their owner.
 | **T4a** the session service | `src-tauri/crates/hosted-sessions/**`: the list, session ids, the topic's counter, the `KeeperLink` port and its message types, the `Grants`, `ProgramLookup` and settings ports, the Claude Code adapter with arguments only, the limit, the fact sheet's builder | N0, T1's types | all with fake ports and no window: with the switch off every session command answers `terminals-off` and nothing starts; a repository path never granted is refused; a worktree id Git does not list for that repository is refused; no session command's input holds a folder, and only `session_begin` holds the repository path; a start raises `HostedSessions` by one and the sheet built from that revision lists the session with its final row type; a process exit shows as `Ended` or `Failed` with no clock advanced; a start that fails at any step leaves the list as it was; the 41st start is refused with a named code (**budget 4**); the sheet names each repository's path once, cuts a branch at 120 bytes and a worktree's id at 64, and for 40 rows on the longest-names fixture is at most 32 KiB (**budget 11**); building it and every session command run no `git` process, by a counting runner (**budget 19**); two starts capture the shell's environment once, and a third after "read again" captures once more (**budget 21**); **the program lookup takes the captured shell's `PATH` as its inherited `PATH`: a fixture tool found only on that `PATH` is found, and with two candidates the first on that `PATH` wins**; a change that alters nothing a row draws raises no signal; the crate carries the family's lint file and a planted `std::process::Command` fails it; it does not depend on `session-terminals` | Opus, reviewed |
 | **T4b** the shell and the terminal holder | `src-tauri/src/terminal_holder/**` (the in-process `KeeperLink`); `src-tauri/src/commands/sessions.rs`; `src-tauri/src/consent/**` (the settings file with one switch and a format number); the application menu with Atlas's own Quit item and the tray's Quit, in `app_shell/`; the quit question's topic and two commands; the shutdown path; the one-line-per-live-session file; the `verify` channel's lookup | C0, T1 to T3, T4a | the app's menu has every item of the default menu and Quit is Atlas's own with the same shortcut; with a session alive Quit raises the question and ends nothing until answered, a second Quit quits, and with none alive it quits at once; **closing the last window (its button or Cmd+W) with a session alive raises the same question and closes nothing until Quit, and with none alive closes as today; no hosted session is ended on the exit request, only after the question's Quit or on the final exit step**; Quit, the exit path and the update's restart each end every session by the rule, with one shared wait, and remove those sessions' lines; a `Lost` line from an earlier crash survives a clean quit until its row is dismissed, and a line whose repository is no longer granted is deleted at start without being shown; **the app started with a planted line file shows a `Lost` row for each line that names a granted repository and a listed worktree, and nothing for the others**; a truncated settings or line file starts the app with the switch off and no rows, and a file with a higher format number is not rewritten; with the switch off, or before the first start, the count of sockets and threads equals today's; the `verify` channel starts only the stand-in agent, found beside the executable in the build tree, and no path from the environment or an argument is used; a deep link or a second launch's arguments alone start, type into, end or approve nothing; **a planted session file for a hosted stand-in (its `.jsonl` and `agent-*.meta.json`, under a config home, naming the stand-in's worktree) is never opened by the fifth exception's reader, which skips every session whose root is a hosted session's root**; a marker printed by the stand-in, and one planted in the captured environment, are found in no signal, fact sheet, log or file under app data; the slug check passes, and fails when the marker is removed or when no entry names it; the app holds no listening port (the test lists the process's sockets and fails on a planted listener); for a session with no attachment 0 bytes are sent to the page; **budget 18**: a 4 MiB burst fed in 1 KiB reads, acknowledged after every sixteenth, crosses in at most 260 frames, none over 64 KiB, and one read with nothing unacknowledged crosses at once; **budget 1**: 40 silent sessions wake no thread of the holder in a minute of the test's clock; **budget 22**: 3 descriptors and 3 threads a session, none before the first start; **budget 23**: one window and one WebView with the question open; after two reloads each terminal holds one sink per window; only the app crate depends on `session-terminals`; one try in the real app records whether Dock Quit can be held | Opus, reviewed |
 | **T4c** the mark on process rows | the process row's new field in `src-tauri/src/work_status/`; `tests/e2e/work-status-bridge.ts`; one selector line in `session-board.ts` and `SessionBoard.tsx` | T4b | a process that is, or sits under, a hosted session carries that session's id; an agent that is both a hosted session and a listed process is drawn once; every existing Workshop spec passes with the fake's new field absent and present | Sonnet |
-| **W1** the page link | `src/shared/lib/core-link/**` (`call`, `open`, the fan-out, the fact-sheet store, the typed fake helper); `src/entities/hosted-session/**`; one new typed helper for browser specs, `tests/e2e/support/fake-commands.ts`, used by the new specs only (50 spec files install their own stand-in today and are not touched) | C0 | **budget 13**: one changed row among forty re-renders one row; one signal causes one refetch; a signal during a fetch causes exactly one more; a reply built from older numbers is dropped; **budget 1**: with 40 silent sessions and one minute on the test's clock, 0 calls, 0 signals and 0 timers; a planted `setInterval` in a new folder fails the timer count; a file of wrong calls and a file of wrong fakes fail `tsc` when any line compiles; 10,000 one-byte ordered writes reach the fake in order; `replyIsCurrent` lives here and the open-folder module imports it (that one import line is handed to the in-flight lead) | Sonnet, with one independent review: the store is the page's core primitive |
-| **W2** the terminal widget | `src/widgets/hosted-session-terminal/**`; `src/features/session-typing/**`; two lines of `package.json`, handed to the lead | P2, W1, T2's fixtures | P2's checklist as tests wherever a test can hold it; the widget writes nothing back for any of the nine queries; T2's fixtures replayed through the headless page terminal with the width add-on match cell for cell, cursor column included; the click that gives focus sends no mouse report, opening sends nothing, and a file dropped on the terminal types nothing; the widget holds no `call` or `open` and imports no other widget; **budget 6**: the pane keeps one terminal object and reuses it, resetting it and writing the snapshot when another session is shown; after forty show-and-leave cycles the counts of terminal objects, DOM nodes under the pane and listeners equal those after the first; one open stream for the session on screen, 0 for any other, 0 streams and 0 frames drawn with the page hidden; frames are written as they arrive and acknowledged from the terminal's write callback; **budget 7**: its history is 1,000 lines; the terminal's 16-colour palette is chosen here from existing tokens, and any new token arrives with its `docs/DESIGN-SYSTEM.md` entry; **budgets 8 and 9**: the WebGL add-on is not in the lock file and the terminal library is absent from the initial chunk; one stated shortcut leaves the terminal from the keyboard; **the terminal's link handler accepts `http` and `https` only and opens them through the app's existing external opener (`isExternalHttpUrl`) on a press; planted OSC 8 links with a `file:`, a custom-scheme and a `javascript:` address open nothing, on a press or not**; the page's memory with one terminal open is written down from the real WebView, beside P2's reading | Sonnet |
-| **W3** the Workshop panel | new files: `src/widgets/hosted-sessions-panel/**`, `src/features/hosted-session-start/**`, `src/features/hosted-session-end/**`, edits to `messages/<locale>/hostedSessions.json` in four locales (created by P0), the shell's quit question (`src/app/providers/QuitQuestion.tsx`), a small shared function that sets the Changes screen's remembered repository. One block each in existing files: `WorkStatusPage.tsx` (mount the panel, put the terminal in it outside `WorkBuilding`, and fill the start-press slot), one slot in `src/widgets/work-tracks/` that the page fills with the start press, so the two widgets import neither each other, `AppShell.tsx` (mount the question), `src/i18n/workbench-namespaces.ts` (the new namespace), `ChangeBriefingPage.tsx` (use the shared key) | T4c, W2, D1 approved | the screens match D1's approved pictures state by state (a browser spec per state on the typed fake; `pnpm ui:look` captures attached to the pull request); the start dialog shows its sentences in four locales, with the fourth sentence only in a development build; the switch's line turns hosted terminals on after its confirm and off again, and off refuses a start; a started stand-in shows a row with its branch and, opened, its live screen; "Open in Changes" opens Changes with that row's repository chosen; after End the row shows the detached-programs sentence, always, and the two counts; the quit question shows the number of agents and its two answers work; a `Lost` row shows its sentence and can be dismissed; a row's detail has a press that copies it as text, and for a session whose terminal printed a planted marker, with one in its environment, the copied text holds neither; the panel shows the Mac's free memory from the Machine domain's existing reading; **a keyboard-only spec starts, opens, leaves and ends a session without a pointer**; **the next-waiting key opens the session with the longest wait whose headline is "Needs you", then the next, and says so when none waits** (problem, goal 1 criterion 15); **⌘J has its own listener, registered ahead of the page's other key handlers, and acts on ⌘ alone: Ctrl+J reaches the terminal as the agent's newline, and ⌘J works with focus in a text input and in the terminal; it is not routed through `useTypingShortcut`, which treats Ctrl as ⌘ and skips text inputs; the terminal is not mounted inside `WorkBuilding`, whose Escape handler ignores modifiers, so ⌘Esc and a lone Escape reach their own owners**; while a terminal is open the board leaves the view and hiding the pane brings it back; rows keep their start order and never move under the pointer; the header's waiting count includes hosted rows on "Needs you"; the quit question's default answer is Stay, taken by Return, and Quit is the danger button; with agents alive the update offer's body is `update.agentsThatEnd` in place of its usual body; a change to "Needs you" is announced once; the activity mark does not move under reduced motion; with the switch off every existing Workshop spec passes unchanged against `main`; no headline's message takes a parameter other than a count (a check over the four message files); the locale parity check passes for the new files; `pnpm ui:audit` passes; the panel uses no new token | Sonnet |
+| **W1** the page link | `src/shared/lib/core-link/**` (`call`, `open`, the fan-out, the fact-sheet store, the typed fake helper); `src/entities/hosted-session/**`; one new typed helper for browser specs, `tests/e2e/support/fake-commands.ts`, used by the new specs only (50 spec files install their own stand-in today and are not touched) | C0 | **budget 13**: one changed row among forty re-renders one row; one signal causes one refetch; a signal during a fetch causes exactly one more; a reply built from older numbers is dropped; **budget 1**: with 40 silent sessions and one minute on the test's clock, 0 calls and 0 signals; 0 timers outside the Terminal seat, and on it exactly one, the 60-second age tick of `src/widgets/hosted-sessions-panel/`, which calls nothing and is gone while the seat or the window is hidden; a planted `setInterval` in a new folder fails the timer count; a file of wrong calls and a file of wrong fakes fail `tsc` when any line compiles; 10,000 one-byte ordered writes reach the fake in order; `replyIsCurrent` lives here and the open-folder module imports it (that one import line is handed to the in-flight lead) | Sonnet, with one independent review: the store is the page's core primitive |
+| **W2** the terminal widget | `src/widgets/hosted-session-terminal/**`; `src/features/session-typing/**`; two lines of `package.json`, handed to the lead | P2, W1, T2's fixtures | P2's checklist as tests wherever a test can hold it; the widget writes nothing back for any of the nine queries; T2's fixtures replayed through the headless page terminal with the width add-on match cell for cell, cursor column included; the click that gives focus sends no mouse report, opening sends nothing, and a file dropped on the terminal types nothing; the widget holds no `call` or `open` and imports no other widget; **budget 6**: the pane keeps one terminal object and reuses it, resetting it and writing the snapshot when another session is shown; after forty show-and-leave cycles the counts of terminal objects, DOM nodes under the pane and listeners equal those after the first; one open stream for the session on screen, 0 for any other, 0 streams and 0 frames drawn with the page hidden; frames are written as they arrive and acknowledged from the terminal's write callback; **budget 7**: its history is 1,000 lines; the terminal's 16-colour palette is chosen here from existing tokens, and any new token arrives with its `docs/DESIGN-SYSTEM.md` entry; **budgets 8 and 9**: the WebGL add-on is not in the lock file and the terminal library is absent from the initial chunk; one stated shortcut leaves the terminal from the keyboard; **no element of the widget or its host is positioned, sized or coloured from the terminal's content: the widget reports no cell, line or detected dialog to the page, and a fixture that draws a dialog box with box-drawing characters adds no page element and moves none**; **the terminal's link handler accepts `http` and `https` only and opens them through the app's existing external opener (`isExternalHttpUrl`) on a press; planted OSC 8 links with a `file:`, a custom-scheme and a `javascript:` address open nothing, on a press or not**; the page's memory with one terminal open is written down from the real WebView, beside P2's reading | Sonnet |
+| **W3** the Workshop panel | new files: `src/widgets/hosted-sessions-panel/**`, `src/features/hosted-session-start/**`, `src/features/hosted-session-end/**`, edits to `messages/<locale>/hostedSessions.json` in four locales (created by P0), the shell's quit question (`src/app/providers/QuitQuestion.tsx`), a small shared function that sets the Changes screen's remembered repository. One block each in existing files: `WorkStatusPage.tsx` (the Terminal seat in the view switch, mount the panel as that seat with the terminal in it outside `WorkBuilding`, and fill the start-press slot), `src/shared/lib/preferences/work-status-preferences.ts` (the value `terminal`), one slot in `src/widgets/work-tracks/` that the page fills with the start press, so the two widgets import neither each other, `AppShell.tsx` (mount the question), `src/i18n/workbench-namespaces.ts` (the new namespace), `ChangeBriefingPage.tsx` (use the shared key) | T4c, W2, direction A approved | the screens match direction A's approved pictures state by state, at 1440 × 900 and 1040 × 720 (a browser spec per state on the typed fake; `pnpm ui:look` captures attached to the pull request); **the Terminal seat is the view switch's first seat with the switch on and absent with it off, where a remembered `terminal` reads as `folder`; leaving the seat ends nothing; the seat stays while a hosted session lives after the switch is turned off**; **at window widths 1040, 1283, 1284, 1343, 1344 and 1440 the terminal is at least 80 columns, the list and column widths follow the Layout rule, and under 1284 opening the column hides the list with `side.hidList` and closing it brings the list back**; rows turn one line only when live rows at 56 px exceed the list, never while the pointer is in it; the above and below bars count the waits out of view and scroll without selecting; an ended row joins the ended group only once the pointer is outside the list; the card does what ⌘J does; **no element is positioned from terminal content** (W2's fixture, inside the panel); the focus edge and the ⌘Esc hint follow the focus; the worktree picker and the empty seat's centre show only worktrees Git lists that have no hosted agent, and the picker opens the start dialog on Enter; **Turn off and the notification settings are reached only through the list foot's gear (`hostedList.settings`), and the list head has no search**; a lost session's pane shows `detail.lost` with Start an agent here and Dismiss; **the five fit rules (Layout) each have a geometry check at 1440 × 900 and 1040 × 720**; the end question's default is Keep running, taken by Return and Escape, and End is the danger button; **the 60-second tick is the page's only timer and lives only on the Terminal seat (W1's count), and no headline, row order or ⌘J target changes when it fires**; the column's commits and files are read through Work status's existing worktree read only when the column opens, the selection changes or the session's headline changes: 40 silent sessions for a minute cause 0 reads; the start dialog shows its sentences in four locales, with the fourth sentence only in a development build; the switch's line turns hosted terminals on after its confirm and off again, and off refuses a start; a started stand-in shows a row with its branch and, opened, its live screen; "Open in Changes" opens Changes with that row's repository chosen; after End the row shows the detached-programs sentence, always, and the two counts; the quit question shows the number of agents and its two answers work; a `Lost` row shows its sentence and can be dismissed; the column has a press that copies it as text, and for a session whose terminal printed a planted marker, with one in its environment, the copied text holds neither, nor any commit subject or file name; the panel shows the Mac's free memory from the Machine domain's existing reading; **a keyboard-only spec starts, opens, leaves and ends a session without a pointer**; **the next-waiting key opens the session with the longest wait whose headline is "Needs you", then the next, and says so when none waits** (problem, goal 1 criterion 15); **⌘J has its own listener, registered ahead of the page's other key handlers, and acts on ⌘ alone: Ctrl+J reaches the terminal as the agent's newline, and ⌘J works with focus in a text input and in the terminal; it is not routed through `useTypingShortcut`, which treats Ctrl as ⌘ and skips text inputs; the terminal is not mounted inside `WorkBuilding`, whose Escape handler ignores modifiers, so ⌘Esc and a lone Escape reach their own owners**; rows keep their start order and never move under the pointer; the header's waiting count includes hosted rows on "Needs you" in every view; the quit question's default answer is Stay, taken by Return, and Quit is the danger button; with agents alive the update offer's body is `update.agentsThatEnd` in place of its usual body; a change to "Needs you" is announced once; the activity mark does not move under reduced motion; with the switch off every existing Workshop spec passes unchanged against `main`; no headline's message takes a parameter other than a count (a check over the four message files); the locale parity check passes for the new files; `pnpm ui:audit` passes; the panel uses no new token | Sonnet |
 
 ### Step 2: rows that say why
 
 | Slice | Owns | Needs | Done when (each can fail) | Builder |
 |---|---|---|---|---|
-| **N1** the fold | `session-progress/src/fold/`, `session-progress/src/keys/` | N0 | traces, each a test: **a session that has only started says "Ready. Waiting for your first prompt"**; **Escape while working with no dialog open says "A key was pressed in the terminal. No word since", and a tool finishing after it says "Working"**; **a question of three keys says "Needs you: question" after the first and the second key and "Working" on its closing word; dismissed with Escape, it leaves at once and the row says a key was pressed**; **a helper whose finish word never comes holds "Working" until the idle notice, which sets the count to zero and applies the remembered reply**; **the tool's own denial and its request give "Working" in either order, and a denial that arrives after the reply's finish gives "Replied"**; an approval then any tool finishing still says "Needs you: approval"; **an approval raised by a word, then a finished reply, still says "Needs you: approval"** (the real turn's case); an approval then a key says "A key was pressed in the terminal. No word since", and a tool finishing after it says "Working"; pointer movement, a focus report, an arrow and a paste containing "1" release nothing; two approvals and one key remove both and set `key_unheard`; a closing word after the reply's finish does not say "Working"; a reply that finishes while a helper lives, and that helper's finish, give "Replied" in either order; a permission notice while a question is open raises nothing; **a permission notice that arrives after the answer raises `Approval` from a notice, and the next finished reply or prompt releases it**; a finished reply with no helper alive says "Replied. Waiting for your next prompt", and with a helper alive says "Working"; a helper's finish that was never started leaves the count at zero; a failed reply of the sign-in kind outranks an open approval; `/clear` never shows "Ended"; a word with no row is ignored; **in every script each adjacent pair of words is swapped and the headline after the pair compared; the pairs allowed to differ are a committed list, each with its reason, that starts with three kinds: a session start and a turn beginning; a request and its own closing word; the permission notice and a closing word**; the reserve word table (7.6) is a second fixture and passes the same scripts with its own expected headlines; a word table generated at random folds without a panic and obeys its own rows; **the order of words of the real turn (section 12) gives the headline written beside each step**; against every script of the stand-in agent, the headline equals the script's truth except in the three committed differences; random bytes into the key parser never panic | Opus, reviewed (parsing code) |
-| **N2** the helper, the notice socket, the hooks, and the glue | `src-tauri/crates/notice-helper/**`; `session-terminals/src/notices/`; the adapter's hook entries and word table in `hosted-sessions`; in `terminal_holder/`, the path from a word or a key to the fold and from a changed status to the sheet; a script that builds the helper beside the development app, the way `mcp:build-binary` does for the tool server, with its row in `docs/DEVELOPMENT-CHECKS.md` | T4b, N1, A0 | a helper path with a space and a quote works; a wrong token moves nothing; a connection that says nothing is closed (the test's clock); random input causes no panic; an over-long or misspelt word is dropped; a 1 MiB hook input does not block the stand-in (the helper drains it unread); the helper's dependency closure is the standard library; the socket file has a new name for each run and files left by an earlier run are removed at start; the adapter's hook entries are a golden file that names the tool version it was last checked on, in which the approval entry excludes the question tool and the plan tool and the helper-finished entry needs a non-empty helper type; **a test in the page's test runner applies the reference's matcher rule, with JavaScript's own regular expressions, to that file and a list of tool names (the question tool, the plan tool, a shell tool, a tool-server tool, an empty name) and fails unless exactly one approval entry fires for each and the helper-finished entry does not fire for the empty one**; the reserve table's entries are a second golden file with no matcher on the approval, tool-finished and helper-finished entries; a word the table has no row for changes nothing; the word table reaches the fold as data: a test table that maps an invented word to a reason is obeyed with no code change; **in Rust, with no window: a word sent to the socket changes the sheet's headline with no clock advanced**; **budget 14**: one word causes at most one signal, and none when the headline, the helper count and the life are unchanged; with a long home path the socket is in the per-user temporary folder or the rows say Atlas hears nothing | Opus, reviewed |
-| **N3** the rows | the panel's row and detail; the reason strings in the four `hostedSessions.json` files; the notification settings beside the switch in the settings file Consent owns; `tauri-plugin-notification` (2.8.1, Apache-2.0 OR MIT), handed to the lead | N2 | 40 stand-in agents, each on a different script: every row's headline equals its script's expected headline at every step; a stand-in that asks a question shows "Needs you: question"; no clock is advanced in any of these tests; one changed row redraws one row; the detail shows evidence, helpers, words ignored and the environment source, and the headline shows none of them; **notifications are off until the person turns them on in the panel, and the system's permission is asked only then; with them on, a system notification is raised once when a row enters "Needs you", naming the reason, and never for a finished turn, a helper or a request the tool approved by itself unless finished turns, a second setting, are also on; over the 40 scripts no wait raises two** (goal 1 criterion 16); a body holds only the branch and the reason's fixed sentence, never vault text or agent output (a planted marker in both is absent); a click focuses Atlas and opens that session's terminal and sends nothing to it; permission not yet asked and permission denied each show their line in the panel | Sonnet |
+| **N1** the fold | `session-progress/src/fold/`, `session-progress/src/keys/` | N0 | traces, each a test: **a session that has only started says "Ready. Waiting for your first prompt"**; **Escape while working with no dialog open says "Key pressed. No word since", and a tool finishing after it says "Working"**; **a question of three keys says "Needs you: question" after the first and the second key and "Working" on its closing word; dismissed with Escape, it leaves at once and the row says a key was pressed**; **a helper whose finish word never comes holds "Working" until the idle notice, which sets the count to zero and applies the remembered reply**; **the tool's own denial and its request give "Working" in either order, and a denial that arrives after the reply's finish gives "Replied"**; an approval then any tool finishing still says "Needs you: approval"; **an approval raised by a word, then a finished reply, still says "Needs you: approval"** (the real turn's case); an approval then a key says "Key pressed. No word since", and a tool finishing after it says "Working"; pointer movement, a focus report, an arrow and a paste containing "1" release nothing; two approvals and one key remove both and set `key_unheard`; a closing word after the reply's finish does not say "Working"; a reply that finishes while a helper lives, and that helper's finish, give "Replied" in either order; a permission notice while a question is open raises nothing; **a permission notice that arrives after the answer raises `Approval` from a notice, and the next finished reply or prompt releases it**; a finished reply with no helper alive says "Replied. Waiting for your next prompt", and with a helper alive says "Working"; a helper's finish that was never started leaves the count at zero; a failed reply of the sign-in kind outranks an open approval; `/clear` never shows "Ended"; a word with no row is ignored; **in every script each adjacent pair of words is swapped and the headline after the pair compared; the pairs allowed to differ are a committed list, each with its reason, that starts with three kinds: a session start and a turn beginning; a request and its own closing word; the permission notice and a closing word**; the reserve word table (7.6) is a second fixture and passes the same scripts with its own expected headlines; a word table generated at random folds without a panic and obeys its own rows; **the order of words of the real turn (section 12) gives the headline written beside each step**; against every script of the stand-in agent, the headline equals the script's truth except in the three committed differences; random bytes into the key parser never panic | Opus, reviewed (parsing code) |
+| **N2** the helper, the notice socket, the hooks, and the glue | `src-tauri/crates/notice-helper/**`; `session-terminals/src/notices/`; the adapter's hook entries and word table in `hosted-sessions`; in `terminal_holder/`, the path from a word or a key to the fold and from a changed status to the sheet; a script that builds the helper beside the development app, the way `mcp:build-binary` does for the tool server, with its row in `docs/DEVELOPMENT-CHECKS.md` | T4b, N1, A0 | a helper path with a space and a quote works; a wrong token moves nothing; a connection that says nothing is closed (the test's clock); random input causes no panic; an over-long or misspelt word is dropped; a 1 MiB hook input does not block the stand-in (the helper drains it unread); the helper's dependency closure is the standard library; the socket file has a new name for each run and files left by an earlier run are removed at start; the adapter's hook entries are a golden file that names the tool version it was last checked on, in which the approval entry excludes the question tool and the plan tool and the helper-finished entry needs a non-empty helper type; **a test in the page's test runner applies the reference's matcher rule, with JavaScript's own regular expressions, to that file and a list of tool names (the question tool, the plan tool, a shell tool, a tool-server tool, an empty name) and fails unless exactly one approval entry fires for each and the helper-finished entry does not fire for the empty one**; the reserve table's entries are a second golden file with no matcher on the approval, tool-finished and helper-finished entries; a word the table has no row for changes nothing; the word table reaches the fold as data: a test table that maps an invented word to a reason is obeyed with no code change; **in Rust, with no window: a word sent to the socket changes the sheet's headline with no clock advanced**; **budget 14**: one word causes at most one signal, and none when the headline, the helper count and the life are unchanged; **the heard list: each folded word, key event and exit is appended with the headline after it; at most 256 entries a session and none older than 61 minutes of the test's clock, the headline before the oldest kept; forty full lists hold at most 240 KiB by the counting allocator; one command returns one session's list; the list is in no signal, fact sheet, log or file, and a planted marker never reaches it**; the sheet's row carries the time its wait began and the time of its last word, and budget 11's 32 KiB still holds; with a long home path the socket is in the per-user temporary folder or the rows say Atlas hears nothing | Opus, reviewed |
+| **N3** the rows | the panel's rows, the column's sentence, its hour strip and the heard line under the terminal; the reason strings in the four `hostedSessions.json` files; the notification settings beside the switch in the settings file Consent owns; `tauri-plugin-notification` (2.8.1, Apache-2.0 OR MIT), handed to the lead | N2 | 40 stand-in agents, each on a different script: every row's headline equals its script's expected headline at every step; a stand-in that asks a question shows "Needs you: question"; no clock is advanced in any of these tests; one changed row redraws one row; the column's Details shows evidence, helper agents, words ignored and the environment source, and the headline shows none of them; the column's sentence is the reason's `notify.*` body for "Needs you", `detail.helpers` while helpers work and `lead.keyUnheard` after a key; **the hour strip's minutes per state equal each script's timeline to the minute, and `side.hourSentence` names them; the heard line shows as many of the newest as fit, consecutive repeats merged; both are read for the selected session only, on open, on a selection change and on that session's own signal, and 39 silent sessions cause no read**; **notifications are off until the person turns them on in the panel, and the system's permission is asked only then; with them on, a system notification is raised once when a row enters "Needs you", naming the reason, and never for a finished turn, a helper or a request the tool approved by itself unless finished turns, a second setting, are also on; over the 40 scripts no wait raises two** (goal 1 criterion 16); a body holds only the branch and the reason's fixed sentence, never vault text or agent output (a planted marker in both is absent); a click focuses Atlas and opens that session's terminal and sends nothing to it; permission not yet asked and permission denied each show their line in the panel | Sonnet |
 
 ### Step 3: onto a beta
 
@@ -590,7 +805,9 @@ plan stays their owner.
 ## Later
 
 1. **Two to four panes side by side** (slice W4, goal 1 criterion 18): right after W3 in the
-   slice plan, once P2's four-pane memory reading is in and D1's layout is approved.
+   slice plan, once P2's four-pane memory reading is in; direction A keeps the room. Its first form
+   may be one preview of the next waiting terminal in the column's place, at the terminal's real
+   width or not at all: next if the walk shows the person reading the next question while answering.
 2. **Changes on one worktree, then the review step** (C1 and its spec): what only Atlas does;
    next after the beta by decision.
 3. **Agents survive quit** (step 4): next if the walk finds lost agents the larger annoyance.
@@ -606,6 +823,11 @@ None. Every choice was taken in the architecture's section 14. Two were decided 
 (⌘J, ⌘Esc), reversed by a Revisions line if D1 finds a collision; and the Korean, Japanese and
 Chinese copy living in `messages/<locale>/hostedSessions.json` from this slice, because documents
 stay English (`pnpm docs:language`), reversed by moving them, which W3 would otherwise create.
+Three more were decided by the lead with direction A, each reversed by a Revisions line: End asks
+once, because ending stops work mid-step and nothing on screen undoes it; wait ages tick once a
+minute on the Terminal seat only, because the wait's length is the fact that orders the next key
+and a clock time ("since 2:31 PM") makes the person do the subtraction; and the heard list lives in
+memory, capped, because the column's "why" needs the last hour and disk would be a second store.
 
 ## Revisions
 
@@ -619,3 +841,33 @@ stay English (`pnpm docs:language`), reversed by moving them, which W3 would oth
   pane, the detail's six labels and the notification settings; the layout, waiting count, quit
   default and row order decided; leftover programs after End are counted while the board is out of
   view; ⌘J's listener; the terminal palette left to W2.
+- 2026-12-02: direction A replaces D1's layout, approved by the owner after D1's pictures were
+  turned down; the designer's final pictures of every state, ko and en at 1440 × 900 and
+  1040 × 720, are the screens W3 matches and the source of the copy. Four D1 decisions are
+  reversed: the row detail is a closable column beside the terminal, not a centred dialog (states
+  29, 30); the board is never hidden behind a terminal, because the terminal is a seat of its own
+  in the view switch (`seat.terminal`), absent with the switch off, where Workshop opens on By
+  folder as today (flow 1, 2; state 1); the list gains a pressable card for ⌘J while the header's
+  waiting count stays in every view; the start press moves to the list head as **Start agent** with
+  a worktree picker, and the empty seat lists those worktrees in its centre (flow 3; states 3,
+  43), while rooms keep **Start an agent here**. Placed by the lead: Turn off and the notification
+  settings live in one popover from a gear in the list's foot (states 3, 38 to 40); the list head
+  has no search; a lost session's pane shows `detail.lost` (now pointing to the By folder view)
+  with Start an agent here and Dismiss (state 23). Also: the narrow state is drawn at 1440 with the
+  column closed and at the app's smallest window, 1040 × 720, where the column hides the list
+  (states 36, 44); End asks once (flow 12; state 42); the ended group (state 45); five fit rules
+  (Layout, W3, criterion 4); nothing is drawn over terminal content (W2, W3, criterion 7); wait ages
+  use one shared 60-second tick on the Terminal seat only (W1's budget 1 amended; criterion 3
+  holds, since no headline reads the tick); a per-session heard list in memory, at most 256 entries
+  and an hour, draws the column's hour strip and the heard line (N2, N3), and the exception
+  `hosted-agent-terminal` must name it in its Kept row before N2 lands (that line in
+  `.claude/rules/surface-exceptions.md` is the owner's to write); per-row activity bars are out of
+  scope; two headlines put the act or fact first ("Look at its terminal. No word yet", "Key
+  pressed. No word since"), here and in the architecture's and slice plan's quotes; helpers are
+  "helper agents" everywhere and `detail.helpers` is fixed in Korean; `pane.hideThisTerminal` is
+  removed; new keys were renamed where the count-only check against the studied projects found the
+  name (`seat`, `hostedList`, `waitCard`, `clock`, `startPicker`, `pane.backToRows`,
+  `side.heardWhen`, `side.nothingChanged`, `side.beganAt`, `end.question`, `end.stops`,
+  `end.keeps`); `docs/DESIGN-SYSTEM.md`'s terminal-dock Don't is re-scoped to name this seat as
+  the one allowed terminal surface. Record:
+  `docs/records/decisions/2026-12-02-workshop-terminal-seat-d966966e-e400-43fa-aa21-8d51cbbad18f.md`.
