@@ -218,6 +218,30 @@ describe('the map conversation maps the rest of the code from one press', () => 
     }
   });
 
+  it('keeps the row as the one next step: repairs to the map wait while code is left to map', async () => {
+    vault.uncovered = 96;
+    render(
+      <>
+        <AcpChatPanelKeeper />
+        <AcpChatPanel
+          resumeLatest={false}
+          keepKey={`map:${FOLDER}:claude-acp`}
+          runtimeId="claude-acp"
+          runtimeLabel="Claude Agent"
+          vaultRoot={FOLDER}
+          suggestions={[
+            { kind: 'readRules', params: { count: 27, total: 29, named: 0, slugs: '' } },
+            { kind: 'check', params: { count: 85 } },
+          ]}
+        />
+      </>,
+    );
+    await agentStarts(1);
+    expect(await screen.findByTestId('mapping-run-row')).toBeInTheDocument();
+    expect(screen.queryByTestId('acp-chat-suggestion-readRules')).toBeNull();
+    expect(screen.queryByTestId('acp-chat-suggestion-check')).toBeNull();
+  });
+
   it('offers no row outside the map conversation', async () => {
     vault.uncovered = 96;
     render(
