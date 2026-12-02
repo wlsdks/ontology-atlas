@@ -11,7 +11,14 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
     Array<{ id: string; label: string; icon: string | null; brandInk: string | null }>
   >([]);
   const [acpRuntimeId, setAcpRuntimeId] = useState<string | null>(null);
-  const [acpPresentationVisible, setAcpPresentationVisible] = useState(false);
+  const [acpPresentationVisible, setAcpPresentationVisibleState] = useState(false);
+  // Opening the presentation reports it visible and emits its first scene in one call; the map
+  // reads this ref there, before the state renders.
+  const acpPresentationVisibleRef = useRef(false);
+  const setAcpPresentationVisible = useCallback((visible: boolean) => {
+    acpPresentationVisibleRef.current = visible;
+    setAcpPresentationVisibleState(visible);
+  }, []);
   const [pendingAgentChatRuntimeId, setPendingAgentChatRuntimeId] = useState<
     string | null | undefined
   >(undefined);
@@ -93,6 +100,7 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
     setAcpRuntimeId,
     chooseAcpRuntime,
     acpPresentationVisible,
+    acpPresentationVisibleRef,
     setAcpPresentationVisible,
     pendingAgentChatRuntimeId,
     setPendingAgentChatRuntimeId,
