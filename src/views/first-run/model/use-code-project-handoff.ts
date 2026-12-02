@@ -15,7 +15,8 @@ export function useCodeProjectHandoff() {
   const agentReady = useRef<Promise<boolean> | null>(null);
 
   const prepare = useCallback(() => {
-    agentReady.current = detectAcpRuntimes()
+    // Only a login check can answer ready: without one a signed-in agent reads as login-unknown.
+    agentReady.current = detectAcpRuntimes({ probeLogin: true })
       .then((runtimes) =>
         (runtimes ?? []).some(
           (runtime) =>
