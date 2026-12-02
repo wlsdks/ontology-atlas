@@ -15,7 +15,8 @@ export function useCodeProjectHandoff() {
   const agentReady = useRef<Promise<boolean> | null>(null);
 
   const prepare = useCallback(() => {
-    agentReady.current = detectAcpRuntimes()
+    // Only a login check can answer ready: without one a signed-in agent reads as login-unknown.
+    agentReady.current = detectAcpRuntimes({ probeLogin: true })
       .then((runtimes) =>
         (runtimes ?? []).some(
           (runtime) =>
@@ -31,8 +32,8 @@ export function useCodeProjectHandoff() {
     void (agentReady.current ?? Promise.resolve(false)).then((ready) => {
       if (!ready) return;
       const prompt = buildFromCodePrompt(location.projectRoot, null, undefined, locale);
-      /* The map may not be mounted yet; its next mount reads the queued request. */
-      if (!requestAgentChat(null, prompt)) queueAgentChatIntent(null, prompt);
+      /* The map may not be mounted yet, or may still show the previous folder; it holds the request until this one opens. */
+      if (!requestAgentChat(null, prompt, location.vaultRoot)) queueAgentChatIntent(null, prompt, location.vaultRoot);
     });
   }, [locale]);
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import type { LocalVaultState } from "@/entities/vault-session";
+import { isAgentTurnRunning, type LocalVaultState } from "@/entities/vault-session";
 import { isMappingActive, useFolderMappingRun } from "@/features/work-run";
 import { widestProjectLine } from "@/shared/lib/vault-document/mapping-share";
 import { mapAnalysisChipModel, type MapAnalysisChipModel } from "../../lib/map-analysis/map-analysis-chip";
@@ -13,9 +13,16 @@ function isConceptKind(kind: unknown): boolean {
   return typeof kind === "string" && CONCEPT_KINDS.has(kind);
 }
 
-/** The app writes the heartbeat when a turn starts and clears it when the turn ends. */
-function isTurnRunning(status: LocalVaultState["agentActivityStatus"]): boolean {
-  return status.heartbeat !== null && status.valid && !status.stale && status.heartbeat.state !== "complete";
+function turnCompletedAt(status: LocalVaultState["agentActivityStatus"]): number | null {
+  if (!status.valid || status.heartbeat?.state !== "complete") return null;
+  const atMs = Date.parse(status.heartbeat.updatedAt);
+  return Number.isFinite(atMs) ? atMs : null;
+}
+
+function latestLineAtMs(record: LocalVaultState["mapAnalysisRecord"]): number | null {
+  const latest = record.kind === "read" ? record.analyses.at(-1) : undefined;
+  const atMs = latest ? Date.parse(latest.at) : Number.NaN;
+  return Number.isFinite(atMs) ? atMs : null;
 }
 
 function nextLocalMidnightMs(nowMs: number): number {
@@ -33,7 +40,15 @@ function nextLocalMidnightMs(nowMs: number): number {
 export function useMapAnalysisChip(vault: LocalVault, folderPath: string | null): MapAnalysisChipModel | null {
   const mappingRun = useFolderMappingRun(folderPath ?? "");
   const pressRunning = mappingRun !== null && isMappingActive(mappingRun);
-  const turnRunning = isTurnRunning(vault.agentActivityStatus);
+  const turnRunning = isAgentTurnRunning(vault.agentActivityStatus);
+  // The app clears its heartbeat when a turn ends: the record's last line when it goes is that turn's.
+  const lastLineAtMs = latestLineAtMs(vault.mapAnalysisRecord);
+  const [turnEnd, setTurnEnd] = useState({ folderPath, running: turnRunning, finishedLineAtMs: null as number | null });
+  if (turnEnd.folderPath !== folderPath) setTurnEnd({ folderPath, running: turnRunning, finishedLineAtMs: null });
+  else if (turnEnd.running !== turnRunning) {
+    setTurnEnd({ folderPath, running: turnRunning, finishedLineAtMs: turnRunning ? turnEnd.finishedLineAtMs : lastLineAtMs });
+  }
+  const turnCompletedAtMs = turnCompletedAt(vault.agentActivityStatus) ?? turnEnd.finishedLineAtMs;
   const loaded = vault.status === "loaded" ? vault.manifest : null;
   const projects = useMemo(() => (loaded?.docs ?? []).filter((doc) => doc.frontmatter.kind === "project"), [loaded]);
   const mapEmpty = useMemo(() => !(loaded?.docs ?? []).some((doc) => isConceptKind(doc.frontmatter.kind)), [loaded]);
@@ -44,8 +59,8 @@ export function useMapAnalysisChip(vault: LocalVault, folderPath: string | null)
   const model = useMemo(() => {
     if (!loaded) return null;
     const widest = widestProjectLine(projects.map((doc) => ({ project: doc.slug, figures: doc.notMappedAreas ?? null })));
-    return mapAnalysisChipModel({ hasProject: projects.length > 0, noteFigures: widest?.figures ?? null, record, pressRunning, turnRunning, mapEmpty, nowMs });
-  }, [loaded, projects, record, pressRunning, turnRunning, mapEmpty, nowMs]);
+    return mapAnalysisChipModel({ hasProject: projects.length > 0, noteFigures: widest?.figures ?? null, record, pressRunning, turnRunning, turnCompletedAtMs, mapEmpty, nowMs });
+  }, [loaded, projects, record, pressRunning, turnRunning, turnCompletedAtMs, mapEmpty, nowMs]);
   const wakeAtMs = model ? Math.min(model.runningUntilMs ?? Number.POSITIVE_INFINITY, nextLocalMidnightMs(nowMs)) : null;
   useEffect(() => {
     if (wakeAtMs === null) return undefined;

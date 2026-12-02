@@ -13,10 +13,9 @@ paths:
 # Written exceptions to local-first reads
 
 Each section is one written exception to `local-first.md`'s rule against reads
-outside the vault, numbered in the order it was decided. `surfaces.md` owns the
-bridge roster; this file owns what each exception may read, run, send or write,
-its gate and its record. Another exception needs a decision record and a
-section here.
+outside the vault, in decision order: what it may read, run, send or write, its
+gate and its record (`surfaces.md` owns the bridge roster). Another exception
+needs a decision record and a section here.
 
 ## Reading the person's agent config files
 
@@ -30,12 +29,11 @@ The first:
 | Direction | read only; `discovery_never_writes_anything` fails the build if a writer appears |
 | Gate | `no_env_value_survives_serialization` in `src-tauri/src/connectors.rs` |
 
-A fifth file, or any value, needs a new decision record.
-`resolve_connector_runtimes` answers a fixed allow-list (`npx`, `node`, `uvx`,
-`python3`, `docker`) with an absolute path or nothing; it opens no file, takes
-no name from the caller, and executes nothing
-(`the_runtime_allow_list_is_fixed_and_small`). Connector tokens live only in the
-OS keychain.
+A fifth file, or any value, needs a record.
+`resolve_connector_runtimes` maps a fixed allow-list (`npx`, `node`, `uvx`,
+`python3`, `docker`) to an absolute path or nothing, opening, taking and running
+nothing else (`the_runtime_allow_list_is_fixed_and_small`). Connector tokens
+live only in the OS keychain.
 
 ## Reading a connected repository's harness files
 
@@ -50,7 +48,7 @@ The second, for Harness only:
 | Direction | read only |
 | Gate | `the_shared_read_scope_table_holds` and the `harness_source` tests over `tests/fixtures/harness-read-scope-cases.json` |
 
-A new path, or any value, needs a new decision record.
+A new path, or any value, needs a record.
 
 ## Reading the person's own agent processes
 
@@ -66,7 +64,7 @@ The third, for Work status only:
 | Gate | `src-tauri/src/work_status/worktrees/tests.rs`; for load, the tests under `src-tauri/src/work_status/load/` |
 | Record | `87d3ada9`; load: `43842310`; per session: `635500f0`; hosted session id: `d3de3e43`; ports: `01b5d13d` |
 
-A new field, a signal or a send needs a new decision record.
+A new field, a signal or a send needs a record.
 
 ## Reading agent settings from every scope
 
@@ -141,7 +139,7 @@ The seventh and eighth, specified, not built
 | Gate | the spec's criteria 2, 4, 8, 9 and 11 |
 | Records | `d73dd377` (7), `4919ff56` (8: read, send), `aa764ca0` (8: write) |
 
-Another folder, field, recipient or file needs a new decision record.
+Another folder, field, recipient or file needs a record.
 
 ## Workshop › control tower: acting on the person's processes
 
@@ -156,7 +154,7 @@ The ninth, specified, not built (`docs/specs/2026-11-27-workshop-control-tower-c
 | Gate | the controls spec's criteria |
 | Record | `ed30a160` |
 
-Another read, signal or target needs a new record.
+Another read, signal or target needs a record.
 
 ## Harness › Tokens: session usage figures
 
@@ -168,7 +166,7 @@ The tenth, specified, not built (`docs/specs/2026-11-28-harness-token-inspector.
 | Never | message, tool or error text, a session-file path or a full session id in a payload, log or file; a stored figure |
 | Gate, record | `no_planted_text_leaves_any_inspector_result`; `d55c209e` |
 
-Another file, field or stored figure needs a new record.
+Another file, field or stored figure needs a record.
 
 ## Workshop › Asked, not done
 
@@ -184,7 +182,7 @@ The eleventh, specified, not built (`docs/specs/2026-11-27-missed-requests.md`):
 | Platforms | macOS and Windows |
 | Gate, record | the spec's criteria 2, 3, 5 and 6; `19077fe5` |
 
-Another field, recipient, schedule or file needs a new record.
+Another field, recipient, schedule or file needs a record.
 
 ## Agent panel: the API-key agent's tools
 
@@ -199,7 +197,7 @@ model (`babe4baa`):
 | Gate | the construction profile plus `get_constellation` only; a granted vault; a write applies at once only under `atlasWriteAppliesWithoutCard` with the turn's undo copy taken, and any call binding a folder outside the opened ones waits on a card that shows its arguments and previews nothing |
 | Record | every remembered reply a request body carries, as `toolReplies` (tool, characters, SHA-256; never the text) in `.ontology-atlas/llm-audit.jsonl` |
 
-Another tool, folder, recipient or record needs a new record.
+Another tool, folder, recipient or record needs a record.
 
 ## Workshop: hosting the person's agent tools in terminals
 
@@ -229,7 +227,7 @@ The thirteenth, `hosted-agent-terminal`, specified, not built
 A line leaves the file when its session ends, when an exit that ran the end
 rule removes it, when the person dismisses its row, or at a start that finds
 its repository ungranted or its worktree unlisted. Another program, argument,
-variable, kept value or signal needs a new decision record.
+variable, kept value or signal needs a record.
 
 ## Workshop: worktree changes and build folders
 
@@ -245,3 +243,8 @@ The fourteenth, `hosted-worktree-facts`, Terminal seat only, specified, not buil
 | Gate, record | terminals spec criteria 5, 7; `01b5d13d`; macOS only |
 
 Another folder, act or timer needs a record.
+
+## Agents: a terminal profile's Claude login
+
+The fifteenth, built: the Claude login mirror reads terminal profile
+logins. Scope and gate: record `e0c8ea7b`.

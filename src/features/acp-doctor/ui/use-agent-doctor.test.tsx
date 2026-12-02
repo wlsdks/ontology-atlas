@@ -140,6 +140,21 @@ describe('agent doctor screen', () => {
     expect(screen.queryByTestId('agent-doctor-fix-login')).toBeNull();
   });
 
+  it('signs a signed-out Claude folder in from the app instead of sending the person to a terminal', async () => {
+    diagnoseAgent.mockResolvedValue([ok('cli'), problem('login', true)]);
+    repairAgentCheck.mockResolvedValue([ok('cli'), ok('login')]);
+    renderHarness();
+
+    fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+    await waitFor(() => expect(screen.getByTestId('agent-doctor-fix-login')).toBeVisible());
+    expect(screen.getByTestId('agent-doctor-fix-login').textContent).toBe(ko.acpChat.doctor.signIn);
+    expect(screen.queryByTestId('agent-doctor-next-login')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('agent-doctor-fix-login'));
+    await waitFor(() => expect(repairAgentCheck).toHaveBeenCalledWith('claude-acp', 'login'));
+    await waitFor(() => expect(screen.queryByTestId('agent-doctor-fix-login')).toBeNull());
+  });
+
   it('draws the re-measured result after a fix', async () => {
     diagnoseAgent.mockResolvedValue([ok('cli'), problem('shadow-keychain')]);
     repairAgentCheck.mockResolvedValue([ok('cli'), ok('shadow-keychain')]);

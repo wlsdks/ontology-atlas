@@ -16,14 +16,14 @@ describe('agent chat intent', () => {
 
     requestAgentChat('claude-acp');
 
-    expect(listener).toHaveBeenCalledWith('claude-acp', null);
+    expect(listener).toHaveBeenCalledWith('claude-acp', null, null);
     unsubscribe();
   });
 
   it('carries one runtime across a destination change and consumes it once', () => {
     queueAgentChatIntent('codex');
 
-    expect(consumeQueuedAgentChatIntent()).toEqual({ runtimeId: 'codex', prompt: null });
+    expect(consumeQueuedAgentChatIntent()).toEqual({ runtimeId: 'codex', prompt: null, vaultRoot: null });
     expect(consumeQueuedAgentChatIntent()).toBeUndefined();
   });
 
@@ -31,14 +31,26 @@ describe('agent chat intent', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeAgentChatIntent(listener);
     requestAgentChat('claude-acp', 'Build a first ontology for /repo.');
-    expect(listener).toHaveBeenCalledWith('claude-acp', 'Build a first ontology for /repo.');
+    expect(listener).toHaveBeenCalledWith('claude-acp', 'Build a first ontology for /repo.', null);
     unsubscribe();
 
     queueAgentChatIntent('codex', 'Build a first ontology for /repo.');
     expect(consumeQueuedAgentChatIntent()).toEqual({
       runtimeId: 'codex',
       prompt: 'Build a first ontology for /repo.',
+      vaultRoot: null,
     });
+  });
+
+  it('carries the folder a request is for, live and across a destination change', () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeAgentChatIntent(listener);
+    requestAgentChat(null, 'Build a first map of /repo.', '/repo/atlas');
+    expect(listener).toHaveBeenCalledWith(null, 'Build a first map of /repo.', '/repo/atlas');
+    unsubscribe();
+
+    queueAgentChatIntent(null, 'Build a first map of /repo.', '/repo/atlas');
+    expect(consumeQueuedAgentChatIntent()?.vaultRoot).toBe('/repo/atlas');
   });
 
   it('a blank turn degrades to an ordinary open rather than sending nothing', () => {
@@ -47,11 +59,11 @@ describe('agent chat intent', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeAgentChatIntent(listener);
     requestAgentChat('claude-acp', '   ');
-    expect(listener).toHaveBeenCalledWith('claude-acp', null);
+    expect(listener).toHaveBeenCalledWith('claude-acp', null, null);
     unsubscribe();
 
     queueAgentChatIntent('codex', '   ');
-    expect(consumeQueuedAgentChatIntent()).toEqual({ runtimeId: 'codex', prompt: null });
+    expect(consumeQueuedAgentChatIntent()).toEqual({ runtimeId: 'codex', prompt: null, vaultRoot: null });
   });
 
   it('drops malformed queued data instead of opening an invented runtime', () => {

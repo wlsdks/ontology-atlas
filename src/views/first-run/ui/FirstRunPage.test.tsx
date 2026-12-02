@@ -45,7 +45,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => tau
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => tauriFsMocks);
 
 const agentMocks = vi.hoisted(() => ({
-  detectAcpRuntimes: vi.fn(async () => [] as unknown[]),
+  detectAcpRuntimes: vi.fn(async (_options?: { probeLogin?: boolean }) => [] as unknown[]),
   requestAgentChat: vi.fn(() => false),
   queueAgentChatIntent: vi.fn(),
 }));
@@ -180,8 +180,9 @@ describe('FirstRunPage', () => {
 
     it('asks a ready coding agent for a first draft of the project', async () => {
       pickProject('/Users/me/dev/shop');
-      agentMocks.detectAcpRuntimes.mockResolvedValue([
-        { id: 'claude', state: 'ready', verified: true, isolated: true },
+      // Without a login check the app reports a signed-in agent as unknown, never as ready.
+      agentMocks.detectAcpRuntimes.mockImplementation(async (options?: { probeLogin?: boolean }) => [
+        { id: 'claude', state: options?.probeLogin ? 'ready' : 'login-unknown', verified: true, isolated: true },
       ]);
       mocks.vault.openRecent = vi.fn(async () => ({ opened: true, starterWritten: 0, starterError: null }));
       render(<FirstRunPage />);
@@ -193,6 +194,7 @@ describe('FirstRunPage', () => {
         expect(agentMocks.queueAgentChatIntent).toHaveBeenCalledWith(
           null,
           expect.stringContaining('/Users/me/dev/shop'),
+          '/Users/me/dev/shop/atlas',
         );
       });
     });

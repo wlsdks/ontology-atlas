@@ -100,11 +100,9 @@ test('the command list reaches the slash menu', async ({ page }) => {
 test('thinking reaches the work trace', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 982 });
   const harness = await openLibraryWorkScenario(page, {});
-  await harness.think(page, 'A thought the transcript folds away by default.');
-  const group = page.getByTestId('acp-chat-work-group');
-  await expect(group).toBeVisible();
-  // Folded is the default; the words arrive only when asked for.
+  await harness.think(page, 'A thought the transcript gathers once the turn ends.');
+  // In the flow it is at most one live line; the words themselves open in the turn's dialog.
   await expect(page.locator('[data-acp-entry="thought"]')).toBeHidden();
-  await group.click();
-  await expect(page.locator('[data-acp-entry="thought"]').first()).toContainText('folds away by default');
+  await page.getByTestId('acp-chat-turn-thoughts').click();
+  await expect(page.getByTestId('acp-chat-thoughts-dialog').locator('[data-acp-entry="thought"]').first()).toContainText('gathers once the turn ends');
 });

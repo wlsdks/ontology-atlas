@@ -185,6 +185,8 @@ interface HarnessWindow extends Window {
     streamed(): LibraryWorkStreamProgress;
     think(text: string): void;
     mutateSource(path: string, text: string): void;
+    writeFiles(files: Record<string, string>): void;
+    tool(call: LibraryWorkToolCall): void;
     emitVectorStatus(status: VectorStatus): void;
     streamVectorStatus(base: VectorStatus, count: number, perSecond: number): void;
     vectorStream(): LibraryVectorStreamProgress;
@@ -199,6 +201,15 @@ export interface LibraryWorkStreamProgress {
 }
 
 export type LibraryWorkScenario = "successful-write" | "failed-unknown-target";
+
+/** One `tool_call` row as the adapter reports it, such as an Atlas read the agent made in its turn. */
+export interface LibraryWorkToolCall {
+  toolCallId: string;
+  title: string;
+  kind: string;
+  status: "pending" | "in_progress" | "completed" | "failed";
+  rawInput: Record<string, unknown>;
+}
 
 export interface LibraryVectorStreamProgress {
   emitted: number;
@@ -230,6 +241,10 @@ export interface LibraryWorkHarness {
   /** Emit one chunk of the agent's thinking, which the transcript folds into its work trace. */
   think(page: Page, text: string): Promise<void>;
   mutateSource(page: Page, path: string, text: string): Promise<void>;
+  /** Writes every file, then sends one `vault-changed`, as the watcher reports an agent's batch of writes. */
+  writeFiles(page: Page, files: Record<string, string>): Promise<void>;
+  /** Reports one tool call in the open turn. */
+  tool(page: Page, call: LibraryWorkToolCall): Promise<void>;
   /** Sends one `vault-vectors-status` event for the vault; later status commands answer it too. */
   emitVectorStatus(page: Page, status: VectorStatus): Promise<void>;
   /** What every later `vault_vectors_search` answers, whatever the question. */
@@ -362,11 +377,18 @@ export async function installLibraryWorkHarness(
         entries: Object.entries(files).filter(([path]) => path.endsWith(".md") || path.startsWith("sources/")).map(([relativePath, text]) => ({ relativePath, lastModified: mtimes[relativePath] ?? nextMtime, size: new TextEncoder().encode(text).length })),
         truncated: false, prunedDirs: [],
       });
-      const write = (path: string, content: string) => {
+      const store = (path: string, content: string) => {
         nextMtime += 1;
         files[path] = content;
         mtimes[path] = nextMtime;
         writes.push({ relativePath: path, content, mtime: nextMtime });
+      };
+      const write = (path: string, content: string) => {
+        store(path, content);
+        emit("vault-changed", {});
+      };
+      const writeFiles = (batch: Record<string, string>) => {
+        for (const [path, content] of Object.entries(batch)) store(path, content);
         emit("vault-changed", {});
       };
       const emitRead = () => {
@@ -661,7 +683,7 @@ export async function installLibraryWorkHarness(
       fixtureWindow.isTauri = true;
       fixtureWindow.__TAURI_INTERNALS__ = { transformCallback: (callback: EventCallback) => { const id = callbackId++; callbacks.set(id, callback); return id; }, invoke };
       fixtureWindow.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (event: string, id: number) => { listeners.get(event)?.delete(id); callbacks.delete(id); } };
-      fixtureWindow.__atlasLibraryWorkHarness = { moveMode: (modeId: string) => update({ sessionUpdate: "current_mode_update", currentModeId: modeId }), usage: (fields: Record<string, unknown>) => update({ ...fields, sessionUpdate: "usage_update" }), emitRead, emitWait, emitWrite, finish, answer, stream, streamed: () => ({ ...streamProgress }), think, mutateSource: write, emitVectorStatus: (status: VectorStatus) => { currentVectorStatus = status; if (status.failure === "modelGone") modelReady = false; else if (status.phase === "ready" || status.phase === "preparing") modelReady = true; emit("vault-vectors-status", { rootPath: vaultRoot, status }); }, streamVectorStatus: (base: VectorStatus, count: number, perSecond: number) => {
+      fixtureWindow.__atlasLibraryWorkHarness = { moveMode: (modeId: string) => update({ sessionUpdate: "current_mode_update", currentModeId: modeId }), usage: (fields: Record<string, unknown>) => update({ ...fields, sessionUpdate: "usage_update" }), emitRead, emitWait, emitWrite, finish, answer, stream, streamed: () => ({ ...streamProgress }), think, mutateSource: write, writeFiles, tool: (call: LibraryWorkToolCall) => update({ sessionUpdate: "tool_call", ...call }), emitVectorStatus: (status: VectorStatus) => { currentVectorStatus = status; if (status.failure === "modelGone") modelReady = false; else if (status.phase === "ready" || status.phase === "preparing") modelReady = true; emit("vault-vectors-status", { rootPath: vaultRoot, status }); }, streamVectorStatus: (base: VectorStatus, count: number, perSecond: number) => {
         const progress = { emitted: 0, total: count };
         vectorStreamProgress = progress;
         const startedAt = performance.now();
@@ -710,6 +732,8 @@ export async function installLibraryWorkHarness(
   }),
   think: (currentPage, text) => currentPage.evaluate((text) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.think(text), text),
   mutateSource: (currentPage, path, text) => currentPage.evaluate(({ path, text }) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.mutateSource(path, text), { path, text }),
+  writeFiles: (currentPage, files) => currentPage.evaluate((files) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.writeFiles(files), files),
+  tool: (currentPage, call) => currentPage.evaluate((call) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.tool(call), call),
   emitVectorStatus: (currentPage, status) => currentPage.evaluate((status) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.emitVectorStatus(status), status),
   streamVectorStatus: (currentPage, base, { count, perSecond }) => currentPage.evaluate(
     ({ base, count, perSecond }) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.streamVectorStatus(base, count, perSecond),
