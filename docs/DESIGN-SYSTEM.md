@@ -311,7 +311,7 @@ This list is the single canonical source. `.claude/rules/forbidden.md` carries a
 - Decorative arrows trailing a label (`Open →`, `Details →`, a trailing `ArrowRight` or `ArrowUpRight`). <!--dont:decorative-trailing-arrow-->
 - Cards in one grid whose height is decided by how much text each contains. <!--dont:content-decided-card-height-->
 
-Also held, with no resident key: tokenless visual values in JSX; touch-density chrome (48px and up) on desktop; a light panel slab on a dark canvas; `--map-*` referenced from a page outside topology; reviving the app-embedded terminal dock (`--terminal-*`, `docs/AGENT-GRAPH-WORKFLOW.md`); rarity glow, gems, loot and particles on decision surfaces. Every Don't holds app-wide.
+Also held, with no resident key: tokenless visual values in JSX; touch-density chrome (48px and up) on desktop; a light panel slab on a dark canvas; `--map-*` referenced from a page outside topology; reviving the app-embedded terminal dock (`--terminal-*`, `docs/AGENT-GRAPH-WORKFLOW.md`), a shell beside every screen: the one terminal surface allowed is Workshop's Terminal seat for agents Atlas started (records `d3de3e43`, `d966966e`), where nothing of Atlas is drawn over terminal content; rarity glow, gems, loot and particles on decision surfaces. Every Don't holds app-wide.
 
 ### Arrows carry information or they don't ship
 

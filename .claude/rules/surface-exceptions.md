@@ -20,8 +20,7 @@ section here.
 
 ## Reading the person's agent config files
 
-The first written exception to `local-first.md`'s rule against reads outside the
-vault:
+The first:
 
 | | |
 |---|---|
@@ -40,7 +39,7 @@ OS keychain.
 
 ## Reading a connected repository's harness files
 
-The second written exception, for Harness only:
+The second, for Harness only:
 
 | | |
 |---|---|
@@ -55,23 +54,23 @@ A new path, or any value, needs a new decision record.
 
 ## Reading the person's own agent processes
 
-The third written exception, for Work status only:
+The third, for Work status only:
 
 | | |
 |---|---|
-| Read | the person's own processes (uid filter first): parent, start time, working folder, and the executable path of one whose kernel name looks like an agent. On macOS, every 5 s while Work status is visible and its load switch (on by default) is on: memory, CPU time and kernel name of each process under an agent program; memory, CPU time and working folder of a process named `java` outside every agent's tree; and for the whole Mac, memory in use, macOS's pressure level, CPU in use, the 1- and 5-minute load average and the GPU's "Device Utilization %" |
+| Read | the person's own processes (uid filter first): parent, start time, working folder, and the executable path of one whose kernel name looks like an agent. On macOS, every 5 s while Work status is visible and its load switch (on by default) is on: memory, CPU time and kernel name of each process under an agent program; memory, CPU time and working folder of a process named `java` outside every agent's tree; and for the whole Mac, memory in use, macOS's pressure level, CPU in use, the 1- and 5-minute load average and the GPU's "Device Utilization %"; under a hosted session, each listening TCP port, nothing else of its sockets |
 | How | system APIs through crates already in `Cargo.lock`; one process listing and one usage read per process under an agent per sample, never per process on the Mac; no spawned program, no file, no root; the previous sample is the only one kept |
-| Returned to the page | for each worktree, the agent's pid, tool (Claude Code or Codex) and start time, and for a process that is, or sits under, a hosted session (thirteenth exception), that session's id, so Workshop draws the agent once; per worktree, memory and CPU in cores, and every tool group with a process there, the page showing the five largest (a closed list matched by kernel name; any other name counts as other programs) with count, memory and CPU; groups outside every room; for each session pid the page sent (at most 64), the memory, CPU and groups of the processes credited to that session; the Mac's totals, with no GPU figure when none is reported; never a folder, path, unlisted program name, or a pid the page does not already hold; session figures only for pids it sent |
-| Never read | arguments or environment (`KERN_PROCARGS2`, `/proc/<pid>/environ`), open files, another user's processes, a per-program GPU figure |
+| Returned to the page | for each worktree, the agent's pid, tool (Claude Code or Codex) and start time, and for a process that is, or sits under, a hosted session (thirteenth exception), that session's id, so Workshop draws the agent once; per worktree, memory and CPU in cores, and every tool group with a process there, the page showing the five largest (a closed list matched by kernel name; any other name counts as other programs) with count, memory and CPU; groups outside every room; for each session pid the page sent (at most 64), the memory, CPU and groups of the processes credited to that session; the Mac's totals, with no GPU figure when none is reported; never a folder, path, unlisted program name, or a pid the page does not already hold; per hosted session, each listening program's ports, kind, memory, CPU |
+| Never read | arguments or environment (`KERN_PROCARGS2`, `/proc/<pid>/environ`), open files (listening ports aside), another user's processes, a per-program GPU figure |
 | Platforms | macOS and Linux for the agent processes; the load read on macOS only; Windows reads none |
 | Gate | `src-tauri/src/work_status/worktrees/tests.rs`; for load, the tests under `src-tauri/src/work_status/load/` |
-| Record | `87d3ada9`; load: `43842310`; per session: `635500f0`; hosted session id: `d3de3e43` |
+| Record | `87d3ada9`; load: `43842310`; per session: `635500f0`; hosted session id: `d3de3e43`; ports: `01b5d13d` |
 
 A new field, a signal or a send needs a new decision record.
 
 ## Reading agent settings from every scope
 
-The fourth written exception, for Harness only:
+The fourth, for Harness only:
 
 | | |
 |---|---|
@@ -88,7 +87,7 @@ decision record.
 
 ## Running the person's Claude Code for its session list
 
-The fifth written exception, for Work status only:
+The fifth, for Work status only:
 
 | | |
 |---|---|
@@ -109,7 +108,7 @@ new decision record.
 
 ## Watching the repository's worktrees for file changes
 
-The sixth written exception, for Work status only:
+The sixth, for Work status only:
 
 | | |
 |---|---|
@@ -218,16 +217,31 @@ The thirteenth, `hosted-agent-terminal`, specified, not built
 | Read from the agent | one word per hook event; nothing from a hook's payload; no transcript or session file of a hosted session is opened, and the fifth exception skips them (the tenth reads named fields of session files, never conversation text) |
 | Carried | its terminal bytes: drawn, held in memory, read only as terminal control sequences; never logged, stored, signalled, put in a fact sheet or sent. Typed input is parsed only to tell Enter, a digit, a lone Escape and Ctrl+C apart; a link in the output opens only if `http` or `https`, on a press |
 | Read from the Mac | at spawn, the root's pid and start time; at End, one listing of the session's programs: pid, parent, group, terminal, owner, start time |
-| Signal | at End, at Atlas's Quit, on the exit path of Dock Quit, logout and Mac restart, and before an update's restart: the PTY closed, then `SIGTERM` to each listed program after the check below |
-| Kept | the notice socket file, new for each run, in `<app data>/sessions/<channel>/` (0700) or, for a long home path, the per-user temporary folder; one line per live session (repository, worktree id, tool, start time) in one file (0600), always in app data, never the temporary folder. In `<app data>/settings.json` (0600): the switch, notifications on, finished turns on |
+| Signal | at End, at Atlas's Quit, on the exit path of Dock Quit, logout and Mac restart, and before an update's restart: the PTY closed, then `SIGTERM` to each listed program after the check below. On Stop of one listed program, after one question: `SIGTERM` to it, same check |
+| Kept | the notice socket file, new for each run, in `<app data>/sessions/<channel>/` (0700) or, for a long home path, the per-user temporary folder; one line per live session (repository, worktree id, tool, start time) in one file (0600), always in app data, never the temporary folder. In `<app data>/settings.json` (0600): the switch, notifications on, finished turns on. In memory only: a start name (20 characters at most); the last hour's words, 256 at most |
 | Said on screen | before a start: it ends when Atlas quits. Before Atlas's own Quit or the last window's close with agents alive: how many will end. After End, always: programs an agent detached earlier may still be running and Atlas cannot see them |
 | Never | `SIGKILL`, `SIGSTOP`; a signal to pid 1 or less, to Atlas or its ancestors, to another user's process, or to a pid whose start time, owner or parent changed; a listing by process group once the root has been collected; a program outside a session Atlas started; a settings, transcript or session file opened or written; a captured environment value in the page, a log or a file; a clipboard read answered; a listening port; the network |
 | Not covered | what one macOS account lets any program do: read another session's token from the process table and falsify its row |
 | Platforms | macOS; Windows and Linux show one line |
 | Gate | no planted marker leaves the terminal road; no listening port; the tool's settings file byte-identical before and after; a wrong token moves nothing; a variable planted in the app's environment is absent from the agent; a stranger holding an exited root's number is not signalled; a planted session file of a hosted stand-in is never opened; a `file:`, custom-scheme or `javascript:` link opens nothing |
-| Record | `d3de3e43` |
+| Record | `d3de3e43`, `d966966e`, `96633169`, `01b5d13d` |
 
 A line leaves the file when its session ends, when an exit that ran the end
 rule removes it, when the person dismisses its row, or at a start that finds
 its repository ungranted or its worktree unlisted. Another program, argument,
 variable, kept value or signal needs a new decision record.
+
+## Workshop: worktree changes and build folders
+
+The fourteenth, `hosted-worktree-facts`, Terminal seat only, specified, not built:
+
+| | |
+|---|---|
+| Run, read | via `runner.rs` in a hosted worktree: `git diff --numstat`, Git's ignored-folder list; changed paths with line counts, hashes of other hosted worktrees' changed paths, listed build folder sizes by a stat-only walk (300k entries at most) |
+| Returned | names with counts; which another hosted session also changed, with its id; build folder paths and sizes; ids for the two acts |
+| When | while the seat shows, on an open, a headline change or a finished move; no timer; one Git process, one walk at a time |
+| Write | on Move to Trash, after one question: each folder still real, ignored and listed, to the macOS Trash; a log line first, no path |
+| Never | file text; a delete; a symlink, file, dependency folder, `.git`, tracked or outside path moved; a path or pid from the page; the network |
+| Gate, record | terminals spec criteria 5, 7; `01b5d13d`; macOS only |
+
+Another folder, act or timer needs a record.
