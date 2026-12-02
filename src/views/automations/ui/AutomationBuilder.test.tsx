@@ -41,6 +41,16 @@ describe('AutomationBuilder', () => {
     expect(screen.getByTestId('automation-widens')).toHaveTextContent(en.automations.editWidens);
   });
 
+  it('asks this Mac again when an edit turns a flagging source check into an agent review', () => {
+    const check: RoundRecord = { id: 'docs', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'mark',
+      cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z', places: [{ kind: 'vault', paths: [] }] };
+    renderBuilder({ round: check });
+    place('do', 'reviewOntology');
+    expect(screen.getByTestId('automation-preview')).toHaveAttribute('data-preview', 'reviewOntology');
+    expect(screen.getByTestId('automation-save')).toHaveTextContent(en.automations.allowAndSave);
+    expect(screen.getByTestId('automation-widens')).toBeInTheDocument();
+  });
+
   it('breaks the connector for a Then that cannot follow, names both blocks and refuses to save, keeping the rest', () => {
     const props = renderBuilder();
     place('then', 'markAccurate');

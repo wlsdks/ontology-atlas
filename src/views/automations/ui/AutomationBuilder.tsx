@@ -88,7 +88,8 @@ export function AutomationBuilder({
   const name = settings.name?.trim() || derivedName;
   const cadence = settingsCadence(settings);
   const record = chainRecord({ chain, settings, round, name, now: new Date() });
-  const widened = round !== null && record !== null && roundWidens(round, record);
+  // A different Do block is a different kind of run, which this Mac never allowed for this automation.
+  const widened = round !== null && record !== null && (record.kind !== round.kind || roundWidens(round, record));
   const asksToAllow = round === null || !allowedHere || widened;
   const noGit = chain.do === 'recheckConcepts' && inRepository === false;
   const canSave = record !== null && settingsTimeValid(settings) && !noGit && !saving;
