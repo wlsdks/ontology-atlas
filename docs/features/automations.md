@@ -29,11 +29,29 @@ under reduced motion it rests with one proposal waiting. Saving the first schedu
 rises. The new-schedule button keeps its place in the header bar. The header bar starts at the page
 gutter like every destination's; the body wears the 960px column centred at every width, as Agents does.
 Without a folder, the installed app opens a folder in place.
-Cancelling a new schedule returns keyboard
-focus to the header action in both lanes, including after an unfocused native pointer click.
+Cancelling a new schedule, or pressing Escape in the builder, returns to the list without writing
+and returns keyboard focus to the header action in both lanes.
 
-Edit opens the schedule's own sheet on the schedule as it stands, with its name, cadence and
-scope editable. Saving keeps its id and its run history and recomputes its next run. When the
+**New automation** and Edit open one builder in place of the list, in the same column: three
+blocks joined left to right, **When → Do → Then**. When is On a schedule; Do is Check sources
+against the wiki, Import from a connected service, Recheck concepts whose code changed or
+Propose one ontology improvement; Then is Leave it for review, Write wiki drafts or Mark concepts
+still accurate. Pressing a block shows, at the column's right inset, its settings (cadence,
+folders, service with scope and query, concepts per run, focus) with **Change block**, or the
+slot's blocks to pick from; a Then block shows its slot's blocks at once. The tab picks only the
+default chain: Ontology starts on Propose one ontology improvement → Leave it for review, every
+six hours; Documents on Check sources → Leave it for review, every hour. Under the chain one
+sentence, **What will happen**, says the cadence, what a run reads and writes and what it never
+writes, with the agent-run cost under it. Only five chains save, the ones the runner executes; a
+Then that cannot follow its Do breaks the connector between them, names both blocks and disables
+saving, keeping every other pick. A chain that needs the agent while none is ready says its runs
+stop until one is signed in, with **Open Agents**, and still saves. While the automation runs a
+light travels its connectors and the builder says saved changes apply from the next run; after a
+failed run it says so with a press into its run history. A chain saves the same record, field
+for field, that the schedule forms saved, so an unchanged automation keeps this Mac's allow.
+Decision: `docs/records/decisions/2026-12-03-automation-block-chain-*.md`.
+
+Saving an edit keeps the automation's id and its run history and recomputes its next run. When the
 edit lets the schedule do more than this Mac allowed (run more often or on more days, read or
 write somewhere new, or rewrite a stale page instead of marking it), the press reads "Allow and
 save" above a line saying so, and saving allows the new version on this Mac. The allowance
@@ -54,8 +72,8 @@ every cited source and runs the page check with no agent turn; when a page went 
 marks it or spends one agent turn redrafting only the stale sources, and the new page waits as
 a draft. **Documents from a service** is one agent turn per pass through one attached connector:
 re-read what the service sent, bring in what is new (capped), and redraft the pages that
-changed. Registration is one sheet whose primary press reads **Allow and save** above the exact
-scope granted and the daily agent-turn bill in words; during a pass that standing scope answers
+changed. Registration is the builder, whose primary press reads **Allow and schedule** under the
+sentence of what a run will do and the daily agent-turn bill in words; during a pass that standing scope answers
 every permission request and refuses anything outside `sources/` and draft `wiki/` pages,
 naming the refusal in the run. Schedules live in `.ontology-atlas/rounds.json` and their runs
 in `.ontology-atlas/rounds-ledger.jsonl`. Decision:
@@ -95,9 +113,9 @@ An ontology check stays read-only: it may inspect evidence and propose changes, 
 concepts, relations, files, or meaning receipts. An Atlas write the agent asks for during a
 pass is refused at once and named in the run's tool activity.
 
-A recheck is the Ontology lane's second kind, chosen in the same sheet ("What it does") and
-fixed once saved. It needs the folder to be in a Git repository; outside one the sheet says
-so and cannot save. Each run first asks Git whether it may commit: with no commit yet, a
+A recheck is the chain Recheck concepts whose code changed → Mark concepts still accurate. An
+edit that changes an automation's Do block asks this Mac to allow it again. A recheck needs the
+folder to be in a Git repository; outside one the builder says so and cannot save. Each run first asks Git whether it may commit: with no commit yet, a
 detached `HEAD`, a merge, rebase, cherry-pick, revert or bisect in progress, or the remote's
 recorded default branch checked out, it holds with no agent turn. With no remote, or none
 recorded, it commits on the checked-out branch. It then takes the concepts whose cited code
