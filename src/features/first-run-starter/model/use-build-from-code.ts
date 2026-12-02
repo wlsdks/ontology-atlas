@@ -110,7 +110,7 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
         id: CURRENT_LOCAL_FS_HANDLE_ID,
         handle: createTauriVaultHandle(location.vaultRoot),
         desktopRootPath: location.vaultRoot,
-        name: PROJECT_VAULT_DIR,
+        name: projectFolderName(location.projectRoot),
         createdAt: now,
         lastAccessedAt: now,
       });
@@ -128,4 +128,9 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
 /** Never the thrown English, which cannot know the reader's language. */
 function failureCodeOrEmpty(error: unknown): string {
   return failureCodeOf(error) ?? '';
+}
+
+/** The project's own folder name, which every map made inside a code project would otherwise share as `atlas`. */
+function projectFolderName(projectRoot: string): string {
+  return projectRoot.split(/[\\/]+/).filter(Boolean).at(-1) ?? PROJECT_VAULT_DIR;
 }

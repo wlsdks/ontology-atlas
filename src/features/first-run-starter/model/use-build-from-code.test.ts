@@ -8,6 +8,10 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
   ensureTauriChildDirectory: vi.fn(async () => undefined),
 }));
 
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-handle', () => ({
+  createTauriVaultHandle: (path: string) => ({ kind: 'directory', name: path.split('/').at(-1) }),
+}));
+
 import { useBuildFromCode } from './use-build-from-code';
 
 const deps = { openRecord: vi.fn(async () => undefined), handoff: vi.fn() };
@@ -39,4 +43,17 @@ describe('offering a code folder picked to open', () => {
     });
     expect(deps.openRecord).not.toHaveBeenCalled();
   });
+
+  it('names the map it creates after the project, so the rail and recent folders do not all say atlas', async () => {
+    listings.byPath['/Users/dana/shop'] = ['package.json', 'src'];
+    const { result } = renderHook(() => useBuildFromCode(deps));
+    await act(async () => {
+      await result.current.offerProject('/Users/dana/shop', { asPicked: true });
+    });
+    await act(async () => {
+      await result.current.confirm();
+    });
+    expect(deps.openRecord).toHaveBeenCalledWith(expect.objectContaining({ name: 'shop', desktopRootPath: '/Users/dana/shop/atlas' }));
+  });
 });
+
