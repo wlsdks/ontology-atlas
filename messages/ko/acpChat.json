@@ -517,5 +517,10 @@
   "limitNear": {
     "fiveHour": "5시간 한도 {percent, number}%",
     "weekly": "주간 한도 {percent, number}%"
+  },
+  "thoughts": {
+    "open": "생각 {count}개",
+    "title": "에이전트의 생각",
+    "close": "닫기"
   }
 }

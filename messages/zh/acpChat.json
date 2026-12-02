@@ -517,5 +517,10 @@
   "limitNear": {
     "fiveHour": "5 小时限额已用 {percent, number}%",
     "weekly": "每周限额已用 {percent, number}%"
+  },
+  "thoughts": {
+    "open": "思考 {count} 条",
+    "title": "智能体的思考",
+    "close": "关闭"
   }
 }

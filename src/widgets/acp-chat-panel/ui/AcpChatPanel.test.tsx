@@ -517,16 +517,13 @@ describe('chat panel: draws only what happened', () => {
       method: 'session/update',
       params: { update: { sessionUpdate: 'agent_thought_chunk', content: { text: '**어디부터** 볼까' } } },
     });
-    await waitFor(() => expect(screen.getByTestId('acp-chat-work-group')).toBeInTheDocument());
-    expect(screen.getByTestId('acp-chat-work-group')).toHaveAttribute('aria-expanded', 'false');
+    const opener = await screen.findByTestId('acp-chat-turn-thoughts');
     expect(document.querySelector('[data-acp-entry="thought"]')).toBeNull();
     expect(document.querySelector('[data-acp-entry="agent"]')).toBeNull();
 
-    fireEvent.click(screen.getByTestId('acp-chat-work-group'));
-    await waitFor(() =>
-      expect(document.querySelector('[data-acp-entry="thought"]')).toBeInTheDocument(),
-    );
-    expect(screen.getByTestId('acp-chat-work-group')).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(opener);
+    const dialog = await screen.findByTestId('acp-chat-thoughts-dialog');
+    expect(dialog.querySelector('[data-acp-entry="thought"]')).not.toBeNull();
     expect(screen.queryByText('**어디부터** 볼까')).toBeNull();
     expect(screen.getByText('어디부터').tagName).toBe('STRONG');
   });
@@ -560,25 +557,21 @@ describe('chat panel: draws only what happened', () => {
     expect(screen.getByTestId('acp-status-words')).not.toHaveClass('acp-working-shimmer');
   });
 
-  it('an active work group sweeps its title, and a finished one does not', async () => {
+  it('shows what the agent is thinking as one line while it thinks, and gathers it once the turn ends', async () => {
     await bootSession();
     await startUserTurn('go');
     emit({
       jsonrpc: '2.0',
       method: 'session/update',
-      params: { update: { sessionUpdate: 'agent_thought_chunk', content: { text: 'planning' } } },
+      params: { update: { sessionUpdate: 'agent_thought_chunk', content: { text: '**Planning the map**\n\nfirst the domains' } } },
     });
-    await waitFor(() =>
-      expect(document.querySelector('[data-acp-entry="work-group"]')).toHaveAttribute('data-work-active', 'true'),
-    );
-    const title = () => screen.getByTestId('acp-chat-work-group').querySelector('.acp-working-shimmer');
-    expect(title()).toHaveTextContent('workGroup');
+    const live = await screen.findByTestId('acp-chat-live-thought');
+    expect(live).toHaveTextContent('Planning the map');
+    expect(live.querySelector('.acp-working-shimmer')).not.toBeNull();
 
     act(() => replyTo('session/prompt', { stopReason: 'end_turn' }));
-    await waitFor(() =>
-      expect(document.querySelector('[data-acp-entry="work-group"]')).toHaveAttribute('data-work-active', 'false'),
-    );
-    expect(title()).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId('acp-chat-live-thought')).toBeNull());
+    expect(screen.getByTestId('acp-chat-turn-thoughts')).toBeInTheDocument();
   });
 
   it('a tool line appears once the call is made, and its status only changes when told', async () => {
@@ -692,7 +685,7 @@ describe('chat panel: draws only what happened', () => {
     await waitFor(() =>
       expect(document.querySelector('[data-acp-entry="tool"]')).toBeInTheDocument(),
     );
-    expect(screen.queryByTestId('acp-chat-work-group')).toBeNull();
+    expect(screen.queryByTestId('acp-chat-live-thought')).toBeNull();
   });
 
   it('says how much came back, using the number the tool itself reported', async () => {

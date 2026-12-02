@@ -517,5 +517,10 @@
   "limitNear": {
     "fiveHour": "5時間の上限の{percent, number}%",
     "weekly": "週間の上限の{percent, number}%"
+  },
+  "thoughts": {
+    "open": "考え{count}件",
+    "title": "エージェントの考え",
+    "close": "閉じる"
   }
 }

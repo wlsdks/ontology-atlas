@@ -517,5 +517,10 @@
   "limitNear": {
     "fiveHour": "{percent, number}% of 5-hour limit",
     "weekly": "{percent, number}% of weekly limit"
+  },
+  "thoughts": {
+    "open": "{count, plural, one {# thought} other {# thoughts}}",
+    "title": "What the agent thought",
+    "close": "Close"
   }
 }
