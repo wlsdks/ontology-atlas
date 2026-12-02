@@ -890,11 +890,7 @@
     "sources": "Sources",
     "sourcesCount": "Source files",
     "wiki": "Wiki",
-    "wikiCount": "Wiki pages",
-    "ontology": "Ontology",
-    "ontologyViews": "Ontology view",
-    "conceptDocuments": "Concept documents",
-    "conceptSets": "Concept sets"
+    "wikiCount": "Wiki pages"
   },
   "collections": {
     "eyebrow": "ONTOLOGY / CONCEPT SETS",

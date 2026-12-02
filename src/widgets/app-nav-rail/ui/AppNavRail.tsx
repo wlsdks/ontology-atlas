@@ -7,7 +7,7 @@ import type {
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
-import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
+import { isMapCanvasRoute, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { useTranslations } from "use-intl";
 import {
   Blocks,
@@ -227,7 +227,7 @@ export function AppNavRail({
                     // The anchor keeps its href for new tabs, modifier clicks and the keyboard.
                     event.preventDefault();
                     const target = withRouteFocus(address);
-                    if (id === "map" && !isActive) {
+                    if (id === "map" && !isMapCanvasRoute(pathname)) {
                       beginMapNavigation(() => void navigate(target), pathname + window.location.search);
                     } else {
                       cancelMapNavigation();

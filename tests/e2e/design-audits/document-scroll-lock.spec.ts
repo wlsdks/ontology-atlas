@@ -29,19 +29,9 @@ test.describe("document scroll lock: the shell owns the viewport", () => {
         await installDesktopRailRuntime(page);
         await page.setViewportSize({ width: w, height: h });
         await mountDesktopVault(page, "ko");
-        await page.goto(
-          route === "/ko/docs/?guides=off"
-            ? "/ko/library/?tab=ontology&guides=off"
-            : route,
-          { waitUntil: "domcontentloaded" },
-        );
+        await page.goto(route, { waitUntil: "domcontentloaded" });
         if (route === "/ko/docs/?guides=off") {
-          await expect(page).toHaveURL(
-            (url) => url.pathname === "/ko/library/" && url.searchParams.get("tab") === "ontology",
-          );
-          await expect(
-            page.locator('#library-workspace-tabpanel-ontology [data-docs-viewer]'),
-          ).toBeVisible();
+          await expect(page.locator('[data-testid="map-documents-panel"] [data-docs-viewer]')).toBeVisible();
         }
         // During the gateway's Suspense swap there are briefly two <main> elements — first() just confirms readiness.
         await expect(page.locator("main").first()).toBeVisible({ timeout: 20_000 });

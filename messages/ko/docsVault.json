@@ -1,7 +1,7 @@
 {
   "compatibility": {
     "title": "문서",
-    "back": "위키로 돌아가기"
+    "back": "개념 문서로 돌아가기"
   },
   "header": {
     "openTreeAriaLabel": "문서 목록 열기",
@@ -396,5 +396,12 @@
   "proofHealthOpenQueue": "온톨로지 문서 열기",
   "review": {
     "writeFailed": "검토 표시를 파일에 저장하지 못했어요. 바뀐 건 없어요."
+  },
+  "workspace": {
+    "title": "문서",
+    "views": "문서 보기",
+    "conceptDocuments": "개념 문서",
+    "conceptSets": "개념 묶음",
+    "backToMap": "지도로 돌아가기"
   }
 }

@@ -8,6 +8,7 @@ describe('which link presses crossfade the pane', () => {
   it('crossfades a plain press in the pane that leads to another screen', () => {
     expect(linkPressSwapsPane(PLAIN, '/projects/detail/?slug=atlas', '/projects')).toBe(true);
     expect(linkPressSwapsPane(PLAIN, '/docs/', '/library/')).toBe(true);
+    expect(linkPressSwapsPane(PLAIN, '/docs/?slug=capabilities%2Fcheckout', '/projects/')).toBe(true);
   });
 
   it.each([

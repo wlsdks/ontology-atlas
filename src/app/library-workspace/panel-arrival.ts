@@ -1,8 +1,6 @@
-export type LibraryTab = 'sources' | 'wiki' | 'ontology';
+export type LibraryTab = 'sources' | 'wiki';
 
 type FadeToken = '--motion-base' | '--motion-fast';
-
-const LOADING_SELECTOR = '[data-route-loading]';
 
 export function tokenMs(raw: string): number {
   const value = raw.trim();
@@ -10,14 +8,9 @@ export function tokenMs(raw: string): number {
   return value.endsWith('ms') ? amount : amount * 1000;
 }
 
-function isSegment(tab: LibraryTab): boolean {
-  return tab === 'sources' || tab === 'wiki';
-}
-
 export function tabSwitchFade(from: LibraryTab, to: LibraryTab, reduced: boolean): FadeToken | null {
   if (from === to) return null;
-  if (reduced) return '--motion-fast';
-  return isSegment(from) && isSegment(to) ? '--motion-base' : null;
+  return reduced ? '--motion-fast' : '--motion-base';
 }
 
 export function prefersReducedMotion(): boolean {
@@ -31,24 +24,4 @@ export function fadeIn(element: HTMLElement, token: FadeToken): void {
   if (duration <= 0) return;
   const easing = style.getPropertyValue('--motion-ease').trim() || undefined;
   element.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing });
-}
-
-export function whenLoaded(host: HTMLElement, onLoaded: () => void): (() => void) | undefined {
-  if (!host.querySelector(LOADING_SELECTOR)) return undefined;
-  const observer = new MutationObserver(() => {
-    if (host.querySelector(LOADING_SELECTOR)) return;
-    observer.disconnect();
-    onLoaded();
-  });
-  observer.observe(host, { childList: true, subtree: true });
-  return () => observer.disconnect();
-}
-
-export function whenIdle(task: () => void): () => void {
-  if (typeof window.requestIdleCallback === 'function') {
-    const id = window.requestIdleCallback(task);
-    return () => window.cancelIdleCallback(id);
-  }
-  const id = window.setTimeout(task, 0);
-  return () => window.clearTimeout(id);
 }

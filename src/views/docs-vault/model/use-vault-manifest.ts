@@ -8,15 +8,14 @@ import {
 
 /**
  * The open folder's documents as this reader scopes them, and the document its address names: the
- * selected document is the address's `?slug=`, resolved through moves and the packaged prefix.
+ * selected document is the address's `?slug=`, resolved through moves and the packaged prefix. An
+ * address naming an existing file outside the concept documents opens that one file alone.
  */
 export function useVaultManifest({
   querySlug,
-  legacyEntry,
   documentScope,
 }: {
   querySlug: string | null;
-  legacyEntry: boolean;
   documentScope: 'all' | 'ontology';
 }) {
   const manifest = useOpenFolderManifest();
@@ -25,15 +24,14 @@ export function useVaultManifest({
     [manifest.aliases, manifest.docs, querySlug],
   );
   const legacyTargetDoc = useMemo(
-    () => legacyEntry && normalizedQuerySlug
+    () => normalizedQuerySlug
       ? manifest.docs.find((doc) => doc.slug === normalizedQuerySlug) ?? null
       : null,
-    [legacyEntry, manifest.docs, normalizedQuerySlug],
+    [manifest.docs, normalizedQuerySlug],
   );
   const legacyDocumentMode = Boolean(
     legacyTargetDoc && !isAuthorableOntologyDocument(legacyTargetDoc),
   );
-  const legacyRedirectToLibrary = legacyEntry && !legacyDocumentMode;
   const scopedDocs = useMemo(
     () => legacyDocumentMode && legacyTargetDoc
       ? [legacyTargetDoc]
@@ -46,15 +44,6 @@ export function useVaultManifest({
     () => new Set(scopedDocs.map((doc) => doc.slug)),
     [scopedDocs],
   );
-  const outOfScopeQuerySlug =
-    documentScope === 'ontology' &&
-    !legacyEntry &&
-    normalizedQuerySlug &&
-    manifest.docs.some((doc) => doc.slug === normalizedQuerySlug) &&
-    !scopedDocSlugs.has(normalizedQuerySlug)
-      ? normalizedQuerySlug
-      : null;
-
   const ontologyDerivation = useMemo(
     () => deriveOntologyFromVault(manifest),
     [manifest],
@@ -94,10 +83,8 @@ export function useVaultManifest({
     normalizedQuerySlug,
     selectedSlug,
     legacyDocumentMode,
-    legacyRedirectToLibrary,
     scopedDocs,
     scopedDocSlugs,
-    outOfScopeQuerySlug,
     selectedDoc,
     ontologyDerivation,
     docsBySlug,

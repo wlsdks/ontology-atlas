@@ -155,35 +155,35 @@ export function buildWebviewEvidencePayload(
           "use visual evidence for node-level rendering; do not infer DOM-card counts from the canvas engine",
       }
       : null;
-  const libraryRoute = /\/library\/?(?:\?|$)/.test(evidenceRoute(payload?.href));
-  const librarySelectedTab = markerText(markers, "librarySelectedTab");
-  const libraryOntologyContentState = markerText(
-    markers,
-    "libraryOntologyContentState",
-  );
+  const route = evidenceRoute(payload?.href);
+  const libraryRoute = /\/library\/?(?:\?|$)/.test(route);
   const librarySurfaceProof = libraryRoute
     ? {
         proof: "library-rendered-surface",
+        status: markers.librarySurface === true && markers.libraryNav === true ? "proved" : "incomplete",
+        route,
+        selectedTab: markerText(markers, "librarySelectedTab"),
+        selectedPanelVisible: markers.librarySelectedPanelVisible === true,
+      }
+    : null;
+  const documentsRoute = /\/docs\/?(?:\?|$)/.test(route);
+  const documentsContentState = markerText(markers, "mapDocumentsContentState");
+  const mapDocumentsProof = documentsRoute
+    ? {
+        proof: "map-documents-rendered-surface",
         status:
-          markers.librarySurface === true &&
-          markers.libraryNav === true &&
-          (librarySelectedTab !== "ontology" ||
-            (markers.librarySelectedPanelVisible === true &&
-              markerNumber(markers, "libraryOntologyHeadingCount") === 1 &&
-              ["document-reader", "ontology-starter"].includes(
-                libraryOntologyContentState,
-              )))
+          markers.mapDocumentsPanelVisible === true &&
+          markerNumber(markers, "mapDocumentsHeadingCount") === 1 &&
+          ["document-reader", "ontology-starter"].includes(documentsContentState)
             ? "proved"
             : "incomplete",
-        route: evidenceRoute(payload?.href),
-        selectedTab: librarySelectedTab,
-        selectedPanelVisible: markers.librarySelectedPanelVisible === true,
-        ontologyHeadingCount: markerNumber(markers, "libraryOntologyHeadingCount"),
-        ontologyContentState: libraryOntologyContentState,
-        ontologyReaderVisible: markers.libraryOntologyReaderVisible === true,
-        ontologyStarterVisible: markers.libraryOntologyStarterVisible === true,
+        route,
+        headingCount: markerNumber(markers, "mapDocumentsHeadingCount"),
+        contentState: documentsContentState,
+        readerVisible: markers.mapDocumentsReaderVisible === true,
+        starterVisible: markers.mapDocumentsStarterVisible === true,
         agentNextAction:
-          libraryOntologyContentState === "ontology-starter"
+          documentsContentState === "ontology-starter"
             ? "create-the-first-ontology-nodes"
             : "read-the-selected-ontology-document",
       }
@@ -195,6 +195,7 @@ export function buildWebviewEvidencePayload(
     composerBlockingProof,
     topologyRenderProof,
     librarySurfaceProof,
+    mapDocumentsProof,
   };
 }
 

@@ -8,14 +8,15 @@ import { waitForPageSettled } from "../settle";
  */
 
 const DESTINATIONS = [
-  { id: "library", url: /\/library\//, section: "ontology" },
+  { id: "library", url: /\/library\// },
   { id: "automations", url: /\/automations\// },
   { id: "projects", url: /\/project\/fallback\/\?slug=/ },
   { id: "map", url: /\/topology\// },
 ] as const;
 
 const TITLE_ROUTES = [
-  "/ko/library/?tab=ontology",
+  "/ko/library/",
+  "/ko/docs/",
   "/ko/architecture/",
   "/ko/projects/",
   "/ko/agents/",
@@ -92,11 +93,6 @@ test.describe("rail destinations", () => {
     for (const destination of DESTINATIONS) {
       await page.getByTestId(`app-nav-rail-item-${destination.id}`).click();
       await page.waitForURL(destination.url);
-      if ("section" in destination) {
-        const tab = page.getByTestId(`library-workspace-${destination.section}`);
-        await tab.click();
-        await expect(tab).toHaveAttribute("aria-selected", "true");
-      }
       await waitForPageSettled(page);
 
       await expect

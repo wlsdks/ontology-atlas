@@ -180,9 +180,9 @@ The desktop rail's order and hrefs come from
 
 | Destination | Route | Feature file |
 |---|---|---|
-| Map | `/` (with a loaded vault), `/topology` | [`features/map/`](features/map/README.md), [first run](features/first-run.md), [gateway](features/gateway.md) |
+| Map | `/` (with a loaded vault), `/topology`, and its Documents view `/docs` | [`features/map/`](features/map/README.md), [Documents view](features/map/documents-view.md), [first run](features/first-run.md), [gateway](features/gateway.md) |
 | Harness | `/architecture` | [`harness.md`](features/harness.md) |
-| Wiki (formerly Library; sources are a place inside it) | `/library` (`/docs` is its ontology-tab compatibility entry) | [`features/library/`](features/library/workspace.md) — source import feedback, local Wiki questions (by words, and by meaning in the app once set up), cited ACP reports, document export, Ontology bookmarks, and optional Jev advice |
+| Wiki (formerly Library; sources are a place inside it) | `/library` | [`features/library/`](features/library/workspace.md) — source import feedback, local Wiki questions (by words, and by meaning in the app once set up), cited ACP reports, document export, and optional Jev advice |
 | Automations | `/automations` | [`automations.md`](features/automations.md) |
 | Projects | `/projects`, `/project/*` | [`projects.md`](features/projects.md) |
 | Agents | `/agents` (tabs: `src/views/agents/lib/agents-tab-state.ts`) | [`agents.md`](features/agents.md) |

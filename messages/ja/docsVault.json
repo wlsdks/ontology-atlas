@@ -1,7 +1,7 @@
 {
   "compatibility": {
     "title": "文書",
-    "back": "Wikiに戻る"
+    "back": "概念の文書に戻る"
   },
   "header": {
     "openTreeAriaLabel": "文書一覧を開く",
@@ -396,5 +396,12 @@
   "proofHealthOpenQueue": "オントロジー文書を開く",
   "review": {
     "writeFailed": "レビューをファイルに保存できませんでした。何も変更されていません。"
+  },
+  "workspace": {
+    "title": "文書",
+    "views": "文書の表示",
+    "conceptDocuments": "概念の文書",
+    "conceptSets": "概念セット",
+    "backToMap": "マップに戻る"
   }
 }

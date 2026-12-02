@@ -12,7 +12,7 @@ export function useLibraryImportFlow({ handle }: { handle: FileSystemDirectoryHa
   const connectors = useVaultConnectors(handle);
   const navigate = useNavigate({ from: '/$locale' });
   const openConcept = useCallback((slug: string) => {
-    const address = docsVaultAddress({ slug, collection: "ontology" });
+    const address = docsVaultAddress({ slug });
     navigateWithViewTransition(address, () => void navigate(address));
   }, [navigate]);
   const openImport = useCallback(() => setImportOpen(true), []);

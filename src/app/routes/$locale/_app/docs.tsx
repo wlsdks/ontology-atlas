@@ -1,14 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { Suspense } from 'react';
+import { MapDocumentsWorkspace } from '@/app-providers/map-documents-workspace';
 import { librarySearch } from '@/shared/lib/navigation/screen-searches';
-import { DocsVaultPage } from '@/views/docs-vault';
 import { RouteLoadingFallback } from '@/shared/ui';
 import { ScreenTitle } from '../../-site/ScreenTitle';
 import type { ScreenHead } from '../../-site/screen-metadata';
 
 const head: ScreenHead = {
   kind: 'card',
-  path: 'library',
+  path: 'docs',
   title: { namespace: 'metadata', key: 'pages.docs' },
   description: { namespace: 'metadata', key: 'descriptions.docs' },
 };
@@ -24,7 +24,7 @@ function DocsRoute() {
   return (
     <>
       <ScreenTitle head={head} />
-      <Suspense fallback={<RouteLoadingFallback />}><DocsVaultPage initialCollection="ontology" documentScope="ontology" legacyEntry search={search} /></Suspense>
+      <Suspense fallback={<RouteLoadingFallback />}><MapDocumentsWorkspace search={search} /></Suspense>
     </>
   );
 }

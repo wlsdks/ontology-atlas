@@ -8,12 +8,9 @@ import {
 } from "./text-zoom-probes";
 
 async function openOntologyAudit(page: import("@playwright/test").Page) {
-  await openRouteInAppAtBrowserZoom(page, "/ko/library/?tab=ontology&guides=off");
-  await expect(page).toHaveURL(
-    (url) => url.pathname === "/ko/library/" && url.searchParams.get("tab") === "ontology",
-  );
+  await openRouteInAppAtBrowserZoom(page, "/ko/docs/?guides=off");
   await expect(
-    page.locator('#library-workspace-tabpanel-ontology [data-docs-viewer]'),
+    page.locator('[data-testid="map-documents-panel"] [data-docs-viewer]'),
   ).toBeVisible();
 }
 

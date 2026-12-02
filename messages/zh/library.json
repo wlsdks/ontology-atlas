@@ -890,11 +890,7 @@
     "sources": "来源",
     "sourcesCount": "来源文件",
     "wiki": "Wiki",
-    "wikiCount": "全部 Wiki 页面",
-    "ontology": "本体",
-    "ontologyViews": "本体视图",
-    "conceptDocuments": "概念文档",
-    "conceptSets": "概念集"
+    "wikiCount": "全部 Wiki 页面"
   },
   "collections": {
     "eyebrow": "本体 / 概念集",

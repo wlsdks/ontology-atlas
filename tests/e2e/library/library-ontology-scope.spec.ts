@@ -3,7 +3,7 @@ import { installDesktopRailRuntime, mountDesktopVault } from '../desktop-rail-ar
 import { MIXED_LIBRARY_VAULT } from '../fixtures/library-ontology-scope';
 
 /*
- * Which documents Library Ontology holds (the five schema kinds, never a path or `describes:`) is
+ * Which documents the map's Documents view holds (the five schema kinds, never a path or `describes:`) is
  * proven in `src/views/docs-vault/lib/docs-vault-collection.test.ts`; these walks keep the reader
  * switch, tabs and pins across scopes, and the return to the map.
  */
@@ -15,9 +15,9 @@ async function loadVault(page: Page, seed: Record<string, string>) {
 }
 
 async function openOntology(page: Page, slug?: string) {
-  const query = new URLSearchParams({ tab: 'ontology', guides: 'off' });
+  const query = new URLSearchParams({ guides: 'off' });
   if (slug) query.set('slug', slug);
-  await page.goto(`/en/library/?${query}`);
+  await page.goto(`/en/docs/?${query}`);
   await expect(page.getByRole('heading', { level: 1, name: 'Ontology' })).toBeVisible();
 }
 
@@ -57,8 +57,8 @@ test('out-of-scope URLs and crosslinks use one exact Document reader and return 
 
   await page.getByTestId('docs-compatibility-library-return').click();
   await expect(page).toHaveURL((url) =>
-    url.pathname === '/en/library/' &&
-    url.searchParams.get('tab') === 'ontology' &&
+    url.pathname === '/en/docs/' &&
+    !url.searchParams.has('tab') &&
     url.searchParams.get('slug') === 'capabilities/settlement'
   );
   await expect(page.locator('[data-docs-viewer]')).toContainText('Schedules funds after capture');
@@ -101,28 +101,27 @@ test('pinned, recent, and restored tabs stay inside the ontology scope', async (
   await expect(page.locator('[data-docs-header-zone="tabs"]')).not.toContainText('Vault instructions');
 });
 
-test('returning from Library keeps the selected map concept and search', async ({ page }) => {
+test('returning from the Documents view keeps the selected map concept and search', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 982 });
   await loadVault(page, MIXED_LIBRARY_VAULT);
   const search = page.getByTestId('topology-index-search');
   if (!(await search.isVisible())) await page.getByTestId('topology-index-tab').click();
   await search.fill('Settlement');
   await page.locator('[data-index-row="capability:settlement"]').click();
-  await expect(page.getByTestId('app-nav-rail-item-library')).toHaveAttribute('href', /slug=capabilities%2Fsettlement/);
-  await page.getByTestId('app-nav-rail-item-library').click();
+  await page.getByTestId('map-open-documents').click();
   await expect(page.getByTestId('docs-editor-path')).toHaveText('capabilities/settlement.md');
   await page.getByTestId('app-nav-rail-item-map').click();
   await expect(page).toHaveURL(/p=capability%3Asettlement/);
   await expect(search).toHaveValue('Settlement');
   await expect(page.locator('[data-index-row="capability:settlement"]')).toHaveAttribute('aria-selected', 'true');
 
-  await page.getByTestId('app-nav-rail-item-library').click();
+  await page.getByTestId('map-open-documents').click();
   await page.getByTestId('docs-editor-path').click();
   await page.keyboard.press('g');
   await page.keyboard.press('m');
   await expect(page).toHaveURL(/p=capability%3Asettlement/);
   await expect(search).toHaveValue('Settlement');
 
-  await page.getByTestId('app-nav-rail-item-library').click();
+  await page.getByTestId('map-open-documents').click();
   await expect(page.getByTestId('docs-editor-path')).toHaveText('capabilities/settlement.md');
 });

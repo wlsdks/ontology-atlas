@@ -13,14 +13,13 @@ relation_notes: { elements/passage-ask-brief: Library uses the selected-passage 
 dependencies: [capabilities/search-by-meaning, capabilities/wiki-pages, elements/vault-source-import, elements/wiki-compile-brief, elements/wiki-lint-brief, elements/wiki-page-write-judge]
 ---
 
-The local workspace for gathering originals, writing and checking Wiki pages that cite them, and asking questions whose evidence a person can inspect. Sources, Wiki, Ontology, and Check history retain distinct roles in one destination.
+The local workspace for gathering originals, writing and checking Wiki pages that cite them, and asking questions whose evidence a person can inspect. Sources, Wiki, and Check history retain distinct roles in one destination; concept documents and concept sets are the map's Documents view at /docs since 2026-12-03.
 
 ## Includes
 - Importing originals into the open folder, proposing Wiki pages, linting and repairing them, and judging a page before a permitted write.
 - A Wiki question desk that searches bounded local Wiki fact/decision sentences and original source units only after an explicit search. It shows coverage, omissions, freshness observations and exact source anchors. Local search and original-file entry rows work without an agent or a Jev key.
 - An explicit read-only ACP investigation that rereads originals and returns an unreviewed report: answer, source evidence, disagreements, and unknowns. A new question or changed inventoried listing invalidates the prior report. Unexpected writes retain the permission review. Exact runtime retries preserve the original question, read-only authority and strict report filing context; invalidated replies cannot become ordinary fileable answers.
 - Local Markdown download and document-only A4 Print/PDF. Exported external links/images are inert; unsupported unsafe syntax remains literal text. File as Wiki answer is a separate explicit action with report structure, current-source, citation, and Wiki write guards.
-- Ontology navigation containing Concept documents and Concept sets. Existing set links, immutable membership IDs, unresolved members, and unsaved document drafts survive the view change.
 - Concept document properties expose stored canonical neighbour fields, exact reference tokens, and actual relationship notes. Resolved references open the existing document; unresolved references and legacy element code paths remain visible without fabricated concept links.
 - Optional native Jev advice for a selected current Wiki claim and cited passage, after exact-transfer consent. It is supplementary to the local inquiry.
 

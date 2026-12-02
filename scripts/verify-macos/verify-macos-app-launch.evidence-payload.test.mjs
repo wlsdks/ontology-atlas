@@ -175,31 +175,43 @@ test("WebView evidence records unavailable visual evidence diagnostics for agent
   });
 });
 
-test("WebView evidence records a rendered zero-ontology Library starter", () => {
+test("WebView evidence records a rendered zero-ontology starter in the map's Documents view", () => {
   const evidence = verifier.buildWebviewEvidencePayload({
-    href: "tauri://localhost/ko/library/?tab=ontology",
+    href: "tauri://localhost/ko/docs/",
     markers: {
-      libraryNav: true,
-      librarySurface: true,
-      librarySelectedTab: "ontology",
-      librarySelectedPanelVisible: true,
-      libraryOntologyHeadingCount: 1,
-      libraryOntologyContentState: "ontology-starter",
-      libraryOntologyReaderVisible: false,
-      libraryOntologyStarterVisible: true,
+      mapNav: true,
+      mapDocumentsPanelVisible: true,
+      mapDocumentsHeadingCount: 1,
+      mapDocumentsContentState: "ontology-starter",
+      mapDocumentsReaderVisible: false,
+      mapDocumentsStarterVisible: true,
     },
+  });
+
+  assert.equal(evidence.librarySurfaceProof, null);
+  assert.deepEqual(evidence.mapDocumentsProof, {
+    proof: "map-documents-rendered-surface",
+    status: "proved",
+    route: "/ko/docs/",
+    headingCount: 1,
+    contentState: "ontology-starter",
+    readerVisible: false,
+    starterVisible: true,
+    agentNextAction: "create-the-first-ontology-nodes",
+  });
+});
+
+test("WebView evidence records the rendered Wiki surface", () => {
+  const evidence = verifier.buildWebviewEvidencePayload({
+    href: "tauri://localhost/ko/library/",
+    markers: { libraryNav: true, librarySurface: true, librarySelectedTab: "wiki", librarySelectedPanelVisible: true },
   });
 
   assert.deepEqual(evidence.librarySurfaceProof, {
     proof: "library-rendered-surface",
     status: "proved",
-    route: "/ko/library/?tab=ontology",
-    selectedTab: "ontology",
+    route: "/ko/library/",
+    selectedTab: "wiki",
     selectedPanelVisible: true,
-    ontologyHeadingCount: 1,
-    ontologyContentState: "ontology-starter",
-    ontologyReaderVisible: false,
-    ontologyStarterVisible: true,
-    agentNextAction: "create-the-first-ontology-nodes",
   });
 });
