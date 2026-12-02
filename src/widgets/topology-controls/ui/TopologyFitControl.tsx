@@ -1,5 +1,5 @@
 import { useTranslations } from 'use-intl';
-import { Scan } from 'lucide-react';
+import { ScanSearch } from 'lucide-react';
 import { ChromeTile, Tooltip } from '@/shared/ui';
 
 interface TopologyFitControlProps {
@@ -34,7 +34,7 @@ export function TopologyFitControl({ onFitView, density = 'default', mobileObscu
       <div className="flex">
         <Tooltip content={t('fitViewTooltip')} side="left">
           <ChromeTile
-            icon={<Scan />}
+            icon={<ScanSearch />}
             title=""
             aria-label={t('fitViewTooltip')}
             onClick={onFitView}
