@@ -236,9 +236,8 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, showHo
   const closeHomeSurface = useCallback(() => setHomeSurface(null), []);
 
   const {
-    importOpen, setImportOpen, importDestination, connectors, routeCrossfading, importHeadsToPlanningRef,
-    openConcept, openImport, openPlanning, openConnectorSettings, offerPlanningAfterImport,
-  } = useLibraryImportFlow({ handle, t, toast });
+    importOpen, setImportOpen, connectors, routeCrossfading, openConcept, openImport, openConnectorSettings,
+  } = useLibraryImportFlow({ handle });
   const home = useLibraryHome({
     selected, setHomeSurface, chatWidth, dockOpen, workActivity, importOpen,
   });
@@ -274,7 +273,6 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, showHo
     skipReaderFocusRef, setTurnRunning, setCompileRunning, choose,
     docs, model, currentDeskListingVersion, latestDeskListingVersionRef, agent,
     captureAnswerRefresh, receiveAnswerRefresh, knownSlugs, workActivity,
-    onImportCompleted: offerPlanningAfterImport,
   });
   const {
     pendingAskRef, lastAnswer, deskReport, setDeskWorkRequest, deskWorkActivity, reportEpochRef,
@@ -301,20 +299,16 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, showHo
   if (!hasFolder) return <LibraryNoFolderStage t={t} />;
 
   const importDialog = (
-    <>
     <LibraryImportDialog
       open={importOpen && !routeCrossfading}
       onClose={() => setImportOpen(false)}
-      onDismiss={importDestination === "planning" ? openPlanning : undefined}
       setup={connectors.setup}
       onSetupSaved={() => void connectors.reload()}
       onAddFiles={handleAddFiles}
-      onBrief={(brief) => { importHeadsToPlanningRef.current = importDestination === "planning"; agent.start(brief, "import"); }}
+      onBrief={(brief) => agent.start(brief, "import")}
       canRunAgent={agent.route === "agent"}
-      destination={importDestination}
       onOpenAdvanced={openConnectorSettings}
     />
-    </>
   );
 
   const findDocumentsDialog = (

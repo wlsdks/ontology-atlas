@@ -115,71 +115,6 @@ test("briefing probe requires the visible repository action in either repository
   }
 });
 
-test("payload contract · Planning checks the destination and folder action in every locale", () => {
-  for (const locale of ["en", "ja", "ko", "zh"]) {
-    const messages = JSON.parse(readFileSync(new URL(`../../messages/${locale}/planning.json`, import.meta.url), "utf8"));
-    const markers = webviewWorkbenchMarkersForPath(`/${locale}/planning/`);
-    assert.equal(markers.length, 2, locale);
-    const accepts = (text) => markers.every((marker) => marker.test(text));
-    assert.equal(accepts(`${messages.title}\n${messages.chooseFolder}`), true, locale);
-    assert.equal(accepts(messages.chooseFolder), false, `${locale}: missing destination`);
-    assert.equal(accepts(messages.title), false, `${locale}: missing folder action`);
-  }
-});
-
-test("payload contract · Planning requires its rendered surface and enabled folder action without a vault", () => {
-  const payload = validPayload({
-    href: "tauri://localhost/ko/planning/",
-    bodyText: "기획 문서\n폴더 선택",
-    markers: { mapNav: false, libraryNav: false, planningSurface: true, planningHeading: "기획 문서", planningFolderControl: true },
-  });
-  assert.equal(validateWebviewVerifyPayload(payload, { expectedPath: "/ko/planning/" }), null);
-  assert.match(validateWebviewVerifyPayload({ ...payload, markers: { ...payload.markers, planningSurface: false } }, { expectedPath: "/ko/planning/" }), /planning surface/i);
-  assert.match(validateWebviewVerifyPayload({ ...payload, markers: { ...payload.markers, planningHeading: "Other" } }, { expectedPath: "/ko/planning/" }), /planning heading/i);
-  assert.match(validateWebviewVerifyPayload({ ...payload, markers: { ...payload.markers, planningFolderControl: false } }, { expectedPath: "/ko/planning/" }), /planning.*folder/i);
-});
-
-test("Planning probe requires a visible heading and an enabled folder action", () => {
-  const probe = readFileSync(new URL("../../src-tauri/src/webview_verify/dom_marker_probe.js", import.meta.url), "utf8");
-  const dom = new JSDOM('<main data-planning-surface><h1>Planning</h1><button data-planning-choose>Choose folder</button></main>', { url: "https://localhost/ko/planning/", runScripts: "outside-only" });
-  dom.window.HTMLElement.prototype.getBoundingClientRect = () => ({ width: 100, height: 30 });
-  Object.defineProperty(dom.window.HTMLElement.prototype, "innerText", { get() { return this.textContent; } });
-  const markers = () => JSON.parse(dom.window.eval(probe)).markers;
-  assert.equal(markers().planningSurface, true);
-  assert.equal(markers().planningFolderControl, true);
-  const button = dom.window.document.querySelector("button");
-  button.disabled = true;
-  assert.equal(markers().planningFolderControl, false);
-  button.disabled = false;
-  button.setAttribute("aria-disabled", "true");
-  assert.equal(markers().planningFolderControl, false);
-  button.removeAttribute("aria-disabled");
-  button.style.display = "none";
-  assert.equal(markers().planningFolderControl, false);
-  button.style.display = "";
-  const main = dom.window.document.querySelector("main");
-  main.setAttribute("inert", "");
-  assert.equal(markers().planningFolderControl, false);
-  main.removeAttribute("inert");
-  main.setAttribute("hidden", "");
-  assert.equal(markers().planningFolderControl, false);
-  main.removeAttribute("hidden");
-  main.setAttribute("aria-hidden", "true");
-  assert.equal(markers().planningFolderControl, false);
-  main.removeAttribute("aria-hidden");
-  main.style.opacity = "0";
-  assert.equal(markers().planningFolderControl, false);
-  main.style.opacity = "";
-  const heading = main.querySelector("h1");
-  heading.textContent = "";
-  assert.equal(markers().planningSurface, false);
-  button.remove();
-  assert.equal(markers().planningFolderControl, false);
-  heading.remove();
-  assert.equal(markers().planningSurface, false);
-  dom.window.close();
-});
-
 test("navigation probe reports the rail's map and Library links, whatever a link elsewhere says", () => {
   const probe = readFileSync(new URL("../../src-tauri/src/webview_verify/dom_marker_probe.js", import.meta.url), "utf8");
   const dom = new JSDOM('<nav><a href="/ko/topology/?focus=main">Map</a><a href="/ko/library/">Library</a></nav><main><a href="/ko/docs/">Ontology</a></main>', { url: "https://localhost/ko/topology/", runScripts: "outside-only" });
@@ -210,9 +145,9 @@ test("payload contract · topology route accepts the map controls the first 240 
   // The opening of the installed app's map screen as the probe read it: the navigation rail, then
   // the map's own controls, with no INDEX or Relief words yet.
   const firstScreen =
-    "Ontology AtlasSkip to main content\nontology\nMap\nHarness\nLibrary\nPlanning\nAutomations\nProjects\nAgents\nChanges\nGit\nWorkshop\nMap\n\nAuto-arrange\n\nFlat\nConcept sets\nSearch\n\n5% on the map";
+    "Ontology AtlasSkip to main content\nontology\nMap\nHarness\nLibrary\nAutomations\nProjects\nAgents\nChanges\nGit\nWorkshop\nMap\n\nAuto-arrange\n\nFlat\nConcept sets\nSearch\n\n5% on the map";
   assert.equal(markers.every((marker) => marker.test(firstScreen)), true);
-  assert.equal(markers.every((marker) => marker.test("Ontology Atlas\nMap\nHarness\nLibrary\nPlanning")), false);
+  assert.equal(markers.every((marker) => marker.test("Ontology Atlas\nMap\nHarness\nLibrary")), false);
 });
 
 test("payload contract · a valid payload passes", () => {

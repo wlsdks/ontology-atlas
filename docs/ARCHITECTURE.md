@@ -43,7 +43,6 @@ area: architecture
 │ ├─ /changes                source change briefing      │
 │ ├─ /work-status            worktrees and the agent     │
 │ │                          sessions holding them       │
-│ ├─ /planning               selected project documents  │
 │ ├─ /agents                 agents · MCP, two tabs      │
 │ ├─ /mcp                    compatibility → /agents      │
 │ ├─ /projects               project list                │
@@ -298,7 +297,6 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 | `/ontology/edit` | `_app` | yes | `src/app/routes/$locale/_app/ontology/edit.tsx` |
 | `/ontology/insights` | `_app` | yes | `src/app/routes/$locale/_app/ontology/insights.tsx` |
 | `/ontology/studio` | `_app` | yes | `src/app/routes/$locale/_app/ontology/studio.tsx` |
-| `/planning` | `_app` | yes | `src/app/routes/$locale/_app/planning.tsx` |
 | `/project/fallback` | `_app` | yes | `src/app/routes/$locale/_app/project/fallback.tsx` |
 | `/project/new` | `_app` | yes | `src/app/routes/$locale/_app/project/new.tsx` |
 | `/projects` | `_app` | yes | `src/app/routes/$locale/_app/projects.tsx` |
@@ -757,10 +755,12 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   (`source_import.rs`), one import's placing of each file (`import_run.rs`), where a copy may
   land and which names are taken (`import_destination.rs`), the confined writer
   (`source_copy.rs`), the stop flags and one-copy-per-folder claim (`running_imports.rs`),
-  and Finder reveal (`reveal.rs`). It writes nothing outside `<vault>/sources/` or
-  `<vault>/planning/`, and its discovery walk contains no writer.
+  and Finder reveal (`reveal.rs`). It writes nothing outside `<vault>/sources/` (the Rust
+  `planning` destination is unreachable since Planning folded into the Wiki), and its discovery
+  walk contains no writer.
 - **One Library destination, four tabs (2026-09-28).**
-  `src/app/library-workspace/` composes `src/views/library/` for Sources/Wiki, Check history,
+  `src/app/library-workspace/` composes `src/views/library/` for the Wiki (its pages, and its
+  Sources place reached from the index rather than a tab, 2026-12-03), Check history,
   and saved Bookmarks, and `src/views/docs-vault/` for Concept documents. Ontology owns the
   document/set switch (`ontologyView=documents|sets`); `view` remains owned by the document reader.
   Legacy `tab=collections` replaces itself with `tab=ontology&ontologyView=sets`, retaining
@@ -1033,8 +1033,6 @@ app's route tree has no `/sample`, like `/download`.
                            where every ?role= deep link still lands. ?view=guides,
                            ?view=structure, ?view=coverage and ?view=sensors
                            rewrite to overview. Never an ontology map
-/planning                  session-only, read-only project-folder reader; native reads use a
-                           Planning-specific root descriptor and never add source/vault grants.
 /docs                      vault picker / editor / unified palette
 /ontology                  thin redirect → /topology?index=expanded (old tree/ego hub retired, B3)
 /ontology/edit             compatibility redirect → /topology contextual workbench
@@ -1175,9 +1173,9 @@ for observed read/completion events; it adds no polling or idle simulation.
 
 **One piece of code decides which nav item is active; each screen size shows a
 different list of buttons.** The desktop rail shows Map,
-Architecture, Library, Planning, Automations, Projects, Agents, Changes and Git. Agents carries
+Architecture, Wiki, Automations, Projects, Agents, Changes and Git. Agents carries
 three body tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
-bar shows Map, Architecture, Library, Planning and Projects. Library contains Sources, Wiki, Ontology, and Check history;
+bar shows Map, Architecture, Wiki and Projects. Library contains Sources, Wiki, Ontology, and Check history;
 Bookmarks live inside Ontology alongside Concept documents;
 `/docs` remains an exact-document compatibility address for non-ontology files and resolves
 active navigation to Library; it does not restore a general Docs home.

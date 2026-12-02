@@ -97,16 +97,6 @@ const SCREENS = [
     },
   },
   {
-    name: "planning",
-    route: "/planning/",
-    async prepare(page) {
-      await page.locator("[data-planning-choose]").first().click();
-      await page.getByRole("button", { name: "FEATURES.md", exact: true }).click();
-      await page.getByRole("heading", { level: 1 }).nth(1).waitFor().catch(() => {});
-      await page.waitForTimeout(2500);
-    },
-  },
-  {
     name: "changes",
     route: "/changes/",
     async prepare(page) {
@@ -142,7 +132,7 @@ async function installRuntime(context, bridge) {
       async invoke(command, input = {}) {
         const answer = await window.__atlasCaptureBridge(command, input);
         if (!answer.ok) throw new Error(answer.message);
-        if (command === "planning_read_file" || command === "planning_open_document" || command === "read_vault_text_files") {
+        if (command === "read_vault_text_files") {
           const bytes = Uint8Array.from(atob(answer.value.base64), (char) => char.charCodeAt(0));
           return bytes.buffer;
         }

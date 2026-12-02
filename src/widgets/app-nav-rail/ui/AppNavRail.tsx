@@ -20,7 +20,6 @@ import {
   Library,
   Map as MapIcon,
   Newspaper,
-  NotebookPen,
 } from "lucide-react";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
@@ -147,7 +146,6 @@ export function AppNavRail({
     { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map"), Icon: MapIcon },
     { id: "architecture", address: DESTINATION_ADDRESS.architecture, label: t("architecture"), Icon: Blocks },
     { id: "library", address: contextAddresses?.docs ?? DESTINATION_ADDRESS.library, label: t("library"), Icon: Library },
-    { id: "planning", address: DESTINATION_ADDRESS.planning, label: t("planning"), Icon: NotebookPen },
     { id: "automations", address: DESTINATION_ADDRESS.automations, label: t("automations"), Icon: CalendarClock },
     { id: "projects", address: contextAddresses?.projects ?? DESTINATION_ADDRESS.projects, label: t("projects"), Icon: FolderKanban },
     // `Bot`, not `SquareTerminal`, which collides with `FolderKanban` at 20px.

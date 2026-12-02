@@ -77,11 +77,6 @@ const WEBVIEW_TOPOLOGY_WORKBENCH_MARKERS = [
   /Auto-arrange|자동 정렬|自動配置|自动排列|Concept sets|개념 묶음|概念セット|概念集|INDEX|Concept map|개념|Workspace|작업공간|Relief/,
 ];
 
-const WEBVIEW_PLANNING_WORKBENCH_MARKERS = [
-  /Planning|企画|기획|规划/i,
-  /Choose folder|フォルダを選択|폴더 선택|选择文件夹/i,
-];
-
 /**
  * The verifier can open any packaged route. Do not make non-topology routes
  * repeat map copy merely to satisfy a launch gate; require two route-owned,
@@ -94,9 +89,6 @@ export function webviewWorkbenchMarkersForPath(expectedPath = null, locales = nu
     const routeIs = (route) => new RegExp(`/${prefix}/${route}/?$`).test(pathname);
     if (routeIs("agents")) {
       return WEBVIEW_AGENTS_WORKBENCH_MARKERS;
-    }
-    if (routeIs("planning")) {
-      return WEBVIEW_PLANNING_WORKBENCH_MARKERS;
     }
     if (routeIs("changes")) {
       return [/\S/];

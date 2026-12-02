@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { memo, useEffect, useMemo, type ComponentProps, type ReactNode } from "react";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
@@ -9,7 +9,7 @@ import { PaneNavigationContext, type PaneNavigation } from "@/shared/lib/navigat
 import { FolderOpen } from "lucide-react";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { Button, useToast } from "@/shared/ui";
+import { useToast } from "@/shared/ui";
 import { WaitStage } from "@/shared/ui/status/wait-stage";
 import { useTranslations } from "use-intl";
 import {
@@ -38,7 +38,7 @@ import {
 import { mappingShare } from "@/shared/lib/vault-document/mapping-share";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { describeVaultShape } from "@/shared/lib/vault-folder/vault-shape";
-import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS, destinationsForVaultShape, FOLDER_OPTIONAL_DESTINATIONS } from "@/shared/config/destinations";
+import { AGENTS_MODELS_ADDRESS, destinationsForVaultShape, FOLDER_OPTIONAL_DESTINATIONS } from "@/shared/config/destinations";
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
 import { resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useInstallNotice } from "@/features/acp-doctor";
@@ -53,7 +53,6 @@ import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-contex
 import { topologyReturnAddress } from "@/entities/knowledge-graph";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { LibraryFolderMirror, LibraryRoundsProvider } from "@/views/library";
-import { clearPlanningReturn, getPlanningReturn, getPlanningReturnServer, subscribePlanningReturn } from "@/shared/lib/planning/navigation";
 import { screenPathOf, withSearch } from "@/shared/lib/navigation/app-address";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -96,7 +95,6 @@ function ShellColumn({ children }: { children: ReactNode }) {
       rail={<AppNavRailSlot />}
       overlay={<MapNavigationOverlay />}
       busy={busy}
-      slotClassName={stripLocalePrefix(pathname).replace(/\/+$/, "") === "/planning" ? "max-lg:mb-[var(--topology-mobile-bottom-tab-reserve)]" : ""}
       footer={
         /* Owned by the shell so every screen surfaces an update and a long run. */
         <>
@@ -107,22 +105,12 @@ function ShellColumn({ children }: { children: ReactNode }) {
       }
     >
       <PaneNavigationContext.Provider value={paneNavigation}>
-        <PlanningReturnBar />
         <VaultRouteIdentityBoundary pathname={pathname}>
           {children}
         </VaultRouteIdentityBoundary>
       </PaneNavigationContext.Provider>
     </ShellFrame>
   );
-}
-
-function PlanningReturnBar() {
-  const pending = useSyncExternalStore(subscribePlanningReturn, getPlanningReturn, getPlanningReturnServer);
-  const pathname = stripLocalePrefix(useCommittedAddress().pathname);
-  const navigate = useNavigate({ from: '/$locale' });
-  const t = useTranslations("planning");
-  if (!pending || resolveActiveNavDestination(pathname) === "planning") return null;
-  return <div className="border-b border-[color:var(--color-border-soft)] px-4 py-2"><Button variant="ghost" onClick={() => { clearPlanningReturn(); void navigate(DESTINATION_ADDRESS.planning); }}>{t("backPlanning")}</Button></div>;
 }
 
 function isLocaleRoot(pathname: string): boolean {

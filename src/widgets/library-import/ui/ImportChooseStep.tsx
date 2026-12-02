@@ -8,14 +8,12 @@ import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { Input } from '@/shared/ui/fields/input';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import type { ImportDestination } from '@/shared/lib/library-import/destination';
 
 import { DEFAULT_IMPORT_LIMIT, serviceFolder, type ImportService } from '../model/import-flow';
 
 export function ImportChooseStep({
   testIdPrefix,
   service,
-  destination,
   what,
   onWhatChange,
   requestField,
@@ -25,7 +23,6 @@ export function ImportChooseStep({
 }: {
   testIdPrefix: string;
   service: ImportService;
-  destination: ImportDestination;
   what: string;
   onWhatChange: (what: string) => void;
   requestField: RefObject<HTMLInputElement | null>;
@@ -71,7 +68,7 @@ export function ImportChooseStep({
       />
       {canRunAgent ? (
         <p className="mt-2 max-w-prose break-keep text-label leading-prose text-[color:var(--color-text-quaternary)]">
-          {t('whatNext', { limit: DEFAULT_IMPORT_LIMIT, folder: serviceFolder(service, destination) })}
+          {t('whatNext', { limit: DEFAULT_IMPORT_LIMIT, folder: serviceFolder(service) })}
         </p>
       ) : null}
       {/* Connectors reach only runtimes with a measured permission path; without this line another runtime's agent silently has no service tools. */}

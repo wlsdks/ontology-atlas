@@ -10,7 +10,6 @@
   "mcp": "MCP",
   "git": "Git",
   "changes": "Changes",
-  "planning": "Planning",
   "workStatus": "Workshop",
   "usage": {
     "agentFallback": "Your agent",

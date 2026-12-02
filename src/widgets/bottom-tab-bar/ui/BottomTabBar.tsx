@@ -3,7 +3,7 @@ import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-addre
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
-import { Blocks, FolderKanban, Library, Map as MapIcon, NotebookPen } from 'lucide-react';
+import { Blocks, FolderKanban, Library, Map as MapIcon } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { useMapReadingContext } from '@/shared/lib/navigation/map-reading-context';
@@ -44,7 +44,6 @@ const TABS: ReadonlyArray<TabItem> = [
       map: MapIcon,
       architecture: Blocks,
       library: Library,
-      planning: NotebookPen,
       projects: FolderKanban,
     } satisfies Record<MobileDestinationId, typeof MapIcon>)[id],
   })),
@@ -53,7 +52,7 @@ const WIKI_ONLY_TABS: ReadonlyArray<TabItem> = WIKI_ONLY_MOBILE_DESTINATION_IDS.
   id,
   address: DESTINATION_ADDRESS[id],
   labelKey: id,
-  icon: id === 'planning' ? NotebookPen : Library,
+  icon: Library,
 }));
 
 export function BottomTabBar() {
@@ -73,14 +72,14 @@ export function BottomTabBar() {
 
   const activeId = resolveActiveNavDestination(pathname);
   const desktopWithoutVault = desktopRuntime === true && !vault.manifest && !vault.partialTotal;
-  if (desktopWithoutVault && activeId !== 'planning') {
+  if (desktopWithoutVault) {
     return null;
   }
 
   const visible = destinationsForVaultShape(vault.manifest ? describeVaultShape(vault.manifest.docs) : null);
   const mapTabs = TABS.filter((tab) => visible.has(tab.id));
   const shapeTabs = mapTabs.length > 0 ? mapTabs : WIKI_ONLY_TABS;
-  const tabs = (desktopWithoutVault ? shapeTabs.filter((tab) => tab.id === 'planning') : shapeTabs).map((tab) => {
+  const tabs = shapeTabs.map((tab) => {
     if (tab.id === 'projects' && projectsDoorAddress) return { ...tab, address: projectsDoorAddress };
     if (tab.id === 'map' && activeId !== 'map' && readingContext.selectedId) {
       return { ...tab, address: topologyReturnAddress(readingContext.selectedId) };
