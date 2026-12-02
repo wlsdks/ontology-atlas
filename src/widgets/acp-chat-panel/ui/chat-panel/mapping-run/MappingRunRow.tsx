@@ -208,7 +208,7 @@ export function MappingRunRow({ run, resting, writesWithoutCard, canStart, limit
       }}
       className={cn(
         controlClass({ shape: 'link', size: 'sm', tone: 'default', hoverInk: 'strong' }),
-        'ml-2 inline min-h-0 whitespace-nowrap align-baseline text-label leading-label',
+        'inline min-h-0 whitespace-nowrap align-baseline text-label leading-label',
       )}
     >
       {t('showLess')}
@@ -302,7 +302,7 @@ export function MappingRunRow({ run, resting, writesWithoutCard, canStart, limit
         <p data-testid="mapping-run-title" className="text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
           {copy.title}
         </p>
-        <p className="text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
+        <p className="break-keep text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
           <span data-testid="mapping-run-body">{copy.body}</span>
         </p>
         {!run && limitAhead ? (
@@ -311,9 +311,9 @@ export function MappingRunRow({ run, resting, writesWithoutCard, canStart, limit
           </p>
         ) : null}
         {run ? null : (
-          <p className="text-label leading-label text-[color:var(--color-text-quaternary)]">
+          <p className="break-keep text-label leading-label text-[color:var(--color-text-quaternary)]">
             <span data-testid="mapping-run-approval">{t(writesWithoutCard ? 'approvalAuto' : 'approvalLine')}</span>
-            {collapse}
+            {' '}{collapse}
           </p>
         )}
       </div>

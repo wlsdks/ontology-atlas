@@ -615,6 +615,20 @@ export function AcpChatPanelBody({
   const { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds } =
     useTranscriptModel({ events, error, status, lastUserEventIndex, knownSlugs, onHoverSlug, answerFold });
   const awaitingToolId = status === 'thinking' ? pending?.request.toolCallId ?? null : null;
+  const emptyStage = events.length === 0 && status !== 'starting' && !connectStopped && !folderBusy;
+  const mappingOnStage = emptyStage && mapping.run === null;
+  const mappingRow = mapsTheRest && vaultRoot ? (
+    <MapConversationMapping
+      folder={vaultRoot}
+      runtimeId={runtimeId}
+      mapping={mapping}
+      figuresRef={figuresRef}
+      writesWithoutCard={writesWithoutCard}
+      canStart={!busy && pending === null && !folderBusy && heldRequest === null && !openingWaiting}
+      seated={!putAway}
+      onShownChange={setCodeLeftToMap}
+    />
+  ) : null;
 
   return (
     <section
@@ -679,9 +693,10 @@ export function AcpChatPanelBody({
             }}
           />
         ) : null}
-        {events.length === 0 && status !== 'starting' && !connectStopped && !folderBusy ? (
+        {emptyStage ? (
           <EmptyState
             t={t}
+            nextStep={mappingOnStage ? mappingRow : null}
             seatedRequestWaiting={seatedRequestWaiting}
             suggestions={mapping.driving ? NO_SUGGESTIONS : nextSteps}
             canSend={canSend}
@@ -767,18 +782,7 @@ export function AcpChatPanelBody({
         <ChangedThisConversation rootPath={vaultRoot} conversationId={sessionId} turnRunning={busy} />
       </div>
 
-      {mapsTheRest && vaultRoot ? (
-        <MapConversationMapping
-          folder={vaultRoot}
-          runtimeId={runtimeId}
-          mapping={mapping}
-          figuresRef={figuresRef}
-          writesWithoutCard={writesWithoutCard}
-          canStart={!busy && pending === null && !folderBusy && heldRequest === null && !openingWaiting}
-          seated={!putAway}
-          onShownChange={setCodeLeftToMap}
-        />
-      ) : null}
+      {mappingOnStage ? null : mappingRow}
       {beforeComposer ? (
         <div data-testid="acp-chat-before-composer" className="flex shrink-0 flex-wrap items-center gap-1 pb-1.5">
           {beforeComposer}
