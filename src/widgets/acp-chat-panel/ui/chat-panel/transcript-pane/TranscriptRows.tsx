@@ -4,8 +4,10 @@ import { cn } from '@/shared/lib/cn';
 
 import type { groupEvents } from '../../group-events';
 import { TranscriptEntry } from '../../transcript/TranscriptEntry';
-import { WorkGroup } from '../../transcript/WorkGroup';
+import { LiveThought } from '../../transcript/LiveThought';
+import { TurnThoughts } from '../../transcript/TurnThoughts';
 import type { AnswerFold, NoticeActions } from '../chat-panel-props';
+import type { TranscriptThoughts } from './transcript-thoughts';
 
 interface TranscriptRowsProps {
   items: ReturnType<typeof groupEvents>;
@@ -17,7 +19,7 @@ interface TranscriptRowsProps {
   liveToolIds: ReadonlySet<string>;
   awaitingToolId: string | null;
   declinedToolIds: ReadonlySet<string>;
-  lastWorkGroupId: string | undefined;
+  thoughts: TranscriptThoughts;
   answerFold: AnswerFold | null;
   foldedAnswerIds: ReadonlySet<string>;
 }
@@ -32,11 +34,23 @@ export function TranscriptRows({
   liveToolIds,
   awaitingToolId,
   declinedToolIds,
-  lastWorkGroupId,
+  thoughts,
   answerFold,
   foldedAnswerIds,
 }: TranscriptRowsProps) {
   return items.map((item, index) => {
+    const turnThoughts = thoughts.byTurnEnd.get(index);
+    const row = itemRow(item, index);
+    if (!turnThoughts) return row;
+    return (
+      <div key={`${item.kind === 'event' ? item.event.id : item.id}-thoughts`} className="flex flex-col gap-1.5">
+        {row}
+        <TurnThoughts events={turnThoughts} knownSlugs={knownSlugs} onHoverSlug={onHoverSlug} markdownComponents={markdownComponents} />
+      </div>
+    );
+  });
+
+  function itemRow(item: TranscriptRowsProps['items'][number], index: number) {
     if (item.kind === 'toolRun')
       return (
         <div
@@ -63,16 +77,7 @@ export function TranscriptRows({
         </div>
       );
     if (item.kind === 'workGroup')
-      return (
-        <WorkGroup
-          key={item.id}
-          events={item.events}
-          active={busy && item.id === lastWorkGroupId}
-          knownSlugs={knownSlugs}
-          onHoverSlug={onHoverSlug}
-          markdownComponents={markdownComponents}
-        />
-      );
+      return item.id === thoughts.liveGroupId ? <LiveThought key={item.id} events={item.events} /> : null;
 
     const turnStart = item.event.kind === 'user' && index > 0;
     return (
@@ -100,5 +105,5 @@ export function TranscriptRows({
         />
       </div>
     );
-  });
+  }
 }

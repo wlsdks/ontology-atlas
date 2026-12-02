@@ -235,6 +235,7 @@
     "fetch": "取得"
   },
   "fullRequest": "依頼の全文",
+  "firstMapRequest": "コードを読んで最初の地図を作って",
   "seatedDetail": "この画面が追加した指示{lines}件",
   "toolRepeat": "同じ呼び出しを{count}回",
   "toolOutcome": {
@@ -258,6 +259,13 @@
       "both": "概念{concepts}件・関係{relations}件を書き込み",
       "concepts": "概念{concepts}件を書き込み",
       "relations": "関係{relations}件を書き込み"
+    },
+    "buildStep": {
+      "line": "{step}/{total} · {name}",
+      "read": "コードを読んでいます",
+      "concepts": "概念を書いています",
+      "relations": "関係をつないでいます",
+      "finish": "点検して仕上げています"
     }
   },
   "workGroup": "思考の過程",
@@ -416,7 +424,7 @@
     "plan": "計画のみ",
     "auto": "自動",
     "dontask": "確認せずに拒否",
-    "read-only": "読み取り専用"
+    "read-only": "Atlas経由でのみ書き込み"
   },
   "modeHint": {
     "default": "リスクのある操作の前に確認します。",
@@ -430,6 +438,9 @@
     "scanning": "確認中",
     "fix": "修復",
     "fixing": "修復中",
+    "signIn": "サインイン",
+    "signingIn": "ブラウザでサインイン中",
+    "signInHint": "ターミナルのClaudeサインインをこのアプリで使えませんでした。ターミナルでサインイン済みなら「再接続」でもう一度取り込み、そうでなければ「サインイン」を押してブラウザでサインインすると、アプリがすぐに使います。",
     "reset": "再接続",
     "resetting": "再接続中",
     "install": "アプリ用にインストール",
@@ -509,5 +520,10 @@
   "limitNear": {
     "fiveHour": "5時間の上限の{percent, number}%",
     "weekly": "週間の上限の{percent, number}%"
+  },
+  "thoughts": {
+    "open": "考え{count}件",
+    "title": "エージェントの考え",
+    "close": "閉じる"
   }
 }

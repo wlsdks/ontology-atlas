@@ -17,7 +17,10 @@ fn claude_keychain_service_matches_the_two_measured_items() {
 
 #[test]
 fn both_keychain_items_the_terminal_could_use_are_gathered_not_ranked() {
-    let services = terminal_login_services(Path::new("/Users/probe"));
+    let services: Vec<String> = terminal_login_services(Path::new("/Users/probe"))
+        .into_iter()
+        .map(|(service, _)| service)
+        .collect();
     // Listing order is not a ranking; `choose_terminal_credential` decides.
     assert!(services.contains(&"Claude Code-credentials".to_string()));
     assert!(services.contains(&claude_credentials_service(
@@ -26,13 +29,86 @@ fn both_keychain_items_the_terminal_could_use_are_gathered_not_ranked() {
     assert_eq!(services.len(), 2);
 }
 
+#[test]
+fn a_terminal_profiles_login_is_gathered_with_its_own_account_document() {
+    let home = crate::acp::test_support::scratch("profile-login");
+    let root = TERMINAL_PROFILE_ROOT
+        .iter()
+        .fold(home.clone(), |path, part| path.join(part));
+    let profile = root.join("73d813fe").join("home");
+    std::fs::create_dir_all(&profile).expect("profile home");
+    // A profile without its home folder holds no login and is skipped.
+    std::fs::create_dir_all(root.join("unfinished")).expect("bare profile");
+
+    let services = terminal_login_services(&home);
+
+    assert_eq!(services.len(), 3);
+    assert!(services.contains(&(
+        claude_credentials_service(&profile),
+        profile.join(".claude.json")
+    )));
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn profile_reads_stop_at_the_bound() {
+    let home = crate::acp::test_support::scratch("profile-bound");
+    let root = TERMINAL_PROFILE_ROOT
+        .iter()
+        .fold(home.clone(), |path, part| path.join(part));
+    for index in 0..MAX_TERMINAL_PROFILES + 4 {
+        std::fs::create_dir_all(root.join(format!("p{index:02}")).join("home")).expect("profile");
+    }
+    assert_eq!(
+        terminal_profile_config_dirs(&home).len(),
+        MAX_TERMINAL_PROFILES
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 fn carrier(label: &str, digest: &str, written: Option<&str>) -> CredentialCarrier {
     CredentialCarrier {
         label: label.to_string(),
         digest: digest.to_string(),
         written: written.map(str::to_string),
         account: None,
+        expires_at_ms: None,
     }
+}
+
+#[test]
+fn the_login_that_lapses_last_wins_over_a_newer_write() {
+    // Measured: a status check rewrote an expired login's item after the live one refreshed.
+    let mut dead = carrier(
+        "Claude Code-credentials-252947db",
+        "aaa",
+        Some("20261202140644"),
+    );
+    dead.expires_at_ms = Some(1_792_585_112_640);
+    let mut live = carrier(
+        "Claude Code-credentials-6001dc82",
+        "bbb",
+        Some("20261202070258"),
+    );
+    live.expires_at_ms = Some(1_796_208_000_000);
+    assert_eq!(choose_terminal_credential(&[dead, live]), Some(1));
+}
+
+#[test]
+fn a_login_without_an_expiry_leaves_the_choice_to_the_newest_write() {
+    let mut dated = carrier("a", "aaa", Some("20261202070258"));
+    dated.expires_at_ms = Some(1_796_208_000_000);
+    let undated = carrier("b", "bbb", Some("20261202140644"));
+    assert_eq!(choose_terminal_credential(&[dated, undated]), Some(1));
+}
+
+#[test]
+fn the_expiry_is_read_from_the_stored_login() {
+    assert_eq!(
+        login_expires_at_ms(r#"{"claudeAiOauth":{"accessToken":"x","expiresAt":1796208000000}}"#),
+        Some(1_796_208_000_000)
+    );
+    assert_eq!(login_expires_at_ms("not json"), None);
 }
 
 #[test]
@@ -145,12 +221,14 @@ fn the_mirror_is_filed_under_the_account_claude_code_itself_reads() {
         digest: "369750".to_string(),
         written: Some("20260919165359".to_string()),
         account: Some("probe".to_string()),
+        expires_at_ms: None,
     };
     let file = CredentialCarrier {
         label: "/Users/probe/.claude/.credentials.json".to_string(),
         digest: "811a39".to_string(),
         written: Some("20260919091918".to_string()),
         account: None,
+        expires_at_ms: None,
     };
     let home = Path::new("/Users/probe");
     assert_eq!(

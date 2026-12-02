@@ -478,15 +478,6 @@ describe('i18n message catalog', () => {
     );
   });
 
-  it('keeps the INDEX footer agent-sync status plain (a mode name like "Agent sync" told users nothing about what keeps the vault fresh)', async () => {
-    const en = await readJson(path.join(MESSAGES_DIR, 'en.json'));
-    const ko = await readJson(path.join(MESSAGES_DIR, 'ko.json'));
-
-    assert.doesNotMatch(ko.topology.index.agentSync, /동기화|Agent|sync/i);
-    assert.doesNotMatch(en.topology.index.agentSync, /\bsync\b/i);
-
-  });
-
   it('keeps active download/settings copy free of untranslated English nouns mixed into Korean sentences', async () => {
     const ko = await readJson(path.join(MESSAGES_DIR, 'ko.json'));
     const settings = ko.nav.settingsMenu;

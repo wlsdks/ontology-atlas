@@ -1,12 +1,12 @@
 {
   "pill": {
-    "full": "已上地图 {percent, number}% · 第 {number, number} 次分析 · {when}",
-    "shareOnly": "已上地图 {percent, number}% · 没有分析记录",
+    "full": "代码功能已有 {percent, number}% 上地图 · 第 {number, number} 次分析 · {when}",
+    "shareOnly": "代码功能已有 {percent, number}% 上地图",
     "noShare": "第 {number, number} 次分析 · {when}",
-    "running": "已上地图 {percent, number}% · 正在分析",
+    "running": "代码功能已有 {percent, number}% 上地图 · 正在分析",
     "runningNoShare": "第 {number, number} 次分析 · 正在分析",
     "starting": "正在分析代码",
-    "changed": "已上地图 {percent, number}% · 第 {number, number} 次分析后有 {files, number} 个文件变更",
+    "changed": "代码功能已有 {percent, number}% 上地图 · 第 {number, number} 次分析后有 {files, number} 个文件变更",
     "label": "代码分析。{summary}。按下可查看每次分析。"
   },
   "when": {

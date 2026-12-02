@@ -14,6 +14,7 @@ import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-r
 
 import { useLiftClearOfWorkCard } from "@/features/work-run";
 import { RecentChangesNeedsVaultDialog } from "@/features/vault-ontology";
+import { isAgentTurnRunning } from "@/entities/vault-session";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
 import { ChromeTile, Surface, Tooltip, controlClass } from "@/shared/ui";
@@ -33,6 +34,8 @@ const HubRail = lazy(() => import("@/widgets/topology-controls").then((m) => ({ 
 
 type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   acpRuntimeLabel: string | null;
+  /** The in-app agent's turn is running; known here before its heartbeat file is read back. */
+  inAppTurnRunning: boolean;
   setFitViewToken: React.Dispatch<React.SetStateAction<number>>;
   setShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
@@ -93,7 +96,7 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
 export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
   const navigate = useNavigate({ from: "/$locale" });
   const {
-    localGraphRoot, acpRuntimeLabel, setFitViewToken, setShortcutsOpen, analysisMode, growthReplaying,
+    localGraphRoot, acpRuntimeLabel, inAppTurnRunning, setFitViewToken, setShortcutsOpen, analysisMode, growthReplaying,
     setGrowthReplayToken, renderProjects, leftPanelCollapsed, localGraphStack, setLocalGraphStack,
     heldLocalGraphStack, topologyVisibleCount, readoutStepsAside,
     requestVaultOpen, topologyCanvasFocus, topologySceneControls, topologyAuthoring,
@@ -209,6 +212,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                   reason={topologyOverlayState.emptyReason}
                   canCreateNode={canCreateNode}
                   onCreateNode={openCreateNode}
+                  agentBuilding={inAppTurnRunning || isAgentTurnRunning(vault.agentActivityStatus)}
                 />
               </SilentSuspense>
             ) : null}

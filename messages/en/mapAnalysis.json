@@ -1,12 +1,12 @@
 {
   "pill": {
-    "full": "{percent, number}% on the map · Analysis {number, number} · {when}",
-    "shareOnly": "{percent, number}% on the map · no analysis recorded",
+    "full": "{percent, number}% of code features on the map · Analysis {number, number} · {when}",
+    "shareOnly": "{percent, number}% of code features are on the map",
     "noShare": "Analysis {number, number} · {when}",
-    "running": "{percent, number}% on the map · analyzing now",
+    "running": "{percent, number}% of code features on the map · analyzing now",
     "runningNoShare": "Analysis {number, number} · analyzing now",
     "starting": "Analyzing the code now",
-    "changed": "{percent, number}% on the map · {files, plural, one {# file} other {# files}} changed since analysis {number, number}",
+    "changed": "{percent, number}% of code features on the map · {files, plural, one {# file} other {# files}} changed since analysis {number, number}",
     "label": "Code analysis. {summary}. Press to see each analysis."
   },
   "when": {

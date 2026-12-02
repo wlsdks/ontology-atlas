@@ -112,8 +112,8 @@ function proposalClaims(rawInput: Record<string, unknown>) {
 function serverNamespace(title: string | null | undefined): string | null {
   const double = title?.match(/^mcp__([^_]+(?:-[^_]+)?)__/u);
   if (double) return double[1] ?? null;
-  const dotted = title?.match(/^mcp\.([^.]+)\.[^.]+$/u);
-  return dotted?.[1] ?? null;
+  const codex = title?.match(/^mcp\.([^.]+)\.[^.]+$/u) ?? title?.match(/^([^\s:]+): \S+$/u);
+  return codex?.[1] ?? null;
 }
 
 function connectionObservation(rawOutput: unknown): { roots: string[]; invalid: boolean } {
