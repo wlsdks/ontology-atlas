@@ -618,5 +618,7 @@ fn normalize(path: &Path) -> Option<PathBuf> {
     out.is_absolute().then_some(out)
 }
 
+// The fixture writes Unix commands and links; a Windows path's `\` always asks.
 #[cfg(test)]
+#[cfg(unix)]
 mod tests;
