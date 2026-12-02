@@ -27,8 +27,8 @@
 
 - Do not restore retired routes: `/admin/*`, `/login`, `/signup`, `/account`,
   `/reset-password`, `/settings/*`, `/knowledge/*`, `/review/*`,
-  `/diagnostics/*` (R10), `/skills` (decision 91), and `/planning` (folded
-  into the Wiki, 2026-12-03). Fit new work into a current destination first.
+  `/diagnostics/*` (R10), `/skills` (decision 91) and `/planning`. Fit new
+  work into a current destination.
 - No server-only API routes, server actions, or other runtime behaviour a
   folder of static files cannot carry.
 
