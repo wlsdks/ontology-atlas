@@ -65,16 +65,12 @@ test('schedule rows never unfold: the row carries the result, selection narrows 
   await page.getByTestId('automations-tab-ontology').click();
   await expect(page.getByTestId('automations-tab-ontology')).toHaveAttribute('aria-selected', 'true');
   await page.getByTestId('automations-new').press('Enter');
-  // The kind is the sheet's first field: it decides the default name and the fields after it.
-  await expect(page.getByTestId('ontology-automation-kind-check')).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByTestId('ontology-automation-name')).toBeFocused();
-  await page.keyboard.type('A review that will be cancelled');
-  await page.keyboard.press('Tab');
-  await expect(page.getByTestId('ontology-automation-focus')).toBeFocused();
-  await page.keyboard.type('Missing evidence');
+  // The Do block decides the default name and the settings beside it, so it takes focus first.
+  await expect(page.getByTestId('automation-block-do')).toBeFocused();
+  await page.getByTestId('automation-name').fill('A review that will be cancelled');
+  await page.getByTestId('automation-focus').fill('Missing evidence');
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('ontology-automation-sheet')).toHaveCount(0);
+  await expect(page.getByTestId('automation-builder')).toHaveCount(0);
   await expect(page.getByTestId('automations-new')).toBeFocused();
   const rounds = await page.evaluate(() => JSON.parse((window as unknown as { __roundsStubFiles: Record<string, string> }).__roundsStubFiles['.ontology-atlas/rounds.json']).rounds);
   expect(rounds.map((round: { id: string }) => round.id)).toEqual(['r-consistency', 'r-confluence']);
@@ -146,30 +142,22 @@ test('new schedules start fresh after cancellation and save, including rapid reo
     button.addEventListener('mousedown', (event) => event.preventDefault(), { once: true });
   });
   await page.getByTestId('automations-new').click();
-  await page.getByTestId('library-rounds-rename').click();
-  await page.getByTestId('library-rounds-name').fill('Cancelled document draft');
-  await page.getByTestId('library-rounds-name').press('Enter');
-  await page.getByTestId('library-rounds-cadence-unit').getByRole('radio', { name: 'Day', exact: true }).click();
+  const name = page.getByTestId('automation-name');
+  await name.fill('Cancelled document draft');
+  await page.getByTestId('automation-block-when').click();
+  await page.getByTestId('automation-cadence-unit').getByRole('radio', { name: 'Day', exact: true }).click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   // Do not wait for the old exit to finish before opening the next draft.
+  await expect(page.getByTestId('automations-new')).toBeFocused();
   await page.keyboard.press('Enter');
-  const documents = page.getByTestId('library-rounds-sheet');
-  await expect(documents).not.toContainText('Cancelled document draft');
-  await expect(page.getByTestId('library-rounds-cadence-unit').getByRole('radio', { name: 'Hours', exact: true })).toHaveAttribute('aria-checked', 'true');
-  await page.getByTestId('library-rounds-add-place').click();
-  await expect(page.getByTestId('library-rounds-add-menu')).toBeVisible();
-  await expect(page.getByTestId('library-rounds-add-menu')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('library-rounds-add-place')).toBeFocused();
-  // Escape first dismisses the nested menu; save the fresh default document schedule.
-  await page.getByTestId('library-rounds-allow').click();
+  const documents = page.getByTestId('automation-builder');
+  await expect(name).not.toHaveValue('Cancelled document draft');
+  await page.getByTestId('automation-block-when').click();
+  await expect(page.getByTestId('automation-cadence-unit').getByRole('radio', { name: 'Hours', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('automation-save').click();
   await expect(documents).toHaveCount(0);
-  await page.getByTestId('automations-new').evaluate((button) => {
-    button.addEventListener('mousedown', (event) => event.preventDefault(), { once: true });
-  });
   await page.getByTestId('automations-new').click();
-  await expect(page.getByTestId('library-rounds-add-menu')).toHaveCount(0);
-  await expect(page.getByTestId('library-rounds-rename')).not.toContainText('Cancelled document draft');
+  await expect(name).not.toHaveValue('Cancelled document draft');
   await page.keyboard.press('Escape');
   await expect(documents).toHaveCount(0);
 
@@ -178,21 +166,18 @@ test('new schedules start fresh after cancellation and save, including rapid reo
     button.addEventListener('mousedown', (event) => event.preventDefault(), { once: true });
   });
   await page.getByTestId('automations-new').click();
-  await page.getByTestId('ontology-automation-name').fill('Cancelled ontology draft');
+  await name.fill('Cancelled ontology draft');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('ontology-automation-name')).toHaveValue('Ontology check');
-  await page.getByTestId('ontology-automation-name').fill('Saved ontology review');
-  await page.getByTestId('ontology-automation-focus').fill('Evidence links');
-  await page.getByTestId('ontology-automation-allow').click();
-  await expect(page.getByTestId('ontology-automation-sheet')).toHaveCount(0);
+  await expect(name).toHaveValue('Ontology check');
+  await name.fill('Saved ontology review');
+  await page.getByTestId('automation-focus').fill('Evidence links');
+  await page.getByTestId('automation-save').click();
+  await expect(page.getByTestId('automation-builder')).toHaveCount(0);
   await expect(page.getByTestId('automations-list')).toContainText('Saved ontology review');
-  await page.getByTestId('automations-new').evaluate((button) => {
-    button.addEventListener('mousedown', (event) => event.preventDefault(), { once: true });
-  });
   await page.getByTestId('automations-new').click();
-  await expect(page.getByTestId('ontology-automation-name')).toHaveValue('Ontology check');
-  await expect(page.getByTestId('ontology-automation-focus')).toHaveValue('');
+  await expect(name).toHaveValue('Ontology check');
+  await expect(page.getByTestId('automation-focus')).toHaveValue('');
   await page.keyboard.press('Escape');
 });
 
@@ -232,9 +217,8 @@ for (const lane of ['documents', 'ontology'] as const) {
     await expect(page.getByTestId('app-nav-rail')).toBeVisible();
     await page.goto(`/en/automations/?guides=off&kind=${lane}`);
     await page.getByTestId('automations-new').click();
-    const prefix = lane === 'documents' ? 'library-rounds' : 'ontology-automation';
-    const sheet = page.getByTestId(`${prefix}-sheet`);
-    const save = page.getByTestId(`${prefix}-allow`);
+    const sheet = page.getByTestId('automation-builder');
+    const save = page.getByTestId('automation-save');
     await page.evaluate(() => {
       const stub = window as unknown as {
         __TAURI_INTERNALS__: { invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown> };
@@ -259,10 +243,10 @@ for (const lane of ['documents', 'ontology'] as const) {
     await expect(sheet.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(sheet).toBeVisible();
-    await expect(page.getByTestId(lane === 'documents' ? 'library-rounds-rename' : 'ontology-automation-name')).toBeDisabled();
+    await expect(page.getByTestId('automation-name')).toBeDisabled();
     await page.waitForFunction(() => typeof (window as unknown as { __failScheduleWrite?: unknown }).__failScheduleWrite === 'function');
     await page.evaluate(() => (window as unknown as { __failScheduleWrite: () => void }).__failScheduleWrite());
-    await expect(sheet.getByRole('alert')).toBeVisible();
+    await expect(page.getByTestId('automation-save-failed')).toBeVisible();
     await expect(save).toBeEnabled();
     await save.click();
     await expect(sheet).toHaveCount(0);
@@ -319,12 +303,13 @@ test('a document round is edited in place: same id, its history kept, the new ca
   await expect(row).toHaveAttribute('aria-selected', 'true');
   await row.getByTestId('automations-row-menu').click();
   await page.getByRole('menu').getByTestId('automations-edit').click();
-  const sheet = page.getByTestId('library-rounds-sheet');
-  await expect(sheet).toContainText('Edit document check');
-  await expect(page.getByTestId('library-rounds-rename')).toContainText('Pages still match');
-  await page.getByTestId('library-rounds-cadence-unit').getByRole('radio', { name: 'Day', exact: true }).click();
-  await expect(page.getByTestId('library-rounds-allow')).toHaveText('Save changes');
-  await page.getByTestId('library-rounds-allow').click();
+  const sheet = page.getByTestId('automation-builder');
+  await expect(page.getByTestId('automation-name')).toHaveValue('Pages still match');
+  await expect(page.getByTestId('automation-block-then')).toHaveAttribute('data-block', 'writeDraft');
+  await page.getByTestId('automation-block-when').click();
+  await page.getByTestId('automation-cadence-unit').getByRole('radio', { name: 'Day', exact: true }).click();
+  await expect(page.getByTestId('automation-save')).toHaveText('Save changes');
+  await page.getByTestId('automation-save').click();
   await expect(sheet).toHaveCount(0);
   await expect(row).toContainText('Daily at 09:00');
   await expect(page.getByTestId('automations-run-ledger').locator("[data-outcome='held']")).toHaveCount(3);
@@ -397,8 +382,8 @@ test('a local check saved from the documents lane runs once and lands in its run
   await expect(page.getByTestId('automations-run-ledger')).toHaveCount(0);
 
   await page.getByTestId('automations-new').click();
-  await page.getByTestId('library-rounds-allow').click();
-  await expect(page.getByTestId('library-rounds-sheet')).toHaveCount(0);
+  await page.getByTestId('automation-save').click();
+  await expect(page.getByTestId('automation-builder')).toHaveCount(0);
 
   const ledger = page.getByTestId('automations-run-ledger').getByTestId('round-ledger');
   await expect(ledger.locator("[data-outcome='held']")).toHaveCount(1);

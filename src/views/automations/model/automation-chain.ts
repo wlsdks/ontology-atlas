@@ -1,0 +1,214 @@
+import {
+  DEFAULT_RECHECK_LIMIT,
+  DEFAULT_SERVICE_ROUND_LIMIT,
+  MAX_RECHECK_LIMIT,
+  type RoundCadence,
+  type RoundKind,
+  type RoundOnStale,
+  type RoundRecord,
+  cadenceFromMinutes,
+  isValidClockTime,
+  nextDueAt,
+} from "@/entities/library-round";
+import type { CadenceUnit } from "@/shared/ui/cadence-picker";
+
+import { initialRoundDraft, newRoundId, placesOfDraft, roundRecordOf, type ServiceDraft } from "./round-draft";
+
+/**
+ * An automation drawn as three blocks, When → Do → Then, over the record kinds Atlas already runs.
+ * The vocabulary is closed: a chain saves only when it is one of the records today's runner knows,
+ * and it saves exactly that record, so a block can never grant an agent anything new.
+ */
+
+export type AutomationLane = "ontology" | "documents";
+export type ChainSlot = "when" | "do" | "then";
+export type WhenBlock = "schedule";
+export type DoBlock = "checkSources" | "importService" | "recheckConcepts" | "reviewOntology";
+export type ThenBlock = "leaveForReview" | "writeDraft" | "markAccurate";
+export type ChainBlock = WhenBlock | DoBlock | ThenBlock;
+
+export interface AutomationChain {
+  when: WhenBlock | null;
+  do: DoBlock | null;
+  then: ThenBlock | null;
+}
+
+export const CHAIN_SLOTS: readonly ChainSlot[] = ["when", "do", "then"];
+
+export const SLOT_BLOCKS = {
+  when: ["schedule"],
+  do: ["checkSources", "importService", "recheckConcepts", "reviewOntology"],
+  then: ["leaveForReview", "writeDraft", "markAccurate"],
+} as const satisfies { when: readonly WhenBlock[]; do: readonly DoBlock[]; then: readonly ThenBlock[] };
+
+/** Which record a Do → Then pair saves; a pair absent here is one no runner executes. */
+const CHAIN_RECORDS: Partial<Record<`${DoBlock}>${ThenBlock}`, { kind: RoundKind; onStale?: RoundOnStale }>> = {
+  "checkSources>leaveForReview": { kind: "consistency", onStale: "mark" },
+  "checkSources>writeDraft": { kind: "consistency", onStale: "redraft" },
+  "importService>writeDraft": { kind: "service" },
+  "recheckConcepts>markAccurate": { kind: "recheck" },
+  "reviewOntology>leaveForReview": { kind: "ontology" },
+};
+
+export function chainRecordShape(step: DoBlock, then: ThenBlock): { kind: RoundKind; onStale?: RoundOnStale } | null {
+  return CHAIN_RECORDS[`${step}>${then}`] ?? null;
+}
+
+export function defaultChain(lane: AutomationLane): AutomationChain {
+  return { when: "schedule", do: lane === "ontology" ? "reviewOntology" : "checkSources", then: "leaveForReview" };
+}
+
+/** The chain a saved record reads as. A service record writes drafts whatever its stored stale action says. */
+export function chainOfRecord(round: RoundRecord): AutomationChain {
+  switch (round.kind) {
+    case "consistency":
+      return { when: "schedule", do: "checkSources", then: round.onStale === "mark" ? "leaveForReview" : "writeDraft" };
+    case "service":
+      return { when: "schedule", do: "importService", then: "writeDraft" };
+    case "recheck":
+      return { when: "schedule", do: "recheckConcepts", then: "markAccurate" };
+    case "ontology":
+      return { when: "schedule", do: "reviewOntology", then: "leaveForReview" };
+  }
+}
+
+/** Every setting any block shows; the record keeps only what its blocks use. */
+export interface AutomationSettings {
+  /** `null` while the person has not typed one, so the name follows the Do block. */
+  name: string | null;
+  unit: CadenceUnit;
+  minutes: number;
+  time: string;
+  weekdaysOnly: boolean;
+  vaultPaths: string[];
+  ownDocumentsOnly: boolean;
+  services: ServiceDraft[];
+  recheckLimitText: string;
+  focus: string;
+  /** The stored stale action of a service record, kept so re-saving it changes nothing. */
+  serviceOnStale: RoundOnStale;
+  /** Absent on a service record that never stored one; writing the default would ask this Mac again. */
+  serviceLimit: number | undefined;
+}
+
+/** A new automation starts on its lane's cadence (six hours for the ontology, hourly for documents). */
+export function settingsOfRecord(round: RoundRecord | null, lane: AutomationLane): AutomationSettings {
+  const start = initialRoundDraft(round);
+  const fresh = round === null && lane === "ontology";
+  return {
+    name: round?.name ?? null,
+    unit: fresh ? "hours" : start.unit,
+    minutes: fresh ? 360 : start.minutes,
+    time: start.daily?.daily ?? "09:00",
+    weekdaysOnly: start.daily?.weekdaysOnly ?? false,
+    vaultPaths: [...start.vault.paths],
+    ownDocumentsOnly: start.vault.ownDocumentsOnly === true,
+    services: start.services,
+    recheckLimitText: String(round?.kind === "recheck" ? round.limit ?? DEFAULT_RECHECK_LIMIT : DEFAULT_RECHECK_LIMIT),
+    focus: round?.kind === "ontology" ? round.query ?? "" : "",
+    serviceOnStale: round?.kind === "service" ? round.onStale ?? "redraft" : "redraft",
+    serviceLimit: round?.kind === "service" ? round.limit : DEFAULT_SERVICE_ROUND_LIMIT,
+  };
+}
+
+export function settingsTimeValid(settings: AutomationSettings): boolean {
+  return settings.unit !== "day" || isValidClockTime(settings.time);
+}
+
+export function settingsCadence(settings: AutomationSettings): RoundCadence {
+  if (settings.unit !== "day") return cadenceFromMinutes(settings.minutes);
+  return { daily: settingsTimeValid(settings) ? settings.time : "09:00", weekdaysOnly: settings.weekdaysOnly };
+}
+
+export function recheckLimitOf(settings: AutomationSettings): number | null {
+  const text = settings.recheckLimitText.trim();
+  const limit = Number(text);
+  return /^\d+$/.test(text) && limit >= 1 && limit <= MAX_RECHECK_LIMIT ? limit : null;
+}
+
+/** Whether a run of this chain needs the coding agent; a source check that only lists runs without one. */
+export function chainNeedsAgent(chain: AutomationChain): boolean {
+  if (chain.do === null) return false;
+  return !(chain.do === "checkSources" && chain.then === "leaveForReview");
+}
+
+export type ChainProblem =
+  | { kind: "missing"; slot: ChainSlot }
+  | { kind: "follow"; step: DoBlock; then: ThenBlock }
+  | { kind: "noService" };
+
+/** What stops the chain from saving, slot order first; `null` when it is one of the records Atlas runs. */
+export function chainProblem(chain: AutomationChain, settings: AutomationSettings): ChainProblem | null {
+  for (const slot of CHAIN_SLOTS) if (chain[slot] === null) return { kind: "missing", slot };
+  if (!chainRecordShape(chain.do!, chain.then!)) return { kind: "follow", step: chain.do!, then: chain.then! };
+  if (chain.do === "importService" && settings.services.length === 0) return { kind: "noService" };
+  return null;
+}
+
+/**
+ * The record saving this chain writes: field for field, in the same key order, what the ontology
+ * and document forms wrote, so an unchanged automation keeps its fingerprint and this Mac's allow.
+ */
+export function chainRecord({ chain, settings, round, name, now }: {
+  chain: AutomationChain;
+  settings: AutomationSettings;
+  round: RoundRecord | null;
+  name: string;
+  now: Date;
+}): RoundRecord | null {
+  if (chainProblem(chain, settings)) return null;
+  const shape = chainRecordShape(chain.do!, chain.then!)!;
+  const cadence = settingsCadence(settings);
+  if (shape.kind === "ontology" || shape.kind === "recheck") {
+    const recheck = shape.kind === "recheck";
+    const limit = recheckLimitOf(settings);
+    if (recheck && limit === null) return null;
+    const record: RoundRecord = {
+      id: round?.id ?? newRoundId(),
+      name,
+      kind: shape.kind,
+      cadence,
+      enabled: round?.enabled ?? true,
+      query: recheck ? "" : settings.focus.trim(),
+      createdAt: round?.createdAt ?? now.toISOString(),
+      nextDueAt: nextDueAt(cadence, now).toISOString(),
+    };
+    if (recheck) record.limit = limit!;
+    if (round?.lastPassAt) record.lastPassAt = round.lastPassAt;
+    return record;
+  }
+  const services = shape.kind === "service" ? settings.services : [];
+  return roundRecordOf({
+    round,
+    name,
+    kind: shape.kind,
+    cadence,
+    places: placesOfDraft(settings.vaultPaths, settings.ownDocumentsOnly, services),
+    onStale: shape.onStale ?? settings.serviceOnStale,
+    services,
+    limit: services.length > 0 ? settings.serviceLimit : undefined,
+    now,
+  });
+}
+
+export type PreviewKey = "checkSourcesReview" | "checkSourcesDraft" | "importDraft" | "reviewOntology" | "recheckMark";
+
+/** The "What will happen" sentence a valid chain reads as. */
+export function chainPreviewKey(chain: AutomationChain): PreviewKey | null {
+  if (!chain.do || !chain.then || !chainRecordShape(chain.do, chain.then)) return null;
+  switch (chain.do) {
+    case "checkSources":
+      return chain.then === "leaveForReview" ? "checkSourcesReview" : "checkSourcesDraft";
+    case "importService":
+      return "importDraft";
+    case "recheckConcepts":
+      return "recheckMark";
+    case "reviewOntology":
+      return "reviewOntology";
+  }
+}
+
+export function slotOfBlock(block: ChainBlock): ChainSlot {
+  if (block === "schedule") return "when";
+  return (SLOT_BLOCKS.do as readonly string[]).includes(block) ? "do" : "then";
+}
