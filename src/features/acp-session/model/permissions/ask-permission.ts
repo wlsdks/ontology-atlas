@@ -11,7 +11,7 @@ import { modeCopyKey } from '../session-choices/mode-copy';
 import type { TaskBaselineCaptureResult } from '../task-baseline';
 import type { AcpTurnStart, ActiveTurn } from '../turns/acp-turn';
 import { workReceipt } from '../work-receipts/work-receipt';
-import { isCodeFolderFileRead } from './code-folder-read';
+import { isCodeFolderLookup } from './code-folder-read';
 import { REMOVALS_PER_TURN_WITHOUT_CARD, standingApproval } from './standing-approval';
 
 export interface PendingPermission {
@@ -185,7 +185,8 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       return;
     }
     // After the surface's own rule, so a round that refuses outside paths still refuses this one.
-    const codeFolderAllow = decided === null && origin.turn && isCodeFolderFileRead(request)
+    const codeFolderAllow = decided === null && origin.turn
+      && isCodeFolderLookup(request, hasVaultMcpServer(mcpServers) ? VAULT_MCP_SERVER_NAME : null)
       ? request.options.find((option) => option.kind === 'allow_once')
       : undefined;
     if (codeFolderAllow) {

@@ -1,0 +1,197 @@
+use std::path::{Path, PathBuf};
+
+use super::is_read_only_lookup;
+
+/// A project with its vault at `atlas/`, a dot folder, secrets, Git's folder and a link that
+/// leaves it, beside a folder outside.
+struct Project {
+    base: PathBuf,
+    code: PathBuf,
+    vault: PathBuf,
+}
+
+impl Project {
+    fn new(name: &str) -> Self {
+        let base = std::env::temp_dir().join(format!("atlas-shell-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let code = base.join("code");
+        for folder in ["src", "atlas", ".github", ".git", ".docker"] {
+            std::fs::create_dir_all(code.join(folder)).unwrap();
+        }
+        std::fs::create_dir_all(base.join("outside")).unwrap();
+        for file in [
+            "src/app.js",
+            ".github/ci.yml",
+            ".env",
+            ".git/config",
+            ".docker/config.json",
+            "deploy_key",
+        ] {
+            std::fs::write(code.join(file), "").unwrap();
+        }
+        std::fs::write(base.join("outside").join("notes.txt"), "").unwrap();
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(
+                base.join("outside").join("notes.txt"),
+                code.join("src").join("escape.txt"),
+            )
+            .unwrap();
+            std::os::unix::fs::symlink(base.join("outside"), code.join("src").join("out")).unwrap();
+        }
+        let code = std::fs::canonicalize(&code).unwrap();
+        let vault = code.join("atlas");
+        Self { base, code, vault }
+    }
+
+    fn reads(&self, command: &str) -> bool {
+        let command = command.replace("<P>", &self.code.to_string_lossy());
+        is_read_only_lookup(&self.code, &self.vault, &self.vault, &command)
+    }
+
+    fn reads_from(&self, base: &Path, command: &str) -> bool {
+        is_read_only_lookup(&self.code, &self.vault, base, command)
+    }
+}
+
+impl Drop for Project {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.base);
+    }
+}
+
+#[test]
+fn a_look_around_the_project_passes() {
+    let project = Project::new("passes");
+    for command in [
+        "ls",
+        "ls -la <P>",
+        "pwd",
+        "cat <P>/src/app.js",
+        "head -n 40 <P>/src/app.js",
+        "find <P> -type f -name \"*.js\" | head -50",
+        "find <P> -not -path '*/node_modules/*' -name '*.ts' 2>/dev/null | sort | head -100",
+        "grep -n \"createSession\" <P>/src/app.js 2>/dev/null",
+        "wc -l <P>/src/*.js",
+        "ls <P> && ls <P>/src",
+        "tree -L 2 <P>",
+        "cat <P>/.github/ci.yml",
+        "git log --oneline -20",
+        "git --no-pager log -n 5 --name-only --format='%h %s' HEAD~3",
+        "git rev-parse --show-toplevel",
+        "head -20 <P>/src/app.js",
+        "grep -n -A3 --ignore-case x <P>/src/app.js",
+        "ls -1 <P>/src",
+        "git ls-tree -r --name-only HEAD",
+    ] {
+        assert!(project.reads(command), "{command} should pass");
+    }
+}
+
+#[test]
+fn anything_that_writes_runs_or_leaves_the_project_asks() {
+    let project = Project::new("asks");
+    for command in [
+        // Outside the project, or a path the shell turns into another one.
+        "ls /etc",
+        "ls ~",
+        "cat ~/.ssh/id_rsa",
+        "ls ..",
+        "ls ../..",
+        "ls <P>/../outside",
+        "cat <P>/src/escape.txt",
+        "cat <P>/src/out/../outside/notes.txt",
+        "ls <P>/src/out/..",
+        "cat <P>/src/out/notes.txt",
+        "ls $(pwd)",
+        "ls `pwd`",
+        "ls l\\s",
+        // Secrets, Git's folder and credential folders, by name or by a pattern that matches them.
+        "cat <P>/.env",
+        "cat <P>/.git/config",
+        "cat <P>/.docker/config.json",
+        "cat <P>/deploy_key",
+        "cat <P>/.e*",
+        "cat <P>/*.env",
+        "ls <P>/.*",
+        "grep -r password <P>",
+        // A walk over a folder's file text, which would print the secret files in it.
+        "grep -rn x <P>/src",
+        "grep -Rn x <P>",
+        "grep --recursive x <P>",
+        "grep -d recurse x <P>",
+        "rg -n x <P>/src",
+        "cat <P>/src/*.js",
+        "head -5 <P>/src/*",
+        // A long flag cut short, which both macOS and GNU tools accept, and flags off the list.
+        "grep --recur -n x <P>",
+        "grep --direc=recurse x <P>",
+        "sort --outp=out.txt <P>/src/app.js",
+        "sort -S 1K --compress-prog=sh <P>/src/app.js",
+        "sort --files0-from=<P>/src/app.js",
+        // A folder handed to a program that prints text, which some greps search inside.
+        "grep -n x <P>/src",
+        "cat <P>/src",
+        // Flags that follow a link out of the project.
+        "ls -L <P>/src",
+        "ls -laL <P>/src",
+        "find -L <P> -name '*.txt'",
+        "find <P> -follow -name '*.txt'",
+        "tree -l <P>",
+        "du -L <P>",
+        // Writes, other programs and ways to start one.
+        "rm <P>/src/app.js",
+        "npm test",
+        "/bin/ls",
+        "FOO=1 ls",
+        "ls > out.txt",
+        "ls 2> out.txt",
+        "cat < <P>/src/app.js",
+        "ls &",
+        "cd .. && ls",
+        "find <P> -delete",
+        "find <P> -execdir cat {} +",
+        "find <P> -fprint0 out",
+        "rg --pre cat x <P>",
+        "rg -zl x <P>",
+        "sort -o out.txt <P>/src/app.js",
+        "sort -uoout.txt <P>/src/app.js",
+        "tree -o out.txt <P>",
+        "file -C",
+        "grep -f/etc/passwd <P>",
+        "git push",
+        "git -c core.pager=cat log",
+        "git -C /tmp log",
+        "git diff --output=x",
+        "git log --ext-diff",
+        "git grep -Oless x",
+        // Git reads that run a hook, a diff driver or GPG, or print committed file text.
+        "git status",
+        "git diff",
+        "git show HEAD",
+        "git blame <P>/src/app.js",
+        "git ls-files",
+        "git log -p",
+        "git log -S AKIA --all",
+        "git log --stat",
+        "git log --show-signature",
+        "git log --format=%G?",
+        "git log --pretty='format:%h %GS'",
+        // Not a command this reads for certain.
+        "ls 'unclosed",
+        "ls |",
+        "; ls",
+        "ls {a,b}",
+        "",
+    ] {
+        assert!(!project.reads(command), "{command} should ask");
+    }
+}
+
+#[test]
+fn the_folder_it_runs_in_must_be_inside_the_project() {
+    let project = Project::new("base");
+    assert!(project.reads_from(&project.code.join("src"), "ls"));
+    assert!(!project.reads_from(&project.base.join("outside"), "ls"));
+    assert!(!project.reads_from(Path::new("relative"), "ls"));
+}

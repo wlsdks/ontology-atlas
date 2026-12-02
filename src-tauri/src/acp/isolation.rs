@@ -44,16 +44,150 @@ pub(crate) fn isolation_for(id: &str) -> Option<&'static IsolationSpec> {
 }
 
 /// Sessions never inherit the user's global settings: pre-allowed entries such as `Bash(*)`
-/// pass in every mode, so these settings, not the protocol, make the gate.
-const ISOLATED_CLAUDE_SETTINGS: &str = r#"{
-  "permissions": {
-    "defaultMode": "default",
-    "allow": [],
-    "deny": [],
-    "ask": []
-  }
+/// pass in every mode, so these settings, not the protocol, make the gate. Nothing is allowed;
+/// only secret files are denied.
+fn isolated_claude_settings() -> String {
+    let deny: Vec<String> = secret_read_patterns()
+        .iter()
+        .map(|pattern| format!("Read(//**/{pattern})"))
+        .collect();
+    let settings = serde_json::json!({
+        "permissions": { "defaultMode": "default", "allow": [], "deny": deny, "ask": [] }
+    });
+    format!("{settings:#}\n")
 }
-"#;
+
+/// Names that are a secret whatever their folder: Read refuses them, and Grep and Glob leave them
+/// out of a search, which runs without a card inside the project. A name that only may be one
+/// (`.config`, `auth.json`) is left out, since a deny cannot be allowed back: a read of it asks,
+/// a search returns it.
+const SECRET_NAMES: &[&str] = &[
+    ".git",
+    ".git/**",
+    ".hg",
+    ".hg/**",
+    ".svn",
+    ".svn/**",
+    ".ssh",
+    ".ssh/**",
+    ".aws",
+    ".aws/**",
+    ".gnupg",
+    ".gnupg/**",
+    ".docker",
+    ".docker/**",
+    ".kube",
+    ".kube/**",
+    ".azure",
+    ".azure/**",
+    ".gcloud",
+    ".gcloud/**",
+    ".env",
+    ".env.*",
+    ".envrc",
+    ".dev.vars",
+    ".npmrc",
+    ".netrc",
+    ".pypirc",
+    ".git-credentials",
+    ".htpasswd",
+    ".dockercfg",
+    ".pgpass",
+    ".boto",
+    ".s3cfg",
+    "kubeconfig",
+    ".yarnrc.yml",
+    ".terraformrc",
+    ".my.cnf",
+    ".mcp.json",
+    "*.pem",
+    "*.key",
+    "*.p8",
+    "*.p12",
+    "*.pfx",
+    "*.jks",
+    "*.keystore",
+    "*.gpg",
+    "*.kdbx",
+    "*.ppk",
+    "*.tfstate",
+    "*.tfstate.*",
+    "*.tfvars",
+    "id_rsa*",
+    "id_dsa*",
+    "id_ecdsa*",
+    "id_ed25519*",
+    "kubeconfig*",
+    "*htpasswd*",
+    "settings.local.json",
+    "env.local",
+    "env.production",
+    "env.development",
+    "env.staging",
+];
+
+/// A word that names a secret when it stands between separators in a data file's name
+/// (`github-token.txt`, `prod.env.json`); in a source or prose name (`PasswordResetForm.tsx`,
+/// `password-reset.md`) it does not. `*` joins spellings (`api_key`, `api-key`, `apikey`).
+const SECRET_WORDS: &[&str] = &[
+    "env",
+    "token",
+    "key",
+    "keys",
+    "secret",
+    "secrets",
+    "credential",
+    "credentials",
+    "password",
+    "passwords",
+    "passwd",
+    "api*key",
+    "private*key",
+    "service*account",
+    "private",
+];
+
+/// Words that are a secret file as a whole name (`token`, `.aws/credentials`).
+const BARE_SECRET_NAMES: &[&str] = &["token", "key", "password", "passwd", "credentials"];
+
+/// Data and config extensions; `y*ml` is yml and yaml, `c*[fg]` cfg and conf.
+const DATA_EXTENSIONS: &[&str] = &[
+    "json",
+    "y*ml",
+    "toml",
+    "txt",
+    "ini",
+    "c*[fg]",
+    "properties",
+    "xml",
+    "csv",
+    "db",
+    "sqlite",
+];
+
+/// The deny patterns, `[-_.]` standing for a separator; the agent's matcher reads `*` and a
+/// class but not `{a,b}`, so each word and extension is its own pattern. O(words x extensions).
+fn secret_read_patterns() -> Vec<String> {
+    const SEPARATOR: &str = "[-_.]";
+    let mut patterns: Vec<String> = SECRET_NAMES.iter().map(|name| (*name).to_owned()).collect();
+    for word in SECRET_WORDS {
+        // A pattern also hides a folder of that name, and `secrets/` or `private/` often holds
+        // source; only words that rarely name a folder stand alone.
+        if BARE_SECRET_NAMES.contains(word) {
+            patterns.push((*word).to_owned());
+        }
+        if *word != "private" {
+            patterns.push(format!("*{SEPARATOR}{word}"));
+        }
+        for extension in DATA_EXTENSIONS {
+            patterns.push(format!("{word}.{extension}"));
+            patterns.push(format!("*{SEPARATOR}{word}.{extension}"));
+            patterns.push(format!("{word}{SEPARATOR}*.{extension}"));
+            patterns.push(format!("*{SEPARATOR}{word}{SEPARATOR}*.{extension}"));
+        }
+    }
+    patterns
+}
 
 /// Not inherited from `~/.codex/config.toml`. The `ontology-atlas` block gates the vault's own
 /// project registration, which a session loads even from an isolated home (decision (111)).
@@ -86,9 +220,9 @@ pub(crate) fn prepare_isolated_config(
     std::fs::create_dir_all(&dir).map_err(|err| format!("config-dir-failed:{err}"))?;
 
     let settings = if spec.id == "codex-acp" {
-        ISOLATED_CODEX_CONFIG
+        ISOLATED_CODEX_CONFIG.to_owned()
     } else {
-        ISOLATED_CLAUDE_SETTINGS
+        isolated_claude_settings()
     };
     std::fs::write(dir.join(spec.settings_file), settings)
         .map_err(|err| format!("settings-write-failed:{err}"))?;

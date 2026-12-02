@@ -1,0 +1,622 @@
+//! Whether a shell command an agent asks to run only looks inside the open folder's project: a
+//! chain of known read-only programs whose every path stays inside the code folder or the vault
+//! and names nothing the one-file rule would ask about. Anything it cannot read for certain asks.
+
+use std::path::{Component, Path, PathBuf};
+
+use super::permission_verdict::{
+    is_hidden_or_control, ordinary_name, resolve_for_comparison, secret_word_in_file_name,
+};
+
+/// Longer commands are scripts, not a look around.
+const COMMAND_MAX_CHARS: usize = 2_000;
+
+/// Programs that read and print and cannot write or start another program, each with the only
+/// flags it takes here. An allow-list, because both macOS and GNU tools accept a long flag cut to
+/// any unambiguous start (`grep --recur`, `sort --compress-prog`). None walks a folder's text.
+const READ_ONLY_PROGRAMS: &[Program] = &[
+    Program {
+        name: "ls",
+        short: "1aAlhRtrSdFpGgoni",
+        long: &["--color"],
+        ..LOOKS
+    },
+    Program {
+        name: "cat",
+        short: "benstuv",
+        ..PRINTS
+    },
+    Program {
+        name: "head",
+        short: "nc",
+        valued: "nc",
+        long: &["--lines", "--bytes"],
+        numeric: true,
+        ..PRINTS
+    },
+    Program {
+        name: "tail",
+        short: "ncr",
+        valued: "nc",
+        long: &["--lines", "--bytes"],
+        numeric: true,
+        ..PRINTS
+    },
+    Program {
+        name: "wc",
+        short: "lwcm",
+        ..LOOKS
+    },
+    Program {
+        name: "stat",
+        short: "fxs",
+        valued: "f",
+        ..LOOKS
+    },
+    Program {
+        name: "du",
+        short: "shcakd",
+        valued: "d",
+        ..LOOKS
+    },
+    Program {
+        name: "pwd",
+        short: "LP",
+        ..LOOKS
+    },
+    Program {
+        name: "grep",
+        ..GREP
+    },
+    Program {
+        name: "egrep",
+        ..GREP
+    },
+    Program {
+        name: "fgrep",
+        ..GREP
+    },
+    // find's flags are whole single-dash words.
+    Program {
+        name: "find",
+        long: &[
+            "-name",
+            "-iname",
+            "-path",
+            "-ipath",
+            "-type",
+            "-maxdepth",
+            "-mindepth",
+            "-not",
+            "-o",
+            "-or",
+            "-a",
+            "-and",
+            "-print",
+            "-print0",
+            "-size",
+            "-mtime",
+            "-mmin",
+            "-newer",
+            "-empty",
+            "-regex",
+            "-iregex",
+            "-prune",
+            "-depth",
+        ],
+        ..LOOKS
+    },
+    Program {
+        name: "tree",
+        short: "adfFsDCnJiALIP",
+        valued: "LIP",
+        long: &["--noreport", "--dirsfirst"],
+        ..LOOKS
+    },
+    Program {
+        name: "file",
+        short: "bi",
+        long: &["--brief", "--mime", "--mime-type"],
+        ..LOOKS
+    },
+    Program {
+        name: "sort",
+        short: "nrubfhVkt",
+        valued: "kt",
+        ..PRINTS
+    },
+    Program {
+        name: "git",
+        ..LOOKS
+    },
+];
+
+const GREP: Program = Program {
+    short: "nilcvwxoEFHhsqABCme",
+    valued: "ABCme",
+    long: &[
+        "--line-number",
+        "--ignore-case",
+        "--count",
+        "--files-with-matches",
+        "--files-without-match",
+        "--invert-match",
+        "--word-regexp",
+        "--line-regexp",
+        "--only-matching",
+        "--extended-regexp",
+        "--fixed-strings",
+        "--no-filename",
+        "--with-filename",
+        "--color",
+        "--colour",
+        "--max-count",
+        "--context",
+        "--after-context",
+        "--before-context",
+        "--regexp",
+    ],
+    numeric: true,
+    ..PRINTS
+};
+
+/// A program that prints names and sizes, never a file's text.
+const LOOKS: Program = Program {
+    name: "",
+    short: "",
+    valued: "",
+    long: &[],
+    numeric: false,
+    prints_text: false,
+};
+
+const PRINTS: Program = Program {
+    prints_text: true,
+    ..LOOKS
+};
+
+struct Program {
+    name: &'static str,
+    /// Single-letter flags, which may be clustered (`-la`).
+    short: &'static str,
+    /// Letters of `short` that take a value, attached (`-n20`) or as the next word.
+    valued: &'static str,
+    /// Whole flags, matched exactly before any `=`.
+    long: &'static [&'static str],
+    /// Takes `-<number>` (`head -20`).
+    numeric: bool,
+    /// Prints file text, so a wildcard or a folder would hand it the secret files in it.
+    prints_text: bool,
+}
+
+/// Git subcommands that read history or trees without the index, a diff driver or a hook, each
+/// with the only flags it takes; `-<number>` and `-n<number>` also pass for `log`.
+const GIT_READS: &[(&str, &[&str])] = &[
+    ("log", GIT_LOG_FLAGS),
+    ("shortlog", GIT_LOG_FLAGS),
+    (
+        "ls-tree",
+        &[
+            "-r",
+            "-t",
+            "-d",
+            "-l",
+            "-z",
+            "--name-only",
+            "--name-status",
+            "--full-tree",
+            "--full-name",
+            "--long",
+            "--abbrev",
+        ],
+    ),
+    (
+        "rev-parse",
+        &[
+            "--show-toplevel",
+            "--abbrev-ref",
+            "--short",
+            "--verify",
+            "--is-inside-work-tree",
+            "--show-prefix",
+            "--show-cdup",
+        ],
+    ),
+];
+
+/// No patch, stat or signature flag: those run diff drivers, text conversion or GPG.
+const GIT_LOG_FLAGS: &[&str] = &[
+    "--",
+    "--oneline",
+    "--graph",
+    "--decorate",
+    "--no-decorate",
+    "--all",
+    "--reverse",
+    "--no-merges",
+    "--merges",
+    "--first-parent",
+    "--abbrev-commit",
+    "--name-only",
+    "--name-status",
+    "--format",
+    "--pretty",
+    "--date",
+    "--relative-date",
+    "--since",
+    "--until",
+    "--after",
+    "--before",
+    "--author",
+    "--committer",
+    "--grep",
+    "--all-match",
+    "-i",
+    "--regexp-ignore-case",
+    "--max-count",
+    "--skip",
+    "-n",
+    "--no-color",
+    "--topo-order",
+    "--date-order",
+    "-s",
+    "-e",
+    "--summary",
+    "--numbered",
+    "--email",
+];
+
+/// Redirections a command may carry: they only drop or merge error output.
+const HARMLESS_REDIRECTS: &[&str] = &["2>/dev/null", "2>&1"];
+
+struct Word {
+    text: String,
+    /// A `*`, `?` or `[` outside quotes, which the shell expands against the folder.
+    expands: bool,
+    /// Starts with `~` outside quotes, which the shell turns into the home folder.
+    home: bool,
+}
+
+/// `code_root` and `vault_root` are the absolute roots the session may read; `base` is the folder
+/// the command runs in.
+pub(crate) fn is_read_only_lookup(
+    code_root: &Path,
+    vault_root: &Path,
+    base: &Path,
+    command: &str,
+) -> bool {
+    if command.chars().count() > COMMAND_MAX_CHARS
+        || command
+            .chars()
+            .any(|c| is_hidden_or_control(c) || matches!(c, '$' | '`' | '\\'))
+    {
+        return false;
+    }
+    let roots = [
+        resolve_for_comparison(code_root),
+        resolve_for_comparison(vault_root),
+    ];
+    if !roots
+        .iter()
+        .all(|root| root.is_absolute() && root.parent().is_some())
+    {
+        return false;
+    }
+    if !base.is_absolute() || !path_reads(&roots, base, false, true) {
+        return false;
+    }
+    let Some(stages) = split_stages(command) else {
+        return false;
+    };
+    !stages.is_empty() && stages.iter().all(|stage| stage_reads(&roots, base, stage))
+}
+
+/// Splits at `|`, `||`, `&&` and `;` outside quotes. None for an unbalanced quote, a background
+/// `&`, a redirection other than the harmless ones, or any other operator.
+fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
+    let mut stages: Vec<Vec<Word>> = vec![Vec::new()];
+    let mut current: Option<Word> = None;
+    let mut quote: Option<char> = None;
+    let mut chars = command.chars().peekable();
+    let finish = |current: &mut Option<Word>, stages: &mut Vec<Vec<Word>>| {
+        if let Some(word) = current.take() {
+            stages.last_mut().expect("one stage").push(word);
+        }
+    };
+    while let Some(c) = chars.next() {
+        if let Some(open) = quote {
+            if c == open {
+                quote = None;
+            } else {
+                current.get_or_insert_with(empty_word).text.push(c);
+            }
+            continue;
+        }
+        match c {
+            '\'' | '"' => {
+                quote = Some(c);
+                current.get_or_insert_with(empty_word);
+            }
+            c if c.is_whitespace() => finish(&mut current, &mut stages),
+            '|' | ';' => {
+                if chars.peek() == Some(&c) {
+                    chars.next();
+                }
+                finish(&mut current, &mut stages);
+                stages.push(Vec::new());
+            }
+            '&' => {
+                if chars.peek() != Some(&'&') {
+                    let word = current.get_or_insert_with(empty_word);
+                    // `2>&1` keeps its `&`; a lone `&` would run the command in the background.
+                    if word.text != "2>" {
+                        return None;
+                    }
+                    word.text.push(c);
+                    continue;
+                }
+                chars.next();
+                finish(&mut current, &mut stages);
+                stages.push(Vec::new());
+            }
+            '<' | '(' | ')' | '{' | '}' | '!' | '#' => return None,
+            _ => {
+                let word = current.get_or_insert_with(empty_word);
+                if matches!(c, '*' | '?' | '[') {
+                    word.expands = true;
+                }
+                if c == '~' && word.text.is_empty() {
+                    word.home = true;
+                }
+                word.text.push(c);
+            }
+        }
+    }
+    if quote.is_some() {
+        return None;
+    }
+    finish(&mut current, &mut stages);
+    let stages: Vec<Vec<Word>> = stages
+        .into_iter()
+        .map(|stage| {
+            stage
+                .into_iter()
+                .filter(|word| !HARMLESS_REDIRECTS.contains(&word.text.as_str()))
+                .collect::<Vec<Word>>()
+        })
+        .collect();
+    // An operator with nothing on one side (`ls |`, `; ls`) is not a command this reads.
+    if stages.iter().any(Vec::is_empty)
+        || stages.iter().flatten().any(|word| word.text.contains('>'))
+    {
+        return None;
+    }
+    Some(stages)
+}
+
+fn empty_word() -> Word {
+    Word {
+        text: String::new(),
+        expands: false,
+        home: false,
+    }
+}
+
+fn stage_reads(roots: &[PathBuf], base: &Path, stage: &[Word]) -> bool {
+    let Some((name, arguments)) = stage.split_first() else {
+        return false;
+    };
+    if name.expands || name.home {
+        return false;
+    }
+    let Some(program) = READ_ONLY_PROGRAMS.iter().find(|p| p.name == name.text) else {
+        return false;
+    };
+    let arguments = if program.name == "git" {
+        let Some(rest) = git_read_arguments(arguments) else {
+            return false;
+        };
+        rest
+    } else {
+        arguments
+    };
+    let folder_allowed = !program.prints_text;
+    arguments.iter().all(|word| {
+        if !word.text.starts_with('-') {
+            return !(program.prints_text && word.expands)
+                && argument_reads(
+                    roots,
+                    base,
+                    &word.text,
+                    word.expands,
+                    word.home,
+                    folder_allowed,
+                );
+        }
+        let (flag, value) = match word.text.split_once('=') {
+            Some((flag, value)) => (flag, Some(value)),
+            None => (word.text.as_str(), None),
+        };
+        // Git's flags were judged against its subcommand's list.
+        let allowed = if program.name == "git" {
+            true
+        } else if flag.starts_with("--") || program.short.is_empty() {
+            program.long.contains(&flag)
+        } else {
+            value.is_none() && short_flags_allowed(program, flag)
+        };
+        allowed
+            && value.is_none_or(|value| {
+                argument_reads(roots, base, value, word.expands, false, folder_allowed)
+            })
+    })
+}
+
+/// A cluster of short flags (`-la`), a number where the program takes one (`-20`), or a valued
+/// letter with its value attached (`-n20`), which may not hide a path (`-f/etc/key`).
+fn short_flags_allowed(program: &Program, flag: &str) -> bool {
+    let Some(letters) = flag.strip_prefix('-') else {
+        return false;
+    };
+    if letters.is_empty() {
+        return false;
+    }
+    if program.numeric && letters.chars().all(|c| c.is_ascii_digit()) {
+        return true;
+    }
+    for (index, letter) in letters.char_indices() {
+        if !program.short.contains(letter) {
+            return false;
+        }
+        if program.valued.contains(letter) {
+            return !letters[index + letter.len_utf8()..].contains('/');
+        }
+    }
+    true
+}
+
+/// The words after `git [--no-pager] <read subcommand>` when every flag is one that subcommand
+/// takes here, or None for any other git use.
+fn git_read_arguments(arguments: &[Word]) -> Option<&[Word]> {
+    let start = usize::from(arguments.first()?.text == "--no-pager");
+    let (subcommand, rest) = arguments.get(start..)?.split_first()?;
+    let (_, allowed) = GIT_READS
+        .iter()
+        .find(|(name, _)| *name == subcommand.text)?;
+    let counts = subcommand.text == "log" || subcommand.text == "shortlog";
+    let flags_allowed = rest
+        .iter()
+        .filter(|word| word.text.starts_with('-'))
+        .all(|word| {
+            let flag = word.text.split('=').next().unwrap_or_default();
+            allowed.contains(&flag) || (counts && is_count_flag(flag))
+        });
+    // `%G?`, `%GS` and the like verify a signature, which runs the GPG program the config names.
+    let verifies = rest.iter().any(|word| word.text.contains("%G"));
+    (flags_allowed && !verifies).then_some(rest)
+}
+
+/// `-20` or `-n20`.
+fn is_count_flag(flag: &str) -> bool {
+    let digits = flag
+        .strip_prefix("-n")
+        .or_else(|| flag.strip_prefix('-'))
+        .unwrap_or_default();
+    !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit())
+}
+
+/// Every word is judged as a path: a search pattern read as one stays inside the folder unless it
+/// names a root, home or secret, which only costs a card.
+fn argument_reads(
+    roots: &[PathBuf],
+    base: &Path,
+    text: &str,
+    expands: bool,
+    home: bool,
+    folder_allowed: bool,
+) -> bool {
+    if home || text.is_empty() {
+        return !home;
+    }
+    // The kernel follows a link before `..` (`docs/../x` leaves through a linked `docs`), and the
+    // agent's shell may have moved below `base`, so `..` asks wherever it stands.
+    if Path::new(text)
+        .components()
+        .any(|part| part == Component::ParentDir)
+    {
+        return false;
+    }
+    let path = if Path::new(text).is_absolute() {
+        PathBuf::from(text)
+    } else {
+        base.join(text)
+    };
+    path_reads(roots, &path, expands, folder_allowed)
+}
+
+/// Inside a root after `..` and links resolve, with every name below it ordinary. A name the
+/// shell expands may match a dot file, so it may not start with `.`, and the secret words are
+/// read in it as in a file name.
+fn path_reads(roots: &[PathBuf], path: &Path, expands: bool, folder_allowed: bool) -> bool {
+    let Some(lexical) = normalize(path) else {
+        return false;
+    };
+    let Some(root) = roots.iter().find(|root| lexical.starts_with(root)) else {
+        return false;
+    };
+    let names: Vec<String> = lexical
+        .strip_prefix(root)
+        .map(|below| {
+            below
+                .components()
+                .map(|part| part.as_os_str().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    let glob = |name: &str| name.contains(['*', '?', '[']);
+    if names.iter().any(|name| !ordinary_name(name)) {
+        return false;
+    }
+    if expands
+        && names.iter().filter(|name| glob(name)).any(|name| {
+            name.starts_with('.')
+                || secret_word_in_file_name(&name.replace(['*', '?', '[', ']'], "."))
+        })
+    {
+        return false;
+    }
+    let literal: PathBuf = {
+        let mut kept = root.clone();
+        for name in names.iter().take_while(|name| !expands || !glob(name)) {
+            kept.push(name);
+        }
+        kept
+    };
+    let resolved = resolve_for_comparison(&literal);
+    if !roots.iter().any(|root| resolved.starts_with(root)) {
+        return false;
+    }
+    let is_folder = resolved.is_dir();
+    if is_folder && !folder_allowed {
+        return false;
+    }
+    if !is_folder {
+        if let Some(last) = names.last() {
+            if secret_word_in_file_name(last) {
+                return false;
+            }
+        }
+    }
+    // A link may land on a secret-looking name inside a root.
+    let landed = roots
+        .iter()
+        .find_map(|root| resolved.strip_prefix(root).ok())
+        .map(|below| {
+            below
+                .components()
+                .all(|part| ordinary_name(&part.as_os_str().to_string_lossy()))
+        })
+        .unwrap_or(false);
+    landed
+}
+
+/// Resolves `.` and `..` by name; None when `..` climbs past the filesystem root.
+fn normalize(path: &Path) -> Option<PathBuf> {
+    let mut out = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::RootDir | Component::Prefix(_) => out.push(part.as_os_str()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !out.pop() || out.as_os_str().is_empty() {
+                    return None;
+                }
+            }
+            Component::Normal(name) => out.push(name),
+        }
+    }
+    out.is_absolute().then_some(out)
+}
+
+#[cfg(test)]
+mod tests;

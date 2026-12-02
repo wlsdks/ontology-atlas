@@ -440,6 +440,28 @@ fn the_child_is_told_the_project_root_of_an_atlas_vault_only_while_it_is_granted
     conversations.close_window(None);
 }
 
+/// A secret-named or dot folder under the grant would make its files read as plain code.
+#[test]
+fn a_project_inside_a_secret_or_dot_folder_is_not_handed_over() {
+    let root = temp_dir("hidden-parent");
+    for parent in ["app", "secrets", ".private"] {
+        std::fs::create_dir_all(root.join(parent).join("atlas")).unwrap();
+    }
+    let _scope = EnforcedScope::granting(&[root.join("app").join("atlas")]);
+    crate::vault::grants::grant_source_root(&root);
+    assert_eq!(
+        project_root(&root.join("app").join("atlas")),
+        Some(root.join("app"))
+    );
+    for parent in ["secrets", ".private"] {
+        assert_eq!(
+            project_root(&root.join(parent).join("atlas")),
+            None,
+            "{parent}"
+        );
+    }
+}
+
 #[test]
 fn a_json_rpc_error_keeps_the_child_and_a_close_does_not_wait_on_a_program_it_started() {
     let vault = temp_dir("keeps");

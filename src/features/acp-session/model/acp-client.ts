@@ -4,6 +4,7 @@
  */
 
 import { atlasToolMode } from './permissions/atlas-tool-policy';
+import { shellCommandOf } from './permissions/shell-command';
 import {
   createMcpToolCorrelation,
   isMcpToolApproval,
@@ -34,6 +35,8 @@ export interface AcpClientHandlers {
   /** The vault MCP server wired into the session: only its read tools are auto-allowed; omitted, the classification is off. */
   vaultMcpServerName?: string;
   verdict: (filePath: string | null) => Promise<AcpPermissionVerdict>;
+  /** Rust's verdict on a shell command (`acp_command_verdict`); omitted, every command asks. */
+  commandVerdict?: (command: string, cwd: string | null) => Promise<AcpPermissionVerdict>;
   /** The chosen `optionId`, or null for a rejection. With no screen or no answer, rejection is the default: an unasked question counted as allowed is no gate. */
   askUser: (request: AcpPermissionRequest) => Promise<string | null>;
   /**
@@ -169,7 +172,10 @@ export function createAcpClient(
      */
     let verdict: AcpPermissionVerdict = 'ask';
     try {
-      verdict = await handlers.verdict(request.filePath);
+      const shell = shellCommandOf(request);
+      verdict = shell
+        ? (await handlers.commandVerdict?.(shell.command, shell.cwd)) ?? 'ask'
+        : await handlers.verdict(request.filePath);
     } catch (error) {
       handlers.onProtocolNotice?.(`verdict-failed: ${String(error)}`);
     }
