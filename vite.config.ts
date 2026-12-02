@@ -10,6 +10,7 @@ import { rowProducerHash } from './scripts/lib/row-producer.mjs';
 import { APP_FOLDER as DEFAULT_APP_FOLDER, SITE_FOLDER as DEFAULT_SITE_FOLDER } from './scripts/lib/web/built-folders.mjs';
 import { atlasAppFolder } from './scripts/vite/atlas-app-folder.ts';
 import { atlasIndexHtml } from './scripts/vite/atlas-index-html.ts';
+import { FROZEN_INTRINSICS_PACKAGES, frozenIntrinsicsCompat } from './scripts/vite/frozen-intrinsics-compat.ts';
 
 const root = import.meta.dirname;
 
@@ -44,6 +45,7 @@ export default defineConfig(({ command, mode }) => ({
     mode === 'test'
       ? [react()]
       : [
+          frozenIntrinsicsCompat(),
           tanstackRouter({ ...ROUTES, generatedRouteTree: './src/app/route-tree.gen.ts', autoCodeSplitting: true }),
           tanstackRouterGenerator({ ...ROUTES, generatedRouteTree: './src/app/app-route-tree.gen.ts', routeFileIgnorePattern: WEBSITE_ONLY_ROUTES }),
           react(),
@@ -51,6 +53,8 @@ export default defineConfig(({ command, mode }) => ({
           atlasIndexHtml(root),
           ...(mode === 'site' ? [] : [atlasAppFolder()]),
         ],
+  // Pre-bundled packages skip plugin transforms in the dev server; these must pass through the rewrite.
+  optimizeDeps: { exclude: [...FROZEN_INTRINSICS_PACKAGES] },
   resolve: {
     // The path aliases are the ones `tsconfig.base.json` declares, written once.
     tsconfigPaths: true,

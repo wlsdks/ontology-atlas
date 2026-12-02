@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui';
 
 import { byteLength, describePayload, echoFor, hexOf, visibleText } from '../lib/input-bytes';
 import { createProbeTerminal, writeAndWait } from '../lib/probe-terminal';
+import { attachTerminalInput } from '../lib/terminal-input';
 import { resultsText, type MemoryReading, type Verdict, type WidthReading } from '../lib/results-text';
 import { expectedColumn, WIDTH_LINES } from '../lib/width-lines';
 import { MemoryProbe } from './MemoryProbe';
@@ -19,6 +20,9 @@ const WHEEL_STEP_LINES = 3;
 const MOUSE_REPORTS_ON = '\x1b[?1049h\x1b[?1000h\x1b[?1006h';
 const MOUSE_REPORTS_OFF = '\x1b[?1000l\x1b[?1006l\x1b[?1049l';
 const BRACKETED_PASTE_ON = '\x1b[?2004h';
+/** What an agent writes to turn the kitty keyboard protocol on (disambiguate) and off again. */
+const KEYBOARD_PROTOCOL_ON = '\x1b[>1u';
+const KEYBOARD_PROTOCOL_OFF = '\x1b[<u';
 const PASTE_SAMPLE = 'first line of the sample\nsecond line, with 한글\nthird line';
 
 type Check = { id: string; title: string; how: string };
@@ -27,17 +31,17 @@ const CHECKS: readonly Check[] = [
   {
     id: 'korean',
     title: 'Korean two-set typing commits each syllable once',
-    how: 'Switch to the Korean 2-Set input source, click the terminal and type a few words. The log shows one text payload per finished syllable: none doubled, none split into jamo.',
+    how: 'Switch to the Korean 2-Set input source, click the terminal and type a few words. The syllable being typed shows at the cursor as each key is pressed; the log shows one text payload per finished syllable: none doubled, none split into jamo.',
   },
   {
     id: 'enter-composing',
     title: 'Enter while composing does not send early',
-    how: 'Type a syllable and, while it is still underlined, press Enter. The log shows the Enter keydown, the composition ending, the syllable, then exactly one carriage return; the syllable is not lost or sent twice.',
+    how: 'Type a syllable and, while it still shows at the cursor unsent, press Enter. The log shows the Enter keydown, the syllable, then exactly one carriage return; the syllable is not lost or sent twice.',
   },
   {
     id: 'shift-enter',
     title: 'Shift+Enter makes a new line',
-    how: 'Press Shift+Enter. The terminal moves to a new line; write the bytes the log shows into the note.',
+    how: 'Press Shift+Enter, then turn the kitty keyboard protocol on and press it again. The log shows escape + carriage return first, CSI 13;2u second, never a lone carriage return; the terminal moves to a new line each time.',
   },
   {
     id: 'paste',
@@ -123,6 +127,7 @@ export function TypingProbePage() {
   const [log, setLog] = useState<LogEntry[]>([]);
   const [status, setStatus] = useState<Status>(INITIAL_STATUS);
   const [programRunning, setProgramRunning] = useState(false);
+  const [keyboardProtocol, setKeyboardProtocol] = useState(false);
   const [verdicts, setVerdicts] = useState<Record<string, Verdict>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [widths, setWidths] = useState<WidthReading[]>([]);
@@ -154,6 +159,7 @@ export function TypingProbePage() {
     const terminal = createProbeTerminal(TERMINAL_SIZE);
     terminalRef.current = terminal;
     terminal.open(host);
+    const input = attachTerminalInput(terminal);
     terminal.write(`${BRACKETED_PASTE_ON}Local echo: what you type is logged below and written back here.\r\n> `);
     const subscriptions = [
       terminal.onData((data) => {
@@ -193,6 +199,7 @@ export function TypingProbePage() {
       host.removeEventListener('compositionend', onCompositionEnd);
       host.removeEventListener('keydown', onKeyDown, true);
       for (const subscription of subscriptions) subscription.dispose();
+      input.dispose();
       terminal.dispose();
       terminalRef.current = null;
     };
@@ -226,6 +233,14 @@ export function TypingProbePage() {
     }
     await writeAndWait(terminal, '\r\n> ');
     setWidths(readings);
+  }
+
+  function toggleKeyboardProtocol() {
+    const terminal = terminalRef.current;
+    if (!terminal) return;
+    terminal.write(keyboardProtocol ? KEYBOARD_PROTOCOL_OFF : KEYBOARD_PROTOCOL_ON);
+    addLog('event', keyboardProtocol ? 'wrote CSI < u: kitty keyboard protocol off' : 'wrote CSI > 1 u: kitty keyboard protocol on');
+    setKeyboardProtocol(!keyboardProtocol);
   }
 
   function toggleScreenReader() {
@@ -282,6 +297,9 @@ export function TypingProbePage() {
             </Button>
             <Button type="button" size="sm" variant="outline" disabled={programRunning} onClick={() => void writeWidthLines()}>
               Write the width lines
+            </Button>
+            <Button type="button" size="sm" variant="outline" aria-pressed={keyboardProtocol} onClick={toggleKeyboardProtocol}>
+              {keyboardProtocol ? 'Turn the kitty keyboard protocol off' : 'Turn the kitty keyboard protocol on'}
             </Button>
             <Button type="button" size="sm" variant="outline" aria-pressed={status.screenReader} onClick={toggleScreenReader}>
               {status.screenReader ? 'Turn screen-reader mode off' : 'Turn screen-reader mode on'}
