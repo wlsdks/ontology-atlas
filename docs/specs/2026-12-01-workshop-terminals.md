@@ -768,7 +768,8 @@ the quiet text beside a row's name.
 English below. Korean is exact and Japanese and Chinese are drafted, in
 `messages/{en,ko,ja,zh}/hostedSessions.json` (documents stay English). No headline takes a parameter
 other than a count. All keys are under the namespace `hostedSessions`, except the two
-`nav.settingsMenu.*` rows, which are in `messages/{en,ko,ja,zh}/nav.json`.
+`nav.settingsMenu.*` rows, which the slice that draws the Settings section adds to
+`messages/{en,ko,ja,zh}/nav.json`: a section key there must name a section that is drawn.
 
 | Key | Where it appears | English |
 |---|---|---|
