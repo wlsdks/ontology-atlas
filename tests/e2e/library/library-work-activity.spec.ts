@@ -10,7 +10,6 @@ test.describe("Library live work activity", () => {
       if (message.type() === "error") consoleErrors.push(message.text());
     });
     const harness = await openLibraryWorkScenario(page);
-    await page.getByTestId("library-open-sources").click();
 
     /* The overview is the home: it is on screen with nothing chosen, and choosing a document replaces it. */
     const overview = page.getByTestId("sources-overview");
@@ -22,13 +21,13 @@ test.describe("Library live work activity", () => {
 
     /*
      * A file the panel names opens in the reader in the overview's place. With the dock open at this
-     * width the index has folded itself, so the tab already shown is the way back.
+     * width the index has folded itself, so Escape is the way back.
      */
     await overview.getByTestId("sources-panel-file").first().click();
     await expect(overview).toHaveCount(0);
     await expect(page.getByTestId("library-page")).toHaveAttribute("data-library-state", "source");
     await expect(page.getByTestId("library-index")).toHaveAttribute("data-index-folded", "true");
-    await page.getByTestId("library-open-sources").click();
+    await page.keyboard.press("Escape");
     await expect(overview).toBeVisible();
 
     await harness.wait(page);
@@ -75,7 +74,7 @@ test.describe("Library live work activity", () => {
     await page.setViewportSize({ width: 1512, height: 901 });
     const harness = await openLibraryWorkScenario(page);
     await page.getByRole("button", { name: "Close conversation" }).click();
-    await page.getByTestId("library-open-sources").click();
+    await page.getByTestId("library-index-home").click();
     const band = page.getByTestId("library-progress");
     await expect(band.getByTestId("library-work-line")).toBeVisible();
     await expect(band.getByTestId("library-work-current")).toHaveCount(0);

@@ -19,6 +19,8 @@ const ORIGINAL_PAGE = [
 ].join("\n");
 
 test("filing a retained answer preserves unmeasured evidence and the outstanding source revision; Undo restores the answer", async ({ page }) => {
+  // Wide enough that the index stays beside the open dock, so its Sources row can be pressed.
+  await page.setViewportSize({ width: 1728, height: 1000 });
   await seedFirstRunSeen(page);
   const harness = await installLibraryWorkHarness(page, { files: {
     "project.md": "---\nuid: 00000000-0000-4000-8000-000000000001\nkind: project\ntitle: Launch\nslug: launch\n---\n\n# Launch\n",
@@ -29,6 +31,7 @@ test("filing a retained answer preserves unmeasured evidence and the outstanding
   await page.getByRole("button", { name: /Open (?:a|my) folder/i }).click();
   await page.getByRole("heading", { name: "Map", level: 1 }).waitFor();
   await page.getByTestId("app-nav-rail-item-library").click();
+  await page.getByTestId("library-open-sources").click();
   const sourceRow = page.getByTestId(`library-source-${SOURCE}`);
   await expect(sourceRow.getByTestId("library-source-state-compiled")).toHaveCount(1);
 

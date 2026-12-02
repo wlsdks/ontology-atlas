@@ -201,7 +201,7 @@ export async function openLibraryCheckFolder(page: Page) {
   const rail = page.getByTestId("app-nav-rail-item-library");
   if (await rail.isVisible().catch(() => false)) await rail.click();
   else await page.goto("/en/library/?guides=off");
-  await page.getByTestId("library-sources").waitFor({ timeout: 30_000 });
+  await page.getByTestId("library-workspace-wiki").waitFor({ timeout: 30_000 });
 }
 
 /** The folder, the Wiki half of the index, and the Check-results page open in the pane. */

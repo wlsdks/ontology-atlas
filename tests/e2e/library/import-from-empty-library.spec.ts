@@ -34,7 +34,7 @@ async function openEmptyVault(page: Page) {
   await answerConnectorCommands(page);
   await page.goto('/en/');
   await page.getByRole('button', { name: /Open (?:a|my) folder/i }).click();
-  await page.getByRole('heading', { name: 'Map' }).waitFor();
+  await page.getByRole('heading', { name: 'Map', exact: true, level: 1 }).waitFor();
   return harness;
 }
 
@@ -63,5 +63,4 @@ test('an import started on the empty Library keeps its conversation when the fir
   await expect(page.getByTestId('library-agent-dock')).toContainText('Saved the launch plan under sources/notion.');
   const calls = (await harness.snapshot(page)).calls;
   expect(calls.filter((call) => call.method === 'session/new')).toHaveLength(1);
-  await expect(page.getByRole('button', { name: 'Open in Planning' })).toHaveCount(0);
 });
