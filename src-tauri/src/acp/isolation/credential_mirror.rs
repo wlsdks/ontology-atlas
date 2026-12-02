@@ -153,6 +153,12 @@ fn merge_oauth_account(
 /// session, because that item shadows the linked file. Failure is silent.
 /// The secret rides one `security` argv, as when Claude Code writes the item itself; only its digest is logged.
 pub(super) fn mirror_terminal_login(config_dir: &Path, home: &Path) -> bool {
+    // A login the person made for this folder is theirs; copying or linking the terminal's over
+    // it would undo the sign-in. Reset removes the mark and returns the folder to the mirror.
+    if crate::acp::isolation::signed_in_here(config_dir) {
+        log::info!("acp login kept: signed in for the app's folder");
+        return true;
+    }
     #[allow(unused_mut)]
     let mut mirrored = false;
     #[cfg(target_os = "macos")]

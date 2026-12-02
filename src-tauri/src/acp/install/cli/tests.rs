@@ -27,8 +27,8 @@ fn install_command_is_pinned_and_confined_to_our_own_prefix() {
 }
 
 #[test]
-fn only_measured_runtimes_can_be_installed_for_the_user() {
-    // Never propose installing an unverified package.
+fn only_listed_runtimes_can_be_installed_for_the_user() {
+    // Never propose installing a package nobody pinned.
     assert!(managed_install_command("gemini-acp", Path::new("/tmp/x")).is_none());
     assert!(installable_package("gemini-acp").is_none());
     for (id, _) in INSTALLABLE_CLI {
@@ -36,5 +36,28 @@ fn only_measured_runtimes_can_be_installed_for_the_user() {
             registry_agent(id).is_some(),
             "{id} is missing from the registry"
         );
+    }
+}
+
+#[test]
+fn an_agent_that_launches_its_own_package_installs_the_same_pinned_version() {
+    use crate::acp::registry::RegistryLaunch;
+    for (id, package) in INSTALLABLE_CLI {
+        let Some(agent) = registry_agent(id) else {
+            continue;
+        };
+        if let RegistryLaunch::Npx {
+            package: launched, ..
+        } = &agent.launch
+        {
+            if launched.rsplit_once('@').map(|(name, _)| name)
+                == package.rsplit_once('@').map(|(name, _)| name)
+            {
+                assert_eq!(
+                    launched, package,
+                    "{id} installs one version and launches another"
+                );
+            }
+        }
     }
 }

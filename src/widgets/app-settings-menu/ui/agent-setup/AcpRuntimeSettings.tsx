@@ -1,5 +1,5 @@
 import { useAgentDoctor } from '@/features/acp-doctor';
-import { MessageSquare, RefreshCw, Search } from 'lucide-react';
+import { Download, MessageSquare, RefreshCw, Search } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -27,6 +27,30 @@ import {
   SettingsGroupHeading,
   SettingsRow,
 } from '../settings-primitives';
+
+/**
+ * The agents people ask for by name, in this order, kept in their own group above the shelf so
+ * a known name is never buried among forty. Data, not a ranking of quality.
+ */
+const FEATURED_RUNTIME_IDS = [
+  'gemini',
+  'github-copilot-cli',
+  'grok-build',
+  'muse-code',
+  'cursor',
+  'qwen-code',
+  'opencode',
+  'goose',
+  'amp-acp',
+  'kimi',
+];
+
+function featuredFirst(runtimes: AcpRuntimeStatus[]): AcpRuntimeStatus[] {
+  return FEATURED_RUNTIME_IDS.flatMap((id) => runtimes.filter((runtime) => runtime.id === id));
+}
+
+/** Mirrors `SIGNS_IN_FOR_A_FOLDER` in `src-tauri/src/acp/doctor.rs`: its check offers a sign-in. */
+const SIGNS_IN_FROM_THE_APP = new Set(['claude-acp']);
 
 /**
  * The coding agents this machine can invoke: each row says whether the tool can be used here and
@@ -95,10 +119,12 @@ export function AcpRuntimeSettings({
 
   const ready = (runtimes ?? []).filter((r) => isRuntimeUsable(r.state));
   const others = (runtimes ?? []).filter((r) => !isRuntimeUsable(r.state));
-  const nextUp = others
+  const featured = featuredFirst(others);
+  const unfeatured = others.filter((r) => !FEATURED_RUNTIME_IDS.includes(r.id));
+  const nextUp = unfeatured
     .filter((r) => r.state !== 'cli-unknown')
     .sort((a, b) => nextStepRank(a.state) - nextStepRank(b.state));
-  const undetectable = others.filter((r) => r.state === 'cli-unknown');
+  const undetectable = unfeatured.filter((r) => r.state === 'cli-unknown');
   /*
    * On the page a chat-capable tool keeps its row, in registry order, before it is ready: it is
    * named once, and arriving changes its ink and last slot in place instead of moving it.
@@ -271,6 +297,21 @@ export function AcpRuntimeSettings({
          * reaching the ready tools, it goes back behind the chip.
          */
         <>
+          {featured.length > 0 ? (
+            <SettingsGroup
+              label={t('featuredHeading')}
+              testId="app-settings-runtimes-featured"
+            >
+              {featured.map((runtime) => (
+                <RuntimeRow
+                  key={runtime.id}
+                  runtime={runtime}
+                  onOpenChat={onOpenChat}
+                  onRuntimesChanged={() => void refresh()}
+                />
+              ))}
+            </SettingsGroup>
+          ) : null}
           {shelf.length > 0 ? (
             <section
               className="min-w-0"
@@ -571,7 +612,9 @@ function RuntimeRow({
    * versioned, child-process only, and started by the person. No install command is copied here.
    */
   const website = isUsable ? null : runtime.website;
-  const showInstall = website !== null && runtime.state !== 'login-needed';
+  /* An agent the app can install offers that, with the pinned command shown first by the check. */
+  const offersInstall = !guarded && runtime.installable && runtime.state === 'cli-missing';
+  const showInstall = website !== null && runtime.state !== 'login-needed' && !offersInstall;
   const install = usePanelPresence(page && showInstall);
   const slot = isUsable && guarded ? 'chat' : runtime.state;
   const { leaving } = useSurfaceSwap(page ? slot : '');
@@ -583,6 +626,19 @@ function RuntimeRow({
   const doctor = useAgentDoctor(runtime.id, onRuntimesChanged);
   const mark = runtimeMark(runtime);
   const showDoctor = guarded;
+  const installButton = (
+    <Chip
+      size="lg"
+      tone={lead ? 'accent' : 'secondary'}
+      data-testid={`app-settings-runtime-install-here-${runtime.id}`}
+      disabled={doctor.scanning}
+      onClick={() => void doctor.scan()}
+      className={cn('shrink-0', lead && LEAD_CHIP)}
+    >
+      <Download size={ICON_SIZE.md} aria-hidden />
+      {t('installHere')}
+    </Chip>
+  );
 
   /*
    * Filled while it is the tab's one chat; beside another chat each takes the tint, so no tool
@@ -654,6 +710,7 @@ function RuntimeRow({
     <span className="flex items-center gap-2">
       {isUsable && guarded ? chat() : null}
       {showInstall ? installLink() : null}
+      {offersInstall ? installButton : null}
       {showDoctor ? doctor.scanButton : null}
       {badge(runtime.state)}
     </span>
@@ -672,7 +729,9 @@ function RuntimeRow({
         label={runtime.label}
         caption={
           runtime.state === 'login-needed'
-            ? t('loginHint')
+            ? showDoctor && SIGNS_IN_FROM_THE_APP.has(runtime.id)
+              ? t('loginHintSignIn')
+              : t('loginHint')
             : runtime.state === 'login-unknown'
               ? t('loginUnknownHint')
               : undefined
@@ -683,7 +742,7 @@ function RuntimeRow({
         monogram={runtime.label}
         control={control}
       />
-      {showDoctor ? (
+      {showDoctor || offersInstall ? (
         <Surface open={Boolean(doctor.result)} className="min-w-0 px-4 pb-3">
           {doctor.result}
         </Surface>

@@ -1,5 +1,11 @@
 {
   "heading": "이 대화에서 바뀐 파일",
+  "made": "{list} 만들었어요",
+  "madeKind": {
+    "domains": "도메인 {count}개",
+    "capabilities": "역량 {count}개",
+    "elements": "요소 {count}개"
+  },
   "fileCount": "{count}개 파일",
   "undoAll": "모두 되돌리기",
   "undo": "되돌리기",

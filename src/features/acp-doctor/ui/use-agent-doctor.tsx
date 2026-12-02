@@ -170,7 +170,7 @@ export function useAgentDoctor(
       <Stethoscope size={ICON_SIZE.md} aria-hidden />
       {busy === 'scan' ? t('scanning') : t('scan')}
     </Chip>
-    {/* Reconnect, not log out: the app has no login of its own, so a logout would erase someone else's login. Offered only after check results, or it reads as a sign of trouble. */}
+    {/* Reconnect, not log out of the terminal: it rebuilds only what the app made. Offered only after check results, or it reads as a sign of trouble. */}
     {checks && !prerequisiteBlocked ? (
       <Chip
         size="lg"
@@ -347,8 +347,22 @@ export function useAgentDoctor(
                     onClick={() => void fix(check.id)}
                     className="shrink-0 border-[color:var(--color-indigo-a46)] bg-[color:var(--color-indigo-a16)] hover:bg-[color:var(--color-indigo-a24)]"
                   >
-                    {busy === check.id ? t('fixing') : t('fix')}
+                    {check.id === 'login'
+                      ? busy === check.id
+                        ? t('signingIn')
+                        : t('signIn')
+                      : busy === check.id
+                        ? t('fixing')
+                        : t('fix')}
                   </Chip>
+                ) : null}
+                {check.id === 'login' && check.state === 'problem' && check.fixable ? (
+                  <span
+                    data-testid="agent-doctor-next-login-sign-in"
+                    className="w-full basis-full break-keep pl-3.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"
+                  >
+                    {t('signInHint')}
+                  </span>
                 ) : null}
                 {check.id === 'cli' && check.state === 'problem' && toolMissing && installPlan ? (
                   <span
@@ -438,5 +452,5 @@ export function useAgentDoctor(
       </div>
     ) : null;
 
-  return { scanButton, result };
+  return { scanButton, result, scan: run, scanning: busy === 'scan' };
 }

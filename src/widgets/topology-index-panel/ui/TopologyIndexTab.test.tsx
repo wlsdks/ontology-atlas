@@ -8,7 +8,7 @@ describe("TopologyIndexTab", () => {
     render(
       <TopologyIndexTab
         onExpand={onExpand}
-        labels={{ expandAria: "Expand INDEX", agentSyncTitle: "synced 12m ago" }}
+        labels={{ expandAria: "Expand INDEX" }}
       />,
     );
     fireEvent.click(screen.getByTestId("topology-index-tab"));

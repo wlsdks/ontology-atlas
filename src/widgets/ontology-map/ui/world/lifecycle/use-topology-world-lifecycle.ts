@@ -18,6 +18,7 @@ import { createForceSimulation, type ForceSimulation } from "../../../model/layo
 import { createHomeSpring, type HomeSpringState } from "../../../model/layout/relayout-home";
 import type { Pulse } from "../../../render/edge-fireflies";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
+import { sameCameraTarget } from "../../../model/camera/flat-selection-camera";
 import { hasAnyNodeOnScreen } from "../../camera/topology-camera-math";
 import { computeOverviewCameraTarget, computeOverviewFitScale, overviewEntryArea } from "../../camera/target/fit-targets";
 import { layoutSizeOf } from "../../camera/use-topology-viewport-lifecycle";
@@ -233,16 +234,24 @@ export function useTopologyWorldLifecycle({
     }
   }, [cameraAngularFreqRef, cameraRef, cameraTargetRef, cameraTokens, clusteredIdsRef, expandedParentsRef, domeRuntimeRef, hasInitializedRef, overviewFitRef, overviewScaleRef, pendingSpotlightFitRef, runSpotlightFitRef, userDrivenCameraRef, viewportRef, worldRef]);
 
+  /** The camera target that fits `world`'s overview in the free map, and the scale that anchors zoom there. */
+  const overviewFitOf = useCallback((world: TopologyWorld, tokens: OntologyMapTokens, width: number, height: number) => {
+    const fitBounds = overviewBoundsFor(overviewFitRef.current, world, tokens, expandedParentsRef.current, clusteredIdsRef.current);
+    const measuredTokens = overviewFitTokens(cameraTokens(tokens));
+    const dialFit = dialOverviewFit(world);
+    return {
+      target: computeOverviewCameraTarget(fitBounds, width, height, measuredTokens, world.nodes.length, dialFit),
+      scale: computeOverviewFitScale(fitBounds, width, height, measuredTokens, world.nodes.length, dialFit),
+    };
+  }, [cameraTokens, clusteredIdsRef, expandedParentsRef, overviewFitRef]);
+
   /** Aims the camera at `world`'s overview unless a gesture or the dome owns it; `still` lands it this frame, otherwise its spring carries it there. */
   const aimOverview = useCallback((world: TopologyWorld, tokens: OntologyMapTokens, still: boolean) => {
     const { width, height } = viewportRef.current;
     if (userDrivenCameraRef.current || domeRuntimeRef.current?.active || width <= 0 || height <= 0) return;
-    const fitBounds = overviewBoundsFor(overviewFitRef.current, world, tokens, expandedParentsRef.current, clusteredIdsRef.current);
-    const measuredTokens = overviewFitTokens(cameraTokens(tokens));
-    const dialFit = dialOverviewFit(world);
-    const target = computeOverviewCameraTarget(fitBounds, width, height, measuredTokens, world.nodes.length, dialFit);
+    const { target, scale } = overviewFitOf(world, tokens, width, height);
     cameraTargetRef.current = target;
-    overviewScaleRef.current = computeOverviewFitScale(fitBounds, width, height, measuredTokens, world.nodes.length, dialFit);
+    overviewScaleRef.current = scale;
     if (still) {
       cameraRef.current = {
         x: { value: target.tx, velocity: 0 },
@@ -250,7 +259,14 @@ export function useTopologyWorldLifecycle({
         scale: { value: target.tscale, velocity: 0 },
       };
     }
-  }, [cameraRef, cameraTargetRef, cameraTokens, clusteredIdsRef, domeRuntimeRef, expandedParentsRef, overviewFitRef, overviewScaleRef, userDrivenCameraRef, viewportRef]);
+  }, [cameraRef, cameraTargetRef, domeRuntimeRef, overviewFitOf, overviewScaleRef, userDrivenCameraRef, viewportRef]);
+
+  /** Whether the camera still rests where `world`'s overview put it: no gesture, selection or lens has framed anything else since. */
+  const restsOnOverviewOf = (world: TopologyWorld, tokens: OntologyMapTokens) => {
+    const { width, height } = viewportRef.current;
+    if (userDrivenCameraRef.current || width <= 0 || height <= 0) return false;
+    return sameCameraTarget(cameraTargetRef.current, overviewFitOf(world, tokens, width, height).target);
+  };
 
   /** Concepts replaced the fitted ones while no source was named; the source named next is theirs and owes them the opening fit. */
   const unnamedConceptsRef = useRef(false);
@@ -343,6 +359,9 @@ export function useTopologyWorldLifecycle({
         provisionalMemoryRef.current = placed.state === "provisional" ? world.dial.scene.memory : null;
       }
       const previousWorld = worldRef.current;
+      // The open folder's world is rebuilt as its files change, an agent's writes among them; a camera
+      // still on the old overview follows to the new one, or a grown map spills past the free map.
+      const overviewHeld = previousWorld !== null && hasInitializedRef.current && restsOnOverviewOf(previousWorld, tokens);
       worldRef.current = world;
       let armAssembly = previousNodeIdsRef.current.size === 0 && dataSourceKey === null;
       let conceptsReplaced = false;
@@ -411,6 +430,10 @@ export function useTopologyWorldLifecycle({
         carryTierAssembly(previousWorld, world);
       }
       if (grew && !armAssembly && previousWorld && hasInitializedRef.current) glideArrivedWorld(previousWorld, world, tokens, arrivalStill);
+      else if (overviewHeld && !armAssembly) {
+        aimOverview(world, tokens, false);
+        cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
+      }
       trySnapInitialCamera(tokens);
       lastActiveMsRef.current = performance.now();
       const namedSince = latest.current.dataSourceKey;

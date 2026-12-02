@@ -66,6 +66,8 @@ export interface MapAnalysisChipInput {
   pressRunning: boolean;
   /** An in-app agent turn on this folder is running (its heartbeat is fresh and not complete). */
   turnRunning: boolean;
+  /** When the folder's last in-app turn finished; a record line it outlives is no longer running. */
+  turnCompletedAtMs: number | null;
   /** The folder holds no concept yet, so a running turn can only be drawing a first map. */
   mapEmpty: boolean;
   nowMs: number;
@@ -126,11 +128,15 @@ export function mapAnalysisChipModel(input: MapAnalysisChipInput): MapAnalysisCh
   const latestAtMs = latest ? Date.parse(latest.at) : null;
   // A line dated after the clock is not "now": only a line from the last window counts.
   const sinceLatestMs = latestAtMs === null ? null : input.nowMs - latestAtMs;
+  const finishedByTurn = latestAtMs !== null && input.turnCompletedAtMs !== null && input.turnCompletedAtMs >= latestAtMs;
   const runningUntilMs =
-    latestAtMs !== null && sinceLatestMs !== null && sinceLatestMs >= 0 && sinceLatestMs < MAP_ANALYSIS_RUNNING_WINDOW_MS
+    latestAtMs !== null && sinceLatestMs !== null && sinceLatestMs >= 0 && sinceLatestMs < MAP_ANALYSIS_RUNNING_WINDOW_MS && !finishedByTurn
       ? latestAtMs + MAP_ANALYSIS_RUNNING_WINDOW_MS
       : null;
-  const running = input.pressRunning || runningUntilMs !== null;
+  const running = input.pressRunning || input.turnRunning || runningUntilMs !== null;
+  // A first build rewrites the project's line as it goes; its share means something once it ends.
+  const firstBuild = analyses.length === 0 || (analyses.length === 1 && runningUntilMs !== null);
+  if (input.turnRunning && firstBuild) return { ...startingModel(input.record.kind), rows: rowsOf(analyses) };
   const when = latestAtMs !== null ? analysisWhen(latestAtMs, input.nowMs) : null;
 
   let pill: MapAnalysisPill;
