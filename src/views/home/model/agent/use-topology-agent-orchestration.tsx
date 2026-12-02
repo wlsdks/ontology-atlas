@@ -291,10 +291,11 @@ export function useTopologyAgentOrchestration({
     return buildFromCodePrompt(codeRoot, vaultHandle?.name ?? null, vaultPath, locale);
   }, [vaultHandle, locale]);
 
+  // One press sends: the panel holds the request through the download and connect, then sends it.
   const sendAnalyzeToAgent = useCallback(() => {
-    setVaultAgentPrefill({ text: analyzePrompt, nonce: Date.now() });
+    setAgentOpeningRequest({ text: analyzePrompt, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
     openVaultAgent();
-  }, [analyzePrompt, openVaultAgent, setVaultAgentPrefill]);
+  }, [analyzePrompt, gitVaultPath, openVaultAgent, setAgentOpeningRequest]);
 
   // Publishes the dock width for floating map cards (`right-dock-reserve.ts`) and the top-centred
   // toaster (`app/globals.css`). It reads `chatWidth`, the state the dock draws from, because a
