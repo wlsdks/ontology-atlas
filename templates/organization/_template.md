@@ -136,8 +136,9 @@ Three sections, always, in this order. Keep empty ones.
 Two or three plain sentences.
 
 ## Open questions
-- One question per line that the sources raise and do not answer. End with who could answer,
-  when the sources suggest it: (ask organization/roles/it-lead)
+- One question per line that the sources raise and do not answer, written as a question a
+  person at the organization could answer. End with who could answer, when the sources
+  suggest it: (ask organization/roles/it-lead). Never write about this shape or its keys here.
 
 ## My reading
 ```

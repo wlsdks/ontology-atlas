@@ -97,6 +97,7 @@ export function useTurnRunCopy(run: TurnRun, elapsed: string | null, waited: str
   const tLibrary = useTranslations('library');
   const tChat = useTranslations('acpChat');
   const tUnknowns = useTranslations('unknowns');
+  const tOrganization = useTranslations('organization');
   const agent = run.agent;
   const written = run.written.length;
   const tint = turnTint(run);
@@ -113,7 +114,9 @@ export function useTurnRunCopy(run: TurnRun, elapsed: string | null, waited: str
             ? tUnknowns('settle')
             : run.door === 'answer'
               ? tUnknowns('answerAction')
-              : tLibrary('wiki.propose');
+              : run.door === 'read-sources'
+                ? tOrganization('readSources')
+                : tLibrary('wiki.propose');
   const figures = t.rich('figures', { written, elapsed: elapsed ?? '', count: () => marks.count(written) });
   const lineText = useTurnLineText(marks);
   const firstName = run.written[0] ? fileName(run.written[0]) : '';

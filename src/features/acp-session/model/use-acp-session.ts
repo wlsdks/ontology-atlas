@@ -29,6 +29,8 @@ import type { AcpSessionSummary } from './session-summaries';
 import { agentUsage } from '@/entities/agent-usage';
 import { readAskBeforeEveryWrite, useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import { nativeOrganizationJudgeWrite } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import type { TaskBaselineCaptureResult } from './task-baseline';
 import { appendEvent, nextEventId, type AcpEvent, type AcpSessionStatus } from './conversation/acp-events';
 import {
@@ -37,6 +39,7 @@ import {
   type AcpAutoDecision,
   type PendingPermission,
 } from './permissions/ask-permission';
+import type { OrganizationWriteJudge } from './permissions/organization-write-judge';
 import { refuseOpenAsk } from './permissions/refuse-open-ask';
 import { applySessionUpdate } from './session-updates/apply-session-update';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn } from './turns/acp-turn';
@@ -73,6 +76,12 @@ export interface UseAcpSessionOptions {
 }
 
 const PUT_AWAY_IDLE_STOP_MS = 10 * 60 * 1000;
+
+/** The crate's judge of organization documents, through the desktop bridge; without it every such write asks. */
+const NATIVE_ORGANIZATION_JUDGE: OrganizationWriteJudge = {
+  text: (vaultRoot, relativePath) => readTauriVaultText(vaultRoot, relativePath),
+  judge: (vaultRoot, relativePath, text) => nativeOrganizationJudgeWrite(vaultRoot, relativePath, text),
+};
 const BYTES_PER_MB = 1024 * 1024;
 
 export const TURN_STOP_GRACE_MS = 5_000;
@@ -331,6 +340,7 @@ export function useAcpSession({
     latestUserRequestRef,
     choicesRef,
     autoDecideRef,
+    organizationJudge: NATIVE_ORGANIZATION_JUDGE,
     approvedReceiptsRef,
     pendingResolverRef,
     permissionDecisionTimerRef,

@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { AtlasMapProbe } from "../atlas-map-probe";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { FIXTURE_OVERVIEW, stubOrganizationBridge } from "./organization-bridge";
 
 const TEMPLATE = readFileSync(path.resolve(import.meta.dirname, "../../../templates/organization/_template.md"), "utf8");
 
@@ -52,11 +53,11 @@ test.describe("organization folder door", () => {
   test("a folder of organization documents and sources shows the organization rail and lands on Organization", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await installDesktopRailRuntime(page, ORGANIZATION_FOLDER, undefined, { replaceFixture: true });
+    await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
     await mountDesktopVault(page, "en");
 
     await page.waitForURL(/\/en\/organization\/$/);
-    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "documents");
-    await expect(page.getByTestId("organization-document-count")).toHaveText("1 document");
+    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
     await expect.poll(() => railOrder(page)).toEqual(["organization", "library", "automations", "agents", "git"]);
   });
 

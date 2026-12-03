@@ -1,0 +1,1078 @@
+{
+  "documents": [
+    {
+      "slug": "organization/commitments/ledger-access",
+      "type": "commitment",
+      "title": "Ledger access",
+      "summary": "Finance gives the engineer access to the ledger.",
+      "relations": [
+        {
+          "says": "promised_by",
+          "one": true,
+          "answers": [
+            {
+              "answer": "Finance lead",
+              "to": "organization/roles/finance-lead",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/finance-lead",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Finance lead: I will send ledger access by November 15.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "says": "promised_to",
+          "one": true,
+          "answers": [
+            {
+              "answer": "Engineer",
+              "to": "organization/roles/engineer",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/finance-lead",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Finance lead: I will send ledger access by November 15.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "says": "due",
+          "one": true,
+          "answers": [
+            {
+              "answer": "2026-11-15",
+              "to": null,
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/finance-lead",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Finance lead: I will send ledger access by November 15.",
+                  "quoteChecked": true
+                }
+              ]
+            },
+            {
+              "answer": "2026-11-18",
+              "to": null,
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "seen",
+                  "by": null,
+                  "when": "2026-11-20",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-20-shadowing.md",
+                  "quote": "Ledger access promised again, now by November 18.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "says": "state",
+          "one": true,
+          "answers": [
+            {
+              "answer": "promised",
+              "to": null,
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/finance-lead",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Finance lead: I will send ledger access by November 15.",
+                  "quoteChecked": true
+                }
+              ]
+            },
+            {
+              "answer": "asked",
+              "to": null,
+              "standing": false,
+              "retired": "replaced",
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/engineer",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Engineer: I asked finance for ledger access.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "says": "about",
+          "one": false,
+          "answers": [
+            {
+              "answer": "Ledger",
+              "to": "organization/systems/ledger",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/finance-lead",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Finance lead: I will send ledger access by November 15.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "openQuestions": [],
+      "hasReading": false
+    },
+    {
+      "slug": "organization/commitments/sample-analysis",
+      "type": "commitment",
+      "title": "Sample analysis",
+      "summary": "The engineer shares an analysis of recent refunds.",
+      "relations": [
+        {
+          "says": "promised_by",
+          "one": true,
+          "answers": [
+            {
+              "answer": "Engineer",
+              "to": "organization/roles/engineer",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/engineer",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Engineer: I will share the sample analysis by November 20.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "says": "promised_to",
+          "one": true,
+          "answers": [
+            {
+              "answer": "Claims team lead",
+              "to": "organization/roles/claims-team-lead",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/engineer",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Engineer: I will share the sample analysis by November 20.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "says": "due",
+          "one": true,
+          "answers": [
+            {
+              "answer": "2026-11-20",
+              "to": null,
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/engineer",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Engineer: I will share the sample analysis by November 20.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "says": "state",
+          "one": true,
+          "answers": [
+            {
+              "answer": "done",
+              "to": null,
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "seen",
+                  "by": null,
+                  "when": "2026-11-20",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-20-shadowing.md",
+                  "quote": "Shared the sample analysis with the claims lead today.",
+                  "quoteChecked": true
+                }
+              ]
+            },
+            {
+              "answer": "promised",
+              "to": null,
+              "standing": false,
+              "retired": "replaced",
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/engineer",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Engineer: I will share the sample analysis by November 20.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "openQuestions": [],
+      "hasReading": false
+    },
+    {
+      "slug": "organization/decisions/refund-threshold",
+      "type": "decision",
+      "title": "Refund threshold",
+      "summary": "Who approves a large refund, and above what amount.",
+      "relations": [
+        {
+          "says": "decided_by",
+          "one": true,
+          "answers": [
+            {
+              "answer": "Claims team lead",
+              "to": "organization/roles/claims-team-lead",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "written",
+                  "by": null,
+                  "when": "2025-06-01",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2025-06-01-claims-manual.md",
+                  "quote": "A refund above the threshold is approved by the claims team lead.",
+                  "quoteChecked": true
+                }
+              ]
+            },
+            {
+              "answer": "Finance lead",
+              "to": "organization/roles/finance-lead",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/claims-team-lead",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Claims lead: Above 500 we get the finance lead to sign.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "says": "threshold",
+          "one": true,
+          "answers": [
+            {
+              "answer": "700",
+              "to": null,
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/claims-team-lead",
+                  "when": "2026-11-20",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-20-shadowing.md",
+                  "quote": "Claims lead: the threshold is 700 since the new policy.",
+                  "quoteChecked": true
+                }
+              ]
+            },
+            {
+              "answer": "300",
+              "to": null,
+              "standing": false,
+              "retired": "ruledOut",
+              "claims": [
+                {
+                  "basis": "written",
+                  "by": null,
+                  "when": "2025-06-01",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": "2026-11-21",
+                  "source": "sources/2025-06-01-claims-manual.md",
+                  "quote": "A refund above 300 needs approval.",
+                  "quoteChecked": true
+                }
+              ]
+            },
+            {
+              "answer": "500",
+              "to": null,
+              "standing": false,
+              "retired": "olderWord",
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/claims-team-lead",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Claims lead: Above 500 we get the finance lead to sign.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "says": "about",
+          "one": false,
+          "answers": [
+            {
+              "answer": "Refund approval",
+              "to": "organization/work/refund-approval",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "written",
+                  "by": null,
+                  "when": "2025-06-01",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2025-06-01-claims-manual.md",
+                  "quote": "A refund above the threshold is approved by the claims team lead.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "openQuestions": [],
+      "hasReading": false
+    },
+    {
+      "slug": "organization/decisions/vendor-choice",
+      "type": "decision",
+      "title": "Vendor choice",
+      "summary": "Which payment vendor to use.",
+      "relations": [],
+      "openQuestions": [
+        {
+          "text": "Who chooses the payment vendor?",
+          "ask": null
+        }
+      ],
+      "hasReading": false
+    },
+    {
+      "slug": "organization/goals/faster-refunds",
+      "type": "goal",
+      "title": "Faster refunds",
+      "summary": "Pay refunds sooner.",
+      "relations": [
+        {
+          "says": "wanted_by",
+          "one": false,
+          "answers": [
+            {
+              "answer": "Claims team",
+              "to": "organization/units/claims-team",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/claims-team-lead",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Claims lead: My team wants refunds paid faster.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "says": "opposed_by",
+          "one": false,
+          "answers": [
+            {
+              "answer": "Finance",
+              "to": "organization/units/finance",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/claims-team-lead",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Claims lead: Finance will push back on faster refunds.",
+                  "quoteChecked": true
+                }
+              ]
+            },
+            {
+              "answer": "Finance lead",
+              "to": "organization/roles/finance-lead",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/claims-team-lead",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Claims lead: The finance lead does not want faster refunds either.",
+                  "quoteChecked": true
+                },
+                {
+                  "basis": "said",
+                  "by": "organization/roles/finance-lead",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Finance lead: I am against faster refunds until the audit is done.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "openQuestions": [],
+      "hasReading": false
+    },
+    {
+      "slug": "organization/roles/claims-team-lead",
+      "type": "role",
+      "title": "Claims team lead",
+      "summary": "Leads the claims team.",
+      "relations": [
+        {
+          "says": "in",
+          "one": true,
+          "answers": [
+            {
+              "answer": "Claims team",
+              "to": "organization/units/claims-team",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "written",
+                  "by": null,
+                  "when": "2025-06-01",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2025-06-01-claims-manual.md",
+                  "quote": "The claims team is led by Dana.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "says": "reports_to",
+          "one": true,
+          "answers": [
+            {
+              "answer": "Operations manager",
+              "to": "organization/roles/ops-manager",
+              "standing": false,
+              "retired": "history",
+              "claims": [
+                {
+                  "basis": "written",
+                  "by": null,
+                  "when": "2025-06-01",
+                  "since": null,
+                  "until": "2026-03-01",
+                  "ruledOut": null,
+                  "source": "sources/2025-06-01-claims-manual.md",
+                  "quote": "The claims team lead reports to the operations manager.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "says": "held_by",
+          "one": true,
+          "answers": [
+            {
+              "answer": "Rui",
+              "to": null,
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/claims-team-lead",
+                  "when": "2026-11-12",
+                  "since": "2026-11-01",
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Claims lead: Rui took over the claims team on November 1.",
+                  "quoteChecked": true
+                }
+              ]
+            },
+            {
+              "answer": "Dana",
+              "to": null,
+              "standing": false,
+              "retired": "replaced",
+              "claims": [
+                {
+                  "basis": "written",
+                  "by": null,
+                  "when": "2025-06-01",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2025-06-01-claims-manual.md",
+                  "quote": "The claims team is led by Dana.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "openQuestions": [],
+      "hasReading": false
+    },
+    {
+      "slug": "organization/roles/engineer",
+      "type": "role",
+      "title": "Engineer",
+      "summary": "The engineer deployed with the claims team.",
+      "relations": [
+        {
+          "says": "in",
+          "one": true,
+          "answers": [
+            {
+              "answer": "Claims team",
+              "to": "organization/units/claims-team",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "seen",
+                  "by": null,
+                  "when": "2026-11-20",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-20-shadowing.md",
+                  "quote": "I sat with the claims team all day.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "openQuestions": [],
+      "hasReading": false
+    },
+    {
+      "slug": "organization/roles/finance-lead",
+      "type": "role",
+      "title": "Finance lead",
+      "summary": "Leads finance.",
+      "relations": [
+        {
+          "says": "in",
+          "one": true,
+          "answers": [
+            {
+              "answer": "Finance",
+              "to": "organization/units/finance",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/finance-lead",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Finance lead: I run the finance team.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "openQuestions": [],
+      "hasReading": false
+    },
+    {
+      "slug": "organization/roles/ops-manager",
+      "type": "role",
+      "title": "Operations manager",
+      "summary": "Ran the operations office.",
+      "relations": [
+        {
+          "says": "in",
+          "one": true,
+          "answers": [
+            {
+              "answer": "Operations office",
+              "to": "organization/units/operations-office",
+              "standing": false,
+              "retired": "ended",
+              "claims": [
+                {
+                  "basis": "written",
+                  "by": null,
+                  "when": "2025-06-01",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2025-06-01-claims-manual.md",
+                  "quote": "The operations manager sits in the operations office.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "openQuestions": [],
+      "hasReading": false
+    },
+    {
+      "slug": "organization/systems/claims-db",
+      "type": "system",
+      "title": "Claims database",
+      "summary": "Where refund claims are kept.",
+      "relations": [
+        {
+          "says": "owned_by",
+          "one": true,
+          "answers": [
+            {
+              "answer": "Claims team lead",
+              "to": "organization/roles/claims-team-lead",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/claims-team-lead",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Claims lead: The claims database is ours now.",
+                  "quoteChecked": true
+                }
+              ]
+            },
+            {
+              "answer": "Operations office",
+              "to": "organization/units/operations-office",
+              "standing": false,
+              "retired": "ended",
+              "claims": [
+                {
+                  "basis": "written",
+                  "by": null,
+                  "when": "2025-06-01",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2025-06-01-claims-manual.md",
+                  "quote": "The claims database is owned by the operations office.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "openQuestions": [],
+      "hasReading": false
+    },
+    {
+      "slug": "organization/systems/ledger",
+      "type": "system",
+      "title": "Ledger",
+      "summary": "The finance ledger.",
+      "relations": [],
+      "openQuestions": [
+        {
+          "text": "Who owns the ledger?",
+          "ask": "organization/roles/finance-lead"
+        }
+      ],
+      "hasReading": false
+    },
+    {
+      "slug": "organization/units/claims-team",
+      "type": "unit",
+      "title": "Claims team",
+      "summary": "The team that pays refunds.",
+      "relations": [],
+      "openQuestions": [],
+      "hasReading": false
+    },
+    {
+      "slug": "organization/units/finance",
+      "type": "unit",
+      "title": "Finance",
+      "summary": "The finance department.",
+      "relations": [],
+      "openQuestions": [],
+      "hasReading": false
+    },
+    {
+      "slug": "organization/units/operations-office",
+      "type": "unit",
+      "title": "Operations office",
+      "summary": "The office that ran claims operations.",
+      "relations": [
+        {
+          "says": "ended",
+          "one": true,
+          "answers": [
+            {
+              "answer": "2026-03-01",
+              "to": null,
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/claims-team-lead",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Claims lead: Operations office was merged into finance in March.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "openQuestions": [],
+      "hasReading": false
+    },
+    {
+      "slug": "organization/work/refund-approval",
+      "type": "work",
+      "title": "Refund approval",
+      "summary": "Approving a refund before it is paid.",
+      "relations": [
+        {
+          "says": "done_by",
+          "one": false,
+          "answers": [
+            {
+              "answer": "Claims team lead",
+              "to": "organization/roles/claims-team-lead",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "written",
+                  "by": null,
+                  "when": "2025-06-01",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2025-06-01-claims-manual.md",
+                  "quote": "A refund above the threshold is approved by the claims team lead.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "says": "uses",
+          "one": false,
+          "answers": [
+            {
+              "answer": "Claims database",
+              "to": "organization/systems/claims-db",
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "seen",
+                  "by": null,
+                  "when": "2026-11-20",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-20-shadowing.md",
+                  "quote": "Watched a refund go through: it took 9 days from request to payment.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "says": "takes",
+          "one": true,
+          "answers": [
+            {
+              "answer": "2 days",
+              "to": null,
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "written",
+                  "by": null,
+                  "when": "2025-06-01",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2025-06-01-claims-manual.md",
+                  "quote": "A refund approval takes 2 days.",
+                  "quoteChecked": true
+                }
+              ]
+            },
+            {
+              "answer": "9 days",
+              "to": null,
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "seen",
+                  "by": null,
+                  "when": "2026-11-20",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-20-shadowing.md",
+                  "quote": "Watched a refund go through: it took 9 days from request to payment.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "openQuestions": [],
+      "hasReading": false
+    }
+  ],
+  "accountsDiffer": [
+    {
+      "slug": "organization/commitments/ledger-access",
+      "says": "due",
+      "between": [
+        "said-seen"
+      ]
+    },
+    {
+      "slug": "organization/decisions/refund-threshold",
+      "says": "decided_by",
+      "between": [
+        "written-said"
+      ]
+    },
+    {
+      "slug": "organization/work/refund-approval",
+      "says": "takes",
+      "between": [
+        "written-seen"
+      ]
+    }
+  ],
+  "paperOutOfDate": [
+    {
+      "slug": "organization/decisions/refund-threshold",
+      "says": "threshold",
+      "paper": "300",
+      "now": [
+        "700"
+      ],
+      "why": "ruledOut"
+    },
+    {
+      "slug": "organization/roles/claims-team-lead",
+      "says": "held_by",
+      "paper": "Dana",
+      "now": [
+        "Rui"
+      ],
+      "why": "replaced"
+    },
+    {
+      "slug": "organization/systems/claims-db",
+      "says": "owned_by",
+      "paper": "organization/units/operations-office",
+      "now": [
+        "organization/roles/claims-team-lead"
+      ],
+      "why": "ended"
+    }
+  ],
+  "secondhand": [
+    {
+      "slug": "organization/goals/faster-refunds",
+      "says": "opposed_by",
+      "about": "organization/units/finance",
+      "saidBy": [
+        "organization/roles/claims-team-lead"
+      ]
+    }
+  ],
+  "notKnown": [
+    {
+      "slug": "organization/decisions/vendor-choice",
+      "missing": "decided_by",
+      "lastAnswerEnded": []
+    },
+    {
+      "slug": "organization/roles/ops-manager",
+      "missing": "in",
+      "lastAnswerEnded": [
+        "organization/units/operations-office"
+      ]
+    },
+    {
+      "slug": "organization/systems/ledger",
+      "missing": "owned_by",
+      "lastAnswerEnded": []
+    }
+  ],
+  "pastDue": [
+    {
+      "slug": "organization/commitments/ledger-access",
+      "due": "2026-11-18",
+      "state": "promised"
+    }
+  ],
+  "sourcesUnread": [],
+  "problems": [],
+  "documentsRead": 15,
+  "documentsUnreadable": 0
+}

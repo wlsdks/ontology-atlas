@@ -2,7 +2,7 @@ import { withAnswerLanguage } from '@/i18n/answer-language';
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
 
 import { SETTLE_BATCH_LIMIT } from '../model/settle-batch';
-import { dataBlock, oneLine } from './data-block';
+import { dataBlock, oneLine } from '@/shared/lib/agent-request/data-block';
 
 export interface SettleRequestInput {
   /** The Not read yet rows of one batch; more than the batch limit are never sent. */

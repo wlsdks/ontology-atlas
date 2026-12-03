@@ -1,6 +1,6 @@
 import { withAnswerLanguage } from '@/i18n/answer-language';
 
-import { dataBlock, oneLine } from './data-block';
+import { dataBlock, oneLine } from '@/shared/lib/agent-request/data-block';
 
 export interface AnswerRequestInput {
   slug: string;

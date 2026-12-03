@@ -8,7 +8,7 @@ import { isMappingActive, type MappingRun } from './mapping-run';
 import { isMeaningActive, type MeaningProgress } from './meaning-run';
 import { isScheduledActive, type ScheduledRun } from './scheduled-run';
 import { elapsedMs, isRunActive, type WorkRun } from './work-run';
-import { isUnknownsTurn, isTurnActive, type TurnRun } from './turn-run';
+import { isLibraryTurn, isTurnActive, type TurnRun } from './turn-run';
 import { workRuns, type SeatRun, type WorkRunSnapshot } from './work-run-store';
 
 export function useWorkRunSnapshot(): WorkRunSnapshot {
@@ -46,11 +46,11 @@ export function seatRuns(snapshot: WorkRunSnapshot): SeatRun[] {
 /**
  * The run the Library tile's ring follows: the wiki check, a writing turn or the meaning
  * preparation of the open folder, whichever the card names while it works, else the one started
- * last. A mapping run rings the map tile instead, and an Unknowns turn the Unknowns tile.
+ * last. A mapping run rings the map tile instead, and another screen's turn that screen's tile.
  */
 export function libraryRingRun(snapshot: WorkRunSnapshot, folder: string): SeatRun | null {
   const working = [...snapshot.runs.values()]
-    .filter((entry) => entry.kind !== 'scheduled' && entry.kind !== 'mapping' && !(entry.kind === 'turn' && isUnknownsTurn(entry.run))
+    .filter((entry) => entry.kind !== 'scheduled' && entry.kind !== 'mapping' && !(entry.kind === 'turn' && !isLibraryTurn(entry.run))
       && entry.run.folder === folder && isSeatRunActive(entry))
     .sort((a, b) => a.run.startedAt - b.run.startedAt);
   const named = seatRuns(snapshot).at(-1);

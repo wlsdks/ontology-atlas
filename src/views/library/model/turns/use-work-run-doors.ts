@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import { isUnknownsTurn, workRuns, type useActiveTurn } from "@/features/work-run";
+import { isLibraryTurn, workRuns, type useActiveTurn } from "@/features/work-run";
 
 import type { LibrarySelection } from "../library-selection";
 
@@ -24,7 +24,7 @@ export function useWorkRunDoors({ hasFolder, workVaultScope, writingTurn, choose
     if (!hasFolder) return;
     workRuns.seeLibraryTurns(workVaultScope);
     const turn = returningTurn.current;
-    if (!turn || turn.folder !== workVaultScope || isUnknownsTurn(turn)) return;
+    if (!turn || turn.folder !== workVaultScope || !isLibraryTurn(turn)) return;
     setAgentRuntime(turn.runtimeId);
     setAgentOpen(true);
   }, [hasFolder, setAgentOpen, setAgentRuntime, workVaultScope]);
@@ -33,7 +33,7 @@ export function useWorkRunDoors({ hasFolder, workVaultScope, writingTurn, choose
     const takeTurnDoor = () => {
       const { turnDoor, runs } = workRuns.read();
       const entry = turnDoor ? runs.get(`turn:${turnDoor.turnId}`) : null;
-      if (!turnDoor || entry?.kind !== "turn" || entry.run.folder !== workVaultScope || isUnknownsTurn(entry.run)) return;
+      if (!turnDoor || entry?.kind !== "turn" || entry.run.folder !== workVaultScope || !isLibraryTurn(entry.run)) return;
       workRuns.takeTurnDoor(turnDoor.turnId);
       if (turnDoor.kind === "page") {
         choose({ kind: "wiki", slug: turnDoor.page });

@@ -3,6 +3,8 @@ import { HIDDEN_OR_CONTROL_CHARACTER, isPlainVaultMarkdown } from '@/shared/lib/
 import { PATH_ARGUMENT_KEYS, type AcpPermissionRequest } from './permission-request';
 import { atlasToolMode } from './atlas-tool-policy';
 import { projectRootForVault } from '../runtime-wiring/vault-mcp-server';
+import { ORGANIZATION_FOLDER } from './organization-write-judge';
+import { foldedSegment, PATH_SEPARATOR, segmentsBelow, trimRoot } from './path-below';
 
 /**
  * The Atlas writes that apply without a card, so a map build runs to its end. Rewriting a document
@@ -40,8 +42,6 @@ export interface StandingApprovalAnswer {
   /** The concept file a confirmed removal deletes, which counts against the turn's budget; null otherwise. */
   removes: string | null;
 }
-
-const PATH_SEPARATOR = /[\\/]/;
 
 /**
  * Answers `allow_once` for the writes that apply without a card, or null to show it. Every check
@@ -83,17 +83,10 @@ function bareAtlasToolName(request: AcpPermissionRequest, context: StandingAppro
  * (`<project>/atlas`); the project is inferred from the folder name alone.
  */
 function openedFolderRoots(vaultRoot: string | null): string[] {
-  const vault = vaultRoot?.replace(/[\\/]+$/, '');
+  const vault = vaultRoot ? trimRoot(vaultRoot) : '';
   if (!vault) return [];
   const project = projectRootForVault(vault);
   return project ? [vault, project] : [vault];
-}
-
-/** The segments of `path` below `root`, or null when it is not `root` or below it; `[]` is the root itself. */
-function segmentsBelow(root: string, path: string): string[] | null {
-  if (path === root) return [];
-  if (!path.startsWith(`${root}/`) && !path.startsWith(`${root}\\`)) return null;
-  return path.slice(root.length + 1).split(PATH_SEPARATOR).filter(Boolean);
 }
 
 function isRelativePath(path: string): boolean {
@@ -191,5 +184,8 @@ function approvableVaultEdit(request: AcpPermissionRequest, vaultRoot: string | 
   if (!filePath || !root || !filePath.startsWith('/') || !filePath.startsWith(`${root}/`)) return null;
   if (filePath.split(PATH_SEPARATOR).includes('..')) return null;
   const below = filePath.slice(root.length + 1).split(PATH_SEPARATOR).filter(Boolean);
+  // Organization documents are judged by the crate before this rule; reaching here means the judge
+  // gave no answer, so the person sees the card.
+  if (below.length > 0 && foldedSegment(below[0]) === ORGANIZATION_FOLDER) return null;
   return isPlainVaultMarkdown(below) ? below[below.length - 1] : null;
 }

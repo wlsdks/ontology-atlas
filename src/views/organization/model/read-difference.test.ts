@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+
+import { readDifference } from './read-difference';
+import { claim, document, overview } from './organization-overview.fixture';
+
+const relation = (claims: number) => ({ says: 'held_by', one: true, answers: [{ answer: 'Kim', to: null, standing: true, retired: null, claims: Array.from({ length: claims }, () => claim()) }] });
+
+describe('readDifference', () => {
+  it('counts claims added, new places that differ and unknowns that left', () => {
+    const before = overview({
+      documents: [document('organization/roles/lead', 'role', { relations: [relation(1)], openQuestions: [{ text: 'Who?', ask: null }] })],
+      accountsDiffer: [{ slug: 'organization/roles/lead', says: 'held_by', between: ['said-said'] }],
+      notKnown: [{ slug: 'organization/roles/lead', missing: 'in', lastAnswerEnded: [] }],
+    });
+    const after = overview({
+      documents: [document('organization/roles/lead', 'role', { relations: [relation(4)] })],
+      accountsDiffer: [
+        { slug: 'organization/roles/lead', says: 'held_by', between: ['said-said'] },
+        { slug: 'organization/roles/lead', says: 'reports_to', between: ['written-said'] },
+      ],
+    });
+    expect(readDifference(before, after)).toEqual({ claims: 3, differ: 1, known: 2 });
+  });
+
+  it('never goes below zero when the folder lost claims while the turn ran', () => {
+    const before = overview({ documents: [document('organization/roles/lead', 'role', { relations: [relation(5)] })] });
+    const after = overview({ documents: [document('organization/roles/lead', 'role', { relations: [relation(2)] })] });
+    expect(readDifference(before, after)).toEqual({ claims: 0, differ: 0, known: 0 });
+  });
+});

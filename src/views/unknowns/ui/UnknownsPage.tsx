@@ -6,7 +6,7 @@ import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-s
 import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import {
-  isUnknownsTurn,
+  turnScreen,
   useActiveTurn,
   useTurnStage,
   useWorkRunSnapshot,
@@ -129,7 +129,7 @@ export function UnknownsPage() {
   useEffect(() => {
     const door = snapshot.turnDoor;
     const entry = door ? snapshot.runs.get(`turn:${door.turnId}`) : null;
-    if (!door || entry?.kind !== 'turn' || !isUnknownsTurn(entry.run) || entry.run.folder !== folder) return;
+    if (!door || entry?.kind !== 'turn' || turnScreen(entry.run) !== 'unknowns' || entry.run.folder !== folder) return;
     workRuns.takeTurnDoor(door.turnId);
     setDockOpen(true);
   }, [folder, setDockOpen, snapshot]);
