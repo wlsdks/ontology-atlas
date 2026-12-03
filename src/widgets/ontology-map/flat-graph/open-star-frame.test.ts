@@ -21,6 +21,7 @@ import { paintFlatGraphFrame } from "./frame";
 import { exitedShare } from "./frame/exit-tags";
 import { F as frameState, framePlan } from "./frame/state";
 import { segmentCrossesBox } from "./names/lit-lines";
+import { stepScale, zoomStep } from "./names/zoom-step";
 import { domainStarIds } from "./open-star";
 import { buildFlatGraphScene } from "./scene";
 import { resolveFlatGraphTokens } from "./tokens";
@@ -572,35 +573,69 @@ function nameOffsets(ids: readonly string[]): Map<string, string> {
   }));
 }
 
+type Box4 = Probe["texts"][number]["box"];
+
+/** The four sides of `disc`'s row a name `w` by `h` px may stand on, each padded by twice the name pad: right, left, below, above. */
+function rowSides(disc: Mark, w: number, h: number): Box4[] {
+  const P = TOKENS.paint;
+  const x = disc.r + P.nameGapPx;
+  const pad = P.namePadPx * 2;
+  const box = (dx0: number, dy0: number) => ({ minX: disc.x + dx0 - pad, maxX: disc.x + dx0 + w + pad, minY: disc.y + dy0 - pad, maxY: disc.y + dy0 + h + pad });
+  return [box(x, -h / 2), box(-x - w, -h / 2), box(-w / 2, x), box(-w / 2, -x - h)];
+}
+
+const markUnder = (b: Box4, m: Mark) => Math.hypot(Math.max(b.minX - m.x, 0, m.x - b.maxX), Math.max(b.minY - m.y, 0, m.y - b.maxY)) < m.r;
+
 /**
  * Each name in `moved` the last frame drew across the line from its domain while a side on its row was
  * clear of every line from the domain, of names, of discs not its own and grown dots, and inside the
- * free map by the margin; the clear side is padded so a side the step's zoom sweep may close is not asked for.
+ * free map by the margin, with the sides that were clear.
  */
-function namesOnSpokes(domainId: string, capabilities: readonly string[], moved: ReadonlySet<string>, free: { minX: number; minY: number; maxX: number; maxY: number }): string[] {
+function namesOnSpokes(domainId: string, capabilities: readonly string[], moved: ReadonlySet<string>, free: { minX: number; minY: number; maxX: number; maxY: number }): { id: string; text: string; w: number; h: number; clear: number[] }[] {
   const { texts, discs, glyphs } = describeLastDialFrame(W, H)!;
   const P = TOKENS.paint;
   const hub = discs.find((d) => d.id === domainId)!;
   const spokes = capabilities.flatMap((id) => discs.filter((d) => d.id === id)).map((d) => [hub.x, hub.y, d.x, d.y] as const);
-  const onSpoke = (b: Probe["texts"][number]["box"]) => spokes.some(([x0, y0, x1, y1]) => segmentCrossesBox(x0, y0, x1, y1, b));
-  const under = (b: Probe["texts"][number]["box"], m: Mark) => Math.hypot(Math.max(b.minX - m.x, 0, m.x - b.maxX), Math.max(b.minY - m.y, 0, m.y - b.maxY)) < m.r;
-  const breaches: string[] = [];
+  const onSpoke = (b: Box4) => spokes.some(([x0, y0, x1, y1]) => segmentCrossesBox(x0, y0, x1, y1, b));
+  const breaches: { id: string; text: string; w: number; h: number; clear: number[] }[] = [];
   for (const t of texts.filter((x) => x.role === "capability" && moved.has(x.id ?? ""))) {
     const disc = discs.find((d) => d.id === t.id)!;
     if (!segmentCrossesBox(hub.x, hub.y, disc.x, disc.y, t.box)) continue;
     const w = t.box.maxX - t.box.minX;
     const h = t.box.maxY - t.box.minY;
-    const x = disc.r + P.nameGapPx;
-    const pad = P.namePadPx * 2;
-    const box = (dx0: number, dy0: number) => ({ minX: disc.x + dx0 - pad, maxX: disc.x + dx0 + w + pad, minY: disc.y + dy0 - pad, maxY: disc.y + dy0 + h + pad });
-    const row = [box(x, -h / 2), box(-x - w, -h / 2), box(-w / 2, x), box(-w / 2, -x - h)];
-    const clear = row.find((b) => !onSpoke(b)
+    const clear = rowSides(disc, w, h).flatMap((b, k) => (!onSpoke(b)
       && b.minX >= free.minX + P.frameMarginPx && b.maxX <= free.maxX - P.frameMarginPx && b.minY >= free.minY + P.frameMarginPx && b.maxY <= free.maxY - P.frameMarginPx
       && !texts.some((o) => o !== t && Math.min(b.maxX, o.box.maxX) > Math.max(b.minX, o.box.minX) && Math.min(b.maxY, o.box.maxY) > Math.max(b.minY, o.box.minY))
-      && !discs.some((d) => d.id !== t.id && under(b, d)) && !glyphs.some((g) => g.grown && under(b, g)));
-    if (clear) breaches.push(t.text);
+      && !discs.some((d) => d.id !== t.id && markUnder(b, d)) && !glyphs.some((g) => g.grown && markUnder(b, g)) ? [k] : []));
+    if (clear.length > 0) breaches.push({ id: t.id!, text: t.text, w, h, clear });
   }
   return breaches;
+}
+
+/**
+ * Whether one of `sides` of member `id`'s row stays clear of discs not its own and of grown dots at the
+ * low end, the middle and the high end of the zoom step the camera rests in at `zoom`, the opened star
+ * framed as `over` frames it. Admission holds a member's side for a whole zoom step, so a side a dot
+ * grows under higher in the same step is no clear side.
+ */
+function sideClearAcrossStep(domainId: string, star: ReadonlySet<string>, over: Partial<DialFrameInput>, zoom: number, id: string, w: number, h: number, sides: readonly number[]): boolean {
+  const steps = TOKENS.paint.zoomStepsPerOctave;
+  const scale = cameraOn(domainId, {})(zoom, {}).scale;
+  const fit = scale / zoom;
+  const step = zoomStep(scale, steps);
+  const open = sides.slice();
+  for (const z of [step - 0.49, step, step + 0.49].map((s) => stepScale(s, steps) / fit)) {
+    const camera = cameraOn(domainId, {});
+    const rest = framesUntilSettled(camera, { ...over, focusedNodeId: null }, star, 0, 1, 1, FRAME_MS);
+    framesUntilSettled(camera, over, star, rest.end + FRAME_MS, 1, z, 600);
+    const { discs, glyphs } = describeLastDialFrame(W, H)!;
+    const row = rowSides(discs.find((d) => d.id === id)!, w, h);
+    for (let i = open.length - 1; i >= 0; i -= 1) {
+      const b = row[open[i]!]!;
+      if (discs.some((d) => d.id !== id && markUnder(b, d)) || glyphs.some((g) => g.grown && markUnder(b, g))) open.splice(i, 1);
+    }
+  }
+  return open.length > 0;
 }
 
 it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer", "domain:agent-access"])(
@@ -621,7 +656,10 @@ it.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning-layer
           sides.push(nameOffsets(capabilities));
         }
         const moved = new Set([...sides[1]!].filter(([id, at]) => sides[0]!.get(id) !== at).map(([id]) => id));
-        breaches.push(...namesOnSpokes(domainId, capabilities, moved, free).map((text) => `${text} at ${zoom} with the free map ending ${edge} px past the middle${over === lens ? ", panel open" : ""}`));
+        for (const b of namesOnSpokes(domainId, capabilities, moved, free)) {
+          if (!sideClearAcrossStep(domainId, star, { ...over, focusedNodeId: domainId, freeRect: free }, zoom, b.id, b.w, b.h, b.clear)) continue;
+          breaches.push(`${b.text} at ${zoom} with the free map ending ${edge} px past the middle${over === lens ? ", panel open" : ""}`);
+        }
       }
     }
     expect(breaches).toEqual([]);
