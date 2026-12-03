@@ -3,6 +3,4 @@ export {
   NavRailShellProvider,
   useNavRailShellValue,
   useNavRailSettingsSlot,
-  useNavRailContextAddresses,
-  type NavRailContextAddresses,
 } from "./model/shell-slot-context";

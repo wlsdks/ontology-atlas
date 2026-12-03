@@ -223,7 +223,7 @@ function VaultOpeningPane({ name, reserveRail, map }: { name: string | null; res
 }
 
 function AppNavRailSlot() {
-  const { settingsSlot, hidden, contextAddresses } = useNavRailShellValue();
+  const { settingsSlot, hidden } = useNavRailShellValue();
   const navigate = useNavigate({ from: '/$locale' });
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
   const dataSourceMode = useDataSourceMode();
@@ -275,7 +275,7 @@ function AppNavRailSlot() {
     onBlockedByOverlay: () => {
       toast.show(tShortcutRows("navBlockedByOverlay"), "info");
     },
-    addressOverrides: { docs: contextAddresses?.docs, map: mapReturnAddress },
+    addressOverrides: { map: mapReturnAddress },
     visible: desktopWithoutVault ? FOLDER_OPTIONAL_DESTINATIONS : visibleDestinations,
   });
 
@@ -296,7 +296,7 @@ function AppNavRailSlot() {
         settingsSlot={utilityTier}
         hidden={railHidden}
         contextAddresses={
-          { ...contextAddresses, map: mapReturnAddress, ...(projectsDoorAddress ? { projects: projectsDoorAddress } : {}), ...(sourceOnly ? { agents: withSearch(AGENTS_MODELS_ADDRESS, { returnTo: "changes" }) } : {}) }
+          { map: mapReturnAddress, ...(projectsDoorAddress ? { projects: projectsDoorAddress } : {}), ...(sourceOnly ? { agents: withSearch(AGENTS_MODELS_ADDRESS, { returnTo: "changes" }) } : {}) }
         }
         gitDirtyCount={gitDirtyCount}
         agentsNoticeCount={installNotice.count}
