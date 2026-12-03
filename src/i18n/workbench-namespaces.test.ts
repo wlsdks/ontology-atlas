@@ -52,7 +52,7 @@ describe('workbench message namespaces', () => {
 
   it('probe: the walks reach the layout and every screen', () => {
     expect(layout.modules, 'modules the layout reaches').toBeGreaterThan(300);
-    expect(screens.size, 'screen routes').toBeGreaterThanOrEqual(14);
+    expect(screens.size, 'screen routes').toBeGreaterThanOrEqual(13);
     expect(screens.has('/$locale/_app/library')).toBe(true);
   });
 

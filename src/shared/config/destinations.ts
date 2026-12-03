@@ -14,7 +14,6 @@ export const DESTINATION_IDS = [
   'architecture',
   // Ontology documents live inside Library; /docs is a link alias.
   'library',
-  'planning',
   // Automation management owns schedules; execution context remains Map or Library.
   'automations',
   'projects',
@@ -29,7 +28,7 @@ export const DESTINATION_IDS = [
 
 export type DestinationId = (typeof DESTINATION_IDS)[number] | 'docs' | 'mcp';
 
-export const FOLDER_OPTIONAL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(['library', 'planning', 'agents', 'changes', 'workStatus']);
+export const FOLDER_OPTIONAL_DESTINATIONS: ReadonlySet<DestinationId> = new Set(['library', 'agents', 'changes', 'workStatus']);
 
 /*
  * Persistent bottom tabs below `lg`; web may add Get App as a sixth tab. Architecture stays so a
@@ -40,7 +39,6 @@ export const MOBILE_DESTINATION_IDS = [
   'map',
   'architecture',
   'library',
-  'planning',
   'projects',
 ] as const satisfies ReadonlyArray<DestinationId>;
 
@@ -59,7 +57,6 @@ export const DESTINATION_ADDRESS: Record<DestinationId, AppAddress> = {
   agents: { to: '/$locale/agents/' },
   mcp: { to: '/$locale/agents/', search: { tab: 'mcp' } },
   library: { to: '/$locale/library/' },
-  planning: { to: '/$locale/planning/' },
   automations: { to: '/$locale/automations/' },
   git: { to: '/$locale/git/' },
   changes: { to: '/$locale/changes/' },
@@ -87,7 +84,6 @@ export const DESTINATION_KEY: Record<DestinationId, string> = {
   // `m` belongs to Map; `c` for the connectors it holds.
   mcp: 'c',
   library: 'l',
-  planning: 'n',
   // `u` — automation is a management utility, and `a` belongs to Agents.
   automations: 'u',
   git: 'g',
@@ -115,8 +111,8 @@ export function destinationsForVaultShape(
   shape: { map: boolean; wiki: boolean } | null | undefined,
 ): ReadonlySet<DestinationId> {
   if (!shape || shape.map || !shape.wiki) return new Set(DESTINATION_IDS);
-  return new Set<DestinationId>(['library', 'planning', 'automations', 'agents', 'git']);
+  return new Set<DestinationId>(['library', 'automations', 'agents', 'git']);
 }
 
-/** The bottom tabs for a wiki without a map: the Library is the one place to go. */
-export const WIKI_ONLY_MOBILE_DESTINATION_IDS = ['library', 'planning'] as const satisfies ReadonlyArray<DestinationId>;
+/** The bottom tabs for a wiki without a map: the Wiki is the one place to go. */
+export const WIKI_ONLY_MOBILE_DESTINATION_IDS = ['library'] as const satisfies ReadonlyArray<DestinationId>;

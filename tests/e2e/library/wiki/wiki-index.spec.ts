@@ -128,7 +128,7 @@ test.describe("the Wiki column is the wiki's index", () => {
     const head = page.getByTestId("library-check-report").locator("header");
     await expect(head.getByTestId("library-check-report-lint").or(head.getByTestId("library-check-report-agent-missing"))).toHaveCount(1);
     await page.getByTestId("library-index-home").click();
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
     await expect(page.getByTestId("library-progress").or(page.getByTestId("sources-overview")).first()).toBeVisible();
     await expect(column.getByText(/Write wiki pages for/)).toHaveCount(0);
   });
@@ -153,7 +153,7 @@ test.describe("the Wiki column is the wiki's index", () => {
     test.setTimeout(240_000);
     const count = 20_000;
     await openWiki(page, manyPages(count));
-    await expect(page.getByTestId("library-workspace-wiki")).toHaveAccessibleName(`Wiki, ${count.toLocaleString("en-US")}`, { timeout: 120_000 });
+    await expect(page.getByTestId("library-wiki-count")).toHaveText(count.toLocaleString("en-US"), { timeout: 120_000 });
     const index = page.getByTestId("wiki-index");
     await expect(index.getByRole("button", { name: `Show all ${count.toLocaleString("en-US")}` })).toBeVisible({ timeout: 60_000 });
     const perGroup = await currentFrame(page).locator("[data-index-row]").evaluateAll((rows) => {

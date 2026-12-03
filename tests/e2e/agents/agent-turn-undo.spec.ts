@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { seedFirstRunSeen } from '../first-run-seed';
 import { openFolderFromFirstRun } from '../open-folder';
 import { installLibraryWorkHarness, openLibraryWorkScenario } from '../library-work-harness';
+import { openWikiPlace } from '../library/wiki-place';
 
 interface UndoCall {
   command: string;
@@ -110,7 +111,7 @@ async function sendTypedPatchTurn(page: Page) {
   const harness = await installLibraryWorkHarness(page, { askBeforeEveryWrite: false, permissionKind: 'ontology-patch' });
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/library/?guides=off&e2e=1');
-  await page.getByTestId('library-workspace-wiki').click();
+  await openWikiPlace(page);
   await page.getByTestId('library-open-conversation').click();
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
   await page.getByTestId('acp-chat-panel').getByRole('textbox').fill('Tighten the task review concept.');

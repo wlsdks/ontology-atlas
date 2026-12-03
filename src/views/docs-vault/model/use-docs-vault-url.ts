@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { useCallback, useMemo } from 'react';
 import { topologyProjectAddress } from '@/entities/project';
 import {
   buildTopologyReturnMarker,
@@ -17,7 +16,6 @@ import {
   type DocsTreeSort,
 } from '@/widgets/docs-vault';
 import { nextDocsVaultSearch, type DocsVaultAddressChange } from '../lib/docs-vault-search';
-import type { useVaultManifest } from './use-vault-manifest';
 
 /**
  * The reader's state as its address holds it: the open document and the list order are read from the
@@ -55,20 +53,18 @@ export function useDocsVaultAddress(search: LibrarySearch) {
   );
   const handleTreeSortChange = useCallback((sort: DocsTreeSort) => writeAddress({ sort }), [writeAddress]);
   const handleTreeGroupChange = useCallback((group: DocsTreeGroup) => writeAddress({ group }), [writeAddress]);
-  // Both keep the hash on show (`hash: true`), so a section anchor survives the move.
+  // The hash is kept on show (`hash: true`), so a section anchor survives the move.
   const generalDocsAddress = useCallback((slug: string): AppAddress => {
     const { tab: _tab, ...rest } = search;
     return { to: '/$locale/docs/', search: { ...rest, slug }, hash: true };
   }, [search]);
-  const legacyLibraryRedirectAddress = useCallback(
-    (): AppAddress => ({ to: '/$locale/library/', search: { ...search, tab: 'ontology' }, hash: true }),
-    [search],
-  );
-  const libraryOntologyAddress = useMemo((): AppAddress => {
-    const { slug: _slug, ...rest } = search;
-    return { to: '/$locale/library/', search: { ...rest, tab: 'ontology' } };
+  // A file outside the concept documents opens alone; its way back reopens the concept documents.
+  const conceptDocumentsAddress = useMemo((): AppAddress => {
+    const { slug: _slug, tab: _tab, ...rest } = search;
+    return { to: '/$locale/docs/', search: rest };
   }, [search]);
   return {
+    conceptDocumentsAddress,
     querySlug,
     queryDogfood,
     treeSort,
@@ -80,30 +76,5 @@ export function useDocsVaultAddress(search: LibrarySearch) {
     handleTreeSortChange,
     handleTreeGroupChange,
     generalDocsAddress,
-    legacyLibraryRedirectAddress,
-    libraryOntologyAddress,
   };
-}
-
-/** An address the reader does not show here moves to the screen that does, once the folder has settled. */
-export function useDocsVaultRedirects({
-  address,
-  vault,
-  vaultScopeSettled,
-}: {
-  address: ReturnType<typeof useDocsVaultAddress>;
-  vault: ReturnType<typeof useVaultManifest>;
-  vaultScopeSettled: boolean;
-}) {
-  const { generalDocsAddress, legacyLibraryRedirectAddress } = address;
-  const { outOfScopeQuerySlug, legacyRedirectToLibrary } = vault;
-  const navigate = useNavigate({ from: '/$locale' });
-  useEffect(() => {
-    if (!vaultScopeSettled || !outOfScopeQuerySlug) return;
-    void navigate({ ...generalDocsAddress(outOfScopeQuerySlug), replace: true, resetScroll: false });
-  }, [generalDocsAddress, navigate, outOfScopeQuerySlug, vaultScopeSettled]);
-  useEffect(() => {
-    if (!vaultScopeSettled || !legacyRedirectToLibrary) return;
-    void navigate({ ...legacyLibraryRedirectAddress(), replace: true, resetScroll: false });
-  }, [legacyLibraryRedirectAddress, legacyRedirectToLibrary, navigate, vaultScopeSettled]);
 }

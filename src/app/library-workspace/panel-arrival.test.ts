@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fadeIn, tabSwitchFade, tokenMs, whenLoaded } from './panel-arrival';
+import { fadeIn, tabSwitchFade, tokenMs } from './panel-arrival';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -20,14 +20,12 @@ describe('tokenMs', () => {
 describe('tabSwitchFade', () => {
   it('fades a Sources and Wiki switch, which shares one mounted view, on the movement step', () => {
     expect(tabSwitchFade('sources', 'wiki', false)).toBe('--motion-base');
-    expect(tabSwitchFade('wiki', 'ontology', false)).toBeNull();
-    expect(tabSwitchFade('ontology', 'ontology', false)).toBeNull();
+    expect(tabSwitchFade('wiki', 'wiki', false)).toBeNull();
   });
 
   it('plays every switch as an opacity fade on the short step under reduced motion', () => {
-    expect(tabSwitchFade('wiki', 'ontology', true)).toBe('--motion-fast');
-    expect(tabSwitchFade('ontology', 'sources', true)).toBe('--motion-fast');
-    expect(tabSwitchFade('ontology', 'ontology', true)).toBeNull();
+    expect(tabSwitchFade('wiki', 'sources', true)).toBe('--motion-fast');
+    expect(tabSwitchFade('sources', 'sources', true)).toBeNull();
   });
 });
 
@@ -44,31 +42,6 @@ describe('fadeIn', () => {
       duration: 120,
       easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
     });
-  });
-});
-
-describe('whenLoaded', () => {
-  it('waits for the loading placeholder to leave, then reports the arrival once', async () => {
-    const host = document.createElement('div');
-    const placeholder = document.createElement('main');
-    placeholder.setAttribute('data-route-loading', 'true');
-    host.append(placeholder);
-    document.body.append(host);
-    const arrived = vi.fn();
-    whenLoaded(host, arrived);
-    host.replaceChildren(document.createElement('section'));
-    await Promise.resolve();
-    host.append(document.createElement('p'));
-    await Promise.resolve();
-    expect(arrived).toHaveBeenCalledTimes(1);
-  });
-
-  it('does nothing for content that arrived with the panel', () => {
-    const host = document.createElement('div');
-    host.append(document.createElement('section'));
-    const arrived = vi.fn();
-    expect(whenLoaded(host, arrived)).toBeUndefined();
-    expect(arrived).not.toHaveBeenCalled();
   });
 });
 

@@ -117,7 +117,7 @@
       "goTo_map": "マップへ移動",
       "goTo_architecture": "ハーネスへ",
       "goTo_docs": "オントロジーへ",
-      "goTo_library": "資料室へ移動",
+      "goTo_library": "Wikiへ移動",
       "goTo_automations": "自動化へ移動",
       "goTo_projects": "プロジェクトへ移動",
       "goTo_agents": "エージェントへ移動",
@@ -167,8 +167,7 @@
       "tagFilter": "タグチップをクリックしてツリーを絞り込み",
       "modeToggle": "モードの切り替え：そのモードの文書だけを表示",
       "goTo_changes": "変更へ移動",
-      "goTo_workStatus": "作業室へ移動",
-      "goTo_planning": "企画へ"
+      "goTo_workStatus": "作業室へ移動"
     },
     "keys": {
       "drag": "ドラッグ",

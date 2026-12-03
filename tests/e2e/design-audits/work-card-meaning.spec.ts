@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import { expect, test, type Page } from "@playwright/test";
+import { openWikiPlace } from "../library/wiki-place";
 
 import type { VectorStatus } from "../../../src/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors";
 import { seedFirstRunSeen } from "../first-run-seed";
@@ -38,20 +39,17 @@ async function openFolder(page: Page, vectors: LibraryVectorsScript = {}, locale
 }
 
 /** Client-side, so the app session (and every run it holds) survives the move. */
-async function goTo(page: Page, destination: "map" | "library" | "architecture" | "planning" | "automations") {
+async function goTo(page: Page, destination: "map" | "library" | "architecture" | "automations") {
   await rail(page).getByTestId(`app-nav-rail-item-${destination}`).click();
   if (destination === "map") await expect(page).toHaveURL(/\/topology\//);
   else await expect(page).toHaveURL(new RegExp(`/${destination}/`));
 }
 
-/** The Library opens on its Wiki desk: the segment is chosen once and remembered. */
+/** The Wiki's desk is its home: the Wiki place, then its home row, leaves Sources or an open page for it. */
 async function goToDesk(page: Page) {
   await goTo(page, "library");
-  // The tab row arrives after the address does; asking once before it mounts skips the choice.
-  const wiki = page.getByTestId("library-workspace-wiki");
-  await expect(wiki).toBeVisible();
-  if ((await wiki.getAttribute("aria-selected")) !== "true") await wiki.click();
-  await expect(wiki).toHaveAttribute("aria-selected", "true");
+  await openWikiPlace(page);
+  await page.getByTestId("library-index-home").click();
   await expect(deskLine(page)).toBeVisible();
 }
 
@@ -94,7 +92,7 @@ test.describe("search by meaning in the long-work seat", () => {
 
     await card(page).evaluate((element) => element.setAttribute("data-probe-identity", "kept"));
     await goTo(page, "architecture");
-    await goTo(page, "planning");
+    await goTo(page, "automations");
     await expect(card(page), "the same element survives two tabs").toHaveAttribute("data-probe-identity", "kept");
 
     await goToDesk(page);

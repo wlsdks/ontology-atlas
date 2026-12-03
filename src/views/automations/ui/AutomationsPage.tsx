@@ -29,31 +29,22 @@ import { AutomationScheduleArtwork } from "./AutomationScheduleArtwork";
 import { ScheduledRunStage } from "./ScheduledRunStage";
 import listStyles from "./automation-list-frame.module.css";
 
-import { NewOntologyRoundSheet } from "./NewOntologyRoundSheet";
+import { AutomationBuilder } from "./AutomationBuilder";
 import { docsVaultAddress } from "@/entities/docs-vault";
-
-type AutomationLane = "ontology" | "documents";
+import type { AutomationLane } from "../model/automation-chain";
+import { runsNewestFirst } from "../model/run-order";
+import { useVaultFolders } from "../model/use-vault-folders";
 
 const EMPTY_RUNNER_ROUNDS: RoundRecord[] = [];
 const EMPTY_LEDGER: RoundPassEntry[] = [];
 
 const ARRIVAL_MS = Math.max(springSettleMs(SPRING.surface), MOTION.settle.duration * 1000);
 
-function isLaneRound(round: RoundRecord, lane: AutomationLane): boolean {
-  return (lane === "ontology") === isOntologyRoundKind(round.kind);
+function laneOfRound(round: RoundRecord): AutomationLane {
+  return isOntologyRoundKind(round.kind) ? "ontology" : "documents";
 }
 
-export function AutomationsPage({
-  runner,
-  onOpenDocumentSchedule,
-  onEditDocumentSchedule,
-  search,
-}: {
-  search: AutomationsSearch;
-  runner: RoundsRunnerValue | null;
-  onOpenDocumentSchedule: () => void;
-  onEditDocumentSchedule: (round: RoundRecord) => void;
-}) {
+export function AutomationsPage({ runner, search }: { search: AutomationsSearch; runner: RoundsRunnerValue | null }) {
   const t = useTranslations("automations");
   const tRounds = useTranslations("library.rounds");
   const locale = useLocale();
@@ -64,13 +55,15 @@ export function AutomationsPage({
   const newButtonRef = useRef<HTMLButtonElement>(null);
   const lane: AutomationLane = search.kind ?? "ontology";
   const [selectedId, setSelectedId] = useState<string | null | undefined>(undefined);
-  const [ontologySheetOpen, setOntologySheetOpen] = useState(false);
-  const [ontologyDraft, setOntologyDraft] = useState(0);
-  const [editingOntology, setEditingOntology] = useState<RoundRecord | null>(null);
+  /** The builder replaces the list while it is open; `key` starts each opening fresh. */
+  const [builder, setBuilder] = useState<{ round: RoundRecord | null; key: number } | null>(null);
+  const focusNewOnReturn = useRef(false);
+  /** A saved automation of the other lane: the page moves to that lane and the row arrives there. */
+  const [arrivingOnLane, setArrivingOnLane] = useState<{ lane: AutomationLane; id: string } | null>(null);
   const [lanePending, startLaneTransition] = useTransition();
 
   const allRounds = runner?.rounds ?? EMPTY_RUNNER_ROUNDS;
-  const rounds = useMemo(() => allRounds.filter((round) => isLaneRound(round, lane)), [allRounds, lane]);
+  const rounds = useMemo(() => allRounds.filter((round) => laneOfRound(round) === lane), [allRounds, lane]);
   const requestedRound = search.round;
   const selected = rounds.find((round) => round.id === (selectedId === undefined ? requestedRound : selectedId)) ?? null;
   const history = useLaneHistory(runner, lane, rounds, selected);
@@ -84,33 +77,39 @@ export function AutomationsPage({
     const { round: _round, ...rest } = search;
     startLaneTransition(() => void navigate({ to: "/$locale/automations/", search: { ...rest, kind: nextLane }, resetScroll: false }));
     setSelectedId(undefined);
+    setBuilder(null);
   };
 
-  const saveOntology = async (round: RoundRecord) => {
+  const openBuilder = (round: RoundRecord | null) => setBuilder((current) => ({ round, key: (current?.key ?? 0) + 1 }));
+  const closeBuilder = () => {
+    focusNewOnReturn.current = true;
+    setBuilder(null);
+  };
+  useEffect(() => {
+    if (builder || !focusNewOnReturn.current) return;
+    focusNewOnReturn.current = false;
+    newButtonRef.current?.focus({ preventScroll: true });
+  }, [builder]);
+
+  const saveFromBuilder = async (round: RoundRecord) => {
     if (!runner) return false;
-    const ok = editingOntology ? await runner.update(round) : (await runner.save(round)).ok;
-    if (ok) toast.show(t(editingOntology ? "edited" : "saved", { name: round.name }), "success");
-    return ok;
-  };
-
-  const edit = (round: RoundRecord) => {
-    if (!isOntologyRoundKind(round.kind)) {
-      onEditDocumentSchedule(round);
-      return;
-    }
-    setEditingOntology(round);
-    setOntologyDraft((draft) => draft + 1);
-    setOntologySheetOpen(true);
+    const editing = builder?.round ?? null;
+    const ok = editing ? await runner.update(round) : (await runner.save(round)).ok;
+    if (!ok) return false;
+    toast.show(t(editing ? "edited" : "saved", { name: round.name }), "success");
+    if (laneOfRound(round) !== lane) {
+      setArrivingOnLane({ lane: laneOfRound(round), id: round.id });
+      selectLane(laneOfRound(round));
+    } else if (!editing && rounds.length > 0) setSeen((current) => ({ ...current, arrived: new Set([round.id]) }));
+    return true;
   };
 
   const ready = hydrated && (runner?.storeStatus === "ok" || runner?.storeStatus === "missing");
   const state = !hydrated || !runner ? "loading" : runner.storeStatus === "no-vault" ? "no-vault"
     : runner.storeStatus === "loading" ? "loading" : ready ? "ready" : runner.storeStatus === "unavailable" ? "unavailable" : "malformed";
-  const add = lane === "ontology" ? () => {
-    setEditingOntology(null);
-    setOntologyDraft((draft) => draft + 1);
-    setOntologySheetOpen(true);
-  } : onOpenDocumentSchedule;
+  const add = () => openBuilder(null);
+  const building = ready && builder !== null;
+  const folders = useVaultFolders(building);
 
   const empty = !ready || rounds.length === 0;
   const stage = usePanelPresence(empty);
@@ -120,7 +119,9 @@ export function AutomationsPage({
   if (seen.lane !== lane || seen.ready !== ready || seen.empty !== empty) {
     const inPlace = seen.lane === lane && seen.ready && ready;
     const arrived = inPlace && seen.empty && !empty;
-    setSeen({ lane, ready, empty, arrived: arrived ? new Set(rounds.map((round) => round.id)) : null });
+    const crossed = ready && arrivingOnLane?.lane === lane ? arrivingOnLane.id : null;
+    setSeen({ lane, ready, empty, arrived: crossed ? new Set([crossed]) : arrived ? new Set(rounds.map((round) => round.id)) : null });
+    if (crossed) setArrivingOnLane(null);
     if (arrived) setSelectedId(null);
   }
   useEffect(() => {
@@ -144,11 +145,8 @@ export function AutomationsPage({
     ? { body: t("openFolderDescription"),
       action: <OpenVaultCta testId="automations-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" /> }
     : { body: lane === "ontology" ? t("recheck.facts.runs") : t(`${lane}.facts.runs.body`),
-      action: <Button size="lg" data-testid="automations-stage-new" disabled={lanePending} onClick={() => {
-        // The header button outlives this stage, so it is the sheet's return point.
-        newButtonRef.current?.focus({ preventScroll: true });
-        add();
-      }}><Plus size={ICON_SIZE.lg} aria-hidden />{t(`${lane}.new`)}</Button> };
+      action: <Button size="lg" data-testid="automations-stage-new" disabled={lanePending} onClick={add}>
+        <Plus size={ICON_SIZE.lg} aria-hidden />{t("builder.new")}</Button> };
 
   return (
     <main id="main" tabIndex={-1} data-testid="automations" data-automations-state={state} data-automations-lane={lane}
@@ -160,16 +158,28 @@ export function AutomationsPage({
             { key: "ontology", label: t("tabs.ontology"), testId: "automations-tab-ontology" },
             { key: "documents", label: t("tabs.documents"), testId: "automations-tab-documents" },
           ]} />}
-        actions={ready ? <Button ref={newButtonRef} size="sm" variant="outline" onClick={(event) => {
-          // WebKit may activate without focus; keep this opener as the sheet's return point.
-          event.currentTarget.focus({ preventScroll: true });
-          add();
-        }} disabled={lanePending}
+        actions={ready && !building ? <Button ref={newButtonRef} size="sm" variant="outline" onClick={add} disabled={lanePending}
           data-testid="automations-new" className="atlas-touch-floor atlas-touch-floor-wide">
-          <Plus size={ICON_SIZE.sm} aria-hidden />{t(`${lane}.new`)}
+          <Plus size={ICON_SIZE.sm} aria-hidden />{t("builder.new")}
         </Button> : null} />
-      <div className={cn(PAGE_FRAME_FORM, "relative", staged || loading ? PAGE_STAGE_FILL : "flex flex-1 flex-col pt-8 md:pt-10 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))]")}>
-        {loading ? (
+      <div className={cn(PAGE_FRAME_FORM, "relative", (staged || loading) && !building ? PAGE_STAGE_FILL : "flex flex-1 flex-col pt-8 md:pt-10 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+var(--page-bottom-breath))]")}>
+        {building && runner ? (
+          <section id={`automations-tabpanel-${lane}`} role="tabpanel" aria-labelledby={`automations-tab-${lane}`} className="motion-swap-in flex min-w-0 flex-1 flex-col">
+            <AutomationBuilder key={builder.key} lane={lane} round={builder.round}
+              allowedHere={builder.round ? !runner.notAllowedHere.has(builder.round.id) : true}
+              agentReady={runner.agentReady} inRepository={runner.inRepository}
+              connectors={runner.connectors.filter((connector) => connector.enabled)} folders={folders}
+              existingNames={allRounds.filter((round) => round.id !== builder.round?.id).map((round) => round.name)}
+              running={builder.round !== null && runner.running?.roundId === builder.round.id}
+              anyRunning={runner.running !== null}
+              lastFailed={builder.round !== null && lastRunFailed(runner.ledger, builder.round.id)}
+              onSave={saveFromBuilder} onClose={closeBuilder}
+              onShowHistory={() => {
+                setSelectedId(builder.round?.id ?? null);
+                setBuilder(null);
+              }} />
+          </section>
+        ) : loading ? (
           <section id={`automations-tabpanel-${lane}`} role="tabpanel" aria-labelledby={`automations-tab-${lane}`} className="flex min-w-0 flex-1 flex-col">
             <WaitStage mark="mascot" title={t("loadingTitle")} data-testid="automations-loading" aria-busy="true" delayed className={PAGE_WAIT_LIFT} />
           </section>
@@ -211,7 +221,7 @@ export function AutomationsPage({
                     </>}>
                     {rounds.map((round, index) => <AutomationScheduleRow key={round.id} round={round} runner={runner}
                       selected={selected?.id === round.id} tabbable={selected ? selected.id === round.id : index === 0}
-                      onSelect={() => setSelectedId(round.id)} onEdit={() => edit(round)} arrival={arrival(round.id)} />)}
+                      onSelect={() => setSelectedId(round.id)} onEdit={() => openBuilder(round)} arrival={arrival(round.id)} />)}
                   </AutomationListPanel>
                   {history ? <section data-testid="automations-run-ledger" data-history-round={selected?.id}
                     aria-labelledby="automations-run-ledger-title" className="flex min-w-0 flex-col gap-3">
@@ -245,12 +255,13 @@ export function AutomationsPage({
             ) : null}
           </div>
         )}
-        <NewOntologyRoundSheet key={ontologyDraft} open={ready && ontologySheetOpen} onClose={() => setOntologySheetOpen(false)} onSave={saveOntology}
-          round={editingOntology} allowedHere={editingOntology ? !runner?.notAllowedHere.has(editingOntology.id) : true}
-          inRepository={runner?.inRepository ?? null} />
       </div>
     </main>
   );
+}
+
+function lastRunFailed(ledger: readonly RoundPassEntry[], roundId: string): boolean {
+  return runsNewestFirst(ledger.filter((entry) => entry.roundId === roundId && !entry.recheck?.undoOf))[0]?.outcome === "failed";
 }
 
 function useLaneHistory(runner: RoundsRunnerValue | null, lane: AutomationLane, rounds: readonly RoundRecord[], selected: RoundRecord | null) {

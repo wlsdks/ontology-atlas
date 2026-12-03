@@ -6,7 +6,6 @@ import { Input } from '@/shared/ui/fields/input';
 import { controlClass } from '@/shared/ui/control-class';
 import type { CatalogueEntry } from '@/shared/config/mcp/mcp-catalogue';
 import type { SetupInspection } from '@/shared/lib/connectors/connector-setup';
-import type { ImportDestination } from '@/shared/lib/library-import/destination';
 
 import {
   connectActionLabelKey,
@@ -21,7 +20,6 @@ export function ImportConnectStep({
   service,
   entry,
   ask,
-  destination,
   inspection,
   failed,
   checking,
@@ -40,7 +38,6 @@ export function ImportConnectStep({
   service: ImportService;
   entry: CatalogueEntry | null;
   ask: ImportAsk;
-  destination: ImportDestination;
   inspection: SetupInspection | null;
   failed: ImportSetupFailure | null;
   checking: boolean;
@@ -139,7 +136,7 @@ export function ImportConnectStep({
       ) : null}
       {checking || pending ? <p ref={saveStatus} tabIndex={-1} role="status" aria-live="polite" data-testid={`${testIdPrefix}-pending`} className="mt-3 text-label leading-prose text-[color:var(--color-text-tertiary)]">{t(checking ? 'checkingSetup' : 'savePendingBody', { service: serviceTitle })}</p> : null}
       {inspection?.existing && !inspection.hasSecret && !failed && !pending ? <p className="mt-3 text-label leading-prose text-[color:var(--color-text-tertiary)]">{t('resumeSetupBody', { service: serviceTitle })}</p> : null}
-      {failed === 'setupRuntimeUnavailable' && destination === 'sources' ? <Button className="atlas-touch-floor mt-2" onClick={onAddFiles}>{t('addFiles')}</Button> : null}
+      {failed === 'setupRuntimeUnavailable' ? <Button className="atlas-touch-floor mt-2" onClick={onAddFiles}>{t('addFiles')}</Button> : null}
       {failed || inspection?.existing ? <Button variant="ghost" className="atlas-touch-floor mt-2" onClick={onOpenAdvanced}>{t('inspectSetup')}</Button> : null}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         <Button variant="ghost" className="atlas-touch-floor" onClick={onBack}>

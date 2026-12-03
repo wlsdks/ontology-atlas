@@ -78,4 +78,13 @@ export const rules = [
       /^src\/shared\/lib\/library\/source-(?:passage|units|zip|markup-scan)\.ts$/,
     ],
   },
+  {
+    order: 5225,
+    command: 'pnpm exec playwright test tests/e2e/automations/automation-builder-widths.spec.ts',
+    reason: "the automation builder's chain, inset or blocks changed",
+    matches: [
+      /^src\/views\/automations\/ui\/(?:AutomationBuilder|AutomationChain|AutomationBlockInset|AutomationBlockGlyph)\.tsx$/,
+      /^src\/views\/automations\/ui\/automation-builder\.module\.css$/,
+    ],
+  },
 ]

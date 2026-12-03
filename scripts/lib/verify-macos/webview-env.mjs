@@ -64,7 +64,7 @@ const WEBVIEW_MCP_WORKBENCH_MARKERS = [
  * the eyebrow or one of the two section headers it always draws.
  */
 const WEBVIEW_LIBRARY_WORKBENCH_MARKERS = [
-  /Library|자료실/,
+  /Wiki|위키/,
   /In this folder|이 폴더 안|Sources|자료|Wiki|위키/i,
 ];
 
@@ -75,11 +75,6 @@ const WEBVIEW_TOPOLOGY_WORKBENCH_MARKERS = [
   // The map's own controls, which open the screen's first 240 characters (the probe's window) in every
   // language: the re-layout button and the concept sets opener, beside the earlier words.
   /Auto-arrange|자동 정렬|自動配置|自动排列|Concept sets|개념 묶음|概念セット|概念集|INDEX|Concept map|개념|Workspace|작업공간|Relief/,
-];
-
-const WEBVIEW_PLANNING_WORKBENCH_MARKERS = [
-  /Planning|企画|기획|规划/i,
-  /Choose folder|フォルダを選択|폴더 선택|选择文件夹/i,
 ];
 
 /**
@@ -94,9 +89,6 @@ export function webviewWorkbenchMarkersForPath(expectedPath = null, locales = nu
     const routeIs = (route) => new RegExp(`/${prefix}/${route}/?$`).test(pathname);
     if (routeIs("agents")) {
       return WEBVIEW_AGENTS_WORKBENCH_MARKERS;
-    }
-    if (routeIs("planning")) {
-      return WEBVIEW_PLANNING_WORKBENCH_MARKERS;
     }
     if (routeIs("changes")) {
       return [/\S/];

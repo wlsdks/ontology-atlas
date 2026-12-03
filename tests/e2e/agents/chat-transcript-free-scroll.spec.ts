@@ -4,6 +4,7 @@ import { seedFirstRunSeen } from '../first-run-seed';
 import { installLibraryWorkHarness, type LibraryWorkHarness } from '../library-work-harness';
 import { openFolderFromFirstRun } from '../open-folder';
 import { waitFrames } from '../settle';
+import { openWikiPlace } from '../library/wiki-place';
 
 /** A person scrolls up and reads while an answer streams: a real wheel against the protocol harness. */
 
@@ -41,7 +42,7 @@ async function openStreamingDock(page: Page, width = 520): Promise<LibraryWorkHa
   const harness = await installLibraryWorkHarness(page, {});
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/library/?guides=off&e2e=1');
-  await page.getByTestId('library-workspace-wiki').click();
+  await openWikiPlace(page);
   await page.getByTestId('library-open-conversation').click();
   const chat = page.getByTestId('acp-chat-panel');
   await expect(chat).toHaveAttribute('data-acp-status', 'ready');

@@ -84,7 +84,7 @@ export function LibraryConstellations({
   const createInMap = () => void navigate({ to: '/$locale/topology/', search: { constellation: 'new' } });
   const openInMap = (id: string) => void navigate({ to: '/$locale/topology/', search: { constellation: id } });
   const openDocument = (slug: string) => {
-    void navigate(docsVaultAddress({ slug, collection: 'ontology' }));
+    void navigate(docsVaultAddress({ slug }));
   };
   const toggle = (id: string) => {
     setExpandedIds((current) => {
@@ -166,7 +166,7 @@ export function LibraryConstellations({
       steps={(['pick', 'name', 'return'] as const).map((id) => ({ id, name: t(`step.${id}`), body: t(`step.${id}Body`) }))}
       action={canPick
         ? <Button className="atlas-touch-floor atlas-touch-floor-wide" onClick={createInMap}><BookmarkPlus size={ICON_SIZE.sm} aria-hidden />{t('create')}</Button>
-        : <Button data-testid="library-collections-add-concepts" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => void navigate({ to: '/$locale/library/', search: { tab: 'ontology', ontologyView: 'documents' } })}><Plus size={ICON_SIZE.sm} aria-hidden />{t('addConcepts')}</Button>} />;
+        : <Button data-testid="library-collections-add-concepts" className="atlas-touch-floor atlas-touch-floor-wide" onClick={() => void navigate({ to: '/$locale/docs/', search: { ontologyView: 'documents' } })}><Plus size={ICON_SIZE.sm} aria-hidden />{t('addConcepts')}</Button>} />;
   } else {
     content = (
       <ul

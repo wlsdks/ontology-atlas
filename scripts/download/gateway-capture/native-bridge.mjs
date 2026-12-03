@@ -1,12 +1,9 @@
 // The fake Tauri bridge: one handler per native command the app calls, answered
 // from the sample library, the real repository and its git history.
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import path from "node:path";
 
-import { FAKE_SOURCE_ROOT, FAKE_VAULT_ROOT, MTIME, REPO, sha256 } from "./capture-context.mjs";
+import { FAKE_SOURCE_ROOT, FAKE_VAULT_ROOT, MTIME, sha256 } from "./capture-context.mjs";
 import { listDirectory, readText, realPath } from "./fake-filesystem.mjs";
-import { readPlanningFile, walkPlanningFolder } from "../planning-inventory.mjs";
 import {
   changeBriefing,
   commitDiff,
@@ -15,12 +12,6 @@ import {
   nodeRevisionContent,
   nodeRevisions,
 } from "./repo-history.mjs";
-
-const PLANNING_ROOT = `${FAKE_SOURCE_ROOT}/docs`;
-const PLANNING_DIR = path.join(REPO, "docs");
-
-const planningInventory = () => walkPlanningFolder(PLANNING_DIR, Math.floor(MTIME / 1000));
-const planningBytes = (relativePath) => readPlanningFile(PLANNING_DIR, relativePath);
 
 export function makeBridge(overlay, unstubbed) {
   const vaultRootOf = (input) => input.rootPath ?? input.vaultPath ?? FAKE_VAULT_ROOT;
@@ -126,21 +117,6 @@ export function makeBridge(overlay, unstubbed) {
           vaultChanges: lastChange([], input.vaultPaths).map((row) => ({ ...row, dirty: false })),
           sourceChanges: lastChange(input.sourcePaths, []).map((row) => ({ ...row, dirty: false })),
           omittedVaultPaths: [], omittedSourcePaths: [],
-        };
-      case "planning_supported":
-        return true;
-      case "planning_pick_folder":
-        return { generation: 1, folder: "docs", path: PLANNING_ROOT };
-      case "planning_scan":
-        return planningInventory();
-      case "planning_read_file":
-        return { binary: planningBytes(input.path) };
-      case "planning_open_document":
-        return {
-          binary: Buffer.concat([
-            Buffer.from(createHash("md5").update(planningBytes(input.path)).digest("hex")),
-            planningBytes(input.path),
-          ]),
         };
       case "git_change_briefing":
         return changeBriefing(input.startEpoch, input.endEpoch);

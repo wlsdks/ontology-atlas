@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import { seedFirstRunSeen } from "../../first-run-seed";
 import { installLibraryWorkHarness } from "../../library-work-harness";
 import { parseFrontmatter } from '../../../../src/shared/lib/vault-document/parse-frontmatter';
+import { openWikiPlace } from "../wiki-place";
 
 const SOURCE = "sources/room-capacity.md";
 const ORIGINAL = "The room allows 24 participants.\n";
@@ -29,10 +30,11 @@ test("filing a retained answer preserves unmeasured evidence and the outstanding
   await page.getByRole("button", { name: /Open (?:a|my) folder/i }).click();
   await page.getByRole("heading", { name: "Map", level: 1 }).waitFor();
   await page.getByTestId("app-nav-rail-item-library").click();
+  await page.getByTestId("library-open-sources").click();
   const sourceRow = page.getByTestId(`library-source-${SOURCE}`);
   await expect(sourceRow.getByTestId("library-source-state-compiled")).toHaveCount(1);
 
-  await page.getByTestId("library-workspace-wiki").click();
+  await openWikiPlace(page);
   await page.getByTestId("library-wiki-wiki/room").click();
   const paragraph = page.getByTestId("library-reading-pane").locator("p").filter({ hasText: ORIGINAL.trim() }).first();
   await expect(paragraph).toBeVisible();
@@ -63,7 +65,13 @@ test("filing a retained answer preserves unmeasured evidence and the outstanding
   expect(filed.files["wiki/room.md"]).toBe(ORIGINAL_PAGE);
   expect(filed.files[SOURCE]).toBe(REVISED);
 
-  await page.getByTestId("library-workspace-sources").click();
+  // The open dock folds the index at this window, so Sources is reached from the header's places.
+  await expect(page.getByTestId("library-index")).toHaveAttribute("data-index-folded", "true");
+  await expect(page.getByTestId("library-place-wiki")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("library-place-sources")).toHaveAttribute("aria-checked", "false");
+  await page.getByTestId("library-place-sources").click();
+  await expect(page.getByTestId("library-place-sources")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("library-place-wiki")).toHaveAttribute("aria-checked", "false");
   await expect(sourceRow.getByTestId("library-source-state-compiled")).toHaveCount(0);
   await expect(sourceRow).toHaveAttribute("title", /different version|recorded no hash/);
   await page.getByRole("button", { name: "Undo", exact: true }).click();

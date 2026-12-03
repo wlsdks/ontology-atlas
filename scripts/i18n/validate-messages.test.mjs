@@ -400,19 +400,15 @@ describe('i18n message catalog', () => {
     ].join('\n');
 
     assert.ok(
-      en.metadata.pages.docs.includes(en.navRail.docs),
-      'document metadata must name the Ontology section',
+      en.metadata.pages.docs.includes(en.navRail.map),
+      'the Documents view metadata must name the map it belongs to',
     );
-    assert.ok(
-      en.metadata.pages.docs.includes(en.navRail.library),
-      'document metadata must name its Library destination',
-    );
-    // `navRail.library` is the primary destination label. `navRail.docs` now names
-    // the Ontology section reached through compatible `/docs` links and controls.
+    // `navRail.library` is the primary destination label. `navRail.docs` names the
+    // ontology documents that `/docs`, the map's Documents view, opens.
     assert.notEqual(en.navRail.docs, en.navRail.library);
     assert.equal(en.library.title, en.navRail.library);
-    // The settings card keeps the compatible `/docs/` address, so it names the Ontology
-    // section inside Library rather than claiming to be a second Library destination.
+    // The settings card opens `/docs/`, so it names the ontology documents rather than
+    // claiming to be a second Wiki destination.
     assert.ok(
       en.settingsFolder.documentsTitle.includes(en.navRail.docs),
       'the settings card must name the Ontology section it opens',

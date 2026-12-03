@@ -1,3 +1,7 @@
+import { useNavigate } from "@tanstack/react-router";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
+import { docsVaultAddress } from "@/entities/docs-vault";
+import { buildTopologyReturnMarker } from "@/entities/knowledge-graph";
 import { AgentActivityChip } from "@/features/agent-activity";
 import { buildConstellationAgentPrompt } from "@/features/saved-constellations";
 import { Link } from '@/shared/ui/routing/link';
@@ -13,7 +17,7 @@ import { AtlasSymbol } from "@/shared/ui/marks/brand-mark";
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { SavedConstellationsControl } from "@/widgets/saved-constellations";
 import { SearchHint } from "@/widgets/search-hint";
-import { FolderOpen, History as HistoryIcon, MessageCircle, ScanSearch } from "lucide-react";
+import { FileText, FolderOpen, History as HistoryIcon, MessageCircle, ScanSearch } from "lucide-react";
 import { useState } from "react";
 import { canCopyTopologyPathPacket } from "../../lib/map-canvas/topology-path-chip-state";
 import { useMapToolbarTopReserve } from "../../model/map-canvas/use-map-toolbar-top-reserve";
@@ -40,6 +44,8 @@ import { TopologyTrailChip } from "./TopologyTrailChip";
 
 interface TopologyCommandChromeProps {
   grayAreaAction?: {label:string;onOpen:()=>void};
+  /** The selected concept's own document, which the Documents chip opens; without one it opens the last read. */
+  selectedDocumentAddress: AppAddress | null;
   routeState: import("@/views/home/model/route-state/url-state").HomeRouteState;
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
   setVaultAgentPrefill: React.Dispatch<React.SetStateAction<{ text: string; nonce: number; } | null>>;
@@ -112,7 +118,7 @@ interface TopologyCommandChromeProps {
 }
 
 export function TopologyCommandChrome({
-  grayAreaAction,
+  grayAreaAction, selectedDocumentAddress,
   routeState, setRouteState, setVaultAgentPrefill, setOntologySearchOpen, setTopologyRelayoutToken, toast,
   expandAllActive, analysisMode, footprintTrailEntries,
   footprintTrailStepCaptions, footprintPacketCopied, copyFootprintPacket, clearFootprintTrail,
@@ -144,6 +150,7 @@ export function TopologyCommandChrome({
   const { handleExitRealm, indexPanelCollapsedStored, handleChangeIndexDefaultCollapsed } = topologyRouteControls;
   const { handleSelect } = topologyNavigationActions;
   const { acpLiveWork } = topologyAgentActivity;
+  const navigate = useNavigate({ from: "/$locale" });
   const mapAnalysis = useMapAnalysisChip(vault, gitVaultPath);
   const [toolbarElement, setToolbarElement] = useState<HTMLDivElement | null>(null);
   useMapToolbarTopReserve(toolbarElement);
@@ -312,6 +319,18 @@ export function TopologyCommandChrome({
                   openVaultAgent();
                 }}
               />
+              <ChromeChip
+                icon={<FileText size={14} />}
+                title={t('controls.documentsTooltip')}
+                aria-label={t('controls.documentsLabel')}
+                onClick={() => void navigate(selectedDocumentAddress ?? docsVaultAddress({
+                  via: canvasSelectedSlug ? buildTopologyReturnMarker(canvasSelectedSlug) : null,
+                }))}
+                className={`max-xl:[&_[data-chip-label]]:hidden ${CHROME_CHIP_COMPACT_BELOW_XL}`}
+                data-testid="map-open-documents"
+              >
+                {t('controls.documentsLabel')}
+              </ChromeChip>
               {routedConstellation && grayAreaAction ? <ChromeChip onClick={grayAreaAction.onOpen} icon={<ScanSearch size={14}/>} data-testid="gray-area-set-entry">{grayAreaAction.label}</ChromeChip> : null}
               </>
             )}

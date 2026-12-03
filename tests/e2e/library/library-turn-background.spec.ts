@@ -16,7 +16,7 @@ import {
 } from "./library-turn-run-fixture";
 
 /** Every top-level tab but the Library, where the walk starts. */
-const WALK_TABS = ["map", "architecture", "planning", "automations", "projects", "agents", "changes", "git"] as const;
+const WALK_TABS = ["map", "architecture", "automations", "projects", "agents", "changes", "git"] as const;
 
 const card = (page: Page) => page.getByTestId("work-run-card");
 
@@ -142,7 +142,6 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     await goToMap(page);
     await rail(page).getByTestId("app-nav-rail-item-library").click();
     await expect(page.getByTestId("library-agent-dock")).toBeVisible();
-    await page.getByTestId("library-workspace-sources").click();
     await expect(page.getByTestId("library-progress-continue")).toBeDisabled();
     await expect(card(page)).toHaveCount(0);
 

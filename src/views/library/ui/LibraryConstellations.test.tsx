@@ -104,7 +104,7 @@ describe('LibraryConstellations', () => {
     expect(screen.getByText('Source reference')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('library-constellation-member-44444444-4444-4444-8444-444444444444'));
-    expect(mocks.push).toHaveBeenLastCalledWith('/library/?tab=ontology&slug=capabilities%2Fcheckout');
+    expect(mocks.push).toHaveBeenLastCalledWith('/docs/?slug=capabilities%2Fcheckout');
 
     fireEvent.click(screen.getByRole('button', { name: 'View Ontology write review on the map' }));
     expect(mocks.push).toHaveBeenLastCalledWith(
@@ -143,6 +143,6 @@ describe('LibraryConstellations', () => {
     expect(screen.queryByRole('button', { name: 'Pick on the map' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: enMessages.library.collections.addConcepts }));
 
-    expect(mocks.push).toHaveBeenCalledWith('/library/?tab=ontology&ontologyView=documents');
+    expect(mocks.push).toHaveBeenCalledWith('/docs/?ontologyView=documents');
   });
 });

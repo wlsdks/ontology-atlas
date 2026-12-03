@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { seedFirstRunSeen } from "../../first-run-seed";
+import { openWikiPlace } from "../wiki-place";
 
 /**
  * The dock must have a real rect inside the same row as `<main>`: `toBeVisible()` alone passes on a
@@ -171,10 +172,9 @@ async function openFolder(page: Page) {
   await page.getByRole("heading", { name: "Map", level: 1 }).waitFor({ timeout: 30_000 });
   // Walk back the way a person would, rather than reloading: the rail link keeps the
   // open folder in the session instead of asking the restore to find it again.
-  await page.getByTestId("app-nav-rail").getByRole("link", { name: "Library" }).click();
-  await page.getByTestId("library-sources").waitFor({ timeout: 30_000 });
-  /* Compile is the Wiki half's door; the column opens on Sources, so press the switch first. */
-  await page.getByTestId("library-workspace-wiki").click();
+  await page.getByTestId("app-nav-rail-item-library").click();
+  /* Compile is the Wiki's door; from the Sources place the Wiki tab leads there, on the Wiki it is the home. */
+  await openWikiPlace(page);
   await page.getByTestId("library-wiki").waitFor({ timeout: 30_000 });
 }
 
@@ -188,7 +188,7 @@ test.describe("Compile opens the agent dock", () => {
     page,
   }) => {
     await openFolder(page);
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
     /* The progress band's press names the four waiting sources and can run. */
     const press = page.getByTestId("library-progress-continue");
     await expect(press).toHaveText("Write wiki pages for the next 4");
@@ -212,20 +212,20 @@ test.describe("Compile opens the agent dock", () => {
     await expect(page.getByTestId("library-stage-transfer")).toHaveCount(0);
     await expect(page.getByTestId("library-transfer")).toHaveCount(0);
     await expect(inlineDisclosure).toHaveCount(0);
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
 
     /* The progress band does not carry the transfer sentence. */
     await expect(page.getByTestId("library-progress-continue")).toBeVisible();
     await expect(page.getByTestId("library-progress").getByTestId("library-transfer")).toHaveCount(0);
     await expect(inlineDisclosure).toHaveCount(0);
 
-    await page.getByTestId("library-workspace-wiki").click();
+    await openWikiPlace(page);
     await page.getByTestId("library-wiki-wiki/notes").click();
     await expect(page.getByTestId("library-stage-transfer")).toHaveCount(0);
     await expect(page.getByTestId("library-transfer")).toHaveCount(0);
     await expect(inlineDisclosure).toHaveCount(0);
 
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
     await expect(page.getByTestId("library-sources")).toBeVisible();
     await page.getByTestId("library-source-sources/architecture.docx").click();
     await expect(page.getByTestId("library-stage")).toHaveCount(0);
@@ -246,7 +246,7 @@ test.describe("Compile opens the agent dock", () => {
     page,
   }) => {
     await openFolder(page);
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
     await page.getByTestId("library-progress-continue").click();
 
     const dock = page.getByTestId("library-agent-dock");
@@ -290,7 +290,7 @@ test.describe("Compile opens the agent dock", () => {
 
   test("the dock carries the compile request and names the runtime it will use", async ({ page }) => {
     await openFolder(page);
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
     await page.getByTestId("library-progress-continue").click();
 
     const dock = page.getByTestId("library-agent-dock");
@@ -307,11 +307,11 @@ test.describe("Compile opens the agent dock", () => {
   test("with the conversation open, the toast stops at the dock's edge", async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 901 });
     await openFolder(page);
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
     await page.getByTestId("library-progress-continue").click();
     await expect(page.getByTestId("library-agent-dock")).toBeVisible({ timeout: 25_000 });
 
-    await page.getByTestId("library-workspace-wiki").click();
+    await openWikiPlace(page);
     await page.getByTestId("library-new-page").click();
     await page.getByTestId("library-new-page-title").fill("Dock wall probe");
     await page.getByTestId("library-new-page-make").click();

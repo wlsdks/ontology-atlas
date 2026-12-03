@@ -77,7 +77,7 @@ export function DeskEntry({ docs, listingVersion, sources, hashes, onOpenWiki, o
             meta={t('questionDesk.originalMeta', { format: source.format.toUpperCase() || 'FILE', size: formatSourceBytes(source.bytes), pages: source.citedBy.length })}
             onPress={() => onOpenSource(source.path)} />)}
         </ul>
-        {sources.length > originals.length ? <p className="mt-2 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('questionDesk.otherOriginals', { count: sources.length - originals.length })}</p> : null}
+        {sources.length > originals.length ? <p data-testid="question-desk-other-originals" className="mt-2 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('questionDesk.otherOriginals', { count: sources.length - originals.length })}</p> : null}
       </section> : null}
     </div>;
   }

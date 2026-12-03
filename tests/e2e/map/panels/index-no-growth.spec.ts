@@ -31,7 +31,8 @@ function folder(): Record<string, string> {
     }
   }
   files["adr-002.md"] = `---\nkind: document\ntitle: ADR 002 one order per checkout\ndescribes: [capabilities/orders-0]\n---\n${body("ADR 002")}`;
-  files["notes/untyped.md"] = "# A note with no kind\n\nNot on the map yet.\n";
+  // A blank kind is a broken document, so the INDEX has its footer row once the read is done.
+  files["notes/blank-kind.md"] = "---\nkind:\ntitle: A note whose kind is blank\n---\n\nNot on the map.\n";
   return files;
 }
 
@@ -58,7 +59,7 @@ function measure(page: Page) {
   return page.evaluate((panelSelector) => {
     const panel = document.querySelector<HTMLElement>(panelSelector)!;
     const tree = panel.querySelector<HTMLElement>('[data-testid="topology-index-tree"]')!;
-    const footer = panel.querySelector<HTMLElement>('[data-testid="topology-index-uncataloged-docs"]');
+    const footer = panel.querySelector<HTMLElement>('[data-testid="topology-index-broken-docs"]');
     const titleOf = (row: Element | null) => row?.querySelector(".truncate")?.textContent?.trim() ?? null;
     return {
       height: panel.getBoundingClientRect().height,
@@ -90,7 +91,7 @@ for (const viewport of VIEWPORTS) {
     await installDesktopRailRuntime(page, folder(), undefined, { replaceFixture: true });
     await page.goto("/en/?e2e=1&guides=off", { waitUntil: "domcontentloaded" });
     await page.getByTestId("first-run-open").click();
-    await expect(page.locator(`${PANEL} [data-testid="topology-index-uncataloged-docs"]`)).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator(`${PANEL} [data-testid="topology-index-broken-docs"]`)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId("topology-index-source"), "the folder line outlived the read").toHaveCount(0);
     await waitForMapStill(page);
 

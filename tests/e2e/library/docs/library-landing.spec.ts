@@ -179,24 +179,20 @@ test.describe("A folder of pages and no nodes opens on the Library", () => {
     });
     await door.first().click();
     /*
-     * The index draws one list and the workspace tabs name every count, so the count that
-     * proves the page arrived is on the Wiki tab; the list itself is one press away.
+     * The index draws one list and the header names the Wiki's page count, so that count proves the
+     * page arrived; the list itself is one press away.
      */
-    const segment = page.getByTestId("library-workspace-tabs");
-    await expect(segment).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("library-wiki-count")).toHaveText("1", { timeout: 30_000 });
     await expect(page).toHaveURL(/\/en\/library\/?/);
-    await expect(page.getByTestId("library-workspace-wiki")).toHaveAccessibleName("Wiki, 1");
-    await expect(page.getByTestId("library-reader-landing")).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { mapMounted?: boolean }).mapMounted ?? false)).toBe(false);
     /*
-     * The home draws the overview with nothing chosen; the guide is behind its door. Seeding the first-run
-     * keys includes the guide's self-raise, so it is not up.
+     * A folder with pages opens on the Wiki's home, its pages listed; the guide is behind its door. Seeding
+     * the first-run keys includes the guide's self-raise, so it is not up.
      */
-    await expect(page.getByTestId("sources-overview")).toBeVisible();
+    await expect(page.getByTestId("library-wiki")).toBeVisible();
+    await expect(page.getByTestId("library-reader-landing")).toHaveCount(0);
     await expect(page.getByTestId("library-guide-open")).toHaveCount(1);
     await expect(page.getByTestId("library-stage")).toHaveCount(0);
-    await page.getByTestId("library-workspace-wiki").click();
-    await expect(page.getByTestId("library-wiki")).toBeVisible();
     // The rail reads the same files: a wiki without a map has no map doors, and keeps the
     // wiki, the agent, MCP and history.
     await expect(page.getByTestId("app-nav-rail-item-library")).toBeVisible();
@@ -210,10 +206,10 @@ test.describe("A folder of pages and no nodes opens on the Library", () => {
 
 /**
  * The guide raises itself once per machine (`atlas.library.guide-seen`). Every other case seeds that
- * key, so this one seeds nothing: raise, settle on one press, then the second open is the overview.
+ * key, so this one seeds nothing: raise, settle on one press, then the second open is the home.
  */
 test.describe("the Library guide raises itself once per machine", () => {
-  test("the first open raises it, a press settles it, and the second open is the overview", async ({
+  test("the first open raises it, a press settles it, and the second open is the home", async ({
     page,
   }) => {
     /*
@@ -236,9 +232,9 @@ test.describe("the Library guide raises itself once per machine", () => {
     const door = page.getByRole("button", { name: /^Open (?:a|my) folder/ });
     await door.first().waitFor({ timeout: 25_000 });
     await door.first().click();
-    await page.getByTestId("sources-overview").waitFor({ timeout: 30_000 });
+    await page.getByTestId("library-wiki").waitFor({ timeout: 30_000 });
 
-    // 1 — up on its own, and hanging from the door rather than floating over the overview.
+    // 1 — up on its own, and hanging from the door rather than floating over the home.
     const guide = page.getByTestId("library-guide-popover");
     await expect(guide).toBeVisible();
     const opener = (await page.getByTestId("library-guide-open").boundingBox())!;
@@ -256,7 +252,7 @@ test.describe("the Library guide raises itself once per machine", () => {
 
     // 3 — and it never raises itself again.
     await page.reload();
-    await page.getByTestId("sources-overview").waitFor({ timeout: 30_000 });
+    await page.getByTestId("library-wiki").waitFor({ timeout: 30_000 });
     await expect(page.getByTestId("library-guide-popover")).toHaveCount(0);
     await expect(page.getByTestId("library-guide-open")).toBeVisible();
   });

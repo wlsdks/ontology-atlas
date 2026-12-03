@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { seedFirstRunSeen } from '../first-run-seed';
 import { installLibraryWorkHarness, type LibraryWorkRuntimeId } from '../library-work-harness';
+import { openWikiPlace } from '../library/wiki-place';
 
 /**
  * Which card a trouble kind draws (door or retry, the sign-in repair) is proven in
@@ -19,12 +20,12 @@ async function openDockWithFailingStart(page: Page, startError: string, runtimeI
    * ⚠️ **Opening a folder lands on the map, and the walk has to wait for it.** Navigating
    * straight to the Library raced the vault opening: on the static export the goto won often
    * enough that this spec failed in CI on a first-run gateway screen, three retries deep, with an
-   * error naming `library-workspace-wiki` — an element that was never going to appear, because the
+   * error naming the Wiki's control — an element that was never going to appear, because the
    * folder was not open yet. `library-compile-dock.spec.ts` already walks it this way.
    */
   await page.getByRole('heading', { name: 'Map', level: 1 }).waitFor({ timeout: 30_000 });
   await page.goto('/en/library/?guides=off&e2e=1');
-  await page.getByTestId('library-workspace-wiki').click();
+  await openWikiPlace(page);
   await page.getByTestId('library-open-conversation').click();
   return page.getByTestId('acp-chat-error');
 }

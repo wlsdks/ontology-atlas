@@ -2,7 +2,6 @@ use super::*;
 use crate::library::fixture_folder::{
     fixture_with_vault, import_offered, plant_file, take_drop_turn,
 };
-use crate::library::import_destination::ImportDestination;
 use crate::library::source_import::{import_sources, ImportControl};
 use std::fs;
 use std::path::PathBuf;
@@ -52,13 +51,7 @@ fn a_dropped_folder_copies_only_documents_and_counts_what_it_skipped() {
     assert_eq!(offer.total_bytes, 800);
 
     let keys = offer.files.iter().map(|f| f.path.clone()).collect();
-    let results = import_sources(
-        &vault,
-        keys,
-        ImportDestination::Sources,
-        &ImportControl::default(),
-    )
-    .unwrap();
+    let results = import_sources(&vault, keys, &ImportControl::default()).unwrap();
     assert!(
         results.iter().all(|row| row.status == "added"),
         "{results:?}"
@@ -96,7 +89,6 @@ fn a_single_dropped_file_is_offered_whatever_its_format() {
     let results = import_sources(
         &vault,
         vec![offer.files[0].path.clone()],
-        ImportDestination::Sources,
         &ImportControl::default(),
     )
     .unwrap();
@@ -121,7 +113,6 @@ fn a_new_drop_withdraws_the_previous_drops_offers() {
     let results = import_sources(
         &vault,
         vec![earlier.files[0].path.clone()],
-        ImportDestination::Sources,
         &ImportControl::default(),
     )
     .unwrap();
