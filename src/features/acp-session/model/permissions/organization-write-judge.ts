@@ -1,15 +1,14 @@
-import type { AcpAutoDecision } from '@/features/acp-session';
-import { proposedPageText } from '@/features/library';
+import { proposedPageText } from '@/shared/lib/agent-writes/proposed-page-text';
 import type { OrganizationProblem } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-export interface OrganizationWriteRequest {
-  filePath: string | null;
-  rawInput: Record<string, unknown>;
-  toolKind: string | null;
-}
+import { PATH_ARGUMENT_KEYS, type AcpPermissionRequest } from './permission-request';
+import { foldedSegment, PATH_SEPARATOR, segmentsBelow } from './path-below';
 
-/** What the decision reads at the request; a read that fails means Atlas asks. */
-export interface OrganizationWriteReads {
+/** The folder whose documents the crate judges; a vault of any kind may hold it. */
+export const ORGANIZATION_FOLDER = 'organization';
+
+/** What the judge reads at the request, injected so the decision stays testable. */
+export interface OrganizationWriteJudge {
   /** The file's text, or null when it does not exist. */
   text: (vaultRoot: string, relativePath: string) => Promise<string | null>;
   /** The crate's problems with leaving `text` at `relativePath`; null when the judge is not here. */
@@ -19,12 +18,42 @@ export interface OrganizationWriteReads {
 /** Tool kinds that change no file. */
 const READING_KINDS = new Set(['read', 'search', 'fetch', 'think']);
 
-export const OUTSIDE_ORGANIZATION = 'This turn writes only under organization/.';
+function isAbsolute(path: string): boolean {
+  return /^[\\/~]/.test(path) || /^[A-Za-z]:/.test(path);
+}
 
-/** The path inside the folder, or null for a path outside it. */
-function insideFolder(filePath: string, vaultRoot: string): string | null {
-  const root = vaultRoot.replace(/\/+$/, '');
-  return filePath.startsWith(`${root}/`) ? filePath.slice(root.length + 1) : null;
+/**
+ * The vault-relative path, `/`-separated, when `path` names the organization folder or a file below
+ * it; null otherwise. `.` and `..` are resolved first, so `wiki/../organization/x.md` is caught.
+ */
+export function organizationPathOf(path: string, vaultRoot: string | null): string | null {
+  if (!path) return null;
+  const raw = isAbsolute(path) ? (vaultRoot ? segmentsBelow(vaultRoot, path) : null) : path.split(PATH_SEPARATOR).filter(Boolean);
+  if (raw === null) return null;
+  const segments: string[] = [];
+  for (const segment of raw) {
+    if (segment === '.') continue;
+    if (segment === '..') {
+      if (segments.length === 0) return null;
+      segments.pop();
+      continue;
+    }
+    segments.push(segment);
+  }
+  if (segments.length === 0 || foldedSegment(segments[0]) !== ORGANIZATION_FOLDER) return null;
+  return segments.join('/');
+}
+
+/** Every distinct organization path the request names, in its file path and its path arguments. */
+function organizationPathsNamed(request: AcpPermissionRequest, vaultRoot: string | null): string[] {
+  const named = [request.filePath, ...PATH_ARGUMENT_KEYS.map((key) => request.rawInput[key])];
+  const found = new Set<string>();
+  for (const value of named) {
+    if (typeof value !== 'string') continue;
+    const relative = organizationPathOf(value, vaultRoot);
+    if (relative !== null) found.add(relative);
+  }
+  return [...found];
 }
 
 /** One problem as a sentence the agent can act on: where, what is wrong, what to do. */
@@ -61,27 +90,32 @@ export function problemSentence({ where, code, detail }: OrganizationProblem): s
   }
 }
 
+/** A note allows without a card, `{ reject }` refuses, `{ ask }` shows the card, null is not this judge's. */
+export type OrganizationWriteDecision = string | { reject: string } | { ask: true } | null;
+
 /**
- * Atlas's judgement of one write in a read-the-sources turn, before any card. A write under
- * `organization/` is allowed, with its path as the note, only when the crate finds no problem in
- * the text the tool would leave; otherwise it is refused with each problem as a sentence. Any other
- * write inside the folder is refused; a write outside it is left to the app's own rules. When the
- * text or the judge cannot be had, Atlas asks rather than allow a write it has not seen.
+ * Atlas's judgement of any write that names a path in the vault's `organization/` folder, for every
+ * session, before the caller's own rule. The write is allowed, with its path as the note, only when
+ * the crate finds no problem in the text the tool would leave; otherwise it is refused with each
+ * problem as a sentence. A delete or a move, a request naming two such files, text that cannot be
+ * known and a judge that is absent or fails all ask: nothing here allows a write it has not seen.
+ * Null means the request names no organization path.
  */
 export async function organizationWriteDecision(
-  request: OrganizationWriteRequest,
-  vaultRoot: string,
-  reads: OrganizationWriteReads,
-): Promise<AcpAutoDecision> {
-  if (!request.filePath || (request.toolKind !== null && READING_KINDS.has(request.toolKind))) return null;
-  const relative = insideFolder(request.filePath, vaultRoot);
-  if (relative === null) return null;
-  if (!relative.startsWith('organization/')) return { reject: OUTSIDE_ORGANIZATION };
+  request: AcpPermissionRequest,
+  vaultRoot: string | null,
+  judge: OrganizationWriteJudge | null,
+): Promise<OrganizationWriteDecision> {
+  const paths = organizationPathsNamed(request, vaultRoot);
+  if (paths.length === 0) return null;
+  if (request.toolKind !== null && request.toolKind !== undefined && READING_KINDS.has(request.toolKind)) return null;
+  if (!judge || !vaultRoot || paths.length > 1) return { ask: true };
   if (request.toolKind === 'delete' || request.toolKind === 'move') return { ask: true };
+  const [relative] = paths;
   let current: string | null = null;
   if (typeof request.rawInput.content !== 'string') {
     try {
-      current = await reads.text(vaultRoot, relative);
+      current = await judge.text(vaultRoot, relative);
     } catch {
       return { ask: true };
     }
@@ -90,7 +124,7 @@ export async function organizationWriteDecision(
   if (text === null) return { ask: true };
   let problems: OrganizationProblem[] | null;
   try {
-    problems = await reads.judge(vaultRoot, relative, text);
+    problems = await judge.judge(vaultRoot, relative, text);
   } catch {
     return { ask: true };
   }

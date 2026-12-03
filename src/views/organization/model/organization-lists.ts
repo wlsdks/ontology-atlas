@@ -28,7 +28,7 @@ export interface OrganizationCounts {
   pastDue: number;
 }
 
-function isAccountPair(value: string): value is AccountPair {
+export function isAccountPair(value: string): value is AccountPair {
   return (ACCOUNT_PAIRS as readonly string[]).includes(value);
 }
 

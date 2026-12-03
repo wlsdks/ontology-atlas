@@ -71,13 +71,16 @@ question) and Past due. On arrival each connector draws from its two marks to
 the break once; with reduced motion it is simply there.
 
 The list opens on the pair with the most places, else Paper out of date, Past
-due, Not known yet, Secondhand, and else Everything. A person's own pick holds
-per folder. Everything, at the list's head, lists every document by type.
+due, Not known yet, Secondhand, and else every document. A person's own pick
+holds per folder. The list's heading names what it shows as the drawing names
+it (a pair's two marks with `≠` between, or a figure) and how many; Show
+everything, at its right end, lists every document by type.
 
 ### List and detail
 
 The list groups a pair or Paper out of date by document, Secondhand by the
-role or unit it is about, Not known yet by the role to ask (nobody named
+role or unit it is about (each row the goal, then who wants or opposes it and
+who said so), Not known yet by the role to ask (nobody named
 last), Past due not at all. It holds one tab stop; Up, Down, Home and End move
 the selection. Only the rows near the view are in the page.
 
@@ -105,13 +108,39 @@ names the first reason; it selects a list of every one with its reason.
 sources no claim cites and the read log does not name, oldest name first. The
 request names the folder, the files and the existing documents (slug, type,
 title and holder) only inside fenced data blocks, and hands over
-`organization/_template.md`. Atlas judges every write of the turn before any
-card: a write under `organization/` goes to `organization_judge_write` as the
-text it would leave and is allowed only with no problems, else refused with
-each problem as a sentence the agent can act on; any other write inside the
-folder is refused; a write outside it is left to the app's own rules; when the
-judge cannot be reached, the card asks. The turn rings the Organization row and
-its card opens this screen. While any turn of the folder runs, from any
+`organization/_template.md`.
+
+### Every write to an organization document is judged
+
+In every agent conversation of the app, whichever screen opened it (this
+one's dock, the Wiki's dock, any typed turn), a file write that names a path
+at or below the vault's `organization/` folder is judged before any card and
+before the screen's own rule: Atlas works out the text the tool would leave
+and sends it to `organization_judge_write`. With no problem it applies, and
+the transcript names the path; with problems it is refused, each problem a
+sentence the agent can act on (adding or removing `ruled_out`, writing under
+`## My reading`, a quote that is not in its source, a broken shape). A
+delete, a move, a request that names two documents, text that cannot be
+known and a judge that is absent or fails all show the card; nothing here
+writes unseen. The folder name is compared as the file system does on macOS
+and Windows (any letter case, either separator), and the vault's own rule for
+writes without a card never passes such a path. The read-the-sources turn
+adds one rule of its own: any other write inside the folder is refused.
+
+What this does not cover:
+
+- A shell command is not a file write and cannot be judged; it asks as any
+  command does.
+- An agent outside the app's conversations (an MCP client, a hosted terminal
+  agent) writes files directly. The overview's read-time problems still catch
+  a broken shape or a quote that is not in its source, but a changed ruling
+  or reading is visible only in Git.
+- A delete or a move always asks.
+
+### While and after the turn
+
+The read-the-sources turn rings the Organization row and its card opens this
+screen. While any turn of the folder runs, from any
 screen, neither Read the new sources nor This is how it is can start. When the
 turn ends the page reads the folder again, appends the files sent to
 `organization/_log.md` (`organization_log_read`), and says from the two reads

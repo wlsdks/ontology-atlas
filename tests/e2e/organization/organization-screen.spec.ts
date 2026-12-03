@@ -6,7 +6,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { installLibraryWorkHarness, type LibraryWorkHarness } from "../library-work-harness";
-import { bridgeState, FIXTURE_OVERVIEW, setOverview, stubOrganizationBridge, type OrganizationOverviewJson } from "./organization-bridge";
+import { openWikiPlace } from "../library/wiki-place";
+import { bridgeState, FIXTURE_OVERVIEW, letReadsSucceed, setOverview, stubOrganizationBridge, type OrganizationBridgeOptions, type OrganizationOverviewJson } from "./organization-bridge";
 
 /**
  * The Organization screen behind the desktop bridge. The organization commands answer the
@@ -25,12 +26,12 @@ const FOLDER = {
   "sources/2026-11-25-standup.md": "# Standup\n\nThe ledger request is still open.\n",
 };
 
-async function openOrganization(page: Page, overview: OrganizationOverviewJson) {
+async function openOrganization(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}, state = "rows") {
   await installDesktopRailRuntime(page, FOLDER, { fast: [RUNTIME], probed: [RUNTIME] }, { replaceFixture: true });
-  await stubOrganizationBridge(page, overview);
+  await stubOrganizationBridge(page, overview, options);
   await mountDesktopVault(page);
   await page.waitForURL(/\/en\/organization\/$/);
-  await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows", { timeout: 30_000 });
+  await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", state, { timeout: 30_000 });
 }
 
 test.describe("organization screen", () => {
@@ -49,6 +50,11 @@ test.describe("organization screen", () => {
     await expect(page.getByTestId("organization-figure-secondhand")).toHaveAttribute("data-count", "1");
     await expect(page.getByTestId("organization-figure-notKnown")).toHaveAttribute("data-count", "5");
     await expect(page.getByTestId("organization-figure-pastDue")).toHaveAttribute("data-count", "1");
+
+    // The list is named by its heading: the pair's two marks and how many places.
+    await expect(page.getByRole("listbox", { name: /Written\s*≠\s*Said\s*1/ })).toBeVisible();
+    await expect(page.getByTestId("organization-everything")).toHaveText("Show everything");
+    await expect(page.getByTestId("organization-everything")).toHaveAttribute("aria-pressed", "false");
 
     const rows = page.getByTestId("organization-row");
     await expect(rows).toHaveCount(1);
@@ -80,6 +86,14 @@ test.describe("organization screen", () => {
 
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "1");
+
+    // A secondhand row: the goal, then who opposes it and who said so, as labelled parts.
+    await page.getByTestId("organization-figure-secondhand").click();
+    await expect(page.getByRole("listbox", { name: /Secondhand\s*1/ })).toBeVisible();
+    const secondhand = page.getByTestId("organization-row");
+    await expect(secondhand).toHaveCount(1);
+    await expect(secondhand).toContainText("Faster refunds");
+    await expect(secondhand).toContainText("Opposed by Finance · said by Claims team lead");
   });
 
   test("a folder of 3,000 documents keeps fewer than 200 options in the page", async ({ page }) => {
@@ -98,11 +112,31 @@ test.describe("organization screen", () => {
   });
 });
 
+test("a folder that cannot be read says so with Read again, which then reads it", async ({ page }) => {
+  await openOrganization(page, FIXTURE_OVERVIEW, { readsFail: true }, "failed");
+  await expect(page.getByTestId("organization-failed")).toBeVisible();
+  await expect(page.getByTestId("organization-gap-written-said")).toHaveCount(0);
+  await letReadsSucceed(page);
+  await page.getByTestId("organization-read-again").click();
+  await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
+  await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "1");
+});
+
+/** A document whose quote the crate does not find in its source. */
+const MISQUOTED = { where: "organization/roles/claims-team-lead claim 1", code: "quote-not-in-source", detail: "I run every refund" };
+const ROLE_PATH = "organization/roles/claims-team-lead.md";
+const ROLE_TEXT = "---\ntype: role\ntitle: Claims team lead\n---\n";
+
+type WriteOptions = { permissionFile: string; permissionText: string };
+
 test.describe("organization read-the-sources turn", () => {
-  async function openWithAgent(page: Page, overview: OrganizationOverviewJson): Promise<LibraryWorkHarness> {
+  async function openWithAgent(page: Page, overview: OrganizationOverviewJson, bridge: OrganizationBridgeOptions = {}, write?: WriteOptions): Promise<LibraryWorkHarness> {
     await seedFirstRunSeen(page);
-    const harness = await installLibraryWorkHarness(page, { files: FOLDER, askBeforeEveryWrite: false });
-    await stubOrganizationBridge(page, overview);
+    const harness = await installLibraryWorkHarness(page, {
+      files: FOLDER, askBeforeEveryWrite: false,
+      ...(write ? { scenario: "successful-write", writeMode: "auto", filePermission: true, ...write } : {}),
+    });
+    await stubOrganizationBridge(page, overview, bridge);
     // An organization folder opens on Organization, not the map.
     await page.goto("/en/?guides=off");
     await page.getByTestId("first-run-open").click();
@@ -149,5 +183,51 @@ test.describe("organization read-the-sources turn", () => {
     expect((await bridgeState(page)).logged).toEqual([
       { sources: ["sources/2026-11-25-standup.md", "sources/2026-11-26-review.md"], writer: expect.stringMatching(/^agent:/) },
     ]);
+  });
+
+  /** The agent's write was answered without a card, and not with allow; nothing reached the folder. */
+  async function expectRefusedUnwritten(page: Page, harness: LibraryWorkHarness, path: string, sentence: string) {
+    const notice = page.locator('[data-acp-entry="notice"]').filter({ hasText: sentence });
+    await expect(notice).toBeVisible();
+    await expect(page.getByTestId("acp-permission-card")).toHaveCount(0);
+    const snapshot = await harness.snapshot(page);
+    const answer = snapshot.calls.find((call) => call.method === "response" && (call.params as { id?: unknown })?.id === 902);
+    expect(JSON.stringify(answer?.params ?? null)).not.toContain('"optionId":"allow"');
+    expect(snapshot.writes.some((written) => written.relativePath === path)).toBe(false);
+  }
+
+  test("in the read-the-sources turn, a document whose quote is not in its source is refused with the reason", async ({ page }) => {
+    const harness = await openWithAgent(page, { ...FIXTURE_OVERVIEW, sourcesUnread: ["sources/2026-11-25-standup.md"] }, { problems: [MISQUOTED] }, { permissionFile: ROLE_PATH, permissionText: ROLE_TEXT });
+    await page.getByTestId("organization-read-sources").click();
+    await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain("sources/2026-11-25-standup.md");
+    await harness.read(page);
+    await harness.wait(page);
+    await expectRefusedUnwritten(page, harness, ROLE_PATH, "the quote is not in its source word for word");
+    expect((await bridgeState(page)).judged).toEqual([ROLE_PATH]);
+  });
+
+  test("in the read-the-sources turn, a write in the folder but outside organization/ is refused", async ({ page }) => {
+    const source = "sources/2026-11-25-standup.md";
+    const harness = await openWithAgent(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [source] }, {}, { permissionFile: source, permissionText: "# Standup\n\nRewritten.\n" });
+    await page.getByTestId("organization-read-sources").click();
+    await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(source);
+    await harness.read(page);
+    await harness.wait(page);
+    await expectRefusedUnwritten(page, harness, source, "This turn writes only under organization/.");
+    expect((await bridgeState(page)).judged).toEqual([]);
+  });
+
+  test("a turn from the Wiki's dock in an organization folder meets the same judge", async ({ page }) => {
+    const harness = await openWithAgent(page, FIXTURE_OVERVIEW, { problems: [MISQUOTED] }, { permissionFile: ROLE_PATH, permissionText: ROLE_TEXT });
+    await page.getByTestId("app-nav-rail-item-library").click();
+    await openWikiPlace(page);
+    await page.getByTestId("library-open-conversation").click();
+    await expect(page.getByTestId("acp-chat-panel")).toHaveAttribute("data-acp-status", "ready");
+    await page.getByTestId("acp-chat-panel").getByRole("textbox").fill("Tidy the claims lead's page.");
+    await page.getByTestId("acp-chat-send").click();
+    await harness.read(page);
+    await harness.wait(page);
+    await expectRefusedUnwritten(page, harness, ROLE_PATH, "the quote is not in its source word for word");
+    expect((await bridgeState(page)).judged).toEqual([ROLE_PATH]);
   });
 });

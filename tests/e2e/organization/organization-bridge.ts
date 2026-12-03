@@ -17,9 +17,24 @@ export type OrganizationOverviewJson = {
   [key: string]: unknown;
 };
 
+export type JudgedProblem = { where: string; code: string; detail: string };
+
 export type OrganizationBridgeWindow = {
-  __organization: { overview: OrganizationOverviewJson; logged: Array<{ sources: string[]; writer: string }>; judged: string[] };
+  __organization: {
+    overview: OrganizationOverviewJson;
+    logged: Array<{ sources: string[]; writer: string }>;
+    judged: string[];
+    /** What `organization_judge_write` answers for every write. */
+    problems: JudgedProblem[];
+    /** While true, every `organization_overview` read fails, however often the page reads. */
+    readsFail: boolean;
+  };
 };
+
+export interface OrganizationBridgeOptions {
+  problems?: JudgedProblem[];
+  readsFail?: boolean;
+}
 
 /**
  * Answers the organization commands from `window.__organization.overview`, which a spec may
@@ -27,22 +42,27 @@ export type OrganizationBridgeWindow = {
  * other standing answers ruled out and drops the place from `accountsDiffer`; Undo puts back the
  * overview as it was before that ruling.
  */
-export async function stubOrganizationBridge(page: Page, overview: OrganizationOverviewJson): Promise<void> {
-  await page.addInitScript((initial) => {
+export async function stubOrganizationBridge(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}): Promise<void> {
+  await page.addInitScript(({ initial, problems, readsFail }) => {
     const target = window as unknown as OrganizationBridgeWindow & {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
     };
-    target.__organization = { overview: initial, logged: [], judged: [] };
+    target.__organization = { overview: initial, logged: [], judged: [], problems, readsFail };
     const beforeRuling = new Map<string, OrganizationOverviewJson>();
     const internals = target.__TAURI_INTERNALS__;
     const inner = internals.invoke.bind(internals);
     const later = <T,>(value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), 40));
     internals.invoke = (command, args = {}) => {
       const state = target.__organization;
-      if (command === "organization_overview") return later(structuredClone(state.overview));
+      if (command === "organization_overview") {
+        if (state.readsFail) {
+          return new Promise((_, reject) => setTimeout(() => reject("io: the folder could not be read"), 40));
+        }
+        return later(structuredClone(state.overview));
+      }
       if (command === "organization_judge_write") {
         state.judged.push(String(args.path));
-        return later([]);
+        return later(structuredClone(state.problems));
       }
       if (command === "organization_log_read") {
         state.logged.push({ sources: args.sources as string[], writer: String(args.writer) });
@@ -79,7 +99,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
       }
       return inner(command, args);
     };
-  }, overview);
+  }, { initial: overview, problems: options.problems ?? [], readsFail: options.readsFail ?? false });
 }
 
 export const setOverview = (page: Page, overview: OrganizationOverviewJson) =>
@@ -87,3 +107,7 @@ export const setOverview = (page: Page, overview: OrganizationOverviewJson) =>
 
 export const bridgeState = (page: Page) =>
   page.evaluate(() => (window as unknown as OrganizationBridgeWindow).__organization);
+
+/** Lets every later `organization_overview` read answer. */
+export const letReadsSucceed = (page: Page) =>
+  page.evaluate(() => { (window as unknown as OrganizationBridgeWindow).__organization.readsFail = false; });

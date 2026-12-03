@@ -12,6 +12,7 @@ import type { TaskBaselineCaptureResult } from '../task-baseline';
 import type { AcpTurnStart, ActiveTurn } from '../turns/acp-turn';
 import { workReceipt } from '../work-receipts/work-receipt';
 import { isCodeFolderLookup } from './code-folder-read';
+import { organizationWriteDecision, type OrganizationWriteJudge } from './organization-write-judge';
 import { REMOVALS_PER_TURN_WITHOUT_CARD, standingApproval } from './standing-approval';
 
 export interface PendingPermission {
@@ -66,6 +67,11 @@ export interface PermissionAskSession {
   latestUserRequestRef: RefObject<string | null>;
   choicesRef: RefObject<AcpSessionChoices>;
   autoDecideRef: RefObject<((request: AcpPermissionRequest) => AcpAutoDecision | Promise<AcpAutoDecision>) | undefined>;
+  /**
+   * Judges every write to the vault's `organization/` folder before the caller's own rule, in every
+   * session. Absent (a browser without the desktop bridge), such a write asks.
+   */
+  organizationJudge: OrganizationWriteJudge | null;
   approvedReceiptsRef: RefObject<Map<string, { toolCallId: string | null; receipt: AcpWorkReceipt }>>;
   pendingResolverRef: RefObject<((optionId: string | null) => void) | null>;
   permissionDecisionTimerRef: RefObject<number | null>;
@@ -93,6 +99,7 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
     latestUserRequestRef,
     choicesRef,
     autoDecideRef,
+    organizationJudge,
     approvedReceiptsRef,
     pendingResolverRef,
     permissionDecisionTimerRef,
@@ -157,6 +164,14 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
     // Only the turn the request arrived in may carry a standing choice, and only while it lasts.
     let decided: AcpAutoDecision = null;
     if (origin.turn) {
+      // Atlas's own judge of organization documents comes first and no caller can pass over it.
+      try {
+        decided = await organizationWriteDecision(request, vaultRoot, organizationJudge);
+      } catch {
+        decided = { ask: true };
+      }
+    }
+    if (origin.turn && decided === null) {
       try {
         const decision = autoDecideRef.current?.(request) ?? null;
         decided = isPromise(decision) ? await decision : decision;

@@ -455,3 +455,7 @@ Each line is title, year, and what this spec takes from it.
 - 2026-12-04: first draft, with both probe runs and the shape revised from the first.
 - 2026-12-04: the Settings line for a codebase folder that holds organization documents moved
   to Later; first run sets the organization choice apart from the three codebase choices.
+- 2026-12-04: the shape's open questions are questions a person at the organization could
+  answer, never notes about the shape, and the read-the-sources request lists what does not
+  fit in its reply instead (`2026-12-04-organization-shape.md`, "Changed after the probe").
+  Not yet probed.

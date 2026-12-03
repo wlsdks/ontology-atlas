@@ -18,7 +18,6 @@ import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { cn } from '@/shared/lib/cn';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import {
-  nativeOrganizationJudgeWrite,
   nativeOrganizationLogRead,
   nativeOrganizationRestore,
   nativeOrganizationRule,
@@ -27,7 +26,6 @@ import {
   type OverviewDocument,
   type OverviewRelation,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
-import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { Button, buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
@@ -35,7 +33,7 @@ import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared
 import { useChatWidth } from '@/widgets/acp-chat-panel';
 
 import { buildReadSourcesRequest, sourcesToSend } from '../lib/read-sources-request';
-import { organizationWriteDecision, type OrganizationWriteRequest } from '../lib/organization-write-decision';
+import { readSourcesScope, type ReadSourcesScopeRequest } from '../lib/read-sources-scope';
 import {
   arrivalSelection,
   documentKey,
@@ -43,8 +41,8 @@ import {
   holderOf,
   organizationCounts,
   rowRelation,
+  selectionCount,
   selectionGroups,
-  type AccountPair,
   type GroupHeading,
   type ListRow,
   type Selection,
@@ -57,6 +55,7 @@ import { OrganizationAgentDock } from './OrganizationAgentDock';
 import { OrganizationDetail } from './OrganizationDetail';
 import { OrganizationDrawing } from './OrganizationDrawing';
 import { OrganizationList } from './OrganizationList';
+import { ORGANIZATION_LIST_HEADING_ID, OrganizationListHeading } from './OrganizationListHeading';
 import { OrganizationRow } from './OrganizationRow';
 import { problemReasonKey } from './problem-reason';
 import { TypeGlyph } from './type-mark';
@@ -88,11 +87,6 @@ interface StartingRequest {
   text: string;
   sent: string[];
 }
-
-const NATIVE_WRITE_READS = {
-  text: (vaultRoot: string, relativePath: string) => readTauriVaultText(vaultRoot, relativePath),
-  judge: (vaultRoot: string, relativePath: string, text: string) => nativeOrganizationJudgeWrite(vaultRoot, relativePath, text),
-};
 
 /** How the open organization folder runs: where accounts differ, what was passed on, what nobody knows, and what is late. */
 export function OrganizationPage() {
@@ -267,7 +261,7 @@ export function OrganizationPage() {
     if (turnId !== null && rootPath) workRuns.observeTurnTool(turnId, event, rootPath);
   }, [owner, rootPath]);
   const autoDecide = useCallback(
-    (request: OrganizationWriteRequest) => (rootPath ? organizationWriteDecision(request, rootPath, NATIVE_WRITE_READS) : null),
+    (request: ReadSourcesScopeRequest) => (rootPath ? readSourcesScope(request, rootPath) : null),
     [rootPath],
   );
 
@@ -373,16 +367,7 @@ export function OrganizationPage() {
       </>
     );
   };
-  const pairLabel = (pair: AccountPair) => {
-    const [left, right] = pair.split('-') as ['written' | 'said' | 'seen', 'written' | 'said' | 'seen'];
-    const count = counts?.pairs[pair] ?? 0;
-    return left === right ? t('gapSame', { count, name: t(left) }) : t('gap', { count, left: t(left), right: t(right) });
-  };
-  const listLabel = selection === 'everything' ? t('everything')
-    : selection === 'problems' ? t('setAside', { count: overview?.problems.length ?? 0 })
-      : selection === 'paper' ? t('paperOutOfDate')
-        : selection === 'secondhand' || selection === 'notKnown' || selection === 'pastDue' ? t(selection)
-          : pairLabel(selection);
+  const listCount = counts && overview ? selectionCount(counts, selection, overview.documents.length, overview.problems.length) : 0;
   const firstProblem = overview?.problems[0];
 
   return (
@@ -488,21 +473,10 @@ export function OrganizationPage() {
               ) : null}
               <div className="grid min-w-0 gap-6 @[44rem]/organization:grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)]">
                 <div className="flex min-w-0 flex-col gap-2">
-                  <button
-                    type="button"
-                    data-testid="organization-everything"
-                    aria-pressed={selection === 'everything'}
-                    onClick={() => select('everything')}
-                    className={cn(
-                      'self-start rounded-chip px-2 py-1 text-label',
-                      selection === 'everything' ? 'bg-[color:var(--color-overlay-2)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)]',
-                    )}
-                  >
-                    {t('everything')}
-                  </button>
+                  <OrganizationListHeading selection={selection} count={listCount} onShowEverything={() => select('everything')} />
                   <OrganizationList
                     groups={groups}
-                    label={listLabel}
+                    labelledBy={ORGANIZATION_LIST_HEADING_ID}
                     selectedKey={selectedRow?.key ?? null}
                     onSelect={selectRow}
                     renderHeading={renderHeading}

@@ -37,7 +37,7 @@ export const ORGANIZATION_LIST_ID = 'organization-row';
  */
 export function OrganizationList({
   groups,
-  label,
+  labelledBy,
   selectedKey,
   onSelect,
   renderHeading,
@@ -45,7 +45,8 @@ export function OrganizationList({
   renderRow,
 }: {
   groups: readonly ListGroup[];
-  label: string;
+  /** The id of the heading that names the list. */
+  labelledBy: string;
   selectedKey: string | null;
   onSelect: (key: string) => void;
   renderHeading: (heading: GroupHeading) => ReactNode;
@@ -86,7 +87,7 @@ export function OrganizationList({
       ref={listRef}
       role="listbox"
       tabIndex={0}
-      aria-label={label}
+      aria-labelledby={labelledBy}
       aria-activedescendant={selectedKey ? listboxOptionId(ORGANIZATION_LIST_ID, selectedKey) : undefined}
       data-testid="organization-list"
       data-window={`${range.start}-${range.end}`}

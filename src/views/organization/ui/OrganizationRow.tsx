@@ -1,5 +1,6 @@
 import { useTranslations } from 'use-intl';
 
+import { cn } from '@/shared/lib/cn';
 import type { OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { holderOf, standingAnswers, type ListRow } from '../model/organization-lists';
@@ -70,8 +71,11 @@ export function OrganizationRow({
       );
     case 'secondhand':
       return (
-        <span className="line-clamp-2 break-words">
-          {t('stance', { speaker: row.saidBy.map(titleOf).join(', '), subject: titleOf(row.about), goal: titleOf(row.slug), says: row.says })}
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="min-w-0 truncate">{titleOf(row.slug)}</span>
+          <span className={cn(DIM, 'line-clamp-2 break-words')}>
+            {t('stance', { speaker: row.saidBy.map(titleOf).join(', '), subject: titleOf(row.about), says: row.says })}
+          </span>
         </span>
       );
     case 'question':

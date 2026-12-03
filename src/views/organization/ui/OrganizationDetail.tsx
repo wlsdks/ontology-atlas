@@ -68,7 +68,8 @@ export function OrganizationDetail({
   const scrollerRef = useRef<HTMLElement | null>(null);
   const linkClass = cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'text-left');
 
-  // The marked block comes to the top of the detail, under its sticky title. A block near the
+  // The marked block's edge lands on the sticky title's lower edge, so whatever sits above the
+  // block hides wholly behind the title's opaque ground and nothing shows cut. A block near the
   // document's end gets the room below it it needs to get there, and no more.
   useLayoutEffect(() => {
     const section = scrollerRef.current;
@@ -79,7 +80,7 @@ export function OrganizationDetail({
       ? section.querySelector<HTMLElement>(`[data-relation="${CSS.escape(marks.relation)}"]`)
       : marks.questions ? section.querySelector<HTMLElement>('[data-testid="organization-detail-questions"]') : null;
     const header = section.querySelector<HTMLElement>('[data-detail-title]');
-    const wanted = target ? target.offsetTop - section.offsetTop - (header?.offsetHeight ?? 0) - 8 : 0;
+    const wanted = target ? Math.max(0, target.offsetTop - section.offsetTop - (header?.offsetHeight ?? 0)) : 0;
     const reach = scroller.scrollHeight - scroller.clientHeight;
     if (wanted > reach && scroller.clientHeight > 0) section.style.paddingBottom = `${wanted - reach + 24}px`;
     scroller.scrollTop = wanted;
@@ -95,7 +96,7 @@ export function OrganizationDetail({
       data-slug={document.slug}
       className="flex min-w-0 max-w-[var(--measure-prose)] flex-col gap-5 pb-6"
     >
-      <div data-detail-title className="sticky top-0 z-10 -mb-3 flex min-w-0 flex-col gap-1 bg-[color:var(--color-canvas)] pb-2 pt-1">
+      <div data-detail-title className="sticky top-0 z-10 flex min-w-0 flex-col gap-1 bg-[color:var(--color-canvas)] pb-3 pt-1">
         <p className="flex items-center gap-1.5 text-label text-[color:var(--color-text-tertiary)]">
           <TypeGlyph type={document.type} />
           <span>{t(`types.${document.type}`)}</span>
