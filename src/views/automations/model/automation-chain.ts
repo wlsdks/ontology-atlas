@@ -28,9 +28,9 @@ export type ThenBlock = "leaveForReview" | "writeDraft" | "markAccurate";
 export type ChainBlock = WhenBlock | DoBlock | ThenBlock;
 
 export interface AutomationChain {
-  when: WhenBlock | null;
-  do: DoBlock | null;
-  then: ThenBlock | null;
+  when: WhenBlock;
+  do: DoBlock;
+  then: ThenBlock;
 }
 
 export const CHAIN_SLOTS: readonly ChainSlot[] = ["when", "do", "then"];
@@ -128,21 +128,24 @@ export function recheckLimitOf(settings: AutomationSettings): number | null {
 
 /** Whether a run of this chain needs the coding agent; a source check that only lists runs without one. */
 export function chainNeedsAgent(chain: AutomationChain): boolean {
-  if (chain.do === null) return false;
   return !(chain.do === "checkSources" && chain.then === "leaveForReview");
 }
 
-export type ChainProblem =
-  | { kind: "missing"; slot: ChainSlot }
-  | { kind: "follow"; step: DoBlock; then: ThenBlock }
-  | { kind: "noService" };
+type RecordProblem = { kind: "follow"; step: DoBlock; then: ThenBlock } | { kind: "noService" };
+export type ChainProblem = RecordProblem | { kind: "noGit" };
 
-/** What stops the chain from saving, slot order first; `null` when it is one of the records Atlas runs. */
-export function chainProblem(chain: AutomationChain, settings: AutomationSettings): ChainProblem | null {
-  for (const slot of CHAIN_SLOTS) if (chain[slot] === null) return { kind: "missing", slot };
-  if (!chainRecordShape(chain.do!, chain.then!)) return { kind: "follow", step: chain.do!, then: chain.then! };
+/** What keeps the chain from being one of the records Atlas runs. */
+function recordProblem(chain: AutomationChain, settings: AutomationSettings): RecordProblem | null {
+  if (!chainRecordShape(chain.do, chain.then)) return { kind: "follow", step: chain.do, then: chain.then };
   if (chain.do === "importService" && settings.services.length === 0) return { kind: "noService" };
   return null;
+}
+
+/** What stops the chain from saving here: its record first, then a recheck outside a Git repository. */
+export function chainProblem(chain: AutomationChain, settings: AutomationSettings, inRepository: boolean | null): ChainProblem | null {
+  const problem = recordProblem(chain, settings);
+  if (problem) return problem;
+  return chain.do === "recheckConcepts" && inRepository === false ? { kind: "noGit" } : null;
 }
 
 /**
@@ -156,8 +159,8 @@ export function chainRecord({ chain, settings, round, name, now }: {
   name: string;
   now: Date;
 }): RoundRecord | null {
-  if (chainProblem(chain, settings)) return null;
-  const shape = chainRecordShape(chain.do!, chain.then!)!;
+  if (recordProblem(chain, settings)) return null;
+  const shape = chainRecordShape(chain.do, chain.then)!;
   const cadence = settingsCadence(settings);
   if (shape.kind === "ontology" || shape.kind === "recheck") {
     const recheck = shape.kind === "recheck";
@@ -195,7 +198,7 @@ export type PreviewKey = "checkSourcesReview" | "checkSourcesDraft" | "importDra
 
 /** The "What will happen" sentence a valid chain reads as. */
 export function chainPreviewKey(chain: AutomationChain): PreviewKey | null {
-  if (!chain.do || !chain.then || !chainRecordShape(chain.do, chain.then)) return null;
+  if (!chainRecordShape(chain.do, chain.then)) return null;
   switch (chain.do) {
     case "checkSources":
       return chain.then === "leaveForReview" ? "checkSourcesReview" : "checkSourcesDraft";

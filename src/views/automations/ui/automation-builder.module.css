@@ -15,7 +15,7 @@
   font-size: var(--text-caption);
   line-height: var(--leading-caption);
   font-weight: var(--font-weight-emphasis);
-  letter-spacing: .06em;
+  letter-spacing: var(--tracking-caption);
   text-transform: uppercase;
 }
 
@@ -42,7 +42,6 @@
   background: var(--color-elevated);
   box-shadow: var(--shadow-elevation-2);
 }
-.block[data-empty="true"] { border-style: dashed; background: transparent; box-shadow: none; }
 .block[data-broken="true"] { border-color: var(--color-amber-source-a90); }
 
 .glyph {

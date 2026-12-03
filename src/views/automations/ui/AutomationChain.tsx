@@ -10,7 +10,7 @@ import { CHAIN_SLOTS, type AutomationChain as Chain, type ChainBlock, type Chain
 import { AutomationBlockGlyph } from './AutomationBlockGlyph';
 import styles from './automation-builder.module.css';
 
-type Joint = 'joined' | 'broken' | 'open';
+type Joint = 'joined' | 'broken';
 
 /** One trip of the run light along both connectors, in `--motion-settle` beats, as the work trail paces it. */
 const TRIP_BEATS = 9;
@@ -18,9 +18,7 @@ const runLightDelay = (index: number): CSSProperties => ({
   animationDelay: `calc(var(--motion-settle) * ${((index / 2 - 1) * TRIP_BEATS).toFixed(3)})`,
 });
 
-function jointAfter(slot: ChainSlot, chain: Chain, problem: ChainProblem | null): Joint {
-  const next = slot === 'when' ? 'do' : 'then';
-  if (chain[slot] === null || chain[next] === null) return 'open';
+function jointAfter(slot: ChainSlot, problem: ChainProblem | null): Joint {
   return slot === 'do' && problem?.kind === 'follow' ? 'broken' : 'joined';
 }
 
@@ -38,7 +36,7 @@ export const AutomationChain = forwardRef<HTMLButtonElement, {
   onSelect: (slot: ChainSlot) => void;
 }>(function AutomationChain({ chain, name, problem, selected, running, summaries, onSelect }, doRef) {
   const t = useTranslations('automations.builder');
-  const joints = { when: jointAfter('when', chain, problem), do: jointAfter('do', chain, problem) };
+  const joints = { when: jointAfter('when', problem), do: jointAfter('do', problem) };
   return (
     <div role="group" aria-label={t('chainAria', { name })} data-testid="automation-chain" className={styles.chain}>
       {CHAIN_SLOTS.map((slot, index) => (
@@ -55,7 +53,7 @@ export const AutomationChain = forwardRef<HTMLButtonElement, {
 
 const ChainCell = forwardRef<HTMLButtonElement, {
   slot: ChainSlot;
-  block: ChainBlock | null;
+  block: ChainBlock;
   summary: string | null;
   selected: boolean;
   broken: boolean;
@@ -67,28 +65,23 @@ const ChainCell = forwardRef<HTMLButtonElement, {
   const t = useTranslations('automations.builder');
   const labelId = useId();
   const nameId = useId();
-  const emptyKey = slot === 'when' ? 'slot.emptyWhen' : slot === 'do' ? 'slot.emptyDo' : 'slot.emptyThen';
   return (
     <>
       <div className={styles.slot}>
         <span id={labelId} className={styles.slotLabel}>{t(`slot.${slot}`)}</span>
         <button ref={ref} type="button" aria-pressed={selected} aria-labelledby={`${labelId} ${nameId}`}
-          data-testid={`automation-block-${slot}`} data-block={block ?? 'empty'} data-empty={block === null || undefined}
+          data-testid={`automation-block-${slot}`} data-block={block}
           data-broken={broken || undefined} onClick={onSelect}
           className={cn(controlClass({ shape: 'card' }), styles.block)}>
-          {joinedIn ? <span aria-hidden data-joined={joinedIn === 'open' ? undefined : joinedIn === 'broken' ? 'broken' : 'true'} className={cn(styles.port, styles.portIn)} /> : null}
-          {joinedOut ? <span aria-hidden data-joined={joinedOut === 'open' ? undefined : joinedOut === 'broken' ? 'broken' : 'true'} className={cn(styles.port, styles.portOut)} /> : null}
-          {block ? (
-            <span key={block} className={cn('flex min-w-0 flex-col gap-2.5', styles.placed)}>
-              <AutomationBlockGlyph block={block} />
-              <span id={nameId} className="line-clamp-3 text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] break-keep">
-                {t(`block.${block}.name`)}
-              </span>
-              {summary ? <span className="line-clamp-3 break-words text-label leading-label text-[color:var(--color-text-tertiary)]">{summary}</span> : null}
+          {joinedIn ? <span aria-hidden data-joined={joinedIn === 'broken' ? 'broken' : 'true'} className={cn(styles.port, styles.portIn)} /> : null}
+          {joinedOut ? <span aria-hidden data-joined={joinedOut === 'broken' ? 'broken' : 'true'} className={cn(styles.port, styles.portOut)} /> : null}
+          <span key={block} className={cn('flex min-w-0 flex-col gap-2.5', styles.placed)}>
+            <AutomationBlockGlyph block={block} />
+            <span id={nameId} className="line-clamp-3 text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] break-keep">
+              {t(`block.${block}.name`)}
             </span>
-          ) : (
-            <span id={nameId} className="text-body leading-body text-[color:var(--color-text-tertiary)]">{t(emptyKey)}</span>
-          )}
+            {summary ? <span className="line-clamp-3 break-words text-label leading-label text-[color:var(--color-text-tertiary)]">{summary}</span> : null}
+          </span>
         </button>
       </div>
       {connector}
@@ -97,7 +90,7 @@ const ChainCell = forwardRef<HTMLButtonElement, {
 });
 
 function Connector({ joint, index, running, drawKey }: { joint: Joint; index: number; running: boolean; drawKey: string }) {
-  const ink = joint === 'broken' ? 'var(--color-amber-source-a90)' : joint === 'joined' ? 'var(--color-text-quaternary)' : 'var(--color-border-strong)';
+  const ink = joint === 'broken' ? 'var(--color-amber-source-a90)' : 'var(--color-text-quaternary)';
   return (
     <div aria-hidden data-testid={`automation-connector-${index}`} data-joint={joint} className={styles.connector}>
       <svg key={`${drawKey}:${joint}`} viewBox="0 0 36 100" preserveAspectRatio="none" className={cn(styles.wire, styles.wireDraw)}>

@@ -109,7 +109,6 @@
     "time": "Time"
   },
   "ontology": {
-    "new": "Schedule ontology check",
     "title": "Ontology check",
     "facts": {
       "runs": {
@@ -133,20 +132,12 @@
     },
     "defaultName": "Ontology check",
     "sheet": {
-      "title": "Schedule an ontology check",
-      "editTitle": "Edit ontology check",
-      "description": "At the chosen time the agent reads the ontology and code, then proposes changes. It writes nothing until you approve.",
       "focus": "Focus (optional)",
       "focusPlaceholder": "concepts without a code location, stale capabilities, relation evidence…",
-      "focusHint": "Leave it empty and the agent picks one small area from the current evidence.",
-      "scopeTitle": "Allowed actions",
-      "mayRead": "Read the ontology and current code evidence through the Atlas MCP server.",
-      "mayPropose": "Describe proposed changes with exact slugs, paths, and uncertainty.",
-      "mayNeverWrite": "Never write concepts, relations, files or approval records."
+      "focusHint": "Leave it empty and the agent picks one small area from the current evidence."
     }
   },
   "documents": {
-    "new": "Schedule document check",
     "facts": {
       "runs": {
         "title": "What it does",
@@ -178,22 +169,13 @@
   },
   "recheck": {
     "defaultName": "Recheck changed concepts",
-    "kindLabel": "What it does",
-    "kindCheck": "Propose one improvement",
-    "kindRecheck": "Recheck concepts whose code changed",
     "facts": {
       "runs": "The coding agent reads the ontology and its linked code. An ontology check proposes one small improvement. A recheck rereads each concept whose code changed after its document.",
       "writes": "An ontology check changes nothing. A recheck records, in the document of each concept that is still accurate, the commit it was checked at. It commits those documents and lists them under Run history, where one press undoes it."
     },
     "sheet": {
-      "editTitle": "Edit recheck",
-      "description": "At the chosen time the agent rereads each concept whose code changed after its document. Atlas records which documents are still accurate and commits them, so you can undo the whole run. A concept the agent finds out of date is listed with the agent's reason and left as it is.",
       "limit": "Concepts per run",
       "limitHint": "Between 1 and 25. The concepts that have waited longest go first; the rest wait for the next run.",
-      "mayRead": "Send the agent each concept document and what changed in the files it cites.",
-      "mayWrite": "Record in each document that is still accurate the commit it was checked at, as evidence_checked.",
-      "mayCommit": "Commit those documents on the branch that is checked out when it runs, never on the remote's default branch. Atlas never pushes.",
-      "mayNever": "Never change a sentence, title, kind, code location or relation, any other concept, or a file outside this folder.",
       "cost": "No agent run when no concept's code changed. Otherwise one agent run that reads up to {limit, plural, one {# concept} other {# concepts}} and at most {size} of text · at most {count, number} a day at this cadence.",
       "noGit": "This folder is not in a Git repository, so a recheck could not commit its changes or undo them. Open Git to make it a repository, then schedule the recheck."
     },
@@ -271,10 +253,7 @@
     "slot": {
       "when": "When",
       "do": "Do",
-      "then": "Then",
-      "emptyWhen": "Pick when it runs",
-      "emptyDo": "Pick what it does",
-      "emptyThen": "Pick what it leaves"
+      "then": "Then"
     },
     "paletteTitle": "Blocks for {slot}",
     "changeBlock": "Change block",
@@ -314,7 +293,6 @@
     },
     "invalid": {
       "follow": "“{then}” cannot follow “{step}”. Pick another block for Then.",
-      "missing": "Pick a block for {slot} to save this automation.",
       "noService": "No service is connected in this folder. Connect one under Agents, or pick another block for Do."
     },
     "preview": {
@@ -327,6 +305,8 @@
     },
     "noAgent": "No coding agent is ready on this Mac. You can save this automation; its runs stop until you sign an agent in under Agents.",
     "running": "Running now. Changes you save apply from the next run.",
-    "lastFailed": "The last run failed. Run history says why."
+    "lastFailed": "The last run failed. Run history says why.",
+    "kindChanges": "This changes what the automation does. Saving allows it on this Mac.",
+    "otherServices": "Also reads"
   }
 }

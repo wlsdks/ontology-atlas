@@ -40,8 +40,8 @@ const EMPTY_LEDGER: RoundPassEntry[] = [];
 
 const ARRIVAL_MS = Math.max(springSettleMs(SPRING.surface), MOTION.settle.duration * 1000);
 
-function isLaneRound(round: RoundRecord, lane: AutomationLane): boolean {
-  return (lane === "ontology") === isOntologyRoundKind(round.kind);
+function laneOfRound(round: RoundRecord): AutomationLane {
+  return isOntologyRoundKind(round.kind) ? "ontology" : "documents";
 }
 
 export function AutomationsPage({ runner, search }: { search: AutomationsSearch; runner: RoundsRunnerValue | null }) {
@@ -58,10 +58,12 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   /** The builder replaces the list while it is open; `key` starts each opening fresh. */
   const [builder, setBuilder] = useState<{ round: RoundRecord | null; key: number } | null>(null);
   const focusNewOnReturn = useRef(false);
+  /** A saved automation of the other lane: the page moves to that lane and the row arrives there. */
+  const [arrivingOnLane, setArrivingOnLane] = useState<{ lane: AutomationLane; id: string } | null>(null);
   const [lanePending, startLaneTransition] = useTransition();
 
   const allRounds = runner?.rounds ?? EMPTY_RUNNER_ROUNDS;
-  const rounds = useMemo(() => allRounds.filter((round) => isLaneRound(round, lane)), [allRounds, lane]);
+  const rounds = useMemo(() => allRounds.filter((round) => laneOfRound(round) === lane), [allRounds, lane]);
   const requestedRound = search.round;
   const selected = rounds.find((round) => round.id === (selectedId === undefined ? requestedRound : selectedId)) ?? null;
   const history = useLaneHistory(runner, lane, rounds, selected);
@@ -95,7 +97,10 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
     const ok = editing ? await runner.update(round) : (await runner.save(round)).ok;
     if (!ok) return false;
     toast.show(t(editing ? "edited" : "saved", { name: round.name }), "success");
-    if (!editing && rounds.length > 0) setSeen((current) => ({ ...current, arrived: new Set([round.id]) }));
+    if (laneOfRound(round) !== lane) {
+      setArrivingOnLane({ lane: laneOfRound(round), id: round.id });
+      selectLane(laneOfRound(round));
+    } else if (!editing && rounds.length > 0) setSeen((current) => ({ ...current, arrived: new Set([round.id]) }));
     return true;
   };
 
@@ -114,7 +119,9 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   if (seen.lane !== lane || seen.ready !== ready || seen.empty !== empty) {
     const inPlace = seen.lane === lane && seen.ready && ready;
     const arrived = inPlace && seen.empty && !empty;
-    setSeen({ lane, ready, empty, arrived: arrived ? new Set(rounds.map((round) => round.id)) : null });
+    const crossed = ready && arrivingOnLane?.lane === lane ? arrivingOnLane.id : null;
+    setSeen({ lane, ready, empty, arrived: crossed ? new Set([crossed]) : arrived ? new Set(rounds.map((round) => round.id)) : null });
+    if (crossed) setArrivingOnLane(null);
     if (arrived) setSelectedId(null);
   }
   useEffect(() => {
@@ -164,6 +171,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
               connectors={runner.connectors.filter((connector) => connector.enabled)} folders={folders}
               existingNames={allRounds.filter((round) => round.id !== builder.round?.id).map((round) => round.name)}
               running={builder.round !== null && runner.running?.roundId === builder.round.id}
+              anyRunning={runner.running !== null}
               lastFailed={builder.round !== null && lastRunFailed(runner.ledger, builder.round.id)}
               onSave={saveFromBuilder} onClose={closeBuilder}
               onShowHistory={() => {

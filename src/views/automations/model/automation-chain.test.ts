@@ -122,7 +122,7 @@ describe("new automations", () => {
 
   it("start each lane on a chain that saves as it stands", () => {
     for (const lane of ["ontology", "documents"] as const) {
-      expect(chainProblem(defaultChain(lane), settingsOfRecord(null, lane))).toBeNull();
+      expect(chainProblem(defaultChain(lane), settingsOfRecord(null, lane), true)).toBeNull();
     }
   });
 });
@@ -133,7 +133,7 @@ describe("the closed vocabulary", () => {
 
   it("saves exactly five of the twelve Do → Then pairs, each with its own sentence", () => {
     expect(pairs).toHaveLength(12);
-    const saving = pairs.filter(({ step, then }) => chainProblem({ when: "schedule", do: step, then }, settings) === null);
+    const saving = pairs.filter(({ step, then }) => chainProblem({ when: "schedule", do: step, then }, settings, true) === null);
     expect(saving.map(({ step, then }) => `${step}>${then}`).sort()).toEqual([
       "checkSources>leaveForReview", "checkSources>writeDraft", "importService>writeDraft", "recheckConcepts>markAccurate", "reviewOntology>leaveForReview",
     ]);
@@ -145,15 +145,21 @@ describe("the closed vocabulary", () => {
   it("names both blocks of every other pair and builds no record for it", () => {
     for (const { step, then } of pairs) {
       const chain = { when: "schedule", do: step, then } as const;
-      if (chainProblem(chain, settings) === null) continue;
-      expect(chainProblem(chain, settings)).toEqual({ kind: "follow", step, then });
+      if (chainProblem(chain, settings, true) === null) continue;
+      expect(chainProblem(chain, settings, true)).toEqual({ kind: "follow", step, then });
       expect(chainRecord({ chain, settings, round: null, name: "x", now: NOW })).toBeNull();
       expect(chainPreviewKey(chain)).toBeNull();
     }
   });
 
-  it("asks for an empty slot by name, and for a service before an import saves", () => {
-    expect(chainProblem({ when: "schedule", do: null, then: "writeDraft" }, settings)).toEqual({ kind: "missing", slot: "do" });
-    expect(chainProblem({ when: "schedule", do: "importService", then: "writeDraft" }, { ...settings, services: [] })).toEqual({ kind: "noService" });
+  it("asks for a service before an import saves", () => {
+    expect(chainProblem({ when: "schedule", do: "importService", then: "writeDraft" }, { ...settings, services: [] }, true)).toEqual({ kind: "noService" });
+  });
+
+  it("refuses a recheck outside a Git repository while its record stays the one Atlas runs", () => {
+    const chain = { when: "schedule", do: "recheckConcepts", then: "markAccurate" } as const;
+    expect(chainProblem(chain, settings, false)).toEqual({ kind: "noGit" });
+    expect(chainProblem(chain, settings, null)).toBeNull();
+    expect(chainRecord({ chain, settings, round: null, name: "x", now: NOW })).not.toBeNull();
   });
 });

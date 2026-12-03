@@ -18,27 +18,26 @@ import {
   type ChainSlot,
 } from '../model/automation-chain';
 import { newRoundId } from '../model/round-draft';
-import { capitalize, serviceExample } from '../model/round-presentation';
+import { capitalize, serviceExample, serviceLabel } from '../model/round-presentation';
 import { AutomationBlockGlyph } from './AutomationBlockGlyph';
 import styles from './automation-builder.module.css';
 
 export type InsetView = { slot: ChainSlot; mode: 'palette' | 'settings' };
 
 /** At the column's right inset: a slot's blocks to pick from, or the placed block's settings. */
-export function AutomationBlockInset({ view, block, settings, connectors, folders, inRepository, onPick, onChangeBlock, onSettings }: {
+export function AutomationBlockInset({ view, block, settings, connectors, folders, onPick, onChangeBlock, onSettings }: {
   view: InsetView;
-  block: ChainBlock | null;
+  block: ChainBlock;
   settings: AutomationSettings;
   connectors: readonly { id: string; name: string }[];
   folders: readonly string[];
-  inRepository: boolean | null;
   onPick: (block: ChainBlock) => void;
   onChangeBlock: () => void;
   onSettings: (change: Partial<AutomationSettings>) => void;
 }) {
   const t = useTranslations('automations.builder');
   const headingId = useId();
-  const showSettings = view.mode === 'settings' && block !== null;
+  const showSettings = view.mode === 'settings';
   return (
     <aside aria-labelledby={headingId} data-testid="automation-inset" data-inset={showSettings ? 'settings' : 'palette'} data-slot={view.slot}
       className={styles.inset}>
@@ -52,7 +51,7 @@ export function AutomationBlockInset({ view, block, settings, connectors, folder
                 <p className="mt-0.5 text-body leading-body text-[color:var(--color-text-tertiary)] break-keep">{t(`block.${block}.hint`)}</p>
               </div>
             </div>
-            <BlockSettings block={block} settings={settings} connectors={connectors} folders={folders} inRepository={inRepository} onSettings={onSettings} />
+            <BlockSettings block={block} settings={settings} connectors={connectors} folders={folders} onSettings={onSettings} />
             <Chip size="md" tone="secondary" hoverSurface="lift" onClick={onChangeBlock} data-testid="automation-change-block" className="self-start">
               {t('changeBlock')}
             </Chip>
@@ -84,17 +83,16 @@ export function AutomationBlockInset({ view, block, settings, connectors, folder
   );
 }
 
-function BlockSettings({ block, settings, connectors, folders, inRepository, onSettings }: {
+function BlockSettings({ block, settings, connectors, folders, onSettings }: {
   block: ChainBlock;
   settings: AutomationSettings;
   connectors: readonly { id: string; name: string }[];
   folders: readonly string[];
-  inRepository: boolean | null;
   onSettings: (change: Partial<AutomationSettings>) => void;
 }) {
   const t = useTranslations('automations');
   const rounds = useTranslations('library.rounds');
-  const foldersId = useId();
+  const otherServicesId = useId();
   switch (block) {
     case 'schedule':
       return (
@@ -117,41 +115,10 @@ function BlockSettings({ block, settings, connectors, folders, inRepository, onS
             timeError: 'HH:MM',
           }} />
       );
-    case 'checkSources': {
-      const toggle = (folder: string) => onSettings({
-        vaultPaths: settings.vaultPaths.includes(folder) ? settings.vaultPaths.filter((path) => path !== folder) : [...settings.vaultPaths, folder],
-      });
-      return (
-        <div className="flex flex-col gap-1.5">
-          <p id={foldersId} className={fieldLabel()}>{rounds('sheet.chooseFolders')}</p>
-          <ul aria-labelledby={foldersId} data-testid="automation-folders" className="atlas-scroll-quiet flex max-h-64 flex-col gap-0.5 overflow-y-auto">
-            <li>
-              <RowButton size="md" active={settings.ownDocumentsOnly} aria-pressed={settings.ownDocumentsOnly} hoverSurface="lift"
-                onClick={() => onSettings({ ownDocumentsOnly: !settings.ownDocumentsOnly })}>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-body leading-body">{rounds('sheet.placeOwn')}</span>
-                  <span className="block truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{rounds('sheet.placeOwnDetail')}</span>
-                </span>
-                {settings.ownDocumentsOnly ? <Check size={ICON_SIZE.sm} aria-hidden className="flex-none" /> : null}
-              </RowButton>
-            </li>
-            {folders.length === 0 ? (
-              <li className="px-2.5 py-1.5 text-body leading-body text-[color:var(--color-text-tertiary)]">{rounds('sheet.noFolders')}</li>
-            ) : folders.map((folder) => (
-              <li key={folder}>
-                <RowButton size="md" active={settings.vaultPaths.includes(folder)} aria-pressed={settings.vaultPaths.includes(folder)} hoverSurface="lift"
-                  data-folder={folder} onClick={() => toggle(folder)}>
-                  <span className="min-w-0 flex-1 truncate text-body leading-body">{folder}</span>
-                  {settings.vaultPaths.includes(folder) ? <Check size={ICON_SIZE.sm} aria-hidden className="flex-none" /> : null}
-                </RowButton>
-              </li>
-            ))}
-          </ul>
-        </div>
-      );
-    }
+    case 'checkSources':
+      return <FolderList settings={settings} folders={folders} onSettings={onSettings} />;
     case 'importService': {
-      const first = settings.services[0];
+      const [first, ...others] = settings.services;
       const patchFirst = (change: { location?: string; query?: string }) => {
         if (first) onSettings({ services: [{ ...first, ...change }, ...settings.services.slice(1)] });
       };
@@ -185,20 +152,26 @@ function BlockSettings({ block, settings, connectors, folders, inRepository, onS
                 onChange={(event: ChangeEvent<HTMLInputElement>) => patchFirst({ query: event.target.value })} data-testid="automation-service-query" />
             </>
           ) : null}
+          {others.length > 0 ? (
+            <div className="flex flex-col gap-1">
+              <p id={otherServicesId} className={fieldLabel()}>{t('builder.otherServices')}</p>
+              <ul aria-labelledby={otherServicesId} data-testid="automation-other-services" className="flex flex-col gap-0.5">
+                {others.map((service) => (
+                  <li key={service.key} className="truncate px-2.5 py-1 text-body leading-body text-[color:var(--color-text-secondary)]">{serviceLabel(service)}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <FolderList settings={settings} folders={folders} onSettings={onSettings} />
         </div>
       );
     }
     case 'recheckConcepts': {
       const valid = recheckLimitOf(settings) !== null;
       return (
-        <div className="flex flex-col gap-3">
-          <Input label={t('recheck.sheet.limit')} className="w-full" type="number" inputMode="numeric" min={1} max={MAX_RECHECK_LIMIT}
-            value={settings.recheckLimitText} onChange={(event: ChangeEvent<HTMLInputElement>) => onSettings({ recheckLimitText: event.target.value })}
-            hint={valid ? t('recheck.sheet.limitHint') : undefined} error={valid ? undefined : t('recheck.sheet.limitHint')} data-testid="automation-recheck-limit" />
-          {inRepository === false ? (
-            <p role="alert" data-testid="automation-no-git" className="text-body leading-body text-[color:var(--color-amber-source-a90)]">{t('recheck.sheet.noGit')}</p>
-          ) : null}
-        </div>
+        <Input label={t('recheck.sheet.limit')} className="w-full" type="number" inputMode="numeric" min={1} max={MAX_RECHECK_LIMIT}
+          value={settings.recheckLimitText} onChange={(event: ChangeEvent<HTMLInputElement>) => onSettings({ recheckLimitText: event.target.value })}
+          hint={valid ? t('recheck.sheet.limitHint') : undefined} error={valid ? undefined : t('recheck.sheet.limitHint')} data-testid="automation-recheck-limit" />
       );
     }
     case 'reviewOntology':
@@ -212,3 +185,43 @@ function BlockSettings({ block, settings, connectors, folders, inRepository, onS
   }
 }
 
+/** The folders a run reads; none chosen reads the whole ontology folder. */
+function FolderList({ settings, folders, onSettings }: {
+  settings: AutomationSettings;
+  folders: readonly string[];
+  onSettings: (change: Partial<AutomationSettings>) => void;
+}) {
+  const rounds = useTranslations('library.rounds');
+  const labelId = useId();
+  const toggle = (folder: string) => onSettings({
+    vaultPaths: settings.vaultPaths.includes(folder) ? settings.vaultPaths.filter((path) => path !== folder) : [...settings.vaultPaths, folder],
+  });
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p id={labelId} className={fieldLabel()}>{rounds('sheet.chooseFolders')}</p>
+      <ul aria-labelledby={labelId} data-testid="automation-folders" className="atlas-scroll-quiet flex max-h-64 flex-col gap-0.5 overflow-y-auto">
+        <li>
+          <RowButton size="md" active={settings.ownDocumentsOnly} aria-pressed={settings.ownDocumentsOnly} hoverSurface="lift"
+            onClick={() => onSettings({ ownDocumentsOnly: !settings.ownDocumentsOnly })}>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-body leading-body">{rounds('sheet.placeOwn')}</span>
+              <span className="block truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{rounds('sheet.placeOwnDetail')}</span>
+            </span>
+            {settings.ownDocumentsOnly ? <Check size={ICON_SIZE.sm} aria-hidden className="flex-none" /> : null}
+          </RowButton>
+        </li>
+        {folders.length === 0 ? (
+          <li className="px-2.5 py-1.5 text-body leading-body text-[color:var(--color-text-tertiary)]">{rounds('sheet.noFolders')}</li>
+        ) : folders.map((folder) => (
+          <li key={folder}>
+            <RowButton size="md" active={settings.vaultPaths.includes(folder)} aria-pressed={settings.vaultPaths.includes(folder)} hoverSurface="lift"
+              data-folder={folder} onClick={() => toggle(folder)}>
+              <span className="min-w-0 flex-1 truncate text-body leading-body">{folder}</span>
+              {settings.vaultPaths.includes(folder) ? <Check size={ICON_SIZE.sm} aria-hidden className="flex-none" /> : null}
+            </RowButton>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

@@ -228,6 +228,38 @@ describe('Automations manager', () => {
     expect(document.querySelector('[data-placement]')).toBeNull();
   });
 
+  it('moves to the Documents lane when a chain built on the Ontology tab saves a source check, and the row arrives there', async () => {
+    const review: RoundRecord = { id: 'review', kind: 'ontology', name: 'Morning review', enabled: true,
+      cadence: { every: '6h' }, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T14:00:00Z' };
+    const existing: RoundRecord = { id: 'docs', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'mark',
+      cadence: { every: 'hour' }, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T09:00:00Z', places: [{ kind: 'vault', paths: [] }] };
+    let rounds: RoundRecord[] = [review, existing];
+    const value = runner({ rounds, state: { v: 1, rounds },
+      save: vi.fn(async (round: RoundRecord) => { rounds = [...rounds, round]; return { ok: true, startedNow: true }; }) });
+    const view = renderPage(value);
+
+    fireEvent.click(screen.getByTestId('automations-new'));
+    fireEvent.click(screen.getByTestId('automation-change-block'));
+    fireEvent.click(screen.getByTestId('automation-pick-checkSources'));
+    fireEvent.click(screen.getByTestId('automation-save'));
+    await waitFor(() => expect(value.save).toHaveBeenCalledOnce());
+    const saved = vi.mocked(value.save).mock.calls[0]![0];
+    expect(saved.kind).toBe('consistency');
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(expect.stringContaining('kind=documents')));
+
+    search = 'kind=documents';
+    view.rerender(
+      <IntlProvider locale="en" messages={en}>
+        <AutomationsPage search={parseSearch(search)} runner={{ ...value, rounds, state: { v: 1, rounds } }} />
+      </IntlProvider>,
+    );
+    expect(screen.queryByTestId('automation-builder')).toBeNull();
+    expect(screen.getByTestId('automations-tab-documents')).toHaveAttribute('aria-selected', 'true');
+    const row = screen.getByTestId(`automation-${saved.id}`);
+    expect(row.parentElement?.className).toMatch(/arriving|motion-swap-in/);
+    expect(screen.getByTestId('automation-docs').parentElement?.className ?? '').not.toMatch(/arriving|motion-swap-in/);
+  });
+
   it('keeps the document lane a real tabpanel while the builder replaces its list, and Escape returns without writing', () => {
     search = 'kind=documents';
     const value = runner();

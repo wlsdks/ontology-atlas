@@ -2,6 +2,11 @@ export function capitalize(value: string): string {
   return value ? value.charAt(0).toUpperCase() + value.slice(1) : value;
 }
 
+/** A service an import reads, as its connector and the place inside it: "Slack · #launch". */
+export function serviceLabel(service: { connectorName: string; location: string }): string {
+  return [capitalize(service.connectorName), service.location.trim()].filter(Boolean).join(" · ");
+}
+
 /**
  * The derived name a new round can carry without colliding with one already in the index:
  * the name itself, then "<name> 2", "<name> 3", and so on. The person may still type any name

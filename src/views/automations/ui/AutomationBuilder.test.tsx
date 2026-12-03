@@ -10,13 +10,18 @@ import { AutomationBuilder, type AutomationBuilderProps } from './AutomationBuil
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 
 const builder = en.automations.builder;
+const sheet = en.library.rounds.sheet;
 
-function renderBuilder(overrides: Partial<AutomationBuilderProps> = {}) {
-  const props: AutomationBuilderProps = {
+function renderProps(overrides: Partial<AutomationBuilderProps> = {}): AutomationBuilderProps {
+  return {
     lane: 'documents', round: null, allowedHere: true, agentReady: true, inRepository: true,
-    connectors: [{ id: 'c1', name: 'slack' }], folders: ['sources', 'wiki'], existingNames: [], running: false, lastFailed: false,
+    connectors: [{ id: 'c1', name: 'slack' }], folders: ['sources', 'wiki'], existingNames: [], running: false, anyRunning: false, lastFailed: false,
     onSave: vi.fn(async () => true), onClose: vi.fn(), onShowHistory: vi.fn(), ...overrides,
   };
+}
+
+function renderBuilder(overrides: Partial<AutomationBuilderProps> = {}) {
+  const props = renderProps(overrides);
   render(<IntlProvider locale="en" messages={en}><AutomationBuilder {...props} /></IntlProvider>);
   return props;
 }
@@ -48,7 +53,8 @@ describe('AutomationBuilder', () => {
     place('do', 'reviewOntology');
     expect(screen.getByTestId('automation-preview')).toHaveAttribute('data-preview', 'reviewOntology');
     expect(screen.getByTestId('automation-save')).toHaveTextContent(en.automations.allowAndSave);
-    expect(screen.getByTestId('automation-widens')).toBeInTheDocument();
+    expect(screen.getByTestId('automation-kind-changes')).toHaveTextContent(builder.kindChanges);
+    expect(screen.queryByTestId('automation-widens')).toBeNull();
   });
 
   it('breaks the connector for a Then that cannot follow, names both blocks and refuses to save, keeping the rest', () => {
@@ -111,15 +117,66 @@ describe('AutomationBuilder', () => {
     expect(screen.getByTestId('automation-save')).toBeDisabled();
   });
 
-  it('never saves or closes on Enter or Escape while a Hangul syllable is still composing', () => {
+  it('stays open on Escape while a Hangul syllable is still composing', () => {
     const props = renderBuilder();
     const name = screen.getByTestId('automation-name');
     fireEvent.change(name, { target: { value: '주간 점' } });
-    fireEvent.keyDown(name, { key: 'Enter', isComposing: true, keyCode: 229 });
     fireEvent.keyDown(name, { key: 'Escape', isComposing: true, keyCode: 229 });
-    expect(props.onSave).not.toHaveBeenCalled();
     expect(props.onClose).not.toHaveBeenCalled();
     expect(name).toHaveValue('주간 점');
+  });
+
+  it('refuses a recheck outside a Git repository and says why on the problem line, whichever block is open', () => {
+    renderBuilder({ lane: 'ontology', inRepository: false });
+    place('do', 'recheckConcepts');
+    place('then', 'markAccurate');
+    expect(screen.getByTestId('automation-inset')).toHaveAttribute('data-inset', 'palette');
+    expect(screen.getByTestId('automation-problem')).toHaveTextContent(en.automations.recheck.sheet.noGit);
+    expect(screen.getByTestId('automation-save')).toBeDisabled();
+  });
+
+  it('marks the cost line once a schedule reaches 48 agent runs a day', () => {
+    const review = (cadence: RoundRecord['cadence']): RoundRecord => ({ id: 'rev', kind: 'ontology', name: 'Source gaps', enabled: true,
+      cadence, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T12:00:00Z' });
+    const { unmount } = render(<IntlProvider locale="en" messages={en}><AutomationBuilder {...renderProps({ lane: 'ontology', round: review({ everyMinutes: 30 }) })} /></IntlProvider>);
+    expect(screen.getByTestId('automation-cost')).toHaveAttribute('data-cost-tone', 'alarming');
+    unmount();
+    renderBuilder({ lane: 'ontology', round: review({ everyMinutes: 35 }) });
+    expect(screen.getByTestId('automation-cost')).toHaveAttribute('data-cost-tone', 'quiet');
+  });
+
+  it('names every service an import reads and keeps the extra ones as they are', async () => {
+    const both: RoundRecord = { id: 'r-two', name: 'Slack', kind: 'service', cadence: { every: 'hour' }, enabled: true,
+      createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T12:00:00Z', onStale: 'redraft', connectorId: 'c1', connectorName: 'slack', query: '', limit: 20,
+      places: [{ kind: 'vault', paths: [] }, { kind: 'service', connectorId: 'c1', connectorName: 'slack', location: '#launch' },
+        { kind: 'service', connectorId: 'c2', connectorName: 'notion', location: 'Specs' }] };
+    const props = renderBuilder({ round: both, connectors: [{ id: 'c1', name: 'slack' }, { id: 'c2', name: 'notion' }] });
+    for (const label of ['Slack · #launch', 'Notion · Specs']) {
+      expect(screen.getByTestId('automation-preview')).toHaveTextContent(label);
+      expect(screen.getByTestId('automation-block-do')).toHaveTextContent(label);
+    }
+    expect(screen.getByTestId('automation-other-services')).toHaveTextContent('Notion · Specs');
+    fireEvent.click(screen.getByTestId('automation-save'));
+    await waitFor(() => expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ places: both.places })));
+  });
+
+  it('scopes an import to the folders picked in its settings', async () => {
+    const props = renderBuilder();
+    place('do', 'importService');
+    place('then', 'writeDraft');
+    fireEvent.click(screen.getByTestId('automation-block-do'));
+    fireEvent.click(within(screen.getByTestId('automation-folders')).getByRole('button', { name: 'wiki' }));
+    fireEvent.click(screen.getByTestId('automation-save'));
+    await waitFor(() => expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ kind: 'service',
+      places: [{ kind: 'vault', paths: ['wiki'] }, expect.objectContaining({ kind: 'service', connectorId: 'c1' })] })));
+  });
+
+  it('says a new source check runs as soon as it is saved, or waits while another run holds the turn', () => {
+    const { unmount } = render(<IntlProvider locale="en" messages={en}><AutomationBuilder {...renderProps()} /></IntlProvider>);
+    expect(screen.getByTestId('automation-preview')).toHaveTextContent(sheet.readbackNow.trim());
+    unmount();
+    renderBuilder({ anyRunning: true });
+    expect(screen.getByTestId('automation-preview')).toHaveTextContent(sheet.readbackQueued.trim());
   });
 
   it('draws the run light while the automation runs and points a failed last run to its history', () => {
