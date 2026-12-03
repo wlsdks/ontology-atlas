@@ -12,6 +12,7 @@ import { useTranslations } from "use-intl";
 import {
   Blocks,
   Bot,
+  Building2,
   CalendarClock,
   CircleHelp,
   FolderKanban,
@@ -147,6 +148,7 @@ export function AppNavRail({
   // Addresses come from `shared/config/destinations` so keyboard navigation and the shortcut sheet
   // share them.
   const allDestinations: RailDestination[] = [
+    { id: "organization", address: DESTINATION_ADDRESS.organization, label: t("organization"), Icon: Building2 },
     { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map"), Icon: MapIcon },
     { id: "architecture", address: DESTINATION_ADDRESS.architecture, label: t("architecture"), Icon: Blocks },
     { id: "library", address: contextAddresses?.docs ?? DESTINATION_ADDRESS.library, label: t("library"), Icon: Library },

@@ -467,6 +467,9 @@ export function buildExcerpt(body: string, max = 320): string {
 /** Here, not in `wiki-page-schema.ts`, which imports this module: the dependency runs one way. */
 export const WIKI_DIR = 'wiki';
 
+/** Where an organization folder keeps its documents; they never carry `kind:` and no code reader reads them. */
+export const ORGANIZATION_DIR = 'organization';
+
 /**
  * Normalises a wikilink target. Slugs inside the nested `docs/ontology/` vault get an `ontology/`
  * prefix to match the merged tree; a bare slug inside `wiki/` names a page in `wiki/`. Keep in

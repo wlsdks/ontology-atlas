@@ -10,6 +10,8 @@ import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address
  */
 
 export const DESTINATION_IDS = [
+  // How a customer's organization runs; only an organization folder shows it, at the top of its rail.
+  'organization',
   'map',
   'architecture',
   // Ontology documents live inside Library; /docs is a link alias.
@@ -52,6 +54,7 @@ export type MobileDestinationId = (typeof MOBILE_DESTINATION_IDS)[number];
  * rail's value wins — these are the defaults for when there is no context.
  */
 export const DESTINATION_ADDRESS: Record<DestinationId, AppAddress> = {
+  organization: { to: '/$locale/organization/' },
   map: { to: '/$locale/topology/' },
   architecture: { to: '/$locale/architecture/' },
   docs: { to: '/$locale/docs/' },
@@ -78,6 +81,7 @@ export const NAV_LEADER_KEY = 'g';
 
 /** The letter after the leader — the first letter, unless it collides, in which case another letter that still carries the meaning. */
 export const DESTINATION_KEY: Record<DestinationId, string> = {
+  organization: 'o',
   map: 'm',
   // `a` belongs to Agents; the second consonant keeps Architecture mnemonic.
   architecture: 'r',
@@ -107,17 +111,37 @@ export const DESTINATION_BY_KEY: Record<string, DestinationId> = {
   c: 'mcp',
 };
 
+/** The rail of an organization folder, in its order; a codebase folder never shows `organization`. */
+const ORGANIZATION_DESTINATIONS: ReadonlyArray<DestinationId> = ['organization', 'library', 'automations', 'agents', 'git'];
+
+const CODEBASE_DESTINATIONS: ReadonlyArray<DestinationId> = DESTINATION_IDS.filter((id) => id !== 'organization');
+
+type DestinationShape = { map: boolean; wiki: boolean; organization: boolean };
+
 /**
  * The shape comes from the files (`describeVaultShape`), never a setting, so a teammate sees the
  * same rail. Without code, Map, Architecture, Docs and Projects would be empty doors. An
- * empty folder earns all.
+ * empty folder, or a folder with any code concept, earns the codebase rail.
  */
-export function destinationsForVaultShape(
-  shape: { map: boolean; wiki: boolean } | null | undefined,
-): ReadonlySet<DestinationId> {
-  if (!shape || shape.map || !shape.wiki) return new Set(DESTINATION_IDS);
-  return new Set<DestinationId>(['library', 'automations', 'agents', 'git']);
+export function destinationsForVaultShape(shape: DestinationShape | null | undefined): ReadonlySet<DestinationId> {
+  if (!shape || shape.map) return new Set(CODEBASE_DESTINATIONS);
+  if (shape.organization) return new Set(ORGANIZATION_DESTINATIONS);
+  if (shape.wiki) return new Set<DestinationId>(['library', 'automations', 'agents', 'git']);
+  return new Set(CODEBASE_DESTINATIONS);
+}
+
+/**
+ * Where the installed app's `/` sends a folder with no map: an organization folder to its own
+ * screen, a wiki to the Wiki; `null` keeps the map.
+ */
+export function landingForVaultShape(shape: DestinationShape | null | undefined): 'organization' | 'library' | null {
+  if (!shape || shape.map) return null;
+  if (shape.organization) return 'organization';
+  return shape.wiki ? 'library' : null;
 }
 
 /** The bottom tabs for a wiki without a map: the Wiki is the one place to go. */
 export const WIKI_ONLY_MOBILE_DESTINATION_IDS = ['library'] as const satisfies ReadonlyArray<DestinationId>;
+
+/** The bottom tabs for an organization folder: its own screen, and the Wiki that holds its sources. */
+export const ORGANIZATION_MOBILE_DESTINATION_IDS = ['organization', 'library'] as const satisfies ReadonlyArray<DestinationId>;
