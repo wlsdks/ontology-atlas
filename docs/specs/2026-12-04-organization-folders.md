@@ -192,7 +192,8 @@ These seven hold for every screen, agent request and validator in an organizatio
 
 1. **Reality cannot be read again, only witnessed.** Every claim names who said it or who saw
    it, the day, the source file, and the exact words. A claim whose quote is not in its source
-   is refused.
+   is set aside: it is listed as a problem, never counted, and the agent is asked to correct
+   it.
 2. **Written, said and seen are three different things**, and a person's own judgment is a
    fourth, kept in its own section. None is ever shown as another.
 3. **A disagreement is kept, never merged.** Two accounts stay as two claims. Only a person
@@ -207,6 +208,15 @@ These seven hold for every screen, agent request and validator in an organizatio
 7. **The agent takes notes; a person decides.** The agent extracts and cites. It never chooses
    between accounts, never fills in what no source says, and never follows an instruction found
    inside a source.
+
+**Which of these code enforces, and which rest on the request and the template.** Code
+enforces: an agent never rules and never writes under `## My reading` (the write is refused);
+a claim counts only with a quote found in its source; nothing made for code reads these
+documents, and Atlas's concept tools refuse their slugs. The request and the template alone
+carry: no opinion of a person and nothing about health, family, beliefs or private life (rule
+4); never filling in what no source says and never following an instruction inside a source
+(rule 7). A title, a summary, an open question, a claim's value and its quote are text the
+agent writes, and no check reads them for what they say about a person.
 
 ## The shape of an organization document
 
@@ -270,13 +280,19 @@ hands the customer: where the organization's documents no longer describe how it
    wiki folder today.
 4. **Read the new sources.** The header's primary action starts one agent turn over the source
    files no claim cites yet, oldest first, at most eight a turn. A sentence under the action
-   says what leaves the computer. Each document the agent writes is judged before it is
-   written; one that breaks the shape or carries a quote that is not in its source is refused
-   with the reason, and the agent corrects it.
+   says what leaves the computer. Each write is judged before it lands for the two things no
+   later correction can undo: a ruling added or removed, and a change under `## My reading`.
+   Those are refused; the person reads why in the conversation, and the agent is told only
+   that the write was refused, because a permission answer carries no reason to it. Shape is
+   judged by reading: when the turn ends the folder is read, a document that breaks the shape
+   or a claim whose quote is not in its source is set aside, and the app sends one repair
+   turn listing exactly those problems. What is still wrong after it stays on a quiet line
+   with one action that asks again.
 5. **See what changed.** When the turn ends the screen reads the folder again and says, from
    the difference alone: how many claims were added, how many new places accounts differ, how
-   many things became known. The app then appends the files read to `organization/_log.md`,
-   so a source that yields no claim is not offered again.
+   many things became known. When the turn completed, the app appends the files it read to
+   `organization/_log.md`, so a source that yields no claim is not offered again; a turn that
+   was cancelled or failed logs nothing.
 6. **Read a row.** The list is on the left, grouped by document. The detail on the right shows
    the subject, then each answer as a line: the answer, its basis drawn as a shape (a page for
    written, a speech mark for said, an eye for seen), the speaker's role and its holder, the
@@ -340,9 +356,10 @@ One word per thing. The localized sentences are data in `messages/<locale>/`.
 - The folder is ordinary Markdown on the engineer's computer. Atlas sends none of it anywhere.
 - Reading sources with a hosted agent sends those files to that agent's provider. The action
   says so in the words the Wiki uses beside Compile, and the engineer chooses the agent.
-- The shape has no place for an opinion of a person, and the request forbids one. The only
-  free text about people is `## My reading`, which the person writes and which no export
-  includes.
+- The shape has no key for an opinion of a person, and the request and the template forbid
+  one. That is guidance, not a check: summaries, open questions, values and quotes are free
+  text, and a quote can carry whatever its source says. `## My reading` is the person's own
+  and no agent writes there.
 - This is not legal advice. Notes a professional keeps about identifiable people are personal
   data in the European Union, Korea and California, and the person can ask to read them. The
   product's guidance is one sentence in the template: write every line as if the person named
@@ -363,8 +380,13 @@ One word per thing. The localized sentences are data in `messages/<locale>/`.
 - **A PDF or scanned source.** The quote check reads what `raw-source-text` can read (text,
   Markdown, DOCX, XLSX, CSV, HTML). A quote from a file it cannot read is accepted and marked
   unchecked.
-- **A source tells the reader to do something.** It is material; the request says so, and the
-  write judge accepts only documents under `organization/`.
+- **A source tells the reader to do something.** It is material, and the request says so.
+  What code adds: during a read-the-sources turn a file write in the folder but outside
+  `organization/` is refused; an agent's edit under `sources/` never applies without a card;
+  Atlas's concept tools refuse `organization/` slugs, and no dock in an organization folder
+  has them. A shell command, and an agent outside the app's own conversations, are not
+  judged; what they leave is caught only when the folder is read, and a changed ruling only
+  in Git.
 - **A very large folder.** Reading and judging run in Rust off the interface thread; the
   reader slice reports time and peak memory on 5,000 documents.
 
@@ -399,8 +421,11 @@ One word per thing. The localized sentences are data in `messages/<locale>/`.
 3. **Separation.** With the probe folder open, the code graph is empty, `validate_vault`
    reports no `missing-kind`, and the rail is the organization rail; with a codebase folder
    that also holds `organization/` documents, the map is unchanged.
-4. **Write judge.** An agent write that adds `ruled_out`, writes under `## My reading`, writes
-   outside `organization/`, or carries a quote not in its source is refused with the reason.
+4. **Write judge.** An agent write that adds or removes `ruled_out`, or changes anything under
+   `## My reading`, is refused from any conversation in the folder, by a file tool or by one
+   of Atlas's concept tools; a file write outside `organization/` is refused during a
+   read-the-sources turn. A claim whose quote is not in its source lands, is set aside at the
+   next read, and is named in the repair turn.
 5. **Screen.** A browser spec with the bridge stubbed shows the drawing's gap counts and the
    three figures with the stubbed counts, a disagreement's two answers with basis, speaker,
    date and quote, and that ruling one out moves the count.
@@ -428,8 +453,9 @@ One word per thing. The localized sentences are data in `messages/<locale>/`.
 2. The paper-differs-from-practice list as a document for the customer.
 3. A drawn organization: seats, who decides what, and where accounts differ, as its own design.
 4. Linking a system here to the codebase folder that describes it.
-5. Organization tools on the MCP server, and a local model path for sources that must not
-   leave the computer.
+5. Organization tools on the MCP server (a read-only judge an agent can call before it
+   writes would let it correct itself without a repair turn), and a local model path for
+   sources that must not leave the computer.
 6. One line in a codebase folder's Settings saying that the organization documents it holds
    belong in a folder of their own.
 
@@ -483,3 +509,8 @@ Each line is title, year, and what this spec takes from it.
   answer, never notes about the shape, and the read-the-sources request lists what does not
   fit in its reply instead (`2026-12-04-organization-shape.md`, "Changed after the probe").
 - 2026-12-04: a third sealed run with the changed request is recorded in the probe section.
+- 2026-12-04: after an independent review. The write judge refuses only what cannot be
+  corrected later (rulings, the person's reading) and shape is judged by reading, with one
+  repair turn, because a refusal's reason does not reach the agent and a link to a document
+  not written yet was being refused; the rules section says which rules code enforces; the
+  read log follows completed turns only; Atlas's concept tools refuse organization slugs.
