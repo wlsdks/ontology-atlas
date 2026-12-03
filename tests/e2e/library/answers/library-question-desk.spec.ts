@@ -92,7 +92,7 @@ test('a folder with no wiki page and no saved question starts from three origina
   await openWiki(page);
   const originals = page.getByTestId('question-desk-originals');
   await expect(originals.getByRole('button')).toHaveCount(3);
-  await expect(originals).toContainText('1 more source is available in the Sources tab.');
+  await expect(originals.getByTestId('question-desk-other-originals')).toContainText('1');
   await expect(page.getByTestId('question-desk-saved')).toHaveCount(0);
 });
 

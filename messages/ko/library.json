@@ -154,7 +154,7 @@
     "originalsTitle": "자료부터 읽기",
     "readOriginal": "읽기",
     "originalMeta": "{format} · {size} · 위키 {pages, number}개에서 인용",
-    "otherOriginals": "나머지 자료 {count, number}개는 자료 탭에서 볼 수 있어요.",
+    "otherOriginals": "나머지 자료 {count, number}개는 ‘자료’에서 볼 수 있어요.",
     "recentTitle": "최근에 쓴 위키 문서",
     "recentMeta": "{date} · 자료 {count, number}개 인용",
     "resultsHead": "찾은 구절 {count, number}개",

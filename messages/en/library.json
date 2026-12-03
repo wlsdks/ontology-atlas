@@ -154,7 +154,7 @@
     "originalsTitle": "Start with a source",
     "readOriginal": "Read",
     "originalMeta": "{format} · {size} · Cited by {pages, plural, one {# wiki page} other {# wiki pages}}",
-    "otherOriginals": "{count, plural, one {# more source is} other {# more sources are}} available in the Sources tab.",
+    "otherOriginals": "{count, plural, one {# more source is} other {# more sources are}} available in Sources.",
     "recentTitle": "Written recently",
     "recentMeta": "{date} · {count, plural, one {# source} other {# sources}}",
     "resultsHead": "{count, plural, one {# passage found} other {# passages found}}",

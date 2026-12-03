@@ -154,7 +154,7 @@
     "originalsTitle": "从来源开始",
     "readOriginal": "阅读",
     "originalMeta": "{format} · {size} · 被 {pages, number} 个 Wiki 页面引用",
-    "otherOriginals": "“来源”标签页中还有 {count, number} 份来源。",
+    "otherOriginals": "“来源”中还有 {count, number} 份来源。",
     "recentTitle": "最近写的 Wiki 页面",
     "recentMeta": "{date} · 引用 {count, number} 份来源",
     "resultsHead": "找到 {count, number} 段相关内容",

@@ -67,7 +67,11 @@ test("filing a retained answer preserves unmeasured evidence and the outstanding
 
   // The open dock folds the index at this window, so Sources is reached from the header's places.
   await expect(page.getByTestId("library-index")).toHaveAttribute("data-index-folded", "true");
+  await expect(page.getByTestId("library-place-wiki")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("library-place-sources")).toHaveAttribute("aria-checked", "false");
   await page.getByTestId("library-place-sources").click();
+  await expect(page.getByTestId("library-place-sources")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("library-place-wiki")).toHaveAttribute("aria-checked", "false");
   await expect(sourceRow.getByTestId("library-source-state-compiled")).toHaveCount(0);
   await expect(sourceRow).toHaveAttribute("title", /different version|recorded no hash/);
   await page.getByRole("button", { name: "Undo", exact: true }).click();

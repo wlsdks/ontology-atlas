@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { openLibraryWorkScenario } from "../library-work-harness";
-import { waitFrames } from "../settle";
+import { waitForAnimationsDone, waitFrames } from "../settle";
 import { openWikiPlace } from "./wiki-place";
 
 test.describe("Library live work activity", () => {
@@ -27,9 +27,22 @@ test.describe("Library live work activity", () => {
     await overview.getByTestId("sources-panel-file").first().click();
     await expect(overview).toHaveCount(0);
     await expect(page.getByTestId("library-page")).toHaveAttribute("data-library-state", "source");
-    await expect(page.getByTestId("library-index")).toHaveAttribute("data-index-folded", "true");
+    const index = page.getByTestId("library-index");
+    await expect(index).toHaveAttribute("data-index-folded", "true");
+    // Folded means not drawn: once the fold settles, no row is left partly showing at the edge.
+    await waitForAnimationsDone(index);
+    expect(await index.evaluate((column) => {
+      const edge = column.getBoundingClientRect();
+      const rows = [...column.querySelectorAll("button, a, [role='option']")].map((row) => row.getBoundingClientRect());
+      return {
+        width: edge.width,
+        rowsShowing: rows.filter((row) => row.width > 0 && row.right > edge.left && row.left < edge.right).length,
+        opacity: getComputedStyle(column.firstElementChild!).opacity,
+      };
+    })).toEqual({ width: 0, rowsShowing: 0, opacity: "0" });
     // The folded index takes its rows with it, so the header holds the places instead.
     await expect(page.getByTestId("library-place-sources")).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("library-place-wiki")).toHaveAttribute("aria-checked", "false");
     await page.keyboard.press("Escape");
     await expect(overview).toBeVisible();
 
