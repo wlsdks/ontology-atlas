@@ -278,7 +278,7 @@ above in the agent's terms; the probed text is the appendix of
 |---|---|
 | No folder open | The shared open-a-folder stage |
 | A codebase folder is open | Organization is not on the rail |
-| A codebase folder that also holds `organization/` documents | The code rail; one line in Settings says those documents belong in a folder of their own and are not read |
+| A codebase folder that also holds `organization/` documents | The code rail, unchanged; those documents are not read (a line in Settings saying so is under Later) |
 | Organization folder, no sources yet | One stage: drop the notes you already keep into Sources |
 | Sources and no documents yet | One stage with the primary action |
 | Reading the folder | The shared wait, then the band; nothing blocks input |
@@ -406,6 +406,8 @@ One word per thing. The localized sentences are data in `messages/<locale>/`.
 4. Linking a system here to the codebase folder that describes it.
 5. Organization tools on the MCP server, and a local model path for sources that must not
    leave the computer.
+6. One line in a codebase folder's Settings saying that the organization documents it holds
+   belong in a folder of their own.
 
 ## Owner questions
 
@@ -451,3 +453,5 @@ Each line is title, year, and what this spec takes from it.
 ## Revisions
 
 - 2026-12-04: first draft, with both probe runs and the shape revised from the first.
+- 2026-12-04: the Settings line for a codebase folder that holds organization documents moved
+  to Later; first run sets the organization choice apart from the three codebase choices.
