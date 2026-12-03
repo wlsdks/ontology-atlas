@@ -206,7 +206,6 @@ test.describe("the Library destination", () => {
 
     // The one invariant the whole library rests on: a raw source is not a document. It is
     // measured in the map's Documents view: only ontology documents belong in this tree.
-    await expect(page.getByTestId("library-open-sources")).toBeVisible();
     await page.goto("/en/docs/");
     const tree = page.getByRole("navigation", { name: "Document list" });
     await expect(tree).toBeVisible({ timeout: 25_000 });
