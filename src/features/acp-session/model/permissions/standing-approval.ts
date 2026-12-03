@@ -34,6 +34,12 @@ export interface StandingApprovalContext {
   enabled: boolean;
   vaultRoot: string | null;
   vaultMcpServerName: string | null;
+  /**
+   * The vault-relative organization document Atlas's judge found fitting the shape for this very
+   * request. An organization document may apply without a card only as that path, and then only
+   * where any other vault Markdown write may; without it every organization path shows the card.
+   */
+  organizationFits?: string | null;
 }
 
 export interface StandingApprovalAnswer {
@@ -71,7 +77,7 @@ function approvableTarget(request: AcpPermissionRequest, context: StandingApprov
     return atlasMode === 'write' ? approvableAtlasWrite(request, context) : null;
   }
   if (atlasMode === 'read') return passes(approvableAtlasRead(request, context));
-  return passes(approvableVaultEdit(request, context.vaultRoot));
+  return passes(approvableVaultEdit(request, context.vaultRoot, context.organizationFits ?? null));
 }
 
 function bareAtlasToolName(request: AcpPermissionRequest, context: StandingApprovalContext): string {
@@ -175,7 +181,13 @@ function pathArgumentsAgree(rawInput: Record<string, unknown>): boolean {
   return values.every((value) => typeof value === 'string') && new Set(values).size <= 1;
 }
 
-function approvableVaultEdit(request: AcpPermissionRequest, vaultRoot: string | null): string | null {
+/** The path the judge found fitting, when it names this very file; any other organization path is never approvable. */
+function approvableOrganizationEdit(below: readonly string[], organizationFits: string | null): string | null {
+  if (organizationFits === null) return null;
+  return below.join('/').normalize('NFC') === organizationFits.normalize('NFC') ? organizationFits : null;
+}
+
+function approvableVaultEdit(request: AcpPermissionRequest, vaultRoot: string | null, organizationFits: string | null): string | null {
   if (request.reviewKind !== 'permission' || request.toolKind !== 'edit') return null;
   if (request.toolName?.startsWith('mcp__')) return null;
   if (request.pathVerdict !== 'allow-inside-vault' || !pathArgumentsAgree(request.rawInput)) return null;
@@ -184,8 +196,9 @@ function approvableVaultEdit(request: AcpPermissionRequest, vaultRoot: string | 
   if (!filePath || !root || !filePath.startsWith('/') || !filePath.startsWith(`${root}/`)) return null;
   if (filePath.split(PATH_SEPARATOR).includes('..')) return null;
   const below = filePath.slice(root.length + 1).split(PATH_SEPARATOR).filter(Boolean);
-  // Organization documents are judged by the crate before this rule; reaching here means the judge
-  // gave no answer, so the person sees the card.
-  if (below.length > 0 && foldedSegment(below[0]) === ORGANIZATION_FOLDER) return null;
-  return isPlainVaultMarkdown(below) ? below[below.length - 1] : null;
+  if (!isPlainVaultMarkdown(below)) return null;
+  // An organization document passes only as the file Atlas's judge found fitting; the plain
+  // Markdown rule below never passes one.
+  if (foldedSegment(below[0]) === ORGANIZATION_FOLDER) return approvableOrganizationEdit(below, organizationFits);
+  return below[below.length - 1];
 }

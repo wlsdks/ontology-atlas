@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpEvent } from '../conversation/acp-events';
 import type { ActiveTurn } from '../turns/acp-turn';
@@ -6,7 +6,13 @@ import { askPermission, type PendingPermission, type PermissionAskSession } from
 import type { OrganizationWriteJudge } from './organization-write-judge';
 import type { AcpPermissionRequest } from './permission-request';
 
-vi.mock('@/shared/lib/agent-undo', () => ({ isTrackedByUndo: async () => true, isUndoReady: () => true }));
+const undo = vi.hoisted(() => ({ ready: true, tracked: true }));
+vi.mock('@/shared/lib/agent-undo', () => ({ isTrackedByUndo: async () => undo.tracked, isUndoReady: () => undo.ready }));
+
+beforeEach(() => {
+  undo.ready = true;
+  undo.tracked = true;
+});
 
 const OPTIONS = [
   { optionId: 'allow', kind: 'allow_once', name: 'Yes' },
@@ -29,8 +35,14 @@ function edit(filePath: string): AcpPermissionRequest {
 
 const ref = <Value,>(current: Value) => ({ current });
 
-/** A session with a turn running, writes applying without a card, and no caller rule at all. */
-function session(vaultRoot: string, organizationJudge: OrganizationWriteJudge | null) {
+interface SessionSetting {
+  /** False is the person's "Ask before every write". */
+  writesWithoutCard?: boolean;
+  modeId?: string | null;
+}
+
+/** A session with a turn running and no caller rule at all; by default writes may apply without a card. */
+function session(vaultRoot: string, organizationJudge: OrganizationWriteJudge | null, setting: SessionSetting = {}) {
   const events: AcpEvent[] = [];
   const pending: PendingPermission[] = [];
   const turn = {
@@ -48,7 +60,7 @@ function session(vaultRoot: string, organizationJudge: OrganizationWriteJudge | 
     activeTurnRef: ref(turn),
     sessionIdRef: ref('s-1'),
     latestUserRequestRef: ref('Tidy the folder.'),
-    choicesRef: ref({ currentModeId: null } as never),
+    choicesRef: ref({ currentModeId: setting.modeId ?? null } as never),
     autoDecideRef: ref(undefined),
     organizationJudge,
     approvedReceiptsRef: ref(new Map()),
@@ -57,7 +69,7 @@ function session(vaultRoot: string, organizationJudge: OrganizationWriteJudge | 
     openAsksRef: ref(0),
     askChainRef: ref(Promise.resolve()),
     setPending: (next) => { if (next && typeof next !== 'function') pending.push(next); },
-    writesWithoutCardNow: () => true,
+    writesWithoutCardNow: () => setting.writesWithoutCard ?? true,
     emitWorkReceipt: () => {},
     push: (event) => { events.push(event); },
     setApprovedOntologyWriteTracked: () => {},
@@ -72,8 +84,57 @@ const judging = (problems: Array<{ where: string; code: string; detail: string }
 const failing: OrganizationWriteJudge = { text: vi.fn(async () => null), judge: vi.fn(async () => { throw new Error('gone'); }) };
 const QUOTE = [{ where: 'organization/roles/x claim 1', code: 'quote-not-in-source', detail: 'I lead' }];
 
+const MAC_ROOT = '/Users/me/acme';
+const MAC_PATH = '/Users/me/acme/organization/roles/x.md';
+
+const applied = (events: AcpEvent[]) => events.some((event) => event.kind === 'notice' && event.text === 'applied-without-review');
+
+/** Each way the person's setting or the undo store keeps a card for a write that would otherwise apply. */
+const CARD_CONDITIONS: Array<{ name: string; setting: SessionSetting; undoReady?: boolean; tracked?: boolean; undoNotice?: boolean }> = [
+  { name: 'Ask before every write', setting: { writesWithoutCard: false } },
+  { name: 'undo is not ready', setting: {}, undoReady: false, undoNotice: true },
+  { name: 'plan mode', setting: { modeId: 'plan' } },
+  { name: 'the undo store does not copy the file', setting: {}, tracked: false },
+];
+
+describe('a document that fits the shape is then any other vault Markdown write', () => {
+  it('applies without a card, said as any write applied without review, when writes may and undo is ready', async () => {
+    const { value, events, pending } = session(MAC_ROOT, judging([]));
+    expect(await askPermission(edit(MAC_PATH), value)).toBe('allow');
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'notice', text: 'applied-without-review', detail: 'organization/roles/x.md' }));
+    expect(events.some((event) => event.kind === 'notice' && event.text === 'auto-allowed')).toBe(false);
+    expect(pending).toHaveLength(0);
+  });
+
+  it.each(CARD_CONDITIONS)('shows the card when $name', async ({ setting, undoReady = true, tracked = true, undoNotice = false }) => {
+    undo.ready = undoReady;
+    undo.tracked = tracked;
+    const { value, events, pending } = session(MAC_ROOT, judging([]), setting);
+    void askPermission(edit(MAC_PATH), value);
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    expect(applied(events)).toBe(false);
+    expect(events.some((event) => event.kind === 'notice' && event.text === 'undo-not-ready')).toBe(undoNotice);
+  });
+
+  it.each(CARD_CONDITIONS)('still refuses a document with a problem when $name', async ({ setting, undoReady = true, tracked = true }) => {
+    undo.ready = undoReady;
+    undo.tracked = tracked;
+    const { value, events, pending } = session(MAC_ROOT, judging(QUOTE), setting);
+    expect(await askPermission(edit(MAC_PATH), value)).toBeNull();
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'notice', text: 'auto-refused', detail: expect.stringContaining('the quote is not in its source word for word') }));
+    expect(pending).toHaveLength(0);
+  });
+
+  it('never lets a screen\'s own note apply a fitting document unasked', async () => {
+    const { value, pending } = session(MAC_ROOT, judging([]), { writesWithoutCard: false });
+    value.autoDecideRef.current = () => 'organization/roles/x.md';
+    void askPermission(edit(MAC_PATH), value);
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+  });
+});
+
 describe.each([
-  { system: 'macOS', root: '/Users/me/acme', path: '/Users/me/acme/organization/roles/x.md' },
+  { system: 'macOS', root: MAC_ROOT, path: MAC_PATH },
   { system: 'Windows', root: 'C:\\acme\\', path: 'C:\\acme\\organization\\roles\\x.md' },
 ])('every session judges an organization document before any card ($system)', ({ root, path }) => {
   it('refuses a write the crate finds a problem in, with the sentence, and shows no card', async () => {
@@ -83,18 +144,12 @@ describe.each([
     expect(pending).toHaveLength(0);
   });
 
-  it('allows a write the crate finds nothing in, with its path as the note', async () => {
-    const { value, events } = session(root, judging([]));
-    expect(await askPermission(edit(path), value)).toBe('allow');
-    expect(events).toContainEqual(expect.objectContaining({ kind: 'notice', text: 'auto-allowed', detail: 'organization/roles/x.md' }));
-  });
-
   it('shows the card when the judge fails or is absent, never applying the write unseen', async () => {
     for (const judge of [failing, null]) {
       const { value, events, pending } = session(root, judge);
       void askPermission(edit(path), value);
       await vi.waitFor(() => expect(pending).toHaveLength(1));
-      expect(events.some((event) => event.kind === 'notice' && event.text === 'applied-without-review')).toBe(false);
+      expect(applied(events)).toBe(false);
     }
   });
 });
@@ -102,16 +157,16 @@ describe.each([
 describe('the judge is not passed by a change of letter case', () => {
   it('judges Organization/roles/x.md as the same folder', async () => {
     const judge = judging(QUOTE);
-    const { value } = session('/Users/me/acme', judge);
+    const { value } = session(MAC_ROOT, judge);
     expect(await askPermission(edit('/Users/me/acme/Organization/roles/x.md'), value)).toBeNull();
-    expect(judge.judge).toHaveBeenCalledWith('/Users/me/acme', 'Organization/roles/x.md', 'the whole document');
+    expect(judge.judge).toHaveBeenCalledWith(MAC_ROOT, 'Organization/roles/x.md', 'the whole document');
   });
 
   it('leaves any other vault file to the write rules', async () => {
     const judge = judging(QUOTE);
-    const { value, events } = session('/Users/me/acme', judge);
+    const { value, events } = session(MAC_ROOT, judge);
     expect(await askPermission(edit('/Users/me/acme/wiki/a.md'), value)).toBe('allow');
     expect(judge.judge).not.toHaveBeenCalled();
-    expect(events).toContainEqual(expect.objectContaining({ text: 'applied-without-review' }));
+    expect(applied(events)).toBe(true);
   });
 });

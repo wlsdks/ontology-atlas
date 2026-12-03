@@ -1,3 +1,5 @@
+import { failureCodeOf } from '@/shared/lib/failures/failure-code';
+
 import { getTauriInvoke } from './tauri-vault-runtime';
 
 /**
@@ -171,8 +173,16 @@ const ERROR_CODES: readonly OrganizationErrorCode[] = [
   'organization-ruling-refused',
 ];
 
-/** The code a command refused with (`<code>` or `<code>: <detail>`), or `null` for any other failure. */
+const isOrganizationErrorCode = (code: string | null): code is OrganizationErrorCode =>
+  code !== null && (ERROR_CODES as readonly string[]).includes(code);
+
+/**
+ * The code a command refused with, or `null` for any other failure. A Tauri command rejects with
+ * the string `<code>` or `<code>: <detail>`; a coded failure carries its code.
+ */
 export function organizationErrorCode(error: unknown): OrganizationErrorCode | null {
-  const text = typeof error === 'string' ? error : error instanceof Error ? error.message : '';
-  return ERROR_CODES.find((code) => text === code || text.startsWith(`${code}:`)) ?? null;
+  const code = failureCodeOf(error);
+  if (isOrganizationErrorCode(code)) return code;
+  if (typeof error !== 'string') return null;
+  return ERROR_CODES.find((known) => error.startsWith(`${known}:`)) ?? null;
 }
