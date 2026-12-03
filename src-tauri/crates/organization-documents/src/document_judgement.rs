@@ -9,8 +9,8 @@ use serde::Serialize;
 use crate::organization_document::{ClaimsField, OrganizationDocument, RawClaim};
 use crate::shape::{
     commitment_state_rank, is_date, relation, AnswerKind, Basis, DocumentType, CLAIM_KEYS,
-    DOCUMENT_KEYS, DUE, ENDED, ENDED_WITHOUT_DATE, ORGANIZATION_DIR, QUOTE_MAX_CHARS, RULED_OUT,
-    SECTIONS, STATE,
+    DOCUMENT_KEYS, DUE, ENDED, ENDED_WITHOUT_DATE, ORGANIZATION_DIR, QUOTE_MAX_CHARS,
+    QUOTE_MIN_CHARS, RULED_OUT, SECTIONS, STATE,
 };
 use crate::source_text::{squash, SourceText};
 
@@ -264,6 +264,9 @@ fn judge_claim(
             report("source-missing".into(), format!("{source}: {reason}"));
         }
         Some(_) if quote.is_empty() => report("quote-missing".into(), String::new()),
+        Some(_) if quote.chars().filter(|c| !c.is_whitespace()).count() < QUOTE_MIN_CHARS => {
+            report("quote-too-short".into(), quote.clone());
+        }
         Some(_) if quote.chars().count() > QUOTE_MAX_CHARS => {
             report("quote-too-long".into(), quote.chars().count().to_string());
         }
@@ -368,7 +371,9 @@ mod tests {
         let sources: HashMap<String, SourceText> = [
             (
                 NOTES.to_string(),
-                SourceText::Squashed(squash("We agreed: the lead  signs above 500. \u{D55C}")),
+                SourceText::Squashed(squash(
+                    "We agreed: the lead  signs above 500. \u{D55C}\u{AE00}\u{D55C}\u{AE00}",
+                )),
             ),
             ("sources/scan.pdf".to_string(), SourceText::NotReadableHere),
             (
@@ -542,6 +547,11 @@ mod tests {
                 &["quote-missing"],
             ),
             (
+                "a quote of three characters",
+                decided_by(&[("quote", "\" 500 \"")]),
+                &["quote-too-short"],
+            ),
+            (
                 "a quote too long",
                 decided_by(&[("quote", long_quote.as_str())]),
                 &["quote-too-long"],
@@ -597,7 +607,10 @@ mod tests {
             codes(SLUG, &document("decision", &spaced)),
             Vec::<String>::new()
         );
-        let decomposed = decided_by(&[("quote", "\"\\u1112\\u1161\\u11AB\"")]);
+        let decomposed = decided_by(&[(
+            "quote",
+            "\"\\u1112\\u1161\\u11AB\\u1100\\u1173\\u11AF\\u1112\\u1161\\u11AB\\u1100\\u1173\\u11AF\"",
+        )]);
         assert_eq!(
             codes(SLUG, &document("decision", &decomposed)),
             Vec::<String>::new()

@@ -8,9 +8,10 @@ use std::collections::BTreeSet;
 use confined_files::VaultRoot;
 use organization_documents::{
     append_read_entry, judge_write, overview, read_folder, read_sources,
-    refuse_outside_organization, restore_ruled_out, rule_out, Overview, Problem, RulingRefusal,
-    READ_LOG_PATH, READ_LOG_SLUG,
+    refuse_outside_organization, restore_ruled_out, rule_out, CurrentFile, Overview, RulingRefusal,
+    Unreadable, WriteJudgement, READ_LOG_PATH, READ_LOG_SLUG,
 };
+use serde::Serialize;
 
 use crate::coded_error::coded;
 use crate::open_vault::pool::{run_on, Pool};
@@ -51,6 +52,42 @@ fn read_text(vault: &VaultRoot, slug: &str) -> Result<Option<ReadText>, String> 
     }))
 }
 
+/// What is at the vault path `path` before a write, read for the write judge. A file that is
+/// there but cannot be read as text is unreadable, never absent.
+enum CurrentText {
+    Absent,
+    Text(String),
+    Unreadable(String),
+}
+
+impl CurrentText {
+    fn read(vault: &VaultRoot, path: &str) -> Self {
+        let Some(slug) = path.strip_suffix(".md") else {
+            return Self::Absent;
+        };
+        let snapshot = vault
+            .read_path(slug)
+            .map_err(|error| error.to_string())
+            .and_then(|file| file.read_snapshot().map_err(|error| error.to_string()));
+        match snapshot {
+            Ok(None) => Self::Absent,
+            Ok(Some(snapshot)) => match String::from_utf8(snapshot.bytes) {
+                Ok(text) => Self::Text(text),
+                Err(_) => Self::Unreadable(Unreadable::NotUtf8.to_string()),
+            },
+            Err(reason) => Self::Unreadable(reason),
+        }
+    }
+
+    fn as_current(&self) -> CurrentFile<'_> {
+        match self {
+            Self::Absent => CurrentFile::Absent,
+            Self::Text(text) => CurrentFile::Text(text),
+            Self::Unreadable(reason) => CurrentFile::Unreadable(reason),
+        }
+    }
+}
+
 fn ruling_error(refusal: RulingRefusal) -> String {
     match refusal {
         RulingRefusal::NotAnOrganizationDocument(slug) => coded(NOT_A_DOCUMENT, slug),
@@ -58,49 +95,49 @@ fn ruling_error(refusal: RulingRefusal) -> String {
     }
 }
 
-/// A write prepared from one read: the new text, how many claims it changes, and the version of
-/// the file it was made from (`None` for a file that was not there).
+/// A write prepared from one read: the new text, the claims it changes (`None` for a write that
+/// is not a ruling), and the version of the file it was made from (`None` for a file that was not
+/// there).
 struct PreparedWrite {
     relative_path: String,
     text: String,
-    changed: usize,
+    claims: Option<Vec<usize>>,
     read_version: Option<f64>,
 }
 
 /// Writes `prepared` when it changes anything, refusing it when the file is no longer the version
-/// it was made from. Answers how many claims it changed.
-async fn write_prepared(root_path: String, prepared: PreparedWrite) -> Result<usize, String> {
-    if prepared.changed == 0 {
-        return Ok(0);
+/// it was made from. Answers the claims it changed.
+async fn write_prepared(root_path: String, prepared: PreparedWrite) -> Result<Vec<usize>, String> {
+    let PreparedWrite {
+        relative_path,
+        text,
+        claims,
+        read_version,
+    } = prepared;
+    if claims.as_ref().is_some_and(Vec::is_empty) {
+        return Ok(Vec::new());
     }
-    let changed_on_disk = || coded(FILE_CHANGED, &prepared.relative_path);
-    match prepared.read_version {
+    let changed_on_disk = || coded(FILE_CHANGED, &relative_path);
+    match read_version {
         Some(version) => {
-            write_vault_text_file(
-                root_path,
-                prepared.relative_path.clone(),
-                prepared.text,
-                Some(version),
-            )
-            .await
-            .map_err(|error| {
-                if error.starts_with("Vault conflict") {
-                    changed_on_disk()
-                } else {
-                    error
-                }
-            })?;
+            write_vault_text_file(root_path, relative_path.clone(), text, Some(version))
+                .await
+                .map_err(|error| {
+                    if error.starts_with("Vault conflict") {
+                        changed_on_disk()
+                    } else {
+                        error
+                    }
+                })?;
         }
         None => {
-            let created =
-                create_vault_text_file(root_path, prepared.relative_path.clone(), prepared.text)
-                    .await?;
+            let created = create_vault_text_file(root_path, relative_path.clone(), text).await?;
             if !created {
                 return Err(changed_on_disk());
             }
         }
     }
-    Ok(prepared.changed)
+    Ok(claims.unwrap_or_default())
 }
 
 /// The Organization screen's value for the granted folder at `root_path` on `today`. A document
@@ -117,23 +154,22 @@ pub(crate) async fn organization_overview(
     .await?)
 }
 
-/// The problems of an agent writing `text` at the vault path `path`; empty when it may.
+/// The judgement of an agent writing `text` at the vault path `path`: what refuses it, and what
+/// the folder's next read sets aside.
 #[tauri::command]
 pub(crate) async fn organization_judge_write(
     root_path: String,
     path: String,
     text: String,
-) -> Result<Vec<Problem>, String> {
+) -> Result<WriteJudgement, String> {
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
         let folder = read_folder(&vault);
-        let on_disk = path
-            .strip_suffix(".md")
-            .and_then(|slug| read_text(&vault, slug).ok().flatten());
+        let current = CurrentText::read(&vault, &path);
         Ok(judge_write(
             &path,
             &text,
-            on_disk.as_ref().map(|read| read.text.as_str()),
+            current.as_current(),
             &folder,
             |cited| read_sources(&vault, cited),
         ))
@@ -163,21 +199,27 @@ fn prepare_rule(
     Ok(PreparedWrite {
         relative_path: format!("{slug}.md"),
         text: ruled.text,
-        changed: ruled.changed,
+        claims: Some(ruled.claims),
         read_version: Some(read.last_modified),
     })
 }
 
-/// The Undo of the rulings of `says` on `slug`, made from one read of the document.
-fn prepare_restore(vault: &VaultRoot, slug: &str, says: &str) -> Result<PreparedWrite, String> {
+/// The Undo of the ruling that wrote `on` into the claims at `claims` of `slug`, made from one
+/// read of the document.
+fn prepare_restore(
+    vault: &VaultRoot,
+    slug: &str,
+    claims: &[usize],
+    on: &str,
+) -> Result<PreparedWrite, String> {
     refuse_outside_organization(slug).map_err(ruling_error)?;
     let read = read_text(vault, slug)?
         .ok_or_else(|| ruling_error(RulingRefusal::NoDocument(slug.to_string())))?;
-    let restored = restore_ruled_out(slug, &read.text, says).map_err(ruling_error)?;
+    let restored = restore_ruled_out(slug, &read.text, claims, on).map_err(ruling_error)?;
     Ok(PreparedWrite {
         relative_path: format!("{slug}.md"),
         text: restored.text,
-        changed: restored.changed,
+        claims: Some(restored.claims),
         read_version: Some(read.last_modified),
     })
 }
@@ -198,13 +240,21 @@ fn prepare_log_entry(
             sources,
             writer,
         ),
-        changed: 1,
+        claims: None,
         read_version: read.map(|read| read.last_modified),
     })
 }
 
+/// What a ruling wrote: the places in the document's `claims` list it ruled out, and the date it
+/// wrote on them, which its Undo hands back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct Ruling {
+    claims: Vec<usize>,
+    on: String,
+}
+
 /// Says `answer` is how it is for `says` on the document `slug`: every other standing answer is
-/// ruled out on `today`. Answers how many claims were ruled out.
+/// ruled out on `today`. Answers the claims ruled out, none when nothing changed.
 #[tauri::command]
 pub(crate) async fn organization_rule(
     root_path: String,
@@ -212,28 +262,32 @@ pub(crate) async fn organization_rule(
     says: String,
     answer: String,
     today: String,
-) -> Result<usize, String> {
+) -> Result<Ruling, String> {
     let vault = open(&root_path)?;
+    let on = today.clone();
     let prepared = run_on(Pool::Read, move || {
         Ok(prepare_rule(&vault, &slug, &says, &answer, &today))
     })
     .await??;
-    write_prepared(root_path, prepared).await
+    let claims = write_prepared(root_path, prepared).await?;
+    Ok(Ruling { claims, on })
 }
 
-/// Undoes the rulings of `says` on the document `slug`. Answers how many claims were restored.
+/// Undoes one ruling: removes `ruled_out` from the claims at `claims` of the document `slug`
+/// where it still says `on`. Answers how many claims were restored.
 #[tauri::command]
 pub(crate) async fn organization_restore(
     root_path: String,
     slug: String,
-    says: String,
+    claims: Vec<usize>,
+    on: String,
 ) -> Result<usize, String> {
     let vault = open(&root_path)?;
     let prepared = run_on(Pool::Read, move || {
-        Ok(prepare_restore(&vault, &slug, &says))
+        Ok(prepare_restore(&vault, &slug, &claims, &on))
     })
     .await??;
-    write_prepared(root_path, prepared).await
+    Ok(write_prepared(root_path, prepared).await?.len())
 }
 
 /// Appends one entry to `organization/_log.md`: `sources` were read at `at` by `writer`.
@@ -326,21 +380,33 @@ mod tests {
         }
     }
 
-    fn rule(folder: &Folder, slug: &str, answer: &str) -> Result<usize, String> {
+    fn rule_on(folder: &Folder, slug: &str, answer: &str, today: &str) -> Result<Ruling, String> {
         block_on(organization_rule(
             folder.root(),
             slug.into(),
             "threshold".into(),
             answer.into(),
-            "2026-11-25".into(),
+            today.into(),
         ))
     }
 
-    fn restore(folder: &Folder, slug: &str) -> Result<usize, String> {
+    fn rule(folder: &Folder, slug: &str, answer: &str) -> Result<Ruling, String> {
+        rule_on(folder, slug, answer, "2026-11-25")
+    }
+
+    fn ruling(claims: &[usize], on: &str) -> Ruling {
+        Ruling {
+            claims: claims.to_vec(),
+            on: on.into(),
+        }
+    }
+
+    fn restore(folder: &Folder, slug: &str, ruled: &Ruling) -> Result<usize, String> {
         block_on(organization_restore(
             folder.root(),
             slug.into(),
-            "threshold".into(),
+            ruled.claims.clone(),
+            ruled.on.clone(),
         ))
     }
 
@@ -363,22 +429,25 @@ mod tests {
             serde_json::json!(["sources/unread.md"])
         );
 
-        assert_eq!(rule(&folder, SLUG, "700"), Ok(1));
+        let ruled = rule(&folder, SLUG, "700").unwrap();
+        assert_eq!(ruled, ruling(&[0], "2026-11-25"));
         let file = folder.path(&format!("{SLUG}.md"));
         assert!(std::fs::read_to_string(&file)
             .unwrap()
             .contains("    ruled_out: 2026-11-25\n"));
-        assert_eq!(rule(&folder, SLUG, "700"), Ok(0));
-        assert_eq!(restore(&folder, SLUG), Ok(1));
+        assert_eq!(rule(&folder, SLUG, "700"), Ok(ruling(&[], "2026-11-25")));
+        assert_eq!(restore(&folder, SLUG, &ruled), Ok(1));
         assert_eq!(std::fs::read_to_string(&file).unwrap(), RULED_DOCUMENT);
 
-        let problems = block_on(organization_judge_write(
+        let judged = block_on(organization_judge_write(
             folder.root(),
             "notes.md".into(),
             "x".into(),
         ))
         .unwrap();
-        assert_eq!(problems[0].code, "outside-organization");
+        let json = serde_json::to_value(&judged).unwrap();
+        assert_eq!(json["refused"][0]["code"], "outside-organization");
+        assert_eq!(json["setAside"], serde_json::json!([]));
 
         for _ in 0..2 {
             block_on(organization_log_read(
@@ -405,7 +474,10 @@ mod tests {
         for slug in ["capabilities/x", "organization/_log"] {
             let expected = format!("{NOT_A_DOCUMENT}: {slug}");
             assert_eq!(rule(&folder, slug, "700"), Err(expected.clone()));
-            assert_eq!(restore(&folder, slug), Err(expected));
+            assert_eq!(
+                restore(&folder, slug, &ruling(&[0], "2026-11-21")),
+                Err(expected)
+            );
         }
         assert_eq!(
             std::fs::read_to_string(folder.path("capabilities/x.md")).unwrap(),
@@ -431,14 +503,14 @@ mod tests {
             edited_by_an_agent
         );
 
-        assert_eq!(rule(&folder, SLUG, "700"), Ok(1));
+        assert_eq!(rule(&folder, SLUG, "700"), Ok(ruling(&[0], "2026-11-25")));
         folder.write(
             &format!("{SLUG}.md"),
             std::fs::read(folder.path(&format!("{SLUG}.md")))
                 .unwrap()
                 .as_slice(),
         );
-        let prepared = prepare_restore(&vault, SLUG, "threshold").unwrap();
+        let prepared = prepare_restore(&vault, SLUG, &[0], "2026-11-25").unwrap();
         std::fs::write(folder.path(&format!("{SLUG}.md")), &edited_by_an_agent).unwrap();
         assert_eq!(
             block_on(write_prepared(folder.root(), prepared)),
@@ -467,7 +539,22 @@ mod tests {
 
         let refused = coded(NOT_UTF8, SLUG);
         assert_eq!(rule(&folder, SLUG, "700"), Err(refused.clone()));
-        assert_eq!(restore(&folder, SLUG), Err(refused));
+        assert_eq!(
+            restore(&folder, SLUG, &ruling(&[0], "2026-11-25")),
+            Err(refused)
+        );
+        let judged = block_on(organization_judge_write(
+            folder.root(),
+            format!("{SLUG}.md"),
+            RULED_DOCUMENT.into(),
+        ))
+        .unwrap();
+        let codes: Vec<&str> = judged
+            .refused
+            .iter()
+            .map(|problem| problem.code.as_str())
+            .collect();
+        assert_eq!(codes, ["current-unreadable"]);
         assert_eq!(
             block_on(organization_log_read(
                 folder.root(),
@@ -483,5 +570,120 @@ mod tests {
         );
         let answer = block_on(organization_overview(folder.root(), "2026-11-25".into())).unwrap();
         assert_eq!((answer.documents_read, answer.documents_unreadable), (0, 1));
+    }
+
+    #[test]
+    fn a_file_in_another_encoding_or_with_broken_yaml_refuses_a_whole_write_over_it() {
+        let folder = Folder::plant("current-unreadable");
+        // A title and a note written in CP949, the Korean Windows code page: not UTF-8.
+        let mut cp949 =
+            b"---\ntype: decision\ntitle: \xC7\xD1\xB5\xB5\nsummary: S\nclaims: []\n---\n".to_vec();
+        cp949.extend_from_slice(
+            b"\n## Summary\n\n## Open questions\n\n## My reading\n\xB3\xBB \xB8\xDE\xB8\xF0\n",
+        );
+        let broken = "---\ntype: [decision\n---\n\n## My reading\nMine.\n";
+        for on_disk in [cp949.as_slice(), broken.as_bytes()] {
+            folder.write(&format!("{SLUG}.md"), on_disk);
+            let judged = block_on(organization_judge_write(
+                folder.root(),
+                format!("{SLUG}.md"),
+                RULED_DOCUMENT.into(),
+            ))
+            .unwrap();
+            let codes: Vec<&str> = judged
+                .refused
+                .iter()
+                .map(|problem| problem.code.as_str())
+                .collect();
+            assert_eq!(codes, ["current-unreadable"]);
+        }
+    }
+
+    #[test]
+    fn undo_of_a_later_ruling_keeps_an_earlier_ruling_of_the_same_relation_byte_for_byte() {
+        let folder = Folder::plant("two-rulings");
+        let file = format!("{SLUG}.md");
+        let day_one = rule_on(&folder, SLUG, "700", "2026-11-21").unwrap();
+        assert_eq!(day_one, ruling(&[0], "2026-11-21"));
+        let after_day_one = std::fs::read_to_string(folder.path(&file)).unwrap();
+        let with_a_new_claim = after_day_one.replace(
+            "---\n\n## Summary",
+            "  - says: threshold\n    value: 900\n    basis: seen\n    when: 2026-11-24\n    source: sources/manual.md\n    quote: \"and now 700\"\n---\n\n## Summary",
+        );
+        folder.write(&file, with_a_new_claim.as_bytes());
+        let day_five = rule_on(&folder, SLUG, "700", "2026-11-25").unwrap();
+        assert_eq!(day_five, ruling(&[2], "2026-11-25"));
+        assert_eq!(restore(&folder, SLUG, &day_five), Ok(1));
+        let undone = std::fs::read_to_string(folder.path(&file)).unwrap();
+        assert_eq!(undone, with_a_new_claim);
+        assert!(undone.contains("    quote: \"above 500\"\n    ruled_out: 2026-11-21\n"));
+    }
+
+    fn copy_folder(from: &Path, to: &Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            let target = to.join(entry.file_name());
+            if entry.file_type().unwrap().is_dir() {
+                copy_folder(&entry.path(), &target);
+            } else {
+                write_dated_long_ago(&target, &std::fs::read(entry.path()).unwrap());
+            }
+        }
+    }
+
+    /// The committed fixture, end to end through the commands the screen calls: a place where
+    /// accounts differ is ruled on, leaves the list and dates the paper, and its Undo gives back
+    /// the first overview.
+    #[test]
+    fn ruling_on_the_fixture_and_undoing_it_gives_back_the_first_overview() {
+        let folder = Folder::plant("fixture");
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("crates/organization-documents/tests/fixtures/folder");
+        let _ = std::fs::remove_dir_all(folder.path("organization"));
+        copy_folder(&fixture, &folder.vault);
+        let overview_json = || {
+            serde_json::to_value(
+                block_on(organization_overview(folder.root(), "2026-11-25".into())).unwrap(),
+            )
+            .unwrap()
+        };
+        let slug = "organization/decisions/refund-threshold";
+        let differs_here = |json: &serde_json::Value| {
+            json["accountsDiffer"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["slug"] == slug && row["says"] == "decided_by")
+        };
+        let first = overview_json();
+        assert!(differs_here(&first), "{}", first["accountsDiffer"]);
+
+        let ruled = block_on(organization_rule(
+            folder.root(),
+            slug.into(),
+            "decided_by".into(),
+            "organization/roles/finance-lead".into(),
+            "2026-11-25".into(),
+        ))
+        .unwrap();
+        assert_eq!(ruled.claims.len(), 1);
+        let after = overview_json();
+        assert!(!differs_here(&after), "{}", after["accountsDiffer"]);
+        let paper: Vec<&serde_json::Value> = after["paperOutOfDate"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["slug"] == slug && row["says"] == "decided_by")
+            .collect();
+        assert_eq!(paper.len(), 1, "{}", after["paperOutOfDate"]);
+        assert_eq!(paper[0]["why"], "ruledOut");
+        assert_eq!(
+            paper[0]["now"],
+            serde_json::json!(["organization/roles/finance-lead"])
+        );
+
+        assert_eq!(restore(&folder, slug, &ruled), Ok(1));
+        assert_eq!(overview_json(), first);
     }
 }

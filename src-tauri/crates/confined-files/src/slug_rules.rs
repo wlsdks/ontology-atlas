@@ -22,6 +22,10 @@ pub const AGENT_INSTRUCTION_FILE_STEMS: [&str; 5] = [
     "gemini",
 ];
 
+/// The folder an organization folder keeps its documents in, compared after NFC and lower-casing.
+/// Those documents are not concepts: the app writes them as files, judging each write first.
+const ORGANIZATION_DOCUMENTS_DIR: &str = "organization";
+
 /// Why a write tool may not create, edit or delete the file a slug names.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum UnwritableReason {
@@ -61,6 +65,10 @@ pub enum UnwritableReason {
     /// The vault README, which a write tool never authors.
     #[error("the slug is the vault README")]
     VaultReadme,
+    /// A file under `organization/`, in any letter case: an organization folder's document, which
+    /// is not a concept and which only the app writes, after judging the write.
+    #[error("the slug names a file under organization/, which holds organization documents")]
+    OrganizationDocument,
 }
 
 // A constant pattern: the tests below compile and run it on every build.
@@ -98,6 +106,12 @@ fn ends_like_short_file_name(segment: &str) -> bool {
             == Some(&b'~')
 }
 
+fn nfc_lowercase(text: &str) -> String {
+    ComposingNormalizerBorrowed::new_nfc()
+        .normalize(text)
+        .to_lowercase()
+}
+
 fn nfkc_lowercase(text: &str) -> String {
     ComposingNormalizerBorrowed::new_nfkc()
         .normalize(text)
@@ -106,7 +120,8 @@ fn nfkc_lowercase(text: &str) -> String {
 
 /// Why a write tool may not create, edit or delete the file `slug` names, or `None` when it may:
 /// an invisible character, a backslash or a colon on Windows, a Windows short-name ending, a hidden
-/// segment, an agent instruction file in any letter case, or the vault README. A Windows device name is not
+/// segment, an agent instruction file in any letter case, a file under `organization/` in any letter
+/// case, or the vault README. A Windows device name is not
 /// among them: it bars a file from being created ([`device_name_reason`]), not from being edited.
 pub fn unwritable_slug_reason(slug: &str) -> Option<UnwritableReason> {
     if let Some(found) = INVISIBLE_CHARACTER.find(slug) {
@@ -143,6 +158,10 @@ pub fn unwritable_slug_reason(slug: &str) -> Option<UnwritableReason> {
         return Some(UnwritableReason::AgentInstructionFile {
             file_name: last.to_string(),
         });
+    }
+    let first = segments.first().copied().unwrap_or("");
+    if segments.len() > 1 && nfc_lowercase(first) == ORGANIZATION_DOCUMENTS_DIR {
+        return Some(UnwritableReason::OrganizationDocument);
     }
     (segments.len() == 1 && stem == "readme").then_some(UnwritableReason::VaultReadme)
 }
@@ -348,5 +367,30 @@ mod tests {
         );
         assert_eq!(unwritable_slug_reason("docs/README"), None);
         assert_eq!(unwritable_slug_reason("capabilities/read-vault"), None);
+    }
+
+    #[test]
+    fn a_file_under_the_organization_folder_is_refused_in_any_letter_case() {
+        for slug in [
+            "organization/roles/x",
+            "Organization/roles/x",
+            "ORGANIZATION/decisions/refunds",
+            "organization/_log",
+            "organization/_template",
+        ] {
+            assert_eq!(
+                unwritable_slug_reason(slug),
+                Some(UnwritableReason::OrganizationDocument),
+                "{slug}"
+            );
+        }
+        for slug in [
+            "organization",
+            "domains/organization",
+            "organizations/roles/x",
+            "capabilities/organization-chart",
+        ] {
+            assert_eq!(unwritable_slug_reason(slug), None, "{slug}");
+        }
     }
 }
