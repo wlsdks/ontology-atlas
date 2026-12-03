@@ -1,5 +1,6 @@
 //! The one write a person makes: say which answer is how it is. Every other standing claim of the
-//! relation gains `ruled_out: <date>` as a line of its own, and Undo removes those lines again.
+//! relation gains `ruled_out: <date>` as a line of its own, and Undo removes those lines again
+//! from the claims that ruling named, and only where they still carry its date.
 //! Every other byte of the file stays: key order, quoting, comments, line endings, the body.
 
 use crate::folder_read::FolderRead;
@@ -46,11 +47,12 @@ impl std::fmt::Display for RulingRefusal {
     }
 }
 
-/// A document's new text and how many claims it changed; `0` leaves the text as it was.
+/// A document's new text and the claims it changed, as places in the `claims` list, ascending;
+/// none leaves the text as it was.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ruled {
     pub text: String,
-    pub changed: usize,
+    pub claims: Vec<usize>,
 }
 
 /// Rules out, on `today`, every standing claim of `says` on `slug` that gives an answer other than
@@ -116,6 +118,7 @@ pub fn rule_claims_out(
     let document = read(text)?;
     let lines = RegionLines::of(&document);
     let mut insertions: Vec<(usize, String)> = Vec::new();
+    let mut ruled = Vec::new();
     for index in claim_indexes {
         let Some(claim) = document.claims().get(*index) else {
             continue;
@@ -135,8 +138,10 @@ pub fn rule_claims_out(
             document.line_ending
         );
         insertions.push((lines.end_of(last), line));
+        ruled.push(*index);
     }
-    let changed = insertions.len();
+    ruled.sort_unstable();
+    ruled.dedup();
     insertions.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
     let mut edited = text.to_string();
     for (at, line) in insertions {
@@ -153,19 +158,26 @@ pub fn rule_claims_out(
     )?;
     Ok(Ruled {
         text: edited,
-        changed,
+        claims: ruled,
     })
 }
 
-/// Removes the `ruled_out` line of every claim of `says` that carries one: the Undo of a ruling.
-pub fn restore_ruled_out(slug: &str, text: &str, says: &str) -> Result<Ruled, RulingRefusal> {
+/// The Undo of one ruling: removes the `ruled_out` line of each claim at `claim_indexes` whose
+/// line still says `on`, the date that ruling wrote. A claim ruled out on another day keeps its
+/// line.
+pub fn restore_ruled_out(
+    slug: &str,
+    text: &str,
+    claim_indexes: &[usize],
+    on: &str,
+) -> Result<Ruled, RulingRefusal> {
     refuse_outside_organization(slug)?;
     let document = read(text)?;
     let lines = RegionLines::of(&document);
     let mut removals: Vec<std::ops::Range<usize>> = Vec::new();
     let mut restored = Vec::new();
     for (index, claim) in document.claims().iter().enumerate() {
-        if claim.text("says") != Some(says) || !claim.has(RULED_OUT) {
+        if !claim_indexes.contains(&index) || claim.text(RULED_OUT) != Some(on) {
             continue;
         }
         let span = lines.claim_lines(claim, index)?;
@@ -181,7 +193,6 @@ pub fn restore_ruled_out(slug: &str, text: &str, says: &str) -> Result<Ruled, Ru
         removals.push(lines.start_of(line)..lines.end_of(line));
         restored.push(index);
     }
-    let changed = removals.len();
     let mut edited = text.to_string();
     for range in removals.into_iter().rev() {
         edited.replace_range(range, "");
@@ -189,7 +200,7 @@ pub fn restore_ruled_out(slug: &str, text: &str, says: &str) -> Result<Ruled, Ru
     check_only_rulings_changed(&document, &edited, |index| restored.contains(&index), None)?;
     Ok(Ruled {
         text: edited,
-        changed,
+        claims: restored,
     })
 }
 
@@ -334,14 +345,14 @@ mod tests {
     #[test]
     fn ruling_a_claim_out_adds_one_line_and_restoring_gives_back_the_same_bytes() {
         let ruled = rule_claims_out(HAND_EDITED, &[0], "2026-11-25").unwrap();
-        assert_eq!(ruled.changed, 1);
+        assert_eq!(ruled.claims, [0]);
         let expected = HAND_EDITED.replace(
             "    quote: \"above 300 needs approval\" # copied\r\n",
             "    quote: \"above 300 needs approval\" # copied\r\n    ruled_out: 2026-11-25\r\n",
         );
         assert_eq!(ruled.text, expected);
-        let restored = restore_ruled_out(SLUG, &ruled.text, "threshold").unwrap();
-        assert_eq!(restored.changed, 1);
+        let restored = restore_ruled_out(SLUG, &ruled.text, &ruled.claims, "2026-11-25").unwrap();
+        assert_eq!(restored.claims, [0]);
         assert_eq!(restored.text, HAND_EDITED);
     }
 
@@ -352,7 +363,7 @@ mod tests {
             .text
             .contains("    quote: now 700\r\n    ruled_out: 2026-11-25\r\n---\r\n"));
         assert_eq!(
-            restore_ruled_out(SLUG, &ruled.text, "decided_by")
+            restore_ruled_out(SLUG, &ruled.text, &[2], "2026-11-25")
                 .unwrap()
                 .text,
             HAND_EDITED
@@ -364,11 +375,27 @@ mod tests {
         let ruled = rule_claims_out(HAND_EDITED, &[0], "2026-11-25").unwrap();
         let again = rule_claims_out(&ruled.text, &[0], "2026-11-26").unwrap();
         assert_eq!(
-            (again.changed, again.text.as_str()),
-            (0, ruled.text.as_str())
+            (again.claims.as_slice(), again.text.as_str()),
+            (&[][..], ruled.text.as_str())
         );
-        let none = restore_ruled_out(SLUG, HAND_EDITED, "threshold").unwrap();
-        assert_eq!((none.changed, none.text.as_str()), (0, HAND_EDITED));
+        let none = restore_ruled_out(SLUG, HAND_EDITED, &[0, 1], "2026-11-25").unwrap();
+        assert_eq!(
+            (none.claims.as_slice(), none.text.as_str()),
+            (&[][..], HAND_EDITED)
+        );
+    }
+
+    #[test]
+    fn undo_restores_only_the_claims_its_ruling_named_and_only_on_its_date() {
+        let day_one = rule_claims_out(HAND_EDITED, &[0], "2026-11-21").unwrap();
+        let day_five = rule_claims_out(&day_one.text, &[0, 1], "2026-11-25").unwrap();
+        assert_eq!(day_five.claims, [1]);
+        let undone =
+            restore_ruled_out(SLUG, &day_five.text, &day_five.claims, "2026-11-25").unwrap();
+        assert_eq!(undone.claims, [1]);
+        assert_eq!(undone.text, day_one.text);
+        let wrong_day = restore_ruled_out(SLUG, &day_five.text, &[0, 1], "2026-11-24").unwrap();
+        assert_eq!(wrong_day.text, day_five.text);
     }
 
     #[test]
@@ -392,7 +419,7 @@ mod tests {
         ] {
             let refusal = RulingRefusal::NotAnOrganizationDocument(slug.to_string());
             assert_eq!(
-                restore_ruled_out(slug, &ruled, "threshold"),
+                restore_ruled_out(slug, &ruled, &[0], "2026-11-25"),
                 Err(refusal.clone())
             );
             let folder = FolderRead::default();

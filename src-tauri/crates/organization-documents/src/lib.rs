@@ -38,4 +38,4 @@ pub use signals::{
     SignalDocument, Signals,
 };
 pub use source_text::{read_sources, squash, SourceText, SOURCE_MAX_BYTES};
-pub use write_judgement::judge_write;
+pub use write_judgement::{judge_write, CurrentFile, WriteJudgement};
