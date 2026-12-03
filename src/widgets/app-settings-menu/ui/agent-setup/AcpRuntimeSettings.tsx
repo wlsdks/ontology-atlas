@@ -15,7 +15,8 @@ import { TermHint } from '@/shared/ui/hints/term-hint';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { detectAcpRuntimes, type AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 import { isGuardedRuntime } from '@/features/acp-session';
-import { AGENT_CLIENTS } from '@/entities/vault-session';
+import { AGENT_CLIENTS, useLocalVault } from '@/entities/vault-session';
+import { AgentsReachFolder } from './AgentsReachFolder';
 import { RowStateBadge } from '@/features/docs-vault-local';
 import { requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { usePanelPresence, useSurfaceSwap } from '@/shared/lib/render-timing/use-presence';
@@ -76,6 +77,7 @@ export function AcpRuntimeSettings({
     "acp-runtimes",
     null,
   );
+  const folderName = useLocalVault('handle').handle?.name ?? null;
   const [checking, setChecking] = useState(false);
   /* The first pass skips the login check, so `login-unknown` then means "not asked yet". */
   const [loginChecked, setLoginChecked] = useState(false);
@@ -252,6 +254,12 @@ export function AcpRuntimeSettings({
           </div>
         ) : null}
 
+        {embedded && ready.length > 0 ? (
+          <AgentsReachFolder
+            agents={ready.map((runtime) => ({ id: runtime.id, ...runtimeMark(runtime) }))}
+            folderName={folderName}
+          />
+        ) : null}
         {runtimes === null ? (
           /*
            * Named while the scan runs and counted once it answers, so the heading that holds the
