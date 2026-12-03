@@ -31,6 +31,7 @@ import { rowsSetAside, setRowsAside } from '../model/set-aside-rows';
 import { reservedDocuments, settleBatch, statementKey } from '../model/settle-batch';
 import { sentRowsUnchanged, turnDifference, type TurnDifference } from '../model/turn-difference';
 import { arrivalFigure, figureCounts, figureGroups, unknownKey, type UnknownFigure } from '../model/unknown-figures';
+import { unknownsListIndex } from '../model/unknowns-list-index';
 import { useRecordedUnknowns } from '../model/use-recorded-unknowns';
 import { useUnknownsAgent, type UnknownsRequestKind } from '../model/use-unknowns-agent';
 import { UnknownDetail } from './UnknownDetail';
@@ -99,8 +100,8 @@ export function UnknownsPage() {
   const figure = picked && picked.rootPath === rootPath ? picked.figure : arrivalFigure(rows);
   const groups = useMemo(() => figureGroups(rows, figure), [rows, figure]);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const shownKeys = useMemo(() => groups.flatMap((group) => group.rows.map(unknownKey)), [groups]);
-  const currentKey = selectedKey !== null && shownKeys.includes(selectedKey) ? selectedKey : shownKeys[0] ?? null;
+  const listIndex = useMemo(() => unknownsListIndex(groups), [groups]);
+  const currentKey = selectedKey !== null && listIndex.position.has(selectedKey) ? selectedKey : listIndex.keys[0] ?? null;
   const selected = useMemo(() => rows.find((row) => unknownKey(row) === currentKey) ?? null, [rows, currentKey]);
   const reserved = useMemo(() => reservedDocuments(rows), [rows]);
   // The set is held for the app session; the page renders again when a turn adds to it.
@@ -346,6 +347,7 @@ export function UnknownsPage() {
               <div className="grid min-w-0 gap-6 @[44rem]/unknowns:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
                 <UnknownsList
                   groups={groups}
+                  index={listIndex}
                   labels={labels}
                   label={t(FIGURE_LABEL[figure])}
                   selectedKey={currentKey}
