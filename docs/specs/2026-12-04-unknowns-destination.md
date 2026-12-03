@@ -103,7 +103,8 @@ checked six outcomes by hand, all four questions among them, and all six were ri
 example the relation note in `capabilities/agent-connector-setup` describes a
 `verify_mcp_server` command in `src-tauri/src/agent_setup.rs`, a 60-line file that holds no
 such command. The replay also showed that a closing line such as "Nothing open" would be
-counted as a new unknown; the rule on the section's last line comes from that.
+counted as a new unknown; the rule on the section's last line comes from that. `validate_vault`
+on the replayed folder reported no error and no warning the copy did not already have.
 
 ## Patterns that already worked
 
@@ -223,9 +224,9 @@ not count); never touch a "Not mapped yet" line or a review mark; skip a
 reserved document and say so; cite only files that were opened; finish with `validate_vault` and
 a short account per line.
 
-**Record an answer.** Given the concept, the question as written, the answer as typed, the
-person's name and the date: write what the answer establishes into the body where it belongs,
-followed by "(answered by NAME, DATE)"; add or change a relation only when the answer states
+**Record an answer.** Given the concept, the question as written, the answer as typed and the
+date: write what the answer establishes into the body where it belongs, followed by "(a person's
+answer, DATE)", with no name asked for or written; add or change a relation only when the answer states
 one; remove the question; add nothing the answer does not say. When the answer contradicts the
 code or another claim in the document, keep the question, add the answer beneath it as given, and
 say so in the conversation.
@@ -352,3 +353,4 @@ change in four message files.
 - 2026-12-04: first draft.
 - 2026-12-04: after the replay, a section with nothing open ends in a done task item, so the
   closing line is not read back as an unknown.
+- 2026-12-04: an answer is recorded as a person's, without a name.
