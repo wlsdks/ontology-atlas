@@ -26,6 +26,7 @@ import {
   isMappingActive,
   isRunActive,
   isScheduledActive,
+  isSettleTurn,
   isTurnActive,
   libraryRingRun,
   mappingFraction,
@@ -54,6 +55,7 @@ import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-contex
 import { topologyReturnAddress } from "@/entities/knowledge-graph";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { LibraryFolderMirror, LibraryRoundsProvider } from "@/views/library";
+import { useForYouCount } from "@/views/unknowns";
 import { screenPathOf, withSearch } from "@/shared/lib/navigation/app-address";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -247,12 +249,15 @@ function AppNavRailSlot() {
 
   const atAgents = resolveActiveNavDestination(pathname) === "agents";
   const installNotice = useInstallNotice(atAgents);
-  const { rail: workRuns, meaningRunId } = useRailWorkRuns();
+  const { rail: workRuns, meaningRunId, settleEnds } = useRailWorkRuns();
 
   const visibleDestinations = useMemo(
     () => destinationsForVaultShape(vault.manifest ? describeVaultShape(vault.manifest.docs) : null),
     [vault.manifest],
   );
+  const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
+  const unknownsShown = Boolean(vault.manifest) && visibleDestinations.has("unknowns");
+  const unknownsCount = useForYouCount(unknownsShown ? rootPath : null, vault.manifest, settleEnds);
   // The badge reads the Git workbench's changeset, or the rail and destination could disagree.
   const { changeset: gitChangeset } = useAtlasGitContext();
   const gitDirtyCount = gitChangeset.touchedNodeIds.size;
@@ -300,6 +305,7 @@ function AppNavRailSlot() {
         }
         gitDirtyCount={gitDirtyCount}
         agentsNoticeCount={installNotice.count}
+        unknownsCount={unknownsCount}
         workRuns={workRuns}
         visibleDestinations={shownDestinations}
       />
@@ -314,8 +320,11 @@ function AppNavRailSlot() {
   );
 }
 
-/** Changes only when a run's phase or card does; the meaning run's fraction joins in `WorkRunRail`. */
-function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null } {
+/**
+ * Changes only when a run's phase or card does; the meaning run's fraction joins in `WorkRunRail`.
+ * A settle turn rings the Unknowns row; `settleEnds` names the ones that ended, for its count.
+ */
+function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null; settleEnds: string } {
   const snapshot = useWorkRunSnapshot();
   const folder = useVaultSessionIdentityScope();
   return useMemo(() => {
@@ -325,9 +334,20 @@ function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null }
     let scheduledUnseen = 0;
     let libraryWaiting = false;
     let libraryUnseen = 0;
+    let settleRunning = false;
+    let settleWaiting = false;
+    let settleUnseen = 0;
+    const settleEnded: number[] = [];
     for (const entry of snapshot.runs.values()) {
       if (entry.run.folder !== folder) continue;
-      if (entry.kind === "check") {
+      if (entry.kind === "turn" && isSettleTurn(entry.run)) {
+        if (entry.run.phase === "asking") settleWaiting = true;
+        else if (isTurnActive(entry.run)) settleRunning = true;
+        else {
+          settleEnded.push(entry.run.id);
+          if (entry.run.unseen) settleUnseen += 1;
+        }
+      } else if (entry.kind === "check") {
         if (!isRunActive(entry.run) && entry.run.unseen) libraryUnseen += 1;
       } else if (entry.kind === "turn") {
         if (entry.run.phase === "asking") libraryWaiting = true;
@@ -343,9 +363,12 @@ function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null }
     // A mapping run carries the open folder's root path, as the map's conversation keys it.
     const mapping = snapshot.folderRoot === null ? null : mappingRailRun(folderMappingRun(snapshot, snapshot.folderRoot));
     if (mapping) rail.push(mapping);
+    if (settleWaiting) rail.push({ destination: "unknowns", state: "waiting", finished: settleUnseen });
+    else if (settleRunning) rail.push({ destination: "unknowns", state: "running" });
+    else if (settleUnseen > 0) rail.push({ destination: "unknowns", state: "finished", count: settleUnseen });
     if (scheduledRunning) rail.push({ destination: "automations", state: "running" });
     else if (scheduledUnseen > 0) rail.push({ destination: "automations", state: "finished", count: scheduledUnseen });
-    return { rail, meaningRunId: ring?.kind === "meaning" && !libraryWaiting ? ring.run.id : null };
+    return { rail, meaningRunId: ring?.kind === "meaning" && !libraryWaiting ? ring.run.id : null, settleEnds: settleEnded.join(",") };
   }, [folder, snapshot]);
 }
 

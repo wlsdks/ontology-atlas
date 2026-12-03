@@ -1,5 +1,19 @@
 {
   "title": "未知项",
   "lede": "这个文件夹的文档自己写明还不知道的内容。",
-  "empty": "文档里没有记录未知的内容。"
+  "empty": "文档里没有记录未知的内容。",
+  "figureUnread": "尚未阅读",
+  "figureNeedsRun": "需要运行",
+  "figureForYou": "需要你决定",
+  "settle": "阅读并解决",
+  "settleScope": "对照代码核对接下来的 {count} 行",
+  "afterTurn": "共 {sent} 项：{gone} 项已解决或删除，{asked} 项变成问题，{run} 项需要运行，{same} 项未变",
+  "answerLabel": "你的回答",
+  "answerAction": "记录回答",
+  "copyQuestions": "复制问题",
+  "raised": "这份文档已由人保留。请打开后决定。",
+  "unreadable": "有 {count} 份文档无法读取",
+  "emptyWhy": "概念文档在 Uncertainty 下列出的内容会显示在这里。",
+  "turnRunning": "代理仍在工作。",
+  "transfer": "编码智能体直接向其服务商发送请求；Atlas 不记录这部分流量。"
 }

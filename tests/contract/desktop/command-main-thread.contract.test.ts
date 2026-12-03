@@ -38,6 +38,7 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'vault/read.rs', fn: 'read_vault_text_tail', because: 'reads the end of a file' },
   { file: 'vault/read.rs', fn: 'read_vault_binary_file', because: 'reads a file of any size' },
   { file: 'vault/library_collections.rs', fn: 'read_library_collections', because: 'reads a vault file' },
+  { file: 'vault/recorded_unknowns.rs', fn: 'recorded_unknowns', because: 'reads every concept document in the vault' },
   { file: 'library/file_hashing.rs', fn: 'hash_vault_files', because: 'hashes whole scans' },
   { file: 'library/source_import.rs', fn: 'import_source_files', because: 'copies and hashes whole documents' },
   { file: 'library/source_discovery.rs', fn: 'discover_source_candidates', because: 'walks granted roots' },

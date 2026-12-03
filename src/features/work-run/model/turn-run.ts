@@ -1,11 +1,12 @@
 import type { WorkRunCardState, WorkRunToolLabel } from './work-run';
 
 /**
- * A Library turn that may write, held by the app session so it outlives the Library screen. Its
- * facts are what the agent reported: files are counted from completed tool calls, not the disk.
+ * A turn that may write, held by the app session so it outlives the screen that started it: the
+ * Library's, or Unknowns' `settle`. Its facts are what the agent reported: files are counted from
+ * completed tool calls, not the disk.
  */
 
-export type TurnRunDoor = 'compile' | 'fix' | 'import' | 'propose' | 'typed';
+export type TurnRunDoor = 'compile' | 'fix' | 'import' | 'propose' | 'typed' | 'settle';
 
 export type TurnRunPhase = 'running' | 'asking' | 'stopping' | 'written' | 'answered' | 'stopped' | 'ended' | 'switched';
 
@@ -75,6 +76,11 @@ const CONCEPT_WRITE_TOOLS = new Set([
   'add_concept', 'add_concepts', 'patch_concept', 'rename_concept', 'merge_concepts',
   'delete_concept', 'absorb_document', 'add_relation', 'add_relations', 'remove_relation',
 ]);
+
+/** Unknowns' settle turn rings the Unknowns row and opens there; every other turn is the Library's. */
+export function isSettleTurn(run: TurnRun): boolean {
+  return run.door === 'settle';
+}
 
 export function isTurnActive(run: TurnRun | null): boolean {
   return run !== null && (run.phase === 'running' || run.phase === 'asking' || run.phase === 'stopping');

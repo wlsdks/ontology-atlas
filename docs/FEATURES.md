@@ -183,7 +183,7 @@ The desktop rail's order and hrefs come from
 | Map | `/` (with a loaded vault), `/topology`, and its Documents view `/docs` | [`features/map/`](features/map/README.md), [Documents view](features/map/documents-view.md), [first run](features/first-run.md), [gateway](features/gateway.md) |
 | Harness | `/architecture` | [`harness.md`](features/harness.md) |
 | Wiki (formerly Library; sources are a place inside it) | `/library` | [`features/library/`](features/library/workspace.md) — source import feedback, local Wiki questions (by words, and by meaning in the app once set up), cited ACP reports, document export, and optional Jev advice |
-| Unknowns: what the folder's concept documents record as unknown; today the door only, every folder showing no rows (installed app) | `/unknowns` | [`unknowns.md`](features/unknowns.md) |
+| Unknowns: what the folder's concept documents record as unknown, in three figures (Not read yet, Needs a run, For you); the person's coding agent settles a batch by reading the code, a question is answered once, and the questions copy out as a checklist (installed app) | `/unknowns` | [`unknowns.md`](features/unknowns.md) |
 | Automations | `/automations` | [`automations.md`](features/automations.md) |
 | Projects | `/projects`, `/project/*` | [`projects.md`](features/projects.md) |
 | Agents | `/agents` (tabs: `src/views/agents/lib/agents-tab-state.ts`) | [`agents.md`](features/agents.md) |

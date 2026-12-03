@@ -1,5 +1,19 @@
 {
   "title": "모르는 것",
   "lede": "이 폴더의 문서가 스스로 모른다고 적어 둔 것들이에요.",
-  "empty": "문서에 적힌 모르는 것이 없어요."
+  "empty": "문서에 적힌 모르는 것이 없어요.",
+  "figureUnread": "아직 안 읽은 것",
+  "figureNeedsRun": "실행해 봐야 아는 것",
+  "figureForYou": "사람이 정할 것",
+  "settle": "읽어서 풀기",
+  "settleScope": "다음 {count}줄을 코드에서 확인해요",
+  "afterTurn": "{sent}개 중 {gone}개는 풀리거나 지워졌고, {asked}개는 질문이 됐고, {run}개는 실행이 필요하고, {same}개는 그대로예요",
+  "answerLabel": "답",
+  "answerAction": "답 기록",
+  "copyQuestions": "질문 복사",
+  "raised": "사람이 맡아 둔 문서예요. 열어서 정해 주세요.",
+  "unreadable": "문서 {count}개는 읽지 못했어요",
+  "emptyWhy": "개념 문서의 Uncertainty 아래에 적힌 줄이 여기에 나타나요.",
+  "turnRunning": "에이전트가 아직 작업 중이에요.",
+  "transfer": "코딩 에이전트가 제공자에게 직접 요청하며 Atlas는 그 통신을 기록하지 않아요."
 }
