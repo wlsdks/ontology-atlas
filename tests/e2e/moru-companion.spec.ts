@@ -1,22 +1,22 @@
 import { expect, test } from '@playwright/test';
-import { installDesktopRailRuntime } from './desktop-rail-arrival-harness';
+import { holdDesktopReads, installDesktopRailRuntime, storefrontFiles } from './desktop-rail-arrival-harness';
 
 test.beforeEach(async ({ page }) => {
   await installDesktopRailRuntime(page);
 });
 
-test('a pending folder choice replaces play with the existing waiting state', async ({ page }) => {
-  // The folder dialog stays open: its answer never comes.
-  await page.addInitScript(() => {
-    const runtime = window as unknown as { __TAURI_INTERNALS__: { invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown> } };
-    const answer = runtime.__TAURI_INTERNALS__.invoke;
-    runtime.__TAURI_INTERNALS__.invoke = (command, args) => command === 'pick_vault_directory' ? new Promise(() => {}) : answer(command, args);
-  });
+/*
+ * While the folder dialog is still up nothing has been chosen, so the screen stays as it is
+ * (`use-local-vault.open-inside.test.tsx`); the wait starts once a folder is picked and opening.
+ */
+test('an opening folder replaces play with the existing waiting state', async ({ page }) => {
   await page.goto('/en/?guides=off');
   const stage = page.locator('[data-moru-playground]');
   await expect(stage).toHaveAttribute('data-moru-context', 'folder');
   const previousStage = await stage.elementHandle();
-  await page.getByRole('button', { name: /Open (?:a|my) folder/ }).click();
+  // The picked folder's documents never arrive, so it stays opening.
+  await holdDesktopReads(page, Object.keys(storefrontFiles()));
+  await page.getByTestId('first-run-open').click();
   await expect(stage).toHaveCount(0);
   await expect(page.locator('[role="status"][data-wait-stage]')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pet Moru' })).toHaveCount(0);

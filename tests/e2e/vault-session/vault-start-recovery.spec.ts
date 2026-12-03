@@ -63,7 +63,7 @@ test.describe('empty map controls', () => {
   test('waits for concepts before offering map exploration controls', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openEmptyFolder(page, 'ko');
-    await expect(page.getByTestId('vault-start-steps')).toHaveAttribute('data-step', 'agent');
+    await expect(page.getByTestId('vault-start-steps')).toHaveAttribute('data-step', 'analyze');
     await expect(page.getByTestId('topology-index-tab')).toHaveCount(0);
     await expect(page.getByTestId('topology-index-panel')).toHaveCount(0);
     await expect(page.getByRole('status').filter({ hasText: '두 손가락으로' })).toHaveCount(0);
