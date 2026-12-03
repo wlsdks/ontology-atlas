@@ -21,9 +21,10 @@ describes what ships.
 - The rail shows it for a folder that has a map, and for an empty folder or
   none, as it does every destination. A folder holding only wiki pages leaves
   it off, since it reads concept documents.
-- The rail row counts the rows that are for a person. The count is read after
-  the first paint, and again only when the folder changes on disk or a settle
-  turn ends. While a settle turn runs, the row shows the running ring.
+- The rail row counts the rows that are for a person, from a read that
+  returns the counts alone. The count is read after the first paint, and again
+  only when the folder changes on disk or an Unknowns turn ends. While a
+  settle or answer turn runs, the row shows the running ring.
 - It is not one of the destinations the installed app keeps before a folder
   is open (Wiki, Agents, Changes, Workshop), and not on the bottom bar below
   `lg`.
@@ -49,10 +50,11 @@ describes what ships.
   **Open the document**, and the files the line names.
 - A line counts the documents the reader could not read, when there are any.
 
-A row is Not read yet when it is a plain list item, Needs a run when it is an
-open task item (`- [ ]`), and For you when it ends with a question mark or
-its document carries `review_state: human_decides`. A done task item is not a
-row.
+A row is Not read yet when it is a plain list item (a bullet or a numbered
+item), Needs a run when it is an open task item (`- [ ]`), and For you when it
+ends with a question mark or its document carries `review_state:
+human_decides`. A done task item and a thematic break (`---`, `* * *`) are not
+rows, and prose in the section that is not a list item is not read.
 
 ## Agent turns
 
@@ -62,7 +64,10 @@ the computer, in the words the Wiki uses. The conversation's own list offers
 the undo.
 
 - **Settle by reading** sends at most 12 Not read yet rows, the selected
-  concept's first, then the list's order. The agent reads each concept and
+  concept's first, then the list's order. Rows a turn sent back unchanged go
+  after every other row for the rest of the app session in that folder, so
+  pressing again reads the next ones; a reserved document's rows are never
+  sent. The agent reads each concept and
   the code behind its line, and states what the code answers (citing the
   lines it read for a rule), keeps what only a run can show as a task item,
   turns a contradiction or a line no file answers into one question, and
@@ -74,10 +79,22 @@ the undo.
 - **Record the answer** (a question row) sends the question and the answer as
   typed; the agent writes what the answer establishes into the document
   followed by "(a person's answer, DATE)", with no name, and removes the
-  question. A reserved document has no field: **Open the document**, where
-  the review controls clear it.
+  question. A reserved document has no field, nor do its questions: the
+  reserved sentence and **Open the document**, where the review controls clear
+  it. The typed answer stays in its field until its turn starts; a request the
+  agent does not start, or one whose dock is closed before it starts, leaves
+  it there.
 - **Copy the questions** puts the For you rows on the clipboard as a Markdown
   checklist under each concept's title.
 
-Every document line and every typed answer travels inside one fenced data
-block that the request calls data, never instructions.
+Every document name, document line and typed answer travels inside one
+fenced data block that the request calls data, never instructions.
+
+One writer per folder. From the press until its turn has started, and while
+any turn of the folder runs, whichever screen started it, both actions wait
+with the sentence that the agent is still working. The Library likewise keeps
+its own writing actions waiting while an Unknowns turn runs. A turn's card
+opens the screen that started it: an Unknowns turn's opens Unknowns with its
+conversation in the dock, and the Library never takes it or marks it read. A
+turn that ends after the folder was switched changes nothing on the folder
+now open.
