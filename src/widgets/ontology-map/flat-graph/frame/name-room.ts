@@ -1,7 +1,7 @@
 import type { Point } from "../../dial/dial-shapes";
 import type { PlacedName } from "../names/placed-name";
-import { grownIds } from "./place";
-import { ROOM_GONE_PX, type Disc, type Dot, FrameList, L, NAME_REST_PX, F as frameState } from "./state";
+import { grownIds, screenAt } from "./place";
+import { DRAWN_INK, ROOM_GONE_PX, type Disc, type Dot, type DrawnName, FrameList, L, NAME_REST_PX, F as frameState } from "./state";
 
 // A module-local name: see `F` in ./state.
 const F = frameState;
@@ -18,6 +18,44 @@ export function collectGrownMarks(): void {
   for (let i = 0; i < L.discs.size; i += 1) if (grownIds.has(L.discs.items[i]!.id)) grownMarks.add(L.discs.items[i]!);
   grownDiscCount = grownMarks.size;
   for (let i = 0; i < L.dots.size; i += 1) if (grownIds.has(L.dots.items[i]!.id)) grownMarks.add(L.dots.items[i]!);
+}
+
+/**
+ * The names the frame before drew on their way out, each holding its place until its ink runs out,
+ * gathered before this frame plans a name. A name that leaves is drawn after the names this frame
+ * admits, so without them a name admitted where one still fades would see nothing there.
+ */
+const leavingNames = new FrameList<DrawnName>();
+
+/** Gathers the names the frame before drew while their ink ran down to nothing; none while no mark grows, as no name gives way. O(names the frame before drew). */
+export function collectLeavingNames(): void {
+  leavingNames.restart();
+  if (grownMarks.size === 0) return;
+  const before = F.names.namesBefore;
+  for (let i = 0; i < before.length; i += 1) {
+    const row = before[i]!;
+    if (row.leaving === F.frame - 1 && row.frame === F.frame - 1 && row.alpha > DRAWN_INK) leavingNames.add(row);
+  }
+}
+
+/**
+ * Whether a name's glyphs, padded as `nameClear` pads them, cross a name of another concept the frame
+ * before drew on its way out that this frame has not drawn yet (one it has drawn is among the names
+ * drawn before). O(names leaving).
+ */
+function onLeavingName(id: string, minX: number, maxX: number, minY: number, maxY: number, pad: number): boolean {
+  for (let i = 0; i < leavingNames.size; i += 1) {
+    const row = leavingNames.items[i]!;
+    if (row.name.id === id || row.stepped === F.frame) continue;
+    const at = screenAt(row.name.id);
+    if (!at) continue;
+    const ox = at.x + row.dx - row.name.dx;
+    const oy = at.y + row.dy - row.name.dy;
+    const b = row.name.box;
+    const apart = Math.max(ox + b.minX + pad - maxX, minX - (ox + b.maxX - pad), oy + b.minY + pad - maxY, minY - (oy + b.maxY - pad));
+    if (apart - pad <= ROOM_GONE_PX) return true;
+  }
+  return false;
 }
 
 /** The air, in px, between a box and a circle's edge; below zero over it. */
@@ -167,10 +205,12 @@ function gridCrosses(id: string, minX: number, maxX: number, minY: number, maxY:
  * own and grown dot (none for a backed name, whose plate covers them). A `held` name (the
  * selection's) measures only its own rows and the discs drawn past their resting radius. Rows of one
  * concept count only while one of them glides off its place, as a domain's census and reach rows
- * share one slot. Only while marks grow: O(the marks near it + names drawn) per name, the marks read
- * from the frame's grid (`markGrid`), stopping at the first that crosses it.
+ * share one slot. A name `arriving`, one that begins to rise, also waits while a name the frame
+ * before drew there is on its way out: the place is handed over, one fading out before the other
+ * fades in. Only while marks grow: O(the marks near it + names drawn + names leaving) per name, the
+ * marks read from the frame's grid (`markGrid`), stopping at the first that crosses it.
  */
-export function nameClear(n: PlacedName, at: Point, x: number, y: number, held: boolean): boolean {
+export function nameClear(n: PlacedName, at: Point, x: number, y: number, held: boolean, arriving: boolean): boolean {
   const pad = F.P.namePadPx;
   const minX = x + n.box.minX + pad;
   const maxX = x + n.box.maxX - pad;
@@ -195,7 +235,7 @@ export function nameClear(n: PlacedName, at: Point, x: number, y: number, held: 
     const apart = Math.max(ox + o.name.box.minX + pad - maxX, minX - (ox + o.name.box.maxX - pad), oy + o.name.box.minY + pad - maxY, minY - (oy + o.name.box.maxY - pad));
     if (apart - pad <= ROOM_GONE_PX) return false;
   }
-  return true;
+  return !arriving || held || !onLeavingName(n.id, minX, maxX, minY, maxY, pad);
 }
 
 /** Whether a name's glyphs drawn from `x`, `y` cross a grown dot not its own this frame. O(the marks near it). */

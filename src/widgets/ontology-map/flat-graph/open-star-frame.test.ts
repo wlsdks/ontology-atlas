@@ -1000,18 +1000,19 @@ describe.each(["domain:human-workbench", "domain:code-evidence", "domain:meaning
 });
 
 /**
- * Every frame on a path to `domainId`'s star in `free`, the camera easing to `zoomTo` and then
- * panning up to `panPx` around it, in which a member's capability name begins rising after another
- * member's name under it began fading: the place is handed over, so the second waits for the first
- * to go. A swap that begins in one frame is admission trading a zoom step's names, not a hand-over.
+ * Every frame on a path to `domainId`'s star of `world` in `free`, the camera easing to `zoomTo` and
+ * then panning up to `panPx` around it, in which a member's capability name begins rising after
+ * another member's name under it began fading: the place is handed over, so the second waits for the
+ * first to go. A swap that begins in one frame is admission trading a zoom step's names, not a hand-over.
  */
-function handOverBreaches(domainId: string, free: { minX: number; minY: number; maxX: number; maxY: number }, zoomTo: number, panPx: number): string[] {
-  const members = new Set(domainStarIds(model, domainId).capabilities);
-  const e = layout.extent;
+function handOverBreaches(domainId: string, free: { minX: number; minY: number; maxX: number; maxY: number }, zoomTo: number, panPx: number, world = { model, scene }): string[] {
+  const members = new Set(domainStarIds(world.model, domainId).capabilities);
+  const graph = world.scene.graph!;
+  const e = graph.extent;
   const fit = Math.min((free.maxX - free.minX) / (e.maxX - e.minX), (free.maxY - free.minY) / (e.maxY - e.minY));
-  const centre = layout.positions.get(domainId)!;
+  const centre = graph.positions.get(domainId)!;
   const middle = { x: (free.minX + free.maxX) / 2, y: (free.minY + free.maxY) / 2 };
-  const camera = cameraOn(domainId, {}, { model, scene }, free);
+  const camera = cameraOn(domainId, {}, world, free);
   const breaches: string[] = [];
   let before = new Map<string, number>();
   let trend = new Map<string, number>();
@@ -1022,7 +1023,7 @@ function handOverBreaches(domainId: string, free: { minX: number; minY: number; 
     const pan = { x: Math.sin(turn) * panPx, y: Math.sin(turn * 0.7) * panPx * 0.6 };
     const scale = fit * zoom;
     const toScreen = (x: number, y: number): Point => ({ x: middle.x + pan.x + (x - centre.x) * scale, y: middle.y + pan.y + (y - centre.y) * scale });
-    const nodeScreen = (id: string) => { const p = layout.positions.get(id); return p ? toScreen(p.x, p.y) : null; };
+    const nodeScreen = (id: string) => { const p = graph.positions.get(id); return p ? toScreen(p.x, p.y) : null; };
     paintFlatGraphFrame(camera(zoom, { toScreen, nodeScreen, scale, now, focusedNodeId: domainId }), TOKENS);
     const probe = describeLastDialFrame(W, H)!;
     const names = [...probe.texts, ...probe.fadingTexts].filter((t) => t.role === "capability" && t.id !== null && members.has(t.id));
@@ -1048,11 +1049,27 @@ function handOverBreaches(domainId: string, free: { minX: number; minY: number; 
   return breaches;
 }
 
+/**
+ * A thirteen-member star whose zoom steps admit a member's name where another member's name, crowded
+ * a frame before by a growing dot, is already fading out.
+ */
+const handOverWorld = (() => {
+  const m = syntheticModel(4, 13, 3);
+  return { model: m, scene: buildFlatGraphScene(m, TOKENS.layout, null) };
+})();
+
 describe("an opened star's member names while the camera pans the narrow free map", () => {
   it.each([[2.2, 40], [2.2, 120], [3, 40]])(
     "hand a place over at zoom %s and a %s px pan: a member's name begins rising only once no other member's name under it is fading",
     (zoom, pan) => {
       expect(handOverBreaches("domain:human-workbench", NARROW_FREE, zoom, pan).slice(0, 6)).toEqual([]);
+    },
+  );
+
+  it.each([[2.2, 40], [2.2, 120], [3, 40]])(
+    "hand a place over on a synthetic star at zoom %s and a %s px pan: a name a zoom step admits waits for the name still leaving its place",
+    (zoom, pan) => {
+      expect(handOverBreaches("domain:d2", NARROW_FREE, zoom, pan, handOverWorld).slice(0, 6)).toEqual([]);
     },
   );
 });
