@@ -11,6 +11,7 @@ import { useVaultConnectors } from "@/features/mcp-connectors";
 import { keptAwayRuntimeId } from "./kept-panels";
 import { useRememberedTool } from "./use-remembered-tool";
 import { useAgentServer, useLocalVaultState } from "@/entities/vault-session";
+import { isOrganizationFolder } from "@/shared/lib/vault-folder/vault-shape";
 import { detectAcpRuntimes, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
 
 export interface VaultAgentRuntime {
@@ -75,7 +76,7 @@ export function useVaultAgentRuntime(
   mcpServers: unknown[];
   route: VaultAgentRoute;
 } {
-  const localVault = useLocalVaultState("agentConfigStatus", "handle");
+  const localVault = useLocalVaultState("agentConfigStatus", "handle", "manifest");
   const agentServer = useAgentServer();
   const [runtimes, setRuntimes] = useState<VaultAgentRuntime[]>([]);
   const [runtimeId, setRuntimeId] = useState<string | null>(null);
@@ -111,6 +112,8 @@ export function useVaultAgentRuntime(
   const runtime = runtimes.find((candidate) => candidate.id === runtimeId) ?? null;
   const withConnectors = options.connectors !== false;
   const vaultConnectors = useVaultConnectors(withConnectors ? localVault.handle : null);
+  // An organization folder's docks never get Atlas's concept tools (`vaultMcpServers`).
+  const organizationFolder = useMemo(() => isOrganizationFolder(localVault.manifest?.docs ?? []), [localVault.manifest]);
   const mcpServers = useMemo(() => {
     const registration =
       vaultSelfReadSlot(runtimeId) === "codex-config"
@@ -122,6 +125,7 @@ export function useVaultAgentRuntime(
     return [
       ...vaultMcpServers(agentServer.launch, vaultRoot, registration, {
         ownsWriteGate: runtimeOwnsWriteGate(runtimeId),
+        organizationFolder,
       }),
       ...(withConnectors
         ? connectorAcpServers(vaultConnectors.connectors, runtimeId, vaultConnectors.allowedHere)
@@ -131,6 +135,7 @@ export function useVaultAgentRuntime(
     agentServer.launch,
     localVault.agentConfigStatus?.codexConfigValid,
     localVault.agentConfigStatus?.codexRegisteredCommand,
+    organizationFolder,
     runtimeId,
     vaultConnectors.allowedHere,
     vaultConnectors.connectors,
