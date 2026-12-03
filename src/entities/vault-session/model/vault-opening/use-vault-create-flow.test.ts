@@ -13,14 +13,14 @@ describe('useVaultCreateFlow', () => {
     const { result } = renderHook(() => useVaultCreateFlow(vault, 'ko'));
 
     await act(async () => {
-      await result.current.handleCreate({ map: true, wiki: false });
+      await result.current.handleCreate({ map: true, wiki: false, organization: false });
     });
 
     // One call: the session writes the starter into an empty folder before showing it and leaves a
     // folder with documents untouched; the locale keeps the starter in the screen's language.
     expect(vault.open).toHaveBeenCalledTimes(1);
     expect(vault.open).toHaveBeenCalledWith({
-      starter: { locale: 'ko', shape: { map: true, wiki: false } },
+      starter: { locale: 'ko', shape: { map: true, wiki: false, organization: false } },
     });
     expect(result.current.actionError).toBeNull();
   });

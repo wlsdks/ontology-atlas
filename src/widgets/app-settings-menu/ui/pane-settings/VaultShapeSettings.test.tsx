@@ -43,6 +43,6 @@ describe('VaultShapeSettings', () => {
     state.docs = [{ slug: 'project', frontmatter: { kind: 'project' } }];
     mount();
     screen.getByTestId('app-settings-shape-start-wiki').click();
-    await vi.waitFor(() => expect(state.scaffold).toHaveBeenCalledWith('ko', { map: false, wiki: true }));
+    await vi.waitFor(() => expect(state.scaffold).toHaveBeenCalledWith('ko', { map: false, wiki: true, organization: false }));
   });
 });

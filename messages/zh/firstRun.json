@@ -31,5 +31,7 @@
   "shapeMapBody": "附带起步概念和智能体技能，用来描述代码构建了什么、为什么这样构建。不含 Wiki。",
   "shapeBothTitle": "两者都要",
   "shapeBothBody": "地图和 Wiki 并排，Wiki 还能向地图提议新概念。",
+  "shapeOrganizationTitle": "组织",
+  "shapeOrganizationBody": "根据你的笔记和收到的文档，整理客户组织实际如何运转。不读取代码。",
   "shapeBack": "返回"
 }

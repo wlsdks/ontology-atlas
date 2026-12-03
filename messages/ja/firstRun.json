@@ -31,5 +31,7 @@
   "shapeMapBody": "コードが何を作り、なぜそうなのかを記述するための概念とエージェントスキルのスターターです。Wikiはありません。",
   "shapeBothTitle": "両方",
   "shapeBothBody": "マップとWikiを並べて使います。Wikiからマップへ概念を提案することもできます。",
+  "shapeOrganizationTitle": "組織",
+  "shapeOrganizationBody": "顧客の組織が実際にどう動いているかを、自分のメモと受け取った文書から整理します。コードは読みません。",
   "shapeBack": "戻る"
 }

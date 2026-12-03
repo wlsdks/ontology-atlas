@@ -4,14 +4,15 @@ import { describeVaultShape, countVaultContents } from "./vault-shape";
 
 describe("describeVaultShape reads the folder, not a setting", () => {
   it("calls one project node a map, and the template alone a wiki", () => {
-    expect(describeVaultShape([{ slug: "project", frontmatter: { kind: "project" } }])).toEqual({ map: true, wiki: false });
-    expect(describeVaultShape([{ slug: "wiki/_template", frontmatter: {} }])).toEqual({ map: false, wiki: true });
+    expect(describeVaultShape([{ slug: "project", frontmatter: { kind: "project" } }])).toEqual({ map: true, wiki: false, organization: false });
+    expect(describeVaultShape([{ slug: "wiki/_template", frontmatter: {} }])).toEqual({ map: false, wiki: true, organization: false });
   });
 
   it("does not count the vault README, a page's missing kind, or an empty folder", () => {
-    expect(describeVaultShape([{ slug: "README", frontmatter: { kind: "vault-readme" } }])).toEqual({ map: false, wiki: false });
-    expect(describeVaultShape([{ slug: "notes/todo", frontmatter: { title: "Todo" } }])).toEqual({ map: false, wiki: false });
-    expect(describeVaultShape([])).toEqual({ map: false, wiki: false });
+    const none = { map: false, wiki: false, organization: false };
+    expect(describeVaultShape([{ slug: "README", frontmatter: { kind: "vault-readme" } }])).toEqual(none);
+    expect(describeVaultShape([{ slug: "notes/todo", frontmatter: { title: "Todo" } }])).toEqual(none);
+    expect(describeVaultShape([])).toEqual(none);
   });
 
   it("sees both when a wiki page and a domain share the folder", () => {
@@ -20,7 +21,26 @@ describe("describeVaultShape reads the folder, not a setting", () => {
         { slug: "wiki/charter", frontmatter: { title: "Charter" } },
         { slug: "domains/works", frontmatter: { kind: "domain" } },
       ]),
-    ).toEqual({ map: true, wiki: true });
+    ).toEqual({ map: true, wiki: true, organization: false });
+  });
+
+  it("calls anything under organization/ an organization, the template alone included", () => {
+    const role = { slug: "organization/roles/claims-lead", frontmatter: { type: "role", title: "Claims lead" } };
+    const template = { slug: "organization/_template", frontmatter: {} };
+    const page = { slug: "wiki/notes", frontmatter: { title: "Notes" } };
+    const concept = { slug: "domains/claims", frontmatter: { kind: "domain" } };
+    expect(describeVaultShape([role])).toEqual({ map: false, wiki: false, organization: true });
+    expect(describeVaultShape([template])).toEqual({ map: false, wiki: false, organization: true });
+    expect(describeVaultShape([role, page])).toEqual({ map: false, wiki: true, organization: true });
+    expect(describeVaultShape([role, concept])).toEqual({ map: true, wiki: false, organization: true });
+    // A folder named like it elsewhere is not the organization folder.
+    expect(describeVaultShape([{ slug: "organizations/acme", frontmatter: {} }]).organization).toBe(false);
+  });
+
+  it("counts no concept for an organization document", () => {
+    const concept = { slug: "domains/claims", frontmatter: { kind: "domain" } };
+    const role = { slug: "organization/roles/claims-lead", frontmatter: { type: "role" } };
+    expect(countVaultContents([concept, role]).conceptCount).toBe(countVaultContents([concept]).conceptCount);
   });
 });
 
@@ -64,6 +84,6 @@ describe("countVaultContents", () => {
       { slug: "wiki/two", frontmatter: { kind: "wiki-page" } },
     ];
     expect(countVaultContents(docs)).toEqual({ docCount: 2, conceptCount: 0 });
-    expect(describeVaultShape(docs)).toEqual({ map: false, wiki: true });
+    expect(describeVaultShape(docs)).toEqual({ map: false, wiki: true, organization: false });
   });
 });

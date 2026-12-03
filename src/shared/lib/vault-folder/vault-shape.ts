@@ -1,4 +1,5 @@
 import { WIKI_DIR } from "../library/wiki-page-schema";
+import { ORGANIZATION_DIR } from "../vault-document/parse-frontmatter";
 
 /**
  * What a folder holds, read from its files and nothing else: the rail, the landing and the settings
@@ -6,11 +7,14 @@ import { WIKI_DIR } from "../library/wiki-page-schema";
  * teammate pulled (`local-first.md`).
  * - map: any `kind:` node outside `wiki/`; `project.md` alone is enough, the vault README is not a node.
  * - wiki: anything under `wiki/`, `_template.md` included.
- * Neither means an empty folder, or no folder: the shell shows everything then.
+ * - organization: anything under `organization/`, `_template.md` included. With `map` it is a codebase
+ *   folder still: code and an organization never share a rail.
+ * None means an empty folder, or no folder: the shell shows the codebase rail then.
  */
 export interface VaultShape {
   map: boolean;
   wiki: boolean;
+  organization: boolean;
 }
 
 export interface VaultShapeDoc {
@@ -41,17 +45,27 @@ export function countVaultContents(docs: ReadonlyArray<VaultShapeDoc>): VaultCon
   return { docCount: docs.length, conceptCount };
 }
 
+/** Whether a document lives in the organization folder, `_template.md` and `_log.md` included. */
+export function isOrganizationDocumentSlug(slug: string): boolean {
+  return slug.startsWith(`${ORGANIZATION_DIR}/`);
+}
+
 export function describeVaultShape(docs: ReadonlyArray<VaultShapeDoc>): VaultShape {
   let map = false;
   let wiki = false;
+  let organization = false;
   for (const doc of docs) {
     if (doc.slug.startsWith(`${WIKI_DIR}/`)) {
       wiki = true;
       continue;
     }
+    if (isOrganizationDocumentSlug(doc.slug)) {
+      organization = true;
+      continue;
+    }
     const kind = doc.frontmatter?.kind;
     if (typeof kind === "string" && kind.trim() !== "" && kind !== "vault-readme") map = true;
-    if (map && wiki) break;
+    if (map && wiki && organization) break;
   }
-  return { map, wiki };
+  return { map, wiki, organization };
 }

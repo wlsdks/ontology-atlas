@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CircleHelp, Code2, FolderOpen, Layers, Library, Map as MapIcon, Sparkles, Zap } from "lucide-react";
+import { Building2, CircleHelp, Code2, FolderOpen, Layers, Library, Map as MapIcon, Sparkles, Zap } from "lucide-react";
 import type { VaultShape } from "@/shared/lib/vault-folder/vault-shape";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { Link } from '@/shared/ui/routing/link';
@@ -204,9 +204,10 @@ export function FirstRunPage() {
             <div className="grid auto-rows-fr gap-2">
             {(
               [
-                { id: "wiki", shape: { map: false, wiki: true }, Icon: Library, title: t("shapeWikiTitle"), body: t("shapeWikiBody") },
-                { id: "map", shape: { map: true, wiki: false }, Icon: MapIcon, title: t("shapeMapTitle"), body: t("shapeMapBody") },
-                { id: "both", shape: { map: true, wiki: true }, Icon: Layers, title: t("shapeBothTitle"), body: t("shapeBothBody") },
+                { id: "wiki", shape: { map: false, wiki: true, organization: false }, Icon: Library, title: t("shapeWikiTitle"), body: t("shapeWikiBody") },
+                { id: "map", shape: { map: true, wiki: false, organization: false }, Icon: MapIcon, title: t("shapeMapTitle"), body: t("shapeMapBody") },
+                { id: "both", shape: { map: true, wiki: true, organization: false }, Icon: Layers, title: t("shapeBothTitle"), body: t("shapeBothBody") },
+                { id: "organization", shape: { map: false, wiki: false, organization: true }, Icon: Building2, title: t("shapeOrganizationTitle"), body: t("shapeOrganizationBody") },
               ] as const
             ).map((option) => (
               <button

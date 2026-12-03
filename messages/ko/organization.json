@@ -1,0 +1,8 @@
+{
+  "title": "조직",
+  "lede": "이 조직이 실제로 어떻게 돌아가는지, 누가 언제 말했는지와 함께 보여줘요.",
+  "emptyTitle": "아직 읽은 자료가 없어요.",
+  "emptyBody": "이미 갖고 있는 메모, 회의록, 받은 문서를 자료에 넣어 주세요.",
+  "openSources": "자료 열기",
+  "documentCount": "문서 {count, number}개"
+}

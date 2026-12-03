@@ -1,0 +1,8 @@
+{
+  "title": "Organization",
+  "lede": "How this organization really runs, with who said it and when.",
+  "emptyTitle": "Nothing has been read yet.",
+  "emptyBody": "Put the notes, transcripts and documents you already keep into Sources.",
+  "openSources": "Open Sources",
+  "documentCount": "{count, plural, one {# document} other {# documents}}"
+}

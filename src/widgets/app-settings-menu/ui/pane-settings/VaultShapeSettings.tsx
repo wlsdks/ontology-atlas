@@ -21,7 +21,7 @@ export function VaultShapeSettings() {
   if (localVault.status !== 'loaded' || !localVault.manifest) return null;
   const shape = describeVaultShape(localVault.manifest.docs);
   const start = async (part: 'map' | 'wiki') => {
-    const chosen: VaultShape = { map: part === 'map', wiki: part === 'wiki' };
+    const chosen: VaultShape = { map: part === 'map', wiki: part === 'wiki', organization: false };
     setBusy(part);
     try {
       await scaffoldOntology(locale, chosen);

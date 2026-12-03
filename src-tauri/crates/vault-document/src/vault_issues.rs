@@ -9,7 +9,7 @@ use answer_format::whitespace::trim;
 use crate::loaded_document::LoadedDocument;
 use crate::reference_index::ReferenceIndex;
 use crate::relations::neighbor_refs;
-use crate::schema::node_uid_issue;
+use crate::schema::{kind_absent_by_contract, node_uid_issue};
 use crate::validation::{Issue, Severity};
 
 /// The vault-wide findings, by the slug each is about.
@@ -282,8 +282,8 @@ impl VaultIssues {
 
 /// How many errors and warnings the vault holds, each document counted once for what it says
 /// alone and once for what the vault says of it. A node its project already contains is not counted
-/// as parentless, and a wiki page, which carries no `kind:` by contract, is not counted for the
-/// absence.
+/// as parentless, and a wiki page or an organization document, which carries no `kind:` by
+/// contract, is not counted for the absence.
 pub fn count_vault_issues(
     documents: &[LoadedDocument],
     index: &ReferenceIndex<'_>,
@@ -301,7 +301,7 @@ pub fn count_vault_issues(
     let (mut errors, mut warnings) = (0, 0);
     for (slug, issues) in &by_slug {
         let is_parented = parented.contains(slug.as_str());
-        let is_wiki_page = slug.starts_with("wiki/");
+        let kind_absent_by_design = kind_absent_by_contract(slug);
         for issue in issues {
             if is_parented
                 && issue.code == "missing-expected-field"
@@ -312,7 +312,7 @@ pub fn count_vault_issues(
             {
                 continue;
             }
-            if is_wiki_page && issue.code == "missing-kind" {
+            if kind_absent_by_design && issue.code == "missing-kind" {
                 continue;
             }
             match issue.severity {

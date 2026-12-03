@@ -40,6 +40,23 @@ describe("useMapWaitsForFolder", () => {
     expect(mocks.cancel).toHaveBeenCalledWith(7);
   });
 
+  it("sends a loaded organization folder to Organization, even with a wiki beside it", () => {
+    const role = { slug: "organization/roles/claims-lead", frontmatter: { type: "role" } };
+    mocks.vault = { status: "loaded", manifest: { docs: [role, wikiPage] } };
+    const { result } = renderHook(() => useMapWaitsForFolder(3));
+    expect(result.current).toBe(true);
+    expect(mocks.replace).toHaveBeenCalledWith("/organization/");
+    expect(mocks.cancel).toHaveBeenCalledWith(3);
+  });
+
+  it("keeps the map for a codebase folder that also holds an organization document", () => {
+    const role = { slug: "organization/roles/claims-lead", frontmatter: { type: "role" } };
+    mocks.vault = { status: "loaded", manifest: { docs: [role, concept] } };
+    const { result } = renderHook(() => useMapWaitsForFolder(null));
+    expect(result.current).toBe(false);
+    expect(mocks.replace).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["no part has brought anything yet", { docs: [] }],
     ["only wiki pages have arrived", { docs: [wikiPage] }],

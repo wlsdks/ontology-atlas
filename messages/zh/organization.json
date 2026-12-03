@@ -1,0 +1,8 @@
+{
+  "title": "组织",
+  "lede": "展示这个组织实际如何运转，以及是谁在何时说的。",
+  "emptyTitle": "还没有读过任何来源。",
+  "emptyBody": "把你已有的笔记、会议记录和收到的文档放进来源。",
+  "openSources": "打开来源",
+  "documentCount": "{count, number} 份文档"
+}

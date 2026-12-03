@@ -53,7 +53,7 @@ describe('useJustStartVault', () => {
     const { result } = renderHook(() => useJustStartVault(vault, 'ko', { created }));
 
     await act(async () => {
-      await result.current.justStart({ map: false, wiki: true });
+      await result.current.justStart({ map: false, wiki: true, organization: false });
     });
 
     expect(tauriFsMocks.ensureTauriChildDirectory).toHaveBeenCalledWith(
@@ -67,7 +67,7 @@ describe('useJustStartVault', () => {
     // hook's screen surviving the open.
     expect(vault.openRecent).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'current', name: 'my-ontology' }),
-      { starter: { locale: 'ko', shape: { map: false, wiki: true } } },
+      { starter: { locale: 'ko', shape: { map: false, wiki: true, organization: false } } },
     );
     expect(created).toHaveBeenCalledWith('~/Ontology Atlas/my-ontology');
     expect(result.current.actionError).toBeNull();

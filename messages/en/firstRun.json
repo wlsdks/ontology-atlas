@@ -31,5 +31,7 @@
   "shapeMapBody": "Starter concepts and agent skills for describing what the code builds and why. No wiki.",
   "shapeBothTitle": "Both",
   "shapeBothBody": "The map and the wiki side by side, with the wiki able to propose concepts to the map.",
+  "shapeOrganizationTitle": "An organization",
+  "shapeOrganizationBody": "How a customer's organization really runs, from your notes and their documents. No code is read.",
   "shapeBack": "Back"
 }
