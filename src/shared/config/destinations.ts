@@ -14,6 +14,8 @@ export const DESTINATION_IDS = [
   'architecture',
   // Ontology documents live inside Library; /docs is a link alias.
   'library',
+  // What the concept documents record as unknown; a map's work, so a wiki-only folder goes without.
+  'unknowns',
   // Automation management owns schedules; execution context remains Map or Library.
   'automations',
   'projects',
@@ -57,6 +59,7 @@ export const DESTINATION_ADDRESS: Record<DestinationId, AppAddress> = {
   agents: { to: '/$locale/agents/' },
   mcp: { to: '/$locale/agents/', search: { tab: 'mcp' } },
   library: { to: '/$locale/library/' },
+  unknowns: { to: '/$locale/unknowns/' },
   automations: { to: '/$locale/automations/' },
   git: { to: '/$locale/git/' },
   changes: { to: '/$locale/changes/' },
@@ -84,6 +87,8 @@ export const DESTINATION_KEY: Record<DestinationId, string> = {
   // `m` belongs to Map; `c` for the connectors it holds.
   mcp: 'c',
   library: 'l',
+  // `q` for the questions it holds; `u` belongs to Automations.
+  unknowns: 'q',
   // `u` — automation is a management utility, and `a` belongs to Agents.
   automations: 'u',
   git: 'g',

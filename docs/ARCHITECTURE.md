@@ -33,6 +33,8 @@ area: architecture
 │ ├─ /docs                   map's Documents view:       │
 │ │                          concept documents + sets    │
 │ ├─ /library                wiki: sources + pages       │
+│ ├─ /unknowns               what concept documents      │
+│ │                          record as unknown           │
 │ ├─ /automations            ontology reviews + document │
 │ │                          rounds + run history        │
 │ ├─ /ontology               thin redirect → /topology   │
@@ -302,6 +304,7 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 | `/projects` | `_app` | yes | `src/app/routes/$locale/_app/projects.tsx` |
 | `/sample` | `_site` | no | `src/app/routes/$locale/_site/sample.tsx` |
 | `/topology` | `_app` | yes | `src/app/routes/$locale/_app/topology.tsx` |
+| `/unknowns` | `_app` | yes | `src/app/routes/$locale/_app/unknowns.tsx` |
 | `/work-status` | `_app` | yes | `src/app/routes/$locale/_app/work-status.tsx` |
 
 <!-- register:end -->
@@ -1088,6 +1091,12 @@ app's route tree has no `/sample`, like `/download`.
                            competing for one 280px column. With no folder open it is one
                            centred stage naming the two kinds of file and offering the
                            picker
+/unknowns                  what the open folder's concept documents record as unknown, for
+                           the person's agent to settle and the person to answer
+                           (docs/specs/2026-12-04-unknowns-destination.md). Until the reader
+                           lands every open folder shows no rows; with no folder open it is
+                           the open-a-folder stage, and a wiki without a map leaves it off
+                           the rail
 /automations               schedules for agent work and the results of their runs
 /changes                   what was merged in the connected source repository, and which few
                            changes deserve a person's own eyes

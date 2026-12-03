@@ -167,7 +167,8 @@
       "tagFilter": "点击标签筛选目录树",
       "modeToggle": "模式切换：只显示该模式的文档",
       "goTo_changes": "前往变更",
-      "goTo_workStatus": "前往工作室"
+      "goTo_workStatus": "前往工作室",
+      "goTo_unknowns": "前往未知项"
     },
     "keys": {
       "drag": "拖动",
