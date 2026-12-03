@@ -154,7 +154,7 @@
     "originalsTitle": "まず資料を読む",
     "readOriginal": "読む",
     "originalMeta": "{format} · {size} · Wikiページ{pages, number}件が引用",
-    "otherOriginals": "ほかの資料{count, number}件は「資料」タブにあります。",
+    "otherOriginals": "ほかの資料{count, number}件は「資料」にあります。",
     "recentTitle": "最近書かれたWikiページ",
     "recentMeta": "{date} · 資料{count, number}件を引用",
     "resultsHead": "見つかった箇所{count, number}件",

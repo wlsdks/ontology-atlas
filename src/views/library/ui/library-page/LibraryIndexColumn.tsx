@@ -24,6 +24,8 @@ const INDEX_FOLD_TRANSITION = {
   transitionDuration: "var(--motion-settle)",
   transitionTimingFunction: "var(--motion-ease)",
 } as const;
+/** The rows fade with the slide, so no frame of a fold leaves half-cut rows readable at the edge. */
+const INDEX_ROWS_FADE = { ...INDEX_FOLD_TRANSITION, transitionProperty: "opacity" } as const;
 
 /**
  * When the open page's file leaves the folder, the selection clears and the person is told once.
@@ -140,7 +142,10 @@ export function LibraryIndexColumn({
       )}
     >
       {/* Held at the open column's width, so a fold slides the rows out of view instead of rewrapping them. */}
-      <div className="flex min-h-0 w-full flex-1 flex-col lg:min-w-[calc(var(--docs-list-width)-1px)]">
+      <div
+        style={foldMoves ? INDEX_ROWS_FADE : undefined}
+        className={cn("flex min-h-0 w-full flex-1 flex-col lg:min-w-[calc(var(--docs-list-width)-1px)]", indexFolded && "lg:opacity-0")}
+      >
         {indexSegment === 'wiki' && mobileBrowseOpen ? <div className="flex-none border-b border-[color:var(--color-border-soft)] px-3 py-2 lg:hidden">
           <Chip ref={mobileBrowseBackRef} tone="muted" onClick={() => { browseFocusPendingRef.current = true; setMobileBrowseOpen(false); }} data-testid="question-desk-back">{t('questionDesk.backToQuestion')}</Chip>
         </div> : null}
