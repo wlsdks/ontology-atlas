@@ -77,7 +77,7 @@ One claim is one statement about this document's subject, as one source gives it
 | `by` | when `basis: said` | the slug of the speaker's role. For hearsay ("A says B will object"), `by` is A, the one who spoke. |
 | `when` | yes | the date it was written, said or seen, `YYYY-MM-DD`; the document's own date for `written` |
 | `source` | yes | the path of the file under `sources/` |
-| `quote` | yes | the words the claim rests on, copied exactly from that file, one line, at most 200 characters. Atlas checks that the quote is in the file and refuses the document when it is not. |
+| `quote` | yes | the words the claim rests on, copied exactly from that file, one line, at least four characters that are not spaces and at most 200 characters. Atlas checks that the quote is in the file and refuses the document when it is not. |
 | `since` | no | the date from which this answer holds, only when the source itself says the answer changed: a new holder, a reorganization, a decision that replaced an earlier one, a date that was moved. It replaces every earlier answer without making a disagreement. |
 | `until` | no | the date this answer stopped holding, when the source says how things used to be ("it was under the operations office before the reorganization"). A claim with `until` is history. |
 
@@ -152,7 +152,8 @@ Two or three plain sentences.
 ## My reading
 ```
 
-`## My reading` belongs to the person. An agent never writes under it and never changes it.
+`## My reading` belongs to the person and runs to the end of the file, whatever headings the
+person writes inside it. An agent never writes under it and never changes it.
 
 ## What never goes in
 
