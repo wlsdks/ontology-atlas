@@ -221,6 +221,7 @@ pub const STATE: &str = "state";
 pub const ENDED: &str = "ended";
 pub const DUE: &str = "due";
 pub const IN: &str = "in";
+pub const HELD_BY: &str = "held_by";
 /// A relation that is a stance: who wants or opposes a goal.
 pub const STANCES: [&str; 2] = ["wanted_by", "opposed_by"];
 /// `ended: unknown`: a source says it is gone and gives no date.
@@ -263,15 +264,35 @@ pub const OPEN_QUESTIONS: &str = "Open questions";
 pub const MY_READING: &str = "My reading";
 /// The longest quote, in characters after whitespace is squashed.
 pub const QUOTE_MAX_CHARS: usize = 200;
+/// The shortest quote, in characters that are not whitespace: a few characters are found in almost
+/// any source, so they prove nothing.
+pub const QUOTE_MIN_CHARS: usize = 4;
 
-/// `YYYY-MM-DD` with ASCII digits: dates are compared as text, which this shape keeps in order.
+/// A day of the calendar written `YYYY-MM-DD` in ASCII digits: dates are compared as text, which
+/// this shape keeps in order.
 pub fn is_date(text: &str) -> bool {
     let bytes = text.as_bytes();
-    bytes.len() == 10
+    let shaped = bytes.len() == 10
         && bytes.iter().enumerate().all(|(index, byte)| match index {
             4 | 7 => *byte == b'-',
             _ => byte.is_ascii_digit(),
-        })
+        });
+    let number = |range: std::ops::Range<usize>| {
+        text.get(range)
+            .and_then(|digits| digits.parse::<u32>().ok())
+    };
+    let (Some(year), Some(month), Some(day)) = (number(0..4), number(5..7), number(8..10)) else {
+        return false;
+    };
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days_in_month = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => 0,
+    };
+    shaped && (1..=days_in_month).contains(&day)
 }
 
 #[cfg(test)]
@@ -313,9 +334,18 @@ mod tests {
     }
 
     #[test]
-    fn a_date_is_ten_ascii_characters_in_order() {
-        assert!(is_date("2026-11-12"));
+    fn a_date_is_a_calendar_day_in_ten_ascii_characters() {
+        for day in ["2026-11-12", "2024-02-29", "2000-02-29", "2026-12-31"] {
+            assert!(is_date(day), "{day}");
+        }
         for wrong in [
+            "2026-13-45",
+            "2026-02-30",
+            "2026-02-29",
+            "1900-02-29",
+            "2026-04-31",
+            "2026-00-10",
+            "2026-11-00",
             "2026-1-12",
             "20261112",
             "2026/11/12",

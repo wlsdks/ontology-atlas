@@ -2,14 +2,14 @@
 //! which claims still stand, and the five lists (accounts differ, paper out of date, secondhand,
 //! not known yet, past due). Each rule is stated once, in the function named for it.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use serde::Serialize;
 
 use crate::document_judgement::Claim;
 use crate::shape::{
-    commitment_state_rank, is_closed_state, Basis, DocumentType, DUE, ENDED, ENDED_WITHOUT_DATE,
-    IN, RELATIONS, STANCES, STATE,
+    commitment_state_rank, is_closed_state, relation, Basis, DocumentType, DUE, ENDED,
+    ENDED_WITHOUT_DATE, HELD_BY, IN, RELATIONS, STANCES, STATE,
 };
 
 /// Why a claim no longer stands.
@@ -113,17 +113,51 @@ fn ended_on<'a>(documents: &[SignalDocument<'a>]) -> HashMap<&'a str, &'a str> {
     ended
 }
 
+/// The roles with exactly one standing `held_by` answer: a speaker who is one known person. Read
+/// without the newest-word rule, which itself asks this of each speaker.
+fn roles_with_one_holder<'a>(
+    documents: &[SignalDocument<'a>],
+    ended: &HashMap<&str, &str>,
+    today: &str,
+) -> HashSet<&'a str> {
+    documents
+        .iter()
+        .filter(|document| document.kind == Some(DocumentType::Role))
+        .filter(|document| {
+            let Some((held_by, _)) = relation(DocumentType::Role, HELD_BY) else {
+                return false;
+            };
+            let claims: Vec<&Claim> = document
+                .claims
+                .iter()
+                .filter(|claim| claim.relation == held_by)
+                .collect();
+            let status = standing_of(&claims, true, ended, today, &HashSet::new());
+            let holders: BTreeSet<&str> = claims
+                .iter()
+                .zip(&status)
+                .filter(|(_, why)| why.is_none())
+                .map(|(claim, _)| claim.answer.as_str())
+                .collect();
+            holders.len() == 1
+        })
+        .map(|document| document.slug)
+        .collect()
+}
+
 /// The claims of one relation of one document: which stand and why the others do not.
 ///
 /// Ruled out, history (`until` on or before today) and naming something that ended come first.
 /// For a relation with one answer at a time: a commitment's state is its newest claim, and on
-/// one day the furthest along; a claim with `since` replaces every claim older than it; and a
-/// speaker's newest word replaces that speaker's earlier word. Linear in the claims.
+/// one day the furthest along; a claim with `since` on or before today replaces every claim older
+/// than it; and the newest word of a speaker in `one_holder` (a role one known person holds)
+/// replaces that speaker's earlier word. Linear in the claims.
 fn standing_of(
     claims: &[&Claim],
     one_at_a_time: bool,
     ended: &HashMap<&str, &str>,
     today: &str,
+    one_holder: &HashSet<&str>,
 ) -> Vec<Option<Retired>> {
     let mut status: Vec<Option<Retired>> = claims
         .iter()
@@ -171,6 +205,7 @@ fn standing_of(
     let changed = live(&status)
         .into_iter()
         .filter_map(|at| claim_at(at)?.since.clone())
+        .filter(|since| since.as_str() <= today)
         .max();
     if let Some(changed) = changed {
         for at in live(&status) {
@@ -185,6 +220,9 @@ fn standing_of(
     for at in live(&status) {
         let Some(claim) = claim_at(at) else { continue };
         if let (Basis::Said, Some(by)) = (claim.basis, claim.by.as_deref()) {
+            if !one_holder.contains(by) {
+                continue;
+            }
             let held = last_word.entry(by).or_insert(claim.when.as_str());
             if claim.when.as_str() > *held {
                 *held = claim.when.as_str();
@@ -284,6 +322,7 @@ fn past_due(due: &[&Claim], state: &[&Claim], today: &str) -> Option<(String, Op
 /// The signals of `documents`, given in slug order, on `today` (`YYYY-MM-DD`).
 pub fn signals(documents: &[SignalDocument<'_>], today: &str) -> Signals {
     let ended = ended_on(documents);
+    let one_holder = roles_with_one_holder(documents, &ended, today);
     let mut result = Signals {
         status: documents
             .iter()
@@ -310,7 +349,7 @@ pub fn signals(documents: &[SignalDocument<'_>], today: &str) -> Signals {
             .iter()
             .filter_map(|position| document.claims.get(*position))
             .collect();
-        let status = standing_of(&claims, row.one_at_a_time, &ended, today);
+        let status = standing_of(&claims, row.one_at_a_time, &ended, today, &one_holder);
         if let Some(slots) = result.status.get_mut(*at) {
             for (position, why) in positions.iter().zip(&status) {
                 if let Some(slot) = slots.get_mut(*position) {
@@ -340,7 +379,7 @@ pub fn signals(documents: &[SignalDocument<'_>], today: &str) -> Signals {
                     why,
                     Some(Retired::RuledOut | Retired::Replaced | Retired::Ended)
                 );
-                if claim.basis == Basis::Written && paper_retired {
+                if claim.basis == Basis::Written && paper_retired && !now.contains(&claim.answer) {
                     result.paper_out_of_date.push(PaperOutOfDate {
                         slug: document.slug.to_string(),
                         says: row.says.to_string(),
@@ -357,7 +396,7 @@ pub fn signals(documents: &[SignalDocument<'_>], today: &str) -> Signals {
         documents
             .get(at)
             .and_then(|document| document.kind)
-            .and_then(|kind| crate::shape::relation(kind, says))
+            .and_then(|kind| relation(kind, says))
             .and_then(|(relation, _)| standing.get(&(at, relation)))
             .cloned()
             .unwrap_or_default()
@@ -418,7 +457,6 @@ pub fn signals(documents: &[SignalDocument<'_>], today: &str) -> Signals {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shape::relation;
 
     const TODAY: &str = "2026-11-25";
 
@@ -512,18 +550,87 @@ mod tests {
         signals.status.first().cloned().unwrap_or_default()
     }
 
+    /// The lead's seat, held by `holders` as standing answers.
+    fn lead_held_by(holders: &[&str]) -> (&'static str, DocumentType, Vec<Draft>) {
+        (
+            LEAD,
+            Role,
+            holders
+                .iter()
+                .map(|holder| claim(Role, "held_by", holder, Written, None, "2025-06-01"))
+                .collect(),
+        )
+    }
+
+    fn a_speaker_correcting_themself(lead: (&'static str, DocumentType, Vec<Draft>)) -> Signals {
+        run(vec![
+            (
+                "organization/decisions/d",
+                Decision,
+                vec![
+                    claim(Decision, "threshold", "500", Said, Some(LEAD), "2026-11-12"),
+                    claim(Decision, "threshold", "700", Said, Some(LEAD), "2026-11-20"),
+                ],
+            ),
+            lead,
+        ])
+    }
+
     #[test]
     fn a_later_claim_by_the_same_speaker_replaces_the_earlier_one_without_a_disagreement() {
-        let found = run(vec![(
-            "organization/decisions/d",
-            Decision,
-            vec![
-                claim(Decision, "threshold", "500", Said, Some(LEAD), "2026-11-12"),
-                claim(Decision, "threshold", "700", Said, Some(LEAD), "2026-11-20"),
-            ],
-        )]);
+        let found = a_speaker_correcting_themself(lead_held_by(&["Dana"]));
         assert_eq!(statuses(&found), [Some(Retired::OlderWord), None]);
         assert!(found.accounts_differ.is_empty());
+    }
+
+    #[test]
+    fn a_speaker_whose_seat_has_no_known_holder_or_several_keeps_both_statements() {
+        for holders in [&[][..], &["Dana", "Rui"][..]] {
+            let found = a_speaker_correcting_themself(lead_held_by(holders));
+            assert_eq!(statuses(&found), [None, None], "{holders:?}");
+            assert_eq!(
+                found.accounts_differ[0].between,
+                ["said-said"],
+                "{holders:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_since_after_today_replaces_nothing_yet() {
+        let found = run(vec![(
+            "organization/roles/lead",
+            Role,
+            vec![
+                claim(Role, "reports_to", FINANCE, Written, None, "2025-06-01"),
+                claim(
+                    Role,
+                    "reports_to",
+                    "organization/roles/head",
+                    Seen,
+                    None,
+                    "2026-11-20",
+                )
+                .since("2027-01-01"),
+            ],
+        )]);
+        assert_eq!(statuses(&found), [None, None]);
+        assert!(found.paper_out_of_date.is_empty());
+    }
+
+    #[test]
+    fn paper_that_agrees_with_a_standing_answer_is_not_out_of_date() {
+        let found = run(vec![(
+            "organization/roles/lead",
+            Role,
+            vec![
+                claim(Role, "held_by", "Dana", Written, None, "2025-06-01"),
+                claim(Role, "held_by", "Dana", Said, Some(FINANCE), "2026-11-12")
+                    .since("2026-11-01"),
+            ],
+        )]);
+        assert_eq!(statuses(&found), [Some(Retired::Replaced), None]);
+        assert!(found.paper_out_of_date.is_empty());
     }
 
     #[test]
