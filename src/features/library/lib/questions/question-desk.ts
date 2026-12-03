@@ -2,7 +2,7 @@ import type { VaultDoc } from '@/entities/docs-vault';
 import { recordedInstantMs } from '@/shared/lib/library/recorded-date';
 import { MAX_VECTOR_PREFIX_BYTES, MAX_VECTOR_PREFIXES } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import type { SourceUnit } from '@/shared/lib/library/source-units';
-import { isRetainedAnswerPath, retainedAnswerHeads, type RetainedAnswerHead } from './answer-revision';
+import { isRetainedAnswerPath, retainedAnswerHeads, SHA256, sourceList, type RetainedAnswerHead } from './answer-revision';
 import { deskPages, matchedTermPiece, type DeskCitation, type DeskClaim, type DeskLead, type DeskSourceHit } from './desk-search';
 
 export function countDeskWikiPages(docs: readonly VaultDoc[]): number {
@@ -143,7 +143,35 @@ function pageWrittenAtMs(doc: VaultDoc): number {
 /** Undated pages sort last. */
 const sortableMs = (ms: number) => (Number.isNaN(ms) ? 0 : ms);
 
-export interface DeskRecentPage { slug: string; title: string; writtenAtMs: number; sources: number }
+export interface DeskRecentPage {
+  slug: string;
+  title: string;
+  writtenAtMs: number;
+  /** The page's `summary`, its one sentence of what it is about; null when absent. */
+  summary: string | null;
+  sourcePaths: readonly string[];
+}
+
+/**
+ * The sources a page cites whose bytes today differ from the hash the page recorded when it was
+ * written. A source with no recorded or no read hash is left out: nothing is known about it. O(sources).
+ */
+export function changedPageSources(frontmatter: Record<string, unknown>, hashes: ReadonlyMap<string, string>): string[] {
+  const recorded = frontmatter.source_hash;
+  if (!recorded || typeof recorded !== 'object' || Array.isArray(recorded)) return [];
+  const changed: string[] = [];
+  for (const path of sourceList(frontmatter)) {
+    const then = (recorded as Record<string, unknown>)[path];
+    const now = hashes.get(path);
+    if (typeof then === 'string' && SHA256.test(then) && now && SHA256.test(now) && then.toLowerCase() !== now.toLowerCase()) changed.push(path);
+  }
+  return changed;
+}
+
+function pageSummary(frontmatter: Record<string, unknown>): string | null {
+  const value = frontmatter.summary;
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
 
 /**
  * The newest wiki pages by when they were written (`pageWrittenAtMs`), saved questions excluded.
@@ -164,7 +192,8 @@ export function recentDeskPages(docs: readonly VaultDoc[], limit: number): DeskR
   }
   return newest.map(({ doc, ms }) => ({
     slug: doc.slug, title: doc.title, writtenAtMs: ms,
-    sources: Array.isArray(doc.frontmatter.sources) ? doc.frontmatter.sources.filter((path) => typeof path === 'string').length : 0,
+    summary: pageSummary(doc.frontmatter),
+    sourcePaths: sourceList(doc.frontmatter),
   }));
 }
 

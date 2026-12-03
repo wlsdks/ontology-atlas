@@ -3,7 +3,7 @@ import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter'
 import { WIKI_CITATION_PATTERN, validateWikiPage } from '@/shared/lib/library/wiki-page-schema';
 import { answerSlug, type AnswerPageResult } from './answer-page';
 
-const SHA256 = /^[a-f0-9]{64}$/i;
+export const SHA256 = /^[a-f0-9]{64}$/i;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 
 export function isRetainedAnswerPath(path: string): boolean {
@@ -22,7 +22,8 @@ function answerReference(value: unknown): string | null {
   return typeof value === 'string' && isRetainedAnswerPath(value) && !value.endsWith('.md') ? value : null;
 }
 
-function sourceList(frontmatter: Record<string, unknown>): string[] {
+/** The source paths a page lists under `sources`. */
+export function sourceList(frontmatter: Record<string, unknown>): string[] {
   return Array.isArray(frontmatter.sources)
     ? frontmatter.sources.filter((path): path is string => typeof path === 'string') : [];
 }

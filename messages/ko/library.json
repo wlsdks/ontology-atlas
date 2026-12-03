@@ -156,7 +156,7 @@
     "originalMeta": "{format} · {size} · 위키 {pages, number}개에서 인용",
     "otherOriginals": "나머지 자료 {count, number}개는 ‘자료’에서 볼 수 있어요.",
     "recentTitle": "최근에 쓴 위키 문서",
-    "recentMeta": "{date} · 자료 {count, number}개 인용",
+    "sourceChanged": "자료 바뀜",
     "resultsHead": "찾은 구절 {count, number}개",
     "showMore": "{count, number}개 더 보기",
     "passagesUnderReport": "검색이 찾은 구절",
@@ -1039,6 +1039,7 @@
     "percent": "{percent, number}%",
     "underOne": "1% 미만",
     "first": "아직 위키 문서가 있는 자료가 없어요",
+    "noneCurrent": "최신 위키 문서가 있는 자료가 아직 없어요",
     "today": "오늘 +{count, number}",
     "chartAria": "위키 문서가 있는 자료 수, 각 문서에 적힌 날짜 기준",
     "chartTitle": "{date}부터 위키 문서가 있는 자료 수",
@@ -1070,7 +1071,7 @@
     "topLevel": "sources/ 바로 안",
     "day": {
       "today": "오늘",
-      "ago": "{count, number}일 전",
+      "ago": "{count, plural, =1 {어제} other {#일 전}}",
       "none": "아직 없음",
       "undated": "날짜 없음"
     },

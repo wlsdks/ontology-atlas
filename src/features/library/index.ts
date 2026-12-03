@@ -47,7 +47,7 @@ export type {
 export { FindDocumentsDialog } from "./ui/FindDocumentsDialog";
 export { buildAskBrief } from "./lib/questions/ask-brief";
 export { buildQuestionDeskReportBrief, planQuestionDeskReportFile, questionDeskReportFilename, serializeQuestionDeskReport, splitQuestionDeskReportSections } from './lib/questions/question-desk-brief';
-export { countDeskReadablePages, countDeskWikiPages, deskBriefEvidence, deskLeadTermRuns, deskSearchPrefixes, deskSentenceWindow, jevClaimEligibility, jevPayloadEligibility, newestDeskQuestions, questionDeskListingVersion, questionDeskReportFileCurrent, recentDeskPages } from './lib/questions/question-desk';
+export { changedPageSources, countDeskReadablePages, countDeskWikiPages, deskBriefEvidence, deskLeadTermRuns, deskSearchPrefixes, deskSentenceWindow, jevClaimEligibility, jevPayloadEligibility, newestDeskQuestions, questionDeskListingVersion, questionDeskReportFileCurrent, recentDeskPages, type DeskRecentPage } from './lib/questions/question-desk';
 export { planDeskSourceReads, searchDesk } from './lib/questions/desk-search';
 export type { DeskCitation, DeskClaim, DeskLead } from './lib/questions/desk-search';
 export type { AskQuestionId } from "./lib/questions/ask-brief";
