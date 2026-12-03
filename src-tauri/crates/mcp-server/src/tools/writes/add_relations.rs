@@ -102,12 +102,13 @@ fn add_relation(
     let Some(canonical_to) = canonical_to else {
         return Err(view.not_found("Target slug does not exist in vault", to, true));
     };
-    require_graph_node(view.document(&canonical_from), &canonical_from, "Source")?;
-    require_graph_node(view.document(&canonical_to), &canonical_to, "Target")?;
-
+    // A file no write tool may change is refused for that first, so the agent is not told to
+    // give it a `kind:`.
     let writable = permit
         .write_path(&canonical_from)
         .map_err(|error| super::slug_refusal::slug_refusal(&error))?;
+    require_graph_node(view.document(&canonical_from), &canonical_from, "Source")?;
+    require_graph_node(view.document(&canonical_to), &canonical_to, "Target")?;
     let source = SourceDocument::read(writable.as_confined(), &canonical_from)
         .map_err(|refusal| source_refusal(&view, &canonical_from, refusal))?;
     let fields = NodeFields::from_frontmatter(source.document.frontmatter());

@@ -86,6 +86,14 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         return Err(view.not_found("Source slug does not exist in vault", &old_slug, false));
     };
     require_not_reserved(view.document(&disk_old), "rename_concept")?;
+    // A name no write tool may take is refused for that before it is found to exist, so the agent
+    // is not offered `overwrite`.
+    let source_path = permit
+        .write_path(&disk_old)
+        .map_err(|error| slug_refusal(&error))?;
+    let target_path = permit
+        .write_path(&new_slug)
+        .map_err(|error| slug_refusal(&error))?;
     if let Some(target) = view
         .disk_slug(&new_slug)
         .filter(|target| *target != new_slug)
@@ -112,12 +120,6 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     if target_exists {
         require_not_reserved(view.document(&new_slug), "rename_concept")?;
     }
-    let source_path = permit
-        .write_path(&disk_old)
-        .map_err(|error| slug_refusal(&error))?;
-    let target_path = permit
-        .write_path(&new_slug)
-        .map_err(|error| slug_refusal(&error))?;
     let source = SourceDocument::read(source_path.as_confined(), &disk_old)
         .map_err(|refusal| source_refusal(&view, &disk_old, refusal))?;
     let target = if overwrite && target_exists {
@@ -324,18 +326,18 @@ fn change_kind(
         return Err(view.not_found("Source slug does not exist in vault", slug, false));
     };
     let canonical_new = new_slug.clone().unwrap_or_else(|| canonical_old.clone());
-    if canonical_new != canonical_old && view.root().slug_exists(&canonical_new) {
-        return Err(ToolError::new(
-            crate::error::ErrorCode::Conflict,
-            format!("Target slug already exists: \"{canonical_new}\"."),
-        ));
-    }
     let source_path = permit
         .write_path(&canonical_old)
         .map_err(|error| slug_refusal(&error))?;
     let target_path = permit
         .write_path(&canonical_new)
         .map_err(|error| slug_refusal(&error))?;
+    if canonical_new != canonical_old && view.root().slug_exists(&canonical_new) {
+        return Err(ToolError::new(
+            crate::error::ErrorCode::Conflict,
+            format!("Target slug already exists: \"{canonical_new}\"."),
+        ));
+    }
     let source = SourceDocument::read(source_path.as_confined(), &canonical_old)
         .map_err(|refusal| source_refusal(&view, &canonical_old, refusal))?;
     require_current(&canonical_old, expected, source.modified)?;
