@@ -230,6 +230,7 @@ const FAMILY: [(&str, &[&str]); 21] = [
             "raw-source-text",
             "rayon",
             "saphyr",
+            "saphyr-parser",
             "serde",
             "vault-document",
         ],
