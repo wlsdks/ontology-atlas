@@ -173,6 +173,7 @@ export function LocalRunnerRow({
     <ModelRow
       testId={runner.rowTestId}
       name={label}
+      mark={runner.monogram ? { monogram: runner.monogram } : { address: true }}
       caption={
         active ? (
           // The runner in use names the model the conversation calls, beside its address — the

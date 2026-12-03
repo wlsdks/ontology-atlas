@@ -44,6 +44,7 @@ export function JevRow({
     <ModelRow
       testId="ai-provider-jev"
       name={tJev('name')}
+      mark={{ monogram: 'J' }}
       badge={
         // Quiet ink beside the name, so the experimental row does not outrank the connected runner.
         <span data-testid="models-experimental" className="text-label text-[color:var(--color-text-tertiary)]">

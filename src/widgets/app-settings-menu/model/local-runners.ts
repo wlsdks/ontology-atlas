@@ -16,13 +16,15 @@ export interface LocalRunner {
    * contract counts only a marker that exists literally in the product source.
    */
   rowTestId: string;
+  /** Letters on the row's mark, since no runner's logo is bundled; the typed address has none. */
+  monogram: string | null;
 }
 
 export const LOCAL_RUNNERS: readonly LocalRunner[] = [
-  { id: 'ollama', labelKey: 'runnerOllama', defaultBaseUrl: 'http://localhost:11434', rowTestId: 'ai-provider-local-ollama' },
-  { id: 'lmstudio', labelKey: 'runnerLmStudio', defaultBaseUrl: 'http://localhost:1234', rowTestId: 'ai-provider-local-lmstudio' },
-  { id: 'llamacpp', labelKey: 'runnerLlamaCpp', defaultBaseUrl: 'http://localhost:8080', rowTestId: 'ai-provider-local-llamacpp' },
-  { id: 'custom', labelKey: 'runnerCustom', defaultBaseUrl: '', rowTestId: 'ai-provider-local-custom' },
+  { id: 'ollama', labelKey: 'runnerOllama', defaultBaseUrl: 'http://localhost:11434', rowTestId: 'ai-provider-local-ollama', monogram: 'O' },
+  { id: 'lmstudio', labelKey: 'runnerLmStudio', defaultBaseUrl: 'http://localhost:1234', rowTestId: 'ai-provider-local-lmstudio', monogram: 'LM' },
+  { id: 'llamacpp', labelKey: 'runnerLlamaCpp', defaultBaseUrl: 'http://localhost:8080', rowTestId: 'ai-provider-local-llamacpp', monogram: 'L' },
+  { id: 'custom', labelKey: 'runnerCustom', defaultBaseUrl: '', rowTestId: 'ai-provider-local-custom', monogram: null },
 ];
 
 /**
