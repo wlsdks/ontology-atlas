@@ -11,7 +11,8 @@ import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { normalizeOriginalPaths, rewriteWikilinks } from '@/shared/lib/library/source-citation';
 import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter';
-import { readerTree } from '../lib/viewer/reader-tree';
+import { readerTree, type WikiSectionWords } from '../lib/viewer/reader-tree';
+import { WIKI_SECTION_MESSAGE_KEYS, WIKI_SECTION_ORDER } from '@/shared/lib/library/wiki-page-schema';
 import { remarkHeadingAnchors } from '../lib/viewer/remark-heading-anchors';
 import { topologyProjectAddress } from '@/entities/project';
 import { createMatchHighlighter } from './viewer/create-match-highlighter';
@@ -194,12 +195,16 @@ export function DocsVaultViewer({
       vaultSlugs,
     ],
   );
+  const sectionWords = useMemo<WikiSectionWords>(() => ({
+    labels: new Map(WIKI_SECTION_ORDER.map((section) => [section, libraryT(`wiki.newPageSection.${WIKI_SECTION_MESSAGE_KEYS[section]}`)])),
+    empty: libraryT('wiki.sectionEmpty'),
+  }), [libraryT]);
   /* Only the Library reader reshapes the tree; every other surface parses exactly as before. */
   const remarkPlugins = useMemo(
     () => (linkTargets
-      ? [remarkGfm, remarkHeadingAnchors, () => readerTree(namedSource, (counts) => { drawnCitations.current = counts; })]
+      ? [remarkGfm, remarkHeadingAnchors, () => readerTree(namedSource, (counts) => { drawnCitations.current = counts; }, sectionWords)]
       : REMARK_PLUGINS),
-    [linkTargets, namedSource],
+    [linkTargets, namedSource, sectionWords],
   );
   const rendered = useMemo(
     () => (raw === null ? null : (

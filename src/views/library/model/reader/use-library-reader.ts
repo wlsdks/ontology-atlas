@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 import { type LocalVaultState } from "@/entities/vault-session";
 import { useAdoptDocumentText, useDocumentDetail } from "@/features/document-detail";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
@@ -6,6 +7,7 @@ import type { LibraryOriginalLink, VaultDoc, VaultManifest } from "@/entities/do
 import { isRetainedAnswerPath, type LibraryUiModel } from "@/features/library";
 import { useBackToTop, useDocReadingScrollSpy } from "@/widgets/doc-reading-pane";
 import { vaultImageUrl } from "@/shared/lib/library/vault-image-url";
+import { WIKI_SECTION_MESSAGE_KEYS } from "@/shared/lib/library/wiki-page-schema";
 import { useCitedPassage } from "../../lib/sources/use-cited-passage";
 import { useSourceOutline } from "../../lib/sources/use-source-outline";
 import { useAnswerHistory } from "../../lib/questions/use-answer-history";
@@ -106,10 +108,14 @@ export function useLibraryReader({
     jumpToReportSection(slug);
   }, [jumpToReportSection, reportAdvisoryOpen]);
   const selectedHeadings = useDocumentDetail(selectedWikiDoc)?.headings;
+  const libraryT = useTranslations("library");
   const outlineHeadings = useMemo(() => {
-    const headings = (selectedHeadings ?? []).filter(
-      (heading) => heading.depth >= 2 && heading.depth <= 3,
-    );
+    const headings = (selectedHeadings ?? [])
+      .filter((heading) => heading.depth >= 2 && heading.depth <= 3)
+      .map((heading) => {
+        const key = heading.depth === 2 ? WIKI_SECTION_MESSAGE_KEYS[heading.text.trim() as keyof typeof WIKI_SECTION_MESSAGE_KEYS] : undefined;
+        return key ? { ...heading, text: libraryT(`wiki.newPageSection.${key}`) } : heading;
+      });
     const totals = new Map<string, number>();
     for (const heading of headings) totals.set(heading.text, (totals.get(heading.text) ?? 0) + 1);
     const seen = new Map<string, number>();
@@ -118,7 +124,7 @@ export function useLibraryReader({
       seen.set(heading.text, occurrence);
       return { ...heading, duplicate: (totals.get(heading.text) ?? 0) > 1, occurrence };
     });
-  }, [selectedHeadings]);
+  }, [libraryT, selectedHeadings]);
   const handleHeadingNavigate = useCallback(
     (slug: string) => {
       document.getElementById(slug)?.scrollIntoView({
