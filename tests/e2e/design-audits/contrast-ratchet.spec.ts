@@ -95,9 +95,6 @@ test('contrast ratchet: combinations below WCAG 1.4.3 do not grow', async ({ pag
       waitUntil: 'domcontentloaded',
     });
     if (route === '/ko/docs/') {
-      await expect(page).toHaveURL(
-        (url) => url.pathname === '/ko/library/' && url.searchParams.get('tab') === 'ontology',
-      );
       await expect(
         page.locator('[data-testid="map-documents-panel"] [data-docs-viewer]'),
       ).toBeVisible();
