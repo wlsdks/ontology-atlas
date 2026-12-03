@@ -10,7 +10,6 @@ import { proposedPageText } from "@/shared/lib/agent-writes/proposed-page-text";
 
 import type { WikiTemplateProblem } from "./describe-wiki-problem";
 
-export { proposedPageText };
 
 /**
  * Judges a wiki page on the text the tool would leave; a non-wiki page or an inapplicable edit gives
