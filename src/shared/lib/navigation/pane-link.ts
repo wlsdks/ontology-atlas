@@ -1,6 +1,6 @@
 import { createContext } from 'react';
 
-import { keepsRoute, resolveActiveNavDestination } from './nav-destination';
+import { isMapCanvasRoute, keepsRoute } from './nav-destination';
 
 const PANE_SELECTOR = '[data-app-shell-pane]';
 
@@ -25,7 +25,7 @@ export function linkPressSwapsPane(press: PaneLinkPress, href: string, currentPa
   if (!press.insidePane) return false;
   if (!href.startsWith('/')) return false;
   if (keepsRoute(href, currentPathname)) return false;
-  return resolveActiveNavDestination(href.split(/[?#]/, 1)[0] ?? href) !== 'map';
+  return !isMapCanvasRoute(href.split(/[?#]/, 1)[0] ?? href);
 }
 
 export function isInsidePane(element: Element): boolean {

@@ -890,11 +890,7 @@
     "sources": "資料",
     "sourcesCount": "資料ファイル",
     "wiki": "Wiki",
-    "wikiCount": "Wikiページ",
-    "ontology": "オントロジー",
-    "ontologyViews": "オントロジーの表示",
-    "conceptDocuments": "概念の文書",
-    "conceptSets": "概念セット"
+    "wikiCount": "Wikiページ"
   },
   "collections": {
     "eyebrow": "オントロジー / 概念セット",

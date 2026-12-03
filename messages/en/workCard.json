@@ -85,7 +85,7 @@
       "fiveHour": "Your 5-hour limit is at {percent, number}%; this run may reach it.",
       "weekly": "Your weekly limit is at {percent, number}%; this run may reach it."
     },
-    "title": "Mapping the rest of the code",
+    "title": "Filling in the code features missing from the map",
     "request": "Request {part, number}",
     "onMap": "<count>{mapped}</count> of {total, plural, one {# ability} other {# abilities}} on the map ({percent, number}%)",
     "left": "about {duration} left",

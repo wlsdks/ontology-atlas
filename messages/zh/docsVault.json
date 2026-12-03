@@ -1,7 +1,7 @@
 {
   "compatibility": {
     "title": "文档",
-    "back": "返回 Wiki"
+    "back": "返回概念文档"
   },
   "header": {
     "openTreeAriaLabel": "打开文档列表",
@@ -396,5 +396,12 @@
   "proofHealthOpenQueue": "打开本体文档",
   "review": {
     "writeFailed": "无法把你的复核保存到文件，没有任何改动。"
+  },
+  "workspace": {
+    "title": "文档",
+    "views": "文档视图",
+    "conceptDocuments": "概念文档",
+    "conceptSets": "概念集",
+    "backToMap": "返回地图"
   }
 }

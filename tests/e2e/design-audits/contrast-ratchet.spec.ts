@@ -91,16 +91,12 @@ test('contrast ratchet: combinations below WCAG 1.4.3 do not grow', async ({ pag
   let adjacentSeparated = 0;
 
   for (const route of ROUTES) {
-    const destination = route === '/ko/docs/' ? '/ko/library/?tab=ontology' : route;
-    await page.goto(`${destination}${destination.includes('?') ? '&' : '?'}guides=off`, {
+    await page.goto(`${route}${route.includes('?') ? '&' : '?'}guides=off`, {
       waitUntil: 'domcontentloaded',
     });
     if (route === '/ko/docs/') {
-      await expect(page).toHaveURL(
-        (url) => url.pathname === '/ko/library/' && url.searchParams.get('tab') === 'ontology',
-      );
       await expect(
-        page.locator('#library-workspace-tabpanel-ontology [data-docs-viewer]'),
+        page.locator('[data-testid="map-documents-panel"] [data-docs-viewer]'),
       ).toBeVisible();
     }
     await waitForPageSettled(page);

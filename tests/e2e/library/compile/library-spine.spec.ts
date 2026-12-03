@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { installLibraryWorkHarness } from '../../library-work-harness';
 import { installLocalCompileHarness } from './library-local-compile-harness';
 import { seedFirstRunSeen } from '../../first-run-seed';
+import { openWikiPlace } from '../wiki-place';
 
 /**
  * The three-step stage is drawn with one retained answer; the saved answer is one press from the home;
@@ -203,7 +204,7 @@ test.describe('the Library index with an empty wiki', () => {
     await page.goto('/en/');
     await page.getByRole('button', { name: /Open (?:a|my) folder|폴더 열기/i }).click();
     await page.getByTestId('app-nav-rail-item-library').click();
-    await page.getByTestId('library-workspace-wiki').click();
+    await openWikiPlace(page);
     await expect(page.getByTestId('wiki-index')).toHaveAttribute('data-state', 'empty');
 
     const door = page.getByTestId('library-new-page');

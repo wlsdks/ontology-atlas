@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { installLibraryWorkHarness, type LibraryWorkHarness } from "../library-work-harness";
 import { openFolderFromFirstRun } from "../open-folder";
+import { openWikiPlace } from "./wiki-place";
 
 const wikiPage = (title: string) => `---\ntitle: ${title}\ncreated_by: agent:claude\ncompiled_at: 2026-09-06T10:00:00Z\nsources:\n  - sources/architecture.docx\nsource_hash:\n  sources/architecture.docx: 3b1f0a00000000000000000000000000000000000000000000000000000000ab\nstatus: draft\nsummary: ${title}.\n---\n\n## Summary\n\n${title}.\n\n## Facts\n\n- A fact. [[src:sources/architecture.docx#p1]]\n\n## Decisions\n\n## Open questions\n\n## Not in sources\n`;
 
@@ -184,20 +185,21 @@ export async function startCheck(
   const harness = await installLibraryWorkHarness(page, { files: CHECK_FILES });
   await openFolderFromFirstRun(page, options.locale ?? "en");
   await rail(page).getByTestId("app-nav-rail-item-library").click();
-  await page.getByTestId("library-workspace-wiki").click();
+  await openWikiPlace(page);
   await page.getByTestId("library-open-report").click();
   await page.getByTestId("library-check-report-lint").click();
   await expect.poll(() => harnessCalls(page), { message: "the check's brief reaches the agent" }).toContain("session/prompt");
   /*
    * Check results draws the run in place; back at the Library home the card speaks for it. Below
    * 1280 the opened conversation is drawn over the page (`LibraryAgentDock`), so a person puts it
-   * away first. The tab already shown leads home even while the open dock has folded the index.
+   * away first. Escape leads home even while the open dock has folded the index.
    */
   if ((page.viewportSize()?.width ?? 1280) < 1280) {
     await page.getByTestId("library-agent-dock").getByTestId("acp-dock-close").click();
     await expect(page.getByTestId("library-agent-dock-frame")).toHaveAttribute("data-dock-state", "put-away");
   }
-  await page.getByTestId("library-workspace-tabs").locator('[aria-selected="true"]').click();
+  await page.getByTestId("library-page").focus();
+  await page.keyboard.press("Escape");
   await expect(page.getByTestId("library-page")).toHaveAttribute("data-library-state", "nothing-open");
   return harness;
 }

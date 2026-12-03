@@ -2,7 +2,6 @@ use super::*;
 use crate::library::fixture_folder::{
     discovery_cases, fixture_with_vault, plant_file, PLAN_PDF_BYTES,
 };
-use crate::library::import_destination::ImportDestination;
 use crate::library::source_import::{import_source_files, import_sources, ImportControl};
 use std::fs;
 use std::path::PathBuf;
@@ -89,7 +88,7 @@ fn a_discovered_candidate_imports_through_the_string_the_page_builds() {
     let page_string = format!("{}/{}", candidate.root_path, candidate.relative_path);
 
     let results =
-        import_source_files(vault.to_string_lossy().to_string(), vec![page_string], None).unwrap();
+        import_source_files(vault.to_string_lossy().to_string(), vec![page_string]).unwrap();
     assert_eq!(results[0].status, "added");
     assert!(vault.join("sources/plan.pdf").is_file());
     let _ = fs::remove_dir_all(&base);
@@ -159,13 +158,7 @@ fn found_files_keep_their_folders_and_vault_folders_are_never_walked() {
         .iter()
         .map(|c| format!("{}/{}", c.root_path, c.relative_path))
         .collect();
-    let results = import_sources(
-        &vault,
-        keys,
-        ImportDestination::Sources,
-        &ImportControl::default(),
-    )
-    .unwrap();
+    let results = import_sources(&vault, keys, &ImportControl::default()).unwrap();
     assert!(
         results.iter().all(|row| row.status == "added"),
         "{results:?}"

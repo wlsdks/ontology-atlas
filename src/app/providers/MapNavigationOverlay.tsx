@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 import { useNavigate } from '@tanstack/react-router';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { cancelMapNavigation, useMapNavigationPending } from '@/shared/lib/navigation/map-navigation-pending';
-import { resolveActiveNavDestination, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
+import { isMapCanvasRoute, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { readCrossfadeBudgetMs } from '@/shared/lib/navigation/route-view-transition';
 import { SKELETON_DELAY_MS, useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { Button, Surface } from '@/shared/ui';
@@ -22,7 +22,7 @@ export function MapNavigationOverlay() {
   useEffect(() => () => cancelMapNavigation(), []);
   useEffect(() => {
     if (!pending) { arrived.current = null; return; }
-    if (resolveActiveNavDestination(pathname) === 'map') { arrived.current = pending.id; return; }
+    if (isMapCanvasRoute(pathname)) { arrived.current = pending.id; return; }
     const from = pending.from.split(/[?#]/, 1)[0].replace(/\/$/, '');
     if (arrived.current === pending.id || pathname.replace(/\/$/, '') !== from) cancelMapNavigation(pending.id);
   }, [pathname, pending]);

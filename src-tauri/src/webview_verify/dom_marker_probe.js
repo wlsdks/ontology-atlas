@@ -15,28 +15,25 @@
                                   rect.height > 0;
                               };
                               const libraryWorkspace = document.querySelector('[data-testid="library-workspace"]');
-                              const librarySelectedTab = libraryWorkspace?.querySelector('[role="tab"][aria-selected="true"]');
-                              const librarySelectedPanelId = librarySelectedTab?.getAttribute("aria-controls") || "";
-                              const librarySelectedPanel = librarySelectedPanelId
-                                ? document.getElementById(librarySelectedPanelId)
-                                : null;
-                              const librarySelectedPanelVisible = aiSettingsVisible(librarySelectedPanel);
-                              const librarySelectedTabKey = (librarySelectedTab?.id || "")
-                                .replace("library-workspace-tab-", "");
-                              const libraryOntologyHeadingCount = librarySelectedPanel
-                                ? librarySelectedPanel.querySelectorAll("h1").length
+                              const libraryPanelVisible = aiSettingsVisible(
+                                libraryWorkspace?.querySelector('[data-testid="library-workspace-panel"]') || null
+                              );
+                              const mapDocumentsPanel = document.querySelector('[data-testid="map-documents-panel"]');
+                              const mapDocumentsPanelVisible = aiSettingsVisible(mapDocumentsPanel);
+                              const mapDocumentsHeadingCount = mapDocumentsPanel
+                                ? mapDocumentsPanel.querySelectorAll("h1").length
                                 : 0;
-                              const libraryOntologyReader = librarySelectedPanel?.querySelector('[data-docs-viewer]');
-                              const libraryOntologyStarter = librarySelectedPanel
-                                ? Array.from(librarySelectedPanel.querySelectorAll('main section[aria-label]')).find(
+                              const mapDocumentsReader = mapDocumentsPanel?.querySelector('[data-docs-viewer]');
+                              const mapDocumentsStarter = mapDocumentsPanel
+                                ? Array.from(mapDocumentsPanel.querySelectorAll('main section[aria-label]')).find(
                                     (section) => section.querySelector("h2") && section.querySelectorAll("button").length >= 4
                                   ) || null
                                 : null;
-                              const libraryOntologyReaderVisible = aiSettingsVisible(libraryOntologyReader);
-                              const libraryOntologyStarterVisible = aiSettingsVisible(libraryOntologyStarter);
-                              const libraryOntologyContentState = libraryOntologyReaderVisible
+                              const mapDocumentsReaderVisible = aiSettingsVisible(mapDocumentsReader);
+                              const mapDocumentsStarterVisible = aiSettingsVisible(mapDocumentsStarter);
+                              const mapDocumentsContentState = mapDocumentsReaderVisible
                                 ? "document-reader"
-                                : libraryOntologyStarterVisible
+                                : mapDocumentsStarterVisible
                                   ? "ontology-starter"
                                   : "";
                               // Model connections live on the Agents page; marker names stay for the payload contract.
@@ -291,19 +288,13 @@
                                   libraryNav: Boolean(document.querySelector('nav a[href*="/library"]')),
                                   briefingSurface: aiSettingsVisible(document.querySelector('main[data-briefing-surface] h1')),
                                   briefingRepositoryControl: aiSettingsVisible(document.querySelector('main[data-briefing-surface] header h1 + span + button:not([disabled]):not([data-testid="briefing-settings"])')),
-                                  librarySurface: Boolean(
-                                    aiSettingsVisible(libraryWorkspace) &&
-                                    librarySelectedTab &&
-                                    librarySelectedPanelVisible &&
-                                    librarySelectedTab.getAttribute("aria-controls") === librarySelectedPanel?.id &&
-                                    librarySelectedPanel?.getAttribute("aria-labelledby") === librarySelectedTab.id
-                                  ),
-                                  librarySelectedTab: librarySelectedTabKey,
-                                  librarySelectedPanelVisible,
-                                  libraryOntologyHeadingCount,
-                                  libraryOntologyReaderVisible,
-                                  libraryOntologyStarterVisible,
-                                  libraryOntologyContentState,
+                                  librarySurface: Boolean(aiSettingsVisible(libraryWorkspace) && libraryPanelVisible),
+                                  libraryPanelVisible,
+                                  mapDocumentsPanelVisible,
+                                  mapDocumentsHeadingCount,
+                                  mapDocumentsReaderVisible,
+                                  mapDocumentsStarterVisible,
+                                  mapDocumentsContentState,
                                   topologyAttentionWinner,
                                   topologyMapViewportVisible: Boolean(
                                     mapViewportRect &&

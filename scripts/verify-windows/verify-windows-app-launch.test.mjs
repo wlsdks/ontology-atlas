@@ -44,7 +44,7 @@ test("each missing proof is named, so a red run says which one the app did not g
     [[GRANT, STATE, "[ontology-atlas-verify-route] route=/en/topology/ arrived=false attempts=20", payloadLine()], /never reported arriving/],
     [[GRANT, STATE, ARRIVED], /printed no WebView document report/],
     [[GRANT, ARRIVED, payloadLine()], /window-state plugin marker/],
-    [[GRANT, STATE, ARRIVED, payloadLine({ href: "http://tauri.localhost/en/docs/" })], /reported route \/en\/docs\/, expected \/en\/topology\//],
+    [[GRANT, STATE, ARRIVED, payloadLine({ href: "http://tauri.localhost/en/agents/" })], /reported route \/en\/agents\/, expected \/en\/topology\//],
     [[GRANT, STATE, ARRIVED, payloadLine({ href: "https://example.com/en/topology/" })], /the app's own address/],
     [[GRANT, STATE, ARRIVED, payloadLine({ readyState: "loading" })], /not complete/],
     [[GRANT, STATE, ARRIVED, payloadLine({ title: "404" })], /Ontology Atlas route title/],

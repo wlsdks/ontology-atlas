@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { seedFirstRunSeen } from "../first-run-seed";
 import { installLibraryWorkHarness } from "../library-work-harness";
+import { openWikiPlace } from "./wiki-place";
 
 const LONG_PAGE = [
   "---", "title: Workshop notes", "created_by: human", "sources: []", "status: draft", "---", "",
@@ -24,7 +25,7 @@ test("a home popup returns its door on every close", async ({ page }) => {
   await page.getByRole("button", { name: /Open (?:a|my) folder/i }).click();
   await expect(page.getByTestId("library-page")).toBeVisible();
 
-  await page.getByTestId("library-workspace-wiki").click();
+  await openWikiPlace(page);
   const selectedRow = page.getByTestId("library-wiki-wiki/workshop");
   await expect(page.getByTestId("library-question-desk")).toBeVisible();
   await selectedRow.click();
@@ -40,23 +41,19 @@ test("a home popup returns its door on every close", async ({ page }) => {
 
   const door = page.getByTestId("library-guide-open");
   const guide = page.getByTestId("library-guide-popover");
+  // The open door wears a fill of its own, and loses it on close.
+  const fill = () => door.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const shutFill = await fill();
   await door.click();
   await expect(guide).toBeVisible();
-  // The open door wears the fill the tab strip gives its current tab, and loses it on close.
-  const fills = () =>
-    page.evaluate(() => {
-      const fill = (selector: string) => getComputedStyle(document.querySelector(selector)!).backgroundColor;
-      return {
-        door: fill('[data-testid="library-guide-open"]'),
-        tab: fill('[data-testid="library-workspace-tabs"] [data-selection-indicator]'),
-      };
-    });
-  await expect.poll(async () => { const { door: open, tab } = await fills(); return open === tab; }).toBe(true);
+  await expect.poll(fill).not.toBe(shutFill);
   await expect.poll(() => guide.evaluate((el) => el.contains(document.activeElement))).toBe(true);
   await page.keyboard.press("Escape");
   await expect(guide).toHaveCount(0);
   await expect(door).toBeFocused();
-  await expect.poll(async () => { const { door: shut, tab } = await fills(); return shut === tab; }).toBe(false);
+  // The pointer still rests on the door from the press; move it off so the hover fill does not stand in.
+  await page.mouse.move(0, 0);
+  await expect.poll(fill).toBe(shutFill);
   // Immediately again, from the keyboard the door just took back.
   await page.keyboard.press("Enter");
   await expect(guide).toBeVisible();

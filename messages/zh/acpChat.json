@@ -512,8 +512,8 @@
   "mapRun": {
     "requestLine": "第 {part, number} 个请求 · {gained, plural, =0 {没有新放到地图上的能力} other {把 {gained, number} 项能力放到地图上}} · {duration}",
     "earlier": "更早的请求 · {count, number} 个",
-    "historyRow": "把代码的其余部分放到地图上 · {count, number} 个请求",
-    "listTitle": "把代码的其余部分放到地图上的请求",
+    "historyRow": "补上地图上还没有的代码功能 · {count, number} 个请求",
+    "listTitle": "补上地图上没有的代码功能的请求",
     "listItem": "第 {part, number} 个请求",
     "close": "关闭"
   },

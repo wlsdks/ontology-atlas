@@ -16,6 +16,7 @@ import {
   type LocalCompileHarness,
   type LocalCompileHarnessSnapshot,
 } from "./library-local-compile-harness";
+import { openWikiPlace } from "../wiki-place";
 
 /** Parse only the OpenAI-shaped response fields the local adapter consumes. */
 function proposalArgs(snapshot: LocalCompileHarnessSnapshot): Record<string, unknown> {
@@ -102,7 +103,7 @@ async function openLocalCompile(page: Page, selectPage = false, options: Paramet
     timeout: 30_000,
   });
   await page.getByTestId("app-nav-rail-item-library").click();
-  await page.getByTestId("library-workspace-wiki").click();
+  await openWikiPlace(page);
   await expect(page.getByTestId("library-wiki")).toBeVisible({ timeout: 30_000 });
   /*
    * A retained question hides first-run guidance but Compile still exposes its review. The saved

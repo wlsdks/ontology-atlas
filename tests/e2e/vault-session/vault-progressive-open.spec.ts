@@ -206,7 +206,7 @@ test("a large folder of wiki pages that arrives in parts reaches the Library wit
   expect(await mapMounted(), "the map was drawn for a part that held no concept").toBe(false);
 
   await page.evaluate(() => (window as unknown as { __releaseHeldReads: () => void }).__releaseHeldReads());
-  await expect(page.getByTestId("library-workspace-tabs")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("library-workspace-panel")).toBeVisible({ timeout: 60_000 });
   await expect(page).toHaveURL(/\/ko\/library\/?/);
   expect(await mapMounted(), "the map was drawn on the way to the Library").toBe(false);
 });

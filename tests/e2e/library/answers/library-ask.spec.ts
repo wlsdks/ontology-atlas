@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { seedFirstRunSeen } from "../../first-run-seed";
+import { openWikiPlace } from "../wiki-place";
 
 const VAULT_ROOT = "/Users/probe/Ontology Atlas/launch";
 
@@ -171,7 +172,7 @@ async function openFolder(page: Page) {
   // open folder in the session instead of asking the restore to find it again.
   await page.getByTestId("app-nav-rail-item-library").click();
   // The wiki rows exist only in the Wiki place, which the Wiki tab opens from Sources too.
-  await page.getByTestId("library-workspace-wiki").click();
+  await openWikiPlace(page);
   await page.getByTestId("library-wiki").waitFor({ timeout: 30_000 });
 }
 

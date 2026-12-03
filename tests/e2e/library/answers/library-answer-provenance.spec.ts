@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import { seedFirstRunSeen } from "../../first-run-seed";
 import { installLibraryWorkHarness } from "../../library-work-harness";
 import { parseFrontmatter } from '../../../../src/shared/lib/vault-document/parse-frontmatter';
+import { openWikiPlace } from "../wiki-place";
 
 const SOURCE = "sources/room-capacity.md";
 const ORIGINAL = "The room allows 24 participants.\n";
@@ -33,7 +34,7 @@ test("filing a retained answer preserves unmeasured evidence and the outstanding
   const sourceRow = page.getByTestId(`library-source-${SOURCE}`);
   await expect(sourceRow.getByTestId("library-source-state-compiled")).toHaveCount(1);
 
-  await page.getByTestId("library-workspace-wiki").click();
+  await openWikiPlace(page);
   await page.getByTestId("library-wiki-wiki/room").click();
   const paragraph = page.getByTestId("library-reading-pane").locator("p").filter({ hasText: ORIGINAL.trim() }).first();
   await expect(paragraph).toBeVisible();

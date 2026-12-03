@@ -8,9 +8,9 @@ describe("resolveActiveNavRailItem", () => {
     expect(resolveActiveNavRailItem("/topology/")).toBe("map");
   });
 
-  it("folds compatible /docs links into the Library destination", () => {
-    expect(resolveActiveNavRailItem("/docs")).toBe("library");
-    expect(resolveActiveNavRailItem("/docs/")).toBe("library");
+  it("holds the map's Documents view at /docs under the Map destination", () => {
+    expect(resolveActiveNavRailItem("/docs")).toBe("map");
+    expect(resolveActiveNavRailItem("/docs/")).toBe("map");
   });
 
   it("folds the retired /ontology/edit builder route into the map workbench", () => {

@@ -37,7 +37,7 @@ async function mediaBandFloors(page: import("@playwright/test").Page): Promise<n
   }, APP_FLOOR.width);
 }
 
-const ONTOLOGY_LIBRARY_ROUTE = "/en/library/?tab=ontology&guides=off";
+const MAP_DOCUMENTS_ROUTE = "/en/docs/?guides=off";
 
 const ROUTES = [
   "/en/",
@@ -48,7 +48,7 @@ const ROUTES = [
   "/en/topology/",
   "/en/ontology/",
   "/en/architecture/?view=overview&guides=off",
-  ONTOLOGY_LIBRARY_ROUTE,
+  MAP_DOCUMENTS_ROUTE,
   "/en/download/",
 ];
 
@@ -56,14 +56,9 @@ async function waitForOverflowSurface(
   page: import("@playwright/test").Page,
   url: string,
 ) {
-  if (url !== ONTOLOGY_LIBRARY_ROUTE) return;
-  await expect(page).toHaveURL(
-    (current) =>
-      current.pathname === "/en/library/" &&
-      current.searchParams.get("tab") === "ontology",
-  );
+  if (url !== MAP_DOCUMENTS_ROUTE) return;
   await expect(
-    page.locator('#library-workspace-tabpanel-ontology [data-docs-viewer]'),
+    page.locator('[data-testid="map-documents-panel"] [data-docs-viewer]'),
   ).toBeVisible();
 }
 
@@ -122,10 +117,10 @@ test("instrument probe: catches an overflowing element for real, which documentE
   await installDesktopRailRuntime(page);
   await page.setViewportSize({ width: 1040, height: 720 });
   await mountDesktopVault(page, "ko");
-  await page.goto("/ko/library/?tab=ontology&guides=off", { waitUntil: "domcontentloaded" });
+  await page.goto("/ko/docs/?guides=off", { waitUntil: "domcontentloaded" });
   await waitForDocumentPaint(page);
   await expect(
-    page.locator('#library-workspace-tabpanel-ontology [data-docs-viewer]'),
+    page.locator('[data-testid="map-documents-panel"] [data-docs-viewer]'),
   ).toBeVisible();
 
   const clean = await measureOverflow(page);

@@ -4,6 +4,7 @@ import enMessages from '../../../messages/en.json' with { type: 'json' };
 import { seedFirstRunSeen } from '../first-run-seed';
 import { openFolderFromFirstRun } from '../open-folder';
 import { installLibraryWorkHarness } from '../library-work-harness';
+import { openWikiPlace } from '../library/wiki-place';
 
 const FITTING_PAGE = [
   '---',
@@ -50,7 +51,7 @@ async function driveAutoAllowedWrite(page: import('@playwright/test').Page) {
   });
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/library/?guides=off&e2e=1');
-  await page.getByTestId('library-workspace-wiki').click();
+  await openWikiPlace(page);
   await page.getByTestId('library-open-conversation').click();
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
   await page.getByTestId('acp-chat-panel').getByRole('textbox').fill('Update the architecture page from its source.');

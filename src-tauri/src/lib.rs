@@ -27,7 +27,6 @@ mod llm_audit;
 mod lower_hex;
 mod meaning_transition_archive;
 mod open_vault;
-mod planning;
 mod project_source;
 mod rfc3339;
 mod secrets;
@@ -189,7 +188,6 @@ pub fn run() {
         .manage(AcpInstallProgressState::default())
         .manage(acp::install::adapter::AdapterFetches::default())
         .manage(AcpSessions::default())
-        .manage(planning::PlanningSession::default())
         .manage(open_vault::OpenVaults::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
@@ -303,12 +301,6 @@ pub fn run() {
             acp::session::acp_command_verdict,
             vault::location::pick_vault_directory,
             project_source::access::pick_source_directory,
-            planning::commands::planning_supported,
-            planning::commands::planning_pick_folder,
-            planning::commands::planning_scan,
-            planning::commands::planning_read_file,
-            planning::commands::planning_open_document,
-            planning::commands::planning_revoke,
             harness_source::list_harness_source_directory,
             harness_source::read_harness_source_text,
             harness_source::harness_source_path_exists,

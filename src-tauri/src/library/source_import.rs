@@ -1,4 +1,4 @@
-//! Copies offered files into the vault's `sources/` or `planning/` folder and reports each result.
+//! Copies offered files into the vault's `sources/` folder and reports each result.
 
 use std::collections::HashMap;
 use std::fs;
@@ -7,9 +7,7 @@ use std::sync::Arc;
 
 use crate::canonical_root;
 
-use super::import_destination::{
-    existing_file_hashes, lowercased_planning_names, refuse_linked_folder, ImportDestination,
-};
+use super::import_destination::{existing_file_hashes, refuse_linked_folder, SOURCES_DIR};
 use super::import_run::ImportRun;
 use super::running_imports::{running_imports, ImportingFolder};
 use super::source_offer::{take_source_offer, SourceOffer};
@@ -42,14 +40,8 @@ pub(crate) struct ImportControl<'a> {
 pub fn import_source_files(
     root_path: String,
     source_paths: Vec<String>,
-    destination: Option<ImportDestination>,
 ) -> Result<Vec<SourceImportResult>, String> {
-    import_sources(
-        &root_path,
-        source_paths,
-        destination.unwrap_or_default(),
-        &ImportControl::default(),
-    )
+    import_sources(&root_path, source_paths, &ImportControl::default())
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -94,7 +86,6 @@ pub fn import_offered_sources(
     let outcome = import_sources(
         &root_path,
         source_paths,
-        ImportDestination::Sources,
         &ImportControl {
             stop: Some(&stop),
             progress: Some(&report),
@@ -110,10 +101,9 @@ pub fn import_offered_sources(
 pub(crate) fn import_sources(
     root_path: &str,
     source_paths: Vec<String>,
-    destination: ImportDestination,
     control: &ImportControl,
 ) -> Result<Vec<SourceImportResult>, String> {
-    let folder = destination.folder();
+    let folder = SOURCES_DIR;
     // Every offer is spent before any refusal, so a refused pick never stays importable.
     let mut resolved: HashMap<String, SourceOffer> = HashMap::new();
     for source_path in &source_paths {
@@ -130,9 +120,7 @@ pub(crate) fn import_sources(
     let mut run = ImportRun {
         root_path,
         folder,
-        destination,
         existing: existing_file_hashes(&root, folder)?,
-        taken: lowercased_planning_names(destination, &target),
         target,
         landed: HashMap::new(),
         folder_names: HashMap::new(),

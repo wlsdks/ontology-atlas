@@ -61,7 +61,7 @@ const SCREENS = [
     name: "library",
     route: "/library/",
     async prepare(page) {
-      await page.getByTestId("library-workspace-wiki").click().catch(() => {});
+      await page.getByTestId("library-sources-back").click().catch(() => {});
       await page.waitForTimeout(2500);
     },
   },

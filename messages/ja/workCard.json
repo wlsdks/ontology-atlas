@@ -85,7 +85,7 @@
       "fiveHour": "5時間の上限の{percent, number}%を使っています。この実行中に上限に達するかもしれません。",
       "weekly": "週間の上限の{percent, number}%を使っています。この実行中に上限に達するかもしれません。"
     },
-    "title": "コードの残りをマップに載せています",
+    "title": "マップにまだないコードの機能を追加しています",
     "request": "{part, number}回目の依頼",
     "onMap": "機能{total, number}個中<count>{mapped}</count>個（{percent, number}%）",
     "left": "残り約{duration}",

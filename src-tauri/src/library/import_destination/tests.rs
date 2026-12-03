@@ -23,12 +23,12 @@ fn source_names_cannot_escape_the_sources_folder() {
 
 #[cfg(unix)]
 #[test]
-fn a_linked_planning_folder_is_not_followed() {
-    let (fixture, vault) = fixture_with_vault("planning-link");
+fn a_linked_sources_folder_is_not_followed() {
+    let (fixture, vault) = fixture_with_vault("sources-link");
     let outside = fixture.join("outside");
     fs::create_dir_all(&outside).unwrap();
     fs::write(outside.join("known.md"), b"# Known\n").unwrap();
-    std::os::unix::fs::symlink(&outside, fixture.join("vault").join("planning")).unwrap();
+    std::os::unix::fs::symlink(&outside, fixture.join("vault").join(SOURCES_DIR)).unwrap();
     fs::write(fixture.join("known.md"), b"# Known\n").unwrap();
     fs::write(fixture.join("fresh.md"), b"# Fresh\n").unwrap();
 
@@ -36,7 +36,7 @@ fn a_linked_planning_folder_is_not_followed() {
         offer_as_picked(&fixture.join("known.md")),
         offer_as_picked(&fixture.join("fresh.md")),
     ];
-    let refused = import_source_files(vault, picked, Some(ImportDestination::Planning));
+    let refused = import_source_files(vault, picked);
     assert_eq!(
         refused.err().as_deref(),
         Some("import-destination-not-a-folder")
@@ -49,32 +49,14 @@ fn a_linked_planning_folder_is_not_followed() {
     outside_names.sort();
     assert_eq!(outside_names, vec!["known.md".to_string()]);
 
-    fs::remove_file(fixture.join("vault").join("planning")).unwrap();
+    fs::remove_file(fixture.join("vault").join(SOURCES_DIR)).unwrap();
     let replay = import_source_files(
         fixture.join("vault").to_string_lossy().into_owned(),
         vec![fixture.join("fresh.md").to_string_lossy().into_owned()],
-        Some(ImportDestination::Planning),
     )
     .unwrap();
     assert_eq!(replay[0].reason.as_deref(), Some("source-not-offered"));
     fs::remove_dir_all(fixture).unwrap();
-}
-
-#[test]
-fn only_the_two_folder_names_parse_as_a_destination() {
-    let parse = |value: &str| serde_json::from_value::<ImportDestination>(serde_json::json!(value));
-    assert_eq!(parse("sources").unwrap(), ImportDestination::Sources);
-    assert_eq!(parse("planning").unwrap(), ImportDestination::Planning);
-    for refused in [
-        "../outside",
-        "/tmp",
-        "C:\\Users",
-        "Planning",
-        "planning/inner",
-        "",
-    ] {
-        assert!(parse(refused).is_err(), "{refused:?} must be refused");
-    }
 }
 
 /// An offer's recorded path is checked again at import: no segment may climb out.
@@ -102,13 +84,7 @@ fn an_offered_landing_path_cannot_climb_out_of_sources() {
         );
         keys.push(key);
     }
-    let results = import_sources(
-        &vault,
-        keys,
-        ImportDestination::Sources,
-        &ImportControl::default(),
-    )
-    .unwrap();
+    let results = import_sources(&vault, keys, &ImportControl::default()).unwrap();
     assert_eq!(results.len(), 5);
     for row in &results {
         assert_eq!(row.reason.as_deref(), Some("unusable-file-name"), "{row:?}");

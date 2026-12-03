@@ -84,16 +84,10 @@ test.describe("three contracts for transient surfaces", () => {
     const violations: string[] = [];
 
     for (const route of ROUTES) {
-      const destination = route === "/ko/docs/" ? "/ko/library/?tab=ontology" : route;
-      const destinationUrl = `${destination}${destination.includes("?") ? "&" : "?"}guides=off`;
+      const destinationUrl = `${route}${route.includes("?") ? "&" : "?"}guides=off`;
       await page.goto(destinationUrl, { waitUntil: "domcontentloaded" });
       if (route === "/ko/docs/") {
-        await expect(page).toHaveURL(
-          (url) => url.pathname === "/ko/library/" && url.searchParams.get("tab") === "ontology",
-        );
-        await expect(
-          page.locator('#library-workspace-tabpanel-ontology [data-docs-viewer]'),
-        ).toBeVisible();
+        await expect(page.locator('[data-testid="map-documents-panel"] [data-docs-viewer]')).toBeVisible();
       }
       await routeSettled(page);
 
@@ -113,12 +107,8 @@ test.describe("three contracts for transient surfaces", () => {
         if (index > 0) {
           await page.goto(destinationUrl, { waitUntil: "domcontentloaded" });
           if (route === "/ko/docs/") {
-            await expect(page).toHaveURL(
-              (url) =>
-                url.pathname === "/ko/library/" && url.searchParams.get("tab") === "ontology",
-            );
             await expect(
-              page.locator('#library-workspace-tabpanel-ontology [data-docs-viewer]'),
+              page.locator('[data-testid="map-documents-panel"] [data-docs-viewer]'),
             ).toBeVisible();
           }
           await routeSettled(page);

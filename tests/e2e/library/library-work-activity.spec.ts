@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { openLibraryWorkScenario } from "../library-work-harness";
 import { waitFrames } from "../settle";
+import { openWikiPlace } from "./wiki-place";
 
 test.describe("Library live work activity", () => {
   test("visualizes a real ACP read, permission wait, and observed file revision", async ({ page }) => {
@@ -134,7 +135,7 @@ test.describe("Library live work activity", () => {
     // The reader's top row carries the work line at its right.
     await expect(page.getByTestId("library-work-current")).toHaveCount(1);
     await page.getByTestId("library-index-home").click();
-    await page.getByTestId("library-workspace-wiki").click();
+    await openWikiPlace(page);
     await expect(page.getByTestId("library-question-desk")).toBeVisible();
     await oneEach("the question desk");
   });

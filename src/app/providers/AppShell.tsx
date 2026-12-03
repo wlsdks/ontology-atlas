@@ -40,7 +40,7 @@ import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/ta
 import { describeVaultShape } from "@/shared/lib/vault-folder/vault-shape";
 import { AGENTS_MODELS_ADDRESS, destinationsForVaultShape, FOLDER_OPTIONAL_DESTINATIONS } from "@/shared/config/destinations";
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
-import { resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
+import { isMapCanvasRoute, resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useInstallNotice } from "@/features/acp-doctor";
 import { VaultSwitchRailTile } from "@/features/vault-switch";
 import { PickedCodeProjectDialog } from "@/views/first-run";
@@ -140,7 +140,7 @@ function VaultRouteIdentityBoundary({
   const destination = resolveActiveNavDestination(pathname);
   const workbenchDestination = !isLocaleRoot(pathname) && destination !== null;
   const arriving = useArrivingManifest();
-  const mapHasArrived = destination === "map" && arriving !== null && describeVaultShape(arriving.docs).map;
+  const mapHasArrived = isMapCanvasRoute(pathname) && arriving !== null && describeVaultShape(arriving.docs).map;
   const localReady = vault.status === "loaded" || vault.isReloadingSameVault === true || mapHasArrived;
   const localLoadPending =
     hydrated &&
@@ -164,7 +164,7 @@ function VaultRouteIdentityBoundary({
       <VaultOpeningPane
         name={vault.status === "loading" ? (vault.handle?.name ?? null) : null}
         reserveRail={!vault.manifest && !vault.partialTotal}
-        map={destination === "map" && !lastReadFoundNoConcept(vault)}
+        map={isMapCanvasRoute(pathname) && !lastReadFoundNoConcept(vault)}
       />
     );
   }
@@ -229,7 +229,7 @@ function AppNavRailSlot() {
   const dataSourceMode = useDataSourceMode();
   const vault = useLocalVault("handle", "isReloadingSameVault", "manifest", "partialTotal", "recentVaults", "restoreAttempted", "status");
   const readingContext = useMapReadingContext(vault.handle);
-  const mapReturnAddress = resolveActiveNavDestination(pathname) !== "map" && readingContext.selectedId
+  const mapReturnAddress = !isMapCanvasRoute(pathname) && readingContext.selectedId
     ? topologyReturnAddress(readingContext.selectedId)
     : undefined;
   /*
@@ -262,7 +262,7 @@ function AppNavRailSlot() {
 
   useDestinationShortcuts({
     navigate: (address, id) => {
-      if (id === "map" && resolveActiveNavDestination(pathname) !== "map") {
+      if (id === "map" && !isMapCanvasRoute(pathname)) {
         beginMapNavigation(() => void navigate(address), pathname + window.location.search, true);
         return;
       }

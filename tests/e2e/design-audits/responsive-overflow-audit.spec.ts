@@ -31,14 +31,9 @@ for (const vp of WIDTHS) {
       await installDesktopRailRuntime(page);
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await mountDesktopVault(page, route.slice(1, 3));
-      await page.goto(route === "/ko/docs/" ? "/ko/library/?tab=ontology" : route);
+      await page.goto(route);
       if (route === "/ko/docs/") {
-        await expect(page).toHaveURL(
-          (url) => url.pathname === "/ko/library/" && url.searchParams.get("tab") === "ontology",
-        );
-        await expect(
-          page.locator('#library-workspace-tabpanel-ontology [data-docs-viewer]'),
-        ).toBeVisible();
+        await expect(page.locator('[data-testid="map-documents-panel"] [data-docs-viewer]')).toBeVisible();
       }
       // Canvases and charts have finished their first layout: fetches answered, fonts in, entrances done.
       await page.waitForLoadState("networkidle");

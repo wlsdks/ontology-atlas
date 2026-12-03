@@ -512,8 +512,8 @@
   "mapRun": {
     "requestLine": "요청 {part, number}번째 · {gained, plural, =0 {지도에 새로 올린 기능 없음} other {기능 {gained, number}개를 지도에 올림}} · {duration}",
     "earlier": "이전 요청 · {count, number}개",
-    "historyRow": "코드의 나머지를 지도에 올리기 · 요청 {count, number}개",
-    "listTitle": "코드의 나머지를 지도에 올린 요청",
+    "historyRow": "지도에 아직 없는 코드 기능 채우기 · 요청 {count, number}개",
+    "listTitle": "지도에 없는 코드 기능을 채운 요청",
     "listItem": "요청 {part, number}번째",
     "close": "닫기"
   },

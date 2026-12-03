@@ -411,11 +411,12 @@ test('a local check saved from the documents lane runs once and lands in its run
   expect(stored[0]).toMatchObject({ kind: 'consistency', outcome: 'held', trigger: 'manual', agentTurns: 0 });
 });
 
-test('Library offers sources, wiki and ontology, and no check history tab', async ({ page }) => {
+test('the Wiki has no check history tab', async ({ page }) => {
   await installDesktopBridge(page, { seedRounds: true });
   await page.goto('/en/');
   await page.getByRole('button', { name: /Open.*folder/i }).first().click();
   await expect(page.getByTestId('app-nav-rail')).toBeVisible();
   await page.goto('/en/library/');
-  await expect(page.getByTestId('library-workspace-tabs').getByRole('tab')).toHaveText([/^Sources/, /^Wiki/, /^Ontology/]);
+  await expect(page.getByTestId('library-workspace-panel')).toBeVisible();
+  await expect(page.getByTestId('library-workspace').getByRole('tab')).toHaveCount(0);
 });

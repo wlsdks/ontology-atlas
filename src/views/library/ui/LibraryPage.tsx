@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { useLocalVault, useVaultIdentityScope, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { isWikiPage } from "@/entities/docs-vault";
@@ -75,14 +75,12 @@ import { answerFilingKind } from "../model/turns/library-answer";
 import { agentWriterId } from "../model/turns/writer-id";
 import { wikiRevisionStamp } from "../model/turns/wiki-revision-stamp";
 
-export function LibraryPage({ segment, onSegmentChange, toolsHost = null, placesHost = null, showHomeRef }: {
+export function LibraryPage({ segment, onSegmentChange, toolsHost = null, placesHost = null }: {
   segment?: LibraryIndexSegment;
   onSegmentChange?: (segment: LibraryIndexSegment) => void;
   toolsHost?: HTMLElement | null;
-  /** Beside the header's tabs: where the Wiki and Sources places stand while the index is folded. */
+  /** Beside the header's title: where the Wiki and Sources places stand while the index is folded. */
   placesHost?: HTMLElement | null;
-  /** Receives the press that leaves an open page for the tab's home, for a press on the tab already shown. */
-  showHomeRef?: Ref<(() => void) | null>;
 } = {}) {
   const reducedMotion = usePrefersReducedMotion();
   const t = useTranslations("library");
@@ -151,7 +149,6 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, places
       onSegmentChange?.(nextSegment);
     }
   }, [onSegmentChange, workVaultScope]);
-  useImperativeHandle(showHomeRef, () => () => choose(null), [choose]);
   const changeSegment = useCallback((next: LibraryIndexSegment) => {
     writeLibraryIndexSegment(next);
     onSegmentChange?.(next);
