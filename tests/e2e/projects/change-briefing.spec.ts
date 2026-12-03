@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import en from '../../../messages/en.json' with { type: 'json' };
 import { mkdirSync } from 'node:fs';
 import { mountDesktopVault } from '../desktop-rail-arrival-harness';
 import { installBriefingRuntime, openChangesFromRail, openOriginals, setBriefingMode } from './change-briefing-fixture';
@@ -249,7 +250,7 @@ test('starts from a cold native launch and reads source history without opening 
   await installBriefingRuntime(page);
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto('/en/');
-  await page.getByRole('link', { name: /^Changes/ }).click();
+  await page.getByRole('link', { name: new RegExp(`^${en.navRail.changes}`) }).click();
   await expect(page.locator('[data-tabbar=primary]')).toHaveCount(0);
   await expect(page).toHaveURL(/\/changes/);
   await page.getByRole('button', { name: 'Choose Git repository', exact: true }).click();

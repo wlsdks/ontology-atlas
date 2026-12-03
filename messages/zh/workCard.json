@@ -85,7 +85,7 @@
       "fiveHour": "5 小时限额已用 {percent, number}%，这次运行可能会用完。",
       "weekly": "每周限额已用 {percent, number}%，这次运行可能会用完。"
     },
-    "title": "正在把代码的其余部分放到地图上",
+    "title": "正在补上地图上还没有的代码功能",
     "request": "第 {part, number} 个请求",
     "onMap": "{total, number} 项能力中 <count>{mapped}</count> 项（{percent, number}%）",
     "left": "约剩 {duration}",

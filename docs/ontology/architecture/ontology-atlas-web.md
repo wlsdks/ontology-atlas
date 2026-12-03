@@ -6,11 +6,11 @@ project_uid: 465072fe-a912-4968-91ac-dba3004f8f82
 title: Atlas Web Workbench
 created_by: human
 patterns: [source-organization:feature-sliced-design]
-scope_paths: [app/**, src/**]
+scope_paths: [src/**]
 exclude_paths: [**/*.test.ts, **/*.test.tsx, **/*.test.mjs, **/*.spec.ts]
 role_order: [routing, app, views, widgets, features, entities, shared]
-role_routing: [app/**]
-role_app: [src/app/**]
+role_routing: [src/app/routes/**, src/app/router/**, src/app/*route-tree.gen.ts, src/app/main.tsx]
+role_app: [src/app/*-workspace/**, src/app/document/**, src/app/project-screens/**, src/app/providers/**, src/app/old-folder-cleanup.ts, src/app/fonts.css]
 role_views: [src/views/**]
 role_widgets: [src/widgets/**]
 role_features: [src/features/**]
@@ -37,12 +37,15 @@ evidence: [docs/ARCHITECTURE.md#fsd-layers, eslint.config.mjs]
 
 # Atlas Web Workbench Architecture
 
-This profile records the reviewed source-organization contract for the Next.js
+This profile records the reviewed source-organization contract for the Vite
 workbench. It is not an ontology node. The Ontology Map continues to describe
 what the codebase builds and why; this profile describes which implementation
 roles may depend on which lower roles.
 
-The root `app/` directory owns locale-prefixed routing wrappers. Source modules
-then follow `app -> views -> widgets -> features -> entities -> shared`, with
+Routing is the entry `src/app/main.tsx`, the router, its generated route trees
+and the locale-prefixed route modules under `src/app/routes/`; the rest of
+`src/app/` is the app shell (providers and workspaces). The root `app/`
+directory holds only the stylesheet and is outside this profile. Source modules
+follow `app -> views -> widgets -> features -> entities -> shared`, with
 same-role imports allowed. The observed source model is always derived from the
 connected repository and never copied into this document as a second truth.

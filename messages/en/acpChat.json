@@ -512,8 +512,8 @@
   "mapRun": {
     "requestLine": "Request {part, number} · {gained, plural, =0 {nothing new put on the map} one {# ability put on the map} other {# abilities put on the map}} · {duration}",
     "earlier": "Earlier requests · {count, number}",
-    "historyRow": "Map the rest of the code · {count, plural, one {# request} other {# requests}}",
-    "listTitle": "Requests to map the rest of the code",
+    "historyRow": "Fill in the code features missing from the map · {count, plural, one {# request} other {# requests}}",
+    "listTitle": "Requests that filled in code features missing from the map",
     "listItem": "Request {part, number}",
     "close": "Close"
   },
