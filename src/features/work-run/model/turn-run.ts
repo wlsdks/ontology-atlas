@@ -2,11 +2,11 @@ import type { WorkRunCardState, WorkRunToolLabel } from './work-run';
 
 /**
  * A turn that may write, held by the app session so it outlives the screen that started it: the
- * Library's, or Unknowns' `settle` and `answer`. Its facts are what the agent reported: files are
+ * Library's, Unknowns' `settle` and `answer`, or Organization's `read-sources`. Its facts are what the agent reported: files are
  * counted from completed tool calls, not the disk.
  */
 
-export type TurnRunDoor = 'compile' | 'fix' | 'import' | 'propose' | 'typed' | 'settle' | 'answer';
+export type TurnRunDoor = 'compile' | 'fix' | 'import' | 'propose' | 'typed' | 'settle' | 'answer' | 'read-sources';
 
 export type TurnRunPhase = 'running' | 'asking' | 'stopping' | 'written' | 'answered' | 'stopped' | 'ended' | 'switched';
 
@@ -77,12 +77,19 @@ const CONCEPT_WRITE_TOOLS = new Set([
   'delete_concept', 'absorb_document', 'add_relation', 'add_relations', 'remove_relation',
 ]);
 
-/**
- * Whether Unknowns started the turn: it rings the Unknowns row and its card opens there. Every
- * other turn is the Library's.
- */
-export function isUnknownsTurn(run: Pick<TurnRun, 'door'>): boolean {
-  return run.door === 'settle' || run.door === 'answer';
+/** The screens besides the Library that start a writing turn of their own. */
+export type TurnScreen = 'library' | 'unknowns' | 'organization';
+
+/** The screen that started the turn: its rail row rings for it, and its card opens there. */
+export function turnScreen(run: Pick<TurnRun, 'door'>): TurnScreen {
+  if (run.door === 'settle' || run.door === 'answer') return 'unknowns';
+  if (run.door === 'read-sources') return 'organization';
+  return 'library';
+}
+
+/** Whether the Library started the turn; the Library takes, marks seen and docks only these. */
+export function isLibraryTurn(run: Pick<TurnRun, 'door'>): boolean {
+  return turnScreen(run) === 'library';
 }
 
 export function isTurnActive(run: TurnRun | null): boolean {

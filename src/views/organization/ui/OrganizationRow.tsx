@@ -1,0 +1,128 @@
+import { useTranslations } from 'use-intl';
+
+import type { OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+
+import { holderOf, standingAnswers, type ListRow } from '../model/organization-lists';
+import { todayStamp } from '../model/use-organization-overview';
+import { problemReasonKey } from './problem-reason';
+import { TypeGlyph } from './type-mark';
+
+const DAY_MS = 86_400_000;
+
+/** Whole days from `due` to today, both `YYYY-MM-DD` in the person's calendar. */
+function daysSince(due: string, today = todayStamp()): number {
+  const from = Date.parse(`${due}T00:00:00Z`);
+  const to = Date.parse(`${today}T00:00:00Z`);
+  return Number.isNaN(from) || Number.isNaN(to) ? 0 : Math.max(0, Math.round((to - from) / DAY_MS));
+}
+
+const DIM = 'text-label text-[color:var(--color-text-tertiary)]';
+
+function DocumentLine({ document, fallback }: { document: OverviewDocument | undefined; fallback: string }) {
+  return (
+    <span className={`flex min-w-0 items-center gap-1.5 ${DIM}`}>
+      {document ? <TypeGlyph type={document.type} /> : null}
+      <span className="min-w-0 truncate">{document?.title || fallback}</span>
+    </span>
+  );
+}
+
+/** One list row in words: what the selection is about, short; the detail beside it has the rest. */
+export function OrganizationRow({
+  row,
+  documents,
+  titleOf,
+  relationLabel,
+}: {
+  row: ListRow;
+  documents: ReadonlyMap<string, OverviewDocument>;
+  titleOf: (slug: string) => string;
+  relationLabel: (says: string) => string;
+}) {
+  const t = useTranslations('organization');
+  const answerText = (value: string) => (documents.has(value) ? titleOf(value) : value);
+  switch (row.kind) {
+    case 'differ': {
+      const answers = standingAnswers(documents.get(row.slug), row.says);
+      return (
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className={DIM}>{relationLabel(row.says)}</span>
+          <span className="flex min-w-0 items-baseline gap-2">
+            {answers.map((answer, index) => (
+              <span key={`${answer.to ?? answer.answer}\u0000${index}`} className="flex min-w-0 items-baseline gap-2">
+                {index > 0 ? <span aria-hidden className="flex-none text-[color:var(--color-text-quaternary)]">≠</span> : null}
+                <span className="min-w-0 truncate">{answer.answer}</span>
+              </span>
+            ))}
+          </span>
+        </span>
+      );
+    }
+    case 'paper':
+      return (
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className={DIM}>{relationLabel(row.says)}</span>
+          <span className="flex min-w-0 items-baseline gap-2">
+            <span className="min-w-0 truncate text-[color:var(--color-text-tertiary)] line-through">{answerText(row.paper)}</span>
+            <span className="min-w-0 truncate">{row.now.map(answerText).join(', ')}</span>
+          </span>
+        </span>
+      );
+    case 'secondhand':
+      return (
+        <span className="line-clamp-2 break-words">
+          {t('stance', { speaker: row.saidBy.map(titleOf).join(', '), subject: titleOf(row.about), goal: titleOf(row.slug), says: row.says })}
+        </span>
+      );
+    case 'question':
+      return (
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="line-clamp-2 break-words">{row.text}</span>
+          <DocumentLine document={documents.get(row.slug)} fallback={row.slug} />
+        </span>
+      );
+    case 'missing':
+      return (
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="line-clamp-2 break-words">
+            {row.lastAnswerEnded.length > 0
+              ? t('paperNamesGone', { title: row.lastAnswerEnded.map(answerText).join(', ') })
+              : `${relationLabel(row.says)}: ${t('nobodySaid')}`}
+          </span>
+          <DocumentLine document={documents.get(row.slug)} fallback={row.slug} />
+        </span>
+      );
+    case 'pastDue': {
+      const promisedBy = standingAnswers(documents.get(row.slug), 'promised_by').map((answer) => answer.answer).join(', ');
+      return (
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="min-w-0 truncate">{titleOf(row.slug)}</span>
+          <span className={`flex min-w-0 flex-wrap gap-x-2 ${DIM}`}>
+            <span className="tabular-nums">{t('due', { date: row.due })}</span>
+            <span className="tabular-nums text-[color:var(--color-status-warning)]">{t('daysLate', { count: daysSince(row.due) })}</span>
+            {promisedBy ? <span className="min-w-0 truncate">{promisedBy}</span> : null}
+          </span>
+        </span>
+      );
+    }
+    case 'document': {
+      const document = documents.get(row.slug);
+      const holder = document?.type === 'role' ? holderOf(documents, row.slug) : '';
+      return (
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="min-w-0 truncate">{document?.title || row.slug}{holder ? <span className="text-[color:var(--color-text-tertiary)]"> · {holder}</span> : null}</span>
+          {document?.summary ? <span className={`line-clamp-1 break-words ${DIM}`}>{document.summary}</span> : null}
+        </span>
+      );
+    }
+    case 'problem':
+      return (
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="break-words">{t(problemReasonKey(row.problem.code), { key: row.problem.code.split(':')[1] ?? '' })}</span>
+          <span className={`break-all font-mono ${DIM}`}>{row.problem.where}</span>
+        </span>
+      );
+    default:
+      return null;
+  }
+}

@@ -26,7 +26,7 @@ import {
   isMappingActive,
   isRunActive,
   isScheduledActive,
-  isUnknownsTurn,
+  turnScreen,
   isTurnActive,
   libraryRingRun,
   mappingFraction,
@@ -322,7 +322,8 @@ function AppNavRailSlot() {
 
 /**
  * Changes only when a run's phase or card does; the meaning run's fraction joins in `WorkRunRail`.
- * An Unknowns turn rings the Unknowns row; `unknownsTurnEnds` names the ones that ended, for its count.
+ * An Unknowns or Organization turn rings its own row; `unknownsTurnEnds` names the Unknowns turns that
+ * ended, for that row's count.
  */
 function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null; unknownsTurnEnds: string } {
   const snapshot = useWorkRunSnapshot();
@@ -334,18 +335,18 @@ function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null; 
     let scheduledUnseen = 0;
     let libraryWaiting = false;
     let libraryUnseen = 0;
-    let unknownsRunning = false;
-    let unknownsWaiting = false;
-    let unknownsUnseen = 0;
+    const screens = { unknowns: { running: false, waiting: false, unseen: 0 }, organization: { running: false, waiting: false, unseen: 0 } };
     const unknownsTurnsEnded: number[] = [];
     for (const entry of snapshot.runs.values()) {
       if (entry.run.folder !== folder) continue;
-      if (entry.kind === "turn" && isUnknownsTurn(entry.run)) {
-        if (entry.run.phase === "asking") unknownsWaiting = true;
-        else if (isTurnActive(entry.run)) unknownsRunning = true;
+      const screen = entry.kind === "turn" ? turnScreen(entry.run) : "library";
+      if (entry.kind === "turn" && screen !== "library") {
+        const seat = screens[screen];
+        if (entry.run.phase === "asking") seat.waiting = true;
+        else if (isTurnActive(entry.run)) seat.running = true;
         else {
-          unknownsTurnsEnded.push(entry.run.id);
-          if (entry.run.unseen) unknownsUnseen += 1;
+          if (screen === "unknowns") unknownsTurnsEnded.push(entry.run.id);
+          if (entry.run.unseen) seat.unseen += 1;
         }
       } else if (entry.kind === "check") {
         if (!isRunActive(entry.run) && entry.run.unseen) libraryUnseen += 1;
@@ -363,9 +364,12 @@ function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null; 
     // A mapping run carries the open folder's root path, as the map's conversation keys it.
     const mapping = snapshot.folderRoot === null ? null : mappingRailRun(folderMappingRun(snapshot, snapshot.folderRoot));
     if (mapping) rail.push(mapping);
-    if (unknownsWaiting) rail.push({ destination: "unknowns", state: "waiting", finished: unknownsUnseen });
-    else if (unknownsRunning) rail.push({ destination: "unknowns", state: "running" });
-    else if (unknownsUnseen > 0) rail.push({ destination: "unknowns", state: "finished", count: unknownsUnseen });
+    for (const destination of ["unknowns", "organization"] as const) {
+      const seat = screens[destination];
+      if (seat.waiting) rail.push({ destination, state: "waiting", finished: seat.unseen });
+      else if (seat.running) rail.push({ destination, state: "running" });
+      else if (seat.unseen > 0) rail.push({ destination, state: "finished", count: seat.unseen });
+    }
     if (scheduledRunning) rail.push({ destination: "automations", state: "running" });
     else if (scheduledUnseen > 0) rail.push({ destination: "automations", state: "finished", count: scheduledUnseen });
     return { rail, meaningRunId: ring?.kind === "meaning" && !libraryWaiting ? ring.run.id : null, unknownsTurnEnds: unknownsTurnsEnded.join(",") };

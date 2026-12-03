@@ -8,7 +8,7 @@ import { isMapCanvasRoute, stripLocalePrefix } from '@/shared/lib/navigation/nav
 import { navigateWithViewTransition } from '@/shared/lib/navigation/route-view-transition';
 
 import type { ScheduledRun } from '../model/scheduled-run';
-import { isUnknownsTurn } from '../model/turn-run';
+import { turnScreen } from '../model/turn-run';
 import { workRuns, type TurnDoor, type WorkRunDoor } from '../model/work-run-store';
 
 export function useCheckDoor() {
@@ -21,13 +21,13 @@ export function useCheckDoor() {
 
 /**
  * A turn's door opens the screen that started it, which seats the turn's conversation or the page
- * it wrote: Unknowns for its own turns, the Library for any other.
+ * it wrote: Unknowns or Organization for their own turns, the Library for any other.
  */
 export function useTurnDoor() {
   const navigate = useNavigate({ from: '/$locale' });
   return (door: TurnDoor) => {
     const entry = workRuns.read().runs.get(`turn:${door.turnId}`);
-    const address = entry?.kind === 'turn' && isUnknownsTurn(entry.run) ? DESTINATION_ADDRESS.unknowns : DESTINATION_ADDRESS.library;
+    const address = DESTINATION_ADDRESS[entry?.kind === 'turn' ? turnScreen(entry.run) : 'library'];
     workRuns.openTurnDoor(door);
     navigateWithViewTransition(address, () => void navigate(address));
   };

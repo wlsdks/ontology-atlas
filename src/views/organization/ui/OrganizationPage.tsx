@@ -1,19 +1,71 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Building2 } from 'lucide-react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
-import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
+import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
+import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
+import {
+  turnScreen,
+  useActiveTurn,
+  useTurnStage,
+  useWorkRunSnapshot,
+  workRuns,
+  type TurnToolEvent,
+  type TurnWorkReport,
+} from '@/features/work-run';
+import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { cn } from '@/shared/lib/cn';
-import { buttonVariants, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
+import { useViewportBelow } from '@/shared/lib/use-viewport-below';
+import {
+  nativeOrganizationJudgeWrite,
+  nativeOrganizationLogRead,
+  nativeOrganizationRestore,
+  nativeOrganizationRule,
+  organizationErrorCode,
+  type OverviewAnswer,
+  type OverviewDocument,
+  type OverviewRelation,
+} from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { Button, buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
+import { useChatWidth } from '@/widgets/acp-chat-panel';
 
-import { countOrganizationDocuments } from '../model/organization-document-counts';
+import { buildReadSourcesRequest, sourcesToSend } from '../lib/read-sources-request';
+import { organizationWriteDecision, type OrganizationWriteRequest } from '../lib/organization-write-decision';
+import {
+  arrivalSelection,
+  documentKey,
+  documentsBySlug,
+  holderOf,
+  organizationCounts,
+  rowRelation,
+  selectionGroups,
+  type AccountPair,
+  type GroupHeading,
+  type ListRow,
+  type Selection,
+} from '../model/organization-lists';
+import { readDifference, type ReadDifference } from '../model/read-difference';
+import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
+import { useOrganizationAgent } from '../model/use-organization-agent';
+import { whatToAsk } from '../model/what-to-ask';
+import { OrganizationAgentDock } from './OrganizationAgentDock';
+import { OrganizationDetail } from './OrganizationDetail';
+import { OrganizationDrawing } from './OrganizationDrawing';
+import { OrganizationList } from './OrganizationList';
+import { OrganizationRow } from './OrganizationRow';
+import { problemReasonKey } from './problem-reason';
+import { TypeGlyph } from './type-mark';
 
 const TOUCH = 'atlas-touch-floor atlas-touch-floor-wide';
+const NO_DOCUMENTS: ReadonlyMap<string, OverviewDocument> = new Map();
+const NOTHING_DIFFERS: ReadonlySet<string> = new Set();
 
-/** The destination's mark, standing alone until the screen draws its own figures. */
+/** The destination's mark on the open-a-folder and empty stages. */
 function OrganizationArtwork() {
   return (
     <div className="flex aspect-[2/1] items-center justify-center text-[color:var(--color-text-tertiary)]">
@@ -22,82 +74,480 @@ function OrganizationArtwork() {
   );
 }
 
-/**
- * How the open organization folder runs. It reads only the folder's documents under
- * `organization/`; nothing here calls the rules that judge them.
- */
+function turnToolEvents(completion: AcpTurnCompletion): TurnToolEvent[] {
+  const tools: TurnToolEvent[] = [];
+  for (const event of completion.events) {
+    if (event.kind === 'tool') tools.push({ id: event.id, toolKind: event.toolKind, status: event.status, title: event.title, rawInput: event.rawInput });
+  }
+  return tools;
+}
+
+/** A request from its press until its turn starts or the session does not start it. */
+interface StartingRequest {
+  rootPath: string;
+  text: string;
+  sent: string[];
+}
+
+const NATIVE_WRITE_READS = {
+  text: (vaultRoot: string, relativePath: string) => readTauriVaultText(vaultRoot, relativePath),
+  judge: (vaultRoot: string, relativePath: string, text: string) => nativeOrganizationJudgeWrite(vaultRoot, relativePath, text),
+};
+
+/** How the open organization folder runs: where accounts differ, what was passed on, what nobody knows, and what is late. */
 export function OrganizationPage() {
   const t = useTranslations('organization');
   const tSwitch = useTranslations('vaultSwitch');
+  const tConnect = useTranslations('agentConnect');
+  const locale = useLocale();
+  const toast = useToast();
   const mode = useDataSourceMode();
-  const vault = useLocalVaultState('handle', 'manifest', 'status');
-  const counts = useMemo(() => countOrganizationDocuments(vault.manifest?.docs ?? []), [vault.manifest?.docs]);
+  const vault = useLocalVaultState('handle', 'status', 'manifest');
+  const folder = useVaultSessionIdentityScope();
+  const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   // A folder switching for another: the first opening keeps the open-a-folder stage, its button busy.
-  const loading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
-  const state = loading ? 'loading' : mode === 'no-folder' ? 'no-folder' : counts.total === 0 ? 'empty' : 'documents';
+  const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
+  const { overview, failed, readNow } = useOrganizationOverview(mode === 'local' && !vaultLoading ? rootPath : null, vault.manifest);
+  const documents = useMemo(() => (overview ? documentsBySlug(overview) : NO_DOCUMENTS), [overview]);
+  const counts = useMemo(() => (overview ? organizationCounts(overview) : null), [overview]);
+
+  // The selection follows the arrival rule until the person picks one, per folder.
+  const [picked, setPicked] = useState<{ rootPath: string | null; selection: Selection } | null>(null);
+  const selection: Selection = picked && picked.rootPath === rootPath ? picked.selection : counts ? arrivalSelection(counts) : 'everything';
+  const groups = useMemo(() => (overview ? selectionGroups(overview, selection) : []), [overview, selection]);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const rowsByKey = useMemo(() => {
+    const byKey = new Map<string, ListRow>();
+    for (const group of groups) for (const row of group.rows) byKey.set(row.key, row);
+    return byKey;
+  }, [groups]);
+  // After a ruling its document stays in the detail, even once the place it was listed for is gone.
+  const [heldDetail, setHeldDetail] = useState<{ rootPath: string | null; slug: string; relation: string } | null>(null);
+  const held = heldDetail && heldDetail.rootPath === rootPath ? heldDetail : null;
+  const firstRow = groups[0]?.rows[0] ?? null;
+  const selectedRow = held ? null : (selectedKey !== null ? rowsByKey.get(selectedKey) : undefined) ?? firstRow;
+  const selectedDocument = held ? documents.get(held.slug) ?? null : selectedRow?.slug ? documents.get(selectedRow.slug) ?? null : null;
+  const detailMarks = held
+    ? { relation: held.relation, questions: false }
+    : { relation: selectedRow ? rowRelation(selectedRow) : null, questions: selectedRow?.kind === 'question' };
+  const differingByDocument = useMemo(() => {
+    const bySlug = new Map<string, Set<string>>();
+    for (const row of overview?.accountsDiffer ?? []) bySlug.set(row.slug, (bySlug.get(row.slug) ?? new Set()).add(row.says));
+    return bySlug;
+  }, [overview]);
+
+  const select = (next: Selection) => {
+    setHeldDetail(null);
+    setPicked({ rootPath, selection: next });
+  };
+  const selectRow = (key: string) => {
+    setHeldDetail(null);
+    setSelectedKey(key);
+  };
+  const showDocument = (slug: string) => {
+    select('everything');
+    setSelectedKey(documentKey(slug));
+  };
+
+  const agent = useOrganizationAgent(rootPath);
+  const chatWidth = useChatWidth();
+  const owner = `organization:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
+  useTurnStage(owner, agent.open);
+  const snapshot = useWorkRunSnapshot();
+  // One writer per folder: any turn of it, whichever screen started it, blocks both acts here.
+  const folderTurnActive = useActiveTurn(folder) !== null;
+  // The folder a turn this dock started runs in; a turn of another folder never blocks this one.
+  const [turnRootPath, setTurnRootPath] = useState<string | null>(null);
+  const [starting, setStarting] = useState<StartingRequest | null>(null);
+  const [ruling, setRuling] = useState(false);
+  const startingHere = starting !== null && starting.rootPath === rootPath ? starting : null;
+  const running = (rootPath !== null && turnRootPath === rootPath) || folderTurnActive || startingHere !== null;
+
+  // A read-the-sources turn's card opens this screen; its conversation stands in the dock.
+  const { setOpen: setDockOpen } = agent;
+  useEffect(() => {
+    const door = snapshot.turnDoor;
+    const entry = door ? snapshot.runs.get(`turn:${door.turnId}`) : null;
+    if (!door || entry?.kind !== 'turn' || turnScreen(entry.run) !== 'organization' || entry.run.folder !== folder) return;
+    workRuns.takeTurnDoor(door.turnId);
+    setDockOpen(true);
+  }, [folder, setDockOpen, snapshot]);
+
+  const [difference, setDifference] = useState<{ rootPath: string | null; value: ReadDifference } | null>(null);
+  const shownDifference = difference && difference.rootPath === rootPath ? difference.value : null;
+  const [sentSources, setSentSources] = useState<readonly string[]>([]);
+  const startingRef = useRef(starting);
+  const overviewRef = useRef(overview);
+  const openRootRef = useRef(rootPath);
+  useEffect(() => {
+    startingRef.current = starting;
+    overviewRef.current = overview;
+    openRootRef.current = rootPath;
+  }, [overview, rootPath, starting]);
+
+  const dockReady = agent.route === 'agent' && Boolean(agent.runtime && rootPath);
+  const blockedReason = running ? t('turnRunning') : dockReady ? null : tConnect('title');
+  const toSend = useMemo(() => sourcesToSend(overview?.sourcesUnread ?? []), [overview]);
+
+  const startReading = () => {
+    if (!rootPath || !overview || toSend.length === 0 || blockedReason) return;
+    const text = buildReadSourcesRequest({
+      vaultRoot: rootPath,
+      sources: toSend,
+      documents: overview.documents.map((doc) => ({ slug: doc.slug, type: doc.type, title: doc.title, holder: doc.type === 'role' ? holderOf(documents, doc.slug) : '' })),
+      locale,
+    });
+    const next = { rootPath, text, sent: toSend };
+    // The ref too: a session already ready starts the turn before the next render.
+    startingRef.current = next;
+    setStarting(next);
+    setSentSources(toSend);
+    agent.start(text);
+  };
+  // A request the session did not start, or one the person closed the dock on, is taken back.
+  const { withdraw } = agent;
+  const openingNonce = agent.openingRequest?.nonce ?? null;
+  const giveBackRequest = useCallback((nonce: number) => {
+    if (nonce !== openingNonce || startingRef.current === null) return;
+    startingRef.current = null;
+    setStarting(null);
+    withdraw(nonce);
+  }, [openingNonce, withdraw]);
+  const closeDock = () => {
+    if (openingNonce !== null) giveBackRequest(openingNonce);
+    agent.setOpen(false);
+  };
+
+  const agentName = agent.runtime ? `agent:${agent.runtime.id}` : 'agent';
+  const handleTurnStarted = useCallback((start: AcpTurnStart) => {
+    const pending = startingRef.current?.text === start.text ? startingRef.current : null;
+    if (pending) {
+      startingRef.current = null;
+      setStarting(null);
+    }
+    const before = overviewRef.current;
+    const startedIn = start.vaultRoot;
+    setTurnRootPath(startedIn);
+    setDifference(null);
+    const turnId = pending && startedIn
+      ? workRuns.beginTurn({
+          folder,
+          folderName: vault.handle?.name ?? '',
+          owner,
+          runtimeId: start.runtimeId,
+          agent: agent.runtime?.label ?? '',
+          door: 'read-sources',
+          request: '',
+          startedAt: Date.now(),
+        })
+      : null;
+    return async (completion: AcpTurnCompletion) => {
+      if (turnId !== null && startedIn) {
+        workRuns.finishTurn(turnId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: startedIn }, Date.now());
+      }
+      setTurnRootPath((current) => (current === startedIn ? null : current));
+      // A turn that ends after the folder was switched says nothing about the folder now open.
+      if (!startedIn || openRootRef.current !== startedIn) return;
+      const after = await readNow();
+      if (!pending || !after || !before || openRootRef.current !== startedIn) return;
+      // The log names the files sent, so a source that yields no claim is not offered again.
+      await nativeOrganizationLogRead(startedIn, pending.sent, agentName, new Date().toISOString()).catch(() => undefined);
+      if (openRootRef.current !== startedIn) return;
+      setDifference({ rootPath: startedIn, value: readDifference(before, after) });
+      void readNow();
+    };
+  }, [agent.runtime?.label, agentName, folder, owner, readNow, vault.handle?.name]);
+
+  const observeWork = useCallback((work: TurnWorkReport | null) => {
+    const turnId = workRuns.turnOwnedBy(owner);
+    if (turnId !== null) workRuns.observeTurnWork(turnId, work, Date.now());
+  }, [owner]);
+  const observeTool = useCallback((event: Extract<AcpEvent, { kind: 'tool' }>) => {
+    const turnId = workRuns.turnOwnedBy(owner);
+    if (turnId !== null && rootPath) workRuns.observeTurnTool(turnId, event, rootPath);
+  }, [owner, rootPath]);
+  const autoDecide = useCallback(
+    (request: OrganizationWriteRequest) => (rootPath ? organizationWriteDecision(request, rootPath, NATIVE_WRITE_READS) : null),
+    [rootPath],
+  );
+
+  const titleOf = useCallback((slug: string) => documents.get(slug)?.title || slug, [documents]);
+  const relationLabel = useCallback((says: string) => (t.has(`relations.${says}`) ? t(`relations.${says}`) : says), [t]);
+
+  const copyAsk = async () => {
+    if (!overview) return;
+    const text = whatToAsk(overview, { titleOf, relationLabel, nobodySaid: t('nobodySaid'), nobodyNamed: t('nobodyNamed') });
+    if (await copyText(text)) toast.show(t('copied'), 'info');
+  };
+
+  // After a changed file or a refusal the folder is read again before anything is shown.
+  const commandFailed = async (error: unknown) => {
+    const code = organizationErrorCode(error);
+    if (code === 'organization-file-changed' || code === 'organization-ruling-refused' || code === 'organization-not-a-document') await readNow();
+    const words = code === 'organization-file-changed'
+      ? t('errors.fileChanged')
+      : code === 'organization-not-utf8'
+        ? t('errors.notUtf8')
+        : code === null ? t('errors.failed') : t('errors.refused');
+    toast.show(words, 'error');
+  };
+  const rulingBlockedReason = running || ruling ? t('turnRunning') : null;
+  const rule = async (relation: OverviewRelation, answer: OverviewAnswer) => {
+    if (!rootPath || !selectedDocument || rulingBlockedReason) return;
+    const slug = selectedDocument.slug;
+    const says = relation.says;
+    // The list holds still under the person's hand: the arrival rule no longer moves it.
+    setPicked({ rootPath, selection });
+    setHeldDetail({ rootPath, slug, relation: says });
+    setRuling(true);
+    try {
+      const count = await nativeOrganizationRule(rootPath, { slug, says, answer: answer.to ?? answer.answer, today: todayStamp() });
+      await readNow();
+      toast.show(t('ruledOutToast', { count }), 'success', {
+        label: t('undo'),
+        onClick: () => {
+          void nativeOrganizationRestore(rootPath, slug, says).then(() => readNow(), commandFailed);
+        },
+      }, { description: `${titleOf(slug)} · ${relationLabel(says)}` });
+    } catch (error) {
+      await commandFailed(error);
+    } finally {
+      setRuling(false);
+    }
+  };
+
+  const dockCoversPage = useViewportBelow(1280) && dockReady && agent.open;
+  const hasDocuments = (overview?.documents.length ?? 0) > 0;
+  const state = vaultLoading
+    ? 'loading'
+    : mode === 'no-folder'
+      ? 'no-folder'
+      : failed
+        ? 'failed'
+        : overview === null
+          ? 'reading'
+          : hasDocuments
+            ? 'rows'
+            : toSend.length > 0 ? 'sources' : 'empty';
+  const hasRows = state === 'rows';
+
+  const readButton = (testId: string, size: 'sm' | 'lg' = 'sm') => (
+    <Button
+      size={size}
+      data-testid={testId}
+      disabled={blockedReason !== null || toSend.length === 0}
+      aria-describedby={blockedReason ? 'organization-read-blocked' : undefined}
+      onClick={startReading}
+      className={cn('gap-2', size === 'lg' ? TOUCH : 'atlas-touch-floor')}
+    >
+      {t('readSources')}
+      {overview && overview.sourcesUnread.length > 0 ? (
+        <span data-testid="organization-unread-count" className="tabular-nums">{overview.sourcesUnread.length}</span>
+      ) : null}
+    </Button>
+  );
+  const readNote = (
+    <div data-testid="organization-read-note" className="flex max-w-[28rem] flex-col gap-1 text-label text-[color:var(--color-text-tertiary)]">
+      {blockedReason ? (
+        <p id="organization-read-blocked">{blockedReason}</p>
+      ) : toSend.length > 0 ? (
+        <p data-testid="organization-read-scope">{t('readScope', { count: toSend.length })}</p>
+      ) : null}
+      <p>{t('transfer')}</p>
+    </div>
+  );
+
+  const headingLabel = (heading: GroupHeading): string => {
+    if (!heading) return '';
+    if (heading.kind === 'type') return t(`types.${heading.type}`);
+    if (heading.kind === 'ask') return heading.slug ? titleOf(heading.slug) : t('nobodyNamed');
+    return titleOf(heading.slug);
+  };
+  const renderHeading = (heading: GroupHeading) => {
+    if (!heading) return null;
+    const type = heading.kind === 'type' ? heading.type : heading.slug ? documents.get(heading.slug)?.type : undefined;
+    return (
+      <>
+        {type ? <TypeGlyph type={type} /> : null}
+        <span className="min-w-0 truncate">{headingLabel(heading)}</span>
+      </>
+    );
+  };
+  const pairLabel = (pair: AccountPair) => {
+    const [left, right] = pair.split('-') as ['written' | 'said' | 'seen', 'written' | 'said' | 'seen'];
+    const count = counts?.pairs[pair] ?? 0;
+    return left === right ? t('gapSame', { count, name: t(left) }) : t('gap', { count, left: t(left), right: t(right) });
+  };
+  const listLabel = selection === 'everything' ? t('everything')
+    : selection === 'problems' ? t('setAside', { count: overview?.problems.length ?? 0 })
+      : selection === 'paper' ? t('paperOutOfDate')
+        : selection === 'secondhand' || selection === 'notKnown' || selection === 'pastDue' ? t(selection)
+          : pairLabel(selection);
+  const firstProblem = overview?.problems[0];
 
   return (
-    <main
-      id="main"
-      tabIndex={-1}
-      data-testid="organization"
-      data-organization-state={state}
-      className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]"
-    >
-      <PageHeaderBar frame="page" title={t('title')} />
-      <div className={cn(PAGE_FRAME, PAGE_STAGE_FILL)}>
-        {state === 'loading' ? (
-          <WaitStage
-            mark="mascot"
-            delayed
-            data-testid="organization-loading"
-            className={PAGE_WAIT_LIFT}
-            title={vault.handle?.name ? tSwitch('openingNamed', { name: vault.handle.name }) : tSwitch('openingUnnamed')}
-          />
-        ) : state === 'no-folder' ? (
-          <FeatureStage
-            data-testid="organization-no-folder"
-            art={() => <OrganizationArtwork />}
-            title={t('lede')}
-            action={<OpenVaultCta testId="organization-open-vault" className={TOUCH} />}
-          />
-        ) : state === 'empty' ? (
-          <>
-            <p className={`max-w-prose ${PAGE_LEDE}`}>{t('lede')}</p>
-            <FeatureStage
-              data-testid="organization-empty"
-              art={() => <OrganizationArtwork />}
-              title={t('emptyTitle')}
-              body={t('emptyBody')}
-              action={
-                <Link
-                  to="/$locale/library/"
-                  search={{ tab: 'sources' }}
-                  data-testid="organization-open-sources"
-                  className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), TOUCH)}
-                >
-                  {t('openSources')}
-                </Link>
-              }
+    <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
+      <main
+        id="main"
+        tabIndex={-1}
+        inert={dockCoversPage}
+        data-testid="organization"
+        data-organization-state={state}
+        data-organization-selection={hasRows ? selection : undefined}
+        className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
+      >
+        <PageHeaderBar
+          frame="page"
+          title={t('title')}
+          actions={hasRows ? (
+            <>
+              <Button variant="outline" size="sm" data-testid="organization-copy-ask" disabled={!counts || counts.notKnown === 0} onClick={() => void copyAsk()} className="atlas-touch-floor">
+                {t('copyAsk')}
+              </Button>
+              {readButton('organization-read-sources')}
+            </>
+          ) : null}
+        />
+        <div className={cn(PAGE_FRAME, !hasRows && PAGE_STAGE_FILL)}>
+          {state === 'loading' || state === 'reading' ? (
+            <WaitStage
+              mark="mascot"
+              delayed
+              data-testid="organization-loading"
+              className={PAGE_WAIT_LIFT}
+              title={vault.handle?.name ? tSwitch('openingNamed', { name: vault.handle.name }) : tSwitch('openingUnnamed')}
             />
-          </>
-        ) : (
-          <div className="grid gap-4">
-            <p className={`max-w-prose ${PAGE_LEDE}`}>{t('lede')}</p>
-            <p data-testid="organization-document-count" className="text-body text-[color:var(--color-text-secondary)]">
-              {t('documentCount', { count: counts.total })}
-            </p>
-            <dl data-testid="organization-document-types" className="grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-body">
-              {counts.byType.map(({ type, count }) => (
-                <div key={type} className="contents">
-                  <dt className="font-mono text-[color:var(--color-text-secondary)]">{type}</dt>
-                  <dd className="text-right tabular-nums text-[color:var(--color-text-primary)]">{count}</dd>
+          ) : state === 'no-folder' ? (
+            <FeatureStage
+              data-testid="organization-no-folder"
+              art={() => <OrganizationArtwork />}
+              title={t('lede')}
+              action={<OpenVaultCta testId="organization-open-vault" className={TOUCH} />}
+            />
+          ) : state === 'failed' ? (
+            <FeatureStage
+              data-testid="organization-failed"
+              art={() => <OrganizationArtwork />}
+              title={t('readFailed')}
+              action={(
+                <Button size="sm" data-testid="organization-read-again" onClick={() => void readNow()} className="atlas-touch-floor">
+                  {t('readAgain')}
+                </Button>
+              )}
+            />
+          ) : state === 'empty' || state === 'sources' ? (
+            <>
+              <p className={`max-w-prose ${PAGE_LEDE}`}>{t('lede')}</p>
+              <FeatureStage
+                data-testid="organization-empty"
+                art={() => <OrganizationArtwork />}
+                title={t('emptyTitle')}
+                body={t('emptyBody')}
+                action={state === 'sources' ? (
+                  <div className="flex flex-col items-center gap-3">
+                    {readButton('organization-read-sources', 'lg')}
+                    {readNote}
+                  </div>
+                ) : (
+                  <Link
+                    to="/$locale/library/"
+                    search={{ tab: 'sources' }}
+                    data-testid="organization-open-sources"
+                    className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), TOUCH)}
+                  >
+                    {t('openSources')}
+                  </Link>
+                )}
+              />
+            </>
+          ) : overview && counts ? (
+            <div className="@container/organization flex min-w-0 flex-col gap-6">
+              <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
+                <p className={`max-w-prose ${PAGE_LEDE}`}>{t('lede')}</p>
+                {readNote}
+              </div>
+              <OrganizationDrawing counts={counts} selected={selection} onSelect={select} running={running} />
+              {shownDifference ? (
+                <p data-testid="organization-after-turn" role="status" className="text-body text-[color:var(--color-text-secondary)]">
+                  {t('afterTurn', { ...shownDifference })}
+                </p>
+              ) : null}
+              {firstProblem ? (
+                <button
+                  type="button"
+                  data-testid="organization-set-aside"
+                  aria-pressed={selection === 'problems'}
+                  onClick={() => select('problems')}
+                  className={cn(
+                    'self-start text-left text-label underline-offset-2 hover:underline',
+                    selection === 'problems' ? 'text-[color:var(--color-text-primary)] underline' : 'text-[color:var(--color-text-tertiary)]',
+                  )}
+                >
+                  {t('setAsideReason', { count: overview.problems.length, reason: t(problemReasonKey(firstProblem.code), { key: firstProblem.code.split(':')[1] ?? '' }) })}
+                </button>
+              ) : null}
+              <div className="grid min-w-0 gap-6 @[44rem]/organization:grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)]">
+                <div className="flex min-w-0 flex-col gap-2">
+                  <button
+                    type="button"
+                    data-testid="organization-everything"
+                    aria-pressed={selection === 'everything'}
+                    onClick={() => select('everything')}
+                    className={cn(
+                      'self-start rounded-chip px-2 py-1 text-label',
+                      selection === 'everything' ? 'bg-[color:var(--color-overlay-2)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-secondary)]',
+                    )}
+                  >
+                    {t('everything')}
+                  </button>
+                  <OrganizationList
+                    groups={groups}
+                    label={listLabel}
+                    selectedKey={selectedRow?.key ?? null}
+                    onSelect={selectRow}
+                    renderHeading={renderHeading}
+                    headingLabel={headingLabel}
+                    renderRow={(row) => <OrganizationRow row={row} documents={documents} titleOf={titleOf} relationLabel={relationLabel} />}
+                  />
                 </div>
-              ))}
-            </dl>
-          </div>
-        )}
-      </div>
-    </main>
+                <div className="min-w-0 @[44rem]/organization:sticky @[44rem]/organization:top-19 @[44rem]/organization:max-h-[calc(100dvh-6rem)] @[44rem]/organization:self-start @[44rem]/organization:overflow-y-auto">
+                  {selectedDocument ? (
+                    <OrganizationDetail
+                      document={selectedDocument}
+                      documents={documents}
+                      marks={detailMarks}
+                      differing={differingByDocument.get(selectedDocument.slug) ?? NOTHING_DIFFERS}
+                      rootPath={rootPath}
+                      rulingBlockedReason={rulingBlockedReason}
+                      onRule={(relation, answer) => void rule(relation, answer)}
+                      onShowDocument={showDocument}
+                    />
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </main>
+      {dockReady && agent.runtime && rootPath ? (
+        <OrganizationAgentDock
+          open={agent.open}
+          runtime={agent.runtime}
+          runtimes={agent.runtimes}
+          onRuntimeChange={agent.setRuntimeId}
+          vaultRoot={rootPath}
+          mcpServers={agent.mcpServers}
+          openingRequest={agent.openingRequest}
+          sentSources={sentSources}
+          onClose={closeDock}
+          autoDecide={autoDecide}
+          onTurnStarted={handleTurnStarted}
+          onOpeningRequestUnsent={giveBackRequest}
+          onTurnWorkChange={observeWork}
+          onTerminalToolObservation={observeTool}
+          chatWidth={chatWidth}
+        />
+      ) : null}
+    </div>
   );
 }
