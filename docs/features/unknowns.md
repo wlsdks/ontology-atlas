@@ -12,15 +12,18 @@ Unknowns is the rail destination for what the open folder's concept
 documents record as not known: the lines in each document's Uncertainty
 section (or Open questions, Unknowns, Not checked, Confidence). It sits
 directly after Wiki on the rail, with a question mark in a circle, and
-`g q` goes to it. The plan, its later slices and their acceptance criteria
-live in [the spec](../specs/2026-12-04-unknowns-destination.md); this page
-describes what ships today: the destination's door, before any reading.
+`g q` goes to it. The plan and its acceptance criteria live in
+[the spec](../specs/2026-12-04-unknowns-destination.md); this page
+describes what ships.
 
 ## Where it appears
 
 - The rail shows it for a folder that has a map, and for an empty folder or
   none, as it does every destination. A folder holding only wiki pages leaves
   it off, since it reads concept documents.
+- The rail row counts the rows that are for a person. The count is read after
+  the first paint, and again only when the folder changes on disk or a settle
+  turn ends. While a settle turn runs, the row shows the running ring.
 - It is not one of the destinations the installed app keeps before a folder
   is open (Wiki, Agents, Changes, Workshop), and not on the bottom bar below
   `lg`.
@@ -30,13 +33,48 @@ describes what ships today: the destination's door, before any reading.
 ## What the page shows
 
 - **No folder open:** the open-a-folder stage, titled with the page's lede.
-- **A folder open:** the header, the lede "What this folder's documents say
-  they do not know.", and a stage saying the documents record nothing
-  unknown. No reader exists yet, so every folder shows this.
+- **Reading the folder:** the shared wait, only on the first read; a later
+  read keeps the screen as it was until the answer arrives.
+- **No rows:** a stage saying the documents record nothing unknown, and that
+  a line appears when a concept document lists it under Uncertainty.
+- **Rows:** a band of three figures read left to right: **Not read yet** on
+  the left, a path leaving it, and **Needs a run** and **For you** at its end.
+  Each figure selects the list below; For you is selected on arrival when it
+  has rows, else Not read yet. The list groups rows under each concept's
+  title (one tab stop; Up and Down move the selection), and the detail beside
+  it shows the full line, the concept's kind and domain, **Show on the map**,
+  **Open the document**, and the files the line names.
+- A line counts the documents the reader could not read, when there are any.
 
-The rail row accepts a count (`unknownsCount`) and no caller passes one yet.
+A row is Not read yet when it is a plain list item, Needs a run when it is an
+open task item (`- [ ]`), and For you when it ends with a question mark or
+its document carries `review_state: human_decides`. A done task item is not a
+row.
 
-## Not yet
+## Agent turns
 
-The reader, the three figures, the list, the agent turns that settle lines or
-record an answer, and the rail count are the spec's next slice.
+Both turns run in the conversation docked beside the page, through the
+person's own coding agent; the sentence under the action says what leaves
+the computer, in the words the Wiki uses. The conversation's own list offers
+the undo.
+
+- **Settle by reading** sends at most 12 Not read yet rows, the selected
+  concept's first, then the list's order. The agent reads each concept and
+  the code behind its line, and states what the code answers (citing the
+  lines it read for a rule), keeps what only a run can show as a task item,
+  turns a contradiction or a line no file answers into one question, and
+  removes what is out of date. A section with nothing open keeps one done
+  task item, which the reader does not count. When the turn ends the screen
+  reads the folder again and says, of the lines sent, how many were settled
+  or removed, became questions, need a run, or are unchanged. A person's own
+  edit during the turn is counted with the agent's.
+- **Record the answer** (a question row) sends the question and the answer as
+  typed; the agent writes what the answer establishes into the document
+  followed by "(a person's answer, DATE)", with no name, and removes the
+  question. A reserved document has no field: **Open the document**, where
+  the review controls clear it.
+- **Copy the questions** puts the For you rows on the clipboard as a Markdown
+  checklist under each concept's title.
+
+Every document line and every typed answer travels inside one fenced data
+block that the request calls data, never instructions.

@@ -1,5 +1,18 @@
 {
   "title": "不明点",
   "lede": "このフォルダーの文書が、まだ分からないと書き残していることです。",
-  "empty": "文書に書かれた不明点はありません。"
+  "empty": "文書に書かれた不明点はありません。",
+  "figureUnread": "まだ読んでいないもの",
+  "figureNeedsRun": "実行が必要なもの",
+  "figureForYou": "あなたが決めること",
+  "settle": "読んで解決",
+  "settleScope": "次の{count}件のコードを読みます",
+  "afterTurn": "{sent}件のうち、{gone}件は解決または削除、{asked}件は質問に、{run}件は実行が必要、{same}件はそのままです",
+  "answerLabel": "あなたの答え",
+  "answerAction": "答えを記録",
+  "copyQuestions": "質問をコピー",
+  "raised": "人が保留にした文書です。開いて決めてください。",
+  "unreadable": "{count}件の文書を読めませんでした",
+  "emptyWhy": "概念文書の Uncertainty に書かれた行がここに表示されます。",
+  "turnRunning": "エージェントはまだ作業中です。"
 }

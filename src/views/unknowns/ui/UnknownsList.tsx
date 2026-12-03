@@ -1,0 +1,86 @@
+import { useTranslations } from 'use-intl';
+
+import { cn } from '@/shared/lib/cn';
+import { OntologyMapKindGlyph } from '@/shared/ui';
+
+import { labelOf, type ConceptLabel } from '../model/concept-labels';
+import { unknownKey, type ConceptUnknowns } from '../model/unknown-figures';
+
+const optionId = (key: string) => `unknown-${key.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+
+/**
+ * One figure's rows under each concept's title. One tab stop: the list holds focus and Up and Down
+ * move the selection, which the detail beside it follows.
+ */
+export function UnknownsList({
+  groups,
+  labels,
+  label,
+  selectedKey,
+  onSelect,
+}: {
+  groups: readonly ConceptUnknowns[];
+  labels: ReadonlyMap<string, ConceptLabel>;
+  label: string;
+  selectedKey: string | null;
+  onSelect: (key: string) => void;
+}) {
+  const t = useTranslations('unknowns');
+  const keys = groups.flatMap((group) => group.rows.map(unknownKey));
+  const move = (step: number) => {
+    if (keys.length === 0) return;
+    const at = selectedKey === null ? -1 : keys.indexOf(selectedKey);
+    const next = keys[Math.min(keys.length - 1, Math.max(0, at + step))]!;
+    onSelect(next);
+    document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' });
+  };
+  return (
+    <div
+      role="listbox"
+      tabIndex={0}
+      aria-label={label}
+      aria-activedescendant={selectedKey ? optionId(selectedKey) : undefined}
+      data-testid="unknowns-list"
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          move(event.key === 'ArrowDown' ? 1 : -1);
+        }
+      }}
+      className="flex min-w-0 flex-col gap-4 self-start rounded-card focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
+    >
+      {groups.map((group) => {
+        const concept = labelOf(labels, group.slug);
+        return (
+          <div key={group.slug} role="group" aria-label={concept.title} className="flex min-w-0 flex-col gap-1">
+            <p className="flex min-w-0 items-center gap-1.5 px-2 text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-tertiary)]">
+              {concept.kind ? <OntologyMapKindGlyph kind={concept.kind} size={12} className="flex-none" /> : null}
+              <span className="min-w-0 truncate">{concept.title}</span>
+            </p>
+            {group.rows.map((row) => {
+              const key = unknownKey(row);
+              const selected = key === selectedKey;
+              return (
+                <div
+                  key={key}
+                  id={optionId(key)}
+                  role="option"
+                  aria-selected={selected}
+                  data-testid="unknowns-row"
+                  data-unknown-key={key}
+                  onClick={() => onSelect(key)}
+                  className={cn(
+                    'cursor-default rounded-chip px-2 py-2 text-body text-[color:var(--color-text-primary)] transition-colors',
+                    selected ? 'bg-[color:var(--color-overlay-2)]' : 'hover:bg-[color:var(--color-overlay-1)]',
+                  )}
+                >
+                  <span className="line-clamp-2 break-words">{row.statement.trim() || t('raised')}</span>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
