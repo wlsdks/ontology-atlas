@@ -332,6 +332,7 @@ pub fn run() {
             vault::read::read_vault_text_files,
             vault::read::read_vault_text_tail,
             vault::read::read_vault_binary_file,
+            vault::recorded_unknowns::recorded_unknowns,
             audit_read::audit_read_prepare,
             audit_read::audit_read_begin,
             audit_read::audit_read_pull,

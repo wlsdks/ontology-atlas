@@ -6,8 +6,8 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 use repository_survey::repo_text;
+use vault_document::is_not_mapped_line;
 
-use crate::ability_placement::NOT_MAPPED_LINE;
 use crate::area_coverage::{AreaCoverage, NotMappedArea};
 use crate::line_cites::pattern;
 use crate::node_fields::section_of;
@@ -139,7 +139,7 @@ fn read_summary(body: &str) -> (Option<String>, Option<Counts>) {
 fn keeps_lines(body: &str) -> bool {
     section_of(body, "Uncertainty")
         .split('\n')
-        .any(|line| NOT_MAPPED_LINE.is_match(line))
+        .any(is_not_mapped_line)
 }
 
 /// What the project's summary line says against the measure, or `None` when it matches or no line
