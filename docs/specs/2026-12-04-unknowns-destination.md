@@ -96,6 +96,15 @@ contradictions between a document's own claim and the code (the Git example abov
 `src-tauri/crates/mcp-server/src/tools/writes/plain_refusal.rs:27` reads it from the words).
 One run, one repository, one agent: the shares are an indication, not a rate.
 
+The settle request below was then replayed by a second agent on a copy of the folder, over 12
+real lines. It stated 7 findings with the files read, removed 1 dated note, kept 1 as a run to
+make, and turned 4 into questions, each a place where a document contradicts the code. The lead
+checked six outcomes by hand, all four questions among them, and all six were right: for
+example the relation note in `capabilities/agent-connector-setup` describes a
+`verify_mcp_server` command in `src-tauri/src/agent_setup.rs`, a 60-line file that holds no
+such command. The replay also showed that a closing line such as "Nothing open" would be
+counted as a new unknown; the rule on the section's last line comes from that.
+
 ## Patterns that already worked
 
 - **Facts that cite code and are checked before reuse.** GitHub Copilot Memory stores each fact
@@ -209,7 +218,8 @@ exactly one of:
    what work waits on the answer.
 
 Rules: write through Atlas's concept tools; never leave the section empty (when nothing is open,
-say which files were read and when); never touch a "Not mapped yet" line or a review mark; skip a
+leave one done task item, `- [x]`, saying which files were read and when, which the reader does
+not count); never touch a "Not mapped yet" line or a review mark; skip a
 reserved document and say so; cite only files that were opened; finish with `validate_vault` and
 a short account per line.
 
@@ -340,3 +350,5 @@ change in four message files.
 ## Revisions
 
 - 2026-12-04: first draft.
+- 2026-12-04: after the replay, a section with nothing open ends in a done task item, so the
+  closing line is not read back as an unknown.
