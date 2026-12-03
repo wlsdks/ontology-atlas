@@ -1,0 +1,363 @@
+//! The one write a person makes: say which answer is how it is. Every other standing claim of the
+//! relation gains `ruled_out: <date>` as a line of its own, and Undo removes those lines again.
+//! Every other byte of the file stays: key order, quoting, comments, line endings, the body.
+
+use crate::folder_read::FolderRead;
+use crate::organization_document::{OrganizationDocument, RawClaim};
+use crate::overview::folder_signals;
+use crate::shape::{relation, RULED_OUT};
+
+/// Why a ruling was not made.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RulingRefusal {
+    NoDocument(String),
+    Unreadable(String),
+    /// The answer is not one of the relation's standing answers.
+    NotStanding {
+        says: String,
+        answer: String,
+    },
+    /// A claim is written as one inline map (`- {says: ...}`), which a line cannot be added to.
+    InlineClaim(usize),
+    /// The edit did not read back as only the intended change.
+    EditNotExact,
+}
+
+impl std::fmt::Display for RulingRefusal {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NoDocument(slug) => write!(formatter, "no organization document {slug}"),
+            Self::Unreadable(reason) => write!(formatter, "the document cannot be read: {reason}"),
+            Self::NotStanding { says, answer } => {
+                write!(formatter, "{answer:?} is not a standing answer to {says}")
+            }
+            Self::InlineClaim(index) => write!(
+                formatter,
+                "claim {} is written on one line, so a ruling cannot be added to it",
+                index + 1
+            ),
+            Self::EditNotExact => write!(formatter, "the edit would change more than the ruling"),
+        }
+    }
+}
+
+/// A document's new text and how many claims it changed; `0` leaves the text as it was.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ruled {
+    pub text: String,
+    pub changed: usize,
+}
+
+/// Rules out, on `today`, every standing claim of `says` on `slug` that gives an answer other than
+/// `answer` (a link's target slug, or the literal). A second call with the same answer changes
+/// nothing.
+pub fn rule_out(
+    folder: &FolderRead,
+    slug: &str,
+    says: &str,
+    answer: &str,
+    today: &str,
+) -> Result<Ruled, RulingRefusal> {
+    let Some((at, read)) = folder
+        .documents
+        .iter()
+        .enumerate()
+        .find(|(_, read)| read.slug == slug)
+    else {
+        return Err(RulingRefusal::NoDocument(slug.to_string()));
+    };
+    let relation_index = read
+        .judgement
+        .kind
+        .and_then(|kind| relation(kind, says))
+        .map(|(index, _)| index);
+    let signals = folder_signals(folder, today);
+    let status = signals
+        .status
+        .get(at)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let standing: Vec<_> = read
+        .judgement
+        .claims
+        .iter()
+        .zip(status)
+        .filter(|(claim, why)| Some(claim.relation) == relation_index && why.is_none())
+        .map(|(claim, _)| claim)
+        .collect();
+    let answer = crate::source_text::squash(answer);
+    if !standing.iter().any(|claim| claim.answer == answer) {
+        return Err(RulingRefusal::NotStanding {
+            says: says.to_string(),
+            answer,
+        });
+    }
+    let others: Vec<usize> = standing
+        .iter()
+        .filter(|claim| claim.answer != answer)
+        .map(|claim| claim.index)
+        .collect();
+    rule_claims_out(&read.document.raw, &others, today)
+}
+
+/// Adds `ruled_out: <date>` as the last line of each claim at `claim_indexes` (places in the
+/// `claims` list). Linear in the frontmatter's lines.
+pub fn rule_claims_out(
+    text: &str,
+    claim_indexes: &[usize],
+    date: &str,
+) -> Result<Ruled, RulingRefusal> {
+    let document = read(text)?;
+    let lines = RegionLines::of(&document);
+    let mut insertions: Vec<(usize, String)> = Vec::new();
+    for index in claim_indexes {
+        let Some(claim) = document.claims().get(*index) else {
+            continue;
+        };
+        if claim.has(RULED_OUT) {
+            continue;
+        }
+        let span = lines.claim_lines(claim, *index)?;
+        let last = span
+            .clone()
+            .rev()
+            .find(|line| lines.is_content(*line))
+            .unwrap_or(span.start);
+        let line = format!(
+            "{}{RULED_OUT}: {date}{}",
+            " ".repeat(claim.column),
+            document.line_ending
+        );
+        insertions.push((lines.end_of(last), line));
+    }
+    let changed = insertions.len();
+    insertions.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    let mut edited = text.to_string();
+    for (at, line) in insertions {
+        if !edited.is_char_boundary(at) {
+            return Err(RulingRefusal::EditNotExact);
+        }
+        edited.insert_str(at, &line);
+    }
+    check_only_rulings_changed(
+        &document,
+        &edited,
+        |index| claim_indexes.contains(&index),
+        Some(date),
+    )?;
+    Ok(Ruled {
+        text: edited,
+        changed,
+    })
+}
+
+/// Removes the `ruled_out` line of every claim of `says` that carries one: the Undo of a ruling.
+pub fn restore_ruled_out(text: &str, says: &str) -> Result<Ruled, RulingRefusal> {
+    let document = read(text)?;
+    let lines = RegionLines::of(&document);
+    let mut removals: Vec<std::ops::Range<usize>> = Vec::new();
+    let mut restored = Vec::new();
+    for (index, claim) in document.claims().iter().enumerate() {
+        if claim.text("says") != Some(says) || !claim.has(RULED_OUT) {
+            continue;
+        }
+        let span = lines.claim_lines(claim, index)?;
+        let key = format!("{RULED_OUT}:");
+        let found = span.skip(1).find(|line| {
+            let content = lines.text(*line);
+            content.len() - content.trim_start_matches(' ').len() == claim.column
+                && content.trim_start().starts_with(&key)
+        });
+        let Some(line) = found else {
+            return Err(RulingRefusal::InlineClaim(index));
+        };
+        removals.push(lines.start_of(line)..lines.end_of(line));
+        restored.push(index);
+    }
+    let changed = removals.len();
+    let mut edited = text.to_string();
+    for range in removals.into_iter().rev() {
+        edited.replace_range(range, "");
+    }
+    check_only_rulings_changed(&document, &edited, |index| restored.contains(&index), None)?;
+    Ok(Ruled {
+        text: edited,
+        changed,
+    })
+}
+
+fn read(text: &str) -> Result<OrganizationDocument, RulingRefusal> {
+    OrganizationDocument::read(text).map_err(|reason| RulingRefusal::Unreadable(reason.to_string()))
+}
+
+/// The edit reads back with the same claims, the chosen ones carrying `ruled` (or nothing), and
+/// the same body.
+fn check_only_rulings_changed(
+    before: &OrganizationDocument,
+    edited: &str,
+    chosen: impl Fn(usize) -> bool,
+    ruled: Option<&str>,
+) -> Result<(), RulingRefusal> {
+    let after = read(edited).map_err(|_| RulingRefusal::EditNotExact)?;
+    let without_ruling = |claim: &RawClaim| {
+        claim.fields.as_ref().map(|fields| {
+            fields
+                .iter()
+                .filter(|(key, _)| key != RULED_OUT)
+                .cloned()
+                .collect::<Vec<_>>()
+        })
+    };
+    let same_claims = before.claims().len() == after.claims().len()
+        && before
+            .claims()
+            .iter()
+            .zip(after.claims())
+            .enumerate()
+            .all(|(index, (old, new))| {
+                let expected = match ruled {
+                    Some(date) if chosen(index) && !old.has(RULED_OUT) => Some(date),
+                    None if chosen(index) => None,
+                    _ => old.text(RULED_OUT),
+                };
+                without_ruling(old) == without_ruling(new) && new.text(RULED_OUT) == expected
+            });
+    let outside_unchanged = before.raw.get(..before.region.start)
+        == after.raw.get(..after.region.start)
+        && before.raw.get(before.region.end..) == after.raw.get(after.region.end..);
+    if same_claims && outside_unchanged && before.keys.len() == after.keys.len() {
+        Ok(())
+    } else {
+        Err(RulingRefusal::EditNotExact)
+    }
+}
+
+/// The frontmatter's lines with their byte places in the file.
+struct RegionLines<'a> {
+    raw: &'a str,
+    /// The byte range of each line, line ending included; line 1 is the first.
+    lines: Vec<std::ops::Range<usize>>,
+}
+
+impl<'a> RegionLines<'a> {
+    fn of(document: &'a OrganizationDocument) -> Self {
+        let mut lines = Vec::new();
+        let mut start = document.region.start;
+        for line in document.region_text().split_inclusive('\n') {
+            lines.push(start..start + line.len());
+            start += line.len();
+        }
+        Self {
+            raw: &document.raw,
+            lines,
+        }
+    }
+
+    fn range(&self, line: usize) -> std::ops::Range<usize> {
+        line.checked_sub(1)
+            .and_then(|at| self.lines.get(at))
+            .cloned()
+            .unwrap_or(0..0)
+    }
+
+    fn start_of(&self, line: usize) -> usize {
+        self.range(line).start
+    }
+
+    fn end_of(&self, line: usize) -> usize {
+        self.range(line).end
+    }
+
+    /// The line without its ending.
+    fn text(&self, line: usize) -> &'a str {
+        self.raw
+            .get(self.range(line))
+            .unwrap_or_default()
+            .trim_end_matches(['\n', '\r'])
+    }
+
+    fn indent(&self, line: usize) -> usize {
+        let text = self.text(line);
+        text.len() - text.trim_start_matches(' ').len()
+    }
+
+    /// Neither blank nor a comment.
+    fn is_content(&self, line: usize) -> bool {
+        let trimmed = self.text(line).trim();
+        !trimmed.is_empty() && !trimmed.starts_with('#')
+    }
+
+    /// The lines a block claim occupies: its first key's line, then every line indented at least
+    /// as far as its keys, or blank, or a comment.
+    fn claim_lines(
+        &self,
+        claim: &RawClaim,
+        index: usize,
+    ) -> Result<std::ops::Range<usize>, RulingRefusal> {
+        let first = self.text(claim.line);
+        if first.chars().nth(claim.column) == Some('{') {
+            return Err(RulingRefusal::InlineClaim(index));
+        }
+        let mut end = claim.line + 1;
+        while end <= self.lines.len() && (!self.is_content(end) || self.indent(end) >= claim.column)
+        {
+            end += 1;
+        }
+        Ok(claim.line..end)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A hand-edited file: comments, quoting styles, CRLF line ends and a comment after a claim.
+    const HAND_EDITED: &str = "---\r\ntype: decision # the kind of thing\r\ntitle: 'Refund threshold'\r\nsummary: \"Who approves, and above what.\"\r\nclaims:\r\n  # the manual\r\n  - says: threshold\r\n    value: '300'\r\n    basis: written\r\n    when: 2025-06-01\r\n    source: sources/manual.md\r\n    quote: \"above 300 needs approval\" # copied\r\n    # end of the manual's claim\r\n\r\n  - says: threshold\r\n    value: \"700\"\r\n    basis: seen\r\n    when: 2026-11-20\r\n    source: sources/manual.md\r\n    quote: 'now 700'\r\n  - says: decided_by\r\n    to: organization/roles/lead\r\n    basis: seen\r\n    when: 2026-11-20\r\n    source: sources/manual.md\r\n    quote: now 700\r\n---\r\n\r\n## Summary\r\nText.\r\n\r\n## Open questions\r\n\r\n## My reading\r\nMine.\r\n";
+
+    #[test]
+    fn ruling_a_claim_out_adds_one_line_and_restoring_gives_back_the_same_bytes() {
+        let ruled = rule_claims_out(HAND_EDITED, &[0], "2026-11-25").unwrap();
+        assert_eq!(ruled.changed, 1);
+        let expected = HAND_EDITED.replace(
+            "    quote: \"above 300 needs approval\" # copied\r\n",
+            "    quote: \"above 300 needs approval\" # copied\r\n    ruled_out: 2026-11-25\r\n",
+        );
+        assert_eq!(ruled.text, expected);
+        let restored = restore_ruled_out(&ruled.text, "threshold").unwrap();
+        assert_eq!(restored.changed, 1);
+        assert_eq!(restored.text, HAND_EDITED);
+    }
+
+    #[test]
+    fn ruling_the_last_claim_inserts_before_the_closing_fence() {
+        let ruled = rule_claims_out(HAND_EDITED, &[2], "2026-11-25").unwrap();
+        assert!(ruled
+            .text
+            .contains("    quote: now 700\r\n    ruled_out: 2026-11-25\r\n---\r\n"));
+        assert_eq!(
+            restore_ruled_out(&ruled.text, "decided_by").unwrap().text,
+            HAND_EDITED
+        );
+    }
+
+    #[test]
+    fn a_claim_already_ruled_out_or_a_relation_with_no_ruling_changes_nothing() {
+        let ruled = rule_claims_out(HAND_EDITED, &[0], "2026-11-25").unwrap();
+        let again = rule_claims_out(&ruled.text, &[0], "2026-11-26").unwrap();
+        assert_eq!(
+            (again.changed, again.text.as_str()),
+            (0, ruled.text.as_str())
+        );
+        let none = restore_ruled_out(HAND_EDITED, "threshold").unwrap();
+        assert_eq!((none.changed, none.text.as_str()), (0, HAND_EDITED));
+    }
+
+    #[test]
+    fn an_inline_claim_is_refused_rather_than_rewritten() {
+        let inline = "---\ntype: decision\ntitle: T\nsummary: S\nclaims:\n  - {says: threshold, value: 1, basis: seen, when: 2026-11-20, source: sources/a.md, quote: x}\n---\n";
+        assert_eq!(
+            rule_claims_out(inline, &[0], "2026-11-25"),
+            Err(RulingRefusal::InlineClaim(0))
+        );
+    }
+}

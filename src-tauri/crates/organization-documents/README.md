@@ -1,0 +1,26 @@
+# organization-documents
+
+The rules of an organization folder (`docs/specs/2026-12-04-organization-folders.md`): what a
+document under `organization/` must carry (`docs/specs/2026-12-04-organization-shape.md`), whether
+each quote is in its source, what a script says about the folder (standing answers, accounts that
+differ, paper out of date, secondhand stances, not known yet, past due), whether an agent's write
+may land, and the one write a person makes: ruling a claim out, and its Undo. It reads files
+through `confined-files` and writes none; the app's commands (`src-tauri/src/organization/`) write
+through the vault's own write path. The clock is never read here: `today` is passed in.
+
+| File | Owns |
+|---|---|
+| `src/shape.rs` | The seven types and their folders, the three bases, the relation table |
+| `src/organization_document.rs` | One file read: frontmatter as YAML, headings, open questions, the person's section, each claim's line |
+| `src/source_text.rs` | A source's text for the quote check (NFC, whitespace squashed), each read once |
+| `src/document_judgement.rs` | One document against the shape and its quotes; every problem code |
+| `src/folder_read.rs` | The folder read on the caller's pool and judged |
+| `src/signals.rs` | Which claims stand, and the five lists |
+| `src/overview.rs` | The Organization screen's one value |
+| `src/write_judgement.rs` | An agent's write: path, shape, rulings and the person's section |
+| `src/ruling.rs` | Ruling claims out and restoring them, byte for byte |
+| `src/read_log.rs` | `organization/_log.md`: append an entry, read back the sources it names |
+
+`tests/fixtures/folder` is an English folder that exercises every signal;
+`tests/fixtures/reference-signals.json` is the reference model's answer on it with today
+2026-11-25, and `tests/fixture_signals.rs` holds the crate to the same facts.

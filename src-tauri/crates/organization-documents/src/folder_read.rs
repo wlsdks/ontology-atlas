@@ -1,0 +1,176 @@
+//! A whole organization folder read and judged: every `.md` under `organization/` whose name does
+//! not start with `_`, each source its claims cite read once, and the read log. A file that cannot
+//! be read is counted and reported, never a failure of the read.
+
+use std::collections::{BTreeSet, HashMap};
+
+use confined_files::VaultRoot;
+use rayon::prelude::*;
+
+use crate::document_judgement::{
+    cited_sources, judge_document, DocumentJudgement, FolderTypes, Problem,
+};
+use crate::organization_document::OrganizationDocument;
+use crate::read_log::{read_log_sources, READ_LOG_SLUG};
+use crate::shape::{DocumentType, ORGANIZATION_DIR};
+use crate::source_text::{read_sources, SourceText};
+
+/// A document that was read, with what the judge found in it.
+#[derive(Debug, Clone)]
+pub struct ReadDocument {
+    /// `organization/<folder>/<name>`, without `.md`.
+    pub slug: String,
+    pub document: OrganizationDocument,
+    pub judgement: DocumentJudgement,
+}
+
+/// The folder, judged. Documents are in slug order.
+#[derive(Debug, Clone, Default)]
+pub struct FolderRead {
+    pub documents: Vec<ReadDocument>,
+    /// Problems of files that could not be read as documents.
+    pub unreadable: Vec<Problem>,
+    /// Every file under `sources/`, in name order.
+    pub source_files: Vec<String>,
+    /// The sources the read log names.
+    pub logged_sources: BTreeSet<String>,
+    pub sources: HashMap<String, SourceText>,
+}
+
+/// Whether `slug` (a vault path without `.md`) is an organization document rather than the
+/// folder's own furniture (`_template`, `_log`).
+pub fn is_organization_document(slug: &str) -> bool {
+    slug.strip_prefix(ORGANIZATION_DIR)
+        .and_then(|rest| rest.strip_prefix('/'))
+        .is_some_and(|rest| !rest.rsplit('/').next().unwrap_or_default().starts_with('_'))
+}
+
+/// The type each document states, for links and speakers.
+pub fn folder_types<'a>(
+    documents: impl Iterator<Item = (&'a str, &'a OrganizationDocument)>,
+) -> FolderTypes {
+    documents
+        .map(|(slug, document)| {
+            (
+                slug.to_string(),
+                document.text("type").and_then(DocumentType::parse),
+            )
+        })
+        .collect()
+}
+
+/// Reads and judges the organization folder of `root`, on the caller's rayon pool. Linear in the
+/// documents and the bytes of the sources they cite.
+pub fn read_folder(root: &VaultRoot) -> FolderRead {
+    let listing = root.markdown_listing();
+    let files: Vec<(String, &confined_files::ConfinedPath)> = listing
+        .files()
+        .iter()
+        .filter_map(|file| {
+            let slug = root.slug_of(file)?;
+            is_organization_document(&slug).then_some((slug, file))
+        })
+        .collect();
+    let read: Vec<(String, Result<OrganizationDocument, String>)> = files
+        .into_par_iter()
+        .map(|(slug, file)| {
+            let document = match file.read_snapshot() {
+                Ok(Some(snapshot)) => {
+                    OrganizationDocument::read(snapshot.bytes).map_err(|reason| reason.to_string())
+                }
+                Ok(None) => Err("the file is gone".to_string()),
+                Err(error) => Err(error.to_string()),
+            };
+            (slug, document)
+        })
+        .collect();
+    let logged_sources = root
+        .read_path(READ_LOG_SLUG)
+        .ok()
+        .and_then(|file| file.read_snapshot().ok().flatten())
+        .map(|snapshot| read_log_sources(&String::from_utf8_lossy(&snapshot.bytes)))
+        .unwrap_or_default();
+    let source_files = {
+        let mut paths = root.raw_source_paths();
+        paths.sort();
+        paths
+    };
+    judge_folder(
+        read,
+        |cited| read_sources(root, cited),
+        source_files,
+        logged_sources,
+    )
+}
+
+/// Judges documents already read; `read_sources` reads every cited source once. In slug order.
+pub fn judge_folder(
+    read: Vec<(String, Result<OrganizationDocument, String>)>,
+    read_sources: impl FnOnce(BTreeSet<String>) -> HashMap<String, SourceText>,
+    source_files: Vec<String>,
+    logged_sources: BTreeSet<String>,
+) -> FolderRead {
+    let mut documents = Vec::with_capacity(read.len());
+    let mut unreadable = Vec::new();
+    for (slug, document) in read {
+        match document {
+            Ok(document) => documents.push((slug, document)),
+            Err(reason) => unreadable.push(Problem::new(slug, "unreadable", reason)),
+        }
+    }
+    documents.sort_by(|(left, _), (right, _)| left.cmp(right));
+    unreadable.sort_by(|left, right| left.location.cmp(&right.location));
+    let types = folder_types(
+        documents
+            .iter()
+            .map(|(slug, document)| (slug.as_str(), document)),
+    );
+    let cited: BTreeSet<String> = documents
+        .iter()
+        .flat_map(|(_, document)| cited_sources(document))
+        .filter(|source| source.starts_with("sources/"))
+        .map(str::to_string)
+        .collect();
+    let sources = read_sources(cited);
+    let documents = documents
+        .into_par_iter()
+        .map(|(slug, document)| {
+            let judgement = judge_document(&slug, &document, &types, &sources);
+            ReadDocument {
+                slug,
+                document,
+                judgement,
+            }
+        })
+        .collect();
+    FolderRead {
+        documents,
+        unreadable,
+        source_files,
+        logged_sources,
+        sources,
+    }
+}
+
+impl FolderRead {
+    pub fn document(&self, slug: &str) -> Option<&ReadDocument> {
+        self.documents
+            .binary_search_by(|document| document.slug.as_str().cmp(slug))
+            .ok()
+            .and_then(|at| self.documents.get(at))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn furniture_and_files_outside_the_folder_are_not_documents() {
+        assert!(is_organization_document("organization/roles/finance-lead"));
+        assert!(!is_organization_document("organization/_log"));
+        assert!(!is_organization_document("organization/roles/_draft"));
+        assert!(!is_organization_document("wiki/organization"));
+        assert!(!is_organization_document("organizationx/roles/a"));
+    }
+}

@@ -1,0 +1,292 @@
+//! The shape of an organization document (`docs/specs/2026-12-04-organization-shape.md`): the
+//! seven types and their folders, the three bases, and the relation table, which is data here and
+//! nowhere else.
+
+use serde::Serialize;
+
+/// The folder every organization document lives under.
+pub const ORGANIZATION_DIR: &str = "organization";
+
+/// The seven kinds of document, in the shape's order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DocumentType {
+    Unit,
+    Role,
+    System,
+    Work,
+    Decision,
+    Commitment,
+    Goal,
+}
+
+impl DocumentType {
+    pub const ALL: [DocumentType; 7] = [
+        Self::Unit,
+        Self::Role,
+        Self::System,
+        Self::Work,
+        Self::Decision,
+        Self::Commitment,
+        Self::Goal,
+    ];
+
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.name() == name)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Unit => "unit",
+            Self::Role => "role",
+            Self::System => "system",
+            Self::Work => "work",
+            Self::Decision => "decision",
+            Self::Commitment => "commitment",
+            Self::Goal => "goal",
+        }
+    }
+
+    /// The folder under `organization/` a document of this type lives in.
+    pub fn folder(self) -> &'static str {
+        match self {
+            Self::Unit => "units",
+            Self::Role => "roles",
+            Self::System => "systems",
+            Self::Work => "work",
+            Self::Decision => "decisions",
+            Self::Commitment => "commitments",
+            Self::Goal => "goals",
+        }
+    }
+
+    pub fn of_folder(folder: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.folder() == folder)
+    }
+
+    /// The relations a document of this type is expected to answer; one with no standing claim is
+    /// not known yet.
+    pub fn expected(self) -> &'static [&'static str] {
+        match self {
+            Self::Unit => &[],
+            Self::Role => &["in"],
+            Self::System => &["owned_by"],
+            Self::Work => &["done_by"],
+            Self::Decision => &["decided_by"],
+            Self::Commitment => &["promised_by", "promised_to", "due", "state"],
+            Self::Goal => &["wanted_by"],
+        }
+    }
+}
+
+/// How the engineer knows what a claim says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Basis {
+    Written,
+    Said,
+    Seen,
+}
+
+impl Basis {
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "written" => Some(Self::Written),
+            "said" => Some(Self::Said),
+            "seen" => Some(Self::Seen),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Written => "written",
+            Self::Said => "said",
+            Self::Seen => "seen",
+        }
+    }
+}
+
+/// What a relation's answer is: a link to another document of one of these types, or a literal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnswerKind {
+    Link(&'static [DocumentType]),
+    Literal,
+}
+
+/// One row of the relation table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Relation {
+    pub subject: DocumentType,
+    pub says: &'static str,
+    pub answer: AnswerKind,
+    /// The organization has one answer at a time, so two standing answers differ.
+    pub one_at_a_time: bool,
+}
+
+impl Relation {
+    /// The claim key that holds the answer: `to` for a link, `value` for a literal.
+    pub fn answer_key(&self) -> &'static str {
+        match self.answer {
+            AnswerKind::Link(_) => "to",
+            AnswerKind::Literal => "value",
+        }
+    }
+}
+
+const UNIT_OR_ROLE: &[DocumentType] = &[DocumentType::Unit, DocumentType::Role];
+
+const fn link(
+    subject: DocumentType,
+    says: &'static str,
+    targets: &'static [DocumentType],
+    one_at_a_time: bool,
+) -> Relation {
+    Relation {
+        subject,
+        says,
+        answer: AnswerKind::Link(targets),
+        one_at_a_time,
+    }
+}
+
+const fn literal(subject: DocumentType, says: &'static str) -> Relation {
+    Relation {
+        subject,
+        says,
+        answer: AnswerKind::Literal,
+        one_at_a_time: true,
+    }
+}
+
+/// What each type may say, in the shape's order; the overview lists relations in this order.
+pub const RELATIONS: [Relation; 25] = {
+    use DocumentType::{Commitment, Decision, Goal, Role, System, Unit, Work};
+    [
+        link(Unit, "part_of", &[Unit], true),
+        literal(Unit, "ended"),
+        link(Role, "in", &[Unit], true),
+        link(Role, "reports_to", &[Role], true),
+        literal(Role, "held_by"),
+        literal(Role, "ended"),
+        link(System, "owned_by", UNIT_OR_ROLE, true),
+        link(System, "access_granted_by", UNIT_OR_ROLE, false),
+        link(Work, "done_by", UNIT_OR_ROLE, false),
+        link(Work, "uses", &[System], false),
+        link(Work, "needs", &[Decision], false),
+        literal(Work, "steps"),
+        literal(Work, "takes"),
+        link(Decision, "decided_by", UNIT_OR_ROLE, true),
+        literal(Decision, "threshold"),
+        literal(Decision, "outcome"),
+        link(Decision, "about", &[Work, System, Goal], false),
+        link(Commitment, "promised_by", UNIT_OR_ROLE, true),
+        link(Commitment, "promised_to", UNIT_OR_ROLE, true),
+        literal(Commitment, "due"),
+        literal(Commitment, "state"),
+        link(Commitment, "about", &[System, Work, Decision, Goal], false),
+        link(Goal, "wanted_by", UNIT_OR_ROLE, false),
+        link(Goal, "opposed_by", UNIT_OR_ROLE, false),
+        link(Goal, "pulls_against", &[Goal], false),
+    ]
+};
+
+/// The row for `says` on a document of `subject`, and its place in the table. A linear look over
+/// 25 rows, cheaper than building a map.
+pub fn relation(subject: DocumentType, says: &str) -> Option<(usize, &'static Relation)> {
+    RELATIONS
+        .iter()
+        .enumerate()
+        .find(|(_, row)| row.subject == subject && row.says == says)
+}
+
+/// The relation whose newest claim is its answer: a commitment moves forward by nature.
+pub const STATE: &str = "state";
+pub const ENDED: &str = "ended";
+pub const DUE: &str = "due";
+pub const IN: &str = "in";
+/// A relation that is a stance: who wants or opposes a goal.
+pub const STANCES: [&str; 2] = ["wanted_by", "opposed_by"];
+/// `ended: unknown`: a source says it is gone and gives no date.
+pub const ENDED_WITHOUT_DATE: &str = "unknown";
+
+/// A commitment's states and how far along each is; on one day the furthest is its answer.
+pub fn commitment_state_rank(state: &str) -> Option<u8> {
+    match state {
+        "asked" => Some(0),
+        "promised" => Some(1),
+        "done" | "dropped" => Some(2),
+        _ => None,
+    }
+}
+
+pub fn is_closed_state(state: &str) -> bool {
+    matches!(state, "done" | "dropped")
+}
+
+/// The frontmatter keys a document may carry.
+pub const DOCUMENT_KEYS: [&str; 4] = ["type", "title", "summary", "claims"];
+/// The keys a claim may carry.
+pub const CLAIM_KEYS: [&str; 11] = [
+    "says",
+    "to",
+    "value",
+    "basis",
+    "by",
+    "when",
+    "source",
+    "quote",
+    "since",
+    "until",
+    "ruled_out",
+];
+pub const RULED_OUT: &str = "ruled_out";
+/// The body's sections, always, in this order.
+pub const SECTIONS: [&str; 3] = ["Summary", "Open questions", "My reading"];
+pub const OPEN_QUESTIONS: &str = "Open questions";
+pub const MY_READING: &str = "My reading";
+/// The longest quote, in characters after whitespace is squashed.
+pub const QUOTE_MAX_CHARS: usize = 200;
+
+/// `YYYY-MM-DD` with ASCII digits: dates are compared as text, which this shape keeps in order.
+pub fn is_date(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes.len() == 10
+        && bytes.iter().enumerate().all(|(index, byte)| match index {
+            4 | 7 => *byte == b'-',
+            _ => byte.is_ascii_digit(),
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_type_has_a_folder_that_names_it_back() {
+        for kind in DocumentType::ALL {
+            assert_eq!(DocumentType::of_folder(kind.folder()), Some(kind));
+            assert_eq!(DocumentType::parse(kind.name()), Some(kind));
+        }
+    }
+
+    #[test]
+    fn a_relation_is_found_only_on_the_type_that_may_say_it() {
+        assert!(relation(DocumentType::Decision, "decided_by").is_some());
+        assert!(relation(DocumentType::System, "decided_by").is_none());
+    }
+
+    #[test]
+    fn a_date_is_ten_ascii_characters_in_order() {
+        assert!(is_date("2026-11-12"));
+        for wrong in [
+            "2026-1-12",
+            "20261112",
+            "2026/11/12",
+            "2026-11-12 ",
+            "\u{661}026-11-12",
+        ] {
+            assert!(!is_date(wrong), "{wrong:?}");
+        }
+    }
+}
