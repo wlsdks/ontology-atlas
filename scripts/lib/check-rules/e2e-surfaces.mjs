@@ -126,6 +126,16 @@ export const rules = [
     ],
   },
   {
+    order: 870,
+    // The two specs drive the Unknowns screen and its turns; the reader's rows are their input.
+    command: 'pnpm exec playwright test tests/e2e/unknowns/unknowns-screen.spec.ts tests/e2e/unknowns/unknowns-turn.spec.ts',
+    reason: 'the Unknowns screen or its reader changed — two e2e specs drive its rows, detail and turns',
+    matches: [
+      /^src\/views\/unknowns\//,
+      /^src-tauri\/(?:src\/vault|crates\/vault-document\/src)\/recorded_unknowns\.rs$/,
+    ],
+  },
+  {
     order: 1020,
     // A route is the input of three gates: the decision ledger (`decisions:check`), accessibility
     // classification (`audited-route-coverage`), and the two ratchets that measure contrast.
