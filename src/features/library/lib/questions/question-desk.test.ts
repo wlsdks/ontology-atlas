@@ -3,7 +3,7 @@ import { parseFrontmatter } from '@/shared/lib/vault-document/parse-frontmatter'
 import type { VaultDoc } from '@/entities/docs-vault';
 import { sourceUnits } from '@/shared/lib/library/source-units';
 import { MAX_VECTOR_PREFIX_BYTES, MAX_VECTOR_PREFIXES } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
-import { countDeskReadablePages, deskBriefEvidence, deskLeadTermRuns, deskSearchPrefixes, deskSentenceWindow, DESK_SENTENCE_LIMIT, jevClaimEligibility, jevPayloadEligibility, newestDeskQuestions, questionDeskReportFileCurrent, questionTermRuns, recentDeskPages } from './question-desk';
+import { changedPageSources, countDeskReadablePages, deskBriefEvidence, deskLeadTermRuns, deskSearchPrefixes, deskSentenceWindow, DESK_SENTENCE_LIMIT, jevClaimEligibility, jevPayloadEligibility, newestDeskQuestions, questionDeskReportFileCurrent, questionTermRuns, recentDeskPages } from './question-desk';
 import { deskMeaningLeads, deskPageClaims, deskWordLeads, findDeskClaims, fuseDeskLeads, planDeskSourceReads, questionTerms, searchDesk, type DeskClaim, type DeskMeaningLead, type DeskSourceHit } from './desk-search';
 import { buildQuestionDeskBrief, buildQuestionDeskReportBrief, questionDeskReportFilename, serializeQuestionDeskReport, splitQuestionDeskReportSections, QUESTION_DESK_BRIEF_MAX_CHARS } from './question-desk-brief';
 import { planQuestionDeskReportFile } from './question-desk-brief';
@@ -451,7 +451,25 @@ describe('question desk home and lead order', () => {
     ];
     const recent = recentDeskPages(docs, 5);
     expect(recent.map((row) => row.slug)).toEqual(['wiki/d', 'wiki/f', 'wiki/b', 'wiki/c', 'wiki/e']);
-    expect(recent[0]!.sources).toBe(2);
+    expect(recent[0]!.sourcePaths).toEqual(['sources/a.md', 'sources/b.md']);
+  });
+
+  it('carries a page summary so the home can show what each page is about', () => {
+    const [withSummary, without] = recentDeskPages([
+      page('wiki/a', '2026-11-02T00:00:00Z', 'summary: "  Refunds close after seven days.  "\n'),
+      page('wiki/b', '2026-11-01T00:00:00Z'),
+    ], 2);
+    expect(withSummary!.summary).toBe('Refunds close after seven days.');
+    expect(without!.summary).toBeNull();
+  });
+
+  it('names only the cited sources whose bytes differ from the hash the page recorded', () => {
+    const recorded = { 'sources/a.md': 'a'.repeat(64), 'sources/b.md': 'b'.repeat(64) };
+    const frontmatter = { sources: ['sources/a.md', 'sources/b.md', 'sources/c.md'], source_hash: recorded };
+    const hashes = new Map([['sources/a.md', 'a'.repeat(64)], ['sources/b.md', 'c'.repeat(64)], ['sources/c.md', 'd'.repeat(64)]]);
+    expect(changedPageSources(frontmatter, hashes)).toEqual(['sources/b.md']);
+    expect(changedPageSources({ ...frontmatter, source_hash: {} }, hashes)).toEqual([]);
+    expect(changedPageSources(frontmatter, new Map())).toEqual([]);
   });
 
   it('orders pages written on the same day by slug, so the list does not shuffle', () => {

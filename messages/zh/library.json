@@ -156,7 +156,7 @@
     "originalMeta": "{format} · {size} · 被 {pages, number} 个 Wiki 页面引用",
     "otherOriginals": "“来源”中还有 {count, number} 份来源。",
     "recentTitle": "最近写的 Wiki 页面",
-    "recentMeta": "{date} · 引用 {count, number} 份来源",
+    "sourceChanged": "来源已变",
     "resultsHead": "找到 {count, number} 段相关内容",
     "showMore": "再显示 {count, number} 条",
     "passagesUnderReport": "搜索找到的段落",
@@ -1039,6 +1039,7 @@
     "percent": "{percent, number}%",
     "underOne": "不到 1%",
     "first": "还没有来源有 Wiki 页面",
+    "noneCurrent": "还没有来源有最新的 Wiki 页面",
     "today": "今天 +{count, number}",
     "chartAria": "有 Wiki 页面的来源数量，按各页面记录的日期",
     "chartTitle": "自 {date} 起有 Wiki 页面的来源数",
@@ -1070,7 +1071,7 @@
     "topLevel": "sources/ 根目录",
     "day": {
       "today": "今天",
-      "ago": "{count, number} 天前",
+      "ago": "{count, plural, =1 {昨天} other {# 天前}}",
       "none": "暂无",
       "undated": "无日期"
     },
