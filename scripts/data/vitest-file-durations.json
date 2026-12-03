@@ -835,7 +835,6 @@
     "jsdom:src/views/library/expressive/constellation-lifecycle.test.ts": 1.594,
     "jsdom:src/views/library/expressive/constellation-model.test.ts": 0.86,
     "jsdom:src/views/library/expressive/constellation-scene.test.ts": 2.573,
-    "jsdom:src/views/library/expressive/synapse-field.test.ts": 1.353,
     "jsdom:src/views/library/lib/compile/compile-availability.test.ts": 2.23,
     "jsdom:src/views/library/lib/compile/compile-brain.test.ts": 0.952,
     "jsdom:src/views/library/lib/compile/stage-steps.test.ts": 1.138,
