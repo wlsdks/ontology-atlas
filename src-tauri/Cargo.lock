@@ -3653,6 +3653,7 @@ dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
+ "organization-documents",
  "project-source",
  "rayon",
  "rfd",
@@ -3751,6 +3752,21 @@ checksum = "9aa2b01e1d916879f73a53d01d1d6cee68adbb31d6d9177a8cfce093cced1d50"
 dependencies = [
  "futures-core",
  "pin-project-lite",
+]
+
+[[package]]
+name = "organization-documents"
+version = "0.1.0"
+dependencies = [
+ "confined-files",
+ "icu_normalizer",
+ "raw-source-text",
+ "rayon",
+ "saphyr",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "vault-document",
 ]
 
 [[package]]

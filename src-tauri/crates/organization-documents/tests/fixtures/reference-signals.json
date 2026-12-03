@@ -1,0 +1,186 @@
+{
+ "documents": {
+  "commitment": 2,
+  "decision": 2,
+  "goal": 1,
+  "role": 4,
+  "system": 2,
+  "unit": 3,
+  "work": 1
+ },
+ "claims": 36,
+ "accountsDiffer": [
+  {
+   "document": "organization/commitments/ledger-access",
+   "says": "due",
+   "between": [
+    "said-seen"
+   ],
+   "sides": [
+    {
+     "answer": "2026-11-15",
+     "claims": [
+      {
+       "basis": "said",
+       "by": "organization/roles/finance-lead",
+       "when": "2026-11-12",
+       "source": "sources/2026-11-12-finance-meeting.md"
+      }
+     ]
+    },
+    {
+     "answer": "2026-11-18",
+     "claims": [
+      {
+       "basis": "seen",
+       "by": null,
+       "when": "2026-11-20",
+       "source": "sources/2026-11-20-shadowing.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "document": "organization/decisions/refund-threshold",
+   "says": "decided_by",
+   "between": [
+    "written-said"
+   ],
+   "sides": [
+    {
+     "answer": "organization/roles/claims-team-lead",
+     "claims": [
+      {
+       "basis": "written",
+       "by": null,
+       "when": "2025-06-01",
+       "source": "sources/2025-06-01-claims-manual.md"
+      }
+     ]
+    },
+    {
+     "answer": "organization/roles/finance-lead",
+     "claims": [
+      {
+       "basis": "said",
+       "by": "organization/roles/claims-team-lead",
+       "when": "2026-11-12",
+       "source": "sources/2026-11-12-finance-meeting.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "document": "organization/work/refund-approval",
+   "says": "takes",
+   "between": [
+    "written-seen"
+   ],
+   "sides": [
+    {
+     "answer": "2 days",
+     "claims": [
+      {
+       "basis": "written",
+       "by": null,
+       "when": "2025-06-01",
+       "source": "sources/2025-06-01-claims-manual.md"
+      }
+     ]
+    },
+    {
+     "answer": "9 days",
+     "claims": [
+      {
+       "basis": "seen",
+       "by": null,
+       "when": "2026-11-20",
+       "source": "sources/2026-11-20-shadowing.md"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "paperOutOfDate": [
+  {
+   "document": "organization/decisions/refund-threshold",
+   "says": "threshold",
+   "paper": "300",
+   "why": "ruled out",
+   "now": [
+    "700"
+   ]
+  },
+  {
+   "document": "organization/roles/claims-team-lead",
+   "says": "held_by",
+   "paper": "Dana",
+   "why": "replaced",
+   "now": [
+    "Rui"
+   ]
+  },
+  {
+   "document": "organization/systems/claims-db",
+   "says": "owned_by",
+   "paper": "organization/units/operations-office",
+   "why": "names something that ended",
+   "now": [
+    "organization/roles/claims-team-lead"
+   ]
+  }
+ ],
+ "secondhand": [
+  {
+   "document": "organization/goals/faster-refunds",
+   "says": "opposed_by",
+   "about": "organization/units/finance",
+   "saidBy": [
+    "organization/roles/claims-team-lead"
+   ]
+  }
+ ],
+ "notKnown": [
+  {
+   "document": "organization/decisions/vendor-choice",
+   "missing": "decided_by"
+  },
+  {
+   "document": "organization/roles/ops-manager",
+   "missing": "in",
+   "lastAnswerEnded": [
+    "organization/units/operations-office"
+   ]
+  },
+  {
+   "document": "organization/systems/ledger",
+   "missing": "owned_by"
+  }
+ ],
+ "openQuestions": [
+  {
+   "document": "organization/decisions/vendor-choice",
+   "question": "Who chooses the payment vendor?"
+  },
+  {
+   "document": "organization/systems/ledger",
+   "question": "Who owns the ledger? (ask organization/roles/finance-lead)"
+  }
+ ],
+ "pastDue": [
+  {
+   "document": "organization/commitments/ledger-access",
+   "due": [
+    "2026-11-15",
+    "2026-11-18"
+   ],
+   "state": [
+    "promised"
+   ]
+  }
+ ],
+ "problems": []
+}

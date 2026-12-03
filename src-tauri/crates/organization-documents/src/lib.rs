@@ -1,0 +1,41 @@
+//! The organization folder's rules. See `README.md`.
+
+mod document_judgement;
+mod folder_read;
+mod organization_document;
+mod overview;
+mod read_log;
+mod ruling;
+mod shape;
+mod signals;
+mod source_text;
+mod write_judgement;
+
+pub use document_judgement::{
+    cited_sources, judge_document, Claim, DocumentJudgement, FolderTypes, Problem,
+};
+pub use folder_read::{
+    folder_types, is_organization_document, judge_folder, read_folder, FolderRead, ReadDocument,
+};
+pub use organization_document::{
+    my_reading_of, ClaimsField, FieldValue, OpenQuestion, OrganizationDocument, RawClaim,
+    Unreadable,
+};
+pub use overview::{
+    folder_signals, overview, Overview, OverviewAnswer, OverviewClaim, OverviewDocument,
+    OverviewRelation,
+};
+pub use read_log::{append_read_entry, read_log_sources, READ_LOG_PATH, READ_LOG_SLUG};
+pub use ruling::{
+    refuse_outside_organization, restore_ruled_out, rule_claims_out, rule_out, Ruled, RulingRefusal,
+};
+pub use shape::{
+    relation, type_of_document_slug, AnswerKind, Basis, DocumentType, Relation, ORGANIZATION_DIR,
+    RELATIONS,
+};
+pub use signals::{
+    signals, AccountsDiffer, NotKnown, PaperOutOfDate, PastDue, Retired, Secondhand,
+    SignalDocument, Signals,
+};
+pub use source_text::{read_sources, squash, SourceText, SOURCE_MAX_BYTES};
+pub use write_judgement::judge_write;
