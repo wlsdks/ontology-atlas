@@ -30,7 +30,8 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
   // A server the runtime already reads from the vault is not injected again
   // (`vault-mcp-server.ts`).
   const vaultConnectors = useVaultConnectors(vault.handle);
-  const organizationFolder = useMemo(() => isOrganizationFolder(vault.manifest?.docs ?? []), [vault.manifest]);
+  // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
+  const organizationFolder = isOrganizationFolder(vault.manifest?.docs ?? []);
   const acpMcpServers = useMemo(() => {
     const registration =
       vaultSelfReadSlot(acpRuntimeId) === 'codex-config'

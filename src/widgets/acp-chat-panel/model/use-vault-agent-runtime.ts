@@ -113,7 +113,8 @@ export function useVaultAgentRuntime(
   const withConnectors = options.connectors !== false;
   const vaultConnectors = useVaultConnectors(withConnectors ? localVault.handle : null);
   // An organization folder's docks never get Atlas's concept tools (`vaultMcpServers`).
-  const organizationFolder = useMemo(() => isOrganizationFolder(localVault.manifest?.docs ?? []), [localVault.manifest]);
+  // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
+  const organizationFolder = isOrganizationFolder(localVault.manifest?.docs ?? []);
   const mcpServers = useMemo(() => {
     const registration =
       vaultSelfReadSlot(runtimeId) === "codex-config"

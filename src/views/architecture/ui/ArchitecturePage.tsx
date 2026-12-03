@@ -141,7 +141,8 @@ export function ArchitecturePage({
   });
   const acpRuntime = acpRuntimes.find((runtime) => runtime.id === acpRuntimeId) ?? null;
   const vaultConnectors = useVaultConnectors(localVault.handle);
-  const organizationFolder = useMemo(() => isOrganizationFolder(localVault.manifest?.docs ?? []), [localVault.manifest]);
+  // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
+  const organizationFolder = isOrganizationFolder(localVault.manifest?.docs ?? []);
   const acpMcpServers = useMemo(() => {
     const registration =
       vaultSelfReadSlot(acpRuntimeId) === 'codex-config'

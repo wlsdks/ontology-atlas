@@ -190,7 +190,8 @@ export function useRoundsRunner(): RoundsRunnerValue {
   const connectors = useVaultConnectors(handle);
   const runtime = useGuardedAcpRuntime(rootPath);
   const runtimeId = runtime?.id ?? null;
-  const organizationFolder = useMemo(() => isOrganizationFolder(vault.manifest?.docs ?? []), [vault.manifest]);
+  // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
+  const organizationFolder = isOrganizationFolder(vault.manifest?.docs ?? []);
   const mcpServers = useMemo(() => {
     const registration =
       vaultSelfReadSlot(runtimeId) === "codex-config"

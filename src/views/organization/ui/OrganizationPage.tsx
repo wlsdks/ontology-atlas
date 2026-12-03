@@ -108,7 +108,8 @@ export function OrganizationPage() {
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const folder = useVaultSessionIdentityScope();
-  const organizationFolder = useMemo(() => isOrganizationFolder(vault.manifest?.docs ?? []), [vault.manifest]);
+  // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
+  const organizationFolder = isOrganizationFolder(vault.manifest?.docs ?? []);
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   // A folder switching for another: the first opening keeps the open-a-folder stage, its button busy.
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
