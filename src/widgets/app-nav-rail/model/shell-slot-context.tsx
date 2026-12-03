@@ -15,7 +15,6 @@ import type { AppAddress } from '@/shared/lib/navigation/app-address';
 interface NavRailShellState {
   settingsSlot: ReactNode | null;
   hidden: boolean;
-  contextAddresses: NavRailContextAddresses | null;
 }
 
 export interface NavRailContextAddresses {
@@ -28,7 +27,6 @@ export interface NavRailContextAddresses {
 interface NavRailShellContextValue extends NavRailShellState {
   setSettingsSlot: (slot: ReactNode | null) => void;
   setHidden: (hidden: boolean) => void;
-  setContextAddresses: (addresses: NavRailContextAddresses | null) => void;
 }
 
 const NavRailShellContext = createContext<NavRailShellContextValue | null>(null);
@@ -36,11 +34,10 @@ const NavRailShellContext = createContext<NavRailShellContextValue | null>(null)
 export function NavRailShellProvider({ children }: { children: ReactNode }) {
   const [settingsSlot, setSettingsSlot] = useState<ReactNode | null>(null);
   const [hidden, setHidden] = useState(false);
-  const [contextAddresses, setContextAddresses] = useState<NavRailContextAddresses | null>(null);
 
   const value = useMemo(
-    () => ({ settingsSlot, hidden, contextAddresses, setSettingsSlot, setHidden, setContextAddresses }),
-    [settingsSlot, hidden, contextAddresses],
+    () => ({ settingsSlot, hidden, setSettingsSlot, setHidden }),
+    [settingsSlot, hidden],
   );
 
   return (
@@ -61,8 +58,8 @@ function useNavRailShellContext(): NavRailShellContextValue {
 }
 
 export function useNavRailShellValue(): NavRailShellState {
-  const { settingsSlot, hidden, contextAddresses } = useNavRailShellContext();
-  return { settingsSlot, hidden, contextAddresses };
+  const { settingsSlot, hidden } = useNavRailShellContext();
+  return { settingsSlot, hidden };
 }
 
 /**
@@ -76,17 +73,4 @@ export function useNavRailSettingsSlot(slot: ReactNode | null): void {
     return () => setSettingsSlot(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slot]);
-}
-
-/**
- * Swaps rail item addresses for context deep links; null or empty keys keep the default. Clears on
- * unmount.
- */
-export function useNavRailContextAddresses(addresses: NavRailContextAddresses | null): void {
-  const { setContextAddresses } = useNavRailShellContext();
-  useEffect(() => {
-    setContextAddresses(addresses);
-    return () => setContextAddresses(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [addresses]);
 }

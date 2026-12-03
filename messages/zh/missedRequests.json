@@ -17,7 +17,7 @@
     "weakTitle": "{model} 太小，无法用于这项检查",
     "weakBody": "Atlas 把应用自带的 {total} 条示例消息和 {cases} 个提交检查示例交给了 {model}。它在 {requests} 个代码变更请求中找到了 {found} 个，把另外 {wrong} 条消息误当成代码变更请求，并在 {cases} 个检查中判对了 {judged} 个。这项检查需要至少找到 {neededFound} 个、误判不超过 {neededWrong} 条、判对至少 {neededJudged} 个。请在“代理 › 模型”中选择更大的模型。你自己的消息一条都没有读取。",
     "searchTitle": "需要语义搜索的模型",
-    "searchBody": "为每个请求找出最接近的提交时，会用到语义搜索在这台电脑上准备的模型。请先在资料库中准备一次，然后回来。",
+    "searchBody": "为每个请求找出最接近的提交时，会用到语义搜索在这台电脑上准备的模型。请先在 Wiki 中准备一次，然后回来。",
     "searchAction": "设置语义搜索",
     "notLocal": "{address} 不在这台电脑上。只有 localhost、127.0.0.1 或 ::1 上的模型可以读取你的消息。",
     "remote": "{model} 通过 {address} 在互联网上运行。只有在这台电脑上运行的模型可以读取你的消息。",

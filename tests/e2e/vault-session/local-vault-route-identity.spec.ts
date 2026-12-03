@@ -113,9 +113,9 @@ async function stopFrameTextTrace(page: Page): Promise<string[]> {
 
 async function expectLocalOnlyTransition(
   page: Page,
-  destination: 'architecture' | 'library' | 'projects',
+  destination: 'architecture' | 'map' | 'projects',
   localMarker: string,
-  section?: 'ontology',
+  view?: 'documents',
 ) {
   await startFrameTextTrace(page);
   const railItem = page.getByTestId(`app-nav-rail-item-${destination}`);
@@ -123,10 +123,10 @@ async function expectLocalOnlyTransition(
   // Arrival first: the previous screen's `main` can still hold the marker (the library lists the
   // same capability), so asserting text before the route commits passes on the wrong screen.
   await expect(railItem).toHaveAttribute('aria-current', 'page');
-  if (section) {
-    const tab = page.getByTestId(`library-workspace-${section}`);
-    await tab.click();
-    await expect(tab).toHaveAttribute('aria-selected', 'true');
+  if (view) {
+    // The concept documents are the map's Documents view, opened from the map toolbar.
+    await page.getByTestId('map-open-documents').click();
+    await expect(page.getByTestId('map-documents-panel')).toBeVisible();
   }
   if (destination === 'architecture') {
     // The app arrives on the Harness overview; the reviewed profile is on its blueprint tab.
@@ -177,7 +177,7 @@ test('switching the LNB in a chosen local vault draws the bundled sample in no f
     await installedRail.evaluate((element) => Math.round(element.getBoundingClientRect().width)),
     'the LNB width is 0 in the installed shell with a real local vault open',
   ).toBeGreaterThan(0);
-  await expectLocalOnlyTransition(page, 'library', 'Local Only Capability', 'ontology');
+  await expectLocalOnlyTransition(page, 'map', 'Local Only Capability', 'documents');
   await expect(page.getByTestId('docs-missing-slug-banner')).toHaveCount(0);
   // On a Korean screen every destination draws a concept by `display_<locale>`, including projects;
   // the canonical `title` stays what identifies the document.

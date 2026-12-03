@@ -15,7 +15,7 @@ import {
 } from "./scheduled-run-fixture";
 
 /** Every top-level tab from the map, where the walk starts, and back; Automations is the run's own stage. */
-const WALK_TABS = ["library", "architecture", "planning", "projects", "agents", "changes", "git", "map"] as const;
+const WALK_TABS = ["library", "architecture", "projects", "agents", "changes", "git", "map"] as const;
 
 interface CardFrame { t: number; path: string; card: number; opacity: number; documents: number; seconds: number }
 

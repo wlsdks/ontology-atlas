@@ -8,7 +8,6 @@ export const GATEWAY_SCREEN_LOCALES = ['ko', 'en'] as const;
 export const GATEWAY_SCREEN_FILES = [
   'harness',
   'library',
-  'planning',
   'automations',
   'projects',
   'changes',

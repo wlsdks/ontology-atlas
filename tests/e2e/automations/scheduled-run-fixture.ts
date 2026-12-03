@@ -6,6 +6,7 @@ import { seedFirstRunSeen } from "../first-run-seed";
 import { CHECK_FILES } from "../library/library-check-run-fixture";
 import { installLibraryWorkHarness, type LibraryWorkHarness } from "../library-work-harness";
 import { openFolderFromFirstRun } from "../open-folder";
+import { openWikiPlace } from "../library/wiki-place";
 
 const VAULT_ROOT = "/Users/probe/Ontology Atlas/launch";
 
@@ -175,7 +176,7 @@ export async function runReviewNow(page: Page) {
 /** Presses Check wiki in the Library and waits for its brief to reach its own agent session. */
 export async function startWikiCheck(page: Page) {
   await rail(page).getByTestId("app-nav-rail-item-library").click();
-  await page.getByTestId("library-workspace-wiki").click();
+  await openWikiPlace(page);
   await page.getByTestId("library-open-report").click();
   await page.getByTestId("library-check-report-lint").click();
   await expect.poll(async () => (await agentSessions(page)).filter((session) => session.prompt && !session.prompt.includes(REVIEW_BRIEF)).length,

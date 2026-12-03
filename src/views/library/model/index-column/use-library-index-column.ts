@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  firstLibraryIndexSegment,
   useLibraryIndexSegment,
   type LibraryIndexSegment,
 } from "@/shared/lib/preferences/library-preferences";
@@ -27,7 +28,8 @@ export function useLibraryIndexColumn({
   model: LibraryUiModel;
 }) {
   const preferredSegment = useLibraryIndexSegment();
-  const indexSegment = segment ?? preferredSegment;
+  const indexSegment = segment ?? preferredSegment
+    ?? firstLibraryIndexSegment({ sources: model.sources.length, wikiPages: model.wikiPages.length });
   const [indexFolded, setIndexFolded] = useState(false);
   // Off until the first measurement has landed, so a window already too narrow opens folded rather than folding in view.
   const [foldMoves, setFoldMoves] = useState(false);

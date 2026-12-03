@@ -77,7 +77,7 @@
     "readyLead": "{total, plural, one {# file} other {# files}}",
     "ready": "Ready to search by meaning",
     "ask": "Ask a question",
-    "openLibrary": "Open Library",
+    "openLibrary": "Open the Wiki",
     "filesPrepared": "Files prepared"
   },
   "mapping": {

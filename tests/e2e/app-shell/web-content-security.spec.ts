@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { installDesktopRailRuntime, mountDesktopVault } from '../desktop-rail-arrival-harness';
+import { openWikiPlace } from '../library/wiki-place';
 
 const DESTINATIONS = [
   '/en/',
@@ -43,7 +44,7 @@ async function openFolderInLibrary(page: Page) {
   await mountDesktopVault(page);
   await expect(page.getByTestId('first-run-starter')).toHaveCount(0);
   await page.getByTestId('app-nav-rail-item-library').click();
-  await expect(page.getByTestId('library-workspace-sources')).toBeVisible();
+  await expect(page.getByTestId('library-open-sources')).toBeVisible();
 }
 
 test.describe('the static site under its own policy', () => {
@@ -71,7 +72,7 @@ test.describe('the static site under its own policy', () => {
     });
     await recordViolations(page);
     await openFolderInLibrary(page);
-    await page.getByTestId('library-workspace-wiki').click();
+    await openWikiPlace(page);
     await page.getByTestId('library-wiki-wiki/tracked').click();
     await expect(page.getByRole('heading', { name: 'Tracked' }).first()).toBeVisible();
     await page.waitForLoadState('networkidle');

@@ -106,7 +106,7 @@
     {"path":"src/shared/lib/meaning-transition/meaning-transition-v2.ts","slice":4,"verdict":"move","deleted":false},
     {"path":"src/shared/lib/meaning-transition/meaning-transition.ts","slice":4,"verdict":"move","deleted":false},
     {"path":"src/shared/lib/ontology-graph/interop-format.ts","slice":4,"verdict":"move","deleted":false},
-    {"path":"src/shared/lib/planning/home-source.ts","slice":4,"verdict":"duplicate","deleted":false},
+    {"path":"src/shared/lib/planning/home-source.ts","slice":4,"verdict":"duplicate","deleted":true},
     {"path":"src/shared/lib/project-source/project-source-receipt.ts","slice":4,"verdict":"duplicate","deleted":false},
     {"path":"src/shared/lib/vault-document/canonicalize-domain-ref.ts","slice":4,"verdict":"duplicate","deleted":false},
     {"path":"src/shared/lib/vault-document/containment-keys.ts","slice":4,"verdict":"duplicate","deleted":false},

@@ -458,8 +458,7 @@ describe('DownloadPage', () => {
     const tabs = screen.getAllByRole('tab').filter((tab) => stage.contains(tab));
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       'Harness',
-      'Library',
-      'Planning',
+      'Wiki',
       'Automations',
       'Projects',
       enMessages.navRail.changes,

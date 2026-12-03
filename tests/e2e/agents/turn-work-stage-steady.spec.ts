@@ -4,6 +4,7 @@ import { seedFirstRunSeen } from '../first-run-seed';
 import { installLibraryWorkHarness, type LibraryWorkHarness } from '../library-work-harness';
 import { openFolderFromFirstRun } from '../open-folder';
 import { waitForBoxStill } from '../settle';
+import { openWikiPlace } from '../library/wiki-place';
 
 /** Moru's stage stands still while the answer streams above it: a moving figure beside moving text makes readers dizzy. */
 
@@ -19,7 +20,7 @@ async function openDockWithTurn(page: Page): Promise<LibraryWorkHarness> {
   const harness = await installLibraryWorkHarness(page, {});
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/library/?guides=off&e2e=1');
-  await page.getByTestId('library-workspace-wiki').click();
+  await openWikiPlace(page);
   await page.getByTestId('library-open-conversation').click();
   const chat = page.getByTestId('acp-chat-panel');
   await expect(chat).toHaveAttribute('data-acp-status', 'ready');

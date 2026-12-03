@@ -280,7 +280,7 @@ describe("shell column owns the viewport", () => {
 
 
 describe("folder-optional cold arrival", () => {
-  it.each(["/ko/agents", "/ko/changes", "/ko/library", "/ko/planning"])("waits for restoration before exposing controls on %s", (pathname) => {
+  it.each(["/ko/agents", "/ko/changes", "/ko/library"])("waits for restoration before exposing controls on %s", (pathname) => {
     shellMocks.pathname = pathname;
     shellMocks.vault.restoreAttempted = false;
     const content = <AppShell><input aria-label="Source question" /></AppShell>;

@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 import { openLibraryWorkScenario } from "../library-work-harness";
-import { waitFrames } from "../settle";
+import { waitForAnimationsDone, waitFrames } from "../settle";
+import { openWikiPlace } from "./wiki-place";
 
 test.describe("Library live work activity", () => {
   test("visualizes a real ACP read, permission wait, and observed file revision", async ({ page }) => {
@@ -10,7 +11,6 @@ test.describe("Library live work activity", () => {
       if (message.type() === "error") consoleErrors.push(message.text());
     });
     const harness = await openLibraryWorkScenario(page);
-    await page.getByTestId("library-workspace-sources").click();
 
     /* The overview is the home: it is on screen with nothing chosen, and choosing a document replaces it. */
     const overview = page.getByTestId("sources-overview");
@@ -22,13 +22,28 @@ test.describe("Library live work activity", () => {
 
     /*
      * A file the panel names opens in the reader in the overview's place. With the dock open at this
-     * width the index has folded itself, so the tab already shown is the way back.
+     * width the index has folded itself, so Escape is the way back.
      */
     await overview.getByTestId("sources-panel-file").first().click();
     await expect(overview).toHaveCount(0);
     await expect(page.getByTestId("library-page")).toHaveAttribute("data-library-state", "source");
-    await expect(page.getByTestId("library-index")).toHaveAttribute("data-index-folded", "true");
-    await page.getByTestId("library-workspace-sources").click();
+    const index = page.getByTestId("library-index");
+    await expect(index).toHaveAttribute("data-index-folded", "true");
+    // Folded means not drawn: once the fold settles, no row is left partly showing at the edge.
+    await waitForAnimationsDone(index);
+    expect(await index.evaluate((column) => {
+      const edge = column.getBoundingClientRect();
+      const rows = [...column.querySelectorAll("button, a, [role='option']")].map((row) => row.getBoundingClientRect());
+      return {
+        width: edge.width,
+        rowsShowing: rows.filter((row) => row.width > 0 && row.right > edge.left && row.left < edge.right).length,
+        opacity: getComputedStyle(column.firstElementChild!).opacity,
+      };
+    })).toEqual({ width: 0, rowsShowing: 0, opacity: "0" });
+    // The folded index takes its rows with it, so the header holds the places instead.
+    await expect(page.getByTestId("library-place-sources")).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("library-place-wiki")).toHaveAttribute("aria-checked", "false");
+    await page.keyboard.press("Escape");
     await expect(overview).toBeVisible();
 
     await harness.wait(page);
@@ -75,7 +90,9 @@ test.describe("Library live work activity", () => {
     await page.setViewportSize({ width: 1512, height: 901 });
     const harness = await openLibraryWorkScenario(page);
     await page.getByRole("button", { name: "Close conversation" }).click();
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-index-home").click();
+    // The index is beside the reader again, so its rows lead between the places and the header repeats none.
+    await expect(page.getByTestId("library-place-switch")).toHaveCount(0);
     const band = page.getByTestId("library-progress");
     await expect(band.getByTestId("library-work-line")).toBeVisible();
     await expect(band.getByTestId("library-work-current")).toHaveCount(0);
@@ -131,7 +148,7 @@ test.describe("Library live work activity", () => {
     // The reader's top row carries the work line at its right.
     await expect(page.getByTestId("library-work-current")).toHaveCount(1);
     await page.getByTestId("library-index-home").click();
-    await page.getByTestId("library-workspace-wiki").click();
+    await openWikiPlace(page);
     await expect(page.getByTestId("library-question-desk")).toBeVisible();
     await oneEach("the question desk");
   });

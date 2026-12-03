@@ -3,14 +3,20 @@ import { readOnOff, writeOnOff } from "./preference-storage/on-off-preference";
 import { notifyPreferenceChange, subscribeToPreferenceChange } from "./preference-storage/preference-change-event";
 
 /**
- * Sources is the default: a folder with no sources has no pages to list. Opening a file moves the
- * switch to that file's list so the index never disagrees with the reader.
+ * Which list the Wiki's index shows: its pages, or the separate Sources place. Opening a file moves
+ * the index to that file's list so it never disagrees with the reader. Null until a person chooses,
+ * so the folder's contents decide the first visit (`firstLibraryIndexSegment`).
  */
 export type LibraryIndexSegment = "sources" | "wiki";
 
 const LIBRARY_INDEX_SEGMENTS: readonly LibraryIndexSegment[] = ["sources", "wiki"];
 
-const DEFAULT_LIBRARY_INDEX_SEGMENT: LibraryIndexSegment = "sources";
+const DEFAULT_LIBRARY_INDEX_SEGMENT = null;
+
+/** The pages are the Wiki's main content; a folder with sources and no page yet starts where its next step is. */
+export function firstLibraryIndexSegment(counts: { sources: number; wikiPages: number }): LibraryIndexSegment {
+  return counts.wikiPages === 0 && counts.sources > 0 ? "sources" : "wiki";
+}
 
 const LIBRARY_INDEX_SEGMENT_KEY = "atlas.library.index-segment";
 
@@ -18,7 +24,7 @@ function isLibraryIndexSegment(value: string | null): value is LibraryIndexSegme
   return value !== null && (LIBRARY_INDEX_SEGMENTS as readonly string[]).includes(value);
 }
 
-function readLibraryIndexSegment(): LibraryIndexSegment {
+function readLibraryIndexSegment(): LibraryIndexSegment | null {
   if (typeof window === "undefined") return DEFAULT_LIBRARY_INDEX_SEGMENT;
   try {
     const saved = window.localStorage.getItem(LIBRARY_INDEX_SEGMENT_KEY);
@@ -38,7 +44,7 @@ export function writeLibraryIndexSegment(value: LibraryIndexSegment): void {
   notifyPreferenceChange();
 }
 
-export function useLibraryIndexSegment(): LibraryIndexSegment {
+export function useLibraryIndexSegment(): LibraryIndexSegment | null {
   const getSnapshot = useCallback(() => readLibraryIndexSegment(), []);
   const getServerSnapshot = useCallback(() => DEFAULT_LIBRARY_INDEX_SEGMENT, []);
   return useSyncExternalStore(subscribeToPreferenceChange, getSnapshot, getServerSnapshot);

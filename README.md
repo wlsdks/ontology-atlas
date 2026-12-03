@@ -61,7 +61,6 @@ macOS (Apple Silicon) is signed and notarized and carries the MCP server inside 
 </tr>
 <tr>
 <td width="50%"><img src="public/gateway/library.en.webp" alt="Library: wiki pages on the left with whether each still matches its source, a search box in the middle, and the sources to read first" /><br /><b>Library</b> — documents in, cited wiki pages out; find a passage, then check it in the source.</td>
-<td width="50%"><img src="public/gateway/planning.en.webp" alt="Planning: Markdown files listed on the left, one document open on the right" /><br /><b>Planning</b> — write plans as Markdown in the open folder's <code>planning/</code>, in the app; the macOS app can also read another folder in place.</td>
 </tr>
 <tr>
 <td width="50%"><img src="public/gateway/changes.en.webp" alt="Changes: one day of merged work with its count, the hours it was merged, and the changes grouped by scope" /><br /><b>Changes</b> — what was merged in a period, counted and grouped, with the pull requests, commits and files behind it.</td>

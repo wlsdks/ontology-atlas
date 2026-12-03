@@ -17,7 +17,6 @@ import { SurfaceCapture } from './SurfaceCapture';
 const CAPTURED = [
   'architecture',
   'library',
-  'planning',
   'automations',
   'projects',
   'changes',
@@ -29,7 +28,6 @@ type CapturedId = (typeof CAPTURED)[number];
 const SCREENS: Record<CapturedId, { file: GatewayScreenFile }> = {
   architecture: { file: 'harness' },
   library: { file: 'library' },
-  planning: { file: 'planning' },
   automations: { file: 'automations' },
   projects: { file: 'projects' },
   changes: { file: 'changes' },

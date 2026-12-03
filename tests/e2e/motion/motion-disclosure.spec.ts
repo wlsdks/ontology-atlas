@@ -136,7 +136,8 @@ test.describe("Disclosure motion", () => {
     await installDesktopBridge(page, { seedRounds: false });
     await openDocumentAutomations(page);
     await page.getByTestId("automations-new").click();
-    await page.getByTestId("library-rounds-cadence-unit").getByRole("radio", { name: "Day" }).click();
+    await page.getByTestId("automation-block-when").click();
+    await page.getByTestId("automation-cadence-unit").getByRole("radio", { name: "Day" }).click();
     const time = page.getByTestId("library-rounds-time");
     const box = page.locator(`[id="${await time.getAttribute("id")}-error-box"]`);
     await expect(box).toHaveAttribute("data-state", "closed");

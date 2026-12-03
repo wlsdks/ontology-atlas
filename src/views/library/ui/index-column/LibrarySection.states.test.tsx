@@ -49,6 +49,7 @@ function Harness({ model, segment, stateFilter = null, groupFilter = null }: { m
       onNewPage={null}
       report={null}
       segment={segment}
+      onSegmentChange={() => {}}
       busy={false}
       stateFilter={stateFilter as never}
       groupFilter={groupFilter}

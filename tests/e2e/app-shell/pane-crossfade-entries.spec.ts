@@ -67,7 +67,7 @@ test('the route crossfade captures a box that does not scroll', async ({ page })
     }) as typeof document.startViewTransition;
   });
   await page.goto('/en/agents/?guides=off');
-  const library = page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Library', exact: true });
+  const library = page.getByRole('navigation', { name: 'Primary navigation' }).getByTestId('app-nav-rail-item-library');
 
   await library.click();
   await expect(page).toHaveURL(/\/en\/library\//);

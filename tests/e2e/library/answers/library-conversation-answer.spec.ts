@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { seedFirstRunSeen } from '../../first-run-seed';
 import { installLibraryWorkHarness } from '../../library-work-harness';
+import { openWikiPlace } from '../wiki-place';
 
 const SOURCE = 'sources/room-capacity.md';
 const SOURCE_TEXT = 'The current room capacity is 18 participants.\n';
@@ -22,7 +23,7 @@ test('ordinary Library questions can be explicitly filed and do not impersonate 
   await page.getByRole('button', { name: /Open (?:a|my) folder/i }).click();
   await expect(page.getByTestId('library-page')).toBeVisible();
   await expect(page.getByTestId('app-nav-rail-item-map')).toHaveCount(0);
-  await page.getByTestId('library-workspace-wiki').click();
+  await openWikiPlace(page);
   await page.getByTestId('library-open-conversation').click();
   const chat = page.getByTestId('acp-chat-panel');
   await expect(chat).toHaveAttribute('data-acp-status', 'ready');
@@ -54,7 +55,7 @@ test('ordinary Library questions can be explicitly filed and do not impersonate 
 
   // A completed explicit request remains in the dock's opening envelope. Its kind
   // must not leak into the next ordinary question or its retained answer title.
-  await page.getByTestId('library-workspace-sources').click();
+  await page.getByTestId('library-open-sources').click();
   await page.getByTestId('library-progress-continue').click();
   await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
   await expect(page.getByTestId('library-progress-continue')).toBeDisabled();
@@ -76,7 +77,7 @@ async function openConversation(page: import('@playwright/test').Page) {
   const harness = await installLibraryWorkHarness(page, { files: { [SOURCE]: SOURCE_TEXT, 'wiki/room.md': PAGE } });
   await page.goto('/en/');
   await page.getByRole('button', { name: /Open (?:a|my) folder/i }).click();
-  await page.getByTestId('library-workspace-wiki').click();
+  await openWikiPlace(page);
   await page.getByTestId('library-open-conversation').click();
   const chat = page.getByTestId('acp-chat-panel');
   await expect(chat).toHaveAttribute('data-acp-status', 'ready');

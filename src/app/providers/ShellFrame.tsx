@@ -19,7 +19,6 @@ export function ShellFrame({
   overlay,
   footer,
   busy = false,
-  slotClassName = "",
   children,
 }: {
   rail?: ReactNode;
@@ -27,7 +26,6 @@ export function ShellFrame({
   footer?: ReactNode;
   /** A map navigation is pending: the departing pane takes no input and is hidden from readers. */
   busy?: boolean;
-  slotClassName?: string;
   children: ReactNode;
 }) {
   return (
@@ -57,7 +55,7 @@ export function ShellFrame({
               inert={busy}
               aria-busy={busy}
               aria-hidden={busy ? true : undefined}
-              className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [&>*]:shrink-0 ${slotClassName}`}
+              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [&>*]:shrink-0"
             >
               {children}
             </div>

@@ -1,8 +1,8 @@
 /**
  * Bringing documents in from a service: connect (stage the connector off, confirm token storage,
  * activate), say what to bring, then hand a bounded brief to the Library's agent turn. Atlas is not
- * the MCP client: the agent picks results and every file lands under `sources/<service>/` (or
- * `planning/<service>/`) through the permission card. Atlas writes nothing itself.
+ * the MCP client: the agent picks results and every file lands under `sources/<service>/` through
+ * the permission card. Atlas writes nothing itself.
  */
 import {
   MCP_CATALOGUE,
@@ -14,7 +14,6 @@ import {
 } from '@/shared/config/mcp/mcp-catalogue';
 import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 import type { SetupFailure, SetupInspection } from '@/shared/lib/connectors/connector-setup';
-import type { ImportDestination } from '@/shared/lib/library-import/destination';
 
 /** The tiles in draw order; `other` is always last. */
 export type ImportServiceId = 'notion' | 'github' | 'other';
@@ -28,7 +27,7 @@ export interface ImportService {
    * its issuer), `manual` (the technical dialog).
    */
   connect: 'browser' | 'token' | 'manual';
-  /** Where the agent will be asked to put what it brings, under the destination's top folder. */
+  /** Where the agent will be asked to put what it brings, under `sources/`. */
   subfolder: string | null;
 }
 
@@ -49,10 +48,12 @@ export function importService(id: ImportServiceId): ImportService {
   return service;
 }
 
-/** The folder a service's documents land in: `sources/notion`, `planning/notion`, or the top folder alone. */
-export function serviceFolder(service: ImportService, destination: ImportDestination): string {
-  return service.subfolder ? `${destination}/${service.subfolder}` : destination;
+/** The folder a service's documents land in: `sources/notion`, or `sources` alone. */
+export function serviceFolder(service: ImportService): string {
+  return service.subfolder ? `${IMPORT_FOLDER}/${service.subfolder}` : IMPORT_FOLDER;
 }
+
+const IMPORT_FOLDER = 'sources';
 
 /** The catalogue entry a tile connects through, or `null` for the escape hatch. */
 export function serviceEntry(service: ImportService): CatalogueEntry | null {
@@ -121,21 +122,17 @@ export const DEFAULT_IMPORT_LIMIT = 20;
 /**
  * The bounded brief for the Library's agent turn: names the connector, caps the count, fixes the
  * destination folder and forbids everything else, so a turn cannot write a thousand files through
- * unread permission cards. Markdown under `planning/` is parsed as a document of the folder, so
- * there the provenance goes in the body and no frontmatter block is asked for.
+ * unread permission cards.
  */
 export function buildImportBrief(input: {
   serviceLabel: string;
   connectorName: string;
-  destination: ImportDestination;
   folder: string;
   request: ImportRequest;
 }): string {
-  const { serviceLabel, connectorName, destination, folder, request } = input;
+  const { serviceLabel, connectorName, folder, request } = input;
   const what = request.what.trim() || 'the documents most worth keeping';
-  const provenance = destination === 'planning'
-    ? 'Write no frontmatter block; put the source URL and the date you fetched it on one line directly under the heading.'
-    : 'Put the source URL and the date you fetched it in the frontmatter as source_url and fetched_at.';
+  const provenance = 'Put the source URL and the date you fetched it in the frontmatter as source_url and fetched_at.';
   return [
     `Bring documents in from ${serviceLabel} using the MCP server attached as "${connectorName}".`,
     '',

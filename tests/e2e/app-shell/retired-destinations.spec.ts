@@ -19,7 +19,7 @@ test("a retired Analysis address lands on its target without a history entry", a
 
   await page.goto("/ko/ontology/insights/?tab=library", { waitUntil: "domcontentloaded" });
   await expect(page).toHaveURL(/\/ko\/library\/\?tab=wiki$/);
-  await expect(page.locator("#library-workspace-tabpanel-wiki").first()).toBeVisible();
+  await expect(page.getByTestId("library-workspace-panel").first()).toBeVisible();
 
   await page.goBack({ waitUntil: "domcontentloaded" });
   await expect(page, "Back returned to the retired address, so the redirect pushed an entry").toHaveURL(START.at);

@@ -288,7 +288,6 @@ export function useNodeDatasheetModel({
       documentAddress: nodeFocus.ownDocumentSlug
         ? docsVaultAddress({
             slug: nodeFocus.ownDocumentSlug,
-            collection: 'ontology',
             via: buildTopologyReturnMarker(selectedOntologyNode.id),
           })
         : null,

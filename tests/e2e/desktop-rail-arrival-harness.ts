@@ -63,7 +63,7 @@ import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
  *
  * Source pickers: `chooseSourceFolder` answers `pick_source_directory`, `chooseSourceFiles`
  * answers `pick_source_files`; `import_source_files` then copies from `externalFiles` into
- * `sources/` or `planning/`, refusing a repeat of bytes already there and renaming a taken name.
+ * `sources/`, refusing a repeat of bytes already there and renaming a taken name.
  * Hashes are what the app reads: `hash_vault_files` and every import answer each file's real
  * sha256 (`null` for a file that is not there), never a placeholder.
  *
@@ -627,7 +627,6 @@ export async function installDesktopRailRuntime(
         folderRoot: string,
         target: Folder,
         sourcePaths: string[],
-        destination: string,
         onCopied?: (done: number) => void,
       ) => {
         const sameBytes = (left: number[], right: number[] | null) =>
@@ -636,13 +635,11 @@ export async function installDesktopRailRuntime(
         for (const sourcePath of sourcePaths) {
           const pickedName = sourceName(sourcePath);
           const source = external.get(sourcePath);
-          const into = destination === "sources" && offeredFolder.has(sourcePath) ? `sources/${offeredFolder.get(sourcePath)}` : destination;
+          const into = offeredFolder.has(sourcePath) ? `sources/${offeredFolder.get(sourcePath)}` : "sources";
           if (source === undefined) {
             results.push(failedCopy(pickedName, "source-not-found"));
           } else if (input.refuseImportsNamed !== "" && pickedName.startsWith(input.refuseImportsNamed)) {
             results.push(failedCopy(pickedName, "import-destination-unwritable"));
-          } else if (destination === "planning" && !/\.(md|png|jpe?g|webp|avif)$/i.test(pickedName)) {
-            results.push(failedCopy(pickedName, "unsupported-type"));
           } else {
             const bytes = typeof source === "string" ? [...new TextEncoder().encode(source)] : source.bytes;
             const prefix = `${into}/`;
@@ -734,9 +731,6 @@ export async function installDesktopRailRuntime(
           return Promise.reject(new Error("vault-root-not-granted"));
         }
         switch (command) {
-          // The macOS answer (`src-tauri/src/planning/commands.rs`): the native planning folder picker exists.
-          case "planning_supported":
-            return slow(true);
           case "git_probe":
             return slow({ installed: true, version: "git version 2.49.0", path: "/usr/bin/git" });
           case "git_status":
@@ -780,14 +774,13 @@ export async function installDesktopRailRuntime(
             return sourceFiles === undefined ? null : slow(sourceFiles);
           case "import_source_files": {
             if (!target) return gone();
-            const destination = String(args.destination ?? "sources");
-            return copyIntoFolder(folderRootOf(args), target, (args.sourcePaths as string[]) ?? [], destination).then(slow);
+            return copyIntoFolder(folderRootOf(args), target, (args.sourcePaths as string[]) ?? []).then(slow);
           }
           case "import_offered_sources": {
             if (!target) return gone();
             const paths = (args.sourcePaths as string[]) ?? [];
             const progress = args.progress as { onmessage?: (message: { done: number; total: number }) => void } | undefined;
-            return copyIntoFolder(folderRootOf(args), target, paths, "sources", (done) =>
+            return copyIntoFolder(folderRootOf(args), target, paths, (done) =>
               progress?.onmessage?.({ done, total: paths.length }),
             ).then(slow);
           }

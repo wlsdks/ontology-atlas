@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { useTranslations } from "use-intl";
 
 import { controlClass } from "@/shared/ui/control-class";
-import { writeLibraryIndexSegment, type LibraryIndexSegment } from "@/shared/lib/preferences/library-preferences";
+import type { LibraryIndexSegment } from "@/shared/lib/preferences/library-preferences";
 
 export function ListNote({ testId, children }: { testId: string; children: ReactNode }) {
   return (
@@ -19,10 +19,12 @@ export function ListNote({ testId, children }: { testId: string; children: React
 export function OtherSegmentLink({
   count,
   segment,
+  onSwitch,
   t,
 }: {
   count: number;
   segment: LibraryIndexSegment;
+  onSwitch: (segment: LibraryIndexSegment) => void;
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
   return (
@@ -31,7 +33,7 @@ export function OtherSegmentLink({
       <button
         type="button"
         data-testid="library-search-other-half"
-        onClick={() => writeLibraryIndexSegment(segment)}
+        onClick={() => onSwitch(segment)}
         // Accent, not muted: in a quaternary caption a muted link reads as more caption, and this is the one way out of the dead end.
         className={controlClass({ shape: "link", size: "sm", tone: "accent", hoverInk: "strong", className: "atlas-touch-floor" })}
       >

@@ -4,7 +4,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use super::import_destination::ImportDestination;
 use super::source_import::{import_sources, ImportControl, SourceImportResult};
 use super::source_picker::remember_source_path;
 
@@ -51,11 +50,5 @@ pub(super) fn plant_file(path: &Path, bytes: usize) {
 }
 
 pub(super) fn import_offered(vault: &str, keys: Vec<String>) -> Vec<SourceImportResult> {
-    import_sources(
-        vault,
-        keys,
-        ImportDestination::Sources,
-        &ImportControl::default(),
-    )
-    .unwrap()
+    import_sources(vault, keys, &ImportControl::default()).unwrap()
 }

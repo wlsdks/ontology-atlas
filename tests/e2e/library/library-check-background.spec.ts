@@ -4,7 +4,7 @@ import { waitForAnimationsDone } from "../settle";
 import { goToMap, harnessCalls, otherSessions, rail, readPage, startCheck, THREE_FINDINGS } from "./library-check-run-fixture";
 
 /** Every top-level tab but the Library, where the walk starts; the map is visited again with its dock. */
-const WALK_TABS = ["map", "architecture", "planning", "automations", "projects", "agents", "changes", "git"] as const;
+const WALK_TABS = ["map", "architecture", "automations", "projects", "agents", "changes", "git"] as const;
 
 interface CardFrame { t: number; card: number; opacity: number; pages: number; seconds: number }
 

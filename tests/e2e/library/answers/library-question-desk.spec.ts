@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { installDesktopRailRuntime, mountDesktopVault } from '../../desktop-rail-arrival-harness';
 import { installLibraryWorkHarness } from '../../library-work-harness';
 import { digest, wiki } from './library-question-desk-harness';
+import { openWikiPlace } from '../wiki-place';
 
 const refund = '# Refund handling\nRefund approval queues a stock restoration job.\nThe job may complete in the next inventory batch.\n';
 const inventory = '# Inventory state\nRefund approval does not immediately restore inventory.\nA separate stock restoration job updates quantity after it runs.\n';
@@ -91,7 +92,7 @@ test('a folder with no wiki page and no saved question starts from three origina
   await openWiki(page);
   const originals = page.getByTestId('question-desk-originals');
   await expect(originals.getByRole('button')).toHaveCount(3);
-  await expect(originals).toContainText('1 more source is available in the Sources tab.');
+  await expect(originals.getByTestId('question-desk-other-originals')).toContainText('1');
   await expect(page.getByTestId('question-desk-saved')).toHaveCount(0);
 });
 
@@ -185,7 +186,7 @@ test('keeps the report scroll viewport and focused citations above mobile naviga
     'wiki/refund-overview.md': wiki('Refund overview', 'sources/refund-handling.md', digest(refund), 'Refund approval queues a stock restoration job.'),
   } });
   await openWiki(page);
-  await page.getByTestId('library-workspace-wiki').click();
+  await openWikiPlace(page);
   await page.getByTestId('question-desk-input').fill('When does refund approval restore stock?');
   await page.getByTestId('question-desk-search').click();
   await page.getByTestId('question-desk-summarize').click();
@@ -240,7 +241,7 @@ test('Wiki question desk finds contradictory leads and keeps the no-key source p
   }, undefined, { replaceFixture: true });
   await mountDesktopVault(page, 'en');
   await page.goto('/en/library/?tab=wiki&guides=off');
-  await page.getByTestId('library-workspace-wiki').click();
+  await openWikiPlace(page);
   await expect(page.getByTestId('library-question-desk')).toBeVisible();
   // The app reads the wiki pages in the background after the folder opens, and the index shows the answer of that
   // read: the page whose source changed says so. A search begun before then would say the folder changed after it.
@@ -281,7 +282,7 @@ test('Wiki question desk finds contradictory leads and keeps the no-key source p
   await stale.getByRole('button', { name: 'refund-handling.md · line 2' }).click();
   await expect(page.getByTestId('library-source-passage')).toHaveAttribute('data-state', 'resolved');
   await page.getByTestId('library-index-home').click();
-  await page.getByTestId('library-workspace-wiki').click();
+  await openWikiPlace(page);
   await expect(page.getByTestId('library-question-desk')).toBeVisible();
   await expect(page.getByTestId('question-desk-input')).toHaveValue('Does refund approval immediately restore stock?');
   await expect(page.getByTestId('question-desk-results')).toBeVisible();
