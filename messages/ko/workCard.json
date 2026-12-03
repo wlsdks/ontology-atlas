@@ -77,7 +77,7 @@
     "readyLead": "파일 {total, number}개",
     "ready": "의미로 찾을 준비가 됐어요",
     "ask": "질문하기",
-    "openLibrary": "자료실 열기",
+    "openLibrary": "위키 열기",
     "filesPrepared": "준비된 파일"
   },
   "mapping": {

@@ -158,7 +158,7 @@
       },
       "writes": {
         "title": "What it may change",
-        "body": "Only sources and wiki page drafts inside the approved Library scope. Never the ontology."
+        "body": "Only sources and wiki page drafts inside the approved Wiki scope. Never the ontology."
       }
     },
     "preview": {

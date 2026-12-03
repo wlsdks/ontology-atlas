@@ -56,7 +56,6 @@ macOS（Apple Silicon）版已签名并通过公证，应用内置 MCP 服务器
 </tr>
 <tr>
 <td width="50%"><img src="public/gateway/library.en.webp" alt="资料库：左侧是 Wiki 页面及其与来源是否一致，中间是查找框，下方是建议先读的来源" /><br /><b>资料库</b> — 文档放进去，带出处的 Wiki 页面出来；先找到段落，再到来源中核对。</td>
-<td width="50%"><img src="public/gateway/planning.en.webp" alt="规划：左侧是 Markdown 文件列表，右侧是打开的文档" /><br /><b>规划</b> — 在已打开文件夹的 <code>planning/</code> 中用 Markdown 写计划，在应用中使用；macOS 应用还能就地阅读另一个文件夹。</td>
 </tr>
 <tr>
 <td width="50%"><img src="public/gateway/changes.en.webp" alt="变更：一天内合并的变更数量、合并的时段，以及按范围分组的变更" /><br /><b>变更</b> — 一段时间内合并了什么，先计数、分组，再进入背后的拉取请求、提交和文件。</td>

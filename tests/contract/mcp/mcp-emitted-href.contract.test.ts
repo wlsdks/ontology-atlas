@@ -25,6 +25,7 @@ const RETIRED_ADDRESS = new RegExp(
       String.raw`diagnostics\/`,
       String.raw`knowledge\/`,
       String.raw`skills\b`,
+      String.raw`planning\b`,
       // The legacy redirects, including the retired Analysis address.
       String.raw`ontology\/(?:studio|edit|insights)\b`,
       String.raw`ontology\/?(?=["'\`?])`,

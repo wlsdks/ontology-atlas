@@ -46,7 +46,7 @@ describe('stripLocalePrefix', () => {
 
   it('is used by the ladders it feeds', () => {
     expect(resolveActiveNavDestination('/ko/git/')).toBe('git');
-    expect(resolveActiveNavDestination('/ko/planning/')).toBe('planning');
+    expect(resolveActiveNavDestination('/ko/planning/')).toBeNull();
     expect(isGatewayRoute('/en/download/')).toBe(true);
   });
 });

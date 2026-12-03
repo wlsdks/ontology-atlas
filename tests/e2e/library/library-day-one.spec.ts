@@ -154,7 +154,7 @@ async function openLibrary(page: Page) {
   await door.first().click();
   const navigation = page.getByTestId("app-nav-rail");
   await navigation.waitFor({ timeout: 30_000 });
-  const libraryTile = navigation.getByRole("link", { name: "Library" });
+  const libraryTile = navigation.getByTestId("app-nav-rail-item-library");
   await libraryTile.waitFor({ timeout: 30_000 });
   await libraryTile.click();
   await page.getByTestId("library-sources").waitFor({ timeout: 30_000 });

@@ -1,5 +1,5 @@
 {
-  "title": "Library",
+  "title": "Wiki",
   "questionDesk": {
     "meaning": {
       "words": "Searching by words",
@@ -245,7 +245,7 @@
     }
   },
   "workActivity": {
-    "title": "Observed library work",
+    "title": "Observed wiki work",
     "now": "HAPPENING NOW",
     "latest": "LATEST OBSERVATION",
     "compactLatest": "Recent agent work",
@@ -282,7 +282,7 @@
     "body": "{agent} reads your sources and writes wiki pages. Each sentence in a page names the source it came from.",
     "agentFallback": "Your coding agent",
     "bodyWikiOnly": "This folder has wiki pages but no sources yet. Add the documents they came from, so every claim can cite one.",
-    "where": "The Library lists only files in the sources folder inside {folder}. You can also put files there in {fileManagerName}.",
+    "where": "The Wiki lists only files in the sources folder inside {folder}. You can also put files there in {fileManagerName}.",
     "copyNote": "Files outside the sources folder are copied in. The original files are not moved or deleted.",
     "reveal": "{fileManager, select, finder {Show in Finder} explorer {Show in File Explorer} other {Show in file manager}}",
     "fileManagerName": "{fileManager, select, finder {Finder} explorer {File Explorer} other {the file manager}}",
@@ -309,7 +309,7 @@
   "found": {
     "title": "{count, plural, one {# document in this folder could be a source} other {# documents in this folder could be sources}}",
     "titleTruncated": "More than {count, number} documents in this folder could be sources",
-    "where": "The library reads only files inside the sources folder. These sit outside it, so copy them in to use them; the originals stay where they are · {folderCounts}",
+    "where": "The wiki reads only files inside the sources folder. These sit outside it, so copy them in to use them; the originals stay where they are · {folderCounts}",
     "folderCount": "{folder} {count, number}",
     "copyAll": "{count, plural, one {Copy it in as a source} other {Copy all # in as sources}}",
     "choose": "Choose which to copy"
@@ -348,7 +348,7 @@
     }
   },
   "usage": {
-    "where": "Every source in the Library is a file in the sources folder inside {folder}. Files you add or remove there in {fileManagerName} show up by themselves.",
+    "where": "Every source in the Wiki is a file in the sources folder inside {folder}. Files you add or remove there in {fileManagerName} show up by themselves.",
     "copy": "Add files, drag and drop, and Copy all copy files into the sources folder, keeping their folders. The original files are not moved or deleted.",
     "read": "Atlas sends your sources nowhere. An agent reads them only when you ask it to write wiki pages or answer a question, and what it reads may be sent to the agent's service."
   },
@@ -401,8 +401,6 @@
     "partialOnly": "{count, plural, one {# read only in part} other {# read only in part}}",
     "import": "Bring from Notion, Jira and more",
     "importTooltip": "Choose a service, connect it, then choose which documents to bring into this folder",
-    "importedToPlanning": "The documents are in your planning folder",
-    "openPlanning": "Open in Planning",
     "pagesNeedReview": "{count, plural, one {# existing page needs rechecking} other {# existing pages need rechecking}}",
     "filterShow": "Show only sources marked \"{label}\"",
     "filterAll": "Show all {count, number}",
@@ -744,7 +742,7 @@
     },
     "replaces": "Replaces the page already there",
     "comparePage": "Compare page",
-    "back": "Back to Library",
+    "back": "Back to the Wiki",
     "previewPage": "Preview page",
     "version": "Page version",
     "before": "Previous page",
@@ -887,8 +885,8 @@
     "refreshFailed": "The refresh draft could not be requested. Try again in a moment."
   },
   "workspace": {
-    "aria": "Library view",
-    "title": "Library",
+    "aria": "Wiki view",
+    "title": "Wiki",
     "sources": "Sources",
     "sourcesCount": "Source files",
     "wiki": "Wiki",

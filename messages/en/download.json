@@ -54,10 +54,9 @@
     "alt": "The {name} screen of the Atlas app",
     "caption": {
       "architecture": "This repository's own agent setup, read from its files: the instructions agents get, the hooks that stop them, and the checks that run afterwards. Captured from the app.",
-      "library": "A sample library of five sources and six wiki pages beside this repository's ontology. The page whose source changed is marked before you open it. Captured from the app.",
-      "planning": "The docs folder of this repository, read in place: a file list on the left, FEATURES.md open on the right. Nothing is copied or edited. Captured from the app.",
-      "automations": "A weekday check of that sample library, and the run that found one wiki page's source had changed. Captured from the app.",
-      "projects": "Ontology Atlas on one page: its domains, concepts, library and harness together. Captured from the app.",
+      "library": "A sample wiki of five sources and six wiki pages beside this repository's ontology. The page whose source changed is marked before you open it. Captured from the app.",
+      "automations": "A weekday check of that sample wiki, and the run that found one wiki page's source had changed. Captured from the app.",
+      "projects": "Ontology Atlas on one page: its domains, concepts, wiki and harness together. Captured from the app.",
       "changes": "One day of this repository's history: the changes merged that day, grouped by the area they touched. Captured from the app.",
       "git": "The Git history of this repository's ontology folder, read as the concepts each commit changed. Captured from the app."
     }

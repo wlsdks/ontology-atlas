@@ -94,7 +94,7 @@ test.describe("the structural check is the app's own", () => {
      * Check the wiki, whose sentence stands in the guide.
      */
     await expect(page.getByText(/No verified coding agent is set up on this computer/)).toHaveCount(0);
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
     await page.getByTestId("library-guide-open").click();
     const guide = page.getByTestId("library-guide-popover");
     await expect(guide.locator("[data-landing-blocked-reason]")).toHaveCount(1);

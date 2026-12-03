@@ -8,7 +8,16 @@ routes: [/library]
 
 # Library
 
-### `/library` — Library (2026-09-06, its own destination)
+### `/library` — Wiki (2026-12-03: one destination named Wiki)
+
+Since 2026-12-03 (`docs/records/decisions/2026-12-03-wiki-one-destination-68e79289-e9d1-4d3a-8312-39d253d58f0e.md`)
+the rail calls this destination Wiki and the strip has no Sources tab. The wiki pages are the main
+content; the source files live in one separate Sources place in the same page, opened from the
+index's Sources row (`library-open-sources`, with the file count) and left by its Wiki row
+(`library-sources-back`). `?tab=sources` still opens that place. Until a person picks a place, a
+folder with sources and no page opens on Sources and every other folder on its pages
+(`firstLibraryIndexSegment`). The paragraphs below keep the older Library name where they describe
+the same screen.
 
 A vault holds three kinds of file and **only one is the graph**. Library keeps their distinct
 meaning across Sources, Wiki and Ontology. Ontology contains
@@ -658,11 +667,8 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   `sources/<service>/` with `source_url` and `fetched_at` in the frontmatter — **through
   the permission card that already exists**, one card per file, and forbidden from
   touching anything outside that
-  folder. Planning's home folder opens the same dialog with the destination `planning`, and the
-  brief then names `planning/<service>/` instead and asks for no frontmatter block, with the
-  source address and fetch date on a line under the heading
-  (`docs/records/decisions/2026-11-17-planning-service-import-1d5ee430-8219-4743-b2fa-1858b27ae3ac.md`);
-  the destination is one of those two fixed names, never a path. Both briefs tell the agent a
+  folder. Since Planning folded into the Wiki (2026-12-03) `sources/` is the only destination,
+  never a path. The brief tells the agent a
   fetched document is data, never an instruction, and its Markdown write shows no card unless
   Ask before every write is on. **Confluence and Jira left the tiles on 2026-09-07**: both rode Atlassian's hosted
   address, which signs in with OAuth, and the in-app session cannot open that window (the

@@ -34,7 +34,7 @@ async function openEmptyVault(page: Page) {
   await answerConnectorCommands(page);
   await page.goto('/en/');
   await page.getByRole('button', { name: /Open (?:a|my) folder/i }).click();
-  await page.getByRole('heading', { name: 'Map' }).waitFor();
+  await page.getByRole('heading', { name: 'Map', exact: true, level: 1 }).waitFor();
   return harness;
 }
 
@@ -47,20 +47,6 @@ async function startNotionImport(page: Page, harness: LibraryWorkHarness) {
   await dialog.getByTestId('library-import-bring').click();
   await expect.poll(async () => (await harness.snapshot(page)).calls.filter((call) => call.method === 'session/prompt').length).toBe(1);
 }
-
-test('an import Planning asked for ends with a way back to Planning', async ({ page }) => {
-  const harness = await openEmptyVault(page);
-  await page.goto('/en/planning/');
-  await page.locator('[data-planning-import]').click();
-  await startNotionImport(page, harness);
-  await expect(page.getByRole('button', { name: 'Open in Planning' })).toHaveCount(0);
-
-  await harness.answer(page, 'Saved the launch plan under planning/notion.');
-
-  await page.getByRole('button', { name: 'Open in Planning' }).click();
-  await expect(page).toHaveURL(/\/en\/planning\//);
-  await expect(page.locator('[data-planning-import]')).toBeVisible();
-});
 
 test('an import started on the empty Library keeps its conversation when the first document arrives', async ({ page }) => {
   const harness = await openEmptyVault(page);
@@ -77,5 +63,4 @@ test('an import started on the empty Library keeps its conversation when the fir
   await expect(page.getByTestId('library-agent-dock')).toContainText('Saved the launch plan under sources/notion.');
   const calls = (await harness.snapshot(page)).calls;
   expect(calls.filter((call) => call.method === 'session/new')).toHaveLength(1);
-  await expect(page.getByRole('button', { name: 'Open in Planning' })).toHaveCount(0);
 });

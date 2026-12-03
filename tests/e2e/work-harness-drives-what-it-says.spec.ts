@@ -103,6 +103,7 @@ test('thinking reaches the work trace', async ({ page }) => {
   await harness.think(page, 'A thought the transcript gathers once the turn ends.');
   // In the flow it is at most one live line; the words themselves open in the turn's dialog.
   await expect(page.locator('[data-acp-entry="thought"]')).toBeHidden();
+  await harness.answer(page, 'Done.');
   await page.getByTestId('acp-chat-turn-thoughts').click();
   await expect(page.getByTestId('acp-chat-thoughts-dialog').locator('[data-acp-entry="thought"]').first()).toContainText('gathers once the turn ends');
 });

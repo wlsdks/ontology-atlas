@@ -9,7 +9,7 @@ routes: []
 # BottomTabBar
 
 ### `BottomTabBar` (mobile only, `lg:` hidden)
-- 5 persistent destinations: Map · Architecture · Library · Planning · Projects.
+- 4 persistent destinations: Map · Architecture · Wiki · Projects.
   Contextual relation writing, Agents and MCP entry points, and Git keep their
   existing narrow-screen paths.
 - Min height 56 px (safe-area)

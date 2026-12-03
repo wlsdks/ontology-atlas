@@ -149,6 +149,10 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, showHo
     }
   }, [onSegmentChange, workVaultScope]);
   useImperativeHandle(showHomeRef, () => () => choose(null), [choose]);
+  const changeSegment = useCallback((next: LibraryIndexSegment) => {
+    writeLibraryIndexSegment(next);
+    onSegmentChange?.(next);
+  }, [onSegmentChange]);
   const [workBusy, setBusy] = useState(false);
   const sourceCopyScope = useVaultIdentityScope();
   // A copy outlives this page, so its store answers; while it runs no other import may start.
@@ -236,9 +240,8 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, showHo
   const closeHomeSurface = useCallback(() => setHomeSurface(null), []);
 
   const {
-    importOpen, setImportOpen, importDestination, connectors, routeCrossfading, importHeadsToPlanningRef,
-    openConcept, openImport, openPlanning, openConnectorSettings, offerPlanningAfterImport,
-  } = useLibraryImportFlow({ handle, t, toast });
+    importOpen, setImportOpen, connectors, routeCrossfading, openConcept, openImport, openConnectorSettings,
+  } = useLibraryImportFlow({ handle });
   const home = useLibraryHome({
     selected, setHomeSurface, chatWidth, dockOpen, workActivity, importOpen,
   });
@@ -274,7 +277,6 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, showHo
     skipReaderFocusRef, setTurnRunning, setCompileRunning, choose,
     docs, model, currentDeskListingVersion, latestDeskListingVersionRef, agent,
     captureAnswerRefresh, receiveAnswerRefresh, knownSlugs, workActivity,
-    onImportCompleted: offerPlanningAfterImport,
   });
   const {
     pendingAskRef, lastAnswer, deskReport, setDeskWorkRequest, deskWorkActivity, reportEpochRef,
@@ -301,20 +303,16 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, showHo
   if (!hasFolder) return <LibraryNoFolderStage t={t} />;
 
   const importDialog = (
-    <>
     <LibraryImportDialog
       open={importOpen && !routeCrossfading}
       onClose={() => setImportOpen(false)}
-      onDismiss={importDestination === "planning" ? openPlanning : undefined}
       setup={connectors.setup}
       onSetupSaved={() => void connectors.reload()}
       onAddFiles={handleAddFiles}
-      onBrief={(brief) => { importHeadsToPlanningRef.current = importDestination === "planning"; agent.start(brief, "import"); }}
+      onBrief={(brief) => agent.start(brief, "import")}
       canRunAgent={agent.route === "agent"}
-      destination={importDestination}
       onOpenAdvanced={openConnectorSettings}
     />
-    </>
   );
 
   const findDocumentsDialog = (
@@ -450,7 +448,7 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, showHo
     >
       <h1 className="sr-only">{indexTitle}</h1>
       <LibraryIndexColumn
-        segment={segment} toolsHost={toolsHost} t={t} localVault={localVault} workVaultScope={workVaultScope}
+        segment={segment} onSegmentChange={changeSegment} toolsHost={toolsHost} t={t} localVault={localVault} workVaultScope={workVaultScope}
         handle={handle} nativeVaultRootPath={nativeVaultRootPath}
         mobileBrowseOpen={mobileBrowseOpen} setMobileBrowseOpen={setMobileBrowseOpen}
         mobileBrowseBackRef={mobileBrowseBackRef} browseFocusPendingRef={browseFocusPendingRef}

@@ -13,6 +13,7 @@ const RETIRED_FIRST_SEGMENTS = [
   'review',
   'diagnostics',
   'skills',
+  'planning',
 ] as const;
 
 describe('retired routes', () => {

@@ -34,7 +34,7 @@ test("a home popup returns its door on every close", async ({ page }) => {
   await expect(page.getByTestId("library-reading-pane")).toBeVisible();
   await page.getByTestId("library-index-home").click();
   await expect(page.getByTestId("library-question-desk")).toBeVisible();
-  await page.getByTestId("library-workspace-sources").click();
+  await page.getByTestId("library-open-sources").click();
   const overview = page.getByTestId("sources-overview");
   await expect(overview).toBeVisible();
 

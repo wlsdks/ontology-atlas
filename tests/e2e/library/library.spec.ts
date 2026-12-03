@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
+import { createTranslator } from "use-intl";
+
+import en from "../../../messages/en.json" with { type: "json" };
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { seedFirstRunSeen } from "../first-run-seed";
@@ -170,6 +173,7 @@ const PARTIAL_VAULT = {
 async function openLibrary(
   page: import("@playwright/test").Page,
   vault: Record<string, string> = VAULT,
+  place: "first" | "sources" = "first",
 ) {
   await seedFirstRunSeen(page);
   await installDesktopRailRuntime(page, vault, undefined, {
@@ -178,7 +182,7 @@ async function openLibrary(
     proposeSources: true,
   });
   await mountDesktopVault(page, "en");
-  await page.goto("/en/library/");
+  await page.goto(place === "sources" ? "/en/library/?tab=sources" : "/en/library/");
   /* The folder decides which shape arrives, so wait on the state rather than on a box only one has. */
   await page
     .locator(
@@ -191,7 +195,7 @@ test.describe("the Library destination", () => {
   test("lists raw sources with a state, and keeps them out of the document tree", async ({
     page,
   }) => {
-    await openLibrary(page);
+    await openLibrary(page, VAULT, "sources");
 
     const sources = page.getByTestId("library-source-list");
     await expect(sources.getByRole("button")).toHaveCount(2);
@@ -207,14 +211,14 @@ test.describe("the Library destination", () => {
     await expect(tree).toBeVisible({ timeout: 25_000 });
     await expect(tree).not.toContainText("quarter-plan.pdf");
     await expect(tree).not.toContainText("budget.xlsx");
-    await expect(page.getByTestId("library-workspace-sources")).toBeVisible();
+    await expect(page.getByTestId("library-workspace-wiki")).toBeVisible();
     await expect(page.getByTestId("docs-sidebar-library-link")).toHaveCount(0);
   });
 
   test("distinguishes unwritten sources from source versions needing review", async ({
     page,
   }) => {
-    await openLibrary(page);
+    await openLibrary(page, VAULT, "sources");
 
     const planRow = page.getByTestId("library-source-sources/quarter-plan.pdf");
     // A page cites it, but its all-zero YAML value is not a usable string receipt.
@@ -237,7 +241,7 @@ test.describe("the Library destination", () => {
   test("says read in part when the page matches the bytes but stopped short", async ({
     page,
   }) => {
-    await openLibrary(page, PARTIAL_VAULT);
+    await openLibrary(page, PARTIAL_VAULT, "sources");
 
     const row = page.getByTestId("library-source-sources/long-plan.pdf");
     // Not `compiled`. The hash matches every byte of the file and the page still covers
@@ -310,7 +314,7 @@ test.describe("the Library destination", () => {
   test("a source opens as the facts the folder holds, not as a failed render", async ({
     page,
   }) => {
-    await openLibrary(page);
+    await openLibrary(page, VAULT, "sources");
     await page.getByTestId("library-source-sources/quarter-plan.pdf").click();
 
     const summary = page.getByTestId("library-source-summary");
@@ -334,7 +338,7 @@ test.describe("the Library destination", () => {
   });
 
   test("Find documents proposes real documents and never a credential", async ({ page }) => {
-    await openLibrary(page);
+    await openLibrary(page, VAULT, "sources");
     await page.getByTestId("library-find-documents").click();
 
     const list = page.getByTestId("find-documents-list");
@@ -357,7 +361,7 @@ test.describe("the Library destination", () => {
     await openLibrary(page, { ...VAULT,
       'inbox/Schedule.pdf': '%PDF-1.7 schedule\n%% discovery proposes only files of at least sixty-four bytes\n',
       'other/Notes.pdf': '%PDF-1.7 notes\n%% discovery proposes only files of at least sixty-four bytes\n',
-    });
+    }, "sources");
     await page.getByTestId("library-find-documents").click();
     const dialog = page.getByRole('dialog');
     const query = dialog.getByRole('searchbox');
@@ -393,7 +397,7 @@ test.describe("the Library destination", () => {
       await openLibrary(page, empty ? {
         'project.md': VAULT['project.md'],
         'inbox/Requirements.pdf': '%PDF-1.7 requirements\n%% discovery proposes only files of at least sixty-four bytes\n',
-      } : VAULT);
+      } : VAULT, "sources");
       const opener = page.getByTestId(empty ? 'library-found-choose' : 'library-find-documents');
       await opener.evaluate((button) => {
         (document.activeElement as HTMLElement)?.blur();
@@ -520,7 +524,8 @@ test.describe("the Library pane", () => {
     const stage = page.getByTestId("library-start-stage");
     const found = stage.getByTestId("library-found-in-folder");
     await expect(found).toHaveAttribute("data-found-count", "2");
-    await expect(found.getByRole("heading")).toContainText("2");
+    const library = createTranslator({ locale: "en", messages: en, namespace: "library" });
+    await expect(found.getByRole("heading")).toHaveText(library("found.title", { count: 2 }));
     await expect(found.getByTestId("library-found-folder")).toHaveText(["inbox 2"]);
     const order = await stage.locator("[data-testid='library-found-in-folder'], [data-testid='library-start-drop']").evaluateAll(
       (blocks) => blocks.map((block) => block.getAttribute("data-testid")),
@@ -533,11 +538,14 @@ test.describe("the Library pane", () => {
   });
 
   /**
-   * The home is the Sources overview: it fills the pane under the band with no canvas, and the three
-   * steps are one press away from the page header.
+   * A folder with wiki pages opens on the Wiki. The Sources place's home is its overview: it fills the
+   * pane under the band with no canvas, and the three steps are one press away from the page header.
    */
-  test("opens on the Sources overview with the guide one press away", async ({ page }) => {
+  test("a folder with wiki pages opens on the Wiki, and Sources opens on its overview with the guide one press away", async ({ page }) => {
     await openLibrary(page);
+    await expect(page.getByTestId("wiki-index")).toBeVisible();
+    await expect(page.getByTestId("library-source-list")).toHaveCount(0);
+    await page.getByTestId("library-open-sources").click();
     const overview = page.getByTestId("sources-overview");
     await expect(overview).toBeVisible();
     await expect(page.getByTestId("library-reader-landing").locator("canvas")).toHaveCount(0);
@@ -599,7 +607,7 @@ test.describe("the Library pane", () => {
   });
 
   test("a Wiki page returns to its question desk while Sources retains the overview", async ({ page }) => {
-    await openLibrary(page);
+    await openLibrary(page, VAULT, "sources");
     await expect(page.getByTestId("sources-overview")).toBeVisible();
     await page.getByTestId("library-workspace-wiki").click();
     await page.getByTestId("library-wiki-wiki/quarter-plan").click();
@@ -612,7 +620,7 @@ test.describe("the Library pane", () => {
     await page.getByTestId("library-index-home").click();
     await expect(page.getByTestId("library-question-desk")).toBeVisible();
     await expect(page.getByTestId("sources-overview")).toHaveCount(0);
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
     await expect(page.getByTestId("library-reader-landing")).toBeVisible();
     await expect(page.getByTestId("sources-overview")).toBeVisible();
   });
@@ -630,7 +638,7 @@ test.describe("the Library pane", () => {
      * browser's own chrome, so it is not an invented number either.
      */
     await page.setViewportSize({ width: 1280, height: 560 });
-    await openLibrary(page, NARROW_VAULT);
+    await openLibrary(page, NARROW_VAULT, "sources");
 
     const aside = page.getByTestId("library-index");
     // 280px at `lg` is unchanged; this rewrite is about the column's insides.
@@ -647,13 +655,10 @@ test.describe("the Library pane", () => {
     await expect(wiki).toHaveCount(0);
     await expect(page.getByTestId("library-add-files")).toBeVisible();
 
-    // The tabs name both lists with their counts, so nothing is lost by drawing one.
-    await expect(page.getByTestId("library-workspace-sources")).toHaveAccessibleName("Sources, 12");
+    // Sources is a place inside the Wiki: the strip keeps naming the Wiki, and one row leads back.
     await expect(page.getByTestId("library-workspace-wiki")).toHaveAccessibleName("Wiki, 8");
-    await expect(page.getByTestId("library-workspace-sources")).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    await expect(page.getByTestId("library-workspace-wiki")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("library-sources-back")).toBeVisible();
 
     // 2 — exactly one box inside the index scrolls, and it is the column itself.
     const scrollers = await aside.evaluate((element) =>
@@ -767,7 +772,7 @@ test.describe("the Library pane", () => {
       const header = document.querySelector('[data-testid="library-header"]')!;
       const tools = document.querySelector('[data-testid="library-strip-tools"]')!;
       const strip = tools.closest("[data-page-header-row]")!;
-      const tab = document.querySelector('[data-testid="library-workspace-sources"]')!.getBoundingClientRect();
+      const tab = document.querySelector('[data-testid="library-workspace-wiki"]')!.getBoundingClientRect();
       const controls = [...header.querySelectorAll("button")].filter((button) => button.getBoundingClientRect().width > 0);
       const last = controls[controls.length - 1]!.getBoundingClientRect();
       return {
@@ -811,7 +816,7 @@ test.describe("the Library pane", () => {
     await expect(home).toBeFocused();
 
     /* 4 — The Sources tab's home row is its overview. */
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
     await expect(home).toHaveText("Overview");
     await page.getByTestId("library-source-sources/report-01.pdf").click();
     await expect(page.getByTestId("library-page")).toHaveAttribute("data-library-state", "source");
@@ -848,7 +853,7 @@ test.describe("the Library pane", () => {
     await expect(page.getByTestId("library-reader-landing")).toHaveCount(0);
     await expect(page.getByTestId("library-reader")).toBeFocused();
     await page.getByTestId("library-index-home").click();
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
     await page.getByTestId("library-find-documents").click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -901,7 +906,7 @@ for (const viewport of [{ label: "1040x720", width: 1040, height: 720 }]) {
      * A dialog that asks clears the toast: `handleFindDocuments` calls `useToast().dismiss()` first, so
      * no toast floats above the scrim. The `size="viewport"` case is in `library-answer-refresh.spec.ts`.
      */
-    await page.getByTestId("library-workspace-sources").click();
+    await page.getByTestId("library-open-sources").click();
     await page.getByTestId("library-find-documents").click();
     await expect(page.getByTestId("find-documents-list")).toBeVisible();
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
