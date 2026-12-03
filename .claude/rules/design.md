@@ -30,7 +30,7 @@ is a defect. Source: `docs/DESIGN-SYSTEM.md`, "Scale fixed contract" and
 "Line-height ramp".
 
 - Chrome pills and tiles are 36px (`--chrome-tile-size`); chrome labels use
-  `text-body` (12.5px).
+  `text-body` (13px).
 - Rail icons are one 20px step (`--app-nav-rail-icon-size`). The rail has no
   brand mark; above the destinations it carries only the open folder's identity
   and switcher (`features/vault-switch`). Below `lg` no chrome names the folder;
@@ -49,7 +49,7 @@ is a defect. Source: `docs/DESIGN-SYSTEM.md`, "Scale fixed contract" and
   create a gateway token only once a second real consumer exists.
 - Settings sheets and their drill-ins: row labels, interactive text and
   explanatory captions use `text-body`; values, chips and badges `text-label`;
-  `text-caption` (9.5px) only for one uppercase eyebrow.
+  `text-caption` (10.5px) only for one uppercase eyebrow.
 
 ## Design charter
 
