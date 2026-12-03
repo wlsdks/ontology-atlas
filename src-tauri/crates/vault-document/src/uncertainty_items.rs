@@ -93,7 +93,9 @@ fn item_text(trimmed: &str) -> Option<&str> {
 
 /// `---`, `* * *`, `___`: three or more of one of `-`, `*`, `_`, with only spaces or tabs between.
 fn is_thematic_break(trimmed: &str) -> bool {
-    let mut marks = trimmed.chars().filter(|character| !matches!(character, ' ' | '\t'));
+    let mut marks = trimmed
+        .chars()
+        .filter(|character| !matches!(character, ' ' | '\t'));
     let Some(mark) = marks.next().filter(|mark| matches!(mark, '-' | '*' | '_')) else {
         return false;
     };

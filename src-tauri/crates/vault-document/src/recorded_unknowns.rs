@@ -165,7 +165,10 @@ fn document_states(bytes: Vec<u8>) -> DocumentUnknowns<Vec<UnknownState>> {
     if frontmatter.text(REVIEW_STATE_KEY) == Some(REVIEW_STATE_HUMAN_DECIDES) {
         states.push(UnknownState::Raised);
     }
-    let body = document.raw().get(document.body_range()).unwrap_or_default();
+    let body = document
+        .raw()
+        .get(document.body_range())
+        .unwrap_or_default();
     states.extend(
         uncertainty_items(kind, body, 1)
             .into_iter()
@@ -378,10 +381,7 @@ mod tests {
         let DocumentUnknowns::Concept(states) = document_states(text.as_bytes().to_vec()) else {
             panic!("not a concept");
         };
-        assert_eq!(
-            states,
-            rows.iter().map(|row| row.state).collect::<Vec<_>>()
-        );
+        assert_eq!(states, rows.iter().map(|row| row.state).collect::<Vec<_>>());
         let mut counts = RecordedUnknownCounts::default();
         states.into_iter().for_each(|state| counts.count(state));
         assert_eq!(
