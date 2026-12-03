@@ -113,11 +113,11 @@
     "speakerMissing": "말인데 누가 말했는지 없어요",
     "speakerUnexpected": "문서나 본 것인데 말한 사람이 적혀 있어요",
     "badDate": "날짜가 YYYY-MM-DD 형식이 아니에요",
-    "sourceMissing": "원자료 파일이 자료에 없어요",
+    "sourceMissing": "근거로 든 파일이 자료에 없어요",
     "quoteMissing": "인용이 없어요",
     "quoteTooShort": "인용이 너무 짧아 확인할 수 없어요",
     "quoteTooLong": "인용이 200자보다 길어요",
-    "quoteNotInSource": "인용이 원자료에 글자 그대로 없어요",
+    "quoteNotInSource": "인용이 자료에 글자 그대로 없어요",
     "unreadable": "파일을 읽을 수 없어요",
     "other": "모양에 맞지 않아요"
   }
