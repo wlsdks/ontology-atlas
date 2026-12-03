@@ -104,12 +104,11 @@ test.describe("ontology-map smoke", () => {
     await expect(documentAction).toBeVisible();
     await expect(documentAction).not.toHaveAttribute("aria-disabled", "true");
     const documentAddress = new URL((await documentAction.getAttribute("href"))!, page.url());
-    expect(documentAddress.pathname).toBe("/en/library/");
-    expect(documentAddress.searchParams.get("tab")).toBe("ontology");
+    expect(documentAddress.pathname).toBe("/en/docs/");
     const documentSlug = documentAddress.searchParams.get("slug");
     expect(documentSlug?.split("/").pop()).toBe(REAL_CAPABILITY_SLUG.split(":")[1]);
     await documentAction.click();
-    await expect(page).toHaveURL(/\/en\/library\//, { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/en\/docs\//, { timeout: 10_000 });
     await expect(page.getByTestId("docs-editor-path")).toHaveText(`${documentSlug}.md`);
     await expect(page.getByTestId("docs-reading-pane").locator("article")).toBeVisible();
 

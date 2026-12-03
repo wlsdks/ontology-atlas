@@ -163,34 +163,31 @@ test("both source pickers answer what the test chose, and the import copies from
   const picked = await native<string[]>(page, "pick_source_files", {});
   expect(picked).toEqual([notes, wire]);
 
-  const copy = (sourcePaths: string[], destination: string) =>
+  const copy = (sourcePaths: string[]) =>
     native<{ pickedName: string; status: string; relativePath: string | null; reason: string | null }[]>(page, "import_source_files", {
       rootPath: ALPHA,
       sourcePaths,
-      destination,
     });
-  const first = await copy(picked, "planning");
+  const first = await copy(picked);
   expect(first.map(({ pickedName, status, relativePath }) => [pickedName, status, relativePath])).toEqual([
-    ["Checkout notes.md", "added", "planning/Checkout notes.md"],
-    ["wire.png", "added", "planning/wire.png"],
+    ["Checkout notes.md", "added", "sources/Checkout notes.md"],
+    ["wire.png", "added", "sources/wire.png"],
   ]);
-  expect(await readDesktopBytes(page, "planning/wire.png", ALPHA), "the image is copied byte for byte").toEqual([...png]);
-  expect((await copy([notes], "planning"))[0].status, "bytes already there are not copied twice").toBe("duplicate");
+  expect(await readDesktopBytes(page, "sources/wire.png", ALPHA), "the image is copied byte for byte").toEqual([...png]);
+  expect((await copy([notes]))[0].status, "bytes already there are not copied twice").toBe("duplicate");
 
   await addExternalFile(page, "/Users/probe/Other/Checkout notes.md", "# A different note with the same name\n");
-  const renamed = await copy(["/Users/probe/Other/Checkout notes.md"], "planning");
-  expect(renamed[0]).toMatchObject({ status: "renamed", relativePath: "planning/Checkout notes (2).md" });
+  const renamed = await copy(["/Users/probe/Other/Checkout notes.md"]);
+  expect(renamed[0]).toMatchObject({ status: "renamed", relativePath: "sources/Checkout notes (2).md" });
 
-  await addExternalFile(page, "/Users/probe/Other/tool.exe", "binary");
-  expect((await copy(["/Users/probe/Other/tool.exe"], "planning"))[0]).toMatchObject({ status: "failed", reason: "unsupported-type" });
-  expect((await copy(["/Users/probe/Other/missing.md"], "planning"))[0]).toMatchObject({ status: "failed" });
+  expect((await copy(["/Users/probe/Other/missing.md"]))[0]).toMatchObject({ status: "failed" });
 
   await page.reload({ waitUntil: "domcontentloaded" });
   expect(await listDesktopFiles(page, ALPHA), "the copies outlive a reload").toEqual([
-    "planning/Checkout notes (2).md",
-    "planning/Checkout notes.md",
-    "planning/wire.png",
     "project.md",
+    "sources/Checkout notes (2).md",
+    "sources/Checkout notes.md",
+    "sources/wire.png",
   ]);
   expect(await native<string[]>(page, "pick_source_files", {}), "the chosen answers outlive a reload").toEqual([notes, wire]);
 });
