@@ -5,18 +5,10 @@ import { Plus } from "lucide-react";
 import { humanPageSlug } from "@/features/library";
 import { cn } from "@/shared/lib/cn";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
-import { WIKI_SECTION_ORDER } from "@/shared/lib/library/wiki-page-schema";
+import { WIKI_SECTION_MESSAGE_KEYS, WIKI_SECTION_ORDER } from "@/shared/lib/library/wiki-page-schema";
 import { Button, Dialog, IconButton } from "@/shared/ui";
 import { Input } from "@/shared/ui/fields/input";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-
-const WIKI_SECTION_PREVIEW_KEYS = {
-  Summary: "summary",
-  Facts: "facts",
-  Decisions: "decisions",
-  "Open questions": "openQuestions",
-  "Not in sources": "notInSources",
-} as const;
 
 /** The "+" in the tool row and the centred dialog that starts a page a person writes, from a title. */
 export function NewPageControl({
@@ -147,7 +139,7 @@ export function NewPageControl({
                 >
                   <span className="font-mono">## {section}</span>
                   <span className="text-[color:var(--color-text-quaternary)]">
-                    {t("wiki.newPageSection." + WIKI_SECTION_PREVIEW_KEYS[section])}
+                    {t("wiki.newPageSection." + WIKI_SECTION_MESSAGE_KEYS[section])}
                   </span>
                 </li>
               ))}

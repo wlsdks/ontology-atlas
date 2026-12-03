@@ -485,6 +485,7 @@
       "openQuestions": "待解决的问题",
       "notInSources": "来源中没有的内容"
     },
+    "sectionEmpty": "暂时没有",
     "newPageDone": "页面已创建",
     "newPageExists": "{page} 已存在，已改为打开它。",
     "newPageFailed": "无法创建页面。请确认文件夹可写入。",

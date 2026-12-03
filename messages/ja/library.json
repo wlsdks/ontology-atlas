@@ -485,6 +485,7 @@
       "openQuestions": "未解決の問い",
       "notInSources": "資料にない内容"
     },
+    "sectionEmpty": "まだありません",
     "newPageDone": "ページを作成しました",
     "newPageExists": "{page}はすでにあるため、代わりにそれを開きました。",
     "newPageFailed": "ページを作成できませんでした。フォルダに書き込めるか確認してください。",
