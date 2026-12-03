@@ -1,0 +1,29 @@
+---
+uid: 51f7d21e-f742-4443-b48d-271aaeac81f3
+slug: capabilities/recorded-unknowns
+kind: capability
+title: Recorded unknowns
+display_en: Unknowns
+display_ko: 모르는 것
+domain: domains/human-workbench
+elements: []
+path: src/views/unknowns/ui/UnknownsPage.tsx
+created_by: "agent:ontology-atlas-scripts"
+relates: [capabilities/gray-area-discovery]
+relation_notes: { capabilities/gray-area-discovery: "Both read the Uncertainty sections of concept documents: Gray Area around one selected concept as a reason to investigate, Unknowns across the whole folder as rows to settle; neither calls the other." }
+---
+
+Gathers what the folder's concept documents record under Uncertainty onto one screen, lets the person's coding agent settle lines by reading code, and records a person's answer to a question.
+
+An item's state follows its form: a done task records nothing, a line ending in a question mark asks a person, an open task needs a run, any other line is not read yet (`src-tauri/crates/vault-document/src/uncertainty_items.rs:L144-L159`).
+
+## Includes
+- Three figures that select the list: not read yet, needs a run, for a person.
+- A settle turn over at most 12 lines, and the after-turn difference computed from two reads.
+
+## Excludes
+- Choosing between a document and the code: a disagreement becomes a question.
+- Changing coverage lines or a document reserved for a person.
+
+## Uncertainty
+- Not run in the installed app with a real agent; the settle request was replayed once on seven lines.
