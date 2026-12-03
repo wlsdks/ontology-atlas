@@ -16,6 +16,7 @@ import { ArmedChip } from '../settings-primitives';
 import { DraftFoot, KeyDraftForm } from './KeyDraftForm';
 import {
   ModelRow,
+  providerMark,
   OpenChip,
   ROW_CHIP,
   RowStatus,
@@ -132,6 +133,7 @@ export function KeyRow({
     <ModelRow
       testId={`ai-provider-${provider}`}
       name={label}
+      mark={providerMark(provider)}
       caption={caption ?? <span className="font-mono">{host}</span>}
       captionTone={error || verify.kind === 'failed' ? 'danger' : 'neutral'}
       status={statusNode}

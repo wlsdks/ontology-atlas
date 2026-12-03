@@ -1,3 +1,4 @@
+import { Globe } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 import type { SecretProvider } from '@/shared/lib/llm-connection/tauri-secrets';
@@ -7,7 +8,10 @@ import type { GlossaryTerm } from '@/shared/config/term-glossary';
 import { cn } from '@/shared/lib/cn';
 import { useRowDisclosure } from '@/shared/lib/list-rows/use-row-disclosure';
 import type { LocalRunnerId } from '../../model/local-runners';
-import { SettingsGroupHeading } from '../settings-primitives';
+import { AGENT_CLIENTS } from '@/entities/vault-session';
+import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { ProductMark, SettingsGroupHeading } from '../settings-primitives';
 
 export const ROW_CHIP =
   'shrink-0 border-[color:var(--color-border-soft)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset';
@@ -25,6 +29,34 @@ export type RowKey = `key:${SecretProvider}` | `local:${LocalRunnerId}` | 'jev:k
 export type StatusTone = 'success' | 'saved' | 'warning' | 'danger' | 'idle';
 
 export type Announce = (message: string) => void;
+
+/** A provider's mark where the app bundles one, letters for a local runner, a globe for a typed address. */
+export type RowMark = { icon: string } | { monogram: string } | { address: true };
+
+const PROVIDER_ICON: Record<SecretProvider, string> = {
+  anthropic: '/acp-icons/claude-acp.svg',
+  openai: '/acp-icons/codex-acp.svg',
+  gemini: '/acp-icons/gemini.svg',
+};
+
+export function providerMark(provider: SecretProvider): RowMark {
+  return { icon: PROVIDER_ICON[provider] };
+}
+
+function RowMarkView({ mark, name }: { mark: RowMark; name: string }) {
+  if (!('icon' in mark)) {
+    return (
+      <span aria-hidden className="relative flex shrink-0">
+        <VendorMark src={null} ink={null} />
+        <span className="absolute inset-0 flex items-center justify-center text-label font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]">
+          {'monogram' in mark ? mark.monogram : <Globe size={ICON_SIZE.lg} />}
+        </span>
+      </span>
+    );
+  }
+  const ink = AGENT_CLIENTS.find((client) => client.icon === mark.icon)?.brandInk ?? null;
+  return <ProductMark icon={mark.icon} ink={ink} monogram={name} />;
+}
 
 /**
  * A control that turns `disabled` while it works drops focus to `<body>` in Chromium and WebKit.
@@ -73,6 +105,7 @@ export function ModelGroup({
 export function ModelRow({
   testId,
   name,
+  mark,
   badge,
   caption,
   captionTone = 'neutral',
@@ -84,6 +117,7 @@ export function ModelRow({
 }: {
   testId: string;
   name: string;
+  mark: RowMark;
   badge?: ReactNode;
   caption?: ReactNode;
   captionTone?: 'neutral' | 'danger';
@@ -97,6 +131,7 @@ export function ModelRow({
   return (
     <div data-testid={testId}>
       <div className="flex min-h-14 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+        <RowMarkView mark={mark} name={name} />
         <div className="min-w-0 flex-1 basis-44">
           <p className="flex flex-wrap items-baseline gap-x-2 text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
             {name}

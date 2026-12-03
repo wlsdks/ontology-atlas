@@ -96,7 +96,7 @@ export function AgentsPage({
       <div
         className={cn(
           PAGE_FRAME_FORM,
-          'pt-8 md:pt-10 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)]',
+          'pt-8 pb-12 md:pt-10 max-lg:pb-[calc(var(--topology-mobile-bottom-tab-reserve)+24px)]',
         )}
       >
       {search.returnTo === 'changes' && <Link to="/$locale/changes/" className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong', className: 'mb-4 w-fit' })}>{tBriefing('back')}</Link>}
