@@ -14,7 +14,7 @@ export interface SettleRequestInput {
 }
 
 function lineList(rows: readonly RecordedUnknown[]): string {
-  return dataBlock(rows.map((row, index) => `${index + 1}. \`${row.slug}\` (line ${row.line ?? '-'}): ${oneLine(row.statement)}`));
+  return dataBlock(rows.map((row, index) => `${index + 1}. \`${oneLine(row.slug)}\` (line ${row.line ?? '-'}): ${oneLine(row.statement)}`));
 }
 
 function composeSettleRequest({ rows, vaultRoot, today, locale }: SettleRequestInput): string {

@@ -71,7 +71,9 @@ pub use query_filter::{FilterError, QueryFilter};
 pub use read_hints::{
     evidence_zero_hits_hint, query_zero_rows_hint, slug_not_found_hint, GrowthHint, Reference,
 };
-pub use recorded_unknowns::{recorded_unknowns, RecordedUnknowns, UnknownRow};
+pub use recorded_unknowns::{
+    recorded_unknown_counts, recorded_unknowns, RecordedUnknownCounts, RecordedUnknowns, UnknownRow,
+};
 pub use reference_index::{MatchedBy, Names, ReferenceIndex, Resolution};
 pub use relations::{
     dependency_refs, neighbor_refs, normalized_refs, relation_note_for, NeighborRef,

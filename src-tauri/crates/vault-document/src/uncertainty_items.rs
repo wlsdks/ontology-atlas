@@ -74,20 +74,39 @@ fn indent_columns(line: &str) -> usize {
         })
 }
 
-/// The text after a `-`, `*` or `+` bullet that a space, a tab or the line's end follows.
-fn bullet_text(trimmed: &str) -> Option<&str> {
-    ["-", "*", "+"]
+/// The text after a list marker that a space, a tab or the line's end follows: a `-`, `*` or `+`
+/// bullet, or an ordered `1.` or `1)` of at most nine digits, as CommonMark allows.
+fn item_text(trimmed: &str) -> Option<&str> {
+    if let Some(text) = ["-", "*", "+"]
         .into_iter()
         .find_map(|bullet| after_mark(trimmed, bullet))
+    {
+        return Some(text);
+    }
+    let digits = trimmed.bytes().take_while(u8::is_ascii_digit).count();
+    if !(1..=9).contains(&digits) {
+        return None;
+    }
+    let rest = trimmed.get(digits..)?;
+    after_mark(rest, ".").or_else(|| after_mark(rest, ")"))
 }
 
-/// `1.` or `1)`: an ordered item, which starts a list of its own.
-fn is_ordered_item(trimmed: &str) -> bool {
-    let digits = trimmed.bytes().take_while(u8::is_ascii_digit).count();
-    digits > 0
-        && trimmed
-            .get(digits..)
-            .is_some_and(|rest| rest.starts_with(['.', ')']))
+/// `---`, `* * *`, `___`: three or more of one of `-`, `*`, `_`, with only spaces or tabs between.
+fn is_thematic_break(trimmed: &str) -> bool {
+    let mut marks = trimmed
+        .chars()
+        .filter(|character| !matches!(character, ' ' | '\t'));
+    let Some(mark) = marks.next().filter(|mark| matches!(mark, '-' | '*' | '_')) else {
+        return false;
+    };
+    let mut count = 1;
+    for character in marks {
+        if character != mark {
+            return false;
+        }
+        count += 1;
+    }
+    count >= 3
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -192,19 +211,24 @@ impl SectionReader<'_> {
         let indent = indent_columns(line);
         let is_top_level = self.base_indent.is_none_or(|base| indent <= base);
         let after_blank = std::mem::replace(&mut self.after_blank, false);
-        if let Some(text) = bullet_text(trimmed).filter(|_| is_top_level) {
+        // Before the bullet test, since `- - -` and `* * *` also read as bullets.
+        if is_thematic_break(trimmed) {
+            self.close_item();
+            return;
+        }
+        if let Some(text) = item_text(trimmed).filter(|_| is_top_level) {
             self.close_item();
             self.base_indent.get_or_insert(indent);
             self.open = Some(OpenItem::start(number, text));
             return;
         }
-        // Text at the list's own indent after a blank line, or a new ordered list, ends the item.
-        if is_top_level && (after_blank || is_ordered_item(trimmed)) {
+        // Text at the list's own indent after a blank line ends the item.
+        if is_top_level && after_blank {
             self.close_item();
             return;
         }
         if let Some(item) = self.open.as_mut() {
-            item.fold_in(bullet_text(trimmed).unwrap_or(trimmed));
+            item.fold_in(item_text(trimmed).unwrap_or(trimmed));
         }
     }
 
@@ -223,8 +247,9 @@ impl SectionReader<'_> {
 /// The unknowns the first uncertainty section of `body` records, in order. `first_line` is the
 /// line of the file `body` starts on, and `kind` decides which starter placeholders are skipped.
 ///
-/// A top-level item is a `-`, `*` or `+` bullet at the section's base indent; nested items and
-/// continuation lines fold into it, fenced code is skipped, and `\r\n` reads as `\n`.
+/// A top-level item is a `-`, `*` or `+` bullet or a `1.` or `1)` ordered item at the section's
+/// base indent; nested items and continuation lines fold into it, a thematic break ends it and is
+/// no item, fenced code is skipped, and `\r\n` reads as `\n`. Prose that is no item is not read.
 pub fn uncertainty_items(kind: &str, body: &str, first_line: usize) -> Vec<UncertaintyItem> {
     let mut reader = SectionReader {
         placeholders: kind_placeholders(kind),
@@ -383,6 +408,20 @@ mod tests {
             vec![
                 one(3, "One more", UnknownState::Unread),
                 one(5, "Two?", UnknownState::Question),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_ordered_item_is_an_item_and_a_thematic_break_is_none() {
+        let body = "## Uncertainty\n\n1. First.\n2) Second?\n- - -\n* * *\n***\n___\n- Third\n---\ntext after the break.\n10. Tenth.\n1234567890. Not an item.\n";
+        assert_eq!(
+            items(body),
+            vec![
+                one(3, "First.", UnknownState::Unread),
+                one(4, "Second?", UnknownState::Question),
+                one(9, "Third", UnknownState::Unread),
+                one(12, "Tenth. 1234567890. Not an item.", UnknownState::Unread),
             ]
         );
     }

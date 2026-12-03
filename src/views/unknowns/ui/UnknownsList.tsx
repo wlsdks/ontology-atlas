@@ -3,10 +3,9 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { OntologyMapKindGlyph } from '@/shared/ui';
 
+import { listboxOptionId } from '../lib/listbox-option-id';
 import { labelOf, type ConceptLabel } from '../model/concept-labels';
 import { unknownKey, type ConceptUnknowns } from '../model/unknown-figures';
-
-const optionId = (key: string) => `unknown-${key.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
 
 /**
  * One figure's rows under each concept's title. One tab stop: the list holds focus and Up and Down
@@ -32,14 +31,14 @@ export function UnknownsList({
     const at = selectedKey === null ? -1 : keys.indexOf(selectedKey);
     const next = keys[Math.min(keys.length - 1, Math.max(0, at + step))]!;
     onSelect(next);
-    document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' });
+    document.getElementById(listboxOptionId(next))?.scrollIntoView({ block: 'nearest' });
   };
   return (
     <div
       role="listbox"
       tabIndex={0}
       aria-label={label}
-      aria-activedescendant={selectedKey ? optionId(selectedKey) : undefined}
+      aria-activedescendant={selectedKey ? listboxOptionId(selectedKey) : undefined}
       data-testid="unknowns-list"
       onKeyDown={(event) => {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -63,7 +62,7 @@ export function UnknownsList({
               return (
                 <div
                   key={key}
-                  id={optionId(key)}
+                  id={listboxOptionId(key)}
                   role="option"
                   aria-selected={selected}
                   data-testid="unknowns-row"

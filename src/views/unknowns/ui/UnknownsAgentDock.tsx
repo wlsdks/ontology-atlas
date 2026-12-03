@@ -22,6 +22,7 @@ export function UnknownsAgentDock({
   knownSlugs,
   onClose,
   onTurnStarted,
+  onOpeningRequestUnsent,
   onTurnWorkChange,
   onTerminalToolObservation,
   chatWidth,
@@ -38,6 +39,7 @@ export function UnknownsAgentDock({
   knownSlugs: ReadonlySet<string>;
   onClose: () => void;
   onTurnStarted: AcpChatPanelProps['onTurnStarted'];
+  onOpeningRequestUnsent: AcpChatPanelProps['onOpeningRequestUnsent'];
   onTurnWorkChange: AcpChatPanelProps['onTurnWorkChange'];
   onTerminalToolObservation: AcpChatPanelProps['onTerminalToolObservation'];
   chatWidth: ComponentProps<typeof AgentDockFrame>['chatWidth'];
@@ -72,6 +74,7 @@ export function UnknownsAgentDock({
             openingRequest={openingRequest}
             knownSlugs={knownSlugs}
             onTurnStarted={onTurnStarted}
+            onOpeningRequestUnsent={onOpeningRequestUnsent}
             onTurnWorkChange={onTurnWorkChange}
             onTerminalToolObservation={onTerminalToolObservation}
             turnReadOnly={writingTurn}

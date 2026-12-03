@@ -12,7 +12,7 @@
   "answerAction": "답 기록",
   "copyQuestions": "질문 복사",
   "raised": "사람이 맡아 둔 문서예요. 열어서 정해 주세요.",
-  "unreadable": "문서 {count}개는 읽지 못했어요",
+  "unreadable": "{count, plural, other {문서 #개는 읽지 못했어요}}",
   "emptyWhy": "개념 문서의 Uncertainty 아래에 적힌 줄이 여기에 나타나요.",
   "turnRunning": "에이전트가 아직 작업 중이에요.",
   "transfer": "코딩 에이전트가 제공자에게 직접 요청하며 Atlas는 그 통신을 기록하지 않아요.",

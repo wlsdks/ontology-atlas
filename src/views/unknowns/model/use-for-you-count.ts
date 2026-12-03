@@ -1,26 +1,25 @@
 import { useEffect, useState } from 'react';
 
-import { nativeRecordedUnknowns } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
-
-import { figureCounts } from './unknown-figures';
+import { nativeRecordedUnknownCounts } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
 
 /**
- * The rail's count of rows for a person. Read in an effect, so after the first paint, and again only
- * when `folderStamp` (the folder's fingerprint) or `settleEnds` (settle turns that ended) changes.
+ * The rail's count of rows for a person, from the counts-only read (no row text crosses the
+ * bridge). Read in an effect, so after the first paint, and again only when `folderStamp` (the
+ * folder's fingerprint) or `unknownsTurnEnds` (Unknowns turns that ended) changes.
  */
-export function useForYouCount(rootPath: string | null, folderStamp: unknown, settleEnds: string): number {
+export function useForYouCount(rootPath: string | null, folderStamp: unknown, unknownsTurnEnds: string): number {
   const [count, setCount] = useState<{ rootPath: string; value: number } | null>(null);
   useEffect(() => {
     if (!rootPath) return;
     let current = true;
-    void nativeRecordedUnknowns(rootPath)
+    void nativeRecordedUnknownCounts(rootPath)
       .catch(() => null)
-      .then((answer) => {
-        if (current) setCount({ rootPath, value: answer ? figureCounts(answer.rows).forYou : 0 });
+      .then((counts) => {
+        if (current) setCount({ rootPath, value: counts?.forYou ?? 0 });
       });
     return () => {
       current = false;
     };
-  }, [rootPath, folderStamp, settleEnds]);
+  }, [rootPath, folderStamp, unknownsTurnEnds]);
   return count && count.rootPath === rootPath ? count.value : 0;
 }

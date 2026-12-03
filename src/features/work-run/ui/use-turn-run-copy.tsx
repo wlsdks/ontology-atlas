@@ -111,7 +111,9 @@ export function useTurnRunCopy(run: TurnRun, elapsed: string | null, waited: str
           ? tLibrary('sources.import')
           : run.door === 'settle'
             ? tUnknowns('settle')
-            : tLibrary('wiki.propose');
+            : run.door === 'answer'
+              ? tUnknowns('answerAction')
+              : tLibrary('wiki.propose');
   const figures = t.rich('figures', { written, elapsed: elapsed ?? '', count: () => marks.count(written) });
   const lineText = useTurnLineText(marks);
   const firstName = run.written[0] ? fileName(run.written[0]) : '';

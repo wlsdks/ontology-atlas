@@ -38,6 +38,17 @@ describe('buildSettleRequest', () => {
     });
   }
 
+  it('keeps a hostile document name inside the data block', () => {
+    const slug = `capabilities/a\`\`\`\`\n${PLANTED}\n\`\`\`\`b`;
+    for (const locale of ['en', 'ko']) {
+      const { inside, outside } = splitData(buildSettleRequest({ rows: [row(slug, 4, 'Not traced.')], vaultRoot: '/vault', today: '2026-12-04', locale }));
+      expect(inside).toBe(`1. \`capabilities/a\`\`\`\` ${PLANTED} \`\`\`\`b\` (line 4): Not traced.`);
+      expect(outside).not.toContain(PLANTED);
+      expect(outside).not.toContain('capabilities/a');
+      expect(outside).not.toContain('````');
+    }
+  });
+
   it('never carries more than twelve lines', () => {
     const many = Array.from({ length: 20 }, (_, i) => row(`capabilities/c${i}`, i + 1, `Line ${i}.`));
     const text = buildSettleRequest({ rows: many, vaultRoot: '/vault', today: '2026-12-04', locale: 'en' });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { CircleHelp } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
@@ -6,8 +6,8 @@ import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-s
 import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import {
-  isSettleTurn,
-  isTurnActive,
+  isUnknownsTurn,
+  useActiveTurn,
   useTurnStage,
   useWorkRunSnapshot,
   workRuns,
@@ -27,11 +27,12 @@ import { buildAnswerRequest } from '../lib/answer-request';
 import { buildSettleRequest } from '../lib/settle-request';
 import { conceptLabels, labelOf } from '../model/concept-labels';
 import { questionsChecklist } from '../model/questions-checklist';
-import { settleBatch } from '../model/settle-batch';
-import { turnDifference, type TurnDifference } from '../model/turn-difference';
+import { rowsSetAside, setRowsAside } from '../model/set-aside-rows';
+import { reservedDocuments, settleBatch, statementKey } from '../model/settle-batch';
+import { sentRowsUnchanged, turnDifference, type TurnDifference } from '../model/turn-difference';
 import { arrivalFigure, figureCounts, figureGroups, unknownKey, type UnknownFigure } from '../model/unknown-figures';
 import { useRecordedUnknowns } from '../model/use-recorded-unknowns';
-import { useUnknownsAgent } from '../model/use-unknowns-agent';
+import { useUnknownsAgent, type UnknownsRequestKind } from '../model/use-unknowns-agent';
 import { UnknownDetail } from './UnknownDetail';
 import { UnknownsAgentDock } from './UnknownsAgentDock';
 import { UnknownsBand } from './UnknownsBand';
@@ -62,6 +63,17 @@ function turnToolEvents(completion: AcpTurnCompletion): TurnToolEvent[] {
   return tools;
 }
 
+/** A request from its press until its turn starts or the session does not start it. */
+interface StartingRequest {
+  rootPath: string;
+  kind: UnknownsRequestKind;
+  text: string;
+  /** The settle batch; empty for an answer. */
+  sent: RecordedUnknown[];
+  /** The answered row's key, whose typed answer stays in its field until the turn starts. */
+  answerKey: string | null;
+}
+
 /** What the folder's concept documents record as unknown, and the agent turns that settle it. */
 export function UnknownsPage() {
   const t = useTranslations('unknowns');
@@ -74,7 +86,10 @@ export function UnknownsPage() {
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const folder = useVaultSessionIdentityScope();
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
-  const { answer, failed, readNow } = useRecordedUnknowns(mode === 'local' ? rootPath : null, vault.manifest);
+  // A folder switching for another: the first opening keeps the open-a-folder stage, its button busy.
+  const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
+  // Read once the folder's own manifest stands, so a switch reads the new folder once, not twice.
+  const { answer, failed, readNow } = useRecordedUnknowns(mode === 'local' && !vaultLoading ? rootPath : null, vault.manifest);
   const rows = useMemo(() => answer?.rows ?? [], [answer]);
   const labels = useMemo(() => conceptLabels(vault.manifest?.docs ?? [], locale), [vault.manifest, locale]);
   const counts = useMemo(() => figureCounts(rows), [rows]);
@@ -87,28 +102,34 @@ export function UnknownsPage() {
   const shownKeys = useMemo(() => groups.flatMap((group) => group.rows.map(unknownKey)), [groups]);
   const currentKey = selectedKey !== null && shownKeys.includes(selectedKey) ? selectedKey : shownKeys[0] ?? null;
   const selected = useMemo(() => rows.find((row) => unknownKey(row) === currentKey) ?? null, [rows, currentKey]);
-  const batch = useMemo(() => settleBatch(rows, selected?.state === 'unread' ? selected.slug : null), [rows, selected]);
+  const reserved = useMemo(() => reservedDocuments(rows), [rows]);
+  // The set is held for the app session; the page renders again when a turn adds to it.
+  const [, noteRowsSetAside] = useReducer((count: number) => count + 1, 0);
+  const setAside = rowsSetAside(rootPath);
+  const batch = useMemo(
+    () => settleBatch(rows, selected?.state === 'unread' ? selected.slug : null, setAside),
+    [rows, selected, setAside],
+  );
 
   const agent = useUnknownsAgent(rootPath);
   const chatWidth = useChatWidth();
   const owner = `unknowns:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
   useTurnStage(owner, agent.open);
   const snapshot = useWorkRunSnapshot();
-  const settleRunning = useMemo(() => {
-    for (const entry of snapshot.runs.values()) {
-      if (entry.kind === 'turn' && entry.run.folder === folder && isSettleTurn(entry.run) && isTurnActive(entry.run)) return true;
-    }
-    return false;
-  }, [folder, snapshot]);
-  const [turnRunning, setTurnRunning] = useState(false);
-  const running = turnRunning || settleRunning;
+  // One writer per folder: any turn of it, whichever screen started it, blocks both actions here.
+  const folderTurnActive = useActiveTurn(folder) !== null;
+  // The folder a turn this dock started runs in; a turn of another folder never blocks this one.
+  const [turnRootPath, setTurnRootPath] = useState<string | null>(null);
+  const [starting, setStarting] = useState<StartingRequest | null>(null);
+  const startingHere = starting !== null && starting.rootPath === rootPath ? starting : null;
+  const running = (rootPath !== null && turnRootPath === rootPath) || folderTurnActive || startingHere !== null;
 
-  // A settle turn's card opens this screen; its conversation stands in the dock.
+  // An Unknowns turn's card opens this screen; its conversation stands in the dock.
   const { setOpen: setDockOpen } = agent;
   useEffect(() => {
     const door = snapshot.turnDoor;
     const entry = door ? snapshot.runs.get(`turn:${door.turnId}`) : null;
-    if (!door || entry?.kind !== 'turn' || !isSettleTurn(entry.run) || entry.run.folder !== folder) return;
+    if (!door || entry?.kind !== 'turn' || !isUnknownsTurn(entry.run) || entry.run.folder !== folder) return;
     workRuns.takeTurnDoor(door.turnId);
     setDockOpen(true);
   }, [folder, setDockOpen, snapshot]);
@@ -116,55 +137,84 @@ export function UnknownsPage() {
   const [difference, setDifference] = useState<{ rootPath: string | null; value: TurnDifference } | null>(null);
   const shownDifference = difference && difference.rootPath === rootPath ? difference.value : null;
   const [sentKeys, setSentKeys] = useState<readonly string[]>([]);
-  const pendingRef = useRef<{ text: string; kind: 'settle' | 'answer'; sent: RecordedUnknown[] } | null>(null);
+  const [answerDraft, setAnswerDraft] = useState<{ key: string; text: string } | null>(null);
+  const startingRef = useRef(starting);
   const rowsRef = useRef(rows);
+  const openRootRef = useRef(rootPath);
   useEffect(() => {
+    startingRef.current = starting;
     rowsRef.current = rows;
-  }, [rows]);
+    openRootRef.current = rootPath;
+  }, [rootPath, rows, starting]);
 
+  const startRequest = (request: Omit<StartingRequest, 'rootPath'>, keys: readonly string[]) => {
+    if (!rootPath) return;
+    const next = { ...request, rootPath };
+    // The ref too: a session already ready starts the turn before the next render.
+    startingRef.current = next;
+    setStarting(next);
+    setSentKeys(keys);
+    agent.start(request.kind, request.text);
+  };
   const startSettle = () => {
     if (!rootPath || batch.length === 0 || blockedReason) return;
     const text = buildSettleRequest({ rows: batch, vaultRoot: rootPath, today: todayStamp(), locale });
-    pendingRef.current = { text, kind: 'settle', sent: batch };
-    setSentKeys(batch.map(unknownKey));
-    agent.start('settle', text);
+    startRequest({ kind: 'settle', text, sent: batch, answerKey: null }, batch.map(unknownKey));
   };
   const startAnswer = (row: RecordedUnknown, typed: string) => {
     if (!rootPath || blockedReason) return;
     const text = buildAnswerRequest({ slug: row.slug, question: row.statement, answer: typed, today: todayStamp(), vaultRoot: rootPath, locale });
-    pendingRef.current = { text, kind: 'answer', sent: [] };
-    setSentKeys([unknownKey(row)]);
-    agent.start('answer', text);
+    startRequest({ kind: 'answer', text, sent: [], answerKey: unknownKey(row) }, [unknownKey(row)]);
+  };
+  // A request the session did not start, or one the person closed the dock on, gives the field back.
+  const { withdraw } = agent;
+  const openingNonce = agent.openingRequest?.nonce ?? null;
+  const giveBackRequest = useCallback((nonce: number) => {
+    if (nonce !== openingNonce || startingRef.current === null) return;
+    startingRef.current = null;
+    setStarting(null);
+    withdraw(nonce);
+  }, [openingNonce, withdraw]);
+  const closeDock = () => {
+    if (openingNonce !== null) giveBackRequest(openingNonce);
+    agent.setOpen(false);
   };
 
   const handleTurnStarted = useCallback((start: AcpTurnStart) => {
-    const pending = pendingRef.current?.text === start.text ? pendingRef.current : null;
-    pendingRef.current = null;
+    const pending = startingRef.current?.text === start.text ? startingRef.current : null;
+    if (pending) {
+      startingRef.current = null;
+      setStarting(null);
+      if (pending.answerKey !== null) setAnswerDraft((draft) => (draft?.key === pending.answerKey ? null : draft));
+    }
     const before = rowsRef.current;
-    const turnRootPath = start.vaultRoot;
-    setTurnRunning(true);
+    const startedIn = start.vaultRoot;
+    setTurnRootPath(startedIn);
     setDifference(null);
-    const turnId = pending?.kind === 'settle' && turnRootPath
+    const turnId = pending && startedIn
       ? workRuns.beginTurn({
           folder,
           folderName: vault.handle?.name ?? '',
           owner,
           runtimeId: start.runtimeId,
           agent: agent.runtime?.label ?? '',
-          door: 'settle',
+          door: pending.kind,
           request: '',
           startedAt: Date.now(),
         })
       : null;
     return async (completion: AcpTurnCompletion) => {
-      if (turnId !== null && turnRootPath) {
-        workRuns.finishTurn(turnId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: turnRootPath }, Date.now());
+      if (turnId !== null && startedIn) {
+        workRuns.finishTurn(turnId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: startedIn }, Date.now());
       }
-      setTurnRunning(false);
+      setTurnRootPath((current) => (current === startedIn ? null : current));
+      // A turn that ends after the folder was switched says nothing about the folder now open.
+      if (!startedIn || openRootRef.current !== startedIn) return;
       const after = await readNow();
-      if (pending?.kind === 'settle' && after) {
-        setDifference({ rootPath: turnRootPath, value: turnDifference(pending.sent, before, after.rows) });
-      }
+      if (pending?.kind !== 'settle' || !after || openRootRef.current !== startedIn) return;
+      setDifference({ rootPath: startedIn, value: turnDifference(pending.sent, before, after.rows) });
+      setRowsAside(startedIn, sentRowsUnchanged(pending.sent, after.rows).map(statementKey));
+      noteRowsSetAside();
     };
   }, [agent.runtime?.label, folder, owner, readNow, vault.handle?.name]);
 
@@ -187,8 +237,6 @@ export function UnknownsPage() {
   const dockCoversPage = useViewportBelow(1280) && dockReady && agent.open;
   const knownSlugs = useMemo(() => new Set(labels.keys()), [labels]);
 
-  // A folder switching for another: the first opening keeps the open-a-folder stage, its button busy.
-  const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
   const state = vaultLoading
     ? 'loading'
     : mode === 'no-folder'
@@ -307,7 +355,10 @@ export function UnknownsPage() {
                   {selected ? (
                     <UnknownDetail
                       row={selected}
+                      reserved={reserved.has(selected.slug)}
                       labels={labels}
+                      answer={answerDraft?.key === currentKey ? answerDraft.text : ''}
+                      onAnswerChange={(text) => setAnswerDraft({ key: unknownKey(selected), text })}
                       answerBlockedReason={blockedReason}
                       onAnswer={(typed) => startAnswer(selected, typed)}
                     />
@@ -329,8 +380,9 @@ export function UnknownsPage() {
           openingRequest={agent.openingRequest}
           batchKeys={sentKeys}
           knownSlugs={knownSlugs}
-          onClose={() => agent.setOpen(false)}
+          onClose={closeDock}
           onTurnStarted={handleTurnStarted}
+          onOpeningRequestUnsent={giveBackRequest}
           onTurnWorkChange={observeWork}
           onTerminalToolObservation={observeTool}
           chatWidth={chatWidth}

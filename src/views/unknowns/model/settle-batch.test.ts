@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
 
-import { SETTLE_BATCH_LIMIT, settleBatch } from './settle-batch';
+import { SETTLE_BATCH_LIMIT, settleBatch, statementKey } from './settle-batch';
+import { sentRowsUnchanged } from './turn-difference';
 
-const row = (slug: string, line: number, state: RecordedUnknown['state'] = 'unread'): RecordedUnknown =>
+const row = (slug: string, line: number | null, state: RecordedUnknown['state'] = 'unread'): RecordedUnknown =>
   ({ slug, line, state, statement: `${slug}:${line}`, paths: [] });
 
 describe('settleBatch', () => {
@@ -20,5 +21,20 @@ describe('settleBatch', () => {
     expect(batch).toHaveLength(SETTLE_BATCH_LIMIT);
     expect(batch[0]!.slug).toBe('s20');
     expect(batch[1]!.slug).toBe('s00');
+  });
+
+  it('never takes a row of a document a person reserved', () => {
+    const rows = [row('a', null, 'raised'), row('a', 3), row('b', 1)];
+    expect(settleBatch(rows, 'a').map((r) => r.statement)).toEqual(['b:1']);
+  });
+
+  it('takes the next rows after a turn that changed nothing, the unchanged ones last', () => {
+    const rows = Array.from({ length: 14 }, (_, i) => row(`s${String(i).padStart(2, '0')}`, 1));
+    const first = settleBatch(rows, null);
+    const unchanged = new Set(sentRowsUnchanged(first, rows).map(statementKey));
+    expect(unchanged.size).toBe(SETTLE_BATCH_LIMIT);
+    const second = settleBatch(rows, null, unchanged);
+    expect(second.slice(0, 2).map((r) => r.slug)).toEqual(['s12', 's13']);
+    expect(second.slice(2).map((r) => r.slug)).toEqual(first.slice(0, 10).map((r) => r.slug));
   });
 });

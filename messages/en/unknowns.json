@@ -12,7 +12,7 @@
   "answerAction": "Record the answer",
   "copyQuestions": "Copy the questions",
   "raised": "A person reserved this document. Open it to decide.",
-  "unreadable": "{count} documents could not be read",
+  "unreadable": "{count, plural, one {# document could not be read} other {# documents could not be read}}",
   "emptyWhy": "A line appears here when a concept document lists it under Uncertainty.",
   "turnRunning": "The agent is still working.",
   "transfer": "The coding agent sends requests directly to its provider; Atlas does not record that traffic.",

@@ -1,5 +1,7 @@
 import type { RecordedUnknown, UnknownState } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
 
+import { statementKey } from './settle-batch';
+
 /** What became of the lines one turn was sent; the four parts always add up to `sent`. */
 export interface TurnDifference {
   sent: number;
@@ -9,14 +11,12 @@ export interface TurnDifference {
   same: number;
 }
 
-const keyOf = (slug: string, statement: string) => `${slug}\u0000${statement}`;
-
 /** A multiset of `slug + statement` for the rows in one state; O(rows). */
 function statementsIn(rows: readonly RecordedUnknown[], state: UnknownState): Map<string, number> {
   const counts = new Map<string, number>();
   for (const row of rows) {
     if (row.state !== state) continue;
-    const key = keyOf(row.slug, row.statement);
+    const key = statementKey(row);
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return counts;
@@ -41,7 +41,7 @@ function newRowsIn(
   let added = 0;
   for (const row of after) {
     if (row.state !== state || !documents.has(row.slug)) continue;
-    if (!take(earlier, keyOf(row.slug, row.statement))) added += 1;
+    if (!take(earlier, statementKey(row))) added += 1;
   }
   return added;
 }
@@ -55,11 +55,16 @@ export function turnDifference(
   before: readonly RecordedUnknown[],
   after: readonly RecordedUnknown[],
 ): TurnDifference {
-  const stillUnread = statementsIn(after, 'unread');
-  const same = sent.filter((row) => take(stillUnread, keyOf(row.slug, row.statement))).length;
+  const same = sentRowsUnchanged(sent, after).length;
   const replaced = sent.length - same;
   const documents = new Set(sent.map((row) => row.slug));
   const asked = Math.min(replaced, newRowsIn(before, after, documents, 'question'));
   const run = Math.min(replaced - asked, newRowsIn(before, after, documents, 'needsRun'));
   return { sent: sent.length, gone: replaced - asked - run, asked, run, same };
+}
+
+/** The sent rows the read after the turn still holds as Not read yet, word for word. */
+export function sentRowsUnchanged(sent: readonly RecordedUnknown[], after: readonly RecordedUnknown[]): RecordedUnknown[] {
+  const stillUnread = statementsIn(after, 'unread');
+  return sent.filter((row) => take(stillUnread, statementKey(row)));
 }

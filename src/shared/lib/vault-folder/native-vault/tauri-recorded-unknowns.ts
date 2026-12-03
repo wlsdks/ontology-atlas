@@ -22,9 +22,25 @@ export interface RecordedUnknowns {
   documentsUnreadable: number;
 }
 
+/** The figures of `RecordedUnknowns` without the rows; `forYou` counts questions and reserved documents. */
+export interface RecordedUnknownCounts {
+  unread: number;
+  needsRun: number;
+  forYou: number;
+  documentsRead: number;
+  documentsUnreadable: number;
+}
+
 /** What the folder's concept documents record as unknown; `null` outside the installed app. */
 export async function nativeRecordedUnknowns(rootPath: string): Promise<RecordedUnknowns | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;
   return invoke<RecordedUnknowns>('recorded_unknowns', { rootPath });
+}
+
+/** How many of each figure the folder records, from the same walk without the rows' text. */
+export async function nativeRecordedUnknownCounts(rootPath: string): Promise<RecordedUnknownCounts | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<RecordedUnknownCounts>('recorded_unknown_counts', { rootPath });
 }

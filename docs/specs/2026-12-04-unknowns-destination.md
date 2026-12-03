@@ -19,7 +19,8 @@ that gathers those lines and lets the person's own coding agent work through the
   date is removed. What only a run can show is kept as a line saying what to run. Where the
   document and the code disagree, or no file can answer, the line becomes one plain question.
 - **Record an answer.** A person answers a question once. The agent writes the answer into the
-  document with who answered and when, so every later agent reads it instead of guessing.
+  document as a person's answer with its date, without a name, so every later agent reads it
+  instead of guessing.
 
 What is left for a person is short: in a measured sample of 24 lines an agent cleared 14 alone, 9
 needed a run, and 1 needed a person; reading also found 2 places where a document contradicted
@@ -354,3 +355,6 @@ change in four message files.
 - 2026-12-04: after the replay, a section with nothing open ends in a done task item, so the
   closing line is not read back as an unknown.
 - 2026-12-04: an answer is recorded as a person's, without a name.
+- 2026-12-04: after review, one writer per folder: Unknowns waits for any turn of the folder and
+  the Library leaves Unknowns' turns to Unknowns; a reserved document's rows are never sent;
+  rows a turn sent back unchanged go last for the session; the rail reads counts only.

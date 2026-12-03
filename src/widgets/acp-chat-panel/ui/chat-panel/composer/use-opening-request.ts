@@ -24,6 +24,7 @@ interface OpeningRequestOptions {
   setHistoryOpen: Dispatch<SetStateAction<boolean>>;
   onOpeningRequestSent?: (nonce: number) => void;
   onOpeningRequestRejected?: (nonce: number) => void;
+  onOpeningRequestUnsent?: (nonce: number) => void;
   heldRequest: HeldRequest | null;
   sendHeldRequest: (held: HeldRequest) => void;
   onOpeningTakesTurn: () => void;
@@ -49,6 +50,7 @@ export function useOpeningRequest({
   setHistoryOpen,
   onOpeningRequestSent,
   onOpeningRequestRejected,
+  onOpeningRequestUnsent,
   heldRequest,
   sendHeldRequest,
   onOpeningTakesTurn,
@@ -109,8 +111,11 @@ export function useOpeningRequest({
         if (sent) onOpeningRequestSent?.(openingNonce);
         else onOpeningRequestRejected?.(openingNonce);
       });
-    } else void send(openingText, openingShown).then(() => setSentOpeningNonce(openingNonce));
-  }, [openingNonce, openingText, openingShown, openingInvestigation, openingScopeMismatch, runtimeId, vaultRoot, liveOpeningRequest, status, pending, send, sendInvestigation, switchSession, markConnectStopped, onOpeningRequestSent, onOpeningRequestRejected, connectStoppedRef, setHistoryOpen, heldRequest, sendHeldRequest, onOpeningTakesTurn]);
+    } else void send(openingText, openingShown).then((sent) => {
+      setSentOpeningNonce(openingNonce);
+      if (!sent) onOpeningRequestUnsent?.(openingNonce);
+    });
+  }, [openingNonce, openingText, openingShown, openingInvestigation, openingScopeMismatch, runtimeId, vaultRoot, liveOpeningRequest, status, pending, send, sendInvestigation, switchSession, markConnectStopped, onOpeningRequestSent, onOpeningRequestRejected, onOpeningRequestUnsent, connectStoppedRef, setHistoryOpen, heldRequest, sendHeldRequest, onOpeningTakesTurn]);
 
   const openingWaiting = openingNonce !== null && Boolean(openingText) && !openingScopeMismatch
     && sentOpeningNonce !== openingNonce

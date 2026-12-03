@@ -30,6 +30,22 @@ describe('useRecordedUnknowns', () => {
     expect(result.current.failed).toBe(false);
   });
 
+  it('leaves the open folder\'s read alone when a read of the folder before it ends after the switch', async () => {
+    const older = { rows: [{ slug: 'a', line: 1, statement: 'Old.', state: 'unread', paths: [] }], documentsRead: 1, documentsUnreadable: 0 };
+    const newer = { rows: [{ slug: 'b', line: 1, statement: 'New.', state: 'unread', paths: [] }], documentsRead: 1, documentsUnreadable: 0 };
+    let finishOldRead: (value: typeof older) => void = () => {};
+    reader.nativeRecordedUnknowns.mockImplementation((root: string) =>
+      root === '/old' ? new Promise((resolve) => { finishOldRead = resolve; }) : Promise.resolve(newer));
+    const { result, rerender } = renderHook(({ root }) => useRecordedUnknowns(root, 1), { initialProps: { root: '/old' } });
+    const oldReadNow = result.current.readNow;
+    const lateRead = oldReadNow();
+    rerender({ root: '/new' });
+    await waitFor(() => expect(result.current.answer).toEqual(newer));
+    finishOldRead(older);
+    expect(await lateRead).toBeNull();
+    expect(result.current.answer).toEqual(newer);
+  });
+
   it('answers nothing recorded outside the installed app, which is not a failure', async () => {
     reader.nativeRecordedUnknowns.mockResolvedValue(null);
     const { result } = renderHook(() => useRecordedUnknowns('/vault', 1));

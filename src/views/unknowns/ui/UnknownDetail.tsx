@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { docsVaultAddress } from '@/entities/docs-vault';
@@ -11,15 +10,26 @@ import { Link } from '@/shared/ui/routing/link';
 
 import { domainTitle, labelOf, type ConceptLabel } from '../model/concept-labels';
 
-/** The selected unknown in full: its concept, the files it names, and for a question the one field that answers it. */
+/**
+ * The selected unknown in full: its concept, the files it names, and for a question the one field
+ * that answers it. A question in a reserved document has no field: no writer may change it.
+ */
 export function UnknownDetail({
   row,
+  reserved,
   labels,
+  answer,
+  onAnswerChange,
   answerBlockedReason,
   onAnswer,
 }: {
   row: RecordedUnknown;
+  /** The row's document carries `review_state: human_decides`. */
+  reserved: boolean;
   labels: ReadonlyMap<string, ConceptLabel>;
+  /** The answer typed for this row, kept by the page until its turn has started. */
+  answer: string;
+  onAnswerChange: (answer: string) => void;
   /** Why an answer cannot start now, or `null` when it can. */
   answerBlockedReason: string | null;
   onAnswer: (answer: string) => void;
@@ -30,12 +40,13 @@ export function UnknownDetail({
   const tDetail = useTranslations('fullDetail.handoff');
   const concept = labelOf(labels, row.slug);
   const raised = row.state === 'raised';
+  const reservedQuestion = reserved && row.state === 'question';
   const linkClass = cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'atlas-touch-floor');
 
   return (
     <section aria-live="polite" data-testid="unknowns-detail" data-unknown-state={row.state} className="flex min-w-0 max-w-[var(--measure-prose)] flex-col gap-4">
-      {raised ? (
-        <p className="text-body-lg text-[color:var(--color-text-primary)]">{t('raised')}</p>
+      {raised || reservedQuestion ? (
+        <p data-testid="unknowns-detail-reserved" className="text-body-lg text-[color:var(--color-text-primary)]">{t('raised')}</p>
       ) : null}
       {row.statement.trim() ? (
         <p data-testid="unknowns-detail-statement" className={cn('whitespace-pre-wrap break-words', raised ? 'text-body text-[color:var(--color-text-secondary)]' : 'text-body-lg text-[color:var(--color-text-primary)]')}>
@@ -67,21 +78,23 @@ export function UnknownDetail({
           ))}
         </ul>
       ) : null}
-      {row.state === 'question' ? (
-        <AnswerField key={`${row.slug}:${row.line}`} blockedReason={answerBlockedReason} onAnswer={onAnswer} />
+      {row.state === 'question' && !reserved ? (
+        <AnswerField answer={answer} onAnswerChange={onAnswerChange} blockedReason={answerBlockedReason} onAnswer={onAnswer} />
       ) : null}
     </section>
   );
 }
 
-function AnswerField({ blockedReason, onAnswer }: { blockedReason: string | null; onAnswer: (answer: string) => void }) {
+function AnswerField({ answer, onAnswerChange, blockedReason, onAnswer }: {
+  answer: string;
+  onAnswerChange: (answer: string) => void;
+  blockedReason: string | null;
+  onAnswer: (answer: string) => void;
+}) {
   const t = useTranslations('unknowns');
-  const [answer, setAnswer] = useState('');
   const ready = answer.trim() !== '' && blockedReason === null;
   const submit = () => {
-    if (!ready) return;
-    onAnswer(answer);
-    setAnswer('');
+    if (ready) onAnswer(answer);
   };
   return (
     <form
@@ -97,7 +110,7 @@ function AnswerField({ blockedReason, onAnswer }: { blockedReason: string | null
         value={answer}
         autoGrow
         maxRows={8}
-        onChange={(event) => setAnswer(event.target.value)}
+        onChange={(event) => onAnswerChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== 'Enter' || event.shiftKey || isImeComposing(event)) return;
           event.preventDefault();

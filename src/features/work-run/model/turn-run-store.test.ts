@@ -30,14 +30,15 @@ describe('a Library turn that may write, held by the app session', () => {
     expect(turn(id)).toMatchObject({ phase: 'written', written: ['wiki/a.md', 'wiki/b.md'], card: 'open', unseen: true });
   });
 
-  it('leaves a settle turn off the Library ring, which still follows a Library turn', () => {
-    const settle = workRuns.beginTurn({
-      folder: FOLDER, folderName: 'launch', owner: OWNER, runtimeId: 'claude-acp', agent: 'Claude Agent', door: 'settle', request: '', startedAt: 500,
-    });
+  it('leaves an Unknowns turn off the Library ring, which still follows a Library turn', () => {
+    for (const door of ['settle', 'answer'] as const) {
+      workRuns.beginTurn({
+        folder: FOLDER, folderName: 'launch', owner: `unknowns:${OWNER}`, runtimeId: 'claude-acp', agent: 'Claude Agent', door, request: '', startedAt: 500,
+      });
+    }
     expect(libraryRingRun(workRuns.read(), FOLDER)).toBeNull();
     const compile = begin();
     expect(libraryRingRun(workRuns.read(), FOLDER)?.run.id).toBe(compile);
-    expect(settle).not.toBe(compile);
   });
 
   it('marks a run tool or a write outside the folder as beyond what Atlas can see', () => {
