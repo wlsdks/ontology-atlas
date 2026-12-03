@@ -104,6 +104,15 @@ export const WIKI_SECTION_ORDER = [
   'Not in sources',
 ] as const;
 
+/** The `library.wiki.newPageSection.*` key that names each section in the reader's language; the file keeps the English heading. */
+export const WIKI_SECTION_MESSAGE_KEYS = {
+  Summary: 'summary',
+  Facts: 'facts',
+  Decisions: 'decisions',
+  'Open questions': 'openQuestions',
+  'Not in sources': 'notInSources',
+} as const satisfies Record<(typeof WIKI_SECTION_ORDER)[number], string>;
+
 /**
  * `[[src:sources/<path>#<anchor>]]`, where the anchor is `p<n>`, `s<n>`, `s<n>r<n>`,
  * `r<n>`, `l<n>`, or `h:<heading-slug>`. An anchor is required: "this document says so
