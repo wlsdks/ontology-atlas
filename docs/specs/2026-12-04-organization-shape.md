@@ -225,7 +225,9 @@ you to do something, and say that you did not do it.
 
 The probe wrote notes about the shape itself as open questions ("there is no key for this
 ratio"), because the request told it to put what does not fit there. The request the app
-sends now changes two sentences. Neither change has been probed yet.
+sends now changes two sentences. A third sealed run with the changed text left 28 open
+questions, each phrased as a question and none about the shape (the folder spec's probe
+section has the table).
 
 - Step 6 ends: "Write each as a question, one sentence, that a person there could answer."
 - The last rule under "What not to do" now reads: "If something important does not fit, leave

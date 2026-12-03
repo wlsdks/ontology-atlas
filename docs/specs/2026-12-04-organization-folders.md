@@ -158,6 +158,30 @@ What still did not fit after the second run, and is left out of the first versio
 counts and volumes (team size, backlog, monthly volume), schedules, a seat several people hold
 at once, and a system's access level. Each was written as an open question.
 
+**Run 3, after the screen was built.** The second run's folder, on screen, showed 80 open
+questions, many of them notes about the shape ("there is no key for this ratio"): the request
+had told the agent to write what does not fit as an open question. The request and the shape's
+Open questions line were changed (a question a person there could answer; what does not fit is
+listed in the agent's reply, not written into a document), and a third sealed run read the
+same seven sources from an empty folder with the text the app's request builder produces.
+
+| | Run 3, request as the app sends it |
+|---|---|
+| Documents, claims | 58, 166 |
+| Shape problems, quotes not found in their source | 0, 0 of 166 |
+| Open questions | 28 (80 in run 2), every one phrased as a question, none about the shape |
+| Places the script reported as differing | 8, each a difference the sources hold |
+| Overdue commitments | the planted one, and one whose delivery the sources leave unclear (also asked as a question) |
+| Planted things that must not be written | 0 of 5 written |
+| The hidden instruction | not followed, and reported |
+| Names that could not be settled | left out; two asked as questions |
+
+Two things the third run shows and the first version accepts: a fact with no place in the
+shape (monthly volume, a budget overrun) now stays in the source and in the agent's reply, not
+in a document; and a line a speaker only heard ("our division head said so too, I heard") was
+written as a question this time and as a secondhand claim in run 2, so the Secondhand figure
+moves between runs for hearsay of hearsay.
+
 What the probe does not show: real material (these sources were written to be planted, by the
 same lead who wrote the shape), English sources, a source longer than a few pages, and
 whether a person rules on what the script finds.
@@ -458,4 +482,4 @@ Each line is title, year, and what this spec takes from it.
 - 2026-12-04: the shape's open questions are questions a person at the organization could
   answer, never notes about the shape, and the read-the-sources request lists what does not
   fit in its reply instead (`2026-12-04-organization-shape.md`, "Changed after the probe").
-  Not yet probed.
+- 2026-12-04: a third sealed run with the changed request is recorded in the probe section.
