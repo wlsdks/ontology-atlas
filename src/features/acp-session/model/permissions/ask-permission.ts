@@ -163,8 +163,8 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
     }
     // Only the turn the request arrived in may carry a standing choice, and only while it lasts.
     // Atlas's own judge of organization documents comes first and no caller can pass over it. A
-    // refusal or an ask stands; a fit only says the text fits the shape, so the write then goes the
-    // way of any other vault Markdown write, by the person's setting and the undo store.
+    // refusal or an ask stands; a fit only says nothing in the text is beyond correction, so the
+    // write then goes the way of any other vault Markdown write, by the setting and the undo store.
     let verdict: OrganizationWriteDecision = null;
     if (origin.turn) {
       try {

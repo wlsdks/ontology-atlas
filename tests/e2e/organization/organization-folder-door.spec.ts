@@ -4,8 +4,8 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import type { AtlasMapProbe } from "../atlas-map-probe";
-import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
-import { FIXTURE_OVERVIEW, stubOrganizationBridge } from "./organization-bridge";
+import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, installDesktopRailRuntime, mountDesktopVault, storefrontFiles } from "../desktop-rail-arrival-harness";
+import { bridgeState, FIXTURE_OVERVIEW, stubOrganizationBridge } from "./organization-bridge";
 
 const TEMPLATE = readFileSync(path.resolve(import.meta.dirname, "../../../templates/organization/_template.md"), "utf8");
 
@@ -78,5 +78,31 @@ test.describe("organization folder door", () => {
     expect(await drawnConcepts(withOrganization)).toBe(codebaseConcepts);
     expect(await railOrder(withOrganization)).toEqual(codebaseRail);
     await otherContext.close();
+  });
+
+  test("switching to a codebase folder on Organization shows one quiet stage, and reads and sends nothing", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const codebaseRoot = "/Users/probe/storefront";
+    await installDesktopRailRuntime(page, {}, undefined, {
+      replaceFixture: true,
+      folders: { [DESKTOP_VAULT_ROOT]: ORGANIZATION_FOLDER, [codebaseRoot]: { ...storefrontFiles(), "sources/2026-11-30-notes.md": "# Notes\n\nThe ledger request is still open.\n" } },
+      vaultPick: DESKTOP_VAULT_ROOT,
+    });
+    await stubOrganizationBridge(page, { ...FIXTURE_OVERVIEW, sourcesUnread: ["sources/2026-11-30-notes.md"] });
+    await mountDesktopVault(page, "en");
+    await page.waitForURL(/\/en\/organization\/$/);
+    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
+
+    await chooseDesktopFolder(page, codebaseRoot);
+    await page.getByTestId("vault-switch-rail-tile").click();
+    await page.getByTestId("vault-switch-pick-other").click();
+    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "codebase", { timeout: 30_000 });
+    await expect(page).toHaveURL(/\/en\/organization\/$/);
+    const stage = page.getByTestId("organization-codebase-folder");
+    await expect(stage).toContainText("This is a codebase folder.");
+    await expect(stage).toContainText("An organization is kept in a folder of its own.");
+    await expect(stage.getByRole("button")).toHaveCount(0);
+    await expect(page.getByTestId("organization-read-sources")).toHaveCount(0);
+    expect((await bridgeState(page)).overviewReads.filter((root) => root === codebaseRoot)).toEqual([]);
   });
 });

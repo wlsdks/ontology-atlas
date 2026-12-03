@@ -20,11 +20,11 @@ function differKeys(overview: OrganizationOverview): Set<string> {
   return new Set(overview.accountsDiffer.map((row) => `${row.slug}\u0000${row.says}`));
 }
 
-/** Each thing not known yet: a relation nobody answered, or an open question's words on its document. */
-function unknownKeys(overview: OrganizationOverview): Set<string> {
-  const keys = new Set(overview.notKnown.map((row) => `missing\u0000${row.slug}\u0000${row.missing}`));
+/** Each thing not known yet, by its document: a relation nobody answered, or an open question's words. */
+function unknownKeys(overview: OrganizationOverview): Map<string, string> {
+  const keys = new Map(overview.notKnown.map((row) => [`missing\u0000${row.slug}\u0000${row.missing}`, row.slug]));
   for (const document of overview.documents) {
-    for (const question of document.openQuestions) keys.add(`question\u0000${document.slug}\u0000${question.text}`);
+    for (const question of document.openQuestions) keys.set(`question\u0000${document.slug}\u0000${question.text}`, document.slug);
   }
   return keys;
 }
@@ -38,7 +38,9 @@ export function readDifference(before: OrganizationOverview, after: Organization
   let differ = 0;
   for (const key of differKeys(after)) if (!differBefore.has(key)) differ += 1;
   const unknownAfter = unknownKeys(after);
+  const documentsAfter = new Set(after.documents.map((document) => document.slug));
   let known = 0;
-  for (const key of unknownKeys(before)) if (!unknownAfter.has(key)) known += 1;
+  // A document that left the overview (deleted, or now set aside) answered nothing.
+  for (const [key, slug] of unknownKeys(before)) if (documentsAfter.has(slug) && !unknownAfter.has(key)) known += 1;
   return { claims: Math.max(0, claimCount(after) - claimCount(before)), differ, known };
 }

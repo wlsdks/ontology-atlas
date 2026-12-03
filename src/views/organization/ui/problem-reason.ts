@@ -20,6 +20,7 @@ const REASON_KEY: Record<string, string> = {
   'bad-date': 'badDate',
   'source-missing': 'sourceMissing',
   'quote-missing': 'quoteMissing',
+  'quote-too-short': 'quoteTooShort',
   'quote-too-long': 'quoteTooLong',
   'quote-not-in-source': 'quoteNotInSource',
   unreadable: 'unreadable',

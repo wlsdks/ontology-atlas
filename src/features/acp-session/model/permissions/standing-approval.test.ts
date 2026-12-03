@@ -56,6 +56,7 @@ describe('a write applies without a card only inside its bounded scope', () => {
     { name: 'an edit of a vault file', request: edit(), target: 'refund.md', context: ON },
     { name: 'an edit at the vault root', request: edit({ filePath: '/Users/me/vault/README.md' }), target: 'README.md', context: ON },
     { name: 'an edit of a wiki page', request: edit({ filePath: '/Users/me/vault/wiki/x.md' }), target: 'x.md', context: ON },
+    { name: 'an edit of a file whose folder only starts like sources', request: edit({ filePath: '/Users/me/vault/sources-old/x.md' }), target: 'x.md', context: ON },
     { name: 'the organization document the judge found fitting', request: edit({ filePath: '/Users/me/vault/organization/roles/x.md' }), target: 'organization/roles/x.md', context: { ...ON, organizationFits: 'organization/roles/x.md' } },
     { name: 'an edit of a file whose folder only starts like organization', request: edit({ filePath: '/Users/me/vault/organizations/x.md' }), target: 'x.md', context: ON },
     { name: 'an edit when the root carries a trailing slash', request: edit(), target: 'refund.md', context: { ...ON, vaultRoot: '/Users/me/vault/' } },
@@ -178,6 +179,9 @@ describe('a write applies without a card only inside its bounded scope', () => {
     ...['organization/roles/x.md', 'Organization\\roles\\x.md', 'ORGANIZATION/x.md', 'organization']
       .map((below) => [`the file is the organization document ${below}`, edit({ filePath: `/Users/me/vault/${below}` }), ON] as const),
     ['the organization document is not the one the judge found fitting', edit({ filePath: '/Users/me/vault/organization/roles/y.md' }), { ...ON, organizationFits: 'organization/roles/x.md' }],
+    // A source is what every organization quote is checked against; a forged one would make any quote found.
+    ...['sources/notes.md', 'Sources\\2026\\call.md', 'SOURCES/x.md']
+      .map((below) => [`the file is the source ${below}`, edit({ filePath: `/Users/me/vault/${below}` }), ON] as const),
     ['a fitting organization document while writes ask', edit({ filePath: '/Users/me/vault/organization/roles/x.md' }), { ...ON, enabled: false, organizationFits: 'organization/roles/x.md' }],
   ] as Array<readonly [string, AcpPermissionRequest, StandingApprovalContext]>)(
     'shows the card when %s',

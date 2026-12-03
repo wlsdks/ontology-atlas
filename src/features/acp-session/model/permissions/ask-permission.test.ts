@@ -77,11 +77,13 @@ function session(vaultRoot: string, organizationJudge: OrganizationWriteJudge | 
   return { value, events, pending };
 }
 
-const judging = (problems: Array<{ where: string; code: string; detail: string }>): OrganizationWriteJudge => ({
+type Problem = { where: string; code: string; detail: string };
+const judging = (refused: Problem[], setAside: Problem[] = []): OrganizationWriteJudge => ({
   text: vi.fn(async () => null),
-  judge: vi.fn(async () => problems),
+  judge: vi.fn(async () => ({ refused, setAside })),
 });
 const failing: OrganizationWriteJudge = { text: vi.fn(async () => null), judge: vi.fn(async () => { throw new Error('gone'); }) };
+const RULING = [{ where: 'organization/roles/x claim 1', code: 'ruling-changed', detail: '' }];
 const QUOTE = [{ where: 'organization/roles/x claim 1', code: 'quote-not-in-source', detail: 'I lead' }];
 
 const MAC_ROOT = '/Users/me/acme';
@@ -119,9 +121,17 @@ describe('a document that fits the shape is then any other vault Markdown write'
   it.each(CARD_CONDITIONS)('still refuses a document with a problem when $name', async ({ setting, undoReady = true, tracked = true }) => {
     undo.ready = undoReady;
     undo.tracked = tracked;
-    const { value, events, pending } = session(MAC_ROOT, judging(QUOTE), setting);
+    const { value, events, pending } = session(MAC_ROOT, judging(RULING), setting);
     expect(await askPermission(edit(MAC_PATH), value)).toBeNull();
-    expect(events).toContainEqual(expect.objectContaining({ kind: 'notice', text: 'auto-refused', detail: expect.stringContaining('the quote is not in its source word for word') }));
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'notice', text: 'auto-refused', detail: expect.stringContaining('do not add or remove ruled_out') }));
+    expect(pending).toHaveLength(0);
+  });
+
+  it('applies a document whose problems the crate only sets aside, as any fitting write', async () => {
+    const { value, events, pending } = session(MAC_ROOT, judging([], QUOTE));
+    expect(await askPermission(edit(MAC_PATH), value)).toBe('allow');
+    expect(applied(events)).toBe(true);
+    expect(events.some((event) => event.kind === 'notice' && event.text === 'auto-refused')).toBe(false);
     expect(pending).toHaveLength(0);
   });
 
@@ -138,9 +148,9 @@ describe.each([
   { system: 'Windows', root: 'C:\\acme\\', path: 'C:\\acme\\organization\\roles\\x.md' },
 ])('every session judges an organization document before any card ($system)', ({ root, path }) => {
   it('refuses a write the crate finds a problem in, with the sentence, and shows no card', async () => {
-    const { value, events, pending } = session(root, judging(QUOTE));
+    const { value, events, pending } = session(root, judging(RULING));
     expect(await askPermission(edit(path), value)).toBeNull();
-    expect(events).toContainEqual(expect.objectContaining({ kind: 'notice', text: 'auto-refused', detail: expect.stringContaining('the quote is not in its source word for word') }));
+    expect(events).toContainEqual(expect.objectContaining({ kind: 'notice', text: 'auto-refused', detail: expect.stringContaining('do not add or remove ruled_out') }));
     expect(pending).toHaveLength(0);
   });
 
@@ -156,14 +166,14 @@ describe.each([
 
 describe('the judge is not passed by a change of letter case', () => {
   it('judges Organization/roles/x.md as the same folder', async () => {
-    const judge = judging(QUOTE);
+    const judge = judging(RULING);
     const { value } = session(MAC_ROOT, judge);
     expect(await askPermission(edit('/Users/me/acme/Organization/roles/x.md'), value)).toBeNull();
     expect(judge.judge).toHaveBeenCalledWith(MAC_ROOT, 'Organization/roles/x.md', 'the whole document');
   });
 
   it('leaves any other vault file to the write rules', async () => {
-    const judge = judging(QUOTE);
+    const judge = judging(RULING);
     const { value, events } = session(MAC_ROOT, judge);
     expect(await askPermission(edit('/Users/me/acme/wiki/a.md'), value)).toBe('allow');
     expect(judge.judge).not.toHaveBeenCalled();

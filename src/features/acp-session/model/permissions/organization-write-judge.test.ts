@@ -7,7 +7,7 @@ const ROOT = '/Users/me/acme';
 const PATH = 'organization/roles/lead.md';
 
 function judge(partial: Partial<OrganizationWriteJudge> = {}): OrganizationWriteJudge {
-  return { text: vi.fn(async () => 'before'), judge: vi.fn(async () => []), ...partial };
+  return { text: vi.fn(async () => 'before'), judge: vi.fn(async () => ({ refused: [], setAside: [] })), ...partial };
 }
 
 function request(filePath: string | null, rawInput: Record<string, unknown>, toolKind = 'edit'): AcpPermissionRequest {
@@ -49,14 +49,29 @@ describe('organizationWriteDecision', () => {
     expect(reads.judge).toHaveBeenCalledWith(ROOT, PATH, 'title: Claims lead\n');
   });
 
-  it('refuses a write with problems, one sentence each', async () => {
-    const reads = judge({ judge: vi.fn(async () => [
-      { where: 'organization/roles/lead claim 2', code: 'quote-not-in-source', detail: 'I lead claims' },
-      { where: 'organization/roles/lead', code: 'missing-field:summary', detail: '' },
-    ]) });
+  it('refuses only what the crate refuses, one sentence each', async () => {
+    const reads = judge({ judge: vi.fn(async () => ({
+      refused: [
+        { where: 'organization/roles/lead claim 2', code: 'ruling-changed', detail: '' },
+        { where: 'organization/roles/lead', code: 'current-unreadable', detail: 'bad yaml' },
+      ],
+      setAside: [{ where: 'organization/roles/lead claim 1', code: 'quote-not-in-source', detail: 'I lead claims' }],
+    })) });
     expect(await organizationWriteDecision(request(`${ROOT}/${PATH}`, { content: 'x' }), ROOT, reads)).toEqual({
-      reject: 'organization/roles/lead claim 2: the quote is not in its source word for word ("I lead claims"); copy it exactly from the file.\norganization/roles/lead: add the summary key.',
+      reject: 'organization/roles/lead claim 2: do not add or remove ruled_out; only a person does.\n'
+        + "organization/roles/lead: the file on disk cannot be read as an organization document, so Atlas cannot tell whether a ruling or the person's reading would be lost; ask the person.",
     });
+  });
+
+  it('lets a write whose problems are all set aside through as fitting: shape is judged when the folder is read', async () => {
+    const reads = judge({ judge: vi.fn(async () => ({
+      refused: [],
+      setAside: [
+        { where: 'organization/roles/lead claim 1', code: 'target-missing', detail: 'organization/units/claims' },
+        { where: 'organization/roles/lead claim 2', code: 'quote-not-in-source', detail: 'I lead claims' },
+      ],
+    })) });
+    expect(await organizationWriteDecision(request(`${ROOT}/${PATH}`, { content: 'x' }), ROOT, reads)).toEqual({ fits: PATH });
   });
 
   it('is not the judge of a path outside the folder or of a read', async () => {
@@ -72,6 +87,7 @@ describe('organizationWriteDecision', () => {
     expect(await organizationWriteDecision(request(`${ROOT}/${PATH}`, { old_string: 'absent', new_string: 'y' }), ROOT, judge())).toEqual({ ask: true });
     expect(await organizationWriteDecision(write, ROOT, null)).toEqual({ ask: true });
     expect(await organizationWriteDecision(write, ROOT, judge({ judge: vi.fn(async () => null) }))).toEqual({ ask: true });
+    expect(await organizationWriteDecision(write, ROOT, judge({ judge: vi.fn(async () => [] as never) }))).toEqual({ ask: true });
     expect(await organizationWriteDecision(write, ROOT, judge({ judge: vi.fn(async () => { throw new Error('gone'); }) }))).toEqual({ ask: true });
   });
 });
