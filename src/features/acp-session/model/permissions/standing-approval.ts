@@ -175,6 +175,9 @@ export function bindsOpenedFolder(rawInput: Record<string, unknown>, vaultRoot: 
   return openedFolderRoots(vaultRoot).includes(rootPath.replace(/[\\/]+$/, ''));
 }
 
+/** The folder of source material a quote is checked against. */
+const SOURCES_FOLDER = 'sources';
+
 /** Every path-like argument must name the same file, or the judged path may not be the written one. */
 function pathArgumentsAgree(rawInput: Record<string, unknown>): boolean {
   const values = PATH_ARGUMENT_KEYS.filter((key) => rawInput[key] !== undefined).map((key) => rawInput[key]);
@@ -197,6 +200,9 @@ function approvableVaultEdit(request: AcpPermissionRequest, vaultRoot: string | 
   if (filePath.split(PATH_SEPARATOR).includes('..')) return null;
   const below = filePath.slice(root.length + 1).split(PATH_SEPARATOR).filter(Boolean);
   if (!isPlainVaultMarkdown(below)) return null;
+  // A source is the evidence every organization quote is checked against: a write there never
+  // applies unasked, in any folder.
+  if (foldedSegment(below[0]) === SOURCES_FOLDER) return null;
   // An organization document passes only as the file Atlas's judge found fitting; the plain
   // Markdown rule below never passes one.
   if (foldedSegment(below[0]) === ORGANIZATION_FOLDER) return approvableOrganizationEdit(below, organizationFits);
