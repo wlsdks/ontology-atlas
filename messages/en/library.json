@@ -156,7 +156,7 @@
     "originalMeta": "{format} · {size} · Cited by {pages, plural, one {# wiki page} other {# wiki pages}}",
     "otherOriginals": "{count, plural, one {# more source is} other {# more sources are}} available in Sources.",
     "recentTitle": "Written recently",
-    "recentMeta": "{date} · {count, plural, one {# source} other {# sources}}",
+    "sourceChanged": "Source changed",
     "resultsHead": "{count, plural, one {# passage found} other {# passages found}}",
     "showMore": "Show {count, number} more",
     "passagesUnderReport": "Passages the search found",
@@ -1039,6 +1039,7 @@
     "percent": "{percent, number}%",
     "underOne": "under 1%",
     "first": "No source has a wiki page yet",
+    "noneCurrent": "No source has a current wiki page yet",
     "today": "+{count, number} today",
     "chartAria": "Sources with a wiki page, by the date each page records",
     "chartTitle": "Sources with a wiki page since {date}",
@@ -1070,7 +1071,7 @@
     "topLevel": "Directly in sources/",
     "day": {
       "today": "Today",
-      "ago": "{count, plural, one {# day ago} other {# days ago}}",
+      "ago": "{count, plural, =1 {Yesterday} one {# day ago} other {# days ago}}",
       "none": "None yet",
       "undated": "No date"
     },

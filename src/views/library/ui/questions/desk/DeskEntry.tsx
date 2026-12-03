@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { BookOpen, BookText, FileText } from 'lucide-react';
+import { BookOpen, FileText } from 'lucide-react';
 
 import type { LibrarySourceRow, VaultDoc } from '@/entities/docs-vault';
 import { formatSourceBytes } from '@/entities/docs-vault';
@@ -9,9 +9,11 @@ import { RowButton } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { StateBadge } from '../../index-column/StateBadge';
 import { wikiDayText } from '../../../model/index-column/wiki-day-text';
+import { DeskRecentShelf } from './DeskRecentShelf';
 
 const SAVED_ROWS = 3;
-const RECENT_ROWS = 5;
+/** Six fill three rows of the two-card shelf; one column shows six as well. */
+const RECENT_ROWS = 6;
 const ORIGINAL_ROWS = 3;
 
 function EntryRow({ glyph, title, meta, trailing = null, onPress, testId }: {
@@ -95,11 +97,6 @@ export function DeskEntry({ docs, listingVersion, sources, hashes, onOpenWiki, o
           onPress={() => onOpenWiki(head.slug)} />;
       })}
     </EntrySection> : null}
-    {recent.length ? <EntrySection id="question-desk-recent" title={t('questionDesk.recentTitle')}>
-      {recent.map((page) => <EntryRow key={page.slug} testId={`question-desk-recent-${page.slug}`}
-        glyph={<BookText size={ICON_SIZE.lg} aria-hidden />} title={page.title}
-        meta={<span className="truncate">{t('questionDesk.recentMeta', { date: wikiDayText(page.writtenAtMs, nowMs, locale, t) ?? '', count: page.sources })}</span>}
-        onPress={() => onOpenWiki(page.slug)} />)}
-    </EntrySection> : null}
+    {recent.length ? <DeskRecentShelf recent={recent} docs={docs} sources={sources} hashes={hashes} nowMs={nowMs} onOpenWiki={onOpenWiki} /> : null}
   </div>;
 }

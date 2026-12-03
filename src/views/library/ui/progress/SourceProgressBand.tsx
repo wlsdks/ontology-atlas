@@ -23,6 +23,7 @@ import { SourceProgressChart } from "./SourceProgressChart";
 import { SourceStateLegend } from "./SourceStateLegend";
 import { useBandMotion } from "./use-band-motion";
 import { useTextCut } from "./use-text-cut";
+import { progressSentence } from "./progress-sentence";
 
 /** Folders whose band already counted up this session; a later visit draws the values at once. */
 const counted = new Set<string>();
@@ -99,11 +100,11 @@ export function SourceProgressBand({
   );
   const finalNumber = formatSourceShare(settledShare, t);
 
-  // The sentence for a count of `shown` sources with a page. Every other state is a press under the bar.
+  // The sentence for a count of `shown` sources with a current page. Every other state is a press under the bar.
+  const sentenceKind = progressSentence({ compiled, checking: byState.checking, stale: byState.stale, partial: byState.partial });
   const sentenceFor = useCallback(
-    (shown: number) =>
-      compiled === 0 && byState.checking === 0 ? t("progress.first") : t("stage.read.coveredLine", { compiled: shown, total }),
-    [byState.checking, compiled, t, total],
+    (shown: number) => (sentenceKind === "covered" ? t("stage.read.coveredLine", { compiled: shown, total }) : t(`progress.${sentenceKind}`)),
+    [sentenceKind, t, total],
   );
 
   const hold = !waited && byState.checking > 0;
