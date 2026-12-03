@@ -50,22 +50,39 @@ export function isOrganizationDocumentSlug(slug: string): boolean {
   return slug.startsWith(`${ORGANIZATION_DIR}/`);
 }
 
-export function describeVaultShape(docs: ReadonlyArray<VaultShapeDoc>): VaultShape {
+/** A concept the map draws, or would: any `kind:` outside `wiki/` and `organization/` but the README. */
+function isMapDocument(doc: VaultShapeDoc): boolean {
+  if (doc.slug.startsWith(`${WIKI_DIR}/`) || isOrganizationDocumentSlug(doc.slug)) return false;
+  const kind = doc.frontmatter?.kind;
+  return typeof kind === "string" && kind.trim() !== "" && kind !== "vault-readme";
+}
+
+/**
+ * `organization` is exact only without a map: once `map` and `wiki` are both seen the walk stops,
+ * since a folder with a map is a codebase folder whatever else it holds.
+ */
+export function describeVaultShape(docs: Iterable<VaultShapeDoc>): VaultShape {
   let map = false;
   let wiki = false;
   let organization = false;
   for (const doc of docs) {
-    if (doc.slug.startsWith(`${WIKI_DIR}/`)) {
-      wiki = true;
-      continue;
-    }
-    if (isOrganizationDocumentSlug(doc.slug)) {
-      organization = true;
-      continue;
-    }
-    const kind = doc.frontmatter?.kind;
-    if (typeof kind === "string" && kind.trim() !== "" && kind !== "vault-readme") map = true;
-    if (map && wiki && organization) break;
+    if (doc.slug.startsWith(`${WIKI_DIR}/`)) wiki = true;
+    else if (isOrganizationDocumentSlug(doc.slug)) organization = true;
+    else if (!map && isMapDocument(doc)) map = true;
+    if (map && wiki) break;
   }
   return { map, wiki, organization };
+}
+
+/**
+ * Whether the folder is an organization folder: documents under `organization/` (the starter's
+ * template is enough) and no map. The walk stops at the first concept.
+ */
+export function isOrganizationFolder(docs: Iterable<VaultShapeDoc>): boolean {
+  let organization = false;
+  for (const doc of docs) {
+    if (isMapDocument(doc)) return false;
+    if (isOrganizationDocumentSlug(doc.slug)) organization = true;
+  }
+  return organization;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeVaultShape, countVaultContents } from "./vault-shape";
+import { describeVaultShape, countVaultContents, isOrganizationFolder, type VaultShapeDoc } from "./vault-shape";
 
 describe("describeVaultShape reads the folder, not a setting", () => {
   it("calls one project node a map, and the template alone a wiki", () => {
@@ -41,6 +41,39 @@ describe("describeVaultShape reads the folder, not a setting", () => {
     const concept = { slug: "domains/claims", frontmatter: { kind: "domain" } };
     const role = { slug: "organization/roles/claims-lead", frontmatter: { type: "role" } };
     expect(countVaultContents([concept, role]).conceptCount).toBe(countVaultContents([concept]).conceptCount);
+  });
+});
+
+/** The documents in order, counting how many the walk took. */
+function recordingReads(docs: VaultShapeDoc[]) {
+  const visited = { count: 0 };
+  const iterable: Iterable<VaultShapeDoc> = {
+    *[Symbol.iterator]() {
+      for (const doc of docs) {
+        visited.count += 1;
+        yield doc;
+      }
+    },
+  };
+  return { iterable, visited };
+}
+
+describe("the walk stops as soon as its answer is known", () => {
+  const many = (count: number) => Array.from({ length: count }, (_, index) => ({ slug: `domains/d-${index}`, frontmatter: { kind: "domain" } }));
+
+  it("stops a codebase folder with a wiki at the first map document and wiki page, with no organization document", () => {
+    const { iterable, visited } = recordingReads([{ slug: "wiki/notes", frontmatter: {} }, ...many(1000)]);
+    expect(describeVaultShape(iterable)).toEqual({ map: true, wiki: true, organization: false });
+    expect(visited.count).toBe(2);
+  });
+
+  it("calls a folder an organization folder only without a map, and stops at the first concept", () => {
+    const template = { slug: "organization/_template", frontmatter: {} };
+    expect(isOrganizationFolder([template, { slug: "sources/a", frontmatter: {} }])).toBe(true);
+    expect(isOrganizationFolder([{ slug: "wiki/notes", frontmatter: {} }])).toBe(false);
+    const { iterable, visited } = recordingReads([template, ...many(1000)]);
+    expect(isOrganizationFolder(iterable)).toBe(false);
+    expect(visited.count).toBe(2);
   });
 });
 
