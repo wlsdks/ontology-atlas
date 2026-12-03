@@ -11,15 +11,16 @@ const NOTHING_RECORDED: RecordedUnknowns = { rows: [], documentsRead: 0, documen
 /**
  * The open folder's unknowns, read again whenever `folderStamp` changes: the manifest the vault
  * rebuilds only when the folder's fingerprint moves. A re-read keeps the last answer on screen, so
- * only the first read of a folder waits.
+ * only the first read of a folder waits. A read that fails is `failed`, never an empty answer: the
+ * screen must not say a folder records nothing when it could not be read.
  */
 export function useRecordedUnknowns(rootPath: string | null, folderStamp: unknown) {
-  const [read, setRead] = useState<{ rootPath: string; answer: RecordedUnknowns } | null>(null);
+  const [read, setRead] = useState<{ rootPath: string; answer: RecordedUnknowns | null } | null>(null);
 
   const readNow = useCallback(async (): Promise<RecordedUnknowns | null> => {
     if (!rootPath) return null;
-    const answer = (await nativeRecordedUnknowns(rootPath).catch(() => null)) ?? NOTHING_RECORDED;
-    setRead({ rootPath, answer });
+    const answer = await nativeRecordedUnknowns(rootPath).then((recorded) => recorded ?? NOTHING_RECORDED, () => null);
+    setRead((last) => (answer === null && last?.rootPath === rootPath && last.answer ? last : { rootPath, answer }));
     return answer;
   }, [rootPath]);
 
@@ -27,15 +28,16 @@ export function useRecordedUnknowns(rootPath: string | null, folderStamp: unknow
     if (!rootPath) return;
     let current = true;
     void nativeRecordedUnknowns(rootPath)
-      .catch(() => null)
+      .then((recorded) => recorded ?? NOTHING_RECORDED, () => null)
       .then((answer) => {
-        if (current) setRead({ rootPath, answer: answer ?? NOTHING_RECORDED });
+        if (!current) return;
+        setRead((last) => (answer === null && last?.rootPath === rootPath && last.answer ? last : { rootPath, answer }));
       });
     return () => {
       current = false;
     };
   }, [rootPath, folderStamp]);
 
-  const answer = read && read.rootPath === rootPath ? read.answer : null;
-  return { answer, readNow };
+  const shown = read && read.rootPath === rootPath ? read : null;
+  return { answer: shown?.answer ?? null, failed: shown !== null && shown.answer === null, readNow };
 }

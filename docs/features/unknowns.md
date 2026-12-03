@@ -37,6 +37,9 @@ describes what ships.
   read keeps the screen as it was until the answer arrives.
 - **No rows:** a stage saying the documents record nothing unknown, and that
   a line appears when a concept document lists it under Uncertainty.
+- **The folder could not be read:** a stage saying so, with **Read again**. A
+  failed read is never shown as no rows; a later read that fails keeps the
+  rows already on screen.
 - **Rows:** a band of three figures read left to right: **Not read yet** on
   the left, a path leaving it, and **Needs a run** and **For you** at its end.
   Each figure selects the list below; For you is selected on arrival when it

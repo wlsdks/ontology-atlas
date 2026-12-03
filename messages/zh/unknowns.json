@@ -15,5 +15,7 @@
   "unreadable": "有 {count} 份文档无法读取",
   "emptyWhy": "概念文档在 Uncertainty 下列出的内容会显示在这里。",
   "turnRunning": "代理仍在工作。",
-  "transfer": "编码智能体直接向其服务商发送请求；Atlas 不记录这部分流量。"
+  "transfer": "编码智能体直接向其服务商发送请求；Atlas 不记录这部分流量。",
+  "readFailed": "无法读取此文件夹的文档。",
+  "readAgain": "重新读取"
 }

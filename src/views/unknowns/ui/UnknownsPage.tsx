@@ -74,7 +74,7 @@ export function UnknownsPage() {
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const folder = useVaultSessionIdentityScope();
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
-  const { answer, readNow } = useRecordedUnknowns(mode === 'local' ? rootPath : null, vault.manifest);
+  const { answer, failed, readNow } = useRecordedUnknowns(mode === 'local' ? rootPath : null, vault.manifest);
   const rows = useMemo(() => answer?.rows ?? [], [answer]);
   const labels = useMemo(() => conceptLabels(vault.manifest?.docs ?? [], locale), [vault.manifest, locale]);
   const counts = useMemo(() => figureCounts(rows), [rows]);
@@ -193,11 +193,13 @@ export function UnknownsPage() {
     ? 'loading'
     : mode === 'no-folder'
       ? 'no-folder'
-      : answer === null
-        ? 'reading'
-        : rows.length === 0
-          ? 'empty'
-          : 'rows';
+      : failed
+        ? 'failed'
+        : answer === null
+          ? 'reading'
+          : rows.length === 0
+            ? 'empty'
+            : 'rows';
   const hasRows = state === 'rows';
 
   return (
@@ -247,6 +249,17 @@ export function UnknownsPage() {
               art={() => <UnknownsArtwork />}
               title={t('lede')}
               action={<OpenVaultCta testId="unknowns-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" />}
+            />
+          ) : state === 'failed' ? (
+            <FeatureStage
+              data-testid="unknowns-failed"
+              art={() => <UnknownsArtwork />}
+              title={t('readFailed')}
+              action={(
+                <Button size="sm" data-testid="unknowns-read-again" onClick={() => void readNow()} className="atlas-touch-floor">
+                  {t('readAgain')}
+                </Button>
+              )}
             />
           ) : state === 'empty' ? (
             <>

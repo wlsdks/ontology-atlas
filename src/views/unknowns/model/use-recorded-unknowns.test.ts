@@ -1,0 +1,39 @@
+// @vitest-environment jsdom
+import { renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const reader = vi.hoisted(() => ({ nativeRecordedUnknowns: vi.fn() }));
+
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns', () => reader);
+
+import { useRecordedUnknowns } from './use-recorded-unknowns';
+
+const answer = { rows: [], documentsRead: 2, documentsUnreadable: 0 };
+
+afterEach(() => reader.nativeRecordedUnknowns.mockReset());
+
+describe('useRecordedUnknowns', () => {
+  it('reports a read that fails as failed, never as a folder that records nothing', async () => {
+    reader.nativeRecordedUnknowns.mockRejectedValue(new Error('the folder went away'));
+    const { result } = renderHook(() => useRecordedUnknowns('/vault', 1));
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(result.current.answer).toBeNull();
+  });
+
+  it('keeps the last answer on screen when a later read of the same folder fails', async () => {
+    reader.nativeRecordedUnknowns.mockResolvedValueOnce(answer).mockRejectedValue(new Error('busy'));
+    const { result, rerender } = renderHook(({ stamp }) => useRecordedUnknowns('/vault', stamp), { initialProps: { stamp: 1 } });
+    await waitFor(() => expect(result.current.answer).toEqual(answer));
+    rerender({ stamp: 2 });
+    await waitFor(() => expect(reader.nativeRecordedUnknowns).toHaveBeenCalledTimes(2));
+    expect(result.current.answer).toEqual(answer);
+    expect(result.current.failed).toBe(false);
+  });
+
+  it('answers nothing recorded outside the installed app, which is not a failure', async () => {
+    reader.nativeRecordedUnknowns.mockResolvedValue(null);
+    const { result } = renderHook(() => useRecordedUnknowns('/vault', 1));
+    await waitFor(() => expect(result.current.answer).toEqual({ rows: [], documentsRead: 0, documentsUnreadable: 0 }));
+    expect(result.current.failed).toBe(false);
+  });
+});

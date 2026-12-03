@@ -15,5 +15,7 @@
   "unreadable": "{count} documents could not be read",
   "emptyWhy": "A line appears here when a concept document lists it under Uncertainty.",
   "turnRunning": "The agent is still working.",
-  "transfer": "The coding agent sends requests directly to its provider; Atlas does not record that traffic."
+  "transfer": "The coding agent sends requests directly to its provider; Atlas does not record that traffic.",
+  "readFailed": "Could not read this folder's documents.",
+  "readAgain": "Read again"
 }
