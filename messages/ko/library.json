@@ -485,6 +485,7 @@
       "openQuestions": "확인할 질문",
       "notInSources": "자료에 없는 내용"
     },
+    "sectionEmpty": "아직 없어요",
     "newPageDone": "문서를 만들었어요",
     "newPageExists": "{page}가 이미 있어 그 문서를 열었어요.",
     "newPageFailed": "문서를 만들지 못했어요. 폴더에 쓸 수 있는지 확인하세요.",

@@ -485,6 +485,7 @@
       "openQuestions": "Questions to resolve",
       "notInSources": "Content not found in sources"
     },
+    "sectionEmpty": "Nothing here yet",
     "newPageDone": "Page created",
     "newPageExists": "{page} already exists; opened it instead.",
     "newPageFailed": "Could not make the page. Check the folder can be written.",
