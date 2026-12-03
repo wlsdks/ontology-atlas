@@ -1,9 +1,11 @@
 //! What a vault's concept documents record that they do not know: every open item of each
 //! document's uncertainty section, and one row for each document a person reserved. The Unknowns
-//! screen reads this; nothing here writes.
+//! screen reads the rows, the rail only their counts; nothing here writes.
 //!
 //! The files are the vault walk's (no hidden name, nothing under `sources/`), read on the reader
 //! threads; a document under `wiki/` keeps its open questions for the wiki and is not read.
+
+use std::collections::HashSet;
 
 use confined_files::{utf16_order, ConfinedPath, VaultRoot};
 use serde::Serialize;
@@ -40,52 +42,46 @@ pub struct RecordedUnknowns {
     pub documents_unreadable: usize,
 }
 
+/// How many rows of each figure the vault records, from the same walk as `recorded_unknowns`
+/// without carrying a row's text: what the rail counts.
+#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordedUnknownCounts {
+    pub unread: usize,
+    pub needs_run: usize,
+    /// Questions and reserved documents: the rows a person answers.
+    pub for_you: usize,
+    pub documents_read: usize,
+    pub documents_unreadable: usize,
+}
+
+impl RecordedUnknownCounts {
+    fn count(&mut self, state: UnknownState) {
+        match state {
+            UnknownState::Unread => self.unread += 1,
+            UnknownState::NeedsRun => self.needs_run += 1,
+            UnknownState::Question | UnknownState::Raised => self.for_you += 1,
+        }
+    }
+}
+
 /// What one listed file came to.
 #[derive(Debug, PartialEq, Eq)]
-enum DocumentUnknowns {
+enum DocumentUnknowns<T> {
     /// Gone since the listing, or no longer a regular file.
     Gone,
     /// No `kind:`: a README, a note, a page of prose.
     NotAConcept,
     /// The system refused the read, or the frontmatter opens and never closes.
     Unreadable,
-    Concept(Vec<UnknownRow>),
+    Concept(T),
 }
 
 /// The unknowns of every concept document of the vault at `root`. A file that cannot be read is
 /// counted, never a failure of the call.
 pub fn recorded_unknowns(root: &VaultRoot) -> RecordedUnknowns {
-    let listing = root.markdown_listing();
-    let files: Vec<(&ConfinedPath, String)> = listing
-        .files()
-        .iter()
-        .filter_map(|file| {
-            let slug = root.slug_of(file)?;
-            (!slug.starts_with(WIKI_FOLDER)).then_some((file, slug))
-        })
-        .collect();
-    let documents = read_on_reader_threads(
-        &files,
-        |(file, _)| {
-            let snapshot = file.read_snapshot();
-            let bytes = snapshot
-                .as_ref()
-                .ok()
-                .and_then(Option::as_ref)
-                .map_or(0, |snapshot| snapshot.bytes.len());
-            Reading {
-                value: snapshot,
-                bytes,
-            }
-        },
-        |(_, slug), snapshot| match snapshot {
-            Ok(Some(snapshot)) => document_unknowns(slug, snapshot.bytes),
-            Ok(None) => DocumentUnknowns::Gone,
-            Err(_) => DocumentUnknowns::Unreadable,
-        },
-    );
     let mut recorded = RecordedUnknowns::default();
-    for document in documents {
+    for document in walk_concepts(root, document_unknowns) {
         match document {
             DocumentUnknowns::Concept(rows) => {
                 recorded.documents_read += 1;
@@ -102,8 +98,84 @@ pub fn recorded_unknowns(root: &VaultRoot) -> RecordedUnknowns {
     recorded
 }
 
+/// The figures of `recorded_unknowns(root)`, counted per document as it is read; no row is kept.
+pub fn recorded_unknown_counts(root: &VaultRoot) -> RecordedUnknownCounts {
+    let mut counts = RecordedUnknownCounts::default();
+    for document in walk_concepts(root, |_, bytes| document_states(bytes)) {
+        match document {
+            DocumentUnknowns::Concept(states) => {
+                counts.documents_read += 1;
+                states.into_iter().for_each(|state| counts.count(state));
+            }
+            DocumentUnknowns::Unreadable => counts.documents_unreadable += 1,
+            DocumentUnknowns::Gone | DocumentUnknowns::NotAConcept => {}
+        }
+    }
+    counts
+}
+
+/// Every listed file of the walk but `wiki/`, read on the reader threads and given to `read` with
+/// its slug.
+fn walk_concepts<T: Send>(
+    root: &VaultRoot,
+    read: impl Fn(&str, Vec<u8>) -> DocumentUnknowns<T> + Sync,
+) -> Vec<DocumentUnknowns<T>> {
+    let listing = root.markdown_listing();
+    let files: Vec<(&ConfinedPath, String)> = listing
+        .files()
+        .iter()
+        .filter_map(|file| {
+            let slug = root.slug_of(file)?;
+            (!slug.starts_with(WIKI_FOLDER)).then_some((file, slug))
+        })
+        .collect();
+    read_on_reader_threads(
+        &files,
+        |(file, _)| {
+            let snapshot = file.read_snapshot();
+            let bytes = snapshot
+                .as_ref()
+                .ok()
+                .and_then(Option::as_ref)
+                .map_or(0, |snapshot| snapshot.bytes.len());
+            Reading {
+                value: snapshot,
+                bytes,
+            }
+        },
+        |(_, slug), snapshot| match snapshot {
+            Ok(Some(snapshot)) => read(slug, snapshot.bytes),
+            Ok(None) => DocumentUnknowns::Gone,
+            Err(_) => DocumentUnknowns::Unreadable,
+        },
+    )
+}
+
+/// The states of the file `bytes`'s rows, a reservation first, without their text.
+fn document_states(bytes: Vec<u8>) -> DocumentUnknowns<Vec<UnknownState>> {
+    let document = Document::from_bytes(bytes);
+    if document.shape() == RawShape::Unclosed {
+        return DocumentUnknowns::Unreadable;
+    }
+    let frontmatter = document.frontmatter();
+    let Some(kind) = frontmatter.text("kind").filter(|kind| !kind.is_empty()) else {
+        return DocumentUnknowns::NotAConcept;
+    };
+    let mut states = Vec::new();
+    if frontmatter.text(REVIEW_STATE_KEY) == Some(REVIEW_STATE_HUMAN_DECIDES) {
+        states.push(UnknownState::Raised);
+    }
+    let body = document.raw().get(document.body_range()).unwrap_or_default();
+    states.extend(
+        uncertainty_items(kind, body, 1)
+            .into_iter()
+            .map(|item| item.state),
+    );
+    DocumentUnknowns::Concept(states)
+}
+
 /// The rows of the file `bytes` read as `slug`.
-fn document_unknowns(slug: &str, bytes: Vec<u8>) -> DocumentUnknowns {
+fn document_unknowns(slug: &str, bytes: Vec<u8>) -> DocumentUnknowns<Vec<UnknownRow>> {
     let document = Document::from_bytes(bytes);
     if document.shape() == RawShape::Unclosed {
         return DocumentUnknowns::Unreadable;
@@ -146,13 +218,14 @@ fn document_unknowns(slug: &str, bytes: Vec<u8>) -> DocumentUnknowns {
 }
 
 /// The backticked tokens of `statement` that read as repository paths, in order, each once; a
-/// `:L12` or `#L12` cite after a file name is left off. O(n·p) for n characters and p paths.
+/// `:L12` or `#L12` cite after a file name is left off. O(n) in its characters.
 fn paths_named(statement: &str) -> Vec<String> {
     let closed_spans = statement.matches('`').count() / 2;
+    let mut seen: HashSet<&str> = HashSet::new();
     let mut paths: Vec<String> = Vec::new();
     for token in statement.split('`').skip(1).step_by(2).take(closed_spans) {
         if let Some(path) = repository_path(token) {
-            if !paths.iter().any(|seen| seen == path) {
+            if seen.insert(path) {
                 paths.push(path.to_string());
             }
         }
@@ -283,6 +356,43 @@ mod tests {
         assert_eq!(
             paths_named(statement),
             vec!["src/b.rs", "src/a.ts", "docs/", ".github/ci.yml"]
+        );
+    }
+
+    #[test]
+    fn one_item_naming_a_hundred_thousand_paths_names_each_once_in_order() {
+        let statement: String = (0..100_000)
+            .map(|index| format!("`src/f{index}.rs` "))
+            .chain(std::iter::once("`src/f0.rs`".to_string()))
+            .collect();
+        let paths = paths_named(&statement);
+        assert_eq!(paths.len(), 100_000);
+        assert_eq!(paths.first().map(String::as_str), Some("src/f0.rs"));
+        assert_eq!(paths.last().map(String::as_str), Some("src/f99999.rs"));
+    }
+
+    #[test]
+    fn the_counts_are_the_rows_figures_and_serialize_for_the_rail() {
+        let text = "---\nkind: domain\nreview_state: human_decides\n---\n## Uncertainty\n- Read?\n- [ ] Run.\n- Not read.\n";
+        let rows = rows_of("domains/shop", text);
+        let DocumentUnknowns::Concept(states) = document_states(text.as_bytes().to_vec()) else {
+            panic!("not a concept");
+        };
+        assert_eq!(
+            states,
+            rows.iter().map(|row| row.state).collect::<Vec<_>>()
+        );
+        let mut counts = RecordedUnknownCounts::default();
+        states.into_iter().for_each(|state| counts.count(state));
+        assert_eq!(
+            serde_json::to_value(&counts).expect("json"),
+            serde_json::json!({
+                "unread": 1,
+                "needsRun": 1,
+                "forYou": 2,
+                "documentsRead": 0,
+                "documentsUnreadable": 0,
+            })
         );
     }
 

@@ -11,7 +11,7 @@ use std::fs;
 use std::path::Path;
 
 use confined_files::VaultRoot;
-use vault_document::{recorded_unknowns, UnknownState};
+use vault_document::{recorded_unknown_counts, recorded_unknowns, UnknownState};
 
 const SECTION: &str = "## Uncertainty\n- Open.\n";
 
@@ -56,6 +56,11 @@ fn the_walk_leaves_out_wiki_sources_and_hidden_files_and_rows_follow_slug_order(
     );
     assert_eq!(recorded.documents_read, 2);
     assert_eq!(recorded.documents_unreadable, 1);
+    let counts = recorded_unknown_counts(&VaultRoot::open(root).expect("vault"));
+    assert_eq!(
+        (counts.unread, counts.needs_run, counts.for_you, counts.documents_read, counts.documents_unreadable),
+        (2, 0, 0, 2, 1)
+    );
 }
 
 #[cfg(unix)]

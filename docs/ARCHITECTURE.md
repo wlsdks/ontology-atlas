@@ -1093,10 +1093,10 @@ app's route tree has no `/sample`, like `/download`.
                            picker
 /unknowns                  what the open folder's concept documents record as unknown, for
                            the person's agent to settle and the person to answer
-                           (docs/specs/2026-12-04-unknowns-destination.md). Until the reader
-                           lands every open folder shows no rows; with no folder open it is
-                           the open-a-folder stage, and a wiki without a map leaves it off
-                           the rail
+                           (docs/specs/2026-12-04-unknowns-destination.md). The app's reader
+                           (`recorded_unknowns`) gives the rows and `recorded_unknown_counts`
+                           the rail's count; with no folder open it is the open-a-folder
+                           stage, and a wiki without a map leaves it off the rail
 /automations               schedules for agent work and the results of their runs
 /changes                   what was merged in the connected source repository, and which few
                            changes deserve a person's own eyes
