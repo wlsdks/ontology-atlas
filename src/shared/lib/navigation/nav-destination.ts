@@ -5,6 +5,7 @@ export type AppNavDestinationId =
   | "architecture"
   | "docs"
   | "library"
+  | "unknowns"
   | "automations"
   | "projects"
   | "agents"
@@ -28,6 +29,7 @@ export function resolveActiveNavDestination(pathname: string): AppNavDestination
   if (path.startsWith("/agents")) return "agents";
   if (path.startsWith("/mcp")) return "mcp";
   if (path.startsWith("/library")) return "library";
+  if (path.startsWith("/unknowns")) return "unknowns";
   if (path.startsWith("/automations")) return "automations";
   if (path.startsWith("/docs")) return "map";
   if (path.startsWith("/projects") || path.startsWith("/project/")) return "projects";

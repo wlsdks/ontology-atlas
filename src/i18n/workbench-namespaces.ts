@@ -80,6 +80,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/project/new': ['metadata', 'openVaultCta', 'projectFreshness', 'projectPages'],
   '/$locale/_app/projects': ['metadata', 'openVaultCta', 'projectPages'],
   '/$locale/_app/topology': MAP_NAMESPACES,
+  '/$locale/_app/unknowns': ['metadata', 'openVaultCta', 'unknowns'],
   '/$locale/_app/work-status': ['atlasGit', 'metadata', 'workStatus'],
 } as const satisfies Record<string, readonly string[]>;
 

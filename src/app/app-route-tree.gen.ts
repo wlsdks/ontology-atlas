@@ -25,6 +25,7 @@ import { Route as LocaleAppLibraryRouteImport } from './routes/$locale/_app/libr
 import { Route as LocaleAppMcpRouteImport } from './routes/$locale/_app/mcp';
 import { Route as LocaleAppProjectsRouteImport } from './routes/$locale/_app/projects';
 import { Route as LocaleAppTopologyRouteImport } from './routes/$locale/_app/topology';
+import { Route as LocaleAppUnknownsRouteImport } from './routes/$locale/_app/unknowns';
 import { Route as LocaleAppWorkStatusRouteImport } from './routes/$locale/_app/work-status';
 import { Route as LocaleSiteChangelogRouteImport } from './routes/$locale/_site/changelog';
 import { Route as LocaleAppOntologyIndexRouteImport } from './routes/$locale/_app/ontology/index';
@@ -114,6 +115,11 @@ const LocaleAppTopologyRoute = LocaleAppTopologyRouteImport.update({
   path: '/topology',
   getParentRoute: () => LocaleAppRouteRoute,
 } as any);
+const LocaleAppUnknownsRoute = LocaleAppUnknownsRouteImport.update({
+  id: '/unknowns',
+  path: '/unknowns',
+  getParentRoute: () => LocaleAppRouteRoute,
+} as any);
 const LocaleAppWorkStatusRoute = LocaleAppWorkStatusRouteImport.update({
   id: '/work-status',
   path: '/work-status',
@@ -181,6 +187,7 @@ export interface FileRoutesByFullPath {
   '/$locale/mcp': typeof LocaleAppMcpRoute;
   '/$locale/projects': typeof LocaleAppProjectsRoute;
   '/$locale/topology': typeof LocaleAppTopologyRoute;
+  '/$locale/unknowns': typeof LocaleAppUnknownsRoute;
   '/$locale/work-status': typeof LocaleAppWorkStatusRoute;
   '/$locale/changelog': typeof LocaleSiteChangelogRoute;
   '/$locale/': typeof LocaleAppIndexRoute;
@@ -207,6 +214,7 @@ export interface FileRoutesByTo {
   '/$locale/mcp': typeof LocaleAppMcpRoute;
   '/$locale/projects': typeof LocaleAppProjectsRoute;
   '/$locale/topology': typeof LocaleAppTopologyRoute;
+  '/$locale/unknowns': typeof LocaleAppUnknownsRoute;
   '/$locale/work-status': typeof LocaleAppWorkStatusRoute;
   '/$locale/changelog': typeof LocaleSiteChangelogRoute;
   '/$locale/ontology/edit': typeof LocaleAppOntologyEditRoute;
@@ -235,6 +243,7 @@ export interface FileRoutesById {
   '/$locale/_app/mcp': typeof LocaleAppMcpRoute;
   '/$locale/_app/projects': typeof LocaleAppProjectsRoute;
   '/$locale/_app/topology': typeof LocaleAppTopologyRoute;
+  '/$locale/_app/unknowns': typeof LocaleAppUnknownsRoute;
   '/$locale/_app/work-status': typeof LocaleAppWorkStatusRoute;
   '/$locale/_site/changelog': typeof LocaleSiteChangelogRoute;
   '/$locale/_app/': typeof LocaleAppIndexRoute;
@@ -263,6 +272,7 @@ export interface FileRouteTypes {
     | '/$locale/mcp'
     | '/$locale/projects'
     | '/$locale/topology'
+    | '/$locale/unknowns'
     | '/$locale/work-status'
     | '/$locale/changelog'
     | '/$locale/'
@@ -289,6 +299,7 @@ export interface FileRouteTypes {
     | '/$locale/mcp'
     | '/$locale/projects'
     | '/$locale/topology'
+    | '/$locale/unknowns'
     | '/$locale/work-status'
     | '/$locale/changelog'
     | '/$locale/ontology/edit'
@@ -316,6 +327,7 @@ export interface FileRouteTypes {
     | '/$locale/_app/mcp'
     | '/$locale/_app/projects'
     | '/$locale/_app/topology'
+    | '/$locale/_app/unknowns'
     | '/$locale/_app/work-status'
     | '/$locale/_site/changelog'
     | '/$locale/_app/'
@@ -448,6 +460,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleAppTopologyRouteImport;
       parentRoute: typeof LocaleAppRouteRoute;
     };
+    '/$locale/_app/unknowns': {
+      id: '/$locale/_app/unknowns';
+      path: '/unknowns';
+      fullPath: '/$locale/unknowns';
+      preLoaderRoute: typeof LocaleAppUnknownsRouteImport;
+      parentRoute: typeof LocaleAppRouteRoute;
+    };
     '/$locale/_app/work-status': {
       id: '/$locale/_app/work-status';
       path: '/work-status';
@@ -533,6 +552,7 @@ interface LocaleAppRouteRouteChildren {
   LocaleAppMcpRoute: typeof LocaleAppMcpRoute;
   LocaleAppProjectsRoute: typeof LocaleAppProjectsRoute;
   LocaleAppTopologyRoute: typeof LocaleAppTopologyRoute;
+  LocaleAppUnknownsRoute: typeof LocaleAppUnknownsRoute;
   LocaleAppWorkStatusRoute: typeof LocaleAppWorkStatusRoute;
   LocaleAppIndexRoute: typeof LocaleAppIndexRoute;
   LocaleAppOntologyEditRoute: typeof LocaleAppOntologyEditRoute;
@@ -555,6 +575,7 @@ const LocaleAppRouteRouteChildren: LocaleAppRouteRouteChildren = {
   LocaleAppMcpRoute: LocaleAppMcpRoute,
   LocaleAppProjectsRoute: LocaleAppProjectsRoute,
   LocaleAppTopologyRoute: LocaleAppTopologyRoute,
+  LocaleAppUnknownsRoute: LocaleAppUnknownsRoute,
   LocaleAppWorkStatusRoute: LocaleAppWorkStatusRoute,
   LocaleAppIndexRoute: LocaleAppIndexRoute,
   LocaleAppOntologyEditRoute: LocaleAppOntologyEditRoute,
