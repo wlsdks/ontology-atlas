@@ -374,6 +374,8 @@ describe('where the merged e2e run renders', () => {
   const CASES = [
     ['two specs stay on the dev server', ['a', 'b'], 'pnpm exec playwright test tests/e2e/a.spec.ts tests/e2e/b.spec.ts'],
     ['three specs pay for one static build', ['a', 'b', 'c'], 'pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test tests/e2e/a.spec.ts tests/e2e/b.spec.ts tests/e2e/c.spec.ts'],
+    ['a spec that reads the built site runs there even alone', ['web-surface-smoke'], 'pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test tests/e2e/web-surface-smoke.spec.ts'],
+    ['and takes a dev-server neighbour with it', ['a', 'web-surface-smoke'], 'pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test tests/e2e/a.spec.ts tests/e2e/web-surface-smoke.spec.ts'],
   ];
   for (const [name, ids, expected] of CASES) {
     it(name, () => {
@@ -500,7 +502,7 @@ describe('focused checks --slice', () => {
       assert.ok(ran.some((c) => c.startsWith(cheap)), `${cheap} is a per-file gate and stays with the slice`);
     }
     assert.ok(ran.some((c) => c.includes('tests/contract/security/security-surfaces.contract.test.ts')), 'the security-surfaces contract stays for src-tauri');
-    for (const repoWide of [/^pnpm typecheck\b/, /^pnpm knip\b/, /^pnpm test:contracts\b/, /^pnpm build\b/, /^pnpm test:mcp:/]) {
+    for (const repoWide of [/^pnpm typecheck\b/, /^pnpm knip\b/, /^pnpm test:contracts\b/, /^pnpm build(?:\s|$)/, /^pnpm test:mcp:/]) {
       assert.ok(!ran.some((c) => repoWide.test(c)), `${repoWide} runs once on the integration tree, not per slice`);
     }
     assert.match(output.join(''), /--slice: \d+ repo-wide check\(s\) left for the lead's run on the integration tree/);

@@ -145,6 +145,12 @@ const PLAYWRIGHT_PREFIX = 'pnpm exec playwright test ';
  */
 export const STATIC_BUILD_PAYS_OFF_AT_SPECS = 3;
 
+/**
+ * Specs that assert markup only the build writes, so the dev server cannot pass them: the sample
+ * page's size line is the prerender's census (`SampleMapPage`).
+ */
+const SPECS_THAT_READ_THE_BUILT_SITE = new Set(['tests/e2e/web-surface-smoke.spec.ts']);
+
 export function collapsePlaywrightCommands(commands) {
   const specs = [];
   const seen = new Set();
@@ -157,7 +163,8 @@ export function collapsePlaywrightCommands(commands) {
       }
     }
   }
-  const staticRun = specs.length >= STATIC_BUILD_PAYS_OFF_AT_SPECS;
+  const staticRun =
+    specs.length >= STATIC_BUILD_PAYS_OFF_AT_SPECS || specs.some((spec) => SPECS_THAT_READ_THE_BUILT_SITE.has(spec));
   // One invocation already — nothing to gain, and rewriting it would only lose the
   // suggester's own wording.
   if (!staticRun && commands.filter((c) => c.command.startsWith(PLAYWRIGHT_PREFIX)).length < 2) {
@@ -166,7 +173,7 @@ export function collapsePlaywrightCommands(commands) {
   const merged = staticRun
     ? {
       command: `pnpm build:unless-built && PLAYWRIGHT_STATIC=1 ${PLAYWRIGHT_PREFIX}${specs.join(' ')}`,
-      reason: `${specs.length} e2e specs against one static build, as CI runs them`,
+      reason: `${specs.length} e2e ${specs.length === 1 ? 'spec' : 'specs'} against one static build, as CI runs them`,
     }
     : {
       command: PLAYWRIGHT_PREFIX + specs.join(' '),
