@@ -3679,6 +3679,7 @@ dependencies = [
  "unicode-segmentation",
  "url",
  "uuid",
+ "vault-document",
  "vault-index",
  "windows-sys 0.61.2",
  "zip",

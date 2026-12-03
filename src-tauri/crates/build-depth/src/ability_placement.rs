@@ -12,22 +12,15 @@
 //! reader finds.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::LazyLock;
 
-use regex::Regex;
 use repository_survey::{AbilityKind, AbilityRow};
-use vault_document::LoadedDocument;
+use vault_document::{is_not_mapped_line, LoadedDocument};
 
-use crate::line_cites::pattern;
 use crate::name_matching::{
     cites_evidence, code_tokens, exactly_named, flag_named, gives_reason, named_in_code, says,
     title_names, FoldedText, RowNames,
 };
 use crate::node_fields::{kind_of, node_path, project_of, section_of};
-
-/// A line of the project's Uncertainty that is a `Not mapped yet` line: the summary or one area.
-pub(crate) static NOT_MAPPED_LINE: LazyLock<Regex> =
-    LazyLock::new(|| pattern(r"(?i-u)^\s*(?:[-*+]\s+)?Not mapped yet:"));
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Placement {
@@ -89,7 +82,7 @@ fn excluded_rows(documents: &[LoadedDocument], abilities: &[RowNames<'_>]) -> Ha
     );
     for line in text
         .split('\n')
-        .filter(|line| !line.trim().is_empty() && !NOT_MAPPED_LINE.is_match(line))
+        .filter(|line| !line.trim().is_empty() && !is_not_mapped_line(line))
     {
         let tokens = code_tokens(line);
         let cited: Vec<usize> = (0..abilities.len())
