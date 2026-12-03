@@ -90,14 +90,18 @@ export function problemSentence({ where, code, detail }: OrganizationProblem): s
   }
 }
 
-/** A note allows without a card, `{ reject }` refuses, `{ ask }` shows the card, null is not this judge's. */
-export type OrganizationWriteDecision = string | { reject: string } | { ask: true } | null;
+/**
+ * `{ fits }` says the text fits the shape, and only that: the write then goes the way of any other
+ * vault Markdown write, with or without a card by the person's setting. `{ reject }` refuses before
+ * any card, `{ ask }` shows the card, and null means the request names no organization document.
+ */
+export type OrganizationWriteDecision = { fits: string } | { reject: string } | { ask: true } | null;
 
 /**
  * Atlas's judgement of any write that names a path in the vault's `organization/` folder, for every
- * session, before the caller's own rule. The write is allowed, with its path as the note, only when
- * the crate finds no problem in the text the tool would leave; otherwise it is refused with each
- * problem as a sentence. A delete or a move, a request naming two such files, text that cannot be
+ * session, before the caller's own rule. The crate judges the text the tool would leave: with
+ * problems the write is refused, each problem a sentence; with none it fits, which is not leave to
+ * apply it unasked. A delete or a move, a request naming two such files, text that cannot be
  * known and a judge that is absent or fails all ask: nothing here allows a write it has not seen.
  * Null means the request names no organization path.
  */
@@ -129,5 +133,5 @@ export async function organizationWriteDecision(
     return { ask: true };
   }
   if (problems === null) return { ask: true };
-  return problems.length === 0 ? relative : { reject: problems.map(problemSentence).join('\n') };
+  return problems.length === 0 ? { fits: relative } : { reject: problems.map(problemSentence).join('\n') };
 }

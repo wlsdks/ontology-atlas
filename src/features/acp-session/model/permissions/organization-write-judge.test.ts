@@ -39,6 +39,10 @@ describe('organizationPathOf', () => {
 });
 
 describe('organizationWriteDecision', () => {
+  it('says a write the crate finds nothing in fits, and only that', async () => {
+    expect(await organizationWriteDecision(request(`${ROOT}/${PATH}`, { content: 'x' }), ROOT, judge())).toEqual({ fits: PATH });
+  });
+
   it('judges an edit on the file as it is on disk', async () => {
     const reads = judge({ text: vi.fn(async () => 'title: Lead\n') });
     await organizationWriteDecision(request(`${ROOT}/${PATH}`, { old_string: 'Lead', new_string: 'Claims lead' }), ROOT, reads);

@@ -116,16 +116,25 @@ In every agent conversation of the app, whichever screen opened it (this
 one's dock, the Wiki's dock, any typed turn), a file write that names a path
 at or below the vault's `organization/` folder is judged before any card and
 before the screen's own rule: Atlas works out the text the tool would leave
-and sends it to `organization_judge_write`. With no problem it applies, and
-the transcript names the path; with problems it is refused, each problem a
-sentence the agent can act on (adding or removing `ruled_out`, writing under
-`## My reading`, a quote that is not in its source, a broken shape). A
-delete, a move, a request that names two documents, text that cannot be
-known and a judge that is absent or fails all show the card; nothing here
-writes unseen. The folder name is compared as the file system does on macOS
-and Windows (any letter case, either separator), and the vault's own rule for
-writes without a card never passes such a path. The read-the-sources turn
-adds one rule of its own: any other write inside the folder is refused.
+and sends it to `organization_judge_write`.
+
+- A write that breaks the shape is refused before any card, each problem a
+  sentence the agent can act on: adding or removing `ruled_out`, writing
+  under `## My reading`, a quote that is not in its source, a broken shape.
+- A write that fits is then treated like any other Markdown write in the
+  folder: it applies without a card only where those do (writes may apply
+  without one, undo is ready and copies the file, not plan mode), and the
+  transcript names it as any write applied without review; otherwise the
+  card asks, and under Ask before every write it always does. A screen's own
+  rule may still refuse or ask, never allow it unasked.
+- A delete, a move, a request that names two documents, text that cannot be
+  known and a judge that is absent or fails all show the card.
+
+The folder name is compared as the file system does on macOS and Windows
+(any letter case, either separator), and the vault's rule for writes without
+a card passes an organization document only as the one the judge found
+fitting. The read-the-sources turn adds one rule of its own: any other write
+inside the folder is refused.
 
 What this does not cover:
 
