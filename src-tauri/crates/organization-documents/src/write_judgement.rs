@@ -7,19 +7,13 @@ use std::collections::{BTreeSet, HashMap};
 use crate::document_judgement::{cited_sources, judge_document, Problem};
 use crate::folder_read::{folder_types, FolderRead};
 use crate::organization_document::{my_reading_of, OrganizationDocument, RawClaim};
-use crate::shape::{DocumentType, ORGANIZATION_DIR, RULED_OUT};
+use crate::shape::{type_of_document_slug, DocumentType, ORGANIZATION_DIR, RULED_OUT};
 use crate::source_text::SourceText;
 
 /// The slug of `path` when it names a document an agent may write.
 fn writable_slug(path: &str) -> Option<&str> {
     let slug = path.strip_suffix(".md")?;
-    let parts: Vec<&str> = slug.split('/').collect();
-    let [organization, folder, name] = parts.as_slice() else {
-        return None;
-    };
-    let plain_name = !name.is_empty() && !name.starts_with(['_', '.']) && !name.contains('\\');
-    (*organization == ORGANIZATION_DIR && DocumentType::of_folder(folder).is_some() && plain_name)
-        .then_some(slug)
+    type_of_document_slug(slug).map(|_| slug)
 }
 
 /// Every claim carrying `ruled_out`, as its sorted fields, sorted: the rulings a write must keep.

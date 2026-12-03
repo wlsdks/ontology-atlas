@@ -28,6 +28,8 @@ serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
 serde_json = "1"
+# The DOCX source test plants a temporary folder.
+tempfile = "3"
 
 [lints]
 workspace = true

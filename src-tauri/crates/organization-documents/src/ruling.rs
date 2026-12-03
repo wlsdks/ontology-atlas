@@ -5,11 +5,13 @@
 use crate::folder_read::FolderRead;
 use crate::organization_document::{OrganizationDocument, RawClaim};
 use crate::overview::folder_signals;
-use crate::shape::{relation, RULED_OUT};
+use crate::shape::{relation, type_of_document_slug, RULED_OUT};
 
 /// Why a ruling was not made.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RulingRefusal {
+    /// The slug does not name a document of an organization folder, which is all a ruling edits.
+    NotAnOrganizationDocument(String),
     NoDocument(String),
     Unreadable(String),
     /// The answer is not one of the relation's standing answers.
@@ -26,6 +28,9 @@ pub enum RulingRefusal {
 impl std::fmt::Display for RulingRefusal {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::NotAnOrganizationDocument(slug) => {
+                write!(formatter, "{slug} is not an organization document")
+            }
             Self::NoDocument(slug) => write!(formatter, "no organization document {slug}"),
             Self::Unreadable(reason) => write!(formatter, "the document cannot be read: {reason}"),
             Self::NotStanding { says, answer } => {
@@ -58,6 +63,7 @@ pub fn rule_out(
     answer: &str,
     today: &str,
 ) -> Result<Ruled, RulingRefusal> {
+    refuse_outside_organization(slug)?;
     let Some((at, read)) = folder
         .documents
         .iter()
@@ -152,7 +158,8 @@ pub fn rule_claims_out(
 }
 
 /// Removes the `ruled_out` line of every claim of `says` that carries one: the Undo of a ruling.
-pub fn restore_ruled_out(text: &str, says: &str) -> Result<Ruled, RulingRefusal> {
+pub fn restore_ruled_out(slug: &str, text: &str, says: &str) -> Result<Ruled, RulingRefusal> {
+    refuse_outside_organization(slug)?;
     let document = read(text)?;
     let lines = RegionLines::of(&document);
     let mut removals: Vec<std::ops::Range<usize>> = Vec::new();
@@ -184,6 +191,14 @@ pub fn restore_ruled_out(text: &str, says: &str) -> Result<Ruled, RulingRefusal>
         text: edited,
         changed,
     })
+}
+
+/// Refuses a slug that does not name an organization document: a ruling edits nothing else.
+pub fn refuse_outside_organization(slug: &str) -> Result<(), RulingRefusal> {
+    match type_of_document_slug(slug) {
+        Some(_) => Ok(()),
+        None => Err(RulingRefusal::NotAnOrganizationDocument(slug.to_string())),
+    }
 }
 
 fn read(text: &str) -> Result<OrganizationDocument, RulingRefusal> {
@@ -311,6 +326,8 @@ impl<'a> RegionLines<'a> {
 mod tests {
     use super::*;
 
+    const SLUG: &str = "organization/decisions/refund-threshold";
+
     /// A hand-edited file: comments, quoting styles, CRLF line ends and a comment after a claim.
     const HAND_EDITED: &str = "---\r\ntype: decision # the kind of thing\r\ntitle: 'Refund threshold'\r\nsummary: \"Who approves, and above what.\"\r\nclaims:\r\n  # the manual\r\n  - says: threshold\r\n    value: '300'\r\n    basis: written\r\n    when: 2025-06-01\r\n    source: sources/manual.md\r\n    quote: \"above 300 needs approval\" # copied\r\n    # end of the manual's claim\r\n\r\n  - says: threshold\r\n    value: \"700\"\r\n    basis: seen\r\n    when: 2026-11-20\r\n    source: sources/manual.md\r\n    quote: 'now 700'\r\n  - says: decided_by\r\n    to: organization/roles/lead\r\n    basis: seen\r\n    when: 2026-11-20\r\n    source: sources/manual.md\r\n    quote: now 700\r\n---\r\n\r\n## Summary\r\nText.\r\n\r\n## Open questions\r\n\r\n## My reading\r\nMine.\r\n";
 
@@ -323,7 +340,7 @@ mod tests {
             "    quote: \"above 300 needs approval\" # copied\r\n    ruled_out: 2026-11-25\r\n",
         );
         assert_eq!(ruled.text, expected);
-        let restored = restore_ruled_out(&ruled.text, "threshold").unwrap();
+        let restored = restore_ruled_out(SLUG, &ruled.text, "threshold").unwrap();
         assert_eq!(restored.changed, 1);
         assert_eq!(restored.text, HAND_EDITED);
     }
@@ -335,7 +352,9 @@ mod tests {
             .text
             .contains("    quote: now 700\r\n    ruled_out: 2026-11-25\r\n---\r\n"));
         assert_eq!(
-            restore_ruled_out(&ruled.text, "decided_by").unwrap().text,
+            restore_ruled_out(SLUG, &ruled.text, "decided_by")
+                .unwrap()
+                .text,
             HAND_EDITED
         );
     }
@@ -348,7 +367,7 @@ mod tests {
             (again.changed, again.text.as_str()),
             (0, ruled.text.as_str())
         );
-        let none = restore_ruled_out(HAND_EDITED, "threshold").unwrap();
+        let none = restore_ruled_out(SLUG, HAND_EDITED, "threshold").unwrap();
         assert_eq!((none.changed, none.text.as_str()), (0, HAND_EDITED));
     }
 
@@ -359,5 +378,28 @@ mod tests {
             rule_claims_out(inline, &[0], "2026-11-25"),
             Err(RulingRefusal::InlineClaim(0))
         );
+    }
+
+    #[test]
+    fn a_slug_outside_an_organization_folder_is_neither_ruled_nor_restored() {
+        let ruled = rule_claims_out(HAND_EDITED, &[0], "2026-11-25")
+            .unwrap()
+            .text;
+        for slug in [
+            "capabilities/x",
+            "organization/_log",
+            "organization/people/dana",
+        ] {
+            let refusal = RulingRefusal::NotAnOrganizationDocument(slug.to_string());
+            assert_eq!(
+                restore_ruled_out(slug, &ruled, "threshold"),
+                Err(refusal.clone())
+            );
+            let folder = FolderRead::default();
+            assert_eq!(
+                rule_out(&folder, slug, "threshold", "700", "2026-11-25"),
+                Err(refusal)
+            );
+        }
     }
 }

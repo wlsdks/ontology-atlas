@@ -3765,6 +3765,7 @@ dependencies = [
  "saphyr",
  "serde",
  "serde_json",
+ "tempfile",
  "vault-document",
 ]
 

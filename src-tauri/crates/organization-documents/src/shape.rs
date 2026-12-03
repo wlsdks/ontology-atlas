@@ -7,6 +7,22 @@ use serde::Serialize;
 /// The folder every organization document lives under.
 pub const ORGANIZATION_DIR: &str = "organization";
 
+/// The type whose folder holds `slug` when it names an organization document:
+/// `organization/<a type's folder>/<name>`, one segment, the name not starting with `_` (the
+/// folder's furniture) or `.`.
+pub fn type_of_document_slug(slug: &str) -> Option<DocumentType> {
+    let mut parts = slug.split('/');
+    let (Some(organization), Some(folder), Some(name), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return None;
+    };
+    let plain_name = !name.is_empty() && !name.starts_with(['_', '.']) && !name.contains('\\');
+    (organization == ORGANIZATION_DIR && plain_name)
+        .then(|| DocumentType::of_folder(folder))
+        .flatten()
+}
+
 /// The seven kinds of document, in the shape's order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -274,6 +290,26 @@ mod tests {
     fn a_relation_is_found_only_on_the_type_that_may_say_it() {
         assert!(relation(DocumentType::Decision, "decided_by").is_some());
         assert!(relation(DocumentType::System, "decided_by").is_none());
+    }
+
+    #[test]
+    fn a_document_slug_is_one_name_in_a_type_folder_under_organization() {
+        assert_eq!(
+            type_of_document_slug("organization/roles/finance-lead"),
+            Some(DocumentType::Role)
+        );
+        for outside in [
+            "capabilities/x",
+            "organization/_log",
+            "organization/roles/_draft",
+            "organization/people/dana",
+            "organization/roles/a/b",
+            "organization/roles/",
+            "organization/roles/..",
+            "wiki/organization/roles/a",
+        ] {
+            assert_eq!(type_of_document_slug(outside), None, "{outside}");
+        }
     }
 
     #[test]
