@@ -269,8 +269,11 @@ test("selecting a capability lights and names what it needs and what needs it, a
 
   const ink = new Map(selected.discs.map((d) => [d.id, d.ink]));
   const free = selected.freeRect;
-  // A far end keeps its light anywhere; its name draws only where no panel covers it.
+  // A far end whose disc stands whole on the free map keeps its light. Once a panel or the canvas edge
+  // cuts its disc, the disc gives way to the far end's tag at that edge (`exitShare`), so one past the
+  // free map but inside the canvas's cull margin is drawn dark. Its name draws only where no panel covers it.
   const inFree = (d: { x: number; y: number }) => d.x > free.minX && d.x < free.maxX && d.y > free.minY && d.y < free.maxY;
+  const wholeInFree = (d: { x: number; y: number; r: number }) => d.x - d.r >= free.minX && d.x + d.r <= free.maxX && d.y - d.r >= free.minY && d.y + d.r <= free.maxY;
   // Each side panel in canvas pixels, out to its canvas edge.
   const panels = await page.evaluate(() => {
     const canvas = document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect();
@@ -293,16 +296,21 @@ test("selecting a capability lights and names what it needs and what needs it, a
     return Math.min(d.x - free.minX, free.maxX - d.x) < reachX || Math.min(d.y - free.minY, free.maxY - d.y) < reachY;
   };
   let named = 0;
+  let lit = 0;
   for (const end of [...needs, ...neededBy]) {
     const disc = selected.discs.find((d) => d.id === end);
     if (!disc) continue;
-    expect(litRims, `${end} is lit at full strength`).toContain(ink.get(end));
+    if (wholeInFree(disc)) {
+      expect(litRims, `${end} is lit at full strength`).toContain(ink.get(end));
+      lit += 1;
+    }
     const names = selected.texts.filter((t) => t.id === end && t.role !== "domain");
     for (const t of names) expect(panels.some((p) => overlap(t.box, p)), `${end}'s name ${t.text} is drawn under a panel`).toBe(false);
     if (names.length > 0) named += 1;
     else expect(!inFree(disc) || nameWouldReachChrome(end, disc), `${end} at (${Math.round(disc.x)}, ${Math.round(disc.y)}) in ${JSON.stringify(free)} is unnamed only where its name would reach a panel`).toBe(true);
   }
   expect(named, "the selection names at least one far end").toBeGreaterThan(0);
+  expect(lit, "the selection lights at least one far end whole on the free map").toBeGreaterThan(0);
 
   const own = selected.texts.filter((t) => t.id === id && t.role !== "domain");
   expect(own.length, "the selection is named").toBeGreaterThan(0);
