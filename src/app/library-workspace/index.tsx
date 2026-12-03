@@ -64,6 +64,7 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   useEffect(() => whenIdle(() => void loadOntologyPage()), []);
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
   const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null);
+  const [placesHost, setPlacesHost] = useState<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const ontologyRef = useRef<HTMLDivElement | null>(null);
   const previousTab = useRef(tab);
@@ -186,6 +187,9 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
                   },
                 ]}
               />
+              {tab !== 'ontology' ? (
+                <div ref={setPlacesHost} data-testid="library-strip-places" className="flex shrink-0 items-center gap-3 empty:hidden" />
+              ) : null}
               {tab === 'ontology' && !tabsNeedTheWholeHeader ? (
                 <div ref={viewsBesideTabsRef} className="flex shrink-0 items-center gap-3">
                   <span aria-hidden className="h-5 w-px bg-[color:var(--color-divider)]" />
@@ -222,7 +226,7 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
             </div>
           </div>
         ) : (
-          <LibraryPage segment={tab} onSegmentChange={selectTab} toolsHost={toolsHost} showHomeRef={showLibraryHomeRef} />
+          <LibraryPage segment={tab} onSegmentChange={selectTab} toolsHost={toolsHost} placesHost={placesHost} showHomeRef={showLibraryHomeRef} />
         )}
       </div>
     </div>

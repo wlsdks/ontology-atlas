@@ -19,8 +19,6 @@ const ORIGINAL_PAGE = [
 ].join("\n");
 
 test("filing a retained answer preserves unmeasured evidence and the outstanding source revision; Undo restores the answer", async ({ page }) => {
-  // Wide enough that the index stays beside the open dock, so its Sources row can be pressed.
-  await page.setViewportSize({ width: 1728, height: 1000 });
   await seedFirstRunSeen(page);
   const harness = await installLibraryWorkHarness(page, { files: {
     "project.md": "---\nuid: 00000000-0000-4000-8000-000000000001\nkind: project\ntitle: Launch\nslug: launch\n---\n\n# Launch\n",
@@ -66,7 +64,9 @@ test("filing a retained answer preserves unmeasured evidence and the outstanding
   expect(filed.files["wiki/room.md"]).toBe(ORIGINAL_PAGE);
   expect(filed.files[SOURCE]).toBe(REVISED);
 
-  await page.getByTestId("library-open-sources").click();
+  // The open dock folds the index at this window, so Sources is reached from the header's places.
+  await expect(page.getByTestId("library-index")).toHaveAttribute("data-index-folded", "true");
+  await page.getByTestId("library-place-sources").click();
   await expect(sourceRow.getByTestId("library-source-state-compiled")).toHaveCount(0);
   await expect(sourceRow).toHaveAttribute("title", /different version|recorded no hash/);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
