@@ -8,6 +8,7 @@ import {
   mountDesktopVault,
   renameDesktopFile,
 } from "../desktop-rail-arrival-harness";
+import { openWikiPlace } from "./wiki-place";
 
 /**
  * The Sources home on a real folder: 54 sources in five first-level folders, 14 with a wiki page.
@@ -158,7 +159,7 @@ test.describe("the Sources home", () => {
     await openSources(page);
     const decks = page.locator('[data-testid="sources-row"][data-key="folder:decks"]').getByTestId("sources-row-share");
     await expect(decks).not.toHaveText("0%");
-    await page.getByTestId("library-workspace-wiki").click();
+    await openWikiPlace(page);
     await expect(page.getByTestId("sources-overview")).toHaveCount(0);
     // The first committed text of the row, before any frame could move it.
     await page.evaluate(() => {

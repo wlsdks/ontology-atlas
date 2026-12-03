@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { installLibraryWorkHarness } from '../library-work-harness';
 import { openFolderFromFirstRun } from '../open-folder';
+import { openWikiPlace } from '../library/wiki-place';
 
 for (const locale of ['en', 'ko']) {
   test(`local permission profiles stay absent and unsolicited moves are stated (${locale})`, async ({ page }) => {
@@ -14,7 +15,7 @@ for (const locale of ['en', 'ko']) {
     });
     await openFolderFromFirstRun(page, locale);
     await page.goto(`/${locale}/library/?guides=off&e2e=1`);
-    await page.getByTestId('library-workspace-wiki').click();
+    await openWikiPlace(page);
     await page.getByTestId('library-open-conversation').click();
     await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
     await page.getByTestId('acp-chat-mode').click();

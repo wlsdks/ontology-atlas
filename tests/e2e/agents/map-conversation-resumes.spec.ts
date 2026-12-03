@@ -31,7 +31,7 @@ test('the map reopens the conversation a person left for another screen', async 
   expect(await methods(page)).toContain('session/load');
 
   await page.goto('/en/library/?guides=off&e2e=1');
-  await expect(page.getByTestId('library-workspace-wiki')).toBeVisible();
+  await expect(page.getByTestId('library-workspace-panel')).toBeVisible();
 
   await openMapChat(page);
   const after = await methods(page);

@@ -9,7 +9,6 @@ const DOCS = syntheticVault(990, 10);
 const STOPS: { go: { rail?: string; tab?: string; push?: string }; url?: RegExp; ready: string }[] = [
   { go: { rail: "architecture" }, url: /\/architecture\//, ready: '[data-testid="harness-views"]' },
   { go: { rail: "library" }, url: /\/library\//, ready: '[data-testid="library-workspace-panel"]' },
-  { go: { tab: "library-workspace-wiki" }, ready: "#library-workspace-tabpanel-wiki" },
   { go: { push: "/en/docs/" }, url: /^(?=.*\/docs\/)(?=.*[?&]slug=)/, ready: '[data-testid="map-documents-panel"]' },
   { go: { rail: "automations" }, url: /\/automations\//, ready: '[data-testid="automations-list"],[data-testid="automations-empty-workbench"]' },
   { go: { rail: "projects" }, url: /\/project\//, ready: '[data-testid="project-detail-body"]' },

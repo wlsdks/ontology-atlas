@@ -22,8 +22,10 @@ the same screen.
 A vault holds three kinds of file and **only one is the graph**. The Wiki draws sources and
 pages; the concept documents (the explicitly typed graph nodes) and the saved concept sets
 moved to the map's Documents view at `/docs` on 2026-12-03
-([the map's Documents view](../map/documents-view.md)). The strip keeps one Wiki tab, whose
-press returns an open page to the Wiki's home.
+([the map's Documents view](../map/documents-view.md)). The header strip holds no tab: the title
+names the Wiki, and the index's rows lead between the Wiki and Sources. While the index is folded
+(the agent dock open at a narrow window) the strip holds the Wiki and Sources pair instead, so
+Sources stays one press away.
 
 The Library supports general knowledge as well as documents associated with code.
 Sources remain original files; write-ups and filed answers remain wiki pages.
@@ -307,7 +309,7 @@ compact one. `How to use` holds the three source-to-wiki steps in an anchored po
 itself once per machine; at exactly one saved answer the questions door is that question, so
 reopening it is one press. Selecting a document replaces the overview or question desk. The
 index's first row gives it back — `Find evidence` on Wiki, `Overview` on Sources, selected
-while that home shows — as do a press on the tab already shown and Escape; focus then lands on
+while that home shows — as does Escape; focus then lands on
 that row. The row above an open document starts with the document's own facts and is one
 height for every kind. Below `lg`, Sources keeps the overview above the index;
 Wiki gives the question desk the available height and opens its page index with

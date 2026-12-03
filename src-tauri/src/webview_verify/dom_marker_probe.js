@@ -15,14 +15,9 @@
                                   rect.height > 0;
                               };
                               const libraryWorkspace = document.querySelector('[data-testid="library-workspace"]');
-                              const librarySelectedTab = libraryWorkspace?.querySelector('[role="tab"][aria-selected="true"]');
-                              const librarySelectedPanelId = librarySelectedTab?.getAttribute("aria-controls") || "";
-                              const librarySelectedPanel = librarySelectedPanelId
-                                ? document.getElementById(librarySelectedPanelId)
-                                : null;
-                              const librarySelectedPanelVisible = aiSettingsVisible(librarySelectedPanel);
-                              const librarySelectedTabKey = (librarySelectedTab?.id || "")
-                                .replace("library-workspace-tab-", "");
+                              const libraryPanelVisible = aiSettingsVisible(
+                                libraryWorkspace?.querySelector('[data-testid="library-workspace-panel"]') || null
+                              );
                               const mapDocumentsPanel = document.querySelector('[data-testid="map-documents-panel"]');
                               const mapDocumentsPanelVisible = aiSettingsVisible(mapDocumentsPanel);
                               const mapDocumentsHeadingCount = mapDocumentsPanel
@@ -293,15 +288,8 @@
                                   libraryNav: Boolean(document.querySelector('nav a[href*="/library"]')),
                                   briefingSurface: aiSettingsVisible(document.querySelector('main[data-briefing-surface] h1')),
                                   briefingRepositoryControl: aiSettingsVisible(document.querySelector('main[data-briefing-surface] header h1 + span + button:not([disabled]):not([data-testid="briefing-settings"])')),
-                                  librarySurface: Boolean(
-                                    aiSettingsVisible(libraryWorkspace) &&
-                                    librarySelectedTab &&
-                                    librarySelectedPanelVisible &&
-                                    librarySelectedTab.getAttribute("aria-controls") === librarySelectedPanel?.id &&
-                                    librarySelectedPanel?.getAttribute("aria-labelledby") === librarySelectedTab.id
-                                  ),
-                                  librarySelectedTab: librarySelectedTabKey,
-                                  librarySelectedPanelVisible,
+                                  librarySurface: Boolean(aiSettingsVisible(libraryWorkspace) && libraryPanelVisible),
+                                  libraryPanelVisible,
                                   mapDocumentsPanelVisible,
                                   mapDocumentsHeadingCount,
                                   mapDocumentsReaderVisible,

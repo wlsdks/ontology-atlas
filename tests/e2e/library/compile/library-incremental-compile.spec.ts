@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 
 import { seedFirstRunSeen } from "../../first-run-seed";
 import { installLibraryWorkHarness } from "../../library-work-harness";
+import { openWikiPlace } from "../wiki-place";
 
 const SOURCE = "# Release decision\n\nRelease is September 22, approved by Mira on September 10.\n";
 const HASH = createHash("sha256").update(SOURCE).digest("hex");
@@ -41,7 +42,7 @@ test("a current source write-up revises an outdated related page; approval updat
   await browser.getByTestId("library-guide-open").click();
   await expect(browser.getByText("1 existing page needs rechecking", { exact: false }).first()).toBeVisible();
   await browser.keyboard.press("Escape");
-  await browser.getByTestId("library-workspace-wiki").click();
+  await openWikiPlace(browser);
   await browser.getByRole("button", { name: /Release research/ }).first().click();
   await captureEvidence(browser, "01-before-compile");
   await browser.getByTestId("library-index-home").click();

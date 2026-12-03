@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { openLibraryWorkScenario } from "../library-work-harness";
 import { waitFrames } from "../settle";
+import { openWikiPlace } from "./wiki-place";
 
 test.describe("Library live work activity", () => {
   test("visualizes a real ACP read, permission wait, and observed file revision", async ({ page }) => {
@@ -27,6 +28,8 @@ test.describe("Library live work activity", () => {
     await expect(overview).toHaveCount(0);
     await expect(page.getByTestId("library-page")).toHaveAttribute("data-library-state", "source");
     await expect(page.getByTestId("library-index")).toHaveAttribute("data-index-folded", "true");
+    // The folded index takes its rows with it, so the header holds the places instead.
+    await expect(page.getByTestId("library-place-sources")).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
     await expect(overview).toBeVisible();
 
@@ -75,6 +78,8 @@ test.describe("Library live work activity", () => {
     const harness = await openLibraryWorkScenario(page);
     await page.getByRole("button", { name: "Close conversation" }).click();
     await page.getByTestId("library-index-home").click();
+    // The index is beside the reader again, so its rows lead between the places and the header repeats none.
+    await expect(page.getByTestId("library-place-switch")).toHaveCount(0);
     const band = page.getByTestId("library-progress");
     await expect(band.getByTestId("library-work-line")).toBeVisible();
     await expect(band.getByTestId("library-work-current")).toHaveCount(0);
@@ -130,7 +135,7 @@ test.describe("Library live work activity", () => {
     // The reader's top row carries the work line at its right.
     await expect(page.getByTestId("library-work-current")).toHaveCount(1);
     await page.getByTestId("library-index-home").click();
-    await page.getByTestId("library-workspace-wiki").click();
+    await openWikiPlace(page);
     await expect(page.getByTestId("library-question-desk")).toBeVisible();
     await oneEach("the question desk");
   });

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { seedFirstRunSeen } from "../../first-run-seed";
 import { installLibraryCheckBridge, openLibraryCheckFolder } from "./library-check-fixture";
+import { openWikiPlace } from "../wiki-place";
 
 /**
  * No runtime (`acp_detect_runtimes` answers `[]`) and no `wiki/_log.md` make this a proof.
@@ -81,7 +82,7 @@ test.describe("the structural check is the app's own", () => {
 
   test("with no agent and no press, the landing opens a report listing every planted finding", async ({ page }) => {
     await openLibraryCheckFolder(page);
-    await page.getByTestId("library-workspace-wiki").click();
+    await openWikiPlace(page);
     await page.getByTestId("library-wiki").waitFor({ timeout: 30_000 });
 
     /* The column holds no agent door and no notice; the report's head says why nothing can run. */
@@ -117,7 +118,7 @@ test.describe("the structural check is the app's own", () => {
       }));
 
     await expect(page.getByTestId("library-strip-offtemplate")).toHaveCount(0);
-    await page.getByTestId("library-workspace-wiki").click();
+    await openWikiPlace(page);
     await page.getByTestId("library-open-report").click();
     await expect(page.getByTestId("library-check-structural")).toBeVisible({ timeout: 25_000 });
     const afterClause = await rowState();
@@ -176,7 +177,7 @@ test.describe("the structural check is the app's own", () => {
 
   test("the same list is there after quitting and reopening the app", async ({ page }) => {
     await openLibraryCheckFolder(page);
-    await page.getByTestId("library-workspace-wiki").click();
+    await openWikiPlace(page);
     await page.getByTestId("library-open-report").click();
     await openAdvisoryFold(page);
     await expect
@@ -217,14 +218,13 @@ test.describe("the index row's own state", () => {
          waiting for it would time out on a healthy app. */
       if (opened) {
         await page.goto("/en/library/?guides=off");
-        /* The switch is remembered, so wait for the switch itself: `library-sources` is
-           drawn only while that half is the chosen one. */
-        await page.getByTestId("library-workspace-wiki").waitFor({ timeout: 30_000 });
+        /* The place is remembered, so wait for the panel rather than either place's list. */
+        await page.getByTestId("library-workspace-panel").waitFor({ timeout: 30_000 });
       } else {
         await openLibraryCheckFolder(page);
         opened = true;
       }
-      await page.getByTestId("library-workspace-wiki").click();
+      await openWikiPlace(page);
       await page.getByTestId("library-wiki").waitFor({ timeout: 30_000 });
       if (condition !== "other-hover") {
         await page.getByTestId("library-open-report").click();

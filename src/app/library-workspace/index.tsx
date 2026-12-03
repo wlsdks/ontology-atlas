@@ -12,7 +12,7 @@ import {
   writeLibraryIndexSegment,
 } from '@/shared/lib/preferences/library-preferences';
 import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
-import { PageHeaderBar, TabBar } from '@/shared/ui';
+import { PageHeaderBar } from '@/shared/ui';
 
 import { fadeIn, prefersReducedMotion, tabSwitchFade, type LibraryTab } from './panel-arrival';
 import styles from './library-workspace.module.css';
@@ -37,6 +37,7 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   }, [folderRead, preferredSegment, sourceCount, wikiCount]);
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
   const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null);
+  const [placesHost, setPlacesHost] = useState<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const previousTab = useRef(tab);
   const resourceCount = sourceCount + wikiCount;
@@ -61,8 +62,6 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
     writeLibraryIndexSegment(next);
     void navigate({ to: '/$locale/library/', search: { ...search, tab: next }, hash: true, resetScroll: false });
   }, [navigate, search, tab]);
-  // The tab already shown takes its own press back to its home, so an open page needs no close control.
-  const showLibraryHomeRef = useRef<(() => void) | null>(null);
 
   return (
     <div data-testid="library-workspace" className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
@@ -71,44 +70,23 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
           frame="page"
           title={t('workspace.title')}
           titleAs="p"
-          titleClassName="max-md:sr-only"
-          tabs={
-            // Sources is a place inside the Wiki, not a tab of its own: the one tab names the Wiki for both.
-            <TabBar
-              variant="segmented"
-              ariaLabel={t('workspace.aria')}
-              activeKey="wiki"
-              onSelect={() => selectTab('wiki')}
-              onReselect={() => {
-                // From Sources the press only changes place, so an open source passage stays open.
-                if (tab === 'sources') selectTab('wiki');
-                else showLibraryHomeRef.current?.();
-              }}
-              idPrefix="library-workspace"
-              testId="library-workspace-tabs"
-              items={[
-                {
-                  key: 'wiki',
-                  label: t('workspace.wiki'),
-                  count: vault.manifest ? format.number(wikiCount) : undefined,
-                  countTitle: t('workspace.wikiCount'),
-                  testId: 'library-workspace-wiki',
-                },
-              ]}
-            />
-          }
+          // The places stand here only while the index is folded, so the title keeps its seat at every width.
+          titleClassName="max-sm:not-sr-only"
+          meta={vault.manifest ? (
+            <span data-testid="library-wiki-count" title={t('workspace.wikiCount')} className="text-label tabular-nums text-[color:var(--color-text-tertiary)]">
+              {format.number(wikiCount)}
+            </span>
+          ) : null}
+          tabs={<div ref={setPlacesHost} data-testid="library-strip-places" className="flex items-center gap-3 empty:hidden" />}
           actions={<div ref={setToolsHost} data-testid="library-strip-tools" className="flex items-center gap-1" />}
         />
       </div>
       <div
-        id="library-workspace-tabpanel-wiki"
-        role="tabpanel"
-        aria-labelledby="library-workspace-tab-wiki"
         ref={panelRef}
         data-testid="library-workspace-panel"
         className={`flex min-h-0 flex-1 ${styles.panel}`}
       >
-        <LibraryPage segment={tab} onSegmentChange={selectTab} toolsHost={toolsHost} showHomeRef={showLibraryHomeRef} />
+        <LibraryPage segment={tab} onSegmentChange={selectTab} toolsHost={toolsHost} placesHost={placesHost} />
       </div>
     </div>
   );

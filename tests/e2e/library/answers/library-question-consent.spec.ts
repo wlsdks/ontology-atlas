@@ -3,6 +3,7 @@ import { seedFirstRunSeen } from '../../first-run-seed';
 import { digest, wiki } from './library-question-desk-harness';
 import { installLibraryWorkHarness } from '../../library-work-harness';
 import { waitForAnimationsDone } from '../../settle';
+import { openWikiPlace } from '../wiki-place';
 
 test('Jev preview keeps the exact claim and long original passage reachable before consent', async ({ page }) => {
   const longPassage = 'Refund approval queues a stock restoration job; inventory changes only after that job runs. '.repeat(20);
@@ -34,7 +35,7 @@ test('Jev preview keeps the exact claim and long original passage reachable befo
   await page.getByRole('button', { name: /^Open (?:a|my) folder/ }).first().click();
   await expect(page.getByRole('heading', { name: 'Map', exact: true, level: 1 })).toBeVisible();
   await page.goto('/en/library/?tab=wiki&guides=off');
-  await page.getByTestId('library-workspace-wiki').click();
+  await openWikiPlace(page);
   await page.getByTestId('question-desk-input').fill('When does refund approval restore stock?');
   await page.getByTestId('question-desk-search').click();
   await expect(page.getByTestId('question-desk-results')).toBeVisible();

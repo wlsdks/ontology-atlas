@@ -66,7 +66,7 @@ test.describe("real browser text size setting at 200%", () => {
 
   test("the selected shared tab keeps the enlarged line box within its bounds", async ({ page }) => {
     await page.setViewportSize({ width: 1040, height: 900 });
-    await openRouteInAppAtBrowserZoom(page, "/ko/library/?guides=off");
+    await openRouteInAppAtBrowserZoom(page, "/ko/automations/?guides=off");
     const selected = page.locator('[role="tab"][aria-selected="true"]');
     await expect(selected).toHaveCount(1);
     await expect(selected).toBeVisible({ timeout: 30_000 });

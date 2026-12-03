@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { useLocalVault, useVaultIdentityScope, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { isWikiPage } from "@/entities/docs-vault";
@@ -54,6 +54,7 @@ import { LibraryNoFolderStage } from "./library-page/LibraryNoFolderStage";
 import { LibraryEmptyFolderStage } from "./library-page/LibraryEmptyFolderStage";
 import { SourceCopyStrip } from "./first-run/SourceCopyStrip";
 import { LibraryIndexColumn } from "./library-page/LibraryIndexColumn";
+import { LibraryPlaceSwitch } from "./library-page/LibraryPlaceSwitch";
 import { LibraryDocumentColumn } from "./library-page/LibraryDocumentColumn";
 import { LibraryHomePopovers } from "./home/LibraryHomePopovers";
 import { AgentDoor } from "./agent/AgentDoor";
@@ -74,12 +75,12 @@ import { answerFilingKind } from "../model/turns/library-answer";
 import { agentWriterId } from "../model/turns/writer-id";
 import { wikiRevisionStamp } from "../model/turns/wiki-revision-stamp";
 
-export function LibraryPage({ segment, onSegmentChange, toolsHost = null, showHomeRef }: {
+export function LibraryPage({ segment, onSegmentChange, toolsHost = null, placesHost = null }: {
   segment?: LibraryIndexSegment;
   onSegmentChange?: (segment: LibraryIndexSegment) => void;
   toolsHost?: HTMLElement | null;
-  /** Receives the press that leaves an open page for the tab's home, for a press on the tab already shown. */
-  showHomeRef?: Ref<(() => void) | null>;
+  /** Beside the header's title: where the Wiki and Sources places stand while the index is folded. */
+  placesHost?: HTMLElement | null;
 } = {}) {
   const reducedMotion = usePrefersReducedMotion();
   const t = useTranslations("library");
@@ -148,7 +149,6 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, showHo
       onSegmentChange?.(nextSegment);
     }
   }, [onSegmentChange, workVaultScope]);
-  useImperativeHandle(showHomeRef, () => () => choose(null), [choose]);
   const changeSegment = useCallback((next: LibraryIndexSegment) => {
     writeLibraryIndexSegment(next);
     onSegmentChange?.(next);
@@ -447,6 +447,9 @@ export function LibraryPage({ segment, onSegmentChange, toolsHost = null, showHo
       className="topology-ui-scale relative flex min-h-0 w-full flex-1 bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)] max-lg:flex-col"
     >
       <h1 className="sr-only">{indexTitle}</h1>
+      {placesHost && indexFolded && !libraryIsEmpty ? (
+        <LibraryPlaceSwitch host={placesHost} place={indexSegment} onChange={changeSegment} t={t} />
+      ) : null}
       <LibraryIndexColumn
         segment={segment} onSegmentChange={changeSegment} toolsHost={toolsHost} t={t} localVault={localVault} workVaultScope={workVaultScope}
         handle={handle} nativeVaultRootPath={nativeVaultRootPath}

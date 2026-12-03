@@ -153,7 +153,7 @@ test.describe("the Wiki column is the wiki's index", () => {
     test.setTimeout(240_000);
     const count = 20_000;
     await openWiki(page, manyPages(count));
-    await expect(page.getByTestId("library-workspace-wiki")).toHaveAccessibleName(`Wiki, ${count.toLocaleString("en-US")}`, { timeout: 120_000 });
+    await expect(page.getByTestId("library-wiki-count")).toHaveText(count.toLocaleString("en-US"), { timeout: 120_000 });
     const index = page.getByTestId("wiki-index");
     await expect(index.getByRole("button", { name: `Show all ${count.toLocaleString("en-US")}` })).toBeVisible({ timeout: 60_000 });
     const perGroup = await currentFrame(page).locator("[data-index-row]").evaluateAll((rows) => {

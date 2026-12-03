@@ -162,8 +162,7 @@ export function buildWebviewEvidencePayload(
         proof: "library-rendered-surface",
         status: markers.librarySurface === true && markers.libraryNav === true ? "proved" : "incomplete",
         route,
-        selectedTab: markerText(markers, "librarySelectedTab"),
-        selectedPanelVisible: markers.librarySelectedPanelVisible === true,
+        panelVisible: markers.libraryPanelVisible === true,
       }
     : null;
   const documentsRoute = /\/docs\/?(?:\?|$)/.test(route);

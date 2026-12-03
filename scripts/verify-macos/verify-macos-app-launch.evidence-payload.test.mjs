@@ -204,14 +204,13 @@ test("WebView evidence records a rendered zero-ontology starter in the map's Doc
 test("WebView evidence records the rendered Wiki surface", () => {
   const evidence = verifier.buildWebviewEvidencePayload({
     href: "tauri://localhost/ko/library/",
-    markers: { libraryNav: true, librarySurface: true, librarySelectedTab: "wiki", librarySelectedPanelVisible: true },
+    markers: { libraryNav: true, librarySurface: true, libraryPanelVisible: true },
   });
 
   assert.deepEqual(evidence.librarySurfaceProof, {
     proof: "library-rendered-surface",
     status: "proved",
     route: "/ko/library/",
-    selectedTab: "wiki",
-    selectedPanelVisible: true,
+    panelVisible: true,
   });
 });

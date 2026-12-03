@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { openWikiPlace } from "../wiki-place";
 
 /**
  * One planted folder shared by the recovery and touch-target proofs; a spec may not import
@@ -201,13 +202,13 @@ export async function openLibraryCheckFolder(page: Page) {
   const rail = page.getByTestId("app-nav-rail-item-library");
   if (await rail.isVisible().catch(() => false)) await rail.click();
   else await page.goto("/en/library/?guides=off");
-  await page.getByTestId("library-workspace-wiki").waitFor({ timeout: 30_000 });
+  await page.getByTestId("library-workspace-panel").waitFor({ timeout: 30_000 });
 }
 
 /** The folder, the Wiki half of the index, and the Check-results page open in the pane. */
 export async function openLibraryCheckReport(page: Page) {
   await openLibraryCheckFolder(page);
-  await page.getByTestId("library-workspace-wiki").click();
+  await openWikiPlace(page);
   await page.getByTestId("library-wiki").waitFor({ timeout: 30_000 });
   await page.getByTestId("library-open-report").click();
   await expect(page.getByTestId("library-check-structural")).toBeVisible({ timeout: 25_000 });

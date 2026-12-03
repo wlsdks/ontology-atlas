@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import { expect, test, type Page } from "@playwright/test";
+import { openWikiPlace } from "../library/wiki-place";
 
 import type { VectorStatus } from "../../../src/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors";
 import { seedFirstRunSeen } from "../first-run-seed";
@@ -44,14 +45,11 @@ async function goTo(page: Page, destination: "map" | "library" | "architecture" 
   else await expect(page).toHaveURL(new RegExp(`/${destination}/`));
 }
 
-/** The Wiki's desk is its home: a press on the Wiki tab leaves the Sources place or an open page for it. */
+/** The Wiki's desk is its home: the Wiki place, then its home row, leaves Sources or an open page for it. */
 async function goToDesk(page: Page) {
   await goTo(page, "library");
-  // The tab row arrives after the address does; asking once before it mounts skips the press.
-  const wiki = page.getByTestId("library-workspace-wiki");
-  await expect(wiki).toBeVisible();
-  await wiki.click();
-  await expect(wiki).toHaveAttribute("aria-selected", "true");
+  await openWikiPlace(page);
+  await page.getByTestId("library-index-home").click();
   await expect(deskLine(page)).toBeVisible();
 }
 

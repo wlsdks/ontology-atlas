@@ -162,7 +162,7 @@ test('a document link and the last unsaved keystroke survive a view switch and a
   await page.getByRole('tab', { name: 'Edit', exact: true }).click();
   await expect(editor).toHaveValue(`${original}\n\nUnsaved round trip.`);
   await page.getByTestId('app-nav-rail-item-library').click();
-  await expect(page.getByTestId('library-workspace-tabs')).toBeVisible();
+  await expect(page.getByTestId('library-workspace-panel')).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/en\/docs\//);
   expect(new URL(page.url()).searchParams.get('slug')).toBe('capabilities/checkout');
