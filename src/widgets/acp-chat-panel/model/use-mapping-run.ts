@@ -39,7 +39,7 @@ export interface MappingSessionPort {
   /** A request the person sent while the agent started, or a door's request, waits to go out first. */
   otherRequestWaiting: boolean;
   /** Sends `text` to the agent; the transcript shows only `shown`. */
-  send: (text: string, shown: string) => Promise<void>;
+  send: (text: string, shown: string) => Promise<unknown>;
   newConversation: () => Promise<void>;
   /** The folder's file map the turn's baseline compares; a new value is a reload of the folder. */
   folderFiles: object | null;

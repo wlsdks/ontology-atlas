@@ -131,6 +131,8 @@ export interface AcpChatPanelProps {
   requestScopeKey?: string;
   onOpeningRequestSent?: (nonce: number) => void;
   onOpeningRequestRejected?: (nonce: number) => void;
+  /** A plain opening request the ready session did not start, so its host can give it back. */
+  onOpeningRequestUnsent?: (nonce: number) => void;
   /** Keeps the unsent sentence for a host that unmounts the panel; read once on mount. */
   draftStore?: DraftStore;
   /** Judges a file write before the person decides; null for a request it has no opinion on. */

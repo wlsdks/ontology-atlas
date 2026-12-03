@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { libraryRingRun } from './use-work-run';
 import { workRuns } from './work-run-store';
 import type { TurnRun } from './turn-run';
 
@@ -27,6 +28,17 @@ describe('a Library turn that may write, held by the app session', () => {
     expect(turn(id).written).toEqual(['wiki/a.md']);
     workRuns.finishTurn(id, { outcome: 'completed', events: [write('wiki/a.md'), write('wiki/b.md')], vaultRoot: ROOT }, 2_000);
     expect(turn(id)).toMatchObject({ phase: 'written', written: ['wiki/a.md', 'wiki/b.md'], card: 'open', unseen: true });
+  });
+
+  it('leaves an Unknowns turn off the Library ring, which still follows a Library turn', () => {
+    for (const door of ['settle', 'answer'] as const) {
+      workRuns.beginTurn({
+        folder: FOLDER, folderName: 'launch', owner: `unknowns:${OWNER}`, runtimeId: 'claude-acp', agent: 'Claude Agent', door, request: '', startedAt: 500,
+      });
+    }
+    expect(libraryRingRun(workRuns.read(), FOLDER)).toBeNull();
+    const compile = begin();
+    expect(libraryRingRun(workRuns.read(), FOLDER)?.run.id).toBe(compile);
   });
 
   it('marks a run tool or a write outside the folder as beyond what Atlas can see', () => {

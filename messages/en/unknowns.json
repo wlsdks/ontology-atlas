@@ -1,5 +1,21 @@
 {
   "title": "Unknowns",
   "lede": "What this folder's documents say they do not know.",
-  "empty": "These documents record nothing unknown."
+  "empty": "These documents record nothing unknown.",
+  "figureUnread": "Not read yet",
+  "figureNeedsRun": "Needs a run",
+  "figureForYou": "For you",
+  "settle": "Settle by reading",
+  "settleScope": "Reads the code behind {count, plural, one {the next line} other {the next # lines}}",
+  "afterTurn": "Of {sent}: {gone} settled or removed, {asked} became questions, {run} need a run, {same} unchanged",
+  "answerLabel": "Your answer",
+  "answerAction": "Record the answer",
+  "copyQuestions": "Copy the questions",
+  "raised": "A person reserved this document. Open it to decide.",
+  "unreadable": "{count, plural, one {# document could not be read} other {# documents could not be read}}",
+  "emptyWhy": "A line appears here when a concept document lists it under Uncertainty.",
+  "turnRunning": "The agent is still working.",
+  "transfer": "The coding agent sends requests directly to its provider; Atlas does not record that traffic.",
+  "readFailed": "Could not read this folder's documents.",
+  "readAgain": "Read again"
 }

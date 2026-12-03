@@ -489,12 +489,12 @@ describe('focused checks --slice', () => {
   it('keeps a slice\'s per-file gates and leaves only the costly repo-wide lanes to the integration tree', () => {
     const output = [], ran = [];
     const status = runSuggestFocusedChecks({
-      argv: ['--', '--run', '--slice', 'src/shared/lib/cn.ts', 'src-tauri/src/lib.rs', 'src-tauri/Cargo.toml', 'messages/en/common.json'],
+      argv: ['--', '--run', '--slice', 'src/shared/lib/cn.ts', 'src/views/unknowns/model/settle-batch.ts', 'src-tauri/src/lib.rs', 'src-tauri/Cargo.toml', 'messages/en/common.json'],
       stdout: { write: text => output.push(text) },
       spawn(command) { ran.push(command); return { status: 0, stdout: '' }; },
     });
     assert.equal(status, 0);
-    assert.ok(ran.includes('pnpm exec eslint --max-warnings 0 src/shared/lib/cn.ts'), 'lint on the touched file');
+    assert.ok(ran.includes('pnpm exec eslint --max-warnings 0 src/shared/lib/cn.ts src/views/unknowns/model/settle-batch.ts'), 'lint on the touched files');
     assert.ok(ran.some((c) => c.startsWith('pnpm exec vitest related --run')), 'unit suites reaching the touched file');
     assert.ok(ran.some((c) => c.includes('cargo clippy')), 'the Rust lane when src-tauri changed');
     assert.ok(ran.some((c) => c.includes('playwright test')), 'the e2e spec that reaches the touched file');
@@ -502,10 +502,41 @@ describe('focused checks --slice', () => {
       assert.ok(ran.some((c) => c.startsWith(cheap)), `${cheap} is a per-file gate and stays with the slice`);
     }
     assert.ok(ran.some((c) => c.includes('tests/contract/security/security-surfaces.contract.test.ts')), 'the security-surfaces contract stays for src-tauri');
-    for (const repoWide of [/^pnpm typecheck\b/, /^pnpm knip\b/, /^pnpm test:contracts\b/, /^pnpm build(?:\s|$)/, /^pnpm test:mcp:/]) {
+    for (const repoWide of [/^pnpm typecheck\b/, /^pnpm knip\b/, /^pnpm test:contracts\b/, /^pnpm build\b/, /^pnpm test:mcp:/]) {
       assert.ok(!ran.some((c) => repoWide.test(c)), `${repoWide} runs once on the integration tree, not per slice`);
     }
     assert.match(output.join(''), /--slice: \d+ repo-wide check\(s\) left for the lead's run on the integration tree/);
+    assert.ok(!ran.some((c) => c.includes('web-surface-smoke')), 'the spec that reads the built site waits for the integration tree');
+    assert.match(output.join(''), /--slice: tests\/e2e\/web-surface-smoke\.spec\.ts reads the built site; left for the integration tree's run\./);
+  });
+
+  it('runs a spec that reads the built site there outside --slice, even alone', () => {
+    const ran = [];
+    runSuggestFocusedChecks({
+      argv: ['--', '--run', 'src/shared/lib/desktop-shell/desktop-shell.ts'],
+      stdout: { write() {} },
+      spawn(command) { ran.push(command); return { status: 0, stdout: '' }; },
+    });
+    assert.ok(ran.some((c) => /^pnpm build:unless-built && PLAYWRIGHT_STATIC=1 .*web-surface-smoke/.test(c)), ran.join('\n'));
+  });
+
+  it('runs the Unknowns specs for an edit to the screen or its reader', () => {
+    for (const path of [
+      'src/views/unknowns/ui/UnknownsPage.tsx',
+      'src/views/unknowns/model/settle-batch.ts',
+      'src-tauri/src/vault/recorded_unknowns.rs',
+      'src-tauri/crates/vault-document/src/recorded_unknowns.rs',
+    ]) {
+      const ran = [];
+      runSuggestFocusedChecks({
+        argv: ['--', '--run', '--slice', path],
+        stdout: { write() {} },
+        spawn(command) { ran.push(command); return { status: 0, stdout: '' }; },
+      });
+      const e2e = ran.filter((c) => c.includes('playwright test'));
+      assert.ok(e2e.some((c) => c.includes('tests/e2e/unknowns/unknowns-screen.spec.ts') && c.includes('tests/e2e/unknowns/unknowns-turn.spec.ts')), `${path}: ${e2e.join(' | ')}`);
+      assert.ok(!ran.some((c) => /^pnpm build\b/.test(c)), `${path}: a slice builds nothing`);
+    }
   });
 
   it('plans no Rust lane for a slice that leaves src-tauri alone', () => {

@@ -334,6 +334,7 @@ pub fn run() {
             vault::read::read_vault_text_tail,
             vault::read::read_vault_binary_file,
             vault::recorded_unknowns::recorded_unknowns,
+            vault::recorded_unknowns::recorded_unknown_counts,
             organization::organization_overview,
             organization::organization_judge_write,
             organization::organization_rule,

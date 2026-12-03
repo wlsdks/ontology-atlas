@@ -38,6 +38,8 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'vault/read.rs', fn: 'read_vault_text_tail', because: 'reads the end of a file' },
   { file: 'vault/read.rs', fn: 'read_vault_binary_file', because: 'reads a file of any size' },
   { file: 'vault/library_collections.rs', fn: 'read_library_collections', because: 'reads a vault file' },
+  { file: 'vault/recorded_unknowns.rs', fn: 'recorded_unknowns', because: 'reads every concept document in the vault' },
+  { file: 'vault/recorded_unknowns.rs', fn: 'recorded_unknown_counts', because: 'reads every concept document in the vault' },
   { file: 'organization/mod.rs', fn: 'organization_overview', because: 'reads every organization document and the sources they cite' },
   { file: 'organization/mod.rs', fn: 'organization_judge_write', because: 'reads the organization folder and the sources a write cites' },
   { file: 'organization/mod.rs', fn: 'organization_rule', because: 'reads the organization folder and syncs a document' },

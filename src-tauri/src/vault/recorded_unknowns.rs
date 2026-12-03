@@ -1,5 +1,6 @@
-//! The Unknowns screen's one read: what the open folder's concept documents record that they do
-//! not know (`vault_document::recorded_unknowns`), walked on the folder's read pool.
+//! What the open folder's concept documents record that they do not know: the Unknowns screen's
+//! rows (`vault_document::recorded_unknowns`) and the rail's counts of them
+//! (`vault_document::recorded_unknown_counts`), each walked on the folder's read pool.
 
 use crate::open_vault::pool::{run_on, Pool};
 
@@ -19,9 +20,23 @@ pub(crate) async fn recorded_unknowns(
     .await?)
 }
 
+/// How many unknowns of each figure the granted folder at `root_path` records, without their
+/// text; refused as `recorded_unknowns` is.
+#[tauri::command]
+pub(crate) async fn recorded_unknown_counts(
+    root_path: String,
+) -> Result<vault_document::RecordedUnknownCounts, String> {
+    let root = canonical_root(&root_path)?;
+    let vault = confined_files::VaultRoot::open(&root).map_err(|error| error.to_string())?;
+    Ok(run_on(Pool::Read, move || {
+        Ok(vault_document::recorded_unknown_counts(&vault))
+    })
+    .await?)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::recorded_unknowns;
+    use super::{recorded_unknown_counts, recorded_unknowns};
     use crate::vault::grants::EnforcedScope;
 
     #[test]
@@ -53,6 +68,19 @@ mod tests {
         assert_eq!(json["documentsRead"], 1);
         assert_eq!(json["rows"][0]["slug"], "domains/shop");
         assert_eq!(json["rows"][0]["state"], "needsRun");
+
+        let refused = tauri::async_runtime::block_on(recorded_unknown_counts(
+            elsewhere.to_string_lossy().to_string(),
+        ))
+        .unwrap_err();
+        assert!(refused.contains("not-granted"), "{refused}");
+        let counts = tauri::async_runtime::block_on(recorded_unknown_counts(
+            vault.to_string_lossy().to_string(),
+        ))
+        .unwrap();
+        let json = serde_json::to_value(&counts).unwrap();
+        assert_eq!(json["needsRun"], 1);
+        assert_eq!(json["documentsRead"], 1);
 
         drop(scope);
         let _ = std::fs::remove_dir_all(&base);

@@ -27,19 +27,19 @@ Ontology Atlas is a local-first workbench that keeps one reviewable Markdown rec
 - Any backend, login, account, or hosted store holding the person's meaning.
 
 ## Uncertainty
-Not mapped yet: 43 of 44 areas, 75 of 81 abilities.
-- Not mapped yet: src/views (27 of 27 abilities not on the map)
-- Not mapped yet: src-tauri/crates (10 of 12 abilities not on the map)
+Not mapped yet: 41 of 42 areas, 77 of 84 abilities.
+- Not mapped yet: src/views (28 of 28 abilities not on the map)
+- Not mapped yet: src-tauri/crates (12 of 14 abilities not on the map)
 - Not mapped yet: src-tauri/src (8 of 8 abilities not on the map)
-- Not mapped yet: src/features (7 of 9 abilities not on the map)
+- Not mapped yet: src/features (8 of 10 abilities not on the map)
 - Not mapped yet: src/widgets/ontology-map (4 of 5 abilities not on the map)
 - Not mapped yet: src/entities (4 of 4 abilities not on the map)
-- Not mapped yet: src/shared (2 of 2 abilities not on the map)
 - Not mapped yet: src/widgets/acp-chat-panel (2 of 2 abilities not on the map)
+- Not mapped yet: src/shared (1 of 2 abilities not on the map)
 - Not mapped yet: src/widgets/atlas-git-panel (1 of 1 ability not on the map)
 - Not mapped yet: src/widgets/work-tracks (1 of 1 ability not on the map)
-- Not mapped yet: src/widgets/vault-agent-panel (1 of 1 ability not on the map)
 - Not mapped yet: src/app (1 of 1 ability not on the map)
+- Not mapped yet: src/widgets/library-sources-overview (1 of 1 ability not on the map)
 
 - Built from `README.md`, `AGENTS.md`, `docs/PRODUCT-DIRECTION.md`, `docs/ARCHITECTURE.md`, section 0 of `docs/FEATURES.md` (the rest by heading only) and a file-level reading of the four domains; `docs/ontology` was not read.
 - Initial construction ran, rendered and tested nothing and did not open `src-tauri/`; nodes describe source readings, often headers and imports.

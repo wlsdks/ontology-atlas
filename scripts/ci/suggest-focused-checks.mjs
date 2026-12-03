@@ -151,7 +151,29 @@ export const STATIC_BUILD_PAYS_OFF_AT_SPECS = 3;
  */
 const SPECS_THAT_READ_THE_BUILT_SITE = new Set(['tests/e2e/web-surface-smoke.spec.ts']);
 
-export function collapsePlaywrightCommands(commands) {
+/**
+ * A slice builds nothing: the build is a repo-wide lane the integration tree runs once. So a spec
+ * that reads the built site is taken out of a slice's run and named in `left`.
+ */
+export function withoutBuiltSiteSpecs(commands) {
+  const left = [];
+  const out = [];
+  for (const c of commands) {
+    if (!c.command.startsWith(PLAYWRIGHT_PREFIX)) {
+      out.push(c);
+      continue;
+    }
+    const specs = c.command.slice(PLAYWRIGHT_PREFIX.length).trim().split(/\s+/);
+    const kept = specs.filter((spec) => !SPECS_THAT_READ_THE_BUILT_SITE.has(spec));
+    for (const spec of specs) if (SPECS_THAT_READ_THE_BUILT_SITE.has(spec) && !left.includes(spec)) left.push(spec);
+    if (kept.length === specs.length) out.push(c);
+    else if (kept.length > 0) out.push({ ...c, command: PLAYWRIGHT_PREFIX + kept.join(' ') });
+  }
+  return { commands: out, left };
+}
+
+/** `staticBuild: false` (a slice) keeps every merged run on the dev server. */
+export function collapsePlaywrightCommands(commands, { staticBuild = true } = {}) {
   const specs = [];
   const seen = new Set();
   for (const c of commands) {
@@ -163,8 +185,8 @@ export function collapsePlaywrightCommands(commands) {
       }
     }
   }
-  const staticRun =
-    specs.length >= STATIC_BUILD_PAYS_OFF_AT_SPECS || specs.some((spec) => SPECS_THAT_READ_THE_BUILT_SITE.has(spec));
+  const staticRun = staticBuild
+    && (specs.length >= STATIC_BUILD_PAYS_OFF_AT_SPECS || specs.some((spec) => SPECS_THAT_READ_THE_BUILT_SITE.has(spec)));
   // One invocation already — nothing to gain, and rewriting it would only lose the
   // suggester's own wording.
   if (!staticRun && commands.filter((c) => c.command.startsWith(PLAYWRIGHT_PREFIX)).length < 2) {
@@ -239,13 +261,21 @@ export function runFocusedChecks({
   stdout = process.stdout,
   spawn = spawnSync,
   scripts = packageScripts(cwd),
+  slice = false,
 } = {}) {
+  if (slice) {
+    const builtSite = withoutBuiltSiteSpecs(commands);
+    commands = builtSite.commands;
+    if (builtSite.left.length > 0) {
+      stdout.write(`[focused-checks] --slice: ${builtSite.left.join(' ')} reads the built site; left for the integration tree's run.\n`);
+    }
+  }
   if (commands.length === 0) {
     stdout.write('[focused-checks] nothing to run: no check matches the changed paths.\n');
     return 0;
   }
   const before = commands.length;
-  commands = collapsePlaywrightCommands(commands);
+  commands = collapsePlaywrightCommands(commands, { staticBuild: !slice });
   if (commands.length !== before) {
     stdout.write(
       `[focused-checks] collapsed ${before - commands.length + 1} e2e commands into one Playwright run ` +
@@ -335,7 +365,7 @@ export function runSuggestFocusedChecks({
     stdout.write(`${formatFocusedCheckSuggestions(suggestions)}\n`);
     if (!run) return 0;
     const checked = !explicit && baseRev ? tryContentTree({ cwd, spawn }) : null;
-    const code = runFocusedChecks({ commands: suggestions.commands, cwd, stdout, spawn });
+    const code = runFocusedChecks({ commands: suggestions.commands, cwd, stdout, spawn, slice });
     if (code === 0 && checked) recordPassedRun({ baseRev, checked, cwd, spawn });
     return code;
   } catch (error) {

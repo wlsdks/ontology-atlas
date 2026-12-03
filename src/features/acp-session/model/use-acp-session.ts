@@ -626,8 +626,8 @@ export function useAcpSession({
     }, shown),
     [captureTaskBaseline, finishTurn, gateOffRef, keepDiagnostic, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, vaultRoot],
   );
-  /** `shown`: the one line the transcript shows for a request the app wrote in full. */
-  const send = useCallback(async (text: string, shown?: string) => { await sendInternal(text, undefined, shown); }, [sendInternal]);
+  /** `shown`: the one line the transcript shows for a request the app wrote in full; whether it went. */
+  const send = useCallback((text: string, shown?: string): Promise<boolean> => sendInternal(text, undefined, shown), [sendInternal]);
   const sendInvestigation = useCallback((text: string, guard: InvestigationSendGuard) => sendInternal(text, guard), [sendInternal]);
 
   /** Asks the agent to cancel and answers every request still waiting with `cancelled`, as the protocol requires. */
