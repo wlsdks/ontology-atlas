@@ -46,4 +46,13 @@ describe('buildReadSourcesRequest', () => {
     expect(text).toContain('organization/roles/lead | role | Claims lead | Kim');
     expect(text).toContain('organization/_template.md');
   });
+
+  it('promises a later read and a request to correct, never a refusal with reasons, for shape', () => {
+    for (const locale of ['en', 'ko']) {
+      const text = buildReadSourcesRequest({ vaultRoot: '/v', sources: ['sources/a.md'], documents: [], locale });
+      expect(text).not.toMatch(/refused with the reasons|이유와 함께 거절/);
+      expect(text).toMatch(locale === 'en' ? /is set aside and you are asked to correct it/ : /따로 빼 두고 너에게 고쳐 달라고 해/);
+      expect(text).toMatch(locale === 'en' ? /Write the documents a claim links to as well, in the same turn/ : /주장이 가리키는 문서도 같은 턴에 함께 써/);
+    }
+  });
 });

@@ -27,4 +27,18 @@ describe('readDifference', () => {
     const after = overview({ documents: [document('organization/roles/lead', 'role', { relations: [relation(2)] })] });
     expect(readDifference(before, after)).toEqual({ claims: 0, differ: 0, known: 0 });
   });
+
+  it('counts nothing as no longer unknown for a document that left the overview', () => {
+    const lead = document('organization/roles/lead', 'role', { relations: [relation(1)], openQuestions: [{ text: 'Who?', ask: null }] });
+    const gone = document('organization/roles/gone', 'role', { relations: [relation(1)], openQuestions: [{ text: 'When?', ask: null }] });
+    const before = overview({
+      documents: [lead, gone],
+      notKnown: [
+        { slug: 'organization/roles/lead', missing: 'in', lastAnswerEnded: [] },
+        { slug: 'organization/roles/gone', missing: 'in', lastAnswerEnded: [] },
+      ],
+    });
+    const after = overview({ documents: [document('organization/roles/lead', 'role', { relations: [relation(1)] })] });
+    expect(readDifference(before, after).known).toBe(2);
+  });
 });

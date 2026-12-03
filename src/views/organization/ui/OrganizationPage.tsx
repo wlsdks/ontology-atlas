@@ -22,11 +22,13 @@ import {
   nativeOrganizationRestore,
   nativeOrganizationRule,
   organizationErrorCode,
+  type OrganizationOverview,
   type OverviewAnswer,
   type OverviewDocument,
   type OverviewRelation,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { Button, buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
@@ -34,6 +36,7 @@ import { useChatWidth } from '@/widgets/acp-chat-panel';
 
 import { buildReadSourcesRequest, sourcesToSend } from '../lib/read-sources-request';
 import { readSourcesScope, type ReadSourcesScopeRequest } from '../lib/read-sources-scope';
+import { buildRepairRequest, problemsToRepair } from '../lib/repair-request';
 import {
   arrivalSelection,
   documentKey,
@@ -48,6 +51,7 @@ import {
   type Selection,
 } from '../model/organization-lists';
 import { readDifference, type ReadDifference } from '../model/read-difference';
+import { sourcesReadInTurn } from '../model/sources-read';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
 import { useOrganizationAgent } from '../model/use-organization-agent';
 import { whatToAsk } from '../model/what-to-ask';
@@ -81,11 +85,17 @@ function turnToolEvents(completion: AcpTurnCompletion): TurnToolEvent[] {
   return tools;
 }
 
-/** A request from its press until its turn starts or the session does not start it. */
+/**
+ * A request from its press until its turn starts or the session does not start it. `read-sources`
+ * reads `sent`; `repair` asks the agent to correct what the overview set aside. `before` is the read
+ * the difference sentence is measured from: the one before the press, through its repair turn.
+ */
 interface StartingRequest {
   rootPath: string;
+  kind: 'read-sources' | 'repair';
   text: string;
   sent: string[];
+  before: OrganizationOverview;
 }
 
 /** How the open organization folder runs: where accounts differ, what was passed on, what nobody knows, and what is late. */
@@ -98,10 +108,24 @@ export function OrganizationPage() {
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const folder = useVaultSessionIdentityScope();
+  const organizationFolder = useMemo(() => isOrganizationFolder(vault.manifest?.docs ?? []), [vault.manifest]);
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   // A folder switching for another: the first opening keeps the open-a-folder stage, its button busy.
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
-  const { overview, failed, readNow } = useOrganizationOverview(mode === 'local' && !vaultLoading ? rootPath : null, vault.manifest);
+  // Any other open folder is never read, and nothing here writes organization documents into it.
+  const codebaseFolder = mode === 'local' && !vaultLoading && !organizationFolder;
+  // One writer per folder: any turn of it, whichever screen started it, blocks both acts here.
+  const folderTurnActive = useActiveTurn(folder) !== null;
+  // The folder a turn this dock started runs in; a turn of another folder never blocks this one.
+  const [turnRootPath, setTurnRootPath] = useState<string | null>(null);
+  const [starting, setStarting] = useState<StartingRequest | null>(null);
+  const startingHere = starting !== null && starting.rootPath === rootPath ? starting : null;
+  const running = (rootPath !== null && turnRootPath === rootPath) || folderTurnActive || startingHere !== null;
+  const { overview, failed, readNow } = useOrganizationOverview(
+    mode === 'local' && !vaultLoading && organizationFolder ? rootPath : null,
+    vault.manifest,
+    running,
+  );
   const documents = useMemo(() => (overview ? documentsBySlug(overview) : NO_DOCUMENTS), [overview]);
   const counts = useMemo(() => (overview ? organizationCounts(overview) : null), [overview]);
 
@@ -148,14 +172,7 @@ export function OrganizationPage() {
   const owner = `organization:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
   useTurnStage(owner, agent.open);
   const snapshot = useWorkRunSnapshot();
-  // One writer per folder: any turn of it, whichever screen started it, blocks both acts here.
-  const folderTurnActive = useActiveTurn(folder) !== null;
-  // The folder a turn this dock started runs in; a turn of another folder never blocks this one.
-  const [turnRootPath, setTurnRootPath] = useState<string | null>(null);
-  const [starting, setStarting] = useState<StartingRequest | null>(null);
   const [ruling, setRuling] = useState(false);
-  const startingHere = starting !== null && starting.rootPath === rootPath ? starting : null;
-  const running = (rootPath !== null && turnRootPath === rootPath) || folderTurnActive || startingHere !== null;
 
   // A read-the-sources turn's card opens this screen; its conversation stands in the dock.
   const { setOpen: setDockOpen } = agent;
@@ -171,18 +188,24 @@ export function OrganizationPage() {
   const shownDifference = difference && difference.rootPath === rootPath ? difference.value : null;
   const [sentSources, setSentSources] = useState<readonly string[]>([]);
   const startingRef = useRef(starting);
-  const overviewRef = useRef(overview);
   const openRootRef = useRef(rootPath);
   useEffect(() => {
     startingRef.current = starting;
-    overviewRef.current = overview;
     openRootRef.current = rootPath;
-  }, [overview, rootPath, starting]);
+  }, [rootPath, starting]);
 
-  const dockReady = agent.route === 'agent' && Boolean(agent.runtime && rootPath);
+  const dockReady = agent.route === 'agent' && Boolean(agent.runtime && rootPath) && organizationFolder;
   const blockedReason = running ? t('turnRunning') : dockReady ? null : tConnect('title');
   const toSend = useMemo(() => sourcesToSend(overview?.sourcesUnread ?? []), [overview]);
 
+  const { start: startAgent } = agent;
+  const send = useCallback((next: StartingRequest) => {
+    // The ref too: a session already ready starts the turn before the next render.
+    startingRef.current = next;
+    setStarting(next);
+    if (next.kind === 'read-sources') setSentSources(next.sent);
+    startAgent(next.text);
+  }, [startAgent]);
   const startReading = () => {
     if (!rootPath || !overview || toSend.length === 0 || blockedReason) return;
     const text = buildReadSourcesRequest({
@@ -191,12 +214,12 @@ export function OrganizationPage() {
       documents: overview.documents.map((doc) => ({ slug: doc.slug, type: doc.type, title: doc.title, holder: doc.type === 'role' ? holderOf(documents, doc.slug) : '' })),
       locale,
     });
-    const next = { rootPath, text, sent: toSend };
-    // The ref too: a session already ready starts the turn before the next render.
-    startingRef.current = next;
-    setStarting(next);
-    setSentSources(toSend);
-    agent.start(text);
+    send({ rootPath, kind: 'read-sources', text, sent: toSend, before: overview });
+  };
+  const repairable = overview ? problemsToRepair(overview.problems) : [];
+  const startRepair = () => {
+    if (!rootPath || !overview || repairable.length === 0 || blockedReason) return;
+    send({ rootPath, kind: 'repair', text: buildRepairRequest({ vaultRoot: rootPath, problems: overview.problems, locale }), sent: [], before: overview });
   };
   // A request the session did not start, or one the person closed the dock on, is taken back.
   const { withdraw } = agent;
@@ -219,7 +242,6 @@ export function OrganizationPage() {
       startingRef.current = null;
       setStarting(null);
     }
-    const before = overviewRef.current;
     const startedIn = start.vaultRoot;
     setTurnRootPath(startedIn);
     setDifference(null);
@@ -242,15 +264,25 @@ export function OrganizationPage() {
       setTurnRootPath((current) => (current === startedIn ? null : current));
       // A turn that ends after the folder was switched says nothing about the folder now open.
       if (!startedIn || openRootRef.current !== startedIn) return;
+      if (!pending) {
+        await readNow();
+        return;
+      }
+      // The log names only the files the turn shows it read, and only when it completed, so a
+      // source that yields no claim is not offered again and one left unread is.
+      const read = pending.kind === 'read-sources' ? sourcesReadInTurn(completion, pending.sent, startedIn) : [];
+      if (read.length > 0) await nativeOrganizationLogRead(startedIn, read, agentName, new Date().toISOString()).catch(() => undefined);
       const after = await readNow();
-      if (!pending || !after || !before || openRootRef.current !== startedIn) return;
-      // The log names the files sent, so a source that yields no claim is not offered again.
-      await nativeOrganizationLogRead(startedIn, pending.sent, agentName, new Date().toISOString()).catch(() => undefined);
-      if (openRootRef.current !== startedIn) return;
-      setDifference({ rootPath: startedIn, value: readDifference(before, after) });
-      void readNow();
+      if (!after || openRootRef.current !== startedIn) return;
+      // Shape is judged by reading: one repair turn per press, in this dock, before the sentence.
+      const toRepair = problemsToRepair(after.problems);
+      if (pending.kind === 'read-sources' && completion.outcome === 'completed' && toRepair.length > 0) {
+        send({ rootPath: startedIn, kind: 'repair', text: buildRepairRequest({ vaultRoot: startedIn, problems: toRepair, locale }), sent: [], before: pending.before });
+        return;
+      }
+      setDifference({ rootPath: startedIn, value: readDifference(pending.before, after) });
     };
-  }, [agent.runtime?.label, agentName, folder, owner, readNow, vault.handle?.name]);
+  }, [agent.runtime?.label, agentName, folder, locale, owner, readNow, send, vault.handle?.name]);
 
   const observeWork = useCallback((work: TurnWorkReport | null) => {
     const turnId = workRuns.turnOwnedBy(owner);
@@ -295,12 +327,14 @@ export function OrganizationPage() {
     setHeldDetail({ rootPath, slug, relation: says });
     setRuling(true);
     try {
-      const count = await nativeOrganizationRule(rootPath, { slug, says, answer: answer.to ?? answer.answer, today: todayStamp() });
+      const ruled = await nativeOrganizationRule(rootPath, { slug, says, answer: answer.to ?? answer.answer, today: todayStamp() });
       await readNow();
-      toast.show(t('ruledOutToast', { count }), 'success', {
+      if (!ruled) return;
+      // Undo puts back this ruling's claims only, never an earlier ruling of the same relation.
+      toast.show(t('ruledOutToast', { count: ruled.claims.length }), 'success', {
         label: t('undo'),
         onClick: () => {
-          void nativeOrganizationRestore(rootPath, slug, says).then(() => readNow(), commandFailed);
+          void nativeOrganizationRestore(rootPath, slug, ruled).then(() => readNow(), commandFailed);
         },
       }, { description: `${titleOf(slug)} · ${relationLabel(says)}` });
     } catch (error) {
@@ -316,7 +350,9 @@ export function OrganizationPage() {
     ? 'loading'
     : mode === 'no-folder'
       ? 'no-folder'
-      : failed
+      : codebaseFolder
+        ? 'codebase'
+        : failed
         ? 'failed'
         : overview === null
           ? 'reading'
@@ -409,6 +445,13 @@ export function OrganizationPage() {
               title={t('lede')}
               action={<OpenVaultCta testId="organization-open-vault" className={TOUCH} />}
             />
+          ) : state === 'codebase' ? (
+            <FeatureStage
+              data-testid="organization-codebase-folder"
+              art={() => <OrganizationArtwork />}
+              title={t('codebaseTitle')}
+              body={t('codebaseBody')}
+            />
           ) : state === 'failed' ? (
             <FeatureStage
               data-testid="organization-failed"
@@ -458,18 +501,33 @@ export function OrganizationPage() {
                 </p>
               ) : null}
               {firstProblem ? (
-                <button
-                  type="button"
-                  data-testid="organization-set-aside"
-                  aria-pressed={selection === 'problems'}
-                  onClick={() => select('problems')}
-                  className={cn(
-                    'self-start text-left text-label underline-offset-2 hover:underline',
-                    selection === 'problems' ? 'text-[color:var(--color-text-primary)] underline' : 'text-[color:var(--color-text-tertiary)]',
-                  )}
-                >
-                  {t('setAsideReason', { count: overview.problems.length, reason: t(problemReasonKey(firstProblem.code), { key: firstProblem.code.split(':')[1] ?? '' }) })}
-                </button>
+                <div data-testid="organization-problems-line" className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <button
+                    type="button"
+                    data-testid="organization-set-aside"
+                    aria-pressed={selection === 'problems'}
+                    onClick={() => select('problems')}
+                    className={cn(
+                      'text-left text-label underline-offset-2 hover:underline',
+                      selection === 'problems' ? 'text-[color:var(--color-text-primary)] underline' : 'text-[color:var(--color-text-tertiary)]',
+                    )}
+                  >
+                    {t('setAsideReason', { count: overview.problems.length, reason: t(problemReasonKey(firstProblem.code), { key: firstProblem.code.split(':')[1] ?? '' }) })}
+                  </button>
+                  {repairable.length > 0 ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      data-testid="organization-repair"
+                      disabled={blockedReason !== null}
+                      aria-describedby={blockedReason ? 'organization-read-blocked' : undefined}
+                      onClick={startRepair}
+                      className="atlas-touch-floor"
+                    >
+                      {t('repair')}
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
               <div className="grid min-w-0 gap-6 @[44rem]/organization:grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)]">
                 <div className="flex min-w-0 flex-col gap-2">

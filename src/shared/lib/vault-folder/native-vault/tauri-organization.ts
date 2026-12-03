@@ -129,28 +129,45 @@ export async function nativeOrganizationOverview(rootPath: string, today: string
   return invoke<OrganizationOverview>('organization_overview', { rootPath, today });
 }
 
-/** The problems of an agent leaving `text` at the folder path `path`; empty when it may. `null` outside the app. */
-export async function nativeOrganizationJudgeWrite(rootPath: string, path: string, text: string): Promise<OrganizationProblem[] | null> {
-  const invoke = getTauriInvoke();
-  if (!invoke) return null;
-  return invoke<OrganizationProblem[]>('organization_judge_write', { rootPath, path, text });
+/**
+ * What the crate finds in an agent leaving `text` at the folder path `path`. `refused` holds only
+ * what no later correction can undo (a path outside `organization/`, a changed ruling or reading, a
+ * file on disk that cannot be read); `setAside` holds every other problem, which the overview later
+ * sets aside without stopping the write.
+ */
+export interface OrganizationJudgement {
+  refused: OrganizationProblem[];
+  setAside: OrganizationProblem[];
 }
 
-/** Says `answer` (a link's slug, or the literal) is how it is; answers how many claims were ruled out. */
+/** The crate's judgement of an agent leaving `text` at `path`; `null` outside the app. */
+export async function nativeOrganizationJudgeWrite(rootPath: string, path: string, text: string): Promise<OrganizationJudgement | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<OrganizationJudgement>('organization_judge_write', { rootPath, path, text });
+}
+
+/** The claims one ruling ruled out, by their index in the document, and the date it wrote. */
+export interface OrganizationRuling {
+  claims: number[];
+  on: string;
+}
+
+/** Says `answer` (a link's slug, or the literal) is how it is; `null` outside the app. */
 export async function nativeOrganizationRule(
   rootPath: string,
   ruling: { slug: string; says: string; answer: string; today: string },
-): Promise<number> {
+): Promise<OrganizationRuling | null> {
   const invoke = getTauriInvoke();
-  if (!invoke) return 0;
-  return invoke<number>('organization_rule', { rootPath, ...ruling });
+  if (!invoke) return null;
+  return invoke<OrganizationRuling>('organization_rule', { rootPath, ...ruling });
 }
 
-/** Undoes the rulings of `says` on `slug`; answers how many claims were restored. */
-export async function nativeOrganizationRestore(rootPath: string, slug: string, says: string): Promise<number> {
+/** Undoes one ruling: the `claims` it ruled out on `on`. Answers how many claims were restored. */
+export async function nativeOrganizationRestore(rootPath: string, slug: string, ruling: OrganizationRuling): Promise<number> {
   const invoke = getTauriInvoke();
   if (!invoke) return 0;
-  return invoke<number>('organization_restore', { rootPath, slug, says });
+  return invoke<number>('organization_restore', { rootPath, slug, claims: ruling.claims, on: ruling.on });
 }
 
 /** Appends one entry to `organization/_log.md`: `sources` were read at `at` by `writer`. */
