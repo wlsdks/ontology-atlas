@@ -387,8 +387,13 @@ One word per thing. The localized sentences are data in `messages/<locale>/`.
   has them. A shell command, and an agent outside the app's own conversations, are not
   judged; what they leave is caught only when the folder is read, and a changed ruling only
   in Git.
-- **A very large folder.** Reading and judging run in Rust off the interface thread; the
-  reader slice reports time and peak memory on 5,000 documents.
+- **A very large folder.** Reading and judging run in Rust off the interface thread. Measured
+  on copies of the fixture, release build, the crate called directly: 5,010 documents read in
+  0.15 to 0.20 s at 57 MiB peak, with 5.8 MB of answer and 0.13 to 0.16 s for one write
+  judgement; 50,010 documents in 1.6 to 1.7 s at 480 MiB, with 57.7 MB of answer and 1.5 s a
+  judgement. The first version is built for the thousands; the answer carries every claim
+  and its quote, so a folder in the tens of thousands needs the answer cut into pages
+  (Later).
 
 ## Out of scope
 
@@ -458,6 +463,8 @@ One word per thing. The localized sentences are data in `messages/<locale>/`.
    sources that must not leave the computer.
 6. One line in a codebase folder's Settings saying that the organization documents it holds
    belong in a folder of their own.
+7. The overview in pages, and a judgement that reads one document and the sources it cites
+   instead of the folder, for folders past ten thousand documents.
 
 ## Owner questions
 
