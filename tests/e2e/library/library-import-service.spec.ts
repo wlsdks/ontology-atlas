@@ -82,7 +82,7 @@ async function openDesktopSetup(page: import('@playwright/test').Page) {
   await page.goto('/en/');
   await page.getByRole('button', { name: /Open.*folder/i }).first().click();
   await expect(page.getByTestId('app-nav-rail')).toBeVisible();
-  await page.goto('/en/library/?guides=off');
+  await page.goto('/en/library/?tab=sources&guides=off');
   await page.getByTestId('library-import-open').click();
   await page.locator('[data-testid="library-import-service"][data-service="notion"]').click();
   await page.getByTestId('library-import-token').fill('fixture_value');
