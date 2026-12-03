@@ -643,14 +643,15 @@
      pair — combining it automatically with text-<step> would change tracking for ~1k elements at once, violating the "not a codification redesign" principle. The codex table specifies which tracking pairs with which, and new code applies that pair together.
      Apple optical principle: small steps use positive tracking to secure reading lines, large steps use negative tracking for cohesion. */
   /*
-   * The ramp is in `rem` so browser text-only zoom reaches it; each step equals its old px value over
-   * the 16px root. Chrome geometry, `--text-monument` and `DOC_COLUMN_PX` stay in px. Gate:
+   * The ramp is in `rem` so browser text-only zoom reaches it; each step is its px value over the
+   * 16px root (caption 10.5, label 11.5, body 13, body-lg 14.5).
+   * The four small steps rose one notch so Hangul stays legible at the app's default size. Chrome geometry, `--text-monument` and `DOC_COLUMN_PX` stay in px. Gate:
    * `tests/contract/typography/type-ramp-root-relative.contract.test.ts`.
    */
-  --text-caption: 0.59375rem; /* micro labels/legends/timestamps (pair: tracking-caption) */
-  --text-label: 0.6875rem; /* chips/badges/auxiliary labels (pair: tracking-label) */
-  --text-body: 0.78125rem; /* default body/list rows (pair: tracking-body) */
-  --text-body-lg: 0.875rem; /* emphasized body/subtitles (pair: tracking-body-lg) */
+  --text-caption: 0.65625rem; /* micro labels/legends/timestamps (pair: tracking-caption) */
+  --text-label: 0.71875rem; /* chips/badges/auxiliary labels (pair: tracking-label) */
+  --text-body: 0.8125rem; /* default body/list rows (pair: tracking-body) */
+  --text-body-lg: 0.90625rem; /* emphasized body/subtitles (pair: tracking-body-lg) */
   --text-title: 1rem; /* panel/card titles (pair: tracking-title) */
   /*
    * Size of authored prose, a step of its own rather than an alias of `--text-title`: it pairs with
@@ -709,10 +710,10 @@
      Values are on a 2px grid, and three pairs (label 16 · body 20 · title 24) have the same values as already used leading-4/5/6 — giving names to what is already the trend, not creating new specs.
 
      Korean sets the upper limit: Korean boxes are tighter than Latin, so same line height reads denser. So shared ramp values are set by **the margin Korean requires**, and Latin follows that margin (Latin is generous with wide line height, Korean is not generous with narrow line height). No locale branching — since the app mixes two languages in one paragraph, branching would misalign line heights within the same paragraph. */
-  --leading-caption: 0.875rem; /* Pair: text-caption 9.5px — micro label · transcript */
-  --leading-label: 1rem; /* Pair: text-label 11px — chip · badge */
-  --leading-body: 1.25rem; /* Pair: text-body 12.5px — default body · list row */
-  --leading-body-lg: 1.375rem; /* Pair: text-body-lg 14px — emphasized body · subtitle */
+  --leading-caption: 0.875rem; /* Pair: text-caption 10.5px — micro label · transcript */
+  --leading-label: 1rem; /* Pair: text-label 11.5px — chip · badge */
+  --leading-body: 1.25rem; /* Pair: text-body 13px — default body · list row */
+  --leading-body-lg: 1.375rem; /* Pair: text-body-lg 14.5px — emphasized body · subtitle */
   --leading-title: 1.5rem; /* Pair: text-title 16px — panel/card title */
   --leading-display: 1.75rem; /* Pair: text-display 23px — page headline */
   --leading-hero: 2.125rem; /* Pair: text-hero 30px — hero headline */
