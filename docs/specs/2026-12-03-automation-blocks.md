@@ -281,3 +281,5 @@ restoring the two forms, which save the same records.
 ## Revisions
 
 - 2026-12-03: first draft.
+- 2026-12-03: Import settings show no limit field: the catalogue has no copy for it, so an
+  import keeps the limit it was saved with (the default for a new one) and the sentence states it.

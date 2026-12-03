@@ -37,14 +37,20 @@ blocks joined left to right, **When → Do → Then**. When is On a schedule; Do
 against the wiki, Import from a connected service, Recheck concepts whose code changed or
 Propose one ontology improvement; Then is Leave it for review, Write wiki drafts or Mark concepts
 still accurate. Pressing a block shows, at the column's right inset, its settings (cadence,
-folders, service with scope and query, concepts per run, focus) with **Change block**, or the
-slot's blocks to pick from; a Then block shows its slot's blocks at once. The tab picks only the
+folders, service with scope and query and the folders an import writes into, concepts per run,
+focus) with **Change block**, or the slot's blocks to pick from; a Then block shows its slot's
+blocks at once. An import saved with several services names each one and lists the extra ones
+read-only, keeping them as saved. The tab picks only the
 default chain: Ontology starts on Propose one ontology improvement → Leave it for review, every
 six hours; Documents on Check sources → Leave it for review, every hour. Under the chain one
 sentence, **What will happen**, says the cadence, what a run reads and writes and what it never
-writes, with the agent-run cost under it. Only five chains save, the ones the runner executes; a
-Then that cannot follow its Do breaks the connector between them, names both blocks and disables
-saving, keeping every other pick. A chain that needs the agent while none is ready says its runs
+writes, with the agent-run cost under it; for a new source check it adds that saving starts a
+run at once, or at its next due time while another run holds the turn. Only five chains save,
+the ones the runner executes; a Then that cannot follow its Do breaks the connector between them,
+names both blocks and disables saving, keeping every other pick. A recheck outside a Git
+repository says so on the same line and cannot save. An edit that changes the Do block says it
+changes what the automation does. Saving a chain of the other tab's kind moves to that tab,
+where its row arrives. A chain that needs the agent while none is ready says its runs
 stop until one is signed in, with **Open Agents**, and still saves. While the automation runs a
 light travels its connectors and the builder says saved changes apply from the next run; after a
 failed run it says so with a press into its run history. A chain saves the same record, field
