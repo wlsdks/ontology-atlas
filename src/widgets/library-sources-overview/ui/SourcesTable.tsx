@@ -135,7 +135,7 @@ export function SourcesTable({
                   <span className={align === "end" ? undefined : "truncate"}>{columnLabel}</span>
                   {/* The order it is sorted in; an arrow here carries the direction. */}
                   {sorted ? (
-                    <span aria-hidden className="w-2.5 flex-none text-center text-[color:var(--color-text-secondary)]">
+                    <span aria-hidden className="w-3 flex-none text-center text-[color:var(--color-text-secondary)]">
                       {sort.direction === "ascending" ? "↑" : "↓"}
                     </span>
                   ) : null}
