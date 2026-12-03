@@ -11,16 +11,17 @@ routes: []
 ### `AppNavRail` (desktop, `lg:` and up — left side, on every page)
 - Destinations, in the order and with the hrefs of
   `src/widgets/app-nav-rail/ui/AppNavRail.tsx` and
-  `src/shared/config/destinations.ts`: Map (`/`, `/topology`) · Harness
+  `src/shared/config/destinations.ts`: Map (`/`, `/topology`, and its Documents view `/docs`) · Harness
   (`/architecture`) · Library (`/library`) · Automations (`/automations`) ·
   Projects (`/projects` or `/project/*`) ·
   Agents (`/agents`) · Changes (`/changes`) · Git (`/git`). MCP is a tab of Agents; `/mcp` redirects
   there and has no tile.
   Library's tabs are the `LibraryTab` type in
   `src/app/library-workspace/index.tsx`, described in
-  [`library/workspace.md`](../library/workspace.md). Its Ontology tab reuses the Markdown
+  [`library/workspace.md`](../library/workspace.md). The concept documents moved to the map's
+  Documents view ([`map/documents-view.md`](../map/documents-view.md)), which reuses the Markdown
   reader/editor and preserves `/docs/?slug=…` links, fragments, local drafts,
-  and conflict protection. Library also inherits the former mobile Docs slot.
+  and conflict protection.
   Relation writing stays on the map, in the contextual meaning editor
   ([`meaning-editor.md`](../map/meaning-editor.md)).
 - Bottom utility tier: the `settingsSlot`.

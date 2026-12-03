@@ -1,26 +1,35 @@
 ---
-title: Library ontology tab and /docs compatibility
+title: The map's Documents view
 doc_type: feature
 status: current
-area: library
-routes: [/library, /docs]
+area: map
+routes: [/docs]
 ---
 
-# Library ontology tab and /docs compatibility
+# The map's Documents view
 
-### Library → Ontology and `/docs` exact-document compatibility
+### `/docs`: concept documents and concept sets (2026-12-03)
 
-Library's Ontology tab is the reader, editor, and palette for the five explicitly authored
-schema kinds: `project`, `domain`, `capability`, `element`, and `document`. Paths, `describes`,
-README metadata, and architecture-profile metadata do not make an ordinary file an ontology
-node. Its tree, search, counts, pinned and recent lists, restored tabs, palette, and defaults all
-use that same fixed scope; the generic All/Guides/Ontology chooser is absent.
+Since 2026-12-03 (`docs/records/decisions/2026-12-03-map-documents-view-47faf67d-f4ec-4a51-a9f9-e79e197e0387.md`)
+the concept documents are a view of the map, not a Wiki tab. The map toolbar's **Documents**
+chip (`map-open-documents`, beside the Concept sets chip) opens `/docs/`: the selected concept's
+own document when one is selected, otherwise the documents last open. The rail lights Map there.
+The header names the view, switches between Concept documents and Concept sets
+(`ontologyView=documents|sets`), and **Back to the map** returns to the map, to the concept the
+document was opened from (`via=topology:<id>`) when there is one. `/library/?tab=ontology` and
+`?tab=collections` replace themselves with `/docs/`, keeping every other key and the fragment.
+No node click opens it: the map's compact panel stays the first read.
 
-`/docs` without a slug, with a missing slug, or with an ontology-node slug returns to the
-integrated Library Ontology tab. An exact existing non-ontology slug remains readable and
-editable in a single-document compatibility reader labelled **Document**, with no unrelated
-document list or creation action and a clean return to Library. Query source and reader context
-survive the compatibility hop; the return removes the incompatible slug, view, and fragment.
+The reader, editor, and palette serve the five explicitly authored schema kinds: `project`,
+`domain`, `capability`, `element`, and `document`. Paths, `describes`, README metadata, and
+architecture-profile metadata do not make an ordinary file an ontology node. Its tree, search,
+counts, pinned and recent lists, restored tabs, palette, and defaults all use that same fixed
+scope; the generic All/Guides/Ontology chooser is absent.
+
+`/docs` without a slug, with a missing slug, or with an ontology-node slug opens the concept
+documents. An exact existing non-ontology slug remains readable and editable in a
+single-document reader labelled **Document**, with no unrelated document list or creation
+action, and **Back to concept documents** reopens the list without that slug.
 
 #### Crumbs row (2026-07-18, engraved vault census — always visible, above header)
 - Back-to-workspace link · `Workspace` label · right-aligned engraved census (`concepts · relations`, mono numerals, sm+)

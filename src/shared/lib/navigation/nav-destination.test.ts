@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   isGatewayRoute,
+  isMapCanvasRoute,
   keepsRoute,
   resolveActiveNavDestination,
   stripLocalePrefix,
@@ -48,5 +49,15 @@ describe('stripLocalePrefix', () => {
     expect(resolveActiveNavDestination('/ko/git/')).toBe('git');
     expect(resolveActiveNavDestination('/ko/planning/')).toBeNull();
     expect(isGatewayRoute('/en/download/')).toBe(true);
+  });
+});
+
+describe("the map's Documents view", () => {
+  it('lights the Map destination but draws no canvas, so arriving there is a screen change', () => {
+    expect(resolveActiveNavDestination('/ko/docs/')).toBe('map');
+    expect(isMapCanvasRoute('/ko/docs/')).toBe(false);
+    expect(isMapCanvasRoute('/ko/topology/')).toBe(true);
+    expect(isMapCanvasRoute('/')).toBe(true);
+    expect(isMapCanvasRoute('/ko/library/')).toBe(false);
   });
 });

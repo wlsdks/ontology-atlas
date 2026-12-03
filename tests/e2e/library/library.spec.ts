@@ -205,13 +205,13 @@ test.describe("the Library destination", () => {
     await expect(sources.getByTestId("library-source-format")).toHaveCount(0);
 
     // The one invariant the whole library rests on: a raw source is not a document. It is
-    // measured across the Library tabs: only ontology documents belong in this tree.
-    await page.getByTestId("library-workspace-ontology").click();
+    // measured in the map's Documents view: only ontology documents belong in this tree.
+    await expect(page.getByTestId("library-open-sources")).toBeVisible();
+    await page.goto("/en/docs/");
     const tree = page.getByRole("navigation", { name: "Document list" });
     await expect(tree).toBeVisible({ timeout: 25_000 });
     await expect(tree).not.toContainText("quarter-plan.pdf");
     await expect(tree).not.toContainText("budget.xlsx");
-    await expect(page.getByTestId("library-workspace-wiki")).toBeVisible();
     await expect(page.getByTestId("docs-sidebar-library-link")).toHaveCount(0);
   });
 

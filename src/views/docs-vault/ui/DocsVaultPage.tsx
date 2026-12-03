@@ -32,7 +32,7 @@ import { useDocReview } from '../model/use-doc-review';
 import { useDocTabs } from '../model/use-doc-tabs';
 import { useQuerySlugVerdict } from '../model/use-query-slug-verdict';
 import { useDocWriteActions } from '../model/use-doc-write-actions';
-import { useDocsVaultAddress, useDocsVaultRedirects } from '../model/use-docs-vault-url';
+import { useDocsVaultAddress } from '../model/use-docs-vault-url';
 import { useDocsVaultCommands } from '../model/use-docs-vault-commands';
 import { useDocsVaultFolder } from '../model/use-docs-vault-folder';
 import { useVaultManifest } from '../model/use-vault-manifest';
@@ -61,12 +61,10 @@ import { RenameDocDialog } from './doc-actions/RenameDocDialog';
 function DocsVaultContent({
   initialCollection,
   documentScope,
-  legacyEntry,
   search,
 }: {
   initialCollection: DocsVaultDocCollection;
   documentScope: 'all' | 'ontology';
-  legacyEntry: boolean;
   search: LibrarySearch;
 }) {
   const t = useTranslations('docsVault');
@@ -81,7 +79,6 @@ function DocsVaultContent({
   const {
     getDocAddress,
     getProjectAddress,
-    libraryOntologyAddress,
     treeSort,
     treeGroup,
     handleTreeSortChange,
@@ -89,7 +86,6 @@ function DocsVaultContent({
   } = address;
   const vault = useVaultManifest({
     querySlug: address.querySlug,
-    legacyEntry,
     documentScope,
   });
   const { selectedSlug } = vault;
@@ -141,7 +137,6 @@ function DocsVaultContent({
   const {
     manifest,
     legacyDocumentMode,
-    legacyRedirectToLibrary,
     scopedDocs,
     scopedDocSlugs,
     selectedDoc,
@@ -166,7 +161,6 @@ function DocsVaultContent({
       }),
     [getDocContent, latestAdopt, latestDocsBySlug],
   );
-  useDocsVaultRedirects({ address, vault, vaultScopeSettled });
   const tabs = useDocTabs({ address, vault, src });
   const { openDocTabs } = tabs;
   const { missingQuerySlug, vaultScope, appTouchedSlugsRef } = useQuerySlugVerdict({
@@ -320,7 +314,7 @@ function DocsVaultContent({
     documentScope === 'ontology' && !legacyDocumentMode && !docListCollapsed && !showDesktopWelcome;
 
   // One neutral frame until the remembered folder settles, so the empty state never paints as its data.
-  if (!vaultScopeSettled || legacyRedirectToLibrary) return <RouteLoadingFallback />;
+  if (!vaultScopeSettled) return <RouteLoadingFallback />;
 
   return (
     <div className="flex h-full w-full">
@@ -331,7 +325,7 @@ function DocsVaultContent({
       <DocsVaultHeader
         legacyDocumentMode={legacyDocumentMode}
         docListCollapsed={docListCollapsed}
-        libraryOntologyAddress={libraryOntologyAddress}
+        conceptDocumentsAddress={address.conceptDocumentsAddress}
         setSourceTreeOpen={setSourceTreeOpen}
         toggleDocListCollapsed={toggleDocListCollapsed}
         vaultChipIdentity={vaultChipIdentity}
@@ -633,12 +627,10 @@ function DocsVaultContent({
 export function DocsVaultPage({
   initialCollection = 'guides',
   documentScope = 'all',
-  legacyEntry = false,
   search,
 }: {
   initialCollection?: DocsVaultDocCollection;
   documentScope?: 'all' | 'ontology';
-  legacyEntry?: boolean;
   search: LibrarySearch;
 }) {
   // Local-first core (`.claude/rules/local-first.md` §1): no auth gate before the vault picker.
@@ -651,7 +643,6 @@ export function DocsVaultPage({
       <DocsVaultContent
         initialCollection={initialCollection}
         documentScope={documentScope}
-        legacyEntry={legacyEntry}
         search={search}
       />
     </Suspense>

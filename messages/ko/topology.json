@@ -214,7 +214,9 @@
     "close": "닫기",
     "replayGrowthTooltip": "만들어진 순서 재생",
     "shortcutsTooltip": "키보드 단축키 (?)",
-    "spotlightWindowSummary": "최근 {days}일 · {count}"
+    "spotlightWindowSummary": "최근 {days}일 · {count}",
+    "documentsLabel": "문서로 보기",
+    "documentsTooltip": "개념 문서를 목록과 본문으로 열어요"
   },
   "empty": {
     "noMatchesTitle": "필터에 맞는 개념 없음",

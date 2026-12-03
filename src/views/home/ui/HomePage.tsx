@@ -44,7 +44,7 @@ import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { MapEntryLoadingVisual } from "@/shared/ui/fallbacks/map-entry-loading-visual";
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
 import { OPEN_SHORTCUTS_EVENT, useSurfaceRequest } from "@/shared/lib/keyboard/surface-requests";
-import { useNavRailContextAddresses, useNavRailSettingsSlot } from "@/widgets/app-nav-rail";
+import { useNavRailSettingsSlot } from "@/widgets/app-nav-rail";
 import { GestureHint } from "@/widgets/gesture-hint";
 import { useTranslations } from "use-intl";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -59,7 +59,6 @@ import { isDeeplinkRouteState, type HomeSearch } from "../model/route-state/url-
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { refreshIndexDependentTokens } from "@/widgets/ontology-map";
 import { type IndexPanelState } from "@/widgets/topology-index-panel";
-import { navRailContextAddresses } from "../lib/selection/nav-rail-context-addresses";
 import { useFootprintTrail } from "../model/trail/use-footprint-trail";
 import { TopologyBlockingOverlays } from "./map-overlays/TopologyBlockingOverlays";
 
@@ -356,15 +355,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   const topologySourceReadiness = useTopologySourceReadiness({ topologyVaultReadModel, topologyPreferences });
   const { projectSourceReadiness } = topologySourceReadiness;
-  // Reuses the datasheet's `documentAddress` so the rail's documents entry opens the selection; null
-  // keeps the default.
-  const railContextAddresses = useMemo(
-    () => navRailContextAddresses(datasheetModel?.documentAddress ?? null),
-    [datasheetModel?.documentAddress],
-  );
   // Ambient chrome yields to a surface being read: the datasheet or the agent dock.
   const readoutStepsAside = Boolean(datasheetModel) || acpDockFrameOpen;
-  useNavRailContextAddresses(railContextAddresses);
   const codeReaderRoom = useCodeReaderRoom();
   const topologyIndexPresentation = useTopologyIndexPresentation({
     datasheetModel, analysisMode, setRouteState, routeState, meaningEditorIntent, indexState,
@@ -522,6 +514,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         <>
           <TopologyCommandChrome
             grayAreaAction={grayArea.action}
+            selectedDocumentAddress={datasheetModel?.documentAddress ?? null}
             routeState={routeState}
             setRouteState={setRouteState}
             setVaultAgentPrefill={setVaultAgentPrefill}

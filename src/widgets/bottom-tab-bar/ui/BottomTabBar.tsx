@@ -10,7 +10,7 @@ import { useMapReadingContext } from '@/shared/lib/navigation/map-reading-contex
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { useProjectsDoorAddress } from '@/features/project-data-source';
 import { describeVaultShape } from '@/shared/lib/vault-folder/vault-shape';
-import { resolveActiveNavDestination, type AppNavDestinationId } from '@/shared/lib/navigation/nav-destination';
+import { isMapCanvasRoute, resolveActiveNavDestination, type AppNavDestinationId } from '@/shared/lib/navigation/nav-destination';
 import {
   DESTINATION_ADDRESS,
   MOBILE_DESTINATION_IDS,
@@ -81,7 +81,7 @@ export function BottomTabBar() {
   const shapeTabs = mapTabs.length > 0 ? mapTabs : WIKI_ONLY_TABS;
   const tabs = shapeTabs.map((tab) => {
     if (tab.id === 'projects' && projectsDoorAddress) return { ...tab, address: projectsDoorAddress };
-    if (tab.id === 'map' && activeId !== 'map' && readingContext.selectedId) {
+    if (tab.id === 'map' && !isMapCanvasRoute(pathname) && readingContext.selectedId) {
       return { ...tab, address: topologyReturnAddress(readingContext.selectedId) };
     }
     return tab;

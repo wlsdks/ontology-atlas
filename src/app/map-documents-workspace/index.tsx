@@ -1,0 +1,71 @@
+import { useNavigate } from '@tanstack/react-router';
+import { Map as MapIcon } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
+import { parseTopologyReturnMarker, topologyReturnAddress } from '@/entities/knowledge-graph';
+import { useLocalVaultState } from '@/entities/vault-session';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
+import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
+import { PageHeaderBar, controlClass } from '@/shared/ui';
+import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
+import { Link } from '@/shared/ui/routing/link';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { DocsVaultPage } from '@/views/docs-vault';
+import { LibraryConstellations } from '@/views/library';
+
+import styles from './map-documents-workspace.module.css';
+
+type DocumentsView = 'documents' | 'sets';
+
+/**
+ * The map's Documents view: the concept documents as a list and text, or the saved concept sets.
+ * The way back names the map, returning to the node a document was opened from.
+ */
+export function MapDocumentsWorkspace({ search }: { search: LibrarySearch }) {
+  const t = useTranslations('docsVault.workspace');
+  const navigate = useNavigate({ from: '/$locale' });
+  const vault = useLocalVaultState('handle', 'manifest', 'status');
+  const handle = selectOpenVaultHandle(vault.status, vault.handle);
+  const view: DocumentsView = search.ontologyView ?? 'documents';
+  const returnNode = parseTopologyReturnMarker(search.via);
+  const mapAddress = returnNode ? topologyReturnAddress(returnNode) : DESTINATION_ADDRESS.map;
+  const selectView = (next: DocumentsView) => {
+    void navigate({ to: '/$locale/docs/', search: { ...search, ontologyView: next }, hash: true, resetScroll: false });
+  };
+
+  return (
+    <div data-testid="map-documents" className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+      <div className="topology-ui-scale shrink-0">
+        <PageHeaderBar
+          frame="page"
+          title={t('title')}
+          titleAs="p"
+          tabs={(
+            <SegmentedControl<DocumentsView> value={view} onChange={selectView}
+              ariaLabel={t('views')} size="lg" testId="map-documents-views"
+              options={[
+                { value: 'documents', label: t('conceptDocuments'), testId: 'map-documents-concepts' },
+                { value: 'sets', label: t('conceptSets'), testId: 'map-documents-sets' },
+              ]} />
+          )}
+          actions={(
+            <Link
+              {...mapAddress}
+              data-testid="map-documents-back-to-map"
+              className={controlClass({ shape: 'chip', size: 'lg', hoverSurface: 'lift', hoverInk: 'strong' })}
+            >
+              <MapIcon size={ICON_SIZE.md} aria-hidden />
+              <span className="max-sm:sr-only">{t('backToMap')}</span>
+            </Link>
+          )}
+        />
+      </div>
+      <div key={view} data-testid="map-documents-panel" className={`flex min-h-0 min-w-0 flex-1 ${styles.panel}`}>
+        {view === 'sets'
+          ? <LibraryConstellations handle={handle} documents={vault.manifest?.docs ?? []} />
+          : <DocsVaultPage initialCollection="ontology" documentScope="ontology" search={search} />}
+      </div>
+    </div>
+  );
+}

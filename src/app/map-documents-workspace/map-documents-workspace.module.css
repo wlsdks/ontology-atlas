@@ -1,0 +1,13 @@
+.panel {
+  animation: mapDocumentsPanelIn var(--motion-base) var(--motion-ease) backwards;
+}
+
+@keyframes mapDocumentsPanelIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}

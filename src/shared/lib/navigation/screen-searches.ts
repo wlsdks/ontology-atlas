@@ -125,7 +125,7 @@ export const DOCS_TREE_SORTS = ["name", "recent"] as const;
 export const DOCS_TREE_GROUPS = ["folders", "docs"] as const;
 
 const libraryFields = {
-  // `rounds` and `collections` are retired tabs the route answers with a redirect before the Library renders.
+  // `ontology`, `rounds` and `collections` are retired tabs the route answers with a redirect before the Wiki renders.
   tab: oneOf(["sources", "wiki", "ontology", "rounds", "collections"]),
   ontologyView: oneOf(["documents", "sets"]),
   round: anyText,
@@ -137,9 +137,10 @@ const libraryFields = {
 };
 
 /**
- * The Library's tab and ontology view, the round a retired link named, and the document reader's keys:
- * the open document (`slug`), its list order (`sort`, `group`), the sample vault (`dogfood`) and the
- * return marker (`via`). `/docs` reads the same keys, because the Library's Ontology tab embeds it.
+ * The Wiki's tab, the Documents view's concept documents or sets (`ontologyView`), the round a retired
+ * link named, and the document reader's keys: the open document (`slug`), its list order (`sort`,
+ * `group`), the sample vault (`dogfood`) and the return marker (`via`). `/docs` reads the same keys, so
+ * a retired Wiki tab address carries them there.
  */
 export type LibrarySearch = ScreenSearch<typeof libraryFields>;
 

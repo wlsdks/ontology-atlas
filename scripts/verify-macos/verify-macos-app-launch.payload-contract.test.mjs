@@ -13,7 +13,7 @@ import {
 } from "../lib/verify-macos/webview-env.mjs";
 import {
   ONTOLOGY_MAP_ENGINE,
-  validateLibrarySurfaceEvidence,
+  validateMapDocumentsEvidence,
   validateOntologyMapCanvasEvidence,
   validateWindowStatePluginIsolation,
 } from "../lib/verify-macos/payload-contract.mjs";
@@ -52,7 +52,15 @@ function validPayload({ markers: markerOverrides, ...overrides } = {}) {
     height: 917,
     // Markers are **merged** — overwriting drops the shell markers and a different
     // check fails first (this misled the author twice while writing these tests).
-    markers: { mapNav: true, libraryNav: true, ...markerOverrides },
+    markers: {
+      mapNav: true,
+      libraryNav: true,
+      mapDocumentsPanelVisible: true,
+      mapDocumentsHeadingCount: 1,
+      mapDocumentsContentState: "document-reader",
+      mapDocumentsReaderVisible: true,
+      ...markerOverrides,
+    },
     ...overrides,
   };
 }
@@ -156,9 +164,11 @@ test("payload contract · a valid payload passes", () => {
 
 test("payload contract accepts the installed shell's consolidated Library navigation", () => {
   const installedStyle = validPayload({
+    href: "tauri://localhost/ko/projects/",
     markers: { mapNav: true, libraryNav: true },
   });
   const missingLibrary = validPayload({
+    href: "tauri://localhost/ko/projects/",
     markers: { mapNav: true, libraryNav: false },
   });
   const navigationCases = [installedStyle, missingLibrary];
@@ -180,62 +190,54 @@ test("payload contract accepts a rendered Library-only workbench without code de
       /Library surface and navigation/,
     );
   }
-  assert.match(
-    validateWebviewVerifyPayload({ ...payload, href: "tauri://localhost/ko/docs/" }, { expectedPath: "/ko/library/" }),
-    /map navigation marker/,
-  );
 });
 
-test("payload contract accepts populated and empty Ontology panels only with rendered content", () => {
-  const ontologyMarkers = {
-    mapNav: false,
+test("payload contract accepts the map's Documents view only with a rendered document or starter", () => {
+  const documentsMarkers = {
+    mapNav: true,
     libraryNav: true,
-    librarySurface: true,
-    librarySelectedTab: "ontology",
-    librarySelectedPanelVisible: true,
-    libraryOntologyHeadingCount: 1,
+    mapDocumentsPanelVisible: true,
+    mapDocumentsHeadingCount: 1,
   };
   const reader = validPayload({
-    href: "tauri://localhost/ko/library/?tab=ontology",
+    href: "tauri://localhost/ko/docs/",
     markers: {
-      ...ontologyMarkers,
-      libraryOntologyContentState: "document-reader",
-      libraryOntologyReaderVisible: true,
-      libraryOntologyStarterVisible: false,
+      ...documentsMarkers,
+      mapDocumentsContentState: "document-reader",
+      mapDocumentsReaderVisible: true,
+      mapDocumentsStarterVisible: false,
     },
   });
   const starter = validPayload({
-    href: "tauri://localhost/ko/library/?tab=ontology",
+    href: "tauri://localhost/ko/docs/",
     markers: {
-      ...ontologyMarkers,
-      libraryOntologyContentState: "ontology-starter",
-      libraryOntologyReaderVisible: false,
-      libraryOntologyStarterVisible: true,
+      ...documentsMarkers,
+      mapDocumentsContentState: "ontology-starter",
+      mapDocumentsReaderVisible: false,
+      mapDocumentsStarterVisible: true,
     },
   });
   assert.equal(validateWebviewVerifyPayload(reader), null);
   assert.equal(validateWebviewVerifyPayload(starter), null);
 
   const brokenConditions = [
-    ["selected tab", { librarySelectedTab: "wiki" }],
-    ["visible panel", { librarySelectedPanelVisible: false }],
-    ["page heading", { libraryOntologyHeadingCount: 0 }],
+    ["map navigation", { mapNav: false }],
+    ["visible panel", { mapDocumentsPanelVisible: false }],
+    ["page heading", { mapDocumentsHeadingCount: 0 }],
     ["rendered content", {
-      libraryOntologyContentState: "",
-      libraryOntologyReaderVisible: false,
-      libraryOntologyStarterVisible: false,
+      mapDocumentsContentState: "",
+      mapDocumentsReaderVisible: false,
+      mapDocumentsStarterVisible: false,
     }],
-    ["matching starter state", { libraryOntologyReaderVisible: true }],
+    ["matching starter state", { mapDocumentsReaderVisible: true }],
   ];
   for (const [name, markerOverrides] of brokenConditions) {
     assert.ok(
-      validateLibrarySurfaceEvidence(
-        { ...starter.markers, ...markerOverrides },
-        { requireOntology: true },
-      ),
+      validateMapDocumentsEvidence({ ...starter.markers, ...markerOverrides }),
       `${name} must remain required`,
     );
   }
+  assert.match(validateWebviewVerifyPayload({ ...reader, markers: { ...reader.markers, mapNav: false } }), /Documents view/);
 });
 
 test("payload contract · stops without the map canvas's pixel evidence", () => {

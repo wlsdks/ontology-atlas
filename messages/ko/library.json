@@ -890,11 +890,7 @@
     "sources": "자료",
     "sourcesCount": "자료 파일",
     "wiki": "위키",
-    "wikiCount": "위키 문서",
-    "ontology": "온톨로지",
-    "ontologyViews": "온톨로지 보기",
-    "conceptDocuments": "개념 문서",
-    "conceptSets": "개념 묶음"
+    "wikiCount": "위키 문서"
   },
   "collections": {
     "eyebrow": "온톨로지 · 개념 묶음",

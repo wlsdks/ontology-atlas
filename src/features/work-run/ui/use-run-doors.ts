@@ -4,7 +4,7 @@ import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { beginMapNavigation } from '@/shared/lib/navigation/map-navigation-pending';
-import { resolveActiveNavDestination, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
+import { isMapCanvasRoute, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { navigateWithViewTransition } from '@/shared/lib/navigation/route-view-transition';
 
 import type { ScheduledRun } from '../model/scheduled-run';
@@ -41,7 +41,7 @@ export function useMapConversationDoor() {
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
   return () => {
     if (requestAgentChat(null, null)) return;
-    if (resolveActiveNavDestination(pathname) !== 'map') {
+    if (!isMapCanvasRoute(pathname)) {
       beginMapNavigation(() => void navigate(DESTINATION_ADDRESS.map), pathname + window.location.search);
     }
     const until = Date.now() + MAP_CONVERSATION_WAIT_MS;
