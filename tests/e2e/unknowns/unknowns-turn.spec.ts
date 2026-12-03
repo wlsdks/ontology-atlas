@@ -106,6 +106,9 @@ test.describe("unknowns turns", () => {
 
     await page.getByTestId("app-nav-rail-item-library").click();
     await expect(page).toHaveURL(/\/library\//);
+    // The card stands for the turn once the Wiki is on screen; the answer comes after it.
+    await expect(page.getByTestId("work-run-card")).toHaveAttribute("data-phase", "running");
+    await expect(page.getByTestId("app-nav-rail-item-unknowns")).toHaveAttribute("data-work-run", "running");
     await harness.answer(page, "Done.");
     await expect(page.getByTestId("app-nav-rail-item-unknowns")).toHaveAttribute("data-work-run", "finished");
     await expect(page.getByTestId("library-agent-dock")).toHaveCount(0);
