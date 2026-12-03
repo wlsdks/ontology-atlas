@@ -15,6 +15,11 @@ vi.mock('@/features/acp-doctor/model/acp-doctor', async (importActual) => ({
   diagnoseAgent: bridge.diagnose,
 }));
 
+vi.mock('@/entities/vault-session', async (importActual) => ({
+  ...(await importActual<typeof import('@/entities/vault-session')>()),
+  useLocalVault: () => ({ handle: { name: 'atlas-vault' } }),
+}));
+
 vi.mock('use-intl', () => ({
   useLocale: () => 'en',
   useTranslations: () => (key: string, values?: Record<string, unknown>) =>
@@ -207,8 +212,9 @@ describe('runtime list: what works now comes first', () => {
     expect(screen.queryByTestId('app-settings-runtimes-guard-note')).toBeNull();
     const group = screen.getByTestId('app-settings-runtimes');
     const heading = screen.getByRole('heading', { name: 'pageReadyHeading:{"count":1}' });
-    // The heading's own section is the first thing in the panel; nothing empty precedes it.
-    expect(group.firstElementChild?.contains(heading)).toBe(true);
+    // Only the picture of the ready tools precedes the heading's own section; nothing empty does.
+    const before = [...group.children].slice(0, [...group.children].findIndex((child) => child.contains(heading)));
+    expect(before.map((child) => child.getAttribute('data-testid'))).toEqual(['agents-reach-folder']);
   });
 
   it('expands ready tools and collapses tools that need installing', async () => {
