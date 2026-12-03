@@ -112,10 +112,8 @@ test('unrelated source and Wiki changes remain visible while an original is bein
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   try {
     await expect(page.getByTestId('library-source-sources/external.txt')).toBeVisible();
-    await expect(page.getByTestId('library-workspace-sources')).toHaveText(/Sources\s*1/);
-    await expect(page.getByTestId('library-workspace-wiki')).toHaveText(/Wiki\s*1/);
+    await expect(page.getByTestId('library-wiki-count')).toHaveText('1');
     await expect(page.getByTestId('library-source-sources/motion.txt')).toHaveCount(0);
   } finally { await run(page, '__finishWrite'); }
   await expect(page.getByTestId('library-source-sources/motion.txt')).toBeVisible();
-  await expect(page.getByTestId('library-workspace-sources')).toHaveText(/Sources\s*2/);
 });

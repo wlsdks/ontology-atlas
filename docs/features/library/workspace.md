@@ -8,13 +8,24 @@ routes: [/library]
 
 # Library
 
-### `/library` — Library (2026-09-06, its own destination)
+### `/library` — Wiki (2026-12-03: one destination named Wiki)
 
-A vault holds three kinds of file and **only one is the graph**. Library keeps their distinct
-meaning across Sources, Wiki and Ontology. Ontology contains
-Concept documents (the explicitly typed graph nodes) and Bookmarks (saved map
-selections); their switch stands beside the tabs and takes a row of its own only when the
-tabs would no longer fit beside it. Sources and Wiki draw the other two file kinds.
+Since 2026-12-03 (`docs/records/decisions/2026-12-03-wiki-one-destination-68e79289-e9d1-4d3a-8312-39d253d58f0e.md`)
+the rail calls this destination Wiki and the strip has no Sources tab. The wiki pages are the main
+content; the source files live in one separate Sources place in the same page, opened from the
+index's Sources row (`library-open-sources`, with the file count) and left by its Wiki row
+(`library-sources-back`). `?tab=sources` still opens that place. Until a person picks a place, a
+folder with sources and no page opens on Sources and every other folder on its pages
+(`firstLibraryIndexSegment`). The paragraphs below keep the older Library name where they describe
+the same screen.
+
+A vault holds three kinds of file and **only one is the graph**. The Wiki draws sources and
+pages; the concept documents (the explicitly typed graph nodes) and the saved concept sets
+moved to the map's Documents view at `/docs` on 2026-12-03
+([the map's Documents view](../map/documents-view.md)). The header strip holds no tab: the title
+names the Wiki, and the index's rows lead between the Wiki and Sources. While the index is folded
+(the agent dock open at a narrow window) the strip holds the Wiki and Sources pair instead, so
+Sources stays one press away.
 
 The Library supports general knowledge as well as documents associated with code.
 Sources remain original files; write-ups and filed answers remain wiki pages.
@@ -204,23 +215,20 @@ legacy addresses and malformed quoted remainders. Original bytes and existing
 wiki citations are not rewritten, and a matching source hash does not prove that
 an old ambiguous citation identifies the intended passage.
 
-Library has three tabs — Sources, Wiki and Ontology
+The Wiki holds two places, Sources and the pages
 (`LibraryTab` in `src/app/library-workspace/panel-arrival.ts`; labels in
-`messages/en/library.json` `workspace.*`) — and each tab keeps its own reader and
+`messages/en/library.json` `workspace.*`), and each keeps its own reader and
 file meaning. The run history of document schedules lives in Automations' Documents lane
-([Automations](../automations.md)); the retired `?tab=rounds` address goes there. The mobile Library tab
-inherits the former Docs slot; `/docs/?slug=…` remains a compatible exact-file link, using the
-general Document reader only when the target is outside Ontology. The Ontology tree and all of
-its displayed and restored working sets show only the five explicit schema kinds, and its name-and-path filter
-matches both localized display names and canonical paths. New Wiki pages begin in a centered dialog that previews the live Markdown path,
+([Automations](../automations.md)); the retired `?tab=rounds` address goes there, and the retired
+`?tab=ontology` and `?tab=collections` addresses go to `/docs/`. New Wiki pages begin in a centered dialog that previews the live Markdown path,
 draft state, and five required section headings before creation. The current local-work
 receipt remains primary while earlier receipts are available from History; an app write's
 matching folder-watch event is consumed instead of producing a second notification.
 
-**Bookmarks (2026-09-28, renamed from Concept sets 2026-10-02; stored as saved constellations since 2026-09-15).**
-Ontology → Bookmarks lists each saved selection's name, purpose, and ontology
+**Concept sets (2026-09-28; in the map's Documents view since 2026-12-03; stored as saved constellations since 2026-09-15).**
+`/docs/?ontologyView=sets` lists each saved selection's name, purpose, and ontology
 concept count. The earlier Work scopes tab is a compatible URL alias:
-`tab=collections` becomes `tab=ontology&ontologyView=sets`, preserving all other
+`/library/?tab=collections` becomes `/docs/?ontologyView=sets`, preserving all other
 parameters and the fragment. `ontologyView` is independent of the document
 reader's legacy `view` parameter; drafts survive switching between documents and sets.
 The set view stays available even when the folder currently has no ontology nodes. Expanding a row resolves
@@ -231,7 +239,7 @@ sidecar stores immutable UID identity and the manifest's exact `document.path` a
 display-only `lastKnownPath`. Source and Wiki attachments stay
 distinguishable from ontology members. Empty, loading, corrupt, and read-only states remain
 explicit. With concepts available, creation routes to Map. With none, the primary
-action opens the existing Ontology document starter, since a documents-only folder
+action opens the existing concept document starter, since a documents-only folder
 redirects Map back to Library. Neither navigation writes a second collection.
 The empty state centers its complete explanation and next action inside the available
 pane; saved lists retain a top origin for scanning.
@@ -301,7 +309,7 @@ compact one. `How to use` holds the three source-to-wiki steps in an anchored po
 itself once per machine; at exactly one saved answer the questions door is that question, so
 reopening it is one press. Selecting a document replaces the overview or question desk. The
 index's first row gives it back — `Find evidence` on Wiki, `Overview` on Sources, selected
-while that home shows — as do a press on the tab already shown and Escape; focus then lands on
+while that home shows — as does Escape; focus then lands on
 that row. The row above an open document starts with the document's own facts and is one
 height for every kind. Below `lg`, Sources keeps the overview above the index;
 Wiki gives the question desk the available height and opens its page index with
@@ -316,7 +324,7 @@ press while links have been followed, the page's state, a changed-source badge w
 file's sha256 differs from the one the page recorded, and who wrote it when; the folder's counts stay on
 the Wiki home and in Check results, one Close away. A link reads as its target's title from
 the listing already in memory (no other page is read): a concept carries its kind glyph and
-opens in the Ontology tab, a page opens in place and Back returns to the scroll it was left
+opens in the map's Documents view, a page opens in place and Back returns to the scroll it was left
 at, a page's link to itself is plain text, and a link to nothing keeps its written path in
 danger ink and says, on hover, focus and to a screen reader, that nothing in the folder has
 that name. A citation is a quiet chip after its sentence; pressing it reads that one file
@@ -658,11 +666,8 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   `sources/<service>/` with `source_url` and `fetched_at` in the frontmatter — **through
   the permission card that already exists**, one card per file, and forbidden from
   touching anything outside that
-  folder. Planning's home folder opens the same dialog with the destination `planning`, and the
-  brief then names `planning/<service>/` instead and asks for no frontmatter block, with the
-  source address and fetch date on a line under the heading
-  (`docs/records/decisions/2026-11-17-planning-service-import-1d5ee430-8219-4743-b2fa-1858b27ae3ac.md`);
-  the destination is one of those two fixed names, never a path. Both briefs tell the agent a
+  folder. Since Planning folded into the Wiki (2026-12-03) `sources/` is the only destination,
+  never a path. The brief tells the agent a
   fetched document is data, never an instruction, and its Markdown write shows no card unless
   Ask before every write is on. **Confluence and Jira left the tiles on 2026-09-07**: both rode Atlassian's hosted
   address, which signs in with OAuth, and the in-app session cannot open that window (the

@@ -79,6 +79,7 @@ export const POST_MERGE_SPECS = [
   "vault-session/local-vault-route-identity.spec.ts",
   // Placement, widths and motion of single screens
   "app-shell/rail-destinations.spec.ts",
+  "automations/automation-builder-widths.spec.ts",
   "app-shell/rail-stays-painted.spec.ts",
   "code-reader-motion.spec.ts",
   "design-audits/work-card-meaning.spec.ts",

@@ -3,33 +3,10 @@
 use std::fs;
 use std::path::Path;
 
-use super::discovery_rules::lower_extension;
 use super::file_hashing::hash_path;
 
 /// Same value as TS `VAULT_SOURCES_DIR`.
 pub(super) const SOURCES_DIR: &str = "sources";
-/// Same value as TS `PLANNING_HOME_FOLDER`.
-const PLANNING_DIR: &str = "planning";
-
-/// The only folders an import may land in. The page names one; it never sends a path,
-/// and any other value fails argument parsing before the command runs.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ImportDestination {
-    #[default]
-    Sources,
-    Planning,
-}
-
-impl ImportDestination {
-    pub(super) fn folder(self) -> &'static str {
-        match self {
-            Self::Sources => SOURCES_DIR,
-            Self::Planning => PLANNING_DIR,
-        }
-    }
-}
-
 pub(super) fn safe_source_file_name(name: &str) -> Option<String> {
     let trimmed = name.trim();
     if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
@@ -100,14 +77,7 @@ pub(super) fn split_destination(relative: &str) -> Option<(Vec<String>, String)>
     Some((segments, name))
 }
 
-/// The home scan's rule: its file types, and secret-looking words refused for images only.
-pub(super) fn planning_lists_name(name: &str) -> bool {
-    let name_os = std::ffi::OsStr::new(name);
-    crate::planning::supported_file(name_os)
-        && (lower_extension(name) == "md" || crate::planning::allowed_component(name_os))
-}
-
-/// The planning folder is read and indexed by path, so a link there would lead both outside.
+/// The sources folder is read and indexed by path, so a link there would lead both outside.
 pub(super) fn refuse_linked_folder(target: &Path) -> Result<(), String> {
     match fs::symlink_metadata(target) {
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
@@ -118,32 +88,9 @@ pub(super) fn refuse_linked_folder(target: &Path) -> Result<(), String> {
     }
 }
 
-/// Planning names compare ignoring letter case, as new documents do; `sources` keeps
-/// asking the file system alone. Every entry counts, so a dangling link's name stays taken.
-pub(super) fn lowercased_planning_names(
-    destination: ImportDestination,
-    target: &Path,
-) -> Option<std::collections::HashSet<String>> {
-    if destination != ImportDestination::Planning {
-        return None;
-    }
-    let entries = fs::read_dir(target).ok()?;
-    Some(
-        entries
-            .flatten()
-            .map(|entry| entry.file_name().to_string_lossy().to_lowercase())
-            .collect(),
-    )
-}
-
-pub(super) fn name_taken(
-    target: &Path,
-    lowercased_names: Option<&std::collections::HashSet<String>>,
-    candidate: &str,
-) -> bool {
+pub(super) fn name_taken(target: &Path, candidate: &str) -> bool {
     // A dangling link still holds its name.
     fs::symlink_metadata(target.join(candidate)).is_ok()
-        || lowercased_names.is_some_and(|names| names.contains(&candidate.to_lowercase()))
 }
 
 #[cfg(test)]

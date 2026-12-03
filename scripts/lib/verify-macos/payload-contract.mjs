@@ -17,31 +17,32 @@ export function validateOntologyMapCanvasEvidence(markers) {
   return null;
 }
 
-export function validateLibrarySurfaceEvidence(markers, { requireOntology = false } = {}) {
+export function validateLibrarySurfaceEvidence(markers) {
   if (markers?.librarySurface !== true || markers?.libraryNav !== true) {
     return "WebView did not report a rendered Library surface and navigation";
   }
-  if (!requireOntology) return null;
-  if (
-    markers.librarySelectedTab !== "ontology" ||
-    markers.librarySelectedPanelVisible !== true
-  ) {
-    return "WebView did not report the selected Ontology tab and its visible Library panel";
+  return null;
+}
+
+/** The map's Documents view (`/docs`): one page heading and either a concept document or the starter. */
+export function validateMapDocumentsEvidence(markers) {
+  if (markers?.mapNav !== true || markers?.mapDocumentsPanelVisible !== true) {
+    return "WebView did not report the map navigation and a visible Documents view";
   }
-  if (markerNumber(markers, "libraryOntologyHeadingCount") !== 1) {
-    return "WebView did not report exactly one Ontology page heading in the selected Library panel";
+  if (markerNumber(markers, "mapDocumentsHeadingCount") !== 1) {
+    return "WebView did not report exactly one page heading in the Documents view";
   }
-  const contentState = markers.libraryOntologyContentState;
+  const contentState = markers.mapDocumentsContentState;
   const renderedDocument =
     contentState === "document-reader" &&
-    markers.libraryOntologyReaderVisible === true &&
-    markers.libraryOntologyStarterVisible !== true;
+    markers.mapDocumentsReaderVisible === true &&
+    markers.mapDocumentsStarterVisible !== true;
   const renderedStarter =
     contentState === "ontology-starter" &&
-    markers.libraryOntologyStarterVisible === true &&
-    markers.libraryOntologyReaderVisible !== true;
+    markers.mapDocumentsStarterVisible === true &&
+    markers.mapDocumentsReaderVisible !== true;
   if (!renderedDocument && !renderedStarter) {
-    return "WebView did not report either a rendered ontology document or the real zero-ontology starter";
+    return "WebView did not report either a rendered concept document or the real zero-ontology starter";
   }
   return null;
 }
@@ -219,15 +220,12 @@ export function validateWebviewVerifyPayload(payload, {
   if (/\/changes\/?$/.test(webviewPath)) {
     if (payload.markers.briefingSurface !== true) return "WebView did not report a rendered briefing surface";
     if (payload.markers.briefingRepositoryControl !== true) return "WebView did not report a visible briefing repository control";
-  } else if (/\/planning\/?$/.test(webviewPath)) {
-    if (payload.markers.planningSurface !== true) return "WebView did not report a rendered planning surface";
-    if (!webviewWorkbenchMarkersForPath(webviewPath)[0].test(String(payload.markers.planningHeading ?? ""))) return "WebView did not report the planning heading";
-    if (payload.markers.planningFolderControl !== true) return "WebView did not report an enabled planning folder control";
   } else if (/\/library\/?$/.test(webviewPath)) {
-    const librarySurfaceError = validateLibrarySurfaceEvidence(payload.markers, {
-      requireOntology: webviewUrl.searchParams.get("tab") === "ontology",
-    });
+    const librarySurfaceError = validateLibrarySurfaceEvidence(payload.markers);
     if (librarySurfaceError) return librarySurfaceError;
+  } else if (/\/docs\/?$/.test(webviewPath)) {
+    const documentsError = validateMapDocumentsEvidence(payload.markers);
+    if (documentsError) return documentsError;
   } else {
     if (payload.markers.mapNav !== true) {
       return "WebView did not report the map navigation marker";

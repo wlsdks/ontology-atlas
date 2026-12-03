@@ -95,6 +95,7 @@ function Harness({
       onFindDocuments={() => {}}
       onImportFromService={() => {}}
       segment={segment}
+      onSegmentChange={() => {}}
       busy={false}
       t={t}
     />

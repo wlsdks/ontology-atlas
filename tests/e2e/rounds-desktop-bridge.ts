@@ -275,3 +275,13 @@ export async function openDocumentAutomations(page: Page) {
   await page.getByTestId("automations-tab-documents").click();
   await page.locator('[data-automations-lane="documents"][data-automations-state="ready"]').waitFor({ timeout: 30_000 });
 }
+
+export async function openOntologyAutomations(page: Page) {
+  await page.goto("/en/");
+  const door = page.getByRole("button", { name: /^Open (?:a|my) folder/ });
+  await door.first().waitFor({ timeout: 25_000 });
+  await door.first().click();
+  await page.getByRole("heading", { name: "Map", level: 1 }).waitFor({ timeout: 30_000 });
+  await page.getByTestId("app-nav-rail-item-automations").click();
+  await page.locator('[data-automations-lane="ontology"][data-automations-state="ready"]').waitFor({ timeout: 30_000 });
+}

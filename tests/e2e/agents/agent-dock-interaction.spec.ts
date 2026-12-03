@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { seedFirstRunSeen } from '../first-run-seed';
 import { installLibraryWorkHarness } from '../library-work-harness';
 import { openFolderFromFirstRun } from '../open-folder';
+import { openWikiPlace } from '../library/wiki-place';
 
 async function openMapDock(page: Page, size = { width: 1512, height: 949 }) {
   await page.setViewportSize(size);
@@ -21,7 +22,7 @@ async function openLibraryDock(page: Page) {
   const harness = await installLibraryWorkHarness(page, {});
   await openFolderFromFirstRun(page, 'ko');
   await page.goto('/ko/library/?guides=off&e2e=1');
-  await page.getByTestId('library-workspace-wiki').click();
+  await openWikiPlace(page);
   await page.getByTestId('library-open-conversation').click();
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
   return harness;

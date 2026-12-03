@@ -41,7 +41,6 @@ export function useDocCollection({
     scopedDocSlugs,
     selectedSlug,
     selectedDoc,
-    outOfScopeQuerySlug,
   } = vault;
   const { recentKey, recentSlugs, setRecentSlugs, pinnedSlugs, vaultScopeSettled } = src;
   const {
@@ -161,7 +160,6 @@ export function useDocCollection({
 
   useEffect(() => {
     if (!openDocTabsHydrated || pendingRestoredActiveSlug) return;
-    if (outOfScopeQuerySlug) return;
     if (selectedSlug && scopedDocSlugs.has(selectedSlug)) return;
     if (!vaultScopeSettled) return;
 
@@ -180,7 +178,7 @@ export function useDocCollection({
     if (!nextSlug) return;
 
     writeAddress({ slug: nextSlug });
-  }, [collectionDocSlugs, collectionDocs, collectionPinnedSlugs, collectionRecentSlugs, openDocTabsHydrated, outOfScopeQuerySlug, pendingRestoredActiveSlug, scopedDocSlugs, selectedSlug, vaultScopeSettled, writeAddress]);
+  }, [collectionDocSlugs, collectionDocs, collectionPinnedSlugs, collectionRecentSlugs, openDocTabsHydrated, pendingRestoredActiveSlug, scopedDocSlugs, selectedSlug, vaultScopeSettled, writeAddress]);
 
   const handleSelect = useCallback(
     (slug: string, query?: string) => {

@@ -2,12 +2,8 @@ import { useEffect, useRef, type Dispatch, type ReactNode, type RefObject, type 
 import { useTranslations } from "use-intl";
 import { createPortal } from "react-dom";
 import { useVaultSessionIdentityScope, type LocalVaultState } from "@/entities/vault-session";
-import {
-  writeLibraryIndexSegment,
-  type LibraryIndexSegment,
-} from "@/shared/lib/preferences/library-preferences";
+import type { LibraryIndexSegment } from "@/shared/lib/preferences/library-preferences";
 import { cn } from "@/shared/lib/cn";
-import { SegmentedControl } from "@/shared/ui/fields/segmented-control";
 import { Chip } from "@/shared/ui";
 import { useToast } from "@/shared/ui/toast/toast";
 import { LibrarySection, type SourceGroupFilter } from "../index-column/LibrarySection";
@@ -28,6 +24,8 @@ const INDEX_FOLD_TRANSITION = {
   transitionDuration: "var(--motion-settle)",
   transitionTimingFunction: "var(--motion-ease)",
 } as const;
+/** The rows fade with the slide, so no frame of a fold leaves half-cut rows readable at the edge. */
+const INDEX_ROWS_FADE = { ...INDEX_FOLD_TRANSITION, transitionProperty: "opacity" } as const;
 
 /**
  * When the open page's file leaves the folder, the selection clears and the person is told once.
@@ -63,13 +61,14 @@ function usePageGone({ openWikiSlug, docs, reading, onGone, t }: {
 }
 
 export function LibraryIndexColumn({
-  segment, toolsHost, t, localVault, workVaultScope, handle, nativeVaultRootPath,
+  segment, onSegmentChange, toolsHost, t, localVault, workVaultScope, handle, nativeVaultRootPath,
   mobileBrowseOpen, setMobileBrowseOpen, mobileBrowseBackRef, browseFocusPendingRef, searchHost,
   setSearchHost, setSourceCitation, sourceCitation, runningSources, lintRunning, reportUnseen,
   choose, busy, docs, model, openImport, narrowShowsReader, indexTitle,
   reader, sources, home, turns, indexColumn, stateFilter, groupFilter, headerDoors,
 }: {
   segment: LibraryIndexSegment | undefined;
+  onSegmentChange: (segment: LibraryIndexSegment) => void;
   toolsHost: HTMLElement | null;
   t: ReturnType<typeof useTranslations<"library">>;
   localVault: Pick<LocalVaultState, 'partialTotal' | 'sourceHandles'>;
@@ -143,7 +142,10 @@ export function LibraryIndexColumn({
       )}
     >
       {/* Held at the open column's width, so a fold slides the rows out of view instead of rewrapping them. */}
-      <div className="flex min-h-0 w-full flex-1 flex-col lg:min-w-[calc(var(--docs-list-width)-1px)]">
+      <div
+        style={foldMoves ? INDEX_ROWS_FADE : undefined}
+        className={cn("flex min-h-0 w-full flex-1 flex-col lg:min-w-[calc(var(--docs-list-width)-1px)]", indexFolded && "lg:opacity-0")}
+      >
         {indexSegment === 'wiki' && mobileBrowseOpen ? <div className="flex-none border-b border-[color:var(--color-border-soft)] px-3 py-2 lg:hidden">
           <Chip ref={mobileBrowseBackRef} tone="muted" onClick={() => { browseFocusPendingRef.current = true; setMobileBrowseOpen(false); }} data-testid="question-desk-back">{t('questionDesk.backToQuestion')}</Chip>
         </div> : null}
@@ -157,27 +159,6 @@ export function LibraryIndexColumn({
             <LibraryHeader t={t} title={indexTitle} titleHidden={Boolean(segment)} doors={headerDoors} />
           )}
           {segment ? <div ref={setSearchHost} data-testid="library-search-host" className="mt-2 min-w-0" /> : null}
-          {!segment ? <SegmentedControl
-            ariaLabel={t("index.aria")}
-            value={indexSegment}
-            onChange={(next: LibraryIndexSegment) => writeLibraryIndexSegment(next)}
-            size="lg"
-            fill
-            testId="library-index-segment"
-            className="mt-3"
-            options={[
-              {
-                value: "sources",
-                label: t("index.sources", { count: model.sources.length }),
-                testId: "library-index-segment-sources",
-              },
-              {
-                value: "wiki",
-                label: t("index.wiki", { count: model.wikiPages.length }),
-                testId: "library-index-segment-wiki",
-              },
-            ]}
-          /> : null}
         </div>
         <div
           data-testid="library-index-scroll"
@@ -190,6 +171,7 @@ export function LibraryIndexColumn({
             model={model}
             searchHost={segment ? searchHost : null}
             segment={indexSegment}
+            onSegmentChange={onSegmentChange}
             selectedSlug={opened?.kind === "wiki" ? opened.slug : null}
             selectedSourcePath={opened?.kind === "source" ? opened.path : null}
             selectedSourceAnchor={

@@ -13,6 +13,8 @@ area: map
 
 The Flat overview uses readable domain branches for small maps and a packed dial for dense maps: [`flat-dial.md`](flat-dial.md).
 Relation light on focus and path: [`light.md`](light.md).
+The concept documents and concept sets, opened from the toolbar's Documents chip:
+[`documents-view.md`](documents-view.md).
 
 ### How much of the code is on the map, and since when
 

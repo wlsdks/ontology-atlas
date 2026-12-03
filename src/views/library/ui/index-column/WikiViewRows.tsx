@@ -1,4 +1,4 @@
-import { ScrollText, Stethoscope, TextSearch } from "lucide-react";
+import { FolderOpen, ScrollText, Stethoscope, TextSearch } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
@@ -78,10 +78,12 @@ export interface WikiViewRowsProps {
   checkUnseen: boolean;
   runningText: string;
   unseenText: string;
+  /** The separate place for the files the pages are written from: its name, file count and the press that opens it. */
+  sources: { label: string; count: string; onOpen: () => void };
 }
 
 /**
- * The column's views above the groups and a hairline: the home, the Log and Check results. The Log
+ * The column's views above the groups and a hairline: the home, Sources, the Log and Check results. The Log
  * states when the wiki last changed; it becomes a press when the Log view exists to open.
  */
 export function WikiViewRows({
@@ -96,6 +98,7 @@ export function WikiViewRows({
   checkUnseen,
   runningText,
   unseenText,
+  sources,
 }: WikiViewRowsProps) {
   return (
     <div data-testid="library-index-views" className="flex flex-none flex-col px-2 pb-1.5">
@@ -109,6 +112,13 @@ export function WikiViewRows({
           onPress={home.onPress}
         />
       ) : null}
+      <ViewRow
+        testId="library-open-sources"
+        icon={<FolderOpen size={ICON_SIZE.sm} />}
+        label={sources.label}
+        value={sources.count}
+        onPress={sources.onOpen}
+      />
       <ViewRow
         testId="library-index-log"
         icon={<ScrollText size={ICON_SIZE.sm} />}

@@ -117,7 +117,7 @@
       "goTo_map": "前往地图",
       "goTo_architecture": "前往 Harness",
       "goTo_docs": "前往本体",
-      "goTo_library": "前往资料库",
+      "goTo_library": "前往 Wiki",
       "goTo_automations": "前往自动化",
       "goTo_projects": "前往项目",
       "goTo_agents": "前往智能体",
@@ -167,8 +167,7 @@
       "tagFilter": "点击标签筛选目录树",
       "modeToggle": "模式切换：只显示该模式的文档",
       "goTo_changes": "前往变更",
-      "goTo_workStatus": "前往工作室",
-      "goTo_planning": "前往规划"
+      "goTo_workStatus": "前往工作室"
     },
     "keys": {
       "drag": "拖动",

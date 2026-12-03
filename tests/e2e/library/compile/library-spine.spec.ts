@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { installLibraryWorkHarness } from '../../library-work-harness';
 import { installLocalCompileHarness } from './library-local-compile-harness';
 import { seedFirstRunSeen } from '../../first-run-seed';
+import { openWikiPlace } from '../wiki-place';
 
 /**
  * The three-step stage is drawn with one retained answer; the saved answer is one press from the home;
@@ -82,6 +83,7 @@ async function openLibraryHome(page: Page, files: Record<string, string> = FILES
   await page.goto('/en/');
   await page.getByRole('button', { name: /Open (?:a|my) folder|폴더 열기/i }).click();
   await page.getByTestId('app-nav-rail-item-library').click();
+  await page.getByTestId('library-open-sources').click();
   await page.getByTestId('sources-overview').waitFor();
 }
 
@@ -202,7 +204,7 @@ test.describe('the Library index with an empty wiki', () => {
     await page.goto('/en/');
     await page.getByRole('button', { name: /Open (?:a|my) folder|폴더 열기/i }).click();
     await page.getByTestId('app-nav-rail-item-library').click();
-    await page.getByTestId('library-workspace-wiki').click();
+    await openWikiPlace(page);
     await expect(page.getByTestId('wiki-index')).toHaveAttribute('data-state', 'empty');
 
     const door = page.getByTestId('library-new-page');
@@ -219,6 +221,7 @@ test.describe('the Library spine names one lead step', () => {
     await page.goto('/en/');
     await page.getByRole('button', { name: /Open (?:a|my) folder|폴더 열기/i }).click();
     await page.getByTestId('app-nav-rail-item-library').click();
+    await page.getByTestId('library-open-sources').click();
     await page.getByTestId('sources-overview').waitFor();
     await page.getByTestId('library-guide-open').click();
 
@@ -312,8 +315,8 @@ async function openLocalRouteLibrary(page: Page, keepLocalAddress: boolean) {
   await page.goto('/en/?guides=off', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: /Open (?:a|my) folder/i }).click();
   await expect(page.getByRole('heading', { name: 'Map', level: 1 })).toBeVisible({ timeout: 30_000 });
-  await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Library' }).click();
-  await page.getByTestId('library-workspace-sources').click();
+  await page.getByTestId('app-nav-rail-item-library').click();
+  await page.getByTestId('library-open-sources').click();
   await page.getByTestId('sources-overview').waitFor({ timeout: 30_000 });
 }
 
@@ -371,7 +374,7 @@ test.describe('the Library home states availability once per surface', () => {
      * itself rather than pointing across a closed surface.
      */
     await page.keyboard.press('Escape');
-    await page.getByTestId('library-workspace-sources').click();
+    await page.getByTestId('library-open-sources').click();
     await page.getByTestId('library-guide-open').click();
     const guide = page.getByTestId('library-guide-popover');
     await expect(guide.locator('[data-landing-blocked-reason]')).toHaveCount(1);

@@ -1,7 +1,7 @@
 {
   "compatibility": {
     "title": "Document",
-    "back": "Back to Library"
+    "back": "Back to concept documents"
   },
   "header": {
     "openTreeAriaLabel": "Open document list",
@@ -396,5 +396,12 @@
   "proofHealthOpenQueue": "Open Ontology documents",
   "review": {
     "writeFailed": "Could not save your review to the file. Nothing was changed."
+  },
+  "workspace": {
+    "title": "Documents",
+    "views": "Documents view",
+    "conceptDocuments": "Concept documents",
+    "conceptSets": "Concept sets",
+    "backToMap": "Back to the map"
   }
 }

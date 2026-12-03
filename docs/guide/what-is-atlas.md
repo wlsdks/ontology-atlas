@@ -42,8 +42,8 @@ become lines. Select a concept and the map lights up what it depends on and what
 uses it, and a panel names each one.
 
 The map shows the same concepts in several views: **Flat**, **Hex**, **3D**
-and **Neural**. Other screens in the app read the same folder, among them **Library** (source documents and wiki pages),
-**Planning**, **Projects**, **Harness** (what an agent reads in your repository
+and **Neural**. Other screens in the app read the same folder, among them **Wiki** (source documents and wiki pages),
+**Projects**, **Harness** (what an agent reads in your repository
 and what checks its work), **Changes** and **Git**.
 
 ## Who uses it

@@ -84,7 +84,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
 
     // Pins which document the link targets; `ontology-node-href.test.ts` covers the `via` marker.
     expect(textOf(model.datasheetModel?.documentAddress)).toBe(
-      "/library/?tab=ontology&slug=ontology%2Fcapabilities%2Ffrontmatter-to-ontology" +
+      "/docs/?slug=ontology%2Fcapabilities%2Ffrontmatter-to-ontology" +
         "&via=topology%3Acapability%3Afrontmatter-to-ontology",
     );
     expect(model.datasheetModel?.mentionDocumentAddress).toBeNull();
@@ -143,7 +143,7 @@ describe("useNodeDatasheetModel document link honesty", () => {
     const model = renderModel(selected, [selected]);
 
     expect(textOf(model.datasheetModel?.documentAddress)).toBe(
-      "/library/?tab=ontology&slug=capabilities%2Flegacy&via=topology%3Acapability%3Alegacy",
+      "/docs/?slug=capabilities%2Flegacy&via=topology%3Acapability%3Alegacy",
     );
   });
 

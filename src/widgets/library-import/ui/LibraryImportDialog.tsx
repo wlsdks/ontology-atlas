@@ -8,7 +8,6 @@ import {
   runtimePath,
 } from '@/shared/lib/connectors/tauri-connector-runtimes';
 import type { ConnectorSetup, SetupInspection } from '@/shared/lib/connectors/connector-setup';
-import type { ImportDestination } from '@/shared/lib/library-import/destination';
 
 import {
   DEFAULT_IMPORT_LIMIT,
@@ -32,8 +31,6 @@ import { ImportServicePicker } from './ImportServicePicker';
 type LibraryImportProps = {
   open: boolean;
   onClose: () => void;
-  /** The person closed the dialog without choosing one of its actions; runs once it has left the screen. */
-  onDismiss?: () => void;
   setup: ConnectorSetup | null;
   onSetupSaved: () => void;
   onAddFiles: () => void;
@@ -44,8 +41,6 @@ type LibraryImportProps = {
    * coding tool), the last press is not offered and the runtime remedy shows instead.
    */
   canRunAgent: boolean;
-  /** The library folder the import lands in. */
-  destination?: ImportDestination;
   testIdPrefix?: string;
 };
 
@@ -58,14 +53,12 @@ export function LibraryImportDialog(props: LibraryImportProps) {
 function LibraryImportFlow({
   open,
   onClose,
-  onDismiss,
   setup,
   onSetupSaved,
   onAddFiles,
   onBrief,
   onOpenAdvanced,
   canRunAgent,
-  destination = 'sources',
   testIdPrefix = 'library-import',
 }: LibraryImportProps) {
   const t = useTranslations('libraryImport');
@@ -133,7 +126,6 @@ function LibraryImportFlow({
     afterExit.current = leave ?? null;
     close();
   }, [close]);
-  const dismiss = useCallback(() => closeThen(onDismiss), [closeThen, onDismiss]);
   const leaveAfterExit = useCallback(() => {
     const leave = afterExit.current;
     afterExit.current = null;
@@ -219,13 +211,12 @@ function LibraryImportFlow({
     const brief = buildImportBrief({
       serviceLabel: t(`service.${service.id}.title` as 'service.notion.title'),
       connectorName: connectedName ?? service.id,
-      destination,
-      folder: serviceFolder(service, destination),
+      folder: serviceFolder(service),
       request: { what, limit: DEFAULT_IMPORT_LIMIT },
     });
     onBrief(brief);
     close();
-  }, [close, connectedName, destination, onBrief, service, t, what]);
+  }, [close, connectedName, onBrief, service, t, what]);
 
   const addFiles = () => {
     close();
@@ -235,7 +226,7 @@ function LibraryImportFlow({
   return (
     <Dialog
       open={open}
-      onClose={dismiss}
+      onClose={close}
       size="md"
       labelledBy={`${testIdPrefix}-title`}
       testId={`${testIdPrefix}-dialog`}
@@ -253,7 +244,7 @@ function LibraryImportFlow({
           label={t('close')}
           data-testid={`${testIdPrefix}-close`}
           className="-mr-2 -mt-1 shrink-0"
-          onClick={dismiss}
+          onClick={close}
         />
       </div>
 
@@ -271,7 +262,6 @@ function LibraryImportFlow({
           service={service}
           entry={entry}
           ask={ask}
-          destination={destination}
           inspection={inspection}
           failed={failed}
           checking={checking}
@@ -292,7 +282,6 @@ function LibraryImportFlow({
         <ImportChooseStep
           testIdPrefix={testIdPrefix}
           service={service}
-          destination={destination}
           what={what}
           onWhatChange={setWhat}
           requestField={requestField}

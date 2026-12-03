@@ -61,7 +61,6 @@ macOS(Apple Silicon)용 앱은 서명과 공증을 거쳤고, 앱 안에 MCP 서
 </tr>
 <tr>
 <td width="50%"><img src="public/gateway/library.ko.webp" alt="자료실: 왼쪽에 위키 문서와 원문 일치 여부, 가운데에 찾기 입력란, 그 아래 먼저 읽을 원문" /><br /><b>자료실</b> — 문서가 들어가면 출처가 달린 위키 문서가 나와요. 구절을 찾고 원문에서 확인해요.</td>
-<td width="50%"><img src="public/gateway/planning.ko.webp" alt="기획: 왼쪽에 마크다운 파일 목록, 오른쪽에 열어 둔 문서" /><br /><b>기획</b> — 열어 둔 폴더 안 <code>planning/</code>에 계획을 마크다운으로 써요. 앱에서 쓰고, macOS 앱에서는 다른 폴더를 그대로 읽을 수도 있어요.</td>
 </tr>
 <tr>
 <td width="50%"><img src="public/gateway/changes.ko.webp" alt="변경: 하루 동안 머지된 변경 수, 머지된 시간대, 스코프별로 묶은 변경" /><br /><b>변경</b> — 기간 동안 무엇이 머지됐는지 세고 묶어서 보여 주고, 그 뒤의 풀 리퀘스트·커밋·파일로 이어져요.</td>

@@ -58,10 +58,10 @@ function pass(overrides: Partial<RoundPassEntry> = {}): RoundPassEntry {
     written: [], refused: [], called: [], agentTurns: 0, summary: '', trigger: 'clock', ...overrides };
 }
 
-function renderPage(value: RoundsRunnerValue | null = runner(), onOpenDocumentSchedule = vi.fn(), onEditDocumentSchedule = vi.fn()) {
+function renderPage(value: RoundsRunnerValue | null = runner()) {
   return render(
     <IntlProvider locale="en" messages={en}>
-      <AutomationsPage search={parseSearch(search)} runner={value} onOpenDocumentSchedule={onOpenDocumentSchedule} onEditDocumentSchedule={onEditDocumentSchedule} />
+      <AutomationsPage search={parseSearch(search)} runner={value} />
     </IntlProvider>,
   );
 }
@@ -80,14 +80,14 @@ afterEach(() => {
 describe('Automations manager', () => {
   it.each(['ontology', 'documents'])('a folder without a schedule file can create its first %s schedule', (lane) => {
     search = `kind=${lane}`;
-    const openDocuments = vi.fn();
     const value = runner({ storeStatus: 'missing' });
-    renderPage(value, openDocuments);
+    renderPage(value);
     expect(screen.getByTestId('automations')).toHaveAttribute('data-automations-state', 'ready');
     expect(screen.queryByText(en.automations.malformedTitle)).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('automations-new'));
-    if (lane === 'ontology') expect(screen.getByTestId('ontology-automation-sheet')).toBeInTheDocument();
-    else expect(openDocuments).toHaveBeenCalledOnce();
+    expect(screen.getByTestId('automation-builder')).toHaveAttribute('data-chain-valid', 'true');
+    expect(screen.getByTestId('automation-block-do')).toHaveAttribute('data-block', lane === 'ontology' ? 'reviewOntology' : 'checkSources');
+    expect(screen.getByTestId('automation-block-do')).toHaveFocus();
     expect(value.save).not.toHaveBeenCalled();
   });
 
@@ -98,9 +98,9 @@ describe('Automations manager', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(en.automations.title);
     expect(screen.getByTestId('automations-tab-ontology')).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(screen.getByTestId('automations-new'));
-    expect(screen.getByRole('heading', { name: en.automations.ontology.sheet.title })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: en.automations.builder.newTitle })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId('ontology-automation-allow'));
+    fireEvent.click(screen.getByTestId('automation-save'));
     await waitFor(() => expect(value.save).toHaveBeenCalledTimes(1));
     expect(value.save).toHaveBeenCalledWith(expect.objectContaining({ kind: 'ontology', cadence: { every: '6h' }, enabled: true }));
   });
@@ -116,15 +116,17 @@ describe('Automations manager', () => {
   it('starts a fresh ontology draft after cancellation', async () => {
     renderPage();
     fireEvent.click(screen.getByTestId('automations-new'));
-    fireEvent.change(screen.getByTestId('ontology-automation-name'), { target: { value: 'Discard this name' } });
-    fireEvent.change(screen.getByTestId('ontology-automation-focus'), { target: { value: 'Discard this scope' } });
+    fireEvent.change(screen.getByTestId('automation-name'), { target: { value: 'Discard this name' } });
+    fireEvent.change(screen.getByTestId('automation-focus'), { target: { value: 'Discard this scope' } });
+    fireEvent.click(screen.getByTestId('automation-block-when'));
     fireEvent.click(screen.getByRole('radio', { name: 'Day' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByTestId('ontology-automation-sheet')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId('automation-builder')).not.toBeInTheDocument());
     expect(screen.getByTestId('automations-new')).toHaveFocus();
     fireEvent.click(screen.getByTestId('automations-new'));
-    expect(screen.getByTestId('ontology-automation-name')).toHaveValue(en.automations.ontology.defaultName);
-    expect(screen.getByTestId('ontology-automation-focus')).toHaveValue('');
+    expect(screen.getByTestId('automation-name')).toHaveValue(en.automations.ontology.defaultName);
+    expect(screen.getByTestId('automation-focus')).toHaveValue('');
+    fireEvent.click(screen.getByTestId('automation-block-when'));
     expect(screen.getByRole('radio', { name: 'Hours' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('slider')).toHaveAttribute('aria-valuetext', 'every 6 hours');
   });
@@ -178,7 +180,7 @@ describe('Automations manager', () => {
     expect(example.closest('[aria-hidden="true"]')).not.toBeNull();
     expect(example).toHaveTextContent(lane === 'ontology' ? en.automations.ontology.defaultName : en.library.rounds.name.consistency);
     expect(example).toHaveTextContent(lane === 'ontology' ? en.automations.cadence['6h'] : en.automations.cadence.hour);
-    expect(within(stage).getByTestId('automations-stage-new')).toHaveTextContent(en.automations[lane].new);
+    expect(within(stage).getByTestId('automations-stage-new')).toHaveTextContent(en.automations.builder.new);
     expect(screen.queryByTestId('automations-list-panel')).toBeNull();
   });
 
@@ -197,7 +199,7 @@ describe('Automations manager', () => {
     const button = screen.getByTestId('automations-new');
     view.rerender(
       <IntlProvider locale="en" messages={en}>
-        <AutomationsPage search={parseSearch(search)} runner={runner({ rounds: [round], state: { v: 1, rounds: [round] } })} onOpenDocumentSchedule={vi.fn()} onEditDocumentSchedule={vi.fn()} />
+        <AutomationsPage search={parseSearch(search)} runner={runner({ rounds: [round], state: { v: 1, rounds: [round] } })} />
       </IntlProvider>,
     );
     expect(screen.getByTestId('automations-new')).toBe(button);
@@ -226,15 +228,51 @@ describe('Automations manager', () => {
     expect(document.querySelector('[data-placement]')).toBeNull();
   });
 
-  it('keeps the document lane as a real tabpanel and opens the existing document round sheet', () => {
+  it('moves to the Documents lane when a chain built on the Ontology tab saves a source check, and the row arrives there', async () => {
+    const review: RoundRecord = { id: 'review', kind: 'ontology', name: 'Morning review', enabled: true,
+      cadence: { every: '6h' }, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T14:00:00Z' };
+    const existing: RoundRecord = { id: 'docs', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'mark',
+      cadence: { every: 'hour' }, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T09:00:00Z', places: [{ kind: 'vault', paths: [] }] };
+    let rounds: RoundRecord[] = [review, existing];
+    const value = runner({ rounds, state: { v: 1, rounds },
+      save: vi.fn(async (round: RoundRecord) => { rounds = [...rounds, round]; return { ok: true, startedNow: true }; }) });
+    const view = renderPage(value);
+
+    fireEvent.click(screen.getByTestId('automations-new'));
+    fireEvent.click(screen.getByTestId('automation-change-block'));
+    fireEvent.click(screen.getByTestId('automation-pick-checkSources'));
+    fireEvent.click(screen.getByTestId('automation-save'));
+    await waitFor(() => expect(value.save).toHaveBeenCalledOnce());
+    const saved = vi.mocked(value.save).mock.calls[0]![0];
+    expect(saved.kind).toBe('consistency');
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(expect.stringContaining('kind=documents')));
+
     search = 'kind=documents';
-    const openDocumentSchedule = vi.fn();
-    renderPage(runner(), openDocumentSchedule);
+    view.rerender(
+      <IntlProvider locale="en" messages={en}>
+        <AutomationsPage search={parseSearch(search)} runner={{ ...value, rounds, state: { v: 1, rounds } }} />
+      </IntlProvider>,
+    );
+    expect(screen.queryByTestId('automation-builder')).toBeNull();
+    expect(screen.getByTestId('automations-tab-documents')).toHaveAttribute('aria-selected', 'true');
+    const row = screen.getByTestId(`automation-${saved.id}`);
+    expect(row.parentElement?.className).toMatch(/arriving|motion-swap-in/);
+    expect(screen.getByTestId('automation-docs').parentElement?.className ?? '').not.toMatch(/arriving|motion-swap-in/);
+  });
+
+  it('keeps the document lane a real tabpanel while the builder replaces its list, and Escape returns without writing', () => {
+    search = 'kind=documents';
+    const value = runner();
+    renderPage(value);
 
     expect(screen.getByTestId('automations-tab-documents')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'automations-tabpanel-documents');
     fireEvent.click(screen.getByTestId('automations-new'));
-    expect(openDocumentSchedule).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('tabpanel')).toContainElement(screen.getByTestId('automation-builder'));
+    fireEvent.keyDown(screen.getByTestId('automation-block-do'), { key: 'Escape' });
+    expect(screen.queryByTestId('automation-builder')).not.toBeInTheDocument();
+    expect(screen.getByTestId('automations-new')).toHaveFocus();
+    expect(value.save).not.toHaveBeenCalled();
   });
   it('opens the folder picker in the app without offering to download the app again', () => {
     renderPage(runner({ storeStatus: 'no-vault' }));
@@ -362,12 +400,12 @@ describe('Automations manager', () => {
     const value = runner({ rounds: [review] });
     renderPage(value);
     chooseFromRowMenu('rev', 'automations-edit');
-    expect(screen.getByRole('heading', { name: en.automations.ontology.sheet.editTitle })).toBeInTheDocument();
-    expect(screen.getByTestId('ontology-automation-name')).toHaveValue('Source gaps');
-    expect(screen.getByTestId('ontology-automation-focus')).toHaveValue('source binding gaps');
-    fireEvent.change(screen.getByTestId('ontology-automation-name'), { target: { value: 'Relation evidence' } });
-    expect(screen.getByTestId('ontology-automation-allow')).toHaveTextContent(en.automations.saveChanges);
-    fireEvent.click(screen.getByTestId('ontology-automation-allow'));
+    expect(screen.getByRole('heading', { name: en.automations.builder.editTitle.replace('{name}', 'Source gaps') })).toBeInTheDocument();
+    expect(screen.getByTestId('automation-name')).toHaveValue('Source gaps');
+    expect(screen.getByTestId('automation-focus')).toHaveValue('source binding gaps');
+    fireEvent.change(screen.getByTestId('automation-name'), { target: { value: 'Relation evidence' } });
+    expect(screen.getByTestId('automation-save')).toHaveTextContent(en.automations.saveChanges);
+    fireEvent.click(screen.getByTestId('automation-save'));
     await waitFor(() => expect(value.update).toHaveBeenCalledTimes(1));
     expect(value.update).toHaveBeenCalledWith(expect.objectContaining({ id: 'rev', name: 'Relation evidence', createdAt: review.createdAt, lastPassAt: review.lastPassAt, cadence: { every: '6h' } }));
     expect(value.save).not.toHaveBeenCalled();
@@ -378,19 +416,20 @@ describe('Automations manager', () => {
       cadence: { every: '6h' }, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T12:00:00Z' };
     renderPage(runner({ rounds: [review] }));
     chooseFromRowMenu('rev', 'automations-edit');
+    fireEvent.click(screen.getByTestId('automation-block-when'));
     fireEvent.click(screen.getByRole('radio', { name: 'Minutes' }));
-    expect(screen.getByTestId('ontology-automation-allow')).toHaveTextContent(en.automations.allowAndSave);
-    expect(screen.getByTestId('ontology-automation-widens')).toHaveTextContent(en.automations.editWidens);
+    expect(screen.getByTestId('automation-save')).toHaveTextContent(en.automations.allowAndSave);
+    expect(screen.getByTestId('automation-widens')).toHaveTextContent(en.automations.editWidens);
   });
 
-  it('hands a document round to its own sheet to edit', () => {
+  it('opens a document round as its chain to edit', () => {
     search = 'kind=documents';
     const check: RoundRecord = { id: 'docs', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'mark',
       cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
-    const onEdit = vi.fn();
-    renderPage(runner({ rounds: [check] }), vi.fn(), onEdit);
+    renderPage(runner({ rounds: [check] }));
     chooseFromRowMenu('docs', 'automations-edit');
-    expect(onEdit).toHaveBeenCalledWith(check);
+    expect(screen.getByTestId('automation-block-do')).toHaveAttribute('data-block', 'checkSources');
+    expect(screen.getByTestId('automation-block-then')).toHaveAttribute('data-block', 'leaveForReview');
   });
 
   it('names the step a running pass is on', () => {

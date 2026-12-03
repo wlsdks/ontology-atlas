@@ -7,10 +7,7 @@ use std::io::{Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use super::file_hashing::copy_hashing;
-use super::import_destination::{
-    name_taken, planning_lists_name, safe_source_file_name, split_destination,
-    split_stem_and_extension, ImportDestination,
-};
+use super::import_destination::{name_taken, split_destination, split_stem_and_extension};
 use super::source_copy::copy_source_into;
 use super::source_import::SourceImportResult;
 use super::source_offer::{open_offered_file, SourceOffer};
@@ -18,11 +15,9 @@ use super::source_offer::{open_offered_file, SourceOffer};
 pub(super) struct ImportRun<'a> {
     pub(super) root_path: &'a str,
     pub(super) folder: &'static str,
-    pub(super) destination: ImportDestination,
     pub(super) target: PathBuf,
     /// `(sha256, relative path)` of every file already under the folder, hashed once per import.
     pub(super) existing: Vec<(String, String)>,
-    pub(super) taken: Option<std::collections::HashSet<String>>,
     pub(super) landed: HashMap<PathBuf, String>,
     pub(super) folder_names: HashMap<PathBuf, HashMap<String, String>>,
 }
@@ -51,18 +46,9 @@ impl ImportRun<'_> {
             return duplicate_import_result(picked_name.clone(), relative.clone(), None, None);
         }
 
-        let placed = match self.destination {
-            ImportDestination::Planning => {
-                safe_source_file_name(&picked_name).map(|name| (Vec::new(), name))
-            }
-            ImportDestination::Sources => split_destination(&offer.relative),
-        };
-        let Some((folders, base_name)) = placed else {
+        let Some((folders, base_name)) = split_destination(&offer.relative) else {
             return failure("unusable-file-name");
         };
-        if self.destination == ImportDestination::Planning && !planning_lists_name(&base_name) {
-            return failure("unsupported-type");
-        }
 
         let mut source = match open_offered_file(offer) {
             Ok(source) => source,
@@ -92,14 +78,14 @@ impl ImportRun<'_> {
         let (stem, extension) = split_stem_and_extension(&base_name);
         let mut candidate = base_name.clone();
         let mut suffix = 2;
-        while name_taken(&directory, self.taken.as_ref(), &candidate) {
+        while name_taken(&directory, &candidate) {
             candidate = format!("{stem} ({suffix}){extension}");
             suffix += 1;
             if suffix > 999 {
                 break;
             }
         }
-        if name_taken(&directory, self.taken.as_ref(), &candidate) {
+        if name_taken(&directory, &candidate) {
             return failure("file-name-conflict-limit");
         }
         let folder_relative = std::iter::once(self.folder)
@@ -108,10 +94,8 @@ impl ImportRun<'_> {
             .join("/");
         // The check above can lose a race; publishing never replaces, so a name taken since
         // passes to the next number.
-        let taken = self.taken.as_ref();
         let names = std::iter::once(candidate)
-            .chain((suffix..=999).map(|n| format!("{stem} ({n}){extension}")))
-            .filter(|name| !taken.is_some_and(|names| names.contains(&name.to_lowercase())));
+            .chain((suffix..=999).map(|n| format!("{stem} ({n}){extension}")));
         let copied = source
             .seek(SeekFrom::Start(0))
             .map_err(|_| "source-unreadable".to_string())
@@ -124,9 +108,6 @@ impl ImportRun<'_> {
         let renamed = candidate != base_name;
         let relative = format!("{folder_relative}/{candidate}");
         self.existing.push((hash.clone(), relative.clone()));
-        if let Some(taken) = self.taken.as_mut() {
-            taken.insert(candidate.to_lowercase());
-        }
         self.landed.insert(canonical.clone(), relative.clone());
         SourceImportResult {
             picked_name,
@@ -141,7 +122,7 @@ impl ImportRun<'_> {
 
 impl ImportRun<'_> {
     /// Creates each folder below the destination, refusing a link or a file in the way, as
-    /// the planning path does for its one folder; the platform writer then re-checks. A folder
+    /// the sources folder itself is checked; the platform writer then re-checks. A folder
     /// named like an existing one in another letter case is that folder (`Meetings` joins
     /// `meetings`), so a case-sensitive disk never grows a second one beside it.
     fn prepare_destination_folders(

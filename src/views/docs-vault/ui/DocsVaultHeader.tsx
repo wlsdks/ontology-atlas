@@ -17,7 +17,7 @@ import type { AppAddress } from '@/shared/lib/navigation/app-address';
 export function DocsVaultHeader({
   legacyDocumentMode,
   docListCollapsed,
-  libraryOntologyAddress,
+  conceptDocumentsAddress,
   setSourceTreeOpen,
   toggleDocListCollapsed,
   vaultChipIdentity,
@@ -42,7 +42,7 @@ export function DocsVaultHeader({
 }: {
   legacyDocumentMode: boolean;
   docListCollapsed: boolean;
-  libraryOntologyAddress: AppAddress;
+  conceptDocumentsAddress: AppAddress;
   setSourceTreeOpen: Dispatch<SetStateAction<boolean>>;
   toggleDocListCollapsed: () => void;
   vaultChipIdentity: ReturnType<typeof resolveVaultChipIdentity>;
@@ -104,7 +104,7 @@ export function DocsVaultHeader({
       {legacyDocumentMode ? (
         <>
           <Link
-            {...libraryOntologyAddress}
+            {...conceptDocumentsAddress}
             data-testid="docs-compatibility-library-return"
             className={controlClass({
               shape: 'chip',

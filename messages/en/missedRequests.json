@@ -17,7 +17,7 @@
     "weakTitle": "{model} is too small for this check",
     "weakBody": "Atlas gave {model} {total, plural, one {# example message} other {# example messages}} and {cases, plural, one {# example commit check} other {# example commit checks}} that come with the app. It found {found} of {requests, plural, one {# code request} other {# code requests}}, called {wrong, plural, one {# other message} other {# other messages}} code requests, and judged {judged} of {cases, plural, one {# check} other {# checks}} right. This check needs {neededFound} found, at most {neededWrong} wrong and {neededJudged} judged right. Choose a larger model in Agents › Models. None of your own messages were read.",
     "searchTitle": "Needs the search-by-meaning model",
-    "searchBody": "Finding the commits closest to each request uses the model that search by meaning prepares on this computer. Set it up once in the Library, then come back.",
+    "searchBody": "Finding the commits closest to each request uses the model that search by meaning prepares on this computer. Set it up once in the Wiki, then come back.",
     "searchAction": "Set up search by meaning",
     "notLocal": "{address} is not on this computer. Only a model at localhost, 127.0.0.1 or ::1 may read your messages.",
     "remote": "{model} runs on the internet through {address}. Only a model that runs on this computer may read your messages.",

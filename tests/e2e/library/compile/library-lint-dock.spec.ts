@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { seedFirstRunSeen } from "../../first-run-seed";
+import { openWikiPlace } from "../wiki-place";
 
 /**
  * Check the wiki is offered under Compile's runtime conditions: disabled with one page, enabled
@@ -174,13 +175,9 @@ async function openFolder(page: Page) {
   await page.getByRole("heading", { name: "Map", level: 1 }).waitFor({ timeout: 30_000 });
   // Walk back the way a person would, rather than reloading: the rail link keeps the
   // open folder in the session instead of asking the restore to find it again.
-  await page.getByTestId("app-nav-rail").getByRole("link", { name: "Library" }).click();
-  await page.getByTestId("library-sources").waitFor({ timeout: 30_000 });
-  /*
-   * Check the wiki and Compile are the Wiki half's doors; the column opens on Sources, so press
-   * the switch first.
-   */
-  await page.getByTestId("library-workspace-wiki").click();
+  await page.getByTestId("app-nav-rail-item-library").click();
+  /* Check the wiki and Compile are the Wiki's doors; from the Sources place the Wiki tab leads there. */
+  await openWikiPlace(page);
   await page.getByTestId("library-wiki").waitFor({ timeout: 30_000 });
 }
 
@@ -199,7 +196,7 @@ test.describe("Check the wiki opens the agent dock", () => {
     // The shipped template is in the folder and is not a page: two rows, and the reader opens a real page.
     await expect(page.getByTestId("library-wiki")).not.toContainText("<the page name>");
     await expect(page.getByTestId("library-wiki")).not.toContainText("Wiki log");
-    await expect(page.getByTestId("library-workspace-wiki")).toHaveAccessibleName("Wiki, 2");
+    await expect(page.getByTestId("library-wiki-count")).toHaveText("2");
     // The last check's record is read on the Check results page, not in the column.
     await expect(page.getByTestId("library-wiki-log")).toHaveCount(0);
     await page.getByTestId("library-open-report").click();

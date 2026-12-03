@@ -4,7 +4,6 @@
 //! do not cover. Every function here is safe to call; the `unsafe` stays inside it.
 
 pub(crate) mod accelerator;
-pub(crate) mod folder_panel;
 pub(crate) mod host;
 pub(crate) mod processes;
 pub(crate) mod webview;

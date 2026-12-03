@@ -5,7 +5,6 @@ export type AppNavDestinationId =
   | "architecture"
   | "docs"
   | "library"
-  | "planning"
   | "automations"
   | "projects"
   | "agents"
@@ -29,12 +28,19 @@ export function resolveActiveNavDestination(pathname: string): AppNavDestination
   if (path.startsWith("/agents")) return "agents";
   if (path.startsWith("/mcp")) return "mcp";
   if (path.startsWith("/library")) return "library";
-  if (path.startsWith("/planning")) return "planning";
   if (path.startsWith("/automations")) return "automations";
-  if (path.startsWith("/docs")) return "library";
+  if (path.startsWith("/docs")) return "map";
   if (path.startsWith("/projects") || path.startsWith("/project/")) return "projects";
   if (path === "/" || path.startsWith("/topology")) return "map";
   return null;
+}
+
+/**
+ * Whether the address draws the map's canvas. Map's Documents view (`/docs`) shares the Map
+ * destination but not the canvas, so arriving there is a screen change, not a map arrival.
+ */
+export function isMapCanvasRoute(pathname: string): boolean {
+  return resolveActiveNavDestination(pathname) === "map" && !stripLocalePrefix(pathname || "/").startsWith("/docs");
 }
 
 /**

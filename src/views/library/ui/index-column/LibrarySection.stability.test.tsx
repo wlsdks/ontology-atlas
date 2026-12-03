@@ -57,6 +57,7 @@ function Harness({ busy }: { busy: boolean }) {
       onNewPage={null}
       report={null}
       segment="sources"
+      onSegmentChange={() => {}}
       busy={busy}
       t={t}
     />

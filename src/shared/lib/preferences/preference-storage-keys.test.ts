@@ -219,12 +219,12 @@ const storedPreferences: StoredPreference[] = [
   {
     name: "library index segment",
     key: "atlas.library.index-segment",
-    defaultValue: "sources",
-    savedRaw: "wiki",
-    savedValue: "wiki",
+    defaultValue: null,
+    savedRaw: "sources",
+    savedValue: "sources",
     read: readHook(useLibraryIndexSegment),
-    write: () => writeLibraryIndexSegment("wiki"),
-    writtenRaw: "wiki",
+    write: () => writeLibraryIndexSegment("sources"),
+    writtenRaw: "sources",
   },
   {
     name: "wiki write mode",
