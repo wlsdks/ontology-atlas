@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   nativeRecordedUnknowns,
@@ -13,13 +13,21 @@ const NOTHING_RECORDED: RecordedUnknowns = { rows: [], documentsRead: 0, documen
  * rebuilds only when the folder's fingerprint moves. A re-read keeps the last answer on screen, so
  * only the first read of a folder waits. A read that fails is `failed`, never an empty answer: the
  * screen must not say a folder records nothing when it could not be read.
+ *
+ * `readNow` answers `null`, and changes nothing, when another folder opened while it read: a turn
+ * that ends after a switch holds the old folder's `readNow`.
  */
 export function useRecordedUnknowns(rootPath: string | null, folderStamp: unknown) {
   const [read, setRead] = useState<{ rootPath: string; answer: RecordedUnknowns | null } | null>(null);
+  const openRootRef = useRef(rootPath);
+  useEffect(() => {
+    openRootRef.current = rootPath;
+  }, [rootPath]);
 
   const readNow = useCallback(async (): Promise<RecordedUnknowns | null> => {
     if (!rootPath) return null;
     const answer = await nativeRecordedUnknowns(rootPath).then((recorded) => recorded ?? NOTHING_RECORDED, () => null);
+    if (openRootRef.current !== rootPath) return null;
     setRead((last) => (answer === null && last?.rootPath === rootPath && last.answer ? last : { rootPath, answer }));
     return answer;
   }, [rootPath]);

@@ -9,7 +9,7 @@ import type { AcpTurnCompletion } from "@/features/acp-session";
 /** The four calls a pass makes on the agent session. `useAcpSession`'s value satisfies it. */
 export interface HeadlessSession {
   start(): Promise<void>;
-  send(text: string): Promise<void>;
+  send(text: string): Promise<unknown>;
   cancel(): void;
   stop(): Promise<void>;
 }

@@ -34,10 +34,13 @@ async function openUnknowns(page: Page, rows: Row[]): Promise<LibraryWorkHarness
     target.__unknownsRows = initial;
     const internals = target.__TAURI_INTERNALS__;
     const inner = internals.invoke.bind(internals);
+    const count = (states: string[]) => target.__unknownsRows.filter((row) => states.includes(row.state)).length;
     internals.invoke = (command, args = {}) =>
       command === "recorded_unknowns"
         ? Promise.resolve({ rows: target.__unknownsRows, documentsRead: 3, documentsUnreadable: 0 })
-        : inner(command, args);
+        : command === "recorded_unknown_counts"
+          ? Promise.resolve({ unread: count(["unread"]), needsRun: count(["needsRun"]), forYou: count(["question", "raised"]), documentsRead: 3, documentsUnreadable: 0 })
+          : inner(command, args);
   }, rows);
   await openFolderFromFirstRun(page, "en");
   await page.getByTestId("app-nav-rail-item-unknowns").click();
@@ -96,6 +99,24 @@ test.describe("unknowns turns", () => {
     await expect(page.getByTestId("app-nav-rail-item-unknowns")).not.toHaveAttribute("data-work-run", "running");
   });
 
+  test("a settle turn's card pressed on the Wiki opens Unknowns with its conversation, and the Wiki leaves it unread", async ({ page }) => {
+    const harness = await openUnknowns(page, [unread("capabilities/invoice", 12, "The rounding rule was not traced.")]);
+    await page.getByTestId("unknowns-settle").click();
+    await expect.poll(() => prompted(page, harness), { message: "the settle request reaches the agent", timeout: 30_000 }).toBe(1);
+
+    await page.getByTestId("app-nav-rail-item-library").click();
+    await expect(page).toHaveURL(/\/library\//);
+    await harness.answer(page, "Done.");
+    await expect(page.getByTestId("app-nav-rail-item-unknowns")).toHaveAttribute("data-work-run", "finished");
+    await expect(page.getByTestId("library-agent-dock")).toHaveCount(0);
+
+    await page.getByTestId("work-run-open-conversation").click();
+    await expect(page).toHaveURL(/\/unknowns\//);
+    await expect(page.getByTestId("unknowns-agent-dock-frame")).toHaveAttribute("data-dock-state", "open");
+    await expect(page.getByTestId("library-agent-dock")).toHaveCount(0);
+    await expect(page.getByTestId("app-nav-rail-item-unknowns")).not.toHaveAttribute("data-work-run", "finished");
+  });
+
   test("Record the answer sends the answer as typed, and the question leaves once the turn ends", async ({ page }) => {
     const question = { slug: "capabilities/invoice", line: 14, statement: "Does a refund reissue the invoice?", state: "question", paths: [] };
     const harness = await openUnknowns(page, [unread("capabilities/cart-pricing", 20, "Not traced."), question]);
@@ -109,6 +130,9 @@ test.describe("unknowns turns", () => {
     expect(request).toContain("Does a refund reissue the invoice?");
     expect(request).toContain(typed);
     await expect(page.getByTestId("unknowns-agent-dock")).toHaveAttribute("data-agent-request-kind", "answer");
+    // An answer turn is the folder's writer too: it rings the Unknowns row and the field empties once it started.
+    await expect(page.getByTestId("app-nav-rail-item-unknowns")).toHaveAttribute("data-work-run", "running");
+    await expect(page.getByLabel("Your answer")).toHaveValue("");
 
     await setRows(page, [unread("capabilities/cart-pricing", 20, "Not traced.")]);
     await harness.answer(page, "Recorded.");

@@ -44,6 +44,7 @@ import {
   finishTurnRun,
   hideTurnCard,
   isTurnActive,
+  isUnknownsTurn,
   observeTurnTool,
   observeTurnWork,
   seeTurn,
@@ -553,8 +554,9 @@ export const workRuns = {
   leaveTurnStage(owner: string) {
     if (snapshot.turnStage === owner) publish({ turnStage: null });
   },
-  seeTurns(folder: string) {
-    changeEveryTurn((run) => (run.folder === folder && !isTurnActive(run) && run.unseen ? { ...run, unseen: false } : run));
+  /** The Library on screen reads its own ended turns; an Unknowns turn waits for Unknowns. */
+  seeLibraryTurns(folder: string) {
+    changeEveryTurn((run) => (run.folder === folder && !isUnknownsTurn(run) && !isTurnActive(run) && run.unseen ? { ...run, unseen: false } : run));
   },
   openTurnDoor(door: TurnDoor) {
     changeTurn(door.turnId, (run) => (isTurnActive(run) ? run : closeTurnCard(run)));
