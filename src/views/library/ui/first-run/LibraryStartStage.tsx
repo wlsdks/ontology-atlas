@@ -1,18 +1,24 @@
 import type { ReactNode } from "react";
 import type { useTranslations } from "use-intl";
+import { motion } from "framer-motion";
 import { CloudDownload, FolderOpen, Search } from "lucide-react";
 
+import { usePrefersReducedMotion } from "@/shared/lib/render-timing/use-prefers-reduced-motion";
+import { MOTION, OVERLAY_RISE, OVERLAY_SETTLED } from "@/shared/motion";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+
+import { LibraryConstellation } from "./LibraryConstellation";
 
 import type { FileManager } from "../../model/sources/file-manager";
 
 type LibraryT = ReturnType<typeof useTranslations<"library">>;
 
 /**
- * The empty Library, top-anchored so a block that arrives later moves nothing above it. Found files
- * in this folder lead above the drop area; the folder line names the one place sources live; a code
- * folder's files stay a quiet suggestion below it. This active panel owns h1.
+ * The empty Library, top-anchored so a block that arrives later moves nothing above it. The object
+ * it is about to grow (a source cube, the wiki page citing it) heads the column. Found files in this
+ * folder lead above the drop area; the folder line names the one place sources live; a code folder's
+ * files stay a quiet suggestion below it. This active panel owns h1.
  */
 export function LibraryStartStage({
   folderName,
@@ -60,9 +66,10 @@ export function LibraryStartStage({
   });
   return (
     <div data-testid="library-start-stage" className="mx-auto flex h-fit w-full max-w-[40rem] flex-col gap-6 pb-14">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t("start.title")}</h1>
-        <p className="text-body-lg text-[color:var(--color-text-secondary)]">
+      <StartArt t={t} />
+      <header className="flex flex-col items-center gap-2 text-center">
+        <h1 className="text-display leading-display font-[var(--font-weight-signature)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)]">{t("start.title")}</h1>
+        <p className="max-w-lg text-balance text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
           {wikiOnly
             ? t("start.bodyWikiOnly")
             : t("start.body", { agent: agentName ?? t("start.agentFallback") })}
@@ -71,12 +78,12 @@ export function LibraryStartStage({
       </header>
       {found}
       {dropArea}
-      {foundShown ? null : <div data-testid="library-start-where" className="flex flex-col gap-2">
+      {foundShown ? null : <div data-testid="library-start-where" className="flex flex-col items-center gap-2 text-center">
         <p className="text-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">
           {t("start.where", { folder: folderName, fileManagerName })}
         </p>
         <p className="text-label text-[color:var(--color-text-tertiary)]">{t("start.copyNote")}</p>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <button type="button" onClick={onReveal} data-testid="library-start-reveal" className={quietChip}>
             <FolderOpen size={ICON_SIZE.sm} aria-hidden />
             {t("start.reveal", { fileManager })}
@@ -97,7 +104,7 @@ export function LibraryStartStage({
         </div>
       </div>}
       {suggestion}
-      <footer className="flex flex-col items-start gap-2 border-t border-[color:var(--color-divider)] pt-4">
+      <footer className="flex flex-col items-center gap-2 text-center border-t border-[color:var(--color-divider)] pt-4">
         <p data-testid="library-start-privacy" className="text-label text-[color:var(--color-text-tertiary)]">{t("start.privacy")}</p>
         <button
           type="button"
@@ -115,5 +122,37 @@ export function LibraryStartStage({
         </button>
       </footer>
     </div>
+  );
+}
+
+/** The anonymous object on its lit dot plate; the 3D scene fades in once the column has settled. */
+function StartArt({ t }: { t: LibraryT }) {
+  const reduced = usePrefersReducedMotion();
+  return (
+    <motion.div
+      aria-hidden
+      data-testid="library-start-art"
+      className="relative mx-auto w-full max-w-44"
+      initial={reduced ? false : OVERLAY_RISE}
+      animate={OVERLAY_SETTLED}
+      transition={reduced ? MOTION.fast : MOTION.expressive}
+    >
+      <div className="pointer-events-none absolute -inset-x-24 -inset-y-10 bg-[radial-gradient(var(--color-overlay-3)_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(closest-side,black,transparent)]" />
+      <div className="pointer-events-none absolute -inset-x-12 -inset-y-6 bg-[radial-gradient(closest-side,var(--color-indigo-a24),transparent)] opacity-60" />
+      <div className="relative aspect-square w-full [mask-image:radial-gradient(closest-side,black_62%,transparent)]">
+        <motion.div
+          className="absolute inset-0"
+          initial={reduced ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={reduced ? MOTION.fast : { ...MOTION.expressive, delay: MOTION.slow.duration }}
+        >
+          <LibraryConstellation />
+        </motion.div>
+      </div>
+      <div className="relative mt-1 flex items-center justify-center gap-5 text-label text-[color:var(--color-text-tertiary)]">
+        <span className="flex items-center gap-2"><span className="size-2 rotate-12 bg-[color:var(--color-text-secondary)]" />{t("kindSourcesTitle")}</span>
+        <span className="flex items-center gap-2"><span className="size-2 rounded-full bg-[color:var(--color-indigo-accent)]" />{t("kindWikiTitle")}</span>
+      </div>
+    </motion.div>
   );
 }
