@@ -780,14 +780,16 @@ v2.0-rc; tracked as a possible N1+ follow-up, not a v2.0-rc requirement).
 
 ## 11. Wiki pages — a project document written up in our shape
 
-A vault holds three kinds of file and **only one is the graph** (decision
-ledger, 2026-09-05). Sections 2–5 define the third kind, the ontology node. This
-section defines the second: the **wiki page**.
+A vault holds four kinds of file and **only one is the graph** (decision
+ledger, 2026-09-05). Sections 2–5 define the ontology node and section 12 the
+organization document, which only an organization folder holds. This section
+defines the **wiki page**.
 
 | Kind | Where | Identified by | In the graph? |
 |---|---|---|---|
 | Raw source | `sources/**` | any format, kept verbatim | no — a reader MUST NOT read a file here, `.md` included, as a page or node (decision ledger, 2026-09-07) |
 | Wiki page | `wiki/**.md` | Markdown with **no `kind:`** | no — `kind:` is what makes a node |
+| Organization document | `organization/**.md` | Markdown with **no `kind:`** (§12) | no |
 | Ontology node | anywhere else | `kind:` in frontmatter | yes, and only these |
 
 Raw wins on *what a document said*; a node wins on *what we mean*; a human edit

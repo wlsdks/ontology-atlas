@@ -23,8 +23,9 @@ const DISCOVERY_GUIDE_STEMS: &[&str] = &[
     "security",
 ];
 
-/// Must equal TS `DISCOVERY_VAULT_OWNED_DIRS`: what Atlas itself keeps in the open folder.
-pub(super) const DISCOVERY_VAULT_OWNED_DIRS: &[&str] = &["sources", "wiki"];
+/// Must equal TS `DISCOVERY_VAULT_OWNED_DIRS`: what Atlas itself keeps in the open folder. An
+/// organization folder's documents are written from its sources, never offered back as one.
+pub(super) const DISCOVERY_VAULT_OWNED_DIRS: &[&str] = &["sources", "wiki", "organization"];
 
 /// Must equal TS `DISCOVERY_PRUNE_DIR_NAMES`, compared lowercased; dot directories are
 /// skipped separately. Generated, published and test-data folders hold files no one wrote

@@ -81,8 +81,9 @@ export async function writeVaultStarter(
   shape: VaultShape,
   onFileWritten?: (path: string) => void,
 ): Promise<StarterWrite> {
-  // An organization folder holds no code: no concept starter, agent guide, skills or MCP config.
-  const codebase = shape.map || shape.wiki;
+  // An organization folder holds no code: no concept starter, agent guide, skills or MCP config,
+  // even when it gains a wiki.
+  const codebase = shape.map || (shape.wiki && !shape.organization);
   // Count the two kinds separately: the toast and the settings panel must show the same number.
   let markdownCreated = 0;
   let skipped = 0;

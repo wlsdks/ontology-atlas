@@ -1,7 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { blockingSurfaceOpen, useDestinationShortcuts } from "./use-destination-shortcuts";
-import { NAV_LEADER_WINDOW_MS, type DestinationId } from "@/shared/config/destinations";
+import { destinationsForVaultShape, NAV_LEADER_WINDOW_MS, type DestinationId } from "@/shared/config/destinations";
 import { textOfAddress, type AppAddress } from "@/shared/lib/navigation/app-address";
 
 /** The hook's `navigate`, recording each move as its address in text so a test reads where it went. */
@@ -278,6 +278,32 @@ describe("useDestinationShortcuts", () => {
     press("g");
     press("c");
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("goes nowhere on a chord for a destination the open folder's rail hides", () => {
+    const codebase = destinationsForVaultShape({ map: true, wiki: false, organization: true });
+    const { unmount } = renderHook(() => useDestinationShortcuts({ navigate: byText(navigate), visible: codebase }));
+    press("g");
+    press("o");
+    expect(navigate).not.toHaveBeenCalled();
+    unmount();
+
+    const wikiOnly = destinationsForVaultShape({ map: false, wiki: true, organization: false });
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate), visible: wikiOnly }));
+    press("g");
+    press("q");
+    expect(navigate).not.toHaveBeenCalled();
+    press("g");
+    press("l");
+    expect(navigate).toHaveBeenCalledWith("/library/", "library");
+  });
+
+  it("goes to Organization on g o in an organization folder", () => {
+    const organization = destinationsForVaultShape({ map: false, wiki: false, organization: true });
+    renderHook(() => useDestinationShortcuts({ navigate: byText(navigate), visible: organization }));
+    press("g");
+    press("o");
+    expect(navigate).toHaveBeenCalledWith("/organization/", "organization");
   });
 
   it("keeps the global keydown listener across re-renders and uses the latest destination", () => {

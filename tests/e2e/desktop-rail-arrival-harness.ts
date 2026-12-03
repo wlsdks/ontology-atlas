@@ -8,6 +8,7 @@ import {
   discoveryAcceptsDirectory,
   discoveryAcceptsFile,
   discoverySkipReason,
+  discoveryVaultOwns,
 } from "./source-discovery-rules";
 import { discoveryExtension, type DiscoverySkipReason } from "../../src/entities/docs-vault/lib/library/source-candidate";
 import { FIXTURE_VAULT } from "./fixture-vault";
@@ -1180,7 +1181,7 @@ function documentsTheWalkProposes(files: Record<string, string>): ProposedDocume
     const name = parts[parts.length - 1]!;
     const size = byteLength(text);
     const walked = parts.slice(0, -1).every((_, at) => discoveryAcceptsDirectory(parts.slice(0, at + 1).join("/")));
-    if (!walked || !discoveryAcceptsFile(name) || size < DISCOVERY_MIN_FILE_BYTES) return [];
+    if (!walked || discoveryVaultOwns(filePath) || !discoveryAcceptsFile(name) || size < DISCOVERY_MIN_FILE_BYTES) return [];
     return [{ relativePath: filePath, name, extension: discoveryExtension(name), size }];
   });
 }

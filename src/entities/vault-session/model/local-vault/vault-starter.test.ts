@@ -91,4 +91,15 @@ describe('writeVaultStarter for an organization', () => {
     expect(resolveBundledLaunch).not.toHaveBeenCalled();
     expect(result).toMatchObject({ markdownCreated: 0, firstFailure: null });
   });
+
+  it('gives an organization folder its wiki template and still nothing made for code', async () => {
+    const files = new Map<string, string>([['organization/_template.md', ORGANIZATION_TEMPLATE]]);
+    const folders = new Set<string>();
+    vi.mocked(resolveBundledLaunch).mockClear();
+    await writeVaultStarter(folder(files, { pattern: null }, '', folders), 'en', { map: false, wiki: true, organization: true });
+
+    expect([...files.keys()].sort()).toEqual(['organization/_template.md', 'wiki/_template.md']);
+    expect([...folders].sort()).toEqual(['organization', 'sources', 'wiki']);
+    expect(resolveBundledLaunch).not.toHaveBeenCalled();
+  });
 });

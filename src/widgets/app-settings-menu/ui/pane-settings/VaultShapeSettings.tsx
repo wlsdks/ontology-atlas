@@ -20,8 +20,10 @@ export function VaultShapeSettings() {
   const [busy, setBusy] = useState<'map' | 'wiki' | null>(null);
   if (localVault.status !== 'loaded' || !localVault.manifest) return null;
   const shape = describeVaultShape(localVault.manifest.docs);
+  // A map would turn an organization folder into a codebase folder; its wiki writes nothing made for code.
+  const organizationFolder = shape.organization && !shape.map;
   const start = async (part: 'map' | 'wiki') => {
-    const chosen: VaultShape = { map: part === 'map', wiki: part === 'wiki', organization: false };
+    const chosen: VaultShape = { map: part === 'map', wiki: part === 'wiki', organization: organizationFolder };
     setBusy(part);
     try {
       await scaffoldOntology(locale, chosen);
@@ -62,7 +64,7 @@ export function VaultShapeSettings() {
       caption={t('workspaceShapeCaption')}
       control={
         <span className="inline-flex flex-wrap items-center justify-end gap-2">
-          {part('map', shape.map, t('workspaceShapeMap'), t('workspaceShapeStartMap'))}
+          {organizationFolder ? null : part('map', shape.map, t('workspaceShapeMap'), t('workspaceShapeStartMap'))}
           {part('wiki', shape.wiki, t('workspaceShapeWiki'), t('workspaceShapeStartWiki'))}
         </span>
       }

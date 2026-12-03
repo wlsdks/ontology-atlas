@@ -8,6 +8,7 @@ import {
   DISCOVERY_DOCUMENT_EXTENSIONS,
   DISCOVERY_GUIDE_STEMS,
   DISCOVERY_VAULT_OWNED_DIRS,
+  discoveryVaultOwns,
   DISCOVERY_MAX_CANDIDATES,
   DISCOVERY_MAX_DEPTH,
   DISCOVERY_MIN_FILE_BYTES,
@@ -125,6 +126,15 @@ describe('the discovery rule is the same in both walks', () => {
       [...DISCOVERY_VAULT_OWNED_DIRS].sort(),
     );
     expect(walkSource).toMatch(/root\.open_folder \|\| !offered_only_from_open_folder\(&name\)/);
+  });
+
+  it("never offers the open folder's own organization documents, wiki pages or sources", () => {
+    for (const owned of ['organization/roles/claims-lead.md', 'Organization/units/claims.md', 'wiki/plan.md', 'sources/notes.md']) {
+      expect(discoveryVaultOwns(owned), owned).toBe(true);
+    }
+    for (const offered of ['meetings/weekly.md', 'notes/organization/plan.md', 'organization.md']) {
+      expect(discoveryVaultOwns(offered), offered).toBe(false);
+    }
   });
 
   /**

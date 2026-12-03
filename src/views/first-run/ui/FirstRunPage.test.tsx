@@ -264,13 +264,17 @@ describe('FirstRunPage', () => {
     render(<FirstRunPage />);
 
     fireEvent.click(screen.getByTestId('first-run-create'));
-    const choices = screen.getByTestId('first-run-shape').querySelectorAll('[data-testid^="first-run-shape-"]:not([data-testid="first-run-shape-back"])');
+    const choices = screen.getByTestId('first-run-shape').querySelectorAll('button[data-testid^="first-run-shape-"]:not([data-testid="first-run-shape-back"])');
     expect([...choices].map((choice) => choice.getAttribute('data-testid'))).toEqual([
       'first-run-shape-wiki',
       'first-run-shape-map',
       'first-run-shape-both',
       'first-run-shape-organization',
     ]);
+    // The organization row stands apart, named as a separate kind of folder.
+    expect(screen.getByRole('group', { name: 'shapeSeparateLabel' })).toContainElement(
+      screen.getByTestId('first-run-shape-organization'),
+    );
     fireEvent.click(screen.getByTestId('first-run-shape-organization'));
 
     await waitFor(() => {

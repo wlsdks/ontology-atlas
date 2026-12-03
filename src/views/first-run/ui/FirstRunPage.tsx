@@ -200,8 +200,11 @@ export function FirstRunPage() {
         <div className={choosingFolderHome ? "contents" : styles.startBody}>
         {choosingFor ? (
           <div ref={shapePanel} tabIndex={-1} className="grid gap-2" aria-busy={busy} data-testid="first-run-shape">
-            {/* Equal-height cards (Don'ts, content-decided card height). */}
-            <div className="grid auto-rows-fr gap-2">
+            {/*
+              Equal-height cards (Don'ts, content-decided card height): the four rows share one grid, so
+              the organization row sits apart under its label and keeps the others' height.
+            */}
+            <div className="grid grid-rows-[1fr_1fr_1fr_auto_1fr] gap-2">
             {(
               [
                 { id: "wiki", shape: { map: false, wiki: true, organization: false }, Icon: Library, title: t("shapeWikiTitle"), body: t("shapeWikiBody") },
@@ -209,28 +212,43 @@ export function FirstRunPage() {
                 { id: "both", shape: { map: true, wiki: true, organization: false }, Icon: Layers, title: t("shapeBothTitle"), body: t("shapeBothBody") },
                 { id: "organization", shape: { map: false, wiki: false, organization: true }, Icon: Building2, title: t("shapeOrganizationTitle"), body: t("shapeOrganizationBody") },
               ] as const
-            ).map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => chooseShape(option.shape)}
-                disabled={busy}
-                data-testid={`first-run-shape-${option.id}`}
-                className={`${cardBase} border-[color:var(--color-border-soft)] hover:border-[color:var(--color-border-strong)]`}
-              >
-                <span className={`${iconChip} text-[color:var(--color-indigo-accent)]`}>
-                  <option.Icon size={ICON_SIZE.md} aria-hidden />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
-                    {option.title}
+            ).map((option) => {
+              const card = (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => chooseShape(option.shape)}
+                  disabled={busy}
+                  data-testid={`first-run-shape-${option.id}`}
+                  className={`${cardBase} border-[color:var(--color-border-soft)] hover:border-[color:var(--color-border-strong)]`}
+                >
+                  <span className={`${iconChip} text-[color:var(--color-indigo-accent)]`}>
+                    <option.Icon size={ICON_SIZE.md} aria-hidden />
                   </span>
-                  <span className="mt-0.5 block break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">
-                    {option.body}
+                  <span className="min-w-0">
+                    <span className="block text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
+                      {option.title}
+                    </span>
+                    <span className="mt-0.5 block break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">
+                      {option.body}
+                    </span>
                   </span>
-                </span>
-              </button>
-            ))}
+                </button>
+              );
+              if (option.id !== "organization") return card;
+              return (
+                <div key={option.id} role="group" aria-labelledby="first-run-shape-separate" className="contents">
+                  <p
+                    id="first-run-shape-separate"
+                    data-testid="first-run-shape-separate"
+                    className="px-1 pt-4 text-label text-[color:var(--color-text-tertiary)]"
+                  >
+                    {t("shapeSeparateLabel")}
+                  </p>
+                  {card}
+                </div>
+              );
+            })}
             </div>
             <Chip
               tone="muted"
