@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: map
 date: 2026-12-04
-decisions: [docs/records/decisions/2026-12-04-unknowns-destination-5b7d268c-2cbb-485d-bdd9-2fff5b59f5b9.md]
+decisions: [5b7d268c]
 ---
 
 # Unknowns, a destination for what the folder's documents do not know
