@@ -75,11 +75,11 @@ test.describe("document box deep link: the URL wins", () => {
     await expect(
       page.getByTestId("gateway-doc-title").or(page.locator("main")).first(),
     ).toContainText(DEEP_TITLE, { timeout: 20_000 });
-    const trace = await page.evaluate(
-      () => (window as unknown as { __urlTrace?: string[] }).__urlTrace ?? [],
-    );
-    expect(trace.length, "replaceState was never called, so the instrumentation spins idle").toBeGreaterThan(0);
-    const dropped = trace.filter((url) => !url.includes(`slug=${encodeURIComponent(DEEP_SLUG)}`));
+    // `/docs` now opens a deep link in place, so no rewrite at all is the best outcome; the trace
+    // only has to exist, or a dropped slug would go unseen.
+    const trace = await page.evaluate(() => (window as unknown as { __urlTrace?: string[] }).__urlTrace ?? null);
+    expect(trace, "the replaceState trace was never installed").not.toBeNull();
+    const dropped = trace!.filter((url) => !url.includes(`slug=${encodeURIComponent(DEEP_SLUG)}`));
     expect(
       dropped,
       "the address lost the deep link during boot; if tab restore fixes this instant in place, it becomes a real-device incident",
