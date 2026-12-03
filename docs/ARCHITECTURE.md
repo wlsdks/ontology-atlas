@@ -298,10 +298,10 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 | `/library` | `_app` | yes | `src/app/routes/$locale/_app/library.tsx` |
 | `/mcp` | `_app` | yes | `src/app/routes/$locale/_app/mcp.tsx` |
 | `/ontology` | `_app` | yes | `src/app/routes/$locale/_app/ontology/index.tsx` |
-| `/organization` | `_app` | yes | `src/app/routes/$locale/_app/organization.tsx` |
 | `/ontology/edit` | `_app` | yes | `src/app/routes/$locale/_app/ontology/edit.tsx` |
 | `/ontology/insights` | `_app` | yes | `src/app/routes/$locale/_app/ontology/insights.tsx` |
 | `/ontology/studio` | `_app` | yes | `src/app/routes/$locale/_app/ontology/studio.tsx` |
+| `/organization` | `_app` | yes | `src/app/routes/$locale/_app/organization.tsx` |
 | `/project/fallback` | `_app` | yes | `src/app/routes/$locale/_app/project/fallback.tsx` |
 | `/project/new` | `_app` | yes | `src/app/routes/$locale/_app/project/new.tsx` |
 | `/projects` | `_app` | yes | `src/app/routes/$locale/_app/projects.tsx` |
