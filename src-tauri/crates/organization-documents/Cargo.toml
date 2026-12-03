@@ -20,6 +20,9 @@ raw-source-text = { path = "../raw-source-text" }
 # The nested `claims` list, which the vault's own frontmatter reader does not read (it holds lists
 # of text only). MIT OR Apache-2.0; already in the lockfile as `vault-document`'s test oracle.
 saphyr = "0.4"
+# The frontmatter's events, read before any tree is built so an alias, an anchor or deep nesting is
+# refused first. MIT OR Apache-2.0; already in the lockfile as `saphyr`'s own parser.
+saphyr-parser = "0.4"
 # Quotes and sources are compared composed (NFC); the same pin as `vault-document`.
 icu_normalizer = { version = "=2.2.0", default-features = false, features = ["compiled_data"] }
 # Documents and sources are read on the caller's pool (the app's read pool). Already in the graph.

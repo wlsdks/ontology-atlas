@@ -5,9 +5,16 @@
 use std::ops::Range;
 
 use saphyr::{LoadableYamlNode, MarkedYaml, Scalar, YamlData};
+use saphyr_parser::{Event, Parser};
 use vault_document::{Document, RawShape};
 
-use crate::shape::{MY_READING, OPEN_QUESTIONS};
+use crate::shape::{MY_READING, OPEN_QUESTIONS, SECTIONS};
+
+/// The largest frontmatter read: a real document's is a few kilobytes.
+pub const FRONTMATTER_MAX_BYTES: usize = 256 * 1024;
+/// The deepest nesting read: a document is a map holding `claims`, a list of maps (three levels).
+/// A tree much deeper than this overflows the stack when it is dropped, which nothing can catch.
+pub const FRONTMATTER_MAX_DEPTH: usize = 8;
 
 /// What one frontmatter value is, as far as the rules ask: text (a scalar written as text), an
 /// empty value, or a list or map.
@@ -84,10 +91,12 @@ pub enum ClaimsField {
 pub struct OrganizationDocument {
     pub keys: Vec<(String, FieldValue)>,
     pub claims: ClaimsField,
-    /// Every `## ` heading of the body, in order.
+    /// Every `## ` heading of the body up to and including `## My reading`, in order: what the
+    /// person writes under My reading is theirs, headings included.
     pub headings: Vec<String>,
     pub open_questions: Vec<OpenQuestion>,
-    /// The text under `## My reading`, LF line ends, trailing whitespace dropped.
+    /// The text from `## My reading` to the end of the file, LF line ends, trailing whitespace
+    /// dropped.
     pub my_reading: String,
     /// The file's bytes, kept for an edit.
     pub raw: String,
@@ -104,6 +113,10 @@ pub enum Unreadable {
     NotUtf8,
     NotYaml(String),
     NotAMap,
+    FrontmatterTooLarge(usize),
+    /// An anchor or an alias, which can make one short text stand for a very large value.
+    AnchorOrAlias,
+    TooDeep,
 }
 
 impl std::fmt::Display for Unreadable {
@@ -114,6 +127,18 @@ impl std::fmt::Display for Unreadable {
             Self::NotUtf8 => write!(formatter, "the file is not UTF-8 text"),
             Self::NotYaml(reason) => write!(formatter, "frontmatter is not YAML: {reason}"),
             Self::NotAMap => write!(formatter, "frontmatter is not a map of keys"),
+            Self::FrontmatterTooLarge(bytes) => write!(
+                formatter,
+                "frontmatter is {bytes} bytes, more than the {FRONTMATTER_MAX_BYTES} read"
+            ),
+            Self::AnchorOrAlias => write!(
+                formatter,
+                "frontmatter uses a YAML anchor or alias (& or *), which a document never needs"
+            ),
+            Self::TooDeep => write!(
+                formatter,
+                "frontmatter nests deeper than {FRONTMATTER_MAX_DEPTH} levels"
+            ),
         }
     }
 }
@@ -166,11 +191,7 @@ impl OrganizationDocument {
         let region_text = document.raw().get(region.clone()).unwrap_or_default();
         let (keys, claims) = read_frontmatter(region_text)?;
         let body = document.body();
-        let headings = body
-            .lines()
-            .filter_map(|line| line.strip_prefix("## "))
-            .map(str::to_string)
-            .collect();
+        let headings = headings(&body);
         Ok(Self {
             keys,
             claims,
@@ -184,7 +205,37 @@ impl OrganizationDocument {
     }
 }
 
+/// Refuses, from the parser's events alone and before any tree is built, a frontmatter that is too
+/// large, holds an anchor or an alias, or nests too deep. Linear in the region; stops at the
+/// first refusal.
+fn refuse_unbounded(region: &str) -> Result<(), Unreadable> {
+    if region.len() > FRONTMATTER_MAX_BYTES {
+        return Err(Unreadable::FrontmatterTooLarge(region.len()));
+    }
+    let mut depth = 0usize;
+    for event in Parser::new_from_str(region) {
+        let (event, _) = event.map_err(|error| Unreadable::NotYaml(error.to_string()))?;
+        match event {
+            Event::Alias(_) => return Err(Unreadable::AnchorOrAlias),
+            Event::Scalar(_, _, anchor, _) if anchor != 0 => return Err(Unreadable::AnchorOrAlias),
+            Event::SequenceStart(anchor, _) | Event::MappingStart(anchor, _) => {
+                if anchor != 0 {
+                    return Err(Unreadable::AnchorOrAlias);
+                }
+                depth += 1;
+                if depth > FRONTMATTER_MAX_DEPTH {
+                    return Err(Unreadable::TooDeep);
+                }
+            }
+            Event::SequenceEnd | Event::MappingEnd => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 fn read_frontmatter(region: &str) -> Result<(Vec<(String, FieldValue)>, ClaimsField), Unreadable> {
+    refuse_unbounded(region)?;
     let documents = MarkedYaml::load_from_str(region)
         .map_err(|error| Unreadable::NotYaml(error.to_string()))?;
     let Some(root) = documents.first() else {
@@ -264,15 +315,32 @@ pub fn my_reading_of(text: &str) -> String {
     section(&document.body(), MY_READING).trim_end().to_string()
 }
 
-/// The lines under `## <name>` up to the next `## ` heading.
+fn headings(body: &str) -> Vec<String> {
+    let mut headings = Vec::new();
+    for heading in body.lines().filter_map(|line| line.strip_prefix("## ")) {
+        headings.push(heading.to_string());
+        if heading == MY_READING {
+            break;
+        }
+    }
+    headings
+}
+
+/// The lines under `## <name>`: for My reading, everything to the end of the file; for another
+/// section, up to the next of the three section headings.
 fn section(body: &str, name: &str) -> String {
     let heading = format!("## {name}");
     let mut lines = body.lines().skip_while(|line| *line != heading);
     if lines.next().is_none() {
         return String::new();
     }
+    let runs_to_the_end = name == MY_READING;
+    let is_section_heading = |line: &str| {
+        line.strip_prefix("## ")
+            .is_some_and(|heading| SECTIONS.contains(&heading))
+    };
     let mut text = String::new();
-    for line in lines.take_while(|line| !line.starts_with("## ")) {
+    for line in lines.take_while(|line| runs_to_the_end || !is_section_heading(line)) {
         text.push_str(line);
         text.push('\n');
     }
@@ -360,5 +428,75 @@ mod tests {
             OrganizationDocument::read("---\ntype: [unit\n---\n").unwrap_err(),
             Unreadable::NotYaml(_)
         ));
+    }
+
+    #[test]
+    fn my_reading_runs_to_the_end_of_the_file_whatever_headings_the_person_wrote_under_it() {
+        let text = format!("{DOCUMENT}\n## Later\nAfter the meeting.\n");
+        let document = OrganizationDocument::read(text.as_str()).unwrap();
+        assert_eq!(
+            document.headings,
+            ["Summary", "Open questions", "My reading"]
+        );
+        assert_eq!(document.my_reading, "Mine.\n\n## Later\nAfter the meeting.");
+        assert_eq!(my_reading_of(&text), document.my_reading);
+        let open = DOCUMENT.replace(
+            "- Is there a form?\n",
+            "- Is there a form?\n## Aside\n- Who keeps the form?\n",
+        );
+        let document = OrganizationDocument::read(open).unwrap();
+        assert_eq!(document.open_questions.len(), 3);
+        assert_eq!(
+            document.headings,
+            ["Summary", "Open questions", "Aside", "My reading"]
+        );
+    }
+
+    /// Runs `read` on a thread with a 2 MiB stack, the size of a spawned thread's default, so a
+    /// tree too deep to drop would abort this test rather than pass on a larger main stack.
+    fn read_on_a_small_stack(text: String) -> Result<OrganizationDocument, Unreadable> {
+        std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(move || OrganizationDocument::read(text))
+            .unwrap()
+            .join()
+            .unwrap()
+    }
+
+    #[test]
+    fn a_hostile_frontmatter_is_refused_before_any_tree_is_built() {
+        let nested = format!("---\n{}x\n---\n", "- ".repeat(100_000));
+        assert!(nested.len() < FRONTMATTER_MAX_BYTES);
+        assert_eq!(
+            read_on_a_small_stack(nested).unwrap_err(),
+            Unreadable::TooDeep
+        );
+        let flow = format!(
+            "---\ntype: {}{}\n---\n",
+            "[".repeat(100_000),
+            "]".repeat(100_000)
+        );
+        // The parser's own limit on flow nesting may answer first; either way nothing is built.
+        assert!(matches!(
+            read_on_a_small_stack(flow).unwrap_err(),
+            Unreadable::TooDeep | Unreadable::NotYaml(_)
+        ));
+        let multiplied = "---\na: &a [x, x, x]\nb: &b [*a, *a, *a]\nc: [*b, *b, *b]\n---\n";
+        assert_eq!(
+            read_on_a_small_stack(multiplied.into()).unwrap_err(),
+            Unreadable::AnchorOrAlias
+        );
+        let anchored_only = "---\ntype: &t unit\n---\n";
+        assert_eq!(
+            read_on_a_small_stack(anchored_only.into()).unwrap_err(),
+            Unreadable::AnchorOrAlias
+        );
+        let large = format!("---\ntitle: {}\n---\n", "a".repeat(FRONTMATTER_MAX_BYTES));
+        assert!(matches!(
+            read_on_a_small_stack(large).unwrap_err(),
+            Unreadable::FrontmatterTooLarge(_)
+        ));
+        let read = read_on_a_small_stack(DOCUMENT.into()).unwrap();
+        assert_eq!(read.claims().len(), 2);
     }
 }

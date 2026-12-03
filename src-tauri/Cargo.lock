@@ -3763,6 +3763,7 @@ dependencies = [
  "raw-source-text",
  "rayon",
  "saphyr",
+ "saphyr-parser",
  "serde",
  "serde_json",
  "tempfile",
