@@ -3,8 +3,6 @@ import type { RecordedUnknown, UnknownState } from '@/shared/lib/vault-folder/na
 /** The band's three figures: the reader's four states, with a question and a reserved document both for a person. */
 export type UnknownFigure = 'unread' | 'needsRun' | 'forYou';
 
-export const UNKNOWN_FIGURES: readonly UnknownFigure[] = ['unread', 'needsRun', 'forYou'];
-
 export function figureOf(state: UnknownState): UnknownFigure {
   return state === 'question' || state === 'raised' ? 'forYou' : state;
 }
