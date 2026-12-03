@@ -33,7 +33,7 @@ export function UnknownDetail({
   const linkClass = cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'atlas-touch-floor');
 
   return (
-    <section aria-live="polite" data-testid="unknowns-detail" data-unknown-state={row.state} className="flex min-w-0 flex-col gap-4">
+    <section aria-live="polite" data-testid="unknowns-detail" data-unknown-state={row.state} className="flex min-w-0 max-w-[var(--measure-prose)] flex-col gap-4">
       {raised ? (
         <p className="text-body-lg text-[color:var(--color-text-primary)]">{t('raised')}</p>
       ) : null}

@@ -2,6 +2,7 @@ import { useTranslations } from 'use-intl';
 
 import { RollingCount } from '@/features/work-run';
 import { cn } from '@/shared/lib/cn';
+import { controlClass } from '@/shared/ui';
 import { WorkProgress } from '@/shared/motion/status-glyphs/WorkProgress';
 
 import type { UnknownFigure } from '../model/unknown-figures';
@@ -31,19 +32,23 @@ export function UnknownsBand({
       data-count={counts[id]}
       aria-pressed={selected === id}
       onClick={() => onSelect(id)}
-      className={cn(
-        'atlas-touch-floor flex h-[4.5rem] min-w-0 flex-col items-start justify-center gap-1 rounded-card border px-4 text-left',
-        'transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
-        selected === id
-          ? 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-2)]'
-          : 'border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] hover:bg-[color:var(--color-overlay-2)]',
-      )}
+      className={controlClass({
+        shape: 'card',
+        active: selected === id,
+        className: cn(
+          'atlas-touch-floor h-[4.5rem] min-w-0 flex-col items-start justify-center gap-1 px-4 text-left',
+          'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
+          selected !== id && 'bg-[color:var(--color-overlay-1)] hover:bg-[color:var(--color-overlay-2)]',
+        ),
+      })}
     >
       <RollingCount
         value={counts[id]}
         className="text-display leading-display-tight font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-primary)]"
       />
-      <span className="max-w-full truncate text-body text-[color:var(--color-text-secondary)]">{t(FIGURE_LABEL[id])}</span>
+      <span className={cn('max-w-full truncate text-body', selected === id ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>
+        {t(FIGURE_LABEL[id])}
+      </span>
     </button>
   );
 

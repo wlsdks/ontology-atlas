@@ -70,7 +70,7 @@ test.describe("unknowns screen", () => {
     await openUnknowns(page, UNREAD_ONLY);
     await expect(page.getByTestId("unknowns-figure-unread")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("unknowns-figure-forYou")).toHaveAttribute("data-count", "0");
-    await expect(page.getByTestId("unknowns-settle-scope")).toHaveText("Reads the code behind the next 3");
+    await expect(page.getByTestId("unknowns-settle-scope")).toHaveText("Reads the code behind the next 3 lines");
 
     await page.locator('[data-unknown-key="capabilities/invoice:13"]').click();
     await expect(page.getByTestId("unknowns-detail-statement")).toHaveText("Dated note from 2026-11-19.");

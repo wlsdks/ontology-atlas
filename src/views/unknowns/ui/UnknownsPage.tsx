@@ -66,7 +66,6 @@ function turnToolEvents(completion: AcpTurnCompletion): TurnToolEvent[] {
 export function UnknownsPage() {
   const t = useTranslations('unknowns');
   const tSwitch = useTranslations('vaultSwitch');
-  const tLibrary = useTranslations('library');
   const tChat = useTranslations('acpChat');
   const tConnect = useTranslations('agentConnect');
   const locale = useLocale();
@@ -210,7 +209,7 @@ export function UnknownsPage() {
         data-testid="unknowns"
         data-unknowns-state={state}
         data-unknowns-figure={hasRows ? figure : undefined}
-        className="flex min-w-0 flex-1 flex-col text-[color:var(--color-text-primary)]"
+        className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
       >
         <PageHeaderBar
           frame="page"
@@ -269,7 +268,7 @@ export function UnknownsPage() {
                   ) : batch.length > 0 ? (
                     <p data-testid="unknowns-settle-scope">{t('settleScope', { count: batch.length })}</p>
                   ) : null}
-                  <p>{tLibrary('wiki.transfer')}</p>
+                  <p>{t('transfer')}</p>
                 </div>
               </div>
               <UnknownsBand counts={counts} selected={figure} onSelect={(next) => setPicked({ rootPath, figure: next })} running={running} />
@@ -283,7 +282,7 @@ export function UnknownsPage() {
                   {t('unreadable', { count: answer.documentsUnreadable })}
                 </p>
               ) : null}
-              <div className="grid min-w-0 gap-6 @[56rem]/unknowns:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
+              <div className="grid min-w-0 gap-6 @[44rem]/unknowns:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
                 <UnknownsList
                   groups={groups}
                   labels={labels}
@@ -291,7 +290,7 @@ export function UnknownsPage() {
                   selectedKey={currentKey}
                   onSelect={setSelectedKey}
                 />
-                <div className="min-w-0">
+                <div className="min-w-0 @[44rem]/unknowns:sticky @[44rem]/unknowns:top-19 @[44rem]/unknowns:max-h-[calc(100dvh-6rem)] @[44rem]/unknowns:self-start @[44rem]/unknowns:overflow-y-auto">
                   {selected ? (
                     <UnknownDetail
                       row={selected}
