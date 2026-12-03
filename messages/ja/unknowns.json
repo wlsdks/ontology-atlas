@@ -13,7 +13,7 @@
   "copyQuestions": "質問をコピー",
   "raised": "人が保留にした文書です。開いて決めてください。",
   "unreadable": "{count, plural, other {#件の文書を読めませんでした}}",
-  "emptyWhy": "概念文書の Uncertainty に書かれた行がここに表示されます。",
+  "emptyWhy": "概念文書のUncertaintyに書かれた行がここに表示されます。",
   "turnRunning": "エージェントはまだ作業中です。",
   "transfer": "コーディングエージェントはプロバイダに直接リクエストを送り、Atlasはその通信を記録しません。",
   "readFailed": "このフォルダの文書を読み込めませんでした。",
