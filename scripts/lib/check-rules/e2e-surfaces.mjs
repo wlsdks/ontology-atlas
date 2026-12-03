@@ -127,9 +127,11 @@ export const rules = [
   },
   {
     order: 870,
-    // The two specs drive the Unknowns screen and its turns; the reader's rows are their input.
-    command: 'pnpm exec playwright test tests/e2e/unknowns/unknowns-screen.spec.ts tests/e2e/unknowns/unknowns-turn.spec.ts',
-    reason: 'the Unknowns screen or its reader changed — two e2e specs drive its rows, detail and turns',
+    // Two specs drive the Unknowns screen and its turns, and one measures its list at 3,150 rows; the
+    // reader's rows are their input.
+    command:
+      'pnpm exec playwright test tests/e2e/unknowns/unknowns-screen.spec.ts tests/e2e/unknowns/unknowns-turn.spec.ts tests/e2e/unknowns/unknowns-list-window.spec.ts',
+    reason: 'the Unknowns screen or its reader changed — three e2e specs drive its rows, detail, turns and long list',
     matches: [
       /^src\/views\/unknowns\//,
       /^src-tauri\/(?:src\/vault|crates\/vault-document\/src)\/recorded_unknowns\.rs$/,

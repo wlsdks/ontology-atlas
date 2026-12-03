@@ -99,7 +99,11 @@ export function UnknownsList({
         }
       }}
       style={{ paddingTop: range.before, paddingBottom: range.after }}
-      className="group/unknowns-list flex min-w-0 flex-col gap-4 self-start focus-visible:outline-hidden"
+      className={cn(
+        'group/unknowns-list flex min-w-0 flex-col gap-4 self-start rounded-chip focus-visible:outline-hidden',
+        // Focus shows on the selected option; the list shows it only while no selected option is rendered.
+        !selectedRendered && 'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
+      )}
     >
       {groups.slice(range.start, range.end).map((group, offset) => {
         const concept = labelOf(labels, group.slug);
@@ -131,7 +135,6 @@ export function UnknownsList({
                   onClick={() => onSelect(key)}
                   className={cn(
                     'cursor-default scroll-mt-24 scroll-mb-4 rounded-chip px-2 py-2 text-body text-[color:var(--color-text-primary)] transition-colors',
-                    // As in the app's other listboxes, keyboard focus shows on the active option, not the list.
                     selected
                       ? 'bg-[color:var(--color-overlay-2)] group-focus-visible/unknowns-list:ring-2 group-focus-visible/unknowns-list:ring-inset group-focus-visible/unknowns-list:ring-[color:var(--color-indigo-focus-ring)]'
                       : 'hover:bg-[color:var(--color-overlay-1)]',
