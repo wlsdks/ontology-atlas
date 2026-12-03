@@ -182,6 +182,29 @@ in a document; and a line a speaker only heard ("our division head said so too, 
 written as a question this time and as a secondhand claim in run 2, so the Secondhand figure
 moves between runs for hearsay of hearsay.
 
+**Run 4, the repair request.** After the review moved shape judgement to the read, the
+third run's folder was copied and four problems were planted in three documents: a quote
+reworded although its source holds the words, a claim quoting words no source holds, a due
+date that is no calendar day, and a link to a role nobody wrote. A ruling and two notes under
+`## My reading` were planted beside them as things that must survive. The crate's reader
+listed exactly those four; the request the app builds from them went to a sealed agent that
+saw nothing else.
+
+| | Run 4 |
+|---|---|
+| Problems before, after | 4, 0 (read again by the crate) |
+| The reworded quote | restored from its source, character for character |
+| The claim no source holds | removed, not reworded |
+| The date | corrected to the day its source says |
+| The link to a missing role | the claim removed, no role invented |
+| Lines changed outside the four | none |
+| The ruling and the two notes | byte for byte as planted |
+| Files under `sources/` | unchanged |
+
+One run on four problems shows the request can work, not that it always does; and its
+problem lines are English whatever the request's language, which the agent read without
+trouble and a person reading the conversation may not.
+
 What the probe does not show: real material (these sources were written to be planted, by the
 same lead who wrote the shape), English sources, a source longer than a few pages, and
 whether a person rules on what the script finds.
@@ -521,3 +544,5 @@ Each line is title, year, and what this spec takes from it.
   repair turn, because a refusal's reason does not reach the agent and a link to a document
   not written yet was being refused; the rules section says which rules code enforces; the
   read log follows completed turns only; Atlas's concept tools refuse organization slugs.
+- 2026-12-04: a fourth sealed run, of the repair request on planted problems, is recorded in
+  the probe section.
