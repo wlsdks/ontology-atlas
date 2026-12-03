@@ -109,7 +109,6 @@
     "time": "时间"
   },
   "ontology": {
-    "new": "安排本体检查",
     "title": "本体检查",
     "facts": {
       "runs": {
@@ -133,20 +132,12 @@
     },
     "defaultName": "本体检查",
     "sheet": {
-      "title": "安排本体检查",
-      "editTitle": "编辑本体检查",
-      "description": "到了选定时间，智能体会读取本体和代码并提出更改。在你批准之前不会写入任何内容。",
       "focus": "重点（可选）",
       "focusPlaceholder": "没有代码位置的概念、过时的能力、关系依据…",
-      "focusHint": "留空则由智能体根据当前依据选一个小范围。",
-      "scopeTitle": "允许的操作",
-      "mayRead": "通过 Atlas MCP 服务器读取本体和当前代码依据。",
-      "mayPropose": "用准确的 slug、路径和不确定之处描述拟议的更改。",
-      "mayNeverWrite": "不写入概念、关系、文件或批准记录。"
+      "focusHint": "留空则由智能体根据当前依据选一个小范围。"
     }
   },
   "documents": {
-    "new": "安排文档检查",
     "facts": {
       "runs": {
         "title": "做什么",
@@ -178,22 +169,13 @@
   },
   "recheck": {
     "defaultName": "重新检查代码已变化的概念",
-    "kindLabel": "做什么",
-    "kindCheck": "提出一项改进",
-    "kindRecheck": "重新检查代码已变化的概念",
     "facts": {
       "runs": "编码智能体读取本体及其关联的代码。本体检查会提出一项小的改进；重新检查会逐个重读文档写成后代码有改动的概念。",
       "writes": "本体检查什么也不改。重新检查会在仍然正确的概念的文档里记下检查时的提交。它提交这些文档并把它们列在运行历史里，在那里按一次即可撤销。"
     },
     "sheet": {
-      "editTitle": "编辑重新检查",
-      "description": "到了选定时间，智能体会逐个重读文档写成后代码有改动的概念。仍然正确的文档由 Atlas 记为已检查并提交，方便你撤销整次运行。智能体认为已过时的概念会连同理由一起列出，文档保持原样。",
       "limit": "每次运行检查的概念数",
       "limitHint": "可设为 1 到 25。等待最久的概念先检查，其余留到下次运行。",
-      "mayRead": "把概念文档以及它所指文件中的改动发送给智能体。",
-      "mayWrite": "在仍然正确的文档里，把检查时的提交记录为 evidence_checked。",
-      "mayCommit": "把这些文档提交到运行时检出的分支。不会提交到远程仓库的默认分支。不会推送。",
-      "mayNever": "不更改句子、标题、类型、代码位置、关系、其他概念，也不更改此文件夹之外的文件。",
       "cost": "没有代码已变化的概念时不运行智能体。有的话运行智能体 1 次，最多读取 {limit, number} 个概念、{size} 文本 · 按此频率每天最多 {count, number} 次。",
       "noGit": "此文件夹不在 Git 仓库中，重新检查的结果既无法提交，也无法撤销。请先在 Git 页面把它设为仓库，再安排重新检查。"
     },
@@ -262,5 +244,69 @@
       "tooMuch": "智能体要求的更改超过 {count, number} 处，或替换内容超过 {length, number} 个字符。重写文档请通过与智能体对话完成，而不是重新检查。",
       "notApplied": "应用智能体的更改会改动重新检查不该更改的部分，所以 Atlas 一处也没有应用。"
     }
+  },
+  "builder": {
+    "new": "新建自动化",
+    "newTitle": "新建自动化",
+    "editTitle": "编辑 {name}",
+    "chainAria": "{name} 的积木",
+    "slot": {
+      "when": "何时",
+      "do": "做什么",
+      "then": "然后"
+    },
+    "paletteTitle": "{slot} 的积木",
+    "changeBlock": "更换积木",
+    "block": {
+      "schedule": {
+        "name": "按计划",
+        "hint": "Atlas 打开期间，在你选定的时间运行。"
+      },
+      "checkSources": {
+        "name": "对照来源与 Wiki",
+        "hint": "找出所引用来源在页面写成后发生变化的 Wiki 页面。"
+      },
+      "importService": {
+        "name": "从已连接的服务导入",
+        "hint": "读取你连接的一个服务，把新增或变化的文档复制到 sources/。"
+      },
+      "recheckConcepts": {
+        "name": "重新检查代码已变化的概念",
+        "hint": "智能体逐个重读代码在文档之后发生变化的概念。"
+      },
+      "reviewOntology": {
+        "name": "提出一项本体改进",
+        "hint": "智能体读取本体及其代码，提出一个小改动。"
+      },
+      "leaveForReview": {
+        "name": "留待审阅",
+        "hint": "把运行发现的内容列在运行历史中。不改动任何文件。"
+      },
+      "writeDraft": {
+        "name": "撰写 Wiki 草稿",
+        "hint": "只以草稿形式写 Wiki 页面。从不改动本体。"
+      },
+      "markAccurate": {
+        "name": "标记仍然准确的概念",
+        "hint": "在智能体认为准确的每个概念中记录 evidence_checked，并提交这些文档。"
+      }
+    },
+    "invalid": {
+      "follow": "“{then}”不能接在“{step}”之后。请为“然后”另选一个积木。",
+      "noService": "此文件夹中没有已连接的服务。请在智能体中连接一个，或为“做什么”另选一个积木。"
+    },
+    "preview": {
+      "title": "运行时会发生什么",
+      "checkSourcesReview": "Atlas 打开期间 {cadence}，Atlas 将每个 Wiki 页面与其引用的来源对照，并在运行历史中列出来源已变化的页面。不改动任何文件。",
+      "checkSourcesDraft": "Atlas 打开期间 {cadence}，Atlas 将每个 Wiki 页面与其引用的来源对照。来源有变化时，智能体运行一次，把更新后的页面写成草稿。从不改动本体。",
+      "importDraft": "Atlas 打开期间 {cadence}，智能体读取 {service}，每次最多把 {limit, plural, other {# 个}} 新增或变化的文档复制到 sources/，再据此把 Wiki 页面写成草稿。从不改动本体。",
+      "reviewOntology": "Atlas 打开期间 {cadence}，智能体读取本体及其代码，并在运行历史中提出一项小改进。不改动任何文件；提议由你在地图上自行应用。",
+      "recheckMark": "Atlas 打开期间 {cadence}，智能体最多重读 {limit, plural, other {# 个}} 代码在文档之后发生变化的概念。对仍然准确的概念，Atlas 记录 evidence_checked，并在当前检出的分支上提交这些文档，从不推送。在运行历史中按一次即可撤销此次运行。"
+    },
+    "noAgent": "这台 Mac 上没有可用的编码智能体。你仍可保存此自动化；在智能体中登录之前，运行会暂停。",
+    "running": "正在运行。你保存的更改从下一次运行开始生效。",
+    "lastFailed": "上一次运行失败。原因见运行历史。",
+    "kindChanges": "这会改变自动化要做的事。保存即在这台 Mac 上允许它。",
+    "otherServices": "同时读取"
   }
 }

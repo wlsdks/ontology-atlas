@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { CalendarClock, Pause, Play } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
-import { cadenceKey, cadenceMinutes, type RoundRecord } from '@/entities/library-round';
+import type { RoundRecord } from '@/entities/library-round';
 import type { RoundsRunnerValue } from '@/features/library-rounds';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -11,6 +11,7 @@ import { AutomationRemoveConfirm, AutomationScheduleActions, useScheduleChange }
 import { useOutcomeLabel, useRunLead, useUnrecordedText, WARNING_INK } from './AutomationRunHistory';
 import { runsNewestFirst } from '../model/run-order';
 import { automationDate } from './automation-date';
+import { useCadenceLabel } from './use-cadence-label';
 import { AUTOMATION_CELL, AUTOMATION_ROW_GRID } from './automation-list-layout';
 
 const ROW_SELECTOR = '[data-schedule-row]';
@@ -46,7 +47,7 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
   arrival?: { className?: string; style?: CSSProperties };
 }) {
   const t = useTranslations('automations');
-  const cadenceText = useTranslations('library.rounds.cadence');
+  const cadenceLabel = useCadenceLabel();
   const ledgerText = useTranslations('library.rounds.ledger');
   const locale = useLocale();
   const runLead = useRunLead();
@@ -62,13 +63,7 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
   const lead = !lastIsUnrecorded && recorded ? runLead(recorded) : null;
   const summary = lastIsUnrecorded ? unrecordedText(unrecorded) : lead ? lead.text : t('noRuns');
   const running = runner.running?.roundId === round.id;
-  const key = cadenceKey(round.cadence);
-  const time = 'daily' in round.cadence ? round.cadence.daily : '09:00';
-  const minutes = cadenceMinutes(round.cadence);
-  const cadence = key === 'minutes' ? cadenceText('everyMinutes', { count: minutes! })
-    : key === 'hours' ? cadenceText('everyHours', { count: minutes! / 60 })
-    : key === 'hour' || key === '6h' ? t(`cadence.${key}`)
-    : t(key === 'daily' ? 'cadence.dailyAt' : 'cadence.weekdaysAt', { time });
+  const cadence = cadenceLabel(round.cadence);
   const notHere = runner.notAllowedHere.has(round.id);
   const onHere = round.enabled && !notHere;
   const allowSentenceId = `automation-allow-${round.id}`;

@@ -177,18 +177,16 @@ test.describe("a scheduled recheck", () => {
     await capture(page, testInfo, "recheck-undone-en");
   });
 
-  test("schedules a recheck from the sheet with its scope and size", async ({ page }, testInfo) => {
+  test("schedules a recheck from blocks with its sentence and size", async ({ page }, testInfo) => {
     await openOntologyAutomations(page, "en");
     await page.getByTestId("automations-new").click();
-    await page.getByTestId("ontology-automation-kind-recheck").click();
-    const sheet = page.getByTestId("ontology-automation-sheet");
-    for (const line of ["Send the agent each concept document", "Record in each document that is still accurate", "Commit those documents on the branch", "Never change a sentence"]) {
-      await expect(sheet).toContainText(line);
-    }
-    await expect(page.getByTestId("ontology-automation-cost")).toContainText("up to 10 concepts and at most 200 kB of text");
-    await capture(page, testInfo, "recheck-sheet-en");
-    await page.getByTestId("ontology-automation-cost").scrollIntoViewIfNeeded();
-    await capture(page, testInfo, "recheck-sheet-scope-en");
+    await page.getByTestId("automation-change-block").click();
+    await page.getByTestId("automation-pick-recheckConcepts").click();
+    await page.getByTestId("automation-block-then").click();
+    await page.getByTestId("automation-pick-markAccurate").click();
+    await expect(page.getByTestId("automation-preview")).toHaveAttribute("data-preview", "recheckMark");
+    await expect(page.getByTestId("automation-cost")).toContainText("up to 10 concepts and at most 200 kB of text");
+    await capture(page, testInfo, "recheck-builder-en");
   });
 
   test("reads in Korean, results dialog included", async ({ page }, testInfo) => {
@@ -201,8 +199,11 @@ test.describe("a scheduled recheck", () => {
     await capture(page, testInfo, "recheck-results-ko");
     await page.keyboard.press("Escape");
     await page.getByTestId("automations-new").click();
-    await page.getByTestId("ontology-automation-kind-recheck").click();
-    await expect(page.getByTestId("ontology-automation-cost")).toContainText("200");
-    await capture(page, testInfo, "recheck-sheet-ko");
+    await page.getByTestId("automation-change-block").click();
+    await page.getByTestId("automation-pick-recheckConcepts").click();
+    await page.getByTestId("automation-block-then").click();
+    await page.getByTestId("automation-pick-markAccurate").click();
+    await expect(page.getByTestId("automation-cost")).toContainText("200");
+    await capture(page, testInfo, "recheck-builder-ko");
   });
 });

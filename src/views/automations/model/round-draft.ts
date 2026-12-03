@@ -25,6 +25,12 @@ export function newRoundId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
 }
 
+/** A new import starts on the first connected service, so a valid chain is one press away. */
+export function firstServiceDraft(connectors: readonly { id: string; name: string }[]): ServiceDraft[] {
+  const connector = connectors[0];
+  return connector ? [{ key: newRoundId(), connectorId: connector.id, connectorName: connector.name, location: "", query: "" }] : [];
+}
+
 /** What the sheet opens with: the round being edited, or the defaults of a new one (every hour). */
 export function initialRoundDraft(round: RoundRecord | null) {
   const placesNow = round ? roundPlaces(round) : [];
