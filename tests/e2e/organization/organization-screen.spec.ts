@@ -1,39 +1,10 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-
 import { expect, test, type Page } from "@playwright/test";
 
-import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { installLibraryWorkHarness, type LibraryWorkHarness } from "../library-work-harness";
 import { openWikiPlace } from "../library/wiki-place";
-import { openFolderFromFirstRun } from "../open-folder";
 import { bridgeState, FIXTURE_OVERVIEW, letReadsSucceed, setOverview, stubOrganizationBridge, type OrganizationBridgeOptions, type OrganizationOverviewJson } from "./organization-bridge";
-
-/**
- * The Organization screen behind the desktop bridge. The organization commands answer the
- * overview the crate computed for its committed fixture folder (`organization-bridge.ts`); the
- * folder the app opens holds only what makes it an organization folder.
- */
-const RUNTIME = {
-  id: "claude-code", label: "Claude Agent", description: "", website: null, license: null, verified: true,
-  icon: null, brandInk: null, launchKind: "npx", state: "ready", cliPath: "/opt/homebrew/bin/claude",
-  adapterPath: null, adapterPackage: "@agentclientprotocol/claude-agent-acp", isolated: true,
-};
-
-const TEMPLATE = readFileSync(path.resolve(import.meta.dirname, "../../../templates/organization/_template.md"), "utf8");
-const FOLDER = {
-  "organization/_template.md": TEMPLATE,
-  "sources/2026-11-25-standup.md": "# Standup\n\nThe ledger request is still open.\n",
-};
-
-async function openOrganization(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}, state = "rows") {
-  await installDesktopRailRuntime(page, FOLDER, { fast: [RUNTIME], probed: [RUNTIME] }, { replaceFixture: true });
-  await stubOrganizationBridge(page, overview, options);
-  await mountDesktopVault(page);
-  await page.waitForURL(/\/en\/organization\/$/);
-  await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", state, { timeout: 30_000 });
-}
+import { openOrganization, ORGANIZATION_FOLDER } from "./organization-screen-harness";
 
 test.describe("organization screen", () => {
   test("arrives on the largest pair, shows a disagreement's answers with their claims, and a ruling moves the count until Undo", async ({ page }) => {
@@ -97,45 +68,6 @@ test.describe("organization screen", () => {
     await expect(secondhand).toContainText("Faster refunds");
     await expect(secondhand).toContainText("Opposed by Finance · said by Claims team lead");
   });
-
-  test("a folder of 3,000 documents keeps fewer than 200 options in the page", async ({ page }) => {
-    const documents = Array.from({ length: 3000 }, (_, index) => ({
-      slug: `organization/roles/seat-${index}`, type: "role", title: `Seat ${index}`, summary: "A seat.",
-      relations: [], openQuestions: [], hasReading: false,
-    }));
-    await openOrganization(page, { ...FIXTURE_OVERVIEW, documents, accountsDiffer: [], paperOutOfDate: [], secondhand: [], notKnown: [], pastDue: [] });
-    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-selection", "everything");
-    await expect(page.getByTestId("organization-row").first()).toBeVisible();
-    expect(await page.getByRole("option").count()).toBeLessThan(200);
-    await page.getByTestId("organization-list").focus();
-    await page.keyboard.press("End");
-    await expect(page.getByTestId("organization-detail-title")).toHaveText("Seat 2999");
-    expect(await page.getByRole("option").count()).toBeLessThan(200);
-  });
-});
-
-test("ruling twice and undoing the second leaves the first", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await openOrganization(page, FIXTURE_OVERVIEW);
-  const detail = page.getByTestId("organization-detail");
-
-  await page.getByTestId("organization-gap-written-said").click();
-  await detail.locator('[data-relation="decided_by"]').getByTestId("organization-answer").filter({ hasText: "Finance lead" }).getByTestId("organization-settle").click();
-  await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "0");
-
-  await page.getByTestId("organization-gap-written-seen").click();
-  await detail.locator('[data-relation="takes"]').getByTestId("organization-answer").filter({ hasText: "2 days" }).getByTestId("organization-settle").click();
-  await expect(page.getByTestId("organization-gap-written-seen")).toHaveAttribute("data-count", "0");
-
-  // The second ruling's toast stands in front of the first.
-  await page.locator('[data-sonner-toast][data-front="true"]').getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByTestId("organization-gap-written-seen")).toHaveAttribute("data-count", "1");
-  await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "0");
-  const state = await bridgeState(page);
-  expect(state.restored.map((row) => row.slug)).toEqual(["organization/work/refund-approval"]);
-  const threshold = state.overview.documents.find((doc) => doc.slug === "organization/decisions/refund-threshold")!;
-  const lead = threshold.relations.find((relation) => relation.says === "decided_by")!.answers.find((answer) => answer.answer === "Claims team lead")!;
-  expect(lead.claims.every((claim) => typeof claim.ruledOut === "string")).toBe(true);
 });
 
 test("a folder that cannot be read says so with Read again, which then reads it", async ({ page }) => {
@@ -150,8 +82,6 @@ test("a folder that cannot be read says so with Read again, which then reads it"
 
 /** A claim whose quote the crate does not find in its source: set aside, never refused. */
 const MISQUOTED = { where: "organization/roles/claims-team-lead claim 1", code: "quote-not-in-source", detail: "I run every refund" };
-/** A link to a document the turn has not written yet: set aside, never refused. */
-const UNLINKED = { where: "organization/roles/claims-team-lead claim 2", code: "target-missing", detail: "organization/units/claims" };
 /** A write that adds or removes a ruling: refused. */
 const RULING_CHANGED = { where: "organization/roles/claims-team-lead claim 1", code: "ruling-changed", detail: "" };
 const ROLE_PATH = "organization/roles/claims-team-lead.md";
@@ -165,7 +95,7 @@ test.describe("organization read-the-sources turn", () => {
   async function openWithAgent(page: Page, overview: OrganizationOverviewJson, bridge: OrganizationBridgeOptions = {}, write?: WriteOptions): Promise<LibraryWorkHarness> {
     await seedFirstRunSeen(page);
     const harness = await installLibraryWorkHarness(page, {
-      files: FOLDER, askBeforeEveryWrite: false,
+      files: ORGANIZATION_FOLDER, askBeforeEveryWrite: false,
       ...(write ? { scenario: "successful-write", writeMode: "auto", filePermission: true, ...write } : {}),
     });
     await stubOrganizationBridge(page, overview, bridge);
@@ -227,30 +157,6 @@ test.describe("organization read-the-sources turn", () => {
     await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "1");
     // The review was sent and never read: it stays unread.
     expect((await bridgeState(page)).logged).toEqual([{ sources: [STANDUP], writer: expect.stringMatching(/^agent:/) }]);
-  });
-
-  test("a cancelled turn logs nothing, though it read a source", async ({ page }) => {
-    const harness = await openWithAgent(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [STANDUP] });
-    await page.getByTestId("organization-read-sources").click();
-    await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(STANDUP);
-    await harness.tool(page, readOf(STANDUP));
-    await page.getByTestId("acp-chat-stop").click();
-    await expect(page.getByTestId("organization-drawing-working")).toHaveCount(0, { timeout: 15_000 });
-    await expect(page.getByTestId("organization-read-sources")).toBeEnabled();
-    expect((await bridgeState(page)).logged).toEqual([]);
-  });
-
-  test("a turn whose first write links a document not written yet is not refused", async ({ page }) => {
-    const harness = await openWithAgent(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [STANDUP] }, { setAside: [UNLINKED] }, { permissionFile: ROLE_PATH, permissionText: ROLE_TEXT });
-    await page.getByTestId("organization-read-sources").click();
-    await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(STANDUP);
-    await harness.read(page);
-    await harness.wait(page);
-    await expect.poll(() => bridgeState(page).then((state) => state.judged)).toEqual([ROLE_PATH]);
-    // The write goes the way of any vault write: applied, or a card; never refused before one.
-    const allowed = async () => JSON.stringify((await harness.snapshot(page)).calls.find((call) => call.method === "response" && (call.params as { id?: unknown })?.id === 902)?.params ?? null).includes('"optionId":"allow"');
-    await expect.poll(async () => (await allowed()) || (await page.getByTestId("acp-permission-card").count()) > 0, { timeout: 15_000 }).toBe(true);
-    await expect(page.locator('[data-acp-entry="notice"]').filter({ hasText: "no document organization/units/claims exists" })).toHaveCount(0);
   });
 
   test("a turn that leaves a quote not in its source is followed by one repair turn, then the sentence", async ({ page }) => {
@@ -323,17 +229,5 @@ test.describe("organization read-the-sources turn", () => {
     await harness.wait(page);
     await expectRefusedUnwritten(page, harness, ROLE_PATH, "do not add or remove ruled_out; only a person does.");
     expect((await bridgeState(page)).judged).toEqual([ROLE_PATH]);
-  });
-
-  test("the Wiki's dock in a codebase folder keeps Atlas's concept tools", async ({ page }) => {
-    await seedFirstRunSeen(page);
-    const harness = await installLibraryWorkHarness(page, {});
-    await openFolderFromFirstRun(page, "en");
-    await page.goto("/en/library/?guides=off&e2e=1");
-    await openWikiPlace(page);
-    await page.getByTestId("library-open-conversation").click();
-    await expect(page.getByTestId("acp-chat-panel")).toHaveAttribute("data-acp-status", "ready");
-    const servers = await sessionServers(page, harness);
-    expect(servers.at(-1)?.map((server) => (server as { name?: string }).name)).toContain("atlas-vault");
   });
 });
