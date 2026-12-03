@@ -82,13 +82,16 @@ export function OrganizationList({
     moveTo(keys[Math.min(keys.length - 1, Math.max(0, at + step))]);
   };
 
+  const selectedChunk = selectedKey === null ? undefined : chunkOfKey.get(selectedKey);
+  const selectedRendered = selectedChunk !== undefined && selectedChunk >= range.start && selectedChunk < range.end;
+
   return (
     <div
       ref={listRef}
       role="listbox"
       tabIndex={0}
       aria-labelledby={labelledBy}
-      aria-activedescendant={selectedKey ? listboxOptionId(ORGANIZATION_LIST_ID, selectedKey) : undefined}
+      aria-activedescendant={selectedKey && selectedRendered ? listboxOptionId(ORGANIZATION_LIST_ID, selectedKey) : undefined}
       data-testid="organization-list"
       data-window={`${range.start}-${range.end}`}
       onKeyDown={(event) => {
@@ -101,7 +104,11 @@ export function OrganizationList({
         }
       }}
       style={{ paddingTop: range.before, paddingBottom: range.after }}
-      className="group/organization-list flex min-w-0 flex-col focus-visible:outline-hidden"
+      className={cn(
+        'group/organization-list flex min-w-0 flex-col rounded-chip focus-visible:outline-hidden',
+        // Focus shows on the selected option; the list shows it only while no selected option is rendered.
+        !selectedRendered && 'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
+      )}
     >
       {chunks.slice(range.start, range.end).map((chunk, offset) => {
         const heading = chunk.heading ? renderHeading(chunk.heading) : null;
@@ -132,7 +139,6 @@ export function OrganizationList({
                   onClick={() => onSelect(row.key)}
                   className={cn(
                     'cursor-default scroll-mt-24 scroll-mb-4 rounded-chip px-2 py-2 text-body text-[color:var(--color-text-primary)] transition-colors',
-                    // As in the app's other listboxes, keyboard focus shows on the active option, not the list.
                     selected
                       ? 'bg-[color:var(--color-overlay-2)] group-focus-visible/organization-list:ring-2 group-focus-visible/organization-list:ring-inset group-focus-visible/organization-list:ring-[color:var(--color-indigo-focus-ring)]'
                       : 'hover:bg-[color:var(--color-overlay-1)]',
