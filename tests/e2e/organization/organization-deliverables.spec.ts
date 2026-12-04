@@ -8,6 +8,21 @@ const WEEKLY = "deliverables/2026-11-25-weekly.md";
 const SCOPE = "deliverables/2026-11-20-scope.md";
 
 const row = (page: Page, path: string) => page.locator(`[data-testid="deliverable-row"][data-path="${path}"]`);
+/** The evidence a press opened, where the page's width put it: beside the document or under the line. */
+const evidence = (page: Page) => page.locator('[data-testid="deliverable-line-panel"]:visible');
+
+/** The first cited place stands inside the window, not merely in the page. */
+async function expectFirstSourceInView(page: Page) {
+  const first = evidence(page).getByTestId("deliverable-cite").first();
+  await expect(first).toBeVisible();
+  const box = (await first.boundingBox())!;
+  const view = page.viewportSize()!;
+  expect(box.width).toBeGreaterThan(0);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeLessThan(view.height);
+}
 
 test.describe("organization deliverables", () => {
   test("a deliverable reads with a mark on every line, a pressed line shows what it rests on and opens it in Organization, and the copy stands unavailable, and says why, while a line carries a speaker's words and is released on a document without one", async ({ page }) => {
@@ -37,7 +52,9 @@ test.describe("organization deliverables", () => {
     const approval = lines.filter({ hasText: "A refund approval takes 4 days." });
     await approval.click();
     await expect(approval).toHaveAttribute("aria-pressed", "true");
-    const cite = page.getByTestId("deliverable-line-panel").getByTestId("deliverable-cite");
+    await expectFirstSourceInView(page);
+    await expect(page.getByTestId("deliverable-evidence-side")).toBeVisible();
+    const cite = evidence(page).getByTestId("deliverable-cite");
     await expect(cite).toHaveAttribute("data-state", "unsettled");
     await expect(cite.getByTestId("deliverable-cite-answer")).toHaveCount(2);
     await expect(cite.getByTestId("deliverable-cite-unsettled")).toHaveText("Rule it in Organization and this mark changes");
@@ -69,6 +86,15 @@ test.describe("organization deliverables", () => {
     expect(copied).toContain("- Check every refund above 700 before it is paid.\n");
     expect(copied).not.toContain("[[");
     expect(copied).not.toContain("## Mine");
+
+    // A slot as narrow as the one a docked conversation leaves at 1440 has no side column: the
+    // evidence opens under the pressed line, in view.
+    await page.setViewportSize({ width: 920, height: 900 });
+    await row(page, WEEKLY).click();
+    await lines.filter({ hasText: "A refund approval takes 4 days." }).click();
+    await expect(page.getByTestId("deliverable-evidence-inline")).toBeVisible();
+    await expect(page.getByTestId("deliverable-evidence-side")).toBeHidden();
+    await expectFirstSourceInView(page);
 
     // Reading, pressing and copying start no agent.
     expect((await bridgeState(page)).commands.filter((command) => command === "acp_start" || command === "acp_send")).toEqual([]);

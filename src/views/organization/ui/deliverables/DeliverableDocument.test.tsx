@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Deliverable } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import type { Deliverable, OverviewClaim } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import koMessages from '../../../../../messages/ko.json';
 import weekly from '../../../../../src-tauri/crates/organization-documents/tests/fixtures/deliverable-2026-11-25-weekly.json';
@@ -12,6 +12,10 @@ import { DeliverableLinePanel } from './DeliverableLinePanel';
 
 /** The crate's own answer for its fixture folder's weekly update: every kind of line it judges. */
 const WEEKLY = weekly as Deliverable;
+const CLAIM: OverviewClaim = {
+  basis: 'seen', by: null, when: '2026-11-17', since: null, until: null, ruledOut: null,
+  source: 'sources/2026-11-17-shadowing.md', quote: 'The refund took nine days.', quoteChecked: true,
+};
 
 describe('a deliverable as it reads', () => {
   it('draws each line with its mark in the margin, a flag under a flagged line, the counts of the marks that occur, and presses a line', async () => {
@@ -24,11 +28,15 @@ describe('a deliverable as it reads', () => {
     );
     const lines = screen.getAllByTestId('deliverable-line');
     const all = WEEKLY.sections.flatMap((section) => section.lines);
-    expect(lines.map((line) => line.getAttribute('data-mark'))).toEqual(all.map((line) => line.mark ?? 'none'));
-    // A proposing line with no citation has an empty margin.
-    const proposing = lines.filter((line) => line.getAttribute('data-mark') === 'none');
-    expect(proposing.length).toBeGreaterThan(0);
-    for (const line of proposing) expect(within(line).queryByRole('img')).toBeNull();
+    const citing = all.filter((line) => line.mark !== null || line.cites.length > 0);
+    expect(lines.map((line) => line.getAttribute('data-mark'))).toEqual(citing.map((line) => line.mark ?? 'none'));
+    // A line with no mark and no citation has nothing to show when pressed: it is text, not a button.
+    const plain = screen.getAllByTestId('deliverable-line-plain');
+    expect(plain.map((line) => line.textContent)).toEqual(all.filter((line) => line.mark === null && line.cites.length === 0).map((line) => line.text));
+    for (const line of plain) {
+      expect(within(line).queryByRole('img')).toBeNull();
+      expect(within(line).queryByRole('button')).toBeNull();
+    }
 
     const unsupported = lines.find((line) => line.textContent?.startsWith('We pay around 450'))!;
     expect(within(unsupported).getByRole('img', { name: '근거 없음 · 폴더에 없는 숫자나 말한 사람의 말' })).toBeTruthy();
@@ -48,7 +56,12 @@ describe('a deliverable as it reads', () => {
     const line = WEEKLY.sections[0]!.lines[3]!;
     await renderInAppRouter(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DeliverableLinePanel line={line} placeLabel={(cite) => `${cite.title} · ${cite.says}`} onClose={() => undefined} />
+        <DeliverableLinePanel
+          line={line}
+          placeLabel={(cite) => `${cite.title} · ${cite.says}`}
+          claimsBehind={(_cite, answer) => (answer.answer === '9 days' ? [CLAIM, { ...CLAIM, quote: 'Paid on the ninth day.' }] : [])}
+          onClose={() => undefined}
+        />
       </IntlProvider>,
       { address: '/ko/deliverables/' },
     );
@@ -59,5 +72,10 @@ describe('a deliverable as it reads', () => {
     const open = within(cite).getByTestId('deliverable-cite-open');
     expect(open.textContent).toBe('조직에서 보기');
     expect(open.getAttribute('href')).toBe('/ko/organization/?view=list&doc=organization%2Fwork%2Frefund-approval&says=takes');
+    // The quoted words are one press away: each source behind an answer opens with its quote marked.
+    const sources = within(cite).getAllByTestId('deliverable-cite-source');
+    expect(sources.map((source) => source.textContent)).toEqual(['2026-11-17-shadowing.md']);
+    fireEvent.click(sources[0]!);
+    expect((await screen.findByTestId('organization-source-quote-title')).textContent).toBe('2026-11-17-shadowing.md');
   });
 });
