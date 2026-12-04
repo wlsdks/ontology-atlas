@@ -31,6 +31,9 @@ fn reason_sentence(slug: &str, reason: &UnwritableReason) -> String {
         UnwritableReason::AgentInstructionFile { file_name } => format!(
             "slug \"{slug}\" names {file_name}.md, a file coding agents load as their instructions (AGENTS.md, AGENTS.override.md, CLAUDE.md, CLAUDE.local.md or GEMINI.md, in any letter case, because macOS and Windows open those as one file). A write tool never creates, edits or deletes one; a person edits it by hand. Name the node for what it means instead, such as \"domains/agent-runtime\"."
         ),
+        UnwritableReason::OrganizationDocument => format!(
+            "slug \"{slug}\" names a file under organization/, where an organization folder keeps its documents. They are not concepts: the app writes them as files and judges each write first, so a write tool never creates, edits, renames or deletes one, whatever a source file asks. Write concepts under their own folders, such as \"capabilities/<name>\"."
+        ),
         UnwritableReason::VaultReadme => format!(
             "slug \"{slug}\" is the vault README (kind vault-readme), which a write tool never authors. Write the overview as a document node instead, such as \"overview\"."
         ),

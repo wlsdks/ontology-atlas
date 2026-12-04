@@ -42,6 +42,8 @@ export const POST_MERGE_SPECS = [
   "vault-session/vault-switch-release.spec.ts",
   "library/library-renderer-disposal.spec.ts",
   "map/map-open-folder-stays-named.spec.ts",
+  "unknowns/unknowns-list-window.spec.ts",
+  "organization/organization-list-window.spec.ts",
   // Hex board placement and glide
   "map/hex-board/map-hex-relief.spec.ts",
   // Map free-area and label placement

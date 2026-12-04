@@ -1,0 +1,314 @@
+//! An agent's write, judged before it reaches the folder. Refused, so the write does not land:
+//! a path outside `organization/<folder of its type>/<slug>.md`, a claim that gains or loses
+//! `ruled_out`, a `## My reading` that is not what was on disk, and a file on disk that cannot be
+//! read, so neither can be compared. Set aside, so the write lands and the folder's next read
+//! leaves those claims out of every count: everything else the shape and the quote check find.
+
+use std::collections::{BTreeSet, HashMap};
+
+use serde::Serialize;
+
+use crate::document_judgement::{cited_sources, judge_document, Problem};
+use crate::folder_read::{folder_types, FolderRead};
+use crate::organization_document::{my_reading_of, OrganizationDocument, RawClaim};
+use crate::shape::{type_of_document_slug, DocumentType, ORGANIZATION_DIR, RULED_OUT};
+use crate::source_text::SourceText;
+
+/// What is at the path a write names, before the write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CurrentFile<'a> {
+    Absent,
+    Text(&'a str),
+    /// There, but not readable as text; the reason.
+    Unreadable(&'a str),
+}
+
+/// The problems of one write: `refused` stops it, `set_aside` does not.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WriteJudgement {
+    pub refused: Vec<Problem>,
+    pub set_aside: Vec<Problem>,
+}
+
+/// The slug of `path` when it names a document an agent may write.
+fn writable_slug(path: &str) -> Option<&str> {
+    let slug = path.strip_suffix(".md")?;
+    type_of_document_slug(slug).map(|_| slug)
+}
+
+/// Every claim carrying `ruled_out`, as its sorted fields, sorted: the rulings a write must keep.
+fn rulings(document: &OrganizationDocument) -> Vec<Vec<(String, String)>> {
+    let mut rulings: Vec<Vec<(String, String)>> = document
+        .claims()
+        .iter()
+        .filter(|claim| claim.has(RULED_OUT))
+        .map(fields_as_text)
+        .collect();
+    rulings.sort();
+    rulings
+}
+
+fn fields_as_text(claim: &RawClaim) -> Vec<(String, String)> {
+    let mut fields: Vec<(String, String)> = claim
+        .fields
+        .iter()
+        .flatten()
+        .map(|(key, value)| (key.clone(), format!("{value:?}")))
+        .collect();
+    fields.sort();
+    fields
+}
+
+/// Judges writing `text` at `path`, where `current` is, into `folder`. `read_sources` reads each
+/// cited source the folder read did not.
+pub fn judge_write(
+    path: &str,
+    text: &str,
+    current: CurrentFile<'_>,
+    folder: &FolderRead,
+    read_sources: impl FnOnce(BTreeSet<String>) -> HashMap<String, SourceText>,
+) -> WriteJudgement {
+    let Some(slug) = writable_slug(path) else {
+        return WriteJudgement {
+            refused: vec![Problem::new(
+                path,
+                "outside-organization",
+                format!("an agent writes only {ORGANIZATION_DIR}/<folder of its type>/<slug>.md"),
+            )],
+            set_aside: Vec::new(),
+        };
+    };
+    let on_disk = match current {
+        CurrentFile::Absent => None,
+        CurrentFile::Text(text) => match OrganizationDocument::read(text) {
+            Ok(document) => Some((text, document)),
+            Err(reason) => return refused_unreadable(slug, &reason.to_string()),
+        },
+        CurrentFile::Unreadable(reason) => return refused_unreadable(slug, reason),
+    };
+    let mut refused = Vec::new();
+    let written = OrganizationDocument::read(text);
+    let written_rulings = written.as_ref().map(rulings).unwrap_or_default();
+    let disk_rulings = on_disk
+        .as_ref()
+        .map(|(_, document)| rulings(document))
+        .unwrap_or_default();
+    if written_rulings != disk_rulings {
+        refused.push(Problem::new(
+            slug,
+            "ruling-changed",
+            "only a person adds or removes ruled_out",
+        ));
+    }
+    let disk_reading = on_disk
+        .as_ref()
+        .map(|(text, _)| my_reading_of(text))
+        .unwrap_or_default();
+    if my_reading_of(text) != disk_reading {
+        refused.push(Problem::new(
+            slug,
+            "reading-changed",
+            "an agent never writes under ## My reading",
+        ));
+    }
+    let document = match written {
+        Ok(document) => document,
+        Err(reason) => {
+            return WriteJudgement {
+                refused,
+                set_aside: vec![Problem::new(slug, "unreadable", reason.to_string())],
+            }
+        }
+    };
+    let mut types = folder_types(
+        folder
+            .documents
+            .iter()
+            .map(|read| (read.slug.as_str(), &read.document)),
+    );
+    types.insert(
+        slug.to_string(),
+        document.text("type").and_then(DocumentType::parse),
+    );
+    let unread: BTreeSet<String> = cited_sources(&document)
+        .filter(|source| source.starts_with("sources/") && !folder.sources.contains_key(*source))
+        .map(str::to_string)
+        .collect();
+    let mut sources = read_sources(unread);
+    for source in cited_sources(&document) {
+        if let Some(text) = folder.sources.get(source) {
+            sources.insert(source.to_string(), text.clone());
+        }
+    }
+    WriteJudgement {
+        refused,
+        set_aside: judge_document(slug, &document, &types, &sources).problems,
+    }
+}
+
+fn refused_unreadable(slug: &str, reason: &str) -> WriteJudgement {
+    WriteJudgement {
+        refused: vec![Problem::new(
+            slug,
+            "current-unreadable",
+            format!("the file on disk cannot be read, so its rulings and reading cannot be kept: {reason}"),
+        )],
+        set_aside: Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::folder_read::judge_folder;
+
+    const PATH: &str = "organization/decisions/refunds.md";
+    const SOURCE: &str = "sources/notes.md";
+
+    fn document(ruled_out: Option<&str>, reading: &str, quote: &str) -> String {
+        let ruling = ruled_out
+            .map(|day| format!("    ruled_out: {day}\n"))
+            .unwrap_or_default();
+        format!("---\ntype: decision\ntitle: Refunds\nsummary: Who approves.\nclaims:\n  - says: threshold\n    value: \"500\"\n    basis: seen\n    when: 2026-11-20\n{ruling}    source: {SOURCE}\n    quote: \"{quote}\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n{reading}")
+    }
+
+    /// The codes refused, then the codes set aside.
+    fn codes(path: &str, text: &str, current: CurrentFile<'_>) -> (Vec<String>, Vec<String>) {
+        let folder = judge_folder(Vec::new(), |_| HashMap::new(), Vec::new(), BTreeSet::new());
+        let read = |cited: BTreeSet<String>| {
+            cited
+                .into_iter()
+                .map(|path| {
+                    (
+                        path,
+                        SourceText::Squashed("above 500 it goes to finance".into()),
+                    )
+                })
+                .collect()
+        };
+        let judged = judge_write(path, text, current, &folder, read);
+        let codes =
+            |problems: Vec<Problem>| problems.into_iter().map(|problem| problem.code).collect();
+        (codes(judged.refused), codes(judged.set_aside))
+    }
+
+    const NONE: [&str; 0] = [];
+
+    #[test]
+    fn a_new_well_formed_document_may_be_written() {
+        assert_eq!(
+            codes(PATH, &document(None, "", "above 500"), CurrentFile::Absent),
+            (vec![], vec![])
+        );
+    }
+
+    #[test]
+    fn a_write_outside_a_type_folder_is_refused() {
+        for path in [
+            "notes.md",
+            "organization/_log.md",
+            "organization/people/dana.md",
+            "sources/a.md",
+            "organization/decisions/../x.md",
+            "organization/decisions/refunds.txt",
+        ] {
+            let (refused, set_aside) =
+                codes(path, &document(None, "", "above 500"), CurrentFile::Absent);
+            assert_eq!(refused, ["outside-organization"], "{path}");
+            assert_eq!(set_aside, NONE, "{path}");
+        }
+    }
+
+    #[test]
+    fn adding_or_removing_a_ruling_is_refused() {
+        let ruled = document(Some("2026-11-21"), "", "above 500");
+        let plain = document(None, "", "above 500");
+        assert_eq!(
+            codes(PATH, &ruled, CurrentFile::Text(&plain)).0,
+            ["ruling-changed"]
+        );
+        assert_eq!(
+            codes(PATH, &plain, CurrentFile::Text(&ruled)).0,
+            ["ruling-changed"]
+        );
+        assert_eq!(
+            codes(PATH, &ruled, CurrentFile::Text(&ruled)),
+            (vec![], vec![])
+        );
+        let broken = "---\ntype: [decision\n---\n\n## My reading\n";
+        assert_eq!(
+            codes(PATH, broken, CurrentFile::Text(&ruled)),
+            (vec!["ruling-changed".into()], vec!["unreadable".into()]),
+            "a text that cannot be read keeps no ruling"
+        );
+    }
+
+    #[test]
+    fn writing_under_my_reading_is_refused_down_to_the_end_of_the_file() {
+        let mine = document(None, "My own note.\n", "above 500");
+        assert_eq!(
+            codes(PATH, &mine, CurrentFile::Absent).0,
+            ["reading-changed"]
+        );
+        assert_eq!(
+            codes(
+                PATH,
+                &document(None, "", "above 500"),
+                CurrentFile::Text(&mine)
+            )
+            .0,
+            ["reading-changed"]
+        );
+        assert_eq!(
+            codes(PATH, &mine, CurrentFile::Text(&mine)),
+            (vec![], vec![])
+        );
+        let later = document(None, "Mine.\n\n## Later\nAfter the call.\n", "above 500");
+        assert_eq!(
+            codes(PATH, &later, CurrentFile::Text(&later)),
+            (vec![], vec![])
+        );
+        let changed_after_the_sub_heading = later.replace("After the call.", "Rewritten.");
+        assert_eq!(
+            codes(
+                PATH,
+                &changed_after_the_sub_heading,
+                CurrentFile::Text(&later)
+            ),
+            (vec!["reading-changed".into()], vec![])
+        );
+    }
+
+    #[test]
+    fn a_quote_not_in_its_source_or_a_link_to_a_document_not_written_yet_is_set_aside() {
+        assert_eq!(
+            codes(PATH, &document(None, "", "above 900"), CurrentFile::Absent),
+            (vec![], vec!["quote-not-in-source".into()])
+        );
+        let forward = document(None, "", "above 500").replace(
+            "  - says: threshold\n    value: \"500\"\n",
+            "  - says: decided_by\n    to: organization/roles/finance-lead\n",
+        );
+        assert_eq!(
+            codes(PATH, &forward, CurrentFile::Absent),
+            (vec![], vec!["target-missing".into()])
+        );
+    }
+
+    #[test]
+    fn a_file_on_disk_that_cannot_be_read_refuses_the_write() {
+        let text = document(None, "", "above 500");
+        for current in [
+            CurrentFile::Text("---\ntype: [decision\n---\n"),
+            CurrentFile::Text("no frontmatter at all\n"),
+            CurrentFile::Unreadable("the file is not UTF-8 text"),
+        ] {
+            assert_eq!(
+                codes(PATH, &text, current),
+                (vec!["current-unreadable".into()], vec![]),
+                "{current:?}"
+            );
+        }
+    }
+}

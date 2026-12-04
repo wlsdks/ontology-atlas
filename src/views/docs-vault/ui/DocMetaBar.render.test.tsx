@@ -158,3 +158,19 @@ describe("DocMetaBar — a wiki page is not a document that failed to become a n
     expect(screen.getByTestId("doc-map-evidence")).toHaveAttribute("data-in-graph", "true");
   });
 });
+
+describe("DocMetaBar — an organization document is not a concept that failed to reach the map", () => {
+  const organizationDoc: VaultDoc = {
+    ...doc,
+    slug: "organization/roles/claims-lead",
+    path: "organization/roles/claims-lead.md",
+    title: "Claims lead",
+    frontmatter: { type: "role", title: "Claims lead", summary: "Approves refunds." },
+  };
+
+  it("says it is an organization document, never drawn on the code map, and asks for nothing", () => {
+    renderMetaBar(organizationDoc);
+    expect(screen.getByText(koMessages.vaultWidgets.parts.meta.notOnMapOrganizationBody)).toBeInTheDocument();
+    expect(screen.queryByText(koMessages.vaultWidgets.parts.meta.notOnMapBody)).toBeNull();
+  });
+});

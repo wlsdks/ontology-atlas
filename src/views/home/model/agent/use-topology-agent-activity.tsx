@@ -7,6 +7,7 @@ import { connectorAcpServers, runtimeOwnsWriteGate, vaultMcpServers, vaultSelfRe
 import { type AgentLiveWorkInput } from "@/features/agent-activity";
 import { folderMappingRun, isMappingActive, mappingAnalysisId, workRuns } from "@/features/work-run";
 import { useVaultConnectors } from "@/features/mcp-connectors";
+import { isOrganizationFolder } from "@/shared/lib/vault-folder/vault-shape";
 import { createVaultAcpWorkReceiptStore, type AcpWorkReceipt, type AcpWorkReceiptStore } from "@/shared/lib/meaning-transition/acp-work-receipt";
 import { useCallback, useMemo, useRef } from "react";
 import { acpHeartbeatAgentName, buildAcpTurnHeartbeat, createVaultAcpHeartbeatStore, type AcpHeartbeatStore } from "../../lib/agent/acp-agent-heartbeat";
@@ -29,6 +30,8 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
   // A server the runtime already reads from the vault is not injected again
   // (`vault-mcp-server.ts`).
   const vaultConnectors = useVaultConnectors(vault.handle);
+  // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
+  const organizationFolder = isOrganizationFolder(vault.manifest?.docs ?? []);
   const acpMcpServers = useMemo(() => {
     const registration =
       vaultSelfReadSlot(acpRuntimeId) === 'codex-config'
@@ -43,6 +46,7 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
       ...vaultMcpServers(agentServer.launch, gitVaultPath, registration, {
         ownsWriteGate: runtimeOwnsWriteGate(acpRuntimeId),
         sourceRoot,
+        organizationFolder,
       }),
       // The vault first: claude-agent-acp lets a later same-named entry win, and the instructions
       // name the vault server.
@@ -53,6 +57,7 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
     agentServer.launch,
     gitVaultPath,
     acpRuntimeId,
+    organizationFolder,
     sourceRoot,
     vault.agentConfigStatus?.codexConfigValid,
     vault.agentConfigStatus?.codexRegisteredCommand,

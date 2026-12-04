@@ -18,7 +18,7 @@ import { openRadiusPx } from "../open-star";
 import type { FlatGraphLayout, FlatGraphPaintTokens, FlatGraphTokens } from "../flat-graph-shapes";
 import { planFanPushes } from "./fan-push";
 import { planName, placeName, NAME_RANKS, nameRanks, plannedNames, nameRank, blockShows, memberBlockShows, planMemberFallbacks } from "./name-plan";
-import { grownMarks, collectGrownMarks } from "./name-room";
+import { grownMarks, collectGrownMarks, collectLeavingNames } from "./name-room";
 import { arrangeExitTags, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
 import { hueOf, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
 import { disc, light, arcMark, addGlow, discAt, planCluster, markExpandedItems, focusLinks } from "./plan-marks";
@@ -369,6 +369,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     discRadius: stepRadius, elementSpacingPx, hubCaption: unmeasuredLine, zoomFloorScale,
   });
   collectGrownMarks();
+  collectLeavingNames();
   const admission = admitUnder(attention);
   const leaving = F.leavingId;
   const chrome = input.nameObstacles ?? NO_BOXES;

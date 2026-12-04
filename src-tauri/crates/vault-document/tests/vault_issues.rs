@@ -9,7 +9,7 @@
 use std::fs;
 
 use confined_files::VaultRoot;
-use vault_document::{DocumentCache, LoadedVault, ReferenceIndex, VaultIssues};
+use vault_document::{count_vault_issues, DocumentCache, LoadedVault, ReferenceIndex, VaultIssues};
 
 const FIRST_UID: &str = "11111111-1111-4111-8111-111111111111";
 const SECOND_UID: &str = "22222222-2222-4222-8222-222222222222";
@@ -75,4 +75,53 @@ fn the_findings_about_a_few_slugs_are_those_every_slug_gets() {
             .all(|slug| !every.for_slug(slug).is_empty()),
         "each planted file has a finding"
     );
+}
+
+/// An organization document as the shape writes it: no `kind:`, a claim list, three sections.
+const ORGANIZATION_DOCUMENT: &str = "---\ntype: role\ntitle: Claims team lead\nsummary: Approves refunds.\nclaims:\n  - says: held_by\n    value: Kim\n    basis: said\n    by: organization/roles/claims-team-lead\n    when: 2026-11-12\n    source: sources/notes.md\n    quote: \"Kim leads claims\"\n---\n## Summary\n\n## Open questions\n\n## My reading\n";
+
+#[test]
+fn an_organization_document_is_not_counted_for_its_missing_kind_and_a_loose_note_still_is() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let root = VaultRoot::open(directory.path()).expect("vault");
+    fs::write(
+        root.path().join("project.md"),
+        format!("---\nkind: project\nuid: {FIRST_UID}\ntitle: Shop\n---\nBody.\n"),
+    )
+    .expect("concept");
+    let counted = |root: &VaultRoot| {
+        let loaded = LoadedVault::load(root, &DocumentCache::new()).expect("load");
+        let documents = loaded.documents();
+        count_vault_issues(documents, &ReferenceIndex::new(documents))
+    };
+    let concept_alone = counted(&root);
+
+    fs::create_dir_all(root.path().join("organization/roles")).expect("folder");
+    fs::write(
+        root.path().join("organization/roles/claims-team-lead.md"),
+        ORGANIZATION_DOCUMENT,
+    )
+    .expect("organization document");
+    let loaded = LoadedVault::load(&root, &DocumentCache::new()).expect("load");
+    let organization = loaded
+        .documents()
+        .iter()
+        .find(|document| document.slug() == "organization/roles/claims-team-lead")
+        .expect("the organization document is read");
+    assert!(
+        organization
+            .issues()
+            .iter()
+            .any(|issue| issue.code == "missing-kind"),
+        "the single-file check still sees no kind, so the vault count is what forgives it"
+    );
+    assert_eq!(counted(&root), concept_alone, "{:?}", organization.issues());
+
+    fs::write(
+        root.path().join("note.md"),
+        "---\ntitle: A note\n---\nBody.\n",
+    )
+    .expect("note");
+    let (errors, warnings) = counted(&root);
+    assert_eq!((errors, warnings), (concept_alone.0, concept_alone.1 + 1));
 }

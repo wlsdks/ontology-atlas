@@ -1,9 +1,11 @@
 {
   "ariaLabel": "主导航",
+  "organization": "组织",
   "map": "地图",
   "architecture": "Harness",
   "docs": "本体",
   "library": "Wiki",
+  "unknowns": "未知项",
   "automations": "自动化",
   "projects": "项目",
   "agents": "智能体",

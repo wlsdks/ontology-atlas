@@ -1,0 +1,101 @@
+//! A quote from a DOCX source is looked for in the text of its paragraphs, read through
+//! `raw-source-text`: one inside the document passes, one that is not there is refused.
+
+#![allow(
+    clippy::disallowed_methods,
+    reason = "this test plants the files of a temporary folder, which the reader then walks"
+)]
+
+use std::fs;
+use std::path::Path;
+
+use confined_files::VaultRoot;
+use organization_documents::{overview, read_folder};
+
+/// A ZIP of stored entries, built as `raw-source-text`'s own tests build theirs
+/// (`crates/raw-source-text/tests/hostile_sources.rs`); its reader checks no CRC.
+fn stored_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut directory = Vec::new();
+    for (name, data) in entries {
+        let size = (data.len() as u32).to_le_bytes();
+        let offset = (out.len() as u32).to_le_bytes();
+        out.extend(0x0403_4b50_u32.to_le_bytes());
+        out.extend([20, 0, 0, 0, 0, 0]);
+        out.extend([0; 4]);
+        out.extend(0_u32.to_le_bytes());
+        out.extend(size);
+        out.extend(size);
+        out.extend((name.len() as u16).to_le_bytes());
+        out.extend([0, 0]);
+        out.extend(name.as_bytes());
+        out.extend(*data);
+        directory.extend(0x0201_4b50_u32.to_le_bytes());
+        directory.extend([20, 0, 20, 0, 0, 0, 0, 0]);
+        directory.extend([0; 4]);
+        directory.extend(0_u32.to_le_bytes());
+        directory.extend(size);
+        directory.extend(size);
+        directory.extend((name.len() as u16).to_le_bytes());
+        directory.extend([0; 12]);
+        directory.extend(offset);
+        directory.extend(name.as_bytes());
+    }
+    let start = (out.len() as u32).to_le_bytes();
+    out.extend(&directory);
+    out.extend(0x0605_4b50_u32.to_le_bytes());
+    out.extend([0; 4]);
+    out.extend((entries.len() as u16).to_le_bytes());
+    out.extend((entries.len() as u16).to_le_bytes());
+    out.extend((directory.len() as u32).to_le_bytes());
+    out.extend(start);
+    out.extend([0, 0]);
+    out
+}
+
+const DOCUMENT_XML: &str = "<?xml version=\"1.0\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>Refund policy</w:t></w:r></w:p><w:p><w:r><w:t>A refund above 500 is approved </w:t></w:r><w:r><w:t>by the finance lead.</w:t></w:r></w:p></w:body></w:document>";
+
+fn decision(slug_name: &str, quote: &str) -> String {
+    format!("---\ntype: decision\ntitle: {slug_name}\nsummary: Who approves.\nclaims:\n  - says: threshold\n    value: \"500\"\n    basis: written\n    when: 2026-01-10\n    source: sources/policy.docx\n    quote: \"{quote}\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n")
+}
+
+fn plant(root: &Path, relative: &str, bytes: &[u8]) {
+    let path = root.join(relative);
+    fs::create_dir_all(path.parent().expect("a planted file has a folder"))
+        .expect("the folder is made");
+    fs::write(path, bytes).expect("the file is planted");
+}
+
+#[test]
+fn a_quote_inside_a_docx_passes_and_one_that_is_not_there_is_refused() {
+    let folder = tempfile::tempdir().unwrap();
+    let docx = stored_zip(&[("word/document.xml", DOCUMENT_XML.as_bytes())]);
+    plant(folder.path(), "sources/policy.docx", &docx);
+    plant(
+        folder.path(),
+        "organization/decisions/found.md",
+        decision("found", "approved by the finance lead").as_bytes(),
+    );
+    plant(
+        folder.path(),
+        "organization/decisions/missing.md",
+        decision("missing", "approved by the claims lead").as_bytes(),
+    );
+    let read = read_folder(&VaultRoot::open(folder.path()).unwrap());
+    let answer = overview(&read, "2026-11-25");
+    let problems: Vec<(&str, &str)> = answer
+        .problems
+        .iter()
+        .map(|problem| (problem.location.as_str(), problem.code.as_str()))
+        .collect();
+    assert_eq!(
+        problems,
+        [(
+            "organization/decisions/missing claim 1",
+            "quote-not-in-source"
+        )]
+    );
+    let found = read.document("organization/decisions/found").unwrap();
+    assert_eq!(found.judgement.claims.len(), 1);
+    assert!(found.judgement.claims[0].quote_checked);
+}

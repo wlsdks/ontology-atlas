@@ -127,6 +127,7 @@ fn found_files_keep_their_folders_and_vault_folders_are_never_walked() {
         "contracts/sub/weekly.md",
         "sources/old.pdf",
         "wiki/page.md",
+        "organization/roles/claims-lead.md",
         "README.md",
     ] {
         plant_file(&vault_path.join(name), 200);

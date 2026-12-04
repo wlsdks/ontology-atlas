@@ -33,6 +33,7 @@ members = [
   "crates/saved-constellations",
   "crates/document-absorption",
   "crates/wiki-pages",
+  "crates/organization-documents",
   "crates/project-source",
   "crates/project-meaning",
   "crates/name-match",
@@ -132,6 +133,11 @@ agent-undo = { path = "crates/agent-undo" }
 hardened-git = { path = "crates/hardened-git" }
 source-scan = { path = "crates/source-scan" }
 confined-files = { path = "crates/confined-files" }
+# The Unknowns screen's reader (`vault/recorded_unknowns.rs`); already linked through
+# `project-source`, so no new crate.
+vault-document = { path = "crates/vault-document" }
+# The organization folder's rules behind its commands (`src/organization/`).
+organization-documents = { path = "crates/organization-documents" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
 project-source = { path = "crates/project-source" }
 # The palette's name search over the open folder (`open_vault/search.rs`).

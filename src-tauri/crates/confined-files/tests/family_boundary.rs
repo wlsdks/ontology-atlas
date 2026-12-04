@@ -42,7 +42,7 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 20] = [
+const FAMILY: [(&str, &[&str]); 21] = [
     ("analysis-archive-format", &[]),
     (
         "answer-format",
@@ -218,6 +218,19 @@ const FAMILY: [(&str, &[&str]); 20] = [
             "answer-format",
             "icu_normalizer",
             "regex",
+            "serde",
+            "vault-document",
+        ],
+    ),
+    (
+        "organization-documents",
+        &[
+            "confined-files",
+            "icu_normalizer",
+            "raw-source-text",
+            "rayon",
+            "saphyr",
+            "saphyr-parser",
             "serde",
             "vault-document",
         ],
@@ -786,11 +799,12 @@ fn a_write_handler_that_goes_around_its_permit_fails_clippy_with_the_servers_own
 /// kind or an earlier one, never a later one (architecture spec, 3.1).
 const KINDS: [&str; 4] = ["foundation", "rule", "service", "program"];
 
-/// The thirteen domains of the architecture spec (3.2), and `shared` for a crate that serves every
+/// The fourteen domains of the architecture spec (3.2), and `shared` for a crate that serves every
 /// domain and owns none of their facts.
-const DOMAINS: [&str; 14] = [
+const DOMAINS: [&str; 15] = [
     "vault",
     "library",
+    "organization",
     "connected-source",
     "repository",
     "hosted-sessions",
@@ -808,7 +822,7 @@ const DOMAINS: [&str; 14] = [
 /// The only edges from a rule crate to another rule crate. The list only shrinks: a new edge needs
 /// a line here and its reason in the pull request, and a line whose edge is gone fails until it is
 /// removed.
-const RULE_EDGES: [(&str, &str); 11] = [
+const RULE_EDGES: [(&str, &str); 12] = [
     ("vault-validation", "build-depth"),
     ("vault-validation", "meaning-findings"),
     ("vault-validation", "source-scan"),
@@ -820,6 +834,7 @@ const RULE_EDGES: [(&str, &str); 11] = [
     ("source-reads", "repository-survey"),
     ("source-reads", "source-scan"),
     ("repository-survey", "source-scan"),
+    ("organization-documents", "raw-source-text"),
 ];
 
 /// A workspace crate's stated kind and domain.

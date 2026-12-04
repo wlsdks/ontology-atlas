@@ -1,9 +1,11 @@
 {
   "ariaLabel": "Primary navigation",
+  "organization": "Organization",
   "map": "Map",
   "architecture": "Harness",
   "docs": "Ontology",
   "library": "Wiki",
+  "unknowns": "Unknowns",
   "automations": "Automations",
   "projects": "Projects",
   "agents": "Agents",

@@ -1,0 +1,155 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import type { Page } from "@playwright/test";
+
+/**
+ * What `organization_overview` answers for the crate's committed English fixture folder
+ * (`src-tauri/crates/organization-documents/tests/fixtures/folder`) on 2026-11-25, as the crate
+ * printed it. Regenerate it from the crate whenever the overview's shape changes.
+ */
+export const FIXTURE_OVERVIEW = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "fixture-overview.json"), "utf8")) as OrganizationOverviewJson;
+
+export type OrganizationOverviewJson = {
+  documents: Array<{ slug: string; type: string; title: string; summary: string; relations: Array<{ says: string; one: boolean; answers: Array<{ answer: string; to: string | null; standing: boolean; retired: string | null; claims: Array<Record<string, unknown>> }> }>; openQuestions: Array<{ text: string; ask: string | null }>; hasReading: boolean }>;
+  accountsDiffer: Array<{ slug: string; says: string; between: string[] }>;
+  sourcesUnread: string[];
+  [key: string]: unknown;
+};
+
+export type JudgedProblem = { where: string; code: string; detail: string };
+
+/** One ruling as `organization_rule` answers it: the claims it ruled out, by index in the document, and the date. */
+export type Ruling = { claims: number[]; on: string };
+
+export type OrganizationBridgeWindow = {
+  __organization: {
+    overview: OrganizationOverviewJson;
+    logged: Array<{ sources: string[]; writer: string }>;
+    judged: string[];
+    /** What `organization_judge_write` answers for every write. */
+    judgement: { refused: JudgedProblem[]; setAside: JudgedProblem[] };
+    /** While true, every `organization_overview` read fails, however often the page reads. */
+    readsFail: boolean;
+    /** The folder of every `organization_overview` read, in order. */
+    overviewReads: string[];
+    restored: Array<{ slug: string } & Ruling>;
+  };
+};
+
+export interface OrganizationBridgeOptions {
+  /** Problems no later correction can undo: the write is refused. */
+  refused?: JudgedProblem[];
+  /** Problems the overview sets aside after the turn: the write is not stopped. */
+  setAside?: JudgedProblem[];
+  readsFail?: boolean;
+}
+
+/**
+ * Answers the organization commands from `window.__organization.overview`, which a spec may
+ * replace while a turn runs, as the agent's writes would change the folder. Claims are numbered
+ * in document order, as the crate numbers them. A ruling marks the other standing answers' claims
+ * ruled out, drops the place from `accountsDiffer`, and answers those claims' numbers; a restore
+ * clears exactly the claims it names that carry its date, and puts the place back when two
+ * answers stand again.
+ */
+export async function stubOrganizationBridge(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}): Promise<void> {
+  await page.addInitScript(({ initial, judgement, readsFail }) => {
+    const target = window as unknown as OrganizationBridgeWindow & {
+      __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
+    };
+    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [] };
+    type Claim = { ruledOut?: unknown };
+    type Answer = OrganizationOverviewJson["documents"][number]["relations"][number]["answers"][number];
+    /** Each claim of a document with its number, its answer and its relation. */
+    const numbered = (document: OrganizationOverviewJson["documents"][number]) => {
+      const rows: Array<{ index: number; claim: Claim; answer: Answer; says: string }> = [];
+      for (const relation of document.relations) {
+        for (const answer of relation.answers) for (const claim of answer.claims) rows.push({ index: rows.length, claim: claim as Claim, answer, says: relation.says });
+      }
+      return rows;
+    };
+    const differed = new Map<string, OrganizationOverviewJson["accountsDiffer"][number]>();
+    const internals = target.__TAURI_INTERNALS__;
+    const inner = internals.invoke.bind(internals);
+    const later = <T,>(value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), 40));
+    internals.invoke = (command, args = {}) => {
+      const state = target.__organization;
+      if (command === "organization_overview") {
+        state.overviewReads.push(String(args.rootPath));
+        if (state.readsFail) {
+          return new Promise((_, reject) => setTimeout(() => reject("io: the folder could not be read"), 40));
+        }
+        return later(structuredClone(state.overview));
+      }
+      if (command === "organization_judge_write") {
+        state.judged.push(String(args.path));
+        return later(structuredClone(state.judgement));
+      }
+      if (command === "organization_log_read") {
+        state.logged.push({ sources: args.sources as string[], writer: String(args.writer) });
+        return later(null);
+      }
+      if (command === "organization_rule") {
+        const { slug, says, answer, today } = args as Record<string, string>;
+        const next = structuredClone(state.overview);
+        const claims: number[] = [];
+        const document = next.documents.find((candidate) => candidate.slug === slug);
+        for (const row of document ? numbered(document) : []) {
+          if (row.says !== says || !row.answer.standing || (row.answer.to ?? row.answer.answer) === answer) continue;
+          row.claim.ruledOut = today;
+          claims.push(row.index);
+        }
+        for (const relation of document?.relations ?? []) {
+          if (relation.says !== says) continue;
+          for (const candidate of relation.answers) {
+            if (!candidate.standing || (candidate.to ?? candidate.answer) === answer) continue;
+            candidate.standing = false;
+            candidate.retired = "ruledOut";
+          }
+        }
+        const place = next.accountsDiffer.find((row) => row.slug === slug && row.says === says);
+        if (place) differed.set(`${slug}\u0000${says}`, place);
+        next.accountsDiffer = next.accountsDiffer.filter((row) => row !== place);
+        state.overview = next;
+        return later({ claims, on: today });
+      }
+      if (command === "organization_restore") {
+        const { slug, claims, on } = args as { slug: string; claims: number[]; on: string };
+        state.restored.push({ slug, claims, on });
+        const next = structuredClone(state.overview);
+        const document = next.documents.find((candidate) => candidate.slug === slug);
+        let restored = 0;
+        const touched = new Set<string>();
+        for (const row of document ? numbered(document) : []) {
+          if (!claims.includes(row.index) || row.claim.ruledOut !== on) continue;
+          row.claim.ruledOut = null;
+          restored += 1;
+          touched.add(row.says);
+          if ((row.answer.claims as Claim[]).every((claim) => !claim.ruledOut)) {
+            row.answer.standing = true;
+            row.answer.retired = null;
+          }
+        }
+        for (const says of touched) {
+          const relation = document!.relations.find((candidate) => candidate.says === says)!;
+          const place = differed.get(`${slug}\u0000${says}`);
+          if (place && relation.answers.filter((candidate) => candidate.standing).length > 1) next.accountsDiffer.push(place);
+        }
+        state.overview = next;
+        return later(restored);
+      }
+      return inner(command, args);
+    };
+  }, { initial: overview, judgement: { refused: options.refused ?? [], setAside: options.setAside ?? [] }, readsFail: options.readsFail ?? false });
+}
+
+export const setOverview = (page: Page, overview: OrganizationOverviewJson) =>
+  page.evaluate((next) => { (window as unknown as OrganizationBridgeWindow).__organization.overview = next; }, overview);
+
+export const bridgeState = (page: Page) =>
+  page.evaluate(() => (window as unknown as OrganizationBridgeWindow).__organization);
+
+/** Lets every later `organization_overview` read answer. */
+export const letReadsSucceed = (page: Page) =>
+  page.evaluate(() => { (window as unknown as OrganizationBridgeWindow).__organization.readsFail = false; });

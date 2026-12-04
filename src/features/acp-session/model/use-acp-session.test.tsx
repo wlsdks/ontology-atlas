@@ -220,7 +220,7 @@ describe('analysis turn capture', () => {
     await waitFor(() => expect(bridge.release).not.toBeNull());
     await act(async () => { bridge.release?.(); await starting; });
     bridge.holdPrompt = true;
-    let sent!: Promise<void>;
+    let sent!: Promise<unknown>;
     act(() => { sent = result.current.send('Review this exact request.'); });
     await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
     act(() => answer('A cited '));
@@ -255,7 +255,7 @@ describe('analysis turn capture', () => {
     await waitFor(() => expect(bridge.release).not.toBeNull());
     await act(async () => { bridge.release?.(); await starting; });
     bridge.holdPrompt = true;
-    let sent!: Promise<void>;
+    let sent!: Promise<unknown>;
     act(() => { sent = result.current.send('Review.'); });
     await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
     act(() => { answer('Partial result'); result.current.cancel(); });
@@ -271,7 +271,7 @@ describe('analysis turn capture', () => {
     await waitFor(() => expect(bridge.release).not.toBeNull());
     await act(async () => { bridge.release?.(); await starting; });
     bridge.holdPrompt = true;
-    let sent!: Promise<void>;
+    let sent!: Promise<unknown>;
     act(() => { sent = result.current.send('Review before close.'); });
     await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
     act(() => answer('An unfinished answer'));
@@ -295,7 +295,7 @@ describe('pre-prompt task baseline', () => {
     await waitFor(() => expect(bridge.release).not.toBeNull());
     await act(async () => { bridge.release?.(); await starting; });
 
-    let sent!: Promise<void>;
+    let sent!: Promise<unknown>;
     act(() => { sent = result.current.send('Review refund meaning.'); });
     await waitFor(() => expect(capture).toHaveBeenCalledTimes(1));
     expect(result.current.status).toBe('thinking');
@@ -314,7 +314,7 @@ describe('pre-prompt task baseline', () => {
     const starting = result.current.start();
     await waitFor(() => expect(bridge.release).not.toBeNull());
     await act(async () => { bridge.release?.(); await starting; });
-    let sent!: Promise<void>;
+    let sent!: Promise<unknown>;
     act(() => { sent = result.current.send('Do not prompt after cancel.'); });
     await waitFor(() => expect(result.current.status).toBe('thinking'));
     act(() => result.current.cancel());
@@ -331,7 +331,7 @@ describe('pre-prompt task baseline', () => {
     const starting = result.current.start();
     await waitFor(() => expect(bridge.release).not.toBeNull());
     await act(async () => { bridge.release?.(); await starting; });
-    let sent!: Promise<void>;
+    let sent!: Promise<unknown>;
     act(() => { sent = result.current.send('Do not prompt after stop.'); });
     await waitFor(() => expect(result.current.status).toBe('thinking'));
     await act(async () => { await result.current.stop(); release(); await sent; });
@@ -369,7 +369,7 @@ describe('pre-prompt task baseline', () => {
     const starting = result.current.start();
     await waitFor(() => expect(bridge.release).not.toBeNull());
     await act(async () => { bridge.release?.(); await starting; });
-    let sent!: Promise<void>;
+    let sent!: Promise<unknown>;
     act(() => { sent = result.current.send('Scope changes while capturing.'); });
     await waitFor(() => expect(result.current.status).toBe('thinking'));
     rerender({ runtimeId: 'codex-acp', vaultRoot: '/replacement-vault' });
@@ -2166,7 +2166,7 @@ describe('a conversation put away with nothing to do', () => {
     const view = await ready();
     vi.useFakeTimers();
     bridge.holdPrompt = true;
-    let sent!: Promise<void>;
+    let sent!: Promise<unknown>;
     await act(async () => { sent = view.result.current.send('Survey the sources.'); });
     expect(view.result.current.status).toBe('thinking');
     await act(async () => { finishPrompt(); await sent; });
@@ -2178,7 +2178,7 @@ describe('a conversation put away with nothing to do', () => {
   it('keeps the adapter while a turn runs, and counts ten minutes from the end of that turn', async () => {
     const view = await ready();
     bridge.holdPrompt = true;
-    let sent!: Promise<void>;
+    let sent!: Promise<unknown>;
     act(() => { sent = view.result.current.send('Survey the sources.'); });
     await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
     vi.useFakeTimers();

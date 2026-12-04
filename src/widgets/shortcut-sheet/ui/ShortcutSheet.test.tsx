@@ -8,6 +8,8 @@ vi.mock("@/shared/lib/navigation/use-committed-address", () => ({
   useCommittedAddress: () => ({ pathname: route.pathname, searchString: "" }),
   useCommittedSearchText: () => undefined,
 }));
+const vault = vi.hoisted(() => ({ manifest: null as { docs: Array<{ slug: string; frontmatter: Record<string, unknown> }> } | null }));
+vi.mock("@/entities/vault-session", () => ({ useLocalVaultState: () => vault }));
 import enMessages from "../../../../messages/en.json";
 import { ShortcutSheet } from "./ShortcutSheet";
 
@@ -17,6 +19,7 @@ const sections = enMessages.searchWidgets.shortcuts.sections;
 
 afterEach(() => {
   route.pathname = "/topology";
+  vault.manifest = null;
 });
 
 /** The sheet's section with this title, as the element holding its rows. */
@@ -227,5 +230,38 @@ describe('ShortcutSheet scroll area height contract', () => {
     expect(wrapper.className).toContain("min-h-0");
     expect(wrapper.className).toContain("flex-1");
     expect(wrapper.className).toContain("flex-col");
+  });
+});
+
+describe("ShortcutSheet — destinations the open folder's rail shows", () => {
+  const concept = { slug: "domains/claims", frontmatter: { kind: "domain" } };
+  const role = { slug: "organization/roles/claims-lead", frontmatter: { type: "role" } };
+  const page = { slug: "wiki/plan", frontmatter: { title: "Plan" } };
+
+  it("never lists Organization for a codebase folder, even one holding an organization document", () => {
+    vault.manifest = { docs: [concept, role] };
+    renderSheet();
+    const navigation = rowsOf(sections.navigation);
+    expect(navigation).not.toContain(`${rows.goTo_organization}: G O`);
+    expect(navigation).toContain(`${rows.goTo_unknowns}: G Q`);
+  });
+
+  it("lists only the organization rail's rows for an organization folder", () => {
+    vault.manifest = { docs: [role] };
+    renderSheet();
+    const goTo = rowsOf(sections.navigation).filter((row) => row.includes(": G "));
+    expect(goTo).toEqual([
+      `${rows.goTo_organization}: G O`,
+      `${rows.goTo_library}: G L`,
+      `${rows.goTo_automations}: G U`,
+      `${rows.goTo_agents}: G A`,
+      `${rows.goTo_git}: G G`,
+    ]);
+  });
+
+  it("leaves Unknowns off for a wiki without a map", () => {
+    vault.manifest = { docs: [page] };
+    renderSheet();
+    expect(rowsOf(sections.navigation)).not.toContain(`${rows.goTo_unknowns}: G Q`);
   });
 });

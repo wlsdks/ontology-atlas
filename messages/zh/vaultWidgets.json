@@ -221,6 +221,7 @@
       "notOnMapLabel": "不在地图上",
       "notOnMapBody": "这篇文档还没有画到地图上。补上上方诊断提示缺少的内容，它就会出现在地图上。",
       "notOnMapWikiBody": "这是整理原文的 Wiki 页面，所以不在地图上。这是正常的：地图只放概念，这类页面在 Wiki 中与原文并排阅读。",
+      "notOnMapOrganizationBody": "这是组织文档。它不会画在代码地图上。",
       "recordTimeTitle": "最后写入于 {at}。这是文件被改动的时间，并不等于有人核对过的时间。",
       "revisionLabel": "第 {count} 版",
       "revisionTitle": "已有 {count} 次提交改动过这篇文档。次数由 Git 记录，无法手工编辑。"

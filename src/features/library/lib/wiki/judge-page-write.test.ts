@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { proposedPageText } from "@/shared/lib/agent-writes/proposed-page-text";
 import { WIKI_PAGE_TEMPLATE } from "@/shared/lib/library/wiki-page-schema";
-import { judgePageWrite, proposedPageText, wikiNodeIndexOfDocs, wikiPagePathOf } from "./judge-page-write";
+
+import { judgePageWrite, wikiNodeIndexOfDocs, wikiPagePathOf } from "./judge-page-write";
 
 const ROOT = "/Users/probe/Ontology Atlas/launch";
 const GOOD = WIKI_PAGE_TEMPLATE.replace(/sources\/<file>/g, "sources/plan.pdf");

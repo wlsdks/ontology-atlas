@@ -15,9 +15,8 @@ use confined_files::SourceFiles;
 use regex::Regex;
 use repository_survey::{AbilityFile, AreaLocator, AreaRow};
 use source_reads::ReadsUnder;
-use vault_document::LoadedDocument;
+use vault_document::{is_not_mapped_line, LoadedDocument};
 
-use crate::ability_placement::NOT_MAPPED_LINE;
 use crate::line_cites::{line_cites, pattern};
 use crate::node_fields::{kind_of, node_path, project_of, section_of};
 
@@ -186,9 +185,7 @@ fn exclusion_text(documents: &[LoadedDocument]) -> String {
     let left_out: Vec<&str> = section_of(&body, "Uncertainty")
         .split('\n')
         .filter(|line| {
-            !NOT_MAPPED_LINE.is_match(line)
-                && LEFT_OUT.is_match(line)
-                && !STILL_TO_MAP.is_match(line)
+            !is_not_mapped_line(line) && LEFT_OUT.is_match(line) && !STILL_TO_MAP.is_match(line)
         })
         .collect();
     let mut text = section_of(&body, "Excludes").to_string();

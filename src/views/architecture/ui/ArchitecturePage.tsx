@@ -13,6 +13,7 @@ import {
   type ArchitectureProfile,
 } from '@/entities/architecture-profile';
 import { useAgentServer, useDataSourceMode, useLocalVaultState, useOpenFolderManifest } from '@/entities/vault-session';
+import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { createVaultFileProjectSourceStore } from '@/shared/lib/project-source/project-source-store';
 import {
   type AcpTurnActivity,
@@ -81,7 +82,7 @@ export function ArchitecturePage({
   const navigate = useNavigate({ from: '/$locale' });
   const mode = useDataSourceMode();
   const hydrated = useHydrated();
-  const localVault = useLocalVaultState('agentConfigStatus', 'fileHandles', 'handle', 'status');
+  const localVault = useLocalVaultState('agentConfigStatus', 'fileHandles', 'handle', 'manifest', 'status');
   const { insight } = useOntologyInsight();
   const agentServer = useAgentServer();
   const docs = useOpenFolderManifest().docs;
@@ -140,6 +141,8 @@ export function ArchitecturePage({
   });
   const acpRuntime = acpRuntimes.find((runtime) => runtime.id === acpRuntimeId) ?? null;
   const vaultConnectors = useVaultConnectors(localVault.handle);
+  // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
+  const organizationFolder = isOrganizationFolder(localVault.manifest?.docs ?? []);
   const acpMcpServers = useMemo(() => {
     const registration =
       vaultSelfReadSlot(acpRuntimeId) === 'codex-config'
@@ -152,6 +155,7 @@ export function ArchitecturePage({
     return [
       ...vaultMcpServers(agentServer.launch, gitVaultPath, registration, {
         ownsWriteGate: runtimeOwnsWriteGate(acpRuntimeId),
+        organizationFolder,
       }),
       ...connectorAcpServers(vaultConnectors.connectors, acpRuntimeId, vaultConnectors.allowedHere),
     ];
@@ -160,6 +164,7 @@ export function ArchitecturePage({
     agentServer.launch,
     gitVaultPath,
     localVault.agentConfigStatus?.codexConfigValid,
+    organizationFolder,
     localVault.agentConfigStatus?.codexRegisteredCommand,
     vaultConnectors.allowedHere,
     vaultConnectors.connectors,

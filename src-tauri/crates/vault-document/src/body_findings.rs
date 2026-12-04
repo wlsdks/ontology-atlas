@@ -6,7 +6,8 @@
 //! the starter body comes from ([`crate::starter_body`]) is what tells a filled slot from an empty
 //! one.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::sync::LazyLock;
 
 use answer_format::whitespace::{collapse_whitespace, is_line_terminator, is_whitespace, trim};
 
@@ -14,6 +15,7 @@ use crate::meaning_wording::{
     boundary_missing, definition_missing, epistemic_exclusion, uncertainty_missing, BoundarySide,
     DEFINITION_HEADINGS, EXCLUDES_HEADINGS, INCLUDES_HEADINGS, UNCERTAINTY_HEADINGS,
 };
+use crate::schema::KNOWN_KINDS;
 use crate::starter_body::{starter_body, META_MODEL_REFERENCE};
 
 /// Words of prose a definition needs: about the shortest English sentence that carries both halves
@@ -122,7 +124,7 @@ struct BodySections {
 }
 
 /// `^(#{2,6})\s+(.*)$` on a trimmed line: the heading text.
-fn section_heading(line: &str) -> Option<&str> {
+pub(crate) fn section_heading(line: &str) -> Option<&str> {
     let hashes = line
         .chars()
         .take_while(|character| *character == '#')
@@ -136,10 +138,15 @@ fn section_heading(line: &str) -> Option<&str> {
 }
 
 /// `^#\s+`: the title line.
-fn is_title_line(line: &str) -> bool {
+pub(crate) fn is_title_line(line: &str) -> bool {
     line.strip_prefix('#')
         .and_then(|rest| rest.chars().next())
         .is_some_and(is_whitespace)
+}
+
+/// A trimmed line that opens or closes fenced code; a `##` between two of them is no heading.
+pub(crate) fn is_fence_line(line: &str) -> bool {
+    line.starts_with("```") || line.starts_with("~~~")
 }
 
 fn parse_sections(body: &str) -> BodySections {
@@ -149,7 +156,7 @@ fn parse_sections(body: &str) -> BodySections {
     let mut fenced = false;
     for raw in body.split('\n') {
         let line = trim(raw);
-        if line.starts_with("```") || line.starts_with("~~~") {
+        if is_fence_line(line) {
             fenced = !fenced;
             continue;
         }
@@ -200,7 +207,7 @@ fn normalize_heading(heading: &str) -> String {
     fold(stripped)
 }
 
-fn heading_names(heading: &str, synonyms: &[&str]) -> bool {
+pub(crate) fn heading_names(heading: &str, synonyms: &[&str]) -> bool {
     let normalized = normalize_heading(heading);
     synonyms.iter().any(|name| {
         normalized == *name
@@ -235,6 +242,16 @@ struct View {
 
 fn view_of(kind: &str, title: &str, body: &str) -> View {
     let starter = starter_body(kind, title).map(|text| parse_sections(&text));
+    View {
+        parsed: parse_sections(body),
+        placeholders: placeholders_of(starter.as_ref()),
+        starter,
+    }
+}
+
+/// The lines of a starter body's sections, folded without their markers: a line of a node that
+/// still reads as one of them is a slot nobody filled.
+fn placeholders_of(starter: Option<&BodySections>) -> HashSet<String> {
     let mut placeholders: HashSet<String> = starter
         .iter()
         .flat_map(|starter| starter.sections.iter())
@@ -242,11 +259,25 @@ fn view_of(kind: &str, title: &str, body: &str) -> View {
         .map(|line| fold(strip_marker(line)))
         .collect();
     placeholders.remove("");
-    View {
-        parsed: parse_sections(body),
-        starter,
-        placeholders,
-    }
+    placeholders
+}
+
+/// The placeholders of each known kind, built once. The title only fills a starter's `#` line,
+/// which belongs to no section, so they do not depend on it.
+static KIND_PLACEHOLDERS: LazyLock<HashMap<&'static str, HashSet<String>>> = LazyLock::new(|| {
+    KNOWN_KINDS
+        .iter()
+        .map(|kind| {
+            let starter = starter_body(kind, "").map(|text| parse_sections(&text));
+            (*kind, placeholders_of(starter.as_ref()))
+        })
+        .collect()
+});
+
+/// The placeholder lines of `kind`'s starter body; none for a kind without one.
+pub(crate) fn kind_placeholders(kind: &str) -> &'static HashSet<String> {
+    static NONE: LazyLock<HashSet<String>> = LazyLock::new(HashSet::new);
+    KIND_PLACEHOLDERS.get(kind).unwrap_or(&NONE)
 }
 
 /// `<…>` somewhere in the text: `<[^>]*>`.
@@ -272,7 +303,7 @@ fn without_angle_slots(text: &str) -> Option<String> {
 
 /// Is this line still a slot? Either untouched (matches the template) or reworded around a
 /// surviving `<…>` slot, which a counter reads as filled.
-fn is_placeholder_line(line: &str, placeholders: &HashSet<String>) -> bool {
+pub(crate) fn is_placeholder_line(line: &str, placeholders: &HashSet<String>) -> bool {
     let text = strip_marker(line);
     let folded = fold(text);
     if folded.is_empty() || placeholders.contains(&folded) {

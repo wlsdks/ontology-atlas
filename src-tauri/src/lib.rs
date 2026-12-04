@@ -27,6 +27,7 @@ mod llm_audit;
 mod lower_hex;
 mod meaning_transition_archive;
 mod open_vault;
+mod organization;
 mod project_source;
 mod rfc3339;
 mod secrets;
@@ -332,6 +333,13 @@ pub fn run() {
             vault::read::read_vault_text_files,
             vault::read::read_vault_text_tail,
             vault::read::read_vault_binary_file,
+            vault::recorded_unknowns::recorded_unknowns,
+            vault::recorded_unknowns::recorded_unknown_counts,
+            organization::organization_overview,
+            organization::organization_judge_write,
+            organization::organization_rule,
+            organization::organization_restore,
+            organization::organization_log_read,
             audit_read::audit_read_prepare,
             audit_read::audit_read_begin,
             audit_read::audit_read_pull,

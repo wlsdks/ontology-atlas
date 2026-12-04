@@ -48,7 +48,13 @@ export const DISCOVERY_GUIDE_STEMS = [
 ] as const;
 
 /** Must equal Rust `DISCOVERY_VAULT_OWNED_DIRS`: what Atlas keeps in the open folder. */
-export const DISCOVERY_VAULT_OWNED_DIRS = ['sources', 'wiki'] as const;
+export const DISCOVERY_VAULT_OWNED_DIRS = ['sources', 'wiki', 'organization'] as const;
+
+/** Whether the open folder's walk skips this path: it sits in a folder Atlas itself keeps there. */
+export function discoveryVaultOwns(relativePath: string): boolean {
+  const parts = relativePath.replaceAll('\\', '/').split('/');
+  return parts.length > 1 && (DISCOVERY_VAULT_OWNED_DIRS as readonly string[]).includes(parts[0]!.toLowerCase());
+}
 
 /**
  * Must equal Rust `DISCOVERY_PRUNE_DIR_NAMES`, compared lowercased; dot directories are refused

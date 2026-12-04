@@ -253,10 +253,35 @@ describe('FirstRunPage', () => {
 
     await waitFor(() => {
       expect(mocks.vault.open).toHaveBeenCalledWith({
-        starter: { locale: 'ko', shape: { map: true, wiki: false } },
+        starter: { locale: 'ko', shape: { map: true, wiki: false, organization: false } },
       });
     });
     expect(toastMocks.show).not.toHaveBeenCalled();
+  });
+
+  it('offers an organization as the fourth choice and asks for an organization starter with no code', async () => {
+    mocks.vault.open = vi.fn(async () => ({ opened: true, starterWritten: 1, starterError: null }));
+    render(<FirstRunPage />);
+
+    fireEvent.click(screen.getByTestId('first-run-create'));
+    const choices = screen.getByTestId('first-run-shape').querySelectorAll('button[data-testid^="first-run-shape-"]:not([data-testid="first-run-shape-back"])');
+    expect([...choices].map((choice) => choice.getAttribute('data-testid'))).toEqual([
+      'first-run-shape-wiki',
+      'first-run-shape-map',
+      'first-run-shape-both',
+      'first-run-shape-organization',
+    ]);
+    // The organization row stands apart, named as a separate kind of folder.
+    expect(screen.getByRole('group', { name: 'shapeSeparateLabel' })).toContainElement(
+      screen.getByTestId('first-run-shape-organization'),
+    );
+    fireEvent.click(screen.getByTestId('first-run-shape-organization'));
+
+    await waitFor(() => {
+      expect(mocks.vault.open).toHaveBeenCalledWith({
+        starter: { locale: 'ko', shape: { map: false, wiki: false, organization: true } },
+      });
+    });
   });
 
   it('a cancelled picker leaves no toast and no error', async () => {
@@ -334,7 +359,7 @@ describe('FirstRunPage', () => {
     await waitFor(() => {
       expect(mocks.vault.openRecent).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'my-ontology' }),
-        { starter: { locale: 'ko', shape: { map: false, wiki: true } } },
+        { starter: { locale: 'ko', shape: { map: false, wiki: true, organization: false } } },
       );
     });
     expect(tauriFsMocks.ensureTauriChildDirectory).toHaveBeenCalledWith(

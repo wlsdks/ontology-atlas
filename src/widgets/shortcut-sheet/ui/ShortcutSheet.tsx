@@ -5,7 +5,11 @@ import {
   DESTINATION_IDS,
   DESTINATION_KEY,
   NAV_LEADER_KEY,
+  destinationsForVaultShape,
+  type DestinationId,
 } from "@/shared/config/destinations";
+import { describeVaultShape } from "@/shared/lib/vault-folder/vault-shape";
+import { useLocalVaultState } from "@/entities/vault-session";
 import { CloseButton } from "@/shared/ui/controls/close-button";
 import {
   EXIT_TRANSITION,
@@ -48,6 +52,8 @@ type ShortcutKey = string | { i18nKey: string };
 interface ShortcutRow {
   keys: ShortcutKey[];
   labelKey: string;
+  /** The destination the row goes to: listed only while the open folder's rail shows it. */
+  destination?: DestinationId;
 }
 
 interface ShortcutSection {
@@ -143,6 +149,7 @@ function ShortcutRelationGuide({ title }: { title: string }) {
 const DESTINATION_ROWS: ShortcutRow[] = DESTINATION_IDS.map((id) => ({
   keys: [NAV_LEADER_KEY.toUpperCase(), DESTINATION_KEY[id].toUpperCase()],
   labelKey: `goTo_${id}`,
+  destination: id,
 }));
 
 const SECTIONS: ShortcutSection[] = [
@@ -273,6 +280,11 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
       setOnScreen(sectionsOnScreen());
     }
   }
+  const vault = useLocalVaultState("manifest");
+  const shownDestinations = useMemo(
+    () => destinationsForVaultShape(vault.manifest ? describeVaultShape(vault.manifest.docs) : null),
+    [vault.manifest],
+  );
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -284,8 +296,11 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector }: Props) {
         if (scope !== "current") return sectionVisible(scope, section.surface);
         if (!sectionVisibleForCurrent(currentSurface, section.surface)) return false;
         return section.requiresOnScreen === undefined || onScreen.includes(section.requiresOnScreen);
-      }),
-    [scope, currentSurface, onScreen],
+      }).map((section) => ({
+        ...section,
+        rows: section.rows.filter((row) => row.destination === undefined || shownDestinations.has(row.destination)),
+      })),
+    [scope, currentSurface, onScreen, shownDestinations],
   );
   const scopes = SHORTCUT_SCOPES.filter((key) => key !== currentSurface);
   const showRelationGuide =
