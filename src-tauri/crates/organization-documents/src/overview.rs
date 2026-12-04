@@ -28,6 +28,22 @@ pub struct OverviewClaim {
     pub quote_checked: bool,
 }
 
+impl From<&Claim> for OverviewClaim {
+    fn from(claim: &Claim) -> Self {
+        Self {
+            basis: claim.basis,
+            by: claim.by.clone(),
+            when: claim.when.clone(),
+            since: claim.since.clone(),
+            until: claim.until.clone(),
+            ruled_out: claim.ruled_out.clone(),
+            source: claim.source.clone(),
+            quote: claim.quote.clone(),
+            quote_checked: claim.quote_checked,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct OverviewAnswer {
     /// The target's title for a link, the literal otherwise.
@@ -92,13 +108,7 @@ pub fn folder_signals(folder: &FolderRead, today: &str) -> Signals {
 /// The overview of a judged folder on `today`.
 pub fn overview(folder: &FolderRead, today: &str) -> Overview {
     let signals = folder_signals(folder, today);
-    let title_of = |slug: &str| {
-        folder
-            .document(slug)
-            .and_then(|read| read.document.text("title"))
-            .unwrap_or(slug)
-            .to_string()
-    };
+    let title_of = |slug: &str| folder.title_of(slug).to_string();
     let documents = folder
         .documents
         .iter()
@@ -227,17 +237,7 @@ fn relations(
                 *when = claim.when.clone();
                 *reason = *why;
             }
-            answer.claims.push(OverviewClaim {
-                basis: claim.basis,
-                by: claim.by.clone(),
-                when: claim.when.clone(),
-                since: claim.since.clone(),
-                until: claim.until.clone(),
-                ruled_out: claim.ruled_out.clone(),
-                source: claim.source.clone(),
-                quote: claim.quote.clone(),
-                quote_checked: claim.quote_checked,
-            });
+            answer.claims.push(OverviewClaim::from(claim));
         }
     }
     gathered.sort_by_key(|relation| relation.row);
