@@ -1032,10 +1032,7 @@ mod tests {
             held("weekly", "Week", "What Mina told us"),
             (false, vec![false; 5], 0)
         );
-        assert_eq!(
-            held("field-note", "Rui's week", "What Rui told us").0,
-            false
-        );
+        assert!(!held("field-note", "Rui's week", "What Rui told us").0);
     }
 
     #[test]
