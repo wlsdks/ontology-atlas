@@ -91,7 +91,7 @@ describe("the walk stops as soon as its answer is known", () => {
     const template = { slug: "organization/_template", frontmatter: {} };
     const keyedKind = { slug: "deliverables/2026-12-04-weekly", frontmatter: { kind: "weekly", title: "Week", written: "2026-12-04" } };
     expect(isOrganizationFolder([template, keyedKind])).toBe(true);
-    expect(describeVaultShape([template, keyedKind])).toEqual({ map: false, wiki: false, organization: true });
+    expect(describeVaultShape([template, keyedKind])).toEqual({ map: false, wiki: false, organization: true, organizationDocuments: false });
   });
 });
 
