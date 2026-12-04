@@ -184,8 +184,10 @@ LeftOut  { spoken, secondhand, openQuestions, readings }
 
 It decides nothing a second way: standing answers, accounts that differ, out-of-date paper,
 holders, tension and past due come from the computation the overview and the chart already
-use. The answer has no field that could hold a speaker, a spoken quote or a spoken claim's
-file, so the rule is a property of the shape and not of the caller.
+use. The answer has no field for a speaker, a spoken quote or a spoken claim's file. Two
+fields hold words a writer chose, an answer and a fact's name
+(`docs/specs/2026-12-04-organization-facts.md`), and each passes the own-words rule before it
+is shown; a fact's name is also withheld when it is a spoken claim's file name.
 
 ## Edge cases
 
@@ -269,3 +271,7 @@ names a file after its author will see that name in the report, on the page, bef
 - 2026-12-04: the same reviewer, on the fixed rules: a file is the same file under another
   letter case or Unicode form; an answer that holds a whole quote is withheld at any length;
   the plan now says "quotes" where it said "repeats", and Privacy says what a short answer is.
+- 2026-12-04: facts. A place may be a fact, whose name is the writer's words: the own-words
+  rule and the spoken file names are applied to the name, and a name that fails reads as the
+  word for the kind. "A property of the shape" is corrected to what the types and the two
+  rules each hold.
