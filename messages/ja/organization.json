@@ -291,6 +291,8 @@
     "noCiteProposes": "提案なので、根拠を付けていません。",
     "problem": "ファイルの形が合っていません：{detail}",
     "problemShort": "形が合っていない",
-    "nothingTitle": "まず組織で資料を読んでください。"
+    "nothingTitle": "まず組織で資料を読んでください。",
+    "runWrite": "成果物を書く",
+    "runFix": "成果物の行を直す"
   }
 }

@@ -12,7 +12,6 @@ import {
   useTurnStage,
   useWorkRunSnapshot,
   workRuns,
-  type TurnToolEvent,
   type TurnWorkReport,
 } from '@/features/work-run';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
@@ -59,6 +58,7 @@ import {
 } from '../model/organization-lists';
 import { addressOfRoom, roomOfAddress, toggleSeat } from '../model/meeting-room';
 import { addressOfView, hasPlacesToDraw, viewOfAddress, type OrganizationView } from '../model/organization-view';
+import { turnToolEvents } from '../model/turn-tool-events';
 import { useOrganizationChart } from '../model/use-organization-chart';
 import { readDifference, type ReadDifference } from '../model/read-difference';
 import { factNames, relationLabel as labelOfRelation, type RelationWords } from '../model/relation-label';
@@ -94,13 +94,6 @@ function OrganizationArtwork() {
   );
 }
 
-function turnToolEvents(completion: AcpTurnCompletion): TurnToolEvent[] {
-  const tools: TurnToolEvent[] = [];
-  for (const event of completion.events) {
-    if (event.kind === 'tool') tools.push({ id: event.id, toolKind: event.toolKind, status: event.status, title: event.title, rawInput: event.rawInput });
-  }
-  return tools;
-}
 
 /**
  * A request from its press until its turn starts or the session does not start it. `read-sources`

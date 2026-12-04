@@ -291,6 +291,8 @@
     "noCiteProposes": "这是提议，没有附依据。",
     "problem": "文件形式不符：{detail}",
     "problemShort": "形式不符",
-    "nothingTitle": "请先在组织中阅读资料。"
+    "nothingTitle": "请先在组织中阅读资料。",
+    "runWrite": "撰写交付物",
+    "runFix": "修改交付物中的行"
   }
 }

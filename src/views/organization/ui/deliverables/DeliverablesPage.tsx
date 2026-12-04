@@ -3,11 +3,11 @@ import { useNavigate } from '@tanstack/react-router';
 import { Building2, PenLine } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import type { AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
+import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
 import { useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { appLocaleOf } from '@/i18n/locales';
-import { useActiveTurn, useTurnStage } from '@/features/work-run';
+import { turnScreen, useActiveTurn, useTurnStage, useWorkRunSnapshot, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { cn } from '@/shared/lib/cn';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
@@ -40,6 +40,7 @@ import {
   nextDeliverablePath,
 } from '../../model/deliverables/deliverable-text';
 import { useDeliverables } from '../../model/deliverables/use-deliverables';
+import { turnToolEvents } from '../../model/turn-tool-events';
 import { factName, relationLabel as labelOfRelation, type RelationWords } from '../../model/relation-label';
 import { useOrganizationAgent, type OrganizationRequestKind } from '../../model/use-organization-agent';
 import { useOrganizationReport } from '../../model/use-organization-report';
@@ -144,6 +145,16 @@ export function DeliverablesPage() {
   const chatWidth = useChatWidth();
   const owner = `deliverables:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
   useTurnStage(owner, agent.open);
+  // A deliverable turn's card opens this screen; its conversation stands in the dock.
+  const snapshot = useWorkRunSnapshot();
+  const { setOpen: setDockOpen } = agent;
+  useEffect(() => {
+    const door = snapshot.turnDoor;
+    const entry = door ? snapshot.runs.get(`turn:${door.turnId}`) : null;
+    if (!door || entry?.kind !== 'turn' || turnScreen(entry.run) !== 'deliverables' || entry.run.folder !== folder) return;
+    workRuns.takeTurnDoor(door.turnId);
+    setDockOpen(true);
+  }, [folder, setDockOpen, snapshot]);
   const dockReady = agent.route === 'agent' && Boolean(agent.runtime && rootPath) && organizationFolder;
   const blockedReason = running ? t('turnRunning') : dockReady ? null : tConnect('title');
 
@@ -194,7 +205,24 @@ export function DeliverablesPage() {
     const startedIn = start.vaultRoot;
     setTurnRootPath(startedIn);
     if (pending && startedIn && pending.kind === 'write-deliverable') setWriting({ rootPath: startedIn, path: pending.path, kind: pending.deliverableKind });
-    return async (_completion: AcpTurnCompletion) => {
+    // Registered as Organization's read is: the rail rings, the board shows it, and it holds the
+    // folder as its one writer, so neither screen starts a second turn beside it.
+    const turnId = pending && startedIn && (pending.kind === 'write-deliverable' || pending.kind === 'fix-deliverable')
+      ? workRuns.beginTurn({
+          folder,
+          folderName: vault.handle?.name ?? '',
+          owner,
+          runtimeId: start.runtimeId,
+          agent: agent.runtime?.label ?? '',
+          door: pending.kind,
+          request: '',
+          startedAt: Date.now(),
+        })
+      : null;
+    return async (completion: AcpTurnCompletion) => {
+      if (turnId !== null && startedIn) {
+        workRuns.finishTurn(turnId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: startedIn }, Date.now());
+      }
       setTurnRootPath((current) => (current === startedIn ? null : current));
       try {
         if (!startedIn || openRootRef.current !== startedIn) return;
@@ -209,7 +237,15 @@ export function DeliverablesPage() {
         setWriting((current) => (current?.rootPath === startedIn ? null : current));
       }
     };
-  }, [readDeliverablesNow, readNow]);
+  }, [agent.runtime?.label, folder, owner, readDeliverablesNow, readNow, vault.handle?.name]);
+  const observeWork = useCallback((work: TurnWorkReport | null) => {
+    const turnId = workRuns.turnOwnedBy(owner);
+    if (turnId !== null) workRuns.observeTurnWork(turnId, work, Date.now());
+  }, [owner]);
+  const observeTool = useCallback((event: Extract<AcpEvent, { kind: 'tool' }>) => {
+    const turnId = workRuns.turnOwnedBy(owner);
+    if (turnId !== null && rootPath) workRuns.observeTurnTool(turnId, event, rootPath);
+  }, [owner, rootPath]);
   // A deliverable this page's turn writes is shown here, not announced by the folder's change toasts.
   const autoDecide = useCallback((request: ReadSourcesScopeRequest) => {
     if (!rootPath) return null;
@@ -438,8 +474,8 @@ export function DeliverablesPage() {
           autoDecide={autoDecide}
           onTurnStarted={handleTurnStarted}
           onOpeningRequestUnsent={giveBackRequest}
-          onTurnWorkChange={undefined}
-          onTerminalToolObservation={undefined}
+          onTurnWorkChange={observeWork}
+          onTerminalToolObservation={observeTool}
           chatWidth={chatWidth}
         />
       ) : null}

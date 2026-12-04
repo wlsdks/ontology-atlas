@@ -291,6 +291,8 @@
     "noCiteProposes": "A proposal; it cites no place.",
     "problem": "The file breaks the shape: {detail}",
     "problemShort": "Breaks the shape",
-    "nothingTitle": "Read your sources in Organization first."
+    "nothingTitle": "Read your sources in Organization first.",
+    "runWrite": "Write a deliverable",
+    "runFix": "Fix a deliverable's lines"
   }
 }

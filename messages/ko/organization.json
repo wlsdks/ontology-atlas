@@ -291,6 +291,8 @@
     "noCiteProposes": "제안하는 줄이라 근거를 붙이지 않았어요.",
     "problem": "문서 모양이 맞지 않아요: {detail}",
     "problemShort": "모양이 맞지 않음",
-    "nothingTitle": "먼저 조직에서 자료를 읽으세요."
+    "nothingTitle": "먼저 조직에서 자료를 읽으세요.",
+    "runWrite": "산출물 쓰기",
+    "runFix": "산출물 줄 고치기"
   }
 }

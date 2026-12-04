@@ -335,7 +335,7 @@ function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null; 
     let scheduledUnseen = 0;
     let libraryWaiting = false;
     let libraryUnseen = 0;
-    const screens = { unknowns: { running: false, waiting: false, unseen: 0 }, organization: { running: false, waiting: false, unseen: 0 } };
+    const screens = { unknowns: { running: false, waiting: false, unseen: 0 }, organization: { running: false, waiting: false, unseen: 0 }, deliverables: { running: false, waiting: false, unseen: 0 } };
     const unknownsTurnsEnded: number[] = [];
     for (const entry of snapshot.runs.values()) {
       if (entry.run.folder !== folder) continue;
@@ -364,7 +364,7 @@ function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null; 
     // A mapping run carries the open folder's root path, as the map's conversation keys it.
     const mapping = snapshot.folderRoot === null ? null : mappingRailRun(folderMappingRun(snapshot, snapshot.folderRoot));
     if (mapping) rail.push(mapping);
-    for (const destination of ["unknowns", "organization"] as const) {
+    for (const destination of ["unknowns", "organization", "deliverables"] as const) {
       const seat = screens[destination];
       if (seat.waiting) rail.push({ destination, state: "waiting", finished: seat.unseen });
       else if (seat.running) rail.push({ destination, state: "running" });
