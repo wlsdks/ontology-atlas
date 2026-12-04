@@ -1,4 +1,4 @@
-import type { MapPoint, OrganizationMapDocument } from './organization-map-input';
+import type { MapPoint, MapPosition, OrganizationMapDocument } from './organization-map-input';
 
 /**
  * Where each document sits: one already shown keeps where it is (where it was laid out or dropped),
@@ -20,4 +20,15 @@ export function placementChanged(before: ReadonlyMap<string, MapPoint>, after: R
   if (before.size !== after.size) return true;
   for (const slug of after.keys()) if (!before.has(slug)) return true;
   return false;
+}
+
+export function isFinitePoint(point: MapPoint): boolean {
+  return Number.isFinite(point.x) && Number.isFinite(point.y);
+}
+
+/** The places to report as held: only finite ones, so one bad answer cannot poison the session. O(n). */
+export function finitePositions(places: ReadonlyMap<string, MapPoint>): MapPosition[] {
+  const positions: MapPosition[] = [];
+  for (const [slug, place] of places) if (isFinitePoint(place)) positions.push({ slug, x: place.x, y: place.y });
+  return positions;
 }

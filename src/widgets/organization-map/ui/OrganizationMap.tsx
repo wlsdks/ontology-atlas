@@ -45,7 +45,7 @@ import {
   type NodeMotion,
 } from '../model/node-motion';
 import type { MapPosition, OrganizationMapDocument, OrganizationMapLink } from '../model/organization-map-input';
-import { placeDocuments, placementChanged } from '../model/placement';
+import { finitePositions, placeDocuments, placementChanged } from '../model/placement';
 import { litSet, stepEmphasis, stubAngles } from '../model/map-focus';
 import { paintOrganizationMap } from './paint-organization-map';
 import { readOrganizationMapTokens, type OrganizationMapTokens } from './read-organization-map-tokens';
@@ -435,7 +435,7 @@ type GestureState = LiveState & {
 };
 
 function positionsOf(motion: NodeMotion): MapPosition[] {
-  return [...motion.places].map(([slug, place]) => ({ slug, x: place.x, y: place.y }));
+  return finitePositions(motion.places);
 }
 
 /** The camera fits everything once, on the first documents it can see; later documents move nothing. */
