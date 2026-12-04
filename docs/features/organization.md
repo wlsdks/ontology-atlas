@@ -30,8 +30,10 @@ The folder's own files decide, never a setting (`describeVaultShape`):
   Organization, Automations, Agents and Git, with no Wiki: files are added on
   Organization, and the Wiki's screens speak of wiki pages this folder never
   has. Below `lg` the bottom bar shows Map and Organization. In the installed
-  app `/` opens `/organization-map` once the folder holds a document beyond
-  `_template.md` and `_log.md`, and `/organization` while it holds none.
+  app `/` opens `/organization-map` once the folder holds a document carrying
+  one of the seven types (the documents the Map draws), and `/organization`
+  while it holds none, so a folder of only broken documents opens where its
+  problems are listed.
 - An empty folder, or no folder, shows the codebase rail.
 
 `g n` goes to the Map and `g o` to Organization where the rail shows them.

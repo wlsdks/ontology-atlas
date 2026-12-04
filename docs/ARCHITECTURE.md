@@ -1206,7 +1206,7 @@ folder or none shows that rail. A folder with only wiki pages shows Wiki, Automa
 Agents and Git, and the app's `/` opens the Wiki. A folder with documents under
 `organization/` and no concept is an organization folder: its rail is Map (`/organization-map`),
 Organization, Automations, Agents and Git, its bottom bar Map and Organization, and the app's
-`/` opens `/organization-map` when a document beyond the template exists, else `/organization`. Its documents never carry `kind:`, so no code reader, map,
+`/` opens `/organization-map` when a document carrying one of the seven types exists, else `/organization`. Its documents never carry `kind:`, so no code reader, map,
 validator finding or concept tool counts them.
 `/docs`, the map's Documents view, holds the concept documents and concept sets and resolves
 active navigation to Map, while `isMapCanvasRoute` tells the canvas apart for the map's arrival.

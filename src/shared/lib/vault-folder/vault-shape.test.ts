@@ -33,6 +33,11 @@ describe("describeVaultShape reads the folder, not a setting", () => {
     expect(describeVaultShape([template])).toEqual({ map: false, wiki: false, organization: true, organizationDocuments: false });
     expect(describeVaultShape([role, page])).toEqual({ map: false, wiki: true, organization: true, organizationDocuments: true });
     expect(describeVaultShape([role, concept])).toEqual({ map: true, wiki: false, organization: true, organizationDocuments: true });
+    // A document the commands cannot type (no `type:`, or one outside the seven) gives the Map nothing to draw.
+    const untyped = { slug: "organization/roles/no-type", frontmatter: { title: "No type" } };
+    const misnamed = { slug: "organization/roles/misnamed", frontmatter: { type: "Role" } };
+    expect(describeVaultShape([untyped, misnamed, template]).organizationDocuments).toBe(false);
+    expect(describeVaultShape([untyped, role]).organizationDocuments).toBe(true);
     // A folder named like it elsewhere is not the organization folder.
     expect(describeVaultShape([{ slug: "organizations/acme", frontmatter: {} }]).organization).toBe(false);
   });
