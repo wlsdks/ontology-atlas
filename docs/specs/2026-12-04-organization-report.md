@@ -58,8 +58,8 @@ In this order. A section with nothing in it is not shown.
    by side.
 3. **Held by no one.** Decisions, systems and work with no standing holder, as the org chart's
    tray lists them.
-4. **Goals that pull against each other.** Each pulling pair once, with the units and seats
-   that want each side, firsthand stances only.
+4. **Goals that pull against each other.** Each pulling pair once. A unit or seat is named
+   under a side only when a document says it wants it; those who only said so are a count.
 5. **Not known yet.** A relation a document should answer and nobody has: the document and the
    relation, nothing else.
 6. **Promises past due.** The promise, the seat that made it, the due date and the days late.
@@ -84,6 +84,9 @@ An answer with more than three written claims shows the newest three and a count
   a meeting's file name can identify the person as surely as their name.
 - **A stance known only secondhand.** It is hearsay until the seat it is about confirms it;
   Before a meeting is where the person finds it.
+- **Whose stance it is, when it was only spoken.** What a seat wants is an opinion. If the only
+  evidence is what was said in an interview, naming the seat repeats what a person said, so
+  the report says how many more want that side and not who.
 - **Free text**: an open question, a summary, or the person's own reading. Open questions go to
   people through "Copy what to ask", not to the sponsor.
 
@@ -128,6 +131,7 @@ not about who spoke.
 | section 3 | Held by no one |
 | section 4 | Goals that pull against each other |
 | wanted by | Wanted by {names} |
+| wanted, spoken only | {count} more said so |
 | section 5 | Not known yet |
 | section 6 | Promises past due |
 | said | Said {count} times, latest {date} |
@@ -163,7 +167,8 @@ Side     { answer, to, retired, written: Written[], writtenMore, said: Heard|nul
 Written  { when, source, quote, quoteChecked }
 Heard    { count, latest }
 Holding  { slug, title, type, hold }
-Pull     { goal: Ref, against: Ref, wantedBy: Ref[], againstWantedBy: Ref[] }
+Pull     { goal: Ref, against: Ref, wantedBy: Ref[], wantedBySpokenOnly,
+           againstWantedBy: Ref[], againstWantedBySpokenOnly }
 Missing  { slug, title, type, says }
 Late     { slug, title, promisedBy: Ref|null, due, daysLate }
 LeftOut  { spoken, secondhand, openQuestions, readings }
@@ -182,7 +187,7 @@ file, so the rule is a property of the shape and not of the caller.
   stands now.
 - An answer backed by both written and spoken claims is on the paper side, and shows both.
 - A pulling pair recorded from both goals is one pair, ordered by title.
-- A goal wanted by nobody firsthand still appears in its pair, with no names under it.
+- A goal nobody wants on paper still appears in its pair, with no names under it.
 - A promise with more than one standing `promised_by` names none.
 - A place is in one section only: a place that is out of date and also differing is in the
   first section and not repeated in the second.
@@ -238,4 +243,6 @@ names a file after its author will see that name in the report, on the page, bef
 
 - 2026-12-04: first version.
 - 2026-12-04: after the rules were built: a place is in one section only, Not known yet does
-  not repeat what nobody holds, and ruled-out paper keeps its quote.
+  not repeat what nobody holds, and ruled-out paper keeps its quote. Read as the customer
+  would on a planted organization: a pulling pair named a seat whose stance was only spoken,
+  so a spoken-only stance is now a count.
