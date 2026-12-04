@@ -25,6 +25,7 @@ export function OrganizationAgentDock({
   onOpeningRequestUnsent,
   onTurnWorkChange,
   onTerminalToolObservation,
+  turnSilenceLimitMs,
   chatWidth,
   label,
 }: {
@@ -45,6 +46,8 @@ export function OrganizationAgentDock({
   onOpeningRequestUnsent: AcpChatPanelProps['onOpeningRequestUnsent'];
   onTurnWorkChange: AcpChatPanelProps['onTurnWorkChange'];
   onTerminalToolObservation: AcpChatPanelProps['onTerminalToolObservation'];
+  /** Set while a turn this screen sent runs; the conversation's own rule otherwise. */
+  turnSilenceLimitMs: number | undefined;
   chatWidth: ComponentProps<typeof AgentDockFrame>['chatWidth'];
 }) {
   const t = useTranslations('organization');
@@ -80,6 +83,7 @@ export function OrganizationAgentDock({
             onOpeningRequestUnsent={onOpeningRequestUnsent}
             onTurnWorkChange={onTurnWorkChange}
             onTerminalToolObservation={onTerminalToolObservation}
+            turnSilenceLimitMs={turnSilenceLimitMs}
             turnReadOnly={writingTurn}
           />
         </div>

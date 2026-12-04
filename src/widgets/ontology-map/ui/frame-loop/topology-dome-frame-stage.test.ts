@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MapArrangement } from "@/shared/lib/preferences/map-view-preferences";
-import type { CameraAxes, CameraTarget } from "../../engine/camera";
-import type { PointerMachineState } from "../../interaction/pointer-state-machine";
+import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { DOME_ASSEMBLE_TOTAL_MS } from "../../model/dome-view/frame";
 import { buildDomeModel } from "../../model/dome-view/model-build";
 import type { DomeRuntime } from "../../model/dome-view/runtime";

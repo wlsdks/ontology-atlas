@@ -2,7 +2,7 @@ import {
   useEffect,
   type RefObject
 } from "react";
-import type { CameraTarget } from "../../../engine/camera";
+import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { lastDialFrame } from "../../../dial/frame/frame";
 import type { DomeRuntime } from "../../../model/dome-view/runtime";
 import { createGrowthReplay, type GrowthReplay } from "../../../model/ambient/growth-replay";

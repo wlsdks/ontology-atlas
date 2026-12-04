@@ -1,4 +1,4 @@
-import { anyText, oneOf, oneOfOrRetired, screenSearch, type ScreenSearch } from "./search-text";
+import { anyText, oneOf, oneOfOrRetired, screenSearch, type ScreenSearch, type SearchField } from "./search-text";
 
 /**
  * The query each screen reads, declared where a route module can import it without loading the screen: a
@@ -148,18 +148,23 @@ export const librarySearch = screenSearch(libraryFields);
 
 export const ORGANIZATION_VIEWS = ["list", "chart", "meeting"] as const;
 
+/** An organization document's slug: under `organization/`, no empty or `..` segment, no space. */
+const organizationDocumentSlug: SearchField<string> = (text) =>
+  /^organization(\/[^/\s]+)+$/.test(text) && !text.split('/').includes('..') && text.length <= 512 ? text : undefined;
+
 const organizationFields = {
   view: oneOf(ORGANIZATION_VIEWS),
   room: anyText,
-  document: anyText,
+  document: organizationDocumentSlug,
   says: anyText,
 };
 
 /**
  * Organization's query: `view`, the view the person switched to (absent: the folder's own first
- * view), and `room`, the seats ticked before a meeting as comma-separated slugs, present while the
- * meeting view is open. `document` and `says` arrive from another screen (Deliverables) to open one
- * document in the list with one relation marked; the page reads them once and drops them.
+ * view); `room`, the seats ticked before a meeting as comma-separated slugs, present while the
+ * meeting view is open; and `document`, a document to open on arrival with `says`, one of its
+ * relations to mark (the map's "Open in Organization", a Deliverables citation). The page reads
+ * them once and drops them; a `document` the folder does not hold is ignored.
  */
 export type OrganizationSearch = ScreenSearch<typeof organizationFields>;
 

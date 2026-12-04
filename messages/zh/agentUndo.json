@@ -7,6 +7,10 @@
     "elements": "{count} 个元素"
   },
   "fileCount": "{count} 个文件",
+  "savedInFolder": "已保存到文件夹",
+  "ok": "确定",
+  "savedCount": "已保存 {count} 个文件",
+  "reopen": "撤销…",
   "undoAll": "全部撤销",
   "undo": "撤销",
   "undoing": "正在撤销…",

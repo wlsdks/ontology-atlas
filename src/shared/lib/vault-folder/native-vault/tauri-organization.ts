@@ -565,6 +565,60 @@ export interface DeliverablesAnswer {
   documents: Deliverable[];
 }
 
+/** A document on the organization map, at the position the layout gave it. */
+export interface OrganizationMapDocument {
+  slug: string;
+  type: OrganizationType;
+  title: string;
+  x: number;
+  y: number;
+  /** The unit it gathers around: a unit itself, a role's unit, or the unit of whoever owns, does, decides, promised or wants it. */
+  home: string | null;
+  /** The relations the folder expects of it with no standing answer, each drawn as a stub. */
+  notKnown: string[];
+  pastDue: boolean;
+  /** How many lines meet it. */
+  degree: number;
+}
+
+/** A standing answer that names another document, drawn as a line. */
+export interface OrganizationMapLink {
+  from: string;
+  says: string;
+  to: string;
+  /** The bases of its claims not ruled out, in the order seen, written, said; the first sets the line's style. */
+  bases: Basis[];
+  /** Accounts of this relation on `from` differ. */
+  differs: boolean;
+}
+
+export interface OrganizationMap {
+  documents: OrganizationMapDocument[];
+  links: OrganizationMapLink[];
+  extent: { minX: number; minY: number; maxX: number; maxY: number };
+}
+
+/** A position the map shows a document at, which the next layout keeps. */
+export interface OrganizationMapHeldPosition {
+  slug: string;
+  x: number;
+  y: number;
+}
+
+/**
+ * The organization map of the folder at `rootPath` on `today` (`YYYY-MM-DD`), keeping every `held`
+ * position whose slug is still a document; `null` outside the installed app.
+ */
+export async function nativeOrganizationMap(
+  rootPath: string,
+  today: string,
+  held: readonly OrganizationMapHeldPosition[],
+): Promise<OrganizationMap | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<OrganizationMap>('organization_map', { rootPath, today, held });
+}
+
 /**
  * What the crate finds in an agent leaving `text` at the folder path `path`. `refused` holds only
  * what no later correction can undo (a path outside `organization/`, a changed ruling or reading, a

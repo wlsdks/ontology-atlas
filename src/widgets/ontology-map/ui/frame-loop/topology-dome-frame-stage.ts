@@ -1,6 +1,6 @@
 import type { MapArrangement } from "@/shared/lib/preferences/map-view-preferences";
-import type { CameraAxes, CameraTarget } from "../../engine/camera";
-import type { PointerMachineState } from "../../interaction/pointer-state-machine";
+import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { followOrbitTarget, startOrbitCadence, type OrbitCadence } from "../../model/camera/orbit-cadence";
 import {
   CAMERA_TRANSITION_MIN_MS,

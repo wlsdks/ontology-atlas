@@ -149,6 +149,8 @@ export function AppNavRail({
   // Addresses come from `shared/config/destinations` so keyboard navigation and the shortcut sheet
   // share them.
   const allDestinations: RailDestination[] = [
+    // The code folder's Map label: an organization folder's graph is its map, and the two never share a rail.
+    { id: "organizationMap", address: DESTINATION_ADDRESS.organizationMap, label: t("map"), Icon: MapIcon },
     { id: "organization", address: DESTINATION_ADDRESS.organization, label: t("organization"), Icon: Building2 },
     { id: "deliverables", address: DESTINATION_ADDRESS.deliverables, label: t("deliverables"), Icon: ScrollText },
     { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map"), Icon: MapIcon },

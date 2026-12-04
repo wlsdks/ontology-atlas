@@ -1,4 +1,4 @@
-import type { CameraTarget } from "../../engine/camera";
+import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 
 /** A selection made on the canvas: a click, a double-click or an arrow key. A selection from outside the canvas has no source. */
 export type SelectionSource = "canvas-click" | "canvas-dblclick" | "arrow";

@@ -7,6 +7,10 @@
     "elements": "要素{count}個"
   },
   "fileCount": "{count}件のファイル",
+  "savedInFolder": "フォルダに保存済み",
+  "ok": "OK",
+  "savedCount": "ファイル{count}件を保存済み",
+  "reopen": "元に戻す…",
   "undoAll": "すべて元に戻す",
   "undo": "元に戻す",
   "undoing": "元に戻しています…",

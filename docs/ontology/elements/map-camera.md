@@ -6,7 +6,7 @@ title: Map camera
 display_en: Map camera
 display_ko: 지도 카메라
 domain: domains/human-workbench
-path: src/widgets/ontology-map/engine/camera.ts
+path: src/shared/lib/map-canvas/camera/camera.ts
 created_by: "agent:claude-code"
 ---
 

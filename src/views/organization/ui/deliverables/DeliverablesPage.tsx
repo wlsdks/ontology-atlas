@@ -44,6 +44,7 @@ import {
   nextDeliverablePath,
 } from '../../model/deliverables/deliverable-text';
 import { useDeliverables } from '../../model/deliverables/use-deliverables';
+import { ORGANIZATION_TURN_SILENCE_MS } from '../../model/reading-progress';
 import { turnToolEvents } from '../../model/turn-tool-events';
 import { factName, relationLabel as labelOfRelation, type RelationWords } from '../../model/relation-label';
 import { useOrganizationAgent, type OrganizationRequestKind } from '../../model/use-organization-agent';
@@ -552,6 +553,7 @@ export function DeliverablesPage() {
           mcpServers={agent.mcpServers}
           openingRequest={agent.openingRequest}
           sentSources={[]}
+          turnSilenceLimitMs={running ? ORGANIZATION_TURN_SILENCE_MS : undefined}
           onClose={closeDock}
           autoDecide={autoDecide}
           onTurnStarted={handleTurnStarted}

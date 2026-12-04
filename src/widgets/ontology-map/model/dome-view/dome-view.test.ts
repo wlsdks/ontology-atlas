@@ -3,7 +3,7 @@ import type { VaultManifest } from "@/entities/docs-vault";
 import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.manifest.json";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 
-import type { CameraAxes } from "../../engine/camera";
+import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import { worldToScreen } from "../../ui/camera/topology-camera-math";
 import { computeDomeFitCameraTarget } from "../../ui/camera/target/fit-targets";
 import { findCouplingGroups } from "./coupling/coupling-groups";

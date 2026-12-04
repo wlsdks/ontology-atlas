@@ -7,9 +7,9 @@ import {
   DEFAULT_MAP_NAVIGATION_SPEED,
   type MapNavigationSpeed,
 } from "@/shared/lib/preferences/map-navigation-speed-preferences";
-import { listenForGesturePinch } from "../interaction/gesture-pinch";
-import { keyboardZoomIntent } from "../interaction/keyboard-zoom";
-import { computeWheelZoomFactor, createPinchWheelStream, normalizeWheelDeltaY, readPinchWheel, shouldIgnoreWheelGlide } from "../interaction/wheel";
+import { listenForGesturePinch } from "@/shared/lib/map-canvas/pointer/gesture-pinch";
+import { keyboardZoomIntent } from "@/shared/lib/map-canvas/pointer/keyboard-zoom";
+import { computeWheelZoomFactor, createPinchWheelStream, normalizeWheelDeltaY, readPinchWheel, shouldIgnoreWheelGlide } from "@/shared/lib/map-canvas/pointer/wheel";
 import { easeZoomScale, VIEW_CAMERA_MS, VIEW_DIM_MS, zoomStepProgress } from "../model/motion-physics";
 import { hexFreeArea as freeAreaOf, hexMapChrome as mapChromeOf, hexMarks, readHexRoom, roomMovesRest, type HexCamera as Camera, type MapChrome } from "../morph/hex-marks";
 import {

@@ -30,9 +30,9 @@ import {
   type OverviewRelation,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { revealTauriSourcesFolder } from '@/shared/lib/vault-folder/native-vault/tauri-library-sources';
+import { createTauriVaultTextFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
-import { ActionFeedbackGlyph } from '@/shared/motion/status-glyphs/ActionFeedbackGlyph';
 import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
@@ -40,6 +40,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { useChatWidth } from '@/widgets/acp-chat-panel';
 
+import { saveNoteSource } from '../lib/note-source';
 import { buildReadSourcesRequest, sourcesToSend } from '../lib/read-sources-request';
 import { readSourcesScope, type ReadSourcesScopeRequest } from '../lib/read-sources-scope';
 import { buildRepairRequest, problemsToRepair } from '../lib/repair-request';
@@ -63,12 +64,15 @@ import { useOrganizationChart } from '../model/use-organization-chart';
 import { readDifference, type ReadDifference } from '../model/read-difference';
 import { factNames, relationLabel as labelOfRelation, type RelationWords } from '../model/relation-label';
 import { organizationDocumentSlug, organizationDocumentWritten } from '../model/documents-written';
+import { ORGANIZATION_TURN_SILENCE_MS, readingStep, readsFewerThanWait } from '../model/reading-progress';
 import { sourcesReadInTurn } from '../model/sources-read';
+import { toolPathInFolder } from '../model/tool-path';
 import { useOrganizationSources } from '../model/use-organization-sources';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
 import { useOrganizationAgent } from '../model/use-organization-agent';
 import { whatToAsk } from '../model/what-to-ask';
 import { OrganizationChartView } from './chart/OrganizationChartView';
+import { AddSourcesDialog } from './AddSourcesDialog';
 import { OrganizationAgentDock } from './OrganizationAgentDock';
 import { OrganizationDetail } from './OrganizationDetail';
 import type { BriefLineTarget } from './MeetingBriefSections';
@@ -116,8 +120,10 @@ interface PageTurn {
   serial: number;
   rootPath: string;
   kind: StartingRequest['kind'];
-  /** How many sources its request names. */
-  sources: number;
+  /** The sources its request names, folder-relative. */
+  sent: ReadonlySet<string>;
+  /** The sent sources it has read so far. */
+  read: ReadonlySet<string>;
   /** The organization documents it has written, by slug. */
   written: ReadonlySet<string>;
 }
@@ -141,7 +147,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const toast = useToast();
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
-  const { markSelfWrite } = useLocalVaultActions();
+  const { markSelfWrite, unmarkSelfWrite } = useLocalVaultActions();
   const folder = useVaultSessionIdentityScope();
   // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
   const organizationFolder = isOrganizationFolder(vault.manifest?.docs ?? []);
@@ -168,15 +174,18 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const pageTurnHere = pageTurn !== null && pageTurn.rootPath === rootPath ? pageTurn : null;
   // While a read-the-sources request starts and runs, the page says how far it has come instead of what blocks it.
   const reading = pageTurnHere?.kind === 'read-sources'
-    ? { sources: pageTurnHere.sources, written: pageTurnHere.written.size }
-    : startingHere?.kind === 'read-sources' ? { sources: startingHere.sent.length, written: 0 } : null;
+    ? { sources: pageTurnHere.sent.size, read: pageTurnHere.read.size, written: pageTurnHere.written.size }
+    : startingHere?.kind === 'read-sources' ? { sources: startingHere.sent.length, read: 0, written: 0 } : null;
   const running = (rootPath !== null && turnRootPath === rootPath) || folderTurnActive || startingHere !== null;
   const { overview, failed, readNow } = useOrganizationOverview(
     mode === 'local' && !vaultLoading && organizationFolder ? rootPath : null,
     vault.manifest,
     running,
   );
-  const sources = useOrganizationSources(mode === 'local' && organizationFolder ? rootPath : null, readNow);
+  // One dialog adds a note or files; it closes once something went in, and returns focus to its opener.
+  const [adding, setAdding] = useState(false);
+  const closeAdding = useCallback(() => setAdding(false), [setAdding]);
+  const sources = useOrganizationSources(mode === 'local' && organizationFolder ? rootPath : null, readNow, closeAdding);
   const documents = useMemo(() => (overview ? documentsBySlug(overview) : NO_DOCUMENTS), [overview]);
   const counts = useMemo(() => (overview ? organizationCounts(overview) : null), [overview]);
 
@@ -253,24 +262,15 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     showDocument(target.slug);
     setOpenedFromView({ ...target, rootPath, back: { view: 'meeting', room } });
   };
-  // Read when a turn ends, which a render long before it closed over.
-  const openViewRef = useRef({ view, room, rootPath });
-  useEffect(() => {
-    openViewRef.current = { view, room, rootPath };
-  }, [room, rootPath, view]);
-  const showListAfterRead = useCallback(() => {
-    const shown = openViewRef.current;
-    if (shown.view === 'meeting') setClosedRoom({ rootPath: shown.rootPath, room: shown.room });
-    replaceSearch((previous) => addressOfView(previous, 'list', ''));
-  }, [replaceSearch]);
   const goBack = () => {
     if (!fromView) return;
     setOpenedFromView(null);
     writeRoom(fromView.back.room);
   };
 
-  // Another screen (Deliverables) opens one document in the list with one relation marked: read
-  // once, then dropped from the address, so a reload does not hold the list still.
+  // Another screen (the map's Open in Organization, a Deliverables citation) opens one document in
+  // the list, with one relation marked when it names one: read once, then dropped from the address,
+  // so a reload does not hold the list still.
   const arrivingDocument = search.document && overview && documents.has(search.document) ? search.document : null;
   const arrival = arrivingDocument ? `${rootPath ?? ''}\u0000${arrivingDocument}#${search.says ?? ''}` : null;
   const [arrived, setArrived] = useState<string | null>(null);
@@ -364,7 +364,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     setDifference(null);
     const serial = (pageTurnSerialRef.current += 1);
     if (pending && startedIn) {
-      changePageTurn(() => ({ serial, rootPath: startedIn, kind: pending.kind, sources: pending.sent.length, written: new Set() }));
+      changePageTurn(() => ({ serial, rootPath: startedIn, kind: pending.kind, sent: new Set(pending.sent.map((source) => source.normalize('NFC'))), read: new Set(), written: new Set() }));
     }
     const turnId = pending && startedIn
       ? workRuns.beginTurn({
@@ -401,9 +401,11 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         send({ rootPath: startedIn, kind: 'repair', text: buildRepairRequest({ vaultRoot: startedIn, problems: toRepair, locale }), shown: t('repairLine', { count: toRepair.length }), sent: [], before: pending.before });
         return;
       }
+      // The sentence of what changed waits on the list; the view the person is on stays theirs. An
+      // address naming no view follows the folder, so the view it showed before the read is written.
       setDifference({ rootPath: startedIn, value: readDifference(pending.before, after) });
-      // The sentence of what changed stands in the list; an address naming no view would open the chart.
-      showListAfterRead();
+      const shownBefore = hasPlacesToDraw(pending.before.documents) ? 'chart' : 'list';
+      replaceSearch((previous) => (previous.view || previous.room !== undefined ? previous : addressOfView(previous, shownBefore, '')));
     };
     // The reading line stands until the read after the turn has replaced it.
     return async (completion: AcpTurnCompletion) => {
@@ -413,7 +415,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         changePageTurn((current) => (current?.serial === serial ? null : current));
       }
     };
-  }, [agent.runtime?.label, agentName, changePageTurn, folder, locale, owner, readNow, send, showListAfterRead, t, vault.handle?.name]);
+  }, [agent.runtime?.label, agentName, changePageTurn, folder, locale, owner, readNow, replaceSearch, send, t, vault.handle?.name]);
 
   const observeWork = useCallback((work: TurnWorkReport | null) => {
     const turnId = workRuns.turnOwnedBy(owner);
@@ -435,7 +437,14 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null && rootPath) workRuns.observeTurnTool(turnId, event, rootPath);
     if (rootPath) quietWrite(organizationDocumentWritten(event, rootPath), true);
-  }, [owner, quietWrite, rootPath]);
+    // A sent source read to the end moves the stage's line from reading on to writing.
+    const turn = pageTurnRef.current;
+    if (!rootPath || !turn || turn.rootPath !== rootPath || turn.kind !== 'read-sources') return;
+    if (event.status !== 'completed' || event.toolKind.trim().toLowerCase() !== 'read') return;
+    const path = toolPathInFolder(event.rawInput, rootPath);
+    if (!path || !turn.sent.has(path) || turn.read.has(path)) return;
+    changePageTurn((current) => (current?.serial === turn.serial ? { ...current, read: new Set(current.read).add(path) } : current));
+  }, [changePageTurn, owner, quietWrite, rootPath]);
   const autoDecide = useCallback((request: ReadSourcesScopeRequest) => {
     if (!rootPath) return null;
     if (request.toolKind === 'edit') quietWrite(organizationDocumentSlug(request.filePath, rootPath), false);
@@ -536,8 +545,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     <div data-testid="organization-read-note" className="flex max-w-[28rem] flex-col gap-1 text-label text-[color:var(--color-text-tertiary)]">
       {blockedReason ? (
         <p id="organization-read-blocked">{blockedReason}</p>
-      ) : toSend.length > 0 ? (
-        <p data-testid="organization-read-scope">{t('readScope', { count: toSend.length })}</p>
+      ) : readsFewerThanWait(toSend.length, overview?.sourcesUnread.length ?? 0) ? (
+        <p data-testid="organization-read-scope">{t('readScope', { count: toSend.length, total: overview?.sourcesUnread.length ?? 0 })}</p>
       ) : null}
       <p>{t('transfer')}</p>
     </div>
@@ -559,8 +568,9 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       </>
     );
   };
+  const step = reading ? readingStep({ sent: reading.sources, read: reading.read, written: reading.written }) : null;
   const readingLine = reading
-    ? reading.written > 0 ? t('readingWritten', { count: reading.written }) : t('readingSources', { count: reading.sources })
+    ? step === 'written' ? t('readingWritten', { count: reading.written }) : step === 'allRead' ? t('readingAllRead') : t('readingSources', { count: reading.sources })
     : null;
   // The folder's own sources folder: the Wiki's Sources tab speaks of wiki pages this folder never has.
   const openSourcesFolder = (folderRoot: string) => {
@@ -571,6 +581,44 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       }), 'error');
     });
   };
+  /*
+   * A note is a source like a file: written once under `sources/notes/`, never over another. The
+   * toast is the add flow's own, so the folder's change toasts do not announce it a second time.
+   */
+  const saveNote = async (date: string, text: string): Promise<boolean> => {
+    if (!rootPath) return false;
+    const tried: string[] = [];
+    try {
+      await saveNoteSource((relativePath, content) => {
+        const slug = relativePath.replace(/\.md$/u, '');
+        tried.push(slug);
+        markSelfWrite(slug);
+        return createTauriVaultTextFile(rootPath, relativePath, content);
+      }, date, text);
+      for (const slug of tried.slice(0, -1)) unmarkSelfWrite(slug);
+      toast.show(tLibrary('sources.added', { count: 1 }), 'success');
+      await readNow();
+      return true;
+    } catch (error) {
+      for (const slug of tried) unmarkSelfWrite(slug);
+      toast.show(tLibrary('sources.failedReason', { reason: error instanceof Error ? error.message : String(error) }), 'error');
+      return false;
+    }
+  };
+  const addButton = (testId: string, size: 'sm' | 'lg' = 'sm') => (
+    <Button
+      size={size}
+      variant={size === 'sm' ? 'outline' : undefined}
+      data-testid={testId}
+      disabled={!rootPath}
+      aria-haspopup="dialog"
+      onClick={() => setAdding(true)}
+      className={cn('gap-2', size === 'lg' ? TOUCH : 'atlas-touch-floor')}
+    >
+      <FilePlus2 size={ICON_SIZE.sm} aria-hidden />
+      {t('addSources')}
+    </Button>
+  );
   const listCount = counts && overview ? selectionCount(counts, selection, overview.documents.length, overview.problems.length) : 0;
   const firstProblem = overview?.problems[0];
 
@@ -609,12 +657,13 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               ]}
             />
           ) : undefined}
-          actions={hasRows ? (
+          actions={hasRows || state === 'sources' ? (
             <>
-              <Button variant="outline" size="sm" data-testid="organization-copy-ask" disabled={!counts || counts.notKnown === 0} onClick={() => void copyAsk()} className="atlas-touch-floor">
+              {addButton('organization-add-sources')}
+              {hasRows ? <Button variant="outline" size="sm" data-testid="organization-copy-ask" disabled={!counts || counts.notKnown === 0} onClick={() => void copyAsk()} className="atlas-touch-floor">
                 {t('copyAsk')}
-              </Button>
-              {sourcesWaiting && !reading ? readButton('organization-read-sources') : null}
+              </Button> : null}
+              {hasRows && sourcesWaiting && !reading ? readButton('organization-read-sources') : null}
             </>
           ) : null}
         />
@@ -660,28 +709,13 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                 data-organization-reading={reading ? true : undefined}
                 art={() => <OrganizationArtwork />}
                 title={readingLine ? t('readingTitle') : t('emptyTitle')}
-                body={sources.over ? tLibrary('start.drop.over') : readingLine ?? (state === 'sources' ? t('sourcesWaitingBody', { count: overview?.sourcesUnread.length ?? 0 }) : t('emptyBody'))}
+                body={sources.over ? tLibrary('start.drop.over') : readingLine ?? (state === 'sources' ? t('sourcesWaitingBody', { count: overview?.sourcesUnread.length ?? 0 }) : t('emptyAddBody'))}
                 action={readingLine ? undefined : state === 'sources' ? (
                   <div className="flex flex-col items-center gap-3">
                     {readButton('organization-read-sources', 'lg')}
                     {readNote}
                   </div>
-                ) : (
-                  <div className="flex flex-col items-center gap-3">
-                    <Button
-                      size="lg"
-                      data-testid="organization-add-files"
-                      disabled={sources.busy || !rootPath}
-                      aria-busy={sources.addFeedback === 'working' || undefined}
-                      onClick={sources.addFiles}
-                      className={cn('gap-2', TOUCH)}
-                    >
-                      <ActionFeedbackGlyph state={sources.addFeedback} icon={<FilePlus2 size={ICON_SIZE.sm} aria-hidden />} size={ICON_SIZE.sm} />
-                      {tLibrary('sources.add')}
-                    </Button>
-                    <p data-testid="organization-copy-note" className="max-w-[28rem] text-label text-[color:var(--color-text-tertiary)]">{tLibrary('start.copyNote')}</p>
-                  </div>
-                )}
+                ) : addButton('organization-add-sources-stage', 'lg')}
                 note={rootPath ? (
                   <button
                     type="button"
@@ -847,9 +881,19 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           onOpeningRequestUnsent={giveBackRequest}
           onTurnWorkChange={observeWork}
           onTerminalToolObservation={observeTool}
+          // A read or repair this screen sent writes dozens of documents in one answer, quiet meanwhile.
+          turnSilenceLimitMs={pageTurnHere || startingHere ? ORGANIZATION_TURN_SILENCE_MS : undefined}
           chatWidth={chatWidth}
         />
       ) : null}
+      <AddSourcesDialog
+        open={adding}
+        onClose={closeAdding}
+        sources={sources}
+        canAdd={rootPath !== null}
+        onSaveNote={saveNote}
+        onOpenSources={rootPath ? () => openSourcesFolder(rootPath) : null}
+      />
       <LargeCopyConfirm request={sources.confirming} onConfirm={sources.confirmCopy} onCancel={sources.cancelCopy} t={tLibrary} />
     </div>
   );

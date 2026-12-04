@@ -5,7 +5,7 @@ import {
   useRef,
   type RefObject
 } from "react";
-import { clampPointToPanBounds, type CameraAxes, type CameraTarget } from "../../engine/camera";
+import { clampPointToPanBounds, type CameraAxes, type CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { CameraTweenEase } from "../../model/camera/camera-easing";
 import {
   deselectCamera,

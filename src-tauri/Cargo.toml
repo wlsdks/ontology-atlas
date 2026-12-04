@@ -138,6 +138,9 @@ confined-files = { path = "crates/confined-files" }
 vault-document = { path = "crates/vault-document" }
 # The organization folder's rules behind its commands (`src/organization/`).
 organization-documents = { path = "crates/organization-documents" }
+# The organization map's clustered layout (`src/organization/map.rs`); a workspace crate whose
+# only dependency, libm, is already in the lock.
+map-layout = { path = "crates/map-layout" }
 # The probe and fingerprint of a connected source folder, one for this app and the MCP server.
 project-source = { path = "crates/project-source" }
 # The palette's name search over the open folder (`open_vault/search.rs`).

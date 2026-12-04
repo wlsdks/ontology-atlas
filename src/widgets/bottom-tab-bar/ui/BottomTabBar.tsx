@@ -58,8 +58,8 @@ const WIKI_ONLY_TABS: ReadonlyArray<TabItem> = WIKI_ONLY_MOBILE_DESTINATION_IDS.
 const ORGANIZATION_TABS: ReadonlyArray<TabItem> = ORGANIZATION_MOBILE_DESTINATION_IDS.map((id) => ({
   id,
   address: DESTINATION_ADDRESS[id],
-  labelKey: id,
-  icon: id === 'organization' ? Building2 : ScrollText,
+  labelKey: id === 'organizationMap' ? 'map' : id,
+  icon: id === 'organization' ? Building2 : id === 'organizationMap' ? MapIcon : ScrollText,
 }));
 
 export function BottomTabBar() {

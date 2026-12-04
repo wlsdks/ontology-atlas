@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import type { CameraAxes, CameraTarget } from "../../engine/camera";
+import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { type CameraTween, type ZoomEase } from "../../model/camera/camera-easing";
 import type { SelectionCamera } from "../../model/camera/flat-selection-camera";
 import type { PanelInsets } from "../../interaction/free-area";

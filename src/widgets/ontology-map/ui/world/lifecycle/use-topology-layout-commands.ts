@@ -5,7 +5,7 @@ import {
 } from "react";
 import {
   type SpringOffset,
-} from "../../../expressive/release-offsets";
+} from "@/shared/lib/map-canvas/node-spring/release-offsets";
 import { createForceSimulation, type ForceSimulation } from "../../../model/layout/force-layout";
 import {
   type RealmTransitionState

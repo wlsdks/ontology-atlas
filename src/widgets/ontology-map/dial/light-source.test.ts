@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { CameraAxes } from "../engine/camera";
+import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import type { LightEmitter, LightHead, LightSourceInput } from "../light/light-sources";
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
 import type { TopologyWorld } from "../ui/world/topology-world";

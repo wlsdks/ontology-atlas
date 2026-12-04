@@ -57,15 +57,15 @@ async function drawnConcepts(page: Page): Promise<number> {
 }
 
 test.describe("organization folder door", () => {
-  test("a folder of organization documents and sources shows the organization rail and lands on Organization", async ({ page }) => {
+  test("a folder of organization documents and sources shows the organization rail and lands on its Map", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await installDesktopRailRuntime(page, ORGANIZATION_FOLDER, undefined, { replaceFixture: true });
     await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
     await mountDesktopVault(page, "en");
 
-    await page.waitForURL(/\/en\/organization\/$/);
-    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
-    await expect.poll(() => railOrder(page)).toEqual(["organization", "deliverables", "automations", "agents", "git"]);
+    await page.waitForURL(/\/en\/organization-map\/$/);
+    await expect(page.getByTestId("organization-map-page")).toHaveAttribute("data-organization-map-state", "ready");
+    await expect.poll(() => railOrder(page)).toEqual(["organizationMap", "organization", "deliverables", "automations", "agents", "git"]);
   });
 
   test("an empty organization folder takes files on its own stage, offers to read them in place, and takes a drop on any view", async ({ page }) => {
@@ -82,16 +82,21 @@ test.describe("organization folder door", () => {
     await page.waitForURL(/\/en\/organization\/$/);
     const screen = page.getByTestId("organization");
     await expect(screen).toHaveAttribute("data-organization-state", "empty", { timeout: 30_000 });
-    // The Wiki's own sentence about copying, word for word.
-    await expect(page.getByTestId("organization-copy-note")).toHaveText("Files outside the sources folder are copied in. The original files are not moved or deleted.");
     // Open sources shows the folder's own sources folder in the file manager, and the page stays.
     await page.getByTestId("organization-open-sources").click();
     await expect.poll(async () => (await bridgeState(page)).commands).toContain("reveal_sources_folder");
     await expect(page).toHaveURL(/\/en\/organization\/$/);
 
-    await page.getByTestId("organization-add-files").click();
+    // The stage's one action opens Add sources, where files go in with the Wiki's own words.
+    await page.getByTestId("organization-add-sources-stage").click();
+    const dialog = page.getByTestId("organization-add-sources-dialog");
+    await expect(dialog.getByTestId("organization-copy-note")).toHaveText("Files outside the sources folder are copied in. The original files are not moved or deleted.");
+    await dialog.getByTestId("organization-add-files").click();
     await expect(page.locator("[data-sonner-toast]").first()).toContainText("1 source added");
+    await expect(dialog).toHaveCount(0);
     await expect(screen).toHaveAttribute("data-organization-state", "sources");
+    // With no document yet the header still holds the way to add more.
+    await expect(page.getByTestId("organization-add-sources")).toBeVisible();
     await expect(page).toHaveURL(/\/en\/organization\/$/);
     await expect(page.getByTestId("organization-unread-count")).toHaveText("1");
     await expect(page.getByTestId("organization-read-sources")).toBeEnabled();
@@ -112,6 +117,45 @@ test.describe("organization folder door", () => {
     await expect(screen).toHaveAttribute("data-organization-view", "list");
     expect(await listDesktopFiles(page)).toContain("sources/2026-12-01-review.md");
     await expect(page.getByTestId("organization-unread-count")).toHaveText("2");
+  });
+
+  test("after the first read a typed note goes in through Add sources and waits to be read", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // Every source already read: the folder holds none, so the stub counts only what arrives.
+    const { "sources/2026-11-12-claims-lead.md": _read, ...folder } = ORGANIZATION_FOLDER;
+    await installDesktopRailRuntime(page, folder, undefined, { replaceFixture: true, writable: true });
+    await stubOrganizationBridge(page, FIXTURE_OVERVIEW, { unreadFromFolder: true });
+    await mountDesktopVault(page, "en");
+    // A folder with documents arrives on its Map; a person goes to Organization by the rail.
+    await page.waitForURL(/\/en\/organization-map\/$/);
+    await page.getByTestId("app-nav-rail-item-organization").click();
+    await page.waitForURL(/\/en\/organization\/$/);
+    const screen = page.getByTestId("organization");
+    await expect(screen).toHaveAttribute("data-organization-state", "rows", { timeout: 30_000 });
+    await expect(page.getByTestId("organization-read-sources")).toHaveCount(0);
+
+    const opener = page.getByTestId("organization-add-sources");
+    await opener.click();
+    const dialog = page.getByTestId("organization-add-sources-dialog");
+    const save = dialog.getByTestId("organization-note-save");
+    await expect(save).toBeDisabled();
+    // Escape writes nothing and gives focus back to the button that opened it.
+    await dialog.getByTestId("organization-note-text").fill("Mina said refunds over 500 now go to finance.");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    // A missing file list is undefined here, which is not an empty list: the check cannot pass on nothing.
+    expect((await listDesktopFiles(page))?.filter((file) => file.startsWith("sources/notes/"))).toEqual([]);
+
+    await opener.click();
+    const typed = "Mina said refunds over 500 now go to finance.\n";
+    await dialog.getByTestId("organization-note-text").fill(typed);
+    await dialog.getByTestId("organization-note-date").fill("2026-12-04");
+    await save.click();
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "1 source added" })).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    expect(await listDesktopFiles(page)).toContain("sources/notes/2026-12-04-1.md");
+    await expect(page.getByTestId("organization-unread-count")).toHaveText("1");
   });
 
   test("a codebase folder that also holds an organization document keeps its rail and its concept count", async ({ page, browser }) => {
@@ -143,6 +187,8 @@ test.describe("organization folder door", () => {
     });
     await stubOrganizationBridge(page, { ...FIXTURE_OVERVIEW, sourcesUnread: ["sources/2026-11-30-notes.md"] });
     await mountDesktopVault(page, "en");
+    await page.waitForURL(/\/en\/organization-map\/$/);
+    await page.getByTestId("app-nav-rail-item-organization").click();
     await page.waitForURL(/\/en\/organization\/$/);
     await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
 

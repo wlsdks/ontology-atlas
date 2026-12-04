@@ -3648,6 +3648,7 @@ dependencies = [
  "keyring",
  "libc",
  "log",
+ "map-layout",
  "name-match",
  "notify-debouncer-full",
  "objc2",

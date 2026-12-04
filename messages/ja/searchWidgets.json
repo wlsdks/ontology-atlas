@@ -169,6 +169,7 @@
       "goTo_changes": "変更へ移動",
       "goTo_workStatus": "作業室へ移動",
       "goTo_unknowns": "不明点へ移動",
+      "goTo_organizationMap": "マップへ移動",
       "goTo_organization": "組織へ移動",
       "goTo_deliverables": "成果物へ移動"
     },

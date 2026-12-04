@@ -147,6 +147,20 @@ describe('labelWithoutRepeatedPath: a line never prints the same path twice', ()
       .toEqual(raw('Write docs/architecture.md'));
   });
 
+  it('names the path once when the title holds it relative to the folder and the argument is absolute', () => {
+    const path = '/Users/probe/Acme/sources/2026-11-09-kickoff.md';
+    expect(labelWithoutRepeatedPath(raw('Read sources/2026-11-09-kickoff.md'), path)).toEqual({ kind: 'raw', text: 'Read' });
+    expect(labelWithoutRepeatedPath(raw('Read 2026-11-09-kickoff.md'), path)).toEqual({ kind: 'raw', text: 'Read' });
+    expect(labelWithoutRepeatedPath(raw('Read C:\\Acme\\sources\\a.md'), 'C:\\Acme\\sources\\a.md')).toEqual({ kind: 'raw', text: 'Read' });
+  });
+
+  it('keeps both when the title names another file than the argument, or only part of a name', () => {
+    const path = '/Users/probe/Acme/sources/2026-11-09-kickoff.md';
+    expect(labelWithoutRepeatedPath(raw('Read notes/2026-11-09-kickoff.md'), path)).toEqual(raw('Read notes/2026-11-09-kickoff.md'));
+    expect(labelWithoutRepeatedPath(raw('Read kickoff.md'), path)).toEqual(raw('Read kickoff.md'));
+    expect(labelWithoutRepeatedPath(raw('Read the sources folder'), path)).toEqual(raw('Read the sources folder'));
+  });
+
   it('leaves known tool names and empty paths untouched', () => {
     const known: ToolLabel = { kind: 'known', text: 'addNode' };
     expect(labelWithoutRepeatedPath(known, '/a/b.md')).toBe(known);

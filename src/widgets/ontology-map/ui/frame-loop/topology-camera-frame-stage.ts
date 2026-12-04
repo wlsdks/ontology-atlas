@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 
-import type { CameraAxes, CameraTarget } from "../../engine/camera";
-import type { PointerMachineState } from "../../interaction/pointer-state-machine";
+import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { ambientSleepFactor } from "../../model/ambient/ambient-sleep";
 import { createFocusRampClock } from "../../model/visibility/focus-state";
 import { easeAnchoredZoom, easeCameraKeyframe, type CameraTween, type ZoomEase } from "../../model/camera/camera-easing";

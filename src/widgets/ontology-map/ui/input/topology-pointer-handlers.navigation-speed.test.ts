@@ -22,8 +22,8 @@ import type {
   MapNavigationSpeed,
   MapSpeed,
 } from "@/shared/lib/preferences/map-navigation-speed-preferences";
-import { listenForGesturePinch } from "../../interaction/gesture-pinch";
-import { INITIAL_POINTER_MACHINE_STATE } from "../../interaction/pointer-state-machine";
+import { listenForGesturePinch } from "@/shared/lib/map-canvas/pointer/gesture-pinch";
+import { INITIAL_POINTER_MACHINE_STATE } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { MOMENTUM_TAU_MS } from "../../model/motion-physics";
 import type { ZoomEase } from "../../model/camera/camera-easing";
 import { createTopologyPointerHandlers } from "./topology-pointer-handlers";

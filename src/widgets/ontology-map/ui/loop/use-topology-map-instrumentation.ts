@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 
-import type { CameraAxes, CameraTarget } from "../../engine/camera";
+import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { measureCanvasInsets } from "../../interaction/free-area";
-import type { PointerMachineState } from "../../interaction/pointer-state-machine";
+import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import type { ClusterChip } from "../../model/layout/density-gate";
 import { projectDomeEdgeControl } from "../../model/dome-view/dome-edge";
 import { isNeuralDependency } from "../../model/dome-view/neural/neural-cells";

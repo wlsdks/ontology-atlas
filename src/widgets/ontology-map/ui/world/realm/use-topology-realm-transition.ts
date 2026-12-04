@@ -3,10 +3,10 @@ import {
   useRef,
   type RefObject
 } from "react";
-import type { CameraAxes, CameraTarget } from "../../../engine/camera";
+import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import {
   type SpringOffset,
-} from "../../../expressive/release-offsets";
+} from "@/shared/lib/map-canvas/node-spring/release-offsets";
 import { createForceSimulation, type ForceSimulation } from "../../../model/layout/force-layout";
 import {
   isRealmOutsideCulled,

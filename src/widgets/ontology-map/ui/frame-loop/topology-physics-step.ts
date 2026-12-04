@@ -1,10 +1,10 @@
 /**
  * One frame's physics: camera spring, altitude, hover-ripple emphasis and ambient comet-tail progress (`updateCamera` ->
  * `updateAltitude` -> `updateEmphasis` -> `updateParticles`), split out of the rAF callback. It mutates `input.world.edges[].t`
- * and `input.emphasisById` in place, the one place per-frame mutation is expected (`engine/camera.ts`'s "live state, stepped every frame").
+ * and `input.emphasisById` in place, the one place per-frame mutation is expected (`shared/lib/map-canvas/camera/camera.ts`'s "live state, stepped every frame").
  */
 
-import { clampPointToPanBounds, stepCamera, type CameraAxes, type CameraTarget, type PanBounds } from "../../engine/camera";
+import { clampPointToPanBounds, stepCamera, type CameraAxes, type CameraTarget, type PanBounds } from "@/shared/lib/map-canvas/camera/camera";
 import { computeAltitudeBand, computeFarT } from "../../model/visibility/altitude";
 import { isNodeEmphasisActive, resolveEdgePulseSpeed, stepEmphasis, stepFocusRamp } from "../../model/visibility/focus-state";
 import { settleTierAssembly, tierAssemblyAppear } from "../../morph/tier-assembly";
@@ -43,7 +43,7 @@ export interface PhysicsStepInput {
    * ramps its emphasis, so the panel row and the on-canvas node and edge light up together.
    */
   panelEmphasisNodeId: string | null;
-  /** True while the pointer is actively dragging — suppresses the elastic pan-bounds clamp (see `engine/camera.ts`). */
+  /** True while the pointer is actively dragging — suppresses the elastic pan-bounds clamp (see `shared/lib/map-canvas/camera/camera.ts`). */
   isDragging: boolean;
   /**
    * World bbox of the nodes actually drawn. The dome has its own projection, so anchoring the pan leash

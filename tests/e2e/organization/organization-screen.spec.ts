@@ -146,7 +146,9 @@ test.describe("organization read-the-sources turn", () => {
     const harness = await openWithAgent(page, before);
 
     await expect(page.getByTestId("organization-unread-count")).toHaveText("2");
-    await expect(page.getByTestId("organization-read-scope")).toHaveText("Reads the next 2 files in Sources");
+    // Both waiting sources go in one press, so no line promises a list the count already gives.
+    await expect(page.getByTestId("organization-read-note")).toBeVisible();
+    await expect(page.getByTestId("organization-read-scope")).toHaveCount(0);
     await page.getByTestId("organization-read-sources").click();
     // While it reads, the page says how far it has come where the sentence of what changed will stand.
     await expect(page.getByTestId("organization-reading")).toHaveText("Reading 2 sources");
@@ -167,10 +169,10 @@ test.describe("organization read-the-sources turn", () => {
     await expect(page.getByTestId("acp-chat-request-dialog")).toContainText("sources/2026-11-26-review.md");
     await page.getByTestId("acp-chat-request-dialog").getByRole("button", { name: "Close" }).click();
     await expect(page.getByTestId("acp-chat-request-dialog")).toHaveCount(0);
-    // Away from the list while it runs, the end of the turn brings the list and its sentence back.
-    await page.getByTestId("organization-view-chart").click();
-
     await expect(page.getByTestId("organization-drawing-working")).toBeVisible();
+    // Away from the list while it runs: the end of the turn keeps the person where they are.
+    await page.getByTestId("organization-view-chart").click();
+    await expect(page.getByTestId("organization-drawing-working")).toHaveCount(0);
     await expect(page.getByTestId("app-nav-rail-item-organization")).toHaveAttribute("data-work-run", "running");
     await expect(page.getByTestId("organization-read-sources")).toHaveCount(0);
 
@@ -190,7 +192,11 @@ test.describe("organization read-the-sources turn", () => {
     await setOverview(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [REVIEW] });
     await harness.answer(page, "Done.");
 
-    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-view", "list");
+    await expect(page.getByTestId("organization-drawing-working")).toHaveCount(0);
+    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-view", "chart");
+    await expect(page).toHaveURL(/[?&]view=chart(&|$)/);
+    // The sentence of what changed waits on the list for when they return there.
+    await showList(page);
     await expect(page.getByTestId("organization-after-turn")).toHaveText(
       "1 claims added · 1 new places where accounts differ · 0 things no longer unknown",
     );

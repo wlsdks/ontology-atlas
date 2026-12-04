@@ -380,6 +380,9 @@
     "progress": "{current} / {total}",
     "skip": "跳过",
     "back": "上一步",
+    "organizationAsk": "不是代码，而是客户组织的笔记和文档？",
+    "organizationUse": "用作组织文件夹",
+    "organizationFailed": "未能将其设为组织文件夹。请检查该文件夹是否可写入。",
     "agent": {
       "title": "连接编码智能体",
       "bodyFound": "在这台电脑上找到了编码智能体。连接后可以通过对话一起填充本体。",

@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { UndoChangedGroup } from '@/shared/lib/agent-undo';
-import { controlClass } from '@/shared/ui';
+import { Button, controlClass } from '@/shared/ui';
 
 import { useConversationChanges } from '../model/use-conversation-changes';
 import { conceptsMade } from '../model/concepts-made';
@@ -11,6 +12,8 @@ import { undoReasonKey } from '../model/undo-reason';
  * Every file the conversation's agent turns changed, grouped by the write that changed them, with
  * Undo per group and for the whole conversation. A group goes back whole: a rename takes its
  * referrers with it. A file the person edited afterwards keeps their edit, and its group says so.
+ * The files are already saved, and the panel says so; OK folds it to one line that reopens the
+ * list. Folding writes nothing and undo stays offered as long as it would be open.
  */
 export function ChangedThisConversation({
   rootPath,
@@ -25,6 +28,8 @@ export function ChangedThisConversation({
   const t = useTranslations('agentUndo');
   const { changes, undoing, refused, failure, undo } = useConversationChanges(rootPath, conversationId);
   const groups = changes?.groups ?? [];
+  // Folded for the list as it stood: a later write, or a word about undo, opens it again.
+  const [foldedAt, setFoldedAt] = useState<string | null>(null);
   // A turn whose last scan failed has changes no group lists yet; Undo all records them first.
   const unrecorded = changes?.unrecorded === true;
   if (groups.length === 0 && !unrecorded) return null;
@@ -33,8 +38,32 @@ export function ChangedThisConversation({
   const fileCount = new Set(groups.flatMap((group) => group.files.map((file) => file.path))).size;
   const blocked = turnRunning || undoing !== null;
   const refusedPaths = refused.flatMap((group) => group.edited);
-  // What the agent made leads; the file count and the undo stay beside it.
+  // What the agent made leads; the file count and the saved state stay beside it.
   const made = conceptsMade(groups);
+  const listKey = `${conversationId ?? ''}:${groups.map((group) => group.id).join(',')}`;
+  const needsWords = unrecorded || refusedPaths.length > 0 || failure !== null;
+  const folded = foldedAt === listKey && !needsWords;
+
+  if (folded) {
+    return (
+      <section
+        data-testid="agent-undo-changes"
+        data-folded="true"
+        aria-label={t('heading')}
+        className="flex items-center justify-between gap-2 px-1 text-label tracking-label text-[color:var(--color-text-tertiary)]"
+      >
+        <p data-testid="agent-undo-saved-line" className="min-w-0 truncate">{t('savedCount', { count: fileCount })}</p>
+        <button
+          type="button"
+          data-testid="agent-undo-reopen"
+          onClick={() => setFoldedAt(null)}
+          className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'shrink-0 tracking-label' })}
+        >
+          {t('reopen')}
+        </button>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -55,16 +84,21 @@ export function ChangedThisConversation({
           <span className="ml-2 text-label tracking-label font-normal text-[color:var(--color-text-tertiary)]">
             {t('fileCount', { count: fileCount })}
           </span>
+          <span data-testid="agent-undo-saved" className="ml-2 text-label tracking-label font-normal text-[color:var(--color-text-tertiary)]">
+            {t('savedInFolder')}
+          </span>
         </p>
-        <button
-          type="button"
-          data-testid="agent-undo-all"
-          disabled={blocked || (standing.length === 0 && !unrecorded)}
-          onClick={() => void undo(null)}
-          className={controlClass({ shape: 'chip', size: 'md', tone: 'secondary', hoverInk: 'strong', hoverBorder: 'strong', className: 'tracking-label' })}
+        {/* The panel's primary act, outlined: the conversation's Send keeps the one indigo fill. */}
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="agent-undo-ok"
+          disabled={needsWords || undoing !== null}
+          onClick={() => setFoldedAt(listKey)}
+          className="shrink-0"
         >
-          {undoing === 'all' ? t('undoing') : t('undoAll')}
-        </button>
+          {t('ok')}
+        </Button>
       </header>
 
       {unrecorded ? (
@@ -94,6 +128,17 @@ export function ChangedThisConversation({
           />
         ))}
       </ul>
+      <div className="flex justify-end">
+        <button
+          type="button"
+          data-testid="agent-undo-all"
+          disabled={blocked || (standing.length === 0 && !unrecorded)}
+          onClick={() => void undo(null)}
+          className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'tracking-label' })}
+        >
+          {undoing === 'all' ? t('undoing') : t('undoAll')}
+        </button>
+      </div>
     </section>
   );
 }

@@ -340,6 +340,7 @@ pub fn run() {
             organization::organization_chart,
             organization::organization_report,
             organization::organization_deliverables,
+            organization::map::organization_map,
             organization::organization_judge_write,
             organization::organization_rule,
             organization::organization_restore,

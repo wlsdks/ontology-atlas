@@ -1,6 +1,6 @@
 /** Camera-space conversions and picking (`worldToScreen`, `screenToWorld`, `hitTestWorld`). `camera.x`/`camera.y` are the WORLD point the camera is centered on, `camera.scale` the world-to-screen zoom factor. The camera targets (fits, leashes, zoom range, focus framing) live in `target/`. */
 
-import type { CameraAxes } from "../../engine/camera";
+import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { radiusForKind } from "../world/geometry/node-radius";
 import { type TopologyWorld } from "../world/topology-world";

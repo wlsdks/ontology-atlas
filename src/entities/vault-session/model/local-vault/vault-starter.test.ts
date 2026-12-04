@@ -68,6 +68,21 @@ describe('writeVaultStarter after a failed write', () => {
 });
 
 describe('writeVaultStarter for an organization', () => {
+  it('turns a folder of notes into an organization folder and leaves every file in it byte for byte', async () => {
+    const notes: Array<[string, string]> = [
+      ['2026-11-09-kickoff.md', '# Kickoff\r\n\nMina: refunds over 500 go to finance.  \n'],
+      ['meetings/standup.md', '---\ntitle: Standup\n---\nRui owns the ledger.\n'],
+      ['sources/received.txt', 'as received'],
+    ];
+    const files = new Map<string, string>(notes);
+    const result = await writeVaultStarter(folder(files, { pattern: null }), 'en', { map: false, wiki: false, organization: true });
+
+    for (const [path, body] of notes) expect(files.get(path)).toBe(body);
+    // The one file added is the shape file; nothing is moved, copied or deleted.
+    expect([...files.keys()].sort()).toEqual([...notes.map(([path]) => path), 'organization/_template.md'].sort());
+    expect(result).toMatchObject({ firstFailure: null });
+  });
+
   it('writes the shape contract and an empty sources folder, and nothing made for code', async () => {
     const files = new Map<string, string>();
     const folders = new Set<string>();
