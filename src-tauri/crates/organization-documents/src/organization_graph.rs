@@ -39,6 +39,7 @@ pub struct OrganizationGraph {
 #[serde(rename_all = "camelCase")]
 pub struct OrganizationNode {
     pub slug: String,
+    #[serde(rename = "type")]
     pub kind: DocumentType,
     pub title: String,
     /// The unit the document gathers around: a unit is its own; a role's is its standing `in`;

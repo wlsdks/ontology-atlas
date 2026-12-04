@@ -36,6 +36,7 @@ pub(crate) struct HeldPosition {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct MapDocument {
     slug: String,
+    #[serde(rename = "type")]
     kind: DocumentType,
     title: String,
     x: f64,

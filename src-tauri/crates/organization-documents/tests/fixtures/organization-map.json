@@ -2,7 +2,7 @@
   "nodes": [
     {
       "slug": "organization/commitments/ledger-access",
-      "kind": "commitment",
+      "type": "commitment",
       "title": "Ledger access",
       "home": "organization/units/finance",
       "notKnown": [],
@@ -10,7 +10,7 @@
     },
     {
       "slug": "organization/commitments/sample-analysis",
-      "kind": "commitment",
+      "type": "commitment",
       "title": "Sample analysis",
       "home": "organization/units/claims-team",
       "notKnown": [],
@@ -18,7 +18,7 @@
     },
     {
       "slug": "organization/decisions/refund-threshold",
-      "kind": "decision",
+      "type": "decision",
       "title": "Refund threshold",
       "home": "organization/units/claims-team",
       "notKnown": [],
@@ -26,7 +26,7 @@
     },
     {
       "slug": "organization/decisions/vendor-choice",
-      "kind": "decision",
+      "type": "decision",
       "title": "Vendor choice",
       "home": null,
       "notKnown": [
@@ -36,7 +36,7 @@
     },
     {
       "slug": "organization/goals/faster-refunds",
-      "kind": "goal",
+      "type": "goal",
       "title": "Faster refunds",
       "home": "organization/units/claims-team",
       "notKnown": [],
@@ -44,7 +44,7 @@
     },
     {
       "slug": "organization/roles/claims-team-lead",
-      "kind": "role",
+      "type": "role",
       "title": "Claims team lead",
       "home": "organization/units/claims-team",
       "notKnown": [],
@@ -52,7 +52,7 @@
     },
     {
       "slug": "organization/roles/engineer",
-      "kind": "role",
+      "type": "role",
       "title": "Engineer",
       "home": "organization/units/claims-team",
       "notKnown": [],
@@ -60,7 +60,7 @@
     },
     {
       "slug": "organization/roles/finance-lead",
-      "kind": "role",
+      "type": "role",
       "title": "Finance lead",
       "home": "organization/units/finance",
       "notKnown": [],
@@ -68,7 +68,7 @@
     },
     {
       "slug": "organization/roles/ops-manager",
-      "kind": "role",
+      "type": "role",
       "title": "Operations manager",
       "home": null,
       "notKnown": [
@@ -78,7 +78,7 @@
     },
     {
       "slug": "organization/systems/claims-db",
-      "kind": "system",
+      "type": "system",
       "title": "Claims database",
       "home": "organization/units/claims-team",
       "notKnown": [],
@@ -86,7 +86,7 @@
     },
     {
       "slug": "organization/systems/ledger",
-      "kind": "system",
+      "type": "system",
       "title": "Ledger",
       "home": null,
       "notKnown": [
@@ -96,7 +96,7 @@
     },
     {
       "slug": "organization/units/claims-team",
-      "kind": "unit",
+      "type": "unit",
       "title": "Claims team",
       "home": "organization/units/claims-team",
       "notKnown": [],
@@ -104,7 +104,7 @@
     },
     {
       "slug": "organization/units/finance",
-      "kind": "unit",
+      "type": "unit",
       "title": "Finance",
       "home": "organization/units/finance",
       "notKnown": [],
@@ -112,7 +112,7 @@
     },
     {
       "slug": "organization/units/operations-office",
-      "kind": "unit",
+      "type": "unit",
       "title": "Operations office",
       "home": "organization/units/operations-office",
       "notKnown": [],
@@ -120,7 +120,7 @@
     },
     {
       "slug": "organization/work/refund-approval",
-      "kind": "work",
+      "type": "work",
       "title": "Refund approval",
       "home": "organization/units/claims-team",
       "notKnown": [],

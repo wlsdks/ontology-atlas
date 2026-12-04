@@ -473,7 +473,7 @@ export async function nativeOrganizationReport(rootPath: string, today: string):
 /** A document on the organization map, at the position the layout gave it. */
 export interface OrganizationMapDocument {
   slug: string;
-  kind: OrganizationType;
+  type: OrganizationType;
   title: string;
   x: number;
   y: number;
