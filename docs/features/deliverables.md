@@ -56,9 +56,8 @@ nothing out of the computer.
 ## A deliverable
 
 The kind and date, the title, then the count of each mark that occurs as its
-shape and a number, with a legend of the seven shapes behind a quiet hint at
-the right. Then each section's heading and its lines as rows, the mark in the
-left margin:
+shape, its name and a number. Then each section's heading and its lines as
+rows, the mark in the left margin:
 
 | Mark | Shape |
 |---|---|
@@ -70,16 +69,23 @@ left margin:
 | Not known yet | a ring holding `?` |
 | Unsupported | an empty ring |
 
-A proposing line with no citation has an empty margin. A flagged line carries
-a small dot on its mark and one quiet line under its text: the numbers not in
-the folder, or that it carries a speaker's words.
+A place that holds several answers at once reads as its weakest answer, each
+answer as the strongest basis behind it: a line may state the one that rests
+only on someone's word. A proposing line with no citation has an empty margin
+and is plain text, not a press. A flagged line carries a small dot on its mark
+and one quiet line under its text: the numbers not in the folder (full-width
+digits read as the numbers they are), or that it carries a speaker's words,
+which counts every holder a speaking seat has had, past ones included.
 
-**Pressing a line** shows, beside the document, each place it cites as
-`document title · relation`, its mark, and its standing answers, each with
-how many written, said and seen claims stand behind it and the latest date, and
+**Pressing a line** shows each place it cites as `document title · relation`,
+its mark, and its standing answers, each with how many written, said and seen
+claims stand behind it, the latest date and the source files behind it, and
 **Open in Organization**, which opens that document in the list with the
-relation marked. An unsettled place adds that ruling it in Organization changes
-the mark. The panel never shows a quote or a speaker.
+relation marked. Pressing a source file opens it with the quote marked, as a
+claim's source does in Organization. An unsettled place adds that ruling it in
+Organization changes the mark. Beside the document where the page has room;
+where it does not (a docked conversation narrows it), directly under the
+pressed line, brought into view.
 
 **Actions**, at the document's top right:
 
