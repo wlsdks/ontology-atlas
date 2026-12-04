@@ -59,8 +59,8 @@ const SEED_REACH: f64 = 24.0;
 const BODY_GAP: f64 = 6.0;
 const SEPARATION_ROUNDS: u32 = 200;
 /// Places on the spiral a cornered body tries before it goes outside every body; the spiral's
-/// reach grows with the square root of the try, so the last is about 30 bodies' widths away.
-const CORNERED_TRIES: u32 = 4096;
+/// reach grows with the square root of the try, so the last is about 8 bodies' widths away.
+const CORNERED_TRIES: u32 = 1024;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClusteredBody {
@@ -182,38 +182,49 @@ fn lay_across(discs: &mut [Body]) {
 /// bodies, which never give way) to the nearest place on a spiral around where it was that keeps
 /// the gap to every body; when no place on the spiral does, just outside every body.
 ///
-/// Bodies are kept in a grid of cells as wide as the farthest two rooms can touch across, so a
-/// place is checked against the bodies in its own and the eight neighbouring cells only: a hub
-/// with thousands of neighbours costs tries times the bodies near each try, not times all bodies.
+/// Bodies of an ordinary room (up to twice the median) are kept in a grid of cells as wide as two
+/// of them can touch across, so a place is checked against the bodies in the few cells its own
+/// room can reach and against the wider rooms, which are few, one by one: a hub with thousands of
+/// neighbours costs tries times the bodies near each try, not times all bodies.
 fn clear_the_cornered(discs: &mut [Body]) {
-    let widest = discs.iter().map(|disc| disc.r).fold(0.0, f64::max);
-    let cell = 2.0 * widest + BODY_GAP;
+    let mut radii: Vec<f64> = discs.iter().map(|disc| disc.r).collect();
+    radii.sort_by(f64::total_cmp);
+    let ordinary = 2.0 * radii.get(radii.len() / 2).copied().unwrap_or(0.0);
+    let cell = (2.0 * ordinary + BODY_GAP).max(1.0);
     let key = |x: f64, y: f64| {
         // Saturating casts: a cell key, never a coordinate; positions here are finite.
         (libm::floor(x / cell) as i64, libm::floor(y / cell) as i64)
     };
+    let wide: Vec<usize> = (0..discs.len())
+        .filter(|&at| discs[at].r > ordinary)
+        .collect();
     let mut grid: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
     for (at, disc) in discs.iter().enumerate() {
-        grid.entry(key(disc.x, disc.y)).or_default().push(at);
+        if disc.r <= ordinary {
+            grid.entry(key(disc.x, disc.y)).or_default().push(at);
+        }
     }
     let clear = |grid: &HashMap<(i64, i64), Vec<usize>>,
                  discs: &[Body],
                  at: usize,
                  (x, y): (f64, f64),
                  gap: f64| {
+        let apart = |other: usize| {
+            let disc = &discs[other];
+            let need = disc.r + discs[at].r + gap;
+            let (dx, dy) = (disc.x - x, disc.y - y);
+            other == at || dx * dx + dy * dy >= need * need
+        };
+        // Cells an ordinary room touching this one could sit in.
+        let rings = libm::ceil((discs[at].r + ordinary + gap) / cell) as i64;
         let (kx, ky) = key(x, y);
-        (kx.saturating_sub(1)..=kx.saturating_add(1)).all(|gx| {
-            (ky.saturating_sub(1)..=ky.saturating_add(1)).all(|gy| {
-                grid.get(&(gx, gy)).is_none_or(|near| {
-                    near.iter().all(|&other| {
-                        let disc = &discs[other];
-                        let need = disc.r + discs[at].r + gap;
-                        let (dx, dy) = (disc.x - x, disc.y - y);
-                        other == at || dx * dx + dy * dy >= need * need
-                    })
+        wide.iter().all(|&other| apart(other))
+            && (kx.saturating_sub(rings)..=kx.saturating_add(rings)).all(|gx| {
+                (ky.saturating_sub(rings)..=ky.saturating_add(rings)).all(|gy| {
+                    grid.get(&(gx, gy))
+                        .is_none_or(|near| near.iter().all(|&other| apart(other)))
                 })
             })
-        })
     };
     // How far from the first body's place every body's room reaches: a place beyond it, with a
     // room and a gap to spare, clears every body.
@@ -246,13 +257,14 @@ fn clear_the_cornered(discs: &mut [Body]) {
                 };
                 (cx + ux * reach, cy + uy * reach)
             });
-        let from = key(x, y);
-        if let Some(near) = grid.get_mut(&from) {
-            near.retain(|&other| other != at);
+        if discs[at].r <= ordinary {
+            if let Some(near) = grid.get_mut(&key(x, y)) {
+                near.retain(|&other| other != at);
+            }
+            grid.entry(key(spot.0, spot.1)).or_default().push(at);
         }
         discs[at].x = spot.0;
         discs[at].y = spot.1;
-        grid.entry(key(spot.0, spot.1)).or_default().push(at);
         outer = outer.max(reach_of(&discs[at]));
     }
 }
