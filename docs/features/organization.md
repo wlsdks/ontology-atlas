@@ -27,15 +27,19 @@ The folder's own files decide, never a setting (`describeVaultShape`):
   unchanged, whatever else it holds, and never shows Organization.
 - A folder with documents under `organization/` (the template alone is
   enough) and no concept is an organization folder. Its rail is Organization,
-  Wiki, Automations, Agents and Git; below `lg` the bottom bar shows
-  Organization and Wiki. In the installed app `/` opens `/organization`.
+  Automations, Agents and Git, with no Wiki: files are added on Organization,
+  and the Wiki's screens speak of wiki pages this folder never has. Below `lg`
+  the bottom bar shows Organization alone. In the installed app `/` opens
+  `/organization`.
 - An empty folder, or no folder, shows the codebase rail.
 
 `g o` goes to Organization where the rail shows it.
 
 ## Starting one
 
-First run asks what the folder will hold. The fourth choice, **An
+First run asks what the folder will hold. The first three choices stand under
+**Your code and documents**, and the fourth, under its own label, **For
+engineers working inside a customer (FDE)**. That choice, **An
 organization**, writes `organization/_template.md` (the shape contract every
 writer is handed, one English text, from `templates/organization/_template.md`)
 and an empty `sources/`. It writes no concept starter, agent guide, agent
@@ -62,13 +66,35 @@ out.
   reads nothing and sends nothing there.
 - **The folder being read:** the shared wait. A read that fails says so, with
   Read again; it is never shown as an empty folder.
-- **No documents and no sources:** a stage whose one action, Open Sources,
-  opens the Wiki's Sources. **Sources waiting and no documents:** the same
-  stage, whose line counts the sources waiting and says reading them writes
-  the first documents, with Read the new sources.
+- **No documents and no sources:** a stage that asks for files to be dropped
+  there or added with its primary action, Add files: the Wiki's own picker and
+  copy into `sources/`, under the Wiki's line that files are copied and the
+  originals are not moved or deleted; the Wiki's toasts say how many were
+  added, already there or not copied. When the copy ends the folder is read
+  again and the stage turns, in place, into the next one. **Sources waiting and no documents:** the same stage, whose line counts
+  the sources waiting and says reading them writes the first documents, with
+  Read the new sources. Both stages keep Open sources as a quiet link that
+  shows the folder's `sources/` in the file manager (Finder, File Explorer),
+  for looking at what the folder holds; the page stays where it is.
+- **While a read of the sources runs** (from the press until the folder is
+  read again after the turn): the stage of a folder with no documents is
+  titled Reading your sources, and its line says how many documents the turn
+  has written so far, or, before the first, how many sources it reads; Read
+  the new sources and the line that the agent is still working are gone. In
+  a folder with documents the same line stands where the sentence of what
+  changed will stand, the header's Read the new sources leaves until the
+  turn ends, and the views stay usable. The count is of the organization
+  documents the turn's finished file edits name.
+- **Dropping files**, in every state of an organization folder and every
+  view, copies them into `sources/` as the Wiki's drop does: the page is
+  outlined while files are over it, a large drop asks first, and the Wiki's
+  copy line (progress, Stop, what was skipped and why) stands at the bottom
+  of the page until it is closed; the folder is then read again.
 - **Documents present:** the page header gains a switch with four
   positions, **List**, **Org chart**, **Before a meeting** and **Report**, which stands in
-  the same place in every view. The address keeps the view the person chose
+  the same place in every view. Read the new sources stands in the header,
+  and the sentence about what leaves the computer beside the lede, only while
+  sources wait. The address keeps the view the person chose
   (`view`); an address that names none opens the org chart when the folder
   holds a unit or a seat, and the list (the drawing, the list and the detail)
   when it holds neither. An older address with only `room` opens Before a
@@ -109,14 +135,15 @@ mark, speaker and holder, date and age, quote and source file. A retired
 answer is struck through with why: Ruled out on a date, Replaced, No longer
 exists, How it was, or Earlier word. Where accounts differ, each standing
 answer offers **This is how it is**: `organization_rule` rules the others out
-with today's date, the folder is read again, and a toast counts the claims
-that ruling ruled out and offers Undo. `organization_rule` answers which
+with today's date, the folder is read again, and a toast says how many other
+answers it ruled out and offers Undo. `organization_rule` answers which
 claims it ruled out and the date; Undo hands exactly those to
 `organization_restore`, so undoing a later ruling never undoes an earlier one
 of the same relation. Open questions name the role to ask. When the person
 wrote under `## My reading`, one line says so; its text is never shown or sent.
 Show in Finder selects the document's file. A source file's name opens the
-Wiki's Sources; no address selects the file itself yet.
+Wiki's Sources (no longer on this folder's rail); no address selects the file
+itself yet.
 
 **Copy what to ask** puts the Not known yet rows on the clipboard as a
 checklist, one heading per role to ask.
@@ -302,7 +329,10 @@ request names the folder, the files and the existing documents (slug, type,
 title, holder and the names of their facts) only inside fenced data blocks, and
 asks for a fact for each count, duration, deadline, limit or system gap that
 would change a decision about the project. It hands over
-`organization/_template.md`.
+`organization/_template.md`. The conversation shows the request as one line,
+Read 2 new sources (a repair turn: Ask to correct 3 set aside), with See what
+was sent, which opens the whole request in a dialog; the agent receives it
+unchanged.
 
 ### What is judged when
 
@@ -362,7 +392,12 @@ What this does not cover:
 ### While and after the turn
 
 The read-the-sources turn rings the Organization row and its card opens this
-screen. While any turn of the folder runs, from any screen, neither Read the
+screen. A document this page's read or repair turn writes raises no change
+toast of its own (the page counts it instead); a change made anywhere else
+keeps its toast. In the conversation, writes applied without review one after
+another, with only tool calls between them, read as one line that counts the
+files, as in every conversation of the app; the files stay listed with undo
+where the conversation lists what it changed. While any turn of the folder runs, from any screen, neither Read the
 new sources, Have them corrected nor This is how it is can start. When the
 turn ends completed, the page appends to `organization/_log.md`
 (`organization_log_read`) only the sources it sent that the turn's own tool
@@ -371,7 +406,9 @@ sent and not read stays unread. After the turn, or after its repair turn when
 one was sent, the page says from the read before the press and the read
 after the last turn alone how many claims were added, how many new places
 accounts differ, and how many things are no longer unknown; a document that
-left the overview counts for none of them.
+left the overview counts for none of them. That sentence stands in the list,
+so the page moves to the list when it is said, whichever view was open; the
+conversation stays open.
 
 ### Which rules code enforces
 
@@ -401,5 +438,6 @@ wiki page.
 
 ## Not yet
 
-Selecting a quote's words in its source, and an address that opens one source
-file in the Wiki's Sources.
+Selecting a quote's words in its source, an address that opens one source
+file in the Wiki's Sources, and a Wiki Sources tab that, in an organization
+folder, leaves out what is about wiki pages.

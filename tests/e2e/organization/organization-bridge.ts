@@ -116,6 +116,11 @@ export interface OrganizationBridgeOptions {
   chart?: OrganizationChartJson;
   /** Defaults to the crate's golden report of the fixture folder. */
   report?: OrganizationReportJson;
+  /**
+   * Answer `sourcesUnread` from the files the desktop fake holds under `sources/` at each read, as
+   * the crate does for a folder with no documents to cite them.
+   */
+  unreadFromFolder?: boolean;
 }
 
 /**
@@ -129,9 +134,10 @@ export interface OrganizationBridgeOptions {
  * places taken out of each seat's "could settle", as the command takes them out.
  */
 export async function stubOrganizationBridge(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}): Promise<void> {
-  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart, report }) => {
+  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart, report, unreadFromFolder }) => {
     const target = window as unknown as OrganizationBridgeWindow & {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
+      __desktopFake?: { list(root: string): string[] | null };
     };
     target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, commands: [] };
     type Claim = { ruledOut?: unknown };
@@ -165,13 +171,19 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         return later(structuredClone({ seats: table.seats, room, betweenThem, people }));
       }
       if (command === "organization_chart") return later(structuredClone(state.chart));
+      // The file manager is the computer's; the page only asks for the folder to be shown.
+      if (command === "reveal_sources_folder") return later(null);
       if (command === "organization_report") return later(structuredClone(state.report));
       if (command === "organization_overview") {
         state.overviewReads.push(String(args.rootPath));
         if (state.readsFail) {
           return new Promise((_, reject) => setTimeout(() => reject("io: the folder could not be read"), 40));
         }
-        return later(structuredClone(state.overview));
+        const answer = structuredClone(state.overview);
+        if (unreadFromFolder) {
+          answer.sourcesUnread = (target.__desktopFake?.list(String(args.rootPath)) ?? []).filter((file) => file.startsWith("sources/")).sort();
+        }
+        return later(answer);
       }
       if (command === "organization_judge_write") {
         state.judged.push(String(args.path));
@@ -239,6 +251,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
     meeting: options.meeting ?? { seats: [], people: {}, between: [] },
     chart: options.chart ?? FIXTURE_CHART,
     report: options.report ?? FIXTURE_REPORT,
+    unreadFromFolder: options.unreadFromFolder ?? false,
   });
 }
 

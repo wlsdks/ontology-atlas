@@ -3,6 +3,7 @@ import type { Components } from 'react-markdown';
 import { cn } from '@/shared/lib/cn';
 
 import type { groupEvents } from '../../group-events';
+import { AppliedRunNotice } from '../../transcript/AppliedRunNotice';
 import { TranscriptEntry } from '../../transcript/TranscriptEntry';
 import { LiveThought } from '../../transcript/LiveThought';
 import { TurnThoughts } from '../../transcript/TurnThoughts';
@@ -78,6 +79,7 @@ export function TranscriptRows({
       );
     if (item.kind === 'workGroup')
       return item.id === thoughts.liveGroupId ? <LiveThought key={item.id} events={item.events} /> : null;
+    if (item.kind === 'appliedRun') return <AppliedRunNotice key={item.id} count={item.events.length} />;
 
     const turnStart = item.event.kind === 'user' && index > 0;
     return (

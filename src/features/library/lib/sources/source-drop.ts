@@ -1,5 +1,5 @@
 import type { DiscoverySkipReason } from "@/entities/docs-vault";
-import type { SkippedUnlisted, SourceCopyPlan } from "@/features/library";
+import type { SkippedUnlisted, SourceCopyPlan } from "./add-sources";
 import type { TauriDropOffer } from "@/shared/lib/vault-folder/native-vault/tauri-library-sources";
 
 /** What a drop or Copy all would copy, before the large-copy question. */

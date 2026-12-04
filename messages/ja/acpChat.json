@@ -237,6 +237,7 @@
     "fetch": "取得"
   },
   "fullRequest": "依頼の全文",
+  "sentRequest": "送った内容を見る",
   "firstMapRequest": "コードを読んで最初の地図を作って",
   "seatedDetail": "この画面が追加した指示{lines}件",
   "toolRepeat": "同じ呼び出しを{count}回",
@@ -355,6 +356,7 @@
     "autoAllowed": "{detail}を確認なしで書き込みました。Wikiページの形式に合っているためです。",
     "autoRefused": "確認なしで拒否しました · {detail}。この会話で行える範囲を超えています。",
     "appliedWithoutReview": "レビューなしで反映しました：{target}",
+    "appliedWithoutReviewCount": "レビューなしで反映したファイル{count}件",
     "undoNotReady": "この会話ではまだ元に戻す準備ができていないため、書き込みのたびに確認します。",
     "openPage": "開く",
     "askNext": "次回は確認する"

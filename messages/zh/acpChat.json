@@ -237,6 +237,7 @@
     "fetch": "获取"
   },
   "fullRequest": "完整请求",
+  "sentRequest": "查看发送的内容",
   "firstMapRequest": "读代码并绘制第一张地图",
   "seatedDetail": "此页面添加了 {lines} 条指令",
   "toolRepeat": "重复了 {count} 次",
@@ -355,6 +356,7 @@
     "autoAllowed": "{detail} 已直接写入，未经询问：它符合 Wiki 页面格式。",
     "autoRefused": "已直接拒绝，未经询问 · {detail}。它超出了此对话可以做的范围。",
     "appliedWithoutReview": "未经审阅已应用：{target}",
+    "appliedWithoutReviewCount": "未经审阅已应用的文件 {count} 个",
     "undoNotReady": "此对话的撤销尚未就绪，因此每次写入前都会先询问。",
     "openPage": "打开",
     "askNext": "下次先询问"

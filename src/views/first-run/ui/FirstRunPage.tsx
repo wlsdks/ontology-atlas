@@ -202,53 +202,61 @@ export function FirstRunPage() {
           <div ref={shapePanel} tabIndex={-1} className="grid gap-2" aria-busy={busy} data-testid="first-run-shape">
             {/*
               Equal-height cards (Don'ts, content-decided card height): the four rows share one grid, so
-              the organization row sits apart under its label and keeps the others' height.
+              each group sits under its own label and every card keeps the others' height.
             */}
-            <div className="grid grid-rows-[1fr_1fr_1fr_auto_1fr] gap-2">
+            <div className="grid grid-rows-[auto_1fr_1fr_1fr_auto_1fr] gap-2">
             {(
               [
-                { id: "wiki", shape: { map: false, wiki: true, organization: false }, Icon: Library, title: t("shapeWikiTitle"), body: t("shapeWikiBody") },
-                { id: "map", shape: { map: true, wiki: false, organization: false }, Icon: MapIcon, title: t("shapeMapTitle"), body: t("shapeMapBody") },
-                { id: "both", shape: { map: true, wiki: true, organization: false }, Icon: Layers, title: t("shapeBothTitle"), body: t("shapeBothBody") },
-                { id: "organization", shape: { map: false, wiki: false, organization: true }, Icon: Building2, title: t("shapeOrganizationTitle"), body: t("shapeOrganizationBody") },
+                {
+                  id: "own",
+                  label: t("shapeOwnLabel"),
+                  options: [
+                    { id: "wiki", shape: { map: false, wiki: true, organization: false }, Icon: Library, title: t("shapeWikiTitle"), body: t("shapeWikiBody") },
+                    { id: "map", shape: { map: true, wiki: false, organization: false }, Icon: MapIcon, title: t("shapeMapTitle"), body: t("shapeMapBody") },
+                    { id: "both", shape: { map: true, wiki: true, organization: false }, Icon: Layers, title: t("shapeBothTitle"), body: t("shapeBothBody") },
+                  ],
+                },
+                {
+                  id: "separate",
+                  label: t("shapeSeparateLabel"),
+                  options: [
+                    { id: "organization", shape: { map: false, wiki: false, organization: true }, Icon: Building2, title: t("shapeOrganizationTitle"), body: t("shapeOrganizationBody") },
+                  ],
+                },
               ] as const
-            ).map((option) => {
-              const card = (
-                <button
-                  key={option.id}
-                  type="button"
-                  onClick={() => chooseShape(option.shape)}
-                  disabled={busy}
-                  data-testid={`first-run-shape-${option.id}`}
-                  className={`${cardBase} border-[color:var(--color-border-soft)] hover:border-[color:var(--color-border-strong)]`}
+            ).map((group, index) => (
+              <div key={group.id} role="group" aria-labelledby={`first-run-shape-${group.id}`} className="contents">
+                <p
+                  id={`first-run-shape-${group.id}`}
+                  data-testid={`first-run-shape-${group.id}`}
+                  className={`px-1 text-label text-[color:var(--color-text-tertiary)] ${index > 0 ? "pt-4" : ""}`}
                 >
-                  <span className={`${iconChip} text-[color:var(--color-indigo-accent)]`}>
-                    <option.Icon size={ICON_SIZE.md} aria-hidden />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
-                      {option.title}
-                    </span>
-                    <span className="mt-0.5 block break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">
-                      {option.body}
-                    </span>
-                  </span>
-                </button>
-              );
-              if (option.id !== "organization") return card;
-              return (
-                <div key={option.id} role="group" aria-labelledby="first-run-shape-separate" className="contents">
-                  <p
-                    id="first-run-shape-separate"
-                    data-testid="first-run-shape-separate"
-                    className="px-1 pt-4 text-label text-[color:var(--color-text-tertiary)]"
+                  {group.label}
+                </p>
+                {group.options.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => chooseShape(option.shape)}
+                    disabled={busy}
+                    data-testid={`first-run-shape-${option.id}`}
+                    className={`${cardBase} border-[color:var(--color-border-soft)] hover:border-[color:var(--color-border-strong)]`}
                   >
-                    {t("shapeSeparateLabel")}
-                  </p>
-                  {card}
-                </div>
-              );
-            })}
+                    <span className={`${iconChip} text-[color:var(--color-indigo-accent)]`}>
+                      <option.Icon size={ICON_SIZE.md} aria-hidden />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
+                        {option.title}
+                      </span>
+                      <span className="mt-0.5 block break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">
+                        {option.body}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ))}
             </div>
             <Chip
               tone="muted"

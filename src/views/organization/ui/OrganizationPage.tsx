@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Building2 } from 'lucide-react';
+import { Building2, FilePlus2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
-import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
+import { LargeCopyConfirm, SourceCopyStrip } from '@/features/library';
 import {
   turnScreen,
   useActiveTurn,
@@ -29,11 +30,14 @@ import {
   type OverviewDocument,
   type OverviewRelation,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import { revealTauriSourcesFolder } from '@/shared/lib/vault-folder/native-vault/tauri-library-sources';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
-import { Button, buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { ActionFeedbackGlyph } from '@/shared/motion/status-glyphs/ActionFeedbackGlyph';
+import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { controlClass } from '@/shared/ui/control-class';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
-import { Link } from '@/shared/ui/routing/link';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { useChatWidth } from '@/widgets/acp-chat-panel';
 
@@ -60,7 +64,9 @@ import { useOrganizationReport } from '../model/use-organization-report';
 import { reportStage } from '../model/report-stage';
 import { readDifference, type ReadDifference } from '../model/read-difference';
 import { factNames, relationLabel as labelOfRelation, type RelationWords } from '../model/relation-label';
+import { organizationDocumentSlug, organizationDocumentWritten } from '../model/documents-written';
 import { sourcesReadInTurn } from '../model/sources-read';
+import { useOrganizationSources } from '../model/use-organization-sources';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
 import { useOrganizationAgent } from '../model/use-organization-agent';
 import { whatToAsk } from '../model/what-to-ask';
@@ -73,6 +79,7 @@ import { OrganizationList } from './OrganizationList';
 import { OrganizationMeeting } from './OrganizationMeeting';
 import { OrganizationReport } from './OrganizationReport';
 import type { ReportLineTarget } from './ReportSections';
+import { fileManager } from './file-manager';
 import { ORGANIZATION_LIST_HEADING_ID, OrganizationListHeading } from './OrganizationListHeading';
 import { OrganizationRow } from './OrganizationRow';
 import { problemReasonKey } from './problem-reason';
@@ -108,8 +115,22 @@ interface StartingRequest {
   rootPath: string;
   kind: 'read-sources' | 'repair';
   text: string;
+  /** The one line the conversation shows in place of `text`. */
+  shown: string;
   sent: string[];
   before: OrganizationOverview;
+}
+
+/** A turn this page started, from its start to the end of what follows it, and what it has written so far. */
+interface PageTurn {
+  /** Tells this turn from the one after it. */
+  serial: number;
+  rootPath: string;
+  kind: StartingRequest['kind'];
+  /** How many sources its request names. */
+  sources: number;
+  /** The organization documents it has written, by slug. */
+  written: ReadonlySet<string>;
 }
 
 /**
@@ -130,10 +151,12 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const t = useTranslations('organization');
   const tSwitch = useTranslations('vaultSwitch');
   const tConnect = useTranslations('agentConnect');
+  const tLibrary = useTranslations('library');
   const locale = useLocale();
   const toast = useToast();
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
+  const { markSelfWrite } = useLocalVaultActions();
   const folder = useVaultSessionIdentityScope();
   // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
   const organizationFolder = isOrganizationFolder(vault.manifest?.docs ?? []);
@@ -148,12 +171,27 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const [turnRootPath, setTurnRootPath] = useState<string | null>(null);
   const [starting, setStarting] = useState<StartingRequest | null>(null);
   const startingHere = starting !== null && starting.rootPath === rootPath ? starting : null;
+  // A ref beside the state: a write is reported before the render that started its turn runs effects.
+  const [pageTurn, setPageTurn] = useState<PageTurn | null>(null);
+  const pageTurnRef = useRef<PageTurn | null>(null);
+  const pageTurnSerialRef = useRef(0);
+  const changePageTurn = useCallback((change: (current: PageTurn | null) => PageTurn | null) => {
+    const next = change(pageTurnRef.current);
+    pageTurnRef.current = next;
+    setPageTurn(next);
+  }, []);
+  const pageTurnHere = pageTurn !== null && pageTurn.rootPath === rootPath ? pageTurn : null;
+  // While a read-the-sources request starts and runs, the page says how far it has come instead of what blocks it.
+  const reading = pageTurnHere?.kind === 'read-sources'
+    ? { sources: pageTurnHere.sources, written: pageTurnHere.written.size }
+    : startingHere?.kind === 'read-sources' ? { sources: startingHere.sent.length, written: 0 } : null;
   const running = (rootPath !== null && turnRootPath === rootPath) || folderTurnActive || startingHere !== null;
   const { overview, failed, readNow } = useOrganizationOverview(
     mode === 'local' && !vaultLoading && organizationFolder ? rootPath : null,
     vault.manifest,
     running,
   );
+  const sources = useOrganizationSources(mode === 'local' && organizationFolder ? rootPath : null, readNow);
   const documents = useMemo(() => (overview ? documentsBySlug(overview) : NO_DOCUMENTS), [overview]);
   const counts = useMemo(() => (overview ? organizationCounts(overview) : null), [overview]);
 
@@ -271,6 +309,16 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     };
     requestAnimationFrame(hold);
   }, [reportReturn]);
+  // Read when a turn ends, which a render long before it closed over.
+  const openViewRef = useRef({ view, room, rootPath });
+  useEffect(() => {
+    openViewRef.current = { view, room, rootPath };
+  }, [room, rootPath, view]);
+  const showListAfterRead = useCallback(() => {
+    const shown = openViewRef.current;
+    if (shown.view === 'meeting') setClosedRoom({ rootPath: shown.rootPath, room: shown.room });
+    replaceSearch((previous) => addressOfView(previous, 'list', ''));
+  }, [replaceSearch]);
   const goBack = () => {
     if (!fromView) return;
     setOpenedFromView(null);
@@ -320,7 +368,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     startingRef.current = next;
     setStarting(next);
     if (next.kind === 'read-sources') setSentSources(next.sent);
-    startAgent(next.text);
+    startAgent(next.text, next.shown);
   }, [startAgent]);
   const startReading = () => {
     if (!rootPath || !overview || toSend.length === 0 || blockedReason) return;
@@ -330,12 +378,12 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       documents: overview.documents.map((doc) => ({ slug: doc.slug, type: doc.type, title: doc.title, holder: doc.type === 'role' ? holderOf(documents, doc.slug) : '', facts: factNames(doc.relations) })),
       locale,
     });
-    send({ rootPath, kind: 'read-sources', text, sent: toSend, before: overview });
+    send({ rootPath, kind: 'read-sources', text, shown: t('readSourcesLine', { count: toSend.length }), sent: toSend, before: overview });
   };
   const repairable = overview ? problemsToRepair(overview.problems) : [];
   const startRepair = () => {
     if (!rootPath || !overview || repairable.length === 0 || blockedReason) return;
-    send({ rootPath, kind: 'repair', text: buildRepairRequest({ vaultRoot: rootPath, problems: overview.problems, locale }), sent: [], before: overview });
+    send({ rootPath, kind: 'repair', text: buildRepairRequest({ vaultRoot: rootPath, problems: overview.problems, locale }), shown: t('repairLine', { count: repairable.length }), sent: [], before: overview });
   };
   // A request the session did not start, or one the person closed the dock on, is taken back.
   const { withdraw } = agent;
@@ -361,6 +409,10 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     const startedIn = start.vaultRoot;
     setTurnRootPath(startedIn);
     setDifference(null);
+    const serial = (pageTurnSerialRef.current += 1);
+    if (pending && startedIn) {
+      changePageTurn(() => ({ serial, rootPath: startedIn, kind: pending.kind, sources: pending.sent.length, written: new Set() }));
+    }
     const turnId = pending && startedIn
       ? workRuns.beginTurn({
           folder,
@@ -373,7 +425,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           startedAt: Date.now(),
         })
       : null;
-    return async (completion: AcpTurnCompletion) => {
+    const finish = async (completion: AcpTurnCompletion) => {
       if (turnId !== null && startedIn) {
         workRuns.finishTurn(turnId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: startedIn }, Date.now());
       }
@@ -393,25 +445,49 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       // Shape is judged by reading: one repair turn per press, in this dock, before the sentence.
       const toRepair = problemsToRepair(after.problems);
       if (pending.kind === 'read-sources' && completion.outcome === 'completed' && toRepair.length > 0) {
-        send({ rootPath: startedIn, kind: 'repair', text: buildRepairRequest({ vaultRoot: startedIn, problems: toRepair, locale }), sent: [], before: pending.before });
+        send({ rootPath: startedIn, kind: 'repair', text: buildRepairRequest({ vaultRoot: startedIn, problems: toRepair, locale }), shown: t('repairLine', { count: toRepair.length }), sent: [], before: pending.before });
         return;
       }
       setDifference({ rootPath: startedIn, value: readDifference(pending.before, after) });
+      // The sentence of what changed stands in the list; an address naming no view would open the chart.
+      showListAfterRead();
     };
-  }, [agent.runtime?.label, agentName, folder, locale, owner, readNow, send, vault.handle?.name]);
+    // The reading line stands until the read after the turn has replaced it.
+    return async (completion: AcpTurnCompletion) => {
+      try {
+        await finish(completion);
+      } finally {
+        changePageTurn((current) => (current?.serial === serial ? null : current));
+      }
+    };
+  }, [agent.runtime?.label, agentName, changePageTurn, folder, locale, owner, readNow, send, showListAfterRead, t, vault.handle?.name]);
 
   const observeWork = useCallback((work: TurnWorkReport | null) => {
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null) workRuns.observeTurnWork(turnId, work, Date.now());
   }, [owner]);
+  /*
+   * A document this page's turn writes is counted on the page, not announced by the folder's
+   * change toasts: marking it as the app's own write keeps it out of them. It is marked when its
+   * write is asked for, before the file changes, and again when the write ends, for an agent that
+   * writes without asking.
+   */
+  const quietWrite = useCallback((slug: string | null, written: boolean) => {
+    const turn = pageTurnRef.current;
+    if (!slug || !turn || turn.rootPath !== rootPath) return;
+    markSelfWrite(slug);
+    if (written && !turn.written.has(slug)) changePageTurn((current) => (current?.serial === turn.serial ? { ...current, written: new Set(current.written).add(slug) } : current));
+  }, [changePageTurn, markSelfWrite, rootPath]);
   const observeTool = useCallback((event: Extract<AcpEvent, { kind: 'tool' }>) => {
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null && rootPath) workRuns.observeTurnTool(turnId, event, rootPath);
-  }, [owner, rootPath]);
-  const autoDecide = useCallback(
-    (request: ReadSourcesScopeRequest) => (rootPath ? readSourcesScope(request, rootPath) : null),
-    [rootPath],
-  );
+    if (rootPath) quietWrite(organizationDocumentWritten(event, rootPath), true);
+  }, [owner, quietWrite, rootPath]);
+  const autoDecide = useCallback((request: ReadSourcesScopeRequest) => {
+    if (!rootPath) return null;
+    if (request.toolKind === 'edit') quietWrite(organizationDocumentSlug(request.filePath, rootPath), false);
+    return readSourcesScope(request, rootPath);
+  }, [quietWrite, rootPath]);
 
   const titleOf = useCallback((slug: string) => documents.get(slug)?.title || slug, [documents]);
   const relationLabel = useCallback((says: string) => labelOfRelation(says, t.raw('relations') as RelationWords), [t]);
@@ -447,13 +523,15 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       setPicked({ rootPath, selection });
       setHeldDetail({ rootPath, slug, relation: says });
     }
+    const otherAnswers = relation.answers.filter((other) => other.standing && other !== answer).length;
     setRuling(true);
     try {
       const ruled = await nativeOrganizationRule(rootPath, { slug, says, answer: answer.to ?? answer.answer, today: todayStamp() });
       await readNow();
       if (!ruled) return;
       // Undo puts back this ruling's claims only, never an earlier ruling of the same relation.
-      toast.show(t('ruledOutToast', { count: ruled.claims.length }), 'success', {
+      // The words name answers; a ruled-out answer may carry several claims.
+      toast.show(t('ruledOutToast', { count: otherAnswers }), 'success', {
         label: t('undo'),
         onClick: () => {
           void nativeOrganizationRestore(rootPath, slug, ruled).then(() => readNow(), commandFailed);
@@ -468,6 +546,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
 
   const dockCoversPage = useViewportBelow(1280) && dockReady && agent.open;
   const hasDocuments = (overview?.documents.length ?? 0) > 0;
+  const sourcesWaiting = (overview?.sourcesUnread.length ?? 0) > 0;
   const state = vaultLoading
     ? 'loading'
     : mode === 'no-folder'
@@ -529,6 +608,18 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       </>
     );
   };
+  const readingLine = reading
+    ? reading.written > 0 ? t('readingWritten', { count: reading.written }) : t('readingSources', { count: reading.sources })
+    : null;
+  // The folder's own sources folder: the Wiki's Sources tab speaks of wiki pages this folder never has.
+  const openSourcesFolder = (folderRoot: string) => {
+    void revealTauriSourcesFolder(folderRoot).catch((error: unknown) => {
+      toast.show(tLibrary('sources.revealFailed', {
+        fileManagerName: tLibrary('start.fileManagerName', { fileManager: fileManager() }),
+        reason: error instanceof Error ? error.message : String(error),
+      }), 'error');
+    });
+  };
   const listCount = counts && overview ? selectionCount(counts, selection, overview.documents.length, overview.problems.length) : 0;
   const firstProblem = overview?.problems[0];
 
@@ -543,7 +634,11 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         data-organization-selection={hasRows ? selection : undefined}
         data-organization-meeting={meetingShown || undefined}
         data-organization-view={hasRows ? view : undefined}
-        className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
+        data-drop-over={sources.over || undefined}
+        className={cn(
+          'flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)] outline-2 -outline-offset-4 outline-dashed outline-transparent transition-[outline-color,background-color] duration-[var(--motion-base)] ease-[var(--motion-ease)]',
+          sources.over && 'bg-[color:var(--color-indigo-a06)] outline-[color:var(--color-indigo-accent)]',
+        )}
       >
         <PageHeaderBar
           frame="page"
@@ -569,7 +664,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               <Button variant="outline" size="sm" data-testid="organization-copy-ask" disabled={!counts || counts.notKnown === 0} onClick={() => void copyAsk()} className="atlas-touch-floor">
                 {t('copyAsk')}
               </Button>
-              {readButton('organization-read-sources')}
+              {sourcesWaiting && !reading ? readButton('organization-read-sources') : null}
             </>
           ) : null}
         />
@@ -612,24 +707,41 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               <p className={`max-w-prose ${PAGE_LEDE}`}>{t('lede')}</p>
               <FeatureStage
                 data-testid="organization-empty"
+                data-organization-reading={reading ? true : undefined}
                 art={() => <OrganizationArtwork />}
-                title={t('emptyTitle')}
-                body={state === 'sources' ? t('sourcesWaitingBody', { count: overview?.sourcesUnread.length ?? 0 }) : t('emptyBody')}
-                action={state === 'sources' ? (
+                title={readingLine ? t('readingTitle') : t('emptyTitle')}
+                body={sources.over ? tLibrary('start.drop.over') : readingLine ?? (state === 'sources' ? t('sourcesWaitingBody', { count: overview?.sourcesUnread.length ?? 0 }) : t('emptyBody'))}
+                action={readingLine ? undefined : state === 'sources' ? (
                   <div className="flex flex-col items-center gap-3">
                     {readButton('organization-read-sources', 'lg')}
                     {readNote}
                   </div>
                 ) : (
-                  <Link
-                    to="/$locale/library/"
-                    search={{ tab: 'sources' }}
+                  <div className="flex flex-col items-center gap-3">
+                    <Button
+                      size="lg"
+                      data-testid="organization-add-files"
+                      disabled={sources.busy || !rootPath}
+                      aria-busy={sources.addFeedback === 'working' || undefined}
+                      onClick={sources.addFiles}
+                      className={cn('gap-2', TOUCH)}
+                    >
+                      <ActionFeedbackGlyph state={sources.addFeedback} icon={<FilePlus2 size={ICON_SIZE.sm} aria-hidden />} size={ICON_SIZE.sm} />
+                      {tLibrary('sources.add')}
+                    </Button>
+                    <p data-testid="organization-copy-note" className="max-w-[28rem] text-label text-[color:var(--color-text-tertiary)]">{tLibrary('start.copyNote')}</p>
+                  </div>
+                )}
+                note={rootPath ? (
+                  <button
+                    type="button"
                     data-testid="organization-open-sources"
-                    className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), TOUCH)}
+                    onClick={() => openSourcesFolder(rootPath)}
+                    className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'atlas-touch-floor' })}
                   >
                     {t('openSources')}
-                  </Link>
-                )}
+                  </button>
+                ) : undefined}
               />
             </>
           ) : meetingShown && rootPath ? (
@@ -703,10 +815,14 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
             <div className="@container/organization flex min-w-0 flex-col gap-6">
               <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
                 <p className={`max-w-prose ${PAGE_LEDE}`}>{t('lede')}</p>
-                {readNote}
+                {sourcesWaiting && !reading ? readNote : null}
               </div>
               <OrganizationDrawing counts={counts} selected={selection} onSelect={select} running={running} />
-              {shownDifference ? (
+              {readingLine ? (
+                <p data-testid="organization-reading" role="status" className="text-body text-[color:var(--color-text-secondary)]">
+                  {readingLine}
+                </p>
+              ) : shownDifference ? (
                 <p data-testid="organization-after-turn" role="status" className="text-body text-[color:var(--color-text-secondary)]">
                   {t('afterTurn', { ...shownDifference })}
                 </p>
@@ -772,6 +888,9 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
             </div>
           ) : null}
         </div>
+        <div className="pointer-events-none sticky bottom-0 z-10 h-0">
+          <SourceCopyStrip scope={sources.scope} t={tLibrary} />
+        </div>
       </main>
       {dockReady && agent.runtime && rootPath ? (
         <OrganizationAgentDock
@@ -792,6 +911,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           chatWidth={chatWidth}
         />
       ) : null}
+      <LargeCopyConfirm request={sources.confirming} onConfirm={sources.confirmCopy} onCancel={sources.cancelCopy} t={tLibrary} />
     </div>
   );
 }

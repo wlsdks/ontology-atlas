@@ -237,6 +237,7 @@
     "fetch": "Fetch"
   },
   "fullRequest": "Full request",
+  "sentRequest": "See what was sent",
   "firstMapRequest": "Read the code and build the first map",
   "seatedDetail": "{lines, plural, one {# instruction added by this screen} other {# instructions added by this screen}}",
   "toolRepeat": "Repeated {count, plural, one {# time} other {# times}}",
@@ -355,6 +356,7 @@
     "autoAllowed": "{detail} was written without asking: it matches the wiki page format.",
     "autoRefused": "Denied without asking · {detail}. It is outside what this conversation may do.",
     "appliedWithoutReview": "Applied without review: {target}",
+    "appliedWithoutReviewCount": "{count, plural, one {# file applied without review} other {# files applied without review}}",
     "undoNotReady": "Undo is not ready for this conversation, so each write asks first.",
     "openPage": "Open",
     "askNext": "Ask next time"

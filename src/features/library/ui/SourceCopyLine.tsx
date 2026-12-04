@@ -1,6 +1,6 @@
 import type { useTranslations } from "use-intl";
 
-import type { SourceCopyJob, SourceCopySkipReason } from "@/features/library";
+import type { SourceCopyJob, SourceCopySkipReason } from "../lib/sources/add-sources";
 import { controlClass } from "@/shared/ui/control-class";
 
 type LibraryT = ReturnType<typeof useTranslations<"library">>;

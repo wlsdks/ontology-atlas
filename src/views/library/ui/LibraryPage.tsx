@@ -7,7 +7,9 @@ import {
   FindDocumentsDialog,
   questionDeskListingVersion,
   showLibraryWorkStrip,
+  SourceCopyStrip,
   useLibraryModel,
+  useSourceCopy,
 } from "@/features/library";
 import { isRunActive, useActiveTurn, useTurnStage, useWorkRunSnapshot, workCardHoldsSeat, workRuns } from "@/features/work-run";
 import { SourcesOverview } from "@/widgets/library-sources-overview";
@@ -30,7 +32,6 @@ import { ChromeChip, useToast, useToastAnchor } from "@/shared/ui";
 import { useLibraryAgent } from "../lib/agent/use-library-agent";
 import { useAnswerRefresh } from "../lib/questions/use-answer-refresh";
 import { LocalCompileCard } from "./compile/LocalCompileCard";
-import { useSourceCopy } from "../model/sources/use-source-drop";
 import { LibraryStatusStrip } from "./compile/LibraryStatusStrip";
 import { LibraryAgentDock } from "./agent/LibraryAgentDock";
 import { LibraryConversationDoor } from "./agent/LibraryConversationDoor";
@@ -52,7 +53,6 @@ import { useWikiTemplateProblems } from "../model/reader/use-wiki-template-probl
 import { libraryHomeStrip } from "../model/home/library-home-strip";
 import { LibraryNoFolderStage } from "./library-page/LibraryNoFolderStage";
 import { LibraryEmptyFolderStage } from "./library-page/LibraryEmptyFolderStage";
-import { SourceCopyStrip } from "./first-run/SourceCopyStrip";
 import { LibraryIndexColumn } from "./library-page/LibraryIndexColumn";
 import { LibraryPlaceSwitch } from "./library-page/LibraryPlaceSwitch";
 import { LibraryDocumentColumn } from "./library-page/LibraryDocumentColumn";

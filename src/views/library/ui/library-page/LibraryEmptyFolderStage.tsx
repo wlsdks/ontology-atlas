@@ -1,17 +1,23 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
-import { copyNeedsConfirm, dismissSourceCopy, stopSourceCopy } from "@/features/library";
+import {
+  copyNeedsConfirm,
+  dismissSourceCopy,
+  LargeCopyConfirm,
+  SkippedFilesDialog,
+  SourceCopyLine,
+  stopSourceCopy,
+  useSourceCopy,
+  useSourceDrop,
+  type CopyRequest,
+} from "@/features/library";
 
 import { AgentDoor } from "../agent/AgentDoor";
 import { FoundInFolder } from "../first-run/FoundInFolder";
 import { FoundSuggestion } from "../first-run/FoundSuggestion";
 import { LibraryStartStage } from "../first-run/LibraryStartStage";
-import { LargeCopyConfirm, SkippedFilesDialog } from "../first-run/SourceCopyDialogs";
-import { SourceCopyLine } from "../first-run/SourceCopyLine";
 import { SourceDropArea } from "../first-run/SourceDropArea";
-import type { CopyRequest } from "../../model/sources/source-drop";
-import { useSourceCopy, useSourceDrop } from "../../model/sources/use-source-drop";
 import type { useLibrarySources } from "../../model/sources/use-library-sources";
 
 export function LibraryEmptyFolderStage({

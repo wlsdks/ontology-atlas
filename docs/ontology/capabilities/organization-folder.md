@@ -28,5 +28,5 @@ Accounts differ when a relation that takes one answer has more than one distinct
 - A document about a person, or an opinion of one.
 
 ## Uncertainty
-- Sealed runs of the app's read request on planted Korean sources, outside the app: the sixth wrote 54 documents and 197 claims, 47 of them facts, with no shell command and nothing set aside. In the installed app one run stopped on an approval card for a shell command, since corrected. No run has read real material, and whether an engineer keeps the facts an agent writes is not known.
+- Run once to the end in the installed app with a real agent, on seven planted Korean sources: no shell command and no approval card, 55 documents, nothing set aside, a ruling written and shown, the brief and the report drawn from the result. The sixth sealed run, outside the app, wrote 197 claims of which 47 are facts. No run has read real material, and whether an engineer keeps the facts an agent writes is not known.
 - Do shell commands and agents outside ACP need a judge of their own?

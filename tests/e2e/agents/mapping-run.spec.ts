@@ -116,10 +116,10 @@ test.describe('one press maps the rest of the code', () => {
     await press(page);
     await expect(row(page)).toContainText('Request 1');
     await expectOneRequestLine(page, 1);
-    const full = page.getByTestId('acp-chat-panel').getByTestId('acp-chat-request-full');
-    await full.click();
-    await expect(page.getByTestId('acp-chat-panel')).toContainText('Map the next part now');
-    await full.click();
+    await page.getByTestId('acp-chat-panel').getByTestId('acp-chat-request-full').click();
+    await expect(page.getByTestId('acp-chat-request-dialog')).toContainText('Map the next part now');
+    await page.getByTestId('acp-chat-request-dialog').getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByTestId('acp-chat-request-dialog')).toHaveCount(0);
 
     await requestEnds(page, 72);
     await expect.poll(() => prompts(page), { message: 'the second request goes out by itself' }).toBe(2);
