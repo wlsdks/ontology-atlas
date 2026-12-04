@@ -16,7 +16,8 @@ use vault_validation::collect_issues;
 const ORGANIZATION_DOCUMENT: &str = "---\ntype: decision\ntitle: Approving a refund above 500\nsummary: Who signs a large refund.\nclaims:\n  - says: decided_by\n    to: organization/roles/finance-lead\n    basis: written\n    when: 2025-06-01\n    source: sources/manual.md\n    quote: \"approved by the claims team lead\"\n---\n## Summary\n\n## Open questions\n\n## My reading\n";
 
 #[test]
-fn an_organization_document_and_a_deliverable_have_no_missing_kind_finding_and_a_loose_note_keeps_its_own() {
+fn an_organization_document_and_a_deliverable_have_no_missing_kind_finding_and_a_loose_note_keeps_its_own(
+) {
     let directory = tempfile::tempdir().expect("temp dir");
     let root = VaultRoot::open(directory.path()).expect("vault");
     fs::write(
