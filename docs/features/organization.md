@@ -27,15 +27,19 @@ The folder's own files decide, never a setting (`describeVaultShape`):
   unchanged, whatever else it holds, and never shows Organization.
 - A folder with documents under `organization/` (the template alone is
   enough) and no concept is an organization folder. Its rail is Organization,
-  Wiki, Automations, Agents and Git; below `lg` the bottom bar shows
-  Organization and Wiki. In the installed app `/` opens `/organization`.
+  Automations, Agents and Git, with no Wiki: files are added on Organization,
+  and the Wiki's screens speak of wiki pages this folder never has. Below `lg`
+  the bottom bar shows Organization alone. In the installed app `/` opens
+  `/organization`.
 - An empty folder, or no folder, shows the codebase rail.
 
 `g o` goes to Organization where the rail shows it.
 
 ## Starting one
 
-First run asks what the folder will hold. The fourth choice, **An
+First run asks what the folder will hold. The first three choices stand under
+**Your code and documents**, and the fourth, under its own label, **For
+engineers working inside a customer (FDE)**. That choice, **An
 organization**, writes `organization/_template.md` (the shape contract every
 writer is handed, one English text, from `templates/organization/_template.md`)
 and an empty `sources/`. It writes no concept starter, agent guide, agent
@@ -69,8 +73,18 @@ out.
   added, already there or not copied. When the copy ends the folder is read
   again and the stage turns, in place, into the next one. **Sources waiting and no documents:** the same stage, whose line counts
   the sources waiting and says reading them writes the first documents, with
-  Read the new sources. Both stages keep Open Sources as a quiet link to the
-  Wiki's Sources, for looking at what the folder holds.
+  Read the new sources. Both stages keep Open sources as a quiet link that
+  shows the folder's `sources/` in the file manager (Finder, File Explorer),
+  for looking at what the folder holds; the page stays where it is.
+- **While a read of the sources runs** (from the press until the folder is
+  read again after the turn): the stage of a folder with no documents is
+  titled Reading your sources, and its line says how many documents the turn
+  has written so far, or, before the first, how many sources it reads; Read
+  the new sources and the line that the agent is still working are gone. In
+  a folder with documents the same line stands where the sentence of what
+  changed will stand, the header's Read the new sources leaves until the
+  turn ends, and the views stay usable. The count is of the organization
+  documents the turn's finished file edits name.
 - **Dropping files**, in every state of an organization folder and every
   view, copies them into `sources/` as the Wiki's drop does: the page is
   outlined while files are over it, a large drop asks first, and the Wiki's
@@ -128,7 +142,8 @@ claims it ruled out and the date; Undo hands exactly those to
 of the same relation. Open questions name the role to ask. When the person
 wrote under `## My reading`, one line says so; its text is never shown or sent.
 Show in Finder selects the document's file. A source file's name opens the
-Wiki's Sources; no address selects the file itself yet.
+Wiki's Sources (no longer on this folder's rail); no address selects the file
+itself yet.
 
 **Copy what to ask** puts the Not known yet rows on the clipboard as a
 checklist, one heading per role to ask.
@@ -377,7 +392,12 @@ What this does not cover:
 ### While and after the turn
 
 The read-the-sources turn rings the Organization row and its card opens this
-screen. While any turn of the folder runs, from any screen, neither Read the
+screen. A document this page's read or repair turn writes raises no change
+toast of its own (the page counts it instead); a change made anywhere else
+keeps its toast. In the conversation, writes applied without review one after
+another, with only tool calls between them, read as one line that counts the
+files, as in every conversation of the app; the files stay listed with undo
+where the conversation lists what it changed. While any turn of the folder runs, from any screen, neither Read the
 new sources, Have them corrected nor This is how it is can start. When the
 turn ends completed, the page appends to `organization/_log.md`
 (`organization_log_read`) only the sources it sent that the turn's own tool

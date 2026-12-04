@@ -30,13 +30,13 @@ import {
   type OverviewDocument,
   type OverviewRelation,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import { revealTauriSourcesFolder } from '@/shared/lib/vault-folder/native-vault/tauri-library-sources';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { ActionFeedbackGlyph } from '@/shared/motion/status-glyphs/ActionFeedbackGlyph';
 import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
-import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { useChatWidth } from '@/widgets/acp-chat-panel';
@@ -79,6 +79,7 @@ import { OrganizationList } from './OrganizationList';
 import { OrganizationMeeting } from './OrganizationMeeting';
 import { OrganizationReport } from './OrganizationReport';
 import type { ReportLineTarget } from './ReportSections';
+import { fileManager } from './file-manager';
 import { ORGANIZATION_LIST_HEADING_ID, OrganizationListHeading } from './OrganizationListHeading';
 import { OrganizationRow } from './OrganizationRow';
 import { problemReasonKey } from './problem-reason';
@@ -610,6 +611,15 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const readingLine = reading
     ? reading.written > 0 ? t('readingWritten', { count: reading.written }) : t('readingSources', { count: reading.sources })
     : null;
+  // The folder's own sources folder: the Wiki's Sources tab speaks of wiki pages this folder never has.
+  const openSourcesFolder = (folderRoot: string) => {
+    void revealTauriSourcesFolder(folderRoot).catch((error: unknown) => {
+      toast.show(tLibrary('sources.revealFailed', {
+        fileManagerName: tLibrary('start.fileManagerName', { fileManager: fileManager() }),
+        reason: error instanceof Error ? error.message : String(error),
+      }), 'error');
+    });
+  };
   const listCount = counts && overview ? selectionCount(counts, selection, overview.documents.length, overview.problems.length) : 0;
   const firstProblem = overview?.problems[0];
 
@@ -722,16 +732,16 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                     <p data-testid="organization-copy-note" className="max-w-[28rem] text-label text-[color:var(--color-text-tertiary)]">{tLibrary('start.copyNote')}</p>
                   </div>
                 )}
-                note={(
-                  <Link
-                    to="/$locale/library/"
-                    search={{ tab: 'sources' }}
+                note={rootPath ? (
+                  <button
+                    type="button"
                     data-testid="organization-open-sources"
+                    onClick={() => openSourcesFolder(rootPath)}
                     className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'atlas-touch-floor' })}
                   >
                     {t('openSources')}
-                  </Link>
-                )}
+                  </button>
+                ) : undefined}
               />
             </>
           ) : meetingShown && rootPath ? (

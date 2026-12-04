@@ -259,7 +259,10 @@ test.describe("organization read-the-sources turn", () => {
 
   test("a turn from the Wiki's dock in an organization folder meets the same judge, with no concept tools", async ({ page }) => {
     const harness = await openWithAgent(page, FIXTURE_OVERVIEW, { refused: [RULING_CHANGED] }, { permissionFile: ROLE_PATH, permissionText: ROLE_TEXT });
-    await page.getByTestId("app-nav-rail-item-library").click();
+    // The rail has no Wiki here; a quote's source still opens it.
+    await expect(page.getByTestId("app-nav-rail-item-library")).toHaveCount(0);
+    await page.getByTestId("organization-claim-source").first().click();
+    await page.waitForURL(/\/en\/library\//);
     await openWikiPlace(page);
     await page.getByTestId("library-open-conversation").click();
     await expect(page.getByTestId("acp-chat-panel")).toHaveAttribute("data-acp-status", "ready");

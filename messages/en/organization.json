@@ -9,7 +9,7 @@
   "readingSources": "{count, plural, one {Reading # source} other {Reading # sources}}",
   "codebaseTitle": "This is a codebase folder.",
   "codebaseBody": "An organization is kept in a folder of its own.",
-  "openSources": "Open Sources",
+  "openSources": "Open sources",
   "written": "Written",
   "said": "Said",
   "seen": "Seen",
