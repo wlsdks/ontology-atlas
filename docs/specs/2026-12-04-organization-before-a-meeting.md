@@ -156,6 +156,9 @@ folder the same way:
 - `people`: one per seat of the room, `{ seat, ask, couldSettle, promised, owed, saidAbout,
   lastWord, lastWordMore }`. Every reference to a document carries its slug and its title, so
   the screen needs nothing else to draw the page.
+- A row of `lastWord` is one utterance, not one claim: standing `said` claims by the seat with
+  the same source, quote and date are one row, which carries `alsoBacks`, the count of the
+  other claims resting on those words. `lastWordMore` counts utterances.
 
 The seat list's `lines` is the count of sections 2 to 5 for that seat alone.
 
@@ -220,3 +223,7 @@ unit, each with who said it; it is there so the person asks instead of assuming.
 
 - 2026-12-04: first version, after the organization folder's first version was reviewed and
   its owner left the next step to the lead.
+- 2026-12-04: after the screen was built on the real answer: one sentence that backs five
+  relations was shown five times under Last said. A row is now one utterance with a count of
+  the other claims it backs; Last said rows are compact (two lines, no source line), and each
+  section's title carries its count.
