@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: product
 date: 2026-12-04
-decisions: [4a783c06]
+decisions: [4a783c06, 629ea9ce]
 ---
 
 # Facts
