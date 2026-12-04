@@ -44,6 +44,8 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'organization/mod.rs', fn: 'organization_meeting_brief', because: 'reads every organization document and the sources they cite' },
   { file: 'organization/mod.rs', fn: 'organization_chart', because: 'reads every organization document and the sources they cite' },
   { file: 'organization/mod.rs', fn: 'organization_report', because: 'reads every organization document and the sources they cite' },
+  { file: 'organization/mod.rs', fn: 'organization_deliverables', because: 'reads every organization document, the sources they cite and every deliverable' },
+  { file: 'organization/mod.rs', fn: 'organization_deliverable', because: 'reads every organization document, the sources they cite and every deliverable' },
   { file: 'organization/mod.rs', fn: 'organization_judge_write', because: 'reads the organization folder and the sources a write cites' },
   { file: 'organization/mod.rs', fn: 'organization_rule', because: 'reads the organization folder and syncs a document' },
   { file: 'organization/mod.rs', fn: 'organization_restore', because: 'reads and syncs a document' },

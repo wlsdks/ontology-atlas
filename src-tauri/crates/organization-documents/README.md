@@ -4,7 +4,9 @@ The rules of an organization folder (`docs/specs/2026-12-04-organization-folders
 document under `organization/` must carry (`docs/specs/2026-12-04-organization-shape.md`), whether
 each quote is in its source, what a script says about the folder (standing answers, accounts that
 differ, paper out of date, secondhand stances, not known yet, past due), whether an agent's write
-may land, and the one write a person makes: ruling a claim out, and its Undo. It reads files
+may land, what each line of a deliverable under `deliverables/` rests on
+(`docs/specs/2026-12-04-organization-deliverables.md`), and the one write a person makes: ruling a
+claim out, and its Undo. It reads files
 through `confined-files` and writes none; the app's commands (`src-tauri/src/organization/`) write
 through the vault's own write path. The clock is never read here: `today` is passed in.
 
@@ -14,14 +16,16 @@ through the vault's own write path. The clock is never read here: `today` is pas
 | `src/organization_document.rs` | One file read: frontmatter as YAML, headings, open questions, the person's section, each claim's line |
 | `src/source_text.rs` | A source's text for the quote check (NFC, whitespace squashed), each read once |
 | `src/document_judgement.rs` | One document against the shape and its quotes; every problem code |
-| `src/folder_read.rs` | The folder read on the caller's pool and judged |
+| `src/folder_read.rs` | The folder read on the caller's pool and judged, with every deliverable's text |
 | `src/signals.rs` | Which claims stand, and the five lists |
 | `src/overview.rs` | The Organization screen's one value |
 | `src/folder_reading.rs` | The standing claims, asks and open commitments the brief and the chart both read |
 | `src/meeting_brief.rs` | Before a meeting: the seats, and for the seats in the room what to ask, what they could settle, their promises, what others said about them, their last word |
 | `src/organization_chart.rs` | The org chart: rooms, seats, what each holds, the goals with tension and the tray of what no one holds |
 | `src/organization_report.rs` | The report for the customer: where paper and practice differ, more than one answer, what no one holds, goals that pull, not known yet, promises past due, and what it leaves out; no speaker and no spoken words |
-| `src/write_judgement.rs` | An agent's write: path, shape, rulings and the person's section |
+| `src/deliverable_file.rs` | One deliverable read: frontmatter, sections by order, lines, citations, `## Mine`, its numbers |
+| `src/deliverables.rs` | Each deliverable line's mark and flags against the folder, the list and the one document |
+| `src/write_judgement.rs` | An agent's write: path, shape, rulings, the person's section and a deliverable's `## Mine` |
 | `src/ruling.rs` | Ruling claims out and restoring them, byte for byte |
 | `src/read_log.rs` | `organization/_log.md`: append an entry, read back the sources it names |
 
@@ -35,3 +39,7 @@ meeting of its claims team lead and finance lead on the same day (`tests/fixture
 `tests/fixtures/organization-report.json` is the folder's report on the same day
 (`tests/fixture_organization_report.rs`, which also holds that no quote of a spoken or seen claim,
 nor a source only such claims cite, is in it).
+`tests/fixtures/folder/deliverables/` holds a weekly and a scope that between them carry every mark
+and both flags, a field note with too few sections, and furniture; `tests/fixtures/deliverables.json`
+and `tests/fixtures/deliverable-*.json` are the list and each document on the same day
+(`tests/fixture_deliverables.rs`).

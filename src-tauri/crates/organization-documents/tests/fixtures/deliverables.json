@@ -1,0 +1,52 @@
+{
+  "items": [
+    {
+      "path": "deliverables/2026-11-25-weekly.md",
+      "kind": "weekly",
+      "title": "Refunds pilot, week of 23 November",
+      "written": "2026-11-25",
+      "counts": {
+        "unsupported": 1,
+        "gone": 1,
+        "unsettled": 5,
+        "said": 3,
+        "seen": 2,
+        "paper": 1
+      },
+      "flagged": 3,
+      "problem": null
+    },
+    {
+      "path": "deliverables/2026-11-22-field-note.md",
+      "kind": "field-note",
+      "title": "What the claims team asked for",
+      "written": "2026-11-22",
+      "counts": {
+        "unsupported": 0,
+        "gone": 0,
+        "unsettled": 0,
+        "said": 0,
+        "seen": 0,
+        "paper": 0
+      },
+      "flagged": 0,
+      "problem": "sections"
+    },
+    {
+      "path": "deliverables/2026-11-20-scope.md",
+      "kind": "scope",
+      "title": "Refunds pilot scope",
+      "written": "2026-11-20",
+      "counts": {
+        "unsupported": 1,
+        "gone": 3,
+        "unsettled": 2,
+        "said": 2,
+        "seen": 1,
+        "paper": 1
+      },
+      "flagged": 0,
+      "problem": null
+    }
+  ]
+}

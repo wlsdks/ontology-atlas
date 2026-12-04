@@ -1,5 +1,6 @@
 //! The organization folder's commands: the Organization screen's one read, the brief before a
-//! meeting, the org chart, the report, the judge of an agent's write, a person's ruling and its Undo, and the read log. The rules are
+//! meeting, the org chart, the report, the deliverables and each one judged line by line, the
+//! judge of an agent's write, a person's ruling and its Undo, and the read log. The rules are
 //! `organization_documents`; reads run on the folder's read pool, and every write goes through
 //! the path a person's save takes, checked against the version that was read.
 
@@ -7,10 +8,10 @@ use std::collections::BTreeSet;
 
 use confined_files::VaultRoot;
 use organization_documents::{
-    append_read_entry, judge_write, meeting_brief, overview, read_folder, read_sources,
-    refuse_outside_organization, restore_ruled_out, rule_out, CurrentFile, MeetingBrief,
-    OrganizationChart, OrganizationReport, Overview, RulingRefusal, Unreadable, WriteJudgement,
-    READ_LOG_PATH, READ_LOG_SLUG,
+    append_read_entry, deliverable, deliverables, judge_write, meeting_brief, overview,
+    read_folder, read_sources, refuse_outside_organization, restore_ruled_out, rule_out,
+    CurrentFile, Deliverable, Deliverables, MeetingBrief, OrganizationChart, OrganizationReport,
+    Overview, RulingRefusal, Unreadable, WriteJudgement, READ_LOG_PATH, READ_LOG_SLUG,
 };
 use serde::Serialize;
 
@@ -26,6 +27,8 @@ const FILE_CHANGED: &str = "organization-file-changed";
 const NOT_UTF8: &str = "organization-not-utf8";
 const NOT_A_DOCUMENT: &str = "organization-not-a-document";
 const RULING_REFUSED: &str = "organization-ruling-refused";
+/// No deliverable at the path asked for.
+const NO_DELIVERABLE: &str = "organization-no-deliverable";
 
 fn open(root_path: &str) -> Result<VaultRoot, String> {
     let root = canonical_root(root_path)?;
@@ -205,6 +208,37 @@ pub(crate) async fn organization_report(
         ))
     })
     .await?)
+}
+
+/// The deliverables under `deliverables/` of the granted folder at `root_path` on `today`, newest
+/// first, each with the count of its lines' marks. Only a folder that is not granted or cannot be
+/// opened fails the call.
+#[tauri::command]
+pub(crate) async fn organization_deliverables(
+    root_path: String,
+    today: String,
+) -> Result<Deliverables, String> {
+    let vault = open(&root_path)?;
+    Ok(run_on(Pool::Read, move || {
+        Ok(deliverables(&read_folder(&vault), &today))
+    })
+    .await?)
+}
+
+/// The deliverable at the vault path `path` (`deliverables/<name>.md`) of the granted folder at
+/// `root_path` on `today`, each line judged against the folder.
+#[tauri::command]
+pub(crate) async fn organization_deliverable(
+    root_path: String,
+    path: String,
+    today: String,
+) -> Result<Deliverable, String> {
+    let vault = open(&root_path)?;
+    run_on(Pool::Read, move || {
+        Ok(deliverable(&read_folder(&vault), &path, &today)
+            .ok_or_else(|| coded(NO_DELIVERABLE, &path)))
+    })
+    .await?
 }
 
 /// The judgement of an agent writing `text` at the vault path `path`: what refuses it, and what
@@ -750,6 +784,41 @@ mod tests {
         assert_eq!(
             json["heldByNoOne"][0]["slug"],
             "organization/decisions/vendor-choice"
+        );
+    }
+
+    #[test]
+    fn the_deliverables_refuse_a_folder_not_granted_and_read_a_granted_one() {
+        let folder = Folder::plant("deliverables");
+        let list = |root: String| block_on(organization_deliverables(root, "2026-11-25".into()));
+        let refused = list(folder.base.join("elsewhere").to_string_lossy().to_string());
+        assert_eq!(refused, Err("vault-root-not-granted".to_string()));
+
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("crates/organization-documents/tests/fixtures/folder");
+        let _ = std::fs::remove_dir_all(folder.path("organization"));
+        copy_folder(&fixture, &folder.vault);
+        let json = serde_json::to_value(list(folder.root()).unwrap()).unwrap();
+        assert_eq!(
+            json["items"][0]["path"],
+            "deliverables/2026-11-25-weekly.md"
+        );
+        assert_eq!(json["items"].as_array().map(Vec::len), Some(3));
+
+        let one = |path: &str| {
+            block_on(organization_deliverable(
+                folder.root(),
+                path.into(),
+                "2026-11-25".into(),
+            ))
+        };
+        let weekly =
+            serde_json::to_value(one("deliverables/2026-11-25-weekly.md").unwrap()).unwrap();
+        assert_eq!(weekly["forCustomer"], true);
+        assert_eq!(weekly["mine"], true);
+        assert_eq!(
+            one("deliverables/_template.md"),
+            Err(coded(NO_DELIVERABLE, "deliverables/_template.md"))
         );
     }
 
