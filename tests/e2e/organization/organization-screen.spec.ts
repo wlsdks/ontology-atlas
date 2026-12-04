@@ -100,23 +100,24 @@ const WRITTEN = "organization/units/ledger-desk.md";
 
 type WriteOptions = { permissionFile: string; permissionText: string };
 
-test.describe("organization read-the-sources turn", () => {
-  async function openWithAgent(page: Page, overview: OrganizationOverviewJson, bridge: OrganizationBridgeOptions = {}, write?: WriteOptions): Promise<LibraryWorkHarness> {
-    await seedFirstRunSeen(page);
-    const harness = await installLibraryWorkHarness(page, {
-      files: ORGANIZATION_FOLDER, askBeforeEveryWrite: false,
-      ...(write ? { scenario: "successful-write", writeMode: "auto", filePermission: true, ...write } : {}),
-    });
-    await stubOrganizationBridge(page, overview, bridge);
-    // An organization folder opens on Organization, not the map.
-    await page.goto("/en/?guides=off");
-    await page.getByTestId("first-run-open").click();
-    await page.waitForURL(/\/en\/organization\/$/, { timeout: 30_000 });
-    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows", { timeout: 30_000 });
-    await showList(page);
-    return harness;
-  }
+/** Opens the organization folder on its list with the work harness installed and an agent ready. */
+async function openWithAgent(page: Page, overview: OrganizationOverviewJson, bridge: OrganizationBridgeOptions = {}, write?: WriteOptions): Promise<LibraryWorkHarness> {
+  await seedFirstRunSeen(page);
+  const harness = await installLibraryWorkHarness(page, {
+    files: ORGANIZATION_FOLDER, askBeforeEveryWrite: false,
+    ...(write ? { scenario: "successful-write", writeMode: "auto", filePermission: true, ...write } : {}),
+  });
+  await stubOrganizationBridge(page, overview, bridge);
+  // An organization folder opens on Organization, not the map.
+  await page.goto("/en/?guides=off");
+  await page.getByTestId("first-run-open").click();
+  await page.waitForURL(/\/en\/organization\/$/, { timeout: 30_000 });
+  await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows", { timeout: 30_000 });
+  await showList(page);
+  return harness;
+}
 
+test.describe("organization read-the-sources turn", () => {
   async function prompts(page: Page, harness: LibraryWorkHarness): Promise<string[]> {
     const calls = (await harness.snapshot(page)).calls.filter((call) => call.method === "session/prompt");
     return calls.map((call) => (call.params as { params?: { prompt?: Array<{ text?: string }> } }).params?.prompt?.map((block) => block.text ?? "").join("\n") ?? "");
