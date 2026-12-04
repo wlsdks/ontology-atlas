@@ -286,7 +286,11 @@ export function OrganizationMap(props: OrganizationMapProps) {
 
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const state = live.current;
-    if (!state.tokens || event.button !== 0) return;
+    if (!state.tokens) return;
+    // A second pointer, or a press after an up that never came, ends the live gesture as a cancel:
+    // a node drag left held would pin its node and keep the loop awake at rest.
+    if (state.gesture) finishGesture(state, true, event.timeStamp);
+    if (event.button !== 0) return;
     delete event.currentTarget.dataset.keyboardFocus;
     event.currentTarget.setPointerCapture?.(event.pointerId);
     const point = pointFrom(event);
@@ -345,22 +349,8 @@ export function OrganizationMap(props: OrganizationMapProps) {
 
   const endGesture = (event: ReactPointerEvent<HTMLCanvasElement>, cancelled: boolean) => {
     const state = live.current;
-    const gesture = state.gesture;
-    if (!gesture || gesture.pointerId !== event.pointerId || !state.tokens) return;
-    const transition = transitionPointerState(state.machine, { type: cancelled ? 'pointercancel' : 'pointerup' }, state.tokens.hysteresisPx);
-    const wasDragging = state.machine.phase === 'dragging';
-    state.machine = transition.next;
-    state.gesture = null;
-    if (gesture.draggingNode) {
-      releaseNodeDrag(state.motion);
-      state.props.onMoved(positionsOf(state.motion));
-    } else if (wasDragging && !state.reducedMotion) {
-      flick(state, gesture.history, event.timeStamp);
-    }
-    const action = resolveClickAction(transition.commitClick, state.props.selectedSlug);
-    if (action.type === 'select') state.props.onSelect(action.nodeId);
-    else if (action.type === 'deselect') state.props.onSelect(null);
-    state.loop?.wake();
+    if (state.gesture?.pointerId !== event.pointerId) return;
+    finishGesture(state, cancelled, event.timeStamp);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -397,6 +387,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
         onPointerMove={onPointerMove}
         onPointerUp={(event) => endGesture(event, false)}
         onPointerCancel={(event) => endGesture(event, true)}
+        onLostPointerCapture={(event) => endGesture(event, true)}
         onPointerLeave={() => {
           if (live.current.hovered === null) return;
           live.current.hovered = null;
@@ -434,6 +425,13 @@ type LiveState = {
   fitted: boolean;
   motion: NodeMotion;
   reducedMotion: boolean;
+};
+
+type GestureState = LiveState & {
+  props: OrganizationMapProps;
+  machine: PointerMachineState;
+  gesture: PointerGesture | null;
+  loop: FrameLoop | null;
 };
 
 function positionsOf(motion: NodeMotion): MapPosition[] {
@@ -483,6 +481,33 @@ function revealClearOfInset(state: LiveState, slug: string, insetPx: number): vo
   state.target = { ...state.target, tx: state.target.tx + dx, ty: state.target.ty + dy };
   state.angularFrequency = tokens.cameraAngfreqTransition;
   if (state.reducedMotion) state.camera = cameraAt(state.target);
+}
+
+/**
+ * Ends the live gesture. An up commits: a drag drops its node, a pan glides, a press selects. A
+ * cancel (`pointercancel`, lost capture, a second pointer) drops a dragged node where it is and
+ * neither glides nor selects. Either way nothing stays held, so the loop can sleep.
+ */
+function finishGesture(state: GestureState, cancelled: boolean, timeStamp: number): void {
+  const gesture = state.gesture;
+  const tokens = state.tokens;
+  if (!gesture || !tokens) return;
+  const transition = transitionPointerState(state.machine, { type: cancelled ? 'pointercancel' : 'pointerup' }, tokens.hysteresisPx);
+  const wasDragging = state.machine.phase === 'dragging';
+  state.machine = transition.next;
+  state.gesture = null;
+  if (gesture.draggingNode) {
+    releaseNodeDrag(state.motion);
+    state.props.onMoved(positionsOf(state.motion));
+  } else if (wasDragging && !cancelled && !state.reducedMotion) {
+    flick(state, gesture.history, timeStamp);
+  }
+  if (!cancelled) {
+    const action = resolveClickAction(transition.commitClick, state.props.selectedSlug);
+    if (action.type === 'select') state.props.onSelect(action.nodeId);
+    else if (action.type === 'deselect') state.props.onSelect(null);
+  }
+  state.loop?.wake();
 }
 
 function flick(state: LiveState, history: ReadonlyArray<{ x: number; y: number; t: number }>, releaseTime: number): void {
