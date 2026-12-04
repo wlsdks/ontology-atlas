@@ -1,0 +1,1126 @@
+//! The report: what the organization folder found, arranged for the customer's sponsor
+//! (`docs/specs/2026-12-04-organization-report.md`). Every standing answer, retirement,
+//! disagreement, out-of-date paper, secondhand stance, tray row and past due date is the
+//! overview's and the chart's own; this only sorts them into sections.
+//!
+//! The report never says who said something and never repeats what was said: no type here has a
+//! field for a speaker, nor for the quote or the source of a `said` or `seen` claim. Those claims
+//! reach the report only as a count and a date.
+
+use std::collections::{BTreeSet, HashMap, HashSet};
+
+use serde::Serialize;
+
+use crate::folder_read::FolderRead;
+use crate::folder_reading::{only_answer, DocumentReference, Reading, PROMISED_BY};
+use crate::organization_chart::{days_between, held_by_no_one, missing_holder, Hold, HoldingType};
+use crate::overview::{relations, OverviewAnswer, OverviewClaim, OverviewRelation};
+use crate::shape::{self, DocumentType};
+use crate::signals::Retired;
+
+const WANTED_BY: &str = "wanted_by";
+/// How many written claims a side shows; the rest are counted.
+const WRITTEN_SHOWN: usize = 3;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrganizationReport {
+    pub basis: Basis,
+    /// Where paper and practice differ.
+    pub paper_and_practice: Vec<Finding>,
+    /// Where there is more than one answer.
+    pub more_than_one_answer: Vec<Finding>,
+    pub held_by_no_one: Vec<Holding>,
+    /// Goals that pull against each other.
+    pub goals_pull: Vec<Pull>,
+    pub not_known: Vec<Missing>,
+    pub past_due: Vec<Late>,
+    pub left_out: LeftOut,
+}
+
+/// What the report rests on: every claim of the folder that is not ruled out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Basis {
+    /// The distinct source files those claims cite.
+    pub sources: usize,
+    pub claims: usize,
+    /// The earliest `when`, `None` when there is no claim.
+    pub from: Option<String>,
+    /// The latest `when`, `None` when there is no claim.
+    pub to: Option<String>,
+}
+
+/// A document and one of its relations.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Finding {
+    pub slug: String,
+    pub title: String,
+    #[serde(rename = "type")]
+    pub kind: DocumentType,
+    pub says: &'static str,
+    /// Standing first, then by answer. Empty in "more than one answer".
+    pub paper: Vec<Side>,
+    /// Standing first, then by answer.
+    pub practice: Vec<Side>,
+}
+
+/// One answer of a finding and the evidence behind it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Side {
+    /// The target's title for a link, the literal otherwise.
+    pub answer: String,
+    /// The target's slug for a link.
+    pub to: Option<String>,
+    /// Why the answer no longer stands.
+    pub retired: Option<Retired>,
+    /// The newest written claims, newest first.
+    pub written: Vec<Written>,
+    /// The written claims not shown.
+    pub written_more: usize,
+    pub said: Option<Heard>,
+    pub seen: Option<Heard>,
+}
+
+/// A written claim: the customer's own document.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Written {
+    pub when: String,
+    pub source: String,
+    pub quote: String,
+    pub quote_checked: bool,
+}
+
+/// The `said` or `seen` claims of an answer: how many, and the latest day.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Heard {
+    pub count: usize,
+    pub latest: String,
+}
+
+/// A decision, system or work nobody holds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Holding {
+    pub slug: String,
+    pub title: String,
+    #[serde(rename = "type")]
+    pub kind: HoldingType,
+    pub hold: Hold,
+}
+
+/// Two goals that pull against each other, `goal` the one whose title sorts first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Pull {
+    pub goal: DocumentReference,
+    pub against: DocumentReference,
+    /// Who wants `goal`, firsthand.
+    pub wanted_by: Vec<DocumentReference>,
+    /// Who wants `against`, firsthand.
+    pub against_wanted_by: Vec<DocumentReference>,
+}
+
+/// A relation a document should answer and nobody has.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Missing {
+    pub slug: String,
+    pub title: String,
+    #[serde(rename = "type")]
+    pub kind: DocumentType,
+    pub says: String,
+}
+
+/// A promise past its date.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Late {
+    pub slug: String,
+    pub title: String,
+    /// The standing `promised_by` when exactly one stands.
+    pub promised_by: Option<DocumentReference>,
+    pub due: String,
+    pub days_late: i64,
+}
+
+/// How much of the folder the report leaves out, by kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LeftOut {
+    /// The `said` and `seen` claims the report counts and dates without their words.
+    pub spoken: usize,
+    /// Stances known only secondhand.
+    pub secondhand: usize,
+    pub open_questions: usize,
+    /// Documents with the person's own reading.
+    pub readings: usize,
+}
+
+/// The claims an answer counts: not ruled out.
+fn counted(answer: &OverviewAnswer) -> impl Iterator<Item = &OverviewClaim> {
+    answer
+        .claims
+        .iter()
+        .filter(|claim| claim.ruled_out.is_none())
+}
+
+fn heard(answer: &OverviewAnswer, basis: shape::Basis) -> Option<Heard> {
+    let days: Vec<&str> = counted(answer)
+        .filter(|claim| claim.basis == basis)
+        .map(|claim| claim.when.as_str())
+        .collect();
+    let latest = days.iter().max()?;
+    Some(Heard {
+        count: days.len(),
+        latest: latest.to_string(),
+    })
+}
+
+fn side(answer: &OverviewAnswer) -> Side {
+    let mut written: Vec<&OverviewClaim> = counted(answer)
+        .filter(|claim| claim.basis == shape::Basis::Written)
+        .collect();
+    written.sort_by(|left, right| right.when.cmp(&left.when));
+    Side {
+        answer: answer.answer.clone(),
+        to: answer.to.clone(),
+        retired: answer.retired,
+        written_more: written.len().saturating_sub(WRITTEN_SHOWN),
+        written: written
+            .into_iter()
+            .take(WRITTEN_SHOWN)
+            .map(|claim| Written {
+                when: claim.when.clone(),
+                source: claim.source.clone(),
+                quote: claim.quote.clone(),
+                quote_checked: claim.quote_checked,
+            })
+            .collect(),
+        said: heard(answer, shape::Basis::Said),
+        seen: heard(answer, shape::Basis::Seen),
+    }
+}
+
+/// Standing first, then by answer.
+fn sort_sides(sides: &mut [Side]) {
+    sides.sort_by(|left, right| {
+        (left.retired.is_some(), &left.answer, &left.to).cmp(&(
+            right.retired.is_some(),
+            &right.answer,
+            &right.to,
+        ))
+    });
+}
+
+fn answer_key(answer: &OverviewAnswer) -> &str {
+    answer.to.as_deref().unwrap_or(&answer.answer)
+}
+
+/// Which section a place goes to, and its two sides.
+enum Place {
+    PaperAndPractice {
+        paper: Vec<Side>,
+        practice: Vec<Side>,
+    },
+    MoreThanOneAnswer(Vec<Side>),
+}
+
+/// A relation that is out of date on paper (`paper_out_of_date` names its retired written
+/// answers), whose accounts differ, or both. Paper and practice differ where paper is out of date,
+/// or where accounts differ and some standing answers rest on a written claim and others on none;
+/// any other place whose accounts differ has more than one answer. A place is in one section only.
+fn place(relation: &OverviewRelation, paper_out_of_date: &[&str], differs: bool) -> Place {
+    let standing: Vec<Side> = relation
+        .answers
+        .iter()
+        .filter(|answer| answer.standing)
+        .map(side)
+        .collect();
+    let (on_paper, in_practice): (Vec<Side>, Vec<Side>) = standing
+        .iter()
+        .cloned()
+        .partition(|side| !side.written.is_empty());
+    let written_against_spoken = differs && !on_paper.is_empty() && !in_practice.is_empty();
+    if paper_out_of_date.is_empty() && !written_against_spoken {
+        return Place::MoreThanOneAnswer(standing);
+    }
+    let mut paper: Vec<Side> = relation
+        .answers
+        .iter()
+        .filter(|answer| !answer.standing && paper_out_of_date.contains(&answer_key(answer)))
+        .map(side)
+        .collect();
+    let practice = if written_against_spoken {
+        paper.extend(on_paper);
+        in_practice
+    } else {
+        standing
+    };
+    Place::PaperAndPractice { paper, practice }
+}
+
+/// The report of the folder on `today` (`YYYY-MM-DD`). Linear in the folder's claims; the claims
+/// of a document are gathered into answers only when one of its relations is a finding.
+pub fn organization_report(folder: &FolderRead, today: &str) -> OrganizationReport {
+    let reading = Reading::new(folder, today);
+    let signals = &reading.signals;
+
+    let mut paper_out_of_date: HashMap<(&str, &str), Vec<&str>> = HashMap::new();
+    for row in &signals.paper_out_of_date {
+        paper_out_of_date
+            .entry((row.slug.as_str(), row.says.as_str()))
+            .or_default()
+            .push(row.paper.as_str());
+    }
+    let differs: HashSet<(&str, &str)> = signals
+        .accounts_differ
+        .iter()
+        .map(|row| (row.slug.as_str(), row.says.as_str()))
+        .collect();
+    let with_finding: HashSet<&str> = paper_out_of_date
+        .keys()
+        .chain(&differs)
+        .map(|(slug, _)| *slug)
+        .collect();
+
+    let title_of = |slug: &str| folder.title_of(slug).to_string();
+    let mut paper_and_practice = Vec::new();
+    let mut more_than_one_answer = Vec::new();
+    for (read, status) in folder.documents.iter().zip(&signals.status) {
+        let Some(kind) = read.judgement.kind else {
+            continue;
+        };
+        if !with_finding.contains(read.slug.as_str()) {
+            continue;
+        }
+        for relation in relations(&read.judgement.claims, status, &title_of) {
+            let key = (read.slug.as_str(), relation.says);
+            let paper = paper_out_of_date.get(&key).map_or(&[][..], Vec::as_slice);
+            let differ = differs.contains(&key);
+            if paper.is_empty() && !differ {
+                continue;
+            }
+            let finding = |mut paper: Vec<Side>, mut practice: Vec<Side>| {
+                sort_sides(&mut paper);
+                sort_sides(&mut practice);
+                Finding {
+                    slug: read.slug.clone(),
+                    title: reading.title_of(&read.slug).to_string(),
+                    kind,
+                    says: relation.says,
+                    paper,
+                    practice,
+                }
+            };
+            match place(&relation, paper, differ) {
+                Place::PaperAndPractice { paper, practice } => {
+                    paper_and_practice.push(finding(paper, practice));
+                }
+                Place::MoreThanOneAnswer(practice) => {
+                    more_than_one_answer.push(finding(Vec::new(), practice));
+                }
+            }
+        }
+    }
+
+    let tray = held_by_no_one(&reading);
+    let not_known = signals
+        .not_known
+        .iter()
+        .filter_map(|row| {
+            let kind = folder.document(&row.slug)?.judgement.kind?;
+            (!missing_holder(kind, &row.missing)).then(|| Missing {
+                slug: row.slug.clone(),
+                title: reading.title_of(&row.slug).to_string(),
+                kind,
+                says: row.missing.clone(),
+            })
+        })
+        .collect();
+
+    let mut past_due: Vec<Late> = signals
+        .past_due
+        .iter()
+        .map(|row| {
+            let promised_by = reading
+                .position(&row.slug)
+                .and_then(|at| only_answer(&reading.standing(at, PROMISED_BY)));
+            Late {
+                slug: row.slug.clone(),
+                title: reading.title_of(&row.slug).to_string(),
+                promised_by: promised_by.map(|seat| reading.reference(seat)),
+                due: row.due.clone(),
+                days_late: days_between(&row.due, today),
+            }
+        })
+        .collect();
+    past_due.sort_by_key(|late| std::cmp::Reverse(late.days_late));
+
+    let spoken = paper_and_practice
+        .iter()
+        .chain(&more_than_one_answer)
+        .flat_map(|finding| finding.paper.iter().chain(&finding.practice))
+        .flat_map(|side| side.said.iter().chain(&side.seen))
+        .map(|heard| heard.count)
+        .sum();
+    let typed = || {
+        folder
+            .documents
+            .iter()
+            .filter(|read| read.judgement.kind.is_some())
+    };
+    OrganizationReport {
+        basis: basis(folder),
+        paper_and_practice,
+        more_than_one_answer,
+        held_by_no_one: tray
+            .into_iter()
+            .map(|holding| Holding {
+                slug: holding.slug,
+                title: holding.title,
+                kind: holding.kind,
+                hold: holding.hold,
+            })
+            .collect(),
+        goals_pull: goals_pull(&reading),
+        not_known,
+        past_due,
+        left_out: LeftOut {
+            spoken,
+            secondhand: signals.secondhand.len(),
+            open_questions: typed().map(|read| read.document.open_questions.len()).sum(),
+            readings: typed().filter(|read| read.document.has_reading()).count(),
+        },
+    }
+}
+
+/// Every claim of the folder that is not ruled out: how many, the sources they cite and their
+/// first and last day.
+fn basis(folder: &FolderRead) -> Basis {
+    let claims = folder
+        .documents
+        .iter()
+        .flat_map(|read| &read.judgement.claims)
+        .filter(|claim| claim.ruled_out.is_none());
+    let mut sources: BTreeSet<&str> = BTreeSet::new();
+    let mut count = 0;
+    let mut from: Option<&str> = None;
+    let mut to: Option<&str> = None;
+    for claim in claims {
+        count += 1;
+        sources.insert(&claim.source);
+        let when = claim.when.as_str();
+        from = Some(from.map_or(when, |day| day.min(when)));
+        to = Some(to.map_or(when, |day| day.max(when)));
+    }
+    Basis {
+        sources: sources.len(),
+        claims: count,
+        from: from.map(str::to_string),
+        to: to.map(str::to_string),
+    }
+}
+
+/// Each pair of goals joined by a standing `pulls_against`, once, with who wants each side
+/// firsthand; by the first goal's title.
+fn goals_pull(reading: &Reading<'_>) -> Vec<Pull> {
+    let goal_pulls = reading.goal_pulls();
+    let secondhand = reading.secondhand_stances();
+    let mut pairs: BTreeSet<(usize, usize)> = BTreeSet::new();
+    for (from, to) in &goal_pulls.pulls {
+        if from != to {
+            pairs.insert((*from.min(to), *from.max(to)));
+        }
+    }
+    let firsthand = |place: usize| -> Option<(DocumentReference, Vec<DocumentReference>)> {
+        let (at, slug) = goal_pulls.goals.get(place)?;
+        let wanted_by = reading
+            .stances(&secondhand, *at, slug, WANTED_BY)
+            .into_iter()
+            .filter(|stance| !stance.secondhand_only)
+            .map(|stance| stance.who)
+            .collect();
+        Some((reading.reference(slug), wanted_by))
+    };
+    let mut pulls: Vec<Pull> = pairs
+        .into_iter()
+        .filter_map(|(one, other)| {
+            let one = firsthand(one)?;
+            let other = firsthand(other)?;
+            let order =
+                |(goal, _): &(DocumentReference, _)| (goal.title.clone(), goal.slug.clone());
+            let ((goal, wanted_by), (against, against_wanted_by)) = if order(&one) <= order(&other)
+            {
+                (one, other)
+            } else {
+                (other, one)
+            };
+            Some(Pull {
+                goal,
+                against,
+                wanted_by,
+                against_wanted_by,
+            })
+        })
+        .collect();
+    pulls.sort_by(|left, right| {
+        (
+            &left.goal.title,
+            &left.goal.slug,
+            &left.against.title,
+            &left.against.slug,
+        )
+            .cmp(&(
+                &right.goal.title,
+                &right.goal.slug,
+                &right.against.title,
+                &right.against.slug,
+            ))
+    });
+    pulls
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+    use crate::folder_read::judge_folder;
+    use crate::organization_chart::organization_chart;
+    use crate::organization_document::OrganizationDocument;
+    use crate::shape::type_of_document_slug;
+    use crate::source_text::SourceText;
+
+    const TODAY: &str = "2026-11-25";
+    const LEAD: &str = "organization/roles/lead";
+    const CLERK: &str = "organization/roles/clerk";
+    const FINANCE: &str = "organization/roles/finance";
+    const TEAM: &str = "organization/units/team";
+    const OFFICE: &str = "organization/units/office";
+    const THRESHOLD: &str = "organization/decisions/threshold";
+    const VENDOR: &str = "organization/decisions/vendor";
+    const DATABASE: &str = "organization/systems/database";
+
+    /// A claim's lines; an answer that is a slug is a link.
+    fn claim(
+        says: &str,
+        answer: &str,
+        basis: &str,
+        when: &str,
+        source: &str,
+        quote: &str,
+    ) -> String {
+        let key = if answer.starts_with("organization/") {
+            "to"
+        } else {
+            "value"
+        };
+        format!(
+            "  - says: {says}\n    {key}: {answer}\n    basis: {basis}\n    when: {when}\n    source: {source}\n    quote: \"{quote}\"\n"
+        )
+    }
+
+    /// A claim of the manual, dated 2025-06-01.
+    fn written(says: &str, answer: &str) -> String {
+        claim(
+            says,
+            answer,
+            "written",
+            "2025-06-01",
+            "sources/manual.md",
+            &format!("The manual says {says} is {answer}."),
+        )
+    }
+
+    /// A claim `by` said in the meeting of 2026-11-12.
+    fn said(says: &str, answer: &str, by: &str) -> String {
+        with(
+            claim(
+                says,
+                answer,
+                "said",
+                "2026-11-12",
+                "sources/meeting.md",
+                &format!("In the meeting {says} was {answer}."),
+            ),
+            "by",
+            by,
+        )
+    }
+
+    /// A claim seen while shadowing on 2026-11-20.
+    fn seen(says: &str, answer: &str) -> String {
+        claim(
+            says,
+            answer,
+            "seen",
+            "2026-11-20",
+            "sources/shadowing.md",
+            &format!("Shadowing showed {says} as {answer}."),
+        )
+    }
+
+    /// `claim` with one more key.
+    fn with(claim: String, key: &str, value: &str) -> String {
+        format!("{claim}    {key}: {value}\n")
+    }
+
+    /// A document whose type is its folder's, with open questions and the person's reading.
+    fn noted(
+        slug: &str,
+        title: &str,
+        claims: &[String],
+        questions: &[&str],
+        reading: &str,
+    ) -> (String, String) {
+        let kind = type_of_document_slug(slug).unwrap().name();
+        let claims = if claims.is_empty() {
+            " []\n".to_string()
+        } else {
+            format!("\n{}", claims.concat())
+        };
+        let questions: String = questions
+            .iter()
+            .map(|question| format!("- {question}\n"))
+            .collect();
+        (
+            slug.to_string(),
+            format!(
+                "---\ntype: {kind}\ntitle: {title}\nsummary: S.\nclaims:{claims}---\n\n## Summary\n\n## Open questions\n{questions}\n## My reading\n{reading}\n"
+            ),
+        )
+    }
+
+    fn document(slug: &str, title: &str, claims: &[String]) -> (String, String) {
+        noted(slug, title, claims, &[], "")
+    }
+
+    /// The lead and the clerk in the team, the finance seat in the office, the team and the
+    /// office, with `more`; every claim must be read.
+    fn folder(more: Vec<(String, String)>) -> FolderRead {
+        let mut documents = vec![
+            document(LEAD, "Lead", &[written("in", TEAM)]),
+            document(CLERK, "Clerk", &[written("in", TEAM)]),
+            document(FINANCE, "Finance", &[written("in", OFFICE)]),
+            document(TEAM, "Team", &[]),
+            document(OFFICE, "Office", &[]),
+        ];
+        for (slug, text) in more {
+            documents.retain(|(known, _)| *known != slug);
+            documents.push((slug, text));
+        }
+        let read = documents
+            .into_iter()
+            .map(|(slug, text)| {
+                (
+                    slug,
+                    OrganizationDocument::read(text).map_err(|reason| reason.to_string()),
+                )
+            })
+            .collect();
+        let folder = judge_folder(
+            read,
+            |cited| {
+                cited
+                    .into_iter()
+                    .map(|path| (path, SourceText::NotReadableHere))
+                    .collect()
+            },
+            Vec::new(),
+            BTreeSet::new(),
+        );
+        let problems: Vec<_> = folder
+            .documents
+            .iter()
+            .flat_map(|read| &read.judgement.problems)
+            .collect();
+        assert!(problems.is_empty(), "{problems:?}");
+        folder
+    }
+
+    fn report(more: Vec<(String, String)>) -> OrganizationReport {
+        organization_report(&folder(more), TODAY)
+    }
+
+    fn places(findings: &[Finding]) -> Vec<(&str, &str)> {
+        findings
+            .iter()
+            .map(|finding| (finding.slug.as_str(), finding.says))
+            .collect()
+    }
+
+    fn finding<'a>(findings: &'a [Finding], slug: &str, says: &str) -> &'a Finding {
+        findings
+            .iter()
+            .find(|finding| finding.slug == slug && finding.says == says)
+            .unwrap()
+    }
+
+    /// Each side as (answer slug or literal, retired).
+    fn answers(sides: &[Side]) -> Vec<(&str, Option<Retired>)> {
+        sides
+            .iter()
+            .map(|side| (side.to.as_deref().unwrap_or(&side.answer), side.retired))
+            .collect()
+    }
+
+    #[test]
+    fn a_spoken_claim_is_counted_and_dated_and_neither_its_speaker_nor_words_nor_file_appear() {
+        let quote = "Only the clerk ever told me this.";
+        let source = "sources/2026-11-14-hallway-with-the-clerk.md";
+        let found = report(vec![document(
+            THRESHOLD,
+            "Threshold",
+            &[
+                written("decided_by", LEAD),
+                with(
+                    claim("decided_by", OFFICE, "said", "2026-11-14", source, quote),
+                    "by",
+                    CLERK,
+                ),
+                seen("decided_by", OFFICE),
+            ],
+        )]);
+        let json = serde_json::to_string(&found).unwrap();
+        assert!(!json.contains(quote), "{json}");
+        assert!(!json.contains("hallway-with-the-clerk"), "{json}");
+        assert!(!json.contains(CLERK), "{json}");
+        let place = finding(&found.paper_and_practice, THRESHOLD, "decided_by");
+        assert_eq!(answers(&place.practice), [(OFFICE, None)]);
+        let practice = place.practice.first().unwrap();
+        assert_eq!(
+            practice.said,
+            Some(Heard {
+                count: 1,
+                latest: "2026-11-14".into()
+            })
+        );
+        assert_eq!(
+            practice.seen,
+            Some(Heard {
+                count: 1,
+                latest: "2026-11-20".into()
+            })
+        );
+        assert!(practice.written.is_empty());
+        assert_eq!(found.left_out.spoken, 2);
+    }
+
+    #[test]
+    fn a_stance_known_only_secondhand_is_left_out_of_the_pull_and_counted_and_a_firsthand_one_is_in(
+    ) {
+        let pull = |wanted: String| {
+            report(vec![
+                document(
+                    "organization/goals/fast",
+                    "Fast",
+                    &[wanted, written("pulls_against", "organization/goals/cheap")],
+                ),
+                document(
+                    "organization/goals/cheap",
+                    "Cheap",
+                    &[said("wanted_by", FINANCE, FINANCE)],
+                ),
+            ])
+        };
+        let secondhand = pull(said("wanted_by", TEAM, FINANCE));
+        assert_eq!(secondhand.goals_pull.len(), 1);
+        let only = secondhand.goals_pull.first().unwrap();
+        assert_eq!(only.against.slug, "organization/goals/fast");
+        assert_eq!(only.against_wanted_by, []);
+        assert_eq!(slugs(&only.wanted_by), [FINANCE]);
+        assert_eq!(secondhand.left_out.secondhand, 1);
+
+        let firsthand = pull(said("wanted_by", TEAM, LEAD));
+        let only = firsthand.goals_pull.first().unwrap();
+        assert_eq!(slugs(&only.against_wanted_by), [TEAM]);
+        assert_eq!(firsthand.left_out.secondhand, 0);
+    }
+
+    fn slugs(references: &[DocumentReference]) -> Vec<&str> {
+        references
+            .iter()
+            .map(|reference| reference.slug.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn paper_and_practice_take_out_of_date_paper_and_written_against_spoken_and_the_rest_has_more_than_one_answer(
+    ) {
+        let found = report(vec![
+            document(
+                THRESHOLD,
+                "Threshold",
+                &[
+                    written("decided_by", LEAD),
+                    with(said("decided_by", FINANCE, LEAD), "since", "2026-11-01"),
+                    said("threshold", "500", LEAD),
+                    said("threshold", "700", CLERK),
+                ],
+            ),
+            document(
+                DATABASE,
+                "Database",
+                &[written("owned_by", TEAM), said("owned_by", OFFICE, LEAD)],
+            ),
+            document(
+                VENDOR,
+                "Vendor",
+                &[
+                    written("decided_by", LEAD),
+                    written("threshold", "300"),
+                    claim(
+                        "threshold",
+                        "400",
+                        "written",
+                        "2025-07-01",
+                        "sources/policy.md",
+                        "The policy says 400.",
+                    ),
+                ],
+            ),
+        ]);
+        assert_eq!(
+            places(&found.paper_and_practice),
+            [(THRESHOLD, "decided_by"), (DATABASE, "owned_by")]
+        );
+        let out_of_date = finding(&found.paper_and_practice, THRESHOLD, "decided_by");
+        assert_eq!(
+            answers(&out_of_date.paper),
+            [(LEAD, Some(Retired::Replaced))]
+        );
+        assert_eq!(answers(&out_of_date.practice), [(FINANCE, None)]);
+        let differing = finding(&found.paper_and_practice, DATABASE, "owned_by");
+        assert_eq!(answers(&differing.paper), [(TEAM, None)]);
+        assert_eq!(answers(&differing.practice), [(OFFICE, None)]);
+
+        assert_eq!(
+            places(&found.more_than_one_answer),
+            [(THRESHOLD, "threshold"), (VENDOR, "threshold")]
+        );
+        for place in &found.more_than_one_answer {
+            assert_eq!(place.paper, []);
+            assert_eq!(place.practice.len(), 2);
+        }
+    }
+
+    #[test]
+    fn a_place_out_of_date_and_differing_is_one_finding_with_both_kinds_of_paper() {
+        let found = report(vec![document(
+            THRESHOLD,
+            "Threshold",
+            &[
+                written("decided_by", LEAD),
+                with(
+                    claim(
+                        "decided_by",
+                        OFFICE,
+                        "written",
+                        "2026-10-01",
+                        "sources/memo.md",
+                        "The memo moves it to the office.",
+                    ),
+                    "since",
+                    "2026-10-01",
+                ),
+                said("decided_by", FINANCE, CLERK),
+            ],
+        )]);
+        assert_eq!(
+            places(&found.paper_and_practice),
+            [(THRESHOLD, "decided_by")]
+        );
+        assert_eq!(found.more_than_one_answer, []);
+        let place = finding(&found.paper_and_practice, THRESHOLD, "decided_by");
+        assert_eq!(
+            answers(&place.paper),
+            [(OFFICE, None), (LEAD, Some(Retired::Replaced))]
+        );
+        assert_eq!(answers(&place.practice), [(FINANCE, None)]);
+    }
+
+    #[test]
+    fn an_answer_shows_its_three_newest_written_claims_and_counts_the_rest_but_never_a_ruled_out_one(
+    ) {
+        let dated = |when: &str| {
+            claim(
+                "owned_by",
+                TEAM,
+                "written",
+                when,
+                "sources/manual.md",
+                &format!("Written on {when}."),
+            )
+        };
+        let found = report(vec![document(
+            DATABASE,
+            "Database",
+            &[
+                dated("2025-01-01"),
+                dated("2025-03-01"),
+                with(dated("2025-12-01"), "ruled_out", "2026-11-21"),
+                dated("2025-02-01"),
+                dated("2025-04-01"),
+                said("owned_by", TEAM, LEAD),
+                said("owned_by", OFFICE, LEAD),
+                with(
+                    claim(
+                        "owned_by",
+                        OFFICE,
+                        "said",
+                        "2026-11-13",
+                        "sources/meeting.md",
+                        "The clerk said the office.",
+                    ),
+                    "by",
+                    CLERK,
+                ),
+            ],
+        )]);
+        let place = finding(&found.paper_and_practice, DATABASE, "owned_by");
+        let paper = place.paper.first().unwrap();
+        let days: Vec<&str> = paper
+            .written
+            .iter()
+            .map(|written| written.when.as_str())
+            .collect();
+        assert_eq!(days, ["2025-04-01", "2025-03-01", "2025-02-01"]);
+        assert_eq!(paper.written_more, 1);
+        assert_eq!(
+            paper.said,
+            Some(Heard {
+                count: 1,
+                latest: "2026-11-12".into()
+            })
+        );
+        assert_eq!(paper.seen, None);
+        let practice = place.practice.first().unwrap();
+        assert_eq!(practice.said.as_ref().map(|heard| heard.count), Some(2));
+    }
+
+    #[test]
+    fn the_basis_counts_claims_not_ruled_out_their_sources_and_their_first_and_last_day() {
+        let found = report(vec![document(
+            THRESHOLD,
+            "Threshold",
+            &[
+                with(
+                    claim(
+                        "threshold",
+                        "100",
+                        "written",
+                        "2024-01-01",
+                        "sources/old.md",
+                        "Old 100.",
+                    ),
+                    "ruled_out",
+                    "2026-11-21",
+                ),
+                said("threshold", "500", LEAD),
+                seen("threshold", "500"),
+            ],
+        )]);
+        assert_eq!(
+            found.basis,
+            Basis {
+                sources: 3,
+                claims: 5,
+                from: Some("2025-06-01".into()),
+                to: Some("2026-11-20".into()),
+            }
+        );
+        let empty = organization_report(&FolderRead::default(), TODAY);
+        assert_eq!(
+            empty.basis,
+            Basis {
+                sources: 0,
+                claims: 0,
+                from: None,
+                to: None
+            }
+        );
+    }
+
+    #[test]
+    fn what_no_one_holds_is_the_charts_tray_and_not_known_holds_only_the_other_missing_relations() {
+        let more = vec![
+            document(THRESHOLD, "Threshold", &[]),
+            document(DATABASE, "Database", &[written("owned_by", TEAM)]),
+            document("organization/work/refunds", "Refunds", &[]),
+            document(CLERK, "Clerk", &[]),
+        ];
+        let read = folder(more);
+        let found = organization_report(&read, TODAY);
+        let tray: Vec<(String, HoldingType, Hold)> = organization_chart(&read, TODAY)
+            .held_by_no_one
+            .into_iter()
+            .map(|holding| (holding.slug, holding.kind, holding.hold))
+            .collect();
+        let held: Vec<(String, HoldingType, Hold)> = found
+            .held_by_no_one
+            .iter()
+            .map(|holding| (holding.slug.clone(), holding.kind, holding.hold))
+            .collect();
+        assert_eq!(held, tray);
+        assert_eq!(
+            held.iter()
+                .map(|(slug, _, _)| slug.as_str())
+                .collect::<Vec<_>>(),
+            [THRESHOLD, "organization/work/refunds"]
+        );
+        let missing: Vec<(&str, &str)> = found
+            .not_known
+            .iter()
+            .map(|row| (row.slug.as_str(), row.says.as_str()))
+            .collect();
+        assert_eq!(missing, [(CLERK, "in")]);
+    }
+
+    #[test]
+    fn a_pull_recorded_from_both_goals_is_one_pair_under_the_title_that_sorts_first() {
+        let found = report(vec![
+            document(
+                "organization/goals/a",
+                "Zero waste",
+                &[written("pulls_against", "organization/goals/b")],
+            ),
+            document(
+                "organization/goals/b",
+                "Speed",
+                &[
+                    written("pulls_against", "organization/goals/a"),
+                    written("pulls_against", "organization/goals/b"),
+                ],
+            ),
+            document(
+                "organization/goals/c",
+                "Calm",
+                &[with(
+                    written("pulls_against", "organization/goals/a"),
+                    "ruled_out",
+                    "2026-11-21",
+                )],
+            ),
+        ]);
+        let pairs: Vec<(&str, &str)> = found
+            .goals_pull
+            .iter()
+            .map(|pull| (pull.goal.title.as_str(), pull.against.title.as_str()))
+            .collect();
+        assert_eq!(pairs, [("Speed", "Zero waste")]);
+    }
+
+    #[test]
+    fn a_promise_past_due_counts_its_days_late_names_its_one_maker_and_the_latest_comes_last() {
+        let commitment = |name: &str, makers: &[&str], due: &str| {
+            let mut claims: Vec<String> = makers
+                .iter()
+                .map(|maker| written("promised_by", maker))
+                .collect();
+            claims.push(written("due", due));
+            document(&format!("organization/commitments/{name}"), name, &claims)
+        };
+        let found = report(vec![
+            commitment("a-recent", &[LEAD], "2026-11-24"),
+            commitment("b-long", &[LEAD, CLERK], "2026-10-26"),
+            commitment("c-soon", &[LEAD], "2026-12-01"),
+        ]);
+        let late: Vec<(&str, Option<&str>, i64)> = found
+            .past_due
+            .iter()
+            .map(|late| {
+                (
+                    late.title.as_str(),
+                    late.promised_by.as_ref().map(|seat| seat.slug.as_str()),
+                    late.days_late,
+                )
+            })
+            .collect();
+        assert_eq!(late, [("b-long", None, 30), ("a-recent", Some(LEAD), 1)]);
+    }
+
+    #[test]
+    fn open_questions_and_readings_are_counted_and_their_words_appear_nowhere() {
+        let question = "Who really signs the vendor contract?";
+        let mine = "The finance seat seems to dodge this.";
+        let found = report(vec![
+            noted(
+                VENDOR,
+                "Vendor",
+                &[],
+                &[question, "Is there a backup vendor?"],
+                mine,
+            ),
+            noted(DATABASE, "Database", &[written("owned_by", TEAM)], &[], ""),
+        ]);
+        let json = serde_json::to_string(&found).unwrap();
+        assert!(!json.contains(question), "{json}");
+        assert!(!json.contains(mine), "{json}");
+        assert_eq!(found.left_out.open_questions, 2);
+        assert_eq!(found.left_out.readings, 1);
+    }
+
+    #[test]
+    fn spoken_claims_count_as_left_out_only_where_the_report_counts_them() {
+        let found = report(vec![
+            document(DATABASE, "Database", &[said("owned_by", TEAM, LEAD)]),
+            document(
+                THRESHOLD,
+                "Threshold",
+                &[
+                    said("threshold", "500", LEAD),
+                    said("threshold", "700", CLERK),
+                ],
+            ),
+        ]);
+        assert_eq!(
+            places(&found.more_than_one_answer),
+            [(THRESHOLD, "threshold")]
+        );
+        assert_eq!(found.left_out.spoken, 2);
+    }
+
+    #[test]
+    fn findings_keep_the_folders_order_then_the_relations_and_sides_go_standing_first_then_by_answer(
+    ) {
+        let found = report(vec![
+            document(
+                THRESHOLD,
+                "Threshold",
+                &[
+                    said("outcome", "pay", LEAD),
+                    said("outcome", "hold", CLERK),
+                    said("threshold", "700", LEAD),
+                    said("threshold", "500", CLERK),
+                    seen("threshold", "600"),
+                ],
+            ),
+            document(
+                DATABASE,
+                "Database",
+                &[
+                    said("owned_by", TEAM, LEAD),
+                    said("owned_by", OFFICE, CLERK),
+                ],
+            ),
+        ]);
+        assert_eq!(
+            places(&found.more_than_one_answer),
+            [
+                (THRESHOLD, "threshold"),
+                (THRESHOLD, "outcome"),
+                (DATABASE, "owned_by")
+            ]
+        );
+        let threshold = finding(&found.more_than_one_answer, THRESHOLD, "threshold");
+        assert_eq!(
+            answers(&threshold.practice),
+            [("500", None), ("600", None), ("700", None)]
+        );
+    }
+}

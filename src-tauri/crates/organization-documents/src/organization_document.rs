@@ -162,6 +162,11 @@ impl OrganizationDocument {
         }
     }
 
+    /// Whether the person wrote anything under their own section.
+    pub fn has_reading(&self) -> bool {
+        !self.my_reading.is_empty()
+    }
+
     /// The frontmatter's text.
     pub fn region_text(&self) -> &str {
         self.raw.get(self.region.clone()).unwrap_or_default()

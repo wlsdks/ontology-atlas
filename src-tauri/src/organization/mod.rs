@@ -1,5 +1,5 @@
 //! The organization folder's commands: the Organization screen's one read, the brief before a
-//! meeting, the org chart, the judge of an agent's write, a person's ruling and its Undo, and the read log. The rules are
+//! meeting, the org chart, the report, the judge of an agent's write, a person's ruling and its Undo, and the read log. The rules are
 //! `organization_documents`; reads run on the folder's read pool, and every write goes through
 //! the path a person's save takes, checked against the version that was read.
 
@@ -9,8 +9,8 @@ use confined_files::VaultRoot;
 use organization_documents::{
     append_read_entry, judge_write, meeting_brief, overview, read_folder, read_sources,
     refuse_outside_organization, restore_ruled_out, rule_out, CurrentFile, MeetingBrief,
-    OrganizationChart, Overview, RulingRefusal, Unreadable, WriteJudgement, READ_LOG_PATH,
-    READ_LOG_SLUG,
+    OrganizationChart, OrganizationReport, Overview, RulingRefusal, Unreadable, WriteJudgement,
+    READ_LOG_PATH, READ_LOG_SLUG,
 };
 use serde::Serialize;
 
@@ -182,6 +182,24 @@ pub(crate) async fn organization_chart(
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
         Ok(organization_documents::organization_chart(
+            &read_folder(&vault),
+            &today,
+        ))
+    })
+    .await?)
+}
+
+/// The report of the granted folder at `root_path` on `today`: its findings for the customer,
+/// with no speaker and no spoken words. Only a folder that is not granted or cannot be opened
+/// fails the call.
+#[tauri::command]
+pub(crate) async fn organization_report(
+    root_path: String,
+    today: String,
+) -> Result<OrganizationReport, String> {
+    let vault = open(&root_path)?;
+    Ok(run_on(Pool::Read, move || {
+        Ok(organization_documents::organization_report(
             &read_folder(&vault),
             &today,
         ))
@@ -709,6 +727,26 @@ mod tests {
         let json = serde_json::to_value(chart(folder.root()).unwrap()).unwrap();
         assert_eq!(json["units"].as_array().map(Vec::len), Some(3));
         assert_eq!(json["seats"].as_array().map(Vec::len), Some(4));
+        assert_eq!(
+            json["heldByNoOne"][0]["slug"],
+            "organization/decisions/vendor-choice"
+        );
+    }
+
+    #[test]
+    fn the_report_refuses_a_folder_not_granted_or_missing_and_reads_a_granted_one() {
+        let folder = Folder::plant("report");
+        let report = |root: String| block_on(organization_report(root, "2026-11-25".into()));
+        let refused = report(folder.base.join("elsewhere").to_string_lossy().to_string());
+        assert_eq!(refused, Err("vault-root-not-granted".to_string()));
+        assert!(report(folder.base.join("gone").to_string_lossy().to_string()).is_err());
+
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("crates/organization-documents/tests/fixtures/folder");
+        let _ = std::fs::remove_dir_all(folder.path("organization"));
+        copy_folder(&fixture, &folder.vault);
+        let json = serde_json::to_value(report(folder.root()).unwrap()).unwrap();
+        assert_eq!(json["basis"]["claims"], 35);
         assert_eq!(
             json["heldByNoOne"][0]["slug"],
             "organization/decisions/vendor-choice"
