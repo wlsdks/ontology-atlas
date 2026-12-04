@@ -63,7 +63,7 @@ import { useOrganizationChart } from '../model/use-organization-chart';
 import { useOrganizationReport } from '../model/use-organization-report';
 import { reportStage } from '../model/report-stage';
 import { readDifference, type ReadDifference } from '../model/read-difference';
-import { factNames, relationLabel as labelOfRelation } from '../model/relation-label';
+import { factNames, relationLabel as labelOfRelation, type RelationWords } from '../model/relation-label';
 import { sourcesReadInTurn } from '../model/sources-read';
 import { useOrganizationSources } from '../model/use-organization-sources';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
@@ -435,7 +435,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   );
 
   const titleOf = useCallback((slug: string) => documents.get(slug)?.title || slug, [documents]);
-  const relationLabel = useCallback((says: string) => labelOfRelation(says, { has: (key) => t.has(key), word: (key) => t(key) }), [t]);
+  const relationLabel = useCallback((says: string) => labelOfRelation(says, t.raw('relations') as RelationWords), [t]);
   const answerLabel = useCallback(
     (says: string, answer: string) => (says === 'state' && t.has(`states.${answer}`) ? t(`states.${answer}`) : answer),
     [t],

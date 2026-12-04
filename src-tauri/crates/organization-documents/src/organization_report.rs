@@ -5,7 +5,10 @@
 //!
 //! The report never says who said something and never repeats what was said: no type here has a
 //! field for a speaker, nor for the quote or the source of a `said` or `seen` claim. Those claims
-//! reach the report only as a count and a date.
+//! reach the report only as a count and a date. Two fields hold words a writer chose, a literal
+//! answer and a fact's name in `says`; the own-words rule withholds either when it repeats a
+//! spoken quote of its place, and a fact's name is also withheld when it names a file a spoken or
+//! seen claim cites, leaving `says: fact`.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -17,7 +20,7 @@ use crate::folder_read::FolderRead;
 use crate::folder_reading::{only_answer, DocumentReference, Reading, PROMISED_BY};
 use crate::organization_chart::{days_between, held_by_no_one, missing_holder, Hold, HoldingType};
 use crate::overview::{relations, OverviewAnswer, OverviewRelation};
-use crate::shape::{self, DocumentType, STANCES};
+use crate::shape::{self, fact_name, DocumentType, FACT, STANCES};
 use crate::signals::Retired;
 
 const WANTED_BY: &str = "wanted_by";
@@ -224,6 +227,32 @@ fn repeats_a_quote(answer: &str, quotes: &[&str]) -> bool {
     })
 }
 
+/// What a place's `says` shows in the report: a relation's word, or a fact's name unless the name
+/// repeats a spoken or seen quote of the place by the own-words rule or names a file a spoken or
+/// seen claim cites (as [`same_file_key`] finds it, with or without its folder or its extension).
+/// A withheld name leaves `fact`.
+fn shown_says(says: &str, claims: &RelationClaims<'_>, spoken_sources: &HashSet<String>) -> String {
+    let Some(name) = fact_name(says) else {
+        return says.to_string();
+    };
+    let spoken_quotes: Vec<&str> = claims
+        .iter()
+        .filter(|(claim, _)| claim.basis != shape::Basis::Written)
+        .map(|(claim, _)| claim.quote.as_str())
+        .collect();
+    let name_key = same_file_key(name);
+    let names_a_file = spoken_sources.iter().any(|path| {
+        let file = path.rsplit('/').next().unwrap_or(path);
+        let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
+        !stem.is_empty() && name_key.contains(stem)
+    });
+    if names_a_file || repeats_a_quote(name, &spoken_quotes) {
+        FACT.to_string()
+    } else {
+        says.to_string()
+    }
+}
+
 fn side(
     answer: &OverviewAnswer,
     claims: &RelationClaims<'_>,
@@ -412,7 +441,7 @@ pub fn organization_report(folder: &FolderRead, today: &str) -> OrganizationRepo
                     slug: read.slug.clone(),
                     title: reading.title_of(&read.slug).to_string(),
                     kind,
-                    says: relation.says.clone(),
+                    says: shown_says(&relation.says, &claims, &spoken_sources),
                     paper,
                     practice,
                 }
@@ -1607,5 +1636,80 @@ mod tests {
             answers(&threshold.practice),
             [("500", None), ("600", None), ("700", None)]
         );
+    }
+
+    #[test]
+    fn a_facts_name_that_repeats_spoken_words_or_names_a_spoken_file_is_withheld_as_fact() {
+        const WORK: &str = "organization/work/refunds";
+        const INTERVIEW: &str = "sources/2026-11-10-claims-lead-interview.md";
+        let fact = |name: &str, value: &str, spoken: Option<&str>, quote: &str| {
+            let basis = match spoken {
+                Some(by) => format!(
+                    "basis: said\n    by: {by}\n    when: 2026-11-10\n    source: {INTERVIEW}"
+                ),
+                None => {
+                    "basis: written\n    when: 2025-01-01\n    source: sources/2025-01-01-policy.md"
+                        .to_string()
+                }
+            };
+            format!("  - says: fact\n    name: \"{name}\"\n    value: \"{value}\"\n    {basis}\n    quote: \"{quote}\"\n")
+        };
+        let pair = |name: &str, spoken_quote: &str, written_quote: &str| {
+            vec![
+                fact(name, "said", Some(LEAD), spoken_quote),
+                fact(name, "written", None, written_quote),
+            ]
+        };
+        let claims: Vec<String> = [
+            pair(
+                "CFO overrides every refund we approve",
+                "Honestly the CFO overrides every refund we approve, it is a joke.",
+                "The CFO does not review individual refunds.",
+            ),
+            pair(
+                "we will miss the audit again",
+                "we will miss the audit again",
+                "The audit is on track.",
+            ),
+            pair(
+                "2026-11-10-claims-lead-interview.md",
+                "We get around 3,500 a month.",
+                "About 3,000 claims arrive a month.",
+            ),
+            pair(
+                "notes 2026-11-10-Claims-Lead-Interview",
+                "The backlog is sixty claims.",
+                "The backlog is forty claims.",
+            ),
+            pair(
+                "refunds approved",
+                "We have refunds approved by the lead, every one.",
+                "Refunds are approved by finance.",
+            ),
+        ]
+        .concat();
+        let found = report(vec![document(WORK, "Refunds", &claims)]);
+        let says: Vec<&str> = found
+            .paper_and_practice
+            .iter()
+            .chain(&found.more_than_one_answer)
+            .map(|finding| finding.says.as_str())
+            .collect();
+        assert_eq!(
+            says,
+            ["fact", "fact", "fact", "fact", "fact:refunds approved"]
+        );
+        let serialized = serde_json::to_string(&found).unwrap();
+        for withheld in [
+            "CFO overrides every refund we approve",
+            "we will miss the audit again",
+            "2026-11-10-claims-lead-interview",
+        ] {
+            assert!(!serialized.contains(withheld), "{withheld}");
+        }
+        assert!(found
+            .not_known
+            .iter()
+            .all(|missing| fact_name(&missing.says).is_none() && missing.says != FACT));
     }
 }

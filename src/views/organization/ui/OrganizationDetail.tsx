@@ -11,7 +11,7 @@ import type {
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button, controlClass } from '@/shared/ui';
 
-import { factName, relationLabel } from '../model/relation-label';
+import { factName, relationLabel, type RelationWords } from '../model/relation-label';
 import { ClaimLine } from './ClaimLine';
 import { TypeGlyph } from './type-mark';
 
@@ -180,7 +180,7 @@ function RelationBlock({
 }) {
   const t = useTranslations('organization');
   const linkClass = cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'text-left');
-  const label = relationLabel(relation.says, { has: (key) => t.has(key), word: (key) => t(key) });
+  const label = relationLabel(relation.says, t.raw('relations') as RelationWords);
   const fact = factName(relation.says);
   const retiredWords = (answer: OverviewAnswer) => {
     switch (answer.retired) {
@@ -203,7 +203,7 @@ function RelationBlock({
       )}
     >
       <h3
-        aria-label={fact === null ? undefined : `${t('relations.fact')}: ${fact}`}
+        aria-label={fact === null ? undefined : `${t('relations.fact')} · ${fact}`}
         className="text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]"
       >
         {label}
