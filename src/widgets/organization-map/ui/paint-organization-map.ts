@@ -32,6 +32,8 @@ export interface OrganizationMapPaint {
    * zoom, so a width holds until the fonts load or the text changes. The map clears it on fonts ready.
    */
   textWidths?: Map<string, number>;
+  /** The relation being drawn: from a document to the pointer or the target, in world units. */
+  pending?: { from: MapPoint; to: MapPoint } | null;
 }
 
 const LINK_WIDTH_PX = 1;
@@ -79,6 +81,7 @@ export function paintOrganizationMap(paint: OrganizationMapPaint): void {
     if (!from || !to) continue;
     paintLink(paint, link, from, to, isLitLink(link));
   }
+  if (paint.pending) paintPendingLine(paint, paint.pending);
 
   const byEmphasis = [...paint.documents].sort((a, b) => paint.emphasisOf(a.slug) - paint.emphasisOf(b.slug) || Number(a.slug === paint.selectedSlug) - Number(b.slug === paint.selectedSlug));
   for (const document of byEmphasis) {
@@ -92,6 +95,22 @@ export function paintOrganizationMap(paint: OrganizationMapPaint): void {
 
   paintWords(paint, screens, radiusPx, paint.links.filter(isLitLink), dots);
   ctx.globalAlpha = 1;
+}
+
+/** The relation being drawn: one lit line, under the nodes so it leaves from the ring's edge. */
+function paintPendingLine(paint: OrganizationMapPaint, pending: { from: MapPoint; to: MapPoint }): void {
+  const { ctx, tokens, view, viewport } = paint;
+  const from = worldToScreen(view, viewport, pending.from);
+  const to = worldToScreen(view, viewport, pending.to);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = tokens.ink.selectedRing;
+  ctx.lineWidth = SELECTED_RING_WIDTH_PX;
+  ctx.lineCap = 'round';
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y);
+  ctx.lineTo(to.x, to.y);
+  ctx.stroke();
 }
 
 /** Whether the map draws every node as a dot: the least node's radius falls below the dot size. */
