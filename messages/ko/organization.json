@@ -243,5 +243,8 @@
     "factTooLong": "사실의 이름이나 값이 너무 길어요",
     "unreadable": "파일을 읽을 수 없어요",
     "other": "모양에 맞지 않아요"
+  },
+  "sourceQuote": {
+    "close": "닫기"
   }
 }

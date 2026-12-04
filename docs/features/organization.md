@@ -142,8 +142,12 @@ claims it ruled out and the date; Undo hands exactly those to
 of the same relation. Open questions name the role to ask. When the person
 wrote under `## My reading`, one line says so; its text is never shown or sent.
 Show in Finder selects the document's file. A source file's name opens the
-Wiki's Sources (no longer on this folder's rail); no address selects the file
-itself yet.
+file where the person stands: a centred dialog titled with its name, showing
+its text with the quote marked and scrolled into view, and Show in Finder. The
+quote is found as the quote check finds it (NFC, whitespace runs as one
+space), so a quote across a line break is marked on each line. A file with no
+text reader here (a PDF, an image) or one that cannot be read shows its name
+and Show in Finder only. Escape and Close return focus to the file's name.
 
 **Copy what to ask** puts the Not known yet rows on the clipboard as a
 checklist, one heading per role to ask.

@@ -259,9 +259,22 @@ test.describe("organization read-the-sources turn", () => {
 
   test("a turn from the Wiki's dock in an organization folder meets the same judge, with no concept tools", async ({ page }) => {
     const harness = await openWithAgent(page, FIXTURE_OVERVIEW, { refused: [RULING_CHANGED] }, { permissionFile: ROLE_PATH, permissionText: ROLE_TEXT });
-    // The rail has no Wiki here; a quote's source still opens it.
+    // A quote's source opens in place, and Escape gives focus back to it. This one is not in the
+    // folder, so only its name and the reveal show.
+    const source = page.getByTestId("organization-claim-source").first();
+    await source.click();
+    const dialog = page.getByTestId("organization-source-quote");
+    await expect(dialog.getByTestId("organization-source-quote-title")).toHaveText(await source.innerText());
+    await expect(dialog.getByTestId("organization-source-quote-reveal")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(source).toBeFocused();
+    // The rail has no Wiki here; its address still opens it.
     await expect(page.getByTestId("app-nav-rail-item-library")).toHaveCount(0);
-    await page.getByTestId("organization-claim-source").first().click();
+    await page.evaluate(() => {
+      history.pushState(null, "", "/en/library/");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
     await page.waitForURL(/\/en\/library\//);
     await openWikiPlace(page);
     await page.getByTestId("library-open-conversation").click();

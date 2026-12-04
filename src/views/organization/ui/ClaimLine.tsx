@@ -1,12 +1,16 @@
+import { useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
+import { useLocalVaultState } from '@/entities/vault-session';
 
 import { cn } from '@/shared/lib/cn';
 import type { OverviewClaim, OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { controlClass } from '@/shared/ui';
-import { Link } from '@/shared/ui/routing/link';
 
 import { holderOf } from '../model/organization-lists';
 import { BasisMark } from './basis-mark';
+import { SourceQuoteDialog } from './SourceQuoteDialog';
 
 const fileName = (path: string) => path.split('/').pop() ?? path;
 
@@ -21,6 +25,9 @@ export function ClaimLine({ claim, documents, titleOf }: {
   const when = new Date(`${claim.when}T00:00:00`);
   const age = Number.isNaN(when.getTime()) ? null : format.relativeTime(when, { now: new Date() });
   const holder = claim.by ? holderOf(documents, claim.by) : '';
+  const vault = useLocalVaultState('handle');
+  const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
+  const [sourceOpen, setSourceOpen] = useState(false);
   return (
     <li data-testid="organization-claim" data-basis={claim.basis} className="flex min-w-0 flex-col gap-0.5">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-label text-[color:var(--color-text-tertiary)]">
@@ -36,19 +43,21 @@ export function ClaimLine({ claim, documents, titleOf }: {
         “{claim.quote}”
       </p>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-label">
-        <Link
-          to="/$locale/library/"
-          search={{ tab: 'sources' }}
+        <button
+          type="button"
           data-testid="organization-claim-source"
           title={claim.source}
+          aria-haspopup="dialog"
+          onClick={() => setSourceOpen(true)}
           className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent' }), 'font-mono')}
         >
           {fileName(claim.source)}
-        </Link>
+        </button>
         {claim.quoteChecked ? null : (
           <span data-testid="organization-claim-unchecked" className="text-[color:var(--color-status-warning)]">{t('quoteUnchecked')}</span>
         )}
       </div>
+      <SourceQuoteDialog open={sourceOpen} onClose={() => setSourceOpen(false)} rootPath={rootPath} source={claim.source} quote={claim.quote} />
     </li>
   );
 }
