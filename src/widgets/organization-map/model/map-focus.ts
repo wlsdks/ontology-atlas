@@ -46,6 +46,11 @@ export function stepEmphasis(
   return easing;
 }
 
+/** Forgets the emphasis of documents the input no longer holds, so it never grows with removals. O(n). */
+export function forgetRemovedEmphasis(emphasis: Map<string, number>, drawn: ReadonlyMap<string, unknown>): void {
+  for (const slug of emphasis.keys()) if (!drawn.has(slug)) emphasis.delete(slug);
+}
+
 /** Where a stub leaves a document: away from the mean direction of its neighbours, else up and right. O(links). */
 export function stubAngles(
   documents: readonly OrganizationMapDocument[],

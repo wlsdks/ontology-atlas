@@ -38,6 +38,7 @@ import {
   beginNodeDrag,
   createNodeMotion,
   drawnPosition,
+  forgetRemoved,
   moveDraggedNode,
   neighbourMap,
   releaseNodeDrag,
@@ -46,7 +47,7 @@ import {
 } from '../model/node-motion';
 import type { MapPosition, OrganizationMapDocument, OrganizationMapLink } from '../model/organization-map-input';
 import { finitePositions, placeDocuments, placementChanged } from '../model/placement';
-import { litSet, stepEmphasis, stubAngles } from '../model/map-focus';
+import { forgetRemovedEmphasis, litSet, stepEmphasis, stubAngles } from '../model/map-focus';
 import { paintOrganizationMap } from './paint-organization-map';
 import { readOrganizationMapTokens, type OrganizationMapTokens } from './read-organization-map-tokens';
 import { useOrganizationMapTestability, type OrganizationMapTestability } from './use-organization-map-testability';
@@ -261,6 +262,8 @@ export function OrganizationMap(props: OrganizationMapProps) {
     const before = state.motion.places;
     const placed = placeDocuments(before, documents);
     state.motion.places = placed;
+    forgetRemoved(state.motion);
+    forgetRemovedEmphasis(state.emphasis, placed);
     state.neighbours = neighbourMap(links);
     state.degree = new Map(documents.map((document) => [document.slug, document.degree]));
     state.stubAngle = stubAngles(documents, placed, state.neighbours);

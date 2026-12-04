@@ -65,10 +65,19 @@ export function beginNodeDrag(motion: NodeMotion, slug: string, neighbours: Read
   motion.drag = { slug, start: { ...start }, tug: computeDragTugSets(neighbours, slug), held: true, previous: null, velocity: { x: 0, y: 0 } };
 }
 
-/** The held node goes where the hand puts it, 1:1, in world units. */
+/** The held node goes where the hand puts it, 1:1, in world units; a node a re-read removed stays gone. */
 export function moveDraggedNode(motion: NodeMotion, to: MapPoint): void {
-  if (!motion.drag?.held) return;
+  if (!motion.drag?.held || !motion.places.has(motion.drag.slug)) return;
   motion.places.set(motion.drag.slug, { x: to.x, y: to.y });
+}
+
+/**
+ * After new input set `places` to the documents it holds: offsets of documents it no longer holds
+ * go, and a drag of one ends, so nothing removed is put back, reported as held or fitted. O(offsets).
+ */
+export function forgetRemoved(motion: NodeMotion): void {
+  for (const slug of motion.offsets.keys()) if (!motion.places.has(slug)) motion.offsets.delete(slug);
+  if (motion.drag && !motion.places.has(motion.drag.slug)) motion.drag = null;
 }
 
 export function releaseNodeDrag(motion: NodeMotion): void {
