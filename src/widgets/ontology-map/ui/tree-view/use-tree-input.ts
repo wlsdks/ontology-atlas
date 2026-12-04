@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import type { MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
-import { listenForGesturePinch } from "../../interaction/gesture-pinch";
-import { computeWheelZoomFactor, createPinchWheelStream, normalizeWheelDeltaY, readPinchWheel, shouldIgnoreWheelGlide } from "../../interaction/wheel";
+import { listenForGesturePinch } from "@/shared/lib/map-canvas/pointer/gesture-pinch";
+import { computeWheelZoomFactor, createPinchWheelStream, normalizeWheelDeltaY, readPinchWheel, shouldIgnoreWheelGlide } from "@/shared/lib/map-canvas/pointer/wheel";
 import { pickTreeMark } from "../../model/tree-view/tree-pick";
 import type { TreeDrawList, TreeDrawMark, TreeLayout, TreeProjector } from "../../model/tree-view/tree-shapes";
 import type { TreeTokens } from "../../tokens/read-tree-tokens";

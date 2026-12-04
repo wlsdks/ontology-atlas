@@ -31,7 +31,7 @@ import { isPreviewEndpoint, isPreviewEndpointHidden } from "../../../render/prev
 import { isSpineNode } from "../../world/geometry/spine-node";
 import { radiusForKind } from "../../world/geometry/node-radius";
 import { type WorldNode } from "../../world/topology-world";
-import { pressResponse } from "../../../expressive/mass-spring";
+import { pressResponse } from "@/shared/lib/map-canvas/node-spring/mass-spring";
 import { drawNodeBloom } from "../../../expressive/ego-light";
 import {
   BACKGROUND_DIM_WHEN_EXPANDED,

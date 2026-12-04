@@ -6,7 +6,7 @@
  * `pointercancel` always returns to `"idle"`. Hover is not part of this machine (`model/visibility/focus-state.ts`).
  */
 
-import { exceedsHysteresisThreshold } from "../engine/hysteresis";
+import { exceedsHysteresisThreshold } from "./hysteresis";
 
 type PointerPhase = "idle" | "pressed" | "dragging";
 

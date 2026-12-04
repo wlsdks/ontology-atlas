@@ -3,7 +3,7 @@ import {
 } from "react";
 import {
   type SpringOffset,
-} from "../../../expressive/release-offsets";
+} from "@/shared/lib/map-canvas/node-spring/release-offsets";
 import { type ForceSimulation } from "../../../model/layout/force-layout";
 import { type HomeSpringState } from "../../../model/layout/relayout-home";
 import type { NodeDragState } from "../../input/topology-pointer-types";
@@ -37,7 +37,7 @@ export function useTopologyWorldState() {
   /**
    * Each tug-affected neighbour's offset (world units) plus velocity, added to its natural position.
    * Live it lags exponentially (`stepTugAxis`); after release it is a damped spring from the node's mass
-   * (`expressive/release-offsets.ts`). The dragged node's entry is its drop.
+   * (`shared/lib/map-canvas/node-spring/release-offsets.ts`). The dragged node's entry is its drop.
    */
   const dragTugOffsetsRef = useRef<Map<string, SpringOffset>>(new Map());
 

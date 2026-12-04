@@ -1,8 +1,8 @@
 /**
  * The house spring family in Apple's two-parameter grammar (Designing Fluid Interfaces,
  * WWDC 2018): `damping` ζ (1.0 is critically damped, lower overshoots) and `response` in
- * seconds (ω = 1/response for `engine/spring.ts`). The spokes (camera spring,
- * CSS `--topology-motion-*` tokens, `engine/momentum.ts`) derive from here. The
+ * seconds (ω = 1/response for `shared/lib/map-canvas/camera/spring.ts`). The spokes (camera spring,
+ * CSS `--topology-motion-*` tokens, `shared/lib/map-canvas/camera/momentum.ts`) derive from here. The
  * camera's `--map-camera-spring-angfreq-*` tokens are tuned specialisations of the same grammar.
  */
 
@@ -40,7 +40,7 @@ export function easeZoomScale(from: number, to: number, progress: number): numbe
   return from * Math.pow(to / from, progress);
 }
 
-/** The `angularFrequency` `engine/spring.ts` `stepSpring` takes. */
+/** The `angularFrequency` `shared/lib/map-canvas/camera/spring.ts` `stepSpring` takes. */
 export function springAngularFrequency(spring: Spring): number {
   return 1 / spring.response;
 }

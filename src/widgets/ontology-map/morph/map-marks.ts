@@ -10,7 +10,7 @@ import type { DialLabels, DialMemory, DialTokens, DialWorld } from "../dial/dial
 import { capabilityDiscRadiusPx, graphDiscRadiusPx } from "../flat-graph/marks";
 import { readFlatGraphTokens } from "../flat-graph/tokens";
 import type { FlatGraphTokens } from "../flat-graph/flat-graph-shapes";
-import type { CameraAxes } from "../engine/camera";
+import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import { measureCanvasInsets, measureEdgeFitObstacle } from "../interaction/free-area";
 import type { DomeNodeFrame, DomeRuntime } from "../model/dome-view/runtime";
 import type { HexPlacementRecord } from "../model/board/hex-board";

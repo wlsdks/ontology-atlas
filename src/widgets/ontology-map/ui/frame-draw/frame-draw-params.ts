@@ -2,7 +2,7 @@ import type { NeuralLabels } from "./neural/paint-neural";
 import type { NeuralSurface } from "./neural/neural-frame";
 import type { DialWorld } from '../../dial/dial-shapes';
 import type { PanelInsets } from "../../interaction/free-area";
-import type { CameraAxes } from "../../engine/camera";
+import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import type { EdgePairFocus } from "../../model/visibility/focus-state";
 import type { TopologyMapLensKind } from "../../model/visibility/path-lens";
 import type { FootprintInk } from "@/shared/lib/map-canvas/footprint-glyph";

@@ -176,15 +176,15 @@ export interface OntologyMapTokens {
   tipFadeMs: number;
   edgePulseSpeed: number;
   edgePulseSpeedEgo: number;
-  /** `--map-drag-tug-1hop` — 1-hop neighbor displacement factor during node drag (`interaction/drag-tug.ts`). */
+  /** `--map-drag-tug-1hop` — 1-hop neighbor displacement factor during node drag (`shared/lib/map-canvas/pointer/drag-tug.ts`). */
   dragTug1Hop: number;
-  /** `--map-drag-tug-2hop` — 2-hop neighbor displacement factor during node drag (`interaction/drag-tug.ts`). */
+  /** `--map-drag-tug-2hop` — 2-hop neighbor displacement factor during node drag (`shared/lib/map-canvas/pointer/drag-tug.ts`). */
   dragTug2Hop: number;
-  /** `--map-drag-tug-radius` — world-space radius past which drag tug is exactly 0 (`interaction/drag-tug.ts#tugFalloffForDistance`). */
+  /** `--map-drag-tug-radius` — world-space radius past which drag tug is exactly 0 (`shared/lib/map-canvas/pointer/drag-tug.ts#tugFalloffForDistance`). */
   dragTugRadius: number;
-  /** `--map-mass-heavy-degree` — degree at which a node is fully heavy (`expressive/mass-spring.ts`). */
+  /** `--map-mass-heavy-degree` — degree at which a node is fully heavy (`shared/lib/map-canvas/node-spring/mass-spring.ts`). */
   massHeavyDegree: number;
-  /** `--map-mass-angfreq` — ω of every release spring; mass rides ζ, not ω (`expressive/mass-spring.ts`). */
+  /** `--map-mass-angfreq` — ω of every release spring; mass rides ζ, not ω (`shared/lib/map-canvas/node-spring/mass-spring.ts`). */
   massAngFreq: number;
   /** `--map-mass-heavy-zeta` — release spring ζ for a fully heavy node (below 1: one overshoot). */
   massHeavyZeta: number;

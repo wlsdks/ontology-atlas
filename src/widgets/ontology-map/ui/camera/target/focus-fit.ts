@@ -1,4 +1,4 @@
-import { clampPointToPanBounds, type CameraTarget } from "../../../engine/camera";
+import { clampPointToPanBounds, type CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { computeClusterDiscBounds, computeEgoBounds, computeIdsBounds } from "../../world/framing/world-bounds";
 import { dialOverviewFit, type DialFocusFrame } from "../../world/framing/dial-world-framing";

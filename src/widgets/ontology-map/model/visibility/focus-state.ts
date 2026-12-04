@@ -3,7 +3,7 @@
  * A click sets a durable
  * focus: the ego set reads `center`/`neighbor` and the rest `dim`, drawn with opaque dim
  * tokens, never alpha. Hover only raises emphasis and is suppressed while a focus holds, so
- * a click is always safe. `interaction/pointer-state-machine.ts` turns pointer events into
+ * a click is always safe. `shared/lib/map-canvas/pointer/pointer-state-machine.ts` turns pointer events into
  * the focus and hover ids this module reads.
  */
 

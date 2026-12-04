@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CameraAxes } from "../engine/camera";
+import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import type { DomeRuntime } from "../model/dome-view/runtime";
 import type { TopologyMapLensKind } from "../model/visibility/path-lens";
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
