@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { factName, factNames, relationLabel, type RelationWords } from './relation-label';
 
-const MESSAGES: Record<string, string> = { 'relations.threshold': 'Applies when', 'relations.decided_by': 'Who decides' };
-const WORDS: RelationWords = { has: (key) => key in MESSAGES, word: (key) => MESSAGES[key]! };
+const WORDS: RelationWords = { threshold: 'Applies when', decided_by: 'Who decides', fact: 'Fact' };
 
 describe('relationLabel', () => {
   it('reads a relation as its message and one without a message as written', () => {
@@ -16,8 +15,16 @@ describe('relationLabel', () => {
     expect(relationLabel('fact:v1.2 cut-off', WORDS)).toBe('v1.2 cut-off');
   });
 
-  it('reads a fact whose name is a relation\'s word as that name, not as the relation', () => {
-    expect(relationLabel('fact:threshold', WORDS)).toBe('threshold');
+  it('marks a fact whose name reads as a relation\'s label or raw word as a fact', () => {
+    expect(relationLabel('fact:WHO DECIDES', WORDS)).toBe('Fact · WHO DECIDES');
+    expect(relationLabel('fact:Who decides', WORDS)).toBe('Fact · Who decides');
+    expect(relationLabel('fact:threshold', WORDS)).toBe('Fact · threshold');
+    expect(relationLabel('fact:Decided by', WORDS)).toBe('Fact · Decided by');
+    expect(relationLabel('fact:decided_by', WORDS)).toBe('Fact · decided_by');
+  });
+
+  it('reads a bare fact, a name the report withheld, as the word for the kind', () => {
+    expect(relationLabel('fact', WORDS)).toBe('Fact');
   });
 });
 

@@ -61,8 +61,8 @@ describe('buildReadSourcesRequest', () => {
   });
 
   for (const [locale, step] of [
-    ['en', '4. For a count, a volume, a duration, a deadline, a schedule, a limit, a rule the work must follow, or something a system holds or cannot hold, write a fact on the document it is about: `says: fact`, a short `name` for what the value is, and the `value`. Use a name that document already has when it is the same thing. Only what would change a decision about the project: no small talk, no one-off event, nothing about a person.'],
-    ['ko', '4. 건수, 물량, 걸리는 시간, 기한, 주기, 한도, 업무가 따라야 하는 규칙, 시스템이 담고 있거나 담지 못하는 것은 그것에 대한 문서에 사실로 적어: `says: fact`, 값이 무엇의 값인지 짧게 적은 `name`, 그리고 `value`. 같은 것이면 그 문서에 이미 있는 이름을 그대로 써. 프로젝트에 대한 결정을 바꿀 만한 것만 적어. 잡담, 한 번 있었던 일, 사람에 대한 것은 적지 마.'],
+    ['en', '4. For a count, a volume, a duration, a deadline, a schedule, a limit, a rule the work must follow, or something a system holds or cannot hold, write a fact on the document it is about: `says: fact`, a short `name` for what the value is, and the `value` in quotes. Use a name that document already has when it is the same thing. Only what would change a decision about the project. What one of the shape file\'s relations can say (who decides, who holds, a threshold, the number of steps, how long the work takes, the date a commitment is due) is written as that relation, never as a fact. No opinion, worry or guess, nothing about who is for or against something, no small talk, no one-off event, nothing about a person.'],
+    ['ko', '4. 건수, 물량, 걸리는 시간, 기한, 주기, 한도, 업무가 따라야 하는 규칙, 시스템이 담고 있거나 담지 못하는 것은 그것에 대한 문서에 사실로 적어: `says: fact`, 값이 무엇의 값인지 짧게 적은 `name`, 그리고 따옴표로 감싼 `value`. 같은 것이면 그 문서에 이미 있는 이름을 그대로 써. 프로젝트에 대한 결정을 바꿀 만한 것만 적어. 모양 파일의 관계로 적을 수 있는 것(누가 정하는지, 누가 쥐는지, 기준 금액, 단계 수, 업무에 걸리는 기간, 약속의 기한)은 사실이 아니라 그 관계로 적어. 의견, 걱정, 짐작, 누가 찬성하거나 반대하는지, 잡담, 한 번 있었던 일, 사람에 대한 것은 적지 마.'],
   ] as const) {
     it(`asks for facts in the step after the claims, and numbers the rest after it (${locale})`, () => {
       const text = buildReadSourcesRequest({ vaultRoot: '/v', sources: ['sources/a.md'], documents: [], locale });
