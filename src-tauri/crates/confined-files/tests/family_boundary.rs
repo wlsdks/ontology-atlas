@@ -227,6 +227,7 @@ const FAMILY: [(&str, &[&str]); 21] = [
         &[
             "confined-files",
             "icu_normalizer",
+            "icu_properties",
             "raw-source-text",
             "rayon",
             "saphyr",
