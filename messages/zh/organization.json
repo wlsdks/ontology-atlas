@@ -147,7 +147,7 @@
     "seen": "所见 {count} 次 · 最近 {date}",
     "writtenMore": "另有 {count} 份文档",
     "leftOutTitle": "这份报告没有放入的内容",
-    "leftOutLine": "不写是谁说的，也不复述听到的原话。",
+    "leftOutLine": "不写是谁说的，也不引用听到的话。",
     "leftOut": {
       "words": "说法与所见 {count} 条：只记次数和日期",
       "secondhand": "仅为转述的立场 {count} 个",

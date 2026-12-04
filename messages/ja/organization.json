@@ -147,7 +147,7 @@
     "seen": "見たこと{count}件・最新{date}",
     "writtenMore": "ほかの文書{count}件",
     "leftOutTitle": "この報告書に入れないもの",
-    "leftOutLine": "誰が言ったかと、聞いた言葉そのものは入れません。",
+    "leftOutLine": "誰が言ったかと、聞いた言葉の引用は入れません。",
     "leftOut": {
       "words": "発言・見たこと{count}件：件数と日付だけ",
       "secondhand": "又聞きの立場{count}件",

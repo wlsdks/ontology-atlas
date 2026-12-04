@@ -88,12 +88,21 @@ describe('the report drawn from the crate\'s answer', () => {
 
     const leftOut = within(screen.getByTestId('organization-report-left-out'));
     expect(leftOut.getByRole('heading', { name: 'What this report leaves out' })).toBeTruthy();
+    // A kind with nothing left out is not listed: the golden folder holds no reading of its own.
     expect(leftOut.getAllByTestId('organization-report-left-out-row').map((row) => row.lastElementChild?.textContent)).toEqual([
       '7 spoken or seen claims, counted and dated only',
       '1 stance known only secondhand',
       '2 open questions',
-      '0 documents with your own notes',
     ]);
+  });
+
+  it('keeps only the panel\'s title and line when nothing is left out', async () => {
+    await renderReport(() => undefined, { ...REPORT, leftOut: { spoken: 0, secondhand: 0, openQuestions: 0, readings: 0 } });
+    const leftOut = within(screen.getByTestId('organization-report-left-out'));
+    expect(leftOut.getByRole('heading', { name: 'What this report leaves out' })).toBeTruthy();
+    expect(leftOut.getByText('Nobody is named as a speaker, and nothing said is quoted.')).toBeTruthy();
+    expect(leftOut.queryAllByTestId('organization-report-left-out-row')).toEqual([]);
+    expect(leftOut.queryByRole('list')).toBeNull();
   });
 
   it('carries no spoken words and no spoken claim\'s file, on the page or in the copied Markdown', async () => {

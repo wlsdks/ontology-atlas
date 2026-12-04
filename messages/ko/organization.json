@@ -147,7 +147,7 @@
     "seen": "본 것 {count}건 · 최근 {date}",
     "writtenMore": "문서 {count}개 더",
     "leftOutTitle": "이 보고서에 넣지 않은 것",
-    "leftOutLine": "누가 말했는지와 들은 말 그대로는 넣지 않아요.",
+    "leftOutLine": "누가 말했는지와 들은 말의 인용은 넣지 않아요.",
     "leftOut": {
       "words": "말·본 것 {count}건: 건수와 날짜만",
       "secondhand": "전해 들은 말 {count}개",

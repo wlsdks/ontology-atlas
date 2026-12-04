@@ -147,7 +147,7 @@
     "seen": "{count, plural, one {Seen # time} other {Seen # times}}, latest {date}",
     "writtenMore": "{count, plural, one {# more document} other {# more documents}}",
     "leftOutTitle": "What this report leaves out",
-    "leftOutLine": "Nobody is named as a speaker, and nothing said is repeated.",
+    "leftOutLine": "Nobody is named as a speaker, and nothing said is quoted.",
     "leftOut": {
       "words": "{count, plural, one {# spoken or seen claim} other {# spoken or seen claims}}, counted and dated only",
       "secondhand": "{count, plural, one {# stance known only secondhand} other {# stances known only secondhand}}",
