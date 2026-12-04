@@ -113,10 +113,16 @@ fn graph_of(overview: &Overview) -> OrganizationGraph {
             }
         }
     }
+    // Each document's links in the order they were made, so a first link is found among its own.
+    let mut links_from: HashMap<&str, Vec<&OrganizationLink>> = HashMap::new();
+    for link in &links {
+        links_from.entry(link.from.as_str()).or_default().push(link);
+    }
     let first_link = |from: &str, says: &[&str]| -> Option<&str> {
-        links
+        links_from
+            .get(from)?
             .iter()
-            .find(|link| link.from == from && says.contains(&link.says.as_str()))
+            .find(|link| says.contains(&link.says.as_str()))
             .map(|link| link.to.as_str())
     };
     let unit_of_role: HashMap<&str, &str> = overview

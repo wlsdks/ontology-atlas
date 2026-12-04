@@ -58,9 +58,9 @@ const SEED_REACH: f64 = 24.0;
 /// The clear space kept between two bodies' radii, in pixels.
 const BODY_GAP: f64 = 6.0;
 const SEPARATION_ROUNDS: u32 = 200;
-/// Places on the spiral a cornered body tries; the spiral's reach grows with the square root of
-/// the try, so the last is about 30 bodies' widths away.
-const CORNERED_TRIES: u32 = 4096;
+/// Places on the spiral a cornered body tries before it goes outside every body; the spiral's
+/// reach grows with the square root of the try, so the last is about 8 bodies' widths away.
+const CORNERED_TRIES: u32 = 1024;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClusteredBody {
@@ -180,30 +180,92 @@ fn lay_across(discs: &mut [Body]) {
 
 /// Moves each free body whose room separation left overlapping another's (one cornered by held
 /// bodies, which never give way) to the nearest place on a spiral around where it was that keeps
-/// the gap to every body.
+/// the gap to every body; when no place on the spiral does, just outside every body.
+///
+/// Bodies of an ordinary room (up to twice the median) are kept in a grid of cells as wide as two
+/// of them can touch across, so a place is checked against the bodies in the few cells its own
+/// room can reach and against the wider rooms, which are few, one by one: a hub with thousands of
+/// neighbours costs tries times the bodies near each try, not times all bodies.
 fn clear_the_cornered(discs: &mut [Body]) {
-    let clear = |discs: &[Body], at: usize, x: f64, y: f64, gap: f64| {
-        discs.iter().enumerate().all(|(other, disc)| {
+    let mut radii: Vec<f64> = discs.iter().map(|disc| disc.r).collect();
+    radii.sort_by(f64::total_cmp);
+    let ordinary = 2.0 * radii.get(radii.len() / 2).copied().unwrap_or(0.0);
+    let cell = (2.0 * ordinary + BODY_GAP).max(1.0);
+    let key = |x: f64, y: f64| {
+        // Saturating casts: a cell key, never a coordinate; positions here are finite.
+        (libm::floor(x / cell) as i64, libm::floor(y / cell) as i64)
+    };
+    let wide: Vec<usize> = (0..discs.len())
+        .filter(|&at| discs[at].r > ordinary)
+        .collect();
+    let mut grid: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+    for (at, disc) in discs.iter().enumerate() {
+        if disc.r <= ordinary {
+            grid.entry(key(disc.x, disc.y)).or_default().push(at);
+        }
+    }
+    let clear = |grid: &HashMap<(i64, i64), Vec<usize>>,
+                 discs: &[Body],
+                 at: usize,
+                 (x, y): (f64, f64),
+                 gap: f64| {
+        let apart = |other: usize| {
+            let disc = &discs[other];
             let need = disc.r + discs[at].r + gap;
             let (dx, dy) = (disc.x - x, disc.y - y);
             other == at || dx * dx + dy * dy >= need * need
-        })
+        };
+        // Cells an ordinary room touching this one could sit in.
+        let rings = libm::ceil((discs[at].r + ordinary + gap) / cell) as i64;
+        let (kx, ky) = key(x, y);
+        wide.iter().all(|&other| apart(other))
+            && (kx.saturating_sub(rings)..=kx.saturating_add(rings)).all(|gx| {
+                (ky.saturating_sub(rings)..=ky.saturating_add(rings)).all(|gy| {
+                    grid.get(&(gx, gy))
+                        .is_none_or(|near| near.iter().all(|&other| apart(other)))
+                })
+            })
     };
+    // How far from the first body's place every body's room reaches: a place beyond it, with a
+    // room and a gap to spare, clears every body.
+    let (cx, cy) = discs.first().map_or((0.0, 0.0), |disc| (disc.x, disc.y));
+    let reach_of = |disc: &Body| {
+        let (dx, dy) = (disc.x - cx, disc.y - cy);
+        libm::sqrt(dx * dx + dy * dy) + disc.r
+    };
+    let mut outer = discs.iter().map(reach_of).fold(0.0, f64::max);
     for at in 0..discs.len() {
-        if discs[at].fixed || clear(discs, at, discs[at].x, discs[at].y, 0.0) {
+        if discs[at].fixed || clear(&grid, discs, at, (discs[at].x, discs[at].y), 0.0) {
             continue;
         }
         let (x, y, step) = (discs[at].x, discs[at].y, discs[at].r / 2.0);
-        for k in 1..=CORNERED_TRIES {
-            let reach = step * libm::sqrt(f64::from(k));
-            let angle = f64::from(k) * golden_angle();
-            let (cx, cy) = (x + libm::cos(angle) * reach, y + libm::sin(angle) * reach);
-            if clear(discs, at, cx, cy, BODY_GAP) {
-                discs[at].x = cx;
-                discs[at].y = cy;
-                break;
+        let spot = (1..=CORNERED_TRIES)
+            .map(|k| {
+                let reach = step * libm::sqrt(f64::from(k));
+                let angle = f64::from(k) * golden_angle();
+                (x + libm::cos(angle) * reach, y + libm::sin(angle) * reach)
+            })
+            .find(|&spot| clear(&grid, discs, at, spot, BODY_GAP))
+            .unwrap_or_else(|| {
+                let reach = outer + discs[at].r + BODY_GAP;
+                let (dx, dy) = (x - cx, y - cy);
+                let length = libm::sqrt(dx * dx + dy * dy);
+                let (ux, uy) = if length > 0.0 {
+                    (dx / length, dy / length)
+                } else {
+                    (1.0, 0.0)
+                };
+                (cx + ux * reach, cy + uy * reach)
+            });
+        if discs[at].r <= ordinary {
+            if let Some(near) = grid.get_mut(&key(x, y)) {
+                near.retain(|&other| other != at);
             }
+            grid.entry(key(spot.0, spot.1)).or_default().push(at);
         }
+        discs[at].x = spot.0;
+        discs[at].y = spot.1;
+        outer = outer.max(reach_of(&discs[at]));
     }
 }
 
@@ -249,11 +311,22 @@ fn add_edge(adjacency: &mut [Vec<Edge>], a: usize, b: usize, length: f64, weight
     });
 }
 
-fn sorted(mut adjacency: Vec<Vec<Edge>>) -> Graph {
+/// The graph with each node's edges sorted, and pairs no path joins kept at least
+/// `unjoined_floor` apart.
+fn sorted(mut adjacency: Vec<Vec<Edge>>, unjoined_floor: f64) -> Graph {
     for edges in &mut adjacency {
         edges.sort_by_key(|edge| edge.to);
     }
-    Graph { adjacency }
+    Graph {
+        adjacency,
+        unjoined_floor,
+    }
+}
+
+/// Two of the widest rooms side by side with a line's slack: how far apart two unjoined bodies
+/// are kept at least.
+fn unjoined_floor(radii: impl Iterator<Item = f64>, slack: f64) -> f64 {
+    2.0 * radii.fold(0.0, f64::max) + slack
 }
 
 /// A document's tie to its home's anchor: weaker the more of its lines leave the home, so one that
@@ -317,7 +390,10 @@ fn whole_folder(folder: &Folder, held: &[Option<Point>]) -> Vec<Point> {
     let mut fixed: Vec<bool> = held.iter().map(Option::is_some).collect();
     fixed.extend(std::iter::repeat_n(false, folder.home_count));
     let mut settled = stress_layout(&Run {
-        graph: &sorted(adjacency),
+        graph: &sorted(
+            adjacency,
+            unjoined_floor(bodies.iter().map(|body| body.radius), LINK_SLACK),
+        ),
         fixed: &fixed,
         start: Start {
             fallback: &fallback,
@@ -404,7 +480,10 @@ fn homes_first(folder: &Folder) -> Vec<Point> {
             .collect();
         fallback.push(origin);
         let placed = stress_layout(&Run {
-            graph: &sorted(adjacency),
+            graph: &sorted(
+                adjacency,
+                unjoined_floor(inside.iter().map(|&at| bodies[at].radius), LINK_SLACK),
+            ),
             fixed: &vec![false; anchor + 1],
             start: Start {
                 fallback: &fallback,
@@ -452,7 +531,7 @@ fn homes_first(folder: &Folder) -> Vec<Point> {
         })
         .collect();
     let placed = stress_layout(&Run {
-        graph: &sorted(adjacency),
+        graph: &sorted(adjacency, unjoined_floor(reach.iter().copied(), HOME_GAP)),
         fixed: &vec![false; group_count],
         start: Start {
             fallback: &fallback,
@@ -617,6 +696,38 @@ pub fn layout_clustered_graph(input: &ClusteredInput) -> ClusteredLayout {
         .map(|body| input.held.get(&body.id).copied())
         .collect();
     let anyone_held = held.iter().any(Option::is_some);
+    if count < 2 {
+        // Nothing to lay out against: no body, or one where it was shown or at the origin.
+        let discs: Vec<Body> = bodies
+            .iter()
+            .zip(&held)
+            .map(|(body, held)| {
+                let at = held.unwrap_or(Point { x: 0.0, y: 0.0 });
+                Body {
+                    id: body.id.clone(),
+                    x: at.x,
+                    y: at.y,
+                    r: body.radius,
+                    fixed: true,
+                }
+            })
+            .collect();
+        return ClusteredLayout {
+            extent: extent_of(&discs),
+            positions: discs
+                .into_iter()
+                .map(|disc| {
+                    (
+                        disc.id,
+                        Point {
+                            x: disc.x,
+                            y: disc.y,
+                        },
+                    )
+                })
+                .collect(),
+        };
+    }
     let folder = Folder {
         bodies: &bodies,
         home_count: homes.len(),

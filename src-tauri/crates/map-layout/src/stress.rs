@@ -45,6 +45,17 @@ pub struct Edge {
 /// ends with the same length and weight.
 pub struct Graph {
     pub adjacency: Vec<Vec<Edge>>,
+    /// The least distance a pair no path joins is kept apart, in pixels: what it is kept at when
+    /// no pair is joined at all, so a graph with no edges still spreads.
+    pub unjoined_floor: f64,
+}
+
+impl Graph {
+    /// How far apart a pair no path joins is kept: a share of the longest joined distance, never
+    /// less than the floor.
+    fn unjoined(&self, rows: &[Vec<f64>]) -> f64 {
+        (UNJOINED_SHARE * longest_finite(rows)).max(self.unjoined_floor)
+    }
 }
 
 impl Graph {
@@ -192,7 +203,7 @@ fn build_terms(graph: &Graph, pivots: &[usize], pivot_rows: &[Vec<f64>]) -> Term
     start.push(0);
     if n <= ALL_PAIRS_NODES {
         let rows: Vec<Vec<f64>> = (0..n).map(|i| shortest_paths(graph, i)).collect();
-        let unjoined = UNJOINED_SHARE * longest_finite(&rows);
+        let unjoined = graph.unjoined(&rows);
         for (i, row) in rows.iter().enumerate() {
             for (j, &d) in row.iter().enumerate() {
                 let (d, factor) = match graph.edge(i, j) {
@@ -211,7 +222,7 @@ fn build_terms(graph: &Graph, pivots: &[usize], pivot_rows: &[Vec<f64>]) -> Term
         }
         return Terms { start, terms };
     }
-    let unjoined = UNJOINED_SHARE * longest_finite(pivot_rows);
+    let unjoined = graph.unjoined(pivot_rows);
     let mut region = vec![0.0_f64; pivots.len()];
     for node in 0..n {
         let mut best = 0;
@@ -256,12 +267,13 @@ fn dot(a: &[f64], b: &[f64]) -> f64 {
 /// Pivot MDS: the double-centred squared pivot distances, projected on the two leading
 /// eigenvectors of their k×k product. `None` when the graph is too small or too symmetric to give
 /// two axes.
-fn pivot_mds(n: usize, pivot_rows: &[Vec<f64>]) -> Option<Vec<Point>> {
+fn pivot_mds(graph: &Graph, pivot_rows: &[Vec<f64>]) -> Option<Vec<Point>> {
+    let n = graph.adjacency.len();
     let k = pivot_rows.len();
     if k < 3 {
         return None;
     }
-    let unjoined = UNJOINED_SHARE * longest_finite(pivot_rows);
+    let unjoined = graph.unjoined(pivot_rows);
     // c[i][p]: node i against pivot p.
     let mut c: Vec<Vec<f64>> = (0..n)
         .map(|i| {
@@ -331,7 +343,8 @@ fn fit_scale(points: &[Point], terms: &Terms) -> f64 {
     for (i, at) in points.iter().enumerate() {
         for term in &terms.terms[terms.start[i]..terms.start[i + 1]] {
             let other = points[term.to];
-            let shown = libm::sqrt((at.x - other.x).powi(2) + (at.y - other.y).powi(2));
+            let (dx, dy) = (at.x - other.x, at.y - other.y);
+            let shown = libm::sqrt(dx * dx + dy * dy);
             along += term.weight * term.distance * shown;
             squared += term.weight * shown * shown;
         }
@@ -408,10 +421,13 @@ pub(crate) fn align(free: &[Point], held: &[Point]) -> Option<(Point, Point, (f6
 /// stress majorization with the held nodes fixed.
 pub fn stress_layout(run: &Run) -> Vec<Point> {
     let n = run.graph.adjacency.len();
+    if n == 0 {
+        return Vec::new();
+    }
     let (pivots, pivot_rows) = pick_pivots(run.graph, PIVOTS);
     let terms = build_terms(run.graph, &pivots, &pivot_rows);
     let fallback = run.start.fallback;
-    let mut points: Vec<Point> = match pivot_mds(n, &pivot_rows) {
+    let mut points: Vec<Point> = match pivot_mds(run.graph, &pivot_rows) {
         Some(mut points) => {
             let scale = fit_scale(&points, &terms);
             for (at, nudge) in points.iter_mut().zip(fallback) {

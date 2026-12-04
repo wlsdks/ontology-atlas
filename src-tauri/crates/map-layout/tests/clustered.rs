@@ -485,3 +485,100 @@ fn in_a_large_folder_held_positions_stay_and_a_new_document_moves_none() {
     }
     assert_no_overlap(&grown, &after);
 }
+
+/// Every position finite, no two the same, and no rooms overlapping.
+fn assert_spread(input: &ClusteredInput, layout: &ClusteredLayout) {
+    assert_eq!(layout.positions.len(), input.bodies.len());
+    for (id, at) in &layout.positions {
+        assert!(at.x.is_finite() && at.y.is_finite(), "{id} is at {at:?}");
+    }
+    let extent = [
+        layout.extent.min_x,
+        layout.extent.min_y,
+        layout.extent.max_x,
+        layout.extent.max_y,
+    ];
+    assert!(extent.iter().all(|value| value.is_finite()), "{extent:?}");
+    assert_no_overlap(input, layout);
+}
+
+#[test]
+fn a_folder_with_no_document_lays_out_nothing() {
+    let mut input = ClusteredInput::default();
+    input.links.push(link("work/gone", "units/gone"));
+    input
+        .held
+        .insert("work/gone".to_string(), Point { x: 3.0, y: 4.0 });
+    let layout = layout_clustered_graph(&input);
+    assert!(layout.positions.is_empty());
+    assert_eq!(
+        [
+            layout.extent.min_x,
+            layout.extent.min_y,
+            layout.extent.max_x,
+            layout.extent.max_y
+        ],
+        [0.0; 4]
+    );
+}
+
+#[test]
+fn one_document_sits_at_the_origin_with_or_without_a_home_or_where_it_was_shown() {
+    for home in [None, Some("units/a")] {
+        let input = ClusteredInput {
+            bodies: vec![body("work/only", home, 20.0)],
+            ..ClusteredInput::default()
+        };
+        let layout = layout_clustered_graph(&input);
+        assert_eq!(
+            layout.positions,
+            vec![("work/only".to_string(), Point { x: 0.0, y: 0.0 })]
+        );
+        assert_eq!((layout.extent.min_x, layout.extent.max_y), (-20.0, 20.0));
+    }
+    let mut shown = ClusteredInput {
+        bodies: vec![body("work/only", Some("units/a"), 20.0)],
+        ..ClusteredInput::default()
+    };
+    shown
+        .held
+        .insert("work/only".to_string(), Point { x: 7.5, y: -2.0 });
+    assert_eq!(
+        layout_clustered_graph(&shown).positions,
+        vec![("work/only".to_string(), Point { x: 7.5, y: -2.0 })]
+    );
+}
+
+#[test]
+fn documents_with_no_home_and_no_line_spread_apart() {
+    for count in [2, 5] {
+        let input = ClusteredInput {
+            bodies: (0..count)
+                .map(|k| body(&format!("roles/r{k}"), None, 20.0 + k as f64 * 7.0))
+                .collect(),
+            ..ClusteredInput::default()
+        };
+        assert_spread(&input, &layout_clustered_graph(&input));
+    }
+}
+
+#[test]
+fn a_large_folder_with_no_line_between_homes_spreads_its_homes_apart() {
+    // Six homes of twenty, each a unit with its documents: 126 bodies and homes, laid out a home
+    // at a time, with nothing between the homes.
+    let input = stars(&["a", "b", "c", "d", "e", "f"], 19);
+    assert_eq!(input.bodies.len(), 120);
+    assert_spread(&input, &layout_clustered_graph(&input));
+}
+
+#[test]
+fn a_large_folder_in_any_order_gives_the_same_positions() {
+    let input = folder(150, 10);
+    let first = layout_clustered_graph(&input);
+    let mut shuffled = input.clone();
+    shuffled.bodies.reverse();
+    shuffled.bodies.rotate_left(41);
+    shuffled.links.reverse();
+    shuffled.links.rotate_left(13);
+    assert_eq!(bits(&layout_clustered_graph(&shuffled)), bits(&first));
+}

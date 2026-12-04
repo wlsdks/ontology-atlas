@@ -4,7 +4,9 @@
 
 use std::collections::HashMap;
 
-use map_layout::{layout_clustered_graph, ClusteredBody, ClusteredInput, ClusteredLink, Point};
+use map_layout::{
+    layout_clustered_graph, ClusteredBody, ClusteredInput, ClusteredLayout, ClusteredLink, Point,
+};
 use organization_documents::{
     organization_graph, read_folder, DocumentType, OrganizationGraph, OrganizationLink,
 };
@@ -23,6 +25,9 @@ const ROOM_PER_LINE: f64 = 3.0;
 const NARROW_CHARACTER_PX: f64 = 6.2;
 const WIDE_CHARACTER_PX: f64 = 11.0;
 const TITLE_WIDTH_CAP_PX: f64 = 160.0;
+/// A held coordinate larger than this in magnitude, or not a number, is dropped before layout: the
+/// map is never that wide, and a value near `f64::MAX` would overflow the layout's arithmetic.
+const HELD_LIMIT_PX: f64 = 1e7;
 
 /// A position the screen shows a document at, which the layout keeps.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -83,8 +88,37 @@ fn room_radius(title: &str, degree: usize) -> f64 {
     (ROOM_BASE + ROOM_PER_LINE * (degree as f64).sqrt()).max(title_width(title) / 2.0)
 }
 
-/// `graph` placed, keeping every `held` position whose slug is still a document.
-fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> OrganizationMap {
+/// `layout` when every coordinate in it is a finite number; otherwise an error, so the map never
+/// sends a `null` coordinate.
+fn finite(layout: ClusteredLayout) -> Result<ClusteredLayout, String> {
+    let extent = [
+        layout.extent.min_x,
+        layout.extent.min_y,
+        layout.extent.max_x,
+        layout.extent.max_y,
+    ];
+    if layout
+        .positions
+        .iter()
+        .flat_map(|(_, at)| [at.x, at.y])
+        .chain(extent)
+        .all(f64::is_finite)
+    {
+        Ok(layout)
+    } else {
+        Err("The map's layout gave a position that is not a number.".to_string())
+    }
+}
+
+fn usable(position: &HeldPosition) -> bool {
+    [position.x, position.y]
+        .iter()
+        .all(|value| value.is_finite() && value.abs() <= HELD_LIMIT_PX)
+}
+
+/// `graph` placed, keeping every `held` position whose slug is still a document and whose
+/// coordinates are usable. Fails, rather than send a coordinate that is not a finite number.
+fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> Result<OrganizationMap, String> {
     let mut degree: HashMap<&str, usize> = HashMap::new();
     for link in &graph.links {
         *degree.entry(link.from.as_str()).or_default() += 1;
@@ -111,6 +145,7 @@ fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> OrganizationMap {
             .collect(),
         held: held
             .iter()
+            .filter(|position| usable(position))
             .map(|position| {
                 (
                     position.slug.clone(),
@@ -122,7 +157,7 @@ fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> OrganizationMap {
             })
             .collect(),
     };
-    let layout = layout_clustered_graph(&input);
+    let layout = finite(layout_clustered_graph(&input))?;
     let at: HashMap<&str, Point> = layout
         .positions
         .iter()
@@ -149,7 +184,7 @@ fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> OrganizationMap {
             }
         })
         .collect();
-    OrganizationMap {
+    Ok(OrganizationMap {
         documents,
         extent: MapExtent {
             min_x: layout.extent.min_x,
@@ -158,12 +193,13 @@ fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> OrganizationMap {
             max_y: layout.extent.max_y,
         },
         links: graph.links,
-    }
+    })
 }
 
 /// The organization map of the granted folder at `root_path` on `today`, keeping each `held`
 /// position (a slug that is no longer a document is ignored). The folder is read and placed on the
-/// read pool; only a folder that is not granted or cannot be opened fails the call.
+/// read pool; only a folder that is not granted or cannot be opened, or a layout that gives a
+/// coordinate that is not a finite number, fails the call.
 #[tauri::command]
 pub(crate) async fn organization_map(
     root_path: String,
@@ -171,13 +207,13 @@ pub(crate) async fn organization_map(
     held: Vec<HeldPosition>,
 ) -> Result<OrganizationMap, String> {
     let vault = open(&root_path)?;
-    Ok(run_on(Pool::Read, move || {
+    run_on(Pool::Read, move || {
         Ok(place(
             organization_graph(&read_folder(&vault), &today),
             &held,
         ))
     })
-    .await?)
+    .await?
 }
 
 #[cfg(test)]
@@ -229,7 +265,7 @@ mod tests {
 
     #[test]
     fn a_document_counts_every_line_that_meets_it_at_either_end() {
-        let map = place(graph(), &[]);
+        let map = place(graph(), &[]).expect("placed");
         let degrees: Vec<(&str, usize)> = map
             .documents
             .iter()
@@ -249,7 +285,7 @@ mod tests {
 
     #[test]
     fn a_held_document_stays_exactly_where_it_was_and_a_held_slug_that_is_gone_changes_nothing() {
-        let kept = place(graph(), &[held(LEAD, 123.456_789, -98.7)]);
+        let kept = place(graph(), &[held(LEAD, 123.456_789, -98.7)]).expect("placed");
         let lead = &kept.documents[0];
         assert_eq!((lead.x, lead.y), (123.456_789, -98.7));
         let with_a_gone_slug = place(
@@ -258,7 +294,73 @@ mod tests {
                 held(LEAD, 123.456_789, -98.7),
                 held("organization/roles/gone", 0.0, 0.0),
             ],
-        );
+        )
+        .expect("placed");
         assert_eq!(with_a_gone_slug, kept);
+    }
+
+    #[test]
+    fn a_held_position_that_is_not_a_usable_number_is_dropped_and_every_coordinate_sent_is_finite()
+    {
+        let unheld = place(graph(), &[]).expect("placed");
+        for bad in [f64::NAN, f64::INFINITY, f64::MAX, -2e7] {
+            let map =
+                place(graph(), &[held(LEAD, bad, 1.0), held(WORK, 1.0, bad)]).expect("placed");
+            assert_eq!(map, unheld, "a held {bad} changed the map");
+        }
+        let kept = place(graph(), &[held(LEAD, 9e6, -9e6)]).expect("placed");
+        assert_eq!((kept.documents[0].x, kept.documents[0].y), (9e6, -9e6));
+        for document in &kept.documents {
+            assert!(document.x.is_finite() && document.y.is_finite());
+        }
+    }
+
+    #[test]
+    fn a_folder_holding_only_its_template_and_log_answers_an_empty_map() {
+        let root = std::env::temp_dir().join(format!(
+            "atlas-organization-map-empty-{}",
+            std::process::id()
+        ));
+        let organization = root.join("organization");
+        std::fs::create_dir_all(&organization).expect("folder made");
+        std::fs::write(
+            organization.join("_template.md"),
+            "---\ntype: role\ntitle: Template\n---\n",
+        )
+        .expect("template written");
+        std::fs::write(organization.join("_log.md"), "# Read log\n").expect("log written");
+        let vault = confined_files::VaultRoot::open(&root).expect("folder opened");
+        let map = place(organization_graph(&read_folder(&vault), "2026-12-05"), &[]);
+        std::fs::remove_dir_all(&root).expect("folder removed");
+        let map = map.expect("an empty folder is not a failure");
+        assert!(map.documents.is_empty() && map.links.is_empty());
+        assert_eq!(
+            [
+                map.extent.min_x,
+                map.extent.min_y,
+                map.extent.max_x,
+                map.extent.max_y
+            ],
+            [0.0; 4]
+        );
+    }
+
+    #[test]
+    fn a_layout_with_a_coordinate_that_is_not_finite_is_an_error_not_a_null() {
+        let layout = |at: Point, max_x: f64| ClusteredLayout {
+            positions: vec![(LEAD.to_string(), at)],
+            extent: map_layout::Bounds {
+                min_x: -1.0,
+                min_y: -1.0,
+                max_x,
+                max_y: 1.0,
+            },
+        };
+        assert!(finite(layout(Point { x: 0.5, y: -0.5 }, 1.0)).is_ok());
+        for bad in [f64::NAN, f64::INFINITY] {
+            assert!(finite(layout(Point { x: 0.5, y: bad }, 1.0)).is_err());
+            assert!(finite(layout(Point { x: bad, y: 0.5 }, 1.0)).is_err());
+            assert!(finite(layout(Point { x: 0.5, y: 0.5 }, bad)).is_err());
+        }
     }
 }
