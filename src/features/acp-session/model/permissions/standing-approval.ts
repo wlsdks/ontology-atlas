@@ -3,6 +3,8 @@ import { HIDDEN_OR_CONTROL_CHARACTER, isPlainVaultMarkdown } from '@/shared/lib/
 import { PATH_ARGUMENT_KEYS, type AcpPermissionRequest } from './permission-request';
 import { atlasToolMode } from './atlas-tool-policy';
 import { projectRootForVault } from '../runtime-wiring/vault-mcp-server';
+import { ORGANIZATION_FOLDER } from './organization-write-judge';
+import { foldedSegment, PATH_SEPARATOR, segmentsBelow, trimRoot } from './path-below';
 
 /**
  * The Atlas writes that apply without a card, so a map build runs to its end. Rewriting a document
@@ -32,6 +34,12 @@ export interface StandingApprovalContext {
   enabled: boolean;
   vaultRoot: string | null;
   vaultMcpServerName: string | null;
+  /**
+   * The vault-relative organization document Atlas's judge found fitting the shape for this very
+   * request. An organization document may apply without a card only as that path, and then only
+   * where any other vault Markdown write may; without it every organization path shows the card.
+   */
+  organizationFits?: string | null;
 }
 
 export interface StandingApprovalAnswer {
@@ -40,8 +48,6 @@ export interface StandingApprovalAnswer {
   /** The concept file a confirmed removal deletes, which counts against the turn's budget; null otherwise. */
   removes: string | null;
 }
-
-const PATH_SEPARATOR = /[\\/]/;
 
 /**
  * Answers `allow_once` for the writes that apply without a card, or null to show it. Every check
@@ -71,7 +77,7 @@ function approvableTarget(request: AcpPermissionRequest, context: StandingApprov
     return atlasMode === 'write' ? approvableAtlasWrite(request, context) : null;
   }
   if (atlasMode === 'read') return passes(approvableAtlasRead(request, context));
-  return passes(approvableVaultEdit(request, context.vaultRoot));
+  return passes(approvableVaultEdit(request, context.vaultRoot, context.organizationFits ?? null));
 }
 
 function bareAtlasToolName(request: AcpPermissionRequest, context: StandingApprovalContext): string {
@@ -83,17 +89,10 @@ function bareAtlasToolName(request: AcpPermissionRequest, context: StandingAppro
  * (`<project>/atlas`); the project is inferred from the folder name alone.
  */
 function openedFolderRoots(vaultRoot: string | null): string[] {
-  const vault = vaultRoot?.replace(/[\\/]+$/, '');
+  const vault = vaultRoot ? trimRoot(vaultRoot) : '';
   if (!vault) return [];
   const project = projectRootForVault(vault);
   return project ? [vault, project] : [vault];
-}
-
-/** The segments of `path` below `root`, or null when it is not `root` or below it; `[]` is the root itself. */
-function segmentsBelow(root: string, path: string): string[] | null {
-  if (path === root) return [];
-  if (!path.startsWith(`${root}/`) && !path.startsWith(`${root}\\`)) return null;
-  return path.slice(root.length + 1).split(PATH_SEPARATOR).filter(Boolean);
 }
 
 function isRelativePath(path: string): boolean {
@@ -176,13 +175,22 @@ export function bindsOpenedFolder(rawInput: Record<string, unknown>, vaultRoot: 
   return openedFolderRoots(vaultRoot).includes(rootPath.replace(/[\\/]+$/, ''));
 }
 
+/** The folder of source material a quote is checked against. */
+const SOURCES_FOLDER = 'sources';
+
 /** Every path-like argument must name the same file, or the judged path may not be the written one. */
 function pathArgumentsAgree(rawInput: Record<string, unknown>): boolean {
   const values = PATH_ARGUMENT_KEYS.filter((key) => rawInput[key] !== undefined).map((key) => rawInput[key]);
   return values.every((value) => typeof value === 'string') && new Set(values).size <= 1;
 }
 
-function approvableVaultEdit(request: AcpPermissionRequest, vaultRoot: string | null): string | null {
+/** The path the judge found fitting, when it names this very file; any other organization path is never approvable. */
+function approvableOrganizationEdit(below: readonly string[], organizationFits: string | null): string | null {
+  if (organizationFits === null) return null;
+  return below.join('/').normalize('NFC') === organizationFits.normalize('NFC') ? organizationFits : null;
+}
+
+function approvableVaultEdit(request: AcpPermissionRequest, vaultRoot: string | null, organizationFits: string | null): string | null {
   if (request.reviewKind !== 'permission' || request.toolKind !== 'edit') return null;
   if (request.toolName?.startsWith('mcp__')) return null;
   if (request.pathVerdict !== 'allow-inside-vault' || !pathArgumentsAgree(request.rawInput)) return null;
@@ -191,5 +199,12 @@ function approvableVaultEdit(request: AcpPermissionRequest, vaultRoot: string | 
   if (!filePath || !root || !filePath.startsWith('/') || !filePath.startsWith(`${root}/`)) return null;
   if (filePath.split(PATH_SEPARATOR).includes('..')) return null;
   const below = filePath.slice(root.length + 1).split(PATH_SEPARATOR).filter(Boolean);
-  return isPlainVaultMarkdown(below) ? below[below.length - 1] : null;
+  if (!isPlainVaultMarkdown(below)) return null;
+  // A source is the evidence every organization quote is checked against: a write there never
+  // applies unasked, in any folder.
+  if (foldedSegment(below[0]) === SOURCES_FOLDER) return null;
+  // An organization document passes only as the file Atlas's judge found fitting; the plain
+  // Markdown rule below never passes one.
+  if (foldedSegment(below[0]) === ORGANIZATION_FOLDER) return approvableOrganizationEdit(below, organizationFits);
+  return below[below.length - 1];
 }

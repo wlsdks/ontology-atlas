@@ -146,7 +146,7 @@ describe('useLocalVaultInternal: the starter files of a created vault are part o
     let result: Awaited<ReturnType<typeof hook.result.current.openRecent>> | undefined;
     await act(async () => {
       result = await hook.result.current.openRecent(record(), {
-        starter: { locale: 'en', shape: { map: true, wiki: true } },
+        starter: { locale: 'en', shape: { map: true, wiki: true, organization: false } },
       });
     });
 
@@ -177,7 +177,7 @@ describe('useLocalVaultInternal: the starter files of a created vault are part o
     const { hook } = await mountHook();
 
     await act(async () => {
-      await hook.result.current.openRecent(record(), { starter: { locale: 'en', shape: { map: false, wiki: true } } });
+      await hook.result.current.openRecent(record(), { starter: { locale: 'en', shape: { map: false, wiki: true, organization: false } } });
     });
 
     expect(written()).toContain('wiki/_template.md');

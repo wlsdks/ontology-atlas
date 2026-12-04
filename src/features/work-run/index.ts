@@ -12,7 +12,9 @@ export {
 export type { MeaningRunObservation } from './model/meaning-run';
 export { workRuns } from './model/work-run-store';
 export {
+  isLibraryTurn,
   isTurnActive,
+  turnScreen,
   type TurnRunDoor,
   type TurnToolEvent,
   type TurnWorkReport,

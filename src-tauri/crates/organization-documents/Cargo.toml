@@ -1,0 +1,38 @@
+[package]
+name = "organization-documents"
+version = "0.1.0"
+description = "The organization folder's rules: the shape of a document, the quote check, the signals, the write judge, ruling a claim out and the read log"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "organization"
+
+[dependencies]
+# Every file read: the folder's listing, a document, a source under `sources/`.
+confined-files = { path = "../confined-files" }
+# Splits a document into frontmatter and body as the vault reads every file.
+vault-document = { path = "../vault-document" }
+# The text of a DOCX or XLSX source, joined from the units a wiki citation names.
+raw-source-text = { path = "../raw-source-text" }
+# The nested `claims` list, which the vault's own frontmatter reader does not read (it holds lists
+# of text only). MIT OR Apache-2.0; already in the lockfile as `vault-document`'s test oracle.
+saphyr = "0.4"
+# The frontmatter's events, read before any tree is built so an alias, an anchor or deep nesting is
+# refused first. MIT OR Apache-2.0; already in the lockfile as `saphyr`'s own parser.
+saphyr-parser = "0.4"
+# Quotes and sources are compared composed (NFC); the same pin as `vault-document`.
+icu_normalizer = { version = "=2.2.0", default-features = false, features = ["compiled_data"] }
+# Documents and sources are read on the caller's pool (the app's read pool). Already in the graph.
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+# The DOCX source test plants a temporary folder.
+tempfile = "3"
+
+[lints]
+workspace = true

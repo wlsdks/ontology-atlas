@@ -11,6 +11,7 @@ import { LOCALE_META, type LocaleMeta } from "@/i18n/locales";
 import { Link } from '@/shared/ui/routing/link';
 import { READING_TIME_MIN_WORDS, estimateReadingMinutes } from "./reading-minutes";
 import { controlClass } from '@/shared/ui/control-class';
+import { isOrganizationDocumentSlug } from '@/shared/lib/vault-folder/vault-shape';
 
 const actionLinkClass = controlClass({
   shape: "chip",
@@ -56,9 +57,11 @@ export function DocMetaBar({
   const topologyHref = topologyAddressForDoc(doc);
   const inGraph = topologyHref != null;
   // The explanation shows only for documents not on the map; for the rest the chip and link
-  // already say it. A wiki page gets its own sentence: the generic one would have it add
-  // the `kind:` that `validateWikiPage` rejects.
-  const proofBody = inGraph ? null : t(isWikiPage(doc) ? "notOnMapWikiBody" : "notOnMapBody");
+  // already say it. A wiki page and an organization document get their own sentences: the generic
+  // one would have them add the `kind:` neither may carry.
+  const proofBody = inGraph
+    ? null
+    : t(isWikiPage(doc) ? "notOnMapWikiBody" : isOrganizationDocumentSlug(doc.slug) ? "notOnMapOrganizationBody" : "notOnMapBody");
 
   return (
     <section

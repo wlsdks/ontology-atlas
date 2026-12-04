@@ -221,6 +221,7 @@
       "notOnMapLabel": "Not on the map",
       "notOnMapBody": "This document is not drawn on the map yet. Fill in what the diagnostic above says is missing and it will appear there.",
       "notOnMapWikiBody": "This is a wiki page about sources, so it is not on the map. That is expected: the map holds concepts, and a page like this is read in the Wiki beside its source.",
+      "notOnMapOrganizationBody": "An organization document. It is never drawn on the code map.",
       "recordTimeTitle": "Last written {at}. That is when the file changed, which is not the same as when someone checked it.",
       "revisionLabel": "rev {count}",
       "revisionTitle": "{count, plural, one {# commit has} other {# commits have}} changed this document. Git keeps the count; nobody edits it."

@@ -33,6 +33,10 @@ area: architecture
 │ ├─ /docs                   map's Documents view:       │
 │ │                          concept documents + sets    │
 │ ├─ /library                wiki: sources + pages       │
+│ ├─ /unknowns               what concept documents      │
+│ │                          record as unknown           │
+│ ├─ /organization           how an organization runs:   │
+│ │                          organization folders only   │
 │ ├─ /automations            ontology reviews + document │
 │ │                          rounds + run history        │
 │ ├─ /ontology               thin redirect → /topology   │
@@ -262,6 +266,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `meaning-findings` | rule | connected-source | `src-tauri/crates/meaning-findings` |
 | `name-match` | rule | vault | `src-tauri/crates/name-match` |
 | `ontology-graph` | rule | vault | `src-tauri/crates/ontology-graph` |
+| `organization-documents` | rule | organization | `src-tauri/crates/organization-documents` |
 | `project-meaning` | rule | connected-source | `src-tauri/crates/project-meaning` |
 | `project-source` | rule | connected-source | `src-tauri/crates/project-source` |
 | `raw-source-text` | rule | library | `src-tauri/crates/raw-source-text` |
@@ -297,11 +302,13 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 | `/ontology/edit` | `_app` | yes | `src/app/routes/$locale/_app/ontology/edit.tsx` |
 | `/ontology/insights` | `_app` | yes | `src/app/routes/$locale/_app/ontology/insights.tsx` |
 | `/ontology/studio` | `_app` | yes | `src/app/routes/$locale/_app/ontology/studio.tsx` |
+| `/organization` | `_app` | yes | `src/app/routes/$locale/_app/organization.tsx` |
 | `/project/fallback` | `_app` | yes | `src/app/routes/$locale/_app/project/fallback.tsx` |
 | `/project/new` | `_app` | yes | `src/app/routes/$locale/_app/project/new.tsx` |
 | `/projects` | `_app` | yes | `src/app/routes/$locale/_app/projects.tsx` |
 | `/sample` | `_site` | no | `src/app/routes/$locale/_site/sample.tsx` |
 | `/topology` | `_app` | yes | `src/app/routes/$locale/_app/topology.tsx` |
+| `/unknowns` | `_app` | yes | `src/app/routes/$locale/_app/unknowns.tsx` |
 | `/work-status` | `_app` | yes | `src/app/routes/$locale/_app/work-status.tsx` |
 
 <!-- register:end -->
@@ -1088,6 +1095,18 @@ app's route tree has no `/sample`, like `/download`.
                            competing for one 280px column. With no folder open it is one
                            centred stage naming the two kinds of file and offering the
                            picker
+/unknowns                  what the open folder's concept documents record as unknown, for
+                           the person's agent to settle and the person to answer
+                           (docs/specs/2026-12-04-unknowns-destination.md). The app's reader
+                           (`recorded_unknowns`) gives the rows and `recorded_unknown_counts`
+                           the rail's count; with no folder open it is the open-a-folder
+                           stage, and a wiki without a map leaves it off the rail
+/organization              how a customer's organization runs, from the documents under
+                           organization/ (docs/specs/2026-12-04-organization-folders.md).
+                           Only an organization folder shows it, first on its rail; today it
+                           shows the lede and how many documents of each type the folder
+                           holds, a stage that opens Sources when it holds none, or the
+                           open-a-folder stage with no folder open
 /automations               schedules for agent work and the results of their runs
 /changes                   what was merged in the connected source repository, and which few
                            changes deserve a person's own eyes
@@ -1172,6 +1191,15 @@ different list of buttons.** The desktop rail shows Map,
 Architecture, Wiki, Automations, Projects, Agents, Changes and Git. Agents carries
 three body tabs, `agents`, `models` and `mcp`, addressed by `?tab=`. The mobile bottom
 bar shows Map, Architecture, Wiki and Projects. The Wiki holds Sources and the pages;
+which list shows comes from the open folder's files (`describeVaultShape`,
+`destinationsForVaultShape`), never a setting. A folder is a codebase folder or an
+organization folder: any concept document makes it a codebase folder, and an empty
+folder or none shows that rail. A folder with only wiki pages shows Wiki, Automations,
+Agents and Git, and the app's `/` opens the Wiki. A folder with documents under
+`organization/` and no concept is an organization folder: its rail is Organization,
+Wiki, Automations, Agents and Git, its bottom bar Organization and Wiki, and the app's
+`/` opens `/organization`. Its documents never carry `kind:`, so no code reader, map,
+validator finding or concept tool counts them.
 `/docs`, the map's Documents view, holds the concept documents and concept sets and resolves
 active navigation to Map, while `isMapCanvasRoute` tells the canvas apart for the map's arrival.
 Contextual writing stays inside Map, while Agents, MCP and Git keep their narrow-screen

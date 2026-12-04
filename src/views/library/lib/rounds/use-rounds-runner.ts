@@ -23,6 +23,7 @@ import {
   vaultPlace,
 } from "@/entities/library-round";
 import { useAgentServer, useLocalVault } from "@/entities/vault-session";
+import { isOrganizationFolder } from "@/shared/lib/vault-folder/vault-shape";
 import {
   type AcpTurnCompletion,
   type AcpTurnStart,
@@ -189,6 +190,8 @@ export function useRoundsRunner(): RoundsRunnerValue {
   const connectors = useVaultConnectors(handle);
   const runtime = useGuardedAcpRuntime(rootPath);
   const runtimeId = runtime?.id ?? null;
+  // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
+  const organizationFolder = isOrganizationFolder(vault.manifest?.docs ?? []);
   const mcpServers = useMemo(() => {
     const registration =
       vaultSelfReadSlot(runtimeId) === "codex-config"
@@ -198,10 +201,10 @@ export function useRoundsRunner(): RoundsRunnerValue {
           }
         : null;
     return [
-      ...vaultMcpServers(agentServer.launch, rootPath, registration, { ownsWriteGate: runtimeOwnsWriteGate(runtimeId) }),
+      ...vaultMcpServers(agentServer.launch, rootPath, registration, { ownsWriteGate: runtimeOwnsWriteGate(runtimeId), organizationFolder }),
       ...connectorAcpServers(connectors.connectors, runtimeId, connectors.allowedHere),
     ];
-  }, [agentServer.launch, connectors.allowedHere, connectors.connectors, rootPath, runtimeId, codexConfigValid, codexRegisteredCommand]);
+  }, [agentServer.launch, connectors.allowedHere, connectors.connectors, organizationFolder, rootPath, runtimeId, codexConfigValid, codexRegisteredCommand]);
 
   // Read live, not from a render's snapshot, so a stale closure cannot run an unallowed round.
   const allowedNow = useCallback(

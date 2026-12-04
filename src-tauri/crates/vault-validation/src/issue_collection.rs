@@ -10,6 +10,7 @@ use meaning_findings::{
     dependency_witness_findings, folder_only_evidence_finding, starter_example_findings,
     CitedPaths, Finding, ImportedNames,
 };
+use vault_document::schema::kind_absent_by_contract;
 use vault_document::{Issue, LoadedDocument, ReferenceIndex, VaultIssues};
 
 use crate::node_revisions::contained_slugs;
@@ -108,7 +109,8 @@ pub fn collect_issues(
 impl IssueCollection {
     /// A single-file check cannot see a parent, so it tells a node it has no `domain:` when its
     /// project contains it; this pass holds the whole vault and takes that finding back. A wiki
-    /// page carries no `kind:` by contract, so the absence is not a finding there.
+    /// page or an organization document carries no `kind:` by contract, so the absence is not a
+    /// finding there.
     fn drop_what_the_vault_answers(&mut self, documents: &[LoadedDocument]) {
         let parented: std::collections::HashSet<String> = documents
             .iter()
@@ -116,7 +118,7 @@ impl IssueCollection {
             .collect();
         for (slug, issues) in &mut self.by_slug {
             let is_parented = parented.contains(slug);
-            let is_wiki_page = slug.starts_with("wiki/");
+            let kind_absent_by_design = kind_absent_by_contract(slug);
             issues.retain(|issue| {
                 let parent_answers = is_parented
                     && issue.code == "missing-expected-field"
@@ -124,8 +126,8 @@ impl IssueCollection {
                         .message
                         .as_deref()
                         .is_some_and(|text| text.starts_with("`domain:`"));
-                let wiki_answers = is_wiki_page && issue.code == "missing-kind";
-                !(parent_answers || wiki_answers)
+                let contract_answers = kind_absent_by_design && issue.code == "missing-kind";
+                !(parent_answers || contract_answers)
             });
         }
     }

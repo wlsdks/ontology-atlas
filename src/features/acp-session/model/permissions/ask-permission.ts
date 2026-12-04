@@ -12,6 +12,7 @@ import type { TaskBaselineCaptureResult } from '../task-baseline';
 import type { AcpTurnStart, ActiveTurn } from '../turns/acp-turn';
 import { workReceipt } from '../work-receipts/work-receipt';
 import { isCodeFolderLookup } from './code-folder-read';
+import { organizationWriteDecision, type OrganizationWriteDecision, type OrganizationWriteJudge } from './organization-write-judge';
 import { REMOVALS_PER_TURN_WITHOUT_CARD, standingApproval } from './standing-approval';
 
 export interface PendingPermission {
@@ -66,6 +67,11 @@ export interface PermissionAskSession {
   latestUserRequestRef: RefObject<string | null>;
   choicesRef: RefObject<AcpSessionChoices>;
   autoDecideRef: RefObject<((request: AcpPermissionRequest) => AcpAutoDecision | Promise<AcpAutoDecision>) | undefined>;
+  /**
+   * Judges every write to the vault's `organization/` folder before the caller's own rule, in every
+   * session. Absent (a browser without the desktop bridge), such a write asks.
+   */
+  organizationJudge: OrganizationWriteJudge | null;
   approvedReceiptsRef: RefObject<Map<string, { toolCallId: string | null; receipt: AcpWorkReceipt }>>;
   pendingResolverRef: RefObject<((optionId: string | null) => void) | null>;
   permissionDecisionTimerRef: RefObject<number | null>;
@@ -93,6 +99,7 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
     latestUserRequestRef,
     choicesRef,
     autoDecideRef,
+    organizationJudge,
     approvedReceiptsRef,
     pendingResolverRef,
     permissionDecisionTimerRef,
@@ -155,23 +162,37 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       return null;
     }
     // Only the turn the request arrived in may carry a standing choice, and only while it lasts.
-    let decided: AcpAutoDecision = null;
+    // Atlas's own judge of organization documents comes first and no caller can pass over it. A
+    // refusal or an ask stands; a fit only says nothing in the text is beyond correction, so the
+    // write then goes the way of any other vault Markdown write, by the setting and the undo store.
+    let verdict: OrganizationWriteDecision = null;
     if (origin.turn) {
+      try {
+        verdict = await organizationWriteDecision(request, vaultRoot, organizationJudge);
+      } catch {
+        verdict = { ask: true };
+      }
+    }
+    const organizationFits = verdict !== null && 'fits' in verdict ? verdict.fits : null;
+    let decided: AcpAutoDecision = verdict !== null && !('fits' in verdict) ? verdict : null;
+    if (origin.turn && decided === null) {
       try {
         const decision = autoDecideRef.current?.(request) ?? null;
         decided = isPromise(decision) ? await decision : decision;
       } catch {
         decided = null;
       }
+      // A screen's rule may still refuse or ask for a fitting document, never allow it unasked.
+      if (organizationFits !== null && typeof decided === 'string') decided = null;
     }
     // A file edit applies unasked only where the undo store copies it, by the store's own walk rules.
     const editedPath = decided === null && withoutCardAtArrival && request.reviewKind === 'permission'
       && request.toolKind === 'edit' ? request.filePath : null;
     const tracked = editedPath && vaultRoot ? await isTrackedByUndo(vaultRoot, [editedPath]) : true;
     if (closed()) return null;
-    return presentDecided(decided, tracked);
+    return presentDecided(decided, tracked, organizationFits);
   };
-  const presentDecided = (decided: AcpAutoDecision, tracked: boolean) => new Promise<string | null>((resolve) => {
+  const presentDecided = (decided: AcpAutoDecision, tracked: boolean, organizationFits: string | null) => new Promise<string | null>((resolve) => {
     if (decided !== null && typeof decided === 'object' && 'reject' in decided) {
       push({ kind: 'notice', id: nextEventId(), text: 'auto-refused', detail: decided.reject });
       resolve(null);
@@ -199,6 +220,7 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
           enabled: withoutCardAtArrival && writesWithoutCardNow() && modeCopyKey(choicesRef.current.currentModeId) !== 'plan',
           vaultRoot,
           vaultMcpServerName: hasVaultMcpServer(mcpServers) ? VAULT_MCP_SERVER_NAME : null,
+          organizationFits,
         })
       : null;
     // Without a restore point a write applied unasked could not be taken back, so the turn asks and says why once.

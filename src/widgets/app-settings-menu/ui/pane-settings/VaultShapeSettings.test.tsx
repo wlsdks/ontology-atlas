@@ -39,10 +39,20 @@ describe('VaultShapeSettings', () => {
     expect(screen.getByTestId('app-settings-shape').getAttribute('data-setting-id')).toBe('folder-shape');
   });
 
+  it('never offers a map to an organization folder, and asks for its wiki as an organization folder', async () => {
+    state.scaffold.mockClear();
+    state.docs = [{ slug: 'organization/roles/claims-lead', frontmatter: { type: 'role' } }];
+    mount();
+    expect(screen.queryByTestId('app-settings-shape-start-map')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('app-settings-shape-map')).not.toBeInTheDocument();
+    screen.getByTestId('app-settings-shape-start-wiki').click();
+    await vi.waitFor(() => expect(state.scaffold).toHaveBeenCalledWith('ko', { map: false, wiki: true, organization: true }));
+  });
+
   it('writes only the chosen part, in the screen language', async () => {
     state.docs = [{ slug: 'project', frontmatter: { kind: 'project' } }];
     mount();
     screen.getByTestId('app-settings-shape-start-wiki').click();
-    await vi.waitFor(() => expect(state.scaffold).toHaveBeenCalledWith('ko', { map: false, wiki: true }));
+    await vi.waitFor(() => expect(state.scaffold).toHaveBeenCalledWith('ko', { map: false, wiki: true, organization: false }));
   });
 });

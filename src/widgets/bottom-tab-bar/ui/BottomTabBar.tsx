@@ -3,7 +3,7 @@ import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-addre
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
-import { Blocks, FolderKanban, Library, Map as MapIcon } from 'lucide-react';
+import { Blocks, Building2, FolderKanban, Library, Map as MapIcon } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { useMapReadingContext } from '@/shared/lib/navigation/map-reading-context';
@@ -14,6 +14,7 @@ import { isMapCanvasRoute, resolveActiveNavDestination, type AppNavDestinationId
 import {
   DESTINATION_ADDRESS,
   MOBILE_DESTINATION_IDS,
+  ORGANIZATION_MOBILE_DESTINATION_IDS,
   WIKI_ONLY_MOBILE_DESTINATION_IDS,
   destinationsForVaultShape,
   type MobileDestinationId,
@@ -54,6 +55,12 @@ const WIKI_ONLY_TABS: ReadonlyArray<TabItem> = WIKI_ONLY_MOBILE_DESTINATION_IDS.
   labelKey: id,
   icon: Library,
 }));
+const ORGANIZATION_TABS: ReadonlyArray<TabItem> = ORGANIZATION_MOBILE_DESTINATION_IDS.map((id) => ({
+  id,
+  address: DESTINATION_ADDRESS[id],
+  labelKey: id,
+  icon: id === 'organization' ? Building2 : Library,
+}));
 
 export function BottomTabBar() {
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
@@ -78,7 +85,7 @@ export function BottomTabBar() {
 
   const visible = destinationsForVaultShape(vault.manifest ? describeVaultShape(vault.manifest.docs) : null);
   const mapTabs = TABS.filter((tab) => visible.has(tab.id));
-  const shapeTabs = mapTabs.length > 0 ? mapTabs : WIKI_ONLY_TABS;
+  const shapeTabs = visible.has('organization') ? ORGANIZATION_TABS : mapTabs.length > 0 ? mapTabs : WIKI_ONLY_TABS;
   const tabs = shapeTabs.map((tab) => {
     if (tab.id === 'projects' && projectsDoorAddress) return { ...tab, address: projectsDoorAddress };
     if (tab.id === 'map' && !isMapCanvasRoute(pathname) && readingContext.selectedId) {

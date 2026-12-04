@@ -128,6 +128,12 @@ Historical launch framing (v4, 2026-05-18; superseded by v11):
   business concepts when they explain what that codebase implements or what a
   change affects. It does not expand into unrelated organizational knowledge or
   a general ontology authoring market.
+- Second folder kind (2026-12-04): **an organization folder is a separate kind of folder,
+  never a wider codebase ontology.** It holds how a customer's organization runs, as
+  claims that each carry who said or saw it, when, and the exact words, and it never
+  shares a folder, map, validator or rail with code
+  (`docs/records/decisions/2026-12-04-organization-folder-4a783c06-4c9f-445e-aef2-5862f8a8ef05.md`).
+  The v11 boundary stands for a codebase folder.
 - Primary audience (v8, 2026-06-06): **everyone involved in deciding things about a product or system** — planners, marketers, C-level decision-makers, developers, and AI agents. The developer + AI-agent loop is still the strongest **wedge** — the narrow first entry point that gets a product adopted — because that pair is the one that can actually keep the git-backed source of truth up to date. But the Atlas people look at must let non-developers understand the core of the business or product quickly, without reading source code.
 - Everything rests on the `.md` documents, which grow into an ontology. Topology is the current map workbench; tree and Builder are historical ways of looking at those same documents.
 - Non-developer stakeholders are **target readers and decision participants**, not an afterthought. The app should show the core domains, capabilities, dependencies, and impact paths clearly enough for planning, marketing, leadership, and engineering discussions.

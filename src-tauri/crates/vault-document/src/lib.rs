@@ -35,6 +35,7 @@ mod near_titles;
 mod query_filter;
 mod read_hints;
 mod reader_threads;
+mod recorded_unknowns;
 mod reference_index;
 mod relations;
 mod review;
@@ -44,6 +45,7 @@ mod search_text;
 mod slug_list;
 mod slug_resolution;
 pub mod starter_body;
+mod uncertainty_items;
 mod validation;
 mod vault_issues;
 mod walk_notice;
@@ -69,6 +71,9 @@ pub use query_filter::{FilterError, QueryFilter};
 pub use read_hints::{
     evidence_zero_hits_hint, query_zero_rows_hint, slug_not_found_hint, GrowthHint, Reference,
 };
+pub use recorded_unknowns::{
+    recorded_unknown_counts, recorded_unknowns, RecordedUnknownCounts, RecordedUnknowns, UnknownRow,
+};
 pub use reference_index::{MatchedBy, Names, ReferenceIndex, Resolution};
 pub use relations::{
     dependency_refs, neighbor_refs, normalized_refs, relation_note_for, NeighborRef,
@@ -79,6 +84,7 @@ pub use slug_list::SlugList;
 pub use slug_resolution::{
     find_graph_references, resolve_uid, suggest_similar_slugs, AmbiguousName,
 };
+pub use uncertainty_items::{is_not_mapped_line, uncertainty_items, UncertaintyItem, UnknownState};
 pub use validation::{validate_document, Issue, Severity};
 pub use vault_issues::{count_vault_issues, VaultIssues};
 pub use walk_notice::{vault_walk, VaultWalk};

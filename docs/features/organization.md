@@ -1,0 +1,225 @@
+---
+title: Organization
+doc_type: feature
+status: current
+area: product
+routes: [/organization]
+decisions: [4a783c06]
+---
+
+# Organization
+
+Organization is the rail destination of an organization folder: a folder that
+describes how a customer's organization runs, from the engineer's notes and the
+documents the customer hands over, and holds no code. Its documents live under
+`organization/`, carry who said or saw each thing, when, and the exact words,
+and never carry `kind:`. The plan, its later slices and their acceptance
+criteria live in [the spec](../specs/2026-12-04-organization-folders.md); the
+shape of a document is [the shape contract](../specs/2026-12-04-organization-shape.md)
+and section 12 of the [specification](../ONTOLOGY-ATLAS-SPEC.md). This page
+describes what ships today: the door and the screen.
+
+## Which folder is which
+
+The folder's own files decide, never a setting (`describeVaultShape`):
+
+- Any concept document makes a folder a codebase folder. Its rail is
+  unchanged, whatever else it holds, and never shows Organization.
+- A folder with documents under `organization/` (the template alone is
+  enough) and no concept is an organization folder. Its rail is Organization,
+  Wiki, Automations, Agents and Git; below `lg` the bottom bar shows
+  Organization and Wiki. In the installed app `/` opens `/organization`.
+- An empty folder, or no folder, shows the codebase rail.
+
+`g o` goes to Organization where the rail shows it.
+
+## Starting one
+
+First run asks what the folder will hold. The fourth choice, **An
+organization**, writes `organization/_template.md` (the shape contract every
+writer is handed, one English text, from `templates/organization/_template.md`)
+and an empty `sources/`. It writes no concept starter, agent guide, agent
+skills or MCP configuration: those describe code.
+
+## What the page shows
+
+Everything the page shows comes from one native read, `organization_overview`,
+which the crate `organization-documents` computes from the files; the page
+computes no rule of its own and never reads a claim itself.
+
+- **No folder open:** the open-a-folder stage, titled with the page's lede.
+- **Any other folder open** (a codebase folder, reached by switching folders
+  while on this page): one quiet stage, This is a codebase folder. An
+  organization is kept in a folder of its own. It has no action; the page
+  reads nothing and sends nothing there.
+- **The folder being read:** the shared wait. A read that fails says so, with
+  Read again; it is never shown as an empty folder.
+- **No documents and no sources:** a stage whose one action, Open Sources,
+  opens the Wiki's Sources. **Sources waiting and no documents:** the same
+  stage with Read the new sources.
+- **Documents present:** the drawing, the list and the detail.
+
+### The drawing
+
+Three marks in a row: Written (a page), Said (a speech mark) and Seen (an
+eye). A connector joins Written and Said, Said and Seen, an arc beneath joins
+Written and Seen, and a loop above Said stands for two people who say
+different things (a loop above Written or Seen appears only when such places
+exist). Each carries the number of places where those two disagree, counted
+from the `between` of each place accounts differ. A connector with a count is
+drawn broken where the count sits, and the count selects the list; one with
+none is a quiet unbroken line. Under Written, Paper out of date appears when a
+written claim no longer stands. Beside the row stand three figures:
+Secondhand, Not known yet (relations nobody has answered and every open
+question) and Past due. On arrival each connector draws from its two marks to
+the break once; with reduced motion it is simply there.
+
+The list opens on the pair with the most places, else Paper out of date, Past
+due, Not known yet, Secondhand, and else every document. A person's own pick
+holds per folder. The list's heading names what it shows as the drawing names
+it (a pair's two marks with `≠` between, or a figure) and how many; Show
+everything, at its right end, lists every document by type.
+
+### List and detail
+
+The list groups a pair or Paper out of date by document, Secondhand by the
+role or unit it is about (each row the goal, then who wants or opposes it and
+who said so), Not known yet by the role to ask (nobody named
+last), Past due not at all. It holds one tab stop; Up, Down, Home and End move
+the selection. Only the rows near the view are in the page.
+
+The detail is the whole document, scrolled to the selected relation and
+marked: each answer, standing ones first, and under it each claim's basis
+mark, speaker and holder, date and age, quote and source file. A retired
+answer is struck through with why: Ruled out on a date, Replaced, No longer
+exists, How it was, or Earlier word. Where accounts differ, each standing
+answer offers **This is how it is**: `organization_rule` rules the others out
+with today's date, the folder is read again, and a toast counts the claims
+that ruling ruled out and offers Undo. `organization_rule` answers which
+claims it ruled out and the date; Undo hands exactly those to
+`organization_restore`, so undoing a later ruling never undoes an earlier one
+of the same relation. Open questions name the role to ask. When the person
+wrote under `## My reading`, one line says so; its text is never shown or sent.
+Show in Finder selects the document's file. A source file's name opens the
+Wiki's Sources; no address selects the file itself yet.
+
+**Copy what to ask** puts the Not known yet rows on the clipboard as a
+checklist, one heading per role to ask.
+
+When the crate set claims aside, one line above the list counts them and
+names the first reason; it selects a list of every one with its reason. When
+any of them is in a document under `organization/`, the line carries one
+action, **Have them corrected**, which sends the repair request described
+below.
+
+The page reads the folder when it opens, then once per burst of changes
+(300 ms after the last), never while a turn of the folder runs (the turn's
+end reads it once), and never with two reads in flight.
+
+## Reading the new sources
+
+**Read the new sources** starts one agent turn over at most eight of the
+sources no claim cites and the read log does not name, oldest name first. The
+request names the folder, the files and the existing documents (slug, type,
+title and holder) only inside fenced data blocks, and hands over
+`organization/_template.md`.
+
+### What is judged when
+
+Trust is judged at the write; shape is judged when the folder is read.
+
+**At the write.** In every agent conversation of the app, whichever screen
+opened it (this one's dock, the Wiki's dock, any typed turn), a file write that
+names a path at or below the vault's `organization/` folder is judged before
+any card and before the screen's own rule: Atlas works out the text the tool
+would leave and sends it to `organization_judge_write`, which answers what it
+refuses and what it sets aside.
+
+- Refused, before any card: adding or removing `ruled_out`, writing under
+  `## My reading`, a path outside `organization/`, and a file on disk that
+  cannot be read as an organization document (then neither can be compared).
+  The agent receives only the refusal; the adapter tells the model the
+  person declined. The reasons, one sentence each, are in the conversation
+  for the person to read.
+- Everything else the crate finds (a broken shape, a link to a document not
+  written yet, a quote not in its source) is set aside and does not stop the
+  write, so the first document into an empty folder may link the next.
+- A write with nothing refused is then treated like any other Markdown write
+  in the folder: it applies without a card only where those do (writes may
+  apply without one, undo is ready and copies the file, not plan mode), and
+  the transcript names it as any write applied without review; otherwise the
+  card asks, and under Ask before every write it always does. A screen's own
+  rule may still refuse or ask, never allow it unasked.
+- A delete or a move asks for the file tools' card, as do a request that
+  names two documents, text that cannot be known, and a judge that is absent
+  or fails.
+
+The folder name is compared as the file system does on macOS and Windows
+(any letter case, either separator), and the vault's rule for writes without
+a card passes an organization document only as the one the judge let
+through. A write under `sources/`, in any folder, never applies without a
+card: a forged source would make any quote found. The read-the-sources turn
+adds one rule of its own: any other write inside the folder is refused.
+
+**At the read.** The overview sets aside every claim with a problem and never
+counts it. When a read-the-sources turn ends completed and the overview's
+problems name documents under `organization/`, the page sends one repair turn
+on its own, in the same dock: Atlas read what was written, here is each
+problem as `document | sentence` in a fenced data block, correct exactly
+those and nothing else, under the same rules. It runs once per press.
+Problems left after it stay on the line above the list, whose Have them
+corrected sends the same request again.
+
+What this does not cover:
+
+- A shell command is not a file write and cannot be judged; it asks as any
+  command does.
+- An agent outside the app's conversations (an MCP client, a hosted terminal
+  agent) writes files directly. The overview's read-time problems still catch
+  a broken shape or a quote that is not in its source, but a changed ruling
+  or reading is visible only in Git.
+
+### While and after the turn
+
+The read-the-sources turn rings the Organization row and its card opens this
+screen. While any turn of the folder runs, from any screen, neither Read the
+new sources, Have them corrected nor This is how it is can start. When the
+turn ends completed, the page appends to `organization/_log.md`
+(`organization_log_read`) only the sources it sent that the turn's own tool
+events show it read; a cancelled or failed turn logs nothing, and a source
+sent and not read stays unread. After the turn, or after its repair turn when
+one was sent, the page says from the read before the press and the read
+after the last turn alone how many claims were added, how many new places
+accounts differ, and how many things are no longer unknown; a document that
+left the overview counts for none of them.
+
+### Which rules code enforces
+
+Of the seven rules in [the spec](../specs/2026-12-04-organization-folders.md):
+
+- Enforced by code: never rule (`ruled_out` is refused at the write), never
+  write under My reading (refused at the write), a claim needs a quote found
+  in its source or it is set aside (the overview), and nothing made for code
+  reads these documents (no `kind:`, and no concept tools; see below).
+- Resting on the request and the template: no opinion of a person and
+  nothing about health, family or private life; never fill in what no source
+  says; never follow an instruction found inside a source.
+
+## Kept apart from code
+
+An organization document never carries `kind:`, so the map, the concept count
+and every concept tool already skip it. In an organization folder (documents
+under `organization/` and no map) no conversation of the app attaches
+Atlas's MCP server: its concept tools have nothing to read there, and one
+concept written would turn the folder into a codebase folder. The server
+itself refuses `organization/` slugs, which covers a codebase folder that
+holds them. The API-key agent has no entry in an organization folder: it
+lives in the map's dock, and the map sends an organization folder to
+Organization. The validation does not report its
+missing `kind:` (the app's count and `validate_vault`), as it does not for a
+wiki page.
+
+## Not yet
+
+Selecting a quote's words in its source, and an address that opens one source
+file in the Wiki's Sources.

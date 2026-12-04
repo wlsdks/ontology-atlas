@@ -1,0 +1,108 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import { expect, test, type Page } from "@playwright/test";
+
+import type { AtlasMapProbe } from "../atlas-map-probe";
+import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, installDesktopRailRuntime, mountDesktopVault, storefrontFiles } from "../desktop-rail-arrival-harness";
+import { bridgeState, FIXTURE_OVERVIEW, stubOrganizationBridge } from "./organization-bridge";
+
+const TEMPLATE = readFileSync(path.resolve(import.meta.dirname, "../../../templates/organization/_template.md"), "utf8");
+
+const ROLE = `---
+type: role
+title: Claims team lead
+summary: The seat that approves refunds up to 500.
+claims:
+  - says: held_by
+    value: Kim
+    basis: said
+    by: organization/roles/claims-team-lead
+    when: 2026-11-12
+    source: sources/2026-11-12-claims-lead.md
+    quote: "I have led claims since spring"
+---
+## Summary
+
+## Open questions
+
+## My reading
+`;
+
+const ORGANIZATION_FOLDER = {
+  "organization/_template.md": TEMPLATE,
+  "organization/roles/claims-team-lead.md": ROLE,
+  "sources/2026-11-12-claims-lead.md": "# Claims lead\n\nI have led claims since spring.\n",
+};
+
+async function railOrder(page: Page): Promise<string[]> {
+  return page
+    .locator('[data-testid="app-nav-rail"] [data-testid^="app-nav-rail-item-"]')
+    .evaluateAll((items) => items.map((item) => item.getAttribute("data-testid")!.replace("app-nav-rail-item-", "")));
+}
+
+/** How many concepts the map draws once the folder has arrived; `?e2e` installs the map's instrument. */
+async function drawnConcepts(page: Page): Promise<number> {
+  await page.goto("/en/topology/?guides=off&e2e", { waitUntil: "networkidle" });
+  const count = () => page.evaluate(() => (window as unknown as { __atlasMap?: AtlasMapProbe }).__atlasMap?.nodes().length ?? 0);
+  await expect.poll(count, { timeout: 30_000 }).toBeGreaterThan(0);
+  return count();
+}
+
+test.describe("organization folder door", () => {
+  test("a folder of organization documents and sources shows the organization rail and lands on Organization", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installDesktopRailRuntime(page, ORGANIZATION_FOLDER, undefined, { replaceFixture: true });
+    await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
+    await mountDesktopVault(page, "en");
+
+    await page.waitForURL(/\/en\/organization\/$/);
+    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
+    await expect.poll(() => railOrder(page)).toEqual(["organization", "library", "automations", "agents", "git"]);
+  });
+
+  test("a codebase folder that also holds an organization document keeps its rail and its concept count", async ({ page, browser }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installDesktopRailRuntime(page);
+    await mountDesktopVault(page, "en");
+    const codebaseConcepts = await drawnConcepts(page);
+    const codebaseRail = await railOrder(page);
+    expect(codebaseRail).not.toContain("organization");
+
+    // A context of its own: this one already remembers the first folder and would reopen it.
+    const otherContext = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width: 1440, height: 900 } });
+    const withOrganization = await otherContext.newPage();
+    await installDesktopRailRuntime(withOrganization, { "organization/roles/claims-team-lead.md": ROLE });
+    await mountDesktopVault(withOrganization, "en");
+
+    expect(await drawnConcepts(withOrganization)).toBe(codebaseConcepts);
+    expect(await railOrder(withOrganization)).toEqual(codebaseRail);
+    await otherContext.close();
+  });
+
+  test("switching to a codebase folder on Organization shows one quiet stage, and reads and sends nothing", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const codebaseRoot = "/Users/probe/storefront";
+    await installDesktopRailRuntime(page, {}, undefined, {
+      replaceFixture: true,
+      folders: { [DESKTOP_VAULT_ROOT]: ORGANIZATION_FOLDER, [codebaseRoot]: { ...storefrontFiles(), "sources/2026-11-30-notes.md": "# Notes\n\nThe ledger request is still open.\n" } },
+      vaultPick: DESKTOP_VAULT_ROOT,
+    });
+    await stubOrganizationBridge(page, { ...FIXTURE_OVERVIEW, sourcesUnread: ["sources/2026-11-30-notes.md"] });
+    await mountDesktopVault(page, "en");
+    await page.waitForURL(/\/en\/organization\/$/);
+    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
+
+    await chooseDesktopFolder(page, codebaseRoot);
+    await page.getByTestId("vault-switch-rail-tile").click();
+    await page.getByTestId("vault-switch-pick-other").click();
+    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "codebase", { timeout: 30_000 });
+    await expect(page).toHaveURL(/\/en\/organization\/$/);
+    const stage = page.getByTestId("organization-codebase-folder");
+    await expect(stage).toContainText("This is a codebase folder.");
+    await expect(stage).toContainText("An organization is kept in a folder of its own.");
+    await expect(stage.getByRole("button")).toHaveCount(0);
+    await expect(page.getByTestId("organization-read-sources")).toHaveCount(0);
+    expect((await bridgeState(page)).overviewReads.filter((root) => root === codebaseRoot)).toEqual([]);
+  });
+});

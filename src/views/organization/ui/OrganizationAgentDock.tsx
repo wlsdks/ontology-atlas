@@ -1,0 +1,89 @@
+import type { ComponentProps } from 'react';
+import { Building2 } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { AcpChatPanel, AgentDockFrame } from '@/widgets/acp-chat-panel';
+
+import type { OrganizationOpeningRequest } from '../model/use-organization-agent';
+
+type AcpChatPanelProps = ComponentProps<typeof AcpChatPanel>;
+
+/** The conversation docked beside Organization, where the read-the-sources turn runs and is undone. */
+export function OrganizationAgentDock({
+  open,
+  runtime,
+  runtimes,
+  onRuntimeChange,
+  vaultRoot,
+  mcpServers,
+  openingRequest,
+  sentSources,
+  onClose,
+  autoDecide,
+  onTurnStarted,
+  onOpeningRequestUnsent,
+  onTurnWorkChange,
+  onTerminalToolObservation,
+  chatWidth,
+}: {
+  open: boolean;
+  runtime: { id: string; label: string };
+  runtimes: AcpChatPanelProps['runtimes'];
+  onRuntimeChange: (runtimeId: string) => void;
+  vaultRoot: string;
+  mcpServers: unknown[];
+  openingRequest: OrganizationOpeningRequest | null;
+  /** The source files the last request names, so what was sent can be read off the dock. */
+  sentSources: readonly string[];
+  onClose: () => void;
+  autoDecide: AcpChatPanelProps['autoDecide'];
+  onTurnStarted: AcpChatPanelProps['onTurnStarted'];
+  onOpeningRequestUnsent: AcpChatPanelProps['onOpeningRequestUnsent'];
+  onTurnWorkChange: AcpChatPanelProps['onTurnWorkChange'];
+  onTerminalToolObservation: AcpChatPanelProps['onTerminalToolObservation'];
+  chatWidth: ComponentProps<typeof AgentDockFrame>['chatWidth'];
+}) {
+  const t = useTranslations('organization');
+  return (
+    <AgentDockFrame
+      open={open}
+      onClose={onClose}
+      chatWidth={chatWidth}
+      frameTestId="organization-agent-dock-frame"
+      surfaceTestId="organization-agent-dock"
+      rightDock="organization-agent"
+      requestKind={openingRequest?.kind}
+      eyebrowIcon={<Building2 size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-text-quaternary)]" />}
+      eyebrowLabel={t('title')}
+    >
+      {(sessionEnabled) => (
+        <div data-organization-sent={sentSources.join('\n')} className="contents">
+          <AcpChatPanel
+            key={runtime.id}
+            keepKey={`organization:${vaultRoot}:${runtime.id}`}
+            runtimeId={runtime.id}
+            runtimeLabel={runtime.label}
+            runtimes={runtimes}
+            onRuntimeChange={onRuntimeChange}
+            vaultRoot={vaultRoot}
+            mcpServers={mcpServers}
+            sessionEnabled={sessionEnabled}
+            resumeLatest
+            putAway={!open}
+            openingRequest={openingRequest}
+            autoDecide={autoDecide}
+            onTurnStarted={onTurnStarted}
+            onOpeningRequestUnsent={onOpeningRequestUnsent}
+            onTurnWorkChange={onTurnWorkChange}
+            onTerminalToolObservation={onTerminalToolObservation}
+            turnReadOnly={writingTurn}
+          />
+        </div>
+      )}
+    </AgentDockFrame>
+  );
+}
+
+/** Every turn here may write; Atlas judges each write and the conversation's undo covers it. */
+const writingTurn = () => false;

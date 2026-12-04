@@ -126,6 +126,32 @@ export const rules = [
     ],
   },
   {
+    order: 870,
+    // Two specs drive the Unknowns screen and its turns, and one measures its list at 3,150 rows; the
+    // reader's rows are their input.
+    command:
+      'pnpm exec playwright test tests/e2e/unknowns/unknowns-screen.spec.ts tests/e2e/unknowns/unknowns-turn.spec.ts tests/e2e/unknowns/unknowns-list-window.spec.ts',
+    reason: 'the Unknowns screen or its reader changed — three e2e specs drive its rows, detail, turns and long list',
+    matches: [
+      /^src\/views\/unknowns\//,
+      /^src-tauri\/(?:src\/vault|crates\/vault-document\/src)\/recorded_unknowns\.rs$/,
+    ],
+  },
+  {
+    order: 880,
+    // Two specs drive the organization folder's door, screen and turns, and one measures its list at
+    // 3,000 documents; the crate's overview and the write judge are their input.
+    command:
+      'pnpm exec playwright test tests/e2e/organization/organization-folder-door.spec.ts tests/e2e/organization/organization-screen.spec.ts tests/e2e/organization/organization-list-window.spec.ts',
+    reason: 'the Organization screen, its judge or its reader changed — three e2e specs drive its door, rows, turns and long list',
+    matches: [
+      /^src\/views\/organization\//,
+      /^src\/features\/acp-session\/model\/permissions\/(?:organization-write-judge|standing-approval)\.ts$/,
+      /^src\/shared\/lib\/vault-folder\/(?:vault-shape|native-vault\/tauri-organization)\.ts$/,
+      /^src-tauri\/(?:src\/organization|crates\/organization-documents\/src)\//,
+    ],
+  },
+  {
     order: 1020,
     // A route is the input of three gates: the decision ledger (`decisions:check`), accessibility
     // classification (`audited-route-coverage`), and the two ratchets that measure contrast.

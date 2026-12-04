@@ -19,6 +19,11 @@ describe('MCP servers plugged into the session', () => {
     expect(vaultMcpServers(launch, null)).toEqual([]);
   });
 
+  it('plugs in nothing in an organization folder, and as before in a codebase folder', () => {
+    expect(vaultMcpServers(launch, VAULT, null, { organizationFolder: true })).toEqual([]);
+    expect(vaultMcpServers(launch, VAULT, null, { organizationFolder: false })).toEqual(vaultMcpServers(launch, VAULT));
+  });
+
   it('plugs in when the vault has no registration, so the user need not touch a config file', () => {
     const [server] = vaultMcpServers(launch, VAULT);
     expect(server.name).toBe(VAULT_MCP_SERVER_NAME);

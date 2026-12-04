@@ -6,7 +6,10 @@ import {
   type WikiNodeIndex,
 } from "@/shared/lib/library/wiki-page-schema";
 
+import { proposedPageText } from "@/shared/lib/agent-writes/proposed-page-text";
+
 import type { WikiTemplateProblem } from "./describe-wiki-problem";
+
 
 /**
  * Judges a wiki page on the text the tool would leave; a non-wiki page or an inapplicable edit gives
@@ -55,9 +58,6 @@ export function wikiNodeIndexOfDocs(
   return buildWikiNodeIndex(entries);
 }
 
-function text(value: unknown): string | null {
-  return typeof value === "string" ? value : null;
-}
 
 /** `wiki/<slug>.md` when the path is a Markdown file under the vault's wiki folder. */
 export function wikiPagePathOf(filePath: string | null, vaultRoot: string): string | null {
@@ -67,25 +67,6 @@ export function wikiPagePathOf(filePath: string | null, vaultRoot: string): stri
   const relative = filePath.slice(root.length + 1);
   if (!relative.startsWith(`${WIKI_DIR}/`) || !relative.endsWith(".md")) return null;
   return relative;
-}
-
-/** The page text the tool is asking to leave on disk, or null when it cannot be known. */
-export function proposedPageText(
-  rawInput: Record<string, unknown>,
-  current: string | null,
-): string | null {
-  const whole = text(rawInput.content);
-  if (whole !== null) return whole;
-  const oldString = text(rawInput.old_string);
-  const newString = text(rawInput.new_string);
-  if (oldString === null || newString === null) return null;
-  if (current === null) return null;
-  if (oldString === "") return current === "" ? newString : null;
-  const matches = current.split(oldString).length - 1;
-  const replaceAll = rawInput.replace_all === true;
-  if (matches === 0 || (matches > 1 && !replaceAll)) return null;
-  const target = newString === "" && !oldString.endsWith("\n") && current.includes(`${oldString}\n`) ? `${oldString}\n` : oldString;
-  return replaceAll ? current.split(target).join(newString) : current.replace(target, () => newString);
 }
 
 export function judgePageWrite({

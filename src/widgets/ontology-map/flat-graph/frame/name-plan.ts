@@ -71,7 +71,7 @@ function drawnNameOf(n: PlacedName, wasFocus: boolean): DrawnName {
     const row = rows[i]!;
     if (row.name.role === n.role && row.wasFocus === wasFocus && sideOf(row.name) === sideOf(n)) return row;
   }
-  const row: DrawnName = { name: n, wasFocus, alpha: 0, dx: n.dx, dy: n.dy, at: F.now, frame: -1, admitted: -1, offScreen: -1, stepped: -1, glided: -1, glidedAt: F.now };
+  const row: DrawnName = { name: n, wasFocus, alpha: 0, dx: n.dx, dy: n.dy, at: F.now, frame: -1, admitted: -1, offScreen: -1, stepped: -1, glided: -1, glidedAt: F.now, leaving: -1 };
   rows.push(row);
   return row;
 }
@@ -124,6 +124,7 @@ function drawnNameInk(row: DrawnName, target: number): number {
     }
   }
   if (alpha !== target) F.lagging = true;
+  if (target === 0 && alpha > DRAWN_INK) row.leaving = F.frame;
   row.alpha = alpha;
   row.at = F.now;
   if (alpha > 0) {
@@ -177,7 +178,7 @@ export function placeName(row: DrawnName, alphas: ReadonlyMap<string, number>, s
   if (target > DRAWN_INK && grownMarks.size > 0) {
     // A domain's census and reach rows share one slot and give way; a capability's reach row is part of its name.
     const held = n.id === F.attention.focusId && (!CAPTION_ROWS.has(n.role) || !F.model.domainById.has(n.id));
-    room = nameClear(n, at, at.x + row.dx - n.dx, at.y + row.dy - n.dy, held) ? 1 : 0;
+    room = nameClear(n, at, at.x + row.dx - n.dx, at.y + row.dy - n.dy, held, row.frame !== F.frame - 1) ? 1 : 0;
     // The selection's name stays put while its star's dots move out past it, so it draws on its plate while one crosses it.
     if (held && !backed) backed = onGrownDot(n, at.x + row.dx - n.dx, at.y + row.dy - n.dy);
     target *= room;
@@ -358,16 +359,21 @@ function fadeLeftRows(id: string, alphas: ReadonlyMap<string, number>): void {
   }
 }
 
-/** Whether this frame already drew the row of `n`'s side, fading out: a member takes back no side in the frame it leaves it. O(rows of its concept). */
-function steppedNow(n: PlacedName): boolean {
+/** The row of `n`'s side of its mark, undefined before a name of its role first plans there. O(rows of its concept). */
+function sideRow(n: PlacedName): DrawnName | undefined {
   const rows = F.names.names.get(n.id);
-  if (!rows) return false;
+  if (!rows) return undefined;
   const side = sideOf(n);
   for (let i = 0; i < rows.length; i += 1) {
     const row = rows[i]!;
-    if (row.name.role === n.role && !row.wasFocus && sideOf(row.name) === side) return row.stepped === F.frame;
+    if (row.name.role === n.role && !row.wasFocus && sideOf(row.name) === side) return row;
   }
-  return false;
+  return undefined;
+}
+
+/** Whether this frame already drew the row of `n`'s side, fading out: a member takes back no side in the frame it leaves it. O(rows of its concept). */
+function steppedNow(n: PlacedName): boolean {
+  return sideRow(n)?.stepped === F.frame;
 }
 
 /** Plans a member's fallback side `k` where it stands inside the free map and clear of what the frame drew before it. */
@@ -379,7 +385,7 @@ function planFallback(sides: readonly PlacedName[], k: number, at: Point, alphas
     if (!plated) backedSides.set(side, (plated = { ...side, backed: true }));
     side = plated;
   }
-  if (!nameClear(side, at, at.x, at.y, false)) return false;
+  if (!nameClear(side, at, at.x, at.y, false, sideRow(side)?.frame !== F.frame - 1)) return false;
   planName(side, alphas, 1, false);
   return true;
 }

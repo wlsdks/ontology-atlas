@@ -1374,8 +1374,11 @@ Adding a file to the launcher or the clients means adding it to `files` in
   segment starting with `.` (`.claude`, `.git`, `.github`) or ending like a
   Windows short name (`~1`), a control or invisible formatting character, an
   agent instruction file (`AGENTS`, `AGENTS.override`, `CLAUDE`, `CLAUDE.local`
-  or `GEMINI`, in any letter case and folder), or the root `README`, judged on
-  the slug as typed and on the location it resolves to through any link.
+  or `GEMINI`, in any letter case and folder), the root `README`, or a file
+  under `organization/` in any letter case (an organization folder's
+  documents are not concepts; only the app writes them, judging each write
+  first), judged on the slug as typed and on the location it resolves to
+  through any link.
   The refusal names the rule and a node-shaped slug to use instead; reads are
   unchanged. A rename, merge or reclassify leaves such a file's links as they
   are and names it in `warnings` for a person to update.

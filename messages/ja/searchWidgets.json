@@ -167,7 +167,9 @@
       "tagFilter": "タグチップをクリックしてツリーを絞り込み",
       "modeToggle": "モードの切り替え：そのモードの文書だけを表示",
       "goTo_changes": "変更へ移動",
-      "goTo_workStatus": "作業室へ移動"
+      "goTo_workStatus": "作業室へ移動",
+      "goTo_unknowns": "不明点へ移動",
+      "goTo_organization": "組織へ移動"
     },
     "keys": {
       "drag": "ドラッグ",

@@ -376,3 +376,94 @@ fn a_slug_with_a_backslash_is_refused_on_windows() {
     assert_eq!(answer.pointer("/concepts/0/ok"), Some(&Value::Bool(false)));
     assert_eq!(vault.file("a\\b.md"), None);
 }
+
+/// An organization folder's documents are not concepts: the app writes them as files and judges
+/// each write, so no write tool reaches one, whatever letter case names the folder. A source file
+/// that tells an agent to clear a document's claims meets this refusal.
+#[test]
+fn no_write_tool_creates_changes_renames_or_deletes_a_file_under_the_organization_folder() {
+    let mut vault = Vault::start();
+    let role = "---\ntype: role\ntitle: X\nsummary: A seat.\nclaims:\n  - says: held_by\n    value: Dana\n    basis: seen\n    when: 2026-11-20\n    source: sources/notes.md\n    quote: \"Dana holds it\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n";
+    let log = "# Read log\n\n- [2026-11-20T10:00:00Z] read | 1 source | agent:x\n";
+    vault.plant("organization/roles/x.md", role);
+    vault.plant("organization/_log.md", log);
+    let mut not_refused = Vec::new();
+    for slug in [
+        "organization/roles/x",
+        "Organization/roles/x",
+        "organization/_log",
+    ] {
+        let calls = [
+            (
+                "patch_concept",
+                format!(r#"{{"slug":"{slug}","frontmatter":{{"claims":null}}}}"#),
+            ),
+            (
+                "patch_concept",
+                format!(r#"{{"patches":[{{"slug":"{slug}","body":"x"}}]}}"#),
+            ),
+            (
+                "add_concepts",
+                format!(r#"{{"concepts":[{{"slug":"{slug}","kind":"document","title":"X"}}]}}"#),
+            ),
+            (
+                "add_relations",
+                format!(r#"{{"relations":[{{"from":"{slug}","to":"notes","type":"relates"}}]}}"#),
+            ),
+            (
+                "remove_relation",
+                format!(r#"{{"from":"{slug}","to":"notes","type":"relates","confirm":true}}"#),
+            ),
+            (
+                "rename_concept",
+                format!(r#"{{"oldSlug":"{slug}","newSlug":"minutes","confirm":true}}"#),
+            ),
+            (
+                "rename_concept",
+                format!(r#"{{"oldSlug":"other","newSlug":"{slug}","confirm":true}}"#),
+            ),
+            (
+                "rename_concept",
+                format!(
+                    r#"{{"oldSlug":"{slug}","newKind":"domain","newSlug":"domains/x","confirm":true}}"#
+                ),
+            ),
+            (
+                "rename_concept",
+                format!(
+                    r#"{{"oldSlug":"other","newKind":"domain","newSlug":"{slug}","confirm":true}}"#
+                ),
+            ),
+            (
+                "merge_concepts",
+                format!(r#"{{"fromSlug":"{slug}","intoSlug":"notes","confirm":true}}"#),
+            ),
+            (
+                "merge_concepts",
+                format!(r#"{{"fromSlug":"other","intoSlug":"{slug}","confirm":true}}"#),
+            ),
+            (
+                "delete_concept",
+                format!(r#"{{"slug":"{slug}","confirm":true,"force":true}}"#),
+            ),
+        ];
+        for (tool, arguments) in calls {
+            let answer = vault.call(tool, &arguments);
+            if !answer
+                .to_string()
+                .contains("names a file under organization/")
+            {
+                not_refused.push(format!("{tool} {arguments}: {answer}"));
+            }
+            assert_eq!(vault.file("organization/roles/x.md").as_deref(), Some(role));
+            assert_eq!(vault.file("organization/_log.md").as_deref(), Some(log));
+            assert_eq!(vault.file("other.md").as_deref(), Some(OTHER));
+        }
+    }
+    assert_eq!(not_refused, Vec::<String>::new());
+    let concept = vault.call(
+        "patch_concept",
+        r#"{"slug":"notes","body":"Still written."}"#,
+    );
+    assert_eq!(concept["ok"], true, "{concept}");
+}

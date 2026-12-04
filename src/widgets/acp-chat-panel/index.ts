@@ -7,6 +7,7 @@ export { AcpChatPanelKeeper } from './ui/AcpChatPanelKeeper';
 export { keptAwayRuntimeId } from './model/kept-panels';
 export { AcpChatResizeHandle } from './ui/AcpChatResizeHandle';
 export { AcpDockHeader } from './ui/AcpDockHeader';
+export { AgentDockFrame } from './ui/AgentDockFrame';
 export { useChatWidth } from './model/use-chat-width';
 export { useRememberedTool } from './model/use-remembered-tool';
 export {

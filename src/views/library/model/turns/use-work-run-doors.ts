@@ -1,18 +1,19 @@
 import { useEffect, useRef } from "react";
 
-import { workRuns, type useActiveTurn } from "@/features/work-run";
+import { isLibraryTurn, workRuns, type useActiveTurn } from "@/features/work-run";
 
 import type { LibrarySelection } from "../library-selection";
 
 /**
  * The doors the app session's work cards open into this folder's Library: opening it reads every
- * finished turn and brings a running one back on screen, and a card's door (a turn's conversation, the
- * page it wrote, the check results) opens once this folder's Library is showing.
+ * finished Library turn and brings a running one back on screen, and a card's door (a turn's
+ * conversation, the page it wrote, the check results) opens once this folder's Library is showing.
+ * A turn Unknowns started is never taken here: its card opens Unknowns, which reads it.
  */
 export function useWorkRunDoors({ hasFolder, workVaultScope, writingTurn, choose, setAgentOpen, setAgentRuntime }: {
   hasFolder: boolean;
   workVaultScope: string;
-  /** This folder's running turn when the Library opened. */
+  /** This folder's running turn when the Library opened, whichever screen started it. */
   writingTurn: ReturnType<typeof useActiveTurn>;
   choose: (next: LibrarySelection) => void;
   setAgentOpen: (open: boolean) => void;
@@ -21,9 +22,9 @@ export function useWorkRunDoors({ hasFolder, workVaultScope, writingTurn, choose
   const returningTurn = useRef(writingTurn);
   useEffect(() => {
     if (!hasFolder) return;
-    workRuns.seeTurns(workVaultScope);
+    workRuns.seeLibraryTurns(workVaultScope);
     const turn = returningTurn.current;
-    if (!turn || turn.folder !== workVaultScope) return;
+    if (!turn || turn.folder !== workVaultScope || !isLibraryTurn(turn)) return;
     setAgentRuntime(turn.runtimeId);
     setAgentOpen(true);
   }, [hasFolder, setAgentOpen, setAgentRuntime, workVaultScope]);
@@ -32,7 +33,7 @@ export function useWorkRunDoors({ hasFolder, workVaultScope, writingTurn, choose
     const takeTurnDoor = () => {
       const { turnDoor, runs } = workRuns.read();
       const entry = turnDoor ? runs.get(`turn:${turnDoor.turnId}`) : null;
-      if (!turnDoor || entry?.kind !== "turn" || entry.run.folder !== workVaultScope) return;
+      if (!turnDoor || entry?.kind !== "turn" || entry.run.folder !== workVaultScope || !isLibraryTurn(entry.run)) return;
       workRuns.takeTurnDoor(turnDoor.turnId);
       if (turnDoor.kind === "page") {
         choose({ kind: "wiki", slug: turnDoor.page });

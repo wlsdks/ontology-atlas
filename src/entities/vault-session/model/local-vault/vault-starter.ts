@@ -1,4 +1,5 @@
 import { WIKI_PAGE_TEMPLATE } from '@/shared/lib/library/wiki-page-schema';
+import { ORGANIZATION_TEMPLATE, ORGANIZATION_TEMPLATE_PATH } from '@/shared/lib/vault-folder/organization-template';
 import type { VaultShape } from '@/shared/lib/vault-folder/vault-shape';
 import {
   materializeStarterFiles,
@@ -8,7 +9,7 @@ import {
 } from '../../lib/ontology-starter';
 import { resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
 
-export const FULL_STARTER_SHAPE: VaultShape = { map: true, wiki: true };
+export const FULL_STARTER_SHAPE: VaultShape = { map: true, wiki: true, organization: false };
 
 /**
  * A creation door's request (just start, create a new folder): write the starter the person
@@ -80,6 +81,9 @@ export async function writeVaultStarter(
   shape: VaultShape,
   onFileWritten?: (path: string) => void,
 ): Promise<StarterWrite> {
+  // An organization folder holds no code: no concept starter, agent guide, skills or MCP config,
+  // even when it gains a wiki.
+  const codebase = shape.map || (shape.wiki && !shape.organization);
   // Count the two kinds separately: the toast and the settings panel must show the same number.
   let markdownCreated = 0;
   let skipped = 0;
@@ -108,13 +112,13 @@ export async function writeVaultStarter(
    */
   let guideCreated = 0;
   for (const guide of [
-    vaultAgentGuideForLocale(starterLocale),
     // Claude Code does not read `AGENTS.md` directly; it goes through `CLAUDE.md`'s import.
     // With only one of them, one of the two runtimes gets no guide at all.
-    vaultClaudeBridgeForLocale(starterLocale),
+    ...(codebase ? [vaultAgentGuideForLocale(starterLocale), vaultClaudeBridgeForLocale(starterLocale)] : []),
     ...(shape.map ? vaultSkillFilesForLocale(starterLocale) : []),
     // The wiki page template, the same string the validator enforces.
     ...(shape.wiki ? [{ relPath: 'wiki/_template.md', content: WIKI_PAGE_TEMPLATE }] : []),
+    ...(shape.organization ? [{ relPath: ORGANIZATION_TEMPLATE_PATH, content: ORGANIZATION_TEMPLATE }] : []),
   ]) {
     try {
       const { parent, fileName } = await starterFileParent(root, guide.relPath);
@@ -134,8 +138,8 @@ export async function writeVaultStarter(
       firstFailure ??= error;
     }
   }
-  // `sources/` from the first minute, in both shapes, so the folder says where files go.
-  for (const folder of ['domains', 'capabilities', 'elements', 'sources', 'wiki']) {
+  // `sources/` from the first minute, in every shape, so the folder says where files go.
+  for (const folder of codebase ? ['domains', 'capabilities', 'elements', 'sources', 'wiki'] : ['sources']) {
     try {
       await root.getDirectoryHandle(folder, { create: true });
     } catch {
@@ -145,7 +149,7 @@ export async function writeVaultStarter(
 
   // Ready-to-use agent configs for "open the vault folder itself" flows.
   // Fail closed when the bundled server cannot be found: write the markdown starter only.
-  const starterLaunch = await resolveBundledLaunch();
+  const starterLaunch = codebase ? await resolveBundledLaunch() : null;
   const agentConfigResult = starterLaunch
     ? await writeAgentConfigFiles(root, starterLaunch)
     : { created: 0, skipped: 0 };

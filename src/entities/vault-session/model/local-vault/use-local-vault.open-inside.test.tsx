@@ -174,7 +174,7 @@ describe('opening a code folder that has no map yet', () => {
     const { result } = renderHook(() => useLocalVaultInternal());
 
     await act(async () => {
-      await result.current.open({ starter: { locale: 'en', shape: { map: false, wiki: true } } });
+      await result.current.open({ starter: { locale: 'en', shape: { map: false, wiki: true, organization: false } } });
     });
 
     expect(result.current.pickedCodeProject).toBeNull();

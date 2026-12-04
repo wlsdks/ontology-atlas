@@ -64,14 +64,18 @@ export function vaultWriteConsentOn(servers: readonly unknown[] | null | undefin
   });
 }
 
-/** Empty when there is no known way to launch it (a nonexistent path gives a session with tools quietly absent) or the vault already registers the same server (see `vaultAlreadyRegisters`). */
+/**
+ * Empty when there is no known way to launch it (a nonexistent path gives a session with tools quietly absent), the
+ * vault already registers the same server (see `vaultAlreadyRegisters`), or the folder is an organization folder: its
+ * concept tools have nothing to read there, and one concept written would turn it into a codebase folder.
+ */
 export function vaultMcpServers(
   launch: McpServerLaunch | null,
   vaultPath: string | null,
   registration?: ExistingVaultMcpRegistration | null,
-  options?: { ownsWriteGate?: boolean;sourceRoot?:string },
+  options?: { ownsWriteGate?: boolean;sourceRoot?:string;organizationFolder?: boolean },
 ): AcpMcpServer[] {
-  if (!launch || !vaultPath) return [];
+  if (!launch || !vaultPath || options?.organizationFolder === true) return [];
   // A matching vault/command does not prove that the registration reads this bound code folder.
   // Preserve ordinary deduplication; explicitly scoped analysis needs its own known-root server.
   if (!options?.sourceRoot&&vaultAlreadyRegisters(launch, registration)) return [];
