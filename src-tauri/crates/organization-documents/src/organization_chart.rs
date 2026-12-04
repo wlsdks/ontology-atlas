@@ -202,6 +202,11 @@ fn holding_relation(subject: DocumentType, says: &str) -> Option<&'static Holdin
         .find(|relation| relation.subject == subject && relation.says == says)
 }
 
+/// Whether a document of `subject` with no standing `says` is in the tray.
+pub(crate) fn missing_holder(subject: DocumentType, says: &str) -> bool {
+    holding_relation(subject, says).is_some()
+}
+
 fn short_title(title: &str) -> &str {
     title
         .split_once(SHORT_TITLE_SEPARATOR)
@@ -236,14 +241,14 @@ fn day_number(date: &str) -> Option<i64> {
 }
 
 /// The days from `from` to `to`, 0 when either is not a date.
-fn days_between(from: &str, to: &str) -> i64 {
+pub(crate) fn days_between(from: &str, to: &str) -> i64 {
     match (day_number(from), day_number(to)) {
         (Some(from), Some(to)) => to - from,
         _ => 0,
     }
 }
 
-impl Reading<'_> {
+impl<'a> Reading<'a> {
     /// The holding of document `at` by `relation`, whose standing answers are `holders`, seen from
     /// `holder` (`None` in the tray).
     fn holding(
@@ -286,12 +291,103 @@ impl Reading<'_> {
         }
     }
 
+    /// Each stance the overview lists as secondhand: (goal, relation, who).
+    pub(crate) fn secondhand_stances(&self) -> HashSet<(&str, &str, &str)> {
+        self.signals
+            .secondhand
+            .iter()
+            .map(|row| (row.slug.as_str(), row.says.as_str(), row.about.as_str()))
+            .collect()
+    }
+
+    /// The standing answers of the stance `says` on the goal `slug`, document `at`, each marked
+    /// when `secondhand` lists it.
+    pub(crate) fn stances(
+        &self,
+        secondhand: &HashSet<(&str, &str, &str)>,
+        at: usize,
+        slug: &str,
+        says: &str,
+    ) -> Vec<Stance> {
+        self.standing_answers(at, says)
+            .into_iter()
+            .map(|who| Stance {
+                who: self.reference(who),
+                secondhand_only: secondhand.contains(&(slug, says, who)),
+            })
+            .collect()
+    }
+
+    /// The goal documents and the standing `pulls_against` between them.
+    pub(crate) fn goal_pulls(&self) -> GoalPulls<'a> {
+        let goals: Vec<(usize, &'a str)> = self
+            .folder
+            .documents
+            .iter()
+            .enumerate()
+            .filter(|(_, read)| read.judgement.kind == Some(DocumentType::Goal))
+            .map(|(at, read)| (at, read.slug.as_str()))
+            .collect();
+        let goal_at: HashMap<&str, usize> = goals
+            .iter()
+            .enumerate()
+            .map(|(place, (_, slug))| (*slug, place))
+            .collect();
+        let targets: Vec<Vec<&'a str>> = goals
+            .iter()
+            .map(|(at, _)| self.standing_answers(*at, PULLS_AGAINST))
+            .collect();
+        let pulls = targets
+            .iter()
+            .enumerate()
+            .flat_map(|(from, targets)| {
+                targets
+                    .iter()
+                    .filter_map(|target| goal_at.get(target).copied())
+                    .map(move |to| (from, to))
+            })
+            .collect();
+        GoalPulls {
+            goals,
+            targets,
+            pulls,
+        }
+    }
+
     /// The standing `ended` answer of document `at`.
     fn ended(&self, at: usize) -> Option<String> {
         self.standing_answers(at, ENDED)
             .first()
             .map(|day| day.to_string())
     }
+}
+
+/// The goal documents and the pulls between them.
+pub(crate) struct GoalPulls<'a> {
+    /// In the folder's order, as (document, slug).
+    pub(crate) goals: Vec<(usize, &'a str)>,
+    /// The standing `pulls_against` of each goal, whatever the target is.
+    pub(crate) targets: Vec<Vec<&'a str>>,
+    /// Each standing `pulls_against` from one goal to another, as their places in `goals`.
+    pub(crate) pulls: Vec<(usize, usize)>,
+}
+
+/// The tray: decisions with no standing decider, systems with no standing owner and work nobody
+/// is said to do, the overview's not-known rows of those relations, by type then title.
+pub(crate) fn held_by_no_one(reading: &Reading<'_>) -> Vec<Holding> {
+    let mut tray: Vec<Holding> = reading
+        .signals
+        .not_known
+        .iter()
+        .filter_map(|row| {
+            let at = reading.position(&row.slug)?;
+            let kind = reading.folder.documents.get(at)?.judgement.kind?;
+            let relation = holding_relation(kind, &row.missing)?;
+            Some(reading.holding(at, relation, &[], None, false))
+        })
+        .collect();
+    sort_holdings(&mut tray);
+    tray
 }
 
 /// The units' `part_of`, with the link that would close a loop removed. Units are walked in the
@@ -426,18 +522,7 @@ pub fn organization_chart(folder: &FolderRead, today: &str) -> OrganizationChart
     for holdings in holdings_of.values_mut() {
         sort_holdings(holdings);
     }
-    let mut held_by_no_one: Vec<Holding> = reading
-        .signals
-        .not_known
-        .iter()
-        .filter_map(|row| {
-            let at = reading.position(&row.slug)?;
-            let kind = folder.documents.get(at)?.judgement.kind?;
-            let relation = holding_relation(kind, &row.missing)?;
-            Some(reading.holding(at, relation, &[], None, false))
-        })
-        .collect();
-    sort_holdings(&mut held_by_no_one);
+    let held_by_no_one = held_by_no_one(&reading);
 
     let commitments = reading.open_commitments(today);
     let seats: Vec<Seat> = kinds()
@@ -533,51 +618,19 @@ pub fn organization_chart(folder: &FolderRead, today: &str) -> OrganizationChart
         .collect();
     break_loops(&mut units);
 
-    let secondhand: HashSet<(&str, &str, &str)> = reading
-        .signals
-        .secondhand
-        .iter()
-        .map(|row| (row.slug.as_str(), row.says.as_str(), row.about.as_str()))
-        .collect();
-    let goal_documents: Vec<(usize, &str)> = kinds()
-        .filter(|(_, _, kind)| *kind == DocumentType::Goal)
-        .map(|(at, slug, _)| (at, slug))
-        .collect();
-    let goal_at: HashMap<&str, usize> = goal_documents
-        .iter()
-        .enumerate()
-        .map(|(place, (_, slug))| (*slug, place))
-        .collect();
-    let pull_targets: Vec<Vec<&str>> = goal_documents
-        .iter()
-        .map(|(at, _)| reading.standing_answers(*at, PULLS_AGAINST))
-        .collect();
-    let pulls: Vec<(usize, usize)> = pull_targets
-        .iter()
-        .enumerate()
-        .flat_map(|(from, targets)| {
-            targets
-                .iter()
-                .filter_map(|target| goal_at.get(target).copied())
-                .map(move |to| (from, to))
-        })
-        .collect();
+    let secondhand = reading.secondhand_stances();
+    let GoalPulls {
+        goals: goal_documents,
+        targets: pull_targets,
+        pulls,
+    } = reading.goal_pulls();
     let pulled: HashSet<usize> = pulls.iter().flat_map(|(from, to)| [*from, *to]).collect();
     let goals: Vec<Goal> = goal_documents
         .iter()
         .zip(&pull_targets)
         .enumerate()
         .map(|(place, ((at, slug), targets))| {
-            let stances = |says: &str| -> Vec<Stance> {
-                reading
-                    .standing_answers(*at, says)
-                    .into_iter()
-                    .map(|who| Stance {
-                        who: reading.reference(who),
-                        secondhand_only: secondhand.contains(&(slug, says, who)),
-                    })
-                    .collect()
-            };
+            let stances = |says: &str| reading.stances(&secondhand, *at, slug, says);
             let opposed_by = stances(OPPOSED_BY);
             let goal_differs = reading
                 .signals

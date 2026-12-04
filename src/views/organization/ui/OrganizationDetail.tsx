@@ -48,7 +48,7 @@ export function OrganizationDetail({
   rulingBlockedReason,
   onRule,
   onShowDocument,
-  onBackToBrief,
+  back,
 }: {
   document: OverviewDocument;
   documents: ReadonlyMap<string, OverviewDocument>;
@@ -59,8 +59,8 @@ export function OrganizationDetail({
   rulingBlockedReason: string | null;
   onRule: (relation: OverviewRelation, answer: OverviewAnswer) => void;
   onShowDocument: (slug: string) => void;
-  /** Present when the document was opened from the meeting brief, which it returns to. */
-  onBackToBrief?: () => void;
+  /** Present when the document was opened from the meeting brief or the report, which it returns to. */
+  back?: { to: 'brief' | 'report'; onBack: () => void };
 }) {
   const t = useTranslations('organization');
   const scrollerRef = useRef<HTMLElement | null>(null);
@@ -95,9 +95,9 @@ export function OrganizationDetail({
       className="flex min-w-0 max-w-[var(--measure-prose)] flex-col gap-5 pb-6"
     >
       <div data-detail-title className="sticky top-0 z-10 flex min-w-0 flex-col gap-1 bg-[color:var(--color-canvas)] pb-3 pt-1">
-        {onBackToBrief ? (
-          <button type="button" data-testid="organization-back-to-brief" onClick={onBackToBrief} className={cn(linkClass, 'self-start pb-1')}>
-            {t('meeting.backToBrief')}
+        {back ? (
+          <button type="button" data-testid={`organization-back-to-${back.to}`} onClick={back.onBack} className={cn(linkClass, 'self-start pb-1')}>
+            {back.to === 'brief' ? t('meeting.backToBrief') : t('report.back')}
           </button>
         ) : null}
         <p className="flex items-center gap-1.5 text-label text-[color:var(--color-text-tertiary)]">

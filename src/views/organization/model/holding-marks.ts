@@ -2,6 +2,14 @@ import type { ChartHold, ChartHolding } from '@/shared/lib/vault-folder/native-v
 
 export const HOLDS: readonly ChartHold[] = ['decides', 'owns', 'opensAccess', 'does'];
 
+/** The relation a way of holding is written as, which the document's detail marks. */
+export const RELATION_OF_HOLD: Record<ChartHold, string> = {
+  decides: 'decided_by',
+  owns: 'owned_by',
+  opensAccess: 'access_granted_by',
+  does: 'done_by',
+};
+
 /**
  * The marks on a seat or a room's header, by kind in `HOLDS` order: each holding whose accounts
  * differ by name, first; then, per kind, the holdings whose accounts agree as one mark with their

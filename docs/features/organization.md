@@ -17,7 +17,7 @@ and never carry `kind:`. The plan, its later slices and their acceptance
 criteria live in [the spec](../specs/2026-12-04-organization-folders.md); the
 shape of a document is [the shape contract](../specs/2026-12-04-organization-shape.md)
 and section 12 of the [specification](../ONTOLOGY-ATLAS-SPEC.md). This page
-describes what ships today: the door and the screen with its three views.
+describes what ships today: the door and the screen with its four views.
 
 ## Which folder is which
 
@@ -58,8 +58,8 @@ computes no rule of its own and never reads a claim itself.
   opens the Wiki's Sources. **Sources waiting and no documents:** the same
   stage, whose line counts the sources waiting and says reading them writes
   the first documents, with Read the new sources.
-- **Documents present:** the page header gains a switch with three
-  positions, **List**, **Org chart** and **Before a meeting**, which stands in
+- **Documents present:** the page header gains a switch with four
+  positions, **List**, **Org chart**, **Before a meeting** and **Report**, which stands in
   the same place in every view. The address keeps the view the person chose
   (`view`); an address that names none opens the org chart when the folder
   holds a unit or a seat, and the list (the drawing, the list and the detail)
@@ -232,6 +232,49 @@ The brief is read when the view opens and when the room changes, one read in
 flight at a time. While a turn of the folder runs it stays as it was, and it
 is read once when the turn ends. Opening the view, ticking and copying start
 no agent and send nothing out of the computer.
+
+## Report
+
+**Report** is the switch's fourth position, the only view made for someone
+else: the findings the engineer hands to the customer's sponsor, drawn as the
+document it will be when pasted. Its plan is
+[the spec](../specs/2026-12-04-organization-report.md).
+`organization_report` computes it in Rust from the folder's claims; the screen
+draws it and decides no rule. The page is one reading column: the title with
+today's date, one line saying how many sources and claims it rests on and the
+first and last date of those claims, then six sections in this order, each
+with its count beside its title and absent when empty:
+
+- **Where paper and practice differ**: a document and relation per line,
+  paper on the left and practice on the right with the unequal sign between;
+  narrow, paper stacks above practice.
+- **Where there is more than one answer**: the answers side by side.
+- **Held by no one**: decisions, systems and work nobody holds, in the org
+  chart's dotted tray mark, each with the relation nobody answers.
+- **Goals that pull against each other**: the two goals with the chart's pull
+  mark between them; under each, the units or seats a document says want it,
+  and how many more only said so.
+- **Not known yet**: the document and the relation nobody has answered.
+- **Promises past due**: the promise, the seat that made it, its due date and
+  the days late in the chart's past-due colour.
+
+A written claim shows as a quote with its date and file name (no file name
+when a spoken claim cites the same file); a spoken or seen account only as
+"Said 2 times, latest 2026-11-12", never a quote and never a speaker; an
+answer that is the speaker's own words says so in its place. The panel says
+what the report leaves out: spoken and seen claims (counted and dated only),
+stances known only secondhand, open questions, and documents with the
+person's own notes. A folder with nothing to report shows a stage saying it
+fills as accounts differ, documents fall out of date and promises pass their
+date.
+
+Every line opens its document in the list's detail, scrolled to its relation;
+**Back to the report** returns to the report where it was left, the line
+focused. **Copy the report** puts it on the clipboard as Markdown with the
+same sections, lines and evidence in the same order. The report is read when
+the view opens and each time the folder is read again; while a turn of the
+folder runs it stays as last read and is read once after. Opening it, opening
+a line and copying start no agent and send nothing out of the computer.
 
 ## Reading the new sources
 

@@ -146,7 +146,7 @@ export type LibrarySearch = ScreenSearch<typeof libraryFields>;
 
 export const librarySearch = screenSearch(libraryFields);
 
-export const ORGANIZATION_VIEWS = ["list", "chart", "meeting"] as const;
+export const ORGANIZATION_VIEWS = ["list", "chart", "meeting", "report"] as const;
 
 const organizationFields = {
   view: oneOf(ORGANIZATION_VIEWS),
