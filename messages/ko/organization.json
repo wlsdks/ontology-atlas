@@ -200,7 +200,8 @@
     "state": "상태",
     "wanted_by": "원하는 곳",
     "opposed_by": "반대하는 곳",
-    "pulls_against": "부딪히는 목표"
+    "pulls_against": "부딪히는 목표",
+    "fact": "사실"
   },
   "states": {
     "asked": "요청함",
@@ -232,6 +233,9 @@
     "quoteTooShort": "인용이 너무 짧아 확인할 수 없어요",
     "quoteTooLong": "인용이 200자보다 길어요",
     "quoteNotInSource": "인용이 자료에 글자 그대로 없어요",
+    "factWithoutName": "사실에 이름이 없어요",
+    "nameNotOnFact": "사실이 아닌 주장에 name이 있어요",
+    "factTooLong": "사실의 이름이나 값이 너무 길어요",
     "unreadable": "파일을 읽을 수 없어요",
     "other": "모양에 맞지 않아요"
   }

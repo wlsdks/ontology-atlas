@@ -200,7 +200,8 @@
     "state": "状态",
     "wanted_by": "希望的一方",
     "opposed_by": "反对的一方",
-    "pulls_against": "冲突的目标"
+    "pulls_against": "冲突的目标",
+    "fact": "事实"
   },
   "states": {
     "asked": "已请求",
@@ -232,6 +233,9 @@
     "quoteTooShort": "引文太短，无法核对",
     "quoteTooLong": "引文超过 200 个字符",
     "quoteNotInSource": "引文在来源中找不到逐字一致的原文",
+    "factWithoutName": "事实没有名称",
+    "nameNotOnFact": "不是事实的主张带有 name",
+    "factTooLong": "事实的名称或值太长",
     "unreadable": "无法读取文件",
     "other": "不符合形状"
   }

@@ -200,7 +200,8 @@
     "state": "State",
     "wanted_by": "Who wants it",
     "opposed_by": "Who opposes it",
-    "pulls_against": "Pulls against"
+    "pulls_against": "Pulls against",
+    "fact": "Fact"
   },
   "states": {
     "asked": "Asked",
@@ -232,6 +233,9 @@
     "quoteTooShort": "Its quote is too short to check",
     "quoteTooLong": "Its quote is longer than 200 characters",
     "quoteNotInSource": "Its quote is not in its source word for word",
+    "factWithoutName": "Its fact has no name",
+    "nameNotOnFact": "It has a name but is not a fact",
+    "factTooLong": "Its fact's name or value is too long",
     "unreadable": "The file cannot be read",
     "other": "It does not fit the shape"
   }
