@@ -66,7 +66,9 @@ import { reportStage } from '../model/report-stage';
 import { readDifference, type ReadDifference } from '../model/read-difference';
 import { factNames, relationLabel as labelOfRelation, type RelationWords } from '../model/relation-label';
 import { organizationDocumentSlug, organizationDocumentWritten } from '../model/documents-written';
+import { ORGANIZATION_TURN_SILENCE_MS, readingStep, readsFewerThanWait } from '../model/reading-progress';
 import { sourcesReadInTurn } from '../model/sources-read';
+import { toolPathInFolder } from '../model/tool-path';
 import { useOrganizationSources } from '../model/use-organization-sources';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
 import { useOrganizationAgent } from '../model/use-organization-agent';
@@ -129,8 +131,10 @@ interface PageTurn {
   serial: number;
   rootPath: string;
   kind: StartingRequest['kind'];
-  /** How many sources its request names. */
-  sources: number;
+  /** The sources its request names, folder-relative. */
+  sent: ReadonlySet<string>;
+  /** The sent sources it has read so far. */
+  read: ReadonlySet<string>;
   /** The organization documents it has written, by slug. */
   written: ReadonlySet<string>;
 }
@@ -185,8 +189,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const pageTurnHere = pageTurn !== null && pageTurn.rootPath === rootPath ? pageTurn : null;
   // While a read-the-sources request starts and runs, the page says how far it has come instead of what blocks it.
   const reading = pageTurnHere?.kind === 'read-sources'
-    ? { sources: pageTurnHere.sources, written: pageTurnHere.written.size }
-    : startingHere?.kind === 'read-sources' ? { sources: startingHere.sent.length, written: 0 } : null;
+    ? { sources: pageTurnHere.sent.size, read: pageTurnHere.read.size, written: pageTurnHere.written.size }
+    : startingHere?.kind === 'read-sources' ? { sources: startingHere.sent.length, read: 0, written: 0 } : null;
   const running = (rootPath !== null && turnRootPath === rootPath) || folderTurnActive || startingHere !== null;
   const { overview, failed, readNow } = useOrganizationOverview(
     mode === 'local' && !vaultLoading && organizationFolder ? rootPath : null,
@@ -416,7 +420,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     setDifference(null);
     const serial = (pageTurnSerialRef.current += 1);
     if (pending && startedIn) {
-      changePageTurn(() => ({ serial, rootPath: startedIn, kind: pending.kind, sources: pending.sent.length, written: new Set() }));
+      changePageTurn(() => ({ serial, rootPath: startedIn, kind: pending.kind, sent: new Set(pending.sent.map((source) => source.normalize('NFC'))), read: new Set(), written: new Set() }));
     }
     const turnId = pending && startedIn
       ? workRuns.beginTurn({
@@ -487,7 +491,14 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null && rootPath) workRuns.observeTurnTool(turnId, event, rootPath);
     if (rootPath) quietWrite(organizationDocumentWritten(event, rootPath), true);
-  }, [owner, quietWrite, rootPath]);
+    // A sent source read to the end moves the stage's line from reading on to writing.
+    const turn = pageTurnRef.current;
+    if (!rootPath || !turn || turn.rootPath !== rootPath || turn.kind !== 'read-sources') return;
+    if (event.status !== 'completed' || event.toolKind.trim().toLowerCase() !== 'read') return;
+    const path = toolPathInFolder(event.rawInput, rootPath);
+    if (!path || !turn.sent.has(path) || turn.read.has(path)) return;
+    changePageTurn((current) => (current?.serial === turn.serial ? { ...current, read: new Set(current.read).add(path) } : current));
+  }, [changePageTurn, owner, quietWrite, rootPath]);
   const autoDecide = useCallback((request: ReadSourcesScopeRequest) => {
     if (!rootPath) return null;
     if (request.toolKind === 'edit') quietWrite(organizationDocumentSlug(request.filePath, rootPath), false);
@@ -590,8 +601,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     <div data-testid="organization-read-note" className="flex max-w-[28rem] flex-col gap-1 text-label text-[color:var(--color-text-tertiary)]">
       {blockedReason ? (
         <p id="organization-read-blocked">{blockedReason}</p>
-      ) : toSend.length > 0 ? (
-        <p data-testid="organization-read-scope">{t('readScope', { count: toSend.length })}</p>
+      ) : readsFewerThanWait(toSend.length, overview?.sourcesUnread.length ?? 0) ? (
+        <p data-testid="organization-read-scope">{t('readScope', { count: toSend.length, total: overview?.sourcesUnread.length ?? 0 })}</p>
       ) : null}
       <p>{t('transfer')}</p>
     </div>
@@ -613,8 +624,9 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       </>
     );
   };
+  const step = reading ? readingStep({ sent: reading.sources, read: reading.read, written: reading.written }) : null;
   const readingLine = reading
-    ? reading.written > 0 ? t('readingWritten', { count: reading.written }) : t('readingSources', { count: reading.sources })
+    ? step === 'written' ? t('readingWritten', { count: reading.written }) : step === 'allRead' ? t('readingAllRead') : t('readingSources', { count: reading.sources })
     : null;
   // The folder's own sources folder: the Wiki's Sources tab speaks of wiki pages this folder never has.
   const openSourcesFolder = (folderRoot: string) => {
@@ -937,6 +949,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           onOpeningRequestUnsent={giveBackRequest}
           onTurnWorkChange={observeWork}
           onTerminalToolObservation={observeTool}
+          // A read or repair this screen sent writes dozens of documents in one answer, quiet meanwhile.
+          turnSilenceLimitMs={pageTurnHere || startingHere ? ORGANIZATION_TURN_SILENCE_MS : undefined}
           chatWidth={chatWidth}
         />
       ) : null}

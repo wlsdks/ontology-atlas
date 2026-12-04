@@ -146,7 +146,9 @@ test.describe("organization read-the-sources turn", () => {
     const harness = await openWithAgent(page, before);
 
     await expect(page.getByTestId("organization-unread-count")).toHaveText("2");
-    await expect(page.getByTestId("organization-read-scope")).toHaveText("Reads the next 2 files in Sources");
+    // Both waiting sources go in one press, so no line promises a list the count already gives.
+    await expect(page.getByTestId("organization-read-note")).toBeVisible();
+    await expect(page.getByTestId("organization-read-scope")).toHaveCount(0);
     await page.getByTestId("organization-read-sources").click();
     // While it reads, the page says how far it has come where the sentence of what changed will stand.
     await expect(page.getByTestId("organization-reading")).toHaveText("Reading 2 sources");
