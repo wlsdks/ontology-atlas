@@ -350,8 +350,31 @@ fn scalar_text(scalar: &Scalar<'_>) -> FieldValue {
 
 /// The text under `## My reading` of any file, read or not as a document.
 pub fn my_reading_of(text: &str) -> String {
+    text_to_the_end_under(text, MY_READING)
+}
+
+/// The body of any file from its first `## <heading>` line to the end, LF line ends, trailing
+/// whitespace dropped: a person's own section, whatever headings they wrote under it.
+pub(crate) fn text_to_the_end_under(text: &str, heading: &str) -> String {
     let document = Document::from_text(text);
-    section(&document.body(), MY_READING).trim_end().to_string()
+    section_to_the_end(&document.body(), heading)
+        .trim_end()
+        .to_string()
+}
+
+/// The lines after the first `## <heading>` line, to the end.
+fn section_to_the_end(body: &str, heading: &str) -> String {
+    let heading_line = format!("## {heading}");
+    let mut text = String::new();
+    for line in body
+        .lines()
+        .skip_while(|line| *line != heading_line)
+        .skip(1)
+    {
+        text.push_str(line);
+        text.push('\n');
+    }
+    text
 }
 
 fn headings(body: &str) -> Vec<String> {

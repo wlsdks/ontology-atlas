@@ -1,0 +1,437 @@
+{
+  "path": "deliverables/2026-11-25-weekly.md",
+  "kind": "weekly",
+  "title": "Refunds pilot, week of 23 November",
+  "written": "2026-11-25",
+  "forCustomer": true,
+  "sections": [
+    {
+      "heading": "Where things stand",
+      "states": true,
+      "lines": [
+        {
+          "text": "Refund approval is done by the claims team lead.",
+          "mark": "paper",
+          "cites": [
+            {
+              "place": "organization/work/refund-approval#done_by",
+              "slug": "organization/work/refund-approval",
+              "title": "Refund approval",
+              "type": "work",
+              "says": "done_by",
+              "state": "paper",
+              "answers": [
+                {
+                  "answer": "Claims team lead",
+                  "to": "organization/roles/claims-team-lead",
+                  "written": 1,
+                  "said": 0,
+                  "seen": 0,
+                  "latest": "2025-06-01"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        },
+        {
+          "text": "The engineer works inside the claims team.",
+          "mark": "seen",
+          "cites": [
+            {
+              "place": "organization/roles/engineer#in",
+              "slug": "organization/roles/engineer",
+              "title": "Engineer",
+              "type": "role",
+              "says": "in",
+              "state": "seen",
+              "answers": [
+                {
+                  "answer": "Claims team",
+                  "to": "organization/units/claims-team",
+                  "written": 0,
+                  "said": 0,
+                  "seen": 1,
+                  "latest": "2026-11-20"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        },
+        {
+          "text": "Finance closes its books on the 5th of each month.",
+          "mark": "said",
+          "cites": [
+            {
+              "place": "organization/units/finance#fact:Books  Closed",
+              "slug": "organization/units/finance",
+              "title": "Finance",
+              "type": "unit",
+              "says": "fact:books closed",
+              "state": "said",
+              "answers": [
+                {
+                  "answer": "the 5th of each month",
+                  "to": null,
+                  "written": 0,
+                  "said": 1,
+                  "seen": 0,
+                  "latest": "2026-11-12"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        },
+        {
+          "text": "A refund approval takes 4 days.",
+          "mark": "unsettled",
+          "cites": [
+            {
+              "place": "organization/work/refund-approval#takes",
+              "slug": "organization/work/refund-approval",
+              "title": "Refund approval",
+              "type": "work",
+              "says": "takes",
+              "state": "unsettled",
+              "answers": [
+                {
+                  "answer": "2 days",
+                  "to": null,
+                  "written": 1,
+                  "said": 0,
+                  "seen": 0,
+                  "latest": "2025-06-01"
+                },
+                {
+                  "answer": "9 days",
+                  "to": null,
+                  "written": 0,
+                  "said": 0,
+                  "seen": 1,
+                  "latest": "2026-11-20"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [
+            "4"
+          ],
+          "carriesSpeakerWords": false
+        }
+      ]
+    },
+    {
+      "heading": "What we learned",
+      "states": true,
+      "lines": [
+        {
+          "text": "A refund we watched took 9 days from request to payment.",
+          "mark": "unsettled",
+          "cites": [
+            {
+              "place": "organization/work/refund-approval#takes",
+              "slug": "organization/work/refund-approval",
+              "title": "Refund approval",
+              "type": "work",
+              "says": "takes",
+              "state": "unsettled",
+              "answers": [
+                {
+                  "answer": "2 days",
+                  "to": null,
+                  "written": 1,
+                  "said": 0,
+                  "seen": 0,
+                  "latest": "2025-06-01"
+                },
+                {
+                  "answer": "9 days",
+                  "to": null,
+                  "written": 0,
+                  "said": 0,
+                  "seen": 1,
+                  "latest": "2026-11-20"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        },
+        {
+          "text": "About 450 refunds are paid a month.",
+          "mark": "unsettled",
+          "cites": [
+            {
+              "place": "organization/work/refund-approval#fact:refunds a month",
+              "slug": "organization/work/refund-approval",
+              "title": "Refund approval",
+              "type": "work",
+              "says": "fact:refunds a month",
+              "state": "unsettled",
+              "answers": [
+                {
+                  "answer": "about 300",
+                  "to": null,
+                  "written": 1,
+                  "said": 0,
+                  "seen": 0,
+                  "latest": "2025-06-01"
+                },
+                {
+                  "answer": "around 450",
+                  "to": null,
+                  "written": 0,
+                  "said": 1,
+                  "seen": 0,
+                  "latest": "2026-11-12"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        },
+        {
+          "text": "The Claims database holds no liability ratio.",
+          "mark": "seen",
+          "cites": [
+            {
+              "place": "organization/systems/claims-db#fact:liability ratio field",
+              "slug": "organization/systems/claims-db",
+              "title": "Claims database",
+              "type": "system",
+              "says": "fact:liability ratio field",
+              "state": "seen",
+              "answers": [
+                {
+                  "answer": "none",
+                  "to": null,
+                  "written": 0,
+                  "said": 0,
+                  "seen": 1,
+                  "latest": "2026-11-20"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        },
+        {
+          "text": "We pay around 450 refunds a month.",
+          "mark": "unsupported",
+          "cites": [],
+          "numbersNotFound": [
+            "450"
+          ],
+          "carriesSpeakerWords": true
+        }
+      ]
+    },
+    {
+      "heading": "Decisions needed",
+      "states": true,
+      "lines": [
+        {
+          "text": "Who approves a refund above the threshold.",
+          "mark": "unsettled",
+          "cites": [
+            {
+              "place": "organization/decisions/refund-threshold#decided_by",
+              "slug": "organization/decisions/refund-threshold",
+              "title": "Refund threshold",
+              "type": "decision",
+              "says": "decided_by",
+              "state": "unsettled",
+              "answers": [
+                {
+                  "answer": "Claims team lead",
+                  "to": "organization/roles/claims-team-lead",
+                  "written": 1,
+                  "said": 0,
+                  "seen": 0,
+                  "latest": "2025-06-01"
+                },
+                {
+                  "answer": "Finance lead",
+                  "to": "organization/roles/finance-lead",
+                  "written": 0,
+                  "said": 1,
+                  "seen": 0,
+                  "latest": "2026-11-12"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        },
+        {
+          "text": "Rui to confirm the threshold of 700.",
+          "mark": "said",
+          "cites": [
+            {
+              "place": "organization/decisions/refund-threshold#threshold",
+              "slug": "organization/decisions/refund-threshold",
+              "title": "Refund threshold",
+              "type": "decision",
+              "says": "threshold",
+              "state": "said",
+              "answers": [
+                {
+                  "answer": "700",
+                  "to": null,
+                  "written": 0,
+                  "said": 1,
+                  "seen": 0,
+                  "latest": "2026-11-20"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": true
+        },
+        {
+          "text": "Who chooses the payment vendor.",
+          "mark": "unknown",
+          "cites": [
+            {
+              "place": "organization/decisions/vendor-choice#decided_by",
+              "slug": "organization/decisions/vendor-choice",
+              "title": "Vendor choice",
+              "type": "decision",
+              "says": "decided_by",
+              "state": "unknown",
+              "answers": []
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        }
+      ]
+    },
+    {
+      "heading": "Waiting on",
+      "states": true,
+      "lines": [
+        {
+          "text": "Ledger access from finance, now due on 18 November.",
+          "mark": "unsettled",
+          "cites": [
+            {
+              "place": "organization/commitments/ledger-access#due",
+              "slug": "organization/commitments/ledger-access",
+              "title": "Ledger access",
+              "type": "commitment",
+              "says": "due",
+              "state": "unsettled",
+              "answers": [
+                {
+                  "answer": "2026-11-15",
+                  "to": null,
+                  "written": 0,
+                  "said": 1,
+                  "seen": 0,
+                  "latest": "2026-11-12"
+                },
+                {
+                  "answer": "2026-11-18",
+                  "to": null,
+                  "written": 0,
+                  "said": 0,
+                  "seen": 1,
+                  "latest": "2026-11-20"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        },
+        {
+          "text": "Finance promised the ledger access.",
+          "mark": "said",
+          "cites": [
+            {
+              "place": "organization/commitments/ledger-access#promised_by",
+              "slug": "organization/commitments/ledger-access",
+              "title": "Ledger access",
+              "type": "commitment",
+              "says": "promised_by",
+              "state": "said",
+              "answers": [
+                {
+                  "answer": "Finance lead",
+                  "to": "organization/roles/finance-lead",
+                  "written": 0,
+                  "said": 1,
+                  "seen": 0,
+                  "latest": "2026-11-12"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        },
+        {
+          "text": "Who owns the ledger is not known yet.",
+          "mark": "unknown",
+          "cites": [
+            {
+              "place": "organization/systems/ledger#owned_by",
+              "slug": "organization/systems/ledger",
+              "title": "Ledger",
+              "type": "system",
+              "says": "owned_by",
+              "state": "unknown",
+              "answers": []
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        }
+      ]
+    },
+    {
+      "heading": "Next week",
+      "states": false,
+      "lines": [
+        {
+          "text": "Share the threshold analysis with the claims team.",
+          "mark": null,
+          "cites": [],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        },
+        {
+          "text": "Review the 3 oldest refunds.",
+          "mark": null,
+          "cites": [],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        }
+      ]
+    }
+  ],
+  "counts": {
+    "unsupported": 1,
+    "gone": 0,
+    "unknown": 2,
+    "unsettled": 5,
+    "said": 3,
+    "seen": 2,
+    "paper": 1
+  },
+  "flagged": 3,
+  "mine": true,
+  "problem": null,
+  "text": null
+}
