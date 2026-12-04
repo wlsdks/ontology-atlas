@@ -125,6 +125,24 @@ describe("the citation popover", () => {
     act(() => { window.dispatchEvent(escape); });
     expect(escape.defaultPrevented).toBe(true);
   });
+
+  it("takes an Escape pressed in the same turn its passage is drawn", async () => {
+    const { press, finish } = setup();
+    press();
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    const drawn = new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        if (!document.querySelector('[data-testid="wiki-citation-cited"]')) return;
+        observer.disconnect();
+        window.dispatchEvent(escape);
+        resolve();
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+    finish();
+    await drawn;
+    expect(escape.defaultPrevented).toBe(true);
+  });
 });
 
 describe("clipping the cited lines", () => {
