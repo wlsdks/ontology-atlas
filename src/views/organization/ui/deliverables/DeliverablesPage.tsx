@@ -167,7 +167,15 @@ export function DeliverablesPage() {
   const dockReady = agent.route === 'agent' && Boolean(agent.runtime && rootPath) && organizationFolder;
   // Detecting the agent is a moment, not a refusal: it says so; only with none set up does it offer the setup.
   const agentConnecting = organizationFolder && !dockReady && agent.route !== 'unavailable';
-  const blockedReason = running ? t('turnRunning') : dockReady ? null : agentConnecting ? tConnect('connecting') : tConnect('title');
+  // Until the list is read nothing says which names are taken, so no new deliverable is named yet.
+  const listRead = deliverables.read !== null
+    ? { state: 'read' as const }
+    : deliverables.failed ? { state: 'failed' as const, reason: deliverables.failedReason } : { state: 'reading' as const };
+  const blockedReason = running
+    ? t('turnRunning')
+    : listRead.state !== 'read'
+      ? t(listRead.state === 'failed' ? 'deliverables.listFailed' : 'deliverables.listReading')
+      : dockReady ? null : agentConnecting ? tConnect('connecting') : tConnect('title');
 
   const { start: startAgent, withdraw } = agent;
   const send = useCallback((next: StartingRequest, shown: string) => {
@@ -436,7 +444,7 @@ export function DeliverablesPage() {
             />
           ) : hasRows ? (
             <div className="@container/deliverables flex min-w-0 flex-col gap-4">
-              {blockedReason && !running ? (
+              {blockedReason && !running && listRead.state === 'read' ? (
                 agentConnecting ? (
                   <p data-testid="deliverables-connecting" role="status" className="flex items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
                     <Plug size={ICON_SIZE.sm} aria-hidden />
@@ -460,6 +468,8 @@ export function DeliverablesPage() {
                     writeBlocked={blockedReason}
                     onWrite={startWrite}
                     today={today}
+                    listRead={listRead}
+                    onReadAgain={() => void deliverables.readNow()}
                   />
                 </nav>
                 <div className="min-w-0">

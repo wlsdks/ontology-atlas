@@ -3,7 +3,9 @@ import { CircleAlert, FileText, PenLine } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui';
 import { CONTROL_DISABLED_CLASS } from '@/shared/ui/control-class';
+import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
 import type {
   Deliverable,
   DeliverableKind,
@@ -76,6 +78,8 @@ export function DeliverableList({
   writeBlocked,
   onWrite,
   today,
+  listRead,
+  onReadAgain,
 }: {
   items: readonly DeliverableListed[];
   documents: ReadonlyMap<string, Deliverable>;
@@ -87,6 +91,12 @@ export function DeliverableList({
   writeBlocked: string | null;
   onWrite: (kind: DeliverableKind) => void;
   today: string;
+  /**
+   * Whether the folder's deliverables have been read: until then nothing says the folder has none,
+   * so the kinds to write are not offered; a failed read says why and reads again.
+   */
+  listRead: { state: 'reading' } | { state: 'failed'; reason: string | null } | { state: 'read' };
+  onReadAgain: () => void;
 }) {
   const t = useTranslations('organization');
   const isSelected = (path: string) => selection.kind === 'deliverable' && selection.path === path;
@@ -136,7 +146,21 @@ export function DeliverableList({
           </Row>
         );
       })}
-      {items.length === 0 && !pending ? DELIVERABLE_KINDS.map((kind) => (
+      {listRead.state === 'reading' ? (
+        <li data-testid="deliverable-list-reading" role="status" className={cn(ROW, 'h-auto items-center gap-1 py-6 text-center')}>
+          <BrandWaitingMark active />
+          <span className={META}>{t('deliverables.listReading')}</span>
+        </li>
+      ) : listRead.state === 'failed' ? (
+        <li data-testid="deliverable-list-failed" role="alert" className={cn(ROW, 'h-auto gap-2 py-3')}>
+          <span className="text-body leading-body text-[color:var(--color-text-primary)]">{t('deliverables.listFailed')}</span>
+          {listRead.reason ? <span className={cn(META, 'break-words')}>{listRead.reason}</span> : null}
+          <Button size="sm" variant="outline" data-testid="deliverable-list-read-again" onClick={onReadAgain} className="atlas-touch-floor self-start">
+            {t('readAgain')}
+          </Button>
+        </li>
+      ) : null}
+      {listRead.state === 'read' && items.length === 0 && !pending ? DELIVERABLE_KINDS.map((kind) => (
         <li key={kind} className="min-w-0">
           <button
             type="button"

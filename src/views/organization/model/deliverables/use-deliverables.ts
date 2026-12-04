@@ -25,7 +25,7 @@ export interface DeliverablesRead {
  */
 export function useDeliverables(rootPath: string | null, overview: unknown) {
   const [read, setRead] = useState<DeliverablesRead | null>(null);
-  const [failedFor, setFailedFor] = useState<string | null>(null);
+  const [failedFor, setFailedFor] = useState<{ rootPath: string; reason: string } | null>(null);
   const serialRef = useRef(0);
 
   const readFolder = useCallback((root: string): Promise<DeliverablesRead | null> => {
@@ -47,8 +47,8 @@ export function useDeliverables(rootPath: string | null, overview: unknown) {
           }
           return next;
         },
-        () => {
-          if (serial === serialRef.current) setFailedFor(root);
+        (error: unknown) => {
+          if (serial === serialRef.current) setFailedFor({ rootPath: root, reason: error instanceof Error ? error.message : String(error) });
           return null;
         },
       );
@@ -61,5 +61,6 @@ export function useDeliverables(rootPath: string | null, overview: unknown) {
 
   const readNow = useCallback(() => (rootPath ? readFolder(rootPath) : Promise.resolve(null)), [readFolder, rootPath]);
   const shown = read && read.rootPath === rootPath ? read : null;
-  return { read: shown, failed: shown === null && failedFor !== null && failedFor === rootPath, readNow };
+  const failed = shown === null && failedFor !== null && failedFor.rootPath === rootPath;
+  return { read: shown, failed, failedReason: failed ? failedFor.reason : null, readNow };
 }
