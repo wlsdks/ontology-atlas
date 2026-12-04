@@ -1695,7 +1695,10 @@ mod tests {
             .chain(&found.more_than_one_answer)
             .map(|finding| finding.says.as_str())
             .collect();
-        assert_eq!(says, ["fact", "fact", "fact", "fact", "fact:refunds approved"]);
+        assert_eq!(
+            says,
+            ["fact", "fact", "fact", "fact", "fact:refunds approved"]
+        );
         let serialized = serde_json::to_string(&found).unwrap();
         for withheld in [
             "CFO overrides every refund we approve",
