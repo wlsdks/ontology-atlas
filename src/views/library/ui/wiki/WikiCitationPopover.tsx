@@ -177,7 +177,8 @@ function CitationPanel({ entry, onClose, onShown, onExited, sourceHandles, recor
     };
   }, [open, place]);
 
-  useEffect(() => {
+  /* A layout effect: the handler must know the popover is shown in the commit that shows it, or an Escape pressed then closes the reader. */
+  useLayoutEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
