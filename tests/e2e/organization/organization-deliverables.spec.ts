@@ -46,7 +46,7 @@ test.describe("organization deliverables", () => {
     await expect(page.getByTestId("deliverables")).toHaveAttribute("data-deliverables-selected", WEEKLY);
     const lines = page.getByTestId("deliverable-line");
     // A line with no mark and no citation has nothing to show: it is text, not a press.
-    const plain = weeklyLines.filter((line) => line.mark === null && line.cites.length === 0);
+    const plain = weeklyLines.filter((line) => line.mark === null && (line.cites as unknown[]).length === 0);
     expect(plain.length).toBeGreaterThan(0);
     await expect(lines).toHaveCount(weeklyLines.length - plain.length);
     await expect(page.getByTestId("deliverable-line-plain")).toHaveCount(plain.length);
@@ -74,10 +74,13 @@ test.describe("organization deliverables", () => {
     await expect(copyButton).toHaveAttribute("aria-disabled", "true");
     await expect(page.getByTestId("deliverable-copy-held")).toHaveText("Fix the 2 lines that carry a speaker's words first");
     // Unavailable but not disabled: it takes focus and answers Enter. Playwright clicks only an enabled control.
+    // Nothing reaches the clipboard: what was there before stays.
+    await page.evaluate(() => navigator.clipboard.writeText("before the press"));
     await copyButton.focus();
     await page.keyboard.press("Enter");
     await expect(page.locator(":focus")).toHaveAttribute("data-testid", "deliverable-line");
     await expect(page.locator(":focus")).toContainText("We pay around 450 refunds a month.");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("before the press");
 
     // The scope carries none: its copy is the Markdown without citations, and says once what a mark is not.
     await row(page, SCOPE).click();

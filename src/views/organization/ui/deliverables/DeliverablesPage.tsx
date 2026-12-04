@@ -38,7 +38,7 @@ import { takeCopyWarning } from '../../model/deliverables/copy-warning';
 import { isForCustomer } from '../../model/deliverables/deliverable-kinds';
 import {
   deliverableMarkdown,
-  linesHoldingCopy,
+  placesHoldingCopy,
   linesOf,
   nextDeliverablePath,
 } from '../../model/deliverables/deliverable-text';
@@ -267,8 +267,14 @@ export function DeliverablesPage() {
     return deliverableWriteScope(request, rootPath);
   }, [markSelfWrite, rootPath]);
 
+  // The text decides: none while a place holds the copy, and the press then shows that place.
   const copy = async (deliverable: Deliverable) => {
-    if (!(await copyText(deliverableMarkdown(deliverable)))) return;
+    const text = deliverableMarkdown(deliverable);
+    if (text === null) {
+      showFirstHeld(deliverable);
+      return;
+    }
+    if (!(await copyText(text))) return;
     // The first copy of a customer document in this app session says, once, what a mark is not.
     if (isForCustomer(deliverable.type) && takeCopyWarning()) {
       toast.show(t('deliverables.readBeforeSend'), 'info');
@@ -277,16 +283,18 @@ export function DeliverablesPage() {
     toast.show(t('copied'), 'info');
   };
   const showFirstHeld = (deliverable: Deliverable) => {
-    for (const [sectionIndex, section] of deliverable.sections.entries()) {
-      const lineIndex = section.lines.findIndex((line) => line.carriesSpeakerWords);
-      if (lineIndex < 0) continue;
-      const address = { section: sectionIndex, line: lineIndex };
+    const [first] = placesHoldingCopy(deliverable);
+    if (!first) return;
+    let place: HTMLElement | null;
+    if (first.at === 'line') {
+      const address = { section: first.section, line: first.line };
       setPressed({ path: deliverable.path, address });
-      const row = document.querySelector<HTMLElement>(`[data-testid="deliverable-line"][data-line="${lineKey(address)}"]`);
-      row?.scrollIntoView?.({ block: 'center' });
-      row?.focus({ preventScroll: true });
-      return;
+      place = document.querySelector<HTMLElement>(`[data-testid="deliverable-line"][data-line="${lineKey(address)}"]`);
+    } else {
+      place = document.getElementById(first.at === 'title' ? 'deliverable-title' : `deliverable-section-${first.section}`);
     }
+    place?.scrollIntoView?.({ block: 'center' });
+    place?.focus({ preventScroll: true });
   };
 
   const lineEvidence = (line: DeliverableLine) => (
@@ -301,7 +309,7 @@ export function DeliverablesPage() {
     shown?.scrollIntoView?.({ block: 'nearest' });
   }, [pressedKey]);
   const documentActions = (deliverable: Deliverable) => {
-    const held = linesHoldingCopy(deliverable);
+    const held = placesHoldingCopy(deliverable);
     const fixable = deliverable.problem ? 0 : linesOf(deliverable).filter(isMarkedForFixing).length;
     return (
       <>
@@ -313,8 +321,8 @@ export function DeliverablesPage() {
               data-testid="deliverable-copy"
               aria-disabled={held.length > 0 || undefined}
               aria-describedby={held.length > 0 ? 'deliverable-copy-held' : undefined}
-              // Held, the button still answers: it takes the person to the first line that holds it.
-              onClick={() => (held.length > 0 ? showFirstHeld(deliverable) : void copy(deliverable))}
+              // Held, the button still answers: it takes the person to the first place that holds it.
+              onClick={() => void copy(deliverable)}
               className="atlas-touch-floor aria-disabled:cursor-not-allowed aria-disabled:opacity-55 aria-disabled:shadow-none"
             >
               {t('deliverables.copy')}

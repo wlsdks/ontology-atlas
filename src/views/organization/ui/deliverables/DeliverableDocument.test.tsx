@@ -18,6 +18,20 @@ const CLAIM: OverviewClaim = {
 };
 
 describe('a deliverable as it reads', () => {
+  it("flags a heading or the title that carries a speaker's words, on the heading itself", async () => {
+    const heldHeading = { ...WEEKLY, titleCarriesSpeakerWords: true, sections: WEEKLY.sections.map((section, index) => ({ ...section, carriesSpeakerWords: index === 1 })) };
+    await renderInAppRouter(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <DeliverableDocument deliverable={heldHeading} selectedLine={null} onSelectLine={() => undefined} actions={null} />
+      </IntlProvider>,
+      { address: '/ko/deliverables/' },
+    );
+    expect(screen.getByTestId('deliverable-title').getAttribute('data-flagged')).toBe('true');
+    const headings = screen.getAllByTestId('deliverable-heading');
+    expect(headings.map((heading) => heading.getAttribute('data-flagged'))).toEqual(WEEKLY.sections.map((_, index) => (index === 1 ? 'true' : null)));
+    expect(screen.getAllByTestId('deliverable-heading-speaker').map((flag) => flag.textContent)).toEqual(['말한 사람의 말이 들어 있어요', '말한 사람의 말이 들어 있어요']);
+  });
+
   it('draws each line with its mark in the margin, a flag under a flagged line, the counts of the marks that occur, and presses a line', async () => {
     const pressed = vi.fn<(address: LineAddress) => void>();
     await renderInAppRouter(

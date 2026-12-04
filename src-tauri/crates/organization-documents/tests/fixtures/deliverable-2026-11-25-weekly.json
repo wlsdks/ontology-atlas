@@ -2,6 +2,7 @@
   "path": "deliverables/2026-11-25-weekly.md",
   "type": "weekly",
   "title": "Refunds pilot, week of 23 November",
+  "titleCarriesSpeakerWords": false,
   "written": "2026-11-25",
   "forCustomer": true,
   "sections": [
@@ -123,7 +124,8 @@
           ],
           "carriesSpeakerWords": false
         }
-      ]
+      ],
+      "carriesSpeakerWords": false
     },
     {
       "heading": "What we learned",
@@ -232,7 +234,8 @@
           ],
           "carriesSpeakerWords": true
         }
-      ]
+      ],
+      "carriesSpeakerWords": false
     },
     {
       "heading": "Decisions needed",
@@ -315,7 +318,8 @@
           "numbersNotFound": [],
           "carriesSpeakerWords": false
         }
-      ]
+      ],
+      "carriesSpeakerWords": false
     },
     {
       "heading": "Waiting on",
@@ -398,7 +402,8 @@
           "numbersNotFound": [],
           "carriesSpeakerWords": false
         }
-      ]
+      ],
+      "carriesSpeakerWords": false
     },
     {
       "heading": "Next week",
@@ -418,7 +423,8 @@
           "numbersNotFound": [],
           "carriesSpeakerWords": false
         }
-      ]
+      ],
+      "carriesSpeakerWords": false
     }
   ],
   "counts": {

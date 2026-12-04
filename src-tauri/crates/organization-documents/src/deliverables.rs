@@ -115,10 +115,13 @@ pub struct DeliverableLine {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DeliverableSection {
     pub heading: String,
     pub states: bool,
     pub lines: Vec<DeliverableLine>,
+    /// In a document for the customer: the heading holds a speaker's words, as a line would.
+    pub carries_speaker_words: bool,
 }
 
 /// One deliverable, judged line by line.
@@ -131,13 +134,15 @@ pub struct Deliverable {
     #[serde(rename = "type")]
     pub kind: Option<DeliverableKind>,
     pub title: Option<String>,
+    /// In a document for the customer: the title holds a speaker's words, as a line would.
+    pub title_carries_speaker_words: bool,
     /// `None` when the file gives no date.
     pub written: Option<String>,
     pub for_customer: bool,
     /// Empty when the file breaks the shape; never holds `## Mine`.
     pub sections: Vec<DeliverableSection>,
     pub counts: MarkCounts,
-    /// How many lines carry a flag.
+    /// How many lines, headings and titles carry a flag.
     pub flagged: usize,
     /// Whether the file ends in the engineer's own `## Mine`.
     pub mine: bool,
@@ -375,7 +380,21 @@ impl<'a> DeliverableReading<'a> {
             .unwrap_or_default()
     }
 
-    fn line(&self, kind: DeliverableKind, states: bool, line: &ReadLine) -> DeliverableLine {
+    /// Whether `text`, in a document for the customer, repeats a spoken or seen quote of the
+    /// folder or names one of `holders`.
+    fn carries_speaker_words(&self, kind: DeliverableKind, text: &str, holders: &[&str]) -> bool {
+        kind.for_customer()
+            && (repeats_a_bare_quote(text, &self.spoken_quotes)
+                || holders.iter().any(|holder| names(text, holder)))
+    }
+
+    /// The line judged, and the speakers' seat holders of the places it cites.
+    fn line(
+        &self,
+        kind: DeliverableKind,
+        states: bool,
+        line: &ReadLine,
+    ) -> (DeliverableLine, Vec<&'a str>) {
         let judged: Vec<JudgedCite<'a>> = line
             .citations
             .iter()
@@ -395,20 +414,21 @@ impl<'a> DeliverableReading<'a> {
                 }
             }
         }
-        let carries_speaker_words = kind.for_customer()
-            && (repeats_a_bare_quote(&line.text, &self.spoken_quotes)
-                || judged.iter().any(|cite| {
-                    cite.speaker_holders
-                        .iter()
-                        .any(|holder| names(&line.text, holder))
-                }));
-        DeliverableLine {
+        let mut holders: Vec<&'a str> = Vec::new();
+        for holder in judged.iter().flat_map(|cite| cite.speaker_holders.iter()) {
+            if !holders.contains(holder) {
+                holders.push(holder);
+            }
+        }
+        let carries_speaker_words = self.carries_speaker_words(kind, &line.text, &holders);
+        let judged_line = DeliverableLine {
             text: line.text.clone(),
             mark,
             cites: judged.into_iter().map(|cite| cite.cite).collect(),
             numbers_not_found,
             carries_speaker_words,
-        }
+        };
+        (judged_line, holders)
     }
 
     fn deliverable(&self, file: &DeliverableFile) -> Deliverable {
@@ -423,6 +443,7 @@ impl<'a> DeliverableReading<'a> {
             path: file.path.clone(),
             kind: read.kind,
             title: read.title,
+            title_carries_speaker_words: false,
             written: read.written,
             for_customer: read.kind.is_some_and(DeliverableKind::for_customer),
             sections: Vec::new(),
@@ -439,26 +460,43 @@ impl<'a> DeliverableReading<'a> {
             }
             (Ok(_), None) => {}
             (Ok(sections), Some(kind)) => {
+                // A heading or the title cites nothing: it is held against the speakers of every
+                // place the document cites.
+                let mut holders: Vec<&'a str> = Vec::new();
                 for section in sections {
-                    let lines: Vec<DeliverableLine> = section
-                        .lines
-                        .iter()
-                        .map(|line| self.line(kind, section.states, line))
-                        .collect();
-                    for line in &lines {
+                    let mut lines: Vec<DeliverableLine> = Vec::with_capacity(section.lines.len());
+                    for line in &section.lines {
+                        let (line, speakers) = self.line(kind, section.states, line);
+                        for holder in speakers {
+                            if !holders.contains(&holder) {
+                                holders.push(holder);
+                            }
+                        }
                         if let Some(mark) = line.mark {
                             judged.counts.add(mark);
                         }
                         if !line.numbers_not_found.is_empty() || line.carries_speaker_words {
                             judged.flagged += 1;
                         }
+                        lines.push(line);
                     }
                     judged.sections.push(DeliverableSection {
                         heading: section.heading,
                         states: section.states,
                         lines,
+                        carries_speaker_words: false,
                     });
                 }
+                for section in &mut judged.sections {
+                    section.carries_speaker_words =
+                        self.carries_speaker_words(kind, &section.heading, &holders);
+                    judged.flagged += usize::from(section.carries_speaker_words);
+                }
+                judged.title_carries_speaker_words = judged
+                    .title
+                    .as_deref()
+                    .is_some_and(|title| self.carries_speaker_words(kind, title, &holders));
+                judged.flagged += usize::from(judged.title_carries_speaker_words);
             }
         }
         judged
@@ -883,6 +921,41 @@ mod tests {
         );
         assert_eq!(carries("scope", &lines[..2]), [true, true]);
         assert_eq!(carries("field-note", &lines), [false; 6]);
+    }
+
+    #[test]
+    fn a_heading_or_title_for_the_customer_that_names_a_speaker_carries_speaker_words() {
+        let path = "deliverables/2026-11-25-weekly.md";
+        let held = |kind: &str, title: &str, heading: &str| {
+            let text = drafted(kind, &[&format!("x [[{WORK}#fact:backlog]]")], &[])
+                .replace("title: T", &format!("title: {title}"))
+                .replace("## Two", &format!("## {heading}"));
+            let found = deliverable(&folder_with(&[(path, text)]), path, TODAY).unwrap();
+            let headings: Vec<bool> = found
+                .sections
+                .iter()
+                .map(|section| section.carries_speaker_words)
+                .collect();
+            (found.title_carries_speaker_words, headings, found.flagged)
+        };
+        // Rui holds the seat that said the backlog the line cites.
+        assert_eq!(
+            held("weekly", "Week", "What Rui told us"),
+            (false, vec![false, true, false, false, false], 1)
+        );
+        assert_eq!(
+            held("weekly", "Rui's week", "Two"),
+            (true, vec![false; 5], 1)
+        );
+        // Mina's seat spoke nowhere this document cites.
+        assert_eq!(
+            held("weekly", "Week", "What Mina told us"),
+            (false, vec![false; 5], 0)
+        );
+        assert_eq!(
+            held("field-note", "Rui's week", "What Rui told us").0,
+            false
+        );
     }
 
     #[test]

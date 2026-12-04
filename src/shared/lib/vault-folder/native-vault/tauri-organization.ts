@@ -529,6 +529,8 @@ export interface DeliverableSection {
   /** The section states; otherwise it proposes. */
   states: boolean;
   lines: DeliverableLine[];
+  /** In a document for the customer: the heading holds a speaker's words, as a line would. */
+  carriesSpeakerWords: boolean;
 }
 
 /** One deliverable, each line judged against the folder. `text` is the raw file, set only with `problem`. */
@@ -537,6 +539,8 @@ export interface Deliverable {
   /** Written `type:` in the file, as an organization document's is. */
   type: DeliverableKind | null;
   title: string | null;
+  /** In a document for the customer: the title holds a speaker's words, as a line would. */
+  titleCarriesSpeakerWords: boolean;
   written: string | null;
   forCustomer: boolean;
   sections: DeliverableSection[];

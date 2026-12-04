@@ -2,6 +2,7 @@
   "path": "deliverables/2026-11-20-scope.md",
   "type": "scope",
   "title": "Refunds pilot scope",
+  "titleCarriesSpeakerWords": false,
   "written": "2026-11-20",
   "forCustomer": true,
   "sections": [
@@ -43,7 +44,8 @@
           "numbersNotFound": [],
           "carriesSpeakerWords": false
         }
-      ]
+      ],
+      "carriesSpeakerWords": false
     },
     {
       "heading": "What we found",
@@ -127,7 +129,8 @@
           "numbersNotFound": [],
           "carriesSpeakerWords": false
         }
-      ]
+      ],
+      "carriesSpeakerWords": false
     },
     {
       "heading": "Proposed scope",
@@ -166,7 +169,8 @@
           "numbersNotFound": [],
           "carriesSpeakerWords": false
         }
-      ]
+      ],
+      "carriesSpeakerWords": false
     },
     {
       "heading": "Out of scope",
@@ -189,7 +193,8 @@
           "numbersNotFound": [],
           "carriesSpeakerWords": false
         }
-      ]
+      ],
+      "carriesSpeakerWords": false
     },
     {
       "heading": "What we need from you",
@@ -212,7 +217,8 @@
           "numbersNotFound": [],
           "carriesSpeakerWords": false
         }
-      ]
+      ],
+      "carriesSpeakerWords": false
     },
     {
       "heading": "How we will know it worked",
@@ -252,7 +258,8 @@
           "numbersNotFound": [],
           "carriesSpeakerWords": false
         }
-      ]
+      ],
+      "carriesSpeakerWords": false
     },
     {
       "heading": "Open questions",
@@ -282,7 +289,8 @@
           "numbersNotFound": [],
           "carriesSpeakerWords": false
         }
-      ]
+      ],
+      "carriesSpeakerWords": false
     }
   ],
   "counts": {
