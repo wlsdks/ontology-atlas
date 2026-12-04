@@ -5,7 +5,7 @@ import type { Deliverable, OrganizationOverview } from '@/shared/lib/vault-folde
 import weekly from '../../../../../src-tauri/crates/organization-documents/tests/fixtures/deliverable-2026-11-25-weekly.json';
 import fixtureOverview from '../../../../../tests/e2e/organization/fixture-overview.json';
 import { linesOf } from '../../model/deliverables/deliverable-text';
-import { buildFixDeliverableRequest, buildWriteDeliverableRequest, isMarkedForFixing, placesBlock } from './deliverable-requests';
+import { buildFixDeliverableRequest, buildFixShapeRequest, buildWriteDeliverableRequest, isMarkedForFixing, placesBlock } from './deliverable-requests';
 
 const OVERVIEW = fixtureOverview as unknown as OrganizationOverview;
 const WEEKLY = weekly as Deliverable;
@@ -35,6 +35,27 @@ describe('the write request', () => {
     const note = buildWriteDeliverableRequest({ vaultRoot: ROOT, kind: 'field-note', path: 'deliverables/x.md', today: '2026-12-04', overview: OVERVIEW, locale: 'en' });
     expect(note).toContain('5. What we recommend (a section that proposes)');
     expect(note).not.toContain('Because this goes to the customer');
+  });
+});
+
+describe('the shape fix request', () => {
+  const problem = { code: 'sections', detail: '4 sections, and a weekly has 5 before an optional ## Mine' };
+
+  it("carries the problem's code and detail as material, the shape of the file's own kind, and keeps ## Mine byte for byte", () => {
+    const text = buildFixShapeRequest({ vaultRoot: ROOT, path: PATH, kind: 'weekly', problem, locale: 'en' });
+    expect(text).toContain(`\`${PATH}\` breaks the shape of a deliverable.`);
+    expect(text).toContain(`sections | ${problem.detail}`);
+    expect(text).toContain('`type: weekly`');
+    expect(text).not.toContain('`type: scope`');
+    expect(text).toContain('Never write `kind:`.');
+    expect(text).toContain('Leave everything under `## Mine` exactly as it is, byte for byte.');
+  });
+
+  it('asks the agent to choose one of the three kinds by the content and say which, when the file names none', () => {
+    const text = buildFixShapeRequest({ vaultRoot: ROOT, path: PATH, kind: null, problem: { code: 'type', detail: 'type "monthly" is not weekly, scope or field-note' }, locale: 'ko' });
+    for (const kind of ['weekly', 'scope', 'field-note']) expect(text).toContain(`\`type: ${kind}\``);
+    expect(text).toContain('고른 종류를 보고에 적어');
+    expect(text).toContain('`## Mine` 아래는 한 글자도 바꾸지 마');
   });
 });
 

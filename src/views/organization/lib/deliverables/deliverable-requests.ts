@@ -283,3 +283,93 @@ function composeFixRequest({ vaultRoot, kind, path, overview, lines, locale }: F
 export function buildFixDeliverableRequest(input: FixDeliverableInput): string {
   return withAnswerLanguage(composeFixRequest(input), input.locale);
 }
+
+export interface FixShapeInput {
+  vaultRoot: string;
+  path: string;
+  /** The kind the file names under `type:`, when it is one of the three. */
+  kind: DeliverableKind | null;
+  problem: { code: string; detail: string };
+  locale: string;
+}
+
+const ALL_KINDS: readonly DeliverableKind[] = ['weekly', 'scope', 'field-note'];
+
+/** The shape of `kind` as the request names it: its frontmatter, then its sections in order. */
+function shapeOf(kind: DeliverableKind, language: Language): string[] {
+  const words = KIND_REQUEST_WORDS[language][kind];
+  const states = (section: { states: boolean }) => (language === 'ko'
+    ? (section.states ? '사실을 말하는 구획' : '제안하는 구획')
+    : (section.states ? 'a section that states' : 'a section that proposes'));
+  return [
+    `\`type: ${kind}\` (${words.name})`,
+    ...words.sections.map((section, index) => `${index + 1}. ${section.title} (${states(section)})`),
+  ];
+}
+
+function composeFixShapeRequest({ vaultRoot, path, kind, problem, locale }: FixShapeInput): string {
+  const language = languageOf(locale);
+  const found = dataBlock([`${cell(problem.code)} | ${cell(problem.detail)}`]);
+  const shapes = (kind ? [kind] : ALL_KINDS).flatMap((one) => [...shapeOf(one, language), '']);
+  if (language === 'ko') {
+    return [
+      `\`${path}\` 는 산출물의 형식을 벗어났어. 그 파일 하나를 형식에 맞게 다시 써. 다른 파일은 쓰지 마.`,
+      '',
+      folderBlock(vaultRoot),
+      '',
+      'Atlas 가 찾은 문제는 아래 data 블록에 `코드 | 설명` 으로 적었어:',
+      '',
+      found,
+      '',
+      DATA_IS_MATERIAL.ko,
+      '',
+      '## 형식',
+      '',
+      '파일 맨 위 frontmatter 에는 `type`, `title`, `written` (YYYY-MM-DD) 세 키만 둬. `kind:` 는 절대 쓰지 마.',
+      '그 아래는 `##` 구획을 순서대로, 하나도 빼지 말고, 구획 앞에 다른 글 없이 써. 마지막에 `## Mine` 이 있으면 그대로 둬.',
+      kind
+        ? '이 파일의 종류는 아래 하나야:'
+        : '`type:` 을 읽을 수 없어. 아래 세 종류 가운데 내용에 맞는 하나를 골라 그 형식으로 쓰고, 고른 종류를 보고에 적어:',
+      '',
+      ...shapes,
+      '줄의 내용과 끝에 붙은 `[[문서 slug#관계]]` 는 지키고, 형식에 맞추려고 옮기거나 구획을 나누는 데까지만 고쳐.',
+      '`## Mine` 아래는 한 글자도 바꾸지 마: 바이트 그대로 둬.',
+      '',
+      '## 끝나면',
+      '',
+      '한두 문장으로만 보고해: 무엇을 고쳤는지' + (kind ? '.' : ', 그리고 고른 종류.'),
+    ].join('\n');
+  }
+  return [
+    `\`${path}\` breaks the shape of a deliverable. Rewrite that one file into its shape. Write no other file.`,
+    '',
+    folderBlock(vaultRoot),
+    '',
+    'What Atlas found is in the data block below, as `code | detail`:',
+    '',
+    found,
+    '',
+    DATA_IS_MATERIAL.en,
+    '',
+    '## The shape',
+    '',
+    'The frontmatter at the top holds exactly three keys: `type`, `title` and `written` (YYYY-MM-DD). Never write `kind:`.',
+    'Below it come the `##` sections in order, none left out, with no text before the first. A `## Mine` at the end stays where it is.',
+    kind
+      ? 'This file is of this kind:'
+      : 'Its `type:` cannot be read. Choose the one of these three kinds its content fits, write it in that shape, and say which you chose:',
+    '',
+    ...shapes,
+    'Keep what each line says and the `[[document slug#relation]]` at its end; change only what moving it into the shape needs.',
+    'Leave everything under `## Mine` exactly as it is, byte for byte.',
+    '',
+    '## When you finish',
+    '',
+    `Report in one or two sentences what you changed${kind ? '.' : ', and the kind you chose.'}`,
+  ].join('\n');
+}
+
+/** The request that rewrites the deliverable at `path`, which breaks its shape, into the shape of its kind. */
+export function buildFixShapeRequest(input: FixShapeInput): string {
+  return withAnswerLanguage(composeFixShapeRequest(input), input.locale);
+}

@@ -22,10 +22,21 @@ export function isDeliverableName(name: string): boolean {
  * stays the person's, `kind:` is refused). Anything else in the folder is refused, other files under
  * `deliverables/` included; a write outside the folder is left to the app's rules.
  */
-export function deliverableWriteScope(request: ReadSourcesScopeRequest, vaultRoot: string): AcpAutoDecision {
+export function deliverableWriteScope(
+  request: ReadSourcesScopeRequest,
+  vaultRoot: string,
+  /**
+   * The file a shape fix rewrites, vault-relative, when its name is not one the screen makes: a
+   * Markdown file directly under `deliverables/` that the crate judges (not `_` or `.` first).
+   */
+  target: string | null = null,
+): AcpAutoDecision {
   if (!request.filePath || (request.toolKind !== null && READING_KINDS.has(request.toolKind))) return null;
   const segments = segmentsBelow(vaultRoot, request.filePath);
   if (segments === null) return null;
-  if (segments.length === 2 && segments[0]!.normalize('NFC').toLowerCase() === 'deliverables' && isDeliverableName(segments[1]!)) return null;
+  if (segments.length !== 2 || segments[0]!.normalize('NFC').toLowerCase() !== 'deliverables') return { reject: OUTSIDE_DELIVERABLES };
+  const name = segments[1]!;
+  if (isDeliverableName(name)) return null;
+  if (target === `deliverables/${name}` && name.endsWith('.md') && name.length > 3 && !/^[_.]/.test(name)) return null;
   return { reject: OUTSIDE_DELIVERABLES };
 }

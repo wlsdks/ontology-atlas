@@ -295,6 +295,8 @@
     "runWrite": "Write a deliverable",
     "runFix": "Fix a deliverable's lines",
     "listReading": "Reading the deliverables…",
-    "listFailed": "Could not read the deliverables."
+    "listFailed": "Could not read the deliverables.",
+    "fixShape": "Ask to fix the shape",
+    "fixShapeLine": "Fix the shape"
   }
 }

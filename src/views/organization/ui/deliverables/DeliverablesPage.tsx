@@ -29,6 +29,7 @@ import { useChatWidth } from '@/widgets/acp-chat-panel';
 
 import {
   buildFixDeliverableRequest,
+  buildFixShapeRequest,
   buildWriteDeliverableRequest,
   isMarkedForFixing,
 } from '../../lib/deliverables/deliverable-requests';
@@ -64,7 +65,10 @@ interface StartingRequest {
   text: string;
   /** The deliverable the turn writes. */
   path: string;
-  deliverableKind: DeliverableKind;
+  /** A rewrite of a file that breaks the shape, which may carry any deliverable name. */
+  shapeFix?: true;
+  /** The kind the turn writes; none for a shape fix of a file that names no kind. */
+  deliverableKind: DeliverableKind | null;
 }
 
 /** The deliverables' mark, large, on its stages. */
@@ -101,6 +105,8 @@ export function DeliverablesPage() {
   const [turnRootPath, setTurnRootPath] = useState<string | null>(null);
   const [starting, setStarting] = useState<StartingRequest | null>(null);
   const startingRef = useRef<StartingRequest | null>(null);
+  // The request of the turn now running, kept past its start for the write rule.
+  const turnTargetRef = useRef<StartingRequest | null>(null);
   const startingHere = starting !== null && starting.rootPath === rootPath ? starting : null;
   const [writing, setWriting] = useState<{ rootPath: string; path: string; kind: DeliverableKind } | null>(null);
   const running = (rootPath !== null && turnRootPath === rootPath) || folderTurnActive || startingHere !== null;
@@ -197,6 +203,13 @@ export function DeliverablesPage() {
     const text = buildFixDeliverableRequest({ vaultRoot: rootPath, kind: deliverable.type, path: deliverable.path, overview, lines, locale });
     send({ rootPath, kind: 'fix-deliverable', text, path: deliverable.path, deliverableKind: deliverable.type }, t('deliverables.fixLine', { count: lines.length }));
   };
+  // A file that breaks the shape is rewritten into it by the same door as a fix: its kind if it
+  // names one, otherwise the agent chooses one of the three by the content and says which.
+  const startFixShape = (deliverable: Deliverable) => {
+    if (!rootPath || blockedReason || !deliverable.problem) return;
+    const text = buildFixShapeRequest({ vaultRoot: rootPath, path: deliverable.path, kind: deliverable.type, problem: deliverable.problem, locale });
+    send({ rootPath, kind: 'fix-deliverable', text, path: deliverable.path, deliverableKind: deliverable.type, shapeFix: true }, t('deliverables.fixShapeLine'));
+  };
   const openingNonce = agent.openingRequest?.nonce ?? null;
   const giveBackRequest = useCallback((nonce: number) => {
     if (nonce !== openingNonce || startingRef.current === null) return;
@@ -222,8 +235,9 @@ export function DeliverablesPage() {
       setStarting(null);
     }
     const startedIn = start.vaultRoot;
+    turnTargetRef.current = pending;
     setTurnRootPath(startedIn);
-    if (pending && startedIn && pending.kind === 'write-deliverable') setWriting({ rootPath: startedIn, path: pending.path, kind: pending.deliverableKind });
+    if (pending && startedIn && pending.kind === 'write-deliverable' && pending.deliverableKind) setWriting({ rootPath: startedIn, path: pending.path, kind: pending.deliverableKind });
     // Registered as Organization's read is: the rail rings, the board shows it, and it holds the
     // folder as its one writer, so neither screen starts a second turn beside it.
     const turnId = pending && startedIn && (pending.kind === 'write-deliverable' || pending.kind === 'fix-deliverable')
@@ -239,6 +253,7 @@ export function DeliverablesPage() {
         })
       : null;
     return async (completion: AcpTurnCompletion) => {
+      if (turnTargetRef.current === pending) turnTargetRef.current = null;
       if (turnId !== null && startedIn) {
         workRuns.finishTurn(turnId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: startedIn }, Date.now());
       }
@@ -272,7 +287,9 @@ export function DeliverablesPage() {
       const relative = request.filePath.startsWith(`${rootPath}/`) ? request.filePath.slice(rootPath.length + 1) : null;
       if (relative?.startsWith('deliverables/')) markSelfWrite(relative.replace(/\.md$/, ''));
     }
-    return deliverableWriteScope(request, rootPath);
+    // A shape fix may rewrite its own file under whatever name it has; any other turn, only the screen's names.
+    const running = startingRef.current ?? turnTargetRef.current;
+    return deliverableWriteScope(request, rootPath, running?.shapeFix ? running.path : null);
   }, [markSelfWrite, rootPath]);
 
   // The text decides: none while a place holds the copy, and the press then shows that place.
@@ -342,6 +359,19 @@ export function DeliverablesPage() {
             ) : null}
           </span>
         )}
+        {deliverable.problem ? (
+          <Button
+            variant="outline"
+            size="sm"
+            data-testid="deliverable-fix-shape"
+            disabled={blockedReason !== null}
+            title={blockedReason ?? undefined}
+            onClick={() => startFixShape(deliverable)}
+            className="atlas-touch-floor"
+          >
+            {t('deliverables.fixShape')}
+          </Button>
+        ) : null}
         {fixable > 0 ? (
           <Button
             variant="outline"

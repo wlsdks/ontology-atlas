@@ -84,21 +84,24 @@ the mark. The panel never shows a quote or a speaker.
 
 - **Copy** puts the Markdown on the clipboard: the title, each section heading
   and each line as a list item, without citations and without `## Mine`. For a
-  weekly update or a scope, while a line carries a speaker's words the button
-  is replaced by a line naming how many, and pressing it scrolls to the first.
+  weekly update or a scope, while the title, a heading or a line carries a
+  speaker's words there is no text to copy: the button stands unavailable with
+  a line naming how many, and pressing it goes to the first of them. A heading
+  or the title is flagged on itself, as a line is.
   The first copy of a customer document in an app session shows once: "Read it
   before you send. A mark says what a line rests on, not that it is true."
 - **Ask to fix the marked lines**, shown only while a line is unsupported, gone
   or flagged: one agent turn.
 - **Show in Finder** selects the file.
 
-A file that breaks the shape shows why and its text as it is.
+A file that breaks the shape shows why and its text as it is, with **Ask to fix
+the shape** and Show in Finder.
 
-## The two requests
+## The requests
 
-Both run in the dock beside the tab, as Organization's read does, and the dock
-shows one line for each: **Write: Scope** (and so on), and **Fix 3 lines**,
-with See what was sent. They are written in English and Korean; another
+Each runs in the dock beside the tab, as Organization's read does, and the dock
+shows one line for each: **Write: Scope** (and so on), **Fix 3 lines** and
+**Fix the shape**, with See what was sent. They are written in English and Korean; another
 language gets the English text and the answer-language sentence.
 
 - **Write** names the one file it writes, `deliverables/<today>-<kind>.md`
@@ -108,6 +111,11 @@ language gets the English text and the answer-language sentence.
   customer kind, what a customer document must not carry.
 - **Fix** names the file and each marked line with its reason, and asks for
   exactly those lines to be rewritten and `## Mine` left alone.
+- **Fix the shape** carries the problem's code and detail and asks for the file
+  to be rewritten into the shape of the kind its `type:` names; when it names
+  none of the three, the agent chooses one by the content and says which.
+  `## Mine` stays byte for byte. It goes through the same door as Fix, and may
+  write the file under the name it already has.
 
 When a turn ends the list and the document are read again; a written document
 is selected. While a turn runs, its file is a row in the list until the file
@@ -123,11 +131,12 @@ advice line. A deliverable turn writes nothing else in the folder: only
 screen gives, with the kind one of `weekly`, `scope` and `field-note`. Any
 other file under `deliverables/` (`_template.md`, `notes.txt`, `x.MD`) is
 refused, so every write a turn lets through reaches the crate's judge. A
-write outside the folder is left to the app's own rules.
+shape fix may also write the one file it rewrites under the name it already
+has, when that is a Markdown name the crate judges. A write outside the folder
+is left to the app's own rules.
 
-## Not yet
+## Work runs
 
-The deliverable turns do not ring the rail or appear on the work-run board as
-Organization's read does, and they do not count as the folder's one writer for
-another screen's turn. A file that breaks the shape has no action that asks the
-agent to correct it.
+A deliverable turn is a work run, as Organization's read is: the rail rings
+while it runs, it appears on the work-run board, and it holds the folder as its
+one writer, so no other screen starts a turn beside it.

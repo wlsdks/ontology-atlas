@@ -39,6 +39,11 @@ test.describe("organization deliverables", () => {
       FIXTURE_DELIVERABLES.items.map((item) => item.path),
     );
     await expect(row(page, "deliverables/2026-11-22-field-note.md").getByTestId("deliverable-row-problem")).toBeVisible();
+    // A file that breaks its shape has a way back: a turn that rewrites it into the shape, beside Show in Finder.
+    await row(page, "deliverables/2026-11-22-field-note.md").click();
+    await expect(page.getByTestId("deliverable-problem")).toBeVisible();
+    await expect(page.getByTestId("deliverable-fix-shape")).toHaveText("Ask to fix the shape");
+    await expect(page.getByTestId("deliverable-reveal")).toBeVisible();
     const weeklyLines = FIXTURE_DELIVERABLES.documents[WEEKLY]!.sections.flatMap((section) => section.lines);
     await expect(row(page, WEEKLY).getByTestId("deliverable-strip").locator("[data-mark]")).toHaveCount(weeklyLines.length);
 

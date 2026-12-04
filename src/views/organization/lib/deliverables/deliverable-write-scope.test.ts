@@ -25,6 +25,14 @@ describe('deliverableWriteScope', () => {
     }
   });
 
+  it('lets a shape fix rewrite its own file under a name the screen did not make, and no other', () => {
+    expect(write(`${ROOT}/deliverables/call-notes.md`)).toEqual({ reject: OUTSIDE_DELIVERABLES });
+    const fixing = (filePath: string) => deliverableWriteScope({ filePath, toolKind: 'edit' }, ROOT, 'deliverables/call-notes.md');
+    expect(fixing(`${ROOT}/deliverables/call-notes.md`)).toBeNull();
+    expect(fixing(`${ROOT}/deliverables/other.md`)).toEqual({ reject: OUTSIDE_DELIVERABLES });
+    expect(deliverableWriteScope({ filePath: `${ROOT}/deliverables/_template.md`, toolKind: 'edit' }, ROOT, 'deliverables/_template.md')).toEqual({ reject: OUTSIDE_DELIVERABLES });
+  });
+
   it('refuses a write in the folder with no file named, as before', () => {
     for (const path of [`${ROOT}/deliverables`]) {
       expect(write(path)).toEqual({ reject: OUTSIDE_DELIVERABLES });
