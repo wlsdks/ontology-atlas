@@ -12,6 +12,15 @@ describe('permissionTitleKey', () => {
     expect(permissionTitleKey({ ...base, locality: 'inside-project' })).toBe('insideProjectTitle');
     expect(permissionTitleKey(base)).toBe('title');
   });
+
+  it('calls a command a command, and leaves every other title as it was', () => {
+    expect(permissionTitleKey({ ...base, command: true })).toBe('commandTitle');
+    expect(permissionTitleKey({ ...base, command: false })).toBe('title');
+    expect(permissionTitleKey({ ...base, command: true, ontologyWrite: true })).toBe('ontologyWriteTitle');
+    expect(permissionTitleKey({ ...base, command: true, serverConsent: true })).toBe('consentTitle');
+    expect(permissionTitleKey({ ...base, command: true, locality: 'inside-folder' })).toBe('insideFolderTitle');
+    expect(permissionTitleKey({ ...base, command: true, locality: 'inside-project' })).toBe('insideProjectTitle');
+  });
 });
 
 describe('permissionBodyKey', () => {
@@ -32,6 +41,15 @@ describe('permissionBodyKey', () => {
     expect(permissionBodyKey({ ...base, locality: 'inside-folder' })).toBe('insideFolderBody');
     expect(permissionBodyKey({ ...base, locality: 'inside-project' })).toBe('insideProjectBody');
     expect(permissionBodyKey(base)).toBe('body');
+  });
+
+  it('gives a command its own sentence, and leaves every other body as it was', () => {
+    expect(permissionBodyKey({ ...base, command: true })).toBe('commandBody');
+    expect(permissionBodyKey({ ...base, command: false })).toBe('body');
+    expect(permissionBodyKey({ ...base, command: true, ontologyWrite: true, reviewReady: true })).toBe('ontologyWriteBody');
+    expect(permissionBodyKey({ ...base, command: true, serverConsent: true })).toBe('consentBody');
+    expect(permissionBodyKey({ ...base, command: true, locality: 'inside-folder' })).toBe('insideFolderBody');
+    expect(permissionBodyKey({ ...base, command: true, locality: 'inside-project' })).toBe('insideProjectBody');
   });
 });
 

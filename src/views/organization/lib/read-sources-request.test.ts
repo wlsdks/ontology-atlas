@@ -55,4 +55,17 @@ describe('buildReadSourcesRequest', () => {
       expect(text).toMatch(locale === 'en' ? /Write the documents a claim links to as well, in the same turn/ : /주장이 가리키는 문서도 같은 턴에 함께 써/);
     }
   });
+
+  for (const [locale, instruction] of [
+    ['en', 'Read each file with your file-reading tool, one file at a time. Run no shell command, not `cat`, `ls`, `grep` or `cd`: each command waits for my approval.'],
+    ['ko', '파일은 파일 읽기 도구로 한 번에 하나씩 읽어. `cat`, `ls`, `grep`, `cd` 같은 셸 명령은 실행하지 마. 명령마다 내 승인을 기다려야 해.'],
+    ['ja', 'Read each file with your file-reading tool, one file at a time. Run no shell command, not `cat`, `ls`, `grep` or `cd`: each command waits for my approval.'],
+  ] as const) {
+    it(`asks for the file-reading tool and no shell command before the first step (${locale})`, () => {
+      const text = buildReadSourcesRequest({ vaultRoot: '/v', sources: ['sources/a.md'], documents: [], locale });
+      const instructionAt = text.indexOf(instruction);
+      expect(instructionAt).toBeGreaterThan(text.indexOf(locale === 'ko' ? '## 할 일' : '## What to do'));
+      expect(instructionAt).toBeLessThan(text.indexOf('\n1. '));
+    });
+  }
 });

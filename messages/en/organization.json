@@ -3,6 +3,7 @@
   "lede": "How this organization really runs, with who said it and when.",
   "emptyTitle": "Nothing has been read yet.",
   "emptyBody": "Put the notes, transcripts and documents you already keep into Sources.",
+  "sourcesWaitingBody": "{count, plural, one {# source is waiting. Reading it writes this organization's first documents.} other {# sources are waiting. Reading them writes this organization's first documents.}}",
   "codebaseTitle": "This is a codebase folder.",
   "codebaseBody": "An organization is kept in a folder of its own.",
   "openSources": "Open Sources",

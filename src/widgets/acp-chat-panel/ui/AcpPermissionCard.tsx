@@ -83,6 +83,7 @@ export function AcpPermissionCard({
   /* The agent's own list of files: shown beside what it calls the request, since a move can write a path the list leaves out. */
   const statedOnly = !request.filePath && targetPaths.length > 0;
   const locality = widestPermissionLocality(vaultPath ?? null, targetPaths);
+  const command = intent === 'execute' && targetPaths.length === 0;
   const askMotion: AskMotion = answerInReach === 'allow'
     ? 'tail-wag'
     : answerInReach === 'reject'
@@ -129,7 +130,7 @@ export function AcpPermissionCard({
           ? { field: headlineFieldKey ? tChange(headlineFieldKey) : headline.fieldKey }
           : {}),
       })
-    : t(permissionTitleKey({ ontologyWrite, serverConsent, locality, statedOnly }));
+    : t(permissionTitleKey({ ontologyWrite, serverConsent, locality, statedOnly, command }));
   const bodyText = t(
     permissionBodyKey({
       ontologyWrite,
@@ -137,6 +138,7 @@ export function AcpPermissionCard({
       reviewReady: taskReview?.status === 'ready',
       serverConsent,
       locality,
+      command,
     }),
   );
   const allowEffect = allowEffectOf(changeSet, targetName);

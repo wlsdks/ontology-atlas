@@ -471,7 +471,7 @@ export function OrganizationPage() {
                 data-testid="organization-empty"
                 art={() => <OrganizationArtwork />}
                 title={t('emptyTitle')}
-                body={t('emptyBody')}
+                body={state === 'sources' ? t('sourcesWaitingBody', { count: overview?.sourcesUnread.length ?? 0 }) : t('emptyBody')}
                 action={state === 'sources' ? (
                   <div className="flex flex-col items-center gap-3">
                     {readButton('organization-read-sources', 'lg')}

@@ -50,6 +50,8 @@
   "permission": {
     "title": "它想访问此文件夹之外的内容",
     "body": "在你允许之前不会有任何动作。请在下方确认它要访问的位置。",
+    "commandTitle": "它想运行一条命令",
+    "commandBody": "在你允许之前不会运行。命令可能触及此文件夹之外的内容，请在下方阅读它。",
     "ontologyWriteTitle": "审阅提议的更改",
     "ontologyWriteBody": "允许后会写入此文件夹中的 Markdown 文件，在此之前不会有任何更改。",
     "consentTitle": "它想更改此文件夹中的文件",

@@ -48,6 +48,12 @@ export const WHAT_NOT_TO_DO: Readonly<Record<'en' | 'ko', readonly string[]>> = 
   ],
 };
 
+/** How every request into the folder asks the agent to read: each shell command stops the turn on a card. */
+export const HOW_TO_READ: Readonly<Record<'en' | 'ko', string>> = {
+  en: 'Read each file with your file-reading tool, one file at a time. Run no shell command, not `cat`, `ls`, `grep` or `cd`: each command waits for my approval.',
+  ko: '파일은 파일 읽기 도구로 한 번에 하나씩 읽어. `cat`, `ls`, `grep`, `cd` 같은 셸 명령은 실행하지 마. 명령마다 내 승인을 기다려야 해.',
+};
+
 /** Every value from the folder sits inside a fence: a file name or a title can hold backticks or a line break. */
 export function folderBlock(vaultRoot: string): string {
   return dataBlock([oneLine(vaultRoot)]);
@@ -87,6 +93,8 @@ function composeReadSourcesRequest({ vaultRoot, sources, documents, locale }: Re
       '',
       '## 할 일',
       '',
+      HOW_TO_READ.ko,
+      '',
       '1. 위 data 블록에 나열한 파일을 처음부터 끝까지 다 읽은 뒤에 쓰기 시작해.',
       '2. 자료가 다루는 것을 찾아: 조직 단위, 자리, 시스템, 업무, 결정, 약속, 목표. 하나에 문서 하나. 새로 만들기 전에 이미 같은 것을 다른 이름으로 다루는 문서가 있는지 확인하고, 있으면 거기에 더해.',
       '3. 원자료가 그것에 대해 하는 말마다 주장 하나를 쓰고, `quote` 에 정확한 말을 옮겨. 인용은 파일에서 글자 그대로 복사해. 다듬거나 번역하거나 두 줄을 잇지 마.',
@@ -123,6 +131,8 @@ function composeReadSourcesRequest({ vaultRoot, sources, documents, locale }: Re
     'Write the documents a claim links to as well, in the same turn. When you are done, Atlas reads the folder: a document that breaks the shape, or a claim whose quote is not in its source word for word, is set aside and you are asked to correct it. A write that changes `ruled_out` or anything under `## My reading` is refused.',
     '',
     '## What to do',
+    '',
+    HOW_TO_READ.en,
     '',
     '1. Read every file listed in the data block from start to finish before writing anything.',
     '2. Work out the things the material is about: units, roles, systems, work, decisions, commitments and goals. One document per thing. Before you create a document, check whether one already stands for the same thing under another name; if so, add to it.',
