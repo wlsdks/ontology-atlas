@@ -318,16 +318,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     };
     requestAnimationFrame(hold);
   }, [reportReturn]);
-  // Read when a turn ends, which a render long before it closed over.
-  const openViewRef = useRef({ view, room, rootPath });
-  useEffect(() => {
-    openViewRef.current = { view, room, rootPath };
-  }, [room, rootPath, view]);
-  const showListAfterRead = useCallback(() => {
-    const shown = openViewRef.current;
-    if (shown.view === 'meeting') setClosedRoom({ rootPath: shown.rootPath, room: shown.room });
-    replaceSearch((previous) => addressOfView(previous, 'list', ''));
-  }, [replaceSearch]);
   const goBack = () => {
     if (!fromView) return;
     setOpenedFromView(null);
@@ -457,9 +447,11 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         send({ rootPath: startedIn, kind: 'repair', text: buildRepairRequest({ vaultRoot: startedIn, problems: toRepair, locale }), shown: t('repairLine', { count: toRepair.length }), sent: [], before: pending.before });
         return;
       }
+      // The sentence of what changed waits on the list; the view the person is on stays theirs. An
+      // address naming no view follows the folder, so the view it showed before the read is written.
       setDifference({ rootPath: startedIn, value: readDifference(pending.before, after) });
-      // The sentence of what changed stands in the list; an address naming no view would open the chart.
-      showListAfterRead();
+      const shownBefore = hasPlacesToDraw(pending.before.documents) ? 'chart' : 'list';
+      replaceSearch((previous) => (previous.view || previous.room !== undefined ? previous : addressOfView(previous, shownBefore, '')));
     };
     // The reading line stands until the read after the turn has replaced it.
     return async (completion: AcpTurnCompletion) => {
@@ -469,7 +461,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         changePageTurn((current) => (current?.serial === serial ? null : current));
       }
     };
-  }, [agent.runtime?.label, agentName, changePageTurn, folder, locale, owner, readNow, send, showListAfterRead, t, vault.handle?.name]);
+  }, [agent.runtime?.label, agentName, changePageTurn, folder, locale, owner, readNow, replaceSearch, send, t, vault.handle?.name]);
 
   const observeWork = useCallback((work: TurnWorkReport | null) => {
     const turnId = workRuns.turnOwnedBy(owner);
