@@ -13,6 +13,7 @@ vi.mock("../morph/hex-marks", async (importOriginal) => ({
   hexRestCamera: vi.fn(() => ({ R: 20, ox: 300, oy: 300 })),
 }));
 
+import { hexMapChrome } from "../morph/hex-marks";
 import { computeHexBoard } from "../model/board/hex-board";
 import type { OntologyMapEdge, OntologyMapNode } from "./OntologyMap";
 import { OntologyHexBoardMap } from "./OntologyHexBoardMap";
@@ -51,19 +52,19 @@ function tooltipX(container: HTMLElement): number {
   return Number(/translate\((-?[\d.]+)px/.exec(tip.style.transform)![1]);
 }
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  chrome.current = { free: { x: 0, y: 0, width: 1000, height: 800 }, blocks: [] };
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
 describe("the hex board tooltip after a selection clears", () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
-    vi.stubGlobal("cancelAnimationFrame", vi.fn());
-    chrome.current = { free: { x: 0, y: 0, width: 1000, height: 800 }, blocks: [] };
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-  });
-
   it("keeps clear of the chrome as it is now, not as it was while the inspector closed", () => {
     const layout = computeHexBoard(
       nodes.map((n) => ({ id: n.id, label: n.label, kind: n.kind })),
@@ -86,5 +87,28 @@ describe("the hex board tooltip after a selection clears", () => {
 
     fireEvent.pointerMove(container.querySelector("canvas")!, { clientX: x, clientY: y, pointerId: 1 });
     expect(tooltipX(container)).toBe(Math.round(x + 20 + 8));
+  });
+});
+
+describe("the hex board's chrome while nothing is selected", () => {
+  it("keeps the chrome it read when the board is laid out again, so the next hover measures none", () => {
+    const grown = [...nodes, { id: "capability:c5", label: "Capability 5", kind: "capability" }] as unknown as OntologyMapNode[];
+    const grownEdges = [...edges, { source: "domain:d", target: "capability:c5", kind: "contains", relationType: "contains" }] as unknown as OntologyMapEdge[];
+    const tree = (n: readonly OntologyMapNode[], e: readonly OntologyMapEdge[]) =>
+      [n.map((x) => ({ id: x.id, label: x.label, kind: x.kind })), e.map((x) => ({ source: x.source, target: x.target, kind: x.kind, relationType: x.relationType }))] as const;
+    const first = computeHexBoard(...tree(nodes, edges), { prior: null, aspect: 800 / 600 });
+    const tile = computeHexBoard(...tree(grown, grownEdges), { prior: first.record, aspect: 800 / 600 }).byId.get("capability:c3")!;
+
+    const { container, rerender } = render(<OntologyHexBoardMap {...props} selectedId={null} />);
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    rerender(<OntologyHexBoardMap {...props} nodes={grown} edges={grownEdges} selectedId={null} />);
+    const readsBeforeHover = vi.mocked(hexMapChrome).mock.calls.length;
+
+    fireEvent.pointerMove(container.querySelector("canvas")!, { clientX: 300 + tile.x * 20, clientY: 300 + tile.y * 20, pointerId: 1 });
+
+    tooltipX(container);
+    expect(vi.mocked(hexMapChrome).mock.calls.length, "chrome readings on the hover").toBe(readsBeforeHover);
   });
 });
