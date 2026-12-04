@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CameraAxes } from "../engine/camera";
+import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import type { OntologyMapTokens } from "../tokens/read-map-tokens";
 import type { OntologyMapEdge, OntologyMapNode } from "../ui/OntologyMap";
 import { buildTopologyWorld } from "../ui/world/topology-world";

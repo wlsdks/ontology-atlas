@@ -1,4 +1,4 @@
-import { computePanBounds, type PanBounds } from "../../../engine/camera";
+import { computePanBounds, type PanBounds } from "@/shared/lib/map-canvas/camera/camera";
 import { centerForInsets, readSafeInsets, type SafeInsetTokens } from "./safe-insets";
 
 /**

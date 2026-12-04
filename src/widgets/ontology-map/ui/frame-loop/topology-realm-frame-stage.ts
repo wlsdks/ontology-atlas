@@ -1,5 +1,5 @@
 import type { DialWorld } from '../../dial/dial-shapes';
-import type { CameraAxes } from "../../engine/camera";
+import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import type { ClusterChip } from "../../model/layout/density-gate";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
 import { parseClusterMoreChipId } from "../../model/visibility/focus-state";

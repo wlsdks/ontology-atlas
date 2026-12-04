@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { hasAnyNodeOnScreen } from "./topology-camera-math";
-import type { CameraAxes } from "../../engine/camera";
+import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 
 const cam = (x: number, y: number, scale: number): CameraAxes => ({
   x: { value: x, velocity: 0 },

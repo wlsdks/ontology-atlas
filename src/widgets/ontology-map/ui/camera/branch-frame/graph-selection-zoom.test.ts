@@ -7,7 +7,7 @@ import storefrontManifest from "@/entities/docs-vault/data/sample-storefront.man
 import type { VaultManifest } from "@/entities/docs-vault";
 import { deriveOntologyFromVault } from "@/entities/docs-vault/lib/derive-ontology-from-vault";
 import { isContainmentRelation } from "@/entities/knowledge-graph";
-import type { CameraTarget } from "../../../engine/camera";
+import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { buildDialModel } from "../../../dial/dial-model";
 import type { DialLabels, DialModel, DialWorld } from "../../../dial/dial-shapes";
 import { cachedGraphAttention } from "../../../flat-graph/attention";

@@ -9,7 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject
 } from "react";
-import type { CameraAxes, CameraTarget } from "../../engine/camera";
+import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import {
   collectCanvasObstacles,
   computeFreeArea,
@@ -22,10 +22,10 @@ import {
   shouldAnnounceDeadEnd,
   walkDirectionForKey,
 } from "../../interaction/keyboard-walk";
-import { listenForGesturePinch } from "../../interaction/gesture-pinch";
-import { keyboardZoomIntent } from "../../interaction/keyboard-zoom";
-import { createPinchWheelStream } from "../../interaction/wheel";
-import { type PointerMachineState } from "../../interaction/pointer-state-machine";
+import { listenForGesturePinch } from "@/shared/lib/map-canvas/pointer/gesture-pinch";
+import { keyboardZoomIntent } from "@/shared/lib/map-canvas/pointer/keyboard-zoom";
+import { createPinchWheelStream } from "@/shared/lib/map-canvas/pointer/wheel";
+import { type PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { type CameraTween, type ZoomEase } from "../../model/camera/camera-easing";
 import type { SelectionSource } from "../../model/camera/flat-selection-camera";
 import type { ClusterChip } from "../../model/layout/density-gate";

@@ -98,7 +98,7 @@ not a claim about a Sigma-era `NodeDetailPanel` API:
 - `model/visibility/focus-state.ts` owns durable selected ego state and hover emphasis;
   `topology-physics-step.ts` and the canvas draw layer apply the focus/dim and
   tier-reveal result without changing the graph data model.
-- `engine/camera.ts` springs camera movement within scale and pan bounds.
+- `src/shared/lib/map-canvas/camera/camera.ts` springs camera movement within scale and pan bounds.
 - The current detail panel and `FullDetail` consume the selected node's
   current relation/evidence view; they are not the retired `NodeDetailPanel`.
 

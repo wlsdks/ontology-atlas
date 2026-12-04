@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { stepSpring } from "../engine/spring";
+import { stepSpring } from "../camera/spring";
 
 import {
   clampDropVelocity,
@@ -112,7 +112,7 @@ describe("drop — the hand's velocity is carried, capped to one radius step", (
 /**
  * The formula, written twice, must stay one formula.
  *
- * `stepDampedSpring` re-implements `engine/spring.ts#stepSpring` so it can sub-step at
+ * `stepDampedSpring` re-implements `camera/spring.ts#stepSpring` so it can sub-step at
  * 240 Hz without allocating a state object per sub-step — the drag path steps two axes
  * for every node in the tug set on every frame. What duplication risks is drift, so the
  * two are compared here at a dt small enough that sub-stepping does not apply.

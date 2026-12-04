@@ -6,7 +6,7 @@ import { lastDialFrame } from "../../dial/frame/frame";
 import { pickDial, pickDialAction } from "../../dial/pick";
 import { clipBranchRelation } from "../../dial/branches/relation-ports";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
-import type { CameraAxes } from "../../engine/camera";
+import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import { computeZoomRatio, DEFAULT_TIER_REVEAL, isNodeHittable } from "../../model/visibility/tier-visibility";
 import type { EdgeHitCandidate } from "./topology-edge-hit";
 import {

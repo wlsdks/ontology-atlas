@@ -11,7 +11,7 @@ import {
 } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { cubicBezierAt } from "@/shared/motion/ease";
 import { EXIT_TRANSITION, MOTION, OVERLAY_SPRING_REDUCED } from "@/shared/motion/tokens";
-import { massForDegree } from "../expressive/mass-spring";
+import { massForDegree } from "@/shared/lib/map-canvas/node-spring/mass-spring";
 import { readOntologyMapTokens } from "../tokens/read-map-tokens";
 import { createGlideFrame, glideVelocity, type GlideFrame } from "./glide";
 import { layoutMorphEffect, layoutMorphSize, planLayoutMorph, sampleLayoutMorph, sampleLayoutMorphFrame, type LayoutMorphPlan } from "./layout-morph";

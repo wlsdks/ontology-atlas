@@ -4,7 +4,7 @@
  * `seedDropOffset` once for the dragged node. Pure functions over plain data.
  */
 
-import { stepTugAxis } from "../interaction/drag-tug";
+import { stepTugAxis } from "../pointer/drag-tug";
 import {
   clampDropVelocity,
   massForDegree,

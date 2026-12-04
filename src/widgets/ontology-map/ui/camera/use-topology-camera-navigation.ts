@@ -8,7 +8,7 @@ import {
   type RefObject
 } from "react";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
-import type { CameraAxes, CameraTarget } from "../../engine/camera";
+import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { type CameraTween, type CameraTweenEase } from "../../model/camera/camera-easing";
 import { recordSelectionCamera, selectionZoomBase, type SelectionCamera } from "../../model/camera/flat-selection-camera";
 import type { DomeFitTarget, DomeRuntime } from "../../model/dome-view/runtime";

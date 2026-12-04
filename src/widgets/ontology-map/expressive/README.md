@@ -4,14 +4,15 @@ Self-contained pieces that give the map weight, light and a press. Each is a
 pure module with its own tests: plain data in, plain calls out, no React, no
 DOM, no knowledge of the world model or the camera. The host
 (`ui/loop/use-topology-loop.ts` and the `ui/frame-draw/` passes) calls one
-function per piece per frame and owns every ref. Delete the folder and the call
-sites and the map is back to critical damping and flat marks; copy the folder
-and the tokens and the pieces work on any canvas graph.
+function per piece per frame and owns every ref. The two spring pieces live in
+`src/shared/lib/map-canvas/node-spring/` so any map widget can use them. Delete
+them, this folder and the call sites and the map is back to critical damping
+and flat marks; copy them and the tokens and the pieces work on any canvas graph.
 
 | Module | What it owns | Host call |
 |---|---|---|
-| `mass-spring.ts` | mass from degree, the release spring per mass, a damped-spring step, the press step response, the drop velocity cap | none directly |
-| `release-offsets.ts` | one `SpringOffset` per node: lag while dragging, spring home on release, the drop seed, velocity smoothing | `stepLagOffset` · `stepHomeOffset` · `seedDropOffset` · `smoothVelocity` · `isOffsetAtRest` |
+| `node-spring/mass-spring.ts` | mass from degree, the release spring per mass, a damped-spring step, the press step response, the drop velocity cap | none directly |
+| `node-spring/release-offsets.ts` | one `SpringOffset` per node: lag while dragging, spring home on release, the drop seed, velocity smoothing | `stepLagOffset` · `stepHomeOffset` · `seedDropOffset` · `smoothVelocity` · `isOffsetAtRest` |
 | `ego-light.ts` | the bloom under a node, the glow on ego lines | `drawNodeBloom` · `beginEdgeGlow`/`endEdgeGlow` |
 | `edge-reveal.ts` | a selection's lines drawn from their current ink, source to target (symmetric ones from the selected end), on the centre's ego-reveal ramp; comets stay inside the drawn span | `edgeRevealProgress` (traces split the curve with `partialQuadratic`) |
 

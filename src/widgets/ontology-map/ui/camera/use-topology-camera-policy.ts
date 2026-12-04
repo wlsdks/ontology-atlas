@@ -4,7 +4,7 @@ import {
   useRef,
   type RefObject
 } from "react";
-import type { CameraAxes, CameraTarget } from "../../engine/camera";
+import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import {
   collectCanvasObstacles,
   measureBottomFitObstacle,

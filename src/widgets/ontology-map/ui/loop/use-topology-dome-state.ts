@@ -2,7 +2,7 @@ import type { MapArrangement } from "@/shared/lib/preferences/map-view-preferenc
 import {
   useRef
 } from "react";
-import type { CameraTarget } from "../../engine/camera";
+import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { DomeModelBuild } from "../../model/dome-view/model-build";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
 import type { DomeViewKind } from "../../model/dome-view/dome-shapes";

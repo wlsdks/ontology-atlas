@@ -4,7 +4,7 @@ import { createHomeSpring, isHomeSpringConverged, stepHomeSpring } from "./relay
 
 /**
  * Auto-arrange springs each displaced node back to its `homeX`/`homeY` with the
- * camera's `engine/spring.ts` `stepSpring`, so the approach is monotonic and never pops.
+ * camera's `shared/lib/map-canvas/camera/spring.ts` `stepSpring`, so the approach is monotonic and never pops.
  */
 describe("stepHomeSpring / isHomeSpringConverged", () => {
   // The caller passes `--map-camera-spring-angfreq-transition`; any critical value serves here.
