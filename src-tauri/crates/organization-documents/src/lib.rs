@@ -6,6 +6,7 @@ mod folder_reading;
 mod meeting_brief;
 pub mod organization_chart;
 mod organization_document;
+mod organization_graph;
 pub mod organization_report;
 mod overview;
 mod read_log;
@@ -30,6 +31,9 @@ pub use organization_chart::{organization_chart, OrganizationChart};
 pub use organization_document::{
     my_reading_of, ClaimsField, FieldValue, OpenQuestion, OrganizationDocument, RawClaim,
     Unreadable,
+};
+pub use organization_graph::{
+    organization_graph, OrganizationGraph, OrganizationLink, OrganizationNode,
 };
 pub use organization_report::{organization_report, OrganizationReport};
 pub use overview::{
