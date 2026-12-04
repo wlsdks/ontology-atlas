@@ -2,7 +2,9 @@
 
 mod document_judgement;
 mod folder_read;
+mod folder_reading;
 mod meeting_brief;
+pub mod organization_chart;
 mod organization_document;
 mod overview;
 mod read_log;
@@ -18,10 +20,12 @@ pub use document_judgement::{
 pub use folder_read::{
     folder_types, is_organization_document, judge_folder, read_folder, FolderRead, ReadDocument,
 };
+pub use folder_reading::DocumentReference;
 pub use meeting_brief::{
-    meeting_brief, Ask, DocumentReference, MeetingBrief, Person, Place, Promise, SaidAbout, Seat,
-    Settle, SettleReason, Side, Word,
+    meeting_brief, Ask, MeetingBrief, Person, Place, Promise, SaidAbout, Seat, Settle,
+    SettleReason, Side, Word,
 };
+pub use organization_chart::{organization_chart, OrganizationChart};
 pub use organization_document::{
     my_reading_of, ClaimsField, FieldValue, OpenQuestion, OrganizationDocument, RawClaim,
     Unreadable,

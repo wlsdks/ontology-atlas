@@ -17,7 +17,9 @@ through the vault's own write path. The clock is never read here: `today` is pas
 | `src/folder_read.rs` | The folder read on the caller's pool and judged |
 | `src/signals.rs` | Which claims stand, and the five lists |
 | `src/overview.rs` | The Organization screen's one value |
+| `src/folder_reading.rs` | The standing claims, asks and open commitments the brief and the chart both read |
 | `src/meeting_brief.rs` | Before a meeting: the seats, and for the seats in the room what to ask, what they could settle, their promises, what others said about them, their last word |
+| `src/organization_chart.rs` | The org chart: rooms, seats, what each holds, the goals with tension and the tray of what no one holds |
 | `src/write_judgement.rs` | An agent's write: path, shape, rulings and the person's section |
 | `src/ruling.rs` | Ruling claims out and restoring them, byte for byte |
 | `src/read_log.rs` | `organization/_log.md`: append an entry, read back the sources it names |
@@ -27,3 +29,5 @@ through the vault's own write path. The clock is never read here: `today` is pas
 2026-11-25, and `tests/fixture_signals.rs` holds the crate to the same facts.
 `tests/fixtures/meeting-brief-claims-lead-and-finance-lead.json` is the folder's brief before a
 meeting of its claims team lead and finance lead on the same day (`tests/fixture_meeting_brief.rs`).
+`tests/fixtures/organization-chart.json` is the folder's org chart on the same day
+(`tests/fixture_organization_chart.rs`).
