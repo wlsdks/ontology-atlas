@@ -141,7 +141,8 @@ test.describe("organization folder door", () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(opener).toBeFocused();
-    expect((await listDesktopFiles(page)).filter((file) => file.startsWith("sources/notes/"))).toEqual([]);
+    // A missing file list is undefined here, which is not an empty list: the check cannot pass on nothing.
+    expect((await listDesktopFiles(page))?.filter((file) => file.startsWith("sources/notes/"))).toEqual([]);
 
     await opener.click();
     const typed = "Mina said refunds over 500 now go to finance.\n";
