@@ -746,7 +746,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(folder.path("organization"));
         copy_folder(&fixture, &folder.vault);
         let json = serde_json::to_value(report(folder.root()).unwrap()).unwrap();
-        assert_eq!(json["basis"]["claims"], 35);
+        assert_eq!(json["basis"]["claims"], 39);
         assert_eq!(
             json["heldByNoOne"][0]["slug"],
             "organization/decisions/vendor-choice"

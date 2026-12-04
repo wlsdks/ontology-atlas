@@ -5,7 +5,7 @@
 use std::ops::Range;
 
 use saphyr::{LoadableYamlNode, MarkedYaml, Scalar, YamlData};
-use saphyr_parser::{Event, Parser};
+use saphyr_parser::{Event, Parser, Span};
 use vault_document::{Document, RawShape};
 
 use crate::shape::{MY_READING, OPEN_QUESTIONS, SECTIONS};
@@ -239,8 +239,31 @@ fn refuse_unbounded(region: &str) -> Result<(), Unreadable> {
     Ok(())
 }
 
+/// The frontmatter's text, found by the parser's spans, which count characters.
+struct RegionText<'a> {
+    text: &'a str,
+    /// The byte where each character starts, and one past the last.
+    char_starts: Vec<usize>,
+}
+
+impl<'a> RegionText<'a> {
+    fn new(text: &'a str) -> Self {
+        let mut char_starts: Vec<usize> = text.char_indices().map(|(at, _)| at).collect();
+        char_starts.push(text.len());
+        Self { text, char_starts }
+    }
+
+    /// The text `span` covers, as written.
+    fn of(&self, span: Span) -> Option<&'a str> {
+        let start = *self.char_starts.get(span.start.index())?;
+        let end = *self.char_starts.get(span.end.index())?;
+        self.text.get(start..end)
+    }
+}
+
 fn read_frontmatter(region: &str) -> Result<(Vec<(String, FieldValue)>, ClaimsField), Unreadable> {
     refuse_unbounded(region)?;
+    let source = RegionText::new(region);
     let documents = MarkedYaml::load_from_str(region)
         .map_err(|error| Unreadable::NotYaml(error.to_string()))?;
     let Some(root) = documents.first() else {
@@ -254,27 +277,27 @@ fn read_frontmatter(region: &str) -> Result<(Vec<(String, FieldValue)>, ClaimsFi
     let mut keys = Vec::with_capacity(entries.len());
     let mut claims = ClaimsField::Absent;
     for (key, value) in entries {
-        let name = key_text(key);
+        let name = key_text(key, &source);
         if name == "claims" {
             claims = match &value.data {
                 YamlData::Sequence(items) => {
-                    ClaimsField::List(items.iter().map(raw_claim).collect())
+                    ClaimsField::List(items.iter().map(|item| raw_claim(item, &source)).collect())
                 }
                 YamlData::Value(Scalar::Null) => ClaimsField::List(Vec::new()),
                 _ => ClaimsField::NotAList,
             };
         }
-        keys.push((name, field_value(value)));
+        keys.push((name, field_value(value, &source)));
     }
     Ok((keys, claims))
 }
 
-fn raw_claim(item: &MarkedYaml<'_>) -> RawClaim {
+fn raw_claim(item: &MarkedYaml<'_>, source: &RegionText<'_>) -> RawClaim {
     let fields = match &item.data {
         YamlData::Mapping(entries) => Some(
             entries
                 .iter()
-                .map(|(key, value)| (key_text(key), field_value(value)))
+                .map(|(key, value)| (key_text(key, source), field_value(value, source)))
                 .collect(),
         ),
         _ => None,
@@ -286,19 +309,30 @@ fn raw_claim(item: &MarkedYaml<'_>) -> RawClaim {
     }
 }
 
-fn key_text(key: &MarkedYaml<'_>) -> String {
-    match field_value(key) {
+fn key_text(key: &MarkedYaml<'_>, source: &RegionText<'_>) -> String {
+    match field_value(key, source) {
         FieldValue::Text(text) => text,
         _ => String::new(),
     }
 }
 
-/// A scalar as text: a number as written in decimal, a boolean as `true` or `false`.
-fn field_value(node: &MarkedYaml<'_>) -> FieldValue {
+/// A scalar as text. A number or a boolean is its text as written (`1.10`, `007`), which only an
+/// unquoted scalar can be, so its span holds exactly that text.
+fn field_value(node: &MarkedYaml<'_>, source: &RegionText<'_>) -> FieldValue {
     match &node.data {
+        YamlData::Value(
+            scalar @ (Scalar::Integer(_) | Scalar::FloatingPoint(_) | Scalar::Boolean(_)),
+        ) => source
+            .of(node.span)
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+            .map_or_else(
+                || scalar_text(scalar),
+                |text| FieldValue::Text(text.to_string()),
+            ),
         YamlData::Value(scalar) => scalar_text(scalar),
         YamlData::Representation(text, _, _) => FieldValue::Text(text.to_string()),
-        YamlData::Tagged(_, inner) => field_value(inner),
+        YamlData::Tagged(_, inner) => field_value(inner, source),
         YamlData::Sequence(_) | YamlData::Mapping(_) => FieldValue::Nested,
         YamlData::Alias(_) | YamlData::BadValue => FieldValue::Null,
     }
@@ -388,6 +422,27 @@ mod tests {
     use super::*;
 
     const DOCUMENT: &str = "---\ntype: decision\ntitle: Refunds\nsummary: Who approves.\nclaims:\n  - says: threshold\n    value: 500\n    basis: written\n  - just text\n---\n\n## Summary\nText.\n\n## Open questions\n- Who signs above 900? (ask organization/roles/finance-lead)\n- Is there a form?\n\n## My reading\nMine.\n";
+
+    #[test]
+    fn a_number_keeps_the_digits_it_was_written_with() {
+        let text = DOCUMENT.replace(
+            "    value: 500\n",
+            "    value: 1.10\n    name: 2.50\n    to: 007\n    since: 1e3\n    until: TRUE\n    by: \"1.10\"\n    when: 0x1F\n",
+        );
+        let document = OrganizationDocument::read(text).unwrap();
+        let claim = &document.claims()[0];
+        for (key, written) in [
+            ("value", "1.10"),
+            ("name", "2.50"),
+            ("to", "007"),
+            ("since", "1e3"),
+            ("until", "TRUE"),
+            ("by", "1.10"),
+            ("when", "0x1F"),
+        ] {
+            assert_eq!(claim.text(key), Some(written), "{key}");
+        }
+    }
 
     #[test]
     fn reads_keys_claims_headings_questions_and_the_persons_section() {

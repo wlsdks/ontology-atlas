@@ -15,7 +15,7 @@ import { MeetingBriefSections, type BriefLineTarget } from './MeetingBriefSectio
 const BRIEF = golden as MeetingBrief;
 const TITLES = new Map(BRIEF.seats.map((seat) => [seat.slug, seat.title]));
 const RELATIONS = enMessages.organization.relations as Record<string, string>;
-const labelOf = (says: string) => relationLabel(says, { has: (key) => key.slice('relations.'.length) in RELATIONS, word: (key) => RELATIONS[key.slice('relations.'.length)]! });
+const labelOf = (says: string) => relationLabel(says, RELATIONS);
 
 async function renderBrief(onOpenLine: (target: BriefLineTarget) => void) {
   return renderInAppRouter(

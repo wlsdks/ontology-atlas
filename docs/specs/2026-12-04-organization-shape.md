@@ -148,7 +148,7 @@ work it binds.
 ```yaml
 - says: fact
   name: monthly claims received
-  value: around 3,500
+  value: "around 3,500"
   basis: said
   by: organization/roles/claims-team-lead
   when: 2026-11-10
@@ -156,7 +156,8 @@ work it binds.
   quote: "we get around 3,500 a month"
 ```
 
-A `value` is a number with its unit, a date, a schedule, a limit, yes or no, or a few words. Two
+A `value` is a number with its unit, a date, a schedule, a limit, yes or no, or a few words,
+written in quotes so that it reads exactly as written. Two
 facts on one document are the same fact when their names are equal after trimming, joining runs
 of spaces, and ignoring letter case and Unicode form, so use the name the document already has
 for the same thing. A fact has one value at a time, like `threshold`. No document is "not known
@@ -281,3 +282,4 @@ answer and forbids writing about the shape or its keys there.
 - 2026-12-04: a fact, a named value any document may say about its own subject
   (`docs/specs/2026-12-04-organization-facts.md`): the `name` key, one row for every type, and
   what a fact is for.
+- 2026-12-04: a fact's value is written in quotes, as the example shows.

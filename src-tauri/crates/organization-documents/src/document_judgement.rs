@@ -8,9 +8,9 @@ use serde::Serialize;
 
 use crate::organization_document::{ClaimsField, OrganizationDocument, RawClaim};
 use crate::shape::{
-    commitment_state_rank, fact_name, fact_name_key, fact_says, is_date, relation, AnswerKind,
-    Basis, DocumentType, CLAIM_KEYS, DOCUMENT_KEYS, DUE, ENDED, ENDED_WITHOUT_DATE, FACT,
-    FACT_NAME_MAX_CHARS, FACT_NAME_MIN_CHARS, FACT_VALUE_MAX_CHARS, ORGANIZATION_DIR,
+    commitment_state_rank, fact_name, fact_name_key, fact_says, is_date, relation, visible_text,
+    AnswerKind, Basis, DocumentType, CLAIM_KEYS, DOCUMENT_KEYS, DUE, ENDED, ENDED_WITHOUT_DATE,
+    FACT, FACT_NAME_MAX_CHARS, FACT_NAME_MIN_CHARS, FACT_VALUE_MAX_CHARS, ORGANIZATION_DIR,
     QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS, RULED_OUT, SECTIONS, STATE,
 };
 use crate::source_text::{squash, SourceText};
@@ -204,7 +204,7 @@ fn name_facts(claims: &mut [Claim]) {
 
 /// The fact's name, squashed, or the problem with its name and value.
 fn judge_fact(raw: &RawClaim, value: &str, report: &mut impl FnMut(String, String)) -> String {
-    let name = squash(raw.text("name").unwrap_or_default());
+    let name = visible_text(raw.text("name").unwrap_or_default());
     let name_chars = name.chars().count();
     if name_chars < FACT_NAME_MIN_CHARS {
         report(
@@ -214,7 +214,7 @@ fn judge_fact(raw: &RawClaim, value: &str, report: &mut impl FnMut(String, Strin
             ),
         );
     }
-    let value_chars = squash(value).chars().count();
+    let value_chars = visible_text(value).chars().count();
     let mut too_long = Vec::new();
     if name_chars > FACT_NAME_MAX_CHARS {
         too_long.push(format!(
@@ -367,7 +367,11 @@ fn judge_claim(
         index,
         relation: relation_index,
         says,
-        answer: squash(answer_text),
+        answer: if is_fact {
+            visible_text(answer_text)
+        } else {
+            squash(answer_text)
+        },
         is_link: matches!(answer_kind, AnswerKind::Link(_)),
         basis: basis?,
         by: by.map(str::to_string),
@@ -858,6 +862,37 @@ mod tests {
                 .collect::<Vec<_>>(),
             [0, 1]
         );
+        let monthly = "fact:monthly claims".to_string();
+        assert_eq!(
+            claims(&[
+                "monthly claims",
+                "\"monthly claims\\u200b\"",
+                "\"\\ufeffmonthly claims\"",
+                "\"\\uff4d\\uff4f\\uff4e\\uff54\\uff48\\uff4c\\uff59 \\uff43\\uff4c\\uff41\\uff49\\uff4d\\uff53\"",
+            ]),
+            [
+                (0, monthly.clone()),
+                (0, monthly.clone()),
+                (0, monthly.clone()),
+                (0, monthly)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_name_or_value_counts_only_what_can_be_seen() {
+        let (codes, claims) =
+            beside_a_valid_claim(&fact(&[("name", "\"\\u200b\\ufeff\\u202e\\u0007\"")]));
+        assert_eq!(codes, ["fact-without-name"]);
+        assert_eq!(claims.len(), 1);
+        let hidden = format!("\"{}ab\"", "\\u200b".repeat(60));
+        let (codes, claims) = beside_a_valid_claim(&fact(&[("name", leak(&hidden))]));
+        assert_eq!(codes, Vec::<String>::new());
+        assert_eq!(claims[0].says, "fact:ab");
+        let padded_value = format!("\"{}v\"", "\\ufeff".repeat(90));
+        let (codes, claims) = beside_a_valid_claim(&fact(&[("value", leak(&padded_value))]));
+        assert_eq!(codes, Vec::<String>::new());
+        assert_eq!(claims[0].answer, "v");
     }
 
     #[test]

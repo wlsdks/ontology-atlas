@@ -16,7 +16,7 @@ import type { ReportLineTarget } from './ReportSections';
 /** The crate's own report for its committed fixture folder, the folder `fixtureOverview` reads. */
 const REPORT = golden as Report;
 const RELATIONS = enMessages.organization.relations as Record<string, string>;
-const labelOf = (says: string) => relationLabel(says, { has: (key) => key.slice('relations.'.length) in RELATIONS, word: (key) => RELATIONS[key.slice('relations.'.length)]! });
+const labelOf = (says: string) => relationLabel(says, RELATIONS);
 
 /** Every said and seen claim of the same folder: none of their words or files may reach the report. */
 const SPOKEN = fixtureOverview.documents.flatMap((document) => document.relations.flatMap((relation) =>
@@ -109,6 +109,16 @@ describe('the report drawn from the crate\'s answer', () => {
     expect(markdown).toContain('### Refund approval · refunds a month');
     expect(document.body.textContent).not.toContain('fact:');
     expect(markdown).not.toContain('fact:');
+  });
+
+  it('reads a fact whose name the report withheld as the word Fact, on the page and in the copied Markdown', async () => {
+    const withheld: Report = { ...REPORT, paperAndPractice: REPORT.paperAndPractice.map((finding) => (finding.says.startsWith('fact:') ? { ...finding, says: 'fact' } : finding)) };
+    await renderReport(() => undefined, withheld);
+    const lines = section('Where paper and practice differ').getAllByTestId('organization-report-line');
+    expect(lines.some((line) => normalized(within(line).getByRole('button').textContent) === 'Refund approvalFact')).toBe(true);
+    const markdown = await copiedMarkdown();
+    expect(markdown).toContain('### Refund approval · Fact');
+    expect(markdown).not.toContain('refunds a month');
   });
 
   it('keeps only the panel\'s title and line when nothing is left out', async () => {
