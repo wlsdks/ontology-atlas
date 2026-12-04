@@ -307,11 +307,24 @@ fn secondhand(standing: &[&Claim], unit_of: &HashMap<&str, &str>) -> Vec<(String
         .collect()
 }
 
+/// A commitment's date: the latest of its standing `due` answers.
+pub(crate) fn latest_due<'a>(due: &[&'a Claim]) -> Option<&'a str> {
+    due.iter().map(|claim| claim.answer.as_str()).max()
+}
+
+/// Whether a commitment's standing `state` closes it (`done` or `dropped`).
+pub(crate) fn commitment_closed(state: &[&Claim]) -> bool {
+    state.iter().any(|claim| is_closed_state(&claim.answer))
+}
+
 /// A commitment whose latest standing `due` is before today and whose state is not closed.
-fn past_due(due: &[&Claim], state: &[&Claim], today: &str) -> Option<(String, Option<String>)> {
-    let latest = due.iter().map(|claim| claim.answer.as_str()).max()?;
-    let closed = state.iter().any(|claim| is_closed_state(&claim.answer));
-    (latest < today && !closed).then(|| {
+pub(crate) fn past_due(
+    due: &[&Claim],
+    state: &[&Claim],
+    today: &str,
+) -> Option<(String, Option<String>)> {
+    let latest = latest_due(due)?;
+    (latest < today && !commitment_closed(state)).then(|| {
         (
             latest.to_string(),
             state.first().map(|claim| claim.answer.clone()),
