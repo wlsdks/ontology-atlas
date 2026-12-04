@@ -119,6 +119,13 @@ describe('words on the organization map', () => {
     expect(titlesDrawn(paintScene({ documents: [below] }))).toContain('a title that crosses');
   });
 
+  it('names only the units far out where every node is a dot, and every document closer in', () => {
+    vi.stubGlobal('Path2D', class { addPath() {} });
+    const documents = [doc('claims', -300, 0, { type: 'unit' }), doc('lead', 0), doc('finance', 300, 0, { type: 'unit' })];
+    expect(titlesDrawn(paintScene({ documents, scale: 0.3 }))).toEqual(['claims', 'finance']);
+    expect(titlesDrawn(paintScene({ documents, scale: 1 })).sort()).toEqual(['claims', 'finance', 'lead']);
+  });
+
   it('draws one of two relation names whose boxes would overlap, and none over the selected title', () => {
     // d's name sits clear of d's disc but across the selected title under a.
     const recorder = paintScene({

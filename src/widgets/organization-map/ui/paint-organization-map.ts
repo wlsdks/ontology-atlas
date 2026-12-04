@@ -310,8 +310,10 @@ function paintWords(
   };
   ranked.filter((document) => rank(document) > 0).forEach((document) => push(titleOf(document)));
   litLinks.forEach((link, index) => push(labelOf(link, index)));
-  // Far out, where every node is a dot, only the hovered, the selected and its neighbours are named.
-  if (!dots) ranked.filter((document) => rank(document) === 0).forEach((document) => push(titleOf(document)));
+  // Far out, where every node is a dot, the rest are not named but the units: they are the map's regions.
+  ranked
+    .filter((document) => rank(document) === 0 && (!dots || document.type === 'unit'))
+    .forEach((document) => push(titleOf(document)));
 
   const chosen = chooseTextRoom(words.map((word) => word.box), viewport, occupied);
   ctx.textAlign = 'center';
