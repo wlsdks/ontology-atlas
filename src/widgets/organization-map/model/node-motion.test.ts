@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { beginNodeDrag, createNodeMotion, drawnPosition, moveDraggedNode, neighbourMap, releaseNodeDrag, stepNodeMotion } from './node-motion';
+import { beginNodeDrag, createNodeMotion, drawnPosition, forgetRemoved, moveDraggedNode, neighbourMap, releaseNodeDrag, stepNodeMotion } from './node-motion';
+import { finitePositions, placeDocuments } from './placement';
+import type { OrganizationMapDocument } from './organization-map-input';
 
 const TOKENS = { tugOneHop: 0.45, tugTwoHop: 0.15, tugRadius: 600, mass: { heavyDegree: 12, angFreq: 16, heavyZeta: 0.55 }, dropMax: 14 };
 
@@ -45,4 +47,21 @@ describe('dragging a document on the organization map', () => {
     expect(drawnPosition(motion, 'b')).toEqual({ x: 60, y: 0 });
     expect(drawnPosition(motion, 'c')).toEqual({ x: 120, y: 0 });
   });
+
+  it('reports nothing of a dragged document a re-read removed, however the hand keeps moving', () => {
+    const { motion, neighbours } = chain();
+    beginNodeDrag(motion, 'a', neighbours);
+    moveDraggedNode(motion, { x: 0, y: 20 });
+    stepNodeMotion(motion, 1 / 60, false, TOKENS, () => 1);
+    const kept = ['b', 'c', 'd'].map((slug): OrganizationMapDocument => ({ slug, type: 'role', title: slug, x: 0, y: 0, home: null, notKnown: [], pastDue: false, degree: 1 }));
+    motion.places = placeDocuments(motion.places, kept);
+    forgetRemoved(motion);
+    moveDraggedNode(motion, { x: 0, y: 40 });
+    releaseNodeDrag(motion);
+    for (let frame = 0; frame < 600 && stepNodeMotion(motion, 1 / 60, false, TOKENS, () => 1); frame += 1);
+    expect(finitePositions(motion.places).map((position) => position.slug)).toEqual(['b', 'c', 'd']);
+    expect(motion.drag).toBeNull();
+    expect(motion.offsets.size).toBe(0);
+  });
 });
+

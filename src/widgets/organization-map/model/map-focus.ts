@@ -6,6 +6,20 @@ const EMPHASIS_TAU_SECONDS = 0.06;
 const EMPHASIS_EPSILON = 0.004;
 
 /**
+ * What a selection keeps at full ink: the selected document and its neighbours, or `null` (nothing
+ * recedes) without a selection or when the selected document is no longer drawn, so a selection a
+ * re-read removed never dims the whole map. O(degree).
+ */
+export function litSet(
+  selected: string | null,
+  neighbours: ReadonlyMap<string, ReadonlySet<string>>,
+  drawn: ReadonlyMap<string, unknown>,
+): ReadonlySet<string> | null {
+  if (selected === null || !drawn.has(selected)) return null;
+  return new Set([selected, ...(neighbours.get(selected) ?? [])]);
+}
+
+/**
  * One frame of focus: with a selection, the selected document and its neighbours ease to full ink and
  * the rest to `recedeAlpha`; without one, everything to full. Reduced motion changes at once.
  * Returns whether any document is still easing. O(n).
@@ -30,6 +44,11 @@ export function stepEmphasis(
     }
   }
   return easing;
+}
+
+/** Forgets the emphasis of documents the input no longer holds, so it never grows with removals. O(n). */
+export function forgetRemovedEmphasis(emphasis: Map<string, number>, drawn: ReadonlyMap<string, unknown>): void {
+  for (const slug of emphasis.keys()) if (!drawn.has(slug)) emphasis.delete(slug);
 }
 
 /** Where a stub leaves a document: away from the mean direction of its neighbours, else up and right. O(links). */

@@ -38,6 +38,7 @@ import {
   beginNodeDrag,
   createNodeMotion,
   drawnPosition,
+  forgetRemoved,
   moveDraggedNode,
   neighbourMap,
   releaseNodeDrag,
@@ -45,8 +46,8 @@ import {
   type NodeMotion,
 } from '../model/node-motion';
 import type { MapPosition, OrganizationMapDocument, OrganizationMapLink } from '../model/organization-map-input';
-import { placeDocuments, placementChanged } from '../model/placement';
-import { stepEmphasis, stubAngles } from '../model/map-focus';
+import { finitePositions, placeDocuments, placementChanged } from '../model/placement';
+import { forgetRemovedEmphasis, litSet, stepEmphasis, stubAngles } from '../model/map-focus';
 import { paintOrganizationMap } from './paint-organization-map';
 import { readOrganizationMapTokens, type OrganizationMapTokens } from './read-organization-map-tokens';
 import { useOrganizationMapTestability, type OrganizationMapTestability } from './use-organization-map-testability';
@@ -55,7 +56,8 @@ export interface OrganizationMapProps {
   documents: readonly OrganizationMapDocument[];
   links: readonly OrganizationMapLink[];
   selectedSlug: string | null;
-  onSelect: (slug: string | null) => void;
+  /** `keyboard`: chosen from the documents' button list, so the page may move the focus to what it opens. */
+  onSelect: (slug: string | null, via?: 'keyboard') => void;
   /** Every shown document's place, after new documents are placed and after a drop. */
   onMoved: (positions: MapPosition[]) => void;
   relationLabel: (says: string) => string;
@@ -72,6 +74,8 @@ export interface OrganizationMapControls {
   fit: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
+  /** Focus a document's button in the list, or the canvas when it is no longer drawn. */
+  focusDocument: (slug: string | null) => void;
 }
 
 /** The camera's glide after a flick: the spring's ω is 1/τ, so the glide is one exponential, as a scroll view's. */
@@ -122,6 +126,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
     gesture: null as PointerGesture | null,
     pinchWheel: createPinchWheelStream(),
     loop: null as FrameLoop | null,
+    textWidths: new Map<string, number>(),
   });
   // The frame loop and handlers read the latest props through the ref; written after each render.
   useLayoutEffect(() => {
@@ -141,6 +146,10 @@ export function OrganizationMap(props: OrganizationMapProps) {
       },
       zoomIn: () => zoomCentre(KEY_ZOOM_STEP),
       zoomOut: () => zoomCentre(1 / KEY_ZOOM_STEP),
+      focusDocument: (slug) => {
+        const button = slug ? containerRef.current?.querySelector<HTMLButtonElement>(`button[data-slug="${CSS.escape(slug)}"]`) : null;
+        (button ?? canvasRef.current)?.focus({ preventScroll: true });
+      },
     };
   }, []);
 
@@ -173,7 +182,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
       }
       const degreeOf = (slug: string) => state.degree.get(slug) ?? 0;
       if (stepNodeMotion(state.motion, dt, state.reducedMotion, tokens.motion, degreeOf)) moving = true;
-      const lit = litSet(state.props.selectedSlug, state.neighbours);
+      const lit = litSet(state.props.selectedSlug, state.neighbours, state.motion.places);
       if (stepEmphasis(state.emphasis, state.props.documents, lit, tokens.recedeAlpha, dt, state.reducedMotion)) moving = true;
       paint();
       return moving;
@@ -197,6 +206,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
         tokens: state.tokens!,
         relationLabel: state.props.relationLabel,
         typeLabel: state.props.typeLabel,
+        textWidths: state.textWidths,
       });
     };
     const loop = createFrameLoop(frame, {
@@ -239,7 +249,19 @@ export function OrganizationMap(props: OrganizationMapProps) {
       zoomAbout(state, { x: event.clientX - rect.left, y: event.clientY - rect.top }, computeWheelZoomFactor(pixelDeltaY, { pinch }));
     };
     canvas.addEventListener('wheel', onWheel, { passive: false });
+    // Widths measured before the fonts arrived are a fallback face's: measure again once they load.
+    const fonts = typeof document === 'undefined' ? undefined : document.fonts;
+    let mounted = true;
+    const remeasure = () => {
+      if (!mounted) return;
+      state.textWidths.clear();
+      loop.wake();
+    };
+    void fonts?.ready.then(remeasure);
+    fonts?.addEventListener?.('loadingdone', remeasure);
     return () => {
+      mounted = false;
+      fonts?.removeEventListener?.('loadingdone', remeasure);
       loop.stop();
       state.loop = null;
       testability.current = null;
@@ -254,6 +276,8 @@ export function OrganizationMap(props: OrganizationMapProps) {
     const before = state.motion.places;
     const placed = placeDocuments(before, documents);
     state.motion.places = placed;
+    forgetRemoved(state.motion);
+    forgetRemovedEmphasis(state.emphasis, placed);
     state.neighbours = neighbourMap(links);
     state.degree = new Map(documents.map((document) => [document.slug, document.degree]));
     state.stubAngle = stubAngles(documents, placed, state.neighbours);
@@ -279,7 +303,11 @@ export function OrganizationMap(props: OrganizationMapProps) {
 
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const state = live.current;
-    if (!state.tokens || event.button !== 0) return;
+    if (!state.tokens) return;
+    // A second pointer, or a press after an up that never came, ends the live gesture as a cancel:
+    // a node drag left held would pin its node and keep the loop awake at rest.
+    if (state.gesture) finishGesture(state, true, event.timeStamp);
+    if (event.button !== 0) return;
     delete event.currentTarget.dataset.keyboardFocus;
     event.currentTarget.setPointerCapture?.(event.pointerId);
     const point = pointFrom(event);
@@ -338,22 +366,8 @@ export function OrganizationMap(props: OrganizationMapProps) {
 
   const endGesture = (event: ReactPointerEvent<HTMLCanvasElement>, cancelled: boolean) => {
     const state = live.current;
-    const gesture = state.gesture;
-    if (!gesture || gesture.pointerId !== event.pointerId || !state.tokens) return;
-    const transition = transitionPointerState(state.machine, { type: cancelled ? 'pointercancel' : 'pointerup' }, state.tokens.hysteresisPx);
-    const wasDragging = state.machine.phase === 'dragging';
-    state.machine = transition.next;
-    state.gesture = null;
-    if (gesture.draggingNode) {
-      releaseNodeDrag(state.motion);
-      state.props.onMoved(positionsOf(state.motion));
-    } else if (wasDragging && !state.reducedMotion) {
-      flick(state, gesture.history, event.timeStamp);
-    }
-    const action = resolveClickAction(transition.commitClick, state.props.selectedSlug);
-    if (action.type === 'select') state.props.onSelect(action.nodeId);
-    else if (action.type === 'deselect') state.props.onSelect(null);
-    state.loop?.wake();
+    if (state.gesture?.pointerId !== event.pointerId) return;
+    finishGesture(state, cancelled, event.timeStamp);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -390,6 +404,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
         onPointerMove={onPointerMove}
         onPointerUp={(event) => endGesture(event, false)}
         onPointerCancel={(event) => endGesture(event, true)}
+        onLostPointerCapture={(event) => endGesture(event, true)}
         onPointerLeave={() => {
           if (live.current.hovered === null) return;
           live.current.hovered = null;
@@ -403,7 +418,8 @@ export function OrganizationMap(props: OrganizationMapProps) {
               type="button"
               aria-pressed={document.slug === selectedSlug}
               data-testid="organization-map-document"
-              onClick={() => props.onSelect(document.slug)}
+              data-slug={document.slug}
+              onClick={() => props.onSelect(document.slug, 'keyboard')}
               onFocus={() => setKeyboardSlug(document.slug)}
               onBlur={() => setKeyboardSlug((current) => (current === document.slug ? null : current))}
             >
@@ -428,13 +444,15 @@ type LiveState = {
   reducedMotion: boolean;
 };
 
-function litSet(selected: string | null, neighbours: ReadonlyMap<string, ReadonlySet<string>>): ReadonlySet<string> | null {
-  if (selected === null) return null;
-  return new Set([selected, ...(neighbours.get(selected) ?? [])]);
-}
+type GestureState = LiveState & {
+  props: OrganizationMapProps;
+  machine: PointerMachineState;
+  gesture: PointerGesture | null;
+  loop: FrameLoop | null;
+};
 
 function positionsOf(motion: NodeMotion): MapPosition[] {
-  return [...motion.places].map(([slug, place]) => ({ slug, x: place.x, y: place.y }));
+  return finitePositions(motion.places);
 }
 
 /** The camera fits everything once, on the first documents it can see; later documents move nothing. */
@@ -480,6 +498,33 @@ function revealClearOfInset(state: LiveState, slug: string, insetPx: number): vo
   state.target = { ...state.target, tx: state.target.tx + dx, ty: state.target.ty + dy };
   state.angularFrequency = tokens.cameraAngfreqTransition;
   if (state.reducedMotion) state.camera = cameraAt(state.target);
+}
+
+/**
+ * Ends the live gesture. An up commits: a drag drops its node, a pan glides, a press selects. A
+ * cancel (`pointercancel`, lost capture, a second pointer) drops a dragged node where it is and
+ * neither glides nor selects. Either way nothing stays held, so the loop can sleep.
+ */
+function finishGesture(state: GestureState, cancelled: boolean, timeStamp: number): void {
+  const gesture = state.gesture;
+  const tokens = state.tokens;
+  if (!gesture || !tokens) return;
+  const transition = transitionPointerState(state.machine, { type: cancelled ? 'pointercancel' : 'pointerup' }, tokens.hysteresisPx);
+  const wasDragging = state.machine.phase === 'dragging';
+  state.machine = transition.next;
+  state.gesture = null;
+  if (gesture.draggingNode) {
+    releaseNodeDrag(state.motion);
+    state.props.onMoved(positionsOf(state.motion));
+  } else if (wasDragging && !cancelled && !state.reducedMotion) {
+    flick(state, gesture.history, timeStamp);
+  }
+  if (!cancelled) {
+    const action = resolveClickAction(transition.commitClick, state.props.selectedSlug);
+    if (action.type === 'select') state.props.onSelect(action.nodeId);
+    else if (action.type === 'deselect') state.props.onSelect(null);
+  }
+  state.loop?.wake();
 }
 
 function flick(state: LiveState, history: ReadonlyArray<{ x: number; y: number; t: number }>, releaseTime: number): void {

@@ -25,6 +25,11 @@ export interface OrganizationMapPaint {
   tokens: OrganizationMapTokens;
   relationLabel: (says: string) => string;
   typeLabel: (type: OrganizationMapDocument['type']) => string;
+  /**
+   * Each word's measured width by font and text, kept across frames: the fonts never scale with
+   * zoom, so a width holds until the fonts load or the text changes. The map clears it on fonts ready.
+   */
+  textWidths?: Map<string, number>;
 }
 
 const LINK_WIDTH_PX = 1;
@@ -83,7 +88,7 @@ export function paintOrganizationMap(paint: OrganizationMapPaint): void {
     paintNode(paint, document, at, r, dots);
   }
 
-  paintWords(paint, screens, radiusPx, paint.links.filter(isLitLink));
+  paintWords(paint, screens, radiusPx, paint.links.filter(isLitLink), dots);
   ctx.globalAlpha = 1;
 }
 
@@ -226,12 +231,26 @@ function paintWords(
   screens: ReadonlyMap<string, MapPoint>,
   radiusPx: (document: OrganizationMapDocument) => number,
   litLinks: readonly OrganizationMapLink[],
+  dots: boolean,
 ): void {
   const { ctx, tokens, viewport } = paint;
   const titleFont = `${tokens.titlePx}px ${tokens.fontFamily}`;
   const labelFont = `${tokens.linkLabelPx}px ${tokens.fontFamily}`;
   const lineHeight = tokens.titlePx * 1.3;
   const selected = paint.selectedSlug;
+  const widths = paint.textWidths ?? new Map<string, number>();
+  // A text whose title changed leaves its old key; past a bound the cache starts over.
+  if (widths.size > 4 * (paint.documents.length + paint.links.length) + 64) widths.clear();
+  const measure = (font: string, text: string) => {
+    const key = `${font}\n${text}`;
+    let width = widths.get(key);
+    if (width === undefined) {
+      ctx.font = font;
+      width = ctx.measureText(text).width;
+      widths.set(key, width);
+    }
+    return width;
+  };
   const neighbours = new Set(litLinks.map((link) => (link.from === selected ? link.to : link.from)));
 
   const occupied: RoomBox[] = [];
@@ -260,8 +279,7 @@ function paintWords(
     if (!at) return null;
     const hovered = document.slug === paint.hoveredSlug;
     const lines = hovered ? [document.title, paint.typeLabel(document.type)] : [shortTitle(document.title)];
-    ctx.font = titleFont;
-    const width = Math.max(...lines.map((line) => ctx.measureText(line).width));
+    const width = Math.max(...lines.map((line) => measure(titleFont, line)));
     const top = at.y + (reachOf.get(document.slug) ?? 0) + tokens.titleGapPx;
     const force = hovered || document.slug === selected;
     return {
@@ -274,8 +292,7 @@ function paintWords(
     const near = screens.get(selected === link.from ? link.from : link.to);
     const far = screens.get(selected === link.from ? link.to : link.from);
     if (!text || !near || !far) return null;
-    ctx.font = labelFont;
-    const width = ctx.measureText(text).width;
+    const width = measure(labelFont, text);
     const at = { x: near.x + (far.x - near.x) * LABEL_ALONG_LINK, y: near.y + (far.y - near.y) * LABEL_ALONG_LINK };
     const halfHeight = (tokens.linkLabelPx + LABEL_PAD_PX) / 2;
     return {
@@ -293,7 +310,10 @@ function paintWords(
   };
   ranked.filter((document) => rank(document) > 0).forEach((document) => push(titleOf(document)));
   litLinks.forEach((link, index) => push(labelOf(link, index)));
-  ranked.filter((document) => rank(document) === 0).forEach((document) => push(titleOf(document)));
+  // Far out, where every node is a dot, the rest are not named but the units: they are the map's regions.
+  ranked
+    .filter((document) => rank(document) === 0 && (!dots || document.type === 'unit'))
+    .forEach((document) => push(titleOf(document)));
 
   const chosen = chooseTextRoom(words.map((word) => word.box), viewport, occupied);
   ctx.textAlign = 'center';

@@ -8,6 +8,7 @@ import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { Button, FeatureStage, WaitStage } from '@/shared/ui';
 import { OrganizationMap, type MapPosition, type OrganizationMapControls, type OrganizationMapDocumentType } from '@/widgets/organization-map';
 
+import { shownSelection, type MapSelection } from '../model/map-selection';
 import { holdPositions, useOrganizationMapRead } from '../model/use-organization-map-read';
 import { connectionsOf, DocumentPanel } from './DocumentPanel';
 import { MapZoomControls } from './MapZoomControls';
@@ -35,14 +36,14 @@ export function OrganizationMapPage() {
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const navigate = useNavigate({ from: '/$locale' });
   const read = useOrganizationMapRead(organizationFolder && !vaultLoading ? rootPath : null, vault.manifest);
-  // `walked`: chosen from the panel's Connected rows, so the new panel takes the focus the row held.
-  const [selected, setSelected] = useState<{ rootPath: string | null; slug: string; walked?: boolean } | null>(null);
-  const selectedSlug = selected && selected.rootPath === rootPath ? selected.slug : null;
-
+  const [selected, setSelected] = useState<MapSelection | null>(null);
   const documents = read.value?.map.documents;
   const state: MapState = read.failed ? 'failed' : !read.value ? 'loading' : read.value.map.documents.length === 0 ? 'empty' : 'ready';
-  const select = useCallback((slug: string | null) => setSelected(slug ? { rootPath, slug } : null), [rootPath]);
-  const walkTo = useCallback((slug: string) => setSelected({ rootPath, slug, walked: true }), [rootPath]);
+  const select = useCallback(
+    (slug: string | null, via?: 'keyboard') => setSelected(slug ? { rootPath, slug, focusPanel: via === 'keyboard' } : null),
+    [rootPath],
+  );
+  const walkTo = useCallback((slug: string) => select(slug, 'keyboard'), [select]);
   const onMoved = useCallback((positions: MapPosition[]) => {
     if (rootPath) holdPositions(rootPath, positions);
   }, [rootPath]);
@@ -50,6 +51,10 @@ export function OrganizationMapPage() {
   const relationLabel = useCallback((says: string) => relationWords[says] ?? says.replace(/_/g, ' '), [relationWords]);
   const typeLabel = useCallback((type: OrganizationMapDocumentType) => t(`types.${type}`), [t]);
   const mapDocuments = useMemo(() => new Map((documents ?? []).map((document) => [document.slug, document])), [documents]);
+  const shown = shownSelection(selected, rootPath, mapDocuments);
+  const selectedSlug = shown?.slug ?? null;
+  // A re-read that removed or renamed the selected document lets the selection go with it.
+  if (selected && !shown && read.value && selected.rootPath === rootPath) setSelected(null);
   const selectedDocument = selectedSlug ? mapDocuments.get(selectedSlug) ?? null : null;
   const detail = selectedSlug && read.value ? read.value.details.get(selectedSlug) ?? null : null;
   const connections = useMemo(
@@ -57,6 +62,13 @@ export function OrganizationMapPage() {
     [mapDocuments, read.value, selectedSlug],
   );
   const controls = useRef<OrganizationMapControls | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+  // Closing while the focus is in the panel hands it back to the document's button in the map's
+  // list (or the canvas), before the panel and its focused control leave.
+  const closePanel = useCallback(() => {
+    if (selectedSlug && panelRef.current?.contains(window.document.activeElement)) controls.current?.focusDocument(selectedSlug);
+    select(null);
+  }, [select, selectedSlug]);
 
   // Another folder's address answers as an unknown one does; thrown after every hook has run.
   if (mode === 'local' && vault.status === 'loaded' && !organizationFolder) throw notFound();
@@ -64,7 +76,7 @@ export function OrganizationMapPage() {
   const letGoOnEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || selectedSlug === null) return;
     event.stopPropagation();
-    select(null);
+    closePanel();
   };
 
   return (
@@ -100,9 +112,10 @@ export function OrganizationMapPage() {
               document={detail}
               connections={connections}
               relationLabel={relationLabel}
-              takeFocus={selected?.walked === true}
+              panelRef={panelRef}
+              takeFocus={shown?.focusPanel === true}
               onSelect={walkTo}
-              onClose={() => select(null)}
+              onClose={closePanel}
             />
           ) : null}
         </>

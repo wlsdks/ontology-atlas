@@ -30,8 +30,10 @@ The folder's own files decide, never a setting (`describeVaultShape`):
   Organization, Automations, Agents and Git, with no Wiki: files are added on
   Organization, and the Wiki's screens speak of wiki pages this folder never
   has. Below `lg` the bottom bar shows Map and Organization. In the installed
-  app `/` opens `/organization-map` once the folder holds a document beyond
-  `_template.md` and `_log.md`, and `/organization` while it holds none.
+  app `/` opens `/organization-map` once the folder holds a document carrying
+  one of the seven types (the documents the Map draws), and `/organization`
+  while it holds none, so a folder of only broken documents opens where its
+  problems are listed.
 - An empty folder, or no folder, shows the codebase rail.
 
 `g n` goes to the Map and `g o` to Organization where the rail shows them.
@@ -48,7 +50,8 @@ the first of those present when there are several. A line whose accounts
 differ is drawn in the tension ink with `≠` in a ring at its middle; a
 commitment past due wears the past-due ring; a place nobody knows yet is a
 short stub ending in a ring, with the count beside it above one. Titles sit
-under their nodes and thin with zoom, most-connected first; no title or line
+under their nodes and thin with zoom, most-connected first, and once every
+node is a dot only the units, the hovered, the selected and its neighbours keep theirs; no title or line
 name is drawn over a node, a `≠` mark or another word. A key at the bottom
 left, on the panel's opaque ground, names the three strokes, `≠` and the
 stub; tiles at the bottom right fit everything back in view, zoom in and zoom
@@ -76,8 +79,13 @@ and the map pans to it, so a person walks the map from the panel. Open in
 Organization opens the document there (`document=<slug>` on the address). Escape, or a press on the
 ground, lets go. Without a pointer, the canvas carries the map's name and its
 count, and a visually hidden list of the documents as buttons selects as a
-press does. A folder with no documents shows a stage that sends to
-Organization; a folder that cannot be read shows the reason and Read again;
+press does. A choice by keyboard (that list or a Connected row) moves the
+focus to the panel's title, so Tab walks the panel's own controls next;
+closing the panel from inside it returns the focus to the document's button,
+or to the canvas once the document is gone. A folder with no documents shows a stage that sends to
+Organization; a folder that cannot be read says so in one sentence with Read
+again (the reason is not shown), and a re-read that fails keeps the last map
+on screen without saying so;
 a codebase folder answers the address as an unknown one. Making nodes and
 relations by hand is not built yet.
 

@@ -27,8 +27,10 @@ export function heldPositionsOf(rootPath: string): OrganizationMapHeldPosition[]
   return [...(heldByFolder.get(rootPath)?.values() ?? [])];
 }
 
+/** Keeps only finite positions: the layout refuses any other, and one bad answer must not stop every read after it. */
 export function holdPositions(rootPath: string, positions: readonly OrganizationMapHeldPosition[]): void {
-  heldByFolder.set(rootPath, new Map(positions.map((position) => [position.slug, position])));
+  const finite = positions.filter((position) => Number.isFinite(position.x) && Number.isFinite(position.y));
+  heldByFolder.set(rootPath, new Map(finite.map((position) => [position.slug, position])));
 }
 
 export interface OrganizationMapRead {

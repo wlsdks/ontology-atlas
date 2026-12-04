@@ -56,6 +56,23 @@ test.describe("organization map", () => {
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
 
+    // Keyboard only: a document chosen from the list puts the focus on the panel's title, Tab walks
+    // the panel's own controls to Open in Organization, and Escape returns to that document's button.
+    const leadButton = page.getByTestId("organization-map-document").filter({ hasText: /^Claims team lead,/ });
+    await leadButton.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("organization-map-panel-title")).toBeFocused();
+    const openInOrganization = page.getByTestId("organization-map-open-in-organization");
+    // Close, one row per line, then the link: no more presses than the panel has controls.
+    for (let press = 0; press < lines.length + 2; press += 1) {
+      await page.keyboard.press("Tab");
+      if (await openInOrganization.evaluate((link) => link === document.activeElement)) break;
+    }
+    await expect(openInOrganization).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(leadButton).toBeFocused();
+
     // Open in Organization arrives on that document; an address naming no document keeps the arrival rule.
     await page.getByTestId("organization-map-document").filter({ hasText: /^Claims team lead,/ }).focus();
     await page.keyboard.press("Enter");
