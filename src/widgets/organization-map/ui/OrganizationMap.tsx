@@ -22,7 +22,7 @@ import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-
 import { MOTION } from '@/shared/motion/tokens';
 
 import { createFrameLoop, type FrameLoop } from '../model/frame-loop';
-import { documentAt } from '../model/hit-test';
+import { documentAt, onSelectionRing } from '../model/hit-test';
 import {
   boundsOf,
   cameraAt,
@@ -45,7 +45,7 @@ import {
   stepNodeMotion,
   type NodeMotion,
 } from '../model/node-motion';
-import type { MapPosition, OrganizationMapDocument, OrganizationMapLink } from '../model/organization-map-input';
+import type { MapPoint, MapPosition, OrganizationMapDocument, OrganizationMapLink } from '../model/organization-map-input';
 import { finitePositions, placeDocuments, placementChanged } from '../model/placement';
 import { forgetRemovedEmphasis, litSet, stepEmphasis, stubAngles } from '../model/map-focus';
 import { paintOrganizationMap } from './paint-organization-map';
@@ -68,6 +68,25 @@ export interface OrganizationMapProps {
   rightInsetPx?: number;
   /** The zoom buttons' hold on the camera: the same moves as `0`, `+` and `-` on the canvas. */
   controlsRef?: Ref<OrganizationMapControls>;
+  /** A double press on empty ground: the place in world units, and in pixels from the map's top left. */
+  onGroundDoublePress?: (at: { world: MapPoint; screen: MapPoint }) => void;
+  /**
+   * The pick-a-target state: a line follows the pointer from `from`; documents outside `joinable`
+   * recede (`null`: nothing recedes yet). The documents' buttons pick instead of selecting.
+   */
+  picking?: MapPicking | null;
+  /** A press on the selected document's ring: the pick-a-target state starts from it. */
+  onPickStart?: (from: string) => void;
+  /**
+   * In the pick-a-target state: the document pressed, or a ring drag let go on, or `null` for a press
+   * on the ground, a drag let go elsewhere, or a cancelled drag, each of which leaves the state.
+   */
+  onPick?: (target: string | null) => void;
+}
+
+export interface MapPicking {
+  from: string;
+  joinable: ReadonlySet<string> | null;
 }
 
 export interface OrganizationMapControls {
@@ -76,6 +95,8 @@ export interface OrganizationMapControls {
   zoomOut: () => void;
   /** Focus a document's button in the list, or the canvas when it is no longer drawn. */
   focusDocument: (slug: string | null) => void;
+  /** The world point at the middle of what the map shows clear of the panel. */
+  centre: () => MapPoint;
 }
 
 /** The camera's glide after a flick: the spring's ω is 1/τ, so the glide is one exponential, as a scroll view's. */
@@ -90,6 +111,10 @@ interface PointerGesture {
   cameraAtDown: { x: number; y: number };
   history: Array<{ x: number; y: number; t: number }>;
   draggingNode: boolean;
+  /** Started on the selected document's ring: draws a relation, never pans or moves a node. */
+  relationFrom: string | null;
+  /** Moved past the press hysteresis: a relation drag's release picks where it lands. */
+  moved: boolean;
 }
 
 /**
@@ -127,6 +152,8 @@ export function OrganizationMap(props: OrganizationMapProps) {
     pinchWheel: createPinchWheelStream(),
     loop: null as FrameLoop | null,
     textWidths: new Map<string, number>(),
+    /** Where the pending relation's line ends, in world units: the pointer, while picking. */
+    pendingAt: null as MapPoint | null,
   });
   // The frame loop and handlers read the latest props through the ref; written after each render.
   useLayoutEffect(() => {
@@ -149,6 +176,10 @@ export function OrganizationMap(props: OrganizationMapProps) {
       focusDocument: (slug) => {
         const button = slug ? containerRef.current?.querySelector<HTMLButtonElement>(`button[data-slug="${CSS.escape(slug)}"]`) : null;
         (button ?? canvasRef.current)?.focus({ preventScroll: true });
+      },
+      centre: () => {
+        const inset = state.props.rightInsetPx ?? 0;
+        return screenToWorld(viewOf(state.camera), state.viewport, { x: (state.viewport.width - inset) / 2, y: state.viewport.height / 2 });
       },
     };
   }, []);
@@ -182,7 +213,8 @@ export function OrganizationMap(props: OrganizationMapProps) {
       }
       const degreeOf = (slug: string) => state.degree.get(slug) ?? 0;
       if (stepNodeMotion(state.motion, dt, state.reducedMotion, tokens.motion, degreeOf)) moving = true;
-      const lit = litSet(state.props.selectedSlug, state.neighbours, state.motion.places);
+      const picking = state.props.picking;
+      const lit = picking ? pickLit(picking, state.motion.places) : litSet(state.props.selectedSlug, state.neighbours, state.motion.places);
       if (stepEmphasis(state.emphasis, state.props.documents, lit, tokens.recedeAlpha, dt, state.reducedMotion)) moving = true;
       paint();
       return moving;
@@ -207,6 +239,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
         relationLabel: state.props.relationLabel,
         typeLabel: state.props.typeLabel,
         textWidths: state.textWidths,
+        pending: pendingLine(state),
       });
     };
     const loop = createFrameLoop(frame, {
@@ -290,6 +323,14 @@ export function OrganizationMap(props: OrganizationMapProps) {
     live.current.loop?.wake();
   }, [keyboardSlug, reducedMotion]);
 
+  // Leaving the pick-a-target state takes its line with it; entering it lets the map recede.
+  const pickingFrom = props.picking?.from ?? null;
+  useEffect(() => {
+    const state = live.current;
+    if (pickingFrom === null) state.pendingAt = null;
+    state.loop?.wake();
+  }, [pickingFrom, props.picking?.joinable]);
+
   useEffect(() => {
     const state = live.current;
     if (selectedSlug) revealClearOfInset(state, selectedSlug, props.rightInsetPx ?? 0);
@@ -305,15 +346,46 @@ export function OrganizationMap(props: OrganizationMapProps) {
     const state = live.current;
     if (!state.tokens) return;
     // A second pointer, or a press after an up that never came, ends the live gesture as a cancel:
-    // a node drag left held would pin its node and keep the loop awake at rest.
-    if (state.gesture) finishGesture(state, true, event.timeStamp);
+    // a node drag left held would pin its node and keep the loop awake at rest. A relation drag
+    // cancelled so leaves the pick-a-target state, and this press does nothing more.
+    if (state.gesture) {
+      const wasRelation = state.gesture.relationFrom !== null;
+      finishGesture(state, true, event.timeStamp);
+      if (wasRelation) return;
+    }
     if (event.button !== 0) return;
     delete event.currentTarget.dataset.keyboardFocus;
-    event.currentTarget.setPointerCapture?.(event.pointerId);
     const point = pointFrom(event);
     const view = viewOf(state.camera);
     const world = screenToWorld(view, state.viewport, point);
-    const hit = documentAt(world, state.props.documents, (slug) => drawnPosition(state.motion, slug), view.scale, { ...state.tokens });
+    const positionOf = (slug: string) => drawnPosition(state.motion, slug);
+    const ringOf = ringFrom(state, world);
+    const picking = state.props.picking;
+    if (picking && !ringOf) {
+      // While picking, a press chooses: a document is the target, the ground leaves the state.
+      const hit = documentAt(world, state.props.documents, positionOf, view.scale, state.tokens);
+      if (hit !== picking.from) state.props.onPick?.(hit);
+      return;
+    }
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    if (ringOf) {
+      state.pendingAt = world;
+      state.gesture = {
+        pointerId: event.pointerId,
+        down: point,
+        grabbed: null,
+        grabOffset: null,
+        cameraAtDown: { x: state.camera.x.value, y: state.camera.y.value },
+        history: [],
+        draggingNode: false,
+        relationFrom: ringOf,
+        moved: false,
+      };
+      if (picking?.from !== ringOf) state.props.onPickStart?.(ringOf);
+      state.loop?.wake();
+      return;
+    }
+    const hit = documentAt(world, state.props.documents, positionOf, view.scale, state.tokens);
     const place = hit ? drawnPosition(state.motion, hit) : null;
     state.machine = transitionPointerState(state.machine, { type: 'pointerdown', point, hitNodeId: hit }, state.tokens.hysteresisPx).next;
     state.gesture = {
@@ -324,6 +396,8 @@ export function OrganizationMap(props: OrganizationMapProps) {
       cameraAtDown: { x: state.camera.x.value, y: state.camera.y.value },
       history: [{ ...point, t: event.timeStamp }],
       draggingNode: false,
+      relationFrom: null,
+      moved: false,
     };
   };
 
@@ -332,12 +406,17 @@ export function OrganizationMap(props: OrganizationMapProps) {
     if (!state.tokens) return;
     const point = pointFrom(event);
     const gesture = state.gesture;
-    if (!gesture || gesture.pointerId !== event.pointerId) {
+    if (!gesture || gesture.pointerId !== event.pointerId || gesture.relationFrom !== null) {
       const view = viewOf(state.camera);
-      const hovered = documentAt(screenToWorld(view, state.viewport, point), state.props.documents, (slug) => drawnPosition(state.motion, slug), view.scale, state.tokens);
-      if (hovered !== state.hovered) {
+      const world = screenToWorld(view, state.viewport, point);
+      const hovered = documentAt(world, state.props.documents, (slug) => drawnPosition(state.motion, slug), view.scale, state.tokens);
+      const picking = gesture?.relationFrom != null || state.props.picking != null;
+      if (gesture?.relationFrom != null && Math.hypot(point.x - gesture.down.x, point.y - gesture.down.y) > state.tokens.hysteresisPx) gesture.moved = true;
+      const cursor = picking ? 'crosshair' : hovered ? 'pointer' : ringFrom(state, world) ? 'crosshair' : '';
+      if (event.currentTarget.style.cursor !== cursor) event.currentTarget.style.cursor = cursor;
+      if (hovered !== state.hovered || picking) {
         state.hovered = hovered;
-        event.currentTarget.style.cursor = hovered ? 'pointer' : '';
+        if (picking) state.pendingAt = world;
         state.loop?.wake();
       }
       return;
@@ -372,6 +451,12 @@ export function OrganizationMap(props: OrganizationMapProps) {
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const state = live.current;
+    if (event.key === 'Escape' && state.props.picking) {
+      event.stopPropagation();
+      if (state.gesture) finishGesture(state, true, event.timeStamp);
+      else state.props.onPick?.(null);
+      return;
+    }
     if (event.key === 'Escape' && state.props.selectedSlug !== null) {
       event.stopPropagation();
       state.props.onSelect(null);
@@ -402,6 +487,16 @@ export function OrganizationMap(props: OrganizationMapProps) {
         onBlur={(event) => delete event.currentTarget.dataset.keyboardFocus}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
+        onDoubleClick={(event) => {
+          const state = live.current;
+          if (!state.tokens || state.props.picking || !state.props.onGroundDoublePress) return;
+          const point = pointFrom(event);
+          const view = viewOf(state.camera);
+          const world = screenToWorld(view, state.viewport, point);
+          if (documentAt(world, state.props.documents, (slug) => drawnPosition(state.motion, slug), view.scale, state.tokens)) return;
+          if (ringFrom(state, world)) return;
+          state.props.onGroundDoublePress({ world, screen: point });
+        }}
         onPointerUp={(event) => endGesture(event, false)}
         onPointerCancel={(event) => endGesture(event, true)}
         onLostPointerCapture={(event) => endGesture(event, true)}
@@ -419,7 +514,11 @@ export function OrganizationMap(props: OrganizationMapProps) {
               aria-pressed={document.slug === selectedSlug}
               data-testid="organization-map-document"
               data-slug={document.slug}
-              onClick={() => props.onSelect(document.slug, 'keyboard')}
+              onClick={() => {
+                if (props.picking) {
+                  if (document.slug !== props.picking.from) props.onPick?.(document.slug);
+                } else props.onSelect(document.slug, 'keyboard');
+              }}
               onFocus={() => setKeyboardSlug(document.slug)}
               onBlur={() => setKeyboardSlug((current) => (current === document.slug ? null : current))}
             >
@@ -449,7 +548,45 @@ type GestureState = LiveState & {
   machine: PointerMachineState;
   gesture: PointerGesture | null;
   loop: FrameLoop | null;
+  pendingAt: MapPoint | null;
+  hovered: string | null;
+  keyboardSlug: string | null;
 };
+
+/** The selected document whose ring a press at `world` lands on, or `null`. */
+function ringFrom(state: GestureState, world: MapPoint): string | null {
+  const selected = state.props.selectedSlug;
+  const tokens = state.tokens;
+  if (!selected || !tokens || !state.props.onPickStart) return null;
+  const document = state.props.documents.find((candidate) => candidate.slug === selected);
+  const position = drawnPosition(state.motion, selected);
+  if (!document || !position) return null;
+  return onSelectionRing(world, document, position, state.camera.scale.value, tokens) ? selected : null;
+}
+
+/** While picking, the picked-from document and every one a relation can join keep full ink. */
+function pickLit(picking: MapPicking, drawn: ReadonlyMap<string, unknown>): ReadonlySet<string> | null {
+  if (!picking.joinable || !drawn.has(picking.from)) return null;
+  return new Set([picking.from, ...picking.joinable]);
+}
+
+/**
+ * The pending relation's line, in world units: from the picked-from document to the joinable
+ * document under the pointer or the keyboard, else to the pointer. Reduced motion draws no line
+ * that follows the pointer, only one that lands on a document.
+ */
+function pendingLine(state: GestureState): { from: MapPoint; to: MapPoint } | null {
+  const from = state.gesture?.relationFrom ?? state.props.picking?.from ?? null;
+  if (!from) return null;
+  const start = drawnPosition(state.motion, from);
+  if (!start) return null;
+  const joinable = state.props.picking?.joinable;
+  const target = [state.hovered, state.keyboardSlug].find((slug) => slug && slug !== from && (!joinable || joinable.has(slug)));
+  const landed = target ? drawnPosition(state.motion, target) : null;
+  if (landed) return { from: start, to: landed };
+  if (state.reducedMotion || !state.pendingAt) return null;
+  return { from: start, to: state.pendingAt };
+}
 
 function positionsOf(motion: NodeMotion): MapPosition[] {
   return finitePositions(motion.places);
@@ -509,6 +646,10 @@ function finishGesture(state: GestureState, cancelled: boolean, timeStamp: numbe
   const gesture = state.gesture;
   const tokens = state.tokens;
   if (!gesture || !tokens) return;
+  if (gesture.relationFrom !== null) {
+    finishRelationGesture(state, gesture, cancelled);
+    return;
+  }
   const transition = transitionPointerState(state.machine, { type: cancelled ? 'pointercancel' : 'pointerup' }, tokens.hysteresisPx);
   const wasDragging = state.machine.phase === 'dragging';
   state.machine = transition.next;
@@ -523,6 +664,29 @@ function finishGesture(state: GestureState, cancelled: boolean, timeStamp: numbe
     const action = resolveClickAction(transition.commitClick, state.props.selectedSlug);
     if (action.type === 'select') state.props.onSelect(action.nodeId);
     else if (action.type === 'deselect') state.props.onSelect(null);
+  }
+  state.loop?.wake();
+}
+
+/**
+ * Ends a drag from the ring. Let go on another document, it is the target; let go on the ground
+ * after a drag, or cancelled, the pick-a-target state ends with nothing left behind. A press on the
+ * ring that never moved stays in the state, as Draw relation does.
+ */
+function finishRelationGesture(state: GestureState, gesture: PointerGesture, cancelled: boolean): void {
+  state.gesture = null;
+  const from = gesture.relationFrom!;
+  if (cancelled) {
+    state.pendingAt = null;
+    state.props.onPick?.(null);
+  } else if (gesture.moved) {
+    const at = state.pendingAt;
+    const view = viewOf(state.camera);
+    const target = at ? documentAt(at, state.props.documents, (slug) => drawnPosition(state.motion, slug), view.scale, state.tokens!) : null;
+    if (target !== from) {
+      if (target === null) state.pendingAt = null;
+      state.props.onPick?.(target);
+    }
   }
   state.loop?.wake();
 }

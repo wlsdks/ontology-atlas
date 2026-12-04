@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { nodeRadius } from '../model/node-shape';
 import type { MapPosition, OrganizationMapDocument } from '../model/organization-map-input';
-import { OrganizationMap } from './OrganizationMap';
+import { OrganizationMap, type OrganizationMapProps } from './OrganizationMap';
 
 /** Frames run only when the test steps them, 16 ms apart. */
 function manualFrames() {
@@ -77,5 +78,95 @@ describe('a drag on the organization map', () => {
     expect(dropped.y).toBeCloseTo(start.y, 1);
     const reported = moved.at(-1)!.find((position) => position.slug === 'a')!;
     expect(reported.x).toBeGreaterThan(0);
+  });
+
+  /** The map at rest with documents `a` and `b`, `a` selected; each handler records what it heard. */
+  function restingMap(overrides: Partial<OrganizationMapProps> = {}) {
+    const frames = manualFrames();
+    const heard = { picks: [] as Array<string | null>, starts: [] as string[], doubles: 0, moved: [] as MapPosition[][] };
+    const props: OrganizationMapProps = {
+      documents: [doc('a', 0), doc('b', 200)],
+      links: [],
+      selectedSlug: 'a',
+      onSelect: () => {},
+      onMoved: (positions) => heard.moved.push(positions),
+      relationLabel: (says) => says,
+      typeLabel: (type) => type,
+      label: 'map',
+      onPickStart: (from) => heard.starts.push(from),
+      onPick: (target) => heard.picks.push(target),
+      onGroundDoublePress: () => { heard.doubles += 1; },
+      ...overrides,
+    };
+    const view = render(<OrganizationMap {...props} />);
+    frames.step(400);
+    return { frames, heard, props, view, canvas: screen.getByTestId('organization-map-canvas') };
+  }
+
+  /** How many screen pixels a node's drawn radius spans: the distance between two documents' points sets the scale. */
+  const pixelsPerWorld = () => (hook().pointOf('b')!.x - hook().pointOf('a')!.x) / 200;
+
+  it('starts a relation from a drag that begins on the selected ring, and moves the node from one on its disc', () => {
+    const { frames, heard, canvas } = restingMap();
+    const centre = hook().pointOf('a')!;
+    const ringX = centre.x + nodeRadius(1, { radius: 9, radiusGain: 1.6 }) * pixelsPerWorld() + 6;
+    const placedReports = heard.moved.length;
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: ringX, clientY: centre.y });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: ringX + 40, clientY: centre.y + 30 });
+    frames.step(3);
+    expect(heard.starts).toEqual(['a']);
+    expect(hook().pointOf('a')!.x).toBeCloseTo(centre.x, 3);
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: ringX + 40, clientY: centre.y + 30 });
+    frames.step(400);
+    // Let go on the ground: the state ends and the node never moved.
+    expect(heard.picks).toEqual([null]);
+    expect(heard.moved).toHaveLength(placedReports);
+    expect(hook().isAsleep()).toBe(true);
+
+    fireEvent.pointerDown(canvas, { pointerId: 2, button: 0, clientX: centre.x, clientY: centre.y });
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: centre.x + 20, clientY: centre.y });
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: centre.x + 40, clientY: centre.y });
+    fireEvent.pointerUp(canvas, { pointerId: 2, clientX: centre.x + 40, clientY: centre.y });
+    frames.step(400);
+    expect(heard.starts).toEqual(['a']);
+    expect(hook().pointOf('a')!.x).toBeCloseTo(centre.x + 40, 1);
+  });
+
+  it('picks the document a ring drag is let go on, and a cancelled one picks nothing and leaves the loop asleep', () => {
+    const { frames, heard, canvas } = restingMap();
+    const centre = hook().pointOf('a')!;
+    const target = hook().pointOf('b')!;
+    const ringX = centre.x + nodeRadius(1, { radius: 9, radiusGain: 1.6 }) * pixelsPerWorld() + 6;
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: ringX, clientY: centre.y });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: target.x, clientY: target.y });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: target.x, clientY: target.y });
+    expect(heard.picks).toEqual(['b']);
+
+    fireEvent.pointerDown(canvas, { pointerId: 3, button: 0, clientX: ringX, clientY: centre.y });
+    fireEvent.pointerMove(canvas, { pointerId: 3, clientX: target.x, clientY: target.y });
+    fireEvent.lostPointerCapture(canvas, { pointerId: 3 });
+    frames.step(400);
+    expect(heard.picks).toEqual(['b', null]);
+    expect(hook().isAsleep()).toBe(true);
+  });
+
+  it('leaves the pick-a-target state on Escape and on a press on the ground; a press on a document picks it', () => {
+    const { heard, canvas, view, props } = restingMap();
+    view.rerender(<OrganizationMap {...props} picking={{ from: 'a', joinable: new Set(['b']) }} />);
+    fireEvent.keyDown(canvas, { key: 'Escape' });
+    expect(heard.picks).toEqual([null]);
+    const target = hook().pointOf('b')!;
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: target.x, clientY: target.y });
+    fireEvent.pointerDown(canvas, { pointerId: 2, button: 0, clientX: target.x, clientY: target.y + 150 });
+    expect(heard.picks).toEqual([null, 'b', null]);
+  });
+
+  it('answers a double press on the ground and not one on a document', () => {
+    const { heard, canvas } = restingMap({ selectedSlug: null });
+    const onDocument = hook().pointOf('b')!;
+    fireEvent.doubleClick(canvas, { clientX: onDocument.x, clientY: onDocument.y });
+    expect(heard.doubles).toBe(0);
+    fireEvent.doubleClick(canvas, { clientX: onDocument.x, clientY: onDocument.y + 150 });
+    expect(heard.doubles).toBe(1);
   });
 });
