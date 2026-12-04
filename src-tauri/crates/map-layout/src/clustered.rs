@@ -249,11 +249,22 @@ fn add_edge(adjacency: &mut [Vec<Edge>], a: usize, b: usize, length: f64, weight
     });
 }
 
-fn sorted(mut adjacency: Vec<Vec<Edge>>) -> Graph {
+/// The graph with each node's edges sorted, and pairs no path joins kept at least
+/// `unjoined_floor` apart.
+fn sorted(mut adjacency: Vec<Vec<Edge>>, unjoined_floor: f64) -> Graph {
     for edges in &mut adjacency {
         edges.sort_by_key(|edge| edge.to);
     }
-    Graph { adjacency }
+    Graph {
+        adjacency,
+        unjoined_floor,
+    }
+}
+
+/// Two of the widest rooms side by side with a line's slack: how far apart two unjoined bodies
+/// are kept at least.
+fn unjoined_floor(radii: impl Iterator<Item = f64>, slack: f64) -> f64 {
+    2.0 * radii.fold(0.0, f64::max) + slack
 }
 
 /// A document's tie to its home's anchor: weaker the more of its lines leave the home, so one that
@@ -317,7 +328,10 @@ fn whole_folder(folder: &Folder, held: &[Option<Point>]) -> Vec<Point> {
     let mut fixed: Vec<bool> = held.iter().map(Option::is_some).collect();
     fixed.extend(std::iter::repeat_n(false, folder.home_count));
     let mut settled = stress_layout(&Run {
-        graph: &sorted(adjacency),
+        graph: &sorted(
+            adjacency,
+            unjoined_floor(bodies.iter().map(|body| body.radius), LINK_SLACK),
+        ),
         fixed: &fixed,
         start: Start {
             fallback: &fallback,
@@ -404,7 +418,10 @@ fn homes_first(folder: &Folder) -> Vec<Point> {
             .collect();
         fallback.push(origin);
         let placed = stress_layout(&Run {
-            graph: &sorted(adjacency),
+            graph: &sorted(
+                adjacency,
+                unjoined_floor(inside.iter().map(|&at| bodies[at].radius), LINK_SLACK),
+            ),
             fixed: &vec![false; anchor + 1],
             start: Start {
                 fallback: &fallback,
@@ -452,7 +469,7 @@ fn homes_first(folder: &Folder) -> Vec<Point> {
         })
         .collect();
     let placed = stress_layout(&Run {
-        graph: &sorted(adjacency),
+        graph: &sorted(adjacency, unjoined_floor(reach.iter().copied(), HOME_GAP)),
         fixed: &vec![false; group_count],
         start: Start {
             fallback: &fallback,
@@ -617,6 +634,38 @@ pub fn layout_clustered_graph(input: &ClusteredInput) -> ClusteredLayout {
         .map(|body| input.held.get(&body.id).copied())
         .collect();
     let anyone_held = held.iter().any(Option::is_some);
+    if count < 2 {
+        // Nothing to lay out against: no body, or one where it was shown or at the origin.
+        let discs: Vec<Body> = bodies
+            .iter()
+            .zip(&held)
+            .map(|(body, held)| {
+                let at = held.unwrap_or(Point { x: 0.0, y: 0.0 });
+                Body {
+                    id: body.id.clone(),
+                    x: at.x,
+                    y: at.y,
+                    r: body.radius,
+                    fixed: true,
+                }
+            })
+            .collect();
+        return ClusteredLayout {
+            extent: extent_of(&discs),
+            positions: discs
+                .into_iter()
+                .map(|disc| {
+                    (
+                        disc.id,
+                        Point {
+                            x: disc.x,
+                            y: disc.y,
+                        },
+                    )
+                })
+                .collect(),
+        };
+    }
     let folder = Folder {
         bodies: &bodies,
         home_count: homes.len(),
