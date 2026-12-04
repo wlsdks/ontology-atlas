@@ -54,7 +54,14 @@
           "answer": "300",
           "to": null,
           "retired": "ruledOut",
-          "written": [],
+          "written": [
+            {
+              "when": "2025-06-01",
+              "source": "sources/2025-06-01-claims-manual.md",
+              "quote": "A refund above 300 needs approval.",
+              "quoteChecked": true
+            }
+          ],
           "writtenMore": 0,
           "said": null,
           "seen": null

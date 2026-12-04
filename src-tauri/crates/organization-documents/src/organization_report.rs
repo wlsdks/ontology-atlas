@@ -76,7 +76,7 @@ pub struct Side {
     pub to: Option<String>,
     /// Why the answer no longer stands.
     pub retired: Option<Retired>,
-    /// The newest written claims, newest first.
+    /// The newest written claims, newest first, ruled out or not.
     pub written: Vec<Written>,
     /// The written claims not shown.
     pub written_more: usize,
@@ -119,10 +119,15 @@ pub struct Holding {
 pub struct Pull {
     pub goal: DocumentReference,
     pub against: DocumentReference,
-    /// Who wants `goal`, firsthand.
+    /// Who wants `goal`, firsthand, on a written claim.
     pub wanted_by: Vec<DocumentReference>,
-    /// Who wants `against`, firsthand.
+    /// How many others want `goal` firsthand on spoken or seen claims only: an opinion someone
+    /// voiced, so counted and never named.
+    pub wanted_by_spoken_only: usize,
+    /// Who wants `against`, firsthand, on a written claim.
     pub against_wanted_by: Vec<DocumentReference>,
+    /// How many others want `against` firsthand on spoken or seen claims only.
+    pub against_wanted_by_spoken_only: usize,
 }
 
 /// A relation a document should answer and nobody has.
@@ -161,7 +166,7 @@ pub struct LeftOut {
     pub readings: usize,
 }
 
-/// The claims an answer counts: not ruled out.
+/// The spoken and seen claims an answer counts: not ruled out.
 fn counted(answer: &OverviewAnswer) -> impl Iterator<Item = &OverviewClaim> {
     answer
         .claims
@@ -182,7 +187,10 @@ fn heard(answer: &OverviewAnswer, basis: shape::Basis) -> Option<Heard> {
 }
 
 fn side(answer: &OverviewAnswer) -> Side {
-    let mut written: Vec<&OverviewClaim> = counted(answer)
+    // A ruled-out written claim is still what the paper says, so it stays as evidence.
+    let mut written: Vec<&OverviewClaim> = answer
+        .claims
+        .iter()
         .filter(|claim| claim.basis == shape::Basis::Written)
         .collect();
     written.sort_by(|left, right| right.when.cmp(&left.when));
@@ -361,13 +369,42 @@ pub fn organization_report(folder: &FolderRead, today: &str) -> OrganizationRepo
         .collect();
     past_due.sort_by_key(|late| std::cmp::Reverse(late.days_late));
 
-    let spoken = paper_and_practice
-        .iter()
-        .chain(&more_than_one_answer)
+    let (goals_pull, counted_stances) = goals_pull(&reading);
+    let findings = || paper_and_practice.iter().chain(&more_than_one_answer);
+    let heard_in_findings: usize = findings()
         .flat_map(|finding| finding.paper.iter().chain(&finding.practice))
         .flat_map(|side| side.said.iter().chain(&side.seen))
         .map(|heard| heard.count)
         .sum();
+    // A stance the pulls count may also be a finding's answer; its claims count once.
+    let answered: HashSet<(&str, &str, &str)> = findings()
+        .flat_map(|finding| {
+            finding.paper.iter().chain(&finding.practice).map(|side| {
+                (
+                    finding.slug.as_str(),
+                    finding.says,
+                    side.to.as_deref().unwrap_or(&side.answer),
+                )
+            })
+        })
+        .collect();
+    let heard_in_pulls = counted_stances
+        .iter()
+        .filter(|(goal, target)| !answered.contains(&(*goal, WANTED_BY, *target)))
+        .flat_map(|(goal, target)| {
+            folder
+                .document(goal)
+                .into_iter()
+                .flat_map(|read| &read.judgement.claims)
+                .filter(move |claim| {
+                    claim.says == WANTED_BY
+                        && claim.answer == *target
+                        && claim.basis != shape::Basis::Written
+                        && claim.ruled_out.is_none()
+                })
+        })
+        .count();
+    let spoken = heard_in_findings + heard_in_pulls;
     let typed = || {
         folder
             .documents
@@ -387,7 +424,7 @@ pub fn organization_report(folder: &FolderRead, today: &str) -> OrganizationRepo
                 hold: holding.hold,
             })
             .collect(),
-        goals_pull: goals_pull(&reading),
+        goals_pull,
         not_known,
         past_due,
         left_out: LeftOut {
@@ -426,9 +463,20 @@ fn basis(folder: &FolderRead) -> Basis {
     }
 }
 
+/// Who wants one goal of a pull, firsthand: named on a written claim, counted otherwise.
+struct Wanted<'a> {
+    goal: DocumentReference,
+    named: Vec<DocumentReference>,
+    /// The targets wanted on spoken or seen claims only.
+    spoken_only: Vec<&'a str>,
+}
+
+/// The pulls, and each (goal, target) of a stance counted and not named.
+type GoalsPull<'a> = (Vec<Pull>, BTreeSet<(&'a str, &'a str)>);
+
 /// Each pair of goals joined by a standing `pulls_against`, once, with who wants each side
-/// firsthand; by the first goal's title.
-fn goals_pull(reading: &Reading<'_>) -> Vec<Pull> {
+/// firsthand; by the first goal's title. Linear in the goals' claims.
+fn goals_pull<'a>(reading: &Reading<'a>) -> GoalsPull<'a> {
     let goal_pulls = reading.goal_pulls();
     let secondhand = reading.secondhand_stances();
     let mut pairs: BTreeSet<(usize, usize)> = BTreeSet::new();
@@ -437,37 +485,66 @@ fn goals_pull(reading: &Reading<'_>) -> Vec<Pull> {
             pairs.insert((*from.min(to), *from.max(to)));
         }
     }
-    let firsthand = |place: usize| -> Option<(DocumentReference, Vec<DocumentReference>)> {
+    let mut counted_stances: BTreeSet<(&'a str, &'a str)> = BTreeSet::new();
+    let mut wanted = |place: usize| -> Option<Wanted<'a>> {
         let (at, slug) = goal_pulls.goals.get(place)?;
-        let wanted_by = reading
-            .stances(&secondhand, *at, slug, WANTED_BY)
-            .into_iter()
-            .filter(|stance| !stance.secondhand_only)
-            .map(|stance| stance.who)
-            .collect();
-        Some((reading.reference(slug), wanted_by))
-    };
-    let mut pulls: Vec<Pull> = pairs
-        .into_iter()
-        .filter_map(|(one, other)| {
-            let one = firsthand(one)?;
-            let other = firsthand(other)?;
-            let order =
-                |(goal, _): &(DocumentReference, _)| (goal.title.clone(), goal.slug.clone());
-            let ((goal, wanted_by), (against, against_wanted_by)) = if order(&one) <= order(&other)
-            {
-                (one, other)
-            } else {
-                (other, one)
-            };
-            Some(Pull {
-                goal,
-                against,
-                wanted_by,
-                against_wanted_by,
+        let claims = reading
+            .folder
+            .documents
+            .get(*at)
+            .map(|read| read.judgement.claims.as_slice())
+            .unwrap_or_default();
+        let on_paper = |target: &str| {
+            claims.iter().any(|claim| {
+                claim.says == WANTED_BY
+                    && claim.answer == target
+                    && claim.basis == shape::Basis::Written
+                    && claim.ruled_out.is_none()
             })
+        };
+        let mut named = Vec::new();
+        let mut spoken_only = Vec::new();
+        for stance in reading.stances(&secondhand, *at, slug, WANTED_BY) {
+            if stance.secondhand_only {
+                continue;
+            }
+            match claims
+                .iter()
+                .find(|claim| claim.says == WANTED_BY && claim.answer == stance.who.slug)
+            {
+                Some(claim) if !on_paper(&claim.answer) => {
+                    spoken_only.push(claim.answer.as_str());
+                    counted_stances.insert((slug, claim.answer.as_str()));
+                }
+                _ => named.push(stance.who),
+            }
+        }
+        Some(Wanted {
+            goal: reading.reference(slug),
+            named,
+            spoken_only,
         })
-        .collect();
+    };
+    let mut pulls: Vec<Pull> = Vec::new();
+    for (one, other) in pairs {
+        let (Some(one), Some(other)) = (wanted(one), wanted(other)) else {
+            continue;
+        };
+        let order = |side: &Wanted<'_>| (side.goal.title.clone(), side.goal.slug.clone());
+        let (goal, against) = if order(&one) <= order(&other) {
+            (one, other)
+        } else {
+            (other, one)
+        };
+        pulls.push(Pull {
+            goal: goal.goal,
+            against: against.goal,
+            wanted_by: goal.named,
+            wanted_by_spoken_only: goal.spoken_only.len(),
+            against_wanted_by: against.named,
+            against_wanted_by_spoken_only: against.spoken_only.len(),
+        });
+    }
     pulls.sort_by(|left, right| {
         (
             &left.goal.title,
@@ -482,7 +559,7 @@ fn goals_pull(reading: &Reading<'_>) -> Vec<Pull> {
                 &right.against.slug,
             ))
     });
-    pulls
+    (pulls, counted_stances)
 }
 
 #[cfg(test)]
@@ -733,13 +810,74 @@ mod tests {
         let only = secondhand.goals_pull.first().unwrap();
         assert_eq!(only.against.slug, "organization/goals/fast");
         assert_eq!(only.against_wanted_by, []);
-        assert_eq!(slugs(&only.wanted_by), [FINANCE]);
+        assert_eq!(only.against_wanted_by_spoken_only, 0);
+        assert_eq!(only.wanted_by_spoken_only, 1);
         assert_eq!(secondhand.left_out.secondhand, 1);
+        assert_eq!(secondhand.left_out.spoken, 1);
 
         let firsthand = pull(said("wanted_by", TEAM, LEAD));
         let only = firsthand.goals_pull.first().unwrap();
-        assert_eq!(slugs(&only.against_wanted_by), [TEAM]);
+        assert_eq!(only.against_wanted_by_spoken_only, 1);
         assert_eq!(firsthand.left_out.secondhand, 0);
+        assert_eq!(firsthand.left_out.spoken, 2);
+    }
+
+    #[test]
+    fn a_stance_on_a_written_claim_is_named_and_one_only_spoken_is_counted_and_named_nowhere_in_the_pull(
+    ) {
+        let found = report(vec![
+            document(
+                "organization/goals/fast",
+                "Fast",
+                &[
+                    written("wanted_by", TEAM),
+                    said("wanted_by", OFFICE, FINANCE),
+                    written("pulls_against", "organization/goals/cheap"),
+                ],
+            ),
+            document(
+                "organization/goals/cheap",
+                "Cheap",
+                &[
+                    written("wanted_by", FINANCE),
+                    said("wanted_by", FINANCE, FINANCE),
+                ],
+            ),
+        ]);
+        let pull = found.goals_pull.first().unwrap();
+        assert_eq!(pull.goal.title, "Cheap");
+        assert_eq!(slugs(&pull.wanted_by), [FINANCE]);
+        assert_eq!(pull.wanted_by_spoken_only, 0);
+        assert_eq!(slugs(&pull.against_wanted_by), [TEAM]);
+        assert_eq!(pull.against_wanted_by_spoken_only, 1);
+        let json = serde_json::to_string(pull).unwrap();
+        assert!(!json.contains(OFFICE) && !json.contains("Office"), "{json}");
+        assert_eq!(found.left_out.spoken, 1);
+    }
+
+    #[test]
+    fn a_spoken_stance_that_is_also_a_findings_answer_counts_its_claims_once() {
+        let found = report(vec![
+            document(
+                "organization/goals/fast",
+                "Fast",
+                &[
+                    with(written("wanted_by", TEAM), "ruled_out", "2026-11-21"),
+                    said("wanted_by", OFFICE, FINANCE),
+                    written("pulls_against", "organization/goals/cheap"),
+                ],
+            ),
+            document("organization/goals/cheap", "Cheap", &[]),
+        ]);
+        let place = finding(
+            &found.paper_and_practice,
+            "organization/goals/fast",
+            "wanted_by",
+        );
+        assert_eq!(answers(&place.practice), [(OFFICE, None)]);
+        let pull = found.goals_pull.first().unwrap();
+        assert_eq!(pull.against_wanted_by_spoken_only, 1);
+        assert_eq!(found.left_out.spoken, 1);
     }
 
     fn slugs(references: &[DocumentReference]) -> Vec<&str> {
@@ -845,8 +983,7 @@ mod tests {
     }
 
     #[test]
-    fn an_answer_shows_its_three_newest_written_claims_and_counts_the_rest_but_never_a_ruled_out_one(
-    ) {
+    fn an_answer_shows_its_three_newest_written_claims_and_counts_the_rest() {
         let dated = |when: &str| {
             claim(
                 "owned_by",
@@ -863,7 +1000,6 @@ mod tests {
             &[
                 dated("2025-01-01"),
                 dated("2025-03-01"),
-                with(dated("2025-12-01"), "ruled_out", "2026-11-21"),
                 dated("2025-02-01"),
                 dated("2025-04-01"),
                 said("owned_by", TEAM, LEAD),
@@ -901,6 +1037,34 @@ mod tests {
         assert_eq!(paper.seen, None);
         let practice = place.practice.first().unwrap();
         assert_eq!(practice.said.as_ref().map(|heard| heard.count), Some(2));
+    }
+
+    #[test]
+    fn ruled_out_paper_keeps_its_written_quote_but_a_ruled_out_spoken_claim_is_not_counted() {
+        let quote = "The manual says threshold is 300.";
+        let spoken_and_ruled_out = with(said("threshold", "300", CLERK), "ruled_out", "2026-11-21");
+        let found = report(vec![document(
+            THRESHOLD,
+            "Threshold",
+            &[
+                with(written("threshold", "300"), "ruled_out", "2026-11-21"),
+                spoken_and_ruled_out,
+                said("threshold", "500", LEAD),
+            ],
+        )]);
+        let place = finding(&found.paper_and_practice, THRESHOLD, "threshold");
+        assert_eq!(answers(&place.paper), [("300", Some(Retired::RuledOut))]);
+        assert_eq!(answers(&place.practice), [("500", None)]);
+        let paper = place.paper.first().unwrap();
+        let quotes: Vec<&str> = paper
+            .written
+            .iter()
+            .map(|written| written.quote.as_str())
+            .collect();
+        assert_eq!(quotes, [quote]);
+        assert_eq!(paper.said, None);
+        assert_eq!(found.left_out.spoken, 1);
+        assert_eq!(found.basis.claims, 4);
     }
 
     #[test]
