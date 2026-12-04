@@ -77,15 +77,17 @@ export function AgentDockFrame({
     wasOpenRef.current = open;
   }, [open]);
 
-  // Without a width transition (narrow, reduced motion) the session starts on the next frame.
+  /*
+   * Without a width transition (narrow, born open) the session starts on the next frame; with one,
+   * at the transition's end. A window behind another runs neither frames nor transitions in
+   * WebKit, so a timer settles the dock either way, or a turn pressed there never starts.
+   */
   useEffect(() => {
-    if (!open) {
-      const frame = window.requestAnimationFrame(() => setSettled(false));
-      return () => window.cancelAnimationFrame(frame);
+    if (open && !isBelowDockColumn() && !bornOpenRef.current) {
+      const timer = window.setTimeout(() => setSettled(true), DOCK_SETTLE_FALLBACK_MS);
+      return () => window.clearTimeout(timer);
     }
-    if (!isBelowDockColumn() && !bornOpenRef.current) return;
-    const frame = window.requestAnimationFrame(() => setSettled(true));
-    return () => window.cancelAnimationFrame(frame);
+    return onNextFrameOrTimer(() => setSettled(open));
   }, [open]);
 
   /*
@@ -179,6 +181,26 @@ export function AgentDockFrame({
       ) : null}
     </div>
   );
+}
+
+/** Outlasts `--agent-panel-reflow-duration` (260ms), so a running transition still ends first. */
+const DOCK_SETTLE_FALLBACK_MS = 400;
+
+/** Runs `settle` once, on the next frame or after the fallback, whichever comes first. */
+function onNextFrameOrTimer(settle: () => void): () => void {
+  let done = false;
+  const once = () => {
+    if (done) return;
+    done = true;
+    settle();
+  };
+  const frame = window.requestAnimationFrame(once);
+  const timer = window.setTimeout(once, DOCK_SETTLE_FALLBACK_MS);
+  return () => {
+    done = true;
+    window.cancelAnimationFrame(frame);
+    window.clearTimeout(timer);
+  };
 }
 
 function isBelowDockColumn(): boolean {
