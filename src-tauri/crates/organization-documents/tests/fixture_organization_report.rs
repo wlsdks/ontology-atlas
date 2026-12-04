@@ -1,6 +1,6 @@
 //! The report of the committed fixture folder, today 2026-11-25, held to
 //! `fixtures/organization-report.json`, and the report's one hard rule held over every spoken and
-//! seen claim of that folder.
+//! seen claim of that folder and every file one cites.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -25,8 +25,7 @@ fn the_fixture_folders_report_is_the_golden_file() {
 }
 
 #[test]
-fn no_quote_of_a_spoken_or_seen_claim_and_no_source_only_they_cite_is_in_the_fixture_folders_report(
-) {
+fn no_quote_of_a_spoken_or_seen_claim_and_no_source_they_cite_is_in_the_fixture_folders_report() {
     let folder = fixture_folder();
     let report = serde_json::to_string(&organization_report(&folder, "2026-11-25")).unwrap();
     let claims = || {
@@ -36,15 +35,8 @@ fn no_quote_of_a_spoken_or_seen_claim_and_no_source_only_they_cite_is_in_the_fix
             .flat_map(|read| &read.judgement.claims)
     };
     let spoken = || claims().filter(|claim| claim.basis != Basis::Written);
-    let written_sources: BTreeSet<&str> = claims()
-        .filter(|claim| claim.basis == Basis::Written)
-        .map(|claim| claim.source.as_str())
-        .collect();
     let quotes: BTreeSet<&str> = spoken().map(|claim| claim.quote.as_str()).collect();
-    let sources: BTreeSet<&str> = spoken()
-        .map(|claim| claim.source.as_str())
-        .filter(|source| !written_sources.contains(source))
-        .collect();
+    let sources: BTreeSet<&str> = spoken().map(|claim| claim.source.as_str()).collect();
     assert!(
         quotes.len() > 10 && sources.len() == 2,
         "{quotes:?} {sources:?}"
