@@ -15,6 +15,8 @@ mod fit;
 mod force_atlas2;
 mod seed;
 mod separate;
+mod stress;
+mod untangle;
 
 use std::collections::HashMap;
 
