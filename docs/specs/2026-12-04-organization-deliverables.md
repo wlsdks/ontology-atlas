@@ -25,14 +25,19 @@ anyone sends it, what it rests on: paper, talk, something seen, a place where ac
 differ, or nothing. A number that is in no answer it cites is flagged. A line meant for the
 customer that carries a speaker's words is flagged, and the copy is held until it is gone.
 
-The rail of an organization folder becomes the engineer's loop, one job a tab: **Organization**
-(what is known), **Meeting** (before one), **Deliverables** (what goes out).
+An organization folder's rail gains one tab, **Deliverables**, after Organization.
 
 ## Person and moment
 
-A forward deployed engineer on Friday afternoon, owing the sponsor this week's update, and in
-week two owing the scope the kickoff asked for. Public playbooks for the role name the same
-few documents: a weekly status update to the customer and the account team, written "for
+A forward deployed engineer in week two, owing the scope the kickoff asked for, and at the end
+of a month owing their own product team what the customer taught them. Across 237 current
+postings for the role at twelve companies (public job boards, read 2026-12-04 and coded by
+keyword, so crude), choosing and bounding the use case appears at all twelve and feeding the
+product at all twelve; nine other sources name the second, and one first-person account says
+it "ran on relationships", not a process (Ganesh, Forward deployed engineer best practices,
+Latent Space). A weekly status update appears in one company's postings and in no
+first-person account as a pain: it is here because it costs nothing once the other two
+exist, and it is listed last. Public playbooks for the role name the same few documents: a weekly status update to the customer and the account team, written "for
 decisions, not for activity reporting"; a short scope or proposal with a measurable outcome,
 what is out of scope and what the customer must do; and feedback to the engineer's own product
 team that is "not a raw list of customer requests" (PostHog, Forward deployed engineering
@@ -67,12 +72,13 @@ knowing which lines will not survive the sponsor's first question is the product
 
 | Tab | Route | Holds | Was |
 |---|---|---|---|
-| Organization | `/organization` | List, Org chart | the same screen's first two views |
-| Meeting | `/meeting` | Before a meeting | its third view |
-| Deliverables | `/deliverables` | "Where things stand" (the computed report) and the drafted documents | its fourth view |
+| Organization | `/organization` | List, Org chart, Before a meeting | unchanged but for the fourth view leaving |
+| Deliverables | `/deliverables` | "Where things stand" (the computed report) and the drafted documents | the Organization screen's fourth view |
 
-The two new routes are shown only in an organization folder, after Organization on its rail.
-No released version has the four-view switch, so nothing redirects.
+The new route is shown only in an organization folder, after Organization on its rail. No
+released version has the four-view switch, so nothing redirects. Before a meeting keeps its
+place as a view: no public account of the role names preparing for a meeting as a job, so it
+does not earn a tab.
 
 ## A deliverable
 
@@ -104,9 +110,9 @@ written: 2026-11-25
 
 | kind | Reader | Sections, in order (those in italics propose; the rest state) |
 |---|---|---|
-| `weekly` | the customer's sponsor | Where things stand · What we learned · Decisions needed · Waiting on · *Next week* |
 | `scope` | the customer's sponsor | The problem · What we found · *Proposed scope* · *Out of scope* · *What we need from you* · *How we will know it worked* · Open questions |
 | `field-note` | the engineer's own product team | The customer · What we observed · What they asked for · How they cope today · *What we recommend* |
+| `weekly` | the customer's sponsor | Where things stand · What we learned · Decisions needed · Waiting on · *Next week* |
 
 `weekly` and `scope` are for the customer; `field-note` is not.
 
@@ -195,8 +201,8 @@ holds none to draw from.
 
 1. **Rules** (Rust): the file's shape, lines, citations, marks, flags; two read commands; the
    write judge for `deliverables/`.
-2. **Rail and routes**: Meeting and Deliverables as destinations of an organization folder;
-   the two views move; the documents that list routes.
+2. **Rail and route**: Deliverables as a destination of an organization folder; the report
+   moves; the documents that list routes.
 3. **Screen**: the tab, the requests, the margin marks, the panel, the copy.
 4. **Sealed run** (the lead): the scope the planted kickoff document asks for by 27 November
    and one weekly update, on the sixth run's folder.
@@ -243,8 +249,8 @@ Organization for those.
    folder is judged.
 5. An agent write that changes text under `## Mine` is refused; one that changes other lines
    is not.
-6. An organization folder's rail reads Organization, Meeting, Deliverables, Automations,
-   Agents, Git; a codebase folder shows neither new tab, and opening either route there lands
+6. An organization folder's rail reads Organization, Deliverables, Automations,
+   Agents, Git; a codebase folder does not show the new tab, and opening its route there lands
    where an unknown destination does.
 7. Copy holds no `[[`, no `## Mine`, and is held for a `weekly` with a flagged line and not
    for a `field-note` with the same line.
@@ -277,3 +283,12 @@ Organization for those.
   the folder's not-known places and caps a section at seven lines: the first scope ran to 21
   findings. The rule that a "Decisions needed" line cites a decision is dropped: the request
   says it and no code holds it.
+- 2026-12-04: after a wider reading of what the role does (237 postings at twelve companies,
+  first-person accounts, the practices it descends from). Meeting does not become a tab: no
+  source names meeting preparation as a job. The kinds are reordered, scope and the note to
+  the product team first, the weekly update last: the first two rest on the two jobs every
+  company's postings name, the third on one company's. The same reading names what this
+  folder does not serve yet, in the order of its evidence: an agreed measure of the outcome
+  and its readings over time, a ledger of what was asked and whether it was accepted, refused
+  or routed, who gates each system and how long each request has waited, and what repeats
+  across customers. Those are later plans, not this one.
