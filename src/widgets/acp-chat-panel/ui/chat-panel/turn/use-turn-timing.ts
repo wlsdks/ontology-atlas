@@ -34,11 +34,14 @@ export function useTurnSilence({
   lastTurnUpdateAt,
   pending,
   status,
+  limitMs,
 }: {
   busy: boolean;
   lastTurnUpdateAt: SessionState['lastTurnUpdateAt'];
   pending: SessionState['pending'];
   status: SessionState['status'];
+  /** Unset keeps `turnLiveness`'s own limit. */
+  limitMs?: number;
 }) {
   const [silence, setSilence] = useState<{ basis: number; minutes: number } | null>(null);
   useEffect(() => {
@@ -46,7 +49,7 @@ export function useTurnSilence({
     const id = window.setInterval(() => {
       const now = Date.now();
       setSilence(
-        turnLiveness(status, lastTurnUpdateAt, now, pending !== null) === 'silent'
+        turnLiveness(status, lastTurnUpdateAt, now, pending !== null, limitMs) === 'silent'
           ? {
               basis: lastTurnUpdateAt,
               minutes: Math.max(1, Math.floor((now - lastTurnUpdateAt) / 60_000)),
@@ -55,7 +58,7 @@ export function useTurnSilence({
       );
     }, 5_000);
     return () => window.clearInterval(id);
-  }, [busy, lastTurnUpdateAt, pending, status]);
+  }, [busy, lastTurnUpdateAt, limitMs, pending, status]);
   const turnSilent = busy && silence !== null && silence.basis === lastTurnUpdateAt;
   const silentMinutes = silence?.minutes ?? 0;
   return { turnSilent, silentMinutes };

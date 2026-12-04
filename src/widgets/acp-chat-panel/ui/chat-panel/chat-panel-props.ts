@@ -178,6 +178,11 @@ export interface AcpChatPanelProps {
   onTurnStopChange?: (stop: (() => void) | null) => void;
   onTurnWorkChange?: (work: AcpTurnWork | null) => void;
   /**
+   * How long a running turn may go without an update before the panel says it has gone quiet. A
+   * host that sent a long job of its own passes a longer value; unset, the session's rule holds.
+   */
+  turnSilenceLimitMs?: number;
+  /**
    * Which running turns keep going once the screen leaves: `chosen` keeps a read-only turn and one
    * `turnOutlivesScreen` chose at its start; any other turn ends with the screen.
    */
