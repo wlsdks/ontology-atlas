@@ -3,7 +3,7 @@
  * priority order each takes its box unless a box already taken overlaps it; node outlines are
  * taken before any word, so no word is drawn over a node, a title or another word. A forced box
  * (the selected or hovered title) is drawn wherever it falls and still takes its room.
- * O(n·k) for k words drawn, fine for the hundreds of documents a folder holds.
+ * O(c·(k + o)) for c candidates, k words drawn and o node outlines on screen.
  */
 
 export interface RoomBox {

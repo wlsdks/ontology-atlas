@@ -82,7 +82,9 @@ press does. A choice by keyboard (that list or a Connected row) moves the
 focus to the panel's title, so Tab walks the panel's own controls next;
 closing the panel from inside it returns the focus to the document's button,
 or to the canvas once the document is gone. A folder with no documents shows a stage that sends to
-Organization; a folder that cannot be read shows the reason and Read again;
+Organization; a folder that cannot be read says so in one sentence with Read
+again (the reason is not shown), and a re-read that fails keeps the last map
+on screen without saying so;
 a codebase folder answers the address as an unknown one. Making nodes and
 relations by hand is not built yet.
 
