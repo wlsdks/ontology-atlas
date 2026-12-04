@@ -74,6 +74,21 @@ describe('organizationWriteDecision', () => {
     expect(await organizationWriteDecision(request(`${ROOT}/${PATH}`, { content: 'x' }), ROOT, reads)).toEqual({ fits: PATH });
   });
 
+  it('sends a deliverable to the crate and refuses a change under ## Mine with its own advice', async () => {
+    const DELIVERABLE = 'deliverables/2026-12-04-weekly.md';
+    const reads = judge({ judge: vi.fn(async () => ({ refused: [{ where: DELIVERABLE, code: 'mine-changed', detail: 'an agent never writes under ## Mine' }], setAside: [] })) });
+    expect(await organizationWriteDecision(request(`${ROOT}/${DELIVERABLE}`, { content: 'x' }), ROOT, reads)).toEqual({
+      reject: `${DELIVERABLE}: do not write under ## Mine; it belongs to the person. Leave it exactly as it is on disk.`,
+    });
+    expect(reads.judge).toHaveBeenCalledWith(ROOT, DELIVERABLE, 'x');
+  });
+
+  it('leaves every other file of a deliverables folder out of the judge, as the crate reads no deliverable there', async () => {
+    for (const path of ['deliverables/_template.md', 'deliverables/2026/weekly.md', 'deliverables/notes.txt', 'deliverables/.md']) {
+      expect(await organizationWriteDecision(request(`${ROOT}/${path}`, { content: 'x' }), ROOT, judge())).toBeNull();
+    }
+  });
+
   it('is not the judge of a path outside the folder or of a read', async () => {
     expect(await organizationWriteDecision(request(`${ROOT}/sources/notes.md`, { content: 'x' }), ROOT, judge())).toBeNull();
     expect(await organizationWriteDecision(request(`${ROOT}/${PATH}`, {}, 'read'), ROOT, judge())).toBeNull();

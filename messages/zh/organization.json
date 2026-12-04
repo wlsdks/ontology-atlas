@@ -3,22 +3,13 @@
   "lede": "展示这个组织实际如何运转，以及是谁在何时说的。",
   "emptyTitle": "还没有读过任何来源。",
   "emptyBody": "把笔记、会议记录和收到的文档拖到这里，或按“添加文件”。",
-  "emptyAddBody": "把笔记、会议记录和收到的文档拖到这里，或按“添加来源”。",
   "sourcesWaitingBody": "有 {count} 份来源在等待。读取后会写出这个组织的第一批文档。",
   "readingTitle": "正在读取你的来源",
   "readingWritten": "已写出 {count} 份文档",
   "readingSources": "正在读取 {count} 份来源",
-  "readingAllRead": "已全部读完，正在写文档",
   "codebaseTitle": "这是一个代码库文件夹。",
   "codebaseBody": "组织放在单独的文件夹里。",
   "openSources": "打开来源",
-  "addSources": "添加来源",
-  "noteLabel": "笔记",
-  "notePlaceholder": "写下你刚听到或看到的内容",
-  "noteDate": "日期",
-  "addNote": "添加笔记",
-  "filesHeading": "文件",
-  "close": "关闭",
   "written": "文档",
   "said": "说法",
   "seen": "所见",
@@ -253,6 +244,70 @@
     "unreadable": "无法读取文件",
     "other": "不符合形状"
   },
+  "sourceQuote": {
+    "close": "关闭"
+  },
+  "deliverables": {
+    "title": "交付物",
+    "report": "现状",
+    "write": "新写一份",
+    "writeLine": "撰写 {kind}",
+    "fixLine": "修改 {count} 行",
+    "fix": "请求修改标记的行",
+    "copy": "复制",
+    "copyHeld": "请先修改含有发言人原话的 {count} 行",
+    "readBeforeSend": "发送前请先读一遍。标记表示依据的种类，而不是事实核查。",
+    "kinds": {
+      "weekly": {
+        "name": "周报",
+        "line": "给客户高管：本周状态、待决定事项、正在等待的事"
+      },
+      "scope": {
+        "name": "范围提案",
+        "line": "给客户高管：问题、范围、需要客户做的事"
+      },
+      "field-note": {
+        "name": "给产品团队的备注",
+        "line": "给自己公司：客户面临的问题、提出的需求、建议"
+      }
+    },
+    "marks": {
+      "paper": "文档",
+      "said": "说法",
+      "seen": "所见",
+      "unsettled": "仍有分歧",
+      "gone": "已消失的位置",
+      "unknown": "尚不清楚",
+      "unsupported": "无依据"
+    },
+    "flagged": "文件夹中没有的数字，或发言人的原话",
+    "numbersNotFound": "文件夹中没有的数字：{numbers}",
+    "speakerWords": "含有发言人的原话",
+    "countsLabel": "各行的依据",
+    "restsOn": "这一行的依据",
+    "openInOrganization": "在组织中查看",
+    "ruleInOrganization": "在组织中裁定后，这个标记会改变",
+    "noCiteStates": "没有引用任何位置。",
+    "noCiteProposes": "这是提议，没有附依据。",
+    "problem": "文件形式不符：{detail}",
+    "problemShort": "形式不符",
+    "nothingTitle": "请先在组织中阅读资料。",
+    "runWrite": "撰写交付物",
+    "runFix": "修改交付物中的行",
+    "listReading": "正在读取交付物…",
+    "listFailed": "无法读取交付物。",
+    "fixShape": "请求修正格式",
+    "fixShapeLine": "修正格式"
+  },
+  "emptyAddBody": "把笔记、会议记录和收到的文档拖到这里，或按“添加来源”。",
+  "readingAllRead": "已全部读完，正在写文档",
+  "addSources": "添加来源",
+  "noteLabel": "笔记",
+  "notePlaceholder": "写下你刚听到或看到的内容",
+  "noteDate": "日期",
+  "addNote": "添加笔记",
+  "filesHeading": "文件",
+  "close": "关闭",
   "map": {
     "label": "地图，{count} 个文档",
     "loading": "正在绘制地图",

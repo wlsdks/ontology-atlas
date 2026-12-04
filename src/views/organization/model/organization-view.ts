@@ -1,8 +1,8 @@
 import type { OrganizationSearch } from '@/shared/lib/navigation/screen-searches';
 import type { OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-/** The four positions of the page header's switch. */
-export type OrganizationView = 'list' | 'chart' | 'meeting' | 'report';
+/** The three positions of the page header's switch. */
+export type OrganizationView = 'list' | 'chart' | 'meeting';
 
 /** The folder holds at least one unit or seat, so there is an organization to draw. */
 export function hasPlacesToDraw(documents: readonly Pick<OverviewDocument, 'type'>[]): boolean {

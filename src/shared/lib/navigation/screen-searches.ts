@@ -146,7 +146,7 @@ export type LibrarySearch = ScreenSearch<typeof libraryFields>;
 
 export const librarySearch = screenSearch(libraryFields);
 
-export const ORGANIZATION_VIEWS = ["list", "chart", "meeting", "report"] as const;
+export const ORGANIZATION_VIEWS = ["list", "chart", "meeting"] as const;
 
 /** An organization document's slug: under `organization/`, no empty or `..` segment, no space. */
 const organizationDocumentSlug: SearchField<string> = (text) =>
@@ -156,13 +156,15 @@ const organizationFields = {
   view: oneOf(ORGANIZATION_VIEWS),
   room: anyText,
   document: organizationDocumentSlug,
+  says: anyText,
 };
 
 /**
  * Organization's query: `view`, the view the person switched to (absent: the folder's own first
  * view); `room`, the seats ticked before a meeting as comma-separated slugs, present while the
- * meeting view is open; and `document`, a document to open on arrival (the map's "Open in
- * Organization"), ignored when the folder holds no such document.
+ * meeting view is open; and `document`, a document to open on arrival with `says`, one of its
+ * relations to mark (the map's "Open in Organization", a Deliverables citation). The page reads
+ * them once and drops them; a `document` the folder does not hold is ignored.
  */
 export type OrganizationSearch = ScreenSearch<typeof organizationFields>;
 

@@ -207,7 +207,7 @@ fn spoken_sources(folder: &FolderRead) -> HashSet<String> {
 
 /// Words as compared for the own-words rule: composed (NFC), lower-cased, and only letters and
 /// digits, so spacing and punctuation never count.
-fn bare_words(text: &str) -> String {
+pub(crate) fn bare_words(text: &str) -> String {
     ComposingNormalizerBorrowed::new_nfc()
         .normalize(text)
         .to_lowercase()
@@ -219,11 +219,18 @@ fn bare_words(text: &str) -> String {
 /// Whether a literal answer repeats what someone said: it holds the whole of one of the quotes,
 /// or it is long enough to be a sentence and lies inside one.
 fn repeats_a_quote(answer: &str, quotes: &[&str]) -> bool {
-    let bare_answer = bare_words(answer);
-    let long = answer.chars().count() >= OWN_WORDS_MIN_CHARS;
-    quotes.iter().map(|quote| bare_words(quote)).any(|quote| {
+    let bare_quotes: Vec<String> = quotes.iter().map(|quote| bare_words(quote)).collect();
+    repeats_a_bare_quote(answer, &bare_quotes)
+}
+
+/// [`repeats_a_quote`] for quotes already reduced by [`bare_words`], so a caller that asks of many
+/// texts reduces each quote once.
+pub(crate) fn repeats_a_bare_quote(text: &str, bare_quotes: &[String]) -> bool {
+    let bare_text = bare_words(text);
+    let long = text.chars().count() >= OWN_WORDS_MIN_CHARS;
+    bare_quotes.iter().any(|quote| {
         !quote.is_empty()
-            && (bare_answer.contains(&quote) || (long && quote.contains(&bare_answer)))
+            && (bare_text.contains(quote.as_str()) || (long && quote.contains(&bare_text)))
     })
 }
 

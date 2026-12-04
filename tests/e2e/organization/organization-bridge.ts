@@ -51,6 +51,28 @@ export type OrganizationReportJson = {
   leftOut: { spoken: number; secondhand: number; openQuestions: number; readings: number };
 };
 
+const GOLDEN = (name: string) => JSON.parse(readFileSync(
+  path.resolve(import.meta.dirname, `../../../src-tauri/crates/organization-documents/tests/fixtures/${name}`),
+  "utf8",
+));
+
+/** One deliverable as `organization_deliverables` answers it; the screen's fields are typed in the app. */
+export type DeliverableJson = { path: string; type: string | null; title: string | null; sections: Array<{ heading: string; states: boolean; lines: Array<Record<string, unknown>> }>; [key: string]: unknown };
+export type DeliverablesTable = { items: Array<{ path: string; [key: string]: unknown }>; documents: Record<string, DeliverableJson> };
+
+/**
+ * What `organization_deliverables` answers for the fixture folder
+ * on the same day: the crate's golden files, one weekly update with every kind of line, a note to
+ * the product team that breaks its shape, and a scope.
+ */
+export const FIXTURE_DELIVERABLES: DeliverablesTable = {
+  items: GOLDEN("deliverables.json").items,
+  documents: Object.fromEntries(["2026-11-25-weekly", "2026-11-22-field-note", "2026-11-20-scope"].map((name) => {
+    const document = GOLDEN(`deliverable-${name}.json`) as DeliverableJson;
+    return [document.path, document];
+  })),
+};
+
 /** A report with nothing in any section: what a folder answers before anything differs or falls due. */
 export const NOTHING_TO_REPORT: OrganizationReportJson = {
   ...FIXTURE_REPORT,
@@ -115,6 +137,8 @@ export type OrganizationBridgeWindow = {
     chart: OrganizationChartJson;
     /** What `organization_report` answers. */
     report: OrganizationReportJson;
+    /** What the two deliverable commands answer. */
+    deliverables: DeliverablesTable;
     /** Every command the page invoked, in order. */
     commands: string[];
     /** What `organization_map` lays out: the graph, its positions where it carries them. */
@@ -135,6 +159,8 @@ export interface OrganizationBridgeOptions {
   report?: OrganizationReportJson;
   /** Defaults to the crate's golden graph of the fixture folder. */
   mapGraph?: OrganizationMapGraphJson;
+  /** Defaults to the crate's golden deliverables of the fixture folder. */
+  deliverables?: DeliverablesTable;
   /**
    * Answer `sourcesUnread` from the files the desktop fake holds under `sources/` at each read, as
    * the crate does for a folder with no documents to cite them.
@@ -153,12 +179,12 @@ export interface OrganizationBridgeOptions {
  * places taken out of each seat's "could settle", as the command takes them out.
  */
 export async function stubOrganizationBridge(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}): Promise<void> {
-  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart, report, unreadFromFolder, mapGraph }) => {
+  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart, report, deliverables, unreadFromFolder, mapGraph }) => {
     const target = window as unknown as OrganizationBridgeWindow & {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
       __desktopFake?: { list(root: string): string[] | null };
     };
-    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, commands: [], mapGraph };
+    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, deliverables, commands: [], mapGraph };
     type Claim = { ruledOut?: unknown };
     type Answer = OrganizationOverviewJson["documents"][number]["relations"][number]["answers"][number];
     /** Each claim of a document with its number, its answer and its relation. */
@@ -208,6 +234,10 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
       // The file manager is the computer's; the page only asks for the folder to be shown.
       if (command === "reveal_sources_folder") return later(null);
       if (command === "organization_report") return later(structuredClone(state.report));
+      if (command === "organization_deliverables") {
+        const { items, documents } = state.deliverables;
+        return later(structuredClone({ items, documents: items.flatMap((item) => (documents[item.path] ? [documents[item.path]] : [])) }));
+      }
       if (command === "organization_overview") {
         state.overviewReads.push(String(args.rootPath));
         if (state.readsFail) {
@@ -285,6 +315,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
     meeting: options.meeting ?? { seats: [], people: {}, between: [] },
     chart: options.chart ?? FIXTURE_CHART,
     report: options.report ?? FIXTURE_REPORT,
+    deliverables: options.deliverables ?? FIXTURE_DELIVERABLES,
     unreadFromFolder: options.unreadFromFolder ?? false,
     mapGraph: options.mapGraph ?? FIXTURE_MAP_GRAPH,
   });
@@ -299,3 +330,7 @@ export const bridgeState = (page: Page) =>
 /** Lets every later `organization_overview` read answer. */
 export const letReadsSucceed = (page: Page) =>
   page.evaluate(() => { (window as unknown as OrganizationBridgeWindow).__organization.readsFail = false; });
+
+/** Replaces what the deliverable commands answer, as a turn's write would change the folder. */
+export const setDeliverables = (page: Page, deliverables: DeliverablesTable) =>
+  page.evaluate((next) => { (window as unknown as OrganizationBridgeWindow).__organization.deliverables = next; }, deliverables);

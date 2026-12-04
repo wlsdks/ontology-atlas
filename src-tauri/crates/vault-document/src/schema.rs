@@ -174,13 +174,18 @@ const REVIEW_KEYS: [&str; 5] = [
 /// Where an organization folder keeps its documents: they are not concepts and never carry `kind:`.
 pub const ORGANIZATION_DIR: &str = "organization";
 
-/// A wiki page and an organization document carry no `kind:` by contract, so a missing one is no
-/// finding there.
+/// Where an organization folder keeps the documents written for people from it; not concepts either.
+pub const DELIVERABLES_DIR: &str = "deliverables";
+
+/// A wiki page, an organization document and a deliverable carry no `kind:` by contract, so a
+/// missing one is no finding there.
 pub fn kind_absent_by_contract(slug: &str) -> bool {
-    ["wiki", ORGANIZATION_DIR].iter().any(|folder| {
-        slug.strip_prefix(folder)
-            .is_some_and(|rest| rest.starts_with('/'))
-    })
+    ["wiki", ORGANIZATION_DIR, DELIVERABLES_DIR]
+        .iter()
+        .any(|folder| {
+            slug.strip_prefix(folder)
+                .is_some_and(|rest| rest.starts_with('/'))
+        })
 }
 
 /// A person reserved this node and only a person clears it.

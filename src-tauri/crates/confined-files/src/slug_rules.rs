@@ -22,9 +22,10 @@ pub const AGENT_INSTRUCTION_FILE_STEMS: [&str; 5] = [
     "gemini",
 ];
 
-/// The folder an organization folder keeps its documents in, compared after NFC and lower-casing.
+/// The folders an organization folder keeps its documents in, compared after NFC and lower-casing:
+/// `organization/` for how the organization runs and `deliverables/` for what the engineer sends.
 /// Those documents are not concepts: the app writes them as files, judging each write first.
-const ORGANIZATION_DOCUMENTS_DIR: &str = "organization";
+const ORGANIZATION_DOCUMENTS_DIRS: [&str; 2] = ["organization", "deliverables"];
 
 /// Why a write tool may not create, edit or delete the file a slug names.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -65,9 +66,9 @@ pub enum UnwritableReason {
     /// The vault README, which a write tool never authors.
     #[error("the slug is the vault README")]
     VaultReadme,
-    /// A file under `organization/`, in any letter case: an organization folder's document, which
-    /// is not a concept and which only the app writes, after judging the write.
-    #[error("the slug names a file under organization/, which holds organization documents")]
+    /// A file under `organization/` or `deliverables/`, in any letter case: an organization
+    /// folder's document, which is not a concept and which only the app writes, after judging it.
+    #[error("the slug names a file under organization/ or deliverables/, which hold organization documents")]
     OrganizationDocument,
 }
 
@@ -160,7 +161,7 @@ pub fn unwritable_slug_reason(slug: &str) -> Option<UnwritableReason> {
         });
     }
     let first = segments.first().copied().unwrap_or("");
-    if segments.len() > 1 && nfc_lowercase(first) == ORGANIZATION_DOCUMENTS_DIR {
+    if segments.len() > 1 && ORGANIZATION_DOCUMENTS_DIRS.contains(&nfc_lowercase(first).as_str()) {
         return Some(UnwritableReason::OrganizationDocument);
     }
     (segments.len() == 1 && stem == "readme").then_some(UnwritableReason::VaultReadme)
@@ -377,6 +378,8 @@ mod tests {
             "ORGANIZATION/decisions/refunds",
             "organization/_log",
             "organization/_template",
+            "deliverables/2026-12-04-weekly",
+            "Deliverables/2026-12-04-scope",
         ] {
             assert_eq!(
                 unwritable_slug_reason(slug),
@@ -389,6 +392,8 @@ mod tests {
             "domains/organization",
             "organizations/roles/x",
             "capabilities/organization-chart",
+            "deliverables",
+            "domains/deliverables",
         ] {
             assert_eq!(unwritable_slug_reason(slug), None, "{slug}");
         }

@@ -32,5 +32,6 @@
     "contextTokens": "{used, number} of {size, number} tokens",
     "cost": "Cost",
     "costReported": "Estimate reported by {agent}"
-  }
+  },
+  "deliverables": "Deliverables"
 }
