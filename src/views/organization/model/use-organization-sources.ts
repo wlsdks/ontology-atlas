@@ -20,9 +20,9 @@ import { useToast } from '@/shared/ui';
 /**
  * The Wiki's two ways into `sources/` on this screen: Add files, and a drop anywhere on the window.
  * Both copy as the Wiki copies and say so in its words; the folder is then read again, so the stage
- * counts the sources waiting in place.
+ * counts the sources waiting in place. `onAdded` hears that files went in, from either way.
  */
-export function useOrganizationSources(rootPath: string | null, readNow: () => Promise<unknown>) {
+export function useOrganizationSources(rootPath: string | null, readNow: () => Promise<unknown>, onAdded?: () => void) {
   const tLibrary = useTranslations('library');
   const toast = useToast();
   const scope = useVaultIdentityScope();
@@ -39,6 +39,7 @@ export function useOrganizationSources(rootPath: string | null, readNow: () => P
       .then(async (outcome) => {
         if (!outcome.cancelled) {
           reportAddedSources(outcome, { t: tLibrary, toast });
+          onAdded?.();
           await readNow();
         }
         progress.finish(outcome);
@@ -48,15 +49,16 @@ export function useOrganizationSources(rootPath: string | null, readNow: () => P
         reportAddSourcesFailure(error, { t: tLibrary, toast });
       })
       .finally(() => setAdding(false));
-  }, [adding, begin, readNow, rootPath, tLibrary, toast]);
+  }, [adding, begin, onAdded, readNow, rootPath, tLibrary, toast]);
 
   const startCopy = useCallback((request: CopyRequest) => {
     void startSourceCopy(scope, request.plan).then(async (job) => {
       if (!job) return;
       reportCopiedSources(job, { t: tLibrary, toast });
+      onAdded?.();
       await readNow();
     });
-  }, [readNow, scope, tLibrary, toast]);
+  }, [onAdded, readNow, scope, tLibrary, toast]);
 
   const copyDropped = useCallback((request: CopyRequest) => {
     // One import per open folder: a second would race the first for free names.

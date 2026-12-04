@@ -31,9 +31,9 @@ import {
   type OverviewRelation,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { revealTauriSourcesFolder } from '@/shared/lib/vault-folder/native-vault/tauri-library-sources';
+import { createTauriVaultTextFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
-import { ActionFeedbackGlyph } from '@/shared/motion/status-glyphs/ActionFeedbackGlyph';
 import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
@@ -41,6 +41,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { useChatWidth } from '@/widgets/acp-chat-panel';
 
+import { saveNoteSource } from '../lib/note-source';
 import { buildReadSourcesRequest, sourcesToSend } from '../lib/read-sources-request';
 import { readSourcesScope, type ReadSourcesScopeRequest } from '../lib/read-sources-scope';
 import { buildRepairRequest, problemsToRepair } from '../lib/repair-request';
@@ -71,6 +72,7 @@ import { todayStamp, useOrganizationOverview } from '../model/use-organization-o
 import { useOrganizationAgent } from '../model/use-organization-agent';
 import { whatToAsk } from '../model/what-to-ask';
 import { OrganizationChartView } from './chart/OrganizationChartView';
+import { AddSourcesDialog } from './AddSourcesDialog';
 import { OrganizationAgentDock } from './OrganizationAgentDock';
 import { OrganizationDetail } from './OrganizationDetail';
 import type { BriefLineTarget } from './MeetingBriefSections';
@@ -156,7 +158,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const toast = useToast();
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
-  const { markSelfWrite } = useLocalVaultActions();
+  const { markSelfWrite, unmarkSelfWrite } = useLocalVaultActions();
   const folder = useVaultSessionIdentityScope();
   // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
   const organizationFolder = isOrganizationFolder(vault.manifest?.docs ?? []);
@@ -191,7 +193,10 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     vault.manifest,
     running,
   );
-  const sources = useOrganizationSources(mode === 'local' && organizationFolder ? rootPath : null, readNow);
+  // One dialog adds a note or files; it closes once something went in, and returns focus to its opener.
+  const [adding, setAdding] = useState(false);
+  const closeAdding = useCallback(() => setAdding(false), [setAdding]);
+  const sources = useOrganizationSources(mode === 'local' && organizationFolder ? rootPath : null, readNow, closeAdding);
   const documents = useMemo(() => (overview ? documentsBySlug(overview) : NO_DOCUMENTS), [overview]);
   const counts = useMemo(() => (overview ? organizationCounts(overview) : null), [overview]);
 
@@ -620,6 +625,44 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       }), 'error');
     });
   };
+  /*
+   * A note is a source like a file: written once under `sources/notes/`, never over another. The
+   * toast is the add flow's own, so the folder's change toasts do not announce it a second time.
+   */
+  const saveNote = async (date: string, text: string): Promise<boolean> => {
+    if (!rootPath) return false;
+    const tried: string[] = [];
+    try {
+      await saveNoteSource((relativePath, content) => {
+        const slug = relativePath.replace(/\.md$/u, '');
+        tried.push(slug);
+        markSelfWrite(slug);
+        return createTauriVaultTextFile(rootPath, relativePath, content);
+      }, date, text);
+      for (const slug of tried.slice(0, -1)) unmarkSelfWrite(slug);
+      toast.show(tLibrary('sources.added', { count: 1 }), 'success');
+      await readNow();
+      return true;
+    } catch (error) {
+      for (const slug of tried) unmarkSelfWrite(slug);
+      toast.show(tLibrary('sources.failedReason', { reason: error instanceof Error ? error.message : String(error) }), 'error');
+      return false;
+    }
+  };
+  const addButton = (testId: string, size: 'sm' | 'lg' = 'sm') => (
+    <Button
+      size={size}
+      variant={size === 'sm' ? 'outline' : undefined}
+      data-testid={testId}
+      disabled={!rootPath}
+      aria-haspopup="dialog"
+      onClick={() => setAdding(true)}
+      className={cn('gap-2', size === 'lg' ? TOUCH : 'atlas-touch-floor')}
+    >
+      <FilePlus2 size={ICON_SIZE.sm} aria-hidden />
+      {t('addSources')}
+    </Button>
+  );
   const listCount = counts && overview ? selectionCount(counts, selection, overview.documents.length, overview.problems.length) : 0;
   const firstProblem = overview?.problems[0];
 
@@ -659,12 +702,13 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               ]}
             />
           ) : undefined}
-          actions={hasRows ? (
+          actions={hasRows || state === 'sources' ? (
             <>
-              <Button variant="outline" size="sm" data-testid="organization-copy-ask" disabled={!counts || counts.notKnown === 0} onClick={() => void copyAsk()} className="atlas-touch-floor">
+              {addButton('organization-add-sources')}
+              {hasRows ? <Button variant="outline" size="sm" data-testid="organization-copy-ask" disabled={!counts || counts.notKnown === 0} onClick={() => void copyAsk()} className="atlas-touch-floor">
                 {t('copyAsk')}
-              </Button>
-              {sourcesWaiting && !reading ? readButton('organization-read-sources') : null}
+              </Button> : null}
+              {hasRows && sourcesWaiting && !reading ? readButton('organization-read-sources') : null}
             </>
           ) : null}
         />
@@ -710,28 +754,13 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                 data-organization-reading={reading ? true : undefined}
                 art={() => <OrganizationArtwork />}
                 title={readingLine ? t('readingTitle') : t('emptyTitle')}
-                body={sources.over ? tLibrary('start.drop.over') : readingLine ?? (state === 'sources' ? t('sourcesWaitingBody', { count: overview?.sourcesUnread.length ?? 0 }) : t('emptyBody'))}
+                body={sources.over ? tLibrary('start.drop.over') : readingLine ?? (state === 'sources' ? t('sourcesWaitingBody', { count: overview?.sourcesUnread.length ?? 0 }) : t('emptyAddBody'))}
                 action={readingLine ? undefined : state === 'sources' ? (
                   <div className="flex flex-col items-center gap-3">
                     {readButton('organization-read-sources', 'lg')}
                     {readNote}
                   </div>
-                ) : (
-                  <div className="flex flex-col items-center gap-3">
-                    <Button
-                      size="lg"
-                      data-testid="organization-add-files"
-                      disabled={sources.busy || !rootPath}
-                      aria-busy={sources.addFeedback === 'working' || undefined}
-                      onClick={sources.addFiles}
-                      className={cn('gap-2', TOUCH)}
-                    >
-                      <ActionFeedbackGlyph state={sources.addFeedback} icon={<FilePlus2 size={ICON_SIZE.sm} aria-hidden />} size={ICON_SIZE.sm} />
-                      {tLibrary('sources.add')}
-                    </Button>
-                    <p data-testid="organization-copy-note" className="max-w-[28rem] text-label text-[color:var(--color-text-tertiary)]">{tLibrary('start.copyNote')}</p>
-                  </div>
-                )}
+                ) : addButton('organization-add-sources-stage', 'lg')}
                 note={rootPath ? (
                   <button
                     type="button"
@@ -911,6 +940,14 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           chatWidth={chatWidth}
         />
       ) : null}
+      <AddSourcesDialog
+        open={adding}
+        onClose={closeAdding}
+        sources={sources}
+        canAdd={rootPath !== null}
+        onSaveNote={saveNote}
+        onOpenSources={rootPath ? () => openSourcesFolder(rootPath) : null}
+      />
       <LargeCopyConfirm request={sources.confirming} onConfirm={sources.confirmCopy} onCancel={sources.cancelCopy} t={tLibrary} />
     </div>
   );
