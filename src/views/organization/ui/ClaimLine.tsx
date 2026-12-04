@@ -14,6 +14,13 @@ import { SourceQuoteDialog } from './SourceQuoteDialog';
 
 const fileName = (path: string) => path.split('/').pop() ?? path;
 
+/** The open dialog with the folder it reads from; mounted only while open, so a closed line reads no vault. */
+function OpenSourceQuote({ source, quote, onClose }: { source: string; quote: string; onClose: () => void }) {
+  const vault = useLocalVaultState('handle');
+  const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
+  return <SourceQuoteDialog open onClose={onClose} rootPath={rootPath} source={source} quote={quote} />;
+}
+
 /** One claim: its basis mark, the speaker and their holder, the date and its age, the quote, and its source. */
 export function ClaimLine({ claim, documents, titleOf }: {
   claim: OverviewClaim;
@@ -25,8 +32,6 @@ export function ClaimLine({ claim, documents, titleOf }: {
   const when = new Date(`${claim.when}T00:00:00`);
   const age = Number.isNaN(when.getTime()) ? null : format.relativeTime(when, { now: new Date() });
   const holder = claim.by ? holderOf(documents, claim.by) : '';
-  const vault = useLocalVaultState('handle');
-  const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const [sourceOpen, setSourceOpen] = useState(false);
   return (
     <li data-testid="organization-claim" data-basis={claim.basis} className="flex min-w-0 flex-col gap-0.5">
@@ -57,7 +62,7 @@ export function ClaimLine({ claim, documents, titleOf }: {
           <span data-testid="organization-claim-unchecked" className="text-[color:var(--color-status-warning)]">{t('quoteUnchecked')}</span>
         )}
       </div>
-      <SourceQuoteDialog open={sourceOpen} onClose={() => setSourceOpen(false)} rootPath={rootPath} source={claim.source} quote={claim.quote} />
+      {sourceOpen ? <OpenSourceQuote source={claim.source} quote={claim.quote} onClose={() => setSourceOpen(false)} /> : null}
     </li>
   );
 }
