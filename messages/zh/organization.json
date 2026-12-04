@@ -70,6 +70,7 @@
     "saidAbout": "转述",
     "lastWord": "最近说的话",
     "more": "还有 {count} 条",
+    "alsoBacks": "同一句话里还有 {count} 条",
     "throughUnit": "经由 {unit}",
     "nothing": "这个职位还没有记录。",
     "copy": "复制会前准备",

@@ -102,6 +102,7 @@
       ],
       "lastWord": [
         {
+          "alsoBacks": 0,
           "answer": "700",
           "claim": {
             "basis": "said",
@@ -120,6 +121,7 @@
           "to": null
         },
         {
+          "alsoBacks": 0,
           "answer": "Finance lead",
           "claim": {
             "basis": "said",
@@ -138,6 +140,7 @@
           "to": "organization/roles/finance-lead"
         },
         {
+          "alsoBacks": 0,
           "answer": "Claims team",
           "claim": {
             "basis": "said",
@@ -156,6 +159,7 @@
           "to": "organization/units/claims-team"
         },
         {
+          "alsoBacks": 0,
           "answer": "Finance",
           "claim": {
             "basis": "said",
@@ -174,6 +178,7 @@
           "to": "organization/units/finance"
         },
         {
+          "alsoBacks": 0,
           "answer": "Finance lead",
           "claim": {
             "basis": "said",
@@ -313,6 +318,7 @@
       ],
       "lastWord": [
         {
+          "alsoBacks": 4,
           "answer": "Finance lead",
           "claim": {
             "basis": "said",
@@ -331,11 +337,12 @@
           "to": "organization/roles/finance-lead"
         },
         {
-          "answer": "Engineer",
+          "alsoBacks": 0,
+          "answer": "Finance lead",
           "claim": {
             "basis": "said",
             "by": "organization/roles/finance-lead",
-            "quote": "Finance lead: I will send ledger access by November 15.",
+            "quote": "Finance lead: I am against faster refunds until the audit is done.",
             "quoteChecked": true,
             "ruledOut": null,
             "since": null,
@@ -343,17 +350,18 @@
             "until": null,
             "when": "2026-11-12"
           },
-          "says": "promised_to",
-          "slug": "organization/commitments/ledger-access",
-          "title": "Ledger access",
-          "to": "organization/roles/engineer"
+          "says": "opposed_by",
+          "slug": "organization/goals/faster-refunds",
+          "title": "Faster refunds",
+          "to": "organization/roles/finance-lead"
         },
         {
-          "answer": "2026-11-15",
+          "alsoBacks": 0,
+          "answer": "Finance",
           "claim": {
             "basis": "said",
             "by": "organization/roles/finance-lead",
-            "quote": "Finance lead: I will send ledger access by November 15.",
+            "quote": "Finance lead: I run the finance team.",
             "quoteChecked": true,
             "ruledOut": null,
             "since": null,
@@ -361,49 +369,13 @@
             "until": null,
             "when": "2026-11-12"
           },
-          "says": "due",
-          "slug": "organization/commitments/ledger-access",
-          "title": "Ledger access",
-          "to": null
-        },
-        {
-          "answer": "promised",
-          "claim": {
-            "basis": "said",
-            "by": "organization/roles/finance-lead",
-            "quote": "Finance lead: I will send ledger access by November 15.",
-            "quoteChecked": true,
-            "ruledOut": null,
-            "since": null,
-            "source": "sources/2026-11-12-finance-meeting.md",
-            "until": null,
-            "when": "2026-11-12"
-          },
-          "says": "state",
-          "slug": "organization/commitments/ledger-access",
-          "title": "Ledger access",
-          "to": null
-        },
-        {
-          "answer": "Ledger",
-          "claim": {
-            "basis": "said",
-            "by": "organization/roles/finance-lead",
-            "quote": "Finance lead: I will send ledger access by November 15.",
-            "quoteChecked": true,
-            "ruledOut": null,
-            "since": null,
-            "source": "sources/2026-11-12-finance-meeting.md",
-            "until": null,
-            "when": "2026-11-12"
-          },
-          "says": "about",
-          "slug": "organization/commitments/ledger-access",
-          "title": "Ledger access",
-          "to": "organization/systems/ledger"
+          "says": "in",
+          "slug": "organization/roles/finance-lead",
+          "title": "Finance lead",
+          "to": "organization/units/finance"
         }
       ],
-      "lastWordMore": 2,
+      "lastWordMore": 0,
       "owed": [],
       "promised": [
         {

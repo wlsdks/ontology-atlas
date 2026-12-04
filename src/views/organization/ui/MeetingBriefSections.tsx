@@ -203,6 +203,12 @@ function PersonBrief({ person, seat, context }: { person: MeetingPerson; seat: M
                   <>
                     <span className={cn('flex-none', DIM)}>{context.relationLabel(word.says)}</span>
                     <span className="min-w-0 truncate text-[color:var(--color-text-primary)]">{context.answerLabel(word.says, word.answer)}</span>
+                    {word.alsoBacks > 0 ? (
+                      <span data-testid="organization-brief-also-backs" title={t('meeting.alsoBacks', { count: word.alsoBacks })} className={cn('flex-none tabular-nums', DIM)}>
+                        <span aria-hidden>+{word.alsoBacks}</span>
+                        <span className="sr-only">{t('meeting.alsoBacks', { count: word.alsoBacks })}</span>
+                      </span>
+                    ) : null}
                   </>
                 )}
               />

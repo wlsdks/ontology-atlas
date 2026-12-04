@@ -201,7 +201,7 @@ export interface MeetingSaidAbout {
   throughUnit: MeetingRef | null;
 }
 
-/** One standing claim the seat itself said. */
+/** One utterance of the seat: the first standing claim it said in those words, on that day. */
 export interface MeetingWord {
   slug: string;
   title: string;
@@ -209,6 +209,8 @@ export interface MeetingWord {
   answer: string;
   to: string | null;
   claim: OverviewClaim;
+  /** How many other standing claims by the seat rest on the same utterance (source, quote, day). */
+  alsoBacks: number;
 }
 
 /** The brief for one seat of the room. */
@@ -219,8 +221,9 @@ export interface MeetingPerson {
   promised: MeetingPromise[];
   owed: MeetingPromise[];
   saidAbout: MeetingSaidAbout[];
-  /** Newest first, five at most. */
+  /** Newest first, five utterances at most. */
   lastWord: MeetingWord[];
+  /** The utterances after the first five. */
   lastWordMore: number;
 }
 

@@ -70,6 +70,7 @@
     "saidAbout": "Said about them",
     "lastWord": "Last said",
     "more": "{count} more",
+    "alsoBacks": "{count, plural, other {and # more from the same words}}",
     "throughUnit": "through {unit}",
     "nothing": "Nothing is on file for this seat yet.",
     "copy": "Copy the brief",
