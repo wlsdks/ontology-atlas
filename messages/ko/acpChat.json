@@ -50,6 +50,8 @@
   "permission": {
     "title": "이 폴더 밖에 접근하려고 해요",
     "body": "허용하기 전에는 아무 일도 일어나지 않아요. 어디에 접근하는지 아래에서 확인하세요.",
+    "commandTitle": "명령을 실행하려고 해요",
+    "commandBody": "허용하기 전에는 실행되지 않아요. 명령은 이 폴더 밖에도 닿을 수 있으니 아래에서 읽어 보세요.",
     "ontologyWriteTitle": "변경안을 확인해 주세요",
     "ontologyWriteBody": "허용하면 이 폴더의 Markdown 파일에 그대로 적혀요. 그전에는 아무것도 바뀌지 않아요.",
     "consentTitle": "이 폴더의 파일을 바꾸려고 해요",

@@ -4,18 +4,21 @@ import type { Answer } from './use-permission-answer';
 
 type Locality = ReturnType<typeof permissionLocality>;
 
-/** Which title the card states about the request: an ontology write, a server consent, or a file write. */
+/** Which title the card states about the request: an ontology write, a server consent, a file write, or a command. */
 export function permissionTitleKey({
   ontologyWrite,
   serverConsent,
   locality,
   statedOnly = false,
+  command = false,
 }: {
   ontologyWrite: boolean;
   serverConsent: boolean;
   locality: Locality;
   /** The paths are the agent's own list, not the one the policy judged: the title reports, it does not assert. */
   statedOnly?: boolean;
+  /** The request runs a command and names no file: where it reaches is in the command, not in a path. */
+  command?: boolean;
 }) {
   return ontologyWrite
     ? 'ontologyWriteTitle'
@@ -25,7 +28,7 @@ export function permissionTitleKey({
         ? statedOnly ? 'statedInsideFolderTitle' : 'insideFolderTitle'
         : locality === 'inside-project'
           ? 'insideProjectTitle'
-          : 'title';
+          : command ? 'commandTitle' : 'title';
 }
 
 /**
@@ -38,12 +41,14 @@ export function permissionBodyKey({
   reviewReady,
   serverConsent,
   locality,
+  command = false,
 }: {
   ontologyWrite: boolean;
   executionBlocked: boolean | undefined;
   reviewReady: boolean;
   serverConsent: boolean;
   locality: Locality;
+  command?: boolean;
 }) {
   return ontologyWrite
     ? executionBlocked
@@ -57,7 +62,7 @@ export function permissionBodyKey({
         ? 'insideFolderBody'
         : locality === 'inside-project'
           ? 'insideProjectBody'
-          : 'body';
+          : command ? 'commandBody' : 'body';
 }
 
 /** What the receipt says after an answer; `null` while nothing is answered. */

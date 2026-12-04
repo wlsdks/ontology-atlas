@@ -548,6 +548,18 @@ describe('permission card: speaks differently inside my project and somewhere en
     render(card('read', '/Users/dana/.ssh/id_rsa', [], VAULT));
     expect(screen.getByText(koMessages.acpChat.permission.title)).toBeInTheDocument();
   });
+
+  it('a command with no path says it runs a command, not that it reaches outside the folder', () => {
+    render(card('execute', null, [], VAULT));
+    expect(screen.getByText(KO.commandTitle)).toBeInTheDocument();
+    expect(screen.queryByText(KO.title)).toBeNull();
+    expect(screen.getByTestId('acp-permission-card').className).toContain('amber');
+  });
+
+  it('a command that names a path outside the folder keeps the old warning', () => {
+    render(card('execute', '/etc/hosts', [], VAULT));
+    expect(screen.getByText(KO.title)).toBeInTheDocument();
+  });
 });
 
 describe('permission card colour: the alarm is used only where it is earned', () => {

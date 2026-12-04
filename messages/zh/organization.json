@@ -3,6 +3,7 @@
   "lede": "展示这个组织实际如何运转，以及是谁在何时说的。",
   "emptyTitle": "还没有读过任何来源。",
   "emptyBody": "把你已有的笔记、会议记录和收到的文档放进来源。",
+  "sourcesWaitingBody": "有 {count} 份来源在等待。读取后会写出这个组织的第一批文档。",
   "codebaseTitle": "这是一个代码库文件夹。",
   "codebaseBody": "组织放在单独的文件夹里。",
   "openSources": "打开来源",

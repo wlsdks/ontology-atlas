@@ -56,7 +56,8 @@ computes no rule of its own and never reads a claim itself.
   Read again; it is never shown as an empty folder.
 - **No documents and no sources:** a stage whose one action, Open Sources,
   opens the Wiki's Sources. **Sources waiting and no documents:** the same
-  stage with Read the new sources.
+  stage, whose line counts the sources waiting and says reading them writes
+  the first documents, with Read the new sources.
 - **Documents present:** the drawing, the list and the detail.
 
 ### The drawing
