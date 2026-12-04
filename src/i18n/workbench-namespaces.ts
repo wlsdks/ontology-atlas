@@ -78,7 +78,7 @@ export const SCREEN_NAMESPACES = {
   // The root address chooses between the first run and the map, so it reads both.
   '/$locale/_app/': [...MAP_NAMESPACES, 'firstRun', 'gitBriefing', 'moru', 'rootEntry'],
   '/$locale/_app/library': ['docsVault', 'libraryImport', 'metadata', 'openVaultCta', 'vaultWidgets'],
-  '/$locale/_app/deliverables': ['agentConnect', 'metadata', 'openVaultCta'],
+  '/$locale/_app/deliverables': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/organization': ['agentConnect', 'metadata', 'openVaultCta'],
   '/$locale/_app/project/fallback': ['copyProjectLink', 'editProvenance', 'mapDial', 'metadata', 'openVaultCta', 'projectFreshness', 'projectPages', 'vaultWidgets'],
   '/$locale/_app/project/new': ['metadata', 'openVaultCta', 'projectFreshness', 'projectPages'],
