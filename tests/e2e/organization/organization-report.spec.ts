@@ -10,8 +10,16 @@ const agentCommands = async (page: Page) =>
 
 const viewOfUrl = (page: Page) => new URL(page.url()).searchParams.get("view");
 
+/** The rail's Deliverables tab, whose first row, Where things stand, is the report and is selected on arrival. */
+async function openDeliverables(page: Page) {
+  await page.getByTestId("app-nav-rail-item-deliverables").click();
+  await page.waitForURL(/\/en\/deliverables\/$/);
+  await expect(page.getByTestId("deliverables")).toHaveAttribute("data-deliverables-selected", "report", { timeout: 30_000 });
+  await expect(page.getByTestId("deliverable-row-report")).toHaveAttribute("aria-current", "true");
+}
+
 test.describe("organization report", () => {
-  test("Report shows paper against practice, keeps few of 400 lines in the page, reads them in order with Tab, opens a line and comes back to the same place, and copies as Markdown, with no agent and no request out", async ({ page }) => {
+  test("the rail's Deliverables tab shows the report first: paper against practice, few of 400 lines in the page, read in order with Tab, a line opening its document in Organization's list and Back returning, and a Markdown copy, with no agent and no request out", async ({ page }) => {
     // The golden report with its first finding 400 times: a report longer than the window.
     const long = { ...FIXTURE_REPORT, paperAndPractice: Array.from({ length: 400 }, () => FIXTURE_REPORT.paperAndPractice[0]!) };
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -22,10 +30,9 @@ test.describe("organization report", () => {
       if (new URL(request.url()).hostname !== new URL(page.url()).hostname) outbound.push(request.url());
     });
 
-    const opener = page.getByTestId("organization-view-report");
-    await opener.click();
-    await expect(opener).toHaveAttribute("aria-checked", "true");
-    await expect.poll(() => viewOfUrl(page)).toBe("report");
+    // Organization's switch no longer holds the report.
+    await expect(page.getByTestId("organization-view-switch").getByRole("radio")).toHaveText(["List", "Org chart", "Before a meeting"]);
+    await openDeliverables(page);
     await expect(page.getByTestId("organization-report-title")).toHaveText(/^Organization findings · \d{4}-\d{2}-\d{2}$/);
 
     const threshold = page.getByTestId("organization-report-line").first();
@@ -48,15 +55,15 @@ test.describe("organization report", () => {
     for (let step = 0; step < 30; step += 1) await page.keyboard.press("Tab");
     const deep = page.locator('[data-report-line-key="paperAndPractice:30"]');
     await expect(deep).toBeFocused();
-    const stood = (await deep.boundingBox())!.y;
-    expect(stood).toBeGreaterThan(0);
     await page.keyboard.press("Enter");
+    await page.waitForURL(/\/en\/organization\//);
     await expect(page.getByTestId("organization-detail-title")).toHaveText("Refund threshold");
+    // The address carried the document once and is dropped as it is read.
     await expect.poll(() => viewOfUrl(page)).toBe("list");
-    await page.getByTestId("organization-back-to-report").click();
-    await expect.poll(() => viewOfUrl(page)).toBe("report");
-    await expect(deep).toBeFocused();
-    expect(Math.abs((await deep.boundingBox())!.y - stood)).toBeLessThan(2);
+    await expect.poll(() => new URL(page.url()).searchParams.get("doc")).toBeNull();
+    await page.goBack();
+    await page.waitForURL(/\/en\/deliverables\/$/);
+    await expect(page.getByTestId("organization-report-title")).toBeVisible({ timeout: 30_000 });
 
     await page.getByTestId("organization-copy-report").click();
     await expect(page.getByText("Copied")).toBeVisible();
@@ -68,17 +75,17 @@ test.describe("organization report", () => {
     expect(outbound).toEqual([]);
   });
 
-  test("a folder with nothing to report shows the stage, and the address keeps Report across a reload", async ({ page }) => {
+  test("a folder with nothing to report shows the stage on Deliverables, and the address keeps the tab across a reload", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openOrganization(page, FIXTURE_OVERVIEW, { meeting: MEETING_TABLE, report: NOTHING_TO_REPORT });
-    await page.getByTestId("organization-view-report").click();
+    await openDeliverables(page);
     const nothing = page.getByTestId("organization-report-nothing");
     await expect(nothing).toContainText("Nothing to report yet.");
     await expect(nothing).toContainText("It fills as accounts differ, documents fall out of date and promises pass their date.");
     await expect(page.getByTestId("organization-copy-report")).toHaveCount(0);
 
     await page.reload();
-    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-view", "report", { timeout: 30_000 });
+    await expect(page.getByTestId("deliverables")).toHaveAttribute("data-deliverables-selected", "report", { timeout: 30_000 });
     await expect(page.getByTestId("organization-report-nothing")).toBeVisible();
     expect(await agentCommands(page)).toEqual([]);
   });

@@ -60,8 +60,6 @@ import {
 import { addressOfRoom, roomOfAddress, toggleSeat } from '../model/meeting-room';
 import { addressOfView, hasPlacesToDraw, viewOfAddress, type OrganizationView } from '../model/organization-view';
 import { useOrganizationChart } from '../model/use-organization-chart';
-import { useOrganizationReport } from '../model/use-organization-report';
-import { reportStage } from '../model/report-stage';
 import { readDifference, type ReadDifference } from '../model/read-difference';
 import { factNames, relationLabel as labelOfRelation, type RelationWords } from '../model/relation-label';
 import { organizationDocumentSlug, organizationDocumentWritten } from '../model/documents-written';
@@ -77,8 +75,6 @@ import type { BriefLineTarget } from './MeetingBriefSections';
 import { OrganizationDrawing } from './OrganizationDrawing';
 import { OrganizationList } from './OrganizationList';
 import { OrganizationMeeting } from './OrganizationMeeting';
-import { OrganizationReport } from './OrganizationReport';
-import type { ReportLineTarget } from './ReportSections';
 import { fileManager } from './file-manager';
 import { ORGANIZATION_LIST_HEADING_ID, OrganizationListHeading } from './OrganizationListHeading';
 import { OrganizationRow } from './OrganizationRow';
@@ -133,14 +129,10 @@ interface PageTurn {
   written: ReadonlySet<string>;
 }
 
-/**
- * A document opened from the meeting brief or the report: where it was opened, and where Back
- * returns, the brief for `room` or the report with the line it came from focused, `top` pixels
- * below the top of the page's scroller as it was.
- */
+/** A document opened from the meeting brief: where it was opened, and the room Back returns to. */
 interface OpenedFromView extends BriefLineTarget {
   rootPath: string;
-  back: { view: 'meeting'; room: string[] } | { view: 'report'; line: string; top: number };
+  back: { view: 'meeting'; room: string[] };
 }
 
 /**
@@ -242,8 +234,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const replaceSearch = useReplaceSearch<OrganizationSearch>();
   const view: OrganizationView = viewOfAddress(search, overview ? hasPlacesToDraw(overview.documents) : false);
   const { chart, failed: chartFailed, readNow: readChartNow } = useOrganizationChart(rootPath, overview, view === 'chart' && !failed);
-  // Read here, not in the view, so a document opened from the report returns to it as it was.
-  const { report, failed: reportFailed, readNow: readReportNow } = useOrganizationReport(rootPath, overview, view === 'report' && !failed, running);
   const room = useMemo(() => roomOfAddress(search.room), [search.room]);
   const [closedRoom, setClosedRoom] = useState<{ rootPath: string | null; room: string[] } | null>(null);
   const keptRoom = closedRoom && closedRoom.rootPath === rootPath ? closedRoom.room : [];
@@ -270,45 +260,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     showDocument(target.slug);
     setOpenedFromView({ ...target, rootPath, back: { view: 'meeting', room } });
   };
-  // The report's place is kept by its line, not by a scroll offset: the report draws only the lines
-  // near the view, so the heights above a line are not the same when it comes back.
-  const scrollerRef = useRef<HTMLDivElement | null>(null);
-  const [reportReturn, setReportReturn] = useState<{ line: string; top: number } | null>(null);
-  const openReportLine = ({ line, ...target }: ReportLineTarget) => {
-    if (!rootPath) return;
-    const scroller = scrollerRef.current;
-    const opened = scroller?.querySelector<HTMLElement>(`[data-report-line="${CSS.escape(line)}"]`);
-    const top = scroller && opened ? opened.getBoundingClientRect().top - scroller.getBoundingClientRect().top : 0;
-    replaceSearch((previous) => addressOfView(previous, 'list', addressOfRoom(keptRoom)));
-    showDocument(target.slug);
-    setOpenedFromView({ ...target, rootPath, back: { view: 'report', line, top } });
-    scroller?.scrollTo({ top: 0 });
-  };
-  /** Back in the report: the line where it stood in the window, focused. */
-  const reachReportLine = useCallback((element: HTMLElement) => {
-    const scroller = scrollerRef.current;
-    if (!reportReturn || !scroller) return;
-    const { line, top } = reportReturn;
-    const place = () => {
-      const off = element.getBoundingClientRect().top - scroller.getBoundingClientRect().top - top;
-      if (Math.abs(off) >= 0.5) scroller.scrollTop += off;
-      return Math.abs(off) < 0.5;
-    };
-    place();
-    element.querySelector<HTMLElement>(`[data-report-line-key="${CSS.escape(line)}"]`)?.focus({ preventScroll: true });
-    setReportReturn(null);
-    // Lines drawn above it after this are measured only then and push it; no scroll anchoring holds
-    // it (the list's padding changes with them, and WebKit has none), so it is held for a few frames.
-    let frames = 0;
-    let still = 0;
-    const hold = () => {
-      if (!element.isConnected) return;
-      still = place() ? still + 1 : 0;
-      frames += 1;
-      if (still < 3 && frames < 30) requestAnimationFrame(hold);
-    };
-    requestAnimationFrame(hold);
-  }, [reportReturn]);
   // Read when a turn ends, which a render long before it closed over.
   const openViewRef = useRef({ view, room, rootPath });
   useEffect(() => {
@@ -322,14 +273,23 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const goBack = () => {
     if (!fromView) return;
     setOpenedFromView(null);
-    const back = fromView.back;
-    if (back.view === 'meeting') {
-      writeRoom(back.room);
-      return;
-    }
-    setReportReturn({ line: back.line, top: back.top });
-    replaceSearch((previous) => addressOfView(previous, 'report', addressOfRoom(keptRoom)));
+    writeRoom(fromView.back.room);
   };
+
+  // Another screen (Deliverables) opens one document in the list with one relation marked: read
+  // once, then dropped from the address, so a reload does not hold the list still.
+  const arrivingDocument = search.doc && overview && documents.has(search.doc) ? search.doc : null;
+  const arrival = arrivingDocument ? `${rootPath ?? ''}\u0000${arrivingDocument}#${search.says ?? ''}` : null;
+  const [arrived, setArrived] = useState<string | null>(null);
+  if (arrival && arrivingDocument && arrived !== arrival) {
+    setArrived(arrival);
+    setPicked({ rootPath, selection: 'everything' });
+    setHeldDetail({ rootPath, slug: arrivingDocument, relation: search.says ?? '' });
+  }
+  useEffect(() => {
+    if (!arrival) return;
+    replaceSearch((previous) => ({ ...previous, view: 'list', room: undefined, doc: undefined, says: undefined }));
+  }, [arrival, replaceSearch]);
 
   const agent = useOrganizationAgent(rootPath);
   const chatWidth = useChatWidth();
@@ -563,8 +523,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const hasRows = state === 'rows';
   const meetingShown = hasRows && view === 'meeting' && rootPath !== null;
   const chartShown = hasRows && view === 'chart' && rootPath !== null;
-  const reportShown = hasRows && view === 'report' && rootPath !== null;
-  const reportOnPage = reportShown && reportStage(report, reportFailed) === 'report';
 
   const readButton = (testId: string, size: 'sm' | 'lg' = 'sm') => (
     <Button
@@ -624,7 +582,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const firstProblem = overview?.problems[0];
 
   return (
-    <div ref={scrollerRef} className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
+    <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
       <main
         id="main"
         tabIndex={-1}
@@ -655,7 +613,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                 { value: 'list', label: t('view.list'), testId: 'organization-view-list' },
                 { value: 'chart', label: t('view.chart'), testId: 'organization-view-chart' },
                 { value: 'meeting', label: t('view.meeting'), testId: 'organization-view-meeting' },
-                { value: 'report', label: t('view.report'), testId: 'organization-view-report' },
               ]}
             />
           ) : undefined}
@@ -668,7 +625,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
             </>
           ) : null}
         />
-        <div className={cn(PAGE_FRAME, (!hasRows || meetingShown || (chartShown && !chart) || (reportShown && !reportOnPage)) && PAGE_STAGE_FILL)}>
+        <div className={cn(PAGE_FRAME, (!hasRows || meetingShown || (chartShown && !chart)) && PAGE_STAGE_FILL)}>
           {state === 'loading' || state === 'reading' ? (
             <WaitStage
               mark="mascot"
@@ -756,17 +713,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               onRoomChange={writeRoom}
               onToggleSeat={toggleRoomSeat}
               onOpenLine={openBriefLine}
-            />
-          ) : reportShown ? (
-            <OrganizationReport
-              report={report}
-              failed={reportFailed}
-              readNow={readReportNow}
-              relationLabel={relationLabel}
-              answerLabel={answerLabel}
-              onOpenLine={openReportLine}
-              returnTo={reportReturn?.line ?? null}
-              onReached={reachReportLine}
             />
           ) : chartShown && rootPath ? (
             chart ? (
@@ -880,7 +826,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       rulingBlockedReason={rulingBlockedReason}
                       onRule={(relation, answer) => void rule(selectedDocument.slug, relation, answer, true)}
                       onShowDocument={showDocument}
-                      back={fromView ? { to: fromView.back.view === 'meeting' ? 'brief' : 'report', onBack: goBack } : undefined}
+                      back={fromView ? { to: 'brief', onBack: goBack } : undefined}
                     />
                   ) : null}
                 </div>

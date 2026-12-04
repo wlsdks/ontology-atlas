@@ -1,0 +1,73 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { MEETING_TABLE } from "./meeting-brief-fixture";
+import { bridgeState, FIXTURE_DELIVERABLES, FIXTURE_OVERVIEW } from "./organization-bridge";
+import { openOrganization } from "./organization-screen-harness";
+
+const WEEKLY = "deliverables/2026-11-25-weekly.md";
+const SCOPE = "deliverables/2026-11-20-scope.md";
+
+const row = (page: Page, path: string) => page.locator(`[data-testid="deliverable-row"][data-path="${path}"]`);
+
+test.describe("organization deliverables", () => {
+  test("a deliverable reads with a mark on every line, a pressed line shows what it rests on and opens it in Organization, and the copy is held while a line carries a speaker's words and released on a document without one", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openOrganization(page, FIXTURE_OVERVIEW, { meeting: MEETING_TABLE });
+    await page.getByTestId("app-nav-rail-item-deliverables").click();
+    await page.waitForURL(/\/en\/deliverables\/$/);
+    await expect(page.getByTestId("deliverables")).toHaveAttribute("data-deliverables-selected", "report", { timeout: 30_000 });
+
+    // The list: the report first, then newest first, the file that breaks its shape with a problem mark.
+    await expect(page.locator('[data-testid="deliverable-row"]')).toHaveCount(3);
+    expect(await page.locator('[data-testid="deliverable-row"]').evaluateAll((rows) => rows.map((item) => item.getAttribute("data-path")))).toEqual(
+      FIXTURE_DELIVERABLES.items.map((item) => item.path),
+    );
+    await expect(row(page, "deliverables/2026-11-22-field-note.md").getByTestId("deliverable-row-problem")).toBeVisible();
+    const weeklyLines = FIXTURE_DELIVERABLES.documents[WEEKLY]!.sections.flatMap((section) => section.lines);
+    await expect(row(page, WEEKLY).getByTestId("deliverable-strip").locator("[data-mark]")).toHaveCount(weeklyLines.length);
+
+    await row(page, WEEKLY).click();
+    await expect(page.getByTestId("deliverables")).toHaveAttribute("data-deliverables-selected", WEEKLY);
+    const lines = page.getByTestId("deliverable-line");
+    await expect(lines).toHaveCount(weeklyLines.length);
+    await expect(lines.filter({ hasText: "We pay around 450 refunds a month." })).toHaveAttribute("data-mark", "unsupported");
+
+    // A pressed line: the place it cites, its answers, and the way into Organization.
+    const approval = lines.filter({ hasText: "A refund approval takes 4 days." });
+    await approval.click();
+    await expect(approval).toHaveAttribute("aria-pressed", "true");
+    const cite = page.getByTestId("deliverable-line-panel").getByTestId("deliverable-cite");
+    await expect(cite).toHaveAttribute("data-state", "unsettled");
+    await expect(cite.getByTestId("deliverable-cite-answer")).toHaveCount(2);
+    await expect(cite.getByTestId("deliverable-cite-unsettled")).toHaveText("Rule it in Organization and this mark changes");
+    await cite.getByTestId("deliverable-cite-open").click();
+    await page.waitForURL(/\/en\/organization\//);
+    await expect(page.getByTestId("organization-detail-title")).toHaveText("Refund approval");
+    await page.goBack();
+    await page.waitForURL(/\/en\/deliverables\/$/);
+
+    // The copy is held on the weekly update and names the lines; pressing it reaches the first.
+    await row(page, WEEKLY).click();
+    await expect(page.getByTestId("deliverable-copy")).toHaveCount(0);
+    const held = page.getByTestId("deliverable-copy-held");
+    await expect(held).toHaveText("Fix the 2 lines that carry a speaker's words first");
+    await held.click();
+    await expect(page.locator(":focus")).toHaveAttribute("data-testid", "deliverable-line");
+    await expect(page.locator(":focus")).toContainText("We pay around 450 refunds a month.");
+
+    // The scope carries none: its copy is the Markdown without citations, and says once what a mark is not.
+    await row(page, SCOPE).click();
+    await expect(page.getByTestId("deliverable-copy-held")).toHaveCount(0);
+    await page.getByTestId("deliverable-copy").click();
+    await expect(page.getByText("Read it before you send. A mark says what a line rests on, not that it is true.")).toBeVisible();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied.startsWith("# Refunds pilot scope\n\n## ")).toBe(true);
+    expect(copied).toContain("- Check every refund above 700 before it is paid.\n");
+    expect(copied).not.toContain("[[");
+    expect(copied).not.toContain("## Mine");
+
+    // Reading, pressing and copying start no agent.
+    expect((await bridgeState(page)).commands.filter((command) => command === "acp_start" || command === "acp_send")).toEqual([]);
+  });
+});

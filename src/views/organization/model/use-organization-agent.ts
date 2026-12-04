@@ -2,8 +2,11 @@ import { useCallback, useMemo, useState } from 'react';
 
 import { useVaultAgentRuntime } from '@/widgets/acp-chat-panel';
 
+/** The requests the organization folder's screens send: Organization's read, and Deliverables' two. */
+export type OrganizationRequestKind = 'read-sources' | 'write-deliverable' | 'fix-deliverable';
+
 export interface OrganizationOpeningRequest {
-  kind: 'read-sources';
+  kind: OrganizationRequestKind;
   /** What the agent receives, byte for byte. */
   text: string;
   /** The one line the conversation shows for it. */
@@ -12,7 +15,7 @@ export interface OrganizationOpeningRequest {
 }
 
 /**
- * The Organization page's own conversation: which agent, whether its dock is open, and the request
+ * The conversation of an organization folder's screen (Organization, Deliverables): which agent, whether its dock is open, and the request
  * it sends. A request belongs to the folder it was pressed in: another folder never sends it.
  */
 export function useOrganizationAgent(vaultRoot: string | null) {
@@ -20,8 +23,8 @@ export function useOrganizationAgent(vaultRoot: string | null) {
   const [open, setOpen] = useState(false);
   const [request, setRequest] = useState<(OrganizationOpeningRequest & { vaultRoot: string | null }) | null>(null);
 
-  const start = useCallback((text: string, shown: string) => {
-    setRequest((current) => ({ kind: 'read-sources', text, shown, nonce: (current?.nonce ?? 0) + 1, vaultRoot }));
+  const start = useCallback((text: string, shown: string, kind: OrganizationRequestKind = 'read-sources') => {
+    setRequest((current) => ({ kind, text, shown, nonce: (current?.nonce ?? 0) + 1, vaultRoot }));
     setOpen(true);
   }, [vaultRoot]);
 

@@ -32,5 +32,6 @@
     "contextTokens": "{used, number} / {size, number} 个 token",
     "cost": "费用",
     "costReported": "{agent} 报告的估算值"
-  }
+  },
+  "deliverables": "交付物"
 }

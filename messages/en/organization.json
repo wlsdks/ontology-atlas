@@ -246,5 +246,52 @@
   },
   "sourceQuote": {
     "close": "Close"
+  },
+  "deliverables": {
+    "title": "Deliverables",
+    "report": "Where things stand",
+    "write": "Write a new one",
+    "writeLine": "Write: {kind}",
+    "fixLine": "Fix {count} lines",
+    "fix": "Ask to fix the marked lines",
+    "copy": "Copy",
+    "copyHeld": "Fix the {count} lines that carry a speaker's words first",
+    "readBeforeSend": "Read it before you send. A mark says what a line rests on, not that it is true.",
+    "kinds": {
+      "weekly": {
+        "name": "Weekly update",
+        "line": "For the sponsor: where things stand, what to decide, what we wait on"
+      },
+      "scope": {
+        "name": "Scope",
+        "line": "For the sponsor: the problem, the scope, what we need from them"
+      },
+      "field-note": {
+        "name": "Note to the product team",
+        "line": "For your own company: what they face, what they asked, what you recommend"
+      }
+    },
+    "marks": {
+      "paper": "On paper",
+      "said": "Said",
+      "seen": "Seen",
+      "unsettled": "Unsettled",
+      "gone": "Gone",
+      "unknown": "Not known yet",
+      "unsupported": "Unsupported"
+    },
+    "flagged": "A number not in the folder, or a speaker's words",
+    "numbersNotFound": "Not in the folder: {numbers}",
+    "speakerWords": "Carries a speaker's words",
+    "legend": "Marks",
+    "countsLabel": "What the lines rest on",
+    "restsOn": "What this line rests on",
+    "openInOrganization": "Open in Organization",
+    "ruleInOrganization": "Rule it in Organization and this mark changes",
+    "noCiteStates": "It cites no place.",
+    "noCiteProposes": "A proposal; it cites no place.",
+    "problem": "The file breaks the shape: {detail}",
+    "problemShort": "Breaks the shape",
+    "nothingTitle": "Read your sources in Organization first."
   }
 }

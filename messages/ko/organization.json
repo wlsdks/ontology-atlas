@@ -246,5 +246,52 @@
   },
   "sourceQuote": {
     "close": "닫기"
+  },
+  "deliverables": {
+    "title": "산출물",
+    "report": "현황",
+    "write": "새로 쓰기",
+    "writeLine": "{kind} 쓰기",
+    "fixLine": "줄 {count}개 고치기",
+    "fix": "표시된 줄 고쳐 달라고 하기",
+    "copy": "복사",
+    "copyHeld": "말한 사람의 말이 든 줄 {count}개를 먼저 고치세요",
+    "readBeforeSend": "보내기 전에 읽어 보세요. 표시는 근거의 종류이지 사실 확인이 아니에요.",
+    "kinds": {
+      "weekly": {
+        "name": "주간 보고",
+        "line": "고객 임원에게: 이번 주 상태, 정할 것, 기다리는 것"
+      },
+      "scope": {
+        "name": "범위 제안서",
+        "line": "고객 임원에게: 문제, 범위, 고객이 해 줄 것"
+      },
+      "field-note": {
+        "name": "제품팀 메모",
+        "line": "우리 회사에: 고객이 겪는 것, 요청한 것, 권고"
+      }
+    },
+    "marks": {
+      "paper": "문서",
+      "said": "말",
+      "seen": "본 것",
+      "unsettled": "아직 어긋남",
+      "gone": "사라진 자리",
+      "unknown": "아직 모름",
+      "unsupported": "근거 없음"
+    },
+    "flagged": "폴더에 없는 숫자나 말한 사람의 말",
+    "numbersNotFound": "폴더에 없는 숫자: {numbers}",
+    "speakerWords": "말한 사람의 말이 들어 있어요",
+    "legend": "표시",
+    "countsLabel": "줄의 근거",
+    "restsOn": "이 줄의 근거",
+    "openInOrganization": "조직에서 보기",
+    "ruleInOrganization": "조직에서 정하면 이 표시가 바뀌어요",
+    "noCiteStates": "가리키는 자리가 없어요.",
+    "noCiteProposes": "제안하는 줄이라 근거를 붙이지 않았어요.",
+    "problem": "문서 모양이 맞지 않아요: {detail}",
+    "problemShort": "모양이 맞지 않음",
+    "nothingTitle": "먼저 조직에서 자료를 읽으세요."
   }
 }

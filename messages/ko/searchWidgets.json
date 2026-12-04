@@ -169,7 +169,8 @@
       "goTo_changes": "변경으로",
       "goTo_workStatus": "작업실로",
       "goTo_unknowns": "모르는 것으로",
-      "goTo_organization": "조직으로"
+      "goTo_organization": "조직으로",
+      "goTo_deliverables": "산출물로"
     },
     "keys": {
       "drag": "드래그",

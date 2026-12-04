@@ -65,7 +65,7 @@ test.describe("organization folder door", () => {
 
     await page.waitForURL(/\/en\/organization\/$/);
     await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
-    await expect.poll(() => railOrder(page)).toEqual(["organization", "automations", "agents", "git"]);
+    await expect.poll(() => railOrder(page)).toEqual(["organization", "deliverables", "automations", "agents", "git"]);
   });
 
   test("an empty organization folder takes files on its own stage, offers to read them in place, and takes a drop on any view", async ({ page }) => {

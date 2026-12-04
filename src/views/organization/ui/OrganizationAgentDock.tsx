@@ -9,7 +9,7 @@ import type { OrganizationOpeningRequest } from '../model/use-organization-agent
 
 type AcpChatPanelProps = ComponentProps<typeof AcpChatPanel>;
 
-/** The conversation docked beside Organization, where the read-the-sources turn runs and is undone. */
+/** The conversation docked beside Organization or Deliverables, where their turns run and are undone. */
 export function OrganizationAgentDock({
   open,
   runtime,
@@ -26,7 +26,10 @@ export function OrganizationAgentDock({
   onTurnWorkChange,
   onTerminalToolObservation,
   chatWidth,
+  label,
 }: {
+  /** The screen the dock stands beside; Organization when absent. */
+  label?: string;
   open: boolean;
   runtime: { id: string; label: string };
   runtimes: AcpChatPanelProps['runtimes'];
@@ -55,7 +58,7 @@ export function OrganizationAgentDock({
       rightDock="organization-agent"
       requestKind={openingRequest?.kind}
       eyebrowIcon={<Building2 size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-text-quaternary)]" />}
-      eyebrowLabel={t('title')}
+      eyebrowLabel={label ?? t('title')}
     >
       {(sessionEnabled) => (
         <div data-organization-sent={sentSources.join('\n')} className="contents">
