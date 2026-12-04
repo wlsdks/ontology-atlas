@@ -117,8 +117,13 @@ can be read.
 
 Every session's write judge sends a file directly in `deliverables/` (a
 Markdown name starting with neither `_` nor `.`) to the crate, which refuses a
-change under `## Mine` with its own advice line. A deliverable turn also
-refuses any write in the folder that is not such a file.
+change under `## Mine` and a `kind:` key in the frontmatter, each with its own
+advice line. A deliverable turn writes nothing else in the folder: only
+`deliverables/<YYYY-MM-DD>-<kind>.md` or `-<n>.md` from 2 up, the names the
+screen gives, with the kind one of `weekly`, `scope` and `field-note`. Any
+other file under `deliverables/` (`_template.md`, `notes.txt`, `x.MD`) is
+refused, so every write a turn lets through reaches the crate's judge. A
+write outside the folder is left to the app's own rules.
 
 ## Not yet
 
