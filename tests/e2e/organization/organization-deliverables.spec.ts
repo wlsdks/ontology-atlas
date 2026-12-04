@@ -52,7 +52,9 @@ test.describe("organization deliverables", () => {
     const copyButton = page.getByTestId("deliverable-copy");
     await expect(copyButton).toHaveAttribute("aria-disabled", "true");
     await expect(page.getByTestId("deliverable-copy-held")).toHaveText("Fix the 2 lines that carry a speaker's words first");
-    await copyButton.click();
+    // Unavailable but not disabled: it takes focus and answers Enter. Playwright clicks only an enabled control.
+    await copyButton.focus();
+    await page.keyboard.press("Enter");
     await expect(page.locator(":focus")).toHaveAttribute("data-testid", "deliverable-line");
     await expect(page.locator(":focus")).toContainText("We pay around 450 refunds a month.");
 
