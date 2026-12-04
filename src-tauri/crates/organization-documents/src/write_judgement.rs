@@ -245,23 +245,26 @@ mod tests {
     }
 
     #[test]
-    fn a_fact_keeps_its_ruling_as_any_claim_does() {
-        let as_fact = |text: String| {
+    fn a_write_that_renames_a_ruled_out_fact_by_case_alone_is_refused() {
+        let as_fact = |text: String, name: &str| {
             text.replace(
                 "  - says: threshold\n",
-                "  - says: fact\n    name: refunds above 500\n",
+                &format!("  - says: fact\n    name: {name}\n"),
             )
         };
-        let ruled = as_fact(document(Some("2026-11-21"), "", "above 500"));
-        let plain = as_fact(document(None, "", "above 500"));
+        let ruled = as_fact(
+            document(Some("2026-11-21"), "", "above 500"),
+            "refunds above 500",
+        );
+        let recased = as_fact(
+            document(Some("2026-11-21"), "", "above 500"),
+            "Refunds Above 500",
+        );
         assert_eq!(
-            codes(PATH, &plain, CurrentFile::Text(&ruled)).0,
+            codes(PATH, &recased, CurrentFile::Text(&ruled)).0,
             ["ruling-changed"]
         );
-        assert_eq!(
-            codes(PATH, &ruled, CurrentFile::Text(&ruled)),
-            (vec![], vec![])
-        );
+        assert_eq!(codes(PATH, &ruled, CurrentFile::Text(&ruled)).0, NONE);
     }
 
     #[test]

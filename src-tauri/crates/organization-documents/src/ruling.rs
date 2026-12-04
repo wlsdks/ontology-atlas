@@ -459,4 +459,65 @@ mod tests {
             Err(RulingRefusal::NotStanding { .. })
         ));
     }
+
+    #[test]
+    fn a_ruling_on_a_relation_and_one_on_a_fact_named_after_it_touch_only_their_own_claims() {
+        let claim = |says: &str, answer: &str, when: &str| {
+            let (key, extra) = match says.strip_prefix("fact:") {
+                Some(name) => ("value", format!("    name: {name}\n")),
+                None => ("to", String::new()),
+            };
+            let says = if extra.is_empty() { says } else { "fact" };
+            format!("  - says: {says}\n{extra}    {key}: \"{answer}\"\n    basis: seen\n    when: {when}\n    source: sources/manual.md\n    quote: \"seen on {when}\"\n")
+        };
+        let role = "---\ntype: role\ntitle: R\nsummary: S.\nclaims: []\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n";
+        let decision = format!(
+            "---\ntype: decision\ntitle: D\nsummary: S.\nclaims:\n{}{}{}{}---\n\n## Summary\n\n## Open questions\n\n## My reading\n",
+            claim("decided_by", "organization/roles/a", "2026-11-01"),
+            claim("decided_by", "organization/roles/b", "2026-11-02"),
+            claim("fact:decided_by", "organization/roles/a", "2026-11-01"),
+            claim("fact:decided_by", "someone else", "2026-11-02"),
+        );
+        let slug = "organization/decisions/d";
+        let read = [
+            ("organization/roles/a", role.to_string()),
+            ("organization/roles/b", role.to_string()),
+            (slug, decision),
+        ]
+        .into_iter()
+        .map(|(slug, text)| {
+            (
+                slug.to_string(),
+                OrganizationDocument::read(text).map_err(|reason| reason.to_string()),
+            )
+        })
+        .collect();
+        let folder = crate::folder_read::judge_folder(
+            read,
+            |cited| {
+                cited
+                    .into_iter()
+                    .map(|path| (path, crate::source_text::SourceText::NotReadableHere))
+                    .collect()
+            },
+            Vec::new(),
+            std::collections::BTreeSet::new(),
+        );
+        let on_relation = rule_out(
+            &folder,
+            slug,
+            "decided_by",
+            "organization/roles/a",
+            "2026-11-25",
+        );
+        assert_eq!(on_relation.unwrap().claims, [1]);
+        let on_fact = rule_out(
+            &folder,
+            slug,
+            "fact:decided_by",
+            "organization/roles/a",
+            "2026-11-25",
+        );
+        assert_eq!(on_fact.unwrap().claims, [3]);
+    }
 }
