@@ -252,7 +252,7 @@ pub fn layout_clustered_graph(input: &ClusteredInput) -> ClusteredLayout {
         }
     }
     for neighbours in &mut adjacency {
-        neighbours.sort_by(|a, b| a.0.cmp(&b.0));
+        neighbours.sort_by_key(|&(neighbour, _)| neighbour);
     }
 
     let held: Vec<Option<Point>> = bodies

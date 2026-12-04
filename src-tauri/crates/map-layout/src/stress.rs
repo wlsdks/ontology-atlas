@@ -131,13 +131,9 @@ fn pick_pivots(graph: &Graph, count: usize) -> (Vec<usize>, Vec<Vec<f64>>) {
     while pivots.len() < count.min(n) {
         let mut next = None;
         let mut far = -1.0;
-        for node in 0..n {
+        for (node, &kept) in nearest.iter().enumerate() {
             // An unreached node is the farthest of all.
-            let reach = if nearest[node].is_finite() {
-                nearest[node]
-            } else {
-                f64::MAX
-            };
+            let reach = if kept.is_finite() { kept } else { f64::MAX };
             if reach > far && !pivots.contains(&node) {
                 far = reach;
                 next = Some(node);
