@@ -1,20 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { Building2, PenLine } from 'lucide-react';
+import { Building2, PenLine, Plug } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
 import { useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { appLocaleOf } from '@/i18n/locales';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { turnScreen, useActiveTurn, useTurnStage, useWorkRunSnapshot, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { cn } from '@/shared/lib/cn';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import type {
   Deliverable,
+  DeliverableAnswer,
   DeliverableCite,
   DeliverableKind,
+  DeliverableLine,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -133,6 +136,12 @@ export function DeliverablesPage() {
     (says: string, answer: string) => (says === 'state' && t.has(`states.${answer}`) ? t(`states.${answer}`) : answer),
     [t],
   );
+  // The standing claims behind a cited answer, so the panel can open each one's source with its quote.
+  const claimsBehind = useCallback((cite: DeliverableCite, answer: DeliverableAnswer) => {
+    const relation = overview?.documents.find((doc) => doc.slug === cite.slug)?.relations.find((one) => one.says === cite.says);
+    const standing = relation?.answers.find((one) => one.standing && one.answer === answer.answer && one.to === answer.to);
+    return standing ? standing.claims.filter((claim) => claim.ruledOut === null) : [];
+  }, [overview]);
   const placeLabel = useCallback((cite: DeliverableCite) => {
     const fact = factName(cite.says);
     return `${cite.title || cite.slug} · ${fact ?? relationLabel(cite.says)}`;
@@ -156,7 +165,9 @@ export function DeliverablesPage() {
     setDockOpen(true);
   }, [folder, setDockOpen, snapshot]);
   const dockReady = agent.route === 'agent' && Boolean(agent.runtime && rootPath) && organizationFolder;
-  const blockedReason = running ? t('turnRunning') : dockReady ? null : tConnect('title');
+  // Detecting the agent is a moment, not a refusal: it says so; only with none set up does it offer the setup.
+  const agentConnecting = organizationFolder && !dockReady && agent.route !== 'unavailable';
+  const blockedReason = running ? t('turnRunning') : dockReady ? null : agentConnecting ? tConnect('connecting') : tConnect('title');
 
   const { start: startAgent, withdraw } = agent;
   const send = useCallback((next: StartingRequest, shown: string) => {
@@ -278,6 +289,17 @@ export function DeliverablesPage() {
     }
   };
 
+  const lineEvidence = (line: DeliverableLine) => (
+    <DeliverableLinePanel line={line} placeLabel={placeLabel} claimsBehind={claimsBehind} rootPath={rootPath} onClose={() => setPressed(null)} />
+  );
+  // The evidence a press opened is brought into view where it stands: under the line or beside it.
+  const pressedKey = pressed ? `${pressed.path}#${lineKey(pressed.address)}` : null;
+  useEffect(() => {
+    if (!pressedKey) return;
+    const shown = [...document.querySelectorAll<HTMLElement>('[data-testid="deliverable-line-panel"]')].find((panel) => panel.offsetParent !== null);
+    // Optional call: jsdom has no scroller.
+    shown?.scrollIntoView?.({ block: 'nearest' });
+  }, [pressedKey]);
   const documentActions = (deliverable: Deliverable) => {
     const held = linesHoldingCopy(deliverable);
     const fixable = deliverable.problem ? 0 : linesOf(deliverable).filter(isMarkedForFixing).length;
@@ -407,7 +429,17 @@ export function DeliverablesPage() {
           ) : hasRows ? (
             <div className="@container/deliverables flex min-w-0 flex-col gap-4">
               {blockedReason && !running ? (
-                <p data-testid="deliverables-blocked" className="text-label leading-label text-[color:var(--color-text-tertiary)]">{blockedReason}</p>
+                agentConnecting ? (
+                  <p data-testid="deliverables-connecting" role="status" className="flex items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
+                    <Plug size={ICON_SIZE.sm} aria-hidden />
+                    {blockedReason}
+                  </p>
+                ) : (
+                  <Link {...DESTINATION_ADDRESS.agents} data-testid="deliverables-agent-setup" className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent', hoverInk: 'strong' }), 'self-start gap-1.5')}>
+                    <Plug size={ICON_SIZE.sm} aria-hidden />
+                    {blockedReason}
+                  </Link>
+                )
               ) : null}
               <div className="grid min-w-0 gap-6 @[48rem]/deliverables:grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)]">
                 <nav aria-label={t('deliverables.title')} className="min-w-0 @[48rem]/deliverables:sticky @[48rem]/deliverables:top-19 @[48rem]/deliverables:self-start">
@@ -442,11 +474,13 @@ export function DeliverablesPage() {
                           selectedLine={pressedLine && pressed ? pressed.address : null}
                           onSelectLine={(address) => setPressed({ path: selected.path, address })}
                           actions={documentActions(selected)}
+                          evidence={pressedLine ? lineEvidence(pressedLine) : null}
                         />
                       )}
                       {pressedLine ? (
-                        <div className="min-w-0 border-t border-[color:var(--color-divider)] pt-6 @[64rem]/deliverables:sticky @[64rem]/deliverables:top-19 @[64rem]/deliverables:max-h-[calc(100dvh-6rem)] @[64rem]/deliverables:self-start @[64rem]/deliverables:overflow-y-auto @[64rem]/deliverables:border-l @[64rem]/deliverables:border-t-0 @[64rem]/deliverables:pl-6 @[64rem]/deliverables:pt-0">
-                          <DeliverableLinePanel line={pressedLine} placeLabel={placeLabel} onClose={() => setPressed(null)} />
+                        // Beside the document only where the slot has room; narrower, it stands under the pressed line.
+                        <div data-testid="deliverable-evidence-side" className="hidden min-w-0 @[64rem]/deliverables:sticky @[64rem]/deliverables:top-19 @[64rem]/deliverables:block @[64rem]/deliverables:max-h-[calc(100dvh-6rem)] @[64rem]/deliverables:self-start @[64rem]/deliverables:overflow-y-auto @[64rem]/deliverables:border-l @[64rem]/deliverables:border-[color:var(--color-divider)] @[64rem]/deliverables:pl-6">
+                          {lineEvidence(pressedLine)}
                         </div>
                       ) : null}
                     </div>

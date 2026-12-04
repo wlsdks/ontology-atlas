@@ -47,11 +47,18 @@ export function DeliverableDocument({
   selectedLine,
   onSelectLine,
   actions,
+  evidence = null,
 }: {
   deliverable: Deliverable;
   selectedLine: LineAddress | null;
   onSelectLine: (address: LineAddress) => void;
   actions: React.ReactNode;
+  /**
+   * What the pressed line rests on, drawn under it while the page's slot has no room for the side
+   * column (`@container/deliverables` below 64rem): beside a docked conversation the slot narrows
+   * and a column after the document would stand far below the line.
+   */
+  evidence?: React.ReactNode;
 }) {
   const t = useTranslations('organization');
   const counts = marksThatOccur(deliverable.counts, DELIVERABLE_MARKS);
@@ -93,6 +100,17 @@ export function DeliverableDocument({
               const address = { section: sectionIndex, line: lineIndex };
               const key = lineKey(address);
               const flagged = isFlagged(line) && (line.numbersNotFound.length > 0 || deliverable.forCustomer);
+              // A line with no mark cites nothing: pressing it would show nothing, so it is text.
+              if (!line.mark && line.cites.length === 0) {
+                return (
+                  <li key={lineIndex} className="min-w-0">
+                    <div data-testid="deliverable-line-plain" data-line={key} className="grid min-w-0 grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-x-3 px-2 py-1.5">
+                      <span aria-hidden />
+                      <span className="min-w-0 break-words text-body leading-body text-[color:var(--color-text-primary)]">{line.text}</span>
+                    </div>
+                  </li>
+                );
+              }
               return (
                 <li key={lineIndex} className="min-w-0">
                   <button
@@ -117,6 +135,11 @@ export function DeliverableDocument({
                       {flagged ? <FlagLines line={line} forCustomer={deliverable.forCustomer} /> : null}
                     </span>
                   </button>
+                  {selected === key && evidence ? (
+                    <div data-testid="deliverable-evidence-inline" className="mb-2 ml-8 mt-1 border-l border-[color:var(--color-divider)] pl-4 @[64rem]/deliverables:hidden">
+                      {evidence}
+                    </div>
+                  ) : null}
                 </li>
               );
             })}
