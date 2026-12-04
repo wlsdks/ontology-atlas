@@ -22,7 +22,7 @@ pub use deliverable_file::{
     DELIVERABLES_DIR,
 };
 pub use deliverables::{
-    deliverable, deliverables, Cite, CitedAnswer, Deliverable, DeliverableLine, DeliverableSection,
+    deliverables, Cite, CitedAnswer, Deliverable, DeliverableLine, DeliverableSection,
     Deliverables, ListedDeliverable, Mark, MarkCounts,
 };
 pub use document_judgement::{

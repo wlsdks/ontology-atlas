@@ -25,12 +25,13 @@ deliverable never carries it and never makes the folder a codebase folder.
 
 ## What the tab shows
 
-Two native reads give everything: `organization_deliverables` lists the files
-with the count of their lines' marks, and `organization_deliverable` judges one
-file line by line against the folder. The crate `organization-documents`
-computes both; the screen draws them and decides no rule. Every deliverable is
-read whole when the list is read, so the list can draw each line's mark in
-order.
+One native read gives everything: `organization_deliverables` reads the folder
+once and answers the list, each file with the count of its lines' marks, and
+every file judged line by line against that same read, so a row and the
+document it opens never disagree. The crate `organization-documents` computes
+it; the screen draws it and decides no rule. Until the first read answers, the
+list shows the wait mark and offers no kind to write; a failed read says why,
+with Read again.
 
 - **No organization documents yet:** a stage that sends the person to
   Organization: "Read your sources in Organization first."

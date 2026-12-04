@@ -165,10 +165,14 @@ pub struct ListedDeliverable {
     pub problem: Option<String>,
 }
 
+/// One read of the folder's deliverables: the list, and every one of them judged line by line
+/// from the same read, so a row and the document it opens never disagree.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Deliverables {
     /// Newest `written` first, then by path; a file with no date last.
     pub items: Vec<ListedDeliverable>,
+    /// Each listed deliverable judged whole, in the order of `items`.
+    pub documents: Vec<Deliverable>,
 }
 
 /// What a cited place gives the line's flags.
@@ -545,41 +549,33 @@ fn names(text: &str, name: &str) -> bool {
     })
 }
 
-/// Every deliverable of the folder on `today`, newest first.
+/// Every deliverable of the folder on `today`, newest first, each judged whole.
 pub fn deliverables(folder: &FolderRead, today: &str) -> Deliverables {
     let reading = DeliverableReading::new(folder, today);
-    let mut items: Vec<ListedDeliverable> = folder
+    let mut documents: Vec<Deliverable> = folder
         .deliverable_files
         .iter()
-        .map(|file| {
-            let judged = reading.deliverable(file);
-            ListedDeliverable {
-                path: judged.path,
-                kind: judged.kind,
-                title: judged.title,
-                written: judged.written,
-                counts: judged.counts,
-                flagged: judged.flagged,
-                problem: judged.problem.map(|problem| problem.code),
-            }
-        })
+        .map(|file| reading.deliverable(file))
         .collect();
-    items.sort_by(|left, right| {
+    documents.sort_by(|left, right| {
         right
             .written
             .cmp(&left.written)
             .then_with(|| left.path.cmp(&right.path))
     });
-    Deliverables { items }
-}
-
-/// The deliverable at the vault path `path` on `today`, `None` when the folder holds none there.
-pub fn deliverable(folder: &FolderRead, path: &str, today: &str) -> Option<Deliverable> {
-    let file = folder
-        .deliverable_files
+    let items = documents
         .iter()
-        .find(|file| file.path == path)?;
-    Some(DeliverableReading::new(folder, today).deliverable(file))
+        .map(|judged| ListedDeliverable {
+            path: judged.path.clone(),
+            kind: judged.kind,
+            title: judged.title.clone(),
+            written: judged.written.clone(),
+            counts: judged.counts,
+            flagged: judged.flagged,
+            problem: judged.problem.as_ref().map(|problem| problem.code.clone()),
+        })
+        .collect();
+    Deliverables { items, documents }
 }
 
 #[cfg(test)]
@@ -593,6 +589,14 @@ mod tests {
     use crate::source_text::SourceText;
 
     const TODAY: &str = "2026-11-25";
+
+    /// The deliverable at `path` as the folder's one read judges it.
+    fn deliverable(folder: &FolderRead, path: &str, today: &str) -> Option<Deliverable> {
+        deliverables(folder, today)
+            .documents
+            .into_iter()
+            .find(|found| found.path == path)
+    }
     const LEAD: &str = "organization/roles/lead";
     const CLERK: &str = "organization/roles/clerk";
     const WORK: &str = "organization/work/claims";
@@ -699,7 +703,13 @@ mod tests {
                 "Intake",
                 &[
                     written("done_by", LEAD),
-                    claim("done_by", CLERK, "said", Some(CLERK), "I do the intake too."),
+                    claim(
+                        "done_by",
+                        CLERK,
+                        "said",
+                        Some(CLERK),
+                        "I do the intake too.",
+                    ),
                 ],
             ),
             document(
