@@ -81,7 +81,7 @@ test("a folder that cannot be read says so with Read again, which then reads it"
   await page.getByTestId("organization-read-again").click();
   await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
   await showList(page);
-  await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "1");
+  await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "2");
 });
 
 /** A claim whose quote the crate does not find in its source: set aside, never refused. */
@@ -160,7 +160,7 @@ test.describe("organization read-the-sources turn", () => {
       "1 claims added · 1 new places where accounts differ · 0 things no longer unknown",
     );
     await expect(page.getByTestId("organization-drawing-working")).toHaveCount(0);
-    await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "1");
+    await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "2");
     // The review was sent and never read: it stays unread.
     expect((await bridgeState(page)).logged).toEqual([{ sources: [STANDUP], writer: expect.stringMatching(/^agent:/) }]);
   });

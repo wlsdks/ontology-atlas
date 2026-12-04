@@ -270,8 +270,8 @@ fn judge_claim(
         report("name-not-on-fact".into(), format!("{says} takes no name"));
     }
     let (answer_kind, answer_key) = match table_row {
-        Some((_, row)) if !is_fact => (row.answer, row.answer_key()),
-        _ => (AnswerKind::Literal, "value"),
+        Some((_, row)) => (row.answer, row.answer_key()),
+        None => (AnswerKind::Literal, "value"),
     };
     let other_key = if answer_key == "to" { "value" } else { "to" };
     let answer_text = raw
@@ -283,8 +283,8 @@ fn judge_claim(
         return None;
     };
     let (relation_index, says) = match table_row {
-        Some((index, row)) if !is_fact => (index, row.says.to_string()),
-        _ => (
+        Some((index, row)) => (index, row.says.to_string()),
+        None => (
             RELATIONS.len(),
             fact_says(&judge_fact(raw, answer_text, &mut report)),
         ),

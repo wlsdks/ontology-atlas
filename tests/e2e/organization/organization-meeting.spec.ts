@@ -29,7 +29,7 @@ test.describe("organization before a meeting", () => {
     await expect(page.getByTestId("organization-meeting")).toHaveAttribute("data-meeting-stage", "noneTicked");
     await expect(page.getByTestId("organization-meeting-none-ticked")).toContainText("Who will be in the room?");
     // Seats with the most lines come first.
-    await expect(page.getByTestId("organization-seat")).toHaveText([/^Finance lead.*5$/, /^Claims team lead · Rui.*2$/, /^Engineer.*1$/, /^Operations manager0$/]);
+    await expect(page.getByTestId("organization-seat")).toHaveText([/^Finance lead.*5$/, /^Claims team lead · Rui.*3$/, /^Engineer.*1$/, /^Operations manager0$/]);
 
     await expect(page.getByTestId("organization-seat").first().getByRole("img", { name: "5 lines for this seat" })).toHaveAttribute("title", "5 lines for this seat");
     await page.getByTestId("organization-seat").filter({ hasText: "Claims team lead" }).click();
