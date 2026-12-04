@@ -307,7 +307,7 @@
       "refusal": {
         "type": "请从七种类型中选择一种。",
         "title": "需要名称，最多 120 个字符。",
-        "titleTaken": "已有同名的{type}：{title}。",
+        "titleTaken": "已有同名的 {type}：{title}。",
         "titleTakenUnnamed": "已有同类型、同名称的文档。",
         "basis": "请选择你是怎么知道的：听说的，还是亲眼所见。",
         "writtenByHand": "这里创建的关系是听到或看到的。组织写下的文档请在组织中读取。",
