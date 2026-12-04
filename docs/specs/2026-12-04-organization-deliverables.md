@@ -110,9 +110,9 @@ written: 2026-11-25
 
 `weekly` and `scope` are for the customer; `field-note` is not.
 
-In a section that **states**, every line cites at least one place. "Decisions needed" lines
-cite a decision; "Waiting on" lines cite a commitment. In a section that **proposes**, a line
-may cite, and is judged if it does.
+In a section that **states**, every line cites at least one place. A line that says something
+is not known cites the empty place itself. In a section that **proposes**, a line may cite,
+and is judged if it does.
 
 ### What Atlas says about a line
 
@@ -122,7 +122,8 @@ line's mark is the weakest of its citations, in this order:
 | The line cites | Mark |
 |---|---|
 | nothing, in a section that states | **unsupported** |
-| a place that does not exist or has no standing answer | **gone** |
+| a place that does not exist | **gone** |
+| a place the folder expects and has no answer for yet | **unknown** |
 | a place where accounts differ and nobody has ruled | **unsettled** |
 | places whose standing answer rests only on said claims | **said** |
 | places resting on something seen, and no written claim | **seen** |
@@ -133,7 +134,8 @@ Two flags, beside the mark:
 
 - **A number not in the folder.** Each run of digits in a line that states (thousands
   separators dropped; the citation itself not counted) must appear in a standing answer or a
-  quote of a place the line cites. One that does not is named.
+  quote of a place the line cites, in that place's fact name, or in the cited document's
+  title. One that does not is named.
 - **Carries a speaker's words**, for `weekly` and `scope` only: the line holds a said or seen
   quote of the folder by the report's own-words rule, or it holds the name of a role's holder
   where that role is the speaker of a said or seen claim at a place the line cites.
@@ -214,12 +216,12 @@ Line        { text, mark: Mark|null, cites: Cite[], numbersNotFound: string[],
 Cite        { place, slug, title, type, says, state: Mark,
               answers: Answer[] }
 Answer      { answer, to: string|null, written: number, said: number, seen: number, latest }
-Counts      { unsupported, gone, unsettled, said, seen, paper }
-Mark        = "unsupported" | "gone" | "unsettled" | "said" | "seen" | "paper"
+Counts      { unsupported, gone, unknown, unsettled, said, seen, paper }
+Mark        = "unsupported" | "gone" | "unknown" | "unsettled" | "said" | "seen" | "paper"
 Problem     { code, detail }
 ```
 
-`Line.text` is the line without its citations. `text` on a deliverable is the raw file, set
+`kind`, `title` and `written` are null only on a file with a problem. `Line.text` is the line without its citations. `text` on a deliverable is the raw file, set
 only when `problem` is. `Cite.answers` never holds a quote or a speaker: the panel links into
 Organization for those.
 
@@ -227,7 +229,7 @@ Organization for those.
 
 1. A line citing a place with a standing written claim reads on paper; only said claims,
    said; a seen claim and no written, seen; a differing place nobody ruled, unsettled; a
-   missing place or one with no standing answer, gone; no citation in a stating section,
+   missing place, gone; an expected place with no answer yet, unknown; no citation in a stating section,
    unsupported; no citation in a proposing section, no mark. A line with several citations
    takes the weakest. Each has a test with its neighbour.
 2. A line stating "3,500" that cites a place whose answer is "around 3,500" has no number
@@ -265,3 +267,13 @@ Organization for those.
 ## Revisions
 
 - 2026-12-04: first version.
+- 2026-12-04: after the first sealed draft of a weekly update. A number may also be found in
+  the cited fact's name or the cited document's title: a line citing the fact "top reason for
+  holds, rank 1" was otherwise flagged for the "1" of its own name.
+- 2026-12-04: after the rules ran on the two sealed drafts (weekly: 22 lines, scope: 67 lines,
+  no line unsupported, no flag). A seventh mark, unknown: lines saying "nobody knows who
+  decides this" had nothing true to cite and came out "on paper" through an unrelated place,
+  and the drafting agent reported it could not cite two empty places. The request now lists
+  the folder's not-known places and caps a section at seven lines: the first scope ran to 21
+  findings. The rule that a "Decisions needed" line cites a decision is dropped: the request
+  says it and no code holds it.
