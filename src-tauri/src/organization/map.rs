@@ -161,9 +161,8 @@ fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> OrganizationMap {
 }
 
 /// The organization map of the granted folder at `root_path` on `today`, keeping each `held`
-/// position (a slug that is no longer a document is ignored). The folder is read on the read pool
-/// and placed on the layout pool; only a folder that is not granted or cannot be opened fails the
-/// call.
+/// position (a slug that is no longer a document is ignored). The folder is read and placed on the
+/// read pool; only a folder that is not granted or cannot be opened fails the call.
 #[tauri::command]
 pub(crate) async fn organization_map(
     root_path: String,
@@ -171,11 +170,13 @@ pub(crate) async fn organization_map(
     held: Vec<HeldPosition>,
 ) -> Result<OrganizationMap, String> {
     let vault = open(&root_path)?;
-    let graph = run_on(Pool::Read, move || {
-        Ok(organization_graph(&read_folder(&vault), &today))
+    Ok(run_on(Pool::Read, move || {
+        Ok(place(
+            organization_graph(&read_folder(&vault), &today),
+            &held,
+        ))
     })
-    .await?;
-    Ok(run_on(Pool::Layout, move || Ok(place(graph, &held))).await?)
+    .await?)
 }
 
 #[cfg(test)]
