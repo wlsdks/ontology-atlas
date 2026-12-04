@@ -380,6 +380,9 @@
     "progress": "{current} / {total}",
     "skip": "건너뛰기",
     "back": "이전",
+    "organizationAsk": "코드가 아니라 고객 조직의 메모와 문서인가요?",
+    "organizationUse": "조직 폴더로 쓰기",
+    "organizationFailed": "조직 폴더로 바꾸지 못했어요. 폴더의 쓰기 권한을 확인해 주세요.",
     "agent": {
       "title": "코딩 에이전트 연결",
       "bodyFound": "이 컴퓨터에서 코딩 에이전트를 찾았어요. 연결하면 대화하면서 온톨로지를 같이 채울 수 있어요.",

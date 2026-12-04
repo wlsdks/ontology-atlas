@@ -27,6 +27,7 @@ import { TopologyScopeReadout } from "../map-readouts/TopologyScopeReadout";
 import { resolveMapScopeCount } from "../../lib/map-scope/resolve-count";
 import { TopologyMapRenderer, type TopologyMapRendererProps } from "./TopologyMapRenderer";
 import { TopologyNoMatchesState } from "../map-overlays/TopologyNoMatchesState";
+import { useOrganizationOffer } from "../../model/use-organization-offer";
 const VaultStartSteps = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.VaultStartSteps })));
 const TopologyEmptyState = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.TopologyEmptyState })));
 const TopologyFitControl = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.TopologyFitControl })));
@@ -120,6 +121,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
     vault, changedSlugs, recentNeedsVaultOpen, setRecentNeedsVaultOpen, needsVaultReason, setNeedsVaultReason
   } = topologyVaultReadModel;
   const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent } = topologyAgentOrchestration;
+  const organizationOffer = useOrganizationOffer(vault.manifest?.docs ?? null);
   const { t, neural, hexBoard } = topologyPreferences;
   const { canvasSelectedSlug, localGraphProjects, isSynthetic, ontologyMapGraph, resolvedRealmSlug } = topologyGraphProjection;
   const { handleClose, handleSelect } = topologyNavigationActions;
@@ -203,6 +205,8 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                   // (`docs/DECISIONS.md`, entry 90);
                   // chat has its own doors.
                   onOpenAgentConnect={() => void navigate(DESTINATION_ADDRESS.agents)}
+                  onUseAsOrganization={organizationOffer ? () => void organizationOffer.turnIntoOrganization() : null}
+                  organizationBusy={organizationOffer?.busy ?? false}
                 />
               </SilentSuspense>
             ) : topologyOverlayState.kind === "structural-empty" ? (

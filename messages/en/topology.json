@@ -380,6 +380,9 @@
     "progress": "{current} / {total}",
     "skip": "Skip",
     "back": "Back",
+    "organizationAsk": "Notes and documents from a customer organization, not code?",
+    "organizationUse": "Use as an organization folder",
+    "organizationFailed": "The folder could not be made an organization folder. Check that it can be written to.",
     "agent": {
       "title": "Connect a coding agent",
       "bodyFound": "Found a coding agent on this computer. Connect it to fill the ontology together in conversation.",
