@@ -1,0 +1,56 @@
+/*
+ * The organization map (src/widgets/organization-map). Neutral inks at rest: a document is a quiet
+ * disc, a unit a rounded square, its type a glyph inside, never a hue. The only colours at rest are
+ * the organization's two signals, accounts differ and past due, and the selection's indigo ring.
+ * Numbers are world units at camera scale 1 unless they end in `-px` (screen pixels).
+ */
+@layer base {
+  :root {
+    --organization-map-node-fill: var(--color-panel);
+    --organization-map-node-ring: var(--color-border-strong);
+    --organization-map-glyph: var(--color-text-secondary);
+    --organization-map-title: var(--color-text-secondary);
+    --organization-map-title-strong: var(--color-text-primary);
+    --organization-map-link: var(--color-text-quaternary);
+    --organization-map-link-lit: var(--color-text-tertiary);
+    --organization-map-stub: var(--color-text-tertiary);
+    --organization-map-ground: var(--color-canvas);
+    --organization-map-selected-ring: var(--color-indigo-accent);
+    --organization-map-focus-ring: var(--color-indigo-focus-ring);
+    --organization-map-differs: var(--color-organization-tension);
+    --organization-map-past-due: var(--color-organization-past-due);
+
+    /* A node's radius grows with the square root of the lines meeting it; the layout leaves 14 + 3·√degree. */
+    --organization-map-node-radius: 9;
+    --organization-map-node-radius-gain: 1.6;
+    /* Below this drawn radius the glyph gives way to a plain dot. */
+    --organization-map-dot-below-px: 7;
+    /* A press within this many pixels of a mark too small to aim at still takes it. */
+    --organization-map-pick-min-px: 6;
+    --organization-map-title-px: 11;
+    --organization-map-title-gap-px: 4;
+    --organization-map-link-label-px: 10;
+    /* The alpha of everything a selection does not touch. */
+    --organization-map-recede-alpha: 0.16;
+    --organization-map-stub-length: 9;
+    --organization-map-stub-ring: 2.6;
+
+    /* The feel, the code map's own numbers so both maps move alike. */
+    --organization-map-hysteresis-px: 7;
+    --organization-map-tug-1hop: 0.45;
+    --organization-map-tug-2hop: 0.15;
+    --organization-map-tug-radius: 600;
+    --organization-map-mass-heavy-degree: 12;
+    --organization-map-mass-angfreq: 16;
+    --organization-map-mass-heavy-zeta: 0.55;
+    --organization-map-drop-max: 14;
+    --organization-map-camera-angfreq-interactive: 15;
+    --organization-map-camera-angfreq-transition: 4.7;
+    --organization-map-release-window-ms: 80;
+    --organization-map-flick-min-speed: 0.05;
+    --organization-map-scale-max: 3;
+    /* The least scale, as a share of the scale that fits every document. */
+    --organization-map-zoom-out-ratio: 0.5;
+    --organization-map-fit-margin-px: 56;
+  }
+}

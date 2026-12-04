@@ -1,0 +1,60 @@
+import { stepTugAxis } from '@/shared/lib/map-canvas/pointer/drag-tug';
+import type { MapPoint, OrganizationMapDocument } from './organization-map-input';
+
+/** How fast focus brightens and recedes, seconds: the base motion step. */
+const EMPHASIS_TAU_SECONDS = 0.06;
+const EMPHASIS_EPSILON = 0.004;
+
+/**
+ * One frame of focus: with a selection, the selected document and its neighbours ease to full ink and
+ * the rest to `recedeAlpha`; without one, everything to full. Reduced motion changes at once.
+ * Returns whether any document is still easing. O(n).
+ */
+export function stepEmphasis(
+  emphasis: Map<string, number>,
+  documents: readonly OrganizationMapDocument[],
+  lit: ReadonlySet<string> | null,
+  recedeAlpha: number,
+  dt: number,
+  reducedMotion: boolean,
+): boolean {
+  let easing = false;
+  for (const { slug } of documents) {
+    const target = lit === null || lit.has(slug) ? 1 : recedeAlpha;
+    const current = emphasis.get(slug) ?? 1;
+    const next = reducedMotion ? target : stepTugAxis(current, target, dt, EMPHASIS_TAU_SECONDS);
+    if (Math.abs(next - target) < EMPHASIS_EPSILON) emphasis.set(slug, target);
+    else {
+      emphasis.set(slug, next);
+      easing = true;
+    }
+  }
+  return easing;
+}
+
+/** Where a stub leaves a document: away from the mean direction of its neighbours, else up and right. O(links). */
+export function stubAngles(
+  documents: readonly OrganizationMapDocument[],
+  places: ReadonlyMap<string, MapPoint>,
+  neighbours: ReadonlyMap<string, ReadonlySet<string>>,
+): Map<string, number> {
+  const angles = new Map<string, number>();
+  for (const document of documents) {
+    if (document.notKnown.length === 0) continue;
+    const at = places.get(document.slug);
+    if (!at) continue;
+    let sx = 0;
+    let sy = 0;
+    for (const other of neighbours.get(document.slug) ?? []) {
+      const there = places.get(other);
+      if (!there) continue;
+      const length = Math.hypot(there.x - at.x, there.y - at.y);
+      if (length > 0) {
+        sx += (there.x - at.x) / length;
+        sy += (there.y - at.y) / length;
+      }
+    }
+    angles.set(document.slug, Math.hypot(sx, sy) > 1e-6 ? Math.atan2(-sy, -sx) : -Math.PI / 4);
+  }
+  return angles;
+}
