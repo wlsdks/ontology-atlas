@@ -133,6 +133,8 @@ export function OrganizationMapPage() {
   // The pick-a-target state runs from the selected document; it ends with the selection.
   const [pickingFrom, setPickingFrom] = useState<string | null>(null);
   const [cannotJoin, setCannotJoin] = useState<string | null>(null);
+  // Letting go of the selection, or choosing another document, ends the state for good.
+  if (pickingFrom !== null && pickingFrom !== selectedSlug) setPickingFrom(null);
   const picking = pickingFrom !== null && pickingFrom === selectedSlug ? pickingFrom : null;
   const pickingDocument = picking ? mapDocuments.get(picking) ?? null : null;
   const joinable = useMemo(() => {

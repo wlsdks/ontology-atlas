@@ -281,7 +281,7 @@
       "added": "{title} 추가됨",
       "drawRelation": "관계 그리기",
       "pickLine": "{title}에서 이을 노드를 누르세요",
-      "pickNone": "이을 수 없는 노드예요: {to}. 다른 노드를 누르세요",
+      "pickNone": "{from}에서 이을 수 없는 노드예요: {to}. 다른 노드를 누르세요",
       "pickCancel": "취소",
       "relationTitle": "{from}, {to} 잇기",
       "relationLabel": "관계",
