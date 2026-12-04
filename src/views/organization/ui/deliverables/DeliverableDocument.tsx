@@ -2,7 +2,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import type { Deliverable, DeliverableLine } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
-import { controlClass, InfoHint } from '@/shared/ui';
+import { controlClass } from '@/shared/ui';
 
 import { DELIVERABLE_MARKS } from '../../model/deliverables/deliverable-kinds';
 import { isFlagged, marksThatOccur } from '../../model/deliverables/deliverable-text';
@@ -37,29 +37,6 @@ function FlagLines({ line, forCustomer }: { line: DeliverableLine; forCustomer: 
   );
 }
 
-/** The seven shapes, once, quiet, beside the counts. */
-function MarkLegend() {
-  const t = useTranslations('organization');
-  return (
-    <InfoHint label={t('deliverables.legend')} className="flex-none">
-      <ul data-testid="deliverable-legend" className="flex flex-col gap-2">
-        {DELIVERABLE_MARKS.map((mark) => (
-          <li key={mark} className="flex min-w-0 items-center gap-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">
-            <span className="flex w-4 flex-none justify-center"><MarkGlyph mark={mark} /></span>
-            <span className="min-w-0">{t(`deliverables.marks.${mark}`)}</span>
-          </li>
-        ))}
-        <li className="flex min-w-0 items-center gap-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">
-          <span className="relative flex w-4 flex-none justify-center">
-            <span className="size-1.5 rounded-full bg-[color:var(--color-organization-past-due)]" />
-          </span>
-          <span className="min-w-0">{t('deliverables.flagged')}</span>
-        </li>
-      </ul>
-    </InfoHint>
-  );
-}
-
 /**
  * One deliverable as it will read: the kind and date, the title, the counts of its marks as shapes
  * with numbers, then each section's lines as rows with their mark in the margin. Pressing a line
@@ -85,7 +62,7 @@ export function DeliverableDocument({
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="flex min-w-0 flex-col gap-1">
             <p className={KICKER}>
-              <span>{deliverable.kind ? t(`deliverables.kinds.${deliverable.kind}.name`) : ''}</span>
+              <span>{deliverable.type ? t(`deliverables.kinds.${deliverable.type}.name`) : ''}</span>
               {deliverable.written ? <span>{deliverable.written}</span> : null}
             </p>
             <h2 id="deliverable-title" data-testid="deliverable-title" className="break-words text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
@@ -95,17 +72,15 @@ export function DeliverableDocument({
           <div className="flex flex-wrap items-center gap-2">{actions}</div>
         </div>
         {counts.length > 0 ? (
-          <div className="flex min-w-0 items-center justify-between gap-4">
-            <ul data-testid="deliverable-counts" aria-label={t('deliverables.countsLabel')} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-              {counts.map(([mark, count]) => (
-                <li key={mark} data-mark={mark} className="flex items-center gap-1.5 text-body leading-body tabular-nums text-[color:var(--color-text-secondary)]">
-                  <DeliverableMark mark={mark} />
-                  <span>{count}</span>
-                </li>
-              ))}
-            </ul>
-            <MarkLegend />
-          </div>
+          <ul data-testid="deliverable-counts" aria-label={t('deliverables.countsLabel')} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+            {counts.map(([mark, count]) => (
+              <li key={mark} data-mark={mark} className="flex items-center gap-1.5 text-body leading-body text-[color:var(--color-text-secondary)]">
+                <MarkGlyph mark={mark} />
+                <span>{t(`deliverables.marks.${mark}`)}</span>
+                <span className="tabular-nums text-[color:var(--color-text-primary)]">{count}</span>
+              </li>
+            ))}
+          </ul>
         ) : null}
       </header>
       {deliverable.sections.map((section, sectionIndex) => (

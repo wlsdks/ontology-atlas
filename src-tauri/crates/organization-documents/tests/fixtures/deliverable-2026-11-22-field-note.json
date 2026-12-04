@@ -1,6 +1,6 @@
 {
   "path": "deliverables/2026-11-22-field-note.md",
-  "kind": "field-note",
+  "type": "field-note",
   "title": "What the claims team asked for",
   "written": "2026-11-22",
   "forCustomer": false,
@@ -20,5 +20,5 @@
     "code": "sections",
     "detail": "4 sections, and a field-note has 5 before an optional ## Mine"
   },
-  "text": "---\nkind: field-note\ntitle: What the claims team asked for\nwritten: 2026-11-22\n---\n\n## The customer\n\n- A claims team that pays refunds [[organization/units/claims-team#part_of]].\n\n## What we observed\n\n- Refunds wait 9 days [[organization/work/refund-approval#takes]].\n\n## What they asked for\n\n- Faster refunds [[organization/goals/faster-refunds#wanted_by]].\n\n## What we recommend\n\n- A threshold check.\n"
+  "text": "---\ntype: field-note\ntitle: What the claims team asked for\nwritten: 2026-11-22\n---\n\n## The customer\n\n- A claims team that pays refunds [[organization/units/claims-team#part_of]].\n\n## What we observed\n\n- Refunds wait 9 days [[organization/work/refund-approval#takes]].\n\n## What they asked for\n\n- Faster refunds [[organization/goals/faster-refunds#wanted_by]].\n\n## What we recommend\n\n- A threshold check.\n"
 }

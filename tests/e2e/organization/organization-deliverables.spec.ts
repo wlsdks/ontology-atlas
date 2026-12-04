@@ -10,7 +10,7 @@ const SCOPE = "deliverables/2026-11-20-scope.md";
 const row = (page: Page, path: string) => page.locator(`[data-testid="deliverable-row"][data-path="${path}"]`);
 
 test.describe("organization deliverables", () => {
-  test("a deliverable reads with a mark on every line, a pressed line shows what it rests on and opens it in Organization, and the copy is held while a line carries a speaker's words and released on a document without one", async ({ page }) => {
+  test("a deliverable reads with a mark on every line, a pressed line shows what it rests on and opens it in Organization, and the copy stands unavailable, and says why, while a line carries a speaker's words and is released on a document without one", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await openOrganization(page, FIXTURE_OVERVIEW, { meeting: MEETING_TABLE });
@@ -49,17 +49,18 @@ test.describe("organization deliverables", () => {
 
     // The copy is held on the weekly update and names the lines; pressing it reaches the first.
     await row(page, WEEKLY).click();
-    await expect(page.getByTestId("deliverable-copy")).toHaveCount(0);
-    const held = page.getByTestId("deliverable-copy-held");
-    await expect(held).toHaveText("Fix the 2 lines that carry a speaker's words first");
-    await held.click();
+    const copyButton = page.getByTestId("deliverable-copy");
+    await expect(copyButton).toHaveAttribute("aria-disabled", "true");
+    await expect(page.getByTestId("deliverable-copy-held")).toHaveText("Fix the 2 lines that carry a speaker's words first");
+    await copyButton.click();
     await expect(page.locator(":focus")).toHaveAttribute("data-testid", "deliverable-line");
     await expect(page.locator(":focus")).toContainText("We pay around 450 refunds a month.");
 
     // The scope carries none: its copy is the Markdown without citations, and says once what a mark is not.
     await row(page, SCOPE).click();
     await expect(page.getByTestId("deliverable-copy-held")).toHaveCount(0);
-    await page.getByTestId("deliverable-copy").click();
+    await expect(copyButton).not.toHaveAttribute("aria-disabled", "true");
+    await copyButton.click();
     await expect(page.getByText("Read it before you send. A mark says what a line rests on, not that it is true.")).toBeVisible();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied.startsWith("# Refunds pilot scope\n\n## ")).toBe(true);

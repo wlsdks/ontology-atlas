@@ -128,7 +128,7 @@ export function DeliverableList({
                   <span className="min-w-0 truncate">{t('deliverables.problemShort')}</span>
                 </span>
               ) : (
-                <span className="flex-none">{item.kind ? t(`deliverables.kinds.${item.kind}.name`) : ''}</span>
+                <span className="flex-none">{item.type ? t(`deliverables.kinds.${item.type}.name`) : ''}</span>
               )}
               <span className="flex-none">{item.written ?? ''}</span>
               {document && !item.problem ? <MarkStrip deliverable={document} /> : null}

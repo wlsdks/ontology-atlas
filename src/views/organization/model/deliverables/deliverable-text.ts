@@ -28,8 +28,8 @@ export function isFlagged(line: DeliverableLine): boolean {
 }
 
 /** The lines whose speaker's words hold the copy; none for a kind that does not go to the customer. */
-export function linesHoldingCopy(deliverable: Pick<Deliverable, 'kind' | 'sections'>): DeliverableLine[] {
-  if (!isForCustomer(deliverable.kind)) return [];
+export function linesHoldingCopy(deliverable: Pick<Deliverable, 'type' | 'sections'>): DeliverableLine[] {
+  if (!isForCustomer(deliverable.type)) return [];
   return linesOf(deliverable).filter((line) => line.carriesSpeakerWords);
 }
 

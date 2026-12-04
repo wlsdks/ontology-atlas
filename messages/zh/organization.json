@@ -283,7 +283,6 @@
     "flagged": "文件夹中没有的数字，或发言人的原话",
     "numbersNotFound": "文件夹中没有的数字：{numbers}",
     "speakerWords": "含有发言人的原话",
-    "legend": "标记",
     "countsLabel": "各行的依据",
     "restsOn": "这一行的依据",
     "openInOrganization": "在组织中查看",

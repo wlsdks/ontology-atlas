@@ -30,7 +30,7 @@ describe('the copy', () => {
     const held = linesHoldingCopy(WEEKLY);
     expect(held.length).toBeGreaterThan(0);
     expect(held.every((line) => line.carriesSpeakerWords)).toBe(true);
-    expect(linesHoldingCopy({ ...WEEKLY, kind: 'field-note' })).toEqual([]);
+    expect(linesHoldingCopy({ ...WEEKLY, type: 'field-note' })).toEqual([]);
     expect(linesHoldingCopy(SCOPE)).toEqual([]);
   });
 });

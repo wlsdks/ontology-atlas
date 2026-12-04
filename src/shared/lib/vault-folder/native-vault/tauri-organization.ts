@@ -482,7 +482,8 @@ export type DeliverableCounts = Record<DeliverableMark, number>;
 /** A deliverable in the list: its counts, and the code of what breaks its shape, if anything. */
 export interface DeliverableListed {
   path: string;
-  kind: DeliverableKind | null;
+  /** Written `type:` in the file, as an organization document's is. */
+  type: DeliverableKind | null;
   title: string | null;
   written: string | null;
   counts: DeliverableCounts;
@@ -533,7 +534,8 @@ export interface DeliverableSection {
 /** One deliverable, each line judged against the folder. `text` is the raw file, set only with `problem`. */
 export interface Deliverable {
   path: string;
-  kind: DeliverableKind | null;
+  /** Written `type:` in the file, as an organization document's is. */
+  type: DeliverableKind | null;
   title: string | null;
   written: string | null;
   forCustomer: boolean;

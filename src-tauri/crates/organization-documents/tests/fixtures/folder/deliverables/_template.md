@@ -1,5 +1,5 @@
 ---
-kind: weekly
+type: weekly
 title:
 written:
 ---

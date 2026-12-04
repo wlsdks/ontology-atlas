@@ -57,7 +57,7 @@ const GOLDEN = (name: string) => JSON.parse(readFileSync(
 ));
 
 /** One deliverable as `organization_deliverable` answers it; the screen's fields are typed in the app. */
-export type DeliverableJson = { path: string; kind: string | null; title: string | null; sections: Array<{ heading: string; states: boolean; lines: Array<Record<string, unknown>> }>; [key: string]: unknown };
+export type DeliverableJson = { path: string; type: string | null; title: string | null; sections: Array<{ heading: string; states: boolean; lines: Array<Record<string, unknown>> }>; [key: string]: unknown };
 export type DeliverablesTable = { items: Array<{ path: string; [key: string]: unknown }>; documents: Record<string, DeliverableJson> };
 
 /**

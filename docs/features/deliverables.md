@@ -18,6 +18,11 @@ shape of a deliverable and its acceptance criteria live in
 organization folder shows the tab; in any other folder `/deliverables` lands
 where an unknown address does. `g v` goes to it where the rail shows it.
 
+A deliverable's frontmatter names its kind with `type:` (`weekly`, `scope` or
+`field-note`), `title:` and `written:`, as an organization document says
+`type:`: `kind:` marks a code concept everywhere else in a vault, so a
+deliverable never carries it and never makes the folder a codebase folder.
+
 ## What the tab shows
 
 Two native reads give everything: `organization_deliverables` lists the files

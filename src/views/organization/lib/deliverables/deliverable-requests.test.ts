@@ -28,7 +28,7 @@ describe('the write request', () => {
   it('names the one file, the kind in its order of sections, and the customer rules only for a customer kind', () => {
     const scope = buildWriteDeliverableRequest({ vaultRoot: ROOT, kind: 'scope', path: 'deliverables/2026-12-04-scope.md', today: '2026-12-04', overview: OVERVIEW, locale: 'ko' });
     expect(scope).toContain('쓰는 파일은 하나야: `deliverables/2026-12-04-scope.md`.');
-    expect(scope).toContain('kind: scope\ntitle: (한 줄 제목)\nwritten: 2026-12-04');
+    expect(scope).toContain('type: scope\ntitle: (한 줄 제목)\nwritten: 2026-12-04');
     expect(scope).toContain('1. 문제 (사실을 말하는 구획)');
     expect(scope).toContain('7. 아직 모르는 것 (사실을 말하는 구획)');
     expect(scope).toContain('## 고객에게 가는 문서라서');

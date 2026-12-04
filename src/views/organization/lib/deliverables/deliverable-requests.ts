@@ -108,7 +108,7 @@ function composeWriteRequest({ vaultRoot, kind, path, today, overview, locale }:
   const sections = words.sections.map((section, index) => language === 'ko'
     ? `${index + 1}. ${section.title} (${section.states ? '사실을 말하는 구획' : '제안하는 구획'}): ${section.guide}`
     : `${index + 1}. ${section.title} (${section.states ? 'a section that states' : 'a section that proposes'}): ${section.guide}`);
-  const frontmatter = ['---', `kind: ${kind}`, language === 'ko' ? 'title: (한 줄 제목)' : 'title: (a one-line title)', `written: ${today}`, '---'];
+  const frontmatter = ['---', `type: ${kind}`, language === 'ko' ? 'title: (한 줄 제목)' : 'title: (a one-line title)', `written: ${today}`, '---'];
   const head = [
     ...HEAD[language](path),
     '',

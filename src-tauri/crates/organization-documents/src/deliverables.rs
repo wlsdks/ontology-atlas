@@ -126,7 +126,9 @@ pub struct DeliverableSection {
 #[serde(rename_all = "camelCase")]
 pub struct Deliverable {
     pub path: String,
-    /// `None` when the file names no kind of the three.
+    /// `None` when the file names no kind of the three. Written `type:`, as an organization
+    /// document's is: `kind:` marks a code concept everywhere else in a vault.
+    #[serde(rename = "type")]
     pub kind: Option<DeliverableKind>,
     pub title: Option<String>,
     /// `None` when the file gives no date.
@@ -148,6 +150,7 @@ pub struct Deliverable {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ListedDeliverable {
     pub path: String,
+    #[serde(rename = "type")]
     pub kind: Option<DeliverableKind>,
     pub title: Option<String>,
     pub written: Option<String>,
@@ -666,7 +669,7 @@ mod tests {
             ""
         };
         format!(
-            "---\nkind: {kind}\ntitle: T\nwritten: 2026-11-25\n---\n\n## One\n\n{}\n## Two\n\n## Three\n\n## Four\n\n## Five\n\n{}\n{after_fifth}",
+            "---\ntype: {kind}\ntitle: T\nwritten: 2026-11-25\n---\n\n## One\n\n{}\n## Two\n\n## Three\n\n## Four\n\n## Five\n\n{}\n{after_fifth}",
             lines(stating),
             lines(fifth)
         )
@@ -886,7 +889,7 @@ mod tests {
     fn a_file_that_breaks_the_shape_is_a_problem_with_its_text_and_its_neighbour_is_judged() {
         let good = drafted("weekly", &[&at("fact:monthly claims"), "x"], &[]);
         let unknown_key = good.replace("written:", "author: Dana\nwritten:");
-        let unknown_kind = good.replace("kind: weekly", "kind: monthly");
+        let unknown_kind = good.replace("type: weekly", "type: monthly");
         let six_sections = format!("{good}\n## Six\n");
         let folder = folder_with(&[
             ("deliverables/a.md", unknown_key.clone()),
@@ -914,7 +917,7 @@ mod tests {
             rows,
             [
                 ("deliverables/a.md", Some("frontmatter"), 0, 0),
-                ("deliverables/b.md", Some("kind"), 0, 0),
+                ("deliverables/b.md", Some("type"), 0, 0),
                 ("deliverables/c.md", Some("sections"), 0, 0),
                 ("deliverables/d.md", None, 1, 1),
             ]

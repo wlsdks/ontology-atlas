@@ -283,7 +283,6 @@
     "flagged": "A number not in the folder, or a speaker's words",
     "numbersNotFound": "Not in the folder: {numbers}",
     "speakerWords": "Carries a speaker's words",
-    "legend": "Marks",
     "countsLabel": "What the lines rest on",
     "restsOn": "What this line rests on",
     "openInOrganization": "Open in Organization",

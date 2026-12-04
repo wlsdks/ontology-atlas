@@ -50,15 +50,9 @@ export function isOrganizationDocumentSlug(slug: string): boolean {
   return slug.startsWith(`${ORGANIZATION_DIR}/`);
 }
 
-/**
- * Where an organization folder keeps what the engineer sends; a deliverable's `kind:` (`weekly`,
- * `scope`, `field-note`) names its kind of document, never a concept.
- */
-const DELIVERABLES_DIR = 'deliverables';
-
-/** A concept the map draws, or would: any `kind:` outside `wiki/`, `organization/` and `deliverables/` but the README. */
+/** A concept the map draws, or would: any `kind:` outside `wiki/` and `organization/` but the README. */
 function isMapDocument(doc: VaultShapeDoc): boolean {
-  if (doc.slug.startsWith(`${WIKI_DIR}/`) || isOrganizationDocumentSlug(doc.slug) || doc.slug.startsWith(`${DELIVERABLES_DIR}/`)) return false;
+  if (doc.slug.startsWith(`${WIKI_DIR}/`) || isOrganizationDocumentSlug(doc.slug)) return false;
   const kind = doc.frontmatter?.kind;
   return typeof kind === "string" && kind.trim() !== "" && kind !== "vault-readme";
 }

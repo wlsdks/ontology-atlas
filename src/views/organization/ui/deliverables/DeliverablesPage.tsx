@@ -161,11 +161,11 @@ export function DeliverablesPage() {
     send({ rootPath, kind: 'write-deliverable', text, path, deliverableKind: kind }, t('deliverables.writeLine', { kind: kindName(kind) }));
   };
   const startFix = (deliverable: Deliverable) => {
-    if (!rootPath || !overview || blockedReason || !deliverable.kind) return;
+    if (!rootPath || !overview || blockedReason || !deliverable.type) return;
     const lines = linesOf(deliverable).filter(isMarkedForFixing);
     if (lines.length === 0) return;
-    const text = buildFixDeliverableRequest({ vaultRoot: rootPath, kind: deliverable.kind, path: deliverable.path, overview, lines, locale });
-    send({ rootPath, kind: 'fix-deliverable', text, path: deliverable.path, deliverableKind: deliverable.kind }, t('deliverables.fixLine', { count: lines.length }));
+    const text = buildFixDeliverableRequest({ vaultRoot: rootPath, kind: deliverable.type, path: deliverable.path, overview, lines, locale });
+    send({ rootPath, kind: 'fix-deliverable', text, path: deliverable.path, deliverableKind: deliverable.type }, t('deliverables.fixLine', { count: lines.length }));
   };
   const openingNonce = agent.openingRequest?.nonce ?? null;
   const giveBackRequest = useCallback((nonce: number) => {
@@ -223,7 +223,7 @@ export function DeliverablesPage() {
   const copy = async (deliverable: Deliverable) => {
     if (!(await copyText(deliverableMarkdown(deliverable)))) return;
     // The first copy of a customer document in this app session says, once, what a mark is not.
-    if (isForCustomer(deliverable.kind) && takeCopyWarning()) {
+    if (isForCustomer(deliverable.type) && takeCopyWarning()) {
       toast.show(t('deliverables.readBeforeSend'), 'info');
       return;
     }
@@ -247,19 +247,26 @@ export function DeliverablesPage() {
     const fixable = deliverable.problem ? 0 : linesOf(deliverable).filter(isMarkedForFixing).length;
     return (
       <>
-        {deliverable.problem ? null : held.length > 0 ? (
-          <button
-            type="button"
-            data-testid="deliverable-copy-held"
-            onClick={() => showFirstHeld(deliverable)}
-            className={cn(controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong' }), 'text-left text-[color:var(--color-organization-past-due)]')}
-          >
-            {t('deliverables.copyHeld', { count: held.length })}
-          </button>
-        ) : (
-          <Button variant="outline" size="sm" data-testid="deliverable-copy" onClick={() => void copy(deliverable)} className="atlas-touch-floor">
-            {t('deliverables.copy')}
-          </Button>
+        {deliverable.problem ? null : (
+          <span className="flex min-w-0 items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              data-testid="deliverable-copy"
+              aria-disabled={held.length > 0 || undefined}
+              aria-describedby={held.length > 0 ? 'deliverable-copy-held' : undefined}
+              // Held, the button still answers: it takes the person to the first line that holds it.
+              onClick={() => (held.length > 0 ? showFirstHeld(deliverable) : void copy(deliverable))}
+              className="atlas-touch-floor aria-disabled:cursor-not-allowed aria-disabled:opacity-55 aria-disabled:shadow-none"
+            >
+              {t('deliverables.copy')}
+            </Button>
+            {held.length > 0 ? (
+              <span id="deliverable-copy-held" data-testid="deliverable-copy-held" className="min-w-0 text-label leading-label text-[color:var(--color-text-tertiary)]">
+                {t('deliverables.copyHeld', { count: held.length })}
+              </span>
+            ) : null}
+          </span>
         )}
         {fixable > 0 ? (
           <Button

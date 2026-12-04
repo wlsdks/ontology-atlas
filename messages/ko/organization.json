@@ -283,7 +283,6 @@
     "flagged": "폴더에 없는 숫자나 말한 사람의 말",
     "numbersNotFound": "폴더에 없는 숫자: {numbers}",
     "speakerWords": "말한 사람의 말이 들어 있어요",
-    "legend": "표시",
     "countsLabel": "줄의 근거",
     "restsOn": "이 줄의 근거",
     "openInOrganization": "조직에서 보기",

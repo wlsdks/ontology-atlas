@@ -353,7 +353,7 @@ mod tests {
     fn a_deliverable_write_that_changes_mine_is_refused_and_any_other_change_is_not() {
         const DELIVERABLE: &str = "deliverables/2026-11-25-weekly.md";
         let weekly = |line: &str, mine: &str| {
-            format!("---\nkind: weekly\ntitle: Week\nwritten: 2026-11-25\n---\n\n## Where things stand\n\n- {line}\n\n## Mine\n{mine}")
+            format!("---\ntype: weekly\ntitle: Week\nwritten: 2026-11-25\n---\n\n## Where things stand\n\n- {line}\n\n## Mine\n{mine}")
         };
         let on_disk = weekly("About 3,000 a month.", "Ask Dana first.\n");
         let judged = |text: &str, current: CurrentFile<'_>| codes(DELIVERABLE, text, current);
