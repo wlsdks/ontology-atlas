@@ -1,13 +1,16 @@
 //! An agent's write, judged before it reaches the folder. Refused, so the write does not land:
-//! a path outside `organization/<folder of its type>/<slug>.md`, a claim that gains or loses
-//! `ruled_out`, a `## My reading` that is not what was on disk, and a file on disk that cannot be
-//! read, so neither can be compared. Set aside, so the write lands and the folder's next read
-//! leaves those claims out of every count: everything else the shape and the quote check find.
+//! a path outside `organization/<folder of its type>/<slug>.md` and `deliverables/<name>.md`, a
+//! claim that gains or loses `ruled_out`, a `## My reading` or a deliverable's `## Mine` that is
+//! not what was on disk, and a file on disk that cannot be read, so neither can be compared. Set
+//! aside, so the write lands and the folder's next read leaves those claims out of every count:
+//! everything else the shape and the quote check find. A deliverable has nothing set aside: the
+//! folder's read reports a deliverable that breaks its shape.
 
 use std::collections::{BTreeSet, HashMap};
 
 use serde::Serialize;
 
+use crate::deliverable_file::{is_deliverable_path, mine_of, DELIVERABLES_DIR, MINE};
 use crate::document_judgement::{cited_sources, judge_document, Problem};
 use crate::folder_read::{folder_types, FolderRead};
 use crate::organization_document::{my_reading_of, OrganizationDocument, RawClaim};
@@ -69,12 +72,17 @@ pub fn judge_write(
     folder: &FolderRead,
     read_sources: impl FnOnce(BTreeSet<String>) -> HashMap<String, SourceText>,
 ) -> WriteJudgement {
+    if is_deliverable_path(path) {
+        return judge_deliverable_write(path, text, current);
+    }
     let Some(slug) = writable_slug(path) else {
         return WriteJudgement {
             refused: vec![Problem::new(
                 path,
                 "outside-organization",
-                format!("an agent writes only {ORGANIZATION_DIR}/<folder of its type>/<slug>.md"),
+                format!(
+                    "an agent writes only {ORGANIZATION_DIR}/<folder of its type>/<slug>.md or {DELIVERABLES_DIR}/<name>.md"
+                ),
             )],
             set_aside: Vec::new(),
         };
@@ -144,6 +152,38 @@ pub fn judge_write(
     WriteJudgement {
         refused,
         set_aside: judge_document(slug, &document, &types, &sources).problems,
+    }
+}
+
+/// A deliverable may be written in full, except for the engineer's own `## Mine` and a `kind:`
+/// key: a deliverable names its kind under `type:`, and a `kind:` in any file makes the folder's
+/// shape read as a codebase map.
+fn judge_deliverable_write(path: &str, text: &str, current: CurrentFile<'_>) -> WriteJudgement {
+    let on_disk = match current {
+        CurrentFile::Absent => String::new(),
+        CurrentFile::Text(current) => mine_of(current),
+        CurrentFile::Unreadable(reason) => return refused_unreadable(path, reason),
+    };
+    let mut refused = Vec::new();
+    if mine_of(text) != on_disk {
+        refused.push(Problem::new(
+            path,
+            "mine-changed",
+            format!("an agent never writes under ## {MINE}"),
+        ));
+    }
+    let keyed_kind = OrganizationDocument::read(text)
+        .is_ok_and(|frontmatter| frontmatter.keys.iter().any(|(key, _)| key == "kind"));
+    if keyed_kind {
+        refused.push(Problem::new(
+            path,
+            "deliverable-kind-key",
+            "a deliverable names its kind under type: (weekly, scope or field-note), never kind:",
+        ));
+    }
+    WriteJudgement {
+        refused,
+        set_aside: Vec::new(),
     }
 }
 
@@ -316,6 +356,66 @@ mod tests {
         assert_eq!(
             codes(PATH, &forward, CurrentFile::Absent),
             (vec![], vec!["target-missing".into()])
+        );
+    }
+
+    #[test]
+    fn a_deliverable_write_that_changes_mine_is_refused_and_any_other_change_is_not() {
+        const DELIVERABLE: &str = "deliverables/2026-11-25-weekly.md";
+        let weekly = |line: &str, mine: &str| {
+            format!("---\ntype: weekly\ntitle: Week\nwritten: 2026-11-25\n---\n\n## Where things stand\n\n- {line}\n\n## Mine\n{mine}")
+        };
+        let on_disk = weekly("About 3,000 a month.", "Ask Dana first.\n");
+        let judged = |text: &str, current: CurrentFile<'_>| codes(DELIVERABLE, text, current);
+        assert_eq!(
+            judged(
+                &weekly("About 3,500 a month.", "Ask Dana first.\n"),
+                CurrentFile::Text(&on_disk)
+            ),
+            (vec![], vec![])
+        );
+        for changed in [
+            weekly("About 3,000 a month.", "Ask Rui first.\n"),
+            weekly("About 3,000 a month.", ""),
+            on_disk.replace("## Mine\n", ""),
+        ] {
+            assert_eq!(
+                judged(&changed, CurrentFile::Text(&on_disk)),
+                (vec!["mine-changed".into()], vec![]),
+                "{changed}"
+            );
+        }
+        assert_eq!(
+            judged(
+                &weekly("New.", "Mine from the start.\n"),
+                CurrentFile::Absent
+            )
+            .0,
+            ["mine-changed"]
+        );
+        assert_eq!(
+            judged("not even a deliverable", CurrentFile::Absent),
+            (vec![], vec![])
+        );
+        assert_eq!(
+            judged(
+                &on_disk,
+                CurrentFile::Unreadable("the file is not UTF-8 text")
+            )
+            .0,
+            ["current-unreadable"]
+        );
+        assert_eq!(
+            judged(
+                &on_disk.replace("type: weekly", "kind: weekly"),
+                CurrentFile::Text(&on_disk)
+            )
+            .0,
+            ["deliverable-kind-key"]
+        );
+        assert_eq!(
+            codes("deliverables/_template.md", &on_disk, CurrentFile::Absent).0,
+            ["outside-organization"]
         );
     }
 

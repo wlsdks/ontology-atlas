@@ -7,6 +7,9 @@ import { foldedSegment, PATH_SEPARATOR, segmentsBelow } from './path-below';
 /** The folder whose documents the crate judges; a vault of any kind may hold it. */
 export const ORGANIZATION_FOLDER = 'organization';
 
+/** The folder of the documents drafted from it; the crate judges a file directly inside it. */
+export const DELIVERABLES_FOLDER = 'deliverables';
+
 /** What the judge reads at the request, injected so the decision stays testable. */
 export interface OrganizationWriteJudge {
   /** The file's text, or null when it does not exist. */
@@ -22,11 +25,8 @@ function isAbsolute(path: string): boolean {
   return /^[\\/~]/.test(path) || /^[A-Za-z]:/.test(path);
 }
 
-/**
- * The vault-relative path, `/`-separated, when `path` names the organization folder or a file below
- * it; null otherwise. `.` and `..` are resolved first, so `wiki/../organization/x.md` is caught.
- */
-export function organizationPathOf(path: string, vaultRoot: string | null): string | null {
+/** `path`'s vault-relative segments with `.` and `..` resolved; null outside the vault. */
+function vaultSegments(path: string, vaultRoot: string | null): string[] | null {
   if (!path) return null;
   const raw = isAbsolute(path) ? (vaultRoot ? segmentsBelow(vaultRoot, path) : null) : path.split(PATH_SEPARATOR).filter(Boolean);
   if (raw === null) return null;
@@ -40,17 +40,39 @@ export function organizationPathOf(path: string, vaultRoot: string | null): stri
     }
     segments.push(segment);
   }
-  if (segments.length === 0 || foldedSegment(segments[0]) !== ORGANIZATION_FOLDER) return null;
+  return segments;
+}
+
+/**
+ * The vault-relative path, `/`-separated, when `path` names the organization folder or a file below
+ * it; null otherwise. `.` and `..` are resolved first, so `wiki/../organization/x.md` is caught.
+ */
+export function organizationPathOf(path: string, vaultRoot: string | null): string | null {
+  const segments = vaultSegments(path, vaultRoot);
+  if (!segments || segments.length === 0 || foldedSegment(segments[0]) !== ORGANIZATION_FOLDER) return null;
   return segments.join('/');
 }
 
-/** Every distinct organization path the request names, in its file path and its path arguments. */
+/**
+ * The vault-relative path of a deliverable, a Markdown file directly in `deliverables/` whose name
+ * starts with neither `_` nor `.`, as the crate reads one; null for any other path, so a folder
+ * that only happens to hold `deliverables/` keeps its other files out of the judge.
+ */
+export function deliverablePathOf(path: string, vaultRoot: string | null): string | null {
+  const segments = vaultSegments(path, vaultRoot);
+  if (!segments || segments.length !== 2 || foldedSegment(segments[0]) !== DELIVERABLES_FOLDER) return null;
+  const name = segments[1];
+  if (!name.endsWith('.md') || name.length <= 3 || name.startsWith('_') || name.startsWith('.')) return null;
+  return `${DELIVERABLES_FOLDER}/${name}`;
+}
+
+/** Every distinct organization or deliverable path the request names, in its file path and its path arguments. */
 function organizationPathsNamed(request: AcpPermissionRequest, vaultRoot: string | null): string[] {
   const named = [request.filePath, ...PATH_ARGUMENT_KEYS.map((key) => request.rawInput[key])];
   const found = new Set<string>();
   for (const value of named) {
     if (typeof value !== 'string') continue;
-    const relative = organizationPathOf(value, vaultRoot);
+    const relative = organizationPathOf(value, vaultRoot) ?? deliverablePathOf(value, vaultRoot);
     if (relative !== null) found.add(relative);
   }
   return [...found];
@@ -86,6 +108,8 @@ export function problemAdvice({ code, detail }: Pick<OrganizationProblem, 'code'
     case 'outside-organization': return `${detail}.`;
     case 'ruling-changed': return `do not add or remove ruled_out; only a person does.`;
     case 'reading-changed': return `do not write under ## My reading; it belongs to the person.`;
+    case 'deliverable-kind-key': return `a deliverable names its kind under type: (weekly, scope or field-note); rename the kind key to type.`;
+    case 'mine-changed': return `do not write under ## Mine; it belongs to the person. Leave it exactly as it is on disk.`;
     case 'current-unreadable': return `the file on disk cannot be read as an organization document, so Atlas cannot tell whether a ruling or the person's reading would be lost; ask the person.`;
     case 'quote-too-short': return `the quote is too short to check; quote at least a phrase.`;
     default: return `${code}${detail ? ` (${detail})` : ''}.`;
@@ -106,8 +130,8 @@ export function problemSentence(problem: OrganizationProblem): string {
 export type OrganizationWriteDecision = { fits: string } | { reject: string } | { ask: true } | null;
 
 /**
- * Atlas's judgement of any write that names a path in the vault's `organization/` folder, for every
- * session, before the caller's own rule. Only trust is judged here: a write the crate refuses (a
+ * Atlas's judgement of any write that names a path in the vault's `organization/` folder or a
+ * deliverable in `deliverables/`, for every session, before the caller's own rule. Only trust is judged here: a write the crate refuses (a
  * changed ruling or reading, a path outside the folder, a file on disk it cannot read) is refused,
  * each problem a sentence. Every other problem of the text (its shape, a link to a document not
  * written yet, a quote not in its source) is set aside by the overview after the turn and never

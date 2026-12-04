@@ -1,5 +1,7 @@
 //! The organization folder's rules. See `README.md`.
 
+mod deliverable_file;
+mod deliverables;
 mod document_judgement;
 mod folder_read;
 mod folder_reading;
@@ -17,6 +19,14 @@ mod signals;
 mod source_text;
 mod write_judgement;
 
+pub use deliverable_file::{
+    is_deliverable_path, mine_of, DeliverableFile, DeliverableKind, DeliverableProblem,
+    DELIVERABLES_DIR,
+};
+pub use deliverables::{
+    deliverables, Cite, CitedAnswer, Deliverable, DeliverableLine, DeliverableSection,
+    Deliverables, ListedDeliverable, Mark, MarkCounts,
+};
 pub use document_judgement::{
     cited_sources, judge_document, Claim, DocumentJudgement, FolderTypes, Problem,
 };

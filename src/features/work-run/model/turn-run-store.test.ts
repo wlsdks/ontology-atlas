@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { libraryRingRun } from './use-work-run';
 import { workRuns } from './work-run-store';
-import type { TurnRun } from './turn-run';
+import { turnScreen, type TurnRun } from './turn-run';
 
 const FOLDER = 'local:launch';
 const ROOT = '/Users/probe/launch';
@@ -94,5 +94,23 @@ describe('a Library turn that may write, held by the app session', () => {
     workRuns.finishTurn(id, { outcome: 'completed', events: [write('wiki/a.md')], vaultRoot: ROOT }, 2_000);
     expect(turn(id)).toMatchObject({ phase: 'written', card: 'closed', unseen: false });
     expect(workRuns.activeTurn(FOLDER)).toBeNull();
+  });
+});
+
+describe('the screen a turn belongs to', () => {
+  it("sends a deliverable's write and fix to Deliverables, the read to Organization, and the rest to the Library", () => {
+    expect(turnScreen({ door: 'write-deliverable' })).toBe('deliverables');
+    expect(turnScreen({ door: 'fix-deliverable' })).toBe('deliverables');
+    expect(turnScreen({ door: 'read-sources' })).toBe('organization');
+    expect(turnScreen({ door: 'settle' })).toBe('unknowns');
+    expect(turnScreen({ door: 'compile' })).toBe('library');
+  });
+
+  it("holds the folder for a deliverable's turn as for any other, so a second screen sees it active", () => {
+    const id = workRuns.beginTurn({ folder: 'deliverables-folder', folderName: 'acme', owner: 'deliverables:/acme:claude', runtimeId: 'claude', agent: 'Claude', door: 'write-deliverable', request: '', startedAt: 1 });
+    expect(workRuns.activeTurn('deliverables-folder')?.id).toBe(id);
+    expect(workRuns.turnOwnedBy('deliverables:/acme:claude')).toBe(id);
+    workRuns.finishTurn(id, { outcome: 'completed', events: [], vaultRoot: '/acme' }, 2);
+    expect(workRuns.activeTurn('deliverables-folder')).toBeNull();
   });
 });

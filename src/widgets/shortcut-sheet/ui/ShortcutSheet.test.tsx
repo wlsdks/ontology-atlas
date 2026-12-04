@@ -253,6 +253,7 @@ describe("ShortcutSheet — destinations the open folder's rail shows", () => {
     expect(goTo).toEqual([
       `${rows.goTo_organizationMap}: G N`,
       `${rows.goTo_organization}: G O`,
+      `${rows.goTo_deliverables}: G V`,
       `${rows.goTo_automations}: G U`,
       `${rows.goTo_agents}: G A`,
       `${rows.goTo_git}: G G`,

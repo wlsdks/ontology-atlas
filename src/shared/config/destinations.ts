@@ -14,6 +14,8 @@ export const DESTINATION_IDS = [
   'organizationMap',
   // How a customer's organization runs; only an organization folder shows it, after its Map.
   'organization',
+  // What the engineer sends, drafted from the organization folder; only an organization folder shows it.
+  'deliverables',
   'map',
   'architecture',
   // Ontology documents live inside Library; /docs is a link alias.
@@ -58,6 +60,7 @@ export type MobileDestinationId = (typeof MOBILE_DESTINATION_IDS)[number];
 export const DESTINATION_ADDRESS: Record<DestinationId, AppAddress> = {
   organizationMap: { to: '/$locale/organization-map/' },
   organization: { to: '/$locale/organization/' },
+  deliverables: { to: '/$locale/deliverables/' },
   map: { to: '/$locale/topology/' },
   architecture: { to: '/$locale/architecture/' },
   docs: { to: '/$locale/docs/' },
@@ -87,6 +90,8 @@ export const DESTINATION_KEY: Record<DestinationId, string> = {
   // `m` belongs to the code map, which never shares a rail with it; `n` for the nodes it draws.
   organizationMap: 'n',
   organization: 'o',
+  // `d` belongs to Docs and `l` to Library; `v` is the next letter of the word.
+  deliverables: 'v',
   map: 'm',
   // `a` belongs to Agents; the second consonant keeps Architecture mnemonic.
   architecture: 'r',
@@ -117,13 +122,16 @@ export const DESTINATION_BY_KEY: Record<string, DestinationId> = {
 };
 
 /**
- * The rail of an organization folder, in its order; a codebase folder never shows `organization`.
- * No Wiki: files are added on Organization, and the Wiki's screens promise wiki pages this folder
- * has none of.
+ * The rail of an organization folder, in its order; a codebase folder never shows `organization`
+ * or `deliverables`. No Wiki: files are added on Organization, and the Wiki's screens promise wiki
+ * pages this folder has none of.
  */
-const ORGANIZATION_DESTINATIONS: ReadonlyArray<DestinationId> = ['organizationMap', 'organization', 'automations', 'agents', 'git'];
+const ORGANIZATION_DESTINATIONS: ReadonlyArray<DestinationId> = ['organizationMap', 'organization', 'deliverables', 'automations', 'agents', 'git'];
 
-const CODEBASE_DESTINATIONS: ReadonlyArray<DestinationId> = DESTINATION_IDS.filter((id) => id !== 'organization' && id !== 'organizationMap');
+/** The destinations only an organization folder has. */
+const ORGANIZATION_ONLY: ReadonlySet<DestinationId> = new Set(['organizationMap', 'organization', 'deliverables']);
+
+const CODEBASE_DESTINATIONS: ReadonlyArray<DestinationId> = DESTINATION_IDS.filter((id) => !ORGANIZATION_ONLY.has(id));
 
 /** `organizationDocuments`: the organization folder holds a document beyond its template and log. */
 type DestinationShape = { map: boolean; wiki: boolean; organization: boolean; organizationDocuments?: boolean };
@@ -153,5 +161,5 @@ export function landingForVaultShape(shape: DestinationShape | null | undefined)
 /** The bottom tabs for a wiki without a map: the Wiki is the one place to go. */
 export const WIKI_ONLY_MOBILE_DESTINATION_IDS = ['library'] as const satisfies ReadonlyArray<DestinationId>;
 
-/** The bottom tabs for an organization folder: its Map and its own screen, as on its rail. */
-export const ORGANIZATION_MOBILE_DESTINATION_IDS = ['organizationMap', 'organization'] as const satisfies ReadonlyArray<DestinationId>;
+/** The bottom tabs for an organization folder: its own three screens, as on its rail. */
+export const ORGANIZATION_MOBILE_DESTINATION_IDS = ['organizationMap', 'organization', 'deliverables'] as const satisfies ReadonlyArray<DestinationId>;

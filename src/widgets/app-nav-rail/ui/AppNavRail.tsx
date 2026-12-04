@@ -22,6 +22,7 @@ import {
   Library,
   Map as MapIcon,
   Newspaper,
+  ScrollText,
 } from "lucide-react";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
@@ -151,6 +152,7 @@ export function AppNavRail({
     // The code folder's Map label: an organization folder's graph is its map, and the two never share a rail.
     { id: "organizationMap", address: DESTINATION_ADDRESS.organizationMap, label: t("map"), Icon: MapIcon },
     { id: "organization", address: DESTINATION_ADDRESS.organization, label: t("organization"), Icon: Building2 },
+    { id: "deliverables", address: DESTINATION_ADDRESS.deliverables, label: t("deliverables"), Icon: ScrollText },
     { id: "map", address: contextAddresses?.map ?? DESTINATION_ADDRESS.map, label: t("map"), Icon: MapIcon },
     { id: "architecture", address: DESTINATION_ADDRESS.architecture, label: t("architecture"), Icon: Blocks },
     { id: "library", address: contextAddresses?.docs ?? DESTINATION_ADDRESS.library, label: t("library"), Icon: Library },

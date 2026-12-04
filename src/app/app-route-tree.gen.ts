@@ -19,6 +19,7 @@ import { Route as LocaleAppAgentsRouteImport } from './routes/$locale/_app/agent
 import { Route as LocaleAppArchitectureRouteImport } from './routes/$locale/_app/architecture';
 import { Route as LocaleAppAutomationsRouteImport } from './routes/$locale/_app/automations';
 import { Route as LocaleAppChangesRouteImport } from './routes/$locale/_app/changes';
+import { Route as LocaleAppDeliverablesRouteImport } from './routes/$locale/_app/deliverables';
 import { Route as LocaleAppDocsRouteImport } from './routes/$locale/_app/docs';
 import { Route as LocaleAppGitRouteImport } from './routes/$locale/_app/git';
 import { Route as LocaleAppLibraryRouteImport } from './routes/$locale/_app/library';
@@ -85,6 +86,11 @@ const LocaleAppAutomationsRoute = LocaleAppAutomationsRouteImport.update({
 const LocaleAppChangesRoute = LocaleAppChangesRouteImport.update({
   id: '/changes',
   path: '/changes',
+  getParentRoute: () => LocaleAppRouteRoute,
+} as any);
+const LocaleAppDeliverablesRoute = LocaleAppDeliverablesRouteImport.update({
+  id: '/deliverables',
+  path: '/deliverables',
   getParentRoute: () => LocaleAppRouteRoute,
 } as any);
 const LocaleAppDocsRoute = LocaleAppDocsRouteImport.update({
@@ -194,6 +200,7 @@ export interface FileRoutesByFullPath {
   '/$locale/architecture': typeof LocaleAppArchitectureRoute;
   '/$locale/automations': typeof LocaleAppAutomationsRoute;
   '/$locale/changes': typeof LocaleAppChangesRoute;
+  '/$locale/deliverables': typeof LocaleAppDeliverablesRoute;
   '/$locale/docs': typeof LocaleAppDocsRoute;
   '/$locale/git': typeof LocaleAppGitRoute;
   '/$locale/library': typeof LocaleAppLibraryRoute;
@@ -223,6 +230,7 @@ export interface FileRoutesByTo {
   '/$locale/architecture': typeof LocaleAppArchitectureRoute;
   '/$locale/automations': typeof LocaleAppAutomationsRoute;
   '/$locale/changes': typeof LocaleAppChangesRoute;
+  '/$locale/deliverables': typeof LocaleAppDeliverablesRoute;
   '/$locale/docs': typeof LocaleAppDocsRoute;
   '/$locale/git': typeof LocaleAppGitRoute;
   '/$locale/library': typeof LocaleAppLibraryRoute;
@@ -254,6 +262,7 @@ export interface FileRoutesById {
   '/$locale/_app/architecture': typeof LocaleAppArchitectureRoute;
   '/$locale/_app/automations': typeof LocaleAppAutomationsRoute;
   '/$locale/_app/changes': typeof LocaleAppChangesRoute;
+  '/$locale/_app/deliverables': typeof LocaleAppDeliverablesRoute;
   '/$locale/_app/docs': typeof LocaleAppDocsRoute;
   '/$locale/_app/git': typeof LocaleAppGitRoute;
   '/$locale/_app/library': typeof LocaleAppLibraryRoute;
@@ -285,6 +294,7 @@ export interface FileRouteTypes {
     | '/$locale/architecture'
     | '/$locale/automations'
     | '/$locale/changes'
+    | '/$locale/deliverables'
     | '/$locale/docs'
     | '/$locale/git'
     | '/$locale/library'
@@ -314,6 +324,7 @@ export interface FileRouteTypes {
     | '/$locale/architecture'
     | '/$locale/automations'
     | '/$locale/changes'
+    | '/$locale/deliverables'
     | '/$locale/docs'
     | '/$locale/git'
     | '/$locale/library'
@@ -344,6 +355,7 @@ export interface FileRouteTypes {
     | '/$locale/_app/architecture'
     | '/$locale/_app/automations'
     | '/$locale/_app/changes'
+    | '/$locale/_app/deliverables'
     | '/$locale/_app/docs'
     | '/$locale/_app/git'
     | '/$locale/_app/library'
@@ -441,6 +453,13 @@ declare module '@tanstack/react-router' {
       path: '/changes';
       fullPath: '/$locale/changes';
       preLoaderRoute: typeof LocaleAppChangesRouteImport;
+      parentRoute: typeof LocaleAppRouteRoute;
+    };
+    '/$locale/_app/deliverables': {
+      id: '/$locale/_app/deliverables';
+      path: '/deliverables';
+      fullPath: '/$locale/deliverables';
+      preLoaderRoute: typeof LocaleAppDeliverablesRouteImport;
       parentRoute: typeof LocaleAppRouteRoute;
     };
     '/$locale/_app/docs': {
@@ -585,6 +604,7 @@ interface LocaleAppRouteRouteChildren {
   LocaleAppArchitectureRoute: typeof LocaleAppArchitectureRoute;
   LocaleAppAutomationsRoute: typeof LocaleAppAutomationsRoute;
   LocaleAppChangesRoute: typeof LocaleAppChangesRoute;
+  LocaleAppDeliverablesRoute: typeof LocaleAppDeliverablesRoute;
   LocaleAppDocsRoute: typeof LocaleAppDocsRoute;
   LocaleAppGitRoute: typeof LocaleAppGitRoute;
   LocaleAppLibraryRoute: typeof LocaleAppLibraryRoute;
@@ -610,6 +630,7 @@ const LocaleAppRouteRouteChildren: LocaleAppRouteRouteChildren = {
   LocaleAppArchitectureRoute: LocaleAppArchitectureRoute,
   LocaleAppAutomationsRoute: LocaleAppAutomationsRoute,
   LocaleAppChangesRoute: LocaleAppChangesRoute,
+  LocaleAppDeliverablesRoute: LocaleAppDeliverablesRoute,
   LocaleAppDocsRoute: LocaleAppDocsRoute,
   LocaleAppGitRoute: LocaleAppGitRoute,
   LocaleAppLibraryRoute: LocaleAppLibraryRoute,

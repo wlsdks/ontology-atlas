@@ -3,22 +3,13 @@
   "lede": "この組織が実際にどう動いているかを、誰がいつ言ったかと一緒に示します。",
   "emptyTitle": "まだ読んだ資料がありません。",
   "emptyBody": "メモ、議事録、受け取った文書をここにドラッグするか、「ファイルを追加」を押してください。",
-  "emptyAddBody": "メモ、議事録、受け取った文書をここにドラッグするか、「資料を追加」を押してください。",
   "sourcesWaitingBody": "資料が{count}件待っています。読むと、この組織の最初の文書が作られます。",
   "readingTitle": "資料を読んでいます",
   "readingWritten": "文書を{count}件書きました",
   "readingSources": "資料{count}件を読んでいます",
-  "readingAllRead": "読み終えました。文書を書いています",
   "codebaseTitle": "コードベースのフォルダです。",
   "codebaseBody": "組織は専用のフォルダにまとめます。",
   "openSources": "資料を開く",
-  "addSources": "資料を追加",
-  "noteLabel": "メモ",
-  "notePlaceholder": "いま聞いたこと、見たことを書いてください",
-  "noteDate": "日付",
-  "addNote": "メモを追加",
-  "filesHeading": "ファイル",
-  "close": "閉じる",
   "written": "文書",
   "said": "発言",
   "seen": "見たこと",
@@ -253,6 +244,70 @@
     "unreadable": "ファイルを読めません",
     "other": "形に合っていません"
   },
+  "sourceQuote": {
+    "close": "閉じる"
+  },
+  "deliverables": {
+    "title": "成果物",
+    "report": "現況",
+    "write": "新しく書く",
+    "writeLine": "{kind}を書く",
+    "fixLine": "{count}行を直す",
+    "fix": "印の付いた行の修正を頼む",
+    "copy": "コピー",
+    "copyHeld": "話した人の言葉が入った{count}行を先に直してください",
+    "readBeforeSend": "送る前に読んでください。印は根拠の種類で、事実確認ではありません。",
+    "kinds": {
+      "weekly": {
+        "name": "週次報告",
+        "line": "顧客の役員へ：今週の状況、決めること、待っていること"
+      },
+      "scope": {
+        "name": "範囲提案",
+        "line": "顧客の役員へ：課題、範囲、顧客にお願いすること"
+      },
+      "field-note": {
+        "name": "製品チームへのメモ",
+        "line": "自社へ：顧客が抱えていること、要望、提言"
+      }
+    },
+    "marks": {
+      "paper": "文書",
+      "said": "発言",
+      "seen": "見たこと",
+      "unsettled": "まだ食い違い",
+      "gone": "消えた箇所",
+      "unknown": "まだ不明",
+      "unsupported": "根拠なし"
+    },
+    "flagged": "フォルダーにない数字、または話した人の言葉",
+    "numbersNotFound": "フォルダーにない数字：{numbers}",
+    "speakerWords": "話した人の言葉が入っています",
+    "countsLabel": "行の根拠",
+    "restsOn": "この行の根拠",
+    "openInOrganization": "組織で見る",
+    "ruleInOrganization": "組織で決めるとこの印が変わります",
+    "noCiteStates": "指している箇所がありません。",
+    "noCiteProposes": "提案なので、根拠を付けていません。",
+    "problem": "ファイルの形が合っていません：{detail}",
+    "problemShort": "形が合っていない",
+    "nothingTitle": "まず組織で資料を読んでください。",
+    "runWrite": "成果物を書く",
+    "runFix": "成果物の行を直す",
+    "listReading": "成果物を読み込み中…",
+    "listFailed": "成果物を読み込めませんでした。",
+    "fixShape": "形式の修正を頼む",
+    "fixShapeLine": "形式を直す"
+  },
+  "emptyAddBody": "メモ、議事録、受け取った文書をここにドラッグするか、「資料を追加」を押してください。",
+  "readingAllRead": "読み終えました。文書を書いています",
+  "addSources": "資料を追加",
+  "noteLabel": "メモ",
+  "notePlaceholder": "いま聞いたこと、見たことを書いてください",
+  "noteDate": "日付",
+  "addNote": "メモを追加",
+  "filesHeading": "ファイル",
+  "close": "閉じる",
   "map": {
     "label": "マップ、文書{count}件",
     "loading": "マップを描いています",

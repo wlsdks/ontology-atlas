@@ -1,0 +1,309 @@
+{
+  "path": "deliverables/2026-11-20-scope.md",
+  "type": "scope",
+  "title": "Refunds pilot scope",
+  "titleCarriesSpeakerWords": false,
+  "written": "2026-11-20",
+  "forCustomer": true,
+  "sections": [
+    {
+      "heading": "The problem",
+      "states": true,
+      "lines": [
+        {
+          "text": "Refunds above the threshold wait for a sign-off nobody agrees on.",
+          "mark": "unsettled",
+          "cites": [
+            {
+              "place": "organization/decisions/refund-threshold#decided_by",
+              "slug": "organization/decisions/refund-threshold",
+              "title": "Refund threshold",
+              "type": "decision",
+              "says": "decided_by",
+              "state": "unsettled",
+              "answers": [
+                {
+                  "answer": "Claims team lead",
+                  "to": "organization/roles/claims-team-lead",
+                  "written": 1,
+                  "said": 0,
+                  "seen": 0,
+                  "latest": "2025-06-01"
+                },
+                {
+                  "answer": "Finance lead",
+                  "to": "organization/roles/finance-lead",
+                  "written": 0,
+                  "said": 1,
+                  "seen": 0,
+                  "latest": "2026-11-12"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        }
+      ],
+      "carriesSpeakerWords": false
+    },
+    {
+      "heading": "What we found",
+      "states": true,
+      "lines": [
+        {
+          "text": "The claims team lead sits in the claims team.",
+          "mark": "paper",
+          "cites": [
+            {
+              "place": "organization/roles/claims-team-lead#in",
+              "slug": "organization/roles/claims-team-lead",
+              "title": "Claims team lead",
+              "type": "role",
+              "says": "in",
+              "state": "paper",
+              "answers": [
+                {
+                  "answer": "Claims team",
+                  "to": "organization/units/claims-team",
+                  "written": 1,
+                  "said": 0,
+                  "seen": 0,
+                  "latest": "2025-06-01"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        },
+        {
+          "text": "The finance lead runs finance.",
+          "mark": "said",
+          "cites": [
+            {
+              "place": "organization/roles/finance-lead#in",
+              "slug": "organization/roles/finance-lead",
+              "title": "Finance lead",
+              "type": "role",
+              "says": "in",
+              "state": "said",
+              "answers": [
+                {
+                  "answer": "Finance",
+                  "to": "organization/units/finance",
+                  "written": 0,
+                  "said": 1,
+                  "seen": 0,
+                  "latest": "2026-11-12"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        },
+        {
+          "text": "Refunds are approved in the claims database.",
+          "mark": "seen",
+          "cites": [
+            {
+              "place": "organization/work/refund-approval#uses",
+              "slug": "organization/work/refund-approval",
+              "title": "Refund approval",
+              "type": "work",
+              "says": "uses",
+              "state": "seen",
+              "answers": [
+                {
+                  "answer": "Claims database",
+                  "to": "organization/systems/claims-db",
+                  "written": 0,
+                  "said": 0,
+                  "seen": 1,
+                  "latest": "2026-11-20"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        }
+      ],
+      "carriesSpeakerWords": false
+    },
+    {
+      "heading": "Proposed scope",
+      "states": false,
+      "lines": [
+        {
+          "text": "Check every refund above 700 before it is paid.",
+          "mark": "said",
+          "cites": [
+            {
+              "place": "organization/decisions/refund-threshold#threshold",
+              "slug": "organization/decisions/refund-threshold",
+              "title": "Refund threshold",
+              "type": "decision",
+              "says": "threshold",
+              "state": "said",
+              "answers": [
+                {
+                  "answer": "700",
+                  "to": null,
+                  "written": 0,
+                  "said": 1,
+                  "seen": 0,
+                  "latest": "2026-11-20"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        },
+        {
+          "text": "Start with 50 refunds a week.",
+          "mark": null,
+          "cites": [],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        }
+      ],
+      "carriesSpeakerWords": false
+    },
+    {
+      "heading": "Out of scope",
+      "states": false,
+      "lines": [
+        {
+          "text": "Choosing the payment vendor.",
+          "mark": "unknown",
+          "cites": [
+            {
+              "place": "organization/decisions/vendor-choice#decided_by",
+              "slug": "organization/decisions/vendor-choice",
+              "title": "Vendor choice",
+              "type": "decision",
+              "says": "decided_by",
+              "state": "unknown",
+              "answers": []
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        }
+      ],
+      "carriesSpeakerWords": false
+    },
+    {
+      "heading": "What we need from you",
+      "states": false,
+      "lines": [
+        {
+          "text": "Read access to the ledger.",
+          "mark": "unknown",
+          "cites": [
+            {
+              "place": "organization/systems/ledger#owned_by",
+              "slug": "organization/systems/ledger",
+              "title": "Ledger",
+              "type": "system",
+              "says": "owned_by",
+              "state": "unknown",
+              "answers": []
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        }
+      ],
+      "carriesSpeakerWords": false
+    },
+    {
+      "heading": "How we will know it worked",
+      "states": false,
+      "lines": [
+        {
+          "text": "A refund is approved within 2 days.",
+          "mark": "unsettled",
+          "cites": [
+            {
+              "place": "organization/work/refund-approval#takes",
+              "slug": "organization/work/refund-approval",
+              "title": "Refund approval",
+              "type": "work",
+              "says": "takes",
+              "state": "unsettled",
+              "answers": [
+                {
+                  "answer": "2 days",
+                  "to": null,
+                  "written": 1,
+                  "said": 0,
+                  "seen": 0,
+                  "latest": "2025-06-01"
+                },
+                {
+                  "answer": "9 days",
+                  "to": null,
+                  "written": 0,
+                  "said": 0,
+                  "seen": 1,
+                  "latest": "2026-11-20"
+                }
+              ]
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        }
+      ],
+      "carriesSpeakerWords": false
+    },
+    {
+      "heading": "Open questions",
+      "states": true,
+      "lines": [
+        {
+          "text": "Who owns the payment ledger.",
+          "mark": "gone",
+          "cites": [
+            {
+              "place": "organization/systems/payments#owned_by",
+              "slug": "organization/systems/payments",
+              "title": "organization/systems/payments",
+              "type": null,
+              "says": "owned_by",
+              "state": "gone",
+              "answers": []
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        },
+        {
+          "text": "The audit finishes in December.",
+          "mark": "unsupported",
+          "cites": [],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
+        }
+      ],
+      "carriesSpeakerWords": false
+    }
+  ],
+  "counts": {
+    "unsupported": 1,
+    "gone": 1,
+    "unknown": 2,
+    "unsettled": 2,
+    "said": 2,
+    "seen": 1,
+    "paper": 1
+  },
+  "flagged": 0,
+  "mine": false,
+  "problem": null,
+  "text": null
+}

@@ -69,9 +69,18 @@ export function isOrganizationDocumentSlug(slug: string): boolean {
   return slug.startsWith(`${ORGANIZATION_DIR}/`);
 }
 
-/** A concept the map draws, or would: any `kind:` outside `wiki/` and `organization/` but the README. */
+/**
+ * Where an organization folder keeps what it writes for people. Nothing there is a concept: the MCP
+ * refuses concept writes under it in every vault.
+ */
+const DELIVERABLES_DIR = "deliverables";
+
+/**
+ * A concept the map draws, or would: any `kind:` outside `wiki/`, `organization/` and
+ * `deliverables/` but the README.
+ */
 function isMapDocument(doc: VaultShapeDoc): boolean {
-  if (doc.slug.startsWith(`${WIKI_DIR}/`) || isOrganizationDocumentSlug(doc.slug)) return false;
+  if (doc.slug.startsWith(`${WIKI_DIR}/`) || isOrganizationDocumentSlug(doc.slug) || doc.slug.startsWith(`${DELIVERABLES_DIR}/`)) return false;
   const kind = doc.frontmatter?.kind;
   return typeof kind === "string" && kind.trim() !== "" && kind !== "vault-readme";
 }

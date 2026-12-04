@@ -470,6 +470,101 @@ export async function nativeOrganizationReport(rootPath: string, today: string):
   return invoke<OrganizationReport>('organization_report', { rootPath, today });
 }
 
+/** A deliverable's kind: who reads it and the sections it holds. */
+export type DeliverableKind = 'scope' | 'field-note' | 'weekly';
+
+/** What a line of a deliverable rests on, weakest first. */
+export type DeliverableMark = 'unsupported' | 'gone' | 'unknown' | 'unsettled' | 'said' | 'seen' | 'paper';
+
+/** How many lines carry each mark. */
+export type DeliverableCounts = Record<DeliverableMark, number>;
+
+/** A deliverable in the list: its counts, and the code of what breaks its shape, if anything. */
+export interface DeliverableListed {
+  path: string;
+  /** Written `type:` in the file, as an organization document's is. */
+  type: DeliverableKind | null;
+  title: string | null;
+  written: string | null;
+  counts: DeliverableCounts;
+  /** Lines with a number not in the folder or a speaker's words. */
+  flagged: number;
+  problem: string | null;
+}
+
+/** One standing answer of a cited place: never a quote or a speaker. */
+export interface DeliverableAnswer {
+  answer: string;
+  to: string | null;
+  written: number;
+  said: number;
+  seen: number;
+  latest: string;
+}
+
+/** A place a line cites, as the folder answers it now. */
+export interface DeliverableCite {
+  /** As the line wrote it, `<slug>#<says>`. */
+  place: string;
+  slug: string;
+  title: string;
+  type: OrganizationType | null;
+  says: string;
+  state: DeliverableMark;
+  answers: DeliverableAnswer[];
+}
+
+export interface DeliverableLine {
+  /** The line without its citations. */
+  text: string;
+  /** `null`: a proposing line that cites nothing. */
+  mark: DeliverableMark | null;
+  cites: DeliverableCite[];
+  numbersNotFound: string[];
+  carriesSpeakerWords: boolean;
+}
+
+export interface DeliverableSection {
+  heading: string;
+  /** The section states; otherwise it proposes. */
+  states: boolean;
+  lines: DeliverableLine[];
+  /** In a document for the customer: the heading holds a speaker's words, as a line would. */
+  carriesSpeakerWords: boolean;
+}
+
+/** One deliverable, each line judged against the folder. `text` is the raw file, set only with `problem`. */
+export interface Deliverable {
+  path: string;
+  /** Written `type:` in the file, as an organization document's is. */
+  type: DeliverableKind | null;
+  title: string | null;
+  /** In a document for the customer: the title holds a speaker's words, as a line would. */
+  titleCarriesSpeakerWords: boolean;
+  written: string | null;
+  forCustomer: boolean;
+  sections: DeliverableSection[];
+  counts: DeliverableCounts;
+  flagged: number;
+  /** The file has a `## Mine`. */
+  mine: boolean;
+  problem: { code: string; detail: string } | null;
+  text: string | null;
+}
+
+/** The deliverables of the folder at `rootPath` on `today`, newest first; `null` outside the installed app. */
+export async function nativeOrganizationDeliverables(rootPath: string, today: string): Promise<DeliverablesAnswer | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<DeliverablesAnswer>('organization_deliverables', { rootPath, today });
+}
+
+/** One read of the folder's deliverables: the list, and each one judged whole from the same read, in its order. */
+export interface DeliverablesAnswer {
+  items: DeliverableListed[];
+  documents: Deliverable[];
+}
+
 /** A document on the organization map, at the position the layout gave it. */
 export interface OrganizationMapDocument {
   slug: string;

@@ -1,12 +1,14 @@
 //! A whole organization folder read and judged: every `.md` under `organization/` whose name does
-//! not start with `_`, each source its claims cite read once, and the read log. A file that cannot
-//! be read is counted and reported, never a failure of the read.
+//! not start with `_`, each source its claims cite read once, the read log, and the text of every
+//! deliverable under `deliverables/`. A file that cannot be read is counted and reported, never a
+//! failure of the read.
 
 use std::collections::{BTreeSet, HashMap};
 
 use confined_files::VaultRoot;
 use rayon::prelude::*;
 
+use crate::deliverable_file::{is_deliverable_path, DeliverableFile};
 use crate::document_judgement::{
     cited_sources, judge_document, DocumentJudgement, FolderTypes, Problem,
 };
@@ -35,6 +37,8 @@ pub struct FolderRead {
     /// The sources the read log names.
     pub logged_sources: BTreeSet<String>,
     pub sources: HashMap<String, SourceText>,
+    /// Every deliverable's text, in path order.
+    pub deliverable_files: Vec<DeliverableFile>,
 }
 
 /// Whether `slug` (a vault path without `.md`) is an organization document rather than the
@@ -63,6 +67,22 @@ pub fn folder_types<'a>(
 /// documents and the bytes of the sources they cite.
 pub fn read_folder(root: &VaultRoot) -> FolderRead {
     let listing = root.markdown_listing();
+    let mut deliverable_files: Vec<DeliverableFile> = listing
+        .files()
+        .par_iter()
+        .filter_map(|file| {
+            let path = format!("{}.md", root.slug_of(file)?);
+            if !is_deliverable_path(&path) {
+                return None;
+            }
+            Some(match file.read_snapshot() {
+                Ok(Some(snapshot)) => DeliverableFile::from_bytes(path, snapshot.bytes),
+                Ok(None) => return None,
+                Err(error) => DeliverableFile::unreadable(path, error.to_string()),
+            })
+        })
+        .collect();
+    deliverable_files.sort_by(|left, right| left.path.cmp(&right.path));
     let files: Vec<(String, &confined_files::ConfinedPath)> = listing
         .files()
         .iter()
@@ -95,12 +115,15 @@ pub fn read_folder(root: &VaultRoot) -> FolderRead {
         paths.sort();
         paths
     };
-    judge_folder(
-        read,
-        |cited| read_sources(root, cited),
-        source_files,
-        logged_sources,
-    )
+    FolderRead {
+        deliverable_files,
+        ..judge_folder(
+            read,
+            |cited| read_sources(root, cited),
+            source_files,
+            logged_sources,
+        )
+    }
 }
 
 /// Judges documents already read; `read_sources` reads every cited source once. In slug order.
@@ -149,6 +172,7 @@ pub fn judge_folder(
         source_files,
         logged_sources,
         sources,
+        deliverable_files: Vec::new(),
     }
 }
 
