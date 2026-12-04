@@ -229,8 +229,8 @@ fn repeats_a_quote(answer: &str, quotes: &[&str]) -> bool {
 
 /// What a place's `says` shows in the report: a relation's word, or a fact's name unless the name
 /// repeats a spoken or seen quote of the place by the own-words rule or names a file a spoken or
-/// seen claim cites (as [`same_file_key`] finds it, with or without its folder). A withheld name
-/// leaves `fact`.
+/// seen claim cites (as [`same_file_key`] finds it, with or without its folder or its extension).
+/// A withheld name leaves `fact`.
 fn shown_says(says: &str, claims: &RelationClaims<'_>, spoken_sources: &HashSet<String>) -> String {
     let Some(name) = fact_name(says) else {
         return says.to_string();
@@ -243,7 +243,8 @@ fn shown_says(says: &str, claims: &RelationClaims<'_>, spoken_sources: &HashSet<
     let name_key = same_file_key(name);
     let names_a_file = spoken_sources.iter().any(|path| {
         let file = path.rsplit('/').next().unwrap_or(path);
-        !file.is_empty() && (name_key.contains(path.as_str()) || name_key.contains(file))
+        let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
+        !stem.is_empty() && name_key.contains(stem)
     });
     if names_a_file || repeats_a_quote(name, &spoken_quotes) {
         FACT.to_string()
@@ -1676,6 +1677,11 @@ mod tests {
                 "About 3,000 claims arrive a month.",
             ),
             pair(
+                "notes 2026-11-10-Claims-Lead-Interview",
+                "The backlog is sixty claims.",
+                "The backlog is forty claims.",
+            ),
+            pair(
                 "refunds approved",
                 "We have refunds approved by the lead, every one.",
                 "Refunds are approved by finance.",
@@ -1689,7 +1695,7 @@ mod tests {
             .chain(&found.more_than_one_answer)
             .map(|finding| finding.says.as_str())
             .collect();
-        assert_eq!(says, ["fact", "fact", "fact", "fact:refunds approved"]);
+        assert_eq!(says, ["fact", "fact", "fact", "fact", "fact:refunds approved"]);
         let serialized = serde_json::to_string(&found).unwrap();
         for withheld in [
             "CFO overrides every refund we approve",
