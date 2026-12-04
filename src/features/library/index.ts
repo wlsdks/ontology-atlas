@@ -13,6 +13,12 @@ export {
   type SourceCopySkipReason,
 } from "./lib/sources/add-sources";
 export { useSourceImportFeedback } from './model/use-source-import-feedback';
+export { reportAddedSources, reportAddSourcesFailure, reportCopiedSources } from './model/report-added-sources';
+export { requestFromNativeOffer, requestHasNews, type CopyRequest } from './lib/sources/source-drop';
+export { useSourceCopy, useSourceDrop } from './model/use-source-drop';
+export { SourceCopyLine, skippedByReason, skippedTotal } from './ui/SourceCopyLine';
+export { LargeCopyConfirm, SkippedFilesDialog } from './ui/SourceCopyDialogs';
+export { SourceCopyStrip } from './ui/SourceCopyStrip';
 export {
   discoverSources,
   withoutImportedNames,

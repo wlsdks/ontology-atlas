@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const bridge = vi.hoisted(() => ({
@@ -125,12 +125,10 @@ describe('the map conversation maps the rest of the code from one press', () => 
     // The agent receives the whole request; the conversation shows one line of it.
     const requests = () => [...document.querySelectorAll('[data-acp-entry="user"]')].map((entry) => entry.textContent);
     await waitFor(() => expect(requests()).toEqual(['suggest.mapArea.line:{"part":1}']));
-    // What was sent stays inspectable, as every request the app writes is: closed until asked for.
-    const full = screen.getByTestId('acp-chat-request-full');
-    expect(full).toHaveAttribute('aria-expanded', 'false');
+    // What was sent stays inspectable, as every request the app writes is: in a dialog, opened when asked for.
     expect(screen.queryByText(/suggest\.mapArea\.prompt/)).toBeNull();
-    fireEvent.click(full);
-    expect(screen.getByText(/suggest\.mapArea\.prompt/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('acp-chat-request-full'));
+    expect(within(await screen.findByTestId('acp-chat-request-dialog')).getByText(/suggest\.mapArea\.prompt/)).toBeInTheDocument();
 
     vault.uncovered = 72;
     replyTo('session/prompt', { stopReason: 'end_turn' });

@@ -237,6 +237,7 @@
     "fetch": "获取"
   },
   "fullRequest": "完整请求",
+  "sentRequest": "查看发送的内容",
   "firstMapRequest": "读代码并绘制第一张地图",
   "seatedDetail": "此页面添加了 {lines} 条指令",
   "toolRepeat": "重复了 {count} 次",

@@ -1,0 +1,93 @@
+import { useCallback, useState } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { useVaultIdentityScope } from '@/entities/vault-session';
+import {
+  addSources,
+  copyNeedsConfirm,
+  dismissSourceCopy,
+  reportAddedSources,
+  reportAddSourcesFailure,
+  reportCopiedSources,
+  startSourceCopy,
+  useSourceCopy,
+  useSourceDrop,
+  useSourceImportFeedback,
+  type CopyRequest,
+} from '@/features/library';
+import { useToast } from '@/shared/ui';
+
+/**
+ * The Wiki's two ways into `sources/` on this screen: Add files, and a drop anywhere on the window.
+ * Both copy as the Wiki copies and say so in its words; the folder is then read again, so the stage
+ * counts the sources waiting in place.
+ */
+export function useOrganizationSources(rootPath: string | null, readNow: () => Promise<unknown>) {
+  const tLibrary = useTranslations('library');
+  const toast = useToast();
+  const scope = useVaultIdentityScope();
+  const { state: addFeedback, begin } = useSourceImportFeedback(rootPath);
+  const [adding, setAdding] = useState(false);
+  const copying = useSourceCopy(scope)?.phase === 'copying';
+  const [confirming, setConfirming] = useState<CopyRequest | null>(null);
+
+  const addFiles = useCallback(() => {
+    if (!rootPath || adding) return;
+    const progress = begin();
+    setAdding(true);
+    void addSources({ vaultRootPath: rootPath, dialogTitle: tLibrary('sources.addTooltip'), onImportStart: progress.importing })
+      .then(async (outcome) => {
+        if (!outcome.cancelled) {
+          reportAddedSources(outcome, { t: tLibrary, toast });
+          await readNow();
+        }
+        progress.finish(outcome);
+      })
+      .catch((error: unknown) => {
+        progress.fail();
+        reportAddSourcesFailure(error, { t: tLibrary, toast });
+      })
+      .finally(() => setAdding(false));
+  }, [adding, begin, readNow, rootPath, tLibrary, toast]);
+
+  const startCopy = useCallback((request: CopyRequest) => {
+    void startSourceCopy(scope, request.plan).then(async (job) => {
+      if (!job) return;
+      reportCopiedSources(job, { t: tLibrary, toast });
+      await readNow();
+    });
+  }, [readNow, scope, tLibrary, toast]);
+
+  const copyDropped = useCallback((request: CopyRequest) => {
+    // One import per open folder: a second would race the first for free names.
+    if (adding || copying) {
+      toast.show(tLibrary('drop.busy'), 'info');
+      return;
+    }
+    if (request.holdsOpenFolder.length > 0) {
+      toast.show(tLibrary('drop.holdsOpenFolder', { names: request.holdsOpenFolder.map((name) => name.normalize('NFC')).join(', ') }), 'info');
+    }
+    if (request.files === 0 && request.plan.skipped.length === 0) return;
+    dismissSourceCopy(scope);
+    if (copyNeedsConfirm(request.files, request.totalBytes)) setConfirming(request);
+    else startCopy(request);
+  }, [adding, copying, scope, startCopy, tLibrary, toast]);
+  const { over } = useSourceDrop({ nativeRootPath: rootPath, onRequest: copyDropped });
+
+  const cancelCopy = useCallback(() => setConfirming(null), []);
+  const confirmCopy = useCallback(() => {
+    if (confirming) startCopy(confirming);
+    setConfirming(null);
+  }, [confirming, startCopy]);
+
+  return {
+    addFiles,
+    addFeedback,
+    busy: adding || copying,
+    over,
+    scope,
+    confirming,
+    confirmCopy,
+    cancelCopy,
+  };
+}

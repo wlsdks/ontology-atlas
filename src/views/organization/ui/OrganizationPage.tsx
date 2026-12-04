@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
 import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
+import { LargeCopyConfirm, SourceCopyStrip } from '@/features/library';
 import {
   turnScreen,
   useActiveTurn,
@@ -64,7 +65,7 @@ import { reportStage } from '../model/report-stage';
 import { readDifference, type ReadDifference } from '../model/read-difference';
 import { factNames, relationLabel as labelOfRelation } from '../model/relation-label';
 import { sourcesReadInTurn } from '../model/sources-read';
-import { useOrganizationAddFiles } from '../model/use-organization-add-files';
+import { useOrganizationSources } from '../model/use-organization-sources';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
 import { useOrganizationAgent } from '../model/use-organization-agent';
 import { whatToAsk } from '../model/what-to-ask';
@@ -112,6 +113,8 @@ interface StartingRequest {
   rootPath: string;
   kind: 'read-sources' | 'repair';
   text: string;
+  /** The one line the conversation shows in place of `text`. */
+  shown: string;
   sent: string[];
   before: OrganizationOverview;
 }
@@ -159,7 +162,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     vault.manifest,
     running,
   );
-  const { addFiles, feedback: addFilesFeedback, busy: addingFiles } = useOrganizationAddFiles(rootPath, readNow);
+  const sources = useOrganizationSources(mode === 'local' && organizationFolder ? rootPath : null, readNow);
   const documents = useMemo(() => (overview ? documentsBySlug(overview) : NO_DOCUMENTS), [overview]);
   const counts = useMemo(() => (overview ? organizationCounts(overview) : null), [overview]);
 
@@ -277,6 +280,16 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     };
     requestAnimationFrame(hold);
   }, [reportReturn]);
+  // Read when a turn ends, which a render long before it closed over.
+  const openViewRef = useRef({ view, room, rootPath });
+  useEffect(() => {
+    openViewRef.current = { view, room, rootPath };
+  }, [room, rootPath, view]);
+  const showListAfterRead = useCallback(() => {
+    const shown = openViewRef.current;
+    if (shown.view === 'meeting') setClosedRoom({ rootPath: shown.rootPath, room: shown.room });
+    replaceSearch((previous) => addressOfView(previous, 'list', ''));
+  }, [replaceSearch]);
   const goBack = () => {
     if (!fromView) return;
     setOpenedFromView(null);
@@ -326,7 +339,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     startingRef.current = next;
     setStarting(next);
     if (next.kind === 'read-sources') setSentSources(next.sent);
-    startAgent(next.text);
+    startAgent(next.text, next.shown);
   }, [startAgent]);
   const startReading = () => {
     if (!rootPath || !overview || toSend.length === 0 || blockedReason) return;
@@ -336,12 +349,12 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       documents: overview.documents.map((doc) => ({ slug: doc.slug, type: doc.type, title: doc.title, holder: doc.type === 'role' ? holderOf(documents, doc.slug) : '', facts: factNames(doc.relations) })),
       locale,
     });
-    send({ rootPath, kind: 'read-sources', text, sent: toSend, before: overview });
+    send({ rootPath, kind: 'read-sources', text, shown: t('readSourcesLine', { count: toSend.length }), sent: toSend, before: overview });
   };
   const repairable = overview ? problemsToRepair(overview.problems) : [];
   const startRepair = () => {
     if (!rootPath || !overview || repairable.length === 0 || blockedReason) return;
-    send({ rootPath, kind: 'repair', text: buildRepairRequest({ vaultRoot: rootPath, problems: overview.problems, locale }), sent: [], before: overview });
+    send({ rootPath, kind: 'repair', text: buildRepairRequest({ vaultRoot: rootPath, problems: overview.problems, locale }), shown: t('repairLine', { count: repairable.length }), sent: [], before: overview });
   };
   // A request the session did not start, or one the person closed the dock on, is taken back.
   const { withdraw } = agent;
@@ -399,12 +412,14 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       // Shape is judged by reading: one repair turn per press, in this dock, before the sentence.
       const toRepair = problemsToRepair(after.problems);
       if (pending.kind === 'read-sources' && completion.outcome === 'completed' && toRepair.length > 0) {
-        send({ rootPath: startedIn, kind: 'repair', text: buildRepairRequest({ vaultRoot: startedIn, problems: toRepair, locale }), sent: [], before: pending.before });
+        send({ rootPath: startedIn, kind: 'repair', text: buildRepairRequest({ vaultRoot: startedIn, problems: toRepair, locale }), shown: t('repairLine', { count: toRepair.length }), sent: [], before: pending.before });
         return;
       }
       setDifference({ rootPath: startedIn, value: readDifference(pending.before, after) });
+      // The sentence of what changed stands in the list; an address naming no view would open the chart.
+      showListAfterRead();
     };
-  }, [agent.runtime?.label, agentName, folder, locale, owner, readNow, send, vault.handle?.name]);
+  }, [agent.runtime?.label, agentName, folder, locale, owner, readNow, send, showListAfterRead, t, vault.handle?.name]);
 
   const observeWork = useCallback((work: TurnWorkReport | null) => {
     const turnId = workRuns.turnOwnedBy(owner);
@@ -453,13 +468,15 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       setPicked({ rootPath, selection });
       setHeldDetail({ rootPath, slug, relation: says });
     }
+    const otherAnswers = relation.answers.filter((other) => other.standing && other !== answer).length;
     setRuling(true);
     try {
       const ruled = await nativeOrganizationRule(rootPath, { slug, says, answer: answer.to ?? answer.answer, today: todayStamp() });
       await readNow();
       if (!ruled) return;
       // Undo puts back this ruling's claims only, never an earlier ruling of the same relation.
-      toast.show(t('ruledOutToast', { count: ruled.claims.length }), 'success', {
+      // The words name answers; a ruled-out answer may carry several claims.
+      toast.show(t('ruledOutToast', { count: otherAnswers }), 'success', {
         label: t('undo'),
         onClick: () => {
           void nativeOrganizationRestore(rootPath, slug, ruled).then(() => readNow(), commandFailed);
@@ -474,6 +491,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
 
   const dockCoversPage = useViewportBelow(1280) && dockReady && agent.open;
   const hasDocuments = (overview?.documents.length ?? 0) > 0;
+  const sourcesWaiting = (overview?.sourcesUnread.length ?? 0) > 0;
   const state = vaultLoading
     ? 'loading'
     : mode === 'no-folder'
@@ -549,7 +567,11 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         data-organization-selection={hasRows ? selection : undefined}
         data-organization-meeting={meetingShown || undefined}
         data-organization-view={hasRows ? view : undefined}
-        className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
+        data-drop-over={sources.over || undefined}
+        className={cn(
+          'flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)] outline-2 -outline-offset-4 outline-dashed outline-transparent transition-[outline-color,background-color] duration-[var(--motion-base)] ease-[var(--motion-ease)]',
+          sources.over && 'bg-[color:var(--color-indigo-a06)] outline-[color:var(--color-indigo-accent)]',
+        )}
       >
         <PageHeaderBar
           frame="page"
@@ -575,7 +597,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               <Button variant="outline" size="sm" data-testid="organization-copy-ask" disabled={!counts || counts.notKnown === 0} onClick={() => void copyAsk()} className="atlas-touch-floor">
                 {t('copyAsk')}
               </Button>
-              {readButton('organization-read-sources')}
+              {sourcesWaiting ? readButton('organization-read-sources') : null}
             </>
           ) : null}
         />
@@ -620,7 +642,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                 data-testid="organization-empty"
                 art={() => <OrganizationArtwork />}
                 title={t('emptyTitle')}
-                body={state === 'sources' ? t('sourcesWaitingBody', { count: overview?.sourcesUnread.length ?? 0 }) : t('emptyBody')}
+                body={sources.over ? tLibrary('start.drop.over') : state === 'sources' ? t('sourcesWaitingBody', { count: overview?.sourcesUnread.length ?? 0 }) : t('emptyBody')}
                 action={state === 'sources' ? (
                   <div className="flex flex-col items-center gap-3">
                     {readButton('organization-read-sources', 'lg')}
@@ -631,12 +653,12 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                     <Button
                       size="lg"
                       data-testid="organization-add-files"
-                      disabled={addingFiles || !rootPath}
-                      aria-busy={addFilesFeedback === 'working' || undefined}
-                      onClick={addFiles}
+                      disabled={sources.busy || !rootPath}
+                      aria-busy={sources.addFeedback === 'working' || undefined}
+                      onClick={sources.addFiles}
                       className={cn('gap-2', TOUCH)}
                     >
-                      <ActionFeedbackGlyph state={addFilesFeedback} icon={<FilePlus2 size={ICON_SIZE.sm} aria-hidden />} size={ICON_SIZE.sm} />
+                      <ActionFeedbackGlyph state={sources.addFeedback} icon={<FilePlus2 size={ICON_SIZE.sm} aria-hidden />} size={ICON_SIZE.sm} />
                       {tLibrary('sources.add')}
                     </Button>
                     <p data-testid="organization-copy-note" className="max-w-[28rem] text-label text-[color:var(--color-text-tertiary)]">{tLibrary('start.copyNote')}</p>
@@ -725,7 +747,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
             <div className="@container/organization flex min-w-0 flex-col gap-6">
               <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
                 <p className={`max-w-prose ${PAGE_LEDE}`}>{t('lede')}</p>
-                {readNote}
+                {sourcesWaiting ? readNote : null}
               </div>
               <OrganizationDrawing counts={counts} selected={selection} onSelect={select} running={running} />
               {shownDifference ? (
@@ -794,6 +816,9 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
             </div>
           ) : null}
         </div>
+        <div className="pointer-events-none sticky bottom-0 z-10 h-0">
+          <SourceCopyStrip scope={sources.scope} t={tLibrary} />
+        </div>
       </main>
       {dockReady && agent.runtime && rootPath ? (
         <OrganizationAgentDock
@@ -814,6 +839,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           chatWidth={chatWidth}
         />
       ) : null}
+      <LargeCopyConfirm request={sources.confirming} onConfirm={sources.confirmCopy} onCancel={sources.cancelCopy} t={tLibrary} />
     </div>
   );
 }

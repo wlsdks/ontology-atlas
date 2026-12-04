@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { useLocale, type useTranslations } from "use-intl";
 
-import type { SourceCopyJob } from "@/features/library";
+import type { SourceCopyJob } from "../lib/sources/add-sources";
 import { formatSize } from "@/shared/lib/format-size";
 import { Button, Dialog, DialogBody, DialogFooter } from "@/shared/ui";
 

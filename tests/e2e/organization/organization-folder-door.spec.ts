@@ -4,8 +4,8 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import type { AtlasMapProbe } from "../atlas-map-probe";
-import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, installDesktopRailRuntime, listDesktopFiles, mountDesktopVault, storefrontFiles } from "../desktop-rail-arrival-harness";
-import { bridgeState, FIXTURE_OVERVIEW, stubOrganizationBridge } from "./organization-bridge";
+import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, dropOnApp, installDesktopRailRuntime, listDesktopFiles, mountDesktopVault, storefrontFiles, writeDesktopFile } from "../desktop-rail-arrival-harness";
+import { bridgeState, FIXTURE_OVERVIEW, setOverview, stubOrganizationBridge } from "./organization-bridge";
 import { AGENT_RUNTIME } from "./organization-screen-harness";
 
 const TEMPLATE = readFileSync(path.resolve(import.meta.dirname, "../../../templates/organization/_template.md"), "utf8");
@@ -68,7 +68,7 @@ test.describe("organization folder door", () => {
     await expect.poll(() => railOrder(page)).toEqual(["organization", "library", "automations", "agents", "git"]);
   });
 
-  test("an empty organization folder takes files on its own stage and offers to read them in place", async ({ page }) => {
+  test("an empty organization folder takes files on its own stage, offers to read them in place, and takes a drop on any view", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const picked = "/Users/probe/Documents/2026-11-30-kickoff.md";
     await installDesktopRailRuntime(page, { "organization/_template.md": TEMPLATE }, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, {
@@ -92,6 +92,22 @@ test.describe("organization folder door", () => {
     await expect(page.getByTestId("organization-unread-count")).toHaveText("1");
     await expect(page.getByTestId("organization-read-sources")).toBeEnabled();
     expect(await listDesktopFiles(page)).toContain("sources/2026-11-30-kickoff.md");
+
+    // Once documents are written, a drop anywhere copies in with the Wiki's feedback: here on the List.
+    await setOverview(page, FIXTURE_OVERVIEW);
+    await writeDesktopFile(page, "organization/roles/claims-team-lead.md", ROLE);
+    await expect(screen).toHaveAttribute("data-organization-state", "rows", { timeout: 30_000 });
+    await page.getByTestId("organization-view-list").click();
+    await expect(screen).toHaveAttribute("data-organization-view", "list");
+    await dropOnApp(page, {
+      files: [{ name: "2026-12-01-review.md", body: "# Review\n\nRefunds over 500 go to finance.\n" }],
+      folder: { name: "notes", files: { "signing.pem": "not a document" } },
+    });
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "1 source added" })).toBeVisible();
+    await expect(page.getByTestId("library-copy-skipped")).toHaveAttribute("data-skipped-count", "1");
+    await expect(screen).toHaveAttribute("data-organization-view", "list");
+    expect(await listDesktopFiles(page)).toContain("sources/2026-12-01-review.md");
+    await expect(page.getByTestId("organization-unread-count")).toHaveText("2");
   });
 
   test("a codebase folder that also holds an organization document keeps its rail and its concept count", async ({ page, browser }) => {

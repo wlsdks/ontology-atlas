@@ -19,6 +19,7 @@ import { Chip, Disclosure } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 
 import { splitAppRequest } from '../request-parts';
+import { SentRequest } from './SentRequest';
 import { canonicalToolTitle, commandRowWords, isVaultTool, labelWithoutRepeatedPath, toolLabel, withKindFallback } from '../tool-label';
 import { toolRowPhase, workingShimmer } from '../working-ink';
 import { ChatMarkdown } from '../chat-markdown/ChatMarkdown';
@@ -66,11 +67,10 @@ export const TranscriptEntry = memo(function TranscriptEntry({
   if (event.kind === 'user') {
     const parts = splitAppRequest(event.text);
     const { shown } = event;
-    // A request the app wrote for a run shows its one line; the instruction it sent is there on demand.
-    const detailed = Boolean(shown) || parts.detail;
-    return (
-      <>
-        {shown ? (
+    // A request the app wrote for a run shows its one line; what it sent opens in a dialog.
+    if (shown) {
+      return (
+        <>
           <p
             data-acp-entry="user"
             data-user-request="app-written"
@@ -78,17 +78,21 @@ export const TranscriptEntry = memo(function TranscriptEntry({
           >
             {shown}
           </p>
-        ) : (
-          <p
-            data-acp-entry="user"
-            data-user-request={parts.detail ? 'app-composed' : 'typed'}
-            className="mt-1 max-w-[85%] self-end whitespace-pre-wrap break-keep rounded-card border border-[color:var(--color-indigo-a22)] bg-[color:var(--color-indigo-a12)] px-3 py-2 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]"
-          >
-            {parts.lead}
-          </p>
-        )}
+          <SentRequest text={event.text} />
+        </>
+      );
+    }
+    return (
+      <>
+        <p
+          data-acp-entry="user"
+          data-user-request={parts.detail ? 'app-composed' : 'typed'}
+          className="mt-1 max-w-[85%] self-end whitespace-pre-wrap break-keep rounded-card border border-[color:var(--color-indigo-a22)] bg-[color:var(--color-indigo-a12)] px-3 py-2 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]"
+        >
+          {parts.lead}
+        </p>
 
-        {detailed ? (
+        {parts.detail ? (
           <Disclosure
             className="mt-1 max-w-[85%] self-end"
             summaryTestId="acp-chat-request-full"

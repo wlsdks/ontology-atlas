@@ -4,7 +4,10 @@ import { useVaultAgentRuntime } from '@/widgets/acp-chat-panel';
 
 export interface OrganizationOpeningRequest {
   kind: 'read-sources';
+  /** What the agent receives, byte for byte. */
   text: string;
+  /** The one line the conversation shows for it. */
+  shown: string;
   nonce: number;
 }
 
@@ -17,8 +20,8 @@ export function useOrganizationAgent(vaultRoot: string | null) {
   const [open, setOpen] = useState(false);
   const [request, setRequest] = useState<(OrganizationOpeningRequest & { vaultRoot: string | null }) | null>(null);
 
-  const start = useCallback((text: string) => {
-    setRequest((current) => ({ kind: 'read-sources', text, nonce: (current?.nonce ?? 0) + 1, vaultRoot }));
+  const start = useCallback((text: string, shown: string) => {
+    setRequest((current) => ({ kind: 'read-sources', text, shown, nonce: (current?.nonce ?? 0) + 1, vaultRoot }));
     setOpen(true);
   }, [vaultRoot]);
 
@@ -27,10 +30,10 @@ export function useOrganizationAgent(vaultRoot: string | null) {
     setRequest((current) => (current?.nonce === nonce ? { ...current, text: '' } : current));
   }, []);
 
-  const shown = request && request.vaultRoot === vaultRoot && request.text ? request : null;
+  const pressed = request && request.vaultRoot === vaultRoot && request.text ? request : null;
   const openingRequest = useMemo<OrganizationOpeningRequest | null>(
-    () => (shown ? { kind: shown.kind, text: shown.text, nonce: shown.nonce } : null),
-    [shown],
+    () => (pressed ? { kind: pressed.kind, text: pressed.text, shown: pressed.shown, nonce: pressed.nonce } : null),
+    [pressed],
   );
   return { route, runtime, runtimes, setRuntimeId, mcpServers, open, setOpen, openingRequest, start, withdraw };
 }
