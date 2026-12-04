@@ -125,7 +125,9 @@ and is judged if it does.
 ### What Atlas says about a line
 
 Computed from the folder as it is now, by the computation the list and the report use. A
-line's mark is the weakest of its citations, in this order:
+line's mark is the weakest of its citations, in this order. A place with several standing
+answers reads as the weakest of them, and each answer as the strongest basis behind it: a
+written answer beside one only said makes the place **said**.
 
 | The line cites | Mark |
 |---|---|
@@ -140,13 +142,16 @@ line's mark is the weakest of its citations, in this order:
 
 Two flags, beside the mark:
 
-- **A number not in the folder.** Each run of digits in a line that states (thousands
-  separators dropped; the citation itself not counted) must appear in a standing answer or a
+- **A number not in the folder.** Each run of digits in a line that states (read in
+  compatibility form, so a full-width digit is a digit; thousands separators dropped; the
+  citation itself not counted) must appear in a standing answer or a
   quote of a place the line cites, in that place's fact name, or in the cited document's
   title. One that does not is named.
 - **Carries a speaker's words**, for `weekly` and `scope` only: the line holds a said or seen
-  quote of the folder by the report's own-words rule, or it holds the name of a role's holder
-  where that role is the speaker of a said or seen claim at a place the line cites.
+  quote of the folder by the report's own-words rule, or it holds the name of anyone who
+  holds or ever held a role, where that role is the speaker of a said or seen claim at a
+  place the line cites. The title and every heading are checked the same way, against the
+  speakers of every place the document cites.
 
 ## Flow
 
@@ -165,8 +170,8 @@ Two flags, beside the mark:
    unsupported, gone and flagged lines; the request lists them with the reason for each. An
    unsettled line is the engineer's to settle, in Organization, and the row says so.
 5. **Send it.** Copy puts the Markdown on the clipboard without citations and without
-   `## Mine`. For `weekly` and `scope` the copy is held while a line carries a speaker's
-   words, and the screen names the lines.
+   `## Mine`. For `weekly` and `scope` the copy is held while a line, a heading or the title
+   carries a speaker's words, and the screen names them.
 
 ## States
 
@@ -176,7 +181,8 @@ Two flags, beside the mark:
 | Documents, no deliverable | "Where things stand", and the three kinds as actions |
 | A turn running | the row of the document being written, growing; the rest usable |
 | The file breaks the shape (frontmatter, section count) | the file as text with the reason, and one action that asks the agent to correct it |
-| No agent connected | the kinds are shown with the sentence the app uses elsewhere for it; the report and existing documents stay readable |
+| No agent connected | the kinds are shown with the sentence the app uses elsewhere for it, as a link to Agents (an agent still connecting says so); the report and existing documents stay readable |
+| The list is still being read, or could not be | the wait mark and what is being read, with nothing to write offered; a failed read shows its reason and Read again |
 
 ## Privacy
 
@@ -201,7 +207,7 @@ holds none to draw from.
 
 ## Slices
 
-1. **Rules** (Rust): the file's shape, lines, citations, marks, flags; two read commands; the
+1. **Rules** (Rust): the file's shape, lines, citations, marks, flags; one read command; the
    write judge for `deliverables/`.
 2. **Rail and route**: Deliverables as a destination of an organization folder; the report
    moves; the documents that list routes.
@@ -212,13 +218,13 @@ holds none to draw from.
 ## The commands' answers
 
 ```
-organization_deliverables(rootPath, today) -> { items: Listed[] }
-organization_deliverable(rootPath, path, today) -> Deliverable
+organization_deliverables(rootPath, today) -> { items: Listed[], documents: Deliverable[] }
 
 Listed      { path, type, title, written, counts: Counts, flagged, problem: string|null }
-Deliverable { path, type, title, written, forCustomer, sections: Section[], counts: Counts,
-              flagged, mine: boolean, problem: Problem|null, text: string|null }
-Section     { heading, states: boolean, lines: Line[] }
+Deliverable { path, type, title, written, forCustomer, titleCarriesSpeakerWords,
+              sections: Section[], counts: Counts, flagged, mine: boolean,
+              problem: Problem|null, text: string|null }
+Section     { heading, states: boolean, carriesSpeakerWords: boolean, lines: Line[] }
 Line        { text, mark: Mark|null, cites: Cite[], numbersNotFound: string[],
               carriesSpeakerWords: boolean }
 Cite        { place, slug, title, type, says, state: Mark,
@@ -297,3 +303,18 @@ Organization for those.
 - 2026-12-04: the frontmatter key is `type`, not `kind`. Building the screen showed a
   deliverable saying `kind: weekly` was read as a code concept by the folder's shape check;
   the index, validation and the MCP tools read `kind:` the same way.
+- 2026-12-05: after an independent review of the built tab found ten faults, all accepted.
+  A place with several standing answers took the strongest basis among them, so a line
+  resting on one written and one merely said answer read "on paper"; it now reads the
+  weakest answer. A deliverable carrying `kind:` could turn the whole folder into a code
+  vault: the write judge refuses the key, and a file under `deliverables/` is never a map
+  document for the folder's shape or for validation (the index still reads a hand-written
+  `kind:` there as a concept; nothing the app writes carries one). The MCP tools refuse
+  `deliverables/` in every vault, not only an organization folder. An agent turn started
+  here may write only `deliverables/<date>-<kind>[-<n>].md`; the turn that fixes a broken
+  file may also write that one file under its own name. The copy is refused where the text
+  is built, and the title and headings are checked for a speaker's words as lines are; a
+  role's former holders count as speakers; full-width digits are digits. One command
+  answers the list and every judged document from one read of the folder (50 deliverables:
+  7 ms and 345 KB, against 89 ms for 51 reads). A file that breaks the shape has one action
+  that asks the agent to fix it; that request was not run against a real agent.
