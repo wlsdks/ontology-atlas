@@ -81,6 +81,13 @@ describe("the walk stops as soon as its answer is known", () => {
     const weekly = { slug: "deliverables/2026-12-04-weekly", frontmatter: { type: "weekly", title: "Week", written: "2026-12-04" } };
     expect(isOrganizationFolder([template, weekly])).toBe(true);
   });
+
+  it("keeps an organization folder one when a deliverable is keyed kind: by mistake", () => {
+    const template = { slug: "organization/_template", frontmatter: {} };
+    const keyedKind = { slug: "deliverables/2026-12-04-weekly", frontmatter: { kind: "weekly", title: "Week", written: "2026-12-04" } };
+    expect(isOrganizationFolder([template, keyedKind])).toBe(true);
+    expect(describeVaultShape([template, keyedKind])).toEqual({ map: false, wiki: false, organization: true });
+  });
 });
 
 describe("countVaultContents", () => {

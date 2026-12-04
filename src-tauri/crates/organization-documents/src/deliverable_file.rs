@@ -524,6 +524,15 @@ mod tests {
             problem(&extra).map(|found| found.0),
             Some("frontmatter".into())
         );
+        // Keyed `kind:` by mistake: the folder lists the file as breaking the shape, naming the key.
+        let keyed_kind = WEEKLY.replace("type: weekly", "kind: weekly");
+        assert_eq!(
+            problem(&keyed_kind),
+            Some((
+                "frontmatter".into(),
+                "keys the shape does not list: kind".into()
+            ))
+        );
         let unknown_kind = WEEKLY.replace("type: weekly", "type: monthly");
         assert_eq!(
             problem(&unknown_kind).map(|found| found.0),

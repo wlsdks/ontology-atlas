@@ -155,22 +155,32 @@ pub fn judge_write(
     }
 }
 
-/// A deliverable may be written in full, except for the engineer's own `## Mine`.
+/// A deliverable may be written in full, except for the engineer's own `## Mine` and a `kind:`
+/// key: a deliverable names its kind under `type:`, and a `kind:` in any file makes the folder's
+/// shape read as a codebase map.
 fn judge_deliverable_write(path: &str, text: &str, current: CurrentFile<'_>) -> WriteJudgement {
     let on_disk = match current {
         CurrentFile::Absent => String::new(),
         CurrentFile::Text(current) => mine_of(current),
         CurrentFile::Unreadable(reason) => return refused_unreadable(path, reason),
     };
-    let refused = if mine_of(text) == on_disk {
-        Vec::new()
-    } else {
-        vec![Problem::new(
+    let mut refused = Vec::new();
+    if mine_of(text) != on_disk {
+        refused.push(Problem::new(
             path,
             "mine-changed",
             format!("an agent never writes under ## {MINE}"),
-        )]
-    };
+        ));
+    }
+    let keyed_kind = OrganizationDocument::read(text)
+        .is_ok_and(|frontmatter| frontmatter.keys.iter().any(|(key, _)| key == "kind"));
+    if keyed_kind {
+        refused.push(Problem::new(
+            path,
+            "deliverable-kind-key",
+            "a deliverable names its kind under type: (weekly, scope or field-note), never kind:",
+        ));
+    }
     WriteJudgement {
         refused,
         set_aside: Vec::new(),
@@ -394,6 +404,14 @@ mod tests {
             )
             .0,
             ["current-unreadable"]
+        );
+        assert_eq!(
+            judged(
+                &on_disk.replace("type: weekly", "kind: weekly"),
+                CurrentFile::Text(&on_disk)
+            )
+            .0,
+            ["deliverable-kind-key"]
         );
         assert_eq!(
             codes("deliverables/_template.md", &on_disk, CurrentFile::Absent).0,
