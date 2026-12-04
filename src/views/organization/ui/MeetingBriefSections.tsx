@@ -119,12 +119,12 @@ function PromiseLine({ promise, says, context }: { promise: MeetingPromise; says
   );
 }
 
-function PersonBrief({ person, seat, context }: { person: MeetingPerson; seat: MeetingSeat | undefined; context: BriefContext }) {
+function PersonBrief({ person, seat, seatHeading, context }: { person: MeetingPerson; seat: MeetingSeat | undefined; seatHeading: boolean; context: BriefContext }) {
   const t = useTranslations('organization');
   const nothing = hasNothingOnFile(person);
   return (
     <section data-testid="organization-brief-person" data-slug={person.seat.slug} className="flex min-w-0 flex-col gap-7">
-      <header className="flex min-w-0 flex-col gap-0.5 border-b border-[color:var(--color-border-soft)] px-2 pb-2">
+      {seatHeading ? <header className="flex min-w-0 flex-col gap-0.5 border-b border-[color:var(--color-border-soft)] px-2 pb-2">
         <h3 className="flex min-w-0 items-center gap-2 text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           <TypeGlyph type="role" size={14} />
           <span className="min-w-0 truncate">{person.seat.title}</span>
@@ -136,7 +136,7 @@ function PersonBrief({ person, seat, context }: { person: MeetingPerson; seat: M
             <span className="min-w-0 truncate">{seat.unit.title}</span>
           </span>
         ) : null}
-      </header>
+      </header> : null}
       {nothing ? (
         <p data-testid="organization-brief-nothing" className="px-2 text-body text-[color:var(--color-text-tertiary)]">{t('meeting.nothing')}</p>
       ) : null}
@@ -232,9 +232,10 @@ function PersonBrief({ person, seat, context }: { person: MeetingPerson; seat: M
 /**
  * The brief for the room: where its seats said different things to each other, then for each seat
  * what to ask, what it could settle, what it promised and is owed, what others said about it, and
- * its last word. Every line is a button that opens its document.
+ * its last word. Every line is a button that opens its document. Where the seat is already named
+ * above the sections (the org chart's panel), `seatHeading` is false and each seat's heading is left out.
  */
-export function MeetingBriefSections({ brief, seats, ...context }: { brief: MeetingBrief; seats: readonly MeetingSeat[] } & BriefContext) {
+export function MeetingBriefSections({ brief, seats, seatHeading = true, ...context }: { brief: MeetingBrief; seats: readonly MeetingSeat[]; seatHeading?: boolean } & BriefContext) {
   const t = useTranslations('organization');
   return (
     <div className="flex min-w-0 flex-col gap-8">
@@ -255,7 +256,7 @@ export function MeetingBriefSections({ brief, seats, ...context }: { brief: Meet
         </section>
       ) : null}
       {brief.people.map((person) => (
-        <PersonBrief key={person.seat.slug} person={person} seat={seats.find((seat) => seat.slug === person.seat.slug)} context={context} />
+        <PersonBrief key={person.seat.slug} person={person} seat={seats.find((seat) => seat.slug === person.seat.slug)} seatHeading={seatHeading} context={context} />
       ))}
     </div>
   );

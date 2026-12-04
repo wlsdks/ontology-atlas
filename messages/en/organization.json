@@ -49,6 +49,53 @@
   "readFailed": "Could not read this folder's documents.",
   "readAgain": "Read again",
   "reveal": "{fileManager, select, finder {Show in Finder} explorer {Show in File Explorer} other {Show in file manager}}",
+  "view": {
+    "label": "View",
+    "list": "List",
+    "chart": "Org chart",
+    "meeting": "Before a meeting"
+  },
+  "chart": {
+    "restTitle": "Who sits where and holds what",
+    "restLine": "Press a seat or a goal and what is around it lights up.",
+    "noHolder": "No holder on file",
+    "ended": "Ended {date}",
+    "endedUnknown": "Ended, date unknown",
+    "notPlaced": "Not placed",
+    "heldByNoOne": "Held by no one",
+    "holds": {
+      "decides": "Decides",
+      "owns": "Owns",
+      "opensAccess": "Opens access",
+      "does": "Does"
+    },
+    "holdCount": "{hold} {count}",
+    "goals": "Goals",
+    "goalsCount": "Goals {count}",
+    "tally": {
+      "wants": "{count, plural, one {# wants it} other {# want it}}",
+      "opposes": "{count, plural, one {# opposes it} other {# oppose it}}"
+    },
+    "stances": {
+      "wants": "Wants",
+      "opposes": "Opposes",
+      "secondhand": "Only heard",
+      "wantsPulling": "Wants a goal that pulls against this"
+    },
+    "toAsk": "{count, plural, one {# question to ask about this seat} other {# questions to ask about this seat}}",
+    "daysPastDue": "{days, plural, one {a promise # day past due} other {a promise # days past due}}",
+    "pastDueDays": "{days}d",
+    "seats": "{count} seats",
+    "addToMeeting": "Add to the meeting",
+    "legend": {
+      "differs": "Accounts differ",
+      "paperOnly": "Paper only",
+      "ended": "Ended",
+      "noHolder": "No holder on file",
+      "pastDue": "Past due",
+      "stances": "Wants · Opposes"
+    }
+  },
   "meeting": {
     "opener": "Before a meeting",
     "seats": "Seats",

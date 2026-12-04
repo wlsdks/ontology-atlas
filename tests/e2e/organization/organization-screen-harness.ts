@@ -30,3 +30,9 @@ export async function openOrganization(page: Page, overview: OrganizationOvervie
   await page.waitForURL(/\/en\/organization\/$/);
   await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", state, { timeout: 30_000 });
 }
+
+/** A folder with a unit or a seat opens on the org chart; this moves to the list, as the switch does. */
+export async function showList(page: Page) {
+  await page.getByTestId("organization-view-list").click();
+  await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-view", "list");
+}

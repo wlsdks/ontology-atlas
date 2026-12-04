@@ -17,7 +17,7 @@ and never carry `kind:`. The plan, its later slices and their acceptance
 criteria live in [the spec](../specs/2026-12-04-organization-folders.md); the
 shape of a document is [the shape contract](../specs/2026-12-04-organization-shape.md)
 and section 12 of the [specification](../ONTOLOGY-ATLAS-SPEC.md). This page
-describes what ships today: the door and the screen.
+describes what ships today: the door and the screen with its three views.
 
 ## Which folder is which
 
@@ -58,7 +58,13 @@ computes no rule of its own and never reads a claim itself.
   opens the Wiki's Sources. **Sources waiting and no documents:** the same
   stage, whose line counts the sources waiting and says reading them writes
   the first documents, with Read the new sources.
-- **Documents present:** the drawing, the list and the detail.
+- **Documents present:** the page header gains a switch with three
+  positions, **List**, **Org chart** and **Before a meeting**, which stands in
+  the same place in every view. The address keeps the view the person chose
+  (`view`); an address that names none opens the org chart when the folder
+  holds a unit or a seat, and the list (the drawing, the list and the detail)
+  when it holds neither. An older address with only `room` opens Before a
+  meeting.
 
 ### The drawing
 
@@ -117,11 +123,80 @@ The page reads the folder when it opens, then once per burst of changes
 (300 ms after the last), never while a turn of the folder runs (the turn's
 end reads it once), and never with two reads in flight.
 
+## Org chart
+
+The org chart draws the organization as rooms, seats and what each holds,
+from one more native read, `organization_chart`, which the crate computes
+beside the overview; the screen groups nothing itself. Its plan is
+[the spec](../specs/2026-12-04-organization-chart.md). It is drawn with the
+page's own elements: no canvas, none of the map's shapes, and nothing is a
+line at rest.
+
+- **Columns.** The top-level rooms stand in one, two or three columns by the
+  floor's width, each dealt in reading order to the column that weighs least
+  so far, a room weighing its header, its seats and the rooms inside it.
+- **Rooms.** A unit is a room inside the room of its standing `part_of`; one
+  without is a top-level room, and a link that would close a loop is not
+  followed. A unit said to be part of two carries the differ sign on its
+  header. An ended unit is hatched, its name struck, with the date.
+- **Seats.** A role is a tile at a desk of the room of its standing `in`: its
+  title and its holder's name, or No holder on file in a dashed outline; an
+  ended seat is hatched and struck. At its right, the open questions that name
+  it and, for a promise past due, a red dot with the most days late and
+  their unit (`12d`); each names itself in words on hover. A room's seats
+  fill its width in equal columns, the tiles of a row of equal height.
+- **Not placed.** A top-level unit that holds no seat and has no room inside
+  it, and a seat with no `in`, sit in one dashed zone beside the tray.
+- **Holdings.** On a seat or a room's header, what it decides, owns, opens
+  access to or does. A holding whose accounts differ is named in the tension
+  colour behind the differ sign `≠`; the rest are one mark per kind with their
+  count. A mark of one holding presses that holding; a mark of several
+  presses its seat or room, whose panel lists them.
+- **The tray.** Held by no one: decisions with no standing decider, systems
+  with no standing owner and work nobody is said to do, under their count.
+- **Goals.** Along the top, only goals that carry tension (opposed, pulling
+  against another or pulled against, or with accounts that differ); two that
+  pull against each other sit side by side with the pull between them.
+  Goals {count} first stays in place and lists every goal in the panel.
+- **Folding.** Past 40 seats every room with seats is a strip of one cell per
+  seat (bright when it decides, notched in the tension colour when accounts
+  differ, dashed with no holder, hatched when ended) under a header with its
+  seat count, its differ count and its past-due count. One room is open: on
+  arrival the first, in reading order, with a differ or past-due count;
+  opening another folds it.
+
+A press dims what it does not light. **A seat** is outlined; each holding
+whose accounts differ is joined to the other holder in the tension colour,
+and each promise past due to whom it was made in the past-due colour. The
+panel shows the seat, **Add to the meeting** (Before a meeting with the seat
+added to the room), what it holds, and the sections of Before a meeting for
+that seat alone, read for a room of that one seat. **A holding** lights every
+seat and unit said to hold it, a paper-only holder dotted, and the panel is
+its ordinary detail at that relation. **A goal** marks those who want it with
+a dot, those who oppose it with a bar, hollow when only heard, and rings in
+the tension colour those who want a goal that pulls against it; the panel
+names the four shapes above the goal's detail. **A room** opens when folded;
+open, its panel is the unit's detail and what it holds. The same press again,
+the empty floor or Escape returns to rest. The lines are one overlay measured
+from the elements' own boxes, measured again on resize and scroll; the dim
+fades over `--motion-base` and a line draws over `--motion-slow`, and with
+reduced motion the dim is instant and the lines appear drawn.
+
+At rest the panel says Who sits where and holds what, one line on pressing,
+and the legend, whose last row names the goal strip's two shapes, Wants and
+Opposes; on the strip a shape stands for each one that takes the stance. The goal strip, the floor and the tray are each one tab stop;
+arrows move within them in reading order, Enter presses, and every mark has
+a name in words. Narrow widths stack the rooms in one column and put the
+panel below. The chart is read when the view opens and again after each new
+read of the overview, so it stays as it was while a turn runs and follows
+once it ends; a read that fails says so with Read again. Nothing on it starts
+an agent or sends anything out of the computer.
+
 ## Before a meeting
 
-**Before a meeting** in the page header toggles a second view in place of the
-drawing and the list; pressed again, the screen returns with the selection it
-had. Its plan is [the spec](../specs/2026-12-04-organization-before-a-meeting.md).
+**Before a meeting** is the switch's third position; leaving it keeps the
+room to come back to, and the list keeps the selection it had. Its plan is
+[the spec](../specs/2026-12-04-organization-before-a-meeting.md).
 
 On the left are the seats: every role document with no standing `ended`, each
 with its holder (the one standing `held_by`), its unit (the standing `in`) and
@@ -145,9 +220,10 @@ through its unit says so. A section with nothing is left out; a seat with
 nothing says so in one line. With no seat ticked the right side asks who will
 be in the room; a folder with no seat says the seats come from the sources.
 
-Every line opens its document in the ordinary detail, scrolled to the
-relation it is about; the meeting view closes and **Back to the brief** in
-the detail reopens it with the same room. **Copy the brief** puts it on the
+Every line opens its document in the list's ordinary detail, scrolled to the
+relation it is about, and **Back to the brief** in the detail reopens Before
+a meeting with the same room. In the org chart's seat panel a line opens its
+document in the panel instead. **Copy the brief** puts it on the
 clipboard as a Markdown checklist headed with the date and the seats, every
 line with its document's file, and every line drawn from a claim with its
 words, speaker, date and source.

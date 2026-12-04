@@ -49,6 +49,53 @@
   "readFailed": "このフォルダの文書を読み込めませんでした。",
   "readAgain": "もう一度読む",
   "reveal": "{fileManager, select, finder {Finderで表示} explorer {エクスプローラーで表示} other {ファイルマネージャーで表示}}",
+  "view": {
+    "label": "表示",
+    "list": "一覧",
+    "chart": "組織図",
+    "meeting": "会議の準備"
+  },
+  "chart": {
+    "restTitle": "誰がどこに座り、何を持っているか",
+    "restLine": "役職か目標を押すと、その周りだけが明るくなります。",
+    "noHolder": "担当者の記録なし",
+    "ended": "なくなった：{date}",
+    "endedUnknown": "なくなった・日付不明",
+    "notPlaced": "所属の記録なし",
+    "heldByNoOne": "持ち主なし",
+    "holds": {
+      "decides": "決めること",
+      "owns": "持つシステム",
+      "opensAccess": "アクセスを開くところ",
+      "does": "担う業務"
+    },
+    "holdCount": "{hold}：{count}",
+    "goals": "目標",
+    "goalsCount": "目標：{count}",
+    "tally": {
+      "wants": "望むところ：{count}",
+      "opposes": "反対するところ：{count}"
+    },
+    "stances": {
+      "wants": "望む",
+      "opposes": "反対する",
+      "secondhand": "又聞き",
+      "wantsPulling": "対立する目標を望む"
+    },
+    "toAsk": "この席について聞くこと：{count}件",
+    "daysPastDue": "期限を{days}日過ぎた約束",
+    "pastDueDays": "{days}日",
+    "seats": "役職：{count}",
+    "addToMeeting": "会議の準備に入れる",
+    "legend": {
+      "differs": "説明が食い違うところ",
+      "paperOnly": "文書だけ",
+      "ended": "なくなった",
+      "noHolder": "担当者の記録なし",
+      "pastDue": "期限切れの約束",
+      "stances": "望むところ · 反対するところ"
+    }
+  },
   "meeting": {
     "opener": "会議の準備",
     "seats": "役職",
