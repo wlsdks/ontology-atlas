@@ -1,0 +1,215 @@
+{
+  "units": [
+    {
+      "slug": "organization/units/claims-team",
+      "title": "Claims team",
+      "partOf": null,
+      "partOfDiffers": false,
+      "ended": null,
+      "holds": [],
+      "seats": 2,
+      "differ": 1,
+      "pastDue": 0
+    },
+    {
+      "slug": "organization/units/finance",
+      "title": "Finance",
+      "partOf": null,
+      "partOfDiffers": false,
+      "ended": null,
+      "holds": [],
+      "seats": 1,
+      "differ": 1,
+      "pastDue": 1
+    },
+    {
+      "slug": "organization/units/operations-office",
+      "title": "Operations office",
+      "partOf": null,
+      "partOfDiffers": false,
+      "ended": "2026-03-01",
+      "holds": [],
+      "seats": 0,
+      "differ": 0,
+      "pastDue": 0
+    }
+  ],
+  "seats": [
+    {
+      "slug": "organization/roles/claims-team-lead",
+      "title": "Claims team lead",
+      "unit": "organization/units/claims-team",
+      "holder": "Rui",
+      "ended": null,
+      "holds": [
+        {
+          "slug": "organization/decisions/refund-threshold",
+          "title": "Refund threshold",
+          "short": "Refund threshold",
+          "type": "decision",
+          "hold": "decides",
+          "differs": true,
+          "others": [
+            {
+              "slug": "organization/roles/finance-lead",
+              "title": "Finance lead"
+            }
+          ],
+          "paperOnly": []
+        },
+        {
+          "slug": "organization/systems/claims-db",
+          "title": "Claims database",
+          "short": "Claims database",
+          "type": "system",
+          "hold": "owns",
+          "differs": false,
+          "others": [],
+          "paperOnly": [
+            {
+              "slug": "organization/units/operations-office",
+              "title": "Operations office"
+            }
+          ]
+        },
+        {
+          "slug": "organization/work/refund-approval",
+          "title": "Refund approval",
+          "short": "Refund approval",
+          "type": "work",
+          "hold": "does",
+          "differs": false,
+          "others": [],
+          "paperOnly": []
+        }
+      ],
+      "ask": 0,
+      "differ": 1,
+      "pastDue": null,
+      "promises": []
+    },
+    {
+      "slug": "organization/roles/engineer",
+      "title": "Engineer",
+      "unit": "organization/units/claims-team",
+      "holder": null,
+      "ended": null,
+      "holds": [],
+      "ask": 0,
+      "differ": 0,
+      "pastDue": null,
+      "promises": []
+    },
+    {
+      "slug": "organization/roles/finance-lead",
+      "title": "Finance lead",
+      "unit": "organization/units/finance",
+      "holder": null,
+      "ended": null,
+      "holds": [
+        {
+          "slug": "organization/decisions/refund-threshold",
+          "title": "Refund threshold",
+          "short": "Refund threshold",
+          "type": "decision",
+          "hold": "decides",
+          "differs": true,
+          "others": [
+            {
+              "slug": "organization/roles/claims-team-lead",
+              "title": "Claims team lead"
+            }
+          ],
+          "paperOnly": []
+        }
+      ],
+      "ask": 1,
+      "differ": 1,
+      "pastDue": {
+        "count": 1,
+        "daysLate": 7
+      },
+      "promises": [
+        {
+          "slug": "organization/commitments/ledger-access",
+          "title": "Ledger access",
+          "to": {
+            "slug": "organization/roles/engineer",
+            "title": "Engineer"
+          },
+          "due": "2026-11-18",
+          "pastDue": true,
+          "daysLate": 7
+        }
+      ]
+    },
+    {
+      "slug": "organization/roles/ops-manager",
+      "title": "Operations manager",
+      "unit": null,
+      "holder": null,
+      "ended": null,
+      "holds": [],
+      "ask": 0,
+      "differ": 0,
+      "pastDue": null,
+      "promises": []
+    }
+  ],
+  "goals": [
+    {
+      "slug": "organization/goals/faster-refunds",
+      "title": "Faster refunds",
+      "wantedBy": [
+        {
+          "who": {
+            "slug": "organization/units/claims-team",
+            "title": "Claims team"
+          },
+          "secondhandOnly": false
+        }
+      ],
+      "opposedBy": [
+        {
+          "who": {
+            "slug": "organization/units/finance",
+            "title": "Finance"
+          },
+          "secondhandOnly": true
+        },
+        {
+          "who": {
+            "slug": "organization/roles/finance-lead",
+            "title": "Finance lead"
+          },
+          "secondhandOnly": false
+        }
+      ],
+      "pullsAgainst": [],
+      "differs": false,
+      "tension": true
+    }
+  ],
+  "heldByNoOne": [
+    {
+      "slug": "organization/decisions/vendor-choice",
+      "title": "Vendor choice",
+      "short": "Vendor choice",
+      "type": "decision",
+      "hold": "decides",
+      "differs": false,
+      "others": [],
+      "paperOnly": []
+    },
+    {
+      "slug": "organization/systems/ledger",
+      "title": "Ledger",
+      "short": "Ledger",
+      "type": "system",
+      "hold": "owns",
+      "differs": false,
+      "others": [],
+      "paperOnly": []
+    }
+  ]
+}

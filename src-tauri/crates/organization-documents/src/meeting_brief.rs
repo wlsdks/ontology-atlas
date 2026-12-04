@@ -9,13 +9,11 @@ use serde::Serialize;
 
 use crate::document_judgement::Claim;
 use crate::folder_read::FolderRead;
+use crate::folder_reading::{only_answer, DocumentReference, OpenCommitment, Reading};
 use crate::organization_document::OpenQuestion;
-use crate::overview::{folder_signals, OverviewClaim};
-use crate::shape::{Basis, DocumentType, DUE, ENDED, HELD_BY, IN, STATE};
-use crate::signals::{commitment_closed, latest_due, past_due, Signals};
+use crate::overview::OverviewClaim;
+use crate::shape::{Basis, DocumentType, ENDED, HELD_BY, IN};
 
-const PROMISED_BY: &str = "promised_by";
-const PROMISED_TO: &str = "promised_to";
 /// The relations whose answer decides, owns or does what their document is about.
 const DECIDES: [&str; 3] = ["decided_by", "owned_by", "done_by"];
 /// How many of a seat's utterances its last word shows.
@@ -46,13 +44,6 @@ pub struct Seat {
     pub unit: Option<DocumentReference>,
     /// The lines the brief would hold for this seat alone, `ask` to `saidAbout`.
     pub lines: usize,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DocumentReference {
-    pub slug: String,
-    pub title: String,
 }
 
 /// A place where accounts differ: a document and one of its relations.
@@ -255,16 +246,6 @@ impl<'a> DisputedPlace<'a> {
     }
 }
 
-/// A commitment that is neither done nor dropped.
-struct OpenCommitment<'a> {
-    slug: &'a str,
-    promised_by: Vec<&'a str>,
-    promised_to: Vec<&'a str>,
-    due: Option<&'a str>,
-    state: Option<&'a str>,
-    past_due: bool,
-}
-
 /// What a seat's sections hold, as places in the folder's lists.
 #[derive(Default)]
 struct Sections<'a> {
@@ -285,78 +266,7 @@ impl Sections<'_> {
     }
 }
 
-/// The folder as the brief reads it: its standing claims and the overview's lists.
-struct Reading<'a> {
-    folder: &'a FolderRead,
-    signals: Signals,
-    asks: HashMap<&'a str, Vec<(&'a str, &'a OpenQuestion)>>,
-}
-
 impl<'a> Reading<'a> {
-    fn new(folder: &'a FolderRead, today: &str) -> Self {
-        let mut asks: HashMap<&str, Vec<(&str, &OpenQuestion)>> = HashMap::new();
-        for read in folder
-            .documents
-            .iter()
-            .filter(|read| read.judgement.kind.is_some())
-        {
-            for question in &read.document.open_questions {
-                if let Some(ask) = question.ask.as_deref() {
-                    asks.entry(ask)
-                        .or_default()
-                        .push((read.slug.as_str(), question));
-                }
-            }
-        }
-        Self {
-            folder,
-            signals: folder_signals(folder, today),
-            asks,
-        }
-    }
-
-    fn title_of(&self, slug: &'a str) -> &'a str {
-        self.folder.title_of(slug)
-    }
-
-    fn reference(&self, slug: &str) -> DocumentReference {
-        DocumentReference {
-            slug: slug.to_string(),
-            title: self.folder.title_of(slug).to_string(),
-        }
-    }
-
-    /// The standing claims of document `at`, in its order.
-    fn standing_claims(&self, at: usize) -> impl Iterator<Item = &'a Claim> + '_ {
-        let claims: &'a [Claim] = self
-            .folder
-            .documents
-            .get(at)
-            .map(|read| read.judgement.claims.as_slice())
-            .unwrap_or_default();
-        let status = self.signals.status.get(at);
-        claims
-            .iter()
-            .enumerate()
-            .filter(move |(position, _)| {
-                status.and_then(|status| status.get(*position)) == Some(&None)
-            })
-            .map(|(_, claim)| claim)
-    }
-
-    fn standing(&self, at: usize, says: &str) -> Vec<&'a Claim> {
-        self.standing_claims(at)
-            .filter(|claim| claim.says == says)
-            .collect()
-    }
-
-    fn position(&self, slug: &str) -> Option<usize> {
-        self.folder
-            .documents
-            .binary_search_by(|read| read.slug.as_str().cmp(slug))
-            .ok()
-    }
-
     /// The seats in slug order.
     fn seats(&self) -> Vec<SeatFacts<'a>> {
         self.folder
@@ -418,47 +328,6 @@ impl<'a> Reading<'a> {
                 })
             })
             .collect()
-    }
-
-    /// The open commitments, past due first, then by date with no date last, then by slug.
-    fn open_commitments(&self, today: &str) -> Vec<OpenCommitment<'a>> {
-        let targets = |claims: Vec<&'a Claim>| -> Vec<&'a str> {
-            claims
-                .into_iter()
-                .map(|claim| claim.answer.as_str())
-                .collect()
-        };
-        let mut commitments: Vec<OpenCommitment<'a>> = self
-            .folder
-            .documents
-            .iter()
-            .enumerate()
-            .filter(|(_, read)| read.judgement.kind == Some(DocumentType::Commitment))
-            .filter_map(|(at, read)| {
-                let due = self.standing(at, DUE);
-                let state = self.standing(at, STATE);
-                if commitment_closed(&state) {
-                    return None;
-                }
-                Some(OpenCommitment {
-                    slug: read.slug.as_str(),
-                    promised_by: targets(self.standing(at, PROMISED_BY)),
-                    promised_to: targets(self.standing(at, PROMISED_TO)),
-                    due: latest_due(&due),
-                    state: state.first().map(|claim| claim.answer.as_str()),
-                    past_due: past_due(&due, &state, today).is_some(),
-                })
-            })
-            .collect();
-        commitments.sort_by_key(|commitment| {
-            (
-                !commitment.past_due,
-                commitment.due.is_none(),
-                commitment.due,
-                commitment.slug,
-            )
-        });
-        commitments
     }
 
     fn sections(
@@ -607,15 +476,6 @@ fn naming_commitments<'a, 'b>(
             Some((at, naming.unit()))
         })
         .collect()
-}
-
-/// The one answer of `claims` when exactly one distinct answer stands.
-fn only_answer<'a>(claims: &[&'a Claim]) -> Option<&'a str> {
-    let first = claims.first()?.answer.as_str();
-    claims
-        .iter()
-        .all(|claim| claim.answer == first)
-        .then_some(first)
 }
 
 /// The brief of the folder on `today` for the seats named in `room`. Linear in the folder's
