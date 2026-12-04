@@ -356,6 +356,7 @@
     "autoAllowed": "{detail} 已直接写入，未经询问：它符合 Wiki 页面格式。",
     "autoRefused": "已直接拒绝，未经询问 · {detail}。它超出了此对话可以做的范围。",
     "appliedWithoutReview": "未经审阅已应用：{target}",
+    "appliedWithoutReviewCount": "未经审阅已应用的文件 {count} 个",
     "undoNotReady": "此对话的撤销尚未就绪，因此每次写入前都会先询问。",
     "openPage": "打开",
     "askNext": "下次先询问"

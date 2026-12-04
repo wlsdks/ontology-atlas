@@ -356,6 +356,7 @@
     "autoAllowed": "{detail}を確認なしで書き込みました。Wikiページの形式に合っているためです。",
     "autoRefused": "確認なしで拒否しました · {detail}。この会話で行える範囲を超えています。",
     "appliedWithoutReview": "レビューなしで反映しました：{target}",
+    "appliedWithoutReviewCount": "レビューなしで反映したファイル{count}件",
     "undoNotReady": "この会話ではまだ元に戻す準備ができていないため、書き込みのたびに確認します。",
     "openPage": "開く",
     "askNext": "次回は確認する"

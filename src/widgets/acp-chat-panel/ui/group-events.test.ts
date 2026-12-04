@@ -283,3 +283,24 @@ describe('groupEvents — a render does not re-read what it already read', () =>
     expect(out[0].kind === 'toolRun' && out[0].rows.map((row) => row.repeat)).toEqual([1, 1, 1]);
   });
 });
+
+describe('groupEvents — writes applied without review count on one line', () => {
+  const applied = (id: string): AcpEvent => ({ kind: 'notice', id, text: 'applied-without-review', detail: `organization/${id}.md` });
+  const write = (id: string): AcpEvent => tool(id, { toolKind: 'edit', title: `Write ${id}` });
+
+  it('folds notices with only tool calls between them into one line, the calls into one run above it', () => {
+    const out = groupEvents([user('u'), write('w1'), applied('n1'), write('w2'), applied('n2'), write('w3'), applied('n3'), agent('m')]);
+    expect(out.map((item) => item.kind)).toEqual(['event', 'toolRun', 'appliedRun', 'event']);
+    expect(out[1].kind === 'toolRun' && out[1].count).toBe(3);
+    expect(out[2].kind === 'appliedRun' && out[2].events.map((event) => event.id)).toEqual(['n1', 'n2', 'n3']);
+  });
+
+  it('keeps a single notice as its own line, where it stood', () => {
+    expect(kinds([user('u'), write('w1'), applied('n1'), write('w2'), agent('m')])).toEqual(['event', 'toolRun', 'event', 'toolRun', 'event']);
+  });
+
+  it('starts a new line after anything but a tool call, so an answer between writes splits them', () => {
+    const out = groupEvents([write('w1'), applied('n1'), write('w2'), applied('n2'), agent('m'), write('w3'), applied('n3'), write('w4'), applied('n4')]);
+    expect(out.filter((item) => item.kind === 'appliedRun').map((item) => item.kind === 'appliedRun' && item.events.length)).toEqual([2, 2]);
+  });
+});
