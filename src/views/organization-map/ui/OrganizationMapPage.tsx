@@ -1,15 +1,16 @@
 import { notFound, useNavigate } from '@tanstack/react-router';
-import { useCallback, useMemo, useState, type KeyboardEvent } from 'react';
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { Button, FeatureStage, WaitStage } from '@/shared/ui';
-import { OrganizationMap, type MapPosition, type OrganizationMapDocumentType } from '@/widgets/organization-map';
+import { OrganizationMap, type MapPosition, type OrganizationMapControls, type OrganizationMapDocumentType } from '@/widgets/organization-map';
 
 import { holdPositions, useOrganizationMapRead } from '../model/use-organization-map-read';
-import { DocumentPanel } from './DocumentPanel';
+import { connectionsOf, DocumentPanel } from './DocumentPanel';
+import { MapZoomControls } from './MapZoomControls';
 import { MapKey } from './MapKey';
 import { TypeGlyphSvg } from './TypeGlyphSvg';
 
@@ -44,10 +45,14 @@ export function OrganizationMapPage() {
   const relationWords = t.raw('relations') as Record<string, string>;
   const relationLabel = useCallback((says: string) => relationWords[says] ?? says.replace(/_/g, ' '), [relationWords]);
   const typeLabel = useCallback((type: OrganizationMapDocumentType) => t(`types.${type}`), [t]);
-  const detail = useMemo(
-    () => (selectedSlug && read.value ? read.value.details.get(selectedSlug) ?? null : null),
-    [read.value, selectedSlug],
+  const mapDocuments = useMemo(() => new Map((documents ?? []).map((document) => [document.slug, document])), [documents]);
+  const selectedDocument = selectedSlug ? mapDocuments.get(selectedSlug) ?? null : null;
+  const detail = selectedSlug && read.value ? read.value.details.get(selectedSlug) ?? null : null;
+  const connections = useMemo(
+    () => (selectedSlug && read.value ? connectionsOf(selectedSlug, read.value.map.links, mapDocuments) : []),
+    [mapDocuments, read.value, selectedSlug],
   );
+  const controls = useRef<OrganizationMapControls | null>(null);
 
   // Another folder's address answers as an unknown one does; thrown after every hook has run.
   if (mode === 'local' && vault.status === 'loaded' && !organizationFolder) throw notFound();
@@ -79,10 +84,22 @@ export function OrganizationMapPage() {
             relationLabel={relationLabel}
             typeLabel={typeLabel}
             label={t('map.label', { count: read.value.map.documents.length })}
-            rightInsetPx={detail ? PANEL_INSET_PX : 0}
+            rightInsetPx={selectedDocument ? PANEL_INSET_PX : 0}
+            controlsRef={controls}
           />
           <MapKey />
-          {detail ? <DocumentPanel key={detail.slug} document={detail} onClose={() => select(null)} /> : null}
+          <MapZoomControls controls={controls} rightPx={selectedDocument ? PANEL_INSET_PX : 16} />
+          {selectedDocument ? (
+            <DocumentPanel
+              key={selectedDocument.slug}
+              mapDocument={selectedDocument}
+              document={detail}
+              connections={connections}
+              relationLabel={relationLabel}
+              onSelect={select}
+              onClose={() => select(null)}
+            />
+          ) : null}
         </>
       ) : state === 'loading' ? (
         <WaitStage mark="orbit" delayed title={t('map.loading')} data-testid="organization-map-loading" />
