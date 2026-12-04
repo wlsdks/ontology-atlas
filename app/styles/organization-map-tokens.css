@@ -23,8 +23,8 @@
     /* A node's radius grows with the square root of the lines meeting it; the layout leaves 14 + 3·√degree. */
     --organization-map-node-radius: 9;
     --organization-map-node-radius-gain: 1.6;
-    /* Below this drawn radius the glyph gives way to a plain dot. */
-    --organization-map-dot-below-px: 7;
+    /* When the least node's drawn radius falls below this, every node becomes a dot at once. */
+    --organization-map-dot-below-px: 5;
     /* A press within this many pixels of a mark too small to aim at still takes it. */
     --organization-map-pick-min-px: 6;
     --organization-map-title-px: 11;

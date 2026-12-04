@@ -65,7 +65,7 @@ export function readOrganizationMapTokens(element: Element): OrganizationMapToke
     },
     radius: num('node-radius', 9),
     radiusGain: num('node-radius-gain', 1.6),
-    dotBelowPx: num('dot-below-px', 7),
+    dotBelowPx: num('dot-below-px', 5),
     pickMinPx: num('pick-min-px', 6),
     titlePx: num('title-px', 11),
     titleGapPx: num('title-gap-px', 4),
