@@ -1,10 +1,10 @@
 /**
  * Auto-arrange springs each node back to its `homeX`/`homeY` (`topology-world.ts`, the
- * layout coordinate cached at build time) with the camera's `engine/spring.ts` primitive.
+ * layout coordinate cached at build time) with the camera's `shared/lib/map-canvas/camera/spring.ts` primitive.
  * The caller (`use-topology-loop.ts`) owns the per-node state and stops once all converge.
  */
 
-import { stepSpring, type SpringAxisState } from "../../engine/spring";
+import { stepSpring, type SpringAxisState } from "@/shared/lib/map-canvas/camera/spring";
 
 export interface HomeSpringState {
   x: SpringAxisState;

@@ -2,7 +2,7 @@ import {
   useCallback,
   type RefObject
 } from "react";
-import type { CameraTarget } from "../../engine/camera";
+import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { DOME_PITCH_DEFAULT, DOME_POSE_MS, DOME_YAW_DEFAULT, domeNearestYawTurn } from "../../model/dome-view/camera/orbit";
 import type { DomeFitTarget, DomeRuntime } from "../../model/dome-view/runtime";
 import type { DomeModel } from "../../model/dome-view/dome-shapes";
@@ -72,7 +72,7 @@ export function useTopologyOverviewNavigation({
   // --- relayoutToken / fitViewToken — both mean "spring back to the full overview fit" ---
   /**
    * Spring back to the full overview fit — shared by the fit/relayout tokens
-   * and the `0` key (`interaction/keyboard-zoom.ts`), so the keyboard fit is
+   * and the `0` key (`shared/lib/map-canvas/pointer/keyboard-zoom.ts`), so the keyboard fit is
    * byte for byte the fit the toolbar performs.
    */
   const runOverviewFit = useCallback(() => {

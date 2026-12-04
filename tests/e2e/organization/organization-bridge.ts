@@ -57,6 +57,21 @@ export const NOTHING_TO_REPORT: OrganizationReportJson = {
   paperAndPractice: [], moreThanOneAnswer: [], heldByNoOne: [], goalsPull: [], notKnown: [], pastDue: [],
 };
 
+/**
+ * What `organization_map` answers for the same fixture folder on the same day: the crate's golden
+ * graph. The golden holds no positions (the layout is the crate's own test), so the bridge places
+ * the documents on a ring in slug order, keeps every `held` position as the command does, and counts
+ * each document's lines.
+ */
+export const FIXTURE_MAP_GRAPH = JSON.parse(readFileSync(
+  path.resolve(import.meta.dirname, "../../../src-tauri/crates/organization-documents/tests/fixtures/organization-map.json"),
+  "utf8",
+)) as OrganizationMapGraphJson;
+
+type MapNodeJson = { slug: string; type: string; title: string; home: string | null; notKnown: string[]; pastDue: boolean; x?: number; y?: number; degree?: number };
+type MapLinkJson = { from: string; says: string; to: string; bases: string[]; differs: boolean };
+export type OrganizationMapGraphJson = { nodes: MapNodeJson[]; links: MapLinkJson[] };
+
 type ChartRef = { slug: string; title: string };
 type ChartHoldingJson = { slug: string; title: string; short: string; type: string; hold: string; differs: boolean; others: ChartRef[]; paperOnly: ChartRef[] };
 export type ChartSeatJson = {
@@ -102,6 +117,8 @@ export type OrganizationBridgeWindow = {
     report: OrganizationReportJson;
     /** Every command the page invoked, in order. */
     commands: string[];
+    /** What `organization_map` lays out: the graph, its positions where it carries them. */
+    mapGraph: OrganizationMapGraphJson;
   };
 };
 
@@ -116,6 +133,8 @@ export interface OrganizationBridgeOptions {
   chart?: OrganizationChartJson;
   /** Defaults to the crate's golden report of the fixture folder. */
   report?: OrganizationReportJson;
+  /** Defaults to the crate's golden graph of the fixture folder. */
+  mapGraph?: OrganizationMapGraphJson;
   /**
    * Answer `sourcesUnread` from the files the desktop fake holds under `sources/` at each read, as
    * the crate does for a folder with no documents to cite them.
@@ -134,12 +153,12 @@ export interface OrganizationBridgeOptions {
  * places taken out of each seat's "could settle", as the command takes them out.
  */
 export async function stubOrganizationBridge(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}): Promise<void> {
-  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart, report, unreadFromFolder }) => {
+  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart, report, unreadFromFolder, mapGraph }) => {
     const target = window as unknown as OrganizationBridgeWindow & {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
       __desktopFake?: { list(root: string): string[] | null };
     };
-    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, commands: [] };
+    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, commands: [], mapGraph };
     type Claim = { ruledOut?: unknown };
     type Answer = OrganizationOverviewJson["documents"][number]["relations"][number]["answers"][number];
     /** Each claim of a document with its number, its answer and its relation. */
@@ -171,6 +190,21 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         return later(structuredClone({ seats: table.seats, room, betweenThem, people }));
       }
       if (command === "organization_chart") return later(structuredClone(state.chart));
+      if (command === "organization_map") {
+        const graph = state.mapGraph;
+        const held = new Map((args.held as Array<{ slug: string; x: number; y: number }>).map((position) => [position.slug, position]));
+        const degree = new Map<string, number>();
+        for (const link of graph.links) for (const end of [link.from, link.to]) degree.set(end, (degree.get(end) ?? 0) + 1);
+        const ring = 40 * Math.max(3, graph.nodes.length);
+        const documents = [...graph.nodes].sort((a, b) => (a.slug < b.slug ? -1 : 1)).map((node, index, all) => {
+          const angle = (index / all.length) * Math.PI * 2;
+          const kept = held.get(node.slug);
+          const x = kept?.x ?? node.x ?? Math.cos(angle) * ring / Math.PI;
+          const y = kept?.y ?? node.y ?? Math.sin(angle) * ring / Math.PI;
+          return { ...node, x, y, degree: node.degree ?? degree.get(node.slug) ?? 0 };
+        });
+        return later({ documents, links: structuredClone(graph.links), extent: { minX: 0, minY: 0, maxX: 0, maxY: 0 } });
+      }
       // The file manager is the computer's; the page only asks for the folder to be shown.
       if (command === "reveal_sources_folder") return later(null);
       if (command === "organization_report") return later(structuredClone(state.report));
@@ -252,6 +286,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
     chart: options.chart ?? FIXTURE_CHART,
     report: options.report ?? FIXTURE_REPORT,
     unreadFromFolder: options.unreadFromFolder ?? false,
+    mapGraph: options.mapGraph ?? FIXTURE_MAP_GRAPH,
   });
 }
 

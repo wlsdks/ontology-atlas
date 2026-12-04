@@ -7,11 +7,11 @@ import {
   useState,
   type RefObject
 } from "react";
-import type { CameraAxes, CameraTarget } from "../../../engine/camera";
+import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { DomeRuntime } from "../../../model/dome-view/runtime";
 import {
   type SpringOffset,
-} from "../../../expressive/release-offsets";
+} from "@/shared/lib/map-canvas/node-spring/release-offsets";
 import { ARRIVAL_GLIDE_CONCEPT_CEILING } from "../../../morph/layout-morph";
 import { armTierAssembly, carryTierAssembly, claimTierAssembly, FLAT_TIER_TIMING, isTierAssembling, settleTierAssembly, TIER_ASSEMBLE_TOTAL_MS } from "../../../morph/tier-assembly";
 import { createForceSimulation, type ForceSimulation } from "../../../model/layout/force-layout";

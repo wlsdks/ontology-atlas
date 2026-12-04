@@ -1,4 +1,4 @@
-import type { CameraTarget } from "../../../engine/camera";
+import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { createMeasureText } from "../../../dial/fit";
 import { branchMemberCount } from "../../../dial/branches/member-disclosure";
 import { branchNameLines, branchTextStyle } from "../../../dial/branches/text";

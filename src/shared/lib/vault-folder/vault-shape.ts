@@ -1,5 +1,6 @@
 import { WIKI_DIR } from "../library/wiki-page-schema";
 import { ORGANIZATION_DIR } from "../vault-document/parse-frontmatter";
+import type { OrganizationType } from "./native-vault/tauri-organization";
 
 /**
  * What a folder holds, read from its files and nothing else: the rail, the landing and the settings
@@ -15,6 +16,11 @@ export interface VaultShape {
   map: boolean;
   wiki: boolean;
   organization: boolean;
+  /**
+   * An organization document carrying one of the seven types: there is something to draw on its
+   * Map. Always read from the files; a starter's chosen shape leaves it out.
+   */
+  organizationDocuments?: boolean;
 }
 
 export interface VaultShapeDoc {
@@ -45,6 +51,19 @@ export function countVaultContents(docs: ReadonlyArray<VaultShapeDoc>): VaultCon
   return { docCount: docs.length, conceptCount };
 }
 
+/**
+ * The types the organization commands read (`organization-documents/src/shape.rs`,
+ * `DocumentType::parse`, an exact name); a document without one is listed as a problem, never drawn.
+ */
+const ORGANIZATION_DOCUMENT_TYPES: ReadonlySet<string> = new Set<OrganizationType>(["unit", "role", "system", "work", "decision", "commitment", "goal"]);
+
+/** Whether the Map has this document to draw: not `_template.md` or `_log.md`, and one of the seven types. */
+function isDrawnOrganizationDocument(doc: VaultShapeDoc): boolean {
+  if (doc.slug.split("/").pop()!.startsWith("_")) return false;
+  const type = doc.frontmatter?.type;
+  return typeof type === "string" && ORGANIZATION_DOCUMENT_TYPES.has(type);
+}
+
 /** Whether a document lives in the organization folder, `_template.md` and `_log.md` included. */
 export function isOrganizationDocumentSlug(slug: string): boolean {
   return slug.startsWith(`${ORGANIZATION_DIR}/`);
@@ -65,13 +84,16 @@ export function describeVaultShape(docs: Iterable<VaultShapeDoc>): VaultShape {
   let map = false;
   let wiki = false;
   let organization = false;
+  let organizationDocuments = false;
   for (const doc of docs) {
     if (doc.slug.startsWith(`${WIKI_DIR}/`)) wiki = true;
-    else if (isOrganizationDocumentSlug(doc.slug)) organization = true;
-    else if (!map && isMapDocument(doc)) map = true;
+    else if (isOrganizationDocumentSlug(doc.slug)) {
+      organization = true;
+      if (!organizationDocuments && isDrawnOrganizationDocument(doc)) organizationDocuments = true;
+    } else if (!map && isMapDocument(doc)) map = true;
     if (map && wiki) break;
   }
-  return { map, wiki, organization };
+  return { map, wiki, organization, organizationDocuments };
 }
 
 /**

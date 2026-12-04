@@ -206,9 +206,11 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
 
   // The selection follows the arrival rule until the person picks one, per folder.
   const [picked, setPicked] = useState<{ rootPath: string | null; selection: Selection } | null>(null);
-  const selection: Selection = picked && picked.rootPath === rootPath ? picked.selection : counts ? arrivalSelection(counts) : 'everything';
+  // An address naming a document this folder holds (the map's Open in Organization) arrives on it.
+  const arrivalDocument = search.document && documents.has(search.document) ? search.document : null;
+  const selection: Selection = picked && picked.rootPath === rootPath ? picked.selection : arrivalDocument ? 'everything' : counts ? arrivalSelection(counts) : 'everything';
   const groups = useMemo(() => (overview ? selectionGroups(overview, selection) : []), [overview, selection]);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(() => (search.document ? documentKey(search.document) : null));
   const rowsByKey = useMemo(() => {
     const byKey = new Map<string, ListRow>();
     for (const group of groups) for (const row of group.rows) byKey.set(row.key, row);

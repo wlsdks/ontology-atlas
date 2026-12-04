@@ -1,4 +1,4 @@
-import type { CameraAxes, CameraTarget } from "../../engine/camera";
+import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { lastDialFrame } from "../../dial/frame/frame";
 import {
   isOffsetAtRest,
@@ -11,8 +11,8 @@ import {
   stepHomeOffset,
   stepLagOffset,
   type SpringOffset,
-} from "../../expressive/release-offsets";
-import { tugFactorForHop, tugFalloffForDistance } from "../../interaction/drag-tug";
+} from "@/shared/lib/map-canvas/node-spring/release-offsets";
+import { tugFactorForHop, tugFalloffForDistance } from "@/shared/lib/map-canvas/pointer/drag-tug";
 import type { CameraTween, CameraTweenAltitude } from "../../model/camera/camera-easing";
 import { DOME_ASSEMBLE_TOTAL_MS } from "../../model/dome-view/frame";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
@@ -443,7 +443,7 @@ export function createWorldMotionFrameStage(sources: WorldMotionFrameStageSource
         /*
          * Grabbing a second node replaces `dragAffectedSetRef` while the first group's offsets are in flight; nothing else iterates
          * them, so those nodes would jump home in one frame (up to 21 px). They keep their spring until at rest
-         * (`expressive/release-offsets.ts#orphanedOffsetIds`).
+         * (`shared/lib/map-canvas/node-spring/release-offsets.ts#orphanedOffsetIds`).
          */
         const stepped = dialMotionIds ?? reach.memberSet;
         for (const id of orphanedOffsetIds(dragTugOffsetsRef.current, stepped)) {

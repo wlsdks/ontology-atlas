@@ -3,7 +3,7 @@ import {
   MAX_FRAME_DELTA_SECONDS,
   SPRING_STABILITY_LIMIT,
   stepSpring,
-} from "@/widgets/ontology-map/engine/spring";
+} from "@/shared/lib/map-canvas/camera/spring";
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
 
 /**

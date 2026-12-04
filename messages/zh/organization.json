@@ -252,5 +252,25 @@
     "factTooLong": "事实的名称或值太长",
     "unreadable": "无法读取文件",
     "other": "不符合形状"
+  },
+  "map": {
+    "label": "地图，{count} 个文档",
+    "loading": "正在绘制地图",
+    "emptyTitle": "还没有可绘制的文档",
+    "emptyBody": "在组织中读取资料后，地图就会出现在这里。",
+    "goToOrganization": "前往组织",
+    "openInOrganization": "在组织中打开",
+    "onPaper": "文档",
+    "differs": "说法不一",
+    "notKnownYet": "尚不知道",
+    "key": "图例",
+    "close": "关闭",
+    "connected": "相连的",
+    "linkOut": "{relation}：{title}",
+    "linkIn": "来自 {title}：{relation}",
+    "fit": "显示全部",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "zoom": "缩放"
   }
 }

@@ -252,5 +252,25 @@
     "factTooLong": "Its fact's name or value is too long",
     "unreadable": "The file cannot be read",
     "other": "It does not fit the shape"
+  },
+  "map": {
+    "label": "{count, plural, one {Map, # document} other {Map, # documents}}",
+    "loading": "Drawing the map",
+    "emptyTitle": "Nothing to draw yet",
+    "emptyBody": "Read your sources in Organization and the map appears here.",
+    "goToOrganization": "Go to Organization",
+    "openInOrganization": "Open in Organization",
+    "onPaper": "On paper",
+    "differs": "Accounts differ",
+    "notKnownYet": "Not known yet",
+    "key": "Key",
+    "close": "Close",
+    "connected": "Connected",
+    "linkOut": "{relation}: {title}",
+    "linkIn": "From {title}: {relation}",
+    "fit": "Fit map to view",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoom": "Zoom"
   }
 }

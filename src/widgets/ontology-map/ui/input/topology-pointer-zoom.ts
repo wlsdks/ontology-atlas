@@ -1,6 +1,6 @@
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
-import type { CameraTarget } from "../../engine/camera";
-import { computeWheelZoomFactor, createPinchWheelStream, normalizeWheelDeltaY, readPinchWheel, shouldIgnoreWheelGlide } from "../../interaction/wheel";
+import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import { computeWheelZoomFactor, createPinchWheelStream, normalizeWheelDeltaY, readPinchWheel, shouldIgnoreWheelGlide } from "@/shared/lib/map-canvas/pointer/wheel";
 import { readOntologyMapTokensOrNull } from "../../tokens/topology-read-tokens";
 import type { PointerContext } from "./topology-pointer-context";
 import type { TopologyPointerHandlers } from "./topology-pointer-types";

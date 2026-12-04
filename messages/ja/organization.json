@@ -252,5 +252,25 @@
     "factTooLong": "事実の名前か値が長すぎます",
     "unreadable": "ファイルを読めません",
     "other": "形に合っていません"
+  },
+  "map": {
+    "label": "マップ、文書{count}件",
+    "loading": "マップを描いています",
+    "emptyTitle": "まだ描く文書がありません",
+    "emptyBody": "組織で資料を読むと、ここにマップができます。",
+    "goToOrganization": "組織へ",
+    "openInOrganization": "組織で開く",
+    "onPaper": "文書",
+    "differs": "食い違い",
+    "notKnownYet": "まだ不明",
+    "key": "凡例",
+    "close": "閉じる",
+    "connected": "つながり",
+    "linkOut": "{relation}: {title}",
+    "linkIn": "{title}から：{relation}",
+    "fit": "全体を表示",
+    "zoomIn": "拡大",
+    "zoomOut": "縮小",
+    "zoom": "拡大と縮小"
   }
 }

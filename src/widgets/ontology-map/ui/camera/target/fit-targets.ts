@@ -1,4 +1,4 @@
-import type { CameraTarget } from "../../../engine/camera";
+import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { centerForInsets, readSafeInsets, type OverviewFitOptions, type SafeInsetTokens } from "./safe-insets";
 

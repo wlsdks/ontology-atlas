@@ -1,21 +1,29 @@
 //! The Flat map's settled positions. Domains go through ForceAtlas2 around the project, each
 //! domain's capabilities through a local ForceAtlas2 with partner domains as weak far anchors, and
 //! elements on a closed-form golden-angle fan; the picture is then fitted to the screen area,
-//! keeping every domain's title block clear at the scale the fit will show.
+//! keeping every domain's title block clear at the scale the fit will show. The organization map's
+//! documents go through stress majorization over link lengths with each home as an anchor, a home
+//! at a time when the folder is large (`clustered.rs`, `stress.rs`).
 //!
 //! Pure and single-threaded: no Tauri, no async runtime, and every transcendental function from
 //! `libm`, so one input gives the same bytes on every OS. The look follows the WebView's
 //! TypeScript layout within the tolerances of `tests/golden_layout.rs`.
 
 mod cluster;
+mod clustered;
 mod domains;
 mod fit;
 mod force_atlas2;
 mod seed;
 mod separate;
+mod stress;
+mod untangle;
 
 use std::collections::HashMap;
 
+pub use clustered::{
+    layout_clustered_graph, ClusteredBody, ClusteredInput, ClusteredLayout, ClusteredLink,
+};
 pub use fit::layout_flat_graph;
 
 #[derive(Clone, Copy, Debug, PartialEq)]

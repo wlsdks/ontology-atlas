@@ -79,6 +79,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/': [...MAP_NAMESPACES, 'firstRun', 'gitBriefing', 'moru', 'rootEntry'],
   '/$locale/_app/library': ['docsVault', 'libraryImport', 'metadata', 'openVaultCta', 'vaultWidgets'],
   '/$locale/_app/organization': ['agentConnect', 'metadata', 'openVaultCta'],
+  '/$locale/_app/organization-map': ['metadata'],
   '/$locale/_app/project/fallback': ['copyProjectLink', 'editProvenance', 'mapDial', 'metadata', 'openVaultCta', 'projectFreshness', 'projectPages', 'vaultWidgets'],
   '/$locale/_app/project/new': ['metadata', 'openVaultCta', 'projectFreshness', 'projectPages'],
   '/$locale/_app/projects': ['metadata', 'openVaultCta', 'projectPages'],

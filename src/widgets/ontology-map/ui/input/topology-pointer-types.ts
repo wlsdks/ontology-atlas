@@ -1,20 +1,20 @@
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { Rect } from "../../interaction/hover-card-placement";
-import type { CameraAxes, CameraTarget } from "../../engine/camera";
+import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { CameraTween, ZoomEase } from "../../model/camera/camera-easing";
 import type { SelectionSource } from "../../model/camera/flat-selection-camera";
 import type { ForceSimulation } from "../../model/layout/force-layout";
 import type { TierRevealConfig } from "../../model/visibility/tier-visibility";
-import type { DragTugSets } from "../../interaction/drag-tug";
+import type { DragTugSets } from "@/shared/lib/map-canvas/pointer/drag-tug";
 import type { ClusterBarLabels } from "../../render/cluster-chips/control-placement";
 import type { ClusterChip } from "../../model/layout/density-gate";
 import type { ExpandPreference } from "@/shared/lib/preferences/expand-preferences";
 import type { MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation-speed-preferences";
 import type { DepthParallaxOffset } from "../../model/realm/realm-depth-parallax";
 import type { DomeRuntime } from "../../model/dome-view/runtime";
-import type { WorldOffset } from "../../interaction/node-drag";
-import type { PointerMachineState } from "../../interaction/pointer-state-machine";
-import type { PinchWheelStream } from "../../interaction/wheel";
+import type { WorldOffset } from "@/shared/lib/map-canvas/pointer/node-drag";
+import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
+import type { PinchWheelStream } from "@/shared/lib/map-canvas/pointer/wheel";
 import type { TopologyWorld, WorldEdge } from "../world/topology-world";
 
 /** A drawn thing, in client coordinates, that a pointer-anchored card should not cover. */

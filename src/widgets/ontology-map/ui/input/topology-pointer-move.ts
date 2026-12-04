@@ -1,12 +1,12 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { EGO_NEIGHBOR_CHIP_ID, parseClusterMoreChipId, scheduleRipple } from "../../model/visibility/focus-state";
-import { computeDragTugSets } from "../../interaction/drag-tug";
+import { computeDragTugSets } from "@/shared/lib/map-canvas/pointer/drag-tug";
 import { hitTestEdges } from "./topology-edge-hit";
 import { commitDomeEntrySweep } from "../../model/dome-view/frame";
 import { ORBIT_PITCH_PER_PX, ORBIT_YAW_PER_PX, resistDomePitch } from "../../model/dome-view/camera/orbit";
 import { isInsideDomeGrip, solveDomePlanePoint } from "../../model/dome-view/camera/projection";
-import { computeGrabOffsetWorld, computePinWorld } from "../../interaction/node-drag";
-import { transitionPointerState } from "../../interaction/pointer-state-machine";
+import { computeGrabOffsetWorld, computePinWorld } from "@/shared/lib/map-canvas/pointer/node-drag";
+import { transitionPointerState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { screenToWorld } from "../camera/topology-camera-math";
 import { readOntologyMapTokensOrNull } from "../../tokens/topology-read-tokens";
 import type { PointerContext } from "./topology-pointer-context";

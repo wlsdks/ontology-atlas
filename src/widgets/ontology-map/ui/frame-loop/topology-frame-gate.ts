@@ -4,9 +4,9 @@ import {
   type RefObject
 } from "react";
 import { lastDialFrame } from "../../dial/frame/frame";
-import type { CameraAxes, CameraTarget } from "../../engine/camera";
-import { MAX_FRAME_DELTA_SECONDS } from "../../engine/spring";
-import { type PointerMachineState } from "../../interaction/pointer-state-machine";
+import type { CameraAxes, CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
+import { MAX_FRAME_DELTA_SECONDS } from "@/shared/lib/map-canvas/camera/spring";
+import { type PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { ambientSleepFactor, isAmbientAsleep } from "../../model/ambient/ambient-sleep";
 import { easeInOutCubic } from "../../model/camera/camera-easing";
 import { DOME_ASSEMBLE_TOTAL_MS } from "../../model/dome-view/frame";

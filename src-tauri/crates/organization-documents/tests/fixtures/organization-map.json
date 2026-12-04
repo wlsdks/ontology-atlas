@@ -1,0 +1,285 @@
+{
+  "nodes": [
+    {
+      "slug": "organization/commitments/ledger-access",
+      "type": "commitment",
+      "title": "Ledger access",
+      "home": "organization/units/finance",
+      "notKnown": [],
+      "pastDue": true
+    },
+    {
+      "slug": "organization/commitments/sample-analysis",
+      "type": "commitment",
+      "title": "Sample analysis",
+      "home": "organization/units/claims-team",
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/decisions/refund-threshold",
+      "type": "decision",
+      "title": "Refund threshold",
+      "home": "organization/units/claims-team",
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/decisions/vendor-choice",
+      "type": "decision",
+      "title": "Vendor choice",
+      "home": null,
+      "notKnown": [
+        "decided_by"
+      ],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/goals/faster-refunds",
+      "type": "goal",
+      "title": "Faster refunds",
+      "home": "organization/units/claims-team",
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/roles/claims-team-lead",
+      "type": "role",
+      "title": "Claims team lead",
+      "home": "organization/units/claims-team",
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/roles/engineer",
+      "type": "role",
+      "title": "Engineer",
+      "home": "organization/units/claims-team",
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/roles/finance-lead",
+      "type": "role",
+      "title": "Finance lead",
+      "home": "organization/units/finance",
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/roles/ops-manager",
+      "type": "role",
+      "title": "Operations manager",
+      "home": null,
+      "notKnown": [
+        "in"
+      ],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/systems/claims-db",
+      "type": "system",
+      "title": "Claims database",
+      "home": "organization/units/claims-team",
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/systems/ledger",
+      "type": "system",
+      "title": "Ledger",
+      "home": null,
+      "notKnown": [
+        "owned_by"
+      ],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/units/claims-team",
+      "type": "unit",
+      "title": "Claims team",
+      "home": "organization/units/claims-team",
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/units/finance",
+      "type": "unit",
+      "title": "Finance",
+      "home": "organization/units/finance",
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/units/operations-office",
+      "type": "unit",
+      "title": "Operations office",
+      "home": "organization/units/operations-office",
+      "notKnown": [],
+      "pastDue": false
+    },
+    {
+      "slug": "organization/work/refund-approval",
+      "type": "work",
+      "title": "Refund approval",
+      "home": "organization/units/claims-team",
+      "notKnown": [],
+      "pastDue": false
+    }
+  ],
+  "links": [
+    {
+      "from": "organization/commitments/ledger-access",
+      "says": "promised_by",
+      "to": "organization/roles/finance-lead",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/commitments/ledger-access",
+      "says": "promised_to",
+      "to": "organization/roles/engineer",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/commitments/ledger-access",
+      "says": "about",
+      "to": "organization/systems/ledger",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/commitments/sample-analysis",
+      "says": "promised_by",
+      "to": "organization/roles/engineer",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/commitments/sample-analysis",
+      "says": "promised_to",
+      "to": "organization/roles/claims-team-lead",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/decisions/refund-threshold",
+      "says": "decided_by",
+      "to": "organization/roles/claims-team-lead",
+      "bases": [
+        "written"
+      ],
+      "differs": true
+    },
+    {
+      "from": "organization/decisions/refund-threshold",
+      "says": "decided_by",
+      "to": "organization/roles/finance-lead",
+      "bases": [
+        "said"
+      ],
+      "differs": true
+    },
+    {
+      "from": "organization/decisions/refund-threshold",
+      "says": "about",
+      "to": "organization/work/refund-approval",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/goals/faster-refunds",
+      "says": "wanted_by",
+      "to": "organization/units/claims-team",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/goals/faster-refunds",
+      "says": "opposed_by",
+      "to": "organization/units/finance",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/goals/faster-refunds",
+      "says": "opposed_by",
+      "to": "organization/roles/finance-lead",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/roles/claims-team-lead",
+      "says": "in",
+      "to": "organization/units/claims-team",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/roles/engineer",
+      "says": "in",
+      "to": "organization/units/claims-team",
+      "bases": [
+        "seen"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/roles/finance-lead",
+      "says": "in",
+      "to": "organization/units/finance",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/systems/claims-db",
+      "says": "owned_by",
+      "to": "organization/roles/claims-team-lead",
+      "bases": [
+        "said"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/refund-approval",
+      "says": "done_by",
+      "to": "organization/roles/claims-team-lead",
+      "bases": [
+        "written"
+      ],
+      "differs": false
+    },
+    {
+      "from": "organization/work/refund-approval",
+      "says": "uses",
+      "to": "organization/systems/claims-db",
+      "bases": [
+        "seen"
+      ],
+      "differs": false
+    }
+  ]
+}

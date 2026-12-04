@@ -252,5 +252,25 @@
     "factTooLong": "사실의 이름이나 값이 너무 길어요",
     "unreadable": "파일을 읽을 수 없어요",
     "other": "모양에 맞지 않아요"
+  },
+  "map": {
+    "label": "지도, 문서 {count}개",
+    "loading": "지도를 그리는 중",
+    "emptyTitle": "아직 그릴 문서가 없어요",
+    "emptyBody": "조직에서 자료를 읽으면 여기에 지도가 생겨요.",
+    "goToOrganization": "조직으로",
+    "openInOrganization": "조직에서 열기",
+    "onPaper": "문서",
+    "differs": "어긋남",
+    "notKnownYet": "아직 모름",
+    "key": "기호",
+    "close": "닫기",
+    "connected": "이어진 것",
+    "linkOut": "{relation}: {title}",
+    "linkIn": "{title}에서: {relation}",
+    "fit": "전체 보기",
+    "zoomIn": "확대",
+    "zoomOut": "축소",
+    "zoom": "확대와 축소"
   }
 }

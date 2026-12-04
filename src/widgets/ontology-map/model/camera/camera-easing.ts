@@ -7,7 +7,7 @@
 
 import { SPRING, springSettleMs, springState } from "@/shared/motion/spring";
 import { MOTION } from "@/shared/motion/tokens";
-import type { CameraTarget } from "../../engine/camera";
+import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { CAMERA_TWEEN_MAX_MS, CAMERA_TWEEN_MIN_MS, easeZoomScale, zoomStepProgress } from "../motion-physics";
 
 export interface CameraKeyframe {

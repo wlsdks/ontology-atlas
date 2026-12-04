@@ -3,7 +3,7 @@
  * A thin adapter between `model/realm/realm.ts` and the live world; per frame the loop only feeds this data to the evaluate functions in `model/realm/realm-transition.ts`.
  */
 
-import type { CameraTarget } from "../../../engine/camera";
+import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { fitWorldTarget } from "../../camera/target/fit-targets";
 import {
   computeRealmLayout,
