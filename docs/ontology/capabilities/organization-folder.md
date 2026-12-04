@@ -20,6 +20,7 @@ Accounts differ when a relation that takes one answer has more than one distinct
 - A read-the-sources turn over at most eight files, and a ruling with its undo.
 - The brief before a meeting: where the seats of the room said different things, what to ask each, what each could settle, promises made and owed, what was said about them secondhand, and their last words, each line with its quote and file (`src-tauri/crates/organization-documents/src/meeting_brief.rs`).
 - The org chart: units as nested rooms, seats in the room they are in, holdings as marks that are named only where accounts differ, goals that carry tension along the top and what nobody holds in a tray; a press dims the rest and draws the few lines that matter (`src-tauri/crates/organization-documents/src/organization_chart.rs`).
+- Facts: a claim may say `fact`, a named value about its document's own subject (a count, a deadline, a schedule, a limit, what a system cannot hold); two standing values of one fact on one document are accounts that differ, and a fact's name passes the report's own-words rule before it is shown (`src-tauri/crates/organization-documents/src/document_judgement.rs`).
 - The report for the customer: where paper and practice differ, where there is more than one answer, what nobody holds, goals that pull against each other, what is not known and promises past due; a spoken or seen claim is a count and a date, a stance that was only spoken is a count, and a written claim's file name is withheld when a spoken claim cites the same file (`src-tauri/crates/organization-documents/src/organization_report.rs`).
 
 ## Excludes
@@ -27,5 +28,5 @@ Accounts differ when a relation that takes one answer has more than one distinct
 - A document about a person, or an opinion of one.
 
 ## Uncertainty
-- Run once in the installed app with a real agent, on planted Korean sources: the first read stopped on an approval card for a shell command, since corrected, and the screen locked before a document was written. No run has read real material.
+- Run once to the end in the installed app with a real agent, on seven planted Korean sources: no shell command and no approval card, 55 documents, nothing set aside, a ruling written and shown, the brief and the report drawn from the result. The sixth sealed run, outside the app, wrote 197 claims of which 47 are facts. No run has read real material, and whether an engineer keeps the facts an agent writes is not known.
 - Do shell commands and agents outside ACP need a judge of their own?

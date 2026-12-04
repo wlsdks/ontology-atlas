@@ -2,21 +2,14 @@ export {
   addSources,
   copyNeedsConfirm,
   dismissSourceCopy,
-  readSourceCopy,
   startSourceCopy,
   stopSourceCopy,
-  subscribeSourceCopy,
-  summarizeAddSources,
-  type SkippedUnlisted,
-  type SourceCopyJob,
-  type SourceCopyPlan,
-  type SourceCopySkipReason,
 } from "./lib/sources/add-sources";
 export { useSourceImportFeedback } from './model/use-source-import-feedback';
 export { reportAddedSources, reportAddSourcesFailure, reportCopiedSources } from './model/report-added-sources';
-export { requestFromNativeOffer, requestHasNews, type CopyRequest } from './lib/sources/source-drop';
+export { type CopyRequest } from './lib/sources/source-drop';
 export { useSourceCopy, useSourceDrop } from './model/use-source-drop';
-export { SourceCopyLine, skippedByReason, skippedTotal } from './ui/SourceCopyLine';
+export { SourceCopyLine } from './ui/SourceCopyLine';
 export { LargeCopyConfirm, SkippedFilesDialog } from './ui/SourceCopyDialogs';
 export { SourceCopyStrip } from './ui/SourceCopyStrip';
 export {

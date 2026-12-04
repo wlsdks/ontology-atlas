@@ -50,7 +50,7 @@ A claim with `says: fact` carries two things instead of one:
 ```yaml
 - says: fact
   name: monthly claims received
-  value: around 3,500
+  value: "around 3,500"
   basis: said
   by: organization/roles/claims-team-lead
   when: 2026-11-10
@@ -61,15 +61,18 @@ A claim with `says: fact` carries two things instead of one:
 | key | rule |
 |---|---|
 | `name` | what the value is a value of, in the sources' language: 2 to 40 characters, one line. Required on a fact, refused on any other claim. |
-| `value` | the value: a number with its unit, a date, a schedule, a limit, yes or no, or a few words; at most 80 characters, one line. A fact never takes `to`. |
+| `value` | the value, in quotes: a number with its unit, a date, a schedule, a limit, yes or no, or a few words; at most 80 characters, one line. A fact never takes `to`. |
+
+Control and format characters (a zero-width space, a byte-order mark, a direction override)
+are removed from a name and a value before anything else is judged.
 
 Every type may carry facts. A fact belongs on the document of the thing it is about: a volume
 on the work, a missing field on the system, a headcount on the unit, a deadline on the
 decision or the work it binds.
 
 **The same fact.** Two facts on one document are the same fact when their names are equal
-after trimming, joining runs of spaces, and ignoring letter case and Unicode form. The name
-shown is the one written first. The request tells the writer to reuse a name already on the
+after trimming, joining runs of spaces, and ignoring letter case, width and Unicode form
+(NFKC, then lower case). The name shown is the one written first. The request tells the writer to reuse a name already on the
 document, and lists the names that exist.
 
 **One answer at a time.** A fact has one value at a time, like `threshold` or `steps`: two
@@ -84,9 +87,11 @@ Write a fact for what would change a decision about the project: a count or a vo
 duration, a deadline, a schedule, a limit or a budget figure, a rule the work must follow, and
 what a system holds or cannot hold.
 
-Not a fact: something one of the fixed relations already says (who decides, a threshold, the
-number of steps); an opinion, a worry or a prediction (those are open questions); something
-that happened once; anything about a person.
+Not a fact: something one of the fixed relations already says (who decides, who holds, a
+threshold, the number of steps, how long the work takes, the date a commitment is due); an
+opinion, a worry or a guess, or who is for or against something; something that happened
+once; anything about a person. The judge cannot tell these from a fact: they are held by the
+request and counted in the sealed run.
 
 ## What the views show
 
@@ -111,9 +116,12 @@ gains each document's fact names. English, as the app sends it:
 
 > For a count, a volume, a duration, a deadline, a schedule, a limit, a rule the work must
 > follow, or something a system holds or cannot hold, write a fact on the document it is
-> about: `says: fact`, a short `name` for what the value is, and the `value`. Use a name that
-> document already has when it is the same thing. Only what would change a decision about the
-> project: no small talk, no one-off event, nothing about a person.
+> about: `says: fact`, a short `name` for what the value is, and the `value` in quotes. Use a
+> name that document already has when it is the same thing. Only what would change a decision
+> about the project. What one of the shape file's relations can say (who decides, who holds, a
+> threshold, the number of steps, how long the work takes, the date a commitment is due) is
+> written as that relation, never as a fact. No opinion, worry or guess, nothing about who is
+> for or against something, no small talk, no one-off event, nothing about a person.
 
 The last rule under "What not to do" keeps its sentence: what still fits nowhere goes in the
 reply.
@@ -128,8 +136,9 @@ value too long.
 ## Edge cases
 
 - A fact with `to`: refused (a link is a relation, and the relations are fixed).
-- A name that equals a relation's word (`threshold`): allowed; it is still a fact, shown by
-  its name.
+- A name that equals a relation's word (`threshold`) or its label on screen ("Who decides"):
+  allowed; it is still a fact, and it is shown as `Fact · Who decides` so it cannot be read
+  as the relation. Every other fact is shown by its bare name.
 - The same name on two different documents: two facts. Sameness is per document.
 - A fact on a document whose only claims are facts: the document is read as any other.
 - A folder whose shape file was placed before facts existed: the judge accepts facts whatever
@@ -138,9 +147,15 @@ value too long.
 
 ## Privacy
 
-A fact's name and value are the writer's own short words, like a title. The report shows them
-by its existing rules; a value that is a speaker's sentence is withheld by the own-words rule.
-The rule against anything about a person holds for facts and is in the request.
+A fact's name and value are the writer's own short words, like a title, and both reach the
+report. The report applies its own-words rule to each: a value or a name that holds a whole
+spoken or seen quote, or is 24 characters or more and lies inside one, is withheld, and so is
+a name that is a spoken claim's file name. A withheld name reads as the word for the kind.
+
+What no rule holds: a fact that states a stance ("the finance lead on faster refunds:
+against") or names a person. The stance relations are kept out of the report by rule; a fact
+worded as one is kept out only by the request, which says to write no opinion, nobody's
+position and nothing about a person. The sealed run counts them.
 
 ## Out of scope
 
@@ -173,9 +188,12 @@ The rule against anything about a person holds for facts and is in the request.
 5. On screen, a fact reads by its name in the list's detail, in a differing row, in the brief
    and in the report, on the page and in both Markdown copies; `fact:` is never shown.
 6. Sealed run: of the things the fifth run listed as fitting nowhere, at least two thirds are
-   written as facts; no fact is about a person, small talk or a one-off event; the judge sets
-   aside no more than one claim in twenty; and the two figures the sources give differently
-   (monthly volume, average handling time) are each one fact with two values.
+   written as facts; no fact is about a person, a stance, small talk or a one-off event; no
+   fact says what a fixed relation says; the judge sets aside no more than one claim in
+   twenty; and the monthly volume, which two sources give differently, is one fact with two
+   values.
+7. A fact's name that is a spoken quote or a spoken claim's file name appears nowhere in the
+   report's answer.
 
 ## Risks
 
@@ -190,3 +208,13 @@ The rule against anything about a person holds for facts and is in the request.
 ## Revisions
 
 - 2026-12-04: first version.
+- 2026-12-04: after the independent review and the sixth sealed run. The report applies its
+  own-words rule and the spoken file names to a fact's name (a name could carry a quote into
+  the report); invisible characters are removed and width is folded; a name that equals a
+  relation's label is shown with the word for the kind; a value is written in quotes, because
+  an unquoted `1.10` was read as `1.1`; the request names what is not a fact (what a relation
+  says, opinions and positions), and Privacy says which of these no rule holds. Criterion 6
+  no longer asks for average handling time as a fact: it is the `takes` relation, and the
+  same speaker's later word replaces their earlier one, so nothing differs. The sixth run
+  wrote 197 claims of which 47 are facts, the judge set aside none, and the monthly volume is
+  one fact with two values.

@@ -2,6 +2,9 @@
 //! seven types and their folders, the three bases, the relation table, which is data here and
 //! nowhere else, and the fact every type may carry.
 
+use icu_normalizer::ComposingNormalizerBorrowed;
+use icu_properties::props::GeneralCategory;
+use icu_properties::CodePointMapData;
 use serde::Serialize;
 
 use crate::source_text::squash;
@@ -236,10 +239,31 @@ pub fn fact_name(says: &str) -> Option<&str> {
     says.strip_prefix(FACT)?.strip_prefix(':')
 }
 
-/// What two fact names are compared as: trimmed, runs of white space joined into one space,
-/// composed (NFC) and lowercased, so names that differ only by those are one fact.
+/// A fact's name or value as written, without the characters nobody sees: every control and format
+/// character (zero-width space, byte-order mark, direction overrides) is dropped, white space
+/// aside, which [`squash`] then joins into single spaces.
+pub fn visible_text(text: &str) -> String {
+    let categories = CodePointMapData::<GeneralCategory>::new();
+    let shown = text
+        .chars()
+        .filter(|character| {
+            character.is_whitespace()
+                || !matches!(
+                    categories.get(*character),
+                    GeneralCategory::Control | GeneralCategory::Format
+                )
+        })
+        .collect::<String>();
+    squash(&shown)
+}
+
+/// What two fact names are compared as: their visible text in compatibility form (NFKC, so a
+/// fullwidth letter is its plain one) and lowercased, so names that differ only by those, by
+/// spacing or by invisible characters are one fact.
 pub fn fact_name_key(name: &str) -> String {
-    squash(&name.to_lowercase())
+    let visible = visible_text(name);
+    let compatible = ComposingNormalizerBorrowed::new_nfkc().normalize(&visible);
+    squash(&compatible.to_lowercase())
 }
 
 /// The relation whose newest claim is its answer: a commitment moves forward by nature.
@@ -378,6 +402,21 @@ mod tests {
             fact_name_key("monthly claims"),
             fact_name_key("monthlyclaims")
         );
+        for invisible in [
+            "monthly claims\u{200B}",
+            "\u{FEFF}monthly claims",
+            "month\u{202E}ly claims",
+            "\u{FF4D}\u{FF4F}\u{FF4E}\u{FF54}\u{FF48}\u{FF4C}\u{FF59} \u{FF43}\u{FF4C}\u{FF41}\u{FF49}\u{FF4D}\u{FF53}",
+            "\u{3000}monthly\u{3000}claims\u{3000}",
+        ] {
+            assert_eq!(
+                fact_name_key(invisible),
+                "monthly claims",
+                "{invisible:?}"
+            );
+        }
+        assert_eq!(visible_text("\u{200B}\u{FEFF}\u{7}"), "");
+        assert_eq!(visible_text("a\nb"), "a b");
     }
 
     #[test]
