@@ -4,12 +4,13 @@ import { seedFirstRunSeen } from "../first-run-seed";
 import { installLibraryWorkHarness, type LibraryWorkHarness } from "../library-work-harness";
 import { openWikiPlace } from "../library/wiki-place";
 import { bridgeState, FIXTURE_OVERVIEW, letReadsSucceed, setOverview, stubOrganizationBridge, type OrganizationBridgeOptions, type OrganizationOverviewJson } from "./organization-bridge";
-import { openOrganization, ORGANIZATION_FOLDER } from "./organization-screen-harness";
+import { openOrganization, ORGANIZATION_FOLDER, showList } from "./organization-screen-harness";
 
 test.describe("organization screen", () => {
   test("arrives on the largest pair, shows a disagreement's answers with their claims, and a ruling moves the count until Undo", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openOrganization(page, FIXTURE_OVERVIEW);
+    await showList(page);
 
     // Three pairs tie at one place each; the drawing's first, Written against Said, is selected.
     await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-selection", "written-said");
@@ -77,6 +78,7 @@ test("a folder that cannot be read says so with Read again, which then reads it"
   await letReadsSucceed(page);
   await page.getByTestId("organization-read-again").click();
   await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
+  await showList(page);
   await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "1");
 });
 
@@ -104,6 +106,7 @@ test.describe("organization read-the-sources turn", () => {
     await page.getByTestId("first-run-open").click();
     await page.waitForURL(/\/en\/organization\/$/, { timeout: 30_000 });
     await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows", { timeout: 30_000 });
+    await showList(page);
     return harness;
   }
 

@@ -19,6 +19,30 @@ export type OrganizationOverviewJson = {
   [key: string]: unknown;
 };
 
+/** What `organization_chart` answers for the same fixture folder on the same day: the crate's golden file. */
+export const FIXTURE_CHART = JSON.parse(readFileSync(
+  path.resolve(import.meta.dirname, "../../../src-tauri/crates/organization-documents/tests/fixtures/organization-chart.json"),
+  "utf8",
+)) as OrganizationChartJson;
+
+type ChartRef = { slug: string; title: string };
+type ChartHoldingJson = { slug: string; title: string; short: string; type: string; hold: string; differs: boolean; others: ChartRef[]; paperOnly: ChartRef[] };
+export type ChartSeatJson = {
+  slug: string; title: string; unit: string | null; holder: string | null; ended: string | null; holds: ChartHoldingJson[];
+  ask: number; differ: number; pastDue: { count: number; daysLate: number } | null;
+  promises: Array<{ slug: string; title: string; to: ChartRef | null; due: string | null; pastDue: boolean; daysLate: number }>;
+};
+export type ChartUnitJson = {
+  slug: string; title: string; partOf: string | null; partOfDiffers: boolean; ended: string | null; holds: ChartHoldingJson[];
+  seats: number; differ: number; pastDue: number;
+};
+export type OrganizationChartJson = {
+  units: ChartUnitJson[];
+  seats: ChartSeatJson[];
+  goals: Array<{ slug: string; title: string; wantedBy: Array<{ who: ChartRef; secondhandOnly: boolean }>; opposedBy: Array<{ who: ChartRef; secondhandOnly: boolean }>; pullsAgainst: ChartRef[]; differs: boolean; tension: boolean }>;
+  heldByNoOne: ChartHoldingJson[];
+};
+
 export type JudgedProblem = { where: string; code: string; detail: string };
 
 /** One ruling as `organization_rule` answers it: the claims it ruled out, by index in the document, and the date. */
@@ -40,6 +64,8 @@ export type OrganizationBridgeWindow = {
     meeting: MeetingTable;
     /** The room of every `organization_meeting_brief` read, in order. */
     meetingReads: string[][];
+    /** What `organization_chart` answers. */
+    chart: OrganizationChartJson;
     /** Every command the page invoked, in order. */
     commands: string[];
   };
@@ -52,6 +78,8 @@ export interface OrganizationBridgeOptions {
   setAside?: JudgedProblem[];
   readsFail?: boolean;
   meeting?: MeetingTable;
+  /** Defaults to the crate's golden chart of the fixture folder. */
+  chart?: OrganizationChartJson;
 }
 
 /**
@@ -65,11 +93,11 @@ export interface OrganizationBridgeOptions {
  * places taken out of each seat's "could settle", as the command takes them out.
  */
 export async function stubOrganizationBridge(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}): Promise<void> {
-  await page.addInitScript(({ initial, judgement, readsFail, meeting }) => {
+  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart }) => {
     const target = window as unknown as OrganizationBridgeWindow & {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
     };
-    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], commands: [] };
+    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, commands: [] };
     type Claim = { ruledOut?: unknown };
     type Answer = OrganizationOverviewJson["documents"][number]["relations"][number]["answers"][number];
     /** Each claim of a document with its number, its answer and its relation. */
@@ -100,6 +128,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         });
         return later(structuredClone({ seats: table.seats, room, betweenThem, people }));
       }
+      if (command === "organization_chart") return later(structuredClone(state.chart));
       if (command === "organization_overview") {
         state.overviewReads.push(String(args.rootPath));
         if (state.readsFail) {
@@ -171,6 +200,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
     judgement: { refused: options.refused ?? [], setAside: options.setAside ?? [] },
     readsFail: options.readsFail ?? false,
     meeting: options.meeting ?? { seats: [], people: {}, between: [] },
+    chart: options.chart ?? FIXTURE_CHART,
   });
 }
 

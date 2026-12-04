@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { FIXTURE_OVERVIEW } from "./organization-bridge";
-import { openOrganization } from "./organization-screen-harness";
+import { openOrganization, showList } from "./organization-screen-harness";
 
 test("a folder of 3,000 documents keeps fewer than 200 options in the page", async ({ page }) => {
   const documents = Array.from({ length: 3000 }, (_, index) => ({
@@ -9,6 +9,7 @@ test("a folder of 3,000 documents keeps fewer than 200 options in the page", asy
     relations: [], openQuestions: [], hasReading: false,
   }));
   await openOrganization(page, { ...FIXTURE_OVERVIEW, documents, accountsDiffer: [], paperOutOfDate: [], secondhand: [], notKnown: [], pastDue: [] });
+  await showList(page);
   await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-selection", "everything");
   await expect(page.getByTestId("organization-row").first()).toBeVisible();
   expect(await page.getByRole("option").count()).toBeLessThan(200);

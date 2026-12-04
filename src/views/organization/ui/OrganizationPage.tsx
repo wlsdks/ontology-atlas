@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Armchair, Building2 } from 'lucide-react';
+import { Building2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
@@ -32,6 +32,7 @@ import {
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
 import { Button, buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { useChatWidth } from '@/widgets/acp-chat-panel';
@@ -53,11 +54,14 @@ import {
   type Selection,
 } from '../model/organization-lists';
 import { addressOfRoom, roomOfAddress, toggleSeat } from '../model/meeting-room';
+import { addressOfView, hasPlacesToDraw, viewOfAddress, type OrganizationView } from '../model/organization-view';
+import { useOrganizationChart } from '../model/use-organization-chart';
 import { readDifference, type ReadDifference } from '../model/read-difference';
 import { sourcesReadInTurn } from '../model/sources-read';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
 import { useOrganizationAgent } from '../model/use-organization-agent';
 import { whatToAsk } from '../model/what-to-ask';
+import { OrganizationChartView } from './chart/OrganizationChartView';
 import { OrganizationAgentDock } from './OrganizationAgentDock';
 import { OrganizationDetail } from './OrganizationDetail';
 import type { BriefLineTarget } from './MeetingBriefSections';
@@ -186,30 +190,34 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     setSelectedKey(documentKey(slug));
   };
 
-  // The meeting view is open while the address holds `room`; closing it keeps the room to reopen with.
+  // The address keeps the view the person switched to and, with Before a meeting, its room;
+  // leaving that view keeps the room here to reopen with.
   const replaceSearch = useReplaceSearch<OrganizationSearch>();
-  const meetingOpen = search.room !== undefined;
+  const view: OrganizationView = viewOfAddress(search, overview ? hasPlacesToDraw(overview.documents) : false);
+  const { chart, failed: chartFailed, readNow: readChartNow } = useOrganizationChart(rootPath, overview, view === 'chart' && !failed);
   const room = useMemo(() => roomOfAddress(search.room), [search.room]);
   const [closedRoom, setClosedRoom] = useState<{ rootPath: string | null; room: string[] } | null>(null);
-  const writeRoom = useCallback((next: readonly string[] | undefined) => {
-    replaceSearch((previous) => ({ ...previous, room: next === undefined ? undefined : addressOfRoom(next) }));
+  const keptRoom = closedRoom && closedRoom.rootPath === rootPath ? closedRoom.room : [];
+  const writeRoom = useCallback((next: readonly string[]) => {
+    replaceSearch((previous) => ({ ...previous, view: 'meeting', room: addressOfRoom(next) }));
   }, [replaceSearch]);
   // Read from the address being written, so two ticks faster than a navigation both count.
   const toggleRoomSeat = (slug: string) => {
-    replaceSearch((previous) => ({ ...previous, room: addressOfRoom(toggleSeat(roomOfAddress(previous.room), slug)) }));
+    replaceSearch((previous) => ({ ...previous, view: 'meeting', room: addressOfRoom(toggleSeat(roomOfAddress(previous.room), slug)) }));
   };
-  const toggleMeeting = () => {
-    if (meetingOpen) {
-      setClosedRoom({ rootPath, room });
-      writeRoom(undefined);
-    } else {
-      writeRoom(closedRoom && closedRoom.rootPath === rootPath ? closedRoom.room : []);
-    }
+  const switchView = (next: OrganizationView) => {
+    if (next === view) return;
+    if (view === 'meeting') setClosedRoom({ rootPath, room });
+    replaceSearch((previous) => addressOfView(previous, next, addressOfRoom(view === 'meeting' ? room : keptRoom)));
+  };
+  const addToMeeting = (slug: string) => {
+    const next = keptRoom.includes(slug) ? keptRoom : [...keptRoom, slug];
+    replaceSearch((previous) => addressOfView(previous, 'meeting', addressOfRoom(next)));
   };
   const openBriefLine = (target: BriefLineTarget) => {
     if (!rootPath) return;
     setClosedRoom({ rootPath, room });
-    writeRoom(undefined);
+    replaceSearch((previous) => addressOfView(previous, 'list', ''));
     showDocument(target.slug);
     setOpenedFromBrief({ ...target, rootPath, room });
   };
@@ -374,13 +382,15 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     toast.show(words, 'error');
   };
   const rulingBlockedReason = running || ruling ? t('turnRunning') : null;
-  const rule = async (relation: OverviewRelation, answer: OverviewAnswer) => {
-    if (!rootPath || !selectedDocument || rulingBlockedReason) return;
-    const slug = selectedDocument.slug;
+  /** Rules on `slug`'s relation; from the list, the list then holds still with the document in its detail. */
+  const rule = async (slug: string, relation: OverviewRelation, answer: OverviewAnswer, fromList: boolean) => {
+    if (!rootPath || rulingBlockedReason) return;
     const says = relation.says;
-    // The list holds still under the person's hand: the arrival rule no longer moves it.
-    setPicked({ rootPath, selection });
-    setHeldDetail({ rootPath, slug, relation: says });
+    if (fromList) {
+      // The list holds still under the person's hand: the arrival rule no longer moves it.
+      setPicked({ rootPath, selection });
+      setHeldDetail({ rootPath, slug, relation: says });
+    }
     setRuling(true);
     try {
       const ruled = await nativeOrganizationRule(rootPath, { slug, says, answer: answer.to ?? answer.answer, today: todayStamp() });
@@ -416,7 +426,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
             ? 'rows'
             : toSend.length > 0 ? 'sources' : 'empty';
   const hasRows = state === 'rows';
-  const meetingShown = hasRows && meetingOpen && rootPath !== null;
+  const meetingShown = hasRows && view === 'meeting' && rootPath !== null;
+  const chartShown = hasRows && view === 'chart' && rootPath !== null;
 
   const readButton = (testId: string, size: 'sm' | 'lg' = 'sm') => (
     <Button
@@ -473,26 +484,29 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         data-organization-state={state}
         data-organization-selection={hasRows ? selection : undefined}
         data-organization-meeting={meetingShown || undefined}
+        data-organization-view={hasRows ? view : undefined}
         className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
       >
         <PageHeaderBar
           frame="page"
           title={t('title')}
+          tabsTestId="organization-view-switch-slot"
+          tabs={hasRows && rootPath ? (
+            <SegmentedControl<OrganizationView>
+              ariaLabel={t('view.label')}
+              testId="organization-view-switch"
+              size="md"
+              value={view}
+              onChange={switchView}
+              options={[
+                { value: 'list', label: t('view.list'), testId: 'organization-view-list' },
+                { value: 'chart', label: t('view.chart'), testId: 'organization-view-chart' },
+                { value: 'meeting', label: t('view.meeting'), testId: 'organization-view-meeting' },
+              ]}
+            />
+          ) : undefined}
           actions={hasRows ? (
             <>
-              {rootPath ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  data-testid="organization-meeting-opener"
-                  aria-pressed={meetingOpen}
-                  onClick={toggleMeeting}
-                  className={cn('atlas-touch-floor gap-1.5', meetingOpen && 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-primary)]')}
-                >
-                  <Armchair size={14} strokeWidth={1.75} aria-hidden />
-                  {t('meeting.opener')}
-                </Button>
-              ) : null}
               <Button variant="outline" size="sm" data-testid="organization-copy-ask" disabled={!counts || counts.notKnown === 0} onClick={() => void copyAsk()} className="atlas-touch-floor">
                 {t('copyAsk')}
               </Button>
@@ -500,7 +514,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
             </>
           ) : null}
         />
-        <div className={cn(PAGE_FRAME, (!hasRows || meetingShown) && PAGE_STAGE_FILL)}>
+        <div className={cn(PAGE_FRAME, (!hasRows || meetingShown || (chartShown && !chart)) && PAGE_STAGE_FILL)}>
           {state === 'loading' || state === 'reading' ? (
             <WaitStage
               mark="mascot"
@@ -572,6 +586,49 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               onToggleSeat={toggleRoomSeat}
               onOpenLine={openBriefLine}
             />
+          ) : chartShown && rootPath ? (
+            chart ? (
+              <OrganizationChartView
+                key={rootPath}
+                chart={chart}
+                rootPath={rootPath}
+                turnRunning={running}
+                documents={documents}
+                titleOf={titleOf}
+                relationLabel={relationLabel}
+                answerLabel={answerLabel}
+                onAddToMeeting={addToMeeting}
+                renderDocument={(target, onShowDocument) => {
+                  const document = documents.get(target.slug);
+                  return document ? (
+                    <OrganizationDetail
+                      key={document.slug}
+                      document={document}
+                      documents={documents}
+                      marks={{ relation: target.relation, questions: target.questions }}
+                      differing={differingByDocument.get(document.slug) ?? NOTHING_DIFFERS}
+                      rootPath={rootPath}
+                      rulingBlockedReason={rulingBlockedReason}
+                      onRule={(relation, answer) => void rule(document.slug, relation, answer, false)}
+                      onShowDocument={onShowDocument}
+                    />
+                  ) : null;
+                }}
+              />
+            ) : chartFailed ? (
+              <FeatureStage
+                data-testid="organization-chart-failed"
+                art={() => <OrganizationArtwork />}
+                title={t('readFailed')}
+                action={(
+                  <Button size="sm" data-testid="organization-chart-read-again" onClick={readChartNow} className="atlas-touch-floor">
+                    {t('readAgain')}
+                  </Button>
+                )}
+              />
+            ) : (
+              <WaitStage mark="mascot" delayed data-testid="organization-chart-loading" className={PAGE_WAIT_LIFT} title={t('view.chart')} />
+            )
           ) : overview && counts ? (
             <div className="@container/organization flex min-w-0 flex-col gap-6">
               <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
@@ -635,7 +692,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       differing={differingByDocument.get(selectedDocument.slug) ?? NOTHING_DIFFERS}
                       rootPath={rootPath}
                       rulingBlockedReason={rulingBlockedReason}
-                      onRule={(relation, answer) => void rule(relation, answer)}
+                      onRule={(relation, answer) => void rule(selectedDocument.slug, relation, answer, true)}
                       onShowDocument={showDocument}
                       onBackToBrief={fromBrief ? backToBrief : undefined}
                     />

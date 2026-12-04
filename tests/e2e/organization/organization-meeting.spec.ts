@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { MEETING_TABLE } from "./meeting-brief-fixture";
 import { bridgeState, FIXTURE_OVERVIEW } from "./organization-bridge";
-import { openOrganization } from "./organization-screen-harness";
+import { openOrganization, showList } from "./organization-screen-harness";
 
 const LEAD = "organization/roles/claims-team-lead";
 const FINANCE = "organization/roles/finance-lead";
@@ -23,9 +23,9 @@ test.describe("organization before a meeting", () => {
       if (new URL(request.url()).hostname !== new URL(page.url()).hostname) outbound.push(request.url());
     });
 
-    const opener = page.getByTestId("organization-meeting-opener");
+    const opener = page.getByTestId("organization-view-meeting");
     await opener.click();
-    await expect(opener).toHaveAttribute("aria-pressed", "true");
+    await expect(opener).toHaveAttribute("aria-checked", "true");
     await expect(page.getByTestId("organization-meeting")).toHaveAttribute("data-meeting-stage", "noneTicked");
     await expect(page.getByTestId("organization-meeting-none-ticked")).toContainText("Who will be in the room?");
     // Seats with the most lines come first.
@@ -94,18 +94,19 @@ test.describe("organization before a meeting", () => {
     expect(outbound).toEqual([]);
   });
 
-  test("a line opens its document and Back returns to the brief; the opener pressed twice keeps the selection; Space ticks a seat with nothing on file", async ({ page }) => {
+  test("a line opens its document and Back returns to the brief; leaving for the list and back keeps the selection; Space ticks a seat with nothing on file", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openOrganization(page, FIXTURE_OVERVIEW, { meeting: MEETING_TABLE });
     const organization = page.getByTestId("organization");
+    await showList(page);
 
     await page.getByTestId("organization-figure-secondhand").click();
     await expect(organization).toHaveAttribute("data-organization-selection", "secondhand");
-    const opener = page.getByTestId("organization-meeting-opener");
+    const opener = page.getByTestId("organization-view-meeting");
     await opener.click();
     await expect(organization).toHaveAttribute("data-organization-meeting", "true");
-    await opener.click();
-    await expect(opener).toHaveAttribute("aria-pressed", "false");
+    await page.getByTestId("organization-view-list").click();
+    await expect(opener).toHaveAttribute("aria-checked", "false");
     await expect(organization).toHaveAttribute("data-organization-selection", "secondhand");
     await expect(page.getByRole("listbox", { name: /Secondhand\s*1/ })).toBeVisible();
     expect(roomOfUrl(page)).toBeNull();

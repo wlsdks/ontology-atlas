@@ -146,13 +146,17 @@ export type LibrarySearch = ScreenSearch<typeof libraryFields>;
 
 export const librarySearch = screenSearch(libraryFields);
 
+export const ORGANIZATION_VIEWS = ["list", "chart", "meeting"] as const;
+
 const organizationFields = {
+  view: oneOf(ORGANIZATION_VIEWS),
   room: anyText,
 };
 
 /**
- * Organization's query: `room`, the seats ticked before a meeting as comma-separated slugs, present
- * while the meeting view is open.
+ * Organization's query: `view`, the view the person switched to (absent: the folder's own first
+ * view), and `room`, the seats ticked before a meeting as comma-separated slugs, present while the
+ * meeting view is open.
  */
 export type OrganizationSearch = ScreenSearch<typeof organizationFields>;
 

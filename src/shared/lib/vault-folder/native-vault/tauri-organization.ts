@@ -245,6 +245,106 @@ export async function nativeOrganizationMeetingBrief(rootPath: string, room: rea
   return invoke<MeetingBrief>('organization_meeting_brief', { rootPath, room, today });
 }
 
+/** How a seat or a unit holds a document. */
+export type ChartHold = 'decides' | 'owns' | 'opensAccess' | 'does';
+
+/** A decision, system or work held by a seat or a unit, or by no one. */
+export interface ChartHolding {
+  slug: string;
+  title: string;
+  /** The title's part after ` — `, the title when it has none. */
+  short: string;
+  type: 'decision' | 'system' | 'work';
+  hold: ChartHold;
+  /** The relation takes one answer and more than one stands. */
+  differs: boolean;
+  /** The other standing holders of the same relation. */
+  others: MeetingRef[];
+  /** Holders a written claim names whose answer no longer stands. */
+  paperOnly: MeetingRef[];
+}
+
+/** A room: a unit document. */
+export interface ChartUnit {
+  slug: string;
+  title: string;
+  /** The room this room is drawn in; `null` for a top-level room and the unit that would close a loop. */
+  partOf: string | null;
+  /** More than one `part_of` stands. */
+  partOfDiffers: boolean;
+  /** The standing `ended`: a date or `unknown`. */
+  ended: string | null;
+  holds: ChartHolding[];
+  /** The seats whose unit is this one, not those of rooms inside it. */
+  seats: number;
+  /** Holdings whose accounts differ, on the unit and its seats. */
+  differ: number;
+  /** Past-due promises the unit or its seats made. */
+  pastDue: number;
+}
+
+/** An open commitment a seat made. */
+export interface ChartPromise {
+  slug: string;
+  title: string;
+  to: MeetingRef | null;
+  due: string | null;
+  pastDue: boolean;
+  daysLate: number;
+}
+
+/** A seat: a role document. */
+export interface ChartSeat {
+  slug: string;
+  title: string;
+  /** The standing `in` when exactly one stands. */
+  unit: string | null;
+  /** The standing `held_by` when exactly one stands. */
+  holder: string | null;
+  ended: string | null;
+  holds: ChartHolding[];
+  /** Open questions whose `ask` names the seat. */
+  ask: number;
+  differ: number;
+  pastDue: { count: number; daysLate: number } | null;
+  promises: ChartPromise[];
+}
+
+export interface ChartStance {
+  who: MeetingRef;
+  /** Only others said it of that unit or seat. */
+  secondhandOnly: boolean;
+}
+
+export interface ChartGoal {
+  slug: string;
+  title: string;
+  wantedBy: ChartStance[];
+  opposedBy: ChartStance[];
+  pullsAgainst: MeetingRef[];
+  differs: boolean;
+  /** Someone opposes it, it pulls against another goal or is pulled against, or its accounts differ. */
+  tension: boolean;
+}
+
+export interface OrganizationChart {
+  /** Every unit, in the folder's order. */
+  units: ChartUnit[];
+  /** Every role, in the folder's order. */
+  seats: ChartSeat[];
+  /** Goals with tension first, each next to the goals it pulls against, then by title. */
+  goals: ChartGoal[];
+  /** Decisions with no standing decider, systems with no standing owner, work nobody does. */
+  heldByNoOne: ChartHolding[];
+}
+
+/** The org chart of the folder at `rootPath` on `today` (`YYYY-MM-DD`); `null` outside the installed app. */
+export async function nativeOrganizationChart(rootPath: string, today: string): Promise<OrganizationChart | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<OrganizationChart>('organization_chart', { rootPath, today });
+}
+
 /**
  * What the crate finds in an agent leaving `text` at the folder path `path`. `refused` holds only
  * what no later correction can undo (a path outside `organization/`, a changed ruling or reading, a
