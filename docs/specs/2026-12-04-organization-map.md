@@ -131,9 +131,9 @@ decides, promised or wants them). No hull is drawn in the first version.
 
 | State | What shows |
 |---|---|
-| No organization documents | A stage: the seven shapes faint, "Read your sources in Organization, or make the first node here", with Add |
+| No organization documents | A stage: the seven shapes faint, "Read your sources in Organization, or make the first node here", with Add (Add arrives with slice 5; until then the stage sends to Organization) |
 | Documents, no relations between them | The nodes in their clusters; nothing is said about it |
-| The folder cannot be read | The reason and Try again, as the list has it |
+| The folder cannot be read | One sentence and Read again; a re-read that fails keeps the last map |
 | A write is refused by the judge | The form stays, with the reason in plain words |
 | 500 documents | Labels thin with zoom; nothing waits on layout longer than the first paint of the list would |
 | A codebase folder | No Map tab of this kind; the route lands where an unknown destination does |
@@ -224,3 +224,14 @@ from an agent.
   floor. The panel gained every connected document as a row that walks there, because it
   showed two of a node's nine lines; fit, in and out became visible tiles; "Open in
   Organization" opens that document (`document=<slug>`).
+- 2026-12-05: after an independent review before the first merge. Slices 1 to 4 merge
+  first and prove acceptance criteria 1 to 5 and 8; criteria 6 and 7 belong to slice 5
+  (making by hand), whose Rust rules are built and whose forms follow. The review found the
+  layout failing on the two commonest early folders: one with no documents (a panic, shown
+  as a failed read) and one whose documents have no link between them (every position not
+  a number, which then broke every later read of the session). Both are laid out now, the
+  command neither sends nor accepts a position that is not a finite number, and a folder
+  lands on Map only when a document carries one of the seven types. A failed read shows one
+  sentence and Read again, not the reason: the read drops it, as the list's does. Far out,
+  where every node is a dot, only units, the hovered, the selected and its neighbours are
+  named.
