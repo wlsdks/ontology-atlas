@@ -200,11 +200,16 @@ room to come back to, and the list keeps the selection it had. Its plan is
 
 On the left are the seats: every role document with no standing `ended`, each
 with its holder (the one standing `held_by`), its unit (the standing `in`) and
-how many lines its brief holds, most lines first. The list is one tab stop:
-Up, Down, Home and End move, Space or a click ticks. The ticked seats are the
-room, kept in the address as `room` (comma-separated slugs, in the order
-ticked), so a reload shows the same brief; a slug that is no seat is dropped
-from the address. Narrow widths stack the list above the brief.
+how many lines its brief holds, most lines first. Above it, a find matches a
+seat's title, its holder and its unit (every word typed, in any of the
+three); while it holds words the ticked seats stay listed first, found or
+not, and when nothing else is found the list says so (No seat matches). The
+list is one tab stop: Up, Down, Home and End move, Space or a click ticks;
+Down in the find moves into the list. Only the seats near the view are in the
+page. The ticked seats are the room, kept in the address as `room`
+(comma-separated slugs, in the order ticked), so a reload shows the same
+brief; a slug that is no seat is dropped from the address. Narrow widths stack
+the list above the brief.
 
 On the right is the brief for the room, which `organization_meeting_brief`
 computes in Rust from the folder's claims; the screen draws it and decides no
@@ -268,10 +273,12 @@ person's own notes. A folder with nothing to report shows a stage saying it
 fills as accounts differ, documents fall out of date and promises pass their
 date.
 
-Every line opens its document in the list's detail, scrolled to its relation;
-**Back to the report** returns to the report where it was left, the line
-focused. **Copy the report** puts it on the clipboard as Markdown with the
-same sections, lines and evidence in the same order. The report is read when
+Only the lines near the view are in the page, each section drawing its own as
+they come into view. Every line opens its document in the list's detail,
+scrolled to its relation; **Back to the report** returns to the report with
+that line where it stood in the window, focused. **Copy the report** puts it
+on the clipboard as Markdown with the same sections, lines and evidence in the
+same order. The report is read when
 the view opens and each time the folder is read again; while a turn of the
 folder runs it stays as last read and is read once after. Opening it, opening
 a line and copying start no agent and send nothing out of the computer.

@@ -101,6 +101,8 @@
     "opener": "Before a meeting",
     "seats": "Seats",
     "seatLines": "{count, plural, one {# line for this seat} other {# lines for this seat}}",
+    "findSeat": "Find a seat, a person or a unit",
+    "noSeatFound": "No seat matches.",
     "noSeatsTitle": "No seat is on file yet.",
     "noSeatsBody": "Read the sources first; the seats come from them.",
     "noneTickedTitle": "Who will be in the room?",

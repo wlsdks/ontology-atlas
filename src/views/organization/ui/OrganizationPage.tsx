@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Building2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
@@ -113,11 +113,12 @@ interface StartingRequest {
 
 /**
  * A document opened from the meeting brief or the report: where it was opened, and where Back
- * returns, the brief for `room` or the report at `scrollTop` with the line it came from focused.
+ * returns, the brief for `room` or the report with the line it came from focused, `top` pixels
+ * below the top of the page's scroller as it was.
  */
 interface OpenedFromView extends BriefLineTarget {
   rootPath: string;
-  back: { view: 'meeting'; room: string[] } | { view: 'report'; line: string; scrollTop: number };
+  back: { view: 'meeting'; room: string[] } | { view: 'report'; line: string; top: number };
 }
 
 /**
@@ -230,17 +231,28 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     showDocument(target.slug);
     setOpenedFromView({ ...target, rootPath, back: { view: 'meeting', room } });
   };
-  // The report's place is kept by hand: the page scrolls as one, and the list starts at its top.
+  // The report's place is kept by its line, not by a scroll offset: the report draws only the lines
+  // near the view, so the heights above a line are not the same when it comes back.
   const scrollerRef = useRef<HTMLDivElement | null>(null);
-  const returningRef = useRef<{ line: string; scrollTop: number } | null>(null);
+  const [reportReturn, setReportReturn] = useState<{ line: string; top: number } | null>(null);
   const openReportLine = ({ line, ...target }: ReportLineTarget) => {
     if (!rootPath) return;
-    const scrollTop = scrollerRef.current?.scrollTop ?? 0;
+    const scroller = scrollerRef.current;
+    const opened = scroller?.querySelector<HTMLElement>(`[data-report-line="${CSS.escape(line)}"]`);
+    const top = scroller && opened ? opened.getBoundingClientRect().top - scroller.getBoundingClientRect().top : 0;
     replaceSearch((previous) => addressOfView(previous, 'list', addressOfRoom(keptRoom)));
     showDocument(target.slug);
-    setOpenedFromView({ ...target, rootPath, back: { view: 'report', line, scrollTop } });
-    scrollerRef.current?.scrollTo({ top: 0 });
+    setOpenedFromView({ ...target, rootPath, back: { view: 'report', line, top } });
+    scroller?.scrollTo({ top: 0 });
   };
+  /** Back in the report: the line where it stood in the window, focused. */
+  const reachReportLine = useCallback((element: HTMLElement) => {
+    const scroller = scrollerRef.current;
+    if (!reportReturn || !scroller) return;
+    scroller.scrollTop += element.getBoundingClientRect().top - scroller.getBoundingClientRect().top - reportReturn.top;
+    element.querySelector<HTMLElement>(`[data-report-line-key="${CSS.escape(reportReturn.line)}"]`)?.focus({ preventScroll: true });
+    setReportReturn(null);
+  }, [reportReturn]);
   const goBack = () => {
     if (!fromView) return;
     setOpenedFromView(null);
@@ -249,7 +261,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       writeRoom(back.room);
       return;
     }
-    returningRef.current = { line: back.line, scrollTop: back.scrollTop };
+    setReportReturn({ line: back.line, top: back.top });
     replaceSearch((previous) => addressOfView(previous, 'report', addressOfRoom(keptRoom)));
   };
 
@@ -457,16 +469,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const reportShown = hasRows && view === 'report' && rootPath !== null;
   const reportOnPage = reportShown && reportStage(report, reportFailed) === 'report';
 
-  // Back from a document opened in the report: the report at the place it was left, its line focused.
-  useLayoutEffect(() => {
-    const returning = returningRef.current;
-    if (!returning || !reportOnPage) return;
-    returningRef.current = null;
-    const scroller = scrollerRef.current;
-    if (scroller) scroller.scrollTop = returning.scrollTop;
-    scroller?.querySelector<HTMLElement>(`[data-report-line-key="${CSS.escape(returning.line)}"]`)?.focus({ preventScroll: true });
-  }, [reportOnPage]);
-
   const readButton = (testId: string, size: 'sm' | 'lg' = 'sm') => (
     <Button
       size={size}
@@ -633,6 +635,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               relationLabel={relationLabel}
               answerLabel={answerLabel}
               onOpenLine={openReportLine}
+              returnTo={reportReturn?.line ?? null}
+              onReached={reachReportLine}
             />
           ) : chartShown && rootPath ? (
             chart ? (

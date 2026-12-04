@@ -208,7 +208,8 @@ export function OrganizationChartView({
               ))}
             </div>
             {hasNotPlaced || chart.heldByNoOne.length > 0 ? (
-              <div className="grid min-w-0 items-start gap-4 border-t border-[color:var(--color-divider)] pt-4 @[46rem]/floor:grid-cols-2">
+              // Below the rooms, out of view until reached: skipped, a press does not restyle or lay it out.
+              <div className="grid min-w-0 items-start gap-4 border-t border-[color:var(--color-divider)] pt-4 [content-visibility:auto] [contain-intrinsic-size:auto_40rem] @[46rem]/floor:grid-cols-2">
                 {hasNotPlaced ? (
                   <div
                     role="group"

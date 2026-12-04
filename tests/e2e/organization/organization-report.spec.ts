@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { MEETING_TABLE } from "./meeting-brief-fixture";
-import { bridgeState, FIXTURE_OVERVIEW, NOTHING_TO_REPORT } from "./organization-bridge";
+import { bridgeState, FIXTURE_OVERVIEW, FIXTURE_REPORT, NOTHING_TO_REPORT } from "./organization-bridge";
 import { openOrganization } from "./organization-screen-harness";
 
 /** The commands that start or talk to an agent session. */
@@ -9,13 +9,14 @@ const agentCommands = async (page: Page) =>
   (await bridgeState(page)).commands.filter((command) => command === "acp_start" || command === "acp_send");
 
 const viewOfUrl = (page: Page) => new URL(page.url()).searchParams.get("view");
-const pageScroll = (page: Page) => page.getByTestId("organization").evaluate((main) => main.parentElement!.scrollTop);
 
 test.describe("organization report", () => {
-  test("Report shows paper against practice, opens a line and comes back to the same place, and copies as Markdown, with no agent and no request out", async ({ page }) => {
+  test("Report shows paper against practice, keeps few of 400 lines in the page, reads them in order with Tab, opens a line and comes back to the same place, and copies as Markdown, with no agent and no request out", async ({ page }) => {
+    // The golden report with its first finding 400 times: a report longer than the window.
+    const long = { ...FIXTURE_REPORT, paperAndPractice: Array.from({ length: 400 }, () => FIXTURE_REPORT.paperAndPractice[0]!) };
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-    await openOrganization(page, FIXTURE_OVERVIEW, { meeting: MEETING_TABLE });
+    await openOrganization(page, FIXTURE_OVERVIEW, { meeting: MEETING_TABLE, report: long });
     const outbound: string[] = [];
     page.on("request", (request) => {
       if (new URL(request.url()).hostname !== new URL(page.url()).hostname) outbound.push(request.url());
@@ -40,17 +41,22 @@ test.describe("organization report", () => {
     expect(paperBox!.x + paperBox!.width).toBeLessThan(practiceBox!.x);
     expect(Math.abs(paperBox!.y - practiceBox!.y)).toBeLessThan(2);
 
-    const late = page.getByTestId("organization-report-section").filter({ hasText: "Promises past due" }).getByTestId("organization-report-line-open");
-    await late.scrollIntoViewIfNeeded();
-    const left = await pageScroll(page);
-    expect(left).toBeGreaterThan(0);
-    await late.click();
-    await expect(page.getByTestId("organization-detail-title")).toHaveText("Ledger access");
+    await expect(page.getByTestId("organization-report-section-count").first()).toHaveText("400");
+    expect(await page.getByTestId("organization-report-line").count()).toBeLessThan(100);
+    // Tab reads past the lines drawn, in order, and Back returns the line to where it stood.
+    await threshold.getByTestId("organization-report-line-open").focus();
+    for (let step = 0; step < 30; step += 1) await page.keyboard.press("Tab");
+    const deep = page.locator('[data-report-line-key="paperAndPractice:30"]');
+    await expect(deep).toBeFocused();
+    const stood = (await deep.boundingBox())!.y;
+    expect(stood).toBeGreaterThan(0);
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("organization-detail-title")).toHaveText("Refund threshold");
     await expect.poll(() => viewOfUrl(page)).toBe("list");
     await page.getByTestId("organization-back-to-report").click();
     await expect.poll(() => viewOfUrl(page)).toBe("report");
-    await expect(late).toBeFocused();
-    expect(await pageScroll(page)).toBe(left);
+    await expect(deep).toBeFocused();
+    expect(Math.abs((await deep.boundingBox())!.y - stood)).toBeLessThan(2);
 
     await page.getByTestId("organization-copy-report").click();
     await expect(page.getByText("Copied")).toBeVisible();
