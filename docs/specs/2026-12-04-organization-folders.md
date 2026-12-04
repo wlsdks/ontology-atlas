@@ -477,7 +477,8 @@ One word per thing. The localized sentences are data in `messages/<locale>/`.
 ## Later
 
 1. Before a meeting: pick the roles in the room, and get what they said, what they promised,
-   what they could answer, and which disagreements they could settle.
+   what they could answer, and which disagreements they could settle. Planned in
+   `2026-12-04-organization-before-a-meeting.md`.
 2. The paper-differs-from-practice list as a document for the customer.
 3. A drawn organization: seats, who decides what, and where accounts differ, as its own design.
 4. Linking a system here to the codebase folder that describes it.
@@ -546,3 +547,4 @@ Each line is title, year, and what this spec takes from it.
   read log follows completed turns only; Atlas's concept tools refuse organization slugs.
 - 2026-12-04: a fourth sealed run, of the repair request on planted problems, is recorded in
   the probe section.
+- 2026-12-04: Later item 1 has its own plan, `2026-12-04-organization-before-a-meeting.md`.
