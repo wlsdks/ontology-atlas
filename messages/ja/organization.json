@@ -51,6 +51,7 @@
   "meeting": {
     "opener": "会議の準備",
     "seats": "役職",
+    "seatLines": "この役職で見ること{count}件",
     "noSeatsTitle": "まだ役職がありません。",
     "noSeatsBody": "先に資料を読んでください。役職は資料から出てきます。",
     "noneTickedTitle": "誰が同席しますか？",

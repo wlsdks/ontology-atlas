@@ -14,6 +14,7 @@ import type {
 import { controlClass } from '@/shared/ui';
 
 import { hasNothingOnFile } from '../model/meeting-stage';
+import { BasisMark } from './basis-mark';
 import { ClaimLine } from './ClaimLine';
 import { TypeGlyph } from './type-mark';
 
@@ -90,10 +91,14 @@ function Sides({ sides, says, context }: { sides: readonly MeetingSide[]; says: 
   );
 }
 
-function Section({ heading, testId, children }: { heading: ReactNode; testId: string; children: ReactNode }) {
+/** One section of a seat's brief: its title with how many lines it holds, then the lines. */
+function Section({ heading, count, testId, children }: { heading: ReactNode; count: number; testId: string; children: ReactNode }) {
   return (
-    <section data-testid={testId} className="flex min-w-0 flex-col gap-1.5">
-      <h4 className="flex items-center gap-1.5 px-2 text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{heading}</h4>
+    <section data-testid={testId} className="flex min-w-0 flex-col gap-1">
+      <h4 className="flex items-baseline gap-1.5 px-2 pb-1 text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">
+        {heading}
+        <span data-testid="organization-brief-section-count" className="tabular-nums text-[color:var(--color-text-tertiary)]">{count}</span>
+      </h4>
       <div className="flex min-w-0 flex-col gap-2">{children}</div>
     </section>
   );
@@ -118,7 +123,7 @@ function PersonBrief({ person, seat, context }: { person: MeetingPerson; seat: M
   const t = useTranslations('organization');
   const nothing = hasNothingOnFile(person);
   return (
-    <section data-testid="organization-brief-person" data-slug={person.seat.slug} className="flex min-w-0 flex-col gap-4">
+    <section data-testid="organization-brief-person" data-slug={person.seat.slug} className="flex min-w-0 flex-col gap-7">
       <header className="flex min-w-0 flex-col gap-0.5 border-b border-[color:var(--color-border-soft)] px-2 pb-2">
         <h3 className="flex min-w-0 items-center gap-2 text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           <TypeGlyph type="role" size={14} />
@@ -136,7 +141,7 @@ function PersonBrief({ person, seat, context }: { person: MeetingPerson; seat: M
         <p data-testid="organization-brief-nothing" className="px-2 text-body text-[color:var(--color-text-tertiary)]">{t('meeting.nothing')}</p>
       ) : null}
       {person.ask.length > 0 ? (
-        <Section heading={t('meeting.ask')} testId="organization-brief-ask">
+        <Section heading={t('meeting.ask')} count={person.ask.length} testId="organization-brief-ask">
           {person.ask.map((ask, index) => (
             <LineButton key={`${ask.slug}\u0000${index}`} target={{ slug: ask.slug, relation: null, questions: true }} context={context}>
               <span className="break-words text-[color:var(--color-text-primary)]">{ask.text}</span>
@@ -146,7 +151,7 @@ function PersonBrief({ person, seat, context }: { person: MeetingPerson; seat: M
         </Section>
       ) : null}
       {person.couldSettle.length > 0 ? (
-        <Section heading={t('meeting.couldSettle')} testId="organization-brief-could-settle">
+        <Section heading={t('meeting.couldSettle')} count={person.couldSettle.length} testId="organization-brief-could-settle">
           {person.couldSettle.map((settle) => (
             <div key={`${settle.slug}\u0000${settle.says}`} className="flex min-w-0 flex-col gap-1.5">
               <LineButton target={{ slug: settle.slug, relation: settle.says, questions: false }} context={context}>
@@ -162,17 +167,17 @@ function PersonBrief({ person, seat, context }: { person: MeetingPerson; seat: M
         </Section>
       ) : null}
       {person.promised.length > 0 ? (
-        <Section heading={t('meeting.promised')} testId="organization-brief-promised">
+        <Section heading={t('meeting.promised')} count={person.promised.length} testId="organization-brief-promised">
           {person.promised.map((promise) => <PromiseLine key={promise.slug} promise={promise} says="promised_by" context={context} />)}
         </Section>
       ) : null}
       {person.owed.length > 0 ? (
-        <Section heading={t('meeting.owed')} testId="organization-brief-owed">
+        <Section heading={t('meeting.owed')} count={person.owed.length} testId="organization-brief-owed">
           {person.owed.map((promise) => <PromiseLine key={promise.slug} promise={promise} says="promised_to" context={context} />)}
         </Section>
       ) : null}
       {person.saidAbout.length > 0 ? (
-        <Section heading={t('meeting.saidAbout')} testId="organization-brief-said-about">
+        <Section heading={t('meeting.saidAbout')} count={person.saidAbout.length} testId="organization-brief-said-about">
           {person.saidAbout.map((said) => (
             <LineButton key={`${said.slug}\u0000${said.says}`} target={{ slug: said.slug, relation: said.says, questions: false }} context={context}>
               <DocumentName slug={said.slug} title={said.title} context={context} />
@@ -187,17 +192,27 @@ function PersonBrief({ person, seat, context }: { person: MeetingPerson; seat: M
         </Section>
       ) : null}
       {person.lastWord.length > 0 ? (
-        <Section heading={t('meeting.lastWord')} testId="organization-brief-last-word">
+        <Section heading={t('meeting.lastWord')} count={person.lastWord.length + person.lastWordMore} testId="organization-brief-last-word">
           {person.lastWord.map((word, index) => (
-            <div key={`${word.slug}\u0000${word.says}\u0000${index}`} className="flex min-w-0 flex-col gap-1.5">
-              <LineButton target={{ slug: word.slug, relation: word.says, questions: false }} context={context}>
-                <DocumentName slug={word.slug} title={word.title} context={context} after={<span className={cn('flex-none', DIM)}>{context.relationLabel(word.says)}</span>} />
-                <span className="break-words text-[color:var(--color-text-primary)]">{context.answerLabel(word.says, word.answer)}</span>
-              </LineButton>
-              <ul className="flex min-w-0 flex-col pl-2">
-                <ClaimLine claim={word.claim} documents={context.documents} titleOf={context.titleOf} />
-              </ul>
-            </div>
+            <LineButton key={`${word.slug}\u0000${word.says}\u0000${index}`} target={{ slug: word.slug, relation: word.says, questions: false }} context={context}>
+              <DocumentName
+                slug={word.slug}
+                title={word.title}
+                context={context}
+                after={(
+                  <>
+                    <span className={cn('flex-none', DIM)}>{context.relationLabel(word.says)}</span>
+                    <span className="min-w-0 truncate text-[color:var(--color-text-primary)]">{context.answerLabel(word.says, word.answer)}</span>
+                  </>
+                )}
+              />
+              {/* Cut to one line on screen only: the full quote stays in the button's name. */}
+              <span data-testid="organization-brief-word-quote" className={cn('flex min-w-0 items-center gap-2', DIM)}>
+                <BasisMark basis={word.claim.basis} />
+                <span className="flex-none tabular-nums">{word.claim.when}</span>
+                <span className="min-w-0 truncate text-[color:var(--color-text-secondary)]">“{word.claim.quote}”</span>
+              </span>
+            </LineButton>
           ))}
           {person.lastWordMore > 0 ? (
             <p data-testid="organization-brief-more" className={cn('px-2', DIM)}>{t('meeting.more', { count: person.lastWordMore })}</p>

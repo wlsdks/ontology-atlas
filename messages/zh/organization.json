@@ -51,6 +51,7 @@
   "meeting": {
     "opener": "会前准备",
     "seats": "职位",
+    "seatLines": "这个职位要看的有 {count} 条",
     "noSeatsTitle": "还没有职位。",
     "noSeatsBody": "先读取来源；职位来自来源。",
     "noneTickedTitle": "谁会在场？",

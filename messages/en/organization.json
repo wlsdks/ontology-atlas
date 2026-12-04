@@ -51,6 +51,7 @@
   "meeting": {
     "opener": "Before a meeting",
     "seats": "Seats",
+    "seatLines": "{count, plural, one {# line for this seat} other {# lines for this seat}}",
     "noSeatsTitle": "No seat is on file yet.",
     "noSeatsBody": "Read the sources first; the seats come from them.",
     "noneTickedTitle": "Who will be in the room?",

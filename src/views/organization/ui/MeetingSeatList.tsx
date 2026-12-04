@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Check } from 'lucide-react';
+import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { listboxOptionId } from '@/shared/lib/list-rows/listbox-option-id';
@@ -21,6 +22,7 @@ export function MeetingSeatList({ seats, room, labelledBy, onToggle }: {
   labelledBy: string;
   onToggle: (slug: string) => void;
 }) {
+  const t = useTranslations('organization');
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
   const active = seats.find((seat) => seat.slug === activeSlug)?.slug ?? seats[0]?.slug ?? null;
 
@@ -104,7 +106,13 @@ export function MeetingSeatList({ seats, room, labelledBy, onToggle }: {
                 </span>
               ) : null}
             </span>
-            <span data-testid="organization-seat-lines" className="flex-none pt-0.5 text-label tabular-nums text-[color:var(--color-text-tertiary)]">
+            <span
+              role="img"
+              aria-label={t('meeting.seatLines', { count: seat.lines })}
+              title={t('meeting.seatLines', { count: seat.lines })}
+              data-testid="organization-seat-lines"
+              className="flex-none pt-0.5 text-label tabular-nums text-[color:var(--color-text-tertiary)]"
+            >
               {seat.lines}
             </span>
           </div>

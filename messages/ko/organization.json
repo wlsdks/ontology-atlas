@@ -51,6 +51,7 @@
   "meeting": {
     "opener": "미팅 준비",
     "seats": "자리",
+    "seatLines": "이 자리에 볼 것 {count}개",
     "noSeatsTitle": "아직 자리가 없어요.",
     "noSeatsBody": "먼저 자료를 읽으세요. 자리는 자료에서 나와요.",
     "noneTickedTitle": "누가 들어오나요?",
