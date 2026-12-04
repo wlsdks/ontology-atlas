@@ -333,12 +333,26 @@ impl<'a> DeliverableReading<'a> {
             Mark::Gone
         } else if self.differ.contains(&(citation.slug.as_str(), says)) {
             Mark::Unsettled
-        } else if standing.iter().any(|claim| claim.basis == Basis::Written) {
-            Mark::Paper
-        } else if standing.iter().any(|claim| claim.basis == Basis::Seen) {
-            Mark::Seen
         } else {
-            Mark::Said
+            // Each standing answer reads as its strongest basis, and the place as the weakest
+            // answer: on a relation that holds several answers at once, a line may state the one
+            // that rests only on someone's word.
+            answers
+                .iter()
+                .map(|answer| {
+                    standing
+                        .iter()
+                        .filter(|claim| claim.answer == *answer)
+                        .map(|claim| match claim.basis {
+                            Basis::Written => Mark::Paper,
+                            Basis::Seen => Mark::Seen,
+                            Basis::Said => Mark::Said,
+                        })
+                        .max()
+                        .unwrap_or(Mark::Said)
+                })
+                .min()
+                .unwrap_or(Mark::Said)
         };
         let mut speaker_holders: Vec<&'a str> = Vec::new();
         for claim in &claims {
@@ -575,6 +589,9 @@ mod tests {
     const WORK: &str = "organization/work/claims";
     const REVIEW: &str = "organization/work/q4-review";
     const PROMISE: &str = "organization/commitments/sample";
+    const SHARED: &str = "organization/work/intake";
+    const BOTH_WRITTEN: &str = "organization/work/payout";
+    const ONE_WRITTEN: &str = "organization/work/closing";
     const BACKLOG_QUOTE: &str = "We have a backlog of sixty claims right now";
 
     /// A claim's lines: a fact when `says` starts with `fact:`, a link when the answer is a slug;
@@ -661,6 +678,20 @@ mod tests {
                 ],
             ),
             document(REVIEW, "Q4 review", &[written("fact:owner", "the clerk")]),
+            document(
+                SHARED,
+                "Intake",
+                &[
+                    written("done_by", LEAD),
+                    claim("done_by", CLERK, "said", Some(CLERK), "I do the intake too."),
+                ],
+            ),
+            document(
+                BOTH_WRITTEN,
+                "Payout",
+                &[written("done_by", LEAD), written("done_by", CLERK)],
+            ),
+            document(ONE_WRITTEN, "Closing", &[written("done_by", LEAD)]),
             document(PROMISE, "Sample", &[written("due", "2026-11-20")]),
         ];
         let read = documents
@@ -774,6 +805,16 @@ mod tests {
                 None,
                 Some(Mark::Gone),
             ]
+        );
+    }
+
+    #[test]
+    fn a_place_holding_several_answers_reads_as_its_weakest_answer() {
+        let lines = [SHARED, BOTH_WRITTEN, ONE_WRITTEN].map(|slug| format!("x [[{slug}#done_by]]"));
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        assert_eq!(
+            marks(&lines, &[]),
+            [Some(Mark::Said), Some(Mark::Paper), Some(Mark::Paper)]
         );
     }
 
