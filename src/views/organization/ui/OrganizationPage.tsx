@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Building2 } from 'lucide-react';
+import { Building2, FilePlus2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
@@ -31,9 +31,12 @@ import {
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
-import { Button, buttonVariants, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { ActionFeedbackGlyph } from '@/shared/motion/status-glyphs/ActionFeedbackGlyph';
+import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { controlClass } from '@/shared/ui/control-class';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { Link } from '@/shared/ui/routing/link';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { useChatWidth } from '@/widgets/acp-chat-panel';
 
@@ -61,6 +64,7 @@ import { reportStage } from '../model/report-stage';
 import { readDifference, type ReadDifference } from '../model/read-difference';
 import { factNames, relationLabel as labelOfRelation } from '../model/relation-label';
 import { sourcesReadInTurn } from '../model/sources-read';
+import { useOrganizationAddFiles } from '../model/use-organization-add-files';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
 import { useOrganizationAgent } from '../model/use-organization-agent';
 import { whatToAsk } from '../model/what-to-ask';
@@ -130,6 +134,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const t = useTranslations('organization');
   const tSwitch = useTranslations('vaultSwitch');
   const tConnect = useTranslations('agentConnect');
+  const tLibrary = useTranslations('library');
   const locale = useLocale();
   const toast = useToast();
   const mode = useDataSourceMode();
@@ -154,6 +159,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     vault.manifest,
     running,
   );
+  const { addFiles, feedback: addFilesFeedback, busy: addingFiles } = useOrganizationAddFiles(rootPath, readNow);
   const documents = useMemo(() => (overview ? documentsBySlug(overview) : NO_DOCUMENTS), [overview]);
   const counts = useMemo(() => (overview ? organizationCounts(overview) : null), [overview]);
 
@@ -621,11 +627,27 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                     {readNote}
                   </div>
                 ) : (
+                  <div className="flex flex-col items-center gap-3">
+                    <Button
+                      size="lg"
+                      data-testid="organization-add-files"
+                      disabled={addingFiles || !rootPath}
+                      aria-busy={addFilesFeedback === 'working' || undefined}
+                      onClick={addFiles}
+                      className={cn('gap-2', TOUCH)}
+                    >
+                      <ActionFeedbackGlyph state={addFilesFeedback} icon={<FilePlus2 size={ICON_SIZE.sm} aria-hidden />} size={ICON_SIZE.sm} />
+                      {tLibrary('sources.add')}
+                    </Button>
+                    <p data-testid="organization-copy-note" className="max-w-[28rem] text-label text-[color:var(--color-text-tertiary)]">{tLibrary('start.copyNote')}</p>
+                  </div>
+                )}
+                note={(
                   <Link
                     to="/$locale/library/"
                     search={{ tab: 'sources' }}
                     data-testid="organization-open-sources"
-                    className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), TOUCH)}
+                    className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'atlas-touch-floor' })}
                   >
                     {t('openSources')}
                   </Link>

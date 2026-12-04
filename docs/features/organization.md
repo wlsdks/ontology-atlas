@@ -62,10 +62,15 @@ out.
   reads nothing and sends nothing there.
 - **The folder being read:** the shared wait. A read that fails says so, with
   Read again; it is never shown as an empty folder.
-- **No documents and no sources:** a stage whose one action, Open Sources,
-  opens the Wiki's Sources. **Sources waiting and no documents:** the same
-  stage, whose line counts the sources waiting and says reading them writes
-  the first documents, with Read the new sources.
+- **No documents and no sources:** a stage whose primary action, Add files, is
+  the Wiki's own picker and copy into `sources/`, under the Wiki's line that
+  files are copied and the originals are not moved or deleted; the Wiki's
+  toasts say how many were added, already there or not copied. When the copy
+  ends the folder is read again and the stage turns, in place, into the next
+  one. **Sources waiting and no documents:** the same stage, whose line counts
+  the sources waiting and says reading them writes the first documents, with
+  Read the new sources. Both stages keep Open Sources as a quiet link to the
+  Wiki's Sources, for looking at what the folder holds.
 - **Documents present:** the page header gains a switch with four
   positions, **List**, **Org chart**, **Before a meeting** and **Report**, which stands in
   the same place in every view. The address keeps the view the person chose
@@ -401,5 +406,6 @@ wiki page.
 
 ## Not yet
 
-Selecting a quote's words in its source, and an address that opens one source
-file in the Wiki's Sources.
+Selecting a quote's words in its source, an address that opens one source
+file in the Wiki's Sources, and dropping files on this screen: the Wiki's drop
+and its copy line live in the Wiki's own screen code.

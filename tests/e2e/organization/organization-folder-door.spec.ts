@@ -4,8 +4,9 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import type { AtlasMapProbe } from "../atlas-map-probe";
-import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, installDesktopRailRuntime, mountDesktopVault, storefrontFiles } from "../desktop-rail-arrival-harness";
+import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, installDesktopRailRuntime, listDesktopFiles, mountDesktopVault, storefrontFiles } from "../desktop-rail-arrival-harness";
 import { bridgeState, FIXTURE_OVERVIEW, stubOrganizationBridge } from "./organization-bridge";
+import { AGENT_RUNTIME } from "./organization-screen-harness";
 
 const TEMPLATE = readFileSync(path.resolve(import.meta.dirname, "../../../templates/organization/_template.md"), "utf8");
 
@@ -35,6 +36,12 @@ const ORGANIZATION_FOLDER = {
   "sources/2026-11-12-claims-lead.md": "# Claims lead\n\nI have led claims since spring.\n",
 };
 
+/** What the crate answers for a folder that holds only the template, before any source arrives. */
+const NOTHING_READ = {
+  ...FIXTURE_OVERVIEW,
+  documents: [], accountsDiffer: [], paperOutOfDate: [], secondhand: [], notKnown: [], pastDue: [], sourcesUnread: [], problems: [], documentsRead: 0,
+};
+
 async function railOrder(page: Page): Promise<string[]> {
   return page
     .locator('[data-testid="app-nav-rail"] [data-testid^="app-nav-rail-item-"]')
@@ -59,6 +66,32 @@ test.describe("organization folder door", () => {
     await page.waitForURL(/\/en\/organization\/$/);
     await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
     await expect.poll(() => railOrder(page)).toEqual(["organization", "library", "automations", "agents", "git"]);
+  });
+
+  test("an empty organization folder takes files on its own stage and offers to read them in place", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const picked = "/Users/probe/Documents/2026-11-30-kickoff.md";
+    await installDesktopRailRuntime(page, { "organization/_template.md": TEMPLATE }, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, {
+      replaceFixture: true,
+      writable: true,
+      externalFiles: { [picked]: "# Kickoff\n\nThe claims lead approves refunds up to 500.\n" },
+      sourcePick: { files: [picked] },
+    });
+    await stubOrganizationBridge(page, NOTHING_READ, { unreadFromFolder: true });
+    await mountDesktopVault(page, "en");
+    await page.waitForURL(/\/en\/organization\/$/);
+    const screen = page.getByTestId("organization");
+    await expect(screen).toHaveAttribute("data-organization-state", "empty", { timeout: 30_000 });
+    // The Wiki's own sentence about copying, word for word.
+    await expect(page.getByTestId("organization-copy-note")).toHaveText("Files outside the sources folder are copied in. The original files are not moved or deleted.");
+
+    await page.getByTestId("organization-add-files").click();
+    await expect(page.locator("[data-sonner-toast]").first()).toContainText("1 source added");
+    await expect(screen).toHaveAttribute("data-organization-state", "sources");
+    await expect(page).toHaveURL(/\/en\/organization\/$/);
+    await expect(page.getByTestId("organization-unread-count")).toHaveText("1");
+    await expect(page.getByTestId("organization-read-sources")).toBeEnabled();
+    expect(await listDesktopFiles(page)).toContain("sources/2026-11-30-kickoff.md");
   });
 
   test("a codebase folder that also holds an organization document keeps its rail and its concept count", async ({ page, browser }) => {
