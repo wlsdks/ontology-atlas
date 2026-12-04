@@ -74,18 +74,11 @@ chart stays: it answers "who sits where", the map answers "what hangs on what".
 
 ## What is drawn
 
-**Nodes.** One per organization document. Seven shapes, one ink each through
-`--organization-map-*` tokens, sized by how many lines meet it:
-
-| Type | Shape |
-|---|---|
-| unit | rounded square |
-| role | circle |
-| decision | diamond |
-| work | hexagon |
-| system | square |
-| goal | triangle |
-| commitment | pill |
+**Nodes.** One per organization document: a quiet disc, a unit a rounded square, in neutral
+inks through `--organization-map-*` tokens, sized gently by how many lines meet it. Inside
+sits the type's glyph, the same seven the list already uses, so there is no second set of
+signs to learn; far out, the glyph gives way to a dot. Hue is kept for signals: a relation
+where accounts differ, a commitment past due.
 
 A node's label is its title. A role's holder is not drawn on the map: a person is not a node.
 
@@ -215,3 +208,8 @@ from an agent.
 ## Revisions
 
 - 2026-12-04: first version.
+- 2026-12-04: after the first pictures of the layout (54 real documents, 500 synthetic). Types
+  are told apart by the list's own glyphs inside neutral nodes, not by seven shapes in seven
+  inks: seven hues read as decoration and needed a legend. The layout held at 54: regions by
+  unit, the three approval decisions found at once; the centre around the busiest work is
+  dense and small units sit far out, to be tuned once it is seen moving.
