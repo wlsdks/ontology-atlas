@@ -26,9 +26,8 @@ pub use folder_read::{
 pub use folder_reading::DocumentReference;
 pub use hand_write::{
     new_document, new_relation, note_path, relation_choices, undo_hand_write, version_of,
-    ChangedFile, CreatedFile, FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite,
-    NewDocument, NewRelation, RelationRequest, HAND_TITLE_MAX_CHARS, HAND_WRITER,
-    NAME_NUMBER_LIMIT, NOTES_DIR,
+    ChangedFile, CreatedFile, FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite, NewDocument,
+    NewRelation, RelationRequest, HAND_TITLE_MAX_CHARS, HAND_WRITER, NAME_NUMBER_LIMIT, NOTES_DIR,
 };
 pub use meeting_brief::{
     meeting_brief, Ask, MeetingBrief, Person, Place, Promise, SaidAbout, Seat, Settle,
