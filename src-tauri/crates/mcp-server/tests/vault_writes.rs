@@ -381,7 +381,7 @@ fn a_slug_with_a_backslash_is_refused_on_windows() {
 /// each write, so no write tool reaches one, whatever letter case names the folder. A source file
 /// that tells an agent to clear a document's claims meets this refusal.
 #[test]
-fn no_write_tool_creates_changes_renames_or_deletes_a_file_under_the_organization_folder_or_its_deliverables() {
+fn no_write_tool_creates_changes_renames_or_deletes_an_organization_document_or_deliverable() {
     let mut vault = Vault::start();
     let role = "---\ntype: role\ntitle: X\nsummary: A seat.\nclaims:\n  - says: held_by\n    value: Dana\n    basis: seen\n    when: 2026-11-20\n    source: sources/notes.md\n    quote: \"Dana holds it\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n";
     let log = "# Read log\n\n- [2026-11-20T10:00:00Z] read | 1 source | agent:x\n";
@@ -461,7 +461,10 @@ fn no_write_tool_creates_changes_renames_or_deletes_a_file_under_the_organizatio
             }
             assert_eq!(vault.file("organization/roles/x.md").as_deref(), Some(role));
             assert_eq!(vault.file("organization/_log.md").as_deref(), Some(log));
-            assert_eq!(vault.file("deliverables/2026-11-25-weekly.md").as_deref(), Some(weekly));
+            assert_eq!(
+                vault.file("deliverables/2026-11-25-weekly.md").as_deref(),
+                Some(weekly)
+            );
             assert_eq!(vault.file("other.md").as_deref(), Some(OTHER));
         }
     }
