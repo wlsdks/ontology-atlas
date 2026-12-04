@@ -158,9 +158,10 @@ from an agent.
 
 ## Slices
 
-1. **Graph and layout** (Rust): the graph from the overview's own computation; a clustered
-   force layout in the map-layout crate, the same for a given folder, and exact for positions
-   already shown.
+1. **Graph and layout** (Rust): the graph from the overview's own computation; a layout by
+   stress over the folder's links with an anchor per unit in the map-layout crate (units
+   first above 100 bodies), the same for a given folder, and exact for positions already
+   shown.
 2. **The shared core**: the camera and the pointer machinery of the code map move below both
    widgets, unchanged.
 3. **The widget**: a second canvas painter, for organization documents, with its own tokens.
@@ -213,3 +214,13 @@ from an agent.
   inks: seven hues read as decoration and needed a legend. The layout held at 54: regions by
   unit, the three approval decisions found at once; the centre around the busiest work is
   dense and small units sit far out, to be tuned once it is seen moving.
+- 2026-12-05: after using the tab in the installed app on a folder a real agent read (49
+  documents, 84 links). The layout is no longer a force layout: at fit the centre was a
+  tangle and lines ran across the whole map, so documents are now placed by stress over the
+  links with an anchor per unit (crossings 113 to 52, no line longer than 0.35 of the
+  diagonal); above 100 bodies units are laid out first and placed as discs, because
+  whole-folder stress melts units into one ball from about 200 documents. The aim of a
+  third shorter mean line was not met (10 to 15 percent): rooms sized by title width set a
+  floor. The panel gained every connected document as a row that walks there, because it
+  showed two of a node's nine lines; fit, in and out became visible tiles; "Open in
+  Organization" opens that document (`document=<slug>`).
