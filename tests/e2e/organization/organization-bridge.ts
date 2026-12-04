@@ -3,6 +3,8 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
+import type { MeetingTable } from "./meeting-brief-fixture";
+
 /**
  * What `organization_overview` answers for the crate's committed English fixture folder
  * (`src-tauri/crates/organization-documents/tests/fixtures/folder`) on 2026-11-25, as the crate
@@ -34,6 +36,12 @@ export type OrganizationBridgeWindow = {
     /** The folder of every `organization_overview` read, in order. */
     overviewReads: string[];
     restored: Array<{ slug: string } & Ruling>;
+    /** What `organization_meeting_brief` assembles its answers from. */
+    meeting: MeetingTable;
+    /** The room of every `organization_meeting_brief` read, in order. */
+    meetingReads: string[][];
+    /** Every command the page invoked, in order. */
+    commands: string[];
   };
 };
 
@@ -43,6 +51,7 @@ export interface OrganizationBridgeOptions {
   /** Problems the overview sets aside after the turn: the write is not stopped. */
   setAside?: JudgedProblem[];
   readsFail?: boolean;
+  meeting?: MeetingTable;
 }
 
 /**
@@ -51,14 +60,16 @@ export interface OrganizationBridgeOptions {
  * in document order, as the crate numbers them. A ruling marks the other standing answers' claims
  * ruled out, drops the place from `accountsDiffer`, and answers those claims' numbers; a restore
  * clears exactly the claims it names that carry its date, and puts the place back when two
- * answers stand again.
+ * answers stand again. A meeting brief is assembled for the room asked from `meeting`: its seats in
+ * the order given, the places between them once the room holds every seat a place names, and those
+ * places taken out of each seat's "could settle", as the command takes them out.
  */
 export async function stubOrganizationBridge(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}): Promise<void> {
-  await page.addInitScript(({ initial, judgement, readsFail }) => {
+  await page.addInitScript(({ initial, judgement, readsFail, meeting }) => {
     const target = window as unknown as OrganizationBridgeWindow & {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
     };
-    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [] };
+    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], commands: [] };
     type Claim = { ruledOut?: unknown };
     type Answer = OrganizationOverviewJson["documents"][number]["relations"][number]["answers"][number];
     /** Each claim of a document with its number, its answer and its relation. */
@@ -75,6 +86,20 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
     const later = <T,>(value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), 40));
     internals.invoke = (command, args = {}) => {
       const state = target.__organization;
+      state.commands.push(command);
+      if (command === "organization_meeting_brief") {
+        const asked = args.room as string[];
+        state.meetingReads.push(asked);
+        const table = state.meeting;
+        const room = asked.filter((slug) => table.seats.some((seat) => seat.slug === slug));
+        const betweenThem = room.length < 2 ? [] : table.between.filter((row) => row.seats.every((slug) => room.includes(slug))).map((row) => row.place);
+        const between = (slug: string, says: string) => betweenThem.some((place) => place.slug === slug && place.says === says);
+        const people = room.map((slug) => {
+          const person = table.people[slug];
+          return { ...person, couldSettle: person.couldSettle.filter((settle) => !between(settle.slug, settle.says)) };
+        });
+        return later(structuredClone({ seats: table.seats, room, betweenThem, people }));
+      }
       if (command === "organization_overview") {
         state.overviewReads.push(String(args.rootPath));
         if (state.readsFail) {
@@ -141,7 +166,12 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
       }
       return inner(command, args);
     };
-  }, { initial: overview, judgement: { refused: options.refused ?? [], setAside: options.setAside ?? [] }, readsFail: options.readsFail ?? false });
+  }, {
+    initial: overview,
+    judgement: { refused: options.refused ?? [], setAside: options.setAside ?? [] },
+    readsFail: options.readsFail ?? false,
+    meeting: options.meeting ?? { seats: [], people: {}, between: [] },
+  });
 }
 
 export const setOverview = (page: Page, overview: OrganizationOverviewJson) =>

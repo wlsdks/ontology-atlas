@@ -145,3 +145,15 @@ const libraryFields = {
 export type LibrarySearch = ScreenSearch<typeof libraryFields>;
 
 export const librarySearch = screenSearch(libraryFields);
+
+const organizationFields = {
+  room: anyText,
+};
+
+/**
+ * Organization's query: `room`, the seats ticked before a meeting as comma-separated slugs, present
+ * while the meeting view is open.
+ */
+export type OrganizationSearch = ScreenSearch<typeof organizationFields>;
+
+export const organizationSearch = screenSearch(organizationFields);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Building2 } from 'lucide-react';
+import { Armchair, Building2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
@@ -16,6 +16,8 @@ import {
 } from '@/features/work-run';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { cn } from '@/shared/lib/cn';
+import type { OrganizationSearch } from '@/shared/lib/navigation/screen-searches';
+import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import {
   nativeOrganizationLogRead,
@@ -50,6 +52,7 @@ import {
   type ListRow,
   type Selection,
 } from '../model/organization-lists';
+import { addressOfRoom, roomOfAddress, toggleSeat } from '../model/meeting-room';
 import { readDifference, type ReadDifference } from '../model/read-difference';
 import { sourcesReadInTurn } from '../model/sources-read';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
@@ -57,8 +60,10 @@ import { useOrganizationAgent } from '../model/use-organization-agent';
 import { whatToAsk } from '../model/what-to-ask';
 import { OrganizationAgentDock } from './OrganizationAgentDock';
 import { OrganizationDetail } from './OrganizationDetail';
+import type { BriefLineTarget } from './MeetingBriefSections';
 import { OrganizationDrawing } from './OrganizationDrawing';
 import { OrganizationList } from './OrganizationList';
+import { OrganizationMeeting } from './OrganizationMeeting';
 import { ORGANIZATION_LIST_HEADING_ID, OrganizationListHeading } from './OrganizationListHeading';
 import { OrganizationRow } from './OrganizationRow';
 import { problemReasonKey } from './problem-reason';
@@ -98,8 +103,17 @@ interface StartingRequest {
   before: OrganizationOverview;
 }
 
-/** How the open organization folder runs: where accounts differ, what was passed on, what nobody knows, and what is late. */
-export function OrganizationPage() {
+/** A document opened from the meeting brief: where it was opened, and the room Back returns to. */
+interface OpenedFromBrief extends BriefLineTarget {
+  rootPath: string;
+  room: string[];
+}
+
+/**
+ * How the open organization folder runs: where accounts differ, what was passed on, what nobody
+ * knows, and what is late; and, before a meeting, the brief for the seats in the room.
+ */
+export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const t = useTranslations('organization');
   const tSwitch = useTranslations('vaultSwitch');
   const tConnect = useTranslations('agentConnect');
@@ -146,9 +160,13 @@ export function OrganizationPage() {
   const firstRow = groups[0]?.rows[0] ?? null;
   const selectedRow = held ? null : (selectedKey !== null ? rowsByKey.get(selectedKey) : undefined) ?? firstRow;
   const selectedDocument = held ? documents.get(held.slug) ?? null : selectedRow?.slug ? documents.get(selectedRow.slug) ?? null : null;
+  const [openedFromBrief, setOpenedFromBrief] = useState<OpenedFromBrief | null>(null);
+  const fromBrief = openedFromBrief && openedFromBrief.rootPath === rootPath && !held && selectedDocument?.slug === openedFromBrief.slug ? openedFromBrief : null;
   const detailMarks = held
     ? { relation: held.relation, questions: false }
-    : { relation: selectedRow ? rowRelation(selectedRow) : null, questions: selectedRow?.kind === 'question' };
+    : fromBrief
+      ? { relation: fromBrief.relation, questions: fromBrief.questions }
+      : { relation: selectedRow ? rowRelation(selectedRow) : null, questions: selectedRow?.kind === 'question' };
   const differingByDocument = useMemo(() => {
     const bySlug = new Map<string, Set<string>>();
     for (const row of overview?.accountsDiffer ?? []) bySlug.set(row.slug, (bySlug.get(row.slug) ?? new Set()).add(row.says));
@@ -166,6 +184,39 @@ export function OrganizationPage() {
   const showDocument = (slug: string) => {
     select('everything');
     setSelectedKey(documentKey(slug));
+  };
+
+  // The meeting view is open while the address holds `room`; closing it keeps the room to reopen with.
+  const replaceSearch = useReplaceSearch<OrganizationSearch>();
+  const meetingOpen = search.room !== undefined;
+  const room = useMemo(() => roomOfAddress(search.room), [search.room]);
+  const [closedRoom, setClosedRoom] = useState<{ rootPath: string | null; room: string[] } | null>(null);
+  const writeRoom = useCallback((next: readonly string[] | undefined) => {
+    replaceSearch((previous) => ({ ...previous, room: next === undefined ? undefined : addressOfRoom(next) }));
+  }, [replaceSearch]);
+  // Read from the address being written, so two ticks faster than a navigation both count.
+  const toggleRoomSeat = (slug: string) => {
+    replaceSearch((previous) => ({ ...previous, room: addressOfRoom(toggleSeat(roomOfAddress(previous.room), slug)) }));
+  };
+  const toggleMeeting = () => {
+    if (meetingOpen) {
+      setClosedRoom({ rootPath, room });
+      writeRoom(undefined);
+    } else {
+      writeRoom(closedRoom && closedRoom.rootPath === rootPath ? closedRoom.room : []);
+    }
+  };
+  const openBriefLine = (target: BriefLineTarget) => {
+    if (!rootPath) return;
+    setClosedRoom({ rootPath, room });
+    writeRoom(undefined);
+    showDocument(target.slug);
+    setOpenedFromBrief({ ...target, rootPath, room });
+  };
+  const backToBrief = () => {
+    if (!fromBrief) return;
+    setOpenedFromBrief(null);
+    writeRoom(fromBrief.room);
   };
 
   const agent = useOrganizationAgent(rootPath);
@@ -300,6 +351,10 @@ export function OrganizationPage() {
 
   const titleOf = useCallback((slug: string) => documents.get(slug)?.title || slug, [documents]);
   const relationLabel = useCallback((says: string) => (t.has(`relations.${says}`) ? t(`relations.${says}`) : says), [t]);
+  const answerLabel = useCallback(
+    (says: string, answer: string) => (says === 'state' && t.has(`states.${answer}`) ? t(`states.${answer}`) : answer),
+    [t],
+  );
 
   const copyAsk = async () => {
     if (!overview) return;
@@ -361,6 +416,7 @@ export function OrganizationPage() {
             ? 'rows'
             : toSend.length > 0 ? 'sources' : 'empty';
   const hasRows = state === 'rows';
+  const meetingShown = hasRows && meetingOpen && rootPath !== null;
 
   const readButton = (testId: string, size: 'sm' | 'lg' = 'sm') => (
     <Button
@@ -416,6 +472,7 @@ export function OrganizationPage() {
         data-testid="organization"
         data-organization-state={state}
         data-organization-selection={hasRows ? selection : undefined}
+        data-organization-meeting={meetingShown || undefined}
         className="flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]"
       >
         <PageHeaderBar
@@ -423,6 +480,19 @@ export function OrganizationPage() {
           title={t('title')}
           actions={hasRows ? (
             <>
+              {rootPath ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-testid="organization-meeting-opener"
+                  aria-pressed={meetingOpen}
+                  onClick={toggleMeeting}
+                  className={cn('atlas-touch-floor gap-1.5', meetingOpen && 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-primary)]')}
+                >
+                  <Armchair size={14} strokeWidth={1.75} aria-hidden />
+                  {t('meeting.opener')}
+                </Button>
+              ) : null}
               <Button variant="outline" size="sm" data-testid="organization-copy-ask" disabled={!counts || counts.notKnown === 0} onClick={() => void copyAsk()} className="atlas-touch-floor">
                 {t('copyAsk')}
               </Button>
@@ -430,7 +500,7 @@ export function OrganizationPage() {
             </>
           ) : null}
         />
-        <div className={cn(PAGE_FRAME, !hasRows && PAGE_STAGE_FILL)}>
+        <div className={cn(PAGE_FRAME, (!hasRows || meetingShown) && PAGE_STAGE_FILL)}>
           {state === 'loading' || state === 'reading' ? (
             <WaitStage
               mark="mascot"
@@ -489,6 +559,19 @@ export function OrganizationPage() {
                 )}
               />
             </>
+          ) : meetingShown && rootPath ? (
+            <OrganizationMeeting
+              rootPath={rootPath}
+              room={room}
+              turnRunning={running}
+              documents={documents}
+              titleOf={titleOf}
+              relationLabel={relationLabel}
+              answerLabel={answerLabel}
+              onRoomChange={writeRoom}
+              onToggleSeat={toggleRoomSeat}
+              onOpenLine={openBriefLine}
+            />
           ) : overview && counts ? (
             <div className="@container/organization flex min-w-0 flex-col gap-6">
               <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
@@ -554,6 +637,7 @@ export function OrganizationPage() {
                       rulingBlockedReason={rulingBlockedReason}
                       onRule={(relation, answer) => void rule(relation, answer)}
                       onShowDocument={showDocument}
+                      onBackToBrief={fromBrief ? backToBrief : undefined}
                     />
                   ) : null}
                 </div>
