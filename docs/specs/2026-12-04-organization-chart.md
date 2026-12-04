@@ -235,3 +235,6 @@ only the grouping.
   only holdings whose accounts differ, show only goals that carry tension).
 - 2026-12-04: after the rules were built and run on the probe organization: its size is
   stated as counted (12 seats, not 23), and a goal that is pulled against carries tension.
+- 2026-12-04: after the screen was built and looked at: days past due carry their unit, the
+  rest legend names the goal strip's marks, an open room's tiles fill its width, and top-level
+  rooms are dealt into columns by weight so no column stands half empty.
