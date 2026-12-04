@@ -82,7 +82,7 @@ function CitedPlace({ cite, placeLabel, claimsBehind, rootPath }: {
       {cite.state !== 'gone' ? (
         <Link
           to="/$locale/organization/"
-          search={{ view: 'list', doc: cite.slug, says: cite.says }}
+          search={{ view: 'list', document: cite.slug, says: cite.says }}
           data-testid="deliverable-cite-open"
           className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent' }), 'ml-6 self-start')}
         >

@@ -32,6 +32,6 @@ describe('the view the address keeps', () => {
     // The report moved to Deliverables; an address naming it opens the folder's own first view.
     expect(organizationSearch({ view: 'report' })).toEqual({});
     expect(organizationSearch({ view: 'floor' })).toEqual({});
-    expect(organizationSearch({ doc: 'organization/work/claims', says: 'steps' })).toEqual({ doc: 'organization/work/claims', says: 'steps' });
+    expect(organizationSearch({ document: 'organization/work/claims', says: 'steps' })).toEqual({ document: 'organization/work/claims', says: 'steps' });
   });
 });

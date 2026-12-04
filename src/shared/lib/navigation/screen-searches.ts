@@ -151,14 +151,14 @@ export const ORGANIZATION_VIEWS = ["list", "chart", "meeting"] as const;
 const organizationFields = {
   view: oneOf(ORGANIZATION_VIEWS),
   room: anyText,
-  doc: anyText,
+  document: anyText,
   says: anyText,
 };
 
 /**
  * Organization's query: `view`, the view the person switched to (absent: the folder's own first
  * view), and `room`, the seats ticked before a meeting as comma-separated slugs, present while the
- * meeting view is open. `doc` and `says` arrive from another screen (Deliverables) to open one
+ * meeting view is open. `document` and `says` arrive from another screen (Deliverables) to open one
  * document in the list with one relation marked; the page reads them once and drops them.
  */
 export type OrganizationSearch = ScreenSearch<typeof organizationFields>;

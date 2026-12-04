@@ -85,7 +85,7 @@ describe('a deliverable as it reads', () => {
     expect(within(cite).getByTestId('deliverable-cite-unsettled').textContent).toBe('조직에서 정하면 이 표시가 바뀌어요');
     const open = within(cite).getByTestId('deliverable-cite-open');
     expect(open.textContent).toBe('조직에서 보기');
-    expect(open.getAttribute('href')).toBe('/ko/organization/?view=list&doc=organization%2Fwork%2Frefund-approval&says=takes');
+    expect(open.getAttribute('href')).toBe('/ko/organization/?view=list&document=organization%2Fwork%2Frefund-approval&says=takes');
     // The quoted words are one press away: each source behind an answer opens with its quote marked.
     const sources = within(cite).getAllByTestId('deliverable-cite-source');
     expect(sources.map((source) => source.textContent)).toEqual(['2026-11-17-shadowing.md']);

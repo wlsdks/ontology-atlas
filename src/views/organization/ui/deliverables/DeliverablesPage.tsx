@@ -153,7 +153,7 @@ export function DeliverablesPage() {
     return `${cite.title || cite.slug} · ${fact ?? relationLabel(cite.says)}`;
   }, [relationLabel]);
   const openReportLine = (target: ReportLineTarget) => {
-    void navigate({ to: '/$locale/organization/', params: { locale: appLocaleOf(locale) }, search: { view: 'list', doc: target.slug, says: target.relation ?? undefined } });
+    void navigate({ to: '/$locale/organization/', params: { locale: appLocaleOf(locale) }, search: { view: 'list', document: target.slug, says: target.relation ?? undefined } });
   };
 
   const agent = useOrganizationAgent(rootPath);

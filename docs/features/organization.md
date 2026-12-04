@@ -288,7 +288,7 @@ The report for the customer's sponsor moved to
 [Deliverables](deliverables.md), where it is the first row, **Where things
 stand**. An address that still names `view=report` opens the folder's own
 first view. A line of the report opens its document here, in the list,
-scrolled to its relation: the address carries `doc` and `says`, which the page
+scrolled to its relation: the address carries `document` and `says`, which the page
 reads once and drops.
 
 ## Reading the new sources

@@ -271,7 +271,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
 
   // Another screen (Deliverables) opens one document in the list with one relation marked: read
   // once, then dropped from the address, so a reload does not hold the list still.
-  const arrivingDocument = search.doc && overview && documents.has(search.doc) ? search.doc : null;
+  const arrivingDocument = search.document && overview && documents.has(search.document) ? search.document : null;
   const arrival = arrivingDocument ? `${rootPath ?? ''}\u0000${arrivingDocument}#${search.says ?? ''}` : null;
   const [arrived, setArrived] = useState<string | null>(null);
   if (arrival && arrivingDocument && arrived !== arrival) {
@@ -281,7 +281,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   }
   useEffect(() => {
     if (!arrival) return;
-    replaceSearch((previous) => ({ ...previous, view: 'list', room: undefined, doc: undefined, says: undefined }));
+    replaceSearch((previous) => ({ ...previous, view: 'list', room: undefined, document: undefined, says: undefined }));
   }, [arrival, replaceSearch]);
 
   const agent = useOrganizationAgent(rootPath);
