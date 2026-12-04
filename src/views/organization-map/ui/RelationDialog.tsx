@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-group';
 import type { HandBasis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
-import { Button, controlClass, Dialog, DialogFooter } from '@/shared/ui';
+import { Button, controlClass, Dialog, DialogFooter, Textarea } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import type { OrganizationMapDocument } from '@/widgets/organization-map';
@@ -230,11 +230,15 @@ export function RelationDialog({
           </div>
         ) : null}
 
-        <Input
+        <Textarea
           label={t('map.hand.sentence')}
           placeholder={t('map.hand.sentencePlaceholder')}
+          rows={2}
+          autoGrow
+          maxRows={4}
           value={draft.sentence}
-          onChange={(event) => change({ sentence: event.target.value }, 'sentence')}
+          // One sentence on one line: a line break is never typed, Enter saves.
+          onChange={(event) => change({ sentence: event.target.value.replace(/[\r\n]+/gu, ' ') }, 'sentence')}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !isImeComposing(event)) {
               event.preventDefault();

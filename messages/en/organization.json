@@ -299,7 +299,6 @@
       "sentenceCount": "{count} of {max} characters",
       "addRelation": "Add relation",
       "relationAdded": "Relation added",
-      "noRelation": "{from} and {to} cannot be connected.",
       "cancel": "Cancel",
       "handLine": "Added by hand just now",
       "undone": "Undone",

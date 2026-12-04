@@ -299,7 +299,6 @@
       "sentenceCount": "{max}文字中{count}文字",
       "addRelation": "関係を追加",
       "relationAdded": "関係を追加しました",
-      "noRelation": "{from}と{to}はつなげません。",
       "cancel": "キャンセル",
       "handLine": "いま手で追加しました",
       "undone": "元に戻しました",

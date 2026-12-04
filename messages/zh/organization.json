@@ -299,7 +299,6 @@
       "sentenceCount": "{count}/{max} 个字符",
       "addRelation": "添加关系",
       "relationAdded": "已添加关系",
-      "noRelation": "{from} 与 {to} 无法相连。",
       "cancel": "取消",
       "handLine": "刚刚手动添加",
       "undone": "已撤销",

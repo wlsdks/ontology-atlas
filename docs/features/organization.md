@@ -82,16 +82,51 @@ count, and a visually hidden list of the documents as buttons selects as a
 press does. A choice by keyboard (that list or a Connected row) moves the
 focus to the panel's title, so Tab walks the panel's own controls next;
 closing the panel from inside it returns the focus to the document's button,
-or to the canvas once the document is gone. A folder with no documents shows a stage that sends to
-Organization; a folder that cannot be read says so in one sentence with Read
+or to the canvas once the document is gone. A folder with no documents shows a
+stage that offers Add and sends to Organization; a folder that cannot be read says so in one sentence with Read
 again (the reason is not shown), and a re-read that fails keeps the last map
 on screen without saying so;
 a codebase folder answers the address as an unknown one.
 
 ### Making by hand
 
-The forms on the map are not built yet; the rules and commands they call are
+Two forms on the map write by hand, through the commands below
 (`organization-documents` `hand_write.rs`, `src-tauri/src/organization/hand.rs`).
+
+- **Add** in the map's header (primary while the folder has no documents), or
+  a double press on empty ground, opens a compact form at the pressed place
+  (centred from the header): the seven types as tiles with the list's glyphs
+  and names, starting on the last type made this session or a role, and a
+  name. Enter or Add writes it; Escape or a press outside closes it and the
+  focus goes back where it was. The node appears where the form opened (from
+  the header, at the middle of what is on screen), held there, selected, its
+  panel open, and a toast says it was added with Undo.
+- **Draw relation** in the panel, or a drag that starts on the selected
+  node's ring (the disc still moves the node), picks a second node: a line
+  under the header names the starting node, a lit line follows the pointer
+  from it (reduced motion: only once it lands on a node), and nodes no
+  relation can join recede. Escape, Cancel or a press on the ground leaves;
+  without a pointer the documents' hidden buttons pick. A node no relation
+  can join says so on that line. Then one dialog says each relation the two
+  types allow as a sentence (both directions where both are allowed, the
+  starting node's first; a lone one as text), asks how the person knows it
+  (I was told, by which of the folder's roles and when, or I saw it; with no
+  role in the folder only I saw it), and takes one sentence, with a counter
+  from 160 of its 200 characters. Add relation is offered once the write's
+  own checks would pass. The line appears, the starting node stays selected
+  with the row in Connected, and a toast says so with Undo.
+- **Undo** sits in each toast; the last hand write of the session also stays
+  undoable from the panels of the documents it touched (Added by hand just
+  now · Undo) until another hand write replaces it or it is undone. Receipts
+  live in memory only. A refused Undo says the file changed since and that
+  nothing was undone.
+- **Refusals** read as sentences beside the field they are about, and the
+  form keeps what was typed; a taken title names the document carrying it
+  and offers Show it. The judge's refusal and any code the map does not know
+  read as one general sentence with the raw code under it. When the folder
+  changes under a write, it is tried once more before the person is told.
+  Each write is the app's own, so the folder's change toasts stay quiet, and
+  the map re-reads with every shown position held.
 
 - **A new document** has a type and a title (at most 120 visible characters)
   and no claims; its summary is its title until someone writes one. Its slug
