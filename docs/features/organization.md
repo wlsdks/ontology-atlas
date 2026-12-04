@@ -50,7 +50,8 @@ the first of those present when there are several. A line whose accounts
 differ is drawn in the tension ink with `≠` in a ring at its middle; a
 commitment past due wears the past-due ring; a place nobody knows yet is a
 short stub ending in a ring, with the count beside it above one. Titles sit
-under their nodes and thin with zoom, most-connected first; no title or line
+under their nodes and thin with zoom, most-connected first, and once every
+node is a dot only the hovered, the selected and its neighbours keep theirs; no title or line
 name is drawn over a node, a `≠` mark or another word. A key at the bottom
 left, on the panel's opaque ground, names the three strokes, `≠` and the
 stub; tiles at the bottom right fit everything back in view, zoom in and zoom

@@ -126,6 +126,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
     gesture: null as PointerGesture | null,
     pinchWheel: createPinchWheelStream(),
     loop: null as FrameLoop | null,
+    textWidths: new Map<string, number>(),
   });
   // The frame loop and handlers read the latest props through the ref; written after each render.
   useLayoutEffect(() => {
@@ -205,6 +206,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
         tokens: state.tokens!,
         relationLabel: state.props.relationLabel,
         typeLabel: state.props.typeLabel,
+        textWidths: state.textWidths,
       });
     };
     const loop = createFrameLoop(frame, {
@@ -247,7 +249,19 @@ export function OrganizationMap(props: OrganizationMapProps) {
       zoomAbout(state, { x: event.clientX - rect.left, y: event.clientY - rect.top }, computeWheelZoomFactor(pixelDeltaY, { pinch }));
     };
     canvas.addEventListener('wheel', onWheel, { passive: false });
+    // Widths measured before the fonts arrived are a fallback face's: measure again once they load.
+    const fonts = typeof document === 'undefined' ? undefined : document.fonts;
+    let mounted = true;
+    const remeasure = () => {
+      if (!mounted) return;
+      state.textWidths.clear();
+      loop.wake();
+    };
+    void fonts?.ready.then(remeasure);
+    fonts?.addEventListener?.('loadingdone', remeasure);
     return () => {
+      mounted = false;
+      fonts?.removeEventListener?.('loadingdone', remeasure);
       loop.stop();
       state.loop = null;
       testability.current = null;
