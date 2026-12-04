@@ -169,10 +169,10 @@ test.describe("organization read-the-sources turn", () => {
     await expect(page.getByTestId("acp-chat-request-dialog")).toContainText("sources/2026-11-26-review.md");
     await page.getByTestId("acp-chat-request-dialog").getByRole("button", { name: "Close" }).click();
     await expect(page.getByTestId("acp-chat-request-dialog")).toHaveCount(0);
+    await expect(page.getByTestId("organization-drawing-working")).toBeVisible();
     // Away from the list while it runs: the end of the turn keeps the person where they are.
     await page.getByTestId("organization-view-chart").click();
-
-    await expect(page.getByTestId("organization-drawing-working")).toBeVisible();
+    await expect(page.getByTestId("organization-drawing-working")).toHaveCount(0);
     await expect(page.getByTestId("app-nav-rail-item-organization")).toHaveAttribute("data-work-run", "running");
     await expect(page.getByTestId("organization-read-sources")).toHaveCount(0);
 
