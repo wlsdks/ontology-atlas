@@ -58,8 +58,8 @@ const SEED_REACH: f64 = 24.0;
 /// The clear space kept between two bodies' radii, in pixels.
 const BODY_GAP: f64 = 6.0;
 const SEPARATION_ROUNDS: u32 = 200;
-/// Places on the spiral a cornered body tries; the spiral's reach grows with the square root of
-/// the try, so the last is about 30 bodies' widths away.
+/// Places on the spiral a cornered body tries before it goes outside every body; the spiral's
+/// reach grows with the square root of the try, so the last is about 30 bodies' widths away.
 const CORNERED_TRIES: u32 = 4096;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -180,30 +180,80 @@ fn lay_across(discs: &mut [Body]) {
 
 /// Moves each free body whose room separation left overlapping another's (one cornered by held
 /// bodies, which never give way) to the nearest place on a spiral around where it was that keeps
-/// the gap to every body.
+/// the gap to every body; when no place on the spiral does, just outside every body.
+///
+/// Bodies are kept in a grid of cells as wide as the farthest two rooms can touch across, so a
+/// place is checked against the bodies in its own and the eight neighbouring cells only: a hub
+/// with thousands of neighbours costs tries times the bodies near each try, not times all bodies.
 fn clear_the_cornered(discs: &mut [Body]) {
-    let clear = |discs: &[Body], at: usize, x: f64, y: f64, gap: f64| {
-        discs.iter().enumerate().all(|(other, disc)| {
-            let need = disc.r + discs[at].r + gap;
-            let (dx, dy) = (disc.x - x, disc.y - y);
-            other == at || dx * dx + dy * dy >= need * need
+    let widest = discs.iter().map(|disc| disc.r).fold(0.0, f64::max);
+    let cell = 2.0 * widest + BODY_GAP;
+    let key = |x: f64, y: f64| {
+        // Saturating casts: a cell key, never a coordinate; positions here are finite.
+        (libm::floor(x / cell) as i64, libm::floor(y / cell) as i64)
+    };
+    let mut grid: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+    for (at, disc) in discs.iter().enumerate() {
+        grid.entry(key(disc.x, disc.y)).or_default().push(at);
+    }
+    let clear = |grid: &HashMap<(i64, i64), Vec<usize>>,
+                 discs: &[Body],
+                 at: usize,
+                 (x, y): (f64, f64),
+                 gap: f64| {
+        let (kx, ky) = key(x, y);
+        (kx.saturating_sub(1)..=kx.saturating_add(1)).all(|gx| {
+            (ky.saturating_sub(1)..=ky.saturating_add(1)).all(|gy| {
+                grid.get(&(gx, gy)).is_none_or(|near| {
+                    near.iter().all(|&other| {
+                        let disc = &discs[other];
+                        let need = disc.r + discs[at].r + gap;
+                        let (dx, dy) = (disc.x - x, disc.y - y);
+                        other == at || dx * dx + dy * dy >= need * need
+                    })
+                })
+            })
         })
     };
+    // How far from the first body's place every body's room reaches: a place beyond it, with a
+    // room and a gap to spare, clears every body.
+    let (cx, cy) = discs.first().map_or((0.0, 0.0), |disc| (disc.x, disc.y));
+    let reach_of = |disc: &Body| {
+        let (dx, dy) = (disc.x - cx, disc.y - cy);
+        libm::sqrt(dx * dx + dy * dy) + disc.r
+    };
+    let mut outer = discs.iter().map(reach_of).fold(0.0, f64::max);
     for at in 0..discs.len() {
-        if discs[at].fixed || clear(discs, at, discs[at].x, discs[at].y, 0.0) {
+        if discs[at].fixed || clear(&grid, discs, at, (discs[at].x, discs[at].y), 0.0) {
             continue;
         }
         let (x, y, step) = (discs[at].x, discs[at].y, discs[at].r / 2.0);
-        for k in 1..=CORNERED_TRIES {
-            let reach = step * libm::sqrt(f64::from(k));
-            let angle = f64::from(k) * golden_angle();
-            let (cx, cy) = (x + libm::cos(angle) * reach, y + libm::sin(angle) * reach);
-            if clear(discs, at, cx, cy, BODY_GAP) {
-                discs[at].x = cx;
-                discs[at].y = cy;
-                break;
-            }
+        let spot = (1..=CORNERED_TRIES)
+            .map(|k| {
+                let reach = step * libm::sqrt(f64::from(k));
+                let angle = f64::from(k) * golden_angle();
+                (x + libm::cos(angle) * reach, y + libm::sin(angle) * reach)
+            })
+            .find(|&spot| clear(&grid, discs, at, spot, BODY_GAP))
+            .unwrap_or_else(|| {
+                let reach = outer + discs[at].r + BODY_GAP;
+                let (dx, dy) = (x - cx, y - cy);
+                let length = libm::sqrt(dx * dx + dy * dy);
+                let (ux, uy) = if length > 0.0 {
+                    (dx / length, dy / length)
+                } else {
+                    (1.0, 0.0)
+                };
+                (cx + ux * reach, cy + uy * reach)
+            });
+        let from = key(x, y);
+        if let Some(near) = grid.get_mut(&from) {
+            near.retain(|&other| other != at);
         }
+        discs[at].x = spot.0;
+        discs[at].y = spot.1;
+        grid.entry(key(spot.0, spot.1)).or_default().push(at);
+        outer = outer.max(reach_of(&discs[at]));
     }
 }
 

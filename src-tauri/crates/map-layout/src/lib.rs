@@ -2,7 +2,8 @@
 //! domain's capabilities through a local ForceAtlas2 with partner domains as weak far anchors, and
 //! elements on a closed-form golden-angle fan; the picture is then fitted to the screen area,
 //! keeping every domain's title block clear at the scale the fit will show. The organization map's
-//! documents go through one ForceAtlas2 that gathers each home softly (`clustered.rs`).
+//! documents go through stress majorization over link lengths with each home as an anchor, a home
+//! at a time when the folder is large (`clustered.rs`, `stress.rs`).
 //!
 //! Pure and single-threaded: no Tauri, no async runtime, and every transcendental function from
 //! `libm`, so one input gives the same bytes on every OS. The look follows the WebView's
