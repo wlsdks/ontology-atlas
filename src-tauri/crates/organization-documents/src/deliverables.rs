@@ -432,8 +432,8 @@ impl<'a> DeliverableReading<'a> {
         if states || !judged.is_empty() {
             for (written, compared) in numbers_in(&line.own_text) {
                 let found = judged.iter().any(|cite| cite.numbers.contains(&compared));
-                if !found && !numbers_not_found.iter().any(|named| named == written) {
-                    numbers_not_found.push(written.to_string());
+                if !found && !numbers_not_found.contains(&written) {
+                    numbers_not_found.push(written);
                 }
             }
         }
@@ -892,6 +892,17 @@ mod tests {
             .into_iter()
             .map(|line| line.numbers_not_found)
             .collect()
+    }
+
+    #[test]
+    fn a_full_width_number_is_compared_as_the_number_it_is() {
+        // The monthly claims stand at "around 3,500".
+        let held = format!("About \u{ff13}\u{ff0c}\u{ff15}\u{ff10}\u{ff10} claims a month [[{WORK}#fact:monthly claims]]");
+        let not_held = format!("About \u{ff14}\u{ff0c}\u{ff10}\u{ff10}\u{ff10} claims a month [[{WORK}#fact:monthly claims]]");
+        assert_eq!(
+            numbers(&[&held, &not_held], &[]),
+            [Vec::<String>::new(), vec!["4,000".to_string()]]
+        );
     }
 
     #[test]

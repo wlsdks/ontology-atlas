@@ -3,6 +3,7 @@
 //! frontmatter, its sections taken by order, each section's lines, each line's citations, and
 //! whether it ends in the engineer's own `## Mine`. What a line rests on is `deliverables.rs`.
 
+use icu_normalizer::ComposingNormalizerBorrowed;
 use serde::Serialize;
 use vault_document::Document;
 
@@ -431,8 +432,11 @@ fn tidy(text: &str) -> String {
 
 /// Each number of `text` as written and as compared: a maximal run of ASCII digits with the `,`
 /// and `.` between them, compared without its `,` (so `3,500` is `3500`); a `.` that ends a
-/// sentence is never part of one.
-pub(crate) fn numbers_in(text: &str) -> Vec<(&str, String)> {
+/// sentence is never part of one. The text is read in NFKC first, so a full-width `４５０` is the
+/// number `450`, written so.
+pub(crate) fn numbers_in(text: &str) -> Vec<(String, String)> {
+    let text = ComposingNormalizerBorrowed::new_nfkc().normalize(text);
+    let text = text.as_ref();
     let bytes = text.as_bytes();
     let digit_at = |at: usize| bytes.get(at).is_some_and(u8::is_ascii_digit);
     let mut numbers = Vec::new();
@@ -447,7 +451,7 @@ pub(crate) fn numbers_in(text: &str) -> Vec<(&str, String)> {
             at += 1;
         }
         if let Some(written) = text.get(start..at) {
-            numbers.push((written, written.replace(',', "")));
+            numbers.push((written.to_string(), written.replace(',', "")));
         }
     }
     numbers
@@ -625,11 +629,11 @@ mod tests {
 
     #[test]
     fn a_number_is_a_run_of_digits_with_inner_separators_compared_without_commas() {
-        let numbers: Vec<(&str, String)> =
+        let numbers: Vec<(String, String)> =
             numbers_in("About 3,500 a month, 18% late, 2.5 days, on 2026-11-25.");
         let compared: Vec<(&str, &str)> = numbers
             .iter()
-            .map(|(written, compared)| (*written, compared.as_str()))
+            .map(|(written, compared)| (written.as_str(), compared.as_str()))
             .collect();
         assert_eq!(
             compared,
