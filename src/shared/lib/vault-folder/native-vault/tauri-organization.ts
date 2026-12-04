@@ -345,6 +345,131 @@ export async function nativeOrganizationChart(rootPath: string, today: string): 
   return invoke<OrganizationChart>('organization_chart', { rootPath, today });
 }
 
+/** What a report rests on: every claim of the folder that is not ruled out. */
+export interface ReportBasis {
+  /** The distinct source files those claims cite. */
+  sources: number;
+  claims: number;
+  /** The earliest and latest `when`, `null` when there is no claim. */
+  from: string | null;
+  to: string | null;
+}
+
+/** A written claim: the customer's own document, quoted. */
+export interface ReportWritten {
+  when: string;
+  /** `null` when a spoken or seen claim cites the same file: its name is withheld, and nothing marks the absence. */
+  source: string | null;
+  quote: string;
+  quoteChecked: boolean;
+}
+
+/** The `said` or `seen` claims of an answer: how many, and the latest day. Never who, never what. */
+export interface ReportHeard {
+  count: number;
+  latest: string;
+}
+
+/** One answer of a finding and the evidence behind it. */
+export interface ReportSide {
+  /** The target's title for a link, the literal otherwise; `null` when the answer is a speaker's own words, withheld. */
+  answer: string | null;
+  /** The target's slug for a link. */
+  to: string | null;
+  /** Why the answer no longer stands. */
+  retired: Retired | null;
+  /** The newest written claims, newest first. */
+  written: ReportWritten[];
+  /** The written claims not shown. */
+  writtenMore: number;
+  said: ReportHeard | null;
+  seen: ReportHeard | null;
+}
+
+/** A document and one of its relations. */
+export interface ReportFinding {
+  slug: string;
+  title: string;
+  type: OrganizationType;
+  says: string;
+  /** Standing first. Empty in "more than one answer". */
+  paper: ReportSide[];
+  /** Standing first, never empty; in "more than one answer", every answer. */
+  practice: ReportSide[];
+}
+
+/** A decision, system or work nobody holds. */
+export interface ReportHolding {
+  slug: string;
+  title: string;
+  type: 'decision' | 'system' | 'work';
+  hold: ChartHold;
+}
+
+/**
+ * Two goals that pull against each other, `goal` the one whose title sorts first. A unit or seat is
+ * named only when a document says it wants the goal; those who only said so are a count.
+ */
+export interface ReportPull {
+  goal: MeetingRef;
+  against: MeetingRef;
+  wantedBy: MeetingRef[];
+  wantedBySpokenOnly: number;
+  againstWantedBy: MeetingRef[];
+  againstWantedBySpokenOnly: number;
+}
+
+/** A relation a document should answer and nobody has. */
+export interface ReportMissing {
+  slug: string;
+  title: string;
+  type: OrganizationType;
+  says: string;
+}
+
+/** A promise past its date. */
+export interface ReportLate {
+  slug: string;
+  title: string;
+  /** The standing `promised_by` when exactly one stands. */
+  promisedBy: MeetingRef | null;
+  due: string;
+  daysLate: number;
+}
+
+/** How much of the folder the report leaves out, by kind. */
+export interface ReportLeftOut {
+  /** The `said` and `seen` claims counted and dated without their words. */
+  spoken: number;
+  /** Stances known only secondhand. */
+  secondhand: number;
+  openQuestions: number;
+  /** Documents with the person's own reading. */
+  readings: number;
+}
+
+/**
+ * The folder's findings for the customer, in the report's order. No field can hold a speaker, a
+ * spoken quote or a spoken claim's file.
+ */
+export interface OrganizationReport {
+  basis: ReportBasis;
+  paperAndPractice: ReportFinding[];
+  moreThanOneAnswer: ReportFinding[];
+  heldByNoOne: ReportHolding[];
+  goalsPull: ReportPull[];
+  notKnown: ReportMissing[];
+  pastDue: ReportLate[];
+  leftOut: ReportLeftOut;
+}
+
+/** The report of the folder at `rootPath` on `today` (`YYYY-MM-DD`); `null` outside the installed app. */
+export async function nativeOrganizationReport(rootPath: string, today: string): Promise<OrganizationReport | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<OrganizationReport>('organization_report', { rootPath, today });
+}
+
 /**
  * What the crate finds in an agent leaving `text` at the folder path `path`. `refused` holds only
  * what no later correction can undo (a path outside `organization/`, a changed ruling or reading, a

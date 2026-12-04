@@ -12,6 +12,7 @@ import { firstOpenRoom, isFolded } from '../../model/chart-folding';
 import { chartLight, nextPress, samePress, type ChartPress } from '../../model/chart-press';
 import { balancedColumns } from '../../model/chart-columns';
 import { chartFloor } from '../../model/chart-rooms';
+import { RELATION_OF_HOLD } from '../../model/holding-marks';
 import type { BriefLineTarget } from '../MeetingBriefSections';
 import { ChartLineOverlay } from './ChartLineOverlay';
 import { ChartPressContext, TILE_GRID } from './chart-press-context';
@@ -22,14 +23,6 @@ import { RoomBlock, type RoomFolding } from './RoomBlock';
 import { SeatTile } from './SeatTile';
 import { useChartRovingFocus } from './use-chart-roving-focus';
 import { useFloorColumns } from './use-floor-columns';
-
-/** The relation a way of holding is written as, which the document's detail marks. */
-const RELATION_OF_HOLD: Record<ChartHold, string> = {
-  decides: 'decided_by',
-  owns: 'owned_by',
-  opensAccess: 'access_granted_by',
-  does: 'done_by',
-};
 
 /** Where the panel shows a document the chart has no place for: opened from a line or an answer. */
 type PanelDocument = BriefLineTarget;

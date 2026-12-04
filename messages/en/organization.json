@@ -53,7 +53,8 @@
     "label": "View",
     "list": "List",
     "chart": "Org chart",
-    "meeting": "Before a meeting"
+    "meeting": "Before a meeting",
+    "report": "Report"
   },
   "chart": {
     "restTitle": "Who sits where and holds what",
@@ -124,6 +125,39 @@
     "copy": "Copy the brief",
     "copied": "Copied",
     "backToBrief": "Back to the brief"
+  },
+  "report": {
+    "title": "Organization findings · {date}",
+    "basis": "Based on {sources, plural, one {# source} other {# sources}} and {claims, plural, one {# claim} other {# claims}}, {from} to {to}",
+    "sections": {
+      "paperAndPractice": "Where paper and practice differ",
+      "moreThanOneAnswer": "Where there is more than one answer",
+      "heldByNoOne": "Held by no one",
+      "goalsPull": "Goals that pull against each other",
+      "notKnown": "Not known yet",
+      "pastDue": "Promises past due"
+    },
+    "paper": "Paper",
+    "practice": "Practice",
+    "answerWithheld": "An answer in the speaker's own words, not repeated here",
+    "wantedBy": "Wanted by {names}",
+    "wantedSpokenOnly": "{count} more said so",
+    "wantedSpokenOnlyAlone": "{count} said so",
+    "said": "{count, plural, one {Said # time} other {Said # times}}, latest {date}",
+    "seen": "{count, plural, one {Seen # time} other {Seen # times}}, latest {date}",
+    "writtenMore": "{count, plural, one {# more document} other {# more documents}}",
+    "leftOutTitle": "What this report leaves out",
+    "leftOutLine": "Nobody is named as a speaker, and nothing said is repeated.",
+    "leftOut": {
+      "words": "{count, plural, one {# spoken or seen claim} other {# spoken or seen claims}}, counted and dated only",
+      "secondhand": "{count, plural, one {# stance known only secondhand} other {# stances known only secondhand}}",
+      "questions": "{count, plural, one {# open question} other {# open questions}}",
+      "readings": "{count, plural, one {# document with your own notes} other {# documents with your own notes}}"
+    },
+    "copy": "Copy the report",
+    "nothingTitle": "Nothing to report yet.",
+    "nothingBody": "It fills as accounts differ, documents fall out of date and promises pass their date.",
+    "back": "Back to the report"
   },
   "errors": {
     "fileChanged": "The file changed while you were deciding. It was read again; decide once more.",

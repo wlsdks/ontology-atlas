@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Building2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
@@ -56,6 +56,8 @@ import {
 import { addressOfRoom, roomOfAddress, toggleSeat } from '../model/meeting-room';
 import { addressOfView, hasPlacesToDraw, viewOfAddress, type OrganizationView } from '../model/organization-view';
 import { useOrganizationChart } from '../model/use-organization-chart';
+import { useOrganizationReport } from '../model/use-organization-report';
+import { reportStage } from '../model/report-stage';
 import { readDifference, type ReadDifference } from '../model/read-difference';
 import { sourcesReadInTurn } from '../model/sources-read';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
@@ -68,6 +70,8 @@ import type { BriefLineTarget } from './MeetingBriefSections';
 import { OrganizationDrawing } from './OrganizationDrawing';
 import { OrganizationList } from './OrganizationList';
 import { OrganizationMeeting } from './OrganizationMeeting';
+import { OrganizationReport } from './OrganizationReport';
+import type { ReportLineTarget } from './ReportSections';
 import { ORGANIZATION_LIST_HEADING_ID, OrganizationListHeading } from './OrganizationListHeading';
 import { OrganizationRow } from './OrganizationRow';
 import { problemReasonKey } from './problem-reason';
@@ -107,10 +111,13 @@ interface StartingRequest {
   before: OrganizationOverview;
 }
 
-/** A document opened from the meeting brief: where it was opened, and the room Back returns to. */
-interface OpenedFromBrief extends BriefLineTarget {
+/**
+ * A document opened from the meeting brief or the report: where it was opened, and where Back
+ * returns, the brief for `room` or the report at `scrollTop` with the line it came from focused.
+ */
+interface OpenedFromView extends BriefLineTarget {
   rootPath: string;
-  room: string[];
+  back: { view: 'meeting'; room: string[] } | { view: 'report'; line: string; scrollTop: number };
 }
 
 /**
@@ -164,12 +171,12 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const firstRow = groups[0]?.rows[0] ?? null;
   const selectedRow = held ? null : (selectedKey !== null ? rowsByKey.get(selectedKey) : undefined) ?? firstRow;
   const selectedDocument = held ? documents.get(held.slug) ?? null : selectedRow?.slug ? documents.get(selectedRow.slug) ?? null : null;
-  const [openedFromBrief, setOpenedFromBrief] = useState<OpenedFromBrief | null>(null);
-  const fromBrief = openedFromBrief && openedFromBrief.rootPath === rootPath && !held && selectedDocument?.slug === openedFromBrief.slug ? openedFromBrief : null;
+  const [openedFromView, setOpenedFromView] = useState<OpenedFromView | null>(null);
+  const fromView = openedFromView && openedFromView.rootPath === rootPath && !held && selectedDocument?.slug === openedFromView.slug ? openedFromView : null;
   const detailMarks = held
     ? { relation: held.relation, questions: false }
-    : fromBrief
-      ? { relation: fromBrief.relation, questions: fromBrief.questions }
+    : fromView
+      ? { relation: fromView.relation, questions: fromView.questions }
       : { relation: selectedRow ? rowRelation(selectedRow) : null, questions: selectedRow?.kind === 'question' };
   const differingByDocument = useMemo(() => {
     const bySlug = new Map<string, Set<string>>();
@@ -195,6 +202,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const replaceSearch = useReplaceSearch<OrganizationSearch>();
   const view: OrganizationView = viewOfAddress(search, overview ? hasPlacesToDraw(overview.documents) : false);
   const { chart, failed: chartFailed, readNow: readChartNow } = useOrganizationChart(rootPath, overview, view === 'chart' && !failed);
+  // Read here, not in the view, so a document opened from the report returns to it as it was.
+  const { report, failed: reportFailed, readNow: readReportNow } = useOrganizationReport(rootPath, overview, view === 'report' && !failed, running);
   const room = useMemo(() => roomOfAddress(search.room), [search.room]);
   const [closedRoom, setClosedRoom] = useState<{ rootPath: string | null; room: string[] } | null>(null);
   const keptRoom = closedRoom && closedRoom.rootPath === rootPath ? closedRoom.room : [];
@@ -219,12 +228,29 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     setClosedRoom({ rootPath, room });
     replaceSearch((previous) => addressOfView(previous, 'list', ''));
     showDocument(target.slug);
-    setOpenedFromBrief({ ...target, rootPath, room });
+    setOpenedFromView({ ...target, rootPath, back: { view: 'meeting', room } });
   };
-  const backToBrief = () => {
-    if (!fromBrief) return;
-    setOpenedFromBrief(null);
-    writeRoom(fromBrief.room);
+  // The report's place is kept by hand: the page scrolls as one, and the list starts at its top.
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const returningRef = useRef<{ line: string; scrollTop: number } | null>(null);
+  const openReportLine = ({ line, ...target }: ReportLineTarget) => {
+    if (!rootPath) return;
+    const scrollTop = scrollerRef.current?.scrollTop ?? 0;
+    replaceSearch((previous) => addressOfView(previous, 'list', addressOfRoom(keptRoom)));
+    showDocument(target.slug);
+    setOpenedFromView({ ...target, rootPath, back: { view: 'report', line, scrollTop } });
+    scrollerRef.current?.scrollTo({ top: 0 });
+  };
+  const goBack = () => {
+    if (!fromView) return;
+    setOpenedFromView(null);
+    const back = fromView.back;
+    if (back.view === 'meeting') {
+      writeRoom(back.room);
+      return;
+    }
+    returningRef.current = { line: back.line, scrollTop: back.scrollTop };
+    replaceSearch((previous) => addressOfView(previous, 'report', addressOfRoom(keptRoom)));
   };
 
   const agent = useOrganizationAgent(rootPath);
@@ -428,6 +454,18 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const hasRows = state === 'rows';
   const meetingShown = hasRows && view === 'meeting' && rootPath !== null;
   const chartShown = hasRows && view === 'chart' && rootPath !== null;
+  const reportShown = hasRows && view === 'report' && rootPath !== null;
+  const reportOnPage = reportShown && reportStage(report, reportFailed) === 'report';
+
+  // Back from a document opened in the report: the report at the place it was left, its line focused.
+  useLayoutEffect(() => {
+    const returning = returningRef.current;
+    if (!returning || !reportOnPage) return;
+    returningRef.current = null;
+    const scroller = scrollerRef.current;
+    if (scroller) scroller.scrollTop = returning.scrollTop;
+    scroller?.querySelector<HTMLElement>(`[data-report-line-key="${CSS.escape(returning.line)}"]`)?.focus({ preventScroll: true });
+  }, [reportOnPage]);
 
   const readButton = (testId: string, size: 'sm' | 'lg' = 'sm') => (
     <Button
@@ -475,7 +513,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const firstProblem = overview?.problems[0];
 
   return (
-    <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
+    <div ref={scrollerRef} className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
       <main
         id="main"
         tabIndex={-1}
@@ -502,6 +540,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                 { value: 'list', label: t('view.list'), testId: 'organization-view-list' },
                 { value: 'chart', label: t('view.chart'), testId: 'organization-view-chart' },
                 { value: 'meeting', label: t('view.meeting'), testId: 'organization-view-meeting' },
+                { value: 'report', label: t('view.report'), testId: 'organization-view-report' },
               ]}
             />
           ) : undefined}
@@ -514,7 +553,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
             </>
           ) : null}
         />
-        <div className={cn(PAGE_FRAME, (!hasRows || meetingShown || (chartShown && !chart)) && PAGE_STAGE_FILL)}>
+        <div className={cn(PAGE_FRAME, (!hasRows || meetingShown || (chartShown && !chart) || (reportShown && !reportOnPage)) && PAGE_STAGE_FILL)}>
           {state === 'loading' || state === 'reading' ? (
             <WaitStage
               mark="mascot"
@@ -585,6 +624,15 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               onRoomChange={writeRoom}
               onToggleSeat={toggleRoomSeat}
               onOpenLine={openBriefLine}
+            />
+          ) : reportShown ? (
+            <OrganizationReport
+              report={report}
+              failed={reportFailed}
+              readNow={readReportNow}
+              relationLabel={relationLabel}
+              answerLabel={answerLabel}
+              onOpenLine={openReportLine}
             />
           ) : chartShown && rootPath ? (
             chart ? (
@@ -694,7 +742,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       rulingBlockedReason={rulingBlockedReason}
                       onRule={(relation, answer) => void rule(selectedDocument.slug, relation, answer, true)}
                       onShowDocument={showDocument}
-                      onBackToBrief={fromBrief ? backToBrief : undefined}
+                      back={fromView ? { to: fromView.back.view === 'meeting' ? 'brief' : 'report', onBack: goBack } : undefined}
                     />
                   ) : null}
                 </div>
