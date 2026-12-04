@@ -353,3 +353,135 @@ fn with_nothing_held_the_picture_is_wider_than_tall() {
         "{width} by {height}"
     );
 }
+
+/// 500 documents in 40 homes with 1,500 links, as an organization folder grows: a unit per home,
+/// two roles in most homes held by it, the rest held by a role or the unit, and lines between
+/// documents until there are 1,500, one in six to another home, all drawn by a fixed xorshift.
+fn grown_folder() -> ClusteredInput {
+    let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
+    let mut next = move |below: usize| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state % below as u64) as usize
+    };
+    let homes = 40;
+    let unit = |home: usize| format!("organization/units/u{home:02}");
+    let mut input = ClusteredInput::default();
+    let mut in_home: Vec<Vec<String>> = vec![Vec::new(); homes];
+    for home in 0..homes {
+        input
+            .bodies
+            .push(body(&unit(home), Some(&unit(home)), 24.0));
+    }
+    for role in 0..90 {
+        let home = role % homes;
+        let id = format!("organization/roles/r{role:03}");
+        input.bodies.push(body(&id, Some(&unit(home)), 30.0));
+        input.links.push(link(&id, &unit(home)));
+        in_home[home].push(id);
+    }
+    let mut documents: Vec<(String, usize)> = Vec::new();
+    for at in 0..370 {
+        let home = next(homes);
+        let id = format!("organization/work/d{at:03}");
+        let holder = if in_home[home].is_empty() || next(4) == 0 {
+            unit(home)
+        } else {
+            in_home[home][next(in_home[home].len())].clone()
+        };
+        input
+            .bodies
+            .push(body(&id, Some(&unit(home)), 18.0 + next(30) as f64));
+        input.links.push(link(&id, &holder));
+        documents.push((id, home));
+    }
+    let mut by_home: Vec<Vec<String>> = vec![Vec::new(); homes];
+    for (id, home) in &documents {
+        by_home[*home].push(id.clone());
+    }
+    while input.links.len() < 1_500 {
+        let (from, home) = documents[next(documents.len())].clone();
+        let to_home = if next(6) == 0 {
+            (home + 1 + next(homes - 1)) % homes
+        } else {
+            home
+        };
+        let candidates = &by_home[to_home];
+        if candidates.is_empty() {
+            continue;
+        }
+        let to = candidates[next(candidates.len())].clone();
+        if to != from {
+            input.links.push(link(&from, &to));
+        }
+    }
+    input
+}
+
+#[test]
+fn in_500_documents_with_1500_links_nine_in_ten_sit_nearest_their_own_homes_centre() {
+    let input = grown_folder();
+    let layout = layout_clustered_graph(&input);
+    assert_no_overlap(&input, &layout);
+    let at = positions(&layout);
+    let homes: Vec<String> = (0..40)
+        .map(|home| format!("organization/units/u{home:02}"))
+        .collect();
+    let centres: Vec<Point> = homes
+        .iter()
+        .map(|home| {
+            let members: Vec<Point> = input
+                .bodies
+                .iter()
+                .filter(|body| body.home.as_deref() == Some(home.as_str()))
+                .map(|body| at[body.id.as_str()])
+                .collect();
+            let count = members.len() as f64;
+            Point {
+                x: members.iter().map(|p| p.x).sum::<f64>() / count,
+                y: members.iter().map(|p| p.y).sum::<f64>() / count,
+            }
+        })
+        .collect();
+    let (mut nearest_own, mut members) = (0, 0);
+    for body in &input.bodies {
+        let home = body.home.as_deref().unwrap();
+        if body.id == home {
+            continue;
+        }
+        members += 1;
+        let p = at[body.id.as_str()];
+        let own = homes.iter().position(|h| h == home).unwrap();
+        let mine = distance(p, centres[own]);
+        if centres.iter().all(|centre| distance(p, *centre) >= mine) {
+            nearest_own += 1;
+        }
+    }
+    assert!(
+        nearest_own * 10 >= members * 9,
+        "{nearest_own} of {members} documents sit nearest their own home's centre"
+    );
+}
+
+#[test]
+fn in_a_large_folder_held_positions_stay_and_a_new_document_moves_none() {
+    let input = grown_folder();
+    let shown = layout_clustered_graph(&input);
+    let mut grown = input.clone();
+    grown.held = shown.positions.iter().cloned().collect();
+    grown.bodies.push(body(
+        "organization/work/new",
+        Some("organization/units/u07"),
+        30.0,
+    ));
+    grown
+        .links
+        .push(link("organization/work/new", "organization/units/u07"));
+    let after = layout_clustered_graph(&grown);
+    let after_at = positions(&after);
+    for (id, at) in &shown.positions {
+        assert_eq!(after_at[id.as_str()], *at, "{id} moved");
+    }
+    assert_no_overlap(&grown, &after);
+}

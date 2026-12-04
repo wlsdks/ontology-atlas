@@ -32,21 +32,29 @@ const UNJOINED_WEIGHT: f64 = 0.05;
 /// picture opens between groups and an edge is the shortest distance a node keeps to another.
 const SPREAD: f64 = 1.15;
 
-/// An undirected graph: each node's neighbours with the edge's length, ascending by neighbour.
+/// One end of an undirected edge: the node it reaches, its length, and how many times the weight
+/// its length gives the edge pulls with.
+#[derive(Clone, Copy, Debug)]
+pub struct Edge {
+    pub to: usize,
+    pub length: f64,
+    pub weight: f64,
+}
+
+/// An undirected graph: each node's edges, ascending by the node they reach, each listed at both
+/// ends with the same length and weight.
 pub struct Graph {
-    pub adjacency: Vec<Vec<(usize, f64)>>,
-    /// Each node's anchor and how many times its distance's weight the anchor pulls it with.
-    pub ties: Vec<Option<(usize, f64)>>,
+    pub adjacency: Vec<Vec<Edge>>,
 }
 
 impl Graph {
-    /// The tie's factor for a node and its anchor, else 1.
-    fn tie_factor(&self, a: usize, b: usize) -> f64 {
-        match (self.ties[a], self.ties[b]) {
-            (Some((anchor, factor)), _) if anchor == b => factor,
-            (_, Some((anchor, factor))) if anchor == a => factor,
-            _ => 1.0,
-        }
+    /// The edge from `a` to `b`, if there is one.
+    fn edge(&self, a: usize, b: usize) -> Option<&Edge> {
+        let edges = &self.adjacency[a];
+        edges
+            .binary_search_by_key(&b, |edge| edge.to)
+            .ok()
+            .map(|at| &edges[at])
     }
 }
 
@@ -101,7 +109,10 @@ fn shortest_paths(graph: &Graph, from: usize) -> Vec<f64> {
         if at > distance[node] {
             continue;
         }
-        for &(next, length) in &graph.adjacency[node] {
+        for &Edge {
+            to: next, length, ..
+        } in &graph.adjacency[node]
+        {
             let through = at + length;
             if through < distance[next] {
                 distance[next] = through;
@@ -184,15 +195,15 @@ fn build_terms(graph: &Graph, pivots: &[usize], pivot_rows: &[Vec<f64>]) -> Term
         let unjoined = UNJOINED_SHARE * longest_finite(&rows);
         for (i, row) in rows.iter().enumerate() {
             for (j, &d) in row.iter().enumerate() {
-                let adjacent = graph.adjacency[i]
-                    .binary_search_by_key(&j, |&(k, _)| k)
-                    .is_ok();
-                let d = if adjacent { d } else { d * SPREAD };
+                let (d, factor) = match graph.edge(i, j) {
+                    Some(edge) => (d, edge.weight),
+                    None => (d * SPREAD, 1.0),
+                };
                 if let (true, Some((distance, weight))) = (i != j, target(d, unjoined)) {
                     terms.push(Term {
                         to: j,
                         distance,
-                        weight: weight * graph.tie_factor(i, j),
+                        weight: weight * factor,
                     });
                 }
             }
@@ -212,20 +223,17 @@ fn build_terms(graph: &Graph, pivots: &[usize], pivot_rows: &[Vec<f64>]) -> Term
         region[best] += 1.0;
     }
     for i in 0..n {
-        for &(j, length) in &graph.adjacency[i] {
-            if let Some((distance, weight)) = target(length, unjoined) {
+        for edge in &graph.adjacency[i] {
+            if let Some((distance, weight)) = target(edge.length, unjoined) {
                 terms.push(Term {
-                    to: j,
+                    to: edge.to,
                     distance,
-                    weight: weight * graph.tie_factor(i, j),
+                    weight: weight * edge.weight,
                 });
             }
         }
         for (p, &pivot) in pivots.iter().enumerate() {
-            let adjacent = graph.adjacency[i]
-                .binary_search_by_key(&pivot, |&(k, _)| k)
-                .is_ok();
-            if pivot == i || adjacent {
+            if pivot == i || graph.edge(i, pivot).is_some() {
                 continue;
             }
             if let Some((distance, weight)) = target(pivot_rows[p][i] * SPREAD, unjoined) {
@@ -353,7 +361,7 @@ pub struct Run<'a> {
 
 /// Rotates `points` (by a unit complex `(cos, sin)`, mirrored first when `mirror`) about the
 /// origin.
-fn turn(at: Point, (cos, sin): (f64, f64), mirror: bool) -> Point {
+pub(crate) fn turn(at: Point, (cos, sin): (f64, f64), mirror: bool) -> Point {
     let y = if mirror { -at.y } else { at.y };
     Point {
         x: at.x * cos - y * sin,
@@ -362,7 +370,7 @@ fn turn(at: Point, (cos, sin): (f64, f64), mirror: bool) -> Point {
 }
 
 /// The rotation, mirrored or not, that best lays `free` onto `held` after both are centred.
-fn align(free: &[Point], held: &[Point]) -> Option<(Point, Point, (f64, f64), bool)> {
+pub(crate) fn align(free: &[Point], held: &[Point]) -> Option<(Point, Point, (f64, f64), bool)> {
     let count = free.len() as f64;
     let centre = |points: &[Point]| Point {
         x: points.iter().map(|p| p.x).sum::<f64>() / count,
