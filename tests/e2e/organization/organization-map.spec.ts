@@ -15,6 +15,8 @@ const FOLDER_WITH_DOCUMENTS = {
 };
 
 const LEAD = "organization/roles/claims-team-lead";
+const TEAM = "organization/units/claims-team";
+const titleOf = (slug: string) => FIXTURE_MAP_GRAPH.nodes.find((node) => node.slug === slug)!.title;
 
 type MapHook = { pointOf(slug: string): { x: number; y: number } | null; isAsleep(): boolean };
 const pointOf = (page: Page, slug: string) =>
@@ -23,7 +25,7 @@ const asleep = (page: Page) =>
   page.evaluate(() => (window as unknown as { __organizationMap?: MapHook }).__organizationMap?.isAsleep() ?? false);
 
 test.describe("organization map", () => {
-  test("a folder with documents opens on Map; a pressed document opens its panel and Escape lets it go", async ({ page }) => {
+  test("a folder with documents opens on Map; a press opens the panel, its lines walk the map, and it opens in Organization", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await installDesktopRailRuntime(page, FOLDER_WITH_DOCUMENTS, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
     await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
@@ -44,8 +46,27 @@ test.describe("organization map", () => {
     await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Claims team lead");
     await expect(page.getByTestId("organization-map-document").filter({ hasText: /^Claims team lead,/ })).toHaveAttribute("aria-pressed", "true");
 
+    // Connected lists every line meeting it; a row selects the document at its other end.
+    const lines = FIXTURE_MAP_GRAPH.links.filter((link) => link.from === LEAD || link.to === LEAD);
+    await expect(panel.getByTestId("organization-map-connection")).toHaveCount(lines.length);
+    await panel.locator(`[data-testid="organization-map-connection"][data-neighbour="${TEAM}"]`).click();
+    await expect(page.getByTestId("organization-map-panel-title")).toHaveText(titleOf(TEAM));
+    await expect(page.getByTestId("organization-map-document").filter({ hasText: new RegExp(`^${titleOf(TEAM)},`) })).toHaveAttribute("aria-pressed", "true");
+
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
-    await expect(page.getByTestId("organization-map-document").filter({ hasText: /^Claims team lead,/ })).toHaveAttribute("aria-pressed", "false");
+
+    // Open in Organization arrives on that document; an address naming no document keeps the arrival rule.
+    await page.getByTestId("organization-map-document").filter({ hasText: /^Claims team lead,/ }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByTestId("organization-map-open-in-organization").click();
+    await page.waitForURL(/\/en\/organization\/\?/);
+    await expect(page.getByTestId("organization-detail-title")).toHaveText("Claims team lead", { timeout: 30_000 });
+    await page.goto("/en/organization/?view=list");
+    const arrival = await page.getByTestId("organization-detail-title").textContent({ timeout: 30_000 });
+    // The arrival rule opens another document, so landing on this one above came from the address.
+    expect(arrival).not.toBe("Claims team lead");
+    await page.goto("/en/organization/?view=list&document=organization/roles/nobody");
+    await expect(page.getByTestId("organization-detail-title")).toHaveText(arrival!, { timeout: 30_000 });
   });
 });
