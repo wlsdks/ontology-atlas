@@ -49,6 +49,53 @@
   "readFailed": "이 폴더의 문서를 읽지 못했어요.",
   "readAgain": "다시 읽기",
   "reveal": "{fileManager, select, finder {Finder에서 보기} explorer {파일 탐색기에서 보기} other {파일 관리자에서 보기}}",
+  "view": {
+    "label": "보기",
+    "list": "목록",
+    "chart": "조직도",
+    "meeting": "미팅 준비"
+  },
+  "chart": {
+    "restTitle": "누가 어디 앉아 무엇을 쥐었나",
+    "restLine": "자리나 목표를 누르면 그 둘레만 밝아져요.",
+    "noHolder": "맡은 사람 기록 없음",
+    "ended": "없어짐 {date}",
+    "endedUnknown": "없어짐 · 날짜 모름",
+    "notPlaced": "소속 기록 없음",
+    "heldByNoOne": "주인 없음",
+    "holds": {
+      "decides": "정하는 결정",
+      "owns": "가진 시스템",
+      "opensAccess": "접근을 열어 주는 곳",
+      "does": "하는 업무"
+    },
+    "holdCount": "{hold} {count}",
+    "goals": "목표",
+    "goalsCount": "목표 {count}",
+    "tally": {
+      "wants": "원하는 곳 {count}곳",
+      "opposes": "반대하는 곳 {count}곳"
+    },
+    "stances": {
+      "wants": "원함",
+      "opposes": "반대함",
+      "secondhand": "전해 들음",
+      "wantsPulling": "맞서는 목표를 원함"
+    },
+    "toAsk": "이 자리에 물어볼 것 {count}개",
+    "daysPastDue": "기한이 {days}일 지난 약속",
+    "pastDueDays": "{days}일",
+    "seats": "자리 {count}",
+    "addToMeeting": "미팅 준비에 넣기",
+    "legend": {
+      "differs": "어긋나는 곳",
+      "paperOnly": "문서에만 있음",
+      "ended": "없어짐",
+      "noHolder": "맡은 사람 기록 없음",
+      "pastDue": "기한 지난 약속",
+      "stances": "원하는 곳 · 반대하는 곳"
+    }
+  },
   "meeting": {
     "opener": "미팅 준비",
     "seats": "자리",

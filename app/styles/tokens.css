@@ -119,6 +119,17 @@
   --color-source-complete: var(--color-status-success);
 
   /*
+   * The org chart's two meanings beyond the Organization screen's own (Organization, Org chart):
+   * tension, where accounts about a holding differ or a goal is opposed or pulls against another,
+   * and past due, a promise past its date. Each aliases a signal ramp; nothing else wears them, and
+   * each state also differs in shape (the differ sign, a notch, a dot with its days).
+   */
+  --color-organization-tension: var(--color-status-warning);
+  --color-organization-tension-a12: var(--color-amber-source-a12);
+  --color-organization-tension-a42: var(--color-amber-source-a42);
+  --color-organization-past-due: var(--color-status-danger);
+
+  /*
    * Paper (`Sheet`, `src/shared/ui/marks/sheet.tsx`): a source is a dark folded sheet with faint
    * lines; a wiki page is lighter paper written in dark ink with a title line, so "this became a
    * page" reads by lightness alone. Every value mixes existing surface and ink steps; no hue.
