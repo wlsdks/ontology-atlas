@@ -7,7 +7,7 @@ import type { ChartSeat } from '@/shared/lib/vault-folder/native-vault/tauri-org
 import { isLit, samePress } from '../../model/chart-press';
 import type { ChartRoom } from '../../model/chart-rooms';
 import { seatCellState, type SeatCellState } from '../../model/chart-folding';
-import { DIMMED, FADE, HATCH, useChartPress } from './chart-press-context';
+import { DIMMED, FADE, HATCH, ROOM_GRID, TILE_GRID, useChartPress } from './chart-press-context';
 import { HoldingMarks } from './HoldingMarks';
 import { SeatTile, useEndedWords } from './SeatTile';
 import { StanceMark } from './StanceMark';
@@ -97,7 +97,7 @@ export function RoomBlock({ room, depth, folding }: { room: ChartRoom; depth: nu
       aria-label={unit.title}
       className={cn(
         'relative flex min-w-0 break-inside-avoid flex-col gap-2 border',
-        // The one open room of a folded chart takes the whole row its folded neighbours share.
+        // The one open room of a folded chart takes the whole row of the room it stands in.
         folding.folded && folding.openRoom === unit.slug && 'col-span-full',
         depth === 0 ? 'rounded-panel border-[color:var(--color-border-strong)] p-3' : 'rounded-card border-[color:var(--color-border-soft)] p-2.5',
         'bg-[color:var(--color-overlay-1)]',
@@ -143,12 +143,12 @@ export function RoomBlock({ room, depth, folding }: { room: ChartRoom; depth: nu
           <SeatCells seats={room.seats} />
         </div>
       ) : room.seats.length > 0 ? (
-        <div className="flex min-w-0 flex-wrap items-stretch gap-2">
+        <div className={TILE_GRID}>
           {room.seats.map((seat) => <SeatTile key={seat.slug} seat={seat} />)}
         </div>
       ) : null}
       {room.rooms.length > 0 ? (
-        <div className={cn('min-w-0 gap-2', folding.folded ? cn('grid', depth === 0 && '@[30rem]/floor:grid-cols-2') : 'flex flex-wrap items-start')}>
+        <div className={ROOM_GRID}>
           {room.rooms.map((inner) => <RoomBlock key={inner.unit.slug} room={inner} depth={depth + 1} folding={folding} />)}
         </div>
       ) : null}

@@ -10,16 +10,18 @@ import type {
 
 import { firstOpenRoom, isFolded } from '../../model/chart-folding';
 import { chartLight, nextPress, samePress, type ChartPress } from '../../model/chart-press';
+import { balancedColumns } from '../../model/chart-columns';
 import { chartFloor } from '../../model/chart-rooms';
 import type { BriefLineTarget } from '../MeetingBriefSections';
 import { ChartLineOverlay } from './ChartLineOverlay';
-import { ChartPressContext } from './chart-press-context';
+import { ChartPressContext, TILE_GRID } from './chart-press-context';
 import { ChartRestPanel, GoalsPanel, RoomPanel, SeatPanel, StanceLegend } from './ChartPanels';
 import { GoalStrip } from './GoalStrip';
 import { HeldByNoOneTray } from './HeldByNoOneTray';
 import { RoomBlock, type RoomFolding } from './RoomBlock';
 import { SeatTile } from './SeatTile';
 import { useChartRovingFocus } from './use-chart-roving-focus';
+import { useFloorColumns } from './use-floor-columns';
 
 /** The relation a way of holding is written as, which the document's detail marks. */
 const RELATION_OF_HOLD: Record<ChartHold, string> = {
@@ -33,6 +35,9 @@ const RELATION_OF_HOLD: Record<ChartHold, string> = {
 type PanelDocument = BriefLineTarget;
 
 const NO_LINES: readonly never[] = [];
+
+/** The floor's grid for one, two or three columns of rooms, each column of equal width. */
+const COLUMN_GRID: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3' };
 
 const editable = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
@@ -130,6 +135,8 @@ export function OrganizationChartView({
 
   const floorRef = useRef<HTMLDivElement | null>(null);
   const roving = useChartRovingFocus(floorRef);
+  const columnCount = useFloorColumns(floorRef);
+  const columns = useMemo(() => balancedColumns(floor.rooms, columnCount), [floor.rooms, columnCount]);
   const pressFloor = (event: MouseEvent<HTMLDivElement>) => {
     if (event.target instanceof Element && event.target.closest('button, a')) return;
     if (hasState) rest();
@@ -197,9 +204,15 @@ export function OrganizationChartView({
               role="group"
               aria-label={t('view.chart')}
               data-chart-region="floor"
-              className="columns-1 gap-4 @[52rem]/floor:columns-2 @[84rem]/floor:columns-3 [&>*]:mb-4"
+              data-testid="organization-chart-columns"
+              className={cn('grid min-w-0 items-start gap-4', COLUMN_GRID[columns.length] ?? COLUMN_GRID[1])}
             >
-              {floor.rooms.map((room) => <RoomBlock key={room.unit.slug} room={room} depth={0} folding={folding} />)}
+              {/* Each column in document order top to bottom, so the arrow keys follow what is seen. */}
+              {columns.map((column, index) => (
+                <div key={index} data-testid="organization-chart-column" className="flex min-w-0 flex-col gap-4">
+                  {column.map((room) => <RoomBlock key={room.unit.slug} room={room} depth={0} folding={folding} />)}
+                </div>
+              ))}
             </div>
             {hasNotPlaced || chart.heldByNoOne.length > 0 ? (
               <div className="grid min-w-0 items-start gap-4 border-t border-[color:var(--color-divider)] pt-4 @[46rem]/floor:grid-cols-2">
@@ -212,7 +225,7 @@ export function OrganizationChartView({
                     className="flex min-w-0 flex-col gap-2 rounded-panel border border-dashed border-[color:var(--color-text-quaternary)] p-3"
                   >
                     <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('chart.notPlaced')}</p>
-                    <div className="flex min-w-0 flex-wrap items-stretch gap-2">
+                    <div className={TILE_GRID}>
                       {notPlaced.units.map((unit) => (
                         <RoomBlock key={unit.slug} room={{ unit, rooms: [], seats: [], seatCount: 0 }} depth={1} folding={folding} />
                       ))}

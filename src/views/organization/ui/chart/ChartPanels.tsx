@@ -58,6 +58,14 @@ export function ChartRestPanel() {
         <LegendRow sample={<span className={cn(swatch, 'border-dashed border-[color:var(--color-border-strong)]', HATCH)} />}>{t('chart.legend.ended')}</LegendRow>
         <LegendRow sample={<span className={cn(swatch, 'border-dashed border-[color:var(--color-text-tertiary)]')} />}>{t('chart.legend.noHolder')}</LegendRow>
         <LegendRow sample={<PastDueMark days={7} />}>{t('chart.legend.pastDue')}</LegendRow>
+        <LegendRow sample={(
+          <span className="inline-flex items-center gap-1.5">
+            <StanceGlyph mark={{ stance: 'wants', secondhand: false }} />
+            <StanceGlyph mark={{ stance: 'opposes', secondhand: false }} />
+          </span>
+        )}>
+          {t('chart.legend.stances')}
+        </LegendRow>
       </ul>
     </div>
   );

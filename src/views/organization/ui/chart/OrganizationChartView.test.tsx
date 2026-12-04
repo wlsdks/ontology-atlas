@@ -41,7 +41,12 @@ describe('the org chart drawn from the crate\'s answer', () => {
     expect(claims.getByRole('button', { name: /^Claims team lead · Rui$/ })).toBeTruthy();
     expect(claims.getByRole('button', { name: /^Engineer · No holder on file$/ })).toBeTruthy();
     const finance = within(room('Finance'));
-    expect(finance.getByRole('button', { name: /^Finance lead · No holder on file · 1 to ask · 7 days past due$/ })).toBeTruthy();
+    expect(finance.getByRole('button', { name: /^Finance lead · No holder on file · 1 question to ask about this seat · a promise 7 days past due$/ })).toBeTruthy();
+    // The days carry their unit on the tile; the words are its name and its title.
+    const pastDue = finance.getByRole('img', { name: 'a promise 7 days past due' });
+    expect(pastDue.textContent).toBe('7d');
+    expect(pastDue.getAttribute('title')).toBe('a promise 7 days past due');
+    expect(finance.getByRole('img', { name: '1 question to ask about this seat' }).getAttribute('title')).toBe('1 question to ask about this seat');
 
     const notPlaced = within(room('Not placed'));
     expect(notPlaced.getByRole('button', { name: /^Operations manager · No holder on file$/ })).toBeTruthy();
@@ -67,7 +72,9 @@ describe('the org chart drawn from the crate\'s answer', () => {
   it('joins the two holders when a seat is pressed, shows the seat in the panel, and returns to rest on Escape', async () => {
     const onAddToMeeting = vi.fn();
     await renderChart(onAddToMeeting);
-    expect(within(screen.getByTestId('organization-chart-panel')).getByText('Who sits where and holds what')).toBeTruthy();
+    const rest = within(screen.getByTestId('organization-chart-panel'));
+    expect(rest.getByText('Who sits where and holds what')).toBeTruthy();
+    expect(rest.getByText('Wants · Opposes')).toBeTruthy();
 
     fireEvent.click(seat(/^Claims team lead · Rui$/));
     const lines = screen.getAllByTestId('organization-chart-line');

@@ -72,14 +72,19 @@
     "holdCount": "{hold} {count}",
     "goals": "Goals",
     "goalsCount": "Goals {count}",
+    "tally": {
+      "wants": "{count, plural, one {# wants it} other {# want it}}",
+      "opposes": "{count, plural, one {# opposes it} other {# oppose it}}"
+    },
     "stances": {
       "wants": "Wants",
       "opposes": "Opposes",
       "secondhand": "Only heard",
       "wantsPulling": "Wants a goal that pulls against this"
     },
-    "toAsk": "{count} to ask",
-    "daysPastDue": "{days} days past due",
+    "toAsk": "{count, plural, one {# question to ask about this seat} other {# questions to ask about this seat}}",
+    "daysPastDue": "{days, plural, one {a promise # day past due} other {a promise # days past due}}",
+    "pastDueDays": "{days}d",
     "seats": "{count} seats",
     "addToMeeting": "Add to the meeting",
     "legend": {
@@ -87,7 +92,8 @@
       "paperOnly": "Paper only",
       "ended": "Ended",
       "noHolder": "No holder on file",
-      "pastDue": "Past due"
+      "pastDue": "Past due",
+      "stances": "Wants · Opposes"
     }
   },
   "meeting": {

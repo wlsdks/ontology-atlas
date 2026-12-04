@@ -12,10 +12,12 @@ import { StanceGlyph } from './StanceMark';
 /** At most this many stance shapes per side on a goal; more are counted. */
 const TALLY_SHAPES = 3;
 
+/** One shape per seat or room that takes the stance, so the count of shapes is the count of them. */
 function Tally({ count, stance }: { count: number; stance: 'wants' | 'opposes' }) {
+  const t = useTranslations('organization');
   if (count === 0) return null;
   return (
-    <span aria-hidden className="inline-flex flex-none items-center gap-0.5">
+    <span aria-hidden title={t(`chart.tally.${stance}`, { count })} className="inline-flex flex-none items-center gap-0.5">
       {Array.from({ length: Math.min(count, TALLY_SHAPES) }, (_, index) => <StanceGlyph key={index} mark={{ stance, secondhand: false }} />)}
       {count > TALLY_SHAPES ? <span className="text-caption leading-caption tabular-nums text-[color:var(--color-text-tertiary)]">+{count - TALLY_SHAPES}</span> : null}
     </span>

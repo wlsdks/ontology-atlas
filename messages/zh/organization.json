@@ -72,14 +72,19 @@
     "holdCount": "{hold} {count}",
     "goals": "目标",
     "goalsCount": "目标 {count}",
+    "tally": {
+      "wants": "希望的有 {count} 处",
+      "opposes": "反对的有 {count} 处"
+    },
     "stances": {
       "wants": "希望",
       "opposes": "反对",
       "secondhand": "转述",
       "wantsPulling": "希望与之相抗的目标"
     },
-    "toAsk": "要问 {count} 件",
-    "daysPastDue": "逾期 {days} 天",
+    "toAsk": "这个位置要问 {count} 件事",
+    "daysPastDue": "逾期 {days} 天的承诺",
+    "pastDueDays": "{days} 天",
     "seats": "职位 {count}",
     "addToMeeting": "加入会前准备",
     "legend": {
@@ -87,7 +92,8 @@
       "paperOnly": "只在文件里",
       "ended": "已不存在",
       "noHolder": "没有担任者记录",
-      "pastDue": "逾期的承诺"
+      "pastDue": "逾期的承诺",
+      "stances": "希望 · 反对"
     }
   },
   "meeting": {

@@ -72,14 +72,19 @@
     "holdCount": "{hold} {count}",
     "goals": "목표",
     "goalsCount": "목표 {count}",
+    "tally": {
+      "wants": "원하는 곳 {count}곳",
+      "opposes": "반대하는 곳 {count}곳"
+    },
     "stances": {
       "wants": "원함",
       "opposes": "반대함",
       "secondhand": "전해 들음",
       "wantsPulling": "맞서는 목표를 원함"
     },
-    "toAsk": "물어볼 것 {count}",
-    "daysPastDue": "{days}일 지남",
+    "toAsk": "이 자리에 물어볼 것 {count}개",
+    "daysPastDue": "기한이 {days}일 지난 약속",
+    "pastDueDays": "{days}일",
     "seats": "자리 {count}",
     "addToMeeting": "미팅 준비에 넣기",
     "legend": {
@@ -87,7 +92,8 @@
       "paperOnly": "문서에만 있음",
       "ended": "없어짐",
       "noHolder": "맡은 사람 기록 없음",
-      "pastDue": "기한 지난 약속"
+      "pastDue": "기한 지난 약속",
+      "stances": "원하는 곳 · 반대하는 곳"
     }
   },
   "meeting": {

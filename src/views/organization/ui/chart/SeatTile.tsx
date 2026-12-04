@@ -14,14 +14,14 @@ export function useEndedWords() {
   return (ended: string) => (ended === 'unknown' ? t('chart.endedUnknown') : t('chart.ended', { date: ended }));
 }
 
-/** The past-due dot and the most days late; red, and a dot, so it never rests on colour alone. */
+/** The past-due dot and the most days late with their unit; red, and a dot, so it never rests on colour alone. */
 export function PastDueMark({ days, className }: { days: number; className?: string }) {
   const t = useTranslations('organization');
   const name = t('chart.daysPastDue', { days });
   return (
     <span role="img" aria-label={name} title={name} data-testid="organization-chart-past-due" className={cn('inline-flex flex-none items-center gap-1 text-caption leading-caption tabular-nums text-[color:var(--color-organization-past-due)]', className)}>
       <span aria-hidden className="size-1.5 rounded-full bg-[color:var(--color-organization-past-due)]" />
-      <span aria-hidden>{days}</span>
+      <span aria-hidden>{t('chart.pastDueDays', { days })}</span>
     </span>
   );
 }
@@ -61,7 +61,7 @@ export function SeatTile({ seat }: { seat: ChartSeat }) {
       data-pressed={pressed || undefined}
       data-lit={light ? isLit(light, seat.slug) : undefined}
       className={cn(
-        'relative flex w-46 min-w-0 flex-col gap-1.5 rounded-card border bg-[color:var(--color-elevated)] px-2.5 pt-2 pb-2.5',
+        'relative flex w-full min-w-0 flex-col gap-1.5 rounded-card border bg-[color:var(--color-elevated)] px-2.5 pt-2 pb-2.5',
         FADE,
         noHolder || seat.ended !== null ? 'border-dashed border-[color:var(--color-border-strong)]' : 'border-[color:var(--color-border-soft)]',
         seat.ended !== null && cn('bg-[color:var(--color-panel)]', HATCH),

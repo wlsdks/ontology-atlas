@@ -132,6 +132,9 @@ beside the overview; the screen groups nothing itself. Its plan is
 page's own elements: no canvas, none of the map's shapes, and nothing is a
 line at rest.
 
+- **Columns.** The top-level rooms stand in one, two or three columns by the
+  floor's width, each dealt in reading order to the column that weighs least
+  so far, a room weighing its header, its seats and the rooms inside it.
 - **Rooms.** A unit is a room inside the room of its standing `part_of`; one
   without is a top-level room, and a link that would close a loop is not
   followed. A unit said to be part of two carries the differ sign on its
@@ -139,7 +142,9 @@ line at rest.
 - **Seats.** A role is a tile at a desk of the room of its standing `in`: its
   title and its holder's name, or No holder on file in a dashed outline; an
   ended seat is hatched and struck. At its right, the open questions that name
-  it and, for a promise past due, a red dot with the most days late.
+  it and, for a promise past due, a red dot with the most days late and
+  their unit (`12d`); each names itself in words on hover. A room's seats
+  fill its width in equal columns, the tiles of a row of equal height.
 - **Not placed.** A top-level unit that holds no seat and has no room inside
   it, and a seat with no `in`, sit in one dashed zone beside the tray.
 - **Holdings.** On a seat or a room's header, what it decides, owns, opens
@@ -178,7 +183,8 @@ fades over `--motion-base` and a line draws over `--motion-slow`, and with
 reduced motion the dim is instant and the lines appear drawn.
 
 At rest the panel says Who sits where and holds what, one line on pressing,
-and the legend. The goal strip, the floor and the tray are each one tab stop;
+and the legend, whose last row names the goal strip's two shapes, Wants and
+Opposes; on the strip a shape stands for each one that takes the stance. The goal strip, the floor and the tray are each one tab stop;
 arrows move within them in reading order, Enter presses, and every mark has
 a name in words. Narrow widths stack the rooms in one column and put the
 panel below. The chart is read when the view opens and again after each new

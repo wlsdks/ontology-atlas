@@ -72,14 +72,19 @@
     "holdCount": "{hold}：{count}",
     "goals": "目標",
     "goalsCount": "目標：{count}",
+    "tally": {
+      "wants": "望むところ：{count}",
+      "opposes": "反対するところ：{count}"
+    },
     "stances": {
       "wants": "望む",
       "opposes": "反対する",
       "secondhand": "又聞き",
       "wantsPulling": "対立する目標を望む"
     },
-    "toAsk": "聞くこと：{count}",
-    "daysPastDue": "{days}日超過",
+    "toAsk": "この席について聞くこと：{count}件",
+    "daysPastDue": "期限を{days}日過ぎた約束",
+    "pastDueDays": "{days}日",
     "seats": "役職：{count}",
     "addToMeeting": "会議の準備に入れる",
     "legend": {
@@ -87,7 +92,8 @@
       "paperOnly": "文書だけ",
       "ended": "なくなった",
       "noHolder": "担当者の記録なし",
-      "pastDue": "期限切れの約束"
+      "pastDue": "期限切れの約束",
+      "stances": "望むところ · 反対するところ"
     }
   },
   "meeting": {
