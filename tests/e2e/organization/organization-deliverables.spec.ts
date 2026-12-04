@@ -45,7 +45,11 @@ test.describe("organization deliverables", () => {
     await row(page, WEEKLY).click();
     await expect(page.getByTestId("deliverables")).toHaveAttribute("data-deliverables-selected", WEEKLY);
     const lines = page.getByTestId("deliverable-line");
-    await expect(lines).toHaveCount(weeklyLines.length);
+    // A line with no mark and no citation has nothing to show: it is text, not a press.
+    const plain = weeklyLines.filter((line) => line.mark === null && line.cites.length === 0);
+    expect(plain.length).toBeGreaterThan(0);
+    await expect(lines).toHaveCount(weeklyLines.length - plain.length);
+    await expect(page.getByTestId("deliverable-line-plain")).toHaveCount(plain.length);
     await expect(lines.filter({ hasText: "We pay around 450 refunds a month." })).toHaveAttribute("data-mark", "unsupported");
 
     // A pressed line: the place it cites, its answers, and the way into Organization.
