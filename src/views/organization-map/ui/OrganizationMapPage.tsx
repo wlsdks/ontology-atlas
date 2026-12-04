@@ -33,12 +33,14 @@ export function OrganizationMapPage() {
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const navigate = useNavigate({ from: '/$locale' });
   const read = useOrganizationMapRead(organizationFolder && !vaultLoading ? rootPath : null, vault.manifest);
-  const [selected, setSelected] = useState<{ rootPath: string | null; slug: string } | null>(null);
+  // `walked`: chosen from the panel's Connected rows, so the new panel takes the focus the row held.
+  const [selected, setSelected] = useState<{ rootPath: string | null; slug: string; walked?: boolean } | null>(null);
   const selectedSlug = selected && selected.rootPath === rootPath ? selected.slug : null;
 
   const documents = read.value?.map.documents;
   const state: MapState = read.failed ? 'failed' : !read.value ? 'loading' : read.value.map.documents.length === 0 ? 'empty' : 'ready';
   const select = useCallback((slug: string | null) => setSelected(slug ? { rootPath, slug } : null), [rootPath]);
+  const walkTo = useCallback((slug: string) => setSelected({ rootPath, slug, walked: true }), [rootPath]);
   const onMoved = useCallback((positions: MapPosition[]) => {
     if (rootPath) holdPositions(rootPath, positions);
   }, [rootPath]);
@@ -96,7 +98,8 @@ export function OrganizationMapPage() {
               document={detail}
               connections={connections}
               relationLabel={relationLabel}
-              onSelect={select}
+              takeFocus={selected?.walked === true}
+              onSelect={walkTo}
               onClose={() => select(null)}
             />
           ) : null}

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -51,6 +52,7 @@ export function DocumentPanel({
   document,
   connections,
   relationLabel,
+  takeFocus,
   onSelect,
   onClose,
 }: {
@@ -58,10 +60,16 @@ export function DocumentPanel({
   document: OverviewDocument | null;
   connections: readonly Connection[];
   relationLabel: (says: string) => string;
+  /** Opened from a Connected row: the title takes the focus the row held, so Escape and Tab keep working. */
+  takeFocus: boolean;
   onSelect: (slug: string) => void;
   onClose: () => void;
 }) {
   const t = useTranslations('organization');
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  useEffect(() => {
+    if (takeFocus) titleRef.current?.focus({ preventScroll: true });
+  }, [takeFocus]);
   return (
     <aside
       data-testid="organization-map-panel"
@@ -74,7 +82,7 @@ export function DocumentPanel({
             <TypeGlyphSvg type={mapDocument.type} size={12} />
             {t(`types.${mapDocument.type}`)}
           </span>
-          <h2 data-testid="organization-map-panel-title" className="text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+          <h2 ref={titleRef} tabIndex={-1} data-testid="organization-map-panel-title" className="text-body-lg leading-body-lg outline-hidden font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
             {mapDocument.title}
           </h2>
         </div>
