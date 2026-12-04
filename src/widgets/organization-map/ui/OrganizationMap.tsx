@@ -46,7 +46,7 @@ import {
 } from '../model/node-motion';
 import type { MapPosition, OrganizationMapDocument, OrganizationMapLink } from '../model/organization-map-input';
 import { placeDocuments, placementChanged } from '../model/placement';
-import { stepEmphasis, stubAngles } from '../model/map-focus';
+import { litSet, stepEmphasis, stubAngles } from '../model/map-focus';
 import { paintOrganizationMap } from './paint-organization-map';
 import { readOrganizationMapTokens, type OrganizationMapTokens } from './read-organization-map-tokens';
 import { useOrganizationMapTestability, type OrganizationMapTestability } from './use-organization-map-testability';
@@ -173,7 +173,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
       }
       const degreeOf = (slug: string) => state.degree.get(slug) ?? 0;
       if (stepNodeMotion(state.motion, dt, state.reducedMotion, tokens.motion, degreeOf)) moving = true;
-      const lit = litSet(state.props.selectedSlug, state.neighbours);
+      const lit = litSet(state.props.selectedSlug, state.neighbours, state.motion.places);
       if (stepEmphasis(state.emphasis, state.props.documents, lit, tokens.recedeAlpha, dt, state.reducedMotion)) moving = true;
       paint();
       return moving;
@@ -427,11 +427,6 @@ type LiveState = {
   motion: NodeMotion;
   reducedMotion: boolean;
 };
-
-function litSet(selected: string | null, neighbours: ReadonlyMap<string, ReadonlySet<string>>): ReadonlySet<string> | null {
-  if (selected === null) return null;
-  return new Set([selected, ...(neighbours.get(selected) ?? [])]);
-}
 
 function positionsOf(motion: NodeMotion): MapPosition[] {
   return [...motion.places].map(([slug, place]) => ({ slug, x: place.x, y: place.y }));
