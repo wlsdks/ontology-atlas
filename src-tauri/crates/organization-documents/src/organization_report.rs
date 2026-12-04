@@ -9,6 +9,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use icu_normalizer::ComposingNormalizerBorrowed;
 use serde::Serialize;
 
 use crate::document_judgement::Claim;
@@ -170,28 +171,63 @@ pub struct LeftOut {
     pub readings: usize,
 }
 
-/// How long a literal answer is, in characters, before it can be someone's own words.
+/// How long a literal answer is, in characters, before a quote that holds it gives it away.
 const OWN_WORDS_MIN_CHARS: usize = 24;
 
 /// The claims of one relation of one document, each with whether it stands.
 type RelationClaims<'a> = [(&'a Claim, bool)];
 
-/// The files a `said` or `seen` claim cites, ruled out or set aside or not: a written claim
-/// citing one of them is shown without its file's name.
-fn spoken_sources(folder: &FolderRead) -> HashSet<&str> {
+/// A source path as the folder's reader finds the file: a leading `./` dropped, composed (NFC)
+/// and lower-cased, so another letter case or Unicode form names the same file.
+fn same_file_key(path: &str) -> String {
+    let mut path = path.trim();
+    while let Some(rest) = path.strip_prefix("./") {
+        path = rest;
+    }
+    ComposingNormalizerBorrowed::new_nfc()
+        .normalize(path)
+        .to_lowercase()
+}
+
+/// The files a `said` or `seen` claim cites, ruled out or set aside or not, by
+/// [`same_file_key`]: a written claim citing one of them is shown without its file's name.
+fn spoken_sources(folder: &FolderRead) -> HashSet<String> {
     folder
         .documents
         .iter()
         .flat_map(|read| read.document.claims())
         .filter(|claim| claim.text("basis") != Some(shape::Basis::Written.name()))
         .filter_map(|claim| claim.text("source"))
+        .map(same_file_key)
         .collect()
+}
+
+/// Words as compared for the own-words rule: composed (NFC), lower-cased, and only letters and
+/// digits, so spacing and punctuation never count.
+fn bare_words(text: &str) -> String {
+    ComposingNormalizerBorrowed::new_nfc()
+        .normalize(text)
+        .to_lowercase()
+        .chars()
+        .filter(|character| character.is_alphanumeric())
+        .collect()
+}
+
+/// Whether a literal answer repeats what someone said: it holds the whole of one of the quotes,
+/// or it is long enough to be a sentence and lies inside one.
+fn repeats_a_quote(answer: &str, quotes: &[&str]) -> bool {
+    let bare_answer = bare_words(answer);
+    let long = answer.chars().count() >= OWN_WORDS_MIN_CHARS;
+    quotes.iter().map(|quote| bare_words(quote)).any(|quote| {
+        !quote.is_empty()
+            && (bare_answer.contains(&quote) || (long && quote.contains(&bare_answer)))
+    })
 }
 
 fn side(
     answer: &OverviewAnswer,
     claims: &RelationClaims<'_>,
-    spoken_sources: &HashSet<&str>,
+    spoken_sources: &HashSet<String>,
 ) -> Side {
     let own: Vec<(&Claim, bool)> = claims
         .iter()
@@ -219,12 +255,17 @@ fn side(
             latest: latest.to_string(),
         })
     };
+    // Only a written claim that still stands makes the words the paper's.
+    let spoken_quotes: Vec<&str> = own
+        .iter()
+        .filter(|(claim, _)| !is_written(claim))
+        .map(|(claim, _)| claim.quote.as_str())
+        .collect();
     let own_words = answer.to.is_none()
-        && !own.iter().any(|(claim, _)| is_written(claim))
-        && answer.answer.chars().count() >= OWN_WORDS_MIN_CHARS
-        && own
+        && !own
             .iter()
-            .any(|(claim, _)| claim.quote.contains(answer.answer.as_str()));
+            .any(|(claim, stands)| is_written(claim) && *stands)
+        && repeats_a_quote(&answer.answer, &spoken_quotes);
     Side {
         answer: (!own_words).then(|| answer.answer.clone()),
         to: answer.to.clone(),
@@ -235,7 +276,7 @@ fn side(
             .take(WRITTEN_SHOWN)
             .map(|claim| Written {
                 when: claim.when.clone(),
-                source: (!spoken_sources.contains(claim.source.as_str()))
+                source: (!spoken_sources.contains(&same_file_key(&claim.source)))
                     .then(|| claim.source.clone()),
                 quote: claim.quote.clone(),
                 quote_checked: claim.quote_checked,
@@ -278,7 +319,7 @@ enum Place {
 fn place(
     relation: &OverviewRelation,
     claims: &RelationClaims<'_>,
-    spoken_sources: &HashSet<&str>,
+    spoken_sources: &HashSet<String>,
     paper_out_of_date: &[&str],
     differs: bool,
 ) -> Place {
@@ -708,6 +749,18 @@ mod tests {
     /// The lead and the clerk in the team, the finance seat in the office, the team and the
     /// office, with `more`; every claim must be read.
     fn folder(more: Vec<(String, String)>) -> FolderRead {
+        let folder = judged(more);
+        let problems: Vec<_> = folder
+            .documents
+            .iter()
+            .flat_map(|read| &read.judgement.problems)
+            .collect();
+        assert!(problems.is_empty(), "{problems:?}");
+        folder
+    }
+
+    /// The base folder with `more`, judged, whatever it sets aside.
+    fn judged(more: Vec<(String, String)>) -> FolderRead {
         let mut documents = vec![
             document(LEAD, "Lead", &[written("in", TEAM)]),
             document(CLERK, "Clerk", &[written("in", TEAM)]),
@@ -728,7 +781,7 @@ mod tests {
                 )
             })
             .collect();
-        let folder = judge_folder(
+        judge_folder(
             read,
             |cited| {
                 cited
@@ -738,14 +791,7 @@ mod tests {
             },
             Vec::new(),
             BTreeSet::new(),
-        );
-        let problems: Vec<_> = folder
-            .documents
-            .iter()
-            .flat_map(|read| &read.judgement.problems)
-            .collect();
-        assert!(problems.is_empty(), "{problems:?}");
-        folder
+        )
     }
 
     fn report(more: Vec<(String, String)>) -> OrganizationReport {
@@ -935,11 +981,12 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_written_claims_file_name_is_withheld_when_a_spoken_claim_cites_the_same_file() {
-        let hallway = "sources/2026-11-14-hallway-with-the-clerk.md";
-        let found = report(vec![
-            document(
+    /// The serialized report of a threshold decided by the lead on paper, citing `paper_file`, by
+    /// the office as the clerk said, citing `spoken_file` (set aside when that is no source path),
+    /// and by the team as the lead said in the meeting.
+    fn decided_with_files(paper_file: &str, spoken_file: &str) -> String {
+        let found = organization_report(
+            &judged(vec![document(
                 THRESHOLD,
                 "Threshold",
                 &[
@@ -948,7 +995,7 @@ mod tests {
                         LEAD,
                         "written",
                         "2026-11-14",
-                        hallway,
+                        paper_file,
                         "Policy 4.2: the lead decides.",
                     ),
                     with(
@@ -957,79 +1004,125 @@ mod tests {
                             OFFICE,
                             "said",
                             "2026-11-14",
-                            hallway,
+                            spoken_file,
                             "Honestly the office decides.",
                         ),
                         "by",
                         CLERK,
                     ),
+                    said("decided_by", TEAM, LEAD),
                 ],
-            ),
-            document(
-                DATABASE,
-                "Database",
-                &[written("owned_by", TEAM), said("owned_by", OFFICE, LEAD)],
-            ),
-        ]);
-        let shared = finding(&found.paper_and_practice, THRESHOLD, "decided_by");
-        let written = shared.paper.first().unwrap().written.first().unwrap();
-        assert_eq!(written.source, None);
-        assert_eq!(written.quote, "Policy 4.2: the lead decides.");
-        assert!(!serde_json::to_string(&found).unwrap().contains("hallway"));
-        let own = finding(&found.paper_and_practice, DATABASE, "owned_by");
-        let written = own.paper.first().unwrap().written.first().unwrap();
-        assert_eq!(written.source.as_deref(), Some("sources/manual.md"));
+            )]),
+            TODAY,
+        );
+        let place = finding(&found.paper_and_practice, THRESHOLD, "decided_by");
+        assert_eq!(answers(&place.paper), [(LEAD, None)]);
+        serde_json::to_string(&found).unwrap()
     }
 
     #[test]
-    fn a_spoken_literal_that_is_the_speakers_own_words_is_withheld_and_still_counted() {
-        let spoken = |words: &str| {
-            with(
-                claim(
-                    "outcome",
-                    words,
-                    "said",
-                    "2026-11-12",
-                    "sources/meeting.md",
-                    words,
-                ),
-                "by",
-                CLERK,
-            )
-        };
-        let outcome = |claims: &[String]| {
-            let found = report(vec![document(THRESHOLD, "Threshold", claims)]);
-            let json = serde_json::to_string(&found).unwrap();
-            let sides: Vec<Side> = found
-                .paper_and_practice
-                .iter()
-                .chain(&found.more_than_one_answer)
-                .flat_map(|finding| finding.paper.iter().chain(&finding.practice))
-                .cloned()
-                .collect();
-            (sides, json)
-        };
-        let own_words = "we pay them all and never tell finance";
-        let (sides, json) = outcome(&[spoken(own_words), written("outcome", "held for review")]);
-        let withheld = sides.iter().find(|side| side.answer.is_none()).unwrap();
-        assert_eq!(withheld.said.as_ref().map(|heard| heard.count), Some(1));
-        assert!(!json.contains(own_words), "{json}");
+    fn a_written_claims_file_name_is_withheld_when_a_spoken_claim_cites_the_same_file_in_any_spelling(
+    ) {
+        let hallway = "sources/2026-11-14-hallway-with-the-clerk.md";
+        for spoken_file in [
+            hallway,
+            "sources/2026-11-14-Hallway-With-The-Clerk.md",
+            "./sources/2026-11-14-hallway-with-the-clerk.md",
+        ] {
+            let json = decided_with_files(hallway, spoken_file);
+            assert!(json.contains("\"source\":null"), "{spoken_file}: {json}");
+            assert!(!json.contains("hallway"), "{spoken_file}: {json}");
+            assert!(json.contains("Policy 4.2: the lead decides."), "{json}");
+        }
+        let composed = "sources/\u{D68C}\u{C758}.md";
+        let decomposed = "sources/\u{1112}\u{116C}\u{110B}\u{1174}.md";
+        let json = decided_with_files(composed, decomposed);
+        assert!(json.contains("\"source\":null"), "{json}");
 
-        let short = "we pay them all, always";
-        let wide = "보상은 모두 바로 지급합니다";
-        let (sides, _) = outcome(&[spoken(short), spoken(wide)]);
-        let shown: Vec<Option<&str>> = sides.iter().map(|side| side.answer.as_deref()).collect();
-        assert_eq!(shown, [Some(short), Some(wide)]);
+        let json = decided_with_files(hallway, "sources/2026-11-14-meeting.md");
+        assert!(
+            json.contains(&format!("\"source\":\"{hallway}\"")),
+            "{json}"
+        );
+    }
 
-        let on_paper = "refunds wait for a review";
-        let (sides, _) = outcome(&[
-            spoken(on_paper),
-            written("outcome", on_paper),
-            spoken("something else said here and there"),
-        ]);
-        assert!(sides
+    /// The serialized report of a threshold whose outcome is on paper "held for review" and, as
+    /// the clerk said, `value` in one claim per quote; plus `more` claims.
+    fn outcome_said(value: &str, quotes: &[&str], more: &[String]) -> String {
+        let mut claims: Vec<String> = quotes
             .iter()
-            .any(|side| side.answer.as_deref() == Some(on_paper)));
+            .map(|quote| {
+                with(
+                    claim(
+                        "outcome",
+                        value,
+                        "said",
+                        "2026-11-12",
+                        "sources/meeting.md",
+                        quote,
+                    ),
+                    "by",
+                    CLERK,
+                )
+            })
+            .collect();
+        claims.push(written("outcome", "held for review"));
+        claims.extend(more.iter().cloned());
+        serde_json::to_string(&report(vec![document(THRESHOLD, "Threshold", &claims)])).unwrap()
+    }
+
+    fn withheld(json: &str, value: &str) -> bool {
+        json.contains("\"answer\":null") && !json.contains(value)
+    }
+
+    fn shown(json: &str, value: &str) -> bool {
+        !json.contains("\"answer\":null") && json.contains(&format!("\"answer\":\"{value}\""))
+    }
+
+    #[test]
+    fn a_spoken_literal_that_holds_a_quote_or_lies_inside_one_is_withheld_and_still_counted() {
+        let sentence = "we pay them all and never tell finance";
+        let json = outcome_said(sentence, &["never tell finance"], &[]);
+        assert!(withheld(&json, sentence), "{json}");
+        assert!(json.contains("\"said\":{\"count\":1"), "{json}");
+
+        let short = "I sign them, not Dana!";
+        assert!(withheld(&outcome_said(short, &[short], &[]), short));
+
+        let korean = "보상은 모두 바로 지급합니다";
+        assert!(withheld(&outcome_said(korean, &[korean], &[]), korean));
+
+        let cased = "We pay them all at once";
+        let json = outcome_said(cased, &["we pay them all at once."], &[]);
+        assert!(withheld(&json, cased), "{json}");
+
+        let json = outcome_said(
+            sentence,
+            &["we pay them all", "and never tell finance"],
+            &[],
+        );
+        assert!(withheld(&json, sentence), "{json}");
+
+        let inside = "pay them all";
+        let json = outcome_said(inside, &[sentence], &[]);
+        assert!(shown(&json, inside), "{json}");
+    }
+
+    #[test]
+    fn only_a_standing_written_claim_makes_a_long_spoken_literal_the_papers() {
+        let sentence = "we pay them all and never tell finance";
+        let on_paper = |paper: String| outcome_said(sentence, &[sentence], &[paper]);
+        let json = on_paper(with(
+            written("outcome", sentence),
+            "ruled_out",
+            "2026-11-21",
+        ));
+        assert!(withheld(&json, sentence), "{json}");
+        let json = on_paper(written("outcome", sentence));
+        assert!(
+            json.contains(&format!("\"answer\":\"{sentence}\"")),
+            "{json}"
+        );
 
         let link_title = "A unit whose title is long enough to be a sentence";
         let found = report(vec![
