@@ -255,6 +255,13 @@
     "differs": "食い違い",
     "notKnownYet": "まだ不明",
     "key": "凡例",
-    "close": "閉じる"
+    "close": "閉じる",
+    "connected": "つながり",
+    "linkOut": "{relation}: {title}",
+    "linkIn": "{title}から: {relation}",
+    "fit": "全体を表示",
+    "zoomIn": "拡大",
+    "zoomOut": "縮小",
+    "zoom": "拡大と縮小"
   }
 }

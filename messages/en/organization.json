@@ -255,6 +255,13 @@
     "differs": "Accounts differ",
     "notKnownYet": "Not known yet",
     "key": "Key",
-    "close": "Close"
+    "close": "Close",
+    "connected": "Connected",
+    "linkOut": "{relation}: {title}",
+    "linkIn": "From {title}: {relation}",
+    "fit": "Fit map to view",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoom": "Zoom"
   }
 }

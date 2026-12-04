@@ -255,6 +255,13 @@
     "differs": "어긋남",
     "notKnownYet": "아직 모름",
     "key": "기호",
-    "close": "닫기"
+    "close": "닫기",
+    "connected": "이어진 것",
+    "linkOut": "{relation}: {title}",
+    "linkIn": "{title}에서: {relation}",
+    "fit": "전체 보기",
+    "zoomIn": "확대",
+    "zoomOut": "축소",
+    "zoom": "확대와 축소"
   }
 }

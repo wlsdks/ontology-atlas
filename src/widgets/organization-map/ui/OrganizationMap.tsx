@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type Ref } from 'react';
 
 import { stepCamera, type CameraAxes, type CameraTarget } from '@/shared/lib/map-canvas/camera/camera';
 import { projectFlickLanding, sampleReleaseVelocity } from '@/shared/lib/map-canvas/camera/momentum';
 import { listenForGesturePinch } from '@/shared/lib/map-canvas/pointer/gesture-pinch';
-import { keyboardZoomIntent } from '@/shared/lib/map-canvas/pointer/keyboard-zoom';
+import { KEY_ZOOM_STEP, keyboardZoomIntent } from '@/shared/lib/map-canvas/pointer/keyboard-zoom';
 import { computeGrabOffsetWorld, computePinWorld, type WorldOffset } from '@/shared/lib/map-canvas/pointer/node-drag';
 import {
   INITIAL_POINTER_MACHINE_STATE,
@@ -64,6 +64,14 @@ export interface OrganizationMapProps {
   label: string;
   /** Screen pixels at the right a panel covers while a document is selected; a selection pans clear of them. */
   rightInsetPx?: number;
+  /** The zoom buttons' hold on the camera: the same moves as `0`, `+` and `-` on the canvas. */
+  controlsRef?: Ref<OrganizationMapControls>;
+}
+
+export interface OrganizationMapControls {
+  fit: () => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
 }
 
 /** The camera's glide after a flick: the spring's ω is 1/τ, so the glide is one exponential, as a scroll view's. */
@@ -121,6 +129,20 @@ export function OrganizationMap(props: OrganizationMapProps) {
     live.current.reducedMotion = reducedMotion;
     live.current.keyboardSlug = keyboardSlug;
   });
+
+  useImperativeHandle(props.controlsRef, () => {
+    const state = live.current;
+    const zoomCentre = (factor: number) =>
+      zoomAbout(state, { x: state.viewport.width / 2, y: state.viewport.height / 2 }, factor, state.tokens?.cameraAngfreqTransition);
+    return {
+      fit: () => {
+        fitAll(state, false);
+        state.loop?.wake();
+      },
+      zoomIn: () => zoomCentre(KEY_ZOOM_STEP),
+      zoomOut: () => zoomCentre(1 / KEY_ZOOM_STEP),
+    };
+  }, []);
 
   const testability = useRef<OrganizationMapTestability | null>(null);
   useOrganizationMapTestability(testability);
@@ -345,8 +367,10 @@ export function OrganizationMap(props: OrganizationMapProps) {
     const intent = keyboardZoomIntent(event);
     if (!intent) return;
     event.preventDefault();
-    if (intent.kind === 'fit') fitAll(state, false);
-    else zoomAbout(state, { x: state.viewport.width / 2, y: state.viewport.height / 2 }, intent.factor, state.tokens?.cameraAngfreqTransition);
+    if (intent.kind === 'fit') {
+      fitAll(state, false);
+      state.loop?.wake();
+    } else zoomAbout(state, { x: state.viewport.width / 2, y: state.viewport.height / 2 }, intent.factor, state.tokens?.cameraAngfreqTransition);
   };
 
   return (

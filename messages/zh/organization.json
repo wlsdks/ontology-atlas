@@ -255,6 +255,13 @@
     "differs": "说法不一",
     "notKnownYet": "尚不知道",
     "key": "图例",
-    "close": "关闭"
+    "close": "关闭",
+    "connected": "相连的",
+    "linkOut": "{relation}：{title}",
+    "linkIn": "来自{title}：{relation}",
+    "fit": "显示全部",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "zoom": "缩放"
   }
 }

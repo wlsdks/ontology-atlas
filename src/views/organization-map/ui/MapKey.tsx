@@ -24,14 +24,14 @@ export function BasisStrokeSample({ basis }: { basis: OrganizationMapBasis }) {
   );
 }
 
-/** The map's quiet key at the bottom left: the three strokes, where accounts differ, and a not-known stub. */
+/** The map's quiet key at the bottom left, on the panel's opaque ground: the three strokes, where accounts differ, and a not-known stub. */
 export function MapKey() {
   const t = useTranslations('organization');
   return (
     <ul
       aria-label={t('map.key')}
       data-testid="organization-map-key"
-      className="pointer-events-none absolute bottom-4 left-4 flex flex-col gap-1 rounded-card bg-[color:var(--color-canvas-a70)] px-3 py-2 text-label leading-label text-[color:var(--color-text-tertiary)]"
+      className="pointer-events-none absolute bottom-4 left-4 flex flex-col gap-1 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-3 py-2 text-label leading-label text-[color:var(--color-text-tertiary)]"
     >
       <KeyRow sample={<BasisStrokeSample basis="seen" />}>{t('seen')}</KeyRow>
       <KeyRow sample={<BasisStrokeSample basis="written" />}>{t('map.onPaper')}</KeyRow>

@@ -1,4 +1,4 @@
-export { OrganizationMap, type OrganizationMapProps } from './ui/OrganizationMap';
+export { OrganizationMap, type OrganizationMapControls, type OrganizationMapProps } from './ui/OrganizationMap';
 export type {
   MapPosition,
   OrganizationMapBasis,
