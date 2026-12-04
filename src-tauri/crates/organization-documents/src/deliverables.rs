@@ -386,12 +386,21 @@ impl<'a> DeliverableReading<'a> {
         }
     }
 
-    /// The standing `held_by` answers of the seat `role`.
+    /// Every `held_by` answer the seat `role` has ever had, standing or not: a former holder's
+    /// name is a speaker's name all the same.
     fn holders(&self, role: &str) -> Vec<&'a str> {
-        self.reading
+        let mut holders: Vec<&'a str> = Vec::new();
+        let claims = self
+            .reading
             .position(role)
-            .map(|at| self.reading.standing_answers(at, HELD_BY))
-            .unwrap_or_default()
+            .map(|at| self.claims_cited(at, HELD_BY))
+            .unwrap_or_default();
+        for claim in claims {
+            if !holders.contains(&claim.answer.as_str()) {
+                holders.push(claim.answer.as_str());
+            }
+        }
+        holders
     }
 
     /// Whether `text`, in a document for the customer, repeats a spoken or seen quote of the
@@ -639,7 +648,14 @@ mod tests {
     /// the Q4 review; a commitment due 2026-11-20.
     fn folder_with(deliverables: &[(&str, String)]) -> FolderRead {
         let documents = vec![
-            document(LEAD, "Lead", &[written("held_by", "Rui")]),
+            document(
+                LEAD,
+                "Lead",
+                &[
+                    written("held_by", "Rui"),
+                    ruled_out(written("held_by", "Sora")),
+                ],
+            ),
             document(CLERK, "Clerk", &[written("held_by", "Mina")]),
             document(
                 WORK,
@@ -954,14 +970,16 @@ mod tests {
             format!("Mina counts the intake [[{WORK}#fact:intake]]"),
             format!("Rui counts the claims [[{WORK}#fact:monthly claims]]"),
             format!("Ruins of the backlog [[{WORK}#fact:backlog]]"),
+            // Sora held the lead's seat before Rui: a former holder's name is held all the same.
+            format!("Sora says the backlog is 60 [[{WORK}#fact:backlog]]"),
         ];
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
         assert_eq!(
             carries("weekly", &lines),
-            [true, true, false, true, false, false]
+            [true, true, false, true, false, false, true]
         );
         assert_eq!(carries("scope", &lines[..2]), [true, true]);
-        assert_eq!(carries("field-note", &lines), [false; 6]);
+        assert_eq!(carries("field-note", &lines), [false; 7]);
     }
 
     #[test]
