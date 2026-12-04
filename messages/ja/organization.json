@@ -267,7 +267,7 @@
     "close": "閉じる",
     "connected": "つながり",
     "linkOut": "{relation}: {title}",
-    "linkIn": "{title}から: {relation}",
+    "linkIn": "{title}から：{relation}",
     "fit": "全体を表示",
     "zoomIn": "拡大",
     "zoomOut": "縮小",
