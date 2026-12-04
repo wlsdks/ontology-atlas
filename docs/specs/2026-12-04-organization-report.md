@@ -19,7 +19,7 @@ customer's sponsor.
 The page is the report itself, as it will read when pasted into a document: where paper and
 practice differ, where there is more than one answer, what nobody holds, which goals pull
 against each other, what is still not known, and which promises are past due. One rule makes it
-safe to hand over: **the report never says who said something, and never repeats what was
+safe to hand over: **the report never says who said something, and never quotes what was
 said.** A spoken account is counted and dated; only the customer's own written documents are
 quoted. A script writes the page; no agent does, and nothing leaves the computer until the
 person copies it.
@@ -85,9 +85,11 @@ An answer with more than three written claims shows the newest three and a count
 - **Who said it.** No speaker, for any basis.
 - **What was said or seen.** No quote and no file name of a spoken or seen claim: a sentence or
   a meeting's file name can identify the person as surely as their name. That holds when a
-  written claim cites the same file, and when an answer is itself the words: an answer that
-  rests only on spoken or seen claims, is 24 characters or longer and occurs word for word in
-  one of their quotes is shown as withheld, with its count and date.
+  written claim cites the same file (under any spelling the folder reads as that file), and
+  when an answer is itself the words: an answer that rests only on spoken or seen claims is
+  shown as withheld, with its count and date, when it holds the whole of one of their quotes,
+  or is 24 characters or longer and lies inside one. Letter case, spacing and punctuation do
+  not count as a difference.
 - **A stance known only secondhand.** It is hearsay until the seat it is about confirms it;
   Before a meeting is where the person finds it.
 - **Whose stance it is, when it was only spoken.** What a seat wants is an opinion. If the only
@@ -144,7 +146,7 @@ not about who spoke.
 | seen | Seen {count} times, latest {date} |
 | more written | {count} more documents |
 | panel title | What this report leaves out |
-| panel line | Nobody is named as a speaker, and nothing said is repeated. |
+| panel line | Nobody is named as a speaker, and nothing said is quoted. |
 | left out: words | {count} spoken or seen claims, counted and dated only |
 | left out: secondhand | {count} stances known only secondhand |
 | left out: questions | {count} open questions |
@@ -204,6 +206,12 @@ file, so the rule is a property of the shape and not of the caller.
 
 ## Privacy
 
+What the shape guarantees: no speaker, no quote of a spoken or seen claim, no file name of one,
+no stance that is only spoken or secondhand, and no free text. What it cannot guarantee: an
+answer is the folder's own short wording of a fact ("over 3 million won", "three steps"), and
+a short answer taken from inside a longer remark is shown, because that is what an answer is.
+The page shows exactly what will be copied, so the person reads it before it leaves.
+
 Nothing is sent anywhere; the clipboard is the person's own act. The written quotes are the
 customer's own documents, and their file names are shown as they are in Sources: a person who
 names a file after its author will see that name in the report, on the page, before copying.
@@ -258,3 +266,6 @@ names a file after its author will see that name in the report, on the page, bef
   left out when a spoken claim cites the same file; an answer that is the speaker's own words
   is withheld; only written claims that still stand put an answer on the paper side; and the
   "no answer stands now" case is gone because the list never produces it.
+- 2026-12-04: the same reviewer, on the fixed rules: a file is the same file under another
+  letter case or Unicode form; an answer that holds a whole quote is withheld at any length;
+  the plan now says "quotes" where it said "repeats", and Privacy says what a short answer is.
