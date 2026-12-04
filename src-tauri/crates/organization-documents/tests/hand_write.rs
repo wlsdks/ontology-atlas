@@ -1,6 +1,12 @@
 //! A document and a relation made by hand, against a copy of the committed fixture folder: what
 //! each rule writes, what the folder then reads, every refusal, and Undo.
 
+#![allow(
+    clippy::disallowed_methods,
+    clippy::unwrap_used,
+    reason = "the helpers plant, apply and read the files of a temporary copy of the fixture folder"
+)]
+
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 

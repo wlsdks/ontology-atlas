@@ -78,8 +78,34 @@ ground, lets go. Without a pointer, the canvas carries the map's name and its
 count, and a visually hidden list of the documents as buttons selects as a
 press does. A folder with no documents shows a stage that sends to
 Organization; a folder that cannot be read shows the reason and Read again;
-a codebase folder answers the address as an unknown one. Making nodes and
-relations by hand is not built yet.
+a codebase folder answers the address as an unknown one.
+
+### Making by hand
+
+The forms on the map are not built yet; the rules and commands they call are
+(`organization-documents` `hand_write.rs`, `src-tauri/src/organization/hand.rs`).
+
+- **A new document** has a type and a title (at most 120 visible characters)
+  and no claims; its summary is its title until someone writes one. Its slug
+  is the title's ASCII words, lowercased and hyphenated, or `<type>-<date>`
+  when the title has none (a Korean title), with `-2`, `-3` appended while the
+  path is taken. A title a document of the same type already carries,
+  compared as fact names are, is refused with that document's slug.
+- **A relation** is offered only where the shape's table allows it between
+  the two types, and is never `written`: paper is what the organization
+  wrote, and a person records what they were told (`said`, with the speaker's
+  role) or saw (`seen`). The one sentence, at most a quote's 200 characters
+  and on one line, is saved as `sources/notes/<when>-<n>.md` (`n` the first
+  free number from 1): the date, the speaker's role title for `said`, a blank
+  line and the sentence, nothing else. The claim appended to the document
+  quotes that note, and the read log names it in the same call, so it never
+  waits as an unread source. The document's other bytes and line endings
+  stay as they were. The resulting document passes the write judge an
+  agent's write passes before anything is written.
+- **Undo** takes back what one call wrote (the note and a created document
+  removed, the claim and the log entry cut out) only while every one of those
+  files is still the version the call left; otherwise nothing changes. When a
+  later file of one call fails, the earlier ones are taken back.
 
 ## Starting one
 
