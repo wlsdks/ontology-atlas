@@ -1,7 +1,7 @@
 /**
  * Local spring tug during node drag: the dragged node's per-frame world displacement propagates
  * to its 1-hop and 2-hop neighbours, falling off by hop distance and eased by `stepTugAxis`.
- * Pure math; `use-topology-loop.ts` applies the result.
+ * Pure math; a map's frame loop applies the result.
  */
 
 export interface DragTugSets {
@@ -10,7 +10,7 @@ export interface DragTugSets {
   twoHop: ReadonlySet<string>;
 }
 
-/** BFS out two hops from `draggedNodeId` over `neighborMap` (the shape of `TopologyWorld.neighborMap`). */
+/** BFS out two hops from `draggedNodeId` over `neighborMap`, each node to its neighbours. */
 export function computeDragTugSets(
   neighborMap: ReadonlyMap<string, ReadonlySet<string>>,
   draggedNodeId: string,

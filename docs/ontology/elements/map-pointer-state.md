@@ -6,7 +6,7 @@ title: Map pointer state
 display_en: Map pointer state
 display_ko: 지도 포인터 상태
 domain: domains/human-workbench
-path: src/widgets/ontology-map/interaction/pointer-state-machine.ts
+path: src/shared/lib/map-canvas/pointer/pointer-state-machine.ts
 created_by: "agent:claude-code"
 ---
 
