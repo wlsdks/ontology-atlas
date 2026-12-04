@@ -292,15 +292,16 @@ hands the customer: where the organization's documents no longer describe how it
    an organization writes `organization/_template.md`, an empty `sources/` and the folder's
    README. An existing folder is an organization folder when it holds documents under
    `organization/` and no code concepts.
-2. **Arrive.** The rail shows Organization, Wiki (for Sources), Automations, Agents and Git.
+2. **Arrive.** The rail shows Organization, Automations, Agents and Git.
    The Organization screen opens on one drawing: the three ways of knowing set in a row, a page
    (written), a speech mark (said) and an eye (seen), with a count sitting on each gap between
    them and on the loop from said back to said. The counts are where those two disagree.
    Beside the drawing stand three plain figures: **Secondhand N · Not known yet N · Past due
    N**. Every count is a button that selects the list below; the first with rows is selected on
    arrival.
-3. **Add sources.** The engineer drops notes, transcripts and documents into Sources, as in a
-   wiki folder today.
+3. **Add sources.** The engineer adds notes, transcripts and documents on the Organization
+   screen itself: Add files on the empty stage, or a drop anywhere on the screen. They are
+   copied into `sources/`; Open sources shows that folder in the file manager.
 4. **Read the new sources.** The header's primary action starts one agent turn over the source
    files no claim cites yet, oldest first, at most eight a turn. A sentence under the action
    says what leaves the computer. Each write is judged before it lands for the two things no
@@ -550,3 +551,7 @@ Each line is title, year, and what this spec takes from it.
   the probe section.
 - 2026-12-04: Later item 1 has its own plan, `2026-12-04-organization-before-a-meeting.md`.
 - 2026-12-04: Later item 3 has its own plan, `2026-12-04-organization-chart.md`.
+- 2026-12-04: after the first run by hand in the installed app. Sources are added on the
+  Organization screen and the rail has no Wiki: its Sources tab promised wiki pages this
+  folder never has. While a read runs the screen says how many documents were written. A
+  quote's link to its source still opens the Wiki's Sources tab, which is the gap left.
