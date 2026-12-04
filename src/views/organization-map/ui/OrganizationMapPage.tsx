@@ -18,6 +18,8 @@ type MapState = 'loading' | 'failed' | 'empty' | 'ready';
 
 /** The panel's width (24rem) and its inset (1rem), which a selection pans clear of. */
 const PANEL_INSET_PX = 24 * 16 + 16;
+/** The gap (1rem) between the map's edge, or the panel, and the zoom tiles. */
+const EDGE_INSET_PX = 16;
 
 /**
  * `/organization-map`: an organization folder's documents as a graph to touch. The canvas fills the
@@ -90,7 +92,7 @@ export function OrganizationMapPage() {
             controlsRef={controls}
           />
           <MapKey />
-          <MapZoomControls controls={controls} rightPx={selectedDocument ? PANEL_INSET_PX : 16} />
+          <MapZoomControls controls={controls} rightPx={(selectedDocument ? PANEL_INSET_PX : 0) + EDGE_INSET_PX} />
           {selectedDocument ? (
             <DocumentPanel
               key={selectedDocument.slug}
