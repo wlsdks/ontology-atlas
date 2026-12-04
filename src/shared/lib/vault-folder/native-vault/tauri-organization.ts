@@ -129,6 +129,122 @@ export async function nativeOrganizationOverview(rootPath: string, today: string
   return invoke<OrganizationOverview>('organization_overview', { rootPath, today });
 }
 
+/** A document named by the brief: its slug and its title. */
+export interface MeetingRef {
+  slug: string;
+  title: string;
+}
+
+/** A role document with no standing `ended`: someone who can be in the room. */
+export interface MeetingSeat {
+  slug: string;
+  title: string;
+  /** The standing `held_by`, when there is exactly one. */
+  holder: string | null;
+  /** The standing `in`. */
+  unit: MeetingRef | null;
+  /** How many lines sections 2 to 5 of the brief would hold for this seat alone. */
+  lines: number;
+}
+
+/** One standing answer of a place where accounts differ, and the seats of the room that said it. */
+export interface MeetingSide {
+  answer: string;
+  to: string | null;
+  claims: OverviewClaim[];
+  saidBy: MeetingRef[];
+}
+
+/** A place where accounts differ between two seats of the room. */
+export interface MeetingPlace {
+  slug: string;
+  title: string;
+  says: string;
+  sides: MeetingSide[];
+}
+
+export interface MeetingAsk {
+  slug: string;
+  title: string;
+  text: string;
+}
+
+/** Why a seat could settle a place: it said one side, it is one of the answers, or it decides the document. */
+export type MeetingSettleWhy = 'said' | 'named' | 'decides';
+
+export interface MeetingSettle {
+  slug: string;
+  title: string;
+  says: string;
+  sides: MeetingSide[];
+  why: MeetingSettleWhy;
+  /** The seat's unit, when the line names the unit and not the seat. */
+  throughUnit: MeetingRef | null;
+}
+
+/** A commitment the seat promised, or one promised to it. */
+export interface MeetingPromise {
+  slug: string;
+  title: string;
+  due: string | null;
+  state: string | null;
+  pastDue: boolean;
+  throughUnit: MeetingRef | null;
+}
+
+/** A stance others said about the seat or its unit. */
+export interface MeetingSaidAbout {
+  slug: string;
+  title: string;
+  says: string;
+  saidBy: MeetingRef[];
+  throughUnit: MeetingRef | null;
+}
+
+/** One utterance of the seat: the first standing claim it said in those words, on that day. */
+export interface MeetingWord {
+  slug: string;
+  title: string;
+  says: string;
+  answer: string;
+  to: string | null;
+  claim: OverviewClaim;
+  /** How many other standing claims by the seat rest on the same utterance (source, quote, day). */
+  alsoBacks: number;
+}
+
+/** The brief for one seat of the room. */
+export interface MeetingPerson {
+  seat: MeetingRef;
+  ask: MeetingAsk[];
+  couldSettle: MeetingSettle[];
+  promised: MeetingPromise[];
+  owed: MeetingPromise[];
+  saidAbout: MeetingSaidAbout[];
+  /** Newest first, five utterances at most. */
+  lastWord: MeetingWord[];
+  /** The utterances after the first five. */
+  lastWordMore: number;
+}
+
+export interface MeetingBrief {
+  /** Most lines first. */
+  seats: MeetingSeat[];
+  /** The slugs asked for that are seats, in the order given. */
+  room: string[];
+  /** Empty unless the room holds two or more seats. */
+  betweenThem: MeetingPlace[];
+  /** One per seat of the room, in its order. */
+  people: MeetingPerson[];
+}
+
+/** The brief for the seats of `room` (slugs) on `today` (`YYYY-MM-DD`); `null` outside the installed app. */
+export async function nativeOrganizationMeetingBrief(rootPath: string, room: readonly string[], today: string): Promise<MeetingBrief | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<MeetingBrief>('organization_meeting_brief', { rootPath, room, today });
+}
+
 /**
  * What the crate finds in an agent leaving `text` at the folder path `path`. `refused` holds only
  * what no later correction can undo (a path outside `organization/`, a changed ruling or reading, a

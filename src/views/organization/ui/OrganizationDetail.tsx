@@ -1,20 +1,17 @@
 import { useLayoutEffect, useRef } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { gitHostPlatformFrom } from '@/shared/lib/git/git-install-guide';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import type {
   OverviewAnswer,
-  OverviewClaim,
   OverviewDocument,
   OverviewRelation,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button, controlClass } from '@/shared/ui';
-import { Link } from '@/shared/ui/routing/link';
 
-import { holderOf } from '../model/organization-lists';
-import { BasisMark } from './basis-mark';
+import { ClaimLine } from './ClaimLine';
 import { TypeGlyph } from './type-mark';
 
 const FILE_MANAGER = { macos: 'finder', windows: 'explorer', linux: 'other' } as const;
@@ -22,8 +19,6 @@ const FILE_MANAGER = { macos: 'finder', windows: 'explorer', linux: 'other' } as
 function fileManager(): 'finder' | 'explorer' | 'other' {
   return typeof navigator === 'undefined' ? 'other' : FILE_MANAGER[gitHostPlatformFrom(navigator.userAgent)];
 }
-
-const fileName = (path: string) => path.split('/').pop() ?? path;
 
 /** The newest ruling among an answer's claims. */
 function ruledOutOn(answer: OverviewAnswer): string {
@@ -53,6 +48,7 @@ export function OrganizationDetail({
   rulingBlockedReason,
   onRule,
   onShowDocument,
+  onBackToBrief,
 }: {
   document: OverviewDocument;
   documents: ReadonlyMap<string, OverviewDocument>;
@@ -63,6 +59,8 @@ export function OrganizationDetail({
   rulingBlockedReason: string | null;
   onRule: (relation: OverviewRelation, answer: OverviewAnswer) => void;
   onShowDocument: (slug: string) => void;
+  /** Present when the document was opened from the meeting brief, which it returns to. */
+  onBackToBrief?: () => void;
 }) {
   const t = useTranslations('organization');
   const scrollerRef = useRef<HTMLElement | null>(null);
@@ -97,6 +95,11 @@ export function OrganizationDetail({
       className="flex min-w-0 max-w-[var(--measure-prose)] flex-col gap-5 pb-6"
     >
       <div data-detail-title className="sticky top-0 z-10 flex min-w-0 flex-col gap-1 bg-[color:var(--color-canvas)] pb-3 pt-1">
+        {onBackToBrief ? (
+          <button type="button" data-testid="organization-back-to-brief" onClick={onBackToBrief} className={cn(linkClass, 'self-start pb-1')}>
+            {t('meeting.backToBrief')}
+          </button>
+        ) : null}
         <p className="flex items-center gap-1.5 text-label text-[color:var(--color-text-tertiary)]">
           <TypeGlyph type={document.type} />
           <span>{t(`types.${document.type}`)}</span>
@@ -246,47 +249,5 @@ function RelationBlock({
         );
       })}
     </div>
-  );
-}
-
-function ClaimLine({ claim, documents, titleOf }: {
-  claim: OverviewClaim;
-  documents: ReadonlyMap<string, OverviewDocument>;
-  titleOf: (slug: string) => string;
-}) {
-  const t = useTranslations('organization');
-  const format = useFormatter();
-  const when = new Date(`${claim.when}T00:00:00`);
-  const age = Number.isNaN(when.getTime()) ? null : format.relativeTime(when, { now: new Date() });
-  const holder = claim.by ? holderOf(documents, claim.by) : '';
-  return (
-    <li data-testid="organization-claim" data-basis={claim.basis} className="flex min-w-0 flex-col gap-0.5">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-label text-[color:var(--color-text-tertiary)]">
-        <BasisMark basis={claim.basis} />
-        {claim.by ? (
-          <span data-testid="organization-claim-speaker" className="text-[color:var(--color-text-secondary)]">
-            {titleOf(claim.by)}{holder ? ` · ${holder}` : ''}
-          </span>
-        ) : null}
-        <span data-testid="organization-claim-when" className="tabular-nums">{claim.when}{age ? ` · ${age}` : ''}</span>
-      </div>
-      <p data-testid="organization-claim-quote" className="break-words text-body text-[color:var(--color-text-secondary)]">
-        “{claim.quote}”
-      </p>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-label">
-        <Link
-          to="/$locale/library/"
-          search={{ tab: 'sources' }}
-          data-testid="organization-claim-source"
-          title={claim.source}
-          className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent' }), 'font-mono')}
-        >
-          {fileName(claim.source)}
-        </Link>
-        {claim.quoteChecked ? null : (
-          <span data-testid="organization-claim-unchecked" className="text-[color:var(--color-status-warning)]">{t('quoteUnchecked')}</span>
-        )}
-      </div>
-    </li>
   );
 }

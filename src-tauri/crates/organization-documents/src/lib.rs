@@ -2,6 +2,7 @@
 
 mod document_judgement;
 mod folder_read;
+mod meeting_brief;
 mod organization_document;
 mod overview;
 mod read_log;
@@ -16,6 +17,10 @@ pub use document_judgement::{
 };
 pub use folder_read::{
     folder_types, is_organization_document, judge_folder, read_folder, FolderRead, ReadDocument,
+};
+pub use meeting_brief::{
+    meeting_brief, Ask, DocumentReference, MeetingBrief, Person, Place, Promise, SaidAbout, Seat,
+    Settle, SettleReason, Side, Word,
 };
 pub use organization_document::{
     my_reading_of, ClaimsField, FieldValue, OpenQuestion, OrganizationDocument, RawClaim,

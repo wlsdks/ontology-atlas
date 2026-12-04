@@ -1,5 +1,5 @@
-//! The organization folder's commands: the Organization screen's one read, the judge of an
-//! agent's write, a person's ruling and its Undo, and the read log. The rules are
+//! The organization folder's commands: the Organization screen's one read, the brief before a
+//! meeting, the judge of an agent's write, a person's ruling and its Undo, and the read log. The rules are
 //! `organization_documents`; reads run on the folder's read pool, and every write goes through
 //! the path a person's save takes, checked against the version that was read.
 
@@ -7,9 +7,9 @@ use std::collections::BTreeSet;
 
 use confined_files::VaultRoot;
 use organization_documents::{
-    append_read_entry, judge_write, overview, read_folder, read_sources,
-    refuse_outside_organization, restore_ruled_out, rule_out, CurrentFile, Overview, RulingRefusal,
-    Unreadable, WriteJudgement, READ_LOG_PATH, READ_LOG_SLUG,
+    append_read_entry, judge_write, meeting_brief, overview, read_folder, read_sources,
+    refuse_outside_organization, restore_ruled_out, rule_out, CurrentFile, MeetingBrief, Overview,
+    RulingRefusal, Unreadable, WriteJudgement, READ_LOG_PATH, READ_LOG_SLUG,
 };
 use serde::Serialize;
 
@@ -150,6 +150,22 @@ pub(crate) async fn organization_overview(
     let vault = open(&root_path)?;
     Ok(run_on(Pool::Read, move || {
         Ok(overview(&read_folder(&vault), &today))
+    })
+    .await?)
+}
+
+/// The brief before a meeting of the seats in `room` (role slugs, in the order the person ticked
+/// them) for the granted folder at `root_path` on `today`. A slug that is no seat is dropped; only
+/// a folder that is not granted or cannot be opened fails the call.
+#[tauri::command]
+pub(crate) async fn organization_meeting_brief(
+    root_path: String,
+    room: Vec<String>,
+    today: String,
+) -> Result<MeetingBrief, String> {
+    let vault = open(&root_path)?;
+    Ok(run_on(Pool::Read, move || {
+        Ok(meeting_brief(&read_folder(&vault), &room, &today))
     })
     .await?)
 }
@@ -630,6 +646,33 @@ mod tests {
                 write_dated_long_ago(&target, &std::fs::read(entry.path()).unwrap());
             }
         }
+    }
+
+    #[test]
+    fn the_meeting_brief_refuses_a_folder_not_granted_or_missing_and_reads_a_granted_one() {
+        let folder = Folder::plant("meeting-brief");
+        let brief_of = |root: String| {
+            block_on(organization_meeting_brief(
+                root,
+                vec!["organization/roles/claims-team-lead".into()],
+                "2026-11-25".into(),
+            ))
+        };
+        let refused = brief_of(folder.base.join("elsewhere").to_string_lossy().to_string());
+        assert_eq!(refused, Err("vault-root-not-granted".to_string()));
+        assert!(brief_of(folder.base.join("gone").to_string_lossy().to_string()).is_err());
+
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("crates/organization-documents/tests/fixtures/folder");
+        let _ = std::fs::remove_dir_all(folder.path("organization"));
+        copy_folder(&fixture, &folder.vault);
+        let json = serde_json::to_value(brief_of(folder.root()).unwrap()).unwrap();
+        assert_eq!(
+            json["room"],
+            serde_json::json!(["organization/roles/claims-team-lead"])
+        );
+        assert_eq!(json["people"][0]["seat"]["title"], "Claims team lead");
+        assert_eq!(json["seats"].as_array().map(Vec::len), Some(4));
     }
 
     /// The committed fixture, end to end through the commands the screen calls: a place where

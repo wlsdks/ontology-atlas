@@ -117,6 +117,46 @@ The page reads the folder when it opens, then once per burst of changes
 (300 ms after the last), never while a turn of the folder runs (the turn's
 end reads it once), and never with two reads in flight.
 
+## Before a meeting
+
+**Before a meeting** in the page header toggles a second view in place of the
+drawing and the list; pressed again, the screen returns with the selection it
+had. Its plan is [the spec](../specs/2026-12-04-organization-before-a-meeting.md).
+
+On the left are the seats: every role document with no standing `ended`, each
+with its holder (the one standing `held_by`), its unit (the standing `in`) and
+how many lines its brief holds, most lines first. The list is one tab stop:
+Up, Down, Home and End move, Space or a click ticks. The ticked seats are the
+room, kept in the address as `room` (comma-separated slugs, in the order
+ticked), so a reload shows the same brief; a slug that is no seat is dropped
+from the address. Narrow widths stack the list above the brief.
+
+On the right is the brief for the room, which `organization_meeting_brief`
+computes in Rust from the folder's claims; the screen draws it and decides no
+rule. First, with two or more seats, **They said different things**: each
+place where two seats of the room said different standing answers, each
+answer with its claims. Then, per seat, **Ask** (open questions naming the
+seat), **Could settle** (other places where accounts differ, each saying why:
+said one side, is one of the answers, or decides this), **Promised** and
+**Owed to them** (open commitments, past due marked), **Said about them**
+(stances others said about the seat or its unit), and **Last said** (its five
+newest standing claims and how many more). A line that reaches the seat
+through its unit says so. A section with nothing is left out; a seat with
+nothing says so in one line. With no seat ticked the right side asks who will
+be in the room; a folder with no seat says the seats come from the sources.
+
+Every line opens its document in the ordinary detail, scrolled to the
+relation it is about; the meeting view closes and **Back to the brief** in
+the detail reopens it with the same room. **Copy the brief** puts it on the
+clipboard as a Markdown checklist headed with the date and the seats, every
+line with its document's file, and every line drawn from a claim with its
+words, speaker, date and source.
+
+The brief is read when the view opens and when the room changes, one read in
+flight at a time. While a turn of the folder runs it stays as it was, and it
+is read once when the turn ends. Opening the view, ticking and copying start
+no agent and send nothing out of the computer.
+
 ## Reading the new sources
 
 **Read the new sources** starts one agent turn over at most eight of the

@@ -1,0 +1,456 @@
+{
+  "betweenThem": [],
+  "people": [
+    {
+      "ask": [],
+      "couldSettle": [
+        {
+          "says": "decided_by",
+          "sides": [
+            {
+              "answer": "Claims team lead",
+              "claims": [
+                {
+                  "basis": "written",
+                  "by": null,
+                  "quote": "A refund above the threshold is approved by the claims team lead.",
+                  "quoteChecked": true,
+                  "ruledOut": null,
+                  "since": null,
+                  "source": "sources/2025-06-01-claims-manual.md",
+                  "until": null,
+                  "when": "2025-06-01"
+                }
+              ],
+              "saidBy": [],
+              "to": "organization/roles/claims-team-lead"
+            },
+            {
+              "answer": "Finance lead",
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/claims-team-lead",
+                  "quote": "Claims lead: Above 500 we get the finance lead to sign.",
+                  "quoteChecked": true,
+                  "ruledOut": null,
+                  "since": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "until": null,
+                  "when": "2026-11-12"
+                }
+              ],
+              "saidBy": [
+                {
+                  "slug": "organization/roles/claims-team-lead",
+                  "title": "Claims team lead"
+                }
+              ],
+              "to": "organization/roles/finance-lead"
+            }
+          ],
+          "slug": "organization/decisions/refund-threshold",
+          "throughUnit": null,
+          "title": "Refund threshold",
+          "why": "said"
+        },
+        {
+          "says": "takes",
+          "sides": [
+            {
+              "answer": "2 days",
+              "claims": [
+                {
+                  "basis": "written",
+                  "by": null,
+                  "quote": "A refund approval takes 2 days.",
+                  "quoteChecked": true,
+                  "ruledOut": null,
+                  "since": null,
+                  "source": "sources/2025-06-01-claims-manual.md",
+                  "until": null,
+                  "when": "2025-06-01"
+                }
+              ],
+              "saidBy": [],
+              "to": null
+            },
+            {
+              "answer": "9 days",
+              "claims": [
+                {
+                  "basis": "seen",
+                  "by": null,
+                  "quote": "Watched a refund go through: it took 9 days from request to payment.",
+                  "quoteChecked": true,
+                  "ruledOut": null,
+                  "since": null,
+                  "source": "sources/2026-11-20-shadowing.md",
+                  "until": null,
+                  "when": "2026-11-20"
+                }
+              ],
+              "saidBy": [],
+              "to": null
+            }
+          ],
+          "slug": "organization/work/refund-approval",
+          "throughUnit": null,
+          "title": "Refund approval",
+          "why": "decides"
+        }
+      ],
+      "lastWord": [
+        {
+          "alsoBacks": 0,
+          "answer": "700",
+          "claim": {
+            "basis": "said",
+            "by": "organization/roles/claims-team-lead",
+            "quote": "Claims lead: the threshold is 700 since the new policy.",
+            "quoteChecked": true,
+            "ruledOut": null,
+            "since": null,
+            "source": "sources/2026-11-20-shadowing.md",
+            "until": null,
+            "when": "2026-11-20"
+          },
+          "says": "threshold",
+          "slug": "organization/decisions/refund-threshold",
+          "title": "Refund threshold",
+          "to": null
+        },
+        {
+          "alsoBacks": 0,
+          "answer": "Finance lead",
+          "claim": {
+            "basis": "said",
+            "by": "organization/roles/claims-team-lead",
+            "quote": "Claims lead: Above 500 we get the finance lead to sign.",
+            "quoteChecked": true,
+            "ruledOut": null,
+            "since": null,
+            "source": "sources/2026-11-12-finance-meeting.md",
+            "until": null,
+            "when": "2026-11-12"
+          },
+          "says": "decided_by",
+          "slug": "organization/decisions/refund-threshold",
+          "title": "Refund threshold",
+          "to": "organization/roles/finance-lead"
+        },
+        {
+          "alsoBacks": 0,
+          "answer": "Claims team",
+          "claim": {
+            "basis": "said",
+            "by": "organization/roles/claims-team-lead",
+            "quote": "Claims lead: My team wants refunds paid faster.",
+            "quoteChecked": true,
+            "ruledOut": null,
+            "since": null,
+            "source": "sources/2026-11-12-finance-meeting.md",
+            "until": null,
+            "when": "2026-11-12"
+          },
+          "says": "wanted_by",
+          "slug": "organization/goals/faster-refunds",
+          "title": "Faster refunds",
+          "to": "organization/units/claims-team"
+        },
+        {
+          "alsoBacks": 0,
+          "answer": "Finance",
+          "claim": {
+            "basis": "said",
+            "by": "organization/roles/claims-team-lead",
+            "quote": "Claims lead: Finance will push back on faster refunds.",
+            "quoteChecked": true,
+            "ruledOut": null,
+            "since": null,
+            "source": "sources/2026-11-12-finance-meeting.md",
+            "until": null,
+            "when": "2026-11-12"
+          },
+          "says": "opposed_by",
+          "slug": "organization/goals/faster-refunds",
+          "title": "Faster refunds",
+          "to": "organization/units/finance"
+        },
+        {
+          "alsoBacks": 0,
+          "answer": "Finance lead",
+          "claim": {
+            "basis": "said",
+            "by": "organization/roles/claims-team-lead",
+            "quote": "Claims lead: The finance lead does not want faster refunds either.",
+            "quoteChecked": true,
+            "ruledOut": null,
+            "since": null,
+            "source": "sources/2026-11-12-finance-meeting.md",
+            "until": null,
+            "when": "2026-11-12"
+          },
+          "says": "opposed_by",
+          "slug": "organization/goals/faster-refunds",
+          "title": "Faster refunds",
+          "to": "organization/roles/finance-lead"
+        }
+      ],
+      "lastWordMore": 3,
+      "owed": [],
+      "promised": [],
+      "saidAbout": [],
+      "seat": {
+        "slug": "organization/roles/claims-team-lead",
+        "title": "Claims team lead"
+      }
+    },
+    {
+      "ask": [
+        {
+          "slug": "organization/systems/ledger",
+          "text": "Who owns the ledger?",
+          "title": "Ledger"
+        }
+      ],
+      "couldSettle": [
+        {
+          "says": "due",
+          "sides": [
+            {
+              "answer": "2026-11-15",
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/finance-lead",
+                  "quote": "Finance lead: I will send ledger access by November 15.",
+                  "quoteChecked": true,
+                  "ruledOut": null,
+                  "since": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "until": null,
+                  "when": "2026-11-12"
+                }
+              ],
+              "saidBy": [
+                {
+                  "slug": "organization/roles/finance-lead",
+                  "title": "Finance lead"
+                }
+              ],
+              "to": null
+            },
+            {
+              "answer": "2026-11-18",
+              "claims": [
+                {
+                  "basis": "seen",
+                  "by": null,
+                  "quote": "Ledger access promised again, now by November 18.",
+                  "quoteChecked": true,
+                  "ruledOut": null,
+                  "since": null,
+                  "source": "sources/2026-11-20-shadowing.md",
+                  "until": null,
+                  "when": "2026-11-20"
+                }
+              ],
+              "saidBy": [],
+              "to": null
+            }
+          ],
+          "slug": "organization/commitments/ledger-access",
+          "throughUnit": null,
+          "title": "Ledger access",
+          "why": "said"
+        },
+        {
+          "says": "decided_by",
+          "sides": [
+            {
+              "answer": "Claims team lead",
+              "claims": [
+                {
+                  "basis": "written",
+                  "by": null,
+                  "quote": "A refund above the threshold is approved by the claims team lead.",
+                  "quoteChecked": true,
+                  "ruledOut": null,
+                  "since": null,
+                  "source": "sources/2025-06-01-claims-manual.md",
+                  "until": null,
+                  "when": "2025-06-01"
+                }
+              ],
+              "saidBy": [],
+              "to": "organization/roles/claims-team-lead"
+            },
+            {
+              "answer": "Finance lead",
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/claims-team-lead",
+                  "quote": "Claims lead: Above 500 we get the finance lead to sign.",
+                  "quoteChecked": true,
+                  "ruledOut": null,
+                  "since": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "until": null,
+                  "when": "2026-11-12"
+                }
+              ],
+              "saidBy": [
+                {
+                  "slug": "organization/roles/claims-team-lead",
+                  "title": "Claims team lead"
+                }
+              ],
+              "to": "organization/roles/finance-lead"
+            }
+          ],
+          "slug": "organization/decisions/refund-threshold",
+          "throughUnit": null,
+          "title": "Refund threshold",
+          "why": "named"
+        }
+      ],
+      "lastWord": [
+        {
+          "alsoBacks": 4,
+          "answer": "Finance lead",
+          "claim": {
+            "basis": "said",
+            "by": "organization/roles/finance-lead",
+            "quote": "Finance lead: I will send ledger access by November 15.",
+            "quoteChecked": true,
+            "ruledOut": null,
+            "since": null,
+            "source": "sources/2026-11-12-finance-meeting.md",
+            "until": null,
+            "when": "2026-11-12"
+          },
+          "says": "promised_by",
+          "slug": "organization/commitments/ledger-access",
+          "title": "Ledger access",
+          "to": "organization/roles/finance-lead"
+        },
+        {
+          "alsoBacks": 0,
+          "answer": "Finance lead",
+          "claim": {
+            "basis": "said",
+            "by": "organization/roles/finance-lead",
+            "quote": "Finance lead: I am against faster refunds until the audit is done.",
+            "quoteChecked": true,
+            "ruledOut": null,
+            "since": null,
+            "source": "sources/2026-11-12-finance-meeting.md",
+            "until": null,
+            "when": "2026-11-12"
+          },
+          "says": "opposed_by",
+          "slug": "organization/goals/faster-refunds",
+          "title": "Faster refunds",
+          "to": "organization/roles/finance-lead"
+        },
+        {
+          "alsoBacks": 0,
+          "answer": "Finance",
+          "claim": {
+            "basis": "said",
+            "by": "organization/roles/finance-lead",
+            "quote": "Finance lead: I run the finance team.",
+            "quoteChecked": true,
+            "ruledOut": null,
+            "since": null,
+            "source": "sources/2026-11-12-finance-meeting.md",
+            "until": null,
+            "when": "2026-11-12"
+          },
+          "says": "in",
+          "slug": "organization/roles/finance-lead",
+          "title": "Finance lead",
+          "to": "organization/units/finance"
+        }
+      ],
+      "lastWordMore": 0,
+      "owed": [],
+      "promised": [
+        {
+          "due": "2026-11-18",
+          "pastDue": true,
+          "slug": "organization/commitments/ledger-access",
+          "state": "promised",
+          "throughUnit": null,
+          "title": "Ledger access"
+        }
+      ],
+      "saidAbout": [
+        {
+          "saidBy": [
+            {
+              "slug": "organization/roles/claims-team-lead",
+              "title": "Claims team lead"
+            }
+          ],
+          "says": "opposed_by",
+          "slug": "organization/goals/faster-refunds",
+          "throughUnit": {
+            "slug": "organization/units/finance",
+            "title": "Finance"
+          },
+          "title": "Faster refunds"
+        }
+      ],
+      "seat": {
+        "slug": "organization/roles/finance-lead",
+        "title": "Finance lead"
+      }
+    }
+  ],
+  "room": [
+    "organization/roles/claims-team-lead",
+    "organization/roles/finance-lead"
+  ],
+  "seats": [
+    {
+      "holder": null,
+      "lines": 5,
+      "slug": "organization/roles/finance-lead",
+      "title": "Finance lead",
+      "unit": {
+        "slug": "organization/units/finance",
+        "title": "Finance"
+      }
+    },
+    {
+      "holder": "Rui",
+      "lines": 2,
+      "slug": "organization/roles/claims-team-lead",
+      "title": "Claims team lead",
+      "unit": {
+        "slug": "organization/units/claims-team",
+        "title": "Claims team"
+      }
+    },
+    {
+      "holder": null,
+      "lines": 1,
+      "slug": "organization/roles/engineer",
+      "title": "Engineer",
+      "unit": {
+        "slug": "organization/units/claims-team",
+        "title": "Claims team"
+      }
+    },
+    {
+      "holder": null,
+      "lines": 0,
+      "slug": "organization/roles/ops-manager",
+      "title": "Operations manager",
+      "unit": null
+    }
+  ]
+}
