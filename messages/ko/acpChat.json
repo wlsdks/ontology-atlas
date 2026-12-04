@@ -237,6 +237,7 @@
     "fetch": "가져오기"
   },
   "fullRequest": "요청 전문",
+  "sentRequest": "보낸 내용 보기",
   "firstMapRequest": "코드를 읽고 첫 지도를 만들어 줘",
   "seatedDetail": "이 화면이 추가한 지시 {lines, number}줄",
   "toolRepeat": "같은 호출 {count}번",

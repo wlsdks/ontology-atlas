@@ -15,16 +15,18 @@ import {
   partitionByDeclined,
   readDeclinedCandidates,
   rememberDeclinedCandidates,
+  reportAddedSources,
+  reportAddSourcesFailure,
+  reportCopiedSources,
   startSourceCopy,
-  summarizeAddSources,
   withoutImportedNames,
+  type CopyRequest,
   type DiscoveryOutcome,
 } from "@/features/library";
 import { revealTauriSourcesFolder } from "@/shared/lib/vault-folder/native-vault/tauri-library-sources";
 import { revealTauriVaultFile } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
 import { useToast } from "@/shared/ui";
 import { hostFileManager } from "./file-manager";
-import type { CopyRequest } from "./source-drop";
 
 /** Found files in the open folder lead; files only a bound code root holds stay a suggestion. */
 function splitByRoot(candidates: readonly SourceCandidate[], openRoot: string) {
@@ -83,27 +85,13 @@ export function useLibrarySources({
     })
       .then(async (outcome) => {
         if (outcome.cancelled) { feedback.finish(outcome); return; }
-        const { added, duplicate, failed } = summarizeAddSources(outcome);
-        if (added > 0) toast.show(t("sources.added", { count: added }), "success");
-        if (duplicate > 0) {
-          const first = outcome.results.find((row) => row.status === "duplicate");
-          toast.show(
-            t("sources.duplicate", { count: duplicate, path: first?.relativePath ?? "" }),
-            "info",
-          );
-        }
-        if (failed > 0) toast.show(t("sources.failed", { count: failed }), "error");
+        reportAddedSources(outcome, { t, toast });
         await localVault.refresh();
         feedback.finish(outcome);
       })
-      .catch((error) => {
+      .catch((error: unknown) => {
         feedback.fail();
-        toast.show(
-          t("sources.failedReason", {
-            reason: error instanceof Error ? error.message : String(error),
-          }),
-          "error",
-        );
+        reportAddSourcesFailure(error, { t, toast });
       })
       .finally(() => setBusy(false));
   }, [handle, busy, beginSourceImport, setBusy, nativeVaultRootPath, t, toast, localVault]);
@@ -149,7 +137,7 @@ export function useLibrarySources({
   const startCopy = useCallback((request: CopyRequest) => {
     void startSourceCopy(vaultScope, request.plan).then(async (job) => {
       if (!job) return;
-      if (job.added > 0) toast.show(t("sources.added", { count: job.added }), "success");
+      reportCopiedSources(job, { t, toast });
       await localVault.refresh();
       void runDiscovery();
     });
@@ -176,36 +164,15 @@ export function useLibrarySources({
           const { importTauriSourceFiles } = await import("@/shared/lib/vault-folder/native-vault/tauri-library-sources");
           const absolute = chosen.map((candidate) => `${candidate.rootPath}/${candidate.relativePath}`);
           const results = (await importTauriSourceFiles(nativeVaultRootPath, absolute)) ?? [];
-          reportAddOutcome(summarizeAddSources({ results, cancelled: false }));
+          reportAddedSources({ results, cancelled: false }, { t, toast });
           setFindOpen(false);
           await localVault.refresh();
         } catch (error) {
-          toast.show(
-            t("sources.failedReason", {
-              reason: error instanceof Error ? error.message : String(error),
-            }),
-            "error",
-          );
+          reportAddSourcesFailure(error, { t, toast });
         } finally {
           setBusy(false);
         }
       })();
-
-      function reportAddOutcome({
-        added,
-        duplicate,
-        failed,
-      }: {
-        added: number;
-        duplicate: number;
-        failed: number;
-      }) {
-        if (added > 0) toast.show(t("sources.added", { count: added }), "success");
-        if (duplicate > 0) {
-          toast.show(t("sources.duplicate", { count: duplicate, path: "" }), "info");
-        }
-        if (failed > 0) toast.show(t("sources.failed", { count: failed }), "error");
-      }
     },
     [localVault, nativeVaultRootPath, setBusy, t, toast, vaultScope],
   );

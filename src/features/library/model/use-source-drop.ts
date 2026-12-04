@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { readSourceCopy, subscribeSourceCopy, type SourceCopyJob } from "@/features/library";
+import { readSourceCopy, subscribeSourceCopy, type SourceCopyJob } from "../lib/sources/add-sources";
 import {
   armTauriSourceDrop,
   subscribeTauriSourceDrop,
@@ -10,7 +10,7 @@ import {
   requestFromNativeOffer,
   requestHasNews,
   type CopyRequest,
-} from "./source-drop";
+} from "../lib/sources/source-drop";
 
 /** The running or last copy of this folder, from the store that outlives the stage. */
 export function useSourceCopy(scope: string): SourceCopyJob | null {

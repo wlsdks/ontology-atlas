@@ -1,4 +1,4 @@
-import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it } from 'vitest';
 
@@ -26,7 +26,16 @@ describe('a request of a run in the conversation', () => {
     expect(userLine()).toHaveTextContent('Map the rest of the code · request 2');
     expect(screen.queryByText('the whole instruction')).toBeNull();
     fireEvent.click(screen.getByTestId('acp-chat-request-full'));
-    expect(screen.getByText('the whole instruction')).toBeInTheDocument();
+    // The one quiet action opens exactly what was sent, nothing added or dropped.
+    expect(within(screen.getByTestId('acp-chat-request-dialog')).getByText('the whole instruction', { normalizer: (text) => text })).toBeInTheDocument();
+  });
+
+  it('shows Organization\'s one line for its request and keeps the sent text byte for byte', () => {
+    const sent = 'Read the new sources in this organization folder.\n\n```data\nsources/2026-11-25-standup.md\n```\n';
+    renderRequest(sent, 'ko', '새 자료 1개 읽기');
+    expect(userLine()).toHaveTextContent(/^새 자료 1개 읽기$/);
+    fireEvent.click(screen.getByText('보낸 내용 보기'));
+    expect(within(screen.getByTestId('acp-chat-request-dialog')).getByText((_content, element) => element?.tagName === 'P' && element.textContent === sent)).toBeInTheDocument();
   });
 
   it.each([

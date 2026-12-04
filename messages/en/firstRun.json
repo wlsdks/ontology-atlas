@@ -31,8 +31,8 @@
   "shapeMapBody": "Starter concepts and agent skills for describing what the code builds and why. No wiki.",
   "shapeBothTitle": "Both",
   "shapeBothBody": "The map and the wiki side by side, with the wiki able to propose concepts to the map.",
-  "shapeSeparateLabel": "A separate kind of folder",
-  "shapeOrganizationTitle": "An organization",
-  "shapeOrganizationBody": "How a customer's organization really runs, from your notes and their documents. No code is read.",
+  "shapeSeparateLabel": "For engineers working inside a customer (FDE)",
+  "shapeOrganizationTitle": "A customer's organization",
+  "shapeOrganizationBody": "Put in your meeting notes, minutes and their documents, and see who decides what and where paper and practice differ. No code is read.",
   "shapeBack": "Back"
 }

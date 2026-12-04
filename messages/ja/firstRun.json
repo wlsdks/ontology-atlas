@@ -31,8 +31,8 @@
   "shapeMapBody": "コードが何を作り、なぜそうなのかを記述するための概念とエージェントスキルのスターターです。Wikiはありません。",
   "shapeBothTitle": "両方",
   "shapeBothBody": "マップとWikiを並べて使います。Wikiからマップへ概念を提案することもできます。",
-  "shapeSeparateLabel": "別に使うフォルダ",
-  "shapeOrganizationTitle": "組織",
-  "shapeOrganizationBody": "顧客の組織が実際にどう動いているかを、自分のメモと受け取った文書から整理します。コードは読みません。",
+  "shapeSeparateLabel": "顧客先で働くエンジニア（FDE）向け",
+  "shapeOrganizationTitle": "顧客の組織",
+  "shapeOrganizationBody": "打ち合わせのメモ、議事録、受け取った文書を入れると、誰が何を決めるのか、文書と実際がどこで違うのかを整理します。コードは読みません。",
   "shapeBack": "戻る"
 }

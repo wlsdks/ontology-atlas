@@ -24,6 +24,10 @@ test.describe("organization screen", () => {
     await expect(page.getByTestId("organization-figure-notKnown")).toHaveAttribute("data-count", "5");
     await expect(page.getByTestId("organization-figure-pastDue")).toHaveAttribute("data-count", "1");
 
+    // Nothing waits to be read: no read action, and no sentence about the agent's traffic at rest.
+    await expect(page.getByTestId("organization-read-sources")).toHaveCount(0);
+    await expect(page.getByTestId("organization-read-note")).toHaveCount(0);
+
     // The list is named by its heading: the pair's two marks and how many places.
     await expect(page.getByRole("listbox", { name: /Written\s*≠\s*Said\s*2/ })).toBeVisible();
     await expect(page.getByTestId("organization-everything")).toHaveText("Show everything");
@@ -53,7 +57,7 @@ test.describe("organization screen", () => {
     await expect(lead.getByTestId("organization-claim")).toHaveAttribute("data-basis", "written");
 
     await finance.getByTestId("organization-settle").click();
-    await expect(page.getByText("Ruled out 1")).toBeVisible();
+    await expect(page.getByText("Ruled out the other answer")).toBeVisible();
     await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "1");
     await expect(lead).toHaveAttribute("data-standing", "false");
     await expect(lead.getByTestId("organization-answer-retired")).toContainText("Ruled out");
@@ -147,6 +151,16 @@ test.describe("organization read-the-sources turn", () => {
     expect(request).toContain("organization/work/refund-approval | work | Refund approval |  | refunds a month\n");
     // An organization folder's sessions carry no Atlas concept tools.
     expect(await sessionServers(page, harness)).toEqual([[]]);
+    // The conversation shows the request as one line; what was sent opens whole in a dialog.
+    const dock = page.getByTestId("organization-agent-dock");
+    await expect(dock.locator('[data-acp-entry="user"]')).toHaveText("Read 2 new sources");
+    await dock.getByTestId("acp-chat-request-full").click();
+    await expect(page.getByTestId("acp-chat-request-dialog")).toContainText(request.trim().split("\n")[0]);
+    await expect(page.getByTestId("acp-chat-request-dialog")).toContainText("sources/2026-11-26-review.md");
+    await page.getByTestId("acp-chat-request-dialog").getByRole("button", { name: "Close" }).click();
+    await expect(page.getByTestId("acp-chat-request-dialog")).toHaveCount(0);
+    // Away from the list while it runs, the end of the turn brings the list and its sentence back.
+    await page.getByTestId("organization-view-chart").click();
 
     await expect(page.getByTestId("organization-drawing-working")).toBeVisible();
     await expect(page.getByTestId("app-nav-rail-item-organization")).toHaveAttribute("data-work-run", "running");
@@ -156,6 +170,7 @@ test.describe("organization read-the-sources turn", () => {
     await setOverview(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [REVIEW] });
     await harness.answer(page, "Done.");
 
+    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-view", "list");
     await expect(page.getByTestId("organization-after-turn")).toHaveText(
       "1 claims added · 1 new places where accounts differ · 0 things no longer unknown",
     );

@@ -62,13 +62,25 @@ out.
   reads nothing and sends nothing there.
 - **The folder being read:** the shared wait. A read that fails says so, with
   Read again; it is never shown as an empty folder.
-- **No documents and no sources:** a stage whose one action, Open Sources,
-  opens the Wiki's Sources. **Sources waiting and no documents:** the same
-  stage, whose line counts the sources waiting and says reading them writes
-  the first documents, with Read the new sources.
+- **No documents and no sources:** a stage that asks for files to be dropped
+  there or added with its primary action, Add files: the Wiki's own picker and
+  copy into `sources/`, under the Wiki's line that files are copied and the
+  originals are not moved or deleted; the Wiki's toasts say how many were
+  added, already there or not copied. When the copy ends the folder is read
+  again and the stage turns, in place, into the next one. **Sources waiting and no documents:** the same stage, whose line counts
+  the sources waiting and says reading them writes the first documents, with
+  Read the new sources. Both stages keep Open Sources as a quiet link to the
+  Wiki's Sources, for looking at what the folder holds.
+- **Dropping files**, in every state of an organization folder and every
+  view, copies them into `sources/` as the Wiki's drop does: the page is
+  outlined while files are over it, a large drop asks first, and the Wiki's
+  copy line (progress, Stop, what was skipped and why) stands at the bottom
+  of the page until it is closed; the folder is then read again.
 - **Documents present:** the page header gains a switch with four
   positions, **List**, **Org chart**, **Before a meeting** and **Report**, which stands in
-  the same place in every view. The address keeps the view the person chose
+  the same place in every view. Read the new sources stands in the header,
+  and the sentence about what leaves the computer beside the lede, only while
+  sources wait. The address keeps the view the person chose
   (`view`); an address that names none opens the org chart when the folder
   holds a unit or a seat, and the list (the drawing, the list and the detail)
   when it holds neither. An older address with only `room` opens Before a
@@ -109,8 +121,8 @@ mark, speaker and holder, date and age, quote and source file. A retired
 answer is struck through with why: Ruled out on a date, Replaced, No longer
 exists, How it was, or Earlier word. Where accounts differ, each standing
 answer offers **This is how it is**: `organization_rule` rules the others out
-with today's date, the folder is read again, and a toast counts the claims
-that ruling ruled out and offers Undo. `organization_rule` answers which
+with today's date, the folder is read again, and a toast says how many other
+answers it ruled out and offers Undo. `organization_rule` answers which
 claims it ruled out and the date; Undo hands exactly those to
 `organization_restore`, so undoing a later ruling never undoes an earlier one
 of the same relation. Open questions name the role to ask. When the person
@@ -302,7 +314,10 @@ request names the folder, the files and the existing documents (slug, type,
 title, holder and the names of their facts) only inside fenced data blocks, and
 asks for a fact for each count, duration, deadline, limit or system gap that
 would change a decision about the project. It hands over
-`organization/_template.md`.
+`organization/_template.md`. The conversation shows the request as one line,
+Read 2 new sources (a repair turn: Ask to correct 3 set aside), with See what
+was sent, which opens the whole request in a dialog; the agent receives it
+unchanged.
 
 ### What is judged when
 
@@ -371,7 +386,9 @@ sent and not read stays unread. After the turn, or after its repair turn when
 one was sent, the page says from the read before the press and the read
 after the last turn alone how many claims were added, how many new places
 accounts differ, and how many things are no longer unknown; a document that
-left the overview counts for none of them.
+left the overview counts for none of them. That sentence stands in the list,
+so the page moves to the list when it is said, whichever view was open; the
+conversation stays open.
 
 ### Which rules code enforces
 
@@ -401,5 +418,6 @@ wiki page.
 
 ## Not yet
 
-Selecting a quote's words in its source, and an address that opens one source
-file in the Wiki's Sources.
+Selecting a quote's words in its source, an address that opens one source
+file in the Wiki's Sources, and a Wiki Sources tab that, in an organization
+folder, leaves out what is about wiki pages.
