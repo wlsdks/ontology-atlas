@@ -30,7 +30,7 @@ Serves canonical read and write tools over JSON-RPC and reports the discovery in
 - Build depth: the server records the lines it serves; writes and `validate_vault` name unplaced abilities, unread capabilities, rules without read lines and abilities no ability edge touches, each with the next call. `finalize_project_meaning` takes the five competency answers, writes that section of the project body and refuses answered rows the map cannot back.
 - `validate_vault` pages its problem files within 40,000 characters and keeps a repeated repair guidance once per page; `validate_wiki` pages failing pages. Each gives the next call and a whole-folder summary.
 - Build writes answer with each row's `ok`, `slug`, `changed` and `mtime` plus one findings line per kind of finding on what was just written, with no absolute path and no maintenance plan. A relation write returns `mtime` only when the call itself was guarded by `expected_mtime`.
-- No write tool creates, edits, renames or deletes a file under `organization/` or `deliverables/`, in any letter case and in every vault, an organization folder or not: an organization folder's documents and the deliverables drafted from them are not concepts, and only the app writes them, judging each write first. Reads are unchanged.
+- No write tool creates, edits, renames or deletes a file under `organization/` or `deliverables/`, in any letter case and any vault: they are not concepts, and only the app writes them, judging each write first. Reads are unchanged.
 
 ## Excludes
 - The graph schema and file format, which the meaning layer owns.
