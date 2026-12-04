@@ -86,7 +86,7 @@ A file `deliverables/<date>-<kind>[-<n>].md`:
 
 ```markdown
 ---
-kind: weekly
+type: weekly
 title: Claims pilot, week of 23 November
 written: 2026-11-25
 ---
@@ -96,7 +96,9 @@ written: 2026-11-25
 - About 3,500 claims arrive a month [[organization/work/claims-handling#fact:monthly claims received]].
 ```
 
-- `kind` is one of the three below. Frontmatter is `kind`, `title`, `written`, nothing else.
+- `type` is one of the three kinds below. Frontmatter is `type`, `title`, `written`, nothing
+  else. It is `type`, as on an organization document, never `kind`: `kind:` marks a code
+  concept wherever it stands in a vault.
 - The unit is a **line**: a list item, or a paragraph. One statement to a line.
 - A line cites **places**: a document's slug, `#`, and a relation's word or `fact:` and a
   name, exactly as the commands' answers spell it. A line may cite several. A link to a
@@ -213,8 +215,8 @@ holds none to draw from.
 organization_deliverables(rootPath, today) -> { items: Listed[] }
 organization_deliverable(rootPath, path, today) -> Deliverable
 
-Listed      { path, kind, title, written, counts: Counts, flagged, problem: string|null }
-Deliverable { path, kind, title, written, forCustomer, sections: Section[], counts: Counts,
+Listed      { path, type, title, written, counts: Counts, flagged, problem: string|null }
+Deliverable { path, type, title, written, forCustomer, sections: Section[], counts: Counts,
               flagged, mine: boolean, problem: Problem|null, text: string|null }
 Section     { heading, states: boolean, lines: Line[] }
 Line        { text, mark: Mark|null, cites: Cite[], numbersNotFound: string[],
@@ -227,7 +229,7 @@ Mark        = "unsupported" | "gone" | "unknown" | "unsettled" | "said" | "seen"
 Problem     { code, detail }
 ```
 
-`kind`, `title` and `written` are null only on a file with a problem. `Line.text` is the line without its citations. `text` on a deliverable is the raw file, set
+`type`, `title` and `written` are null only on a file with a problem. `Line.text` is the line without its citations. `text` on a deliverable is the raw file, set
 only when `problem` is. `Cite.answers` never holds a quote or a speaker: the panel links into
 Organization for those.
 
@@ -292,3 +294,6 @@ Organization for those.
   and its readings over time, a ledger of what was asked and whether it was accepted, refused
   or routed, who gates each system and how long each request has waited, and what repeats
   across customers. Those are later plans, not this one.
+- 2026-12-04: the frontmatter key is `type`, not `kind`. Building the screen showed a
+  deliverable saying `kind: weekly` was read as a code concept by the folder's shape check;
+  the index, validation and the MCP tools read `kind:` the same way.
