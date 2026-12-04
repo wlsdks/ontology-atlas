@@ -108,6 +108,7 @@ export function problemAdvice({ code, detail }: Pick<OrganizationProblem, 'code'
     case 'outside-organization': return `${detail}.`;
     case 'ruling-changed': return `do not add or remove ruled_out; only a person does.`;
     case 'reading-changed': return `do not write under ## My reading; it belongs to the person.`;
+    case 'deliverable-kind-key': return `a deliverable names its kind under type: (weekly, scope or field-note); rename the kind key to type.`;
     case 'mine-changed': return `do not write under ## Mine; it belongs to the person. Leave it exactly as it is on disk.`;
     case 'current-unreadable': return `the file on disk cannot be read as an organization document, so Atlas cannot tell whether a ruling or the person's reading would be lost; ask the person.`;
     case 'quote-too-short': return `the quote is too short to check; quote at least a phrase.`;

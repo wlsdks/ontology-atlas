@@ -56,12 +56,12 @@ const GOLDEN = (name: string) => JSON.parse(readFileSync(
   "utf8",
 ));
 
-/** One deliverable as `organization_deliverable` answers it; the screen's fields are typed in the app. */
+/** One deliverable as `organization_deliverables` answers it; the screen's fields are typed in the app. */
 export type DeliverableJson = { path: string; type: string | null; title: string | null; sections: Array<{ heading: string; states: boolean; lines: Array<Record<string, unknown>> }>; [key: string]: unknown };
 export type DeliverablesTable = { items: Array<{ path: string; [key: string]: unknown }>; documents: Record<string, DeliverableJson> };
 
 /**
- * What `organization_deliverables` and `organization_deliverable` answer for the same fixture folder
+ * What `organization_deliverables` answers for the fixture folder
  * on the same day: the crate's golden files, one weekly update with every kind of line, a note to
  * the product team that breaks its shape, and a scope.
  */
@@ -200,10 +200,9 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
       // The file manager is the computer's; the page only asks for the folder to be shown.
       if (command === "reveal_sources_folder") return later(null);
       if (command === "organization_report") return later(structuredClone(state.report));
-      if (command === "organization_deliverables") return later(structuredClone({ items: state.deliverables.items }));
-      if (command === "organization_deliverable") {
-        const document = state.deliverables.documents[String(args.path)];
-        return document ? later(structuredClone(document)) : Promise.reject(`organization-no-deliverable: ${String(args.path)}`);
+      if (command === "organization_deliverables") {
+        const { items, documents } = state.deliverables;
+        return later(structuredClone({ items, documents: items.flatMap((item) => (documents[item.path] ? [documents[item.path]] : [])) }));
       }
       if (command === "organization_overview") {
         state.overviewReads.push(String(args.rootPath));

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
-  nativeOrganizationDeliverable,
   nativeOrganizationDeliverables,
   type Deliverable,
   type DeliverableListed,
@@ -9,36 +8,35 @@ import {
 
 import { todayStamp } from '../use-organization-overview';
 
-/** One read of the folder's deliverables: the list, and each one judged line by line. */
+/** One read of the folder's deliverables: the list, and each one judged line by line from the same read. */
 export interface DeliverablesRead {
   rootPath: string;
   items: DeliverableListed[];
-  /** By path; a file the command could not answer for is absent. */
+  /** By path. */
   documents: ReadonlyMap<string, Deliverable>;
 }
 
 /**
  * The deliverables of the folder at `rootPath`, read each time `overview` is a new read of the
- * folder (a file written changes it) and on `readNow`. Each deliverable is read whole as well, so
- * the list can draw a mark for every line in its order. The last read stays on screen while the
- * next runs; a read that fails with none to keep is `failed`. Outside the app nothing is read.
+ * folder (a file written changes it) and on `readNow`: one command, one read of the folder, the
+ * list and every document judged whole, so the list can draw a mark for every line in its order
+ * and a row never disagrees with its document. The last read stays on screen while the next runs;
+ * a read that fails with none to keep is `failed`, with its reason. Outside the app nothing is read.
  */
 export function useDeliverables(rootPath: string | null, overview: unknown) {
   const [read, setRead] = useState<DeliverablesRead | null>(null);
-  const [failedFor, setFailedFor] = useState<string | null>(null);
+  const [failedFor, setFailedFor] = useState<{ rootPath: string; reason: string } | null>(null);
   const serialRef = useRef(0);
 
   const readFolder = useCallback((root: string): Promise<DeliverablesRead | null> => {
     const serial = (serialRef.current += 1);
     const today = todayStamp();
     return nativeOrganizationDeliverables(root, today)
-      .then(async (listed) => {
-        const items = listed ?? [];
-        const answers = await Promise.all(items.map((item) => nativeOrganizationDeliverable(root, item.path, today).catch(() => null)));
-        const documents = new Map<string, Deliverable>();
-        for (const answer of answers) if (answer) documents.set(answer.path, answer);
-        return { rootPath: root, items, documents };
-      })
+      .then((answer) => ({
+        rootPath: root,
+        items: answer?.items ?? [],
+        documents: new Map<string, Deliverable>((answer?.documents ?? []).map((document) => [document.path, document])),
+      }))
       .then(
         (next) => {
           if (serial === serialRef.current) {
@@ -47,8 +45,8 @@ export function useDeliverables(rootPath: string | null, overview: unknown) {
           }
           return next;
         },
-        () => {
-          if (serial === serialRef.current) setFailedFor(root);
+        (error: unknown) => {
+          if (serial === serialRef.current) setFailedFor({ rootPath: root, reason: error instanceof Error ? error.message : String(error) });
           return null;
         },
       );
@@ -61,5 +59,6 @@ export function useDeliverables(rootPath: string | null, overview: unknown) {
 
   const readNow = useCallback(() => (rootPath ? readFolder(rootPath) : Promise.resolve(null)), [readFolder, rootPath]);
   const shown = read && read.rootPath === rootPath ? read : null;
-  return { read: shown, failed: shown === null && failedFor !== null && failedFor === rootPath, readNow };
+  const failed = shown === null && failedFor !== null && failedFor.rootPath === rootPath;
+  return { read: shown, failed, failedReason: failed ? failedFor.reason : null, readNow };
 }

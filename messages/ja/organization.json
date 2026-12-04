@@ -293,6 +293,10 @@
     "problemShort": "形が合っていない",
     "nothingTitle": "まず組織で資料を読んでください。",
     "runWrite": "成果物を書く",
-    "runFix": "成果物の行を直す"
+    "runFix": "成果物の行を直す",
+    "listReading": "成果物を読み込み中…",
+    "listFailed": "成果物を読み込めませんでした。",
+    "fixShape": "形式の修正を頼む",
+    "fixShapeLine": "形式を直す"
   }
 }

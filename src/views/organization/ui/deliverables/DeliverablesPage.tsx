@@ -29,6 +29,7 @@ import { useChatWidth } from '@/widgets/acp-chat-panel';
 
 import {
   buildFixDeliverableRequest,
+  buildFixShapeRequest,
   buildWriteDeliverableRequest,
   isMarkedForFixing,
 } from '../../lib/deliverables/deliverable-requests';
@@ -38,7 +39,7 @@ import { takeCopyWarning } from '../../model/deliverables/copy-warning';
 import { isForCustomer } from '../../model/deliverables/deliverable-kinds';
 import {
   deliverableMarkdown,
-  linesHoldingCopy,
+  placesHoldingCopy,
   linesOf,
   nextDeliverablePath,
 } from '../../model/deliverables/deliverable-text';
@@ -64,7 +65,10 @@ interface StartingRequest {
   text: string;
   /** The deliverable the turn writes. */
   path: string;
-  deliverableKind: DeliverableKind;
+  /** A rewrite of a file that breaks the shape, which may carry any deliverable name. */
+  shapeFix?: true;
+  /** The kind the turn writes; none for a shape fix of a file that names no kind. */
+  deliverableKind: DeliverableKind | null;
 }
 
 /** The deliverables' mark, large, on its stages. */
@@ -101,6 +105,8 @@ export function DeliverablesPage() {
   const [turnRootPath, setTurnRootPath] = useState<string | null>(null);
   const [starting, setStarting] = useState<StartingRequest | null>(null);
   const startingRef = useRef<StartingRequest | null>(null);
+  // The request of the turn now running, kept past its start for the write rule.
+  const turnTargetRef = useRef<StartingRequest | null>(null);
   const startingHere = starting !== null && starting.rootPath === rootPath ? starting : null;
   const [writing, setWriting] = useState<{ rootPath: string; path: string; kind: DeliverableKind } | null>(null);
   const running = (rootPath !== null && turnRootPath === rootPath) || folderTurnActive || startingHere !== null;
@@ -167,7 +173,15 @@ export function DeliverablesPage() {
   const dockReady = agent.route === 'agent' && Boolean(agent.runtime && rootPath) && organizationFolder;
   // Detecting the agent is a moment, not a refusal: it says so; only with none set up does it offer the setup.
   const agentConnecting = organizationFolder && !dockReady && agent.route !== 'unavailable';
-  const blockedReason = running ? t('turnRunning') : dockReady ? null : agentConnecting ? tConnect('connecting') : tConnect('title');
+  // Until the list is read nothing says which names are taken, so no new deliverable is named yet.
+  const listRead = deliverables.read !== null
+    ? { state: 'read' as const }
+    : deliverables.failed ? { state: 'failed' as const, reason: deliverables.failedReason } : { state: 'reading' as const };
+  const blockedReason = running
+    ? t('turnRunning')
+    : listRead.state !== 'read'
+      ? t(listRead.state === 'failed' ? 'deliverables.listFailed' : 'deliverables.listReading')
+      : dockReady ? null : agentConnecting ? tConnect('connecting') : tConnect('title');
 
   const { start: startAgent, withdraw } = agent;
   const send = useCallback((next: StartingRequest, shown: string) => {
@@ -188,6 +202,13 @@ export function DeliverablesPage() {
     if (lines.length === 0) return;
     const text = buildFixDeliverableRequest({ vaultRoot: rootPath, kind: deliverable.type, path: deliverable.path, overview, lines, locale });
     send({ rootPath, kind: 'fix-deliverable', text, path: deliverable.path, deliverableKind: deliverable.type }, t('deliverables.fixLine', { count: lines.length }));
+  };
+  // A file that breaks the shape is rewritten into it by the same door as a fix: its kind if it
+  // names one, otherwise the agent chooses one of the three by the content and says which.
+  const startFixShape = (deliverable: Deliverable) => {
+    if (!rootPath || blockedReason || !deliverable.problem) return;
+    const text = buildFixShapeRequest({ vaultRoot: rootPath, path: deliverable.path, kind: deliverable.type, problem: deliverable.problem, locale });
+    send({ rootPath, kind: 'fix-deliverable', text, path: deliverable.path, deliverableKind: deliverable.type, shapeFix: true }, t('deliverables.fixShapeLine'));
   };
   const openingNonce = agent.openingRequest?.nonce ?? null;
   const giveBackRequest = useCallback((nonce: number) => {
@@ -214,8 +235,9 @@ export function DeliverablesPage() {
       setStarting(null);
     }
     const startedIn = start.vaultRoot;
+    turnTargetRef.current = pending;
     setTurnRootPath(startedIn);
-    if (pending && startedIn && pending.kind === 'write-deliverable') setWriting({ rootPath: startedIn, path: pending.path, kind: pending.deliverableKind });
+    if (pending && startedIn && pending.kind === 'write-deliverable' && pending.deliverableKind) setWriting({ rootPath: startedIn, path: pending.path, kind: pending.deliverableKind });
     // Registered as Organization's read is: the rail rings, the board shows it, and it holds the
     // folder as its one writer, so neither screen starts a second turn beside it.
     const turnId = pending && startedIn && (pending.kind === 'write-deliverable' || pending.kind === 'fix-deliverable')
@@ -231,6 +253,7 @@ export function DeliverablesPage() {
         })
       : null;
     return async (completion: AcpTurnCompletion) => {
+      if (turnTargetRef.current === pending) turnTargetRef.current = null;
       if (turnId !== null && startedIn) {
         workRuns.finishTurn(turnId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: startedIn }, Date.now());
       }
@@ -264,11 +287,19 @@ export function DeliverablesPage() {
       const relative = request.filePath.startsWith(`${rootPath}/`) ? request.filePath.slice(rootPath.length + 1) : null;
       if (relative?.startsWith('deliverables/')) markSelfWrite(relative.replace(/\.md$/, ''));
     }
-    return deliverableWriteScope(request, rootPath);
+    // A shape fix may rewrite its own file under whatever name it has; any other turn, only the screen's names.
+    const running = startingRef.current ?? turnTargetRef.current;
+    return deliverableWriteScope(request, rootPath, running?.shapeFix ? running.path : null);
   }, [markSelfWrite, rootPath]);
 
+  // The text decides: none while a place holds the copy, and the press then shows that place.
   const copy = async (deliverable: Deliverable) => {
-    if (!(await copyText(deliverableMarkdown(deliverable)))) return;
+    const text = deliverableMarkdown(deliverable);
+    if (text === null) {
+      showFirstHeld(deliverable);
+      return;
+    }
+    if (!(await copyText(text))) return;
     // The first copy of a customer document in this app session says, once, what a mark is not.
     if (isForCustomer(deliverable.type) && takeCopyWarning()) {
       toast.show(t('deliverables.readBeforeSend'), 'info');
@@ -277,16 +308,18 @@ export function DeliverablesPage() {
     toast.show(t('copied'), 'info');
   };
   const showFirstHeld = (deliverable: Deliverable) => {
-    for (const [sectionIndex, section] of deliverable.sections.entries()) {
-      const lineIndex = section.lines.findIndex((line) => line.carriesSpeakerWords);
-      if (lineIndex < 0) continue;
-      const address = { section: sectionIndex, line: lineIndex };
+    const [first] = placesHoldingCopy(deliverable);
+    if (!first) return;
+    let place: HTMLElement | null;
+    if (first.at === 'line') {
+      const address = { section: first.section, line: first.line };
       setPressed({ path: deliverable.path, address });
-      const row = document.querySelector<HTMLElement>(`[data-testid="deliverable-line"][data-line="${lineKey(address)}"]`);
-      row?.scrollIntoView?.({ block: 'center' });
-      row?.focus({ preventScroll: true });
-      return;
+      place = document.querySelector<HTMLElement>(`[data-testid="deliverable-line"][data-line="${lineKey(address)}"]`);
+    } else {
+      place = document.getElementById(first.at === 'title' ? 'deliverable-title' : `deliverable-section-${first.section}`);
     }
+    place?.scrollIntoView?.({ block: 'center' });
+    place?.focus({ preventScroll: true });
   };
 
   const lineEvidence = (line: DeliverableLine) => (
@@ -301,7 +334,7 @@ export function DeliverablesPage() {
     shown?.scrollIntoView?.({ block: 'nearest' });
   }, [pressedKey]);
   const documentActions = (deliverable: Deliverable) => {
-    const held = linesHoldingCopy(deliverable);
+    const held = placesHoldingCopy(deliverable);
     const fixable = deliverable.problem ? 0 : linesOf(deliverable).filter(isMarkedForFixing).length;
     return (
       <>
@@ -313,8 +346,8 @@ export function DeliverablesPage() {
               data-testid="deliverable-copy"
               aria-disabled={held.length > 0 || undefined}
               aria-describedby={held.length > 0 ? 'deliverable-copy-held' : undefined}
-              // Held, the button still answers: it takes the person to the first line that holds it.
-              onClick={() => (held.length > 0 ? showFirstHeld(deliverable) : void copy(deliverable))}
+              // Held, the button still answers: it takes the person to the first place that holds it.
+              onClick={() => void copy(deliverable)}
               className="atlas-touch-floor aria-disabled:cursor-not-allowed aria-disabled:opacity-55 aria-disabled:shadow-none"
             >
               {t('deliverables.copy')}
@@ -326,6 +359,19 @@ export function DeliverablesPage() {
             ) : null}
           </span>
         )}
+        {deliverable.problem ? (
+          <Button
+            variant="outline"
+            size="sm"
+            data-testid="deliverable-fix-shape"
+            disabled={blockedReason !== null}
+            title={blockedReason ?? undefined}
+            onClick={() => startFixShape(deliverable)}
+            className="atlas-touch-floor"
+          >
+            {t('deliverables.fixShape')}
+          </Button>
+        ) : null}
         {fixable > 0 ? (
           <Button
             variant="outline"
@@ -428,7 +474,7 @@ export function DeliverablesPage() {
             />
           ) : hasRows ? (
             <div className="@container/deliverables flex min-w-0 flex-col gap-4">
-              {blockedReason && !running ? (
+              {blockedReason && !running && listRead.state === 'read' ? (
                 agentConnecting ? (
                   <p data-testid="deliverables-connecting" role="status" className="flex items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
                     <Plug size={ICON_SIZE.sm} aria-hidden />
@@ -452,6 +498,8 @@ export function DeliverablesPage() {
                     writeBlocked={blockedReason}
                     onWrite={startWrite}
                     today={today}
+                    listRead={listRead}
+                    onReadAgain={() => void deliverables.readNow()}
                   />
                 </nav>
                 <div className="min-w-0">

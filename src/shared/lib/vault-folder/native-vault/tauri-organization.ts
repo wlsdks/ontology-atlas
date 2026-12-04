@@ -529,6 +529,8 @@ export interface DeliverableSection {
   /** The section states; otherwise it proposes. */
   states: boolean;
   lines: DeliverableLine[];
+  /** In a document for the customer: the heading holds a speaker's words, as a line would. */
+  carriesSpeakerWords: boolean;
 }
 
 /** One deliverable, each line judged against the folder. `text` is the raw file, set only with `problem`. */
@@ -537,6 +539,8 @@ export interface Deliverable {
   /** Written `type:` in the file, as an organization document's is. */
   type: DeliverableKind | null;
   title: string | null;
+  /** In a document for the customer: the title holds a speaker's words, as a line would. */
+  titleCarriesSpeakerWords: boolean;
   written: string | null;
   forCustomer: boolean;
   sections: DeliverableSection[];
@@ -549,17 +553,16 @@ export interface Deliverable {
 }
 
 /** The deliverables of the folder at `rootPath` on `today`, newest first; `null` outside the installed app. */
-export async function nativeOrganizationDeliverables(rootPath: string, today: string): Promise<DeliverableListed[] | null> {
+export async function nativeOrganizationDeliverables(rootPath: string, today: string): Promise<DeliverablesAnswer | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;
-  return (await invoke<{ items: DeliverableListed[] }>('organization_deliverables', { rootPath, today })).items;
+  return invoke<DeliverablesAnswer>('organization_deliverables', { rootPath, today });
 }
 
-/** The deliverable at the vault path `path`, judged line by line; `null` outside the installed app. */
-export async function nativeOrganizationDeliverable(rootPath: string, path: string, today: string): Promise<Deliverable | null> {
-  const invoke = getTauriInvoke();
-  if (!invoke) return null;
-  return invoke<Deliverable>('organization_deliverable', { rootPath, path, today });
+/** One read of the folder's deliverables: the list, and each one judged whole from the same read, in its order. */
+export interface DeliverablesAnswer {
+  items: DeliverableListed[];
+  documents: Deliverable[];
 }
 
 /**

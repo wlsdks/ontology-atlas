@@ -293,6 +293,10 @@
     "problemShort": "形式不符",
     "nothingTitle": "请先在组织中阅读资料。",
     "runWrite": "撰写交付物",
-    "runFix": "修改交付物中的行"
+    "runFix": "修改交付物中的行",
+    "listReading": "正在读取交付物…",
+    "listFailed": "无法读取交付物。",
+    "fixShape": "请求修正格式",
+    "fixShapeLine": "修正格式"
   }
 }
