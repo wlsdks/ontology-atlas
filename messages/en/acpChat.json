@@ -50,6 +50,8 @@
   "permission": {
     "title": "It wants to access something outside this folder",
     "body": "Nothing happens until you allow it. Check below what it wants to access.",
+    "commandTitle": "It wants to run a command",
+    "commandBody": "Nothing runs until you allow it. A command can reach outside this folder: read it below.",
     "ontologyWriteTitle": "Review the proposed change",
     "ontologyWriteBody": "Allowing writes it into the Markdown files in this folder. Nothing changes before then.",
     "consentTitle": "It wants to change a file in this folder",
