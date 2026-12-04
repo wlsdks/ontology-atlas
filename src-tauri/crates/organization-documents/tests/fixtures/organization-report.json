@@ -1,0 +1,276 @@
+{
+  "basis": {
+    "sources": 3,
+    "claims": 35,
+    "from": "2025-06-01",
+    "to": "2026-11-20"
+  },
+  "paperAndPractice": [
+    {
+      "slug": "organization/decisions/refund-threshold",
+      "title": "Refund threshold",
+      "type": "decision",
+      "says": "decided_by",
+      "paper": [
+        {
+          "answer": "Claims team lead",
+          "to": "organization/roles/claims-team-lead",
+          "retired": null,
+          "written": [
+            {
+              "when": "2025-06-01",
+              "source": "sources/2025-06-01-claims-manual.md",
+              "quote": "A refund above the threshold is approved by the claims team lead.",
+              "quoteChecked": true
+            }
+          ],
+          "writtenMore": 0,
+          "said": null,
+          "seen": null
+        }
+      ],
+      "practice": [
+        {
+          "answer": "Finance lead",
+          "to": "organization/roles/finance-lead",
+          "retired": null,
+          "written": [],
+          "writtenMore": 0,
+          "said": {
+            "count": 1,
+            "latest": "2026-11-12"
+          },
+          "seen": null
+        }
+      ]
+    },
+    {
+      "slug": "organization/decisions/refund-threshold",
+      "title": "Refund threshold",
+      "type": "decision",
+      "says": "threshold",
+      "paper": [
+        {
+          "answer": "300",
+          "to": null,
+          "retired": "ruledOut",
+          "written": [
+            {
+              "when": "2025-06-01",
+              "source": "sources/2025-06-01-claims-manual.md",
+              "quote": "A refund above 300 needs approval.",
+              "quoteChecked": true
+            }
+          ],
+          "writtenMore": 0,
+          "said": null,
+          "seen": null
+        }
+      ],
+      "practice": [
+        {
+          "answer": "700",
+          "to": null,
+          "retired": null,
+          "written": [],
+          "writtenMore": 0,
+          "said": {
+            "count": 1,
+            "latest": "2026-11-20"
+          },
+          "seen": null
+        }
+      ]
+    },
+    {
+      "slug": "organization/roles/claims-team-lead",
+      "title": "Claims team lead",
+      "type": "role",
+      "says": "held_by",
+      "paper": [
+        {
+          "answer": "Dana",
+          "to": null,
+          "retired": "replaced",
+          "written": [
+            {
+              "when": "2025-06-01",
+              "source": "sources/2025-06-01-claims-manual.md",
+              "quote": "The claims team is led by Dana.",
+              "quoteChecked": true
+            }
+          ],
+          "writtenMore": 0,
+          "said": null,
+          "seen": null
+        }
+      ],
+      "practice": [
+        {
+          "answer": "Rui",
+          "to": null,
+          "retired": null,
+          "written": [],
+          "writtenMore": 0,
+          "said": {
+            "count": 1,
+            "latest": "2026-11-12"
+          },
+          "seen": null
+        }
+      ]
+    },
+    {
+      "slug": "organization/systems/claims-db",
+      "title": "Claims database",
+      "type": "system",
+      "says": "owned_by",
+      "paper": [
+        {
+          "answer": "Operations office",
+          "to": "organization/units/operations-office",
+          "retired": "ended",
+          "written": [
+            {
+              "when": "2025-06-01",
+              "source": "sources/2025-06-01-claims-manual.md",
+              "quote": "The claims database is owned by the operations office.",
+              "quoteChecked": true
+            }
+          ],
+          "writtenMore": 0,
+          "said": null,
+          "seen": null
+        }
+      ],
+      "practice": [
+        {
+          "answer": "Claims team lead",
+          "to": "organization/roles/claims-team-lead",
+          "retired": null,
+          "written": [],
+          "writtenMore": 0,
+          "said": {
+            "count": 1,
+            "latest": "2026-11-12"
+          },
+          "seen": null
+        }
+      ]
+    },
+    {
+      "slug": "organization/work/refund-approval",
+      "title": "Refund approval",
+      "type": "work",
+      "says": "takes",
+      "paper": [
+        {
+          "answer": "2 days",
+          "to": null,
+          "retired": null,
+          "written": [
+            {
+              "when": "2025-06-01",
+              "source": "sources/2025-06-01-claims-manual.md",
+              "quote": "A refund approval takes 2 days.",
+              "quoteChecked": true
+            }
+          ],
+          "writtenMore": 0,
+          "said": null,
+          "seen": null
+        }
+      ],
+      "practice": [
+        {
+          "answer": "9 days",
+          "to": null,
+          "retired": null,
+          "written": [],
+          "writtenMore": 0,
+          "said": null,
+          "seen": {
+            "count": 1,
+            "latest": "2026-11-20"
+          }
+        }
+      ]
+    }
+  ],
+  "moreThanOneAnswer": [
+    {
+      "slug": "organization/commitments/ledger-access",
+      "title": "Ledger access",
+      "type": "commitment",
+      "says": "due",
+      "paper": [],
+      "practice": [
+        {
+          "answer": "2026-11-15",
+          "to": null,
+          "retired": null,
+          "written": [],
+          "writtenMore": 0,
+          "said": {
+            "count": 1,
+            "latest": "2026-11-12"
+          },
+          "seen": null
+        },
+        {
+          "answer": "2026-11-18",
+          "to": null,
+          "retired": null,
+          "written": [],
+          "writtenMore": 0,
+          "said": null,
+          "seen": {
+            "count": 1,
+            "latest": "2026-11-20"
+          }
+        }
+      ]
+    }
+  ],
+  "heldByNoOne": [
+    {
+      "slug": "organization/decisions/vendor-choice",
+      "title": "Vendor choice",
+      "type": "decision",
+      "hold": "decides"
+    },
+    {
+      "slug": "organization/systems/ledger",
+      "title": "Ledger",
+      "type": "system",
+      "hold": "owns"
+    }
+  ],
+  "goalsPull": [],
+  "notKnown": [
+    {
+      "slug": "organization/roles/ops-manager",
+      "title": "Operations manager",
+      "type": "role",
+      "says": "in"
+    }
+  ],
+  "pastDue": [
+    {
+      "slug": "organization/commitments/ledger-access",
+      "title": "Ledger access",
+      "promisedBy": {
+        "slug": "organization/roles/finance-lead",
+        "title": "Finance lead"
+      },
+      "due": "2026-11-18",
+      "daysLate": 7
+    }
+  ],
+  "leftOut": {
+    "spoken": 7,
+    "secondhand": 1,
+    "openQuestions": 2,
+    "readings": 0
+  }
+}

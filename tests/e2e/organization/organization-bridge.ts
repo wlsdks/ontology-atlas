@@ -25,6 +25,38 @@ export const FIXTURE_CHART = JSON.parse(readFileSync(
   "utf8",
 )) as OrganizationChartJson;
 
+/**
+ * What `organization_report` answers for the same fixture folder on the same day: the crate's
+ * golden file. No field of it can hold a speaker, a spoken quote or a spoken claim's file.
+ */
+export const FIXTURE_REPORT = JSON.parse(readFileSync(
+  path.resolve(import.meta.dirname, "../../../src-tauri/crates/organization-documents/tests/fixtures/organization-report.json"),
+  "utf8",
+)) as OrganizationReportJson;
+
+type ReportSideJson = {
+  answer: string | null; to: string | null; retired: string | null;
+  written: Array<{ when: string; source: string | null; quote: string; quoteChecked: boolean }>;
+  writtenMore: number; said: { count: number; latest: string } | null; seen: { count: number; latest: string } | null;
+};
+type ReportFindingJson = { slug: string; title: string; type: string; says: string; paper: ReportSideJson[]; practice: ReportSideJson[] };
+export type OrganizationReportJson = {
+  basis: { sources: number; claims: number; from: string | null; to: string | null };
+  paperAndPractice: ReportFindingJson[];
+  moreThanOneAnswer: ReportFindingJson[];
+  heldByNoOne: Array<{ slug: string; title: string; type: string; hold: string }>;
+  goalsPull: Array<{ goal: ChartRef; against: ChartRef; wantedBy: ChartRef[]; wantedBySpokenOnly: number; againstWantedBy: ChartRef[]; againstWantedBySpokenOnly: number }>;
+  notKnown: Array<{ slug: string; title: string; type: string; says: string }>;
+  pastDue: Array<{ slug: string; title: string; promisedBy: ChartRef | null; due: string; daysLate: number }>;
+  leftOut: { spoken: number; secondhand: number; openQuestions: number; readings: number };
+};
+
+/** A report with nothing in any section: what a folder answers before anything differs or falls due. */
+export const NOTHING_TO_REPORT: OrganizationReportJson = {
+  ...FIXTURE_REPORT,
+  paperAndPractice: [], moreThanOneAnswer: [], heldByNoOne: [], goalsPull: [], notKnown: [], pastDue: [],
+};
+
 type ChartRef = { slug: string; title: string };
 type ChartHoldingJson = { slug: string; title: string; short: string; type: string; hold: string; differs: boolean; others: ChartRef[]; paperOnly: ChartRef[] };
 export type ChartSeatJson = {
@@ -66,6 +98,8 @@ export type OrganizationBridgeWindow = {
     meetingReads: string[][];
     /** What `organization_chart` answers. */
     chart: OrganizationChartJson;
+    /** What `organization_report` answers. */
+    report: OrganizationReportJson;
     /** Every command the page invoked, in order. */
     commands: string[];
   };
@@ -80,6 +114,8 @@ export interface OrganizationBridgeOptions {
   meeting?: MeetingTable;
   /** Defaults to the crate's golden chart of the fixture folder. */
   chart?: OrganizationChartJson;
+  /** Defaults to the crate's golden report of the fixture folder. */
+  report?: OrganizationReportJson;
 }
 
 /**
@@ -93,11 +129,11 @@ export interface OrganizationBridgeOptions {
  * places taken out of each seat's "could settle", as the command takes them out.
  */
 export async function stubOrganizationBridge(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}): Promise<void> {
-  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart }) => {
+  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart, report }) => {
     const target = window as unknown as OrganizationBridgeWindow & {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
     };
-    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, commands: [] };
+    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, commands: [] };
     type Claim = { ruledOut?: unknown };
     type Answer = OrganizationOverviewJson["documents"][number]["relations"][number]["answers"][number];
     /** Each claim of a document with its number, its answer and its relation. */
@@ -129,6 +165,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         return later(structuredClone({ seats: table.seats, room, betweenThem, people }));
       }
       if (command === "organization_chart") return later(structuredClone(state.chart));
+      if (command === "organization_report") return later(structuredClone(state.report));
       if (command === "organization_overview") {
         state.overviewReads.push(String(args.rootPath));
         if (state.readsFail) {
@@ -201,6 +238,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
     readsFail: options.readsFail ?? false,
     meeting: options.meeting ?? { seats: [], people: {}, between: [] },
     chart: options.chart ?? FIXTURE_CHART,
+    report: options.report ?? FIXTURE_REPORT,
   });
 }
 

@@ -53,7 +53,8 @@
     "label": "视图",
     "list": "列表",
     "chart": "组织图",
-    "meeting": "会前准备"
+    "meeting": "会前准备",
+    "report": "报告"
   },
   "chart": {
     "restTitle": "谁坐在哪里，掌握什么",
@@ -124,6 +125,39 @@
     "copy": "复制会前准备",
     "copied": "已复制",
     "backToBrief": "返回会前准备"
+  },
+  "report": {
+    "title": "组织现状 · {date}",
+    "basis": "基于 {sources} 份资料、{claims} 条说法 · {from} 至 {to}",
+    "sections": {
+      "paperAndPractice": "文档与实际不符之处",
+      "moreThanOneAnswer": "答案不止一个之处",
+      "heldByNoOne": "无人负责",
+      "goalsPull": "相互冲突的目标",
+      "notKnown": "尚不知道的事",
+      "pastDue": "逾期的承诺"
+    },
+    "paper": "文档",
+    "practice": "实际",
+    "answerWithheld": "因是原话，这里不转述的答案",
+    "wantedBy": "希望的一方：{names}",
+    "wantedSpokenOnly": "另有 {count} 方仅口头表示",
+    "wantedSpokenOnlyAlone": "{count} 方仅口头表示",
+    "said": "说法 {count} 次 · 最近 {date}",
+    "seen": "所见 {count} 次 · 最近 {date}",
+    "writtenMore": "另有 {count} 份文档",
+    "leftOutTitle": "这份报告没有放入的内容",
+    "leftOutLine": "不写是谁说的，也不引用听到的话。",
+    "leftOut": {
+      "words": "说法与所见 {count} 条：只记次数和日期",
+      "secondhand": "仅为转述的立场 {count} 个",
+      "questions": "未解决的问题 {count} 个",
+      "readings": "有你自己笔记的文档 {count} 份"
+    },
+    "copy": "复制报告",
+    "nothingTitle": "还没有可报告的内容。",
+    "nothingBody": "出现说法不一、过时的文档或逾期的承诺时，这里会填上。",
+    "back": "返回报告"
   },
   "errors": {
     "fileChanged": "你做决定时文件变了。已重新读取，请再决定一次。",

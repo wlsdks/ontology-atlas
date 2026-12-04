@@ -53,7 +53,8 @@
     "label": "表示",
     "list": "一覧",
     "chart": "組織図",
-    "meeting": "会議の準備"
+    "meeting": "会議の準備",
+    "report": "報告書"
   },
   "chart": {
     "restTitle": "誰がどこに座り、何を持っているか",
@@ -124,6 +125,39 @@
     "copy": "会議の準備をコピー",
     "copied": "コピーしました",
     "backToBrief": "会議の準備に戻る"
+  },
+  "report": {
+    "title": "組織の現状・{date}",
+    "basis": "資料{sources}件、主張{claims}件に基づく（{from}〜{to}）",
+    "sections": {
+      "paperAndPractice": "文書と実際が違うところ",
+      "moreThanOneAnswer": "答えが一つにまとまらないところ",
+      "heldByNoOne": "持ち主なし",
+      "goalsPull": "互いにぶつかる目標",
+      "notKnown": "まだ分からないこと",
+      "pastDue": "期限切れの約束"
+    },
+    "paper": "文書",
+    "practice": "実際",
+    "answerWithheld": "話した言葉そのままのため、ここには載せない答え",
+    "wantedBy": "望むところ：{names}",
+    "wantedSpokenOnly": "発言だけでほか{count}か所",
+    "wantedSpokenOnlyAlone": "発言だけで{count}か所",
+    "said": "発言{count}件・最新{date}",
+    "seen": "見たこと{count}件・最新{date}",
+    "writtenMore": "ほかの文書{count}件",
+    "leftOutTitle": "この報告書に入れないもの",
+    "leftOutLine": "誰が言ったかと、聞いた言葉の引用は入れません。",
+    "leftOut": {
+      "words": "発言・見たこと{count}件：件数と日付だけ",
+      "secondhand": "又聞きの立場{count}件",
+      "questions": "未解決の質問{count}件",
+      "readings": "自分のメモがある文書{count}件"
+    },
+    "copy": "報告書をコピー",
+    "nothingTitle": "まだ報告することがありません。",
+    "nothingBody": "説明の食い違い、古い文書、期限切れの約束が出てくると埋まっていきます。",
+    "back": "報告書に戻る"
   },
   "errors": {
     "fileChanged": "決めている間にファイルが変わりました。読み直したので、もう一度決めてください。",

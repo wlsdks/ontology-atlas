@@ -20,6 +20,7 @@ through the vault's own write path. The clock is never read here: `today` is pas
 | `src/folder_reading.rs` | The standing claims, asks and open commitments the brief and the chart both read |
 | `src/meeting_brief.rs` | Before a meeting: the seats, and for the seats in the room what to ask, what they could settle, their promises, what others said about them, their last word |
 | `src/organization_chart.rs` | The org chart: rooms, seats, what each holds, the goals with tension and the tray of what no one holds |
+| `src/organization_report.rs` | The report for the customer: where paper and practice differ, more than one answer, what no one holds, goals that pull, not known yet, promises past due, and what it leaves out; no speaker and no spoken words |
 | `src/write_judgement.rs` | An agent's write: path, shape, rulings and the person's section |
 | `src/ruling.rs` | Ruling claims out and restoring them, byte for byte |
 | `src/read_log.rs` | `organization/_log.md`: append an entry, read back the sources it names |
@@ -31,3 +32,6 @@ through the vault's own write path. The clock is never read here: `today` is pas
 meeting of its claims team lead and finance lead on the same day (`tests/fixture_meeting_brief.rs`).
 `tests/fixtures/organization-chart.json` is the folder's org chart on the same day
 (`tests/fixture_organization_chart.rs`).
+`tests/fixtures/organization-report.json` is the folder's report on the same day
+(`tests/fixture_organization_report.rs`, which also holds that no quote of a spoken or seen claim,
+nor a source only such claims cite, is in it).

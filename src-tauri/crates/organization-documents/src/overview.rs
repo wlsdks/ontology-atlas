@@ -126,7 +126,7 @@ pub fn overview(folder: &FolderRead, today: &str) -> Overview {
                     .to_string(),
                 relations: relations(&read.judgement.claims, status, &title_of),
                 open_questions: read.document.open_questions.clone(),
-                has_reading: !read.document.my_reading.is_empty(),
+                has_reading: read.document.has_reading(),
             })
         })
         .collect();
@@ -172,7 +172,7 @@ struct GatheredRelation {
 
 /// A document's relations in the shape table's order, each answer once, standing answers first.
 /// Quadratic in the claims of one document, which are a few dozen.
-fn relations(
+pub(crate) fn relations(
     claims: &[Claim],
     status: &[Option<Retired>],
     title_of: &impl Fn(&str) -> String,

@@ -15,6 +15,7 @@ describe('the view the address keeps', () => {
   it('keeps the view the person switched to, and opens Before a meeting for an older address with a room', () => {
     expect(viewOfAddress({ view: 'list' }, true)).toBe('list');
     expect(viewOfAddress({ view: 'chart' }, false)).toBe('chart');
+    expect(viewOfAddress({ view: 'report' }, true)).toBe('report');
     expect(viewOfAddress({ room: 'organization/roles/a' }, true)).toBe('meeting');
     expect(viewOfAddress({ room: '' }, true)).toBe('meeting');
   });
@@ -22,10 +23,12 @@ describe('the view the address keeps', () => {
   it('writes the room only with Before a meeting', () => {
     expect(addressOfView({ room: 'a,b' }, 'chart', 'a,b')).toEqual({ view: 'chart', room: undefined });
     expect(addressOfView({}, 'meeting', 'a')).toEqual({ view: 'meeting', room: 'a' });
+    expect(addressOfView({ view: 'meeting', room: 'a' }, 'report', 'a')).toEqual({ view: 'report', room: undefined });
   });
 
   it('reads the view back from the address text, and nothing else', () => {
     expect(organizationSearch({ view: 'chart', room: 'a' })).toEqual({ view: 'chart', room: 'a' });
+    expect(organizationSearch({ view: 'report' })).toEqual({ view: 'report' });
     expect(organizationSearch({ view: 'floor' })).toEqual({});
   });
 });
