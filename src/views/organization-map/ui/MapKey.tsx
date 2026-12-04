@@ -1,0 +1,71 @@
+import type { ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { linkStroke, type OrganizationMapBasis } from '@/widgets/organization-map';
+
+const SAMPLE_WIDTH = 28;
+
+/** A basis drawn as the map draws its line, for the key and the panel. */
+export function BasisStrokeSample({ basis }: { basis: OrganizationMapBasis }) {
+  const stroke = linkStroke([basis]);
+  return (
+    <svg aria-hidden width={SAMPLE_WIDTH} height="8" viewBox={`0 0 ${SAMPLE_WIDTH} 8`} className="flex-none text-[color:var(--organization-map-link-lit)]">
+      <line
+        x1="1"
+        y1="4"
+        x2={SAMPLE_WIDTH - 1}
+        y2="4"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap={stroke === 'dotted' ? 'round' : 'butt'}
+        strokeDasharray={stroke === 'dashed' ? '5 4' : stroke === 'dotted' ? '0.01 4.2' : undefined}
+      />
+    </svg>
+  );
+}
+
+/** The map's quiet key at the bottom left: the three strokes, where accounts differ, and a not-known stub. */
+export function MapKey() {
+  const t = useTranslations('organization');
+  return (
+    <ul
+      aria-label={t('map.key')}
+      data-testid="organization-map-key"
+      className="pointer-events-none absolute bottom-4 left-4 flex flex-col gap-1 rounded-card bg-[color:var(--color-canvas-a70)] px-3 py-2 text-label leading-label text-[color:var(--color-text-tertiary)]"
+    >
+      <KeyRow sample={<BasisStrokeSample basis="seen" />}>{t('seen')}</KeyRow>
+      <KeyRow sample={<BasisStrokeSample basis="written" />}>{t('map.onPaper')}</KeyRow>
+      <KeyRow sample={<BasisStrokeSample basis="said" />}>{t('said')}</KeyRow>
+      <KeyRow
+        sample={(
+          <svg aria-hidden width={SAMPLE_WIDTH} height="14" viewBox={`0 0 ${SAMPLE_WIDTH} 14`} className="flex-none text-[color:var(--organization-map-differs)]">
+            <line x1="1" y1="7" x2={SAMPLE_WIDTH - 1} y2="7" stroke="currentColor" strokeWidth="1.2" />
+            <circle cx={SAMPLE_WIDTH / 2} cy="7" r="6" fill="var(--organization-map-ground)" stroke="currentColor" strokeWidth="1" />
+            <text x={SAMPLE_WIDTH / 2} y="7.5" textAnchor="middle" dominantBaseline="middle" fontSize="10" fontWeight="600" fill="currentColor">≠</text>
+          </svg>
+        )}
+      >
+        {t('map.differs')}
+      </KeyRow>
+      <KeyRow
+        sample={(
+          <svg aria-hidden width={SAMPLE_WIDTH} height="10" viewBox={`0 0 ${SAMPLE_WIDTH} 10`} className="flex-none text-[color:var(--organization-map-stub)]">
+            <line x1="6" y1="5" x2="19" y2="5" stroke="currentColor" strokeWidth="1" />
+            <circle cx="22" cy="5" r="2.6" fill="none" stroke="currentColor" strokeWidth="1" />
+          </svg>
+        )}
+      >
+        {t('map.notKnownYet')}
+      </KeyRow>
+    </ul>
+  );
+}
+
+function KeyRow({ sample, children }: { sample: ReactNode; children: ReactNode }) {
+  return (
+    <li className="flex items-center gap-2">
+      <span className="flex w-7 flex-none items-center justify-center">{sample}</span>
+      <span>{children}</span>
+    </li>
+  );
+}

@@ -26,14 +26,53 @@ The folder's own files decide, never a setting (`describeVaultShape`):
 - Any concept document makes a folder a codebase folder. Its rail is
   unchanged, whatever else it holds, and never shows Organization.
 - A folder with documents under `organization/` (the template alone is
-  enough) and no concept is an organization folder. Its rail is Organization,
-  Automations, Agents and Git, with no Wiki: files are added on Organization,
-  and the Wiki's screens speak of wiki pages this folder never has. Below `lg`
-  the bottom bar shows Organization alone. In the installed app `/` opens
-  `/organization`.
+  enough) and no concept is an organization folder. Its rail is Map,
+  Organization, Automations, Agents and Git, with no Wiki: files are added on
+  Organization, and the Wiki's screens speak of wiki pages this folder never
+  has. Below `lg` the bottom bar shows Map and Organization. In the installed
+  app `/` opens `/organization-map` once the folder holds a document beyond
+  `_template.md` and `_log.md`, and `/organization` while it holds none.
 - An empty folder, or no folder, shows the codebase rail.
 
-`g o` goes to Organization where the rail shows it.
+`g n` goes to the Map and `g o` to Organization where the rail shows them.
+
+## Map
+
+`/organization-map` draws every organization document as a node and every
+standing answer that names another document as a line
+([the plan](../specs/2026-12-04-organization-map.md)). A node is a quiet disc,
+a unit a rounded square, with the list's own type glyph inside and a radius
+that grows gently with the lines that meet it; far out the glyph becomes a
+dot. A line's stroke is its basis: seen solid, on paper dashed, said dotted,
+the first of those present when there are several. A line whose accounts
+differ is drawn in the tension ink with `≠` in a ring at its middle; a
+commitment past due wears the past-due ring; a place nobody knows yet is a
+short stub ending in a ring, with the count beside it above one. Titles sit
+under their nodes and thin with zoom, most-connected first. A key at the
+bottom left names the three strokes, `≠` and the stub.
+
+The map moves like the code map's Flat view, on the same camera and pointer
+core: drag the ground to pan with momentum; wheel, pinch, `+`, `-` and `0`
+zoom toward the pointer or fit; a press selects and a drag moves. A dragged
+node tugs its neighbours one and two lines away, which spring back when it is
+dropped, and it stays where it was dropped. The camera fits everything on the
+first read; documents an agent writes later appear among the rest and move
+nothing already shown. The positions shown are kept per folder for the
+session, in memory only, and sent with each read so the layout keeps them.
+Reduced motion: no glide, no tug, focus changes at once. The frame loop
+requests no frame at rest.
+
+Pressing a node keeps it, its neighbours and their lines at full ink, names
+those lines, and recedes the rest; the compact panel at the right inset shows
+the document's type, title, summary and each relation's answers with their
+claims (basis as the map strokes it, date, quote, and the date a ruling set
+one aside), and one link, Open in Organization. Escape, or a press on the
+ground, lets go. Without a pointer, the canvas carries the map's name and its
+count, and a visually hidden list of the documents as buttons selects as a
+press does. A folder with no documents shows a stage that sends to
+Organization; a folder that cannot be read shows the reason and Read again;
+a codebase folder answers the address as an unknown one. Making nodes and
+relations by hand is not built yet.
 
 ## Starting one
 

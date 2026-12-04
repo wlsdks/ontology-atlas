@@ -15,6 +15,11 @@ export interface VaultShape {
   map: boolean;
   wiki: boolean;
   organization: boolean;
+  /**
+   * An organization document beyond `_template.md` and `_log.md`: there is something to draw on its
+   * Map. Always read from the files; a starter's chosen shape leaves it out.
+   */
+  organizationDocuments?: boolean;
 }
 
 export interface VaultShapeDoc {
@@ -65,13 +70,16 @@ export function describeVaultShape(docs: Iterable<VaultShapeDoc>): VaultShape {
   let map = false;
   let wiki = false;
   let organization = false;
+  let organizationDocuments = false;
   for (const doc of docs) {
     if (doc.slug.startsWith(`${WIKI_DIR}/`)) wiki = true;
-    else if (isOrganizationDocumentSlug(doc.slug)) organization = true;
-    else if (!map && isMapDocument(doc)) map = true;
+    else if (isOrganizationDocumentSlug(doc.slug)) {
+      organization = true;
+      if (!doc.slug.split('/').pop()!.startsWith('_')) organizationDocuments = true;
+    } else if (!map && isMapDocument(doc)) map = true;
     if (map && wiki) break;
   }
-  return { map, wiki, organization };
+  return { map, wiki, organization, organizationDocuments };
 }
 
 /**
