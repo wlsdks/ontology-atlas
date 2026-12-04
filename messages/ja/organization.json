@@ -71,6 +71,7 @@
     "saidAbout": "又聞き",
     "lastWord": "最後に言ったこと",
     "more": "ほか{count}件",
+    "alsoBacks": "同じ発言からほか{count}件",
     "throughUnit": "{unit}所属",
     "nothing": "この役職について書かれたことはまだありません。",
     "copy": "会議の準備をコピー",

@@ -13,7 +13,7 @@ export type MeetingPersonJson = {
   promised: Array<{ slug: string; title: string; due: string | null; state: string | null; pastDue: boolean; throughUnit: Ref | null }>;
   owed: MeetingPersonJson["promised"];
   saidAbout: Array<{ slug: string; title: string; says: string; saidBy: Ref[]; throughUnit: Ref | null }>;
-  lastWord: Array<{ slug: string; title: string; says: string; answer: string; to: string | null; claim: Claim }>;
+  lastWord: Array<{ slug: string; title: string; says: string; answer: string; to: string | null; claim: Claim; alsoBacks: number }>;
   lastWordMore: number;
 };
 

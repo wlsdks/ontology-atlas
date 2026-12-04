@@ -49,6 +49,14 @@ describe('the brief drawn from the crate\'s answer', () => {
     expect(finance.getByRole('button', { name: /Refund threshold.*Who decides.*is one of the answers/ })).toBeTruthy();
     expect(finance.getByRole('button', { name: /Ledger access.*Due 2026-11-18.*Past due/ })).toBeTruthy();
     expect(finance.getByRole('button', { name: /Faster refunds.*Opposed by Finance · said by Claims team lead.*through Finance/ })).toBeTruthy();
+
+    // One sentence backs five relations of Ledger access: one row, the other four counted.
+    const financeLastWord = within(finance.getByTestId('organization-brief-last-word'));
+    expect(financeLastWord.getByTestId('organization-brief-section-count').textContent).toBe('3');
+    expect(financeLastWord.getAllByTestId('organization-brief-line')).toHaveLength(3);
+    expect(financeLastWord.getAllByRole('button', { name: /I will send ledger access/ })).toHaveLength(1);
+    expect(financeLastWord.getByRole('button', { name: /Ledger access.*and 4 more from the same words/ })).toBeTruthy();
+    expect(lead.queryByTestId('organization-brief-also-backs')).toBeNull();
   });
 
   it('asks for the line\'s own document slug, and its relation, when a line is pressed', async () => {

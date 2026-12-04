@@ -60,6 +60,11 @@ test.describe("organization before a meeting", () => {
       await expect(financeBrief.getByTestId("organization-brief-past-due")).toHaveText("Past due");
       await expect(financeBrief.getByTestId("organization-brief-said-about")).toContainText("Opposed by Finance · said by Claims team lead");
       await expect(financeBrief.getByTestId("organization-brief-through")).toHaveText("through Finance");
+      // One sentence backs five relations of Ledger access: one "Last said" row, the rest counted.
+      const financeLastWord = financeBrief.getByTestId("organization-brief-last-word");
+      await expect(financeLastWord.getByTestId("organization-brief-section-count")).toHaveText("3");
+      await expect(financeLastWord.getByTestId("organization-brief-line")).toHaveCount(3);
+      await expect(financeLastWord.getByTestId("organization-brief-line").first()).toHaveAccessibleName(/Ledger access.*and 4 more from the same words/);
     };
     await readBrief();
 

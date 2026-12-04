@@ -18,7 +18,7 @@ const PROMISED_BY: &str = "promised_by";
 const PROMISED_TO: &str = "promised_to";
 /// The relations whose answer decides, owns or does what their document is about.
 const DECIDES: [&str; 3] = ["decided_by", "owned_by", "done_by"];
-/// How many of a seat's own claims its last word shows.
+/// How many of a seat's utterances its last word shows.
 const LAST_WORD_SHOWN: usize = 5;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -155,6 +155,8 @@ pub struct Word {
     pub answer: String,
     pub to: Option<String>,
     pub claim: OverviewClaim,
+    /// How many other standing claims by the seat rest on the same utterance.
+    pub also_backs: usize,
 }
 
 /// How a link names a seat.
@@ -544,7 +546,30 @@ impl<'a> Reading<'a> {
         words
     }
 
-    fn word(&self, slug: &'a str, claim: &'a Claim) -> Word {
+    /// What `seat` said, one row per utterance: claims with the same source, quote and day are
+    /// one utterance, shown by its first claim in [`Self::words`]' order, with how many other
+    /// claims rest on it.
+    fn utterances(&self, seat: &str) -> Vec<(&'a str, &'a Claim, usize)> {
+        let mut utterances: Vec<(&str, &Claim, usize)> = Vec::new();
+        let mut seen: HashMap<(&str, &str, &str), usize> = HashMap::new();
+        for (slug, claim) in self.words(seat) {
+            let key = (
+                claim.source.as_str(),
+                claim.quote.as_str(),
+                claim.when.as_str(),
+            );
+            match seen.get(&key).and_then(|at| utterances.get_mut(*at)) {
+                Some((_, _, also_backs)) => *also_backs += 1,
+                None => {
+                    seen.insert(key, utterances.len());
+                    utterances.push((slug, claim, 0));
+                }
+            }
+        }
+        utterances
+    }
+
+    fn word(&self, slug: &'a str, claim: &'a Claim, also_backs: usize) -> Word {
         Word {
             slug: slug.to_string(),
             title: self.title_of(slug).to_string(),
@@ -552,6 +577,7 @@ impl<'a> Reading<'a> {
             answer: self.answer_text(&claim.answer, claim.is_link),
             to: claim.is_link.then(|| claim.answer.clone()),
             claim: OverviewClaim::from(claim),
+            also_backs,
         }
     }
 
@@ -654,7 +680,7 @@ pub fn meeting_brief(folder: &FolderRead, room: &[String], today: &str) -> Meeti
         .iter()
         .map(|seat| {
             let sections = reading.sections(seat, &places, &between, &commitments);
-            let words = reading.words(seat.slug);
+            let utterances = reading.utterances(seat.slug);
             Person {
                 seat: reading.reference(seat.slug),
                 ask: sections
@@ -709,12 +735,12 @@ pub fn meeting_brief(folder: &FolderRead, room: &[String], today: &str) -> Meeti
                         })
                     })
                     .collect(),
-                last_word: words
+                last_word: utterances
                     .iter()
                     .take(LAST_WORD_SHOWN)
-                    .map(|(slug, claim)| reading.word(slug, claim))
+                    .map(|(slug, claim, also_backs)| reading.word(slug, claim, *also_backs))
                     .collect(),
-                last_word_more: words.len().saturating_sub(LAST_WORD_SHOWN),
+                last_word_more: utterances.len().saturating_sub(LAST_WORD_SHOWN),
             }
         })
         .collect();
@@ -764,6 +790,22 @@ mod tests {
 
     fn said(says: &str, answer: &str, by: &str) -> String {
         claim(says, answer, Some(by), "2026-11-12")
+    }
+
+    /// `claim` as heard in `source` in the words `quote`.
+    fn spoken(claim: String, source: &str, quote: &str) -> String {
+        claim
+            .lines()
+            .map(|line| {
+                if line.starts_with("    source:") {
+                    format!("    source: {source}\n")
+                } else if line.starts_with("    quote:") {
+                    format!("    quote: \"{quote}\"\n")
+                } else {
+                    format!("{line}\n")
+                }
+            })
+            .collect()
     }
 
     fn ruled_out(claim: String) -> String {
@@ -1331,7 +1373,11 @@ mod tests {
                 document(
                     "goal",
                     slug,
-                    &[claim("wanted_by", TEAM, Some(LEAD), when)],
+                    &[spoken(
+                        claim("wanted_by", TEAM, Some(LEAD), when),
+                        "sources/notes.md",
+                        slug,
+                    )],
                     &[],
                 ),
             )
@@ -1387,6 +1433,96 @@ mod tests {
             ("wanted_by", "Team", Some(TEAM))
         );
         assert_eq!(first.claim.by.as_deref(), Some(LEAD));
+    }
+
+    #[test]
+    fn the_last_word_folds_claims_that_rest_on_one_utterance_and_counts_utterances() {
+        const WORDS: &str = "I will send the report by December 1.";
+        let meeting = |says: &str, answer: &str, by: &str, when: &str| {
+            spoken(
+                claim(says, answer, Some(by), when),
+                "sources/meeting.md",
+                WORDS,
+            )
+        };
+        let goal =
+            |slug: &'static str, claims: Vec<String>| (slug, document("goal", slug, &claims, &[]));
+        let folder = clean_folder(vec![
+            (
+                "organization/commitments/report",
+                document(
+                    "commitment",
+                    "Report",
+                    &[
+                        meeting("promised_by", LEAD, LEAD, "2026-11-12"),
+                        meeting("due", "2026-12-01", LEAD, "2026-11-12"),
+                        meeting("state", "promised", LEAD, "2026-11-12"),
+                    ],
+                    &[],
+                ),
+            ),
+            goal(
+                "organization/goals/speed",
+                vec![meeting("wanted_by", TEAM, LEAD, "2026-11-12")],
+            ),
+            goal(
+                "organization/goals/a-another-file",
+                vec![spoken(
+                    claim("wanted_by", TEAM, Some(LEAD), "2026-11-12"),
+                    "sources/call.md",
+                    WORDS,
+                )],
+            ),
+            goal(
+                "organization/goals/b-another-day",
+                vec![meeting("wanted_by", TEAM, LEAD, "2026-11-13")],
+            ),
+            goal(
+                "organization/goals/c-another-seat",
+                vec![meeting("wanted_by", TEAM, FINANCE, "2026-11-12")],
+            ),
+            goal(
+                "organization/goals/d",
+                vec![claim("wanted_by", TEAM, Some(LEAD), "2026-11-01")],
+            ),
+            goal(
+                "organization/goals/e",
+                vec![claim("wanted_by", TEAM, Some(LEAD), "2026-11-02")],
+            ),
+            goal(
+                "organization/goals/f",
+                vec![claim("wanted_by", TEAM, Some(LEAD), "2026-11-03")],
+            ),
+        ]);
+        let answer = brief(&folder, &[LEAD, FINANCE]);
+        let rows = |seat: &str| -> Vec<(String, String, usize)> {
+            person(&answer, seat)
+                .last_word
+                .iter()
+                .map(|word| {
+                    (
+                        word.slug.replace("organization/", ""),
+                        word.says.clone(),
+                        word.also_backs,
+                    )
+                })
+                .collect()
+        };
+        let row = |slug: &str, says: &str, also_backs: usize| {
+            (slug.to_string(), says.to_string(), also_backs)
+        };
+        assert_eq!(
+            rows(LEAD),
+            [
+                row("goals/b-another-day", "wanted_by", 0),
+                row("commitments/report", "promised_by", 3),
+                row("goals/a-another-file", "wanted_by", 0),
+                row("goals/f", "wanted_by", 0),
+                row("goals/e", "wanted_by", 0),
+            ]
+        );
+        assert_eq!(person(&answer, LEAD).last_word_more, 1);
+        assert_eq!(rows(FINANCE), [row("goals/c-another-seat", "wanted_by", 0)]);
     }
 
     #[test]

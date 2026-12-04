@@ -71,6 +71,7 @@
     "saidAbout": "전해 들은 말",
     "lastWord": "마지막으로 한 말",
     "more": "{count}개 더",
+    "alsoBacks": "같은 말에서 {count}개 더",
     "throughUnit": "{unit} 소속",
     "nothing": "이 자리에 적힌 것이 아직 없어요.",
     "copy": "미팅 준비 복사",
