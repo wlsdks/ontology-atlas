@@ -30,6 +30,19 @@ describe('buildRepairRequest', () => {
     });
   }
 
+  for (const [locale, instruction] of [
+    ['en', 'Read each file with your file-reading tool, one file at a time. Run no shell command, not `cat`, `ls`, `grep` or `cd`: each command waits for my approval.'],
+    ['ko', '파일은 파일 읽기 도구로 한 번에 하나씩 읽어. `cat`, `ls`, `grep`, `cd` 같은 셸 명령은 실행하지 마. 명령마다 내 승인을 기다려야 해.'],
+    ['ja', 'Read each file with your file-reading tool, one file at a time. Run no shell command, not `cat`, `ls`, `grep` or `cd`: each command waits for my approval.'],
+  ] as const) {
+    it(`asks for the file-reading tool and no shell command before the first step (${locale})`, () => {
+      const text = buildRepairRequest({ vaultRoot: '/v', problems: [MISQUOTED], locale });
+      const instructionAt = text.indexOf(instruction);
+      expect(instructionAt).toBeGreaterThan(text.indexOf(locale === 'ko' ? '## 고치는 법' : '## How to correct'));
+      expect(instructionAt).toBeLessThan(text.indexOf('\n1. '));
+    });
+  }
+
   it(`names at most ${REPAIR_PROBLEMS_LIMIT} problems and says how many more wait`, () => {
     const problems = Array.from({ length: REPAIR_PROBLEMS_LIMIT + 3 }, (_, index) => ({ ...MISQUOTED, where: `organization/roles/r${index}` }));
     const text = buildRepairRequest({ vaultRoot: '/v', problems, locale: 'en' });
