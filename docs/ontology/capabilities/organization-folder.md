@@ -13,10 +13,10 @@ created_by: "agent:ontology-atlas-scripts"
 
 Keeps how a customer's organization runs in a folder kind of its own: documents under `organization/` whose claims each carry who wrote, said or saw it, when, the source file and its exact words. One screen shows where those accounts differ, and a person rules which one holds.
 
-Accounts differ when a relation that takes one answer has more than one distinct standing answer, labelled by the bases on each side (`src-tauri/crates/organization-documents/src/signals.rs:L214-L239`).
+Accounts differ when a relation that takes one answer has more than one distinct standing answer, labelled by the bases on each side (`src-tauri/crates/organization-documents/src/signals.rs:L254-L278`).
 
 ## Includes
-- Judging every agent write under `organization/` before it lands: shape, quote in its source, rulings and the person's reading untouched.
+- Refusing an agent write that changes a ruling or the person's reading; setting aside, when the folder is read, a document off the shape or a claim whose quote is not in its source, then asking the agent once to correct them.
 - A read-the-sources turn over at most eight files, and a ruling with its undo.
 
 ## Excludes
@@ -24,5 +24,5 @@ Accounts differ when a relation that takes one answer has more than one distinct
 - A document about a person, or an opinion of one.
 
 ## Uncertainty
-- Not run in the installed app with a real agent; three sealed runs read planted Korean sources, none real material.
+- Not run in the installed app with a real agent; four sealed runs read planted Korean sources, none real material.
 - Do shell commands and agents outside ACP need a judge of their own?
