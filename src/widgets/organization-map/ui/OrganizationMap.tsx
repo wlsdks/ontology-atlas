@@ -55,7 +55,8 @@ export interface OrganizationMapProps {
   documents: readonly OrganizationMapDocument[];
   links: readonly OrganizationMapLink[];
   selectedSlug: string | null;
-  onSelect: (slug: string | null) => void;
+  /** `keyboard`: chosen from the documents' button list, so the page may move the focus to what it opens. */
+  onSelect: (slug: string | null, via?: 'keyboard') => void;
   /** Every shown document's place, after new documents are placed and after a drop. */
   onMoved: (positions: MapPosition[]) => void;
   relationLabel: (says: string) => string;
@@ -72,6 +73,8 @@ export interface OrganizationMapControls {
   fit: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
+  /** Focus a document's button in the list, or the canvas when it is no longer drawn. */
+  focusDocument: (slug: string | null) => void;
 }
 
 /** The camera's glide after a flick: the spring's ω is 1/τ, so the glide is one exponential, as a scroll view's. */
@@ -141,6 +144,10 @@ export function OrganizationMap(props: OrganizationMapProps) {
       },
       zoomIn: () => zoomCentre(KEY_ZOOM_STEP),
       zoomOut: () => zoomCentre(1 / KEY_ZOOM_STEP),
+      focusDocument: (slug) => {
+        const button = slug ? containerRef.current?.querySelector<HTMLButtonElement>(`button[data-slug="${CSS.escape(slug)}"]`) : null;
+        (button ?? canvasRef.current)?.focus({ preventScroll: true });
+      },
     };
   }, []);
 
@@ -403,7 +410,8 @@ export function OrganizationMap(props: OrganizationMapProps) {
               type="button"
               aria-pressed={document.slug === selectedSlug}
               data-testid="organization-map-document"
-              onClick={() => props.onSelect(document.slug)}
+              data-slug={document.slug}
+              onClick={() => props.onSelect(document.slug, 'keyboard')}
               onFocus={() => setKeyboardSlug(document.slug)}
               onBlur={() => setKeyboardSlug((current) => (current === document.slug ? null : current))}
             >

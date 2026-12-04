@@ -76,7 +76,10 @@ and the map pans to it, so a person walks the map from the panel. Open in
 Organization opens the document there (`document=<slug>` on the address). Escape, or a press on the
 ground, lets go. Without a pointer, the canvas carries the map's name and its
 count, and a visually hidden list of the documents as buttons selects as a
-press does. A folder with no documents shows a stage that sends to
+press does. A choice by keyboard (that list or a Connected row) moves the
+focus to the panel's title, so Tab walks the panel's own controls next;
+closing the panel from inside it returns the focus to the document's button,
+or to the canvas once the document is gone. A folder with no documents shows a stage that sends to
 Organization; a folder that cannot be read shows the reason and Read again;
 a codebase folder answers the address as an unknown one. Making nodes and
 relations by hand is not built yet.

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type Ref } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -52,6 +52,7 @@ export function DocumentPanel({
   document,
   connections,
   relationLabel,
+  panelRef,
   takeFocus,
   onSelect,
   onClose,
@@ -60,7 +61,8 @@ export function DocumentPanel({
   document: OverviewDocument | null;
   connections: readonly Connection[];
   relationLabel: (says: string) => string;
-  /** Opened from a Connected row: the title takes the focus the row held, so Escape and Tab keep working. */
+  panelRef?: Ref<HTMLElement>;
+  /** Chosen by keyboard (the map's button list or a Connected row): the title takes the focus, so Tab walks the panel next. */
   takeFocus: boolean;
   onSelect: (slug: string) => void;
   onClose: () => void;
@@ -72,6 +74,7 @@ export function DocumentPanel({
   }, [takeFocus]);
   return (
     <aside
+      ref={panelRef}
       data-testid="organization-map-panel"
       aria-label={mapDocument.title}
       className="absolute bottom-4 right-4 top-4 flex w-[min(24rem,calc(100%-2rem))] flex-col overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-dock-side)]"
