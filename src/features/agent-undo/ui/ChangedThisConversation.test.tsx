@@ -104,6 +104,25 @@ describe('Changed this conversation', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(en.agentUndo.reason.keptChanging);
   });
 
+  it('says the files are saved, folds to one line on OK without writing, and reopens with undo still offered', async () => {
+    tauri.invoke.mockImplementation((command: string) =>
+      command === 'agent_undo_changes' ? Promise.resolve(rename) : Promise.reject(new Error(`unexpected ${command}`)));
+    show();
+    const box = await screen.findByTestId('agent-undo-changes');
+    expect(within(box).getByTestId('agent-undo-saved')).toHaveTextContent('Saved in the folder');
+
+    fireEvent.click(within(box).getByTestId('agent-undo-ok'));
+    expect(await screen.findByTestId('agent-undo-saved-line')).toHaveTextContent('4 files saved');
+    expect(screen.queryByTestId('agent-undo-group')).toBeNull();
+    expect(screen.queryByTestId('agent-undo-all')).toBeNull();
+    expect(tauri.invoke.mock.calls.filter(([command]) => command !== 'agent_undo_changes')).toEqual([]);
+
+    fireEvent.click(screen.getByTestId('agent-undo-reopen'));
+    expect(await screen.findAllByTestId('agent-undo-group')).toHaveLength(2);
+    expect(screen.getByTestId('agent-undo-all')).toBeEnabled();
+    expect(screen.getAllByTestId('agent-undo-group-button')[0]).toBeEnabled();
+  });
+
   it('holds every Undo while a turn runs, and shows nothing for a conversation that changed nothing', async () => {
     tauri.invoke.mockResolvedValueOnce(rename);
     const { unmount } = show(true);
