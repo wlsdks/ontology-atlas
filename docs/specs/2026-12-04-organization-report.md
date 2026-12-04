@@ -116,35 +116,36 @@ not about who spoke.
 
 ## Copy
 
-| Key | English | Korean |
-|---|---|---|
-| view | Report | 보고서 |
-| title | Organization findings · {date} | 조직 현황 · {date} |
-| basis | Based on {sources} sources and {claims} claims, {from} to {to} | 자료 {sources}개, 주장 {claims}개 기준 · {from} ~ {to} |
-| section 1 | Where paper and practice differ | 문서와 실제가 다른 곳 |
-| paper / practice | Paper / Practice | 문서 / 실제 |
-| no answer now | No answer stands now | 지금은 답이 없어요 |
-| section 2 | Where there is more than one answer | 답이 하나로 모이지 않는 곳 |
-| section 3 | Held by no one | 주인이 없는 것 |
-| section 4 | Goals that pull against each other | 서로 부딪히는 목표 |
-| wanted by | Wanted by {names} | 원하는 곳: {names} |
-| section 5 | Not known yet | 아직 모르는 것 |
-| section 6 | Promises past due | 기한 지난 약속 |
-| said | Said {count} times, latest {date} | 말 {count}건 · 최근 {date} |
-| seen | Seen {count} times, latest {date} | 본 것 {count}건 · 최근 {date} |
-| more written | {count} more documents | 문서 {count}개 더 |
-| panel title | What this report leaves out | 이 보고서에 넣지 않은 것 |
-| panel line | Nobody is named as a speaker, and nothing said is repeated. | 누가 말했는지와 들은 말 그대로는 넣지 않아요. |
-| left out: words | {count} spoken or seen claims, counted and dated only | 말·본 것 {count}건: 건수와 날짜만 |
-| left out: secondhand | {count} stances known only secondhand | 전해 들은 말 {count}개 |
-| left out: questions | {count} open questions | 열린 질문 {count}개 |
-| left out: readings | {count} documents with your own notes | 직접 쓴 메모가 있는 문서 {count}개 |
-| copy | Copy the report | 보고서 복사 |
-| nothing | Nothing to report yet. | 아직 보고할 것이 없어요. |
-| nothing line | It fills as accounts differ, documents fall out of date and promises pass their date. | 어긋나는 곳, 낡은 문서, 기한 지난 약속이 생기면 채워져요. |
-| back | Back to the report | 보고서로 돌아가기 |
+| Key | English |
+|---|---|
+| view | Report |
+| title | Organization findings · {date} |
+| basis | Based on {sources} sources and {claims} claims, {from} to {to} |
+| section 1 | Where paper and practice differ |
+| paper / practice | Paper / Practice |
+| no answer now | No answer stands now |
+| section 2 | Where there is more than one answer |
+| section 3 | Held by no one |
+| section 4 | Goals that pull against each other |
+| wanted by | Wanted by {names} |
+| section 5 | Not known yet |
+| section 6 | Promises past due |
+| said | Said {count} times, latest {date} |
+| seen | Seen {count} times, latest {date} |
+| more written | {count} more documents |
+| panel title | What this report leaves out |
+| panel line | Nobody is named as a speaker, and nothing said is repeated. |
+| left out: words | {count} spoken or seen claims, counted and dated only |
+| left out: secondhand | {count} stances known only secondhand |
+| left out: questions | {count} open questions |
+| left out: readings | {count} documents with your own notes |
+| copy | Copy the report |
+| nothing | Nothing to report yet. |
+| nothing line | It fills as accounts differ, documents fall out of date and promises pass their date. |
+| back | Back to the report |
 
-Relation and type words are the screen's existing ones.
+Relation and type words are the screen's existing ones. The other locales' words live in
+`messages/<locale>/organization.json`.
 
 ## What the command answers
 
@@ -183,6 +184,12 @@ file, so the rule is a property of the shape and not of the caller.
 - A pulling pair recorded from both goals is one pair, ordered by title.
 - A goal wanted by nobody firsthand still appears in its pair, with no names under it.
 - A promise with more than one standing `promised_by` names none.
+- A place is in one section only: a place that is out of date and also differing is in the
+  first section and not repeated in the second.
+- A relation nobody answered that the third section already lists (who decides, owns or does)
+  is not repeated under Not known yet.
+- A written answer the person ruled out still shows its document, date and quote on the paper
+  side: the finding is that the paper says it. A ruled-out spoken claim is not counted.
 
 ## Privacy
 
@@ -230,3 +237,5 @@ names a file after its author will see that name in the report, on the page, bef
 ## Revisions
 
 - 2026-12-04: first version.
+- 2026-12-04: after the rules were built: a place is in one section only, Not known yet does
+  not repeat what nobody holds, and ruled-out paper keeps its quote.
