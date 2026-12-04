@@ -52,7 +52,10 @@ In this order. A section with nothing in it is not shown.
    practice on the right. It holds:
    - every place the list calls an out-of-date document (the written answer no longer stands);
    - every place where accounts differ and at least one standing answer rests on a written
-     claim while another rests only on spoken or seen claims.
+     claim that still stands while another rests only on spoken or seen claims.
+
+   What a goal's units and seats want or oppose is never a line here or in the next section:
+   stances appear only under the goals that pull, by that section's rule.
 2. **Where there is more than one answer.** Every other place where accounts differ (two
    documents that contradict each other, or people who say different things), the answers side
    by side.
@@ -71,7 +74,7 @@ how many claims, and the first and last date of those claims.
 
 | The claim's basis | Shown |
 |---|---|
-| written | the date, the file's name and the quote |
+| written | the date, the file's name and the quote; the file's name is left out when a spoken or seen claim cites the same file |
 | said | "said", how many times, and the latest date |
 | seen | "seen", how many times, and the latest date |
 
@@ -81,7 +84,10 @@ An answer with more than three written claims shows the newest three and a count
 
 - **Who said it.** No speaker, for any basis.
 - **What was said or seen.** No quote and no file name of a spoken or seen claim: a sentence or
-  a meeting's file name can identify the person as surely as their name.
+  a meeting's file name can identify the person as surely as their name. That holds when a
+  written claim cites the same file, and when an answer is itself the words: an answer that
+  rests only on spoken or seen claims, is 24 characters or longer and occurs word for word in
+  one of their quotes is shown as withheld, with its count and date.
 - **A stance known only secondhand.** It is hearsay until the seat it is about confirms it;
   Before a meeting is where the person finds it.
 - **Whose stance it is, when it was only spoken.** What a seat wants is an opinion. If the only
@@ -126,7 +132,7 @@ not about who spoke.
 | basis | Based on {sources} sources and {claims} claims, {from} to {to} |
 | section 1 | Where paper and practice differ |
 | paper / practice | Paper / Practice |
-| no answer now | No answer stands now |
+| answer withheld | An answer in the speaker's own words, not repeated here |
 | section 2 | Where there is more than one answer |
 | section 3 | Held by no one |
 | section 4 | Goals that pull against each other |
@@ -162,9 +168,9 @@ Report   { basis, paperAndPractice: Finding[], moreThanOneAnswer: Finding[],
 Basis    { sources, claims, from, to }            dates null when there is no claim
 Finding  { slug, title, type, says, paper: Side[], practice: Side[] }
            section 2 puts every answer in `practice` and leaves `paper` empty
-Side     { answer, to, retired, written: Written[], writtenMore, said: Heard|null,
-           seen: Heard|null }
-Written  { when, source, quote, quoteChecked }
+Side     { answer: string|null, to, retired, written: Written[], writtenMore,
+           said: Heard|null, seen: Heard|null }      answer null when withheld
+Written  { when, source: string|null, quote, quoteChecked }
 Heard    { count, latest }
 Holding  { slug, title, type, hold }
 Pull     { goal: Ref, against: Ref, wantedBy: Ref[], wantedBySpokenOnly,
@@ -183,9 +189,9 @@ file, so the rule is a property of the shape and not of the caller.
 
 - A place that is both out of date and differing is one line, the retired written answer and
   the standing written answers together on the paper side.
-- Out-of-date paper with nothing standing in its place: the practice side says no answer
-  stands now.
-- An answer backed by both written and spoken claims is on the paper side, and shows both.
+- An answer backed by both a standing written claim and spoken claims is on the paper side,
+  and shows both. A standing answer whose only written claim was ruled out or has ended is
+  not on paper: it shows no document, and the place is sorted by its spoken evidence.
 - A pulling pair recorded from both goals is one pair, ordered by title.
 - A goal nobody wants on paper still appears in its pair, with no names under it.
 - A promise with more than one standing `promised_by` names none.
@@ -230,7 +236,8 @@ names a file after its author will see that name in the report, on the page, bef
 5. The Markdown holds the same sections, lines and evidence, in the same order, as the page.
 6. Opening a line and going back returns to the report; none of it starts an agent session or
    makes a request off the page's host.
-7. On 5,010 documents the command adds no more than 30 ms to the folder read.
+7. Measured once by hand on 5,010 documents, the command adds no more than 30 ms to the folder
+   read. No test times it.
 
 ## Risks
 
@@ -246,3 +253,8 @@ names a file after its author will see that name in the report, on the page, bef
   not repeat what nobody holds, and ruled-out paper keeps its quote. Read as the customer
   would on a planted organization: a pulling pair named a seat whose stance was only spoken,
   so a spoken-only stance is now a count.
+- 2026-12-04: after an independent review of the rules: stances are never a paper-and-practice
+  line (that path named a spoken-only and a secondhand stance); a written claim's file name is
+  left out when a spoken claim cites the same file; an answer that is the speaker's own words
+  is withheld; only written claims that still stand put an answer on the paper side; and the
+  "no answer stands now" case is gone because the list never produces it.
