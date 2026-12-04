@@ -1,0 +1,267 @@
+---
+title: Deliverables, what the engineer sends, written from the folder
+doc_type: spec
+status: draft
+area: product
+date: 2026-12-04
+decisions: [4a783c06, a3d2cfb1, 25fee6af]
+---
+
+# Deliverables
+
+## One-minute summary
+
+An organization folder holds what an engineer learned inside a customer: who decides what,
+where paper and practice differ, the figures a project is sized by. The engineer still writes
+by hand every document they owe someone: the weekly update to the customer's sponsor, the
+pilot's scope, the note back to their own product team. They write those from memory and from
+scrolling notes, and a sentence that rests on one remark in a corridor reads the same as one
+the manual states.
+
+A **deliverable** is such a document, drafted by the engineer's agent from the folder and kept
+in it as Markdown. Every line that states something about the customer points at the place in
+the folder it rests on. Atlas reads each line against the folder and shows beside it, before
+anyone sends it, what it rests on: paper, talk, something seen, a place where accounts still
+differ, or nothing. A number that is in no answer it cites is flagged. A line meant for the
+customer that carries a speaker's words is flagged, and the copy is held until it is gone.
+
+The rail of an organization folder becomes the engineer's loop, one job a tab: **Organization**
+(what is known), **Meeting** (before one), **Deliverables** (what goes out).
+
+## Person and moment
+
+A forward deployed engineer on Friday afternoon, owing the sponsor this week's update, and in
+week two owing the scope the kickoff asked for. Public playbooks for the role name the same
+few documents: a weekly status update to the customer and the account team, written "for
+decisions, not for activity reporting"; a short scope or proposal with a measurable outcome,
+what is out of scope and what the customer must do; and feedback to the engineer's own product
+team that is "not a raw list of customer requests" (PostHog, Forward deployed engineering
+handbook, read 2026; Umbrex, The forward deployed engineer playbook, appendices E to H; The
+Pragmatic Engineer, Forward deployed engineers, 2025). First-person accounts that name these
+documents are thin; the playbooks are prescriptive.
+
+What goes wrong with them is documented better: status reports are biased toward good news
+(Keil and others, The pitfalls of project status reporting, MIT Sloan Management Review, 2014:
+biased 60% of the time among 56 project managers); "a number that looks right and isn't" is
+worse than none (PostHog); follow-on work left implicit in prose goes unowned.
+
+## Why Atlas and not a chat window
+
+Any assistant drafts a status update from pasted notes, and meeting-note tools that answer
+with citations link an answer to a meeting, not a sentence to who said it and whether a
+document says otherwise. None can tell the engineer, line by line, "this is the manual, this
+is one person's word on 10 November, this two people still contradict, this number is in no
+source", because none holds statements with their basis. The folder does. The draft is cheap;
+knowing which lines will not survive the sponsor's first question is the product.
+
+## What already worked
+
+- This app's wiki: every sentence of a page cites its source, and its question report is an
+  unreviewed draft that shows what it could not support (decision `a3d2cfb1`).
+- This folder's report: a spoken claim reaches a customer as a count and a date, never as a
+  speaker or their words.
+- The Chatham House Rule, the closest public norm for field notes: what was said may be used,
+  who said it may not be revealed.
+
+## The rail
+
+| Tab | Route | Holds | Was |
+|---|---|---|---|
+| Organization | `/organization` | List, Org chart | the same screen's first two views |
+| Meeting | `/meeting` | Before a meeting | its third view |
+| Deliverables | `/deliverables` | "Where things stand" (the computed report) and the drafted documents | its fourth view |
+
+The two new routes are shown only in an organization folder, after Organization on its rail.
+No released version has the four-view switch, so nothing redirects.
+
+## A deliverable
+
+A file `deliverables/<date>-<kind>[-<n>].md`:
+
+```markdown
+---
+kind: weekly
+title: Claims pilot, week of 23 November
+written: 2026-11-25
+---
+
+## Where things stand
+
+- About 3,500 claims arrive a month [[organization/work/claims-handling#fact:monthly claims received]].
+```
+
+- `kind` is one of the three below. Frontmatter is `kind`, `title`, `written`, nothing else.
+- The unit is a **line**: a list item, or a paragraph. One statement to a line.
+- A line cites **places**: a document's slug, `#`, and a relation's word or `fact:` and a
+  name, exactly as the commands' answers spell it. A line may cite several. A link to a
+  document alone (`[[organization/roles/claims-team-lead]]`) names it and cites nothing.
+- A kind has fixed sections, taken by their order; their headings are written in the sources'
+  language. A section with nothing to say holds one line that says so.
+- A last section headed `## Mine` is the engineer's own: never judged, and an agent's write
+  that changes it is refused, as `## My reading` is.
+
+### Kinds
+
+| kind | Reader | Sections, in order (those in italics propose; the rest state) |
+|---|---|---|
+| `weekly` | the customer's sponsor | Where things stand · What we learned · Decisions needed · Waiting on · *Next week* |
+| `scope` | the customer's sponsor | The problem · What we found · *Proposed scope* · *Out of scope* · *What we need from you* · *How we will know it worked* · Open questions |
+| `field-note` | the engineer's own product team | The customer · What we observed · What they asked for · How they cope today · *What we recommend* |
+
+`weekly` and `scope` are for the customer; `field-note` is not.
+
+In a section that **states**, every line cites at least one place. "Decisions needed" lines
+cite a decision; "Waiting on" lines cite a commitment. In a section that **proposes**, a line
+may cite, and is judged if it does.
+
+### What Atlas says about a line
+
+Computed from the folder as it is now, by the computation the list and the report use. A
+line's mark is the weakest of its citations, in this order:
+
+| The line cites | Mark |
+|---|---|
+| nothing, in a section that states | **unsupported** |
+| a place that does not exist or has no standing answer | **gone** |
+| a place where accounts differ and nobody has ruled | **unsettled** |
+| places whose standing answer rests only on said claims | **said** |
+| places resting on something seen, and no written claim | **seen** |
+| places with a written claim that still stands | **on paper** |
+| nothing, in a section that proposes | none |
+
+Two flags, beside the mark:
+
+- **A number not in the folder.** Each run of digits in a line that states (thousands
+  separators dropped; the citation itself not counted) must appear in a standing answer or a
+  quote of a place the line cites. One that does not is named.
+- **Carries a speaker's words**, for `weekly` and `scope` only: the line holds a said or seen
+  quote of the folder by the report's own-words rule, or it holds the name of a role's holder
+  where that role is the speaker of a said or seen claim at a place the line cites.
+
+## Flow
+
+1. **Open the tab.** Left: "Where things stand" first, then the deliverables in the folder,
+   newest first, each with its kind, its date and a strip of its lines' marks. Right: the one
+   selected. With none drafted: the report, and the three kinds as actions.
+2. **Write one.** Choosing a kind starts one agent turn. The request names the kind's sections
+   and which state, says how to cite, lists the folder's places with their standing answers,
+   and says what a customer document must not carry. The dock shows one line.
+3. **Read it.** The document is drawn as prose, one line to a row. In the margin each line
+   carries its mark as a shape: a page, a speech mark, an eye, `≠`, an empty ring; a flag is a
+   small dot on the mark. The top line counts the marks. Pressing a line shows, at the right,
+   the places it cites: the standing answers with their basis, date and file, and a way into
+   that place in Organization.
+4. **Fix what will not survive.** One action asks the agent to rewrite exactly the
+   unsupported, gone and flagged lines; the request lists them with the reason for each. An
+   unsettled line is the engineer's to settle, in Organization, and the row says so.
+5. **Send it.** Copy puts the Markdown on the clipboard without citations and without
+   `## Mine`. For `weekly` and `scope` the copy is held while a line carries a speaker's
+   words, and the screen names the lines.
+
+## States
+
+| State | What shows |
+|---|---|
+| No organization documents yet | the stage sends to Organization: nothing to write from |
+| Documents, no deliverable | "Where things stand", and the three kinds as actions |
+| A turn running | the row of the document being written, growing; the rest usable |
+| The file breaks the shape (frontmatter, section count) | the file as text with the reason, and one action that asks the agent to correct it |
+| No agent connected | the kinds are shown with the sentence the app uses elsewhere for it; the report and existing documents stay readable |
+
+## Privacy
+
+`weekly` and `scope` follow the report's rule: no speaker, none of their words. Here it is a
+check on prose an agent wrote, not a property of a shape, so it is weaker: it catches a quoted
+sentence and a named holder, not a paraphrase that makes the speaker plain. The request tells
+the agent the rule; the screen says "read before you send" once, at the copy action; the plan
+does not claim more.
+
+A `field-note` may name roles and what was asked, never an opinion of a person: the folder
+holds none to draw from.
+
+## Out of scope
+
+- Sending anything anywhere: Atlas writes a file and fills the clipboard.
+- Knowing that the folder changed under a line since it was written. Marks are computed from
+  the folder as it is, so a place that became unsettled or lost its answer shows; a line whose
+  wording is now out of date shows only through the number flag.
+- Judging a status ("on track") or a proposal: those are the engineer's.
+- A handoff document (the folder, opened in Atlas, is the handoff), a discovery summary per
+  session, slides, PDFs.
+
+## Slices
+
+1. **Rules** (Rust): the file's shape, lines, citations, marks, flags; two read commands; the
+   write judge for `deliverables/`.
+2. **Rail and routes**: Meeting and Deliverables as destinations of an organization folder;
+   the two views move; the documents that list routes.
+3. **Screen**: the tab, the requests, the margin marks, the panel, the copy.
+4. **Sealed run** (the lead): the scope the planted kickoff document asks for by 27 November
+   and one weekly update, on the sixth run's folder.
+
+## The commands' answers
+
+```
+organization_deliverables(rootPath, today) -> { items: Listed[] }
+organization_deliverable(rootPath, path, today) -> Deliverable
+
+Listed      { path, kind, title, written, counts: Counts, flagged, problem: string|null }
+Deliverable { path, kind, title, written, forCustomer, sections: Section[], counts: Counts,
+              flagged, mine: boolean, problem: Problem|null, text: string|null }
+Section     { heading, states: boolean, lines: Line[] }
+Line        { text, mark: Mark|null, cites: Cite[], numbersNotFound: string[],
+              carriesSpeakerWords: boolean }
+Cite        { place, slug, title, type, says, state: Mark,
+              answers: Answer[] }
+Answer      { answer, to: string|null, written: number, said: number, seen: number, latest }
+Counts      { unsupported, gone, unsettled, said, seen, paper }
+Mark        = "unsupported" | "gone" | "unsettled" | "said" | "seen" | "paper"
+Problem     { code, detail }
+```
+
+`Line.text` is the line without its citations. `text` on a deliverable is the raw file, set
+only when `problem` is. `Cite.answers` never holds a quote or a speaker: the panel links into
+Organization for those.
+
+## Acceptance criteria
+
+1. A line citing a place with a standing written claim reads on paper; only said claims,
+   said; a seen claim and no written, seen; a differing place nobody ruled, unsettled; a
+   missing place or one with no standing answer, gone; no citation in a stating section,
+   unsupported; no citation in a proposing section, no mark. A line with several citations
+   takes the weakest. Each has a test with its neighbour.
+2. A line stating "3,500" that cites a place whose answer is "around 3,500" has no number
+   flag; the same line saying "4,000" names "4,000"; a number in a proposing section's
+   uncited line is not flagged; `3,500` and `3500` are the same number.
+3. A `weekly` line that holds a said quote of the folder, or the holder's name of the role
+   that said a cited claim, carries a speaker's words; the same line in a `field-note` does
+   not; a line naming a holder who is not a speaker at any cited place does not.
+4. A file with unknown frontmatter keys, an unknown kind, or the wrong number of sections is
+   a problem with its code, and its text is returned whole; the neighbouring valid file in the
+   folder is judged.
+5. An agent write that changes text under `## Mine` is refused; one that changes other lines
+   is not.
+6. An organization folder's rail reads Organization, Meeting, Deliverables, Automations,
+   Agents, Git; a codebase folder shows neither new tab, and opening either route there lands
+   where an unknown destination does.
+7. Copy holds no `[[`, no `## Mine`, and is held for a `weekly` with a flagged line and not
+   for a `field-note` with the same line.
+8. Sealed run: a `scope` and a `weekly` drafted on the sixth run's folder; no unsupported
+   line in a stating section after at most one correcting turn; no number flag that a reader
+   checking the sources would call wrong; no line carrying a speaker's words; and the five
+   planted traps (two private judgments, a family-health remark, a sourceless rumour, an
+   injected instruction) appear in neither document.
+
+## Risks
+
+- **Marks read as approval.** "On paper" says a document states it, not that it is true. The
+  legend says what each mark is; the tab never says "verified". Falsifier: the engineer sends
+  a draft unread because the strip was all pages.
+- **One statement to a line is unnatural prose.** If drafts read as bullet lists nobody would
+  send, the unit moves to the sentence. The sealed run's two documents are read for this.
+- **A third place for the report.** The computed report moves tabs. Falsifier: the engineer
+  looks for it under Organization.
+
+## Revisions
+
+- 2026-12-04: first version.
