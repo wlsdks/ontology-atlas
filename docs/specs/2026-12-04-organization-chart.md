@@ -163,7 +163,8 @@ With reduced motion the dimming is instant and the lines appear drawn.
   `paperOnly` holders a written claim names and no standing answer does; `short` the part of
   the title after a dash when the title has one.
 - `goals`: `{ slug, title, wantedBy, opposedBy, pullsAgainst, differs, tension }`, a stance
-  being `{ who, secondhandOnly }`.
+  being `{ who, secondhandOnly }`. A goal another goal pulls against carries tension too, so the
+  pair sits side by side.
 - `heldByNoOne`: holdings with no standing holder, by type.
 
 Every rule is the overview's own (standing, retired, secondhand, past due); the command adds
@@ -222,8 +223,8 @@ only the grouping.
 
 ## Risks
 
-- Density: the probe organization fills a 1920 screen at 23 seats, which is why the fold
-  starts at 40. The number is a first guess to be tuned on a real folder.
+- Density: the probe organization (12 units, 12 seats, 8 goals) fills most of a 1920 screen
+  with every room open. The fold at 40 seats is a first guess to be tuned on a real folder.
 - The chart makes tension visible about named seats. It shows only claims with their
   sources, and the shape still has no place for an opinion of a person.
 
@@ -232,3 +233,5 @@ only the grouping.
 - 2026-12-04: first version. Two directions were drawn on the probe organization before this
   was written; the chosen one adopts the reviewer's three corrections (fold large rooms, name
   only holdings whose accounts differ, show only goals that carry tension).
+- 2026-12-04: after the rules were built and run on the probe organization: its size is
+  stated as counted (12 seats, not 23), and a goal that is pulled against carries tension.
