@@ -200,7 +200,8 @@
     "state": "状態",
     "wanted_by": "望むところ",
     "opposed_by": "反対するところ",
-    "pulls_against": "ぶつかる目標"
+    "pulls_against": "ぶつかる目標",
+    "fact": "事実"
   },
   "states": {
     "asked": "依頼済み",
@@ -232,6 +233,9 @@
     "quoteTooShort": "引用が短すぎて確認できません",
     "quoteTooLong": "引用が200文字より長いです",
     "quoteNotInSource": "引用が元の資料に一字一句ありません",
+    "factWithoutName": "事実に名前がありません",
+    "nameNotOnFact": "事実ではない主張にnameがあります",
+    "factTooLong": "事実の名前か値が長すぎます",
     "unreadable": "ファイルを読めません",
     "other": "形に合っていません"
   }

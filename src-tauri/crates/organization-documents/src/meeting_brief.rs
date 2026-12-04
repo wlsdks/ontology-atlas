@@ -203,7 +203,7 @@ impl StandingAnswer<'_> {
 /// A place of the overview's accounts-differ list, with what each seat is matched against.
 struct DisputedPlace<'a> {
     slug: &'a str,
-    says: &'static str,
+    says: &'a str,
     answers: Vec<StandingAnswer<'a>>,
     /// The standing answers' targets.
     targets: Vec<&'a str>,
@@ -293,7 +293,7 @@ impl<'a> Reading<'a> {
             .filter_map(|row| {
                 let at = self.position(&row.slug)?;
                 let claims = self.standing(at, &row.says);
-                let says = claims.first()?.says;
+                let says = claims.first()?.says.as_str();
                 let mut answers: Vec<StandingAnswer<'a>> = Vec::new();
                 for claim in claims {
                     match answers

@@ -25,6 +25,9 @@ saphyr = "0.4"
 saphyr-parser = "0.4"
 # Quotes and sources are compared composed (NFC); the same pin as `vault-document`.
 icu_normalizer = { version = "=2.2.0", default-features = false, features = ["compiled_data"] }
+# A fact's name and value drop control and format characters (zero-width space, byte-order mark,
+# direction overrides) by their Unicode category. Already in the graph under `icu_normalizer`.
+icu_properties = { version = "=2.2.0", default-features = false, features = ["compiled_data"] }
 # Documents and sources are read on the caller's pool (the app's read pool). Already in the graph.
 rayon = "1"
 serde = { version = "1", features = ["derive"] }

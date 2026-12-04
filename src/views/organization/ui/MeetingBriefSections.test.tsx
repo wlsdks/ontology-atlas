@@ -7,12 +7,15 @@ import type { MeetingBrief } from '@/shared/lib/vault-folder/native-vault/tauri-
 import enMessages from '../../../../messages/en.json';
 import golden from '../../../../src-tauri/crates/organization-documents/tests/fixtures/meeting-brief-claims-lead-and-finance-lead.json';
 import { renderInAppRouter } from '../../../../tests/helpers/app-router';
+import { meetingBriefMarkdown } from '../lib/meeting-brief-markdown';
+import { relationLabel } from '../model/relation-label';
 import { MeetingBriefSections, type BriefLineTarget } from './MeetingBriefSections';
 
 /** The crate's own answer for a room of the claims team lead and the finance lead. */
 const BRIEF = golden as MeetingBrief;
 const TITLES = new Map(BRIEF.seats.map((seat) => [seat.slug, seat.title]));
 const RELATIONS = enMessages.organization.relations as Record<string, string>;
+const labelOf = (says: string) => relationLabel(says, RELATIONS);
 
 async function renderBrief(onOpenLine: (target: BriefLineTarget) => void) {
   return renderInAppRouter(
@@ -22,7 +25,7 @@ async function renderBrief(onOpenLine: (target: BriefLineTarget) => void) {
         seats={BRIEF.seats}
         documents={new Map()}
         titleOf={(slug) => TITLES.get(slug) ?? slug}
-        relationLabel={(says) => RELATIONS[says] ?? says}
+        relationLabel={labelOf}
         answerLabel={(_says, answer) => answer}
         onOpenLine={onOpenLine}
       />
@@ -42,7 +45,7 @@ describe('the brief drawn from the crate\'s answer', () => {
     const lead = within(personOf('Claims team lead'));
     expect(lead.getByRole('button', { name: /Refund approval.*How long it takes.*decides this/ })).toBeTruthy();
     expect(lead.getByRole('button', { name: /Refund threshold.*Applies when.*700.*“Claims lead: the threshold is 700 since the new policy\.”/ })).toBeTruthy();
-    expect(lead.getByText('3 more')).toBeTruthy();
+    expect(lead.getByText('4 more')).toBeTruthy();
 
     const finance = within(personOf('Finance lead'));
     expect(finance.getByRole('button', { name: /Who owns the ledger\?.*Ledger/ })).toBeTruthy();
@@ -52,11 +55,38 @@ describe('the brief drawn from the crate\'s answer', () => {
 
     // One sentence backs five relations of Ledger access: one row, the other four counted.
     const financeLastWord = within(finance.getByTestId('organization-brief-last-word'));
-    expect(financeLastWord.getByTestId('organization-brief-section-count').textContent).toBe('3');
-    expect(financeLastWord.getAllByTestId('organization-brief-line')).toHaveLength(3);
+    expect(financeLastWord.getByTestId('organization-brief-section-count').textContent).toBe('4');
+    expect(financeLastWord.getAllByTestId('organization-brief-line')).toHaveLength(4);
     expect(financeLastWord.getAllByRole('button', { name: /I will send ledger access/ })).toHaveLength(1);
     expect(financeLastWord.getByRole('button', { name: /Ledger access.*and 4 more from the same words/ })).toBeTruthy();
     expect(lead.queryByTestId('organization-brief-also-backs')).toBeNull();
+  });
+
+  it('names a fact by its name, never by fact:, on the page and in the copied Markdown', async () => {
+    await renderBrief(() => undefined);
+    const lead = within(personOf('Claims team lead'));
+    expect(lead.getByRole('button', { name: /Refund approval.*refunds a month.*said one side/ })).toBeTruthy();
+    const financeLastWord = within(within(personOf('Finance lead')).getByTestId('organization-brief-last-word'));
+    expect(financeLastWord.getByRole('button', { name: /Finance.*books closed.*the 5th of each month/ })).toBeTruthy();
+    expect(document.body.textContent).not.toContain('fact:');
+    const markdown = meetingBriefMarkdown(BRIEF, '2026-11-25', {
+      heading: 'Before a meeting',
+      titleOf: (slug) => TITLES.get(slug) ?? slug,
+      relationLabel: labelOf,
+      answerLabel: (_says, answer) => answer,
+      due: (date) => `Due ${date}`,
+      pastDue: 'Past due',
+      why: (why) => why,
+      throughUnit: (unit) => `through ${unit}`,
+      stance: (says, subject, speakers) => `${says} ${subject} ${speakers}`,
+      more: (count) => `${count} more`,
+      alsoBacks: (count) => `and ${count} more`,
+      nothing: 'Nothing',
+      sections: { betweenThem: 'Between', ask: 'Ask', couldSettle: 'Could settle', promised: 'Promised', owed: 'Owed', saidAbout: 'Said about', lastWord: 'Last said' },
+    });
+    expect(markdown).toContain('refunds a month');
+    expect(markdown).toContain('books closed');
+    expect(markdown).not.toContain('fact:');
   });
 
   it('asks for the line\'s own document slug, and its relation, when a line is pressed', async () => {

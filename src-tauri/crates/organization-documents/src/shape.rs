@@ -1,8 +1,13 @@
 //! The shape of an organization document (`docs/specs/2026-12-04-organization-shape.md`): the
-//! seven types and their folders, the three bases, and the relation table, which is data here and
-//! nowhere else.
+//! seven types and their folders, the three bases, the relation table, which is data here and
+//! nowhere else, and the fact every type may carry.
 
+use icu_normalizer::ComposingNormalizerBorrowed;
+use icu_properties::props::GeneralCategory;
+use icu_properties::CodePointMapData;
 use serde::Serialize;
+
+use crate::source_text::squash;
 
 /// The folder every organization document lives under.
 pub const ORGANIZATION_DIR: &str = "organization";
@@ -216,6 +221,51 @@ pub fn relation(subject: DocumentType, says: &str) -> Option<(usize, &'static Re
         .find(|(_, row)| row.subject == subject && row.says == says)
 }
 
+/// What a fact says: a named value about its own document's subject, on a document of any type,
+/// with one answer at a time and never expected.
+pub const FACT: &str = "fact";
+pub const FACT_NAME_MIN_CHARS: usize = 2;
+pub const FACT_NAME_MAX_CHARS: usize = 40;
+pub const FACT_VALUE_MAX_CHARS: usize = 80;
+
+/// A fact's `says` in every answer: `fact:` and the name shown, the one written first in its
+/// document.
+pub fn fact_says(name: &str) -> String {
+    format!("{FACT}:{name}")
+}
+
+/// The name in a fact's `says`, `None` for any other relation's word.
+pub fn fact_name(says: &str) -> Option<&str> {
+    says.strip_prefix(FACT)?.strip_prefix(':')
+}
+
+/// A fact's name or value as written, without the characters nobody sees: every control and format
+/// character (zero-width space, byte-order mark, direction overrides) is dropped, white space
+/// aside, which [`squash`] then joins into single spaces.
+pub fn visible_text(text: &str) -> String {
+    let categories = CodePointMapData::<GeneralCategory>::new();
+    let shown = text
+        .chars()
+        .filter(|character| {
+            character.is_whitespace()
+                || !matches!(
+                    categories.get(*character),
+                    GeneralCategory::Control | GeneralCategory::Format
+                )
+        })
+        .collect::<String>();
+    squash(&shown)
+}
+
+/// What two fact names are compared as: their visible text in compatibility form (NFKC, so a
+/// fullwidth letter is its plain one) and lowercased, so names that differ only by those, by
+/// spacing or by invisible characters are one fact.
+pub fn fact_name_key(name: &str) -> String {
+    let visible = visible_text(name);
+    let compatible = ComposingNormalizerBorrowed::new_nfkc().normalize(&visible);
+    squash(&compatible.to_lowercase())
+}
+
 /// The relation whose newest claim is its answer: a commitment moves forward by nature.
 pub const STATE: &str = "state";
 pub const ENDED: &str = "ended";
@@ -244,8 +294,9 @@ pub fn is_closed_state(state: &str) -> bool {
 /// The frontmatter keys a document may carry.
 pub const DOCUMENT_KEYS: [&str; 4] = ["type", "title", "summary", "claims"];
 /// The keys a claim may carry.
-pub const CLAIM_KEYS: [&str; 11] = [
+pub const CLAIM_KEYS: [&str; 12] = [
     "says",
+    "name",
     "to",
     "value",
     "basis",
@@ -331,6 +382,41 @@ mod tests {
         ] {
             assert_eq!(type_of_document_slug(outside), None, "{outside}");
         }
+    }
+
+    #[test]
+    fn fact_names_are_one_fact_across_case_spacing_and_unicode_form_and_two_otherwise() {
+        let composed = "\u{D55C}\u{AE00} claims";
+        let decomposed = "\u{1112}\u{1161}\u{11AB}\u{1100}\u{1173}\u{11AF} claims";
+        for (left, right) in [
+            ("monthly claims received", "  Monthly   Claims\tReceived "),
+            (composed, decomposed),
+        ] {
+            assert_eq!(fact_name_key(left), fact_name_key(right), "{left:?}");
+        }
+        assert_ne!(
+            fact_name_key("monthly claims received"),
+            fact_name_key("monthly claims paid")
+        );
+        assert_ne!(
+            fact_name_key("monthly claims"),
+            fact_name_key("monthlyclaims")
+        );
+        for invisible in [
+            "monthly claims\u{200B}",
+            "\u{FEFF}monthly claims",
+            "month\u{202E}ly claims",
+            "\u{FF4D}\u{FF4F}\u{FF4E}\u{FF54}\u{FF48}\u{FF4C}\u{FF59} \u{FF43}\u{FF4C}\u{FF41}\u{FF49}\u{FF4D}\u{FF53}",
+            "\u{3000}monthly\u{3000}claims\u{3000}",
+        ] {
+            assert_eq!(
+                fact_name_key(invisible),
+                "monthly claims",
+                "{invisible:?}"
+            );
+        }
+        assert_eq!(visible_text("\u{200B}\u{FEFF}\u{7}"), "");
+        assert_eq!(visible_text("a\nb"), "a b");
     }
 
     #[test]

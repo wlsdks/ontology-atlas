@@ -23,6 +23,9 @@ const REASON_KEY: Record<string, string> = {
   'quote-too-short': 'quoteTooShort',
   'quote-too-long': 'quoteTooLong',
   'quote-not-in-source': 'quoteNotInSource',
+  'fact-without-name': 'factWithoutName',
+  'name-not-on-fact': 'nameNotOnFact',
+  'fact-too-long': 'factTooLong',
   unreadable: 'unreadable',
 };
 

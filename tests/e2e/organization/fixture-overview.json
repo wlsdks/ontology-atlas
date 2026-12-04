@@ -806,6 +806,31 @@
               ]
             }
           ]
+        },
+        {
+          "says": "fact:liability ratio field",
+          "one": true,
+          "answers": [
+            {
+              "answer": "none",
+              "to": null,
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "seen",
+                  "by": null,
+                  "when": "2026-11-20",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-20-shadowing.md",
+                  "quote": "The claims database has no field for a liability ratio.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
         }
       ],
       "openQuestions": [],
@@ -839,7 +864,33 @@
       "type": "unit",
       "title": "Finance",
       "summary": "The finance department.",
-      "relations": [],
+      "relations": [
+        {
+          "says": "fact:books closed",
+          "one": true,
+          "answers": [
+            {
+              "answer": "the 5th of each month",
+              "to": null,
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/finance-lead",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Finance lead: We close the books on the 5th of each month.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
+        }
+      ],
       "openQuestions": [],
       "hasReading": false
     },
@@ -977,6 +1028,50 @@
               ]
             }
           ]
+        },
+        {
+          "says": "fact:refunds a month",
+          "one": true,
+          "answers": [
+            {
+              "answer": "about 300",
+              "to": null,
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "written",
+                  "by": null,
+                  "when": "2025-06-01",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2025-06-01-claims-manual.md",
+                  "quote": "About 300 refunds are paid a month.",
+                  "quoteChecked": true
+                }
+              ]
+            },
+            {
+              "answer": "around 450",
+              "to": null,
+              "standing": true,
+              "retired": null,
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/claims-team-lead",
+                  "when": "2026-11-12",
+                  "since": null,
+                  "until": null,
+                  "ruledOut": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "quote": "Claims lead: We pay around 450 refunds a month.",
+                  "quoteChecked": true
+                }
+              ]
+            }
+          ]
         }
       ],
       "openQuestions": [],
@@ -1003,6 +1098,13 @@
       "says": "takes",
       "between": [
         "written-seen"
+      ]
+    },
+    {
+      "slug": "organization/work/refund-approval",
+      "says": "fact:refunds a month",
+      "between": [
+        "written-said"
       ]
     }
   ],

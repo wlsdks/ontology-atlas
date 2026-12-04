@@ -59,6 +59,7 @@ import { useOrganizationChart } from '../model/use-organization-chart';
 import { useOrganizationReport } from '../model/use-organization-report';
 import { reportStage } from '../model/report-stage';
 import { readDifference, type ReadDifference } from '../model/read-difference';
+import { factNames, relationLabel as labelOfRelation, type RelationWords } from '../model/relation-label';
 import { sourcesReadInTurn } from '../model/sources-read';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
 import { useOrganizationAgent } from '../model/use-organization-agent';
@@ -326,7 +327,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     const text = buildReadSourcesRequest({
       vaultRoot: rootPath,
       sources: toSend,
-      documents: overview.documents.map((doc) => ({ slug: doc.slug, type: doc.type, title: doc.title, holder: doc.type === 'role' ? holderOf(documents, doc.slug) : '' })),
+      documents: overview.documents.map((doc) => ({ slug: doc.slug, type: doc.type, title: doc.title, holder: doc.type === 'role' ? holderOf(documents, doc.slug) : '', facts: factNames(doc.relations) })),
       locale,
     });
     send({ rootPath, kind: 'read-sources', text, sent: toSend, before: overview });
@@ -413,7 +414,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   );
 
   const titleOf = useCallback((slug: string) => documents.get(slug)?.title || slug, [documents]);
-  const relationLabel = useCallback((says: string) => (t.has(`relations.${says}`) ? t(`relations.${says}`) : says), [t]);
+  const relationLabel = useCallback((says: string) => labelOfRelation(says, t.raw('relations') as RelationWords), [t]);
   const answerLabel = useCallback(
     (says: string, answer: string) => (says === 'state' && t.has(`states.${answer}`) ? t(`states.${answer}`) : answer),
     [t],

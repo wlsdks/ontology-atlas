@@ -8,9 +8,10 @@ use serde::Serialize;
 
 use crate::organization_document::{ClaimsField, OrganizationDocument, RawClaim};
 use crate::shape::{
-    commitment_state_rank, is_date, relation, AnswerKind, Basis, DocumentType, CLAIM_KEYS,
-    DOCUMENT_KEYS, DUE, ENDED, ENDED_WITHOUT_DATE, ORGANIZATION_DIR, QUOTE_MAX_CHARS,
-    QUOTE_MIN_CHARS, RULED_OUT, SECTIONS, STATE,
+    commitment_state_rank, fact_name, fact_name_key, fact_says, is_date, relation, visible_text,
+    AnswerKind, Basis, DocumentType, CLAIM_KEYS, DOCUMENT_KEYS, DUE, ENDED, ENDED_WITHOUT_DATE,
+    FACT, FACT_NAME_MAX_CHARS, FACT_NAME_MIN_CHARS, FACT_VALUE_MAX_CHARS, ORGANIZATION_DIR,
+    QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS, RULED_OUT, SECTIONS, STATE,
 };
 use crate::source_text::{squash, SourceText};
 
@@ -42,9 +43,11 @@ impl Problem {
 pub struct Claim {
     /// Its place in the document's `claims` list, from 0.
     pub index: usize,
-    /// Its relation's row in [`crate::shape::RELATIONS`].
+    /// Its place among the document's relations: its row in [`RELATIONS`], or for a fact
+    /// `RELATIONS.len()` plus the order its name was first written among the document's facts.
     pub relation: usize,
-    pub says: &'static str,
+    /// The relation's word, or for a fact `fact:` and the name shown.
+    pub says: String,
     /// The answer as compared: the target's slug or the literal, squashed.
     pub answer: String,
     pub is_link: bool,
@@ -57,6 +60,19 @@ pub struct Claim {
     pub source: String,
     pub quote: String,
     pub quote_checked: bool,
+}
+
+impl Claim {
+    pub fn is_fact(&self) -> bool {
+        self.relation >= RELATIONS.len()
+    }
+
+    /// The organization has one answer at a time, so two standing answers differ.
+    pub fn one_at_a_time(&self) -> bool {
+        RELATIONS
+            .get(self.relation)
+            .is_none_or(|row| row.one_at_a_time)
+    }
 }
 
 /// What the judge found in one document.
@@ -158,11 +174,62 @@ pub fn judge_document(
             claims.push(claim);
         }
     }
+    name_facts(&mut claims);
     DocumentJudgement {
         kind: Some(kind),
         problems,
         claims,
     }
+}
+
+/// Gives each kept fact its place after the table's relations, one per name in the order first
+/// written, and the name written first as its `says`.
+fn name_facts(claims: &mut [Claim]) {
+    let mut names: Vec<(String, String)> = Vec::new();
+    for claim in claims.iter_mut().filter(|claim| claim.is_fact()) {
+        let key = fact_name_key(fact_name(&claim.says).unwrap_or_default());
+        let at = match names.iter().position(|(held, _)| *held == key) {
+            Some(at) => at,
+            None => {
+                names.push((key, claim.says.clone()));
+                names.len() - 1
+            }
+        };
+        claim.relation = RELATIONS.len() + at;
+        if let Some((_, says)) = names.get(at) {
+            claim.says.clone_from(says);
+        }
+    }
+}
+
+/// The fact's name, squashed, or the problem with its name and value.
+fn judge_fact(raw: &RawClaim, value: &str, report: &mut impl FnMut(String, String)) -> String {
+    let name = visible_text(raw.text("name").unwrap_or_default());
+    let name_chars = name.chars().count();
+    if name_chars < FACT_NAME_MIN_CHARS {
+        report(
+            "fact-without-name".into(),
+            format!(
+                "a fact needs a name of {FACT_NAME_MIN_CHARS} to {FACT_NAME_MAX_CHARS} characters"
+            ),
+        );
+    }
+    let value_chars = visible_text(value).chars().count();
+    let mut too_long = Vec::new();
+    if name_chars > FACT_NAME_MAX_CHARS {
+        too_long.push(format!(
+            "name {name_chars} characters, at most {FACT_NAME_MAX_CHARS}"
+        ));
+    }
+    if value_chars > FACT_VALUE_MAX_CHARS {
+        too_long.push(format!(
+            "value {value_chars} characters, at most {FACT_VALUE_MAX_CHARS}"
+        ));
+    }
+    if !too_long.is_empty() {
+        report("fact-too-long".into(), too_long.join("; "));
+    }
+    name
 }
 
 fn judge_claim(
@@ -190,14 +257,22 @@ fn judge_claim(
         report("unknown-claim-key".into(), unknown.join(", "));
     }
     let says = raw.text("says").unwrap_or_default();
-    let Some((relation_index, row)) = relation(kind, says) else {
+    let is_fact = says == FACT;
+    let table_row = relation(kind, says);
+    if !is_fact && table_row.is_none() {
         report(
             "unknown-relation".into(),
             format!("a {} cannot say {says:?}", kind.name()),
         );
         return None;
+    }
+    if !is_fact && raw.has("name") {
+        report("name-not-on-fact".into(), format!("{says} takes no name"));
+    }
+    let (answer_kind, answer_key) = match table_row {
+        Some((_, row)) => (row.answer, row.answer_key()),
+        None => (AnswerKind::Literal, "value"),
     };
-    let answer_key = row.answer_key();
     let other_key = if answer_key == "to" { "value" } else { "to" };
     let answer_text = raw
         .get(answer_key)
@@ -207,7 +282,14 @@ fn judge_claim(
         report("claim-value".into(), format!("{says} takes `{answer_key}`"));
         return None;
     };
-    if let AnswerKind::Link(targets) = row.answer {
+    let (relation_index, says) = match table_row {
+        Some((index, row)) => (index, row.says.to_string()),
+        None => (
+            RELATIONS.len(),
+            fact_says(&judge_fact(raw, answer_text, &mut report)),
+        ),
+    };
+    if let AnswerKind::Link(targets) = answer_kind {
         match folder.get(answer_text) {
             None => report("target-missing".into(), answer_text.into()),
             Some(target) if !target.is_some_and(|target| targets.contains(&target)) => report(
@@ -220,11 +302,11 @@ fn judge_claim(
             Some(_) => {}
         }
     }
-    if row.says == STATE && commitment_state_rank(answer_text).is_none() {
+    if says == STATE && commitment_state_rank(answer_text).is_none() {
         report("bad-state".into(), answer_text.into());
     }
-    let undated_end = row.says == ENDED && answer_text == ENDED_WITHOUT_DATE;
-    if (row.says == DUE || row.says == ENDED) && !is_date(answer_text) && !undated_end {
+    let undated_end = says == ENDED && answer_text == ENDED_WITHOUT_DATE;
+    if (says == DUE || says == ENDED) && !is_date(answer_text) && !undated_end {
         report("bad-date-value".into(), answer_text.into());
     }
     let basis_text = raw.text("basis").unwrap_or_default();
@@ -284,9 +366,13 @@ fn judge_claim(
     Some(Claim {
         index,
         relation: relation_index,
-        says: row.says,
-        answer: squash(answer_text),
-        is_link: matches!(row.answer, AnswerKind::Link(_)),
+        says,
+        answer: if is_fact {
+            visible_text(answer_text)
+        } else {
+            squash(answer_text)
+        },
+        is_link: matches!(answer_kind, AnswerKind::Link(_)),
         basis: basis?,
         by: by.map(str::to_string),
         when: owned("when").unwrap_or_default(),
@@ -621,6 +707,192 @@ mod tests {
         );
         assert_eq!(scanned.problems, []);
         assert!(!scanned.claims[0].quote_checked);
+    }
+
+    /// A fact on the decision, with `changes` applied as [`decided_by`] applies them.
+    fn fact(changes: &[(&str, &str)]) -> Vec<(&'static str, String)> {
+        let mut all = vec![
+            ("says", "fact"),
+            ("to", ""),
+            ("name", "monthly claims"),
+            ("value", "\"around 3,500\""),
+        ];
+        all.extend_from_slice(changes);
+        decided_by(&all)
+    }
+
+    /// The codes `fields` gives, and the claims kept, when a valid `decided_by` follows it.
+    fn beside_a_valid_claim(fields: &[(&'static str, String)]) -> (Vec<String>, Vec<Claim>) {
+        let lines = |fields: &[(&'static str, String)]| {
+            claim_lines(
+                &fields
+                    .iter()
+                    .map(|(key, value)| (*key, value.as_str()))
+                    .collect::<Vec<_>>(),
+            )
+        };
+        let text = format!(
+            "---\ntype: decision\ntitle: T\nsummary: S\nclaims:\n{}{}---\n\n{BODY}",
+            lines(fields),
+            lines(&decided_by(&[]))
+        );
+        let judgement = judged(SLUG, &text);
+        let codes = judgement
+            .problems
+            .into_iter()
+            .map(|problem| problem.code)
+            .collect();
+        (codes, judgement.claims)
+    }
+
+    #[test]
+    fn a_fact_is_kept_with_its_name_and_value_on_a_document_of_any_type() {
+        let (codes, claims) = beside_a_valid_claim(&fact(&[]));
+        assert_eq!(codes, Vec::<String>::new());
+        assert_eq!(claims.len(), 2);
+        assert_eq!(claims[0].says, "fact:monthly claims");
+        assert_eq!(claims[0].answer, "around 3,500");
+        assert!(claims[0].is_fact() && !claims[0].is_link && claims[0].one_at_a_time());
+        assert!(!claims[1].is_fact());
+        let on_a_role = judged("organization/roles/refunds", &document("role", &fact(&[])));
+        assert_eq!(on_a_role.problems, []);
+        assert_eq!(on_a_role.claims[0].says, "fact:monthly claims");
+    }
+
+    #[test]
+    fn each_fact_rule_sets_the_fact_aside_and_keeps_the_valid_claim_beside_it() {
+        let name_of = |chars: usize| "n".repeat(chars);
+        let value_of = |chars: usize| format!("\"{}\"", "v".repeat(chars));
+        let cases: Vec<ClaimCase<'_>> = vec![
+            (
+                "a fact without a name",
+                fact(&[("name", "")]),
+                &["fact-without-name"],
+            ),
+            (
+                "a name of one character",
+                fact(&[("name", "n")]),
+                &["fact-without-name"],
+            ),
+            (
+                "a name on a claim that is not a fact",
+                decided_by(&[("name", "approver")]),
+                &["name-not-on-fact"],
+            ),
+            ("a fact with to", fact(&[("to", LEAD)]), &["claim-value"]),
+            (
+                "a fact with to and no value",
+                fact(&[("to", LEAD), ("value", "")]),
+                &["claim-value"],
+            ),
+            (
+                "a name over 40 characters",
+                fact(&[("name", leak(&name_of(41)))]),
+                &["fact-too-long"],
+            ),
+            (
+                "a value over 80 characters",
+                fact(&[("value", leak(&value_of(81)))]),
+                &["fact-too-long"],
+            ),
+        ];
+        for (case, fields, expected) in cases {
+            let (codes, claims) = beside_a_valid_claim(&fields);
+            assert_eq!(codes, expected, "{case}");
+            assert_eq!(claims.len(), 1, "{case}");
+            assert_eq!(claims[0].says, "decided_by", "{case}");
+        }
+        let at_the_limits = fact(&[("name", leak(&name_of(40))), ("value", leak(&value_of(80)))]);
+        assert_eq!(beside_a_valid_claim(&at_the_limits).1.len(), 2);
+        let both = fact(&[("name", leak(&name_of(41))), ("value", leak(&value_of(81)))]);
+        let too_long = judged(SLUG, &document("decision", &both)).problems;
+        assert_eq!(too_long.len(), 1);
+        assert!(too_long[0].detail.contains("name 41") && too_long[0].detail.contains("value 81"));
+    }
+
+    #[test]
+    fn facts_whose_names_differ_by_case_spacing_or_unicode_form_are_one_fact_shown_by_the_first() {
+        let claims = |names: &[&str]| -> Vec<(usize, String)> {
+            let text = format!(
+                "---\ntype: decision\ntitle: T\nsummary: S\nclaims:\n{}---\n\n{BODY}",
+                names
+                    .iter()
+                    .map(|name| {
+                        claim_lines(
+                            &fact(&[("name", name)])
+                                .iter()
+                                .map(|(key, value)| (*key, value.as_str()))
+                                .collect::<Vec<_>>(),
+                        )
+                    })
+                    .collect::<String>()
+            );
+            judged(SLUG, &text)
+                .claims
+                .into_iter()
+                .map(|claim| (claim.relation - RELATIONS.len(), claim.says))
+                .collect()
+        };
+        assert_eq!(
+            claims(&[
+                "Monthly Claims",
+                "\"  monthly   claims \"",
+                "\u{D55C}\u{AE00} X"
+            ]),
+            [
+                (0, "fact:Monthly Claims".to_string()),
+                (0, "fact:Monthly Claims".to_string()),
+                (1, "fact:\u{D55C}\u{AE00} X".to_string()),
+            ]
+        );
+        assert_eq!(
+            claims(&[
+                "\"\\u1112\\u1161\\u11AB\\u1100\\u1173\\u11AF x\"",
+                "\u{D55C}\u{AE00} X"
+            ]),
+            [
+                (0, "fact:\u{D55C}\u{AE00} x".to_string()),
+                (0, "fact:\u{D55C}\u{AE00} x".to_string()),
+            ]
+        );
+        assert_eq!(
+            claims(&["monthly claims", "monthly claims paid"])
+                .into_iter()
+                .map(|(place, _)| place)
+                .collect::<Vec<_>>(),
+            [0, 1]
+        );
+        let monthly = "fact:monthly claims".to_string();
+        assert_eq!(
+            claims(&[
+                "monthly claims",
+                "\"monthly claims\\u200b\"",
+                "\"\\ufeffmonthly claims\"",
+                "\"\\uff4d\\uff4f\\uff4e\\uff54\\uff48\\uff4c\\uff59 \\uff43\\uff4c\\uff41\\uff49\\uff4d\\uff53\"",
+            ]),
+            [
+                (0, monthly.clone()),
+                (0, monthly.clone()),
+                (0, monthly.clone()),
+                (0, monthly)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_name_or_value_counts_only_what_can_be_seen() {
+        let (codes, claims) =
+            beside_a_valid_claim(&fact(&[("name", "\"\\u200b\\ufeff\\u202e\\u0007\"")]));
+        assert_eq!(codes, ["fact-without-name"]);
+        assert_eq!(claims.len(), 1);
+        let hidden = format!("\"{}ab\"", "\\u200b".repeat(60));
+        let (codes, claims) = beside_a_valid_claim(&fact(&[("name", leak(&hidden))]));
+        assert_eq!(codes, Vec::<String>::new());
+        assert_eq!(claims[0].says, "fact:ab");
+        let padded_value = format!("\"{}v\"", "\\ufeff".repeat(90));
+        let (codes, claims) = beside_a_valid_claim(&fact(&[("value", leak(&padded_value))]));
+        assert_eq!(codes, Vec::<String>::new());
+        assert_eq!(claims[0].answer, "v");
     }
 
     #[test]

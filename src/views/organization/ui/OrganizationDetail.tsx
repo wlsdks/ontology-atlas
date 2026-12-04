@@ -11,6 +11,7 @@ import type {
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button, controlClass } from '@/shared/ui';
 
+import { factName, relationLabel, type RelationWords } from '../model/relation-label';
 import { ClaimLine } from './ClaimLine';
 import { TypeGlyph } from './type-mark';
 
@@ -179,6 +180,8 @@ function RelationBlock({
 }) {
   const t = useTranslations('organization');
   const linkClass = cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'text-left');
+  const label = relationLabel(relation.says, t.raw('relations') as RelationWords);
+  const fact = factName(relation.says);
   const retiredWords = (answer: OverviewAnswer) => {
     switch (answer.retired) {
       case 'ruledOut': return t('ruledOut', { date: ruledOutOn(answer) });
@@ -199,8 +202,11 @@ function RelationBlock({
         marked ? 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)]' : 'border-transparent',
       )}
     >
-      <h3 className="text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">
-        {t.has(`relations.${relation.says}`) ? t(`relations.${relation.says}`) : relation.says}
+      <h3
+        aria-label={fact === null ? undefined : `${t('relations.fact')} · ${fact}`}
+        className="text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]"
+      >
+        {label}
       </h3>
       {relation.answers.map((answer, index) => {
         const words = retiredWords(answer);

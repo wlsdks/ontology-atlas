@@ -3760,6 +3760,7 @@ version = "0.1.0"
 dependencies = [
  "confined-files",
  "icu_normalizer",
+ "icu_properties",
  "raw-source-text",
  "rayon",
  "saphyr",

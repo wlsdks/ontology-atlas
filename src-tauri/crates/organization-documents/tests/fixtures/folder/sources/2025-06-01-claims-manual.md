@@ -7,3 +7,4 @@ The claims team lead reports to the operations manager.
 The operations manager sits in the operations office.
 The claims database is owned by the operations office.
 A refund approval takes 2 days.
+About 300 refunds are paid a month.

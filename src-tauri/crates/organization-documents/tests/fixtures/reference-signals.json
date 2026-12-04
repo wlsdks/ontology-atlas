@@ -8,7 +8,7 @@
   "unit": 3,
   "work": 1
  },
- "claims": 36,
+ "claims": 40,
  "accountsDiffer": [
   {
    "document": "organization/commitments/ledger-access",
@@ -98,6 +98,37 @@
        "by": null,
        "when": "2026-11-20",
        "source": "sources/2026-11-20-shadowing.md"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "document": "organization/work/refund-approval",
+   "says": "fact:refunds a month",
+   "between": [
+    "written-said"
+   ],
+   "sides": [
+    {
+     "answer": "about 300",
+     "claims": [
+      {
+       "basis": "written",
+       "by": null,
+       "when": "2025-06-01",
+       "source": "sources/2025-06-01-claims-manual.md"
+      }
+     ]
+    },
+    {
+     "answer": "around 450",
+     "claims": [
+      {
+       "basis": "said",
+       "by": "organization/roles/claims-team-lead",
+       "when": "2026-11-12",
+       "source": "sources/2026-11-12-finance-meeting.md"
       }
      ]
     }

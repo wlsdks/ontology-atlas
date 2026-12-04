@@ -245,6 +245,29 @@ mod tests {
     }
 
     #[test]
+    fn a_write_that_renames_a_ruled_out_fact_by_case_alone_is_refused() {
+        let as_fact = |text: String, name: &str| {
+            text.replace(
+                "  - says: threshold\n",
+                &format!("  - says: fact\n    name: {name}\n"),
+            )
+        };
+        let ruled = as_fact(
+            document(Some("2026-11-21"), "", "above 500"),
+            "refunds above 500",
+        );
+        let recased = as_fact(
+            document(Some("2026-11-21"), "", "above 500"),
+            "Refunds Above 500",
+        );
+        assert_eq!(
+            codes(PATH, &recased, CurrentFile::Text(&ruled)).0,
+            ["ruling-changed"]
+        );
+        assert_eq!(codes(PATH, &ruled, CurrentFile::Text(&ruled)).0, NONE);
+    }
+
+    #[test]
     fn writing_under_my_reading_is_refused_down_to_the_end_of_the_file() {
         let mine = document(None, "My own note.\n", "above 500");
         assert_eq!(

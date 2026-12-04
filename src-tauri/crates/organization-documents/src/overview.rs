@@ -8,7 +8,7 @@ use serde::Serialize;
 use crate::document_judgement::{Claim, Problem};
 use crate::folder_read::FolderRead;
 use crate::organization_document::OpenQuestion;
-use crate::shape::{Basis, DocumentType, RELATIONS};
+use crate::shape::{Basis, DocumentType};
 use crate::signals::{
     signals, AccountsDiffer, NotKnown, PaperOutOfDate, PastDue, Retired, Secondhand,
     SignalDocument, Signals,
@@ -58,7 +58,8 @@ pub struct OverviewAnswer {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct OverviewRelation {
-    pub says: &'static str,
+    /// The relation's word, or for a fact `fact:` and its name.
+    pub says: String,
     pub one: bool,
     pub answers: Vec<OverviewAnswer>,
 }
@@ -170,7 +171,8 @@ struct GatheredRelation {
     newest: Vec<(String, Option<Retired>)>,
 }
 
-/// A document's relations in the shape table's order, each answer once, standing answers first.
+/// A document's relations in the shape table's order and then its facts in the order first
+/// written, each answer once, standing answers first.
 /// Quadratic in the claims of one document, which are a few dozen.
 pub(crate) fn relations(
     claims: &[Claim],
@@ -185,14 +187,11 @@ pub(crate) fn relations(
         {
             Some(at) => at,
             None => {
-                let one = RELATIONS
-                    .get(claim.relation)
-                    .is_some_and(|row| row.one_at_a_time);
                 gathered.push(GatheredRelation {
                     row: claim.relation,
                     relation: OverviewRelation {
-                        says: claim.says,
-                        one,
+                        says: claim.says.clone(),
+                        one: claim.one_at_a_time(),
                         answers: Vec::new(),
                     },
                     newest: Vec::new(),
@@ -261,4 +260,243 @@ pub(crate) fn relations(
 
 fn answer_key(answer: &OverviewAnswer) -> &str {
     answer.to.as_deref().unwrap_or(&answer.answer)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+    use crate::folder_read::judge_folder;
+    use crate::organization_document::OrganizationDocument;
+    use crate::source_text::SourceText;
+
+    const TODAY: &str = "2026-11-25";
+    const LEAD: &str = "organization/roles/lead";
+    const WORK: &str = "organization/work/claims";
+    const DECISION: &str = "organization/decisions/refunds";
+
+    /// A fact's lines: said by `by` when given, written otherwise.
+    fn fact(name: &str, value: &str, by: Option<&str>, when: &str) -> String {
+        let basis = match by {
+            Some(by) => format!("basis: said\n    by: {by}"),
+            None => "basis: written".to_string(),
+        };
+        format!(
+            "  - says: fact\n    name: {name}\n    value: \"{value}\"\n    {basis}\n    when: {when}\n    source: sources/notes.md\n    quote: \"{value} a month\"\n"
+        )
+    }
+
+    fn link(says: &str, to: &str) -> String {
+        format!(
+            "  - says: {says}\n    to: {to}\n    basis: written\n    when: 2025-06-01\n    source: sources/notes.md\n    quote: \"{says} {to}\"\n"
+        )
+    }
+
+    fn document(kind: &str, claims: &[String]) -> String {
+        format!(
+            "---\ntype: {kind}\ntitle: T\nsummary: S.\nclaims:\n{}---\n\n## Summary\n\n## Open questions\n\n## My reading\n",
+            claims.concat()
+        )
+    }
+
+    /// The overview of the lead's seat, held by Dana, and `more` documents.
+    fn overview_of(more: Vec<(&str, String)>) -> Overview {
+        let held_by = "  - says: held_by\n    value: Dana\n    basis: written\n    when: 2025-06-01\n    source: sources/notes.md\n    quote: \"Dana leads\"\n";
+        let mut documents = vec![(LEAD, document("role", &[held_by.to_string()]))];
+        documents.extend(more);
+        let read = documents
+            .into_iter()
+            .map(|(slug, text)| {
+                (
+                    slug.to_string(),
+                    OrganizationDocument::read(text).map_err(|reason| reason.to_string()),
+                )
+            })
+            .collect();
+        let folder = judge_folder(
+            read,
+            |cited| {
+                cited
+                    .into_iter()
+                    .map(|path| (path, SourceText::NotReadableHere))
+                    .collect()
+            },
+            Vec::new(),
+            BTreeSet::new(),
+        );
+        assert_eq!(
+            folder
+                .documents
+                .iter()
+                .flat_map(|read| &read.judgement.problems)
+                .count(),
+            0
+        );
+        overview(&folder, TODAY)
+    }
+
+    fn differing(overview: &Overview) -> Vec<(&str, &str, &[String])> {
+        overview
+            .accounts_differ
+            .iter()
+            .map(|row| (row.slug.as_str(), row.says.as_str(), row.between.as_slice()))
+            .collect()
+    }
+
+    #[test]
+    fn two_standing_values_of_one_fact_differ_and_not_across_documents_or_names() {
+        let one_fact = overview_of(vec![(
+            WORK,
+            document(
+                "work",
+                &[
+                    fact("monthly claims", "over 3,000", None, "2026-11-01"),
+                    fact("Monthly  CLAIMS", "around 3,500", Some(LEAD), "2026-11-10"),
+                ],
+            ),
+        )]);
+        assert_eq!(
+            differing(&one_fact),
+            [(
+                WORK,
+                "fact:monthly claims",
+                &["written-said".to_string()][..]
+            )]
+        );
+        let two_documents = overview_of(vec![
+            (
+                WORK,
+                document(
+                    "work",
+                    &[fact("monthly claims", "over 3,000", None, "2026-11-01")],
+                ),
+            ),
+            (
+                "organization/work/payments",
+                document(
+                    "work",
+                    &[fact(
+                        "monthly claims",
+                        "around 3,500",
+                        Some(LEAD),
+                        "2026-11-10",
+                    )],
+                ),
+            ),
+        ]);
+        assert!(two_documents.accounts_differ.is_empty());
+        let two_names = overview_of(vec![(
+            WORK,
+            document(
+                "work",
+                &[
+                    fact("monthly claims", "over 3,000", None, "2026-11-01"),
+                    fact(
+                        "monthly claims paid",
+                        "around 3,500",
+                        Some(LEAD),
+                        "2026-11-10",
+                    ),
+                ],
+            ),
+        )]);
+        assert!(two_names.accounts_differ.is_empty());
+    }
+
+    #[test]
+    fn a_fact_has_one_value_at_a_time_as_a_threshold_has() {
+        let corrected = overview_of(vec![(
+            WORK,
+            document(
+                "work",
+                &[
+                    fact("monthly claims", "about 3,000", Some(LEAD), "2026-11-01"),
+                    fact("monthly claims", "around 3,500", Some(LEAD), "2026-11-10"),
+                ],
+            ),
+        )]);
+        assert!(corrected.accounts_differ.is_empty());
+        let answers = &corrected.documents[1].relations[0].answers;
+        assert_eq!(
+            answers
+                .iter()
+                .map(|answer| (answer.answer.as_str(), answer.retired))
+                .collect::<Vec<_>>(),
+            [
+                ("around 3,500", None),
+                ("about 3,000", Some(Retired::OlderWord))
+            ]
+        );
+        let replaced = overview_of(vec![(
+            WORK,
+            document(
+                "work",
+                &[
+                    fact("monthly claims", "over 3,000", None, "2025-06-01"),
+                    format!(
+                        "{}    since: 2026-11-01\n",
+                        fact("monthly claims", "around 3,500", None, "2026-11-10")
+                    ),
+                ],
+            ),
+        )]);
+        assert!(replaced.accounts_differ.is_empty());
+        assert_eq!(replaced.paper_out_of_date[0].says, "fact:monthly claims");
+        assert_eq!(replaced.paper_out_of_date[0].paper, "over 3,000");
+    }
+
+    #[test]
+    fn a_document_lists_its_facts_after_its_relations_in_the_order_first_written() {
+        let found = overview_of(vec![(
+            DECISION,
+            document(
+                "decision",
+                &[
+                    fact("refunds a month", "40", None, "2026-11-01"),
+                    link("decided_by", LEAD),
+                    fact("threshold", "500", None, "2026-11-01"),
+                    fact("Refunds a month", "40", None, "2026-11-02"),
+                ],
+            ),
+        )]);
+        let relations: Vec<(&str, usize)> = found.documents[0]
+            .relations
+            .iter()
+            .map(|relation| (relation.says.as_str(), relation.answers[0].claims.len()))
+            .collect();
+        assert_eq!(
+            relations,
+            [
+                ("decided_by", 1),
+                ("fact:refunds a month", 2),
+                ("fact:threshold", 1)
+            ]
+        );
+        assert!(found.documents[0].relations[1].one);
+    }
+
+    #[test]
+    fn facts_never_answer_an_expected_relation_and_are_never_expected() {
+        let missing = |claims: &[String]| -> Vec<String> {
+            overview_of(vec![(DECISION, document("decision", claims))])
+                .not_known
+                .into_iter()
+                .filter(|row| row.slug == DECISION)
+                .map(|row| row.missing)
+                .collect()
+        };
+        assert_eq!(
+            missing(&[fact("decided_by", "the lead", None, "2026-11-01")]),
+            ["decided_by"]
+        );
+        assert_eq!(missing(&[link("decided_by", LEAD)]), Vec::<String>::new());
+        assert_eq!(
+            missing(&[
+                link("decided_by", LEAD),
+                fact("refunds a month", "40", None, "2026-11-01")
+            ]),
+            Vec::<String>::new()
+        );
+    }
 }
