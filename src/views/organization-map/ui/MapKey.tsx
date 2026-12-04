@@ -41,7 +41,7 @@ export function MapKey() {
           <svg aria-hidden width={SAMPLE_WIDTH} height="14" viewBox={`0 0 ${SAMPLE_WIDTH} 14`} className="flex-none text-[color:var(--organization-map-differs)]">
             <line x1="1" y1="7" x2={SAMPLE_WIDTH - 1} y2="7" stroke="currentColor" strokeWidth="1.2" />
             <circle cx={SAMPLE_WIDTH / 2} cy="7" r="6" fill="var(--organization-map-ground)" stroke="currentColor" strokeWidth="1" />
-            <text x={SAMPLE_WIDTH / 2} y="7.5" textAnchor="middle" dominantBaseline="middle" fontSize="10" fontWeight="600" fill="currentColor">≠</text>
+            <path d={`M${SAMPLE_WIDTH / 2 - 2.5} 5.5h5M${SAMPLE_WIDTH / 2 - 2.5} 8.5h5M${SAMPLE_WIDTH / 2 - 1.5} 10.5l3 -7`} fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
           </svg>
         )}
       >

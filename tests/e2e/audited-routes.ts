@@ -62,4 +62,6 @@ export const EXCLUDED_ROUTES: Readonly<Record<string, string>> = {
   "/ontology/studio": "호환 리다이렉트 → /topology contextual workbench — 자기 화면이 없다",
   "/mcp": "호환 리다이렉트 → /agents/?tab=mcp — 목적지를 이미 잰다",
   "/ontology/insights": "Compatibility redirect to /topology, /library or /architecture; every target is already measured",
+  // The ratchets open a codebase folder, where this address is the not-found screen they already measure.
+  "/organization-map": "Shown only in an organization folder, which the ratchets cannot open yet; its journey covers keyboard reach, and contrast and axe on it are not measured",
 };

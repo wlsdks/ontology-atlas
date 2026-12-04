@@ -1,3 +1,5 @@
+import { FONT_WEIGHT } from '@/shared/ui/tokens/font-weight';
+
 import { GLYPH_STROKE_UNITS, GLYPH_UNITS, typeGlyphPath } from '../lib/type-glyph-paths';
 import { linkStroke, strokeDash } from '../model/link-stroke';
 import { worldToScreen, type CameraView, type Viewport } from '../model/map-camera';
@@ -129,7 +131,7 @@ function paintLink(paint: OrganizationMapPaint, link: OrganizationMapLink, from:
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.fillStyle = tokens.ink.differs;
-  ctx.font = `600 ${tokens.titlePx}px ${tokens.fontFamily}`;
+  ctx.font = `${FONT_WEIGHT.strong} ${tokens.titlePx}px ${tokens.fontFamily}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(DIFFERS_SIGN, mid.x, mid.y + 0.5);
