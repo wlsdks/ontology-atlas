@@ -2055,6 +2055,26 @@ describe('chat panel: honest about what it cannot do', () => {
     }
   });
 
+  it('a host that gives its own long turn six minutes says nothing at three, and says it after six', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await bootSession({ turnSilenceLimitMs: 6 * 60_000 });
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: '자료 읽어줘' } });
+      fireEvent.click(screen.getByTestId('acp-chat-send'));
+
+      await vi.advanceTimersByTimeAsync(3 * 60_000);
+      expect(screen.queryByTestId('acp-chat-turn-silent')).toBeNull();
+      expect(screen.getByTestId('acp-turn-work')).toBeInTheDocument();
+
+      await vi.advanceTimersByTimeAsync(3 * 60_000 + 6_000);
+      await waitFor(() =>
+        expect(screen.getByTestId('acp-chat-turn-silent')).toBeInTheDocument(),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a turn that keeps talking is never called stalled however long it runs', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

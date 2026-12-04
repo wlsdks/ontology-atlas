@@ -146,6 +146,7 @@ export function AcpChatPanelBody({
   turnOutlivesScreen,
   folderBusy = null,
   onTurnWorkChange,
+  turnSilenceLimitMs,
   captureTaskBaseline,
   meaningTransitionContext,
   onBusyChange,
@@ -438,7 +439,7 @@ export function AcpChatPanelBody({
   const canType = status === 'ready' || status === 'thinking' || status === 'idle' || status === 'starting';
   const canSend = status === 'ready';
 
-  const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, pending, status });
+  const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, pending, status, limitMs: turnSilenceLimitMs });
 
   const stoppedWithoutAnswer = hasStoppedWithoutAnswer({
     busy,

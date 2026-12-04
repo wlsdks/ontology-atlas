@@ -7,6 +7,10 @@
     "elements": "요소 {count}개"
   },
   "fileCount": "{count}개 파일",
+  "savedInFolder": "폴더에 저장됨",
+  "ok": "확인",
+  "savedCount": "파일 {count}개 저장됨",
+  "reopen": "되돌리기…",
   "undoAll": "모두 되돌리기",
   "undo": "되돌리기",
   "undoing": "되돌리는 중…",

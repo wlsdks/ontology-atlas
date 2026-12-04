@@ -147,16 +147,34 @@ export function toolLabel(title: string, vaultServerName: string, rawInput?: unk
 
 /**
  * A raw label drops the path the row already names in its target slot, keeping the verb. It cuts only
- * when the label ends with the adapter's path argument; otherwise it is left as it arrived.
+ * when the label ends with the adapter's path argument, or with the end of it from a folder boundary
+ * (`Read sources/a.md` for `/vault/sources/a.md`); otherwise it is left as it arrived.
  */
 export function labelWithoutRepeatedPath(label: ToolLabel, path: string | null): ToolLabel {
   if (label.kind !== 'raw' || !path) return label;
   const text = label.text.trim();
   const target = path.trim();
-  if (!target || !text.endsWith(target)) return label;
+  if (!target) return label;
+  const named = repeatedPathStart(text, target);
+  if (named === null) return label;
   // A separator between the verb and the path is part of the repetition, not of the verb.
-  const head = text.slice(0, text.length - target.length).replace(/[\s:·\-–—]+$/u, '').trim();
+  const head = text.slice(0, named).replace(/[\s:·\-–—]+$/u, '').trim();
   return head ? { kind: 'raw', text: head } : label;
+}
+
+/**
+ * Where the title's trailing mention of `path` starts: the whole argument, or a word-initial tail of
+ * the title that the argument ends with at a folder boundary. The earliest such start wins, so the
+ * longest mention is cut. Null when the title does not end with the file it names.
+ */
+function repeatedPathStart(text: string, path: string): number | null {
+  if (text.endsWith(path)) return text.length - path.length;
+  for (let start = 1; start < text.length; start += 1) {
+    if (!/\s/u.test(text[start - 1] ?? '') || /\s/u.test(text[start] ?? '')) continue;
+    const tail = text.slice(start);
+    if (path.endsWith(`/${tail}`) || path.endsWith(`\\${tail}`)) return start;
+  }
+  return null;
 }
 
 /**

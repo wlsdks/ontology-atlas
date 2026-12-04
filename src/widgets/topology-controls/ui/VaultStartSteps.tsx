@@ -14,6 +14,7 @@ import {
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { Chip } from "@/shared/ui";
+import { controlClass } from "@/shared/ui/control-class";
 import { MapStartStage } from "./MapStartStage";
 
 /**
@@ -38,6 +39,12 @@ export interface VaultStartStepsProps {
   onCreateNode: (kind: "project" | "domain") => void;
   onFinish?: () => void;
   indexExpanded?: boolean;
+  /**
+   * Makes this folder an organization folder; passed only for a folder with no map, wiki or
+   * organization yet, where notes may have been opened as if they were code.
+   */
+  onUseAsOrganization?: (() => void) | null;
+  organizationBusy?: boolean;
 }
 
 export function VaultStartSteps({
@@ -54,6 +61,8 @@ export function VaultStartSteps({
   onCreateNode,
   onFinish,
   indexExpanded = false,
+  onUseAsOrganization = null,
+  organizationBusy = false,
 }: VaultStartStepsProps) {
   const t = useTranslations("topology.startSteps");
   const kindLabel = useOntologyKindLabel();
@@ -223,6 +232,21 @@ export function VaultStartSteps({
         >
           {body}
         </p>
+        {onUseAsOrganization && !scaffoldActive ? (
+          <p data-testid="start-step-organization" className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 break-keep text-label leading-label text-[color:var(--color-text-quaternary)]">
+            <span>{t("organizationAsk")}</span>
+            <button
+              type="button"
+              data-testid="start-step-use-organization"
+              disabled={organizationBusy}
+              aria-busy={organizationBusy || undefined}
+              onClick={onUseAsOrganization}
+              className={controlClass({ shape: "link", tone: "secondary", hoverInk: "strong" })}
+            >
+              {t("organizationUse")}
+            </button>
+          </p>
+        ) : null}
         {current === "analyze" ? (
           <ul
             data-testid="start-step-kind-preview"

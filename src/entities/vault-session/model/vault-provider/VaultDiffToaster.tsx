@@ -11,8 +11,12 @@ import {
 } from '../../lib/diff-manifest';
 import { useLocalVaultActions, useLocalVaultState } from './local-vault-context';
 
-/** Only the app appends to the wiki log, and the run that wrote a line already said it finished. */
-const APP_WIKI_LOG_SLUG = 'wiki/_log';
+/**
+ * The app's own bookkeeping files, never news: only the app appends to the wiki log and the
+ * organization's read log, and the run that wrote a line already said it finished; the organization
+ * template is the shape the folder was started with.
+ */
+const APP_BOOKKEEPING_SLUGS: ReadonlySet<string> = new Set(['wiki/_log', 'organization/_log', 'organization/_template']);
 
 /**
  * Toasts surface polling changes; the first load of each folder records a baseline only, so a switch
@@ -61,7 +65,7 @@ export function VaultDiffToaster() {
 
     // The app's own writes (bootstrap, inline editing) already gave feedback through the action
     // itself; re-reporting them from a polling diff is a burst of noise.
-    const observedSlugs = new Set([...added, ...modified].filter((slug) => slug !== APP_WIKI_LOG_SLUG));
+    const observedSlugs = new Set([...added, ...modified].filter((slug) => !APP_BOOKKEEPING_SLUGS.has(slug)));
     const selfWritten = consumeSelfWrittenSlugs(observedSlugs);
     // A save refused as a conflict already reported this change; a second green notice would bury it.
     // Only the same slug at the same mtime is dropped.

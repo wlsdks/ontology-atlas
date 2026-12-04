@@ -159,6 +159,39 @@ describe('VaultDiffToaster', () => {
     expect(toastMocks.show).not.toHaveBeenCalled();
   });
 
+  it('raises no toast for the organization read log or template, and still does for a document changed from outside', () => {
+    localVaultMocks.useLocalVault.mockReturnValue({
+      status: 'loaded',
+      manifest: manifestWith([{ slug: 'organization/_template', mtime: 1000 }, { slug: 'organization/roles/lead', mtime: 1000 }]),
+      consumeSelfWrittenSlugs: () => new Set(),
+    });
+    const { rerender } = render(<VaultDiffToaster />);
+    localVaultMocks.useLocalVault.mockReturnValue({
+      status: 'loaded',
+      manifest: manifestWith([
+        { slug: 'organization/_template', mtime: 2000 },
+        { slug: 'organization/_log', mtime: 2000 },
+        { slug: 'organization/roles/lead', mtime: 1000 },
+      ]),
+      consumeSelfWrittenSlugs: () => new Set(),
+    });
+    rerender(<VaultDiffToaster />);
+    expect(toastMocks.show).not.toHaveBeenCalled();
+
+    localVaultMocks.useLocalVault.mockReturnValue({
+      status: 'loaded',
+      manifest: manifestWith([
+        { slug: 'organization/_template', mtime: 2000 },
+        { slug: 'organization/_log', mtime: 3000 },
+        { slug: 'organization/roles/lead', mtime: 3000 },
+      ]),
+      consumeSelfWrittenSlugs: () => new Set(),
+    });
+    rerender(<VaultDiffToaster />);
+    expect(toastMocks.show).toHaveBeenCalledTimes(1);
+    expect(String(toastMocks.show.mock.calls[0]?.[0])).toContain('lead');
+  });
+
   it('raises an added toast when a new slug appears on the second load', () => {
     localVaultMocks.useLocalVault.mockReturnValue({
       status: 'loaded',

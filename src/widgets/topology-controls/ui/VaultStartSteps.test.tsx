@@ -233,3 +233,18 @@ describe('the map it will become stands above the steps', () => {
     expect(card()).toBeTruthy();
   });
 });
+
+describe('a folder that may hold an organization\'s notes', () => {
+  it('offers the organization kind on the card only when the map passes the way to it', () => {
+    const { unmount } = renderSteps({ onScaffoldStarter: vi.fn() });
+    expect(screen.queryByTestId("start-step-organization")).toBeNull();
+    unmount();
+
+    const use = vi.fn();
+    renderSteps({ onScaffoldStarter: vi.fn(), onUseAsOrganization: use });
+    expect(screen.getByTestId("start-step-organization").textContent).toContain("코드가 아니라 고객 조직의 메모와 문서인가요?");
+    fireEvent.click(screen.getByTestId("start-step-use-organization"));
+    expect(use).toHaveBeenCalledTimes(1);
+  });
+});
+

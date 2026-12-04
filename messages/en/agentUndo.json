@@ -7,6 +7,10 @@
     "elements": "{count, plural, one {# element} other {# elements}}"
   },
   "fileCount": "{count, plural, one {# file} other {# files}}",
+  "savedInFolder": "Saved in the folder",
+  "ok": "OK",
+  "savedCount": "{count, plural, one {# file saved} other {# files saved}}",
+  "reopen": "Undo…",
   "undoAll": "Undo all",
   "undo": "Undo",
   "undoing": "Undoing…",

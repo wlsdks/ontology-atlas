@@ -91,6 +91,17 @@ writer is handed, one English text, from `templates/organization/_template.md`)
 and an empty `sources/`. It writes no concept starter, agent guide, agent
 skills or MCP configuration: those describe code.
 
+First run asks only when it creates a folder. A folder opened as it is, with
+no map document, no wiki and no `organization/` (a folder of meeting notes,
+say), lands on the map's first card, which carries one quiet line: Notes and
+documents from a customer organization, not code? with **Use as an
+organization folder**. It runs the same starter writer with the same choice,
+which adds only `organization/_template.md` and `sources/` and moves, copies
+or deletes none of the person's files, then opens Organization. Files already
+at the folder's top level are not offered as sources: the Wiki's copy takes
+only files the person picked or dropped, so the person adds them through Add
+sources.
+
 ## What the page shows
 
 Everything the page shows comes from one native read, `organization_overview`,
@@ -113,19 +124,31 @@ out.
 - **The folder being read:** the shared wait. A read that fails says so, with
   Read again; it is never shown as an empty folder.
 - **No documents and no sources:** a stage that asks for files to be dropped
-  there or added with its primary action, Add files: the Wiki's own picker and
-  copy into `sources/`, under the Wiki's line that files are copied and the
-  originals are not moved or deleted; the Wiki's toasts say how many were
-  added, already there or not copied. When the copy ends the folder is read
-  again and the stage turns, in place, into the next one. **Sources waiting and no documents:** the same stage, whose line counts
-  the sources waiting and says reading them writes the first documents, with
-  Read the new sources. Both stages keep Open sources as a quiet link that
+  there or added with its primary action, Add sources, which opens the Add
+  sources dialog. When something goes in the folder is read again and the
+  stage turns, in place, into the next one. **Sources waiting and no
+  documents:** the same stage, whose line counts the sources waiting and says
+  reading them writes the first documents, with Read the new sources; the
+  header holds Add sources. Both stages keep Open sources as a quiet link that
   shows the folder's `sources/` in the file manager (Finder, File Explorer),
   for looking at what the folder holds; the page stays where it is.
+- **The Add sources dialog** (from the header whenever sources wait or
+  documents exist, or from the empty stage) holds two ways in. A note: a text
+  area and a date that starts at today; Add note is unavailable while the text
+  is blank, and saves the text exactly as typed, create-only, as the first
+  free `sources/notes/<date>-<n>.md` (`n` from 1). Files: the Wiki's own picker
+  and copy into `sources/`, under the Wiki's line that files are copied and the
+  originals are not moved or deleted. The Wiki's toasts say how many were
+  added (a note: 1 source added), already there or not copied; the dialog then
+  closes, focus returns to the button that opened it, and the folder is read
+  again. Open sources stands in it as a quiet link. Escape and Close write
+  nothing.
 - **While a read of the sources runs** (from the press until the folder is
   read again after the turn): the stage of a folder with no documents is
   titled Reading your sources, and its line says how many documents the turn
-  has written so far, or, before the first, how many sources it reads; Read
+  has written so far; before the first, how many sources it reads, and once
+  the turn's own tool events show every sent source read, All read. Writing
+  the documents; Read
   the new sources and the line that the agent is still working are gone. In
   a folder with documents the same line stands where the sentence of what
   changed will stand, the header's Read the new sources leaves until the
@@ -138,9 +161,11 @@ out.
   of the page until it is closed; the folder is then read again.
 - **Documents present:** the page header gains a switch with four
   positions, **List**, **Org chart**, **Before a meeting** and **Report**, which stands in
-  the same place in every view. Read the new sources stands in the header,
-  and the sentence about what leaves the computer beside the lede, only while
-  sources wait. The address keeps the view the person chose
+  the same place in every view. Add sources stands in the header; Read the new
+  sources beside it, and the sentence about what leaves the computer beside
+  the lede, only while sources wait. When a press sends fewer sources than
+  wait, a line under it says Reads 8 of the 12 waiting first; when it sends
+  them all, the button's count says it and no line does. The address keeps the view the person chose
   (`view`); an address that names none opens the org chart when the folder
   holds a unit or a seat, and the list (the drawing, the list and the detail)
   when it holds neither. An older address with only `room` opens Before a
@@ -453,9 +478,14 @@ sent and not read stays unread. After the turn, or after its repair turn when
 one was sent, the page says from the read before the press and the read
 after the last turn alone how many claims were added, how many new places
 accounts differ, and how many things are no longer unknown; a document that
-left the overview counts for none of them. That sentence stands in the list,
-so the page moves to the list when it is said, whichever view was open; the
-conversation stays open.
+left the overview counts for none of them. That sentence stands in the list
+and waits there: the view the person is on stays, and an address that named no
+view keeps the one it showed before the read. The conversation stays open.
+`organization/_log.md` and `organization/_template.md` are the app's own
+bookkeeping and never raise an added or changed toast. While a read or repair
+turn this page sent runs, the conversation says the agent has gone quiet only
+after six minutes without an update, not the session's ninety seconds: an
+agent composing dozens of documents in one answer sends nothing meanwhile.
 
 ### Which rules code enforces
 
