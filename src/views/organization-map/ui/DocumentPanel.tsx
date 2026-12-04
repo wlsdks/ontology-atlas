@@ -1,9 +1,11 @@
+import { Spline } from 'lucide-react';
 import { useEffect, useRef, type Ref } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import type { OverviewAnswer, OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
-import { CloseButton, controlClass } from '@/shared/ui';
+import { Button, CloseButton, controlClass } from '@/shared/ui';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Link } from '@/shared/ui/routing/link';
 import type { OrganizationMapDocument, OrganizationMapLink } from '@/widgets/organization-map';
 
@@ -56,6 +58,9 @@ export function DocumentPanel({
   takeFocus,
   onSelect,
   onClose,
+  onDrawRelation,
+  drawing,
+  handUndo,
 }: {
   mapDocument: OrganizationMapDocument;
   document: OverviewDocument | null;
@@ -66,6 +71,12 @@ export function DocumentPanel({
   takeFocus: boolean;
   onSelect: (slug: string) => void;
   onClose: () => void;
+  /** Starts the pick-a-target state from this document; absent outside the app. */
+  onDrawRelation?: (via: 'keyboard' | 'pointer') => void;
+  /** The pick-a-target state runs from this document. */
+  drawing?: boolean;
+  /** The last hand write of this session touched this document: its Undo. */
+  handUndo?: (() => void) | null;
 }) {
   const t = useTranslations('organization');
   const titleRef = useRef<HTMLHeadingElement | null>(null);
@@ -91,6 +102,33 @@ export function DocumentPanel({
         </div>
         <CloseButton label={t('map.close')} onClick={onClose} data-testid="organization-map-panel-close" />
       </header>
+      {onDrawRelation || handUndo ? (
+        <div className="flex flex-col items-start gap-2 border-b border-[color:var(--color-divider)] px-4 py-3">
+          {onDrawRelation ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-pressed={drawing ?? false}
+              data-testid="organization-map-draw-relation"
+              onClick={(event) => onDrawRelation(event.detail === 0 ? 'keyboard' : 'pointer')}
+              className="atlas-touch-floor gap-2"
+            >
+              <Spline size={ICON_SIZE.sm} aria-hidden />
+              {t('map.hand.drawRelation')}
+            </Button>
+          ) : null}
+          {handUndo ? (
+            <p data-testid="organization-map-hand-line" className="flex flex-wrap items-center gap-x-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
+              <span>{t('map.hand.handLine')}</span>
+              <span aria-hidden>·</span>
+              <button type="button" data-testid="organization-map-hand-undo" onClick={handUndo} className={controlClass({ shape: 'link', size: 'sm', tone: 'accent' })}>
+                {t('undo')}
+              </button>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       <div className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-3">
         {document?.summary ? <p className="text-body leading-body text-[color:var(--color-text-secondary)]">{document.summary}</p> : null}
         {document?.relations.map((relation) => (
