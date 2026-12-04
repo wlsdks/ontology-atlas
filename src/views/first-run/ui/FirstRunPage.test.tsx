@@ -271,7 +271,11 @@ describe('FirstRunPage', () => {
       'first-run-shape-both',
       'first-run-shape-organization',
     ]);
-    // The organization row stands apart, named as a separate kind of folder.
+    // Each group is named: the first three under the person's own code and documents, the
+    // organization row apart as a separate kind of folder.
+    const own = screen.getByRole('group', { name: 'shapeOwnLabel' });
+    for (const id of ['wiki', 'map', 'both']) expect(own).toContainElement(screen.getByTestId(`first-run-shape-${id}`));
+    expect(own).not.toContainElement(screen.getByTestId('first-run-shape-organization'));
     expect(screen.getByRole('group', { name: 'shapeSeparateLabel' })).toContainElement(
       screen.getByTestId('first-run-shape-organization'),
     );

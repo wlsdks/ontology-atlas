@@ -31,6 +31,7 @@
   "shapeMapBody": "附带起步概念和智能体技能，用来描述代码构建了什么、为什么这样构建。不含 Wiki。",
   "shapeBothTitle": "两者都要",
   "shapeBothBody": "地图和 Wiki 并排，Wiki 还能向地图提议新概念。",
+  "shapeOwnLabel": "我的代码和文档",
   "shapeSeparateLabel": "面向驻客户现场的工程师（FDE）",
   "shapeOrganizationTitle": "客户组织",
   "shapeOrganizationBody": "放入会议笔记、会议纪要和收到的文档，整理出谁决定什么、文档与实际在哪里不一致。不读取代码。",
