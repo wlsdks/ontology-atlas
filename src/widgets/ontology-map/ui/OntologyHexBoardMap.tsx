@@ -637,6 +637,9 @@ export function OntologyHexBoardMap({
     requestDraw();
   }, [restCamera, requestDraw, frameRoutes, moveCamera]);
 
+  /** The selection and stale-only state the selection effect last ran for; null before its first run. */
+  const ranForRef = useRef<{ selectedId: string | null; staleOnly: boolean } | null>(null);
+
   /*
    * Selection: dim the rest, and bring the selected tile (and what it touches) clear of the
    * inspector. Positions never change — only the camera moves.
@@ -644,7 +647,13 @@ export function OntologyHexBoardMap({
   useEffect(() => {
     dimRef.current.target = selectedId || staleOnly ? 1 : 0;
     requestDraw();
+    const before = ranForRef.current;
+    ranForRef.current = { selectedId, staleOnly };
     if (!selectedId) {
+      // Nothing was selected before either, so a new layout or board size is no selection's chrome
+      // going away. Dropping the chrome and re-reading the room here would make the next hover walk
+      // the whole document, and a re-read that moves the size would run this again.
+      if (before && before.selectedId === null && before.staleOnly === staleOnly) return;
       if (restRef.current && camRef.current && !staleOnly) {
         const cur = camRef.current;
         // Only return to rest if the reader had not zoomed away on their own.
