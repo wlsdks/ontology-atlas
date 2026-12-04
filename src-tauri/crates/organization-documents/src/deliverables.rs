@@ -25,8 +25,11 @@ use crate::source_text::squash;
 pub enum Mark {
     /// A line that states and cites nothing.
     Unsupported,
-    /// A cited place that does not exist or has no standing answer.
+    /// A cited document that does not exist, or a place on it that has no standing answer and
+    /// that its type does not expect.
     Gone,
+    /// A place the document's type expects and nobody answers now: the overview's not known yet.
+    Unknown,
     /// A cited place where accounts differ and nobody has ruled.
     Unsettled,
     /// Only said claims stand behind the answer.
@@ -42,6 +45,7 @@ pub enum Mark {
 pub struct MarkCounts {
     pub unsupported: usize,
     pub gone: usize,
+    pub unknown: usize,
     pub unsettled: usize,
     pub said: usize,
     pub seen: usize,
@@ -53,6 +57,7 @@ impl MarkCounts {
         let count = match mark {
             Mark::Unsupported => &mut self.unsupported,
             Mark::Gone => &mut self.gone,
+            Mark::Unknown => &mut self.unknown,
             Mark::Unsettled => &mut self.unsettled,
             Mark::Said => &mut self.said,
             Mark::Seen => &mut self.seen,
@@ -173,6 +178,8 @@ struct DeliverableReading<'a> {
     reading: Reading<'a>,
     /// The places where accounts differ, as (slug, says).
     differ: HashSet<(&'a str, &'a str)>,
+    /// The places not known yet, as (slug, says).
+    not_known: HashSet<(String, String)>,
     /// Every said and seen quote of the folder, set aside or not, reduced for the own-words rule.
     spoken_quotes: Vec<String>,
 }
@@ -194,6 +201,12 @@ impl<'a> DeliverableReading<'a> {
                 Some((read.slug.as_str(), claim.says.as_str()))
             })
             .collect();
+        let not_known = reading
+            .signals
+            .not_known
+            .iter()
+            .map(|row| (row.slug.clone(), row.missing.clone()))
+            .collect();
         let spoken_quotes: BTreeSet<String> = folder
             .documents
             .iter()
@@ -206,6 +219,7 @@ impl<'a> DeliverableReading<'a> {
         Self {
             reading,
             differ,
+            not_known,
             spoken_quotes: spoken_quotes.into_iter().collect(),
         }
     }
@@ -256,9 +270,13 @@ impl<'a> DeliverableReading<'a> {
             None => (Vec::new(), Vec::new()),
         };
         let mut numbers: HashSet<String> = HashSet::new();
+        // A place with no standing answer lends a line only its document's title.
         let place_names = [
             at.map(|_| folder.title_of(&citation.slug)),
-            claims.first().and_then(|claim| fact_name(&claim.says)),
+            claims
+                .first()
+                .filter(|_| !answers.is_empty())
+                .and_then(|claim| fact_name(&claim.says)),
         ];
         for text in place_names.into_iter().flatten() {
             numbers.extend(numbers_in(text).into_iter().map(|(_, compared)| compared));
@@ -297,7 +315,13 @@ impl<'a> DeliverableReading<'a> {
                 answer: shown,
             });
         }
-        let state = if answers.is_empty() {
+        let not_known = || {
+            self.not_known
+                .contains(&(citation.slug.clone(), says.to_string()))
+        };
+        let state = if answers.is_empty() && at.is_some() && not_known() {
+            Mark::Unknown
+        } else if answers.is_empty() {
             Mark::Gone
         } else if self.differ.contains(&(citation.slug.as_str(), says)) {
             Mark::Unsettled
@@ -592,6 +616,7 @@ mod tests {
                     claim("steps", "3 steps", "seen", None, "Three steps on screen."),
                     ruled_out(written("takes", "2 days")),
                     written("fact:보류 사유 1위", "허브 회신 대기"),
+                    ruled_out(written("fact:top 3 reasons", "waiting on the hub")),
                 ],
             ),
             document(REVIEW, "Q4 review", &[written("fact:owner", "the clerk")]),
@@ -685,6 +710,8 @@ mod tests {
             "x [[organization/work/missing#steps]]".to_string(),
             at("fact:MONTHLY   Claims"),
             "x".to_string(),
+            at("done_by"),
+            format!("x [[{PROMISE}#promised_by]]"),
         ];
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
         assert_eq!(
@@ -701,6 +728,8 @@ mod tests {
                 Some(Mark::Gone),
                 Some(Mark::Paper),
                 Some(Mark::Unsupported),
+                Some(Mark::Unknown),
+                Some(Mark::Unknown),
                 None,
                 Some(Mark::Gone),
             ]
@@ -713,9 +742,24 @@ mod tests {
             "x [[{WORK}#fact:monthly claims]] [[{WORK}#fact:rework]] [[{WORK}#fact:backlog]]"
         );
         let with_a_gone_place = format!("{weakest} [[{WORK}#takes]]");
+        let unknown_and_unsettled = format!("x [[{WORK}#fact:intake]] [[{WORK}#done_by]]");
+        let unknown_and_gone = format!("{unknown_and_unsettled} [[{WORK}#takes]]");
         assert_eq!(
-            marks(&[&weakest, &with_a_gone_place], &[]),
-            [Some(Mark::Said), Some(Mark::Gone)]
+            marks(
+                &[
+                    &weakest,
+                    &with_a_gone_place,
+                    &unknown_and_unsettled,
+                    &unknown_and_gone
+                ],
+                &[]
+            ),
+            [
+                Some(Mark::Said),
+                Some(Mark::Gone),
+                Some(Mark::Unknown),
+                Some(Mark::Gone)
+            ]
         );
     }
 
@@ -773,13 +817,16 @@ mod tests {
                 &format!("Due on 2026-11-21 [[{PROMISE}#due]]"),
                 &cited("It costs 10만원", "fact:monthly claims"),
                 "About 3,500 claims a month",
+                &format!("Nobody does the Q4 review yet [[{REVIEW}#done_by]]"),
+                &format!("Nobody does the Q5 review yet [[{REVIEW}#done_by]]"),
+                &cited("The top 3 reasons are not known", "fact:top 3 reasons"),
             ],
             &[
                 "Review 4,000 claims",
                 &cited("Review 4,000 claims", "fact:monthly claims"),
             ],
         );
-        let expected: [&[&str]; 15] = [
+        let expected: [&[&str]; 18] = [
             &[],
             &[],
             &["4,000"],
@@ -793,6 +840,9 @@ mod tests {
             &["21"],
             &["10"],
             &["3,500"],
+            &[],
+            &["5"],
+            &["3"],
             &[],
             &["4,000"],
         ];

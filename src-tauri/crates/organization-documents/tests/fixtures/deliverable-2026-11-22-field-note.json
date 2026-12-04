@@ -8,6 +8,7 @@
   "counts": {
     "unsupported": 0,
     "gone": 0,
+    "unknown": 0,
     "unsettled": 0,
     "said": 0,
     "seen": 0,

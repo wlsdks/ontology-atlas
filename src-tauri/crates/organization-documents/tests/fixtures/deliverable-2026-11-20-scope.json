@@ -174,7 +174,7 @@
       "lines": [
         {
           "text": "Choosing the payment vendor.",
-          "mark": "gone",
+          "mark": "unknown",
           "cites": [
             {
               "place": "organization/decisions/vendor-choice#decided_by",
@@ -182,7 +182,7 @@
               "title": "Vendor choice",
               "type": "decision",
               "says": "decided_by",
-              "state": "gone",
+              "state": "unknown",
               "answers": []
             }
           ],
@@ -197,7 +197,7 @@
       "lines": [
         {
           "text": "Read access to the ledger.",
-          "mark": "gone",
+          "mark": "unknown",
           "cites": [
             {
               "place": "organization/systems/ledger#owned_by",
@@ -205,7 +205,7 @@
               "title": "Ledger",
               "type": "system",
               "says": "owned_by",
-              "state": "gone",
+              "state": "unknown",
               "answers": []
             }
           ],
@@ -287,7 +287,8 @@
   ],
   "counts": {
     "unsupported": 1,
-    "gone": 3,
+    "gone": 1,
+    "unknown": 2,
     "unsettled": 2,
     "said": 2,
     "seen": 1,

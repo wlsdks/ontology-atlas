@@ -7,7 +7,8 @@
       "written": "2026-11-25",
       "counts": {
         "unsupported": 1,
-        "gone": 1,
+        "gone": 0,
+        "unknown": 2,
         "unsettled": 5,
         "said": 3,
         "seen": 2,
@@ -24,6 +25,7 @@
       "counts": {
         "unsupported": 0,
         "gone": 0,
+        "unknown": 0,
         "unsettled": 0,
         "said": 0,
         "seen": 0,
@@ -39,7 +41,8 @@
       "written": "2026-11-20",
       "counts": {
         "unsupported": 1,
-        "gone": 3,
+        "gone": 1,
+        "unknown": 2,
         "unsettled": 2,
         "said": 2,
         "seen": 1,

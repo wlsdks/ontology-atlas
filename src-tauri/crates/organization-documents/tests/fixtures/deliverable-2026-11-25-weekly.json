@@ -300,7 +300,7 @@
         },
         {
           "text": "Who chooses the payment vendor.",
-          "mark": "gone",
+          "mark": "unknown",
           "cites": [
             {
               "place": "organization/decisions/vendor-choice#decided_by",
@@ -308,7 +308,7 @@
               "title": "Vendor choice",
               "type": "decision",
               "says": "decided_by",
-              "state": "gone",
+              "state": "unknown",
               "answers": []
             }
           ],
@@ -380,6 +380,23 @@
           ],
           "numbersNotFound": [],
           "carriesSpeakerWords": false
+        },
+        {
+          "text": "Who owns the ledger is not known yet.",
+          "mark": "unknown",
+          "cites": [
+            {
+              "place": "organization/systems/ledger#owned_by",
+              "slug": "organization/systems/ledger",
+              "title": "Ledger",
+              "type": "system",
+              "says": "owned_by",
+              "state": "unknown",
+              "answers": []
+            }
+          ],
+          "numbersNotFound": [],
+          "carriesSpeakerWords": false
         }
       ]
     },
@@ -406,7 +423,8 @@
   ],
   "counts": {
     "unsupported": 1,
-    "gone": 1,
+    "gone": 0,
+    "unknown": 2,
     "unsettled": 5,
     "said": 3,
     "seen": 2,
