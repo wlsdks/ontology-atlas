@@ -27,6 +27,21 @@ claims:
     when: 2026-11-20
     source: sources/2026-11-20-shadowing.md
     quote: "Watched a refund go through: it took 9 days from request to payment."
+  - says: fact
+    name: refunds a month
+    value: about 300
+    basis: written
+    when: 2025-06-01
+    source: sources/2025-06-01-claims-manual.md
+    quote: "About 300 refunds are paid a month."
+  - says: fact
+    name: Refunds a month
+    value: around 450
+    basis: said
+    by: organization/roles/claims-team-lead
+    when: 2026-11-12
+    source: sources/2026-11-12-finance-meeting.md
+    quote: "Claims lead: We pay around 450 refunds a month."
 ---
 
 ## Summary

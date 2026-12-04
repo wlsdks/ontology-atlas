@@ -1,8 +1,10 @@
 //! The shape of an organization document (`docs/specs/2026-12-04-organization-shape.md`): the
-//! seven types and their folders, the three bases, and the relation table, which is data here and
-//! nowhere else.
+//! seven types and their folders, the three bases, the relation table, which is data here and
+//! nowhere else, and the fact every type may carry.
 
 use serde::Serialize;
+
+use crate::source_text::squash;
 
 /// The folder every organization document lives under.
 pub const ORGANIZATION_DIR: &str = "organization";
@@ -216,6 +218,30 @@ pub fn relation(subject: DocumentType, says: &str) -> Option<(usize, &'static Re
         .find(|(_, row)| row.subject == subject && row.says == says)
 }
 
+/// What a fact says: a named value about its own document's subject, on a document of any type,
+/// with one answer at a time and never expected.
+pub const FACT: &str = "fact";
+pub const FACT_NAME_MIN_CHARS: usize = 2;
+pub const FACT_NAME_MAX_CHARS: usize = 40;
+pub const FACT_VALUE_MAX_CHARS: usize = 80;
+
+/// A fact's `says` in every answer: `fact:` and the name shown, the one written first in its
+/// document.
+pub fn fact_says(name: &str) -> String {
+    format!("{FACT}:{name}")
+}
+
+/// The name in a fact's `says`, `None` for any other relation's word.
+pub fn fact_name(says: &str) -> Option<&str> {
+    says.strip_prefix(FACT)?.strip_prefix(':')
+}
+
+/// What two fact names are compared as: trimmed, runs of white space joined into one space,
+/// composed (NFC) and lowercased, so names that differ only by those are one fact.
+pub fn fact_name_key(name: &str) -> String {
+    squash(&name.to_lowercase())
+}
+
 /// The relation whose newest claim is its answer: a commitment moves forward by nature.
 pub const STATE: &str = "state";
 pub const ENDED: &str = "ended";
@@ -244,8 +270,9 @@ pub fn is_closed_state(state: &str) -> bool {
 /// The frontmatter keys a document may carry.
 pub const DOCUMENT_KEYS: [&str; 4] = ["type", "title", "summary", "claims"];
 /// The keys a claim may carry.
-pub const CLAIM_KEYS: [&str; 11] = [
+pub const CLAIM_KEYS: [&str; 12] = [
     "says",
+    "name",
     "to",
     "value",
     "basis",
@@ -331,6 +358,26 @@ mod tests {
         ] {
             assert_eq!(type_of_document_slug(outside), None, "{outside}");
         }
+    }
+
+    #[test]
+    fn fact_names_are_one_fact_across_case_spacing_and_unicode_form_and_two_otherwise() {
+        let composed = "\u{D55C}\u{AE00} claims";
+        let decomposed = "\u{1112}\u{1161}\u{11AB}\u{1100}\u{1173}\u{11AF} claims";
+        for (left, right) in [
+            ("monthly claims received", "  Monthly   Claims\tReceived "),
+            (composed, decomposed),
+        ] {
+            assert_eq!(fact_name_key(left), fact_name_key(right), "{left:?}");
+        }
+        assert_ne!(
+            fact_name_key("monthly claims received"),
+            fact_name_key("monthly claims paid")
+        );
+        assert_ne!(
+            fact_name_key("monthly claims"),
+            fact_name_key("monthlyclaims")
+        );
     }
 
     #[test]

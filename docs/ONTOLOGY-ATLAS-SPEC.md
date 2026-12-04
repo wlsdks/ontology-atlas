@@ -1047,6 +1047,7 @@ One claim is one statement about this document's subject, as one source gives it
 | key | required | value |
 |---|---|---|
 | `says` | yes | the relation or attribute, from the table below |
+| `name` | when `says: fact` | what the value is a value of, in the sources' language: 2 to 40 characters, one line. Refused on any other claim. |
 | `to` | one of `to` / `value` | the slug of another organization document |
 | `value` | one of `to` / `value` | a literal: a name, a date (`2026-12-01`), an amount, a state, or a short phrase |
 | `basis` | yes | `written`: a document of the organization says so. `said`: a person said so. `seen`: the engineer watched it happen, or a screen, log or record showed it. |
@@ -1105,12 +1106,47 @@ show; "many" means several can be true together.
 | goal | `wanted_by` | → unit or role | many |
 | goal | `opposed_by` | → unit or role | many |
 | goal | `pulls_against` | → goal | many |
+| any type | `fact` | = a named value about this document's own subject: `name` says what it is a value of, `value` holds it, at most 80 characters, one line; never `to` | one per name |
 
 When a fact changes over time (a new holder, a corrected figure, a new date), add the newer
 claim with `since` and keep the older one. A commitment's `state` is the exception: it moves
 forward by nature (`asked`, `promised`, `done`), so each state is simply a claim with its date
 and needs no `since`; when two states carry the same date, the one further along is its answer. When the same person corrects what they said earlier, write the later
 statement as an ordinary claim; Atlas takes a speaker's newest word as that speaker's answer.
+
+###### A fact
+
+A fact is a named value about this document's own subject, with the same basis, date, source and
+quote as any other claim. It belongs on the document of the thing it is about: a volume on the
+work, a missing field on the system, a headcount on the unit, a deadline on the decision or the
+work it binds.
+
+```yaml
+- says: fact
+  name: monthly claims received
+  value: around 3,500
+  basis: said
+  by: organization/roles/claims-team-lead
+  when: 2026-11-10
+  source: sources/2026-11-10-claims-lead-meeting.md
+  quote: "we get around 3,500 a month"
+```
+
+A `value` is a number with its unit, a date, a schedule, a limit, yes or no, or a few words. Two
+facts on one document are the same fact when their names are equal after trimming, joining runs
+of spaces, and ignoring letter case and Unicode form, so use the name the document already has
+for the same thing. A fact has one value at a time, like `threshold`. No document is "not known
+yet" for lacking a fact.
+
+###### What a fact is for, and what it is not
+
+Write a fact for what would change a decision about the project: a count or a volume, a
+duration, a deadline, a schedule, a limit or a budget figure, a rule the work must follow, and
+what a system holds or cannot hold.
+
+Not a fact: something one of the fixed relations already says (who decides, a threshold, the
+number of steps); an opinion, a worry or a prediction (those are open questions); something that
+happened once; anything about a person.
 
 #### Body
 

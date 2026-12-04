@@ -6,7 +6,7 @@
 use crate::folder_read::FolderRead;
 use crate::organization_document::{OrganizationDocument, RawClaim};
 use crate::overview::folder_signals;
-use crate::shape::{relation, type_of_document_slug, RULED_OUT};
+use crate::shape::{type_of_document_slug, RULED_OUT};
 
 /// Why a ruling was not made.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,11 +74,6 @@ pub fn rule_out(
     else {
         return Err(RulingRefusal::NoDocument(slug.to_string()));
     };
-    let relation_index = read
-        .judgement
-        .kind
-        .and_then(|kind| relation(kind, says))
-        .map(|(index, _)| index);
     let signals = folder_signals(folder, today);
     let status = signals
         .status
@@ -90,7 +85,7 @@ pub fn rule_out(
         .claims
         .iter()
         .zip(status)
-        .filter(|(claim, why)| Some(claim.relation) == relation_index && why.is_none())
+        .filter(|(claim, why)| claim.says == says && why.is_none())
         .map(|(claim, _)| claim)
         .collect();
     let answer = crate::source_text::squash(answer);
@@ -428,5 +423,40 @@ mod tests {
                 Err(refusal)
             );
         }
+    }
+
+    #[test]
+    fn ruling_a_fact_by_its_shown_name_rules_out_only_its_other_values() {
+        let fact = |name: &str, value: &str| {
+            format!("  - says: fact\n    name: {name}\n    value: \"{value}\"\n    basis: seen\n    when: 2026-11-20\n    source: sources/manual.md\n    quote: \"{value} a month\"\n")
+        };
+        let text = format!(
+            "---\ntype: work\ntitle: Claims\nsummary: S.\nclaims:\n{}{}{}---\n\n## Summary\n\n## Open questions\n\n## My reading\n",
+            fact("Monthly claims", "3,000"),
+            fact("monthly  claims", "3,500"),
+            fact("monthly claims paid", "2,900"),
+        );
+        let slug = "organization/work/claims";
+        let read = vec![(
+            slug.to_string(),
+            OrganizationDocument::read(text).map_err(|reason| reason.to_string()),
+        )];
+        let folder = crate::folder_read::judge_folder(
+            read,
+            |cited| {
+                cited
+                    .into_iter()
+                    .map(|path| (path, crate::source_text::SourceText::NotReadableHere))
+                    .collect()
+            },
+            Vec::new(),
+            std::collections::BTreeSet::new(),
+        );
+        let ruled = rule_out(&folder, slug, "fact:Monthly claims", "3,500", "2026-11-25").unwrap();
+        assert_eq!(ruled.claims, [0]);
+        assert!(matches!(
+            rule_out(&folder, slug, "fact", "3,500", "2026-11-25"),
+            Err(RulingRefusal::NotStanding { .. })
+        ));
     }
 }
