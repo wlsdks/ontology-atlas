@@ -48,6 +48,33 @@
   "readFailed": "无法读取此文件夹的文档。",
   "readAgain": "重新读取",
   "reveal": "{fileManager, select, finder {在 Finder 中显示} explorer {在文件资源管理器中显示} other {在文件管理器中显示}}",
+  "meeting": {
+    "opener": "会前准备",
+    "seats": "职位",
+    "noSeatsTitle": "还没有职位。",
+    "noSeatsBody": "先读取来源；职位来自来源。",
+    "noneTickedTitle": "谁会在场？",
+    "noneTickedBody": "勾选职位后，Atlas 会列出要问每个人的事和他们能解决的分歧。",
+    "betweenThem": "彼此说法不同",
+    "ask": "要问的事",
+    "couldSettle": "能解决的分歧",
+    "why": {
+      "said": "说了其中一方",
+      "named": "是答案之一",
+      "decides": "由其决定"
+    },
+    "promised": "承诺的事",
+    "owed": "被承诺的事",
+    "pastDue": "已逾期",
+    "saidAbout": "转述",
+    "lastWord": "最近说的话",
+    "more": "还有 {count} 条",
+    "throughUnit": "经由 {unit}",
+    "nothing": "这个职位还没有记录。",
+    "copy": "复制会前准备",
+    "copied": "已复制",
+    "backToBrief": "返回会前准备"
+  },
   "errors": {
     "fileChanged": "你做决定时文件变了。已重新读取，请再决定一次。",
     "notUtf8": "这个文件不是 UTF-8 文本，Atlas 不会改写它。",

@@ -48,6 +48,33 @@
   "readFailed": "このフォルダの文書を読み込めませんでした。",
   "readAgain": "もう一度読む",
   "reveal": "{fileManager, select, finder {Finderで表示} explorer {エクスプローラーで表示} other {ファイルマネージャーで表示}}",
+  "meeting": {
+    "opener": "会議の準備",
+    "seats": "役職",
+    "noSeatsTitle": "まだ役職がありません。",
+    "noSeatsBody": "先に資料を読んでください。役職は資料から出てきます。",
+    "noneTickedTitle": "誰が同席しますか？",
+    "noneTickedBody": "役職を選ぶと、それぞれに聞くことと決着をつけられることを示します。",
+    "betweenThem": "互いに違うことを言ったこと",
+    "ask": "聞くこと",
+    "couldSettle": "決着をつけられること",
+    "why": {
+      "said": "片方を言った",
+      "named": "答えの一つ",
+      "decides": "これを決める"
+    },
+    "promised": "約束したこと",
+    "owed": "約束されたこと",
+    "pastDue": "期限切れ",
+    "saidAbout": "又聞き",
+    "lastWord": "最後に言ったこと",
+    "more": "ほか{count}件",
+    "throughUnit": "{unit}所属",
+    "nothing": "この役職について書かれたことはまだありません。",
+    "copy": "会議の準備をコピー",
+    "copied": "コピーしました",
+    "backToBrief": "会議の準備に戻る"
+  },
   "errors": {
     "fileChanged": "決めている間にファイルが変わりました。読み直したので、もう一度決めてください。",
     "notUtf8": "UTF-8のテキストではないため、Atlasはこのファイルを書き換えません。",

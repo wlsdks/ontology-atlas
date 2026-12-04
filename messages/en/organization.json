@@ -48,6 +48,33 @@
   "readFailed": "Could not read this folder's documents.",
   "readAgain": "Read again",
   "reveal": "{fileManager, select, finder {Show in Finder} explorer {Show in File Explorer} other {Show in file manager}}",
+  "meeting": {
+    "opener": "Before a meeting",
+    "seats": "Seats",
+    "noSeatsTitle": "No seat is on file yet.",
+    "noSeatsBody": "Read the sources first; the seats come from them.",
+    "noneTickedTitle": "Who will be in the room?",
+    "noneTickedBody": "Tick the seats. Atlas lists what to ask each and what they could settle.",
+    "betweenThem": "They said different things",
+    "ask": "Ask",
+    "couldSettle": "Could settle",
+    "why": {
+      "said": "said one side",
+      "named": "is one of the answers",
+      "decides": "decides this"
+    },
+    "promised": "Promised",
+    "owed": "Owed to them",
+    "pastDue": "Past due",
+    "saidAbout": "Said about them",
+    "lastWord": "Last said",
+    "more": "{count} more",
+    "throughUnit": "through {unit}",
+    "nothing": "Nothing is on file for this seat yet.",
+    "copy": "Copy the brief",
+    "copied": "Copied",
+    "backToBrief": "Back to the brief"
+  },
   "errors": {
     "fileChanged": "The file changed while you were deciding. It was read again; decide once more.",
     "notUtf8": "This file is not UTF-8 text, so Atlas will not rewrite it.",

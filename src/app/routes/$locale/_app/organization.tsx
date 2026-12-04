@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { organizationSearch } from '@/shared/lib/navigation/screen-searches';
 import { OrganizationPage } from '@/views/organization';
 import { ScreenTitle } from '../../-site/ScreenTitle';
 import type { ScreenHead } from '../../-site/screen-metadata';
@@ -10,13 +11,18 @@ const head: ScreenHead = {
   description: { namespace: 'metadata', key: 'descriptions.organization' },
 };
 
-export const Route = createFileRoute('/$locale/_app/organization')({ staticData: { head }, component: OrganizationRoute });
+export const Route = createFileRoute('/$locale/_app/organization')({
+  staticData: { head },
+  validateSearch: organizationSearch,
+  component: OrganizationRoute,
+});
 
 function OrganizationRoute() {
+  const search = Route.useSearch();
   return (
     <>
       <ScreenTitle head={head} />
-      <OrganizationPage />
+      <OrganizationPage search={search} />
     </>
   );
 }

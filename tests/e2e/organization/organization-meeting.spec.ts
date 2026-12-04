@@ -1,0 +1,130 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { MEETING_TABLE } from "./meeting-brief-fixture";
+import { bridgeState, FIXTURE_OVERVIEW } from "./organization-bridge";
+import { openOrganization } from "./organization-screen-harness";
+
+const LEAD = "organization/roles/claims-team-lead";
+const FINANCE = "organization/roles/finance-lead";
+
+const roomOfUrl = (page: Page) => new URL(page.url()).searchParams.get("room");
+
+/** The commands that start or talk to an agent session. */
+const agentCommands = async (page: Page) =>
+  (await bridgeState(page)).commands.filter((command) => command === "acp_start" || command === "acp_send");
+
+test.describe("organization before a meeting", () => {
+  test("two ticked seats show what they said differently and each seat's sections, again after a reload, and copy as a checklist, with no agent and no request out", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openOrganization(page, FIXTURE_OVERVIEW, { meeting: MEETING_TABLE });
+    const outbound: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).hostname !== new URL(page.url()).hostname) outbound.push(request.url());
+    });
+
+    const opener = page.getByTestId("organization-meeting-opener");
+    await opener.click();
+    await expect(opener).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("organization-meeting")).toHaveAttribute("data-meeting-stage", "noneTicked");
+    await expect(page.getByTestId("organization-meeting-none-ticked")).toContainText("Who will be in the room?");
+    // Seats with the most lines come first.
+    await expect(page.getByTestId("organization-seat")).toHaveText([/^Finance lead.*4$/, /^Claims team lead · Rui.*2$/, /^Engineer.*1$/, /^Operations manager0$/]);
+
+    await page.getByTestId("organization-seat").filter({ hasText: "Claims team lead" }).click();
+    await page.getByTestId("organization-seat").filter({ hasText: "Finance lead" }).click();
+    await expect.poll(() => roomOfUrl(page)).toBe(`${LEAD},${FINANCE}`);
+
+    const readBrief = async () => {
+      await expect(page.getByTestId("organization-brief-room")).toHaveText("Claims team lead · Finance lead");
+      const between = page.getByTestId("organization-brief-between");
+      await expect(between).toContainText("They said different things");
+      await expect(between.getByTestId("organization-brief-line")).toHaveText(/Refund threshold\s*Who decides/);
+      await expect(between.getByTestId("organization-claim-quote")).toHaveText(["“I sign every refund up to 700 myself.”", "“Anything above 500 comes to me.”"]);
+
+      const people = page.getByTestId("organization-brief-person");
+      await expect(people).toHaveCount(2);
+      const leadBrief = people.nth(0);
+      // A place under "They said different things" is not repeated under a seat.
+      await expect(leadBrief.getByTestId("organization-brief-could-settle").getByTestId("organization-brief-line")).toHaveText([/Refund approval.*How long it takes.*decides this/]);
+      await expect(leadBrief.getByTestId("organization-brief-last-word").getByTestId("organization-brief-line")).toHaveCount(5);
+      await expect(leadBrief.getByTestId("organization-brief-more")).toHaveText("2 more");
+
+      const financeBrief = people.nth(1);
+      await expect(financeBrief.getByTestId("organization-brief-ask")).toContainText("Who owns the ledger?");
+      await expect(financeBrief.getByTestId("organization-brief-could-settle").getByTestId("organization-brief-line")).toHaveText([/Ledger access.*Due.*said one side/]);
+      await expect(financeBrief.getByTestId("organization-brief-promised")).toContainText("Ledger access");
+      await expect(financeBrief.getByTestId("organization-brief-past-due")).toHaveText("Past due");
+      await expect(financeBrief.getByTestId("organization-brief-said-about")).toContainText("Opposed by Finance · said by Claims team lead");
+      await expect(financeBrief.getByTestId("organization-brief-through")).toHaveText("through Finance");
+    };
+    await readBrief();
+
+    // Reloaded with a slug that is no seat: the same brief, and the address drops the stranger.
+    const reloaded = new URL(page.url());
+    reloaded.searchParams.set("room", `${LEAD},organization/roles/nobody,${FINANCE}`);
+    await page.goto(reloaded.toString());
+    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-meeting", "true", { timeout: 30_000 });
+    await readBrief();
+    await expect.poll(() => roomOfUrl(page)).toBe(`${LEAD},${FINANCE}`);
+
+    await page.getByTestId("organization-copy-brief").click();
+    await expect(page.getByText("Copied")).toBeVisible();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toMatch(/^# Before a meeting · \d{4}-\d{2}-\d{2}\n\nClaims team lead · Finance lead\n/);
+    expect(copied).toContain("- [ ] Refund threshold · Who decides (organization/decisions/refund-threshold.md)");
+    expect(copied).toContain("  - Finance lead: “Anything above 500 comes to me.” (Finance lead, 2026-11-12, sources/2026-11-12-finance-meeting.md)");
+    expect(copied).toContain("- [ ] Ledger: Who owns the ledger? (organization/systems/ledger.md)");
+
+    // With one of the two left, the place is one this seat could settle.
+    await page.getByTestId("organization-seat").filter({ hasText: "Claims team lead" }).click();
+    await expect.poll(() => roomOfUrl(page)).toBe(FINANCE);
+    await expect(page.getByTestId("organization-brief-between")).toHaveCount(0);
+    await expect(page.getByTestId("organization-brief-could-settle").getByTestId("organization-brief-line").first()).toHaveText(/Refund threshold.*Who decides.*is one of the answers/);
+
+    expect(await agentCommands(page)).toEqual([]);
+    expect(outbound).toEqual([]);
+  });
+
+  test("a line opens its document and Back returns to the brief; the opener pressed twice keeps the selection; Space ticks a seat with nothing on file", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openOrganization(page, FIXTURE_OVERVIEW, { meeting: MEETING_TABLE });
+    const organization = page.getByTestId("organization");
+
+    await page.getByTestId("organization-figure-secondhand").click();
+    await expect(organization).toHaveAttribute("data-organization-selection", "secondhand");
+    const opener = page.getByTestId("organization-meeting-opener");
+    await opener.click();
+    await expect(organization).toHaveAttribute("data-organization-meeting", "true");
+    await opener.click();
+    await expect(opener).toHaveAttribute("aria-pressed", "false");
+    await expect(organization).toHaveAttribute("data-organization-selection", "secondhand");
+    await expect(page.getByRole("listbox", { name: /Secondhand\s*1/ })).toBeVisible();
+    expect(roomOfUrl(page)).toBeNull();
+
+    await opener.click();
+    const seats = page.getByTestId("organization-seat-list");
+    await seats.focus();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Space");
+    await expect.poll(() => roomOfUrl(page)).toBe(FINANCE);
+    await page.getByTestId("organization-brief-ask").getByTestId("organization-brief-line").click();
+
+    await expect(organization).not.toHaveAttribute("data-organization-meeting", "true");
+    await expect(page.getByTestId("organization-detail-title")).toHaveText("Ledger");
+    await page.getByTestId("organization-back-to-brief").click();
+    await expect(organization).toHaveAttribute("data-organization-meeting", "true");
+    await expect.poll(() => roomOfUrl(page)).toBe(FINANCE);
+    await expect(page.getByTestId("organization-brief-ask")).toContainText("Who owns the ledger?");
+
+    await seats.focus();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Space");
+    await expect.poll(() => roomOfUrl(page)).toBe("organization/roles/ops-manager");
+    await expect(page.getByTestId("organization-meeting")).toHaveAttribute("data-meeting-stage", "nothingOnFile");
+    await expect(page.getByTestId("organization-brief-nothing")).toHaveText("Nothing is on file for this seat yet.");
+    expect(await agentCommands(page)).toEqual([]);
+  });
+});
