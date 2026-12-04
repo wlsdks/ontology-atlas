@@ -73,6 +73,7 @@
     "holdCount": "{hold} {count}",
     "goals": "目标",
     "goalsCount": "目标 {count}",
+    "moreGoals": "还有 {count} 个目标",
     "tally": {
       "wants": "希望的有 {count} 处",
       "opposes": "反对的有 {count} 处"
@@ -101,6 +102,8 @@
     "opener": "会前准备",
     "seats": "职位",
     "seatLines": "这个职位要看的有 {count} 条",
+    "findSeat": "查找职位、人员或组织",
+    "noSeatFound": "没有匹配的职位。",
     "noSeatsTitle": "还没有职位。",
     "noSeatsBody": "先读取来源；职位来自来源。",
     "noneTickedTitle": "谁会在场？",

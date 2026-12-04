@@ -156,8 +156,11 @@ line at rest.
   with no standing owner and work nobody is said to do, under their count.
 - **Goals.** Along the top, only goals that carry tension (opposed, pulling
   against another or pulled against, or with accounts that differ); two that
-  pull against each other sit side by side with the pull between them.
-  Goals {count} first stays in place and lists every goal in the panel.
+  pull against each other sit side by side with the pull between them. The
+  strip draws at most eight, never splitting a pair (one that would be the
+  eighth and ninth is left out), then one chip, `+{count}`, for the rest.
+  Goals {count} first stays in place; it and that chip list every goal in the
+  panel, where pressing one lights the chart as its chip would.
 - **Folding.** Past 40 seats every room with seats is a strip of one cell per
   seat (bright when it decides, notched in the tension colour when accounts
   differ, dashed with no holder, hatched when ended) under a header with its
@@ -200,11 +203,16 @@ room to come back to, and the list keeps the selection it had. Its plan is
 
 On the left are the seats: every role document with no standing `ended`, each
 with its holder (the one standing `held_by`), its unit (the standing `in`) and
-how many lines its brief holds, most lines first. The list is one tab stop:
-Up, Down, Home and End move, Space or a click ticks. The ticked seats are the
-room, kept in the address as `room` (comma-separated slugs, in the order
-ticked), so a reload shows the same brief; a slug that is no seat is dropped
-from the address. Narrow widths stack the list above the brief.
+how many lines its brief holds, most lines first. Above it, a find matches a
+seat's title, its holder and its unit (every word typed, in any of the
+three); while it holds words the ticked seats stay listed first, found or
+not, and when nothing else is found the list says so (No seat matches). The
+list is one tab stop: Up, Down, Home and End move, Space or a click ticks;
+Down in the find moves into the list. Only the seats near the view are in the
+page. The ticked seats are the room, kept in the address as `room`
+(comma-separated slugs, in the order ticked), so a reload shows the same
+brief; a slug that is no seat is dropped from the address. Narrow widths stack
+the list above the brief.
 
 On the right is the brief for the room, which `organization_meeting_brief`
 computes in Rust from the folder's claims; the screen draws it and decides no
@@ -268,10 +276,12 @@ person's own notes. A folder with nothing to report shows a stage saying it
 fills as accounts differ, documents fall out of date and promises pass their
 date.
 
-Every line opens its document in the list's detail, scrolled to its relation;
-**Back to the report** returns to the report where it was left, the line
-focused. **Copy the report** puts it on the clipboard as Markdown with the
-same sections, lines and evidence in the same order. The report is read when
+Only the lines near the view are in the page, each section drawing its own as
+they come into view. Every line opens its document in the list's detail,
+scrolled to its relation; **Back to the report** returns to the report with
+that line where it stood in the window, focused. **Copy the report** puts it
+on the clipboard as Markdown with the same sections, lines and evidence in the
+same order. The report is read when
 the view opens and each time the folder is read again; while a turn of the
 folder runs it stays as last read and is read once after. Opening it, opening
 a line and copying start no agent and send nothing out of the computer.

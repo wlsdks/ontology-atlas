@@ -21,6 +21,7 @@ import { MARK } from './chart/HoldingMarks';
 import { StanceGlyph } from './chart/StanceMark';
 import type { BriefLineTarget } from './MeetingBriefSections';
 import { TypeGlyph } from './type-mark';
+import { WindowedReportLines } from './WindowedReportLines';
 
 /** Where a line of the report opens its document, and which line Back returns focus to. */
 export interface ReportLineTarget extends BriefLineTarget {
@@ -132,9 +133,9 @@ function FindingHead({ finding, line, words, onOpen }: { finding: ReportFinding;
 }
 
 /** Where paper and practice differ: the document's answers on the left, what happens on the right. */
-function PaperAndPractice({ finding, line, words, onOpen }: { finding: ReportFinding; line: string; words: ReportWords; onOpen: (target: ReportLineTarget) => void }) {
+function PaperAndPractice({ finding, line, rowIndex, words, onOpen }: { finding: ReportFinding; line: string; rowIndex: number; words: ReportWords; onOpen: (target: ReportLineTarget) => void }) {
   return (
-    <article data-testid="organization-report-line" data-report-line={line} className="flex min-w-0 flex-col gap-2">
+    <article data-testid="organization-report-line" data-report-line={line} data-row-index={rowIndex} className="flex min-w-0 flex-col gap-2">
       <FindingHead finding={finding} line={line} words={words} onOpen={onOpen} />
       <TwoSides
         labelled
@@ -154,10 +155,10 @@ function PaperAndPractice({ finding, line, words, onOpen }: { finding: ReportFin
 }
 
 /** Where there is more than one answer: two side by side, more one under another, the unequal sign between. */
-function MoreThanOneAnswer({ finding, line, words, onOpen }: { finding: ReportFinding; line: string; words: ReportWords; onOpen: (target: ReportLineTarget) => void }) {
+function MoreThanOneAnswer({ finding, line, rowIndex, words, onOpen }: { finding: ReportFinding; line: string; rowIndex: number; words: ReportWords; onOpen: (target: ReportLineTarget) => void }) {
   const sides = finding.practice.map((side, index) => <Side key={`${side.to ?? side.answer}\u0000${index}`} side={side} says={finding.says} words={words} />);
   return (
-    <article data-testid="organization-report-line" data-report-line={line} className="flex min-w-0 flex-col gap-2">
+    <article data-testid="organization-report-line" data-report-line={line} data-row-index={rowIndex} className="flex min-w-0 flex-col gap-2">
       <FindingHead finding={finding} line={line} words={words} onOpen={onOpen} />
       {sides.length === 2 ? (
         <TwoSides labelled={false} left={sides[0]} right={sides[1]} />
@@ -214,9 +215,9 @@ function PulledGoal({ goal, line, onOpen }: { goal: { slug: string; title: strin
   );
 }
 
-function GoalsPull({ pull, line, words, onOpen }: { pull: ReportPull; line: string; words: ReportWords; onOpen: (target: ReportLineTarget) => void }) {
+function GoalsPull({ pull, line, rowIndex, words, onOpen }: { pull: ReportPull; line: string; rowIndex: number; words: ReportWords; onOpen: (target: ReportLineTarget) => void }) {
   return (
-    <article data-testid="organization-report-line" data-report-line={line} className="grid min-w-0 gap-x-4 gap-y-2 px-2 @[34rem]/report:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+    <article data-testid="organization-report-line" data-report-line={line} data-row-index={rowIndex} className="grid min-w-0 gap-x-4 gap-y-2 px-2 @[34rem]/report:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col items-start gap-2">
         <PulledGoal goal={pull.goal} line={line} onOpen={onOpen} />
         <Wanted names={pull.wantedBy} spokenOnly={pull.wantedBySpokenOnly} words={words} />
@@ -243,51 +244,70 @@ function Section({ name, count, words, children }: { name: ReportSectionName; co
   );
 }
 
-function sectionLines(report: OrganizationReport, name: ReportSectionName, words: ReportWords, onOpen: (target: ReportLineTarget) => void): ReactNode {
+/** A line's height before it is measured, per section, as a 1440-wide window draws it. */
+const LINE_ESTIMATE_PX: Record<ReportSectionName, number> = {
+  paperAndPractice: 137,
+  moreThanOneAnswer: 82,
+  heldByNoOne: 32,
+  goalsPull: 88,
+  notKnown: 28,
+  pastDue: 28,
+};
+
+/** What a section draws: its list's element and class, and its line at an index. */
+function sectionList(report: OrganizationReport, name: ReportSectionName, words: ReportWords, onOpen: (target: ReportLineTarget) => void): {
+  list: 'div' | 'ul';
+  className: string;
+  renderLine: (index: number) => ReactNode;
+} {
   const key = (index: number) => `${name}:${index}`;
   switch (name) {
     case 'paperAndPractice':
-      return (
-        <div className="flex min-w-0 flex-col gap-8">
-          {report.paperAndPractice.map((finding, index) => <PaperAndPractice key={key(index)} finding={finding} line={key(index)} words={words} onOpen={onOpen} />)}
-        </div>
-      );
+      return {
+        list: 'div',
+        className: 'flex min-w-0 flex-col gap-8',
+        renderLine: (index) => <PaperAndPractice key={key(index)} finding={report.paperAndPractice[index]!} line={key(index)} rowIndex={index} words={words} onOpen={onOpen} />,
+      };
     case 'moreThanOneAnswer':
-      return (
-        <div className="flex min-w-0 flex-col gap-8">
-          {report.moreThanOneAnswer.map((finding, index) => <MoreThanOneAnswer key={key(index)} finding={finding} line={key(index)} words={words} onOpen={onOpen} />)}
-        </div>
-      );
+      return {
+        list: 'div',
+        className: 'flex min-w-0 flex-col gap-8',
+        renderLine: (index) => <MoreThanOneAnswer key={key(index)} finding={report.moreThanOneAnswer[index]!} line={key(index)} rowIndex={index} words={words} onOpen={onOpen} />,
+      };
     case 'heldByNoOne':
-      return (
-        <ul className="flex min-w-0 flex-col">
-          {report.heldByNoOne.map((holding, index) => {
-            const relation = RELATION_OF_HOLD[holding.hold];
-            return (
-              <li key={key(index)} data-testid="organization-report-line" data-report-line={key(index)} className="min-w-0">
-                <LineButton target={{ slug: holding.slug, relation, questions: false, line: key(index) }} onOpen={onOpen}>
-                  <span className={cn(MARK, 'h-6 border-dotted border-[color:var(--color-text-tertiary)] text-label leading-label text-[color:var(--color-text-primary)]')}>
-                    <HoldGlyph hold={holding.hold} size={11} />
-                    <span className="min-w-0 truncate">{holding.title}</span>
-                  </span>
-                  <span className="text-body leading-body text-[color:var(--color-text-tertiary)]">{words.relationLabel(relation)}</span>
-                </LineButton>
-              </li>
-            );
-          })}
-        </ul>
-      );
+      return {
+        list: 'ul',
+        className: 'flex min-w-0 flex-col',
+        renderLine: (index) => {
+          const holding = report.heldByNoOne[index]!;
+          const relation = RELATION_OF_HOLD[holding.hold];
+          return (
+            <li key={key(index)} data-testid="organization-report-line" data-report-line={key(index)} data-row-index={index} className="min-w-0">
+              <LineButton target={{ slug: holding.slug, relation, questions: false, line: key(index) }} onOpen={onOpen}>
+                <span className={cn(MARK, 'h-6 border-dotted border-[color:var(--color-text-tertiary)] text-label leading-label text-[color:var(--color-text-primary)]')}>
+                  <HoldGlyph hold={holding.hold} size={11} />
+                  <span className="min-w-0 truncate">{holding.title}</span>
+                </span>
+                <span className="text-body leading-body text-[color:var(--color-text-tertiary)]">{words.relationLabel(relation)}</span>
+              </LineButton>
+            </li>
+          );
+        },
+      };
     case 'goalsPull':
-      return (
-        <div className="flex min-w-0 flex-col gap-6">
-          {report.goalsPull.map((pull, index) => <GoalsPull key={key(index)} pull={pull} line={key(index)} words={words} onOpen={onOpen} />)}
-        </div>
-      );
+      return {
+        list: 'div',
+        className: 'flex min-w-0 flex-col gap-6',
+        renderLine: (index) => <GoalsPull key={key(index)} pull={report.goalsPull[index]!} line={key(index)} rowIndex={index} words={words} onOpen={onOpen} />,
+      };
     case 'notKnown':
-      return (
-        <ul className="flex min-w-0 flex-col">
-          {report.notKnown.map((missing, index) => (
-            <li key={key(index)} data-testid="organization-report-line" data-report-line={key(index)} className="min-w-0">
+      return {
+        list: 'ul',
+        className: 'flex min-w-0 flex-col',
+        renderLine: (index) => {
+          const missing = report.notKnown[index]!;
+          return (
+            <li key={key(index)} data-testid="organization-report-line" data-report-line={key(index)} data-row-index={index} className="min-w-0">
               <LineButton target={{ slug: missing.slug, relation: missing.says, questions: false, line: key(index) }} onOpen={onOpen}>
                 <span className="flex min-w-0 items-center gap-1.5">
                   <TypeGlyph type={missing.type} size={13} />
@@ -296,14 +316,17 @@ function sectionLines(report: OrganizationReport, name: ReportSectionName, words
                 <span className="text-body leading-body text-[color:var(--color-text-tertiary)]">{words.relationLabel(missing.says)}</span>
               </LineButton>
             </li>
-          ))}
-        </ul>
-      );
+          );
+        },
+      };
     case 'pastDue':
-      return (
-        <ul className="flex min-w-0 flex-col">
-          {report.pastDue.map((late, index) => (
-            <li key={key(index)} data-testid="organization-report-line" data-report-line={key(index)} className="min-w-0">
+      return {
+        list: 'ul',
+        className: 'flex min-w-0 flex-col',
+        renderLine: (index) => {
+          const late = report.pastDue[index]!;
+          return (
+            <li key={key(index)} data-testid="organization-report-line" data-report-line={key(index)} data-row-index={index} className="min-w-0">
               <LineButton target={{ slug: late.slug, relation: 'due', questions: false, line: key(index) }} onOpen={onOpen}>
                 <span className="flex min-w-0 items-center gap-1.5">
                   <TypeGlyph type="commitment" size={13} />
@@ -322,25 +345,55 @@ function sectionLines(report: OrganizationReport, name: ReportSectionName, words
                 </span>
               </LineButton>
             </li>
-          ))}
-        </ul>
-      );
+          );
+        },
+      };
   }
+}
+
+/** The section and the index within it that a line's key names (`name:index`). */
+function placeOfLine(line: string | null): { name: string; index: number } | null {
+  if (line === null) return null;
+  const at = line.lastIndexOf(':');
+  const index = Number(line.slice(at + 1));
+  return at > 0 && Number.isInteger(index) ? { name: line.slice(0, at), index } : null;
 }
 
 /**
  * The report's six sections in their order, each absent when empty: paper against practice, more
  * than one answer, what nobody holds, goals that pull, what is not known, and late promises. Every
  * line opens its document. A spoken or seen account is a count and a date; no speaker is named.
+ * Only the lines near the view are in the page; `returnTo` names the line to bring back, and
+ * `onReached` receives it once it is drawn.
  */
-export function ReportSections({ report, words, onOpenLine }: { report: OrganizationReport; words: ReportWords; onOpenLine: (target: ReportLineTarget) => void }) {
+export function ReportSections({ report, words, onOpenLine, returnTo = null, onReached = () => undefined }: {
+  report: OrganizationReport;
+  words: ReportWords;
+  onOpenLine: (target: ReportLineTarget) => void;
+  returnTo?: string | null;
+  onReached?: (line: HTMLElement) => void;
+}) {
+  const returning = placeOfLine(returnTo);
   return (
     <div className="flex min-w-0 flex-col gap-12">
-      {REPORT_SECTIONS.map((name) => report[name].length > 0 ? (
-        <Section key={name} name={name} count={report[name].length} words={words}>
-          {sectionLines(report, name, words, onOpenLine)}
-        </Section>
-      ) : null)}
+      {REPORT_SECTIONS.map((name) => {
+        const count = report[name].length;
+        if (count === 0) return null;
+        const { list, className, renderLine } = sectionList(report, name, words, onOpenLine);
+        return (
+          <Section key={name} name={name} count={count} words={words}>
+            <WindowedReportLines
+              count={count}
+              estimate={LINE_ESTIMATE_PX[name]}
+              list={list}
+              className={className}
+              renderLine={renderLine}
+              returnTo={returning?.name === name ? returning.index : null}
+              onReached={onReached}
+            />
+          </Section>
+        );
+      })}
     </div>
   );
 }

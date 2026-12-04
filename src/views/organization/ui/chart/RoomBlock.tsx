@@ -100,6 +100,9 @@ export function RoomBlock({ room, depth, folding }: { room: ChartRoom; depth: nu
         // The one open room of a folded chart takes the whole row of the room it stands in.
         folding.folded && folding.openRoom === unit.slug && 'col-span-full',
         depth === 0 ? 'rounded-panel border-[color:var(--color-border-strong)] p-3' : 'rounded-card border-[color:var(--color-border-soft)] p-2.5',
+        // A floor of a thousand rooms: a room out of view skips its style, layout and paint, so a
+        // press restyles only the rooms in view. `auto` keeps a room's last drawn height.
+        '[content-visibility:auto] [contain-intrinsic-size:auto_4rem]',
         'bg-[color:var(--color-overlay-1)]',
         ended && cn('border-dashed', HATCH),
         pressed && 'outline-2 outline-offset-1 outline-[color:var(--color-text-primary)] outline-solid',

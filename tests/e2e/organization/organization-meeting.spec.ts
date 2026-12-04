@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { MEETING_TABLE } from "./meeting-brief-fixture";
+import { MEETING_TABLE, type MeetingTable } from "./meeting-brief-fixture";
 import { bridgeState, FIXTURE_OVERVIEW } from "./organization-bridge";
 import { openOrganization, showList } from "./organization-screen-harness";
 
@@ -134,6 +134,43 @@ test.describe("organization before a meeting", () => {
     await expect.poll(() => roomOfUrl(page)).toBe("organization/roles/ops-manager");
     await expect(page.getByTestId("organization-meeting")).toHaveAttribute("data-meeting-stage", "nothingOnFile");
     await expect(page.getByTestId("organization-brief-nothing")).toHaveText("Nothing is on file for this seat yet.");
+    expect(await agentCommands(page)).toEqual([]);
+  });
+
+  test("a folder of 1,336 seats keeps few seats in the page; the find reaches a seat never drawn, and ticking it shows its brief, with no agent", async ({ page }) => {
+    const seats = Array.from({ length: 1336 }, (_, index) => ({
+      slug: `organization/roles/seat-${index}`, title: `Seat ${index}`, holder: `Person ${index}`,
+      unit: { slug: `organization/units/unit-${index % 50}`, title: `Unit ${index % 50}` }, lines: 0,
+    }));
+    const target = { ...seats[1200]!, holder: "Noor Haddad", unit: { slug: "organization/units/treasury", title: "Treasury" }, lines: 1 };
+    seats[1200] = target;
+    const nobody = (seat: { slug: string; title: string }) => ({ seat: { slug: seat.slug, title: seat.title }, ask: [], couldSettle: [], promised: [], owed: [], saidAbout: [], lastWord: [], lastWordMore: 0 });
+    const table: MeetingTable = {
+      seats,
+      people: Object.fromEntries(seats.map((seat) => [seat.slug, nobody(seat)])),
+      between: [],
+    };
+    table.people[target.slug] = { ...nobody(target), ask: [{ slug: "organization/systems/ledger", title: "Ledger", text: "Who signs off the ledger?" }] };
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openOrganization(page, FIXTURE_OVERVIEW, { meeting: table });
+    await page.getByTestId("organization-view-meeting").click();
+    await expect(page.getByTestId("organization-meeting")).toHaveAttribute("data-meeting-stage", "noneTicked");
+
+    const rows = page.getByTestId("organization-seat");
+    await expect(rows.first()).toBeVisible();
+    expect(await rows.count()).toBeLessThan(100);
+    await expect(page.locator(`[data-testid="organization-seat"][data-slug="${target.slug}"]`)).toHaveCount(0);
+
+    await page.getByTestId("organization-seat-find").fill("treasury noor");
+    await expect(rows).toHaveText([/^Seat 1200 · Noor Haddad\s*Treasury/]);
+    await rows.first().click();
+    await expect.poll(() => roomOfUrl(page)).toBe(target.slug);
+    await expect(page.getByTestId("organization-brief-ask")).toContainText("Who signs off the ledger?");
+
+    // The ticked seat stays listed when the find no longer names it.
+    await page.getByTestId("organization-seat-find").fill("no such seat");
+    await expect(rows).toHaveText([/^Seat 1200/]);
+    await expect(page.getByTestId("organization-seat-none")).toHaveText("No seat matches.");
     expect(await agentCommands(page)).toEqual([]);
   });
 });

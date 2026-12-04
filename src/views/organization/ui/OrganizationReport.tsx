@@ -35,6 +35,8 @@ export function OrganizationReport({
   relationLabel,
   answerLabel,
   onOpenLine,
+  returnTo = null,
+  onReached,
 }: {
   report: Report | null;
   failed: boolean;
@@ -42,6 +44,9 @@ export function OrganizationReport({
   relationLabel: (says: string) => string;
   answerLabel: (says: string, answer: string) => string;
   onOpenLine: (target: ReportLineTarget) => void;
+  /** The key of the line Back returns to, until it is drawn. */
+  returnTo?: string | null;
+  onReached?: (line: HTMLElement) => void;
 }) {
   const t = useTranslations('organization');
   const toast = useToast();
@@ -99,7 +104,7 @@ export function OrganizationReport({
               {t('report.copy')}
             </Button>
           </header>
-          <ReportSections report={report} words={words} onOpenLine={onOpenLine} />
+          <ReportSections report={report} words={words} onOpenLine={onOpenLine} returnTo={returnTo} onReached={onReached} />
         </article>
         <aside
           data-testid="organization-report-aside"
