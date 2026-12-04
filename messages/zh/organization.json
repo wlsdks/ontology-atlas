@@ -73,6 +73,7 @@
     "holdCount": "{hold} {count}",
     "goals": "目标",
     "goalsCount": "目标 {count}",
+    "moreGoals": "还有 {count} 个目标",
     "tally": {
       "wants": "希望的有 {count} 处",
       "opposes": "反对的有 {count} 处"

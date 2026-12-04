@@ -156,8 +156,11 @@ line at rest.
   with no standing owner and work nobody is said to do, under their count.
 - **Goals.** Along the top, only goals that carry tension (opposed, pulling
   against another or pulled against, or with accounts that differ); two that
-  pull against each other sit side by side with the pull between them.
-  Goals {count} first stays in place and lists every goal in the panel.
+  pull against each other sit side by side with the pull between them. The
+  strip draws at most eight, never splitting a pair (one that would be the
+  eighth and ninth is left out), then one chip, `+{count}`, for the rest.
+  Goals {count} first stays in place; it and that chip list every goal in the
+  panel, where pressing one lights the chart as its chip would.
 - **Folding.** Past 40 seats every room with seats is a strip of one cell per
   seat (bright when it decides, notched in the tension colour when accounts
   differ, dashed with no holder, hatched when ended) under a header with its

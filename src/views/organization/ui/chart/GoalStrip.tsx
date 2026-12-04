@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import type { ChartGoal } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { isLit, samePress } from '../../model/chart-press';
-import { goalStrip } from '../../model/goal-strip';
+import { capGoalStrip, goalStrip } from '../../model/goal-strip';
 import { DIMMED, FADE, useChartPress } from './chart-press-context';
 import { StanceGlyph } from './StanceMark';
 
@@ -67,11 +67,12 @@ function GoalChip({ goal, pulled }: { goal: ChartGoal; pulled: boolean }) {
 
 /**
  * The goals that carry tension along the top: two that pull against each other side by side with
- * the pull drawn between them. The count first stays in place and opens every goal in the panel.
+ * the pull drawn between them, at most eight, then one chip counting the rest. The count first and
+ * that chip both open every goal in the panel.
  */
 export function GoalStrip({ goals, allGoalsOpen, onAllGoals }: { goals: readonly ChartGoal[]; allGoalsOpen: boolean; onAllGoals: () => void }) {
   const t = useTranslations('organization');
-  const items = goalStrip(goals);
+  const { shown, more } = capGoalStrip(goalStrip(goals));
   if (goals.length === 0) return null;
   return (
     <div role="group" aria-label={t('chart.goals')} data-chart-region="goals" data-testid="organization-chart-goals" className="flex min-w-0 flex-wrap items-center gap-2">
@@ -89,7 +90,7 @@ export function GoalStrip({ goals, allGoalsOpen, onAllGoals }: { goals: readonly
         <Target size={13} strokeWidth={1.75} aria-hidden className="flex-none" />
         {t('chart.goalsCount', { count: goals.length })}
       </button>
-      {items.map((item) => item.kind === 'goal' ? (
+      {shown.map((item) => item.kind === 'goal' ? (
         <GoalChip key={item.goal.slug} goal={item.goal} pulled={false} />
       ) : (
         <span key={`${item.left.slug}\u0000${item.right.slug}`} data-testid="organization-chart-goal-pull" className="inline-flex min-w-0 items-center gap-1">
@@ -98,6 +99,23 @@ export function GoalStrip({ goals, allGoalsOpen, onAllGoals }: { goals: readonly
           <GoalChip goal={item.right} pulled />
         </span>
       ))}
+      {more > 0 ? (
+        <button
+          type="button"
+          data-chart-item
+          data-testid="organization-chart-goals-more"
+          aria-pressed={allGoalsOpen}
+          aria-label={t('chart.moreGoals', { count: more })}
+          title={t('chart.moreGoals', { count: more })}
+          onClick={onAllGoals}
+          className={cn(
+            'inline-flex h-7 flex-none items-center rounded-chip border border-dashed px-2.5 text-label leading-label tabular-nums hover:border-[color:var(--color-border-strong)]',
+            allGoalsOpen ? 'border-[color:var(--color-text-primary)] bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-primary)]' : 'border-[color:var(--color-border-soft)] text-[color:var(--color-text-secondary)]',
+          )}
+        >
+          +{more}
+        </button>
+      ) : null}
     </div>
   );
 }

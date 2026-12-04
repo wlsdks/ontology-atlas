@@ -73,6 +73,7 @@
     "holdCount": "{hold} {count}",
     "goals": "Goals",
     "goalsCount": "Goals {count}",
+    "moreGoals": "{count, plural, one {# more goal} other {# more goals}}",
     "tally": {
       "wants": "{count, plural, one {# wants it} other {# want it}}",
       "opposes": "{count, plural, one {# opposes it} other {# oppose it}}"

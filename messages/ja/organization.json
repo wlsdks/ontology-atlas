@@ -73,6 +73,7 @@
     "holdCount": "{hold}：{count}",
     "goals": "目標",
     "goalsCount": "目標：{count}",
+    "moreGoals": "目標あと{count}件",
     "tally": {
       "wants": "望むところ：{count}",
       "opposes": "反対するところ：{count}"
