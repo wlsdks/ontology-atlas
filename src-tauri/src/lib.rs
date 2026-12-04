@@ -336,6 +336,7 @@ pub fn run() {
             vault::recorded_unknowns::recorded_unknowns,
             vault::recorded_unknowns::recorded_unknown_counts,
             organization::organization_overview,
+            organization::organization_meeting_brief,
             organization::organization_judge_write,
             organization::organization_rule,
             organization::organization_restore,

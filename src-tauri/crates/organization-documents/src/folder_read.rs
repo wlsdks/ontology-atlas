@@ -159,6 +159,13 @@ impl FolderRead {
             .ok()
             .and_then(|at| self.documents.get(at))
     }
+
+    /// The title of the document `slug`, the slug itself when there is none.
+    pub fn title_of<'a>(&'a self, slug: &'a str) -> &'a str {
+        self.document(slug)
+            .and_then(|read| read.document.text("title"))
+            .unwrap_or(slug)
+    }
 }
 
 #[cfg(test)]
