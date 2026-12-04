@@ -14,7 +14,7 @@ use crate::source_text::squash;
 pub const DELIVERABLES_DIR: &str = "deliverables";
 /// The engineer's own last section: never judged, and never written by an agent.
 pub const MINE: &str = "Mine";
-const DELIVERABLE_KEYS: [&str; 3] = ["kind", "title", "written"];
+const DELIVERABLE_KEYS: [&str; 3] = ["type", "title", "written"];
 
 /// What a deliverable is, and so who reads it and which sections it holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -112,7 +112,7 @@ pub fn mine_of(text: &str) -> String {
 /// Why a file is not read as a deliverable.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DeliverableProblem {
-    /// `frontmatter`, `kind` or `sections`.
+    /// `frontmatter`, `type` or `sections`.
     pub code: String,
     pub detail: String,
 }
@@ -192,7 +192,7 @@ pub(crate) fn read_deliverable(
             .map(str::trim)
             .filter(|text| !text.is_empty())
     };
-    read.kind = text_of("kind").and_then(DeliverableKind::parse);
+    read.kind = text_of("type").and_then(DeliverableKind::parse);
     read.title = text_of("title").map(str::to_string);
     read.written = text_of("written")
         .filter(|day| is_date(day))
@@ -226,7 +226,7 @@ pub(crate) fn read_deliverable(
     read
 }
 
-/// The first way the file breaks the shape, in the order frontmatter, kind, sections.
+/// The first way the file breaks the shape, in the order frontmatter, type, sections.
 fn shape_problem(
     frontmatter: &OrganizationDocument,
     read: &ReadDeliverable,
@@ -257,10 +257,10 @@ fn shape_problem(
         ));
     }
     let Some(kind) = read.kind else {
-        let kind = frontmatter.text("kind").unwrap_or_default();
+        let kind = frontmatter.text("type").unwrap_or_default();
         return Some(DeliverableProblem::new(
-            "kind",
-            format!("kind \"{kind}\" is not weekly, scope or field-note"),
+            "type",
+            format!("type \"{kind}\" is not weekly, scope or field-note"),
         ));
     };
     if preamble {
@@ -469,7 +469,7 @@ mod tests {
         read_deliverable(&file(text), &titled)
     }
 
-    const WEEKLY: &str = "---\nkind: weekly\ntitle: Week\nwritten: 2026-11-25\n---\n\n## One\n\n- a [[organization/work/x#steps]]\n\n## Two\n\n## Three\n\n## Four\n\n## Five\n";
+    const WEEKLY: &str = "---\ntype: weekly\ntitle: Week\nwritten: 2026-11-25\n---\n\n## One\n\n- a [[organization/work/x#steps]]\n\n## Two\n\n## Three\n\n## Four\n\n## Five\n";
 
     fn problem(text: &str) -> Option<(String, String)> {
         read(text)
@@ -524,10 +524,10 @@ mod tests {
             problem(&extra).map(|found| found.0),
             Some("frontmatter".into())
         );
-        let unknown_kind = WEEKLY.replace("kind: weekly", "kind: monthly");
+        let unknown_kind = WEEKLY.replace("type: weekly", "type: monthly");
         assert_eq!(
             problem(&unknown_kind).map(|found| found.0),
-            Some("kind".into())
+            Some("type".into())
         );
         let six = format!("{WEEKLY}\n## Six\n");
         assert_eq!(problem(&six).map(|found| found.0), Some("sections".into()));

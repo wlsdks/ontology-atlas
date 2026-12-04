@@ -1,5 +1,5 @@
 ---
-kind: field-note
+type: field-note
 title: What the claims team asked for
 written: 2026-11-22
 ---

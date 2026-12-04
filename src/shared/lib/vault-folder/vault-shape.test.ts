@@ -75,6 +75,12 @@ describe("the walk stops as soon as its answer is known", () => {
     expect(isOrganizationFolder(iterable)).toBe(false);
     expect(visited.count).toBe(2);
   });
+
+  it("keeps an organization folder one when it holds a deliverable, which says type:, never kind:", () => {
+    const template = { slug: "organization/_template", frontmatter: {} };
+    const weekly = { slug: "deliverables/2026-12-04-weekly", frontmatter: { type: "weekly", title: "Week", written: "2026-12-04" } };
+    expect(isOrganizationFolder([template, weekly])).toBe(true);
+  });
 });
 
 describe("countVaultContents", () => {

@@ -2,7 +2,7 @@
   "items": [
     {
       "path": "deliverables/2026-11-25-weekly.md",
-      "kind": "weekly",
+      "type": "weekly",
       "title": "Refunds pilot, week of 23 November",
       "written": "2026-11-25",
       "counts": {
@@ -19,7 +19,7 @@
     },
     {
       "path": "deliverables/2026-11-22-field-note.md",
-      "kind": "field-note",
+      "type": "field-note",
       "title": "What the claims team asked for",
       "written": "2026-11-22",
       "counts": {
@@ -36,7 +36,7 @@
     },
     {
       "path": "deliverables/2026-11-20-scope.md",
-      "kind": "scope",
+      "type": "scope",
       "title": "Refunds pilot scope",
       "written": "2026-11-20",
       "counts": {

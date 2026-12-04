@@ -243,5 +243,56 @@
     "factTooLong": "事实的名称或值太长",
     "unreadable": "无法读取文件",
     "other": "不符合形状"
+  },
+  "sourceQuote": {
+    "close": "关闭"
+  },
+  "deliverables": {
+    "title": "交付物",
+    "report": "现状",
+    "write": "新写一份",
+    "writeLine": "撰写 {kind}",
+    "fixLine": "修改 {count} 行",
+    "fix": "请求修改标记的行",
+    "copy": "复制",
+    "copyHeld": "请先修改含有发言人原话的 {count} 行",
+    "readBeforeSend": "发送前请先读一遍。标记表示依据的种类，而不是事实核查。",
+    "kinds": {
+      "weekly": {
+        "name": "周报",
+        "line": "给客户高管：本周状态、待决定事项、正在等待的事"
+      },
+      "scope": {
+        "name": "范围提案",
+        "line": "给客户高管：问题、范围、需要客户做的事"
+      },
+      "field-note": {
+        "name": "给产品团队的备注",
+        "line": "给自己公司：客户面临的问题、提出的需求、建议"
+      }
+    },
+    "marks": {
+      "paper": "文档",
+      "said": "说法",
+      "seen": "所见",
+      "unsettled": "仍有分歧",
+      "gone": "已消失的位置",
+      "unknown": "尚不清楚",
+      "unsupported": "无依据"
+    },
+    "flagged": "文件夹中没有的数字，或发言人的原话",
+    "numbersNotFound": "文件夹中没有的数字：{numbers}",
+    "speakerWords": "含有发言人的原话",
+    "countsLabel": "各行的依据",
+    "restsOn": "这一行的依据",
+    "openInOrganization": "在组织中查看",
+    "ruleInOrganization": "在组织中裁定后，这个标记会改变",
+    "noCiteStates": "没有引用任何位置。",
+    "noCiteProposes": "这是提议，没有附依据。",
+    "problem": "文件形式不符：{detail}",
+    "problemShort": "形式不符",
+    "nothingTitle": "请先在组织中阅读资料。",
+    "runWrite": "撰写交付物",
+    "runFix": "修改交付物中的行"
   }
 }
