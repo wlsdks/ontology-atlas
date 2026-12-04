@@ -111,8 +111,12 @@ export const DESTINATION_BY_KEY: Record<string, DestinationId> = {
   c: 'mcp',
 };
 
-/** The rail of an organization folder, in its order; a codebase folder never shows `organization`. */
-const ORGANIZATION_DESTINATIONS: ReadonlyArray<DestinationId> = ['organization', 'library', 'automations', 'agents', 'git'];
+/**
+ * The rail of an organization folder, in its order; a codebase folder never shows `organization`.
+ * No Wiki: files are added on Organization, and the Wiki's screens promise wiki pages this folder
+ * has none of.
+ */
+const ORGANIZATION_DESTINATIONS: ReadonlyArray<DestinationId> = ['organization', 'automations', 'agents', 'git'];
 
 const CODEBASE_DESTINATIONS: ReadonlyArray<DestinationId> = DESTINATION_IDS.filter((id) => id !== 'organization');
 
@@ -143,5 +147,5 @@ export function landingForVaultShape(shape: DestinationShape | null | undefined)
 /** The bottom tabs for a wiki without a map: the Wiki is the one place to go. */
 export const WIKI_ONLY_MOBILE_DESTINATION_IDS = ['library'] as const satisfies ReadonlyArray<DestinationId>;
 
-/** The bottom tabs for an organization folder: its own screen, and the Wiki that holds its sources. */
-export const ORGANIZATION_MOBILE_DESTINATION_IDS = ['organization', 'library'] as const satisfies ReadonlyArray<DestinationId>;
+/** The bottom tabs for an organization folder: its own screen, as on its rail. */
+export const ORGANIZATION_MOBILE_DESTINATION_IDS = ['organization'] as const satisfies ReadonlyArray<DestinationId>;

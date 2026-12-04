@@ -65,7 +65,7 @@ test.describe("organization folder door", () => {
 
     await page.waitForURL(/\/en\/organization\/$/);
     await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
-    await expect.poll(() => railOrder(page)).toEqual(["organization", "library", "automations", "agents", "git"]);
+    await expect.poll(() => railOrder(page)).toEqual(["organization", "automations", "agents", "git"]);
   });
 
   test("an empty organization folder takes files on its own stage, offers to read them in place, and takes a drop on any view", async ({ page }) => {
@@ -84,6 +84,10 @@ test.describe("organization folder door", () => {
     await expect(screen).toHaveAttribute("data-organization-state", "empty", { timeout: 30_000 });
     // The Wiki's own sentence about copying, word for word.
     await expect(page.getByTestId("organization-copy-note")).toHaveText("Files outside the sources folder are copied in. The original files are not moved or deleted.");
+    // Open sources shows the folder's own sources folder in the file manager, and the page stays.
+    await page.getByTestId("organization-open-sources").click();
+    await expect.poll(async () => (await bridgeState(page)).commands).toContain("reveal_sources_folder");
+    await expect(page).toHaveURL(/\/en\/organization\/$/);
 
     await page.getByTestId("organization-add-files").click();
     await expect(page.locator("[data-sonner-toast]").first()).toContainText("1 source added");

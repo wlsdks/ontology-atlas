@@ -24,6 +24,7 @@ import { canonicalToolTitle, commandRowWords, isVaultTool, labelWithoutRepeatedP
 import { toolRowPhase, workingShimmer } from '../working-ink';
 import { ChatMarkdown } from '../chat-markdown/ChatMarkdown';
 import { CHAT_MARKDOWN, WORK_MARKDOWN } from './markdown-classes';
+import { TRANSCRIPT_NOTICE_CLASS } from './notice-class';
 
 export const TranscriptEntry = memo(function TranscriptEntry({
   event,
@@ -286,7 +287,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     <p
       data-acp-entry="notice"
       data-notice={event.text}
-      className="break-keep rounded-chip border border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)] px-2.5 py-1.5 text-label leading-prose text-[color:var(--color-text-secondary)]"
+      className={TRANSCRIPT_NOTICE_CLASS}
     >
       {event.text === 'profile-mode-moved'
         ? t(event.serverGate ? 'notice.profileModeMovedServerGate' : 'notice.profileModeMoved', {

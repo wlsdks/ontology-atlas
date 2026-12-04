@@ -356,6 +356,7 @@
     "autoAllowed": "묻지 않고 {detail}에 썼어요. 위키 서식에 맞아서요.",
     "autoRefused": "묻지 않고 거절했어요 · {detail}. 이 대화에 허용된 범위 밖이라서요.",
     "appliedWithoutReview": "검토 없이 반영했어요: {target}",
+    "appliedWithoutReviewCount": "검토 없이 반영한 파일 {count}개",
     "undoNotReady": "이 대화는 아직 되돌리기 준비가 안 돼서, 쓸 때마다 먼저 물어요.",
     "openPage": "열기",
     "askNext": "다음엔 묻기"

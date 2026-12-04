@@ -1197,7 +1197,7 @@ organization folder: any concept document makes it a codebase folder, and an emp
 folder or none shows that rail. A folder with only wiki pages shows Wiki, Automations,
 Agents and Git, and the app's `/` opens the Wiki. A folder with documents under
 `organization/` and no concept is an organization folder: its rail is Organization,
-Wiki, Automations, Agents and Git, its bottom bar Organization and Wiki, and the app's
+Automations, Agents and Git, its bottom bar Organization alone, and the app's
 `/` opens `/organization`. Its documents never carry `kind:`, so no code reader, map,
 validator finding or concept tool counts them.
 `/docs`, the map's Documents view, holds the concept documents and concept sets and resolves

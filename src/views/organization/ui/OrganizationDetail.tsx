@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { gitHostPlatformFrom } from '@/shared/lib/git/git-install-guide';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import type {
   OverviewAnswer,
@@ -13,13 +12,9 @@ import { Button, controlClass } from '@/shared/ui';
 
 import { factName, relationLabel, type RelationWords } from '../model/relation-label';
 import { ClaimLine } from './ClaimLine';
+import { fileManager } from './file-manager';
 import { TypeGlyph } from './type-mark';
 
-const FILE_MANAGER = { macos: 'finder', windows: 'explorer', linux: 'other' } as const;
-
-function fileManager(): 'finder' | 'explorer' | 'other' {
-  return typeof navigator === 'undefined' ? 'other' : FILE_MANAGER[gitHostPlatformFrom(navigator.userAgent)];
-}
 
 /** The newest ruling among an answer's claims. */
 function ruledOutOn(answer: OverviewAnswer): string {

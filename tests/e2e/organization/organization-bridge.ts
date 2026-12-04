@@ -171,6 +171,8 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         return later(structuredClone({ seats: table.seats, room, betweenThem, people }));
       }
       if (command === "organization_chart") return later(structuredClone(state.chart));
+      // The file manager is the computer's; the page only asks for the folder to be shown.
+      if (command === "reveal_sources_folder") return later(null);
       if (command === "organization_report") return later(structuredClone(state.report));
       if (command === "organization_overview") {
         state.overviewReads.push(String(args.rootPath));

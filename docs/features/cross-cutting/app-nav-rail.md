@@ -34,5 +34,7 @@ routes: []
 
 The rail draws only the destinations the folder earns (`destinationsForVaultShape`):
 a wiki without a map shows Library, Automations, Agents and Git (the Library holds
-`sources/` for any folder); a map, an empty folder, or no folder shows every destination.
+`sources/` for any folder); an organization folder shows Organization, Automations,
+Agents and Git, with no Library, since its files are added on Organization; a map,
+an empty folder, or no folder shows every destination except Organization.
 The phone tabs and the `G` keys read the same verdict.

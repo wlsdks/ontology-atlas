@@ -5,6 +5,8 @@ type AcpWorkEvent = Extract<AcpEvent, { kind: 'thought' }>;
 
 type AcpToolEvent = Extract<AcpEvent, { kind: 'tool' }>;
 
+type AcpNoticeEvent = Extract<AcpEvent, { kind: 'notice' }>;
+
 /** One drawn line of a tool run; `repeat` is how many identical calls were folded onto it (`REPEAT_THRESHOLD`). */
 interface TranscriptToolRow {
   event: AcpToolEvent;
@@ -18,7 +20,32 @@ export type TranscriptItem =
    * Consecutive tool calls, drawn as one block. Nothing is hidden: `count` is the calls that happened,
    * `rows` the lines that draw them; they differ only where identical calls folded onto a `×N` row.
    */
-  | { kind: 'toolRun'; id: string; rows: TranscriptToolRow[]; count: number };
+  | { kind: 'toolRun'; id: string; rows: TranscriptToolRow[]; count: number }
+  /**
+   * Two or more writes applied without review with only tool calls between them, drawn as one
+   * line that counts them where the first one stood.
+   */
+  | { kind: 'appliedRun'; id: string; events: AcpNoticeEvent[] };
+
+function isAppliedNotice(event: AcpEvent): event is AcpNoticeEvent {
+  return event.kind === 'notice' && event.text === 'applied-without-review';
+}
+
+/** The applied-without-review notices that have another beside them, with only tool calls between. */
+function appliedRunNotices(events: readonly AcpEvent[]): ReadonlySet<AcpEvent> {
+  const members = new Set<AcpEvent>();
+  let run: AcpEvent[] = [];
+  const close = () => {
+    if (run.length >= 2) for (const notice of run) members.add(notice);
+    run = [];
+  };
+  for (const event of events) {
+    if (isAppliedNotice(event)) run.push(event);
+    else if (event.kind !== 'tool') close();
+  }
+  close();
+  return members;
+}
 
 /**
  * Three is where a repeat stops being a step and becomes texture: two identical rows still read as
@@ -86,10 +113,14 @@ function foldRepeats(events: readonly AcpToolEvent[]): TranscriptToolRow[] {
 /**
  * Separates the answer from the agent's work stream. Consecutive thought chunks fold into one
  * disclosure, closed by any non-thought. Tool calls stand, consecutive ones forming a run; only
- * byte-identical repeats collapse onto one row with `×N`. A later user message starts a new group.
+ * byte-identical repeats collapse onto one row with `×N`. Writes applied without review one after
+ * another count on one line, and the tool calls between them stay one run. A later user message
+ * starts a new group.
  */
 export function groupEvents(events: readonly AcpEvent[]): TranscriptItem[] {
   const out: TranscriptItem[] = [];
+  const appliedRunMembers = appliedRunNotices(events);
+  let appliedRun: Extract<TranscriptItem, { kind: 'appliedRun' }> | null = null;
   let workGroup: Extract<TranscriptItem, { kind: 'workGroup' }> | null = null;
   let toolRun: { item: Extract<TranscriptItem, { kind: 'toolRun' }>; events: AcpToolEvent[] } | null =
     null;
@@ -101,6 +132,18 @@ export function groupEvents(events: readonly AcpEvent[]): TranscriptItem[] {
   };
 
   for (const event of events) {
+    if (isAppliedNotice(event) && appliedRunMembers.has(event)) {
+      workGroup = null;
+      if (appliedRun) {
+        appliedRun.events.push(event);
+      } else {
+        appliedRun = { kind: 'appliedRun', id: event.id, events: [event] };
+        out.push(appliedRun);
+      }
+      continue;
+    }
+    if (event.kind !== 'tool') appliedRun = null;
+
     if (event.kind === 'user') {
       workGroup = null;
       closeRun();

@@ -96,6 +96,7 @@ const ROLE_PATH = "organization/roles/claims-team-lead.md";
 const ROLE_TEXT = "---\ntype: role\ntitle: Claims team lead\n---\n";
 const STANDUP = "sources/2026-11-25-standup.md";
 const REVIEW = "sources/2026-11-26-review.md";
+const WRITTEN = "organization/units/ledger-desk.md";
 
 type WriteOptions = { permissionFile: string; permissionText: string };
 
@@ -131,6 +132,9 @@ test.describe("organization read-the-sources turn", () => {
 
   /** A completed read of one folder file, as the adapter reports it. */
   const readOf = (path: string) => ({ toolCallId: `read-${path}`, title: `Read ${path}`, kind: "read", status: "completed" as const, rawInput: { file_path: path } });
+  /** A completed write of one folder file, as the adapter reports it. */
+  const writeOf = (path: string) => ({ toolCallId: `write-${path}`, title: `Write ${path}`, kind: "edit", status: "completed" as const, rawInput: { file_path: path } });
+  const addedToasts = (page: Page) => page.locator("[data-sonner-toast]").filter({ hasText: "Added" });
 
   test("logs only the sources the turn read, says what changed from the two reads, and gives the session no concept tools", async ({ page }) => {
     // Before the turn: one claim and one disagreement fewer, and two sources nobody has read.
@@ -144,6 +148,10 @@ test.describe("organization read-the-sources turn", () => {
     await expect(page.getByTestId("organization-unread-count")).toHaveText("2");
     await expect(page.getByTestId("organization-read-scope")).toHaveText("Reads the next 2 files in Sources");
     await page.getByTestId("organization-read-sources").click();
+    // While it reads, the page says how far it has come where the sentence of what changed will stand.
+    await expect(page.getByTestId("organization-reading")).toHaveText("Reading 2 sources");
+    await expect(page.getByTestId("organization-read-sources")).toHaveCount(0);
+    await expect(page.getByTestId("organization-read-note")).toHaveCount(0);
     await expect.poll(() => lastPrompt(page, harness), { message: "the request reaches the agent", timeout: 30_000 }).toContain(REVIEW);
     const request = await lastPrompt(page, harness);
     expect(request).toMatch(/```data\nsources\/2026-11-25-standup\.md\nsources\/2026-11-26-review\.md\n```/);
@@ -164,8 +172,20 @@ test.describe("organization read-the-sources turn", () => {
 
     await expect(page.getByTestId("organization-drawing-working")).toBeVisible();
     await expect(page.getByTestId("app-nav-rail-item-organization")).toHaveAttribute("data-work-run", "running");
-    await expect(page.getByTestId("organization-read-sources")).toBeDisabled();
+    await expect(page.getByTestId("organization-read-sources")).toHaveCount(0);
 
+    // A document the turn writes is counted on the page, not announced by a toast of its own; one
+    // that arrives beside it from elsewhere still is.
+    await harness.tool(page, writeOf(WRITTEN));
+    await harness.writeFiles(page, {
+      [WRITTEN]: "---\ntype: unit\ntitle: Ledger desk\n---\n",
+      "organization/units/front-desk.md": "---\ntype: unit\ntitle: Front desk\n---\n",
+    });
+    await expect(addedToasts(page)).toHaveCount(1);
+    await expect(addedToasts(page)).toContainText("Front desk");
+    await showList(page);
+    await expect(page.getByTestId("organization-reading")).toHaveText("1 document written so far");
+    await page.getByTestId("organization-view-chart").click();
     await harness.tool(page, readOf(STANDUP));
     await setOverview(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [REVIEW] });
     await harness.answer(page, "Done.");
@@ -239,7 +259,10 @@ test.describe("organization read-the-sources turn", () => {
 
   test("a turn from the Wiki's dock in an organization folder meets the same judge, with no concept tools", async ({ page }) => {
     const harness = await openWithAgent(page, FIXTURE_OVERVIEW, { refused: [RULING_CHANGED] }, { permissionFile: ROLE_PATH, permissionText: ROLE_TEXT });
-    await page.getByTestId("app-nav-rail-item-library").click();
+    // The rail has no Wiki here; a quote's source still opens it.
+    await expect(page.getByTestId("app-nav-rail-item-library")).toHaveCount(0);
+    await page.getByTestId("organization-claim-source").first().click();
+    await page.waitForURL(/\/en\/library\//);
     await openWikiPlace(page);
     await page.getByTestId("library-open-conversation").click();
     await expect(page.getByTestId("acp-chat-panel")).toHaveAttribute("data-acp-status", "ready");

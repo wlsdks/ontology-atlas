@@ -23,9 +23,9 @@ describe('destinationsForVaultShape', () => {
     }
   });
 
-  it('draws the organization rail, in its order, for an organization folder with or without a wiki', () => {
+  it('draws the organization rail, in its order and with no Wiki, for an organization folder with or without a wiki', () => {
     for (const parts of [shape({ organization: true }), shape({ organization: true, wiki: true })]) {
-      expect([...destinationsForVaultShape(parts)]).toEqual(['organization', 'library', 'automations', 'agents', 'git']);
+      expect([...destinationsForVaultShape(parts)]).toEqual(['organization', 'automations', 'agents', 'git']);
     }
   });
 
