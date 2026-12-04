@@ -35,6 +35,8 @@ area: architecture
 │ ├─ /library                wiki: sources + pages       │
 │ ├─ /unknowns               what concept documents      │
 │ │                          record as unknown           │
+│ ├─ /organization-map       an organization folder's    │
+│ │                          documents as a graph        │
 │ ├─ /organization           how an organization runs:   │
 │ │                          organization folders only   │
 │ ├─ /automations            ontology reviews + document │
@@ -146,6 +148,7 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src/widgets/ontology-map/ui/loop/use-topology-loop.ts` | Wires camera, world, realm, interaction, and presentation state to their lifecycle hooks. Ordered frame stages own dome projection (Neural's view), world motion, physics/camera, clusters, realms, reveal, visual state, and rendering; the light stage (`light/`) prepares before the presentation stage and renders after it on its own WebGL2 canvas, which draws light only, in Flat, for an event; Neural's stage (`neural-gl/`) hands the frame's `NeuralFrame` to a three.js painter loaded on first entry to Neural, or leaves it to the canvas painter. The frame scheduler owns request/cancel, idle/yield decisions, and context recovery. Stage factories capture stable dependencies once per effect and reuse frame result objects. Viewport lifecycle and opt-in instrumentation remain separate. |
 | `src/widgets/ontology-map/dial/` | The Flat dial hosts the Flat overview, whose full map `flat-graph/` paints through `DialScene.graph`: the dial model and its per-direction domain counts, rings by dependents, order and spatial memory, layout, links and stubs, labels, ledger, placement, fit, picking and the light source; `frame/` turns the world-space scene into pooled marks per frame and paints them. It owns Flat's paint only with no realm, lens, edge (`frame/frame.ts`); otherwise the Flat pass draws on the dial's positions. |
 | `src/widgets/ontology-map/flat-graph/` | The full Flat map as an attention-lit force graph: deterministic ForceAtlas2 layout (`layout.ts`), in-session memory settled once per read (`scene.ts`), attention and its crossfade (`attention.ts`), name admission per zoom step (`names.ts`, its parts in `names/`: the sides a name may take, title blocks, lit-line and zoom-step geometry, candidate order and the admission itself), and the frame painter with pooled marks (`frame.ts`, its parts in `frame/`: shared frame state, star placement and pushes, name planning, the plan, paint and probes). The dial's world, picking and probes host it through `DialScene.graph`; scoped realms still use `dial/branches/`. |
+| `src/widgets/organization-map/` | The second canvas-2D painter, for an organization folder's documents only; it imports nothing from `ontology-map/` and lays out nothing. `model/` holds the node outline shared by paint and hit test (`node-shape.ts`, `hit-test.ts`), the basis stroke, placement that never moves a shown node, drag and tug offsets on the shared springs (`node-motion.ts`), focus easing and stub angles, the camera's geometry, title admission and a frame loop that sleeps at rest; `ui/` paints from `--organization-map-*` and wires pointer, wheel, pinch and keys from `shared/lib/map-canvas/`. |
 | `src/widgets/ontology-map/ui/OntologyTreeMap.tsx` | The 3D view, a canvas of its own beside the hex board and outside the flat engine's loop. `model/tree-view/` turns nodes and edges into a preorder tree with bounded fan-out (`tree-model.ts`), places it once per graph (`tree-layout.ts`), fits one scale to the shape the tree sweeps through a turn (`tree-camera.ts`), cuts each frame to a mark budget nearest first (`tree-detail.ts`), and places names (`tree-names.ts`); `tree-view/tree-paint.ts` paints the frame from `tokens/read-tree-tokens.ts`; `ui/tree-view/` owns the pose, input, keyboard and the frame loop, which runs only while something changes. |
 | `src-tauri/crates/ontology-graph/` | `graph_compiler.rs` compiles the documents into one graph (`compiled_graph.rs`, `adjacency.rs`, `graph_hash.rs`) and `src/query/` answers `query_ontology`, one function per operation: `walks/` follows edges from a node, `selection/` picks nodes from the whole graph (the brief, health, growth and maintenance answers are there), and `plan/` is the query planner. The crate never opens a file; it reads documents `vault-document` already read. |
 | `src-tauri/crates/vault-document/` + `vault-edit/` + `confined-files/` | The vault's disk layer. `confined-files` is the only crate that touches a file: every path is a type only the vault root can build, so nothing outside the vault or a source root opens. `vault-document` reads documents and the plain reads over them (frontmatter, `schema.rs`, validation, the cache). `vault-edit` makes the exact new text of a write, so a write changes only the lines it means to; applying it is the job of `confined-files`, and the checkpoint in `mcp-server` decides whether it may happen. |
@@ -303,6 +306,7 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 | `/ontology/insights` | `_app` | yes | `src/app/routes/$locale/_app/ontology/insights.tsx` |
 | `/ontology/studio` | `_app` | yes | `src/app/routes/$locale/_app/ontology/studio.tsx` |
 | `/organization` | `_app` | yes | `src/app/routes/$locale/_app/organization.tsx` |
+| `/organization-map` | `_app` | yes | `src/app/routes/$locale/_app/organization-map.tsx` |
 | `/project/fallback` | `_app` | yes | `src/app/routes/$locale/_app/project/fallback.tsx` |
 | `/project/new` | `_app` | yes | `src/app/routes/$locale/_app/project/new.tsx` |
 | `/projects` | `_app` | yes | `src/app/routes/$locale/_app/projects.tsx` |
@@ -1101,6 +1105,10 @@ app's route tree has no `/sample`, like `/download`.
                            (`recorded_unknowns`) gives the rows and `recorded_unknown_counts`
                            the rail's count; with no folder open it is the open-a-folder
                            stage, and a wiki without a map leaves it off the rail
+/organization-map          an organization folder's documents as a graph to touch
+                           (docs/specs/2026-12-04-organization-map.md): `organization_map`
+                           gives positions and lines, `src/widgets/organization-map/` paints
+                           them on the shared camera and pointer core; first on that rail
 /organization              how a customer's organization runs, from the documents under
                            organization/ (docs/specs/2026-12-04-organization-folders.md).
                            Only an organization folder shows it, first on its rail; today it
@@ -1196,9 +1204,9 @@ which list shows comes from the open folder's files (`describeVaultShape`,
 organization folder: any concept document makes it a codebase folder, and an empty
 folder or none shows that rail. A folder with only wiki pages shows Wiki, Automations,
 Agents and Git, and the app's `/` opens the Wiki. A folder with documents under
-`organization/` and no concept is an organization folder: its rail is Organization,
-Automations, Agents and Git, its bottom bar Organization alone, and the app's
-`/` opens `/organization`. Its documents never carry `kind:`, so no code reader, map,
+`organization/` and no concept is an organization folder: its rail is Map (`/organization-map`),
+Organization, Automations, Agents and Git, its bottom bar Map and Organization, and the app's
+`/` opens `/organization-map` when a document beyond the template exists, else `/organization`. Its documents never carry `kind:`, so no code reader, map,
 validator finding or concept tool counts them.
 `/docs`, the map's Documents view, holds the concept documents and concept sets and resolves
 active navigation to Map, while `isMapCanvasRoute` tells the canvas apart for the map's arrival.

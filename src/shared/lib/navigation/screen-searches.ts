@@ -1,4 +1,4 @@
-import { anyText, oneOf, oneOfOrRetired, screenSearch, type ScreenSearch } from "./search-text";
+import { anyText, oneOf, oneOfOrRetired, screenSearch, type ScreenSearch, type SearchField } from "./search-text";
 
 /**
  * The query each screen reads, declared where a route module can import it without loading the screen: a
@@ -148,15 +148,21 @@ export const librarySearch = screenSearch(libraryFields);
 
 export const ORGANIZATION_VIEWS = ["list", "chart", "meeting", "report"] as const;
 
+/** An organization document's slug: under `organization/`, no empty or `..` segment, no space. */
+const organizationDocumentSlug: SearchField<string> = (text) =>
+  /^organization(\/[^/\s]+)+$/.test(text) && !text.split('/').includes('..') && text.length <= 512 ? text : undefined;
+
 const organizationFields = {
   view: oneOf(ORGANIZATION_VIEWS),
   room: anyText,
+  document: organizationDocumentSlug,
 };
 
 /**
  * Organization's query: `view`, the view the person switched to (absent: the folder's own first
- * view), and `room`, the seats ticked before a meeting as comma-separated slugs, present while the
- * meeting view is open.
+ * view); `room`, the seats ticked before a meeting as comma-separated slugs, present while the
+ * meeting view is open; and `document`, a document to open on arrival (the map's "Open in
+ * Organization"), ignored when the folder holds no such document.
  */
 export type OrganizationSearch = ScreenSearch<typeof organizationFields>;
 

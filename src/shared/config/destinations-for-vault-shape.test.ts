@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { DESTINATION_IDS, destinationsForVaultShape, landingForVaultShape } from './destinations';
 
-const shape = (parts: { map?: boolean; wiki?: boolean; organization?: boolean }) => ({
+const shape = (parts: { map?: boolean; wiki?: boolean; organization?: boolean; organizationDocuments?: boolean }) => ({
   map: false,
   wiki: false,
   organization: false,
   ...parts,
 });
-const CODEBASE_RAIL = DESTINATION_IDS.filter((id) => id !== 'organization');
+const CODEBASE_RAIL = DESTINATION_IDS.filter((id) => id !== 'organization' && id !== 'organizationMap');
 
 describe('destinationsForVaultShape', () => {
   it('hides the map group for a wiki without a map while keeping the standalone destinations', () => {
@@ -17,15 +17,15 @@ describe('destinationsForVaultShape', () => {
     );
   });
 
-  it('draws the codebase rail, never Organization, for both, a map alone, an empty folder, and no folder', () => {
+  it('draws the codebase rail, never Organization or its Map, for both, a map alone, an empty folder, and no folder', () => {
     for (const parts of [shape({ map: true, wiki: true }), shape({ map: true }), shape({}), null]) {
       expect([...destinationsForVaultShape(parts)]).toEqual(CODEBASE_RAIL);
     }
   });
 
-  it('draws the organization rail, in its order and with no Wiki, for an organization folder with or without a wiki', () => {
+  it('draws the organization rail, Map first, in its order and with no Wiki, for an organization folder with or without a wiki', () => {
     for (const parts of [shape({ organization: true }), shape({ organization: true, wiki: true })]) {
-      expect([...destinationsForVaultShape(parts)]).toEqual(['organization', 'automations', 'agents', 'git']);
+      expect([...destinationsForVaultShape(parts)]).toEqual(['organizationMap', 'organization', 'automations', 'agents', 'git']);
     }
   });
 
@@ -35,7 +35,8 @@ describe('destinationsForVaultShape', () => {
 });
 
 describe('landingForVaultShape', () => {
-  it('sends an organization folder to Organization, a wiki to the Wiki, and keeps the map otherwise', () => {
+  it('sends an organization folder with documents to its Map, an empty one to Organization, a wiki to the Wiki, and keeps the map otherwise', () => {
+    expect(landingForVaultShape(shape({ organization: true, organizationDocuments: true }))).toBe('organizationMap');
     expect(landingForVaultShape(shape({ organization: true }))).toBe('organization');
     expect(landingForVaultShape(shape({ organization: true, wiki: true }))).toBe('organization');
     expect(landingForVaultShape(shape({ wiki: true }))).toBe('library');

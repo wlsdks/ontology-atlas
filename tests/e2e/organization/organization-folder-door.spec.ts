@@ -57,15 +57,15 @@ async function drawnConcepts(page: Page): Promise<number> {
 }
 
 test.describe("organization folder door", () => {
-  test("a folder of organization documents and sources shows the organization rail and lands on Organization", async ({ page }) => {
+  test("a folder of organization documents and sources shows the organization rail and lands on its Map", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await installDesktopRailRuntime(page, ORGANIZATION_FOLDER, undefined, { replaceFixture: true });
     await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
     await mountDesktopVault(page, "en");
 
-    await page.waitForURL(/\/en\/organization\/$/);
-    await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
-    await expect.poll(() => railOrder(page)).toEqual(["organization", "automations", "agents", "git"]);
+    await page.waitForURL(/\/en\/organization-map\/$/);
+    await expect(page.getByTestId("organization-map-page")).toHaveAttribute("data-organization-map-state", "ready");
+    await expect.poll(() => railOrder(page)).toEqual(["organizationMap", "organization", "automations", "agents", "git"]);
   });
 
   test("an empty organization folder takes files on its own stage, offers to read them in place, and takes a drop on any view", async ({ page }) => {
@@ -143,6 +143,8 @@ test.describe("organization folder door", () => {
     });
     await stubOrganizationBridge(page, { ...FIXTURE_OVERVIEW, sourcesUnread: ["sources/2026-11-30-notes.md"] });
     await mountDesktopVault(page, "en");
+    await page.waitForURL(/\/en\/organization-map\/$/);
+    await page.getByTestId("app-nav-rail-item-organization").click();
     await page.waitForURL(/\/en\/organization\/$/);
     await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
 
