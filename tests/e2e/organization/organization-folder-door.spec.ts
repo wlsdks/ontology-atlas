@@ -126,6 +126,9 @@ test.describe("organization folder door", () => {
     await installDesktopRailRuntime(page, folder, undefined, { replaceFixture: true, writable: true });
     await stubOrganizationBridge(page, FIXTURE_OVERVIEW, { unreadFromFolder: true });
     await mountDesktopVault(page, "en");
+    // A folder with documents arrives on its Map; a person goes to Organization by the rail.
+    await page.waitForURL(/\/en\/organization-map\/$/);
+    await page.getByTestId("app-nav-rail-item-organization").click();
     await page.waitForURL(/\/en\/organization\/$/);
     const screen = page.getByTestId("organization");
     await expect(screen).toHaveAttribute("data-organization-state", "rows", { timeout: 30_000 });
