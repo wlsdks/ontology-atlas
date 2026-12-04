@@ -61,7 +61,7 @@ pub struct Finding {
     pub title: String,
     #[serde(rename = "type")]
     pub kind: DocumentType,
-    pub says: &'static str,
+    pub says: String,
     /// Standing first, then by answer. Empty in "more than one answer".
     pub paper: Vec<Side>,
     /// Standing first, then by answer.
@@ -389,12 +389,12 @@ pub fn organization_report(folder: &FolderRead, today: &str) -> OrganizationRepo
             continue;
         }
         for relation in relations(&read.judgement.claims, status, &title_of) {
-            let key = (read.slug.as_str(), relation.says);
+            let key = (read.slug.as_str(), relation.says.as_str());
             let paper = paper_out_of_date.get(&key).map_or(&[][..], Vec::as_slice);
             let differ = differs.contains(&key);
             // What a goal's units and seats want or oppose is an opinion: it appears only under
             // the goals that pull, by that section's rule.
-            if (paper.is_empty() && !differ) || STANCES.contains(&relation.says) {
+            if (paper.is_empty() && !differ) || STANCES.contains(&relation.says.as_str()) {
                 continue;
             }
             let claims: Vec<(&Claim, bool)> = read
@@ -412,7 +412,7 @@ pub fn organization_report(folder: &FolderRead, today: &str) -> OrganizationRepo
                     slug: read.slug.clone(),
                     title: reading.title_of(&read.slug).to_string(),
                     kind,
-                    says: relation.says,
+                    says: relation.says.clone(),
                     paper,
                     practice,
                 }
@@ -801,7 +801,7 @@ mod tests {
     fn places(findings: &[Finding]) -> Vec<(&str, &str)> {
         findings
             .iter()
-            .map(|finding| (finding.slug.as_str(), finding.says))
+            .map(|finding| (finding.slug.as_str(), finding.says.as_str()))
             .collect()
     }
 

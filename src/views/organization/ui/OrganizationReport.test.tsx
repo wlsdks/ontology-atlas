@@ -8,6 +8,7 @@ import enMessages from '../../../../messages/en.json';
 import golden from '../../../../src-tauri/crates/organization-documents/tests/fixtures/organization-report.json';
 import fixtureOverview from '../../../../tests/e2e/organization/fixture-overview.json';
 import { renderInAppRouter } from '../../../../tests/helpers/app-router';
+import { relationLabel } from '../model/relation-label';
 import { todayStamp } from '../model/use-organization-overview';
 import { OrganizationReport } from './OrganizationReport';
 import type { ReportLineTarget } from './ReportSections';
@@ -15,6 +16,7 @@ import type { ReportLineTarget } from './ReportSections';
 /** The crate's own report for its committed fixture folder, the folder `fixtureOverview` reads. */
 const REPORT = golden as Report;
 const RELATIONS = enMessages.organization.relations as Record<string, string>;
+const labelOf = (says: string) => relationLabel(says, { has: (key) => key.slice('relations.'.length) in RELATIONS, word: (key) => RELATIONS[key.slice('relations.'.length)]! });
 
 /** Every said and seen claim of the same folder: none of their words or files may reach the report. */
 const SPOKEN = fixtureOverview.documents.flatMap((document) => document.relations.flatMap((relation) =>
@@ -34,7 +36,7 @@ async function renderReport(onOpenLine: (target: ReportLineTarget) => void = () 
         report={report}
         failed={false}
         readNow={() => undefined}
-        relationLabel={(says) => RELATIONS[says] ?? says}
+        relationLabel={labelOf}
         answerLabel={(_says, answer) => answer}
         onOpenLine={onOpenLine}
       />
@@ -61,9 +63,9 @@ describe('the report drawn from the crate\'s answer', () => {
   it('reads as the document a person hands over: title, basis, sections in order with their counts, and what it left out', async () => {
     await renderReport();
     expect(screen.getByRole('heading', { level: 2, name: `Organization findings · ${todayStamp()}` })).toBeTruthy();
-    expect(screen.getByTestId('organization-report-basis').textContent).toBe('Based on 3 sources and 35 claims, 2025-06-01 to 2026-11-20');
+    expect(screen.getByTestId('organization-report-basis').textContent).toBe('Based on 3 sources and 39 claims, 2025-06-01 to 2026-11-20');
     expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => normalized(heading.textContent))).toEqual([
-      'Where paper and practice differ5',
+      'Where paper and practice differ6',
       'Where there is more than one answer1',
       'Held by no one2',
       'Not known yet1',
@@ -90,10 +92,23 @@ describe('the report drawn from the crate\'s answer', () => {
     expect(leftOut.getByRole('heading', { name: 'What this report leaves out' })).toBeTruthy();
     // A kind with nothing left out is not listed: the golden folder holds no reading of its own.
     expect(leftOut.getAllByTestId('organization-report-left-out-row').map((row) => row.lastElementChild?.textContent)).toEqual([
-      '7 spoken or seen claims, counted and dated only',
+      '8 spoken or seen claims, counted and dated only',
       '1 stance known only secondhand',
       '2 open questions',
     ]);
+  });
+
+  it('names a fact by its name, never by fact:, on the page and in the copied Markdown', async () => {
+    await renderReport();
+    const lines = section('Where paper and practice differ').getAllByTestId('organization-report-line');
+    const fact = within(lines.find((line) => line.textContent?.includes('Refund approval') && line.textContent.includes('refunds a month'))!);
+    expect(normalized(fact.getByRole('button').textContent)).toBe('Refund approvalrefunds a month');
+    expect(fact.getByTestId('organization-report-paper').textContent).toContain('About 300 refunds are paid a month.');
+    expect(within(fact.getByTestId('organization-report-practice')).getByTestId('organization-report-answer').textContent).toBe('around 450');
+    const markdown = await copiedMarkdown();
+    expect(markdown).toContain('### Refund approval · refunds a month');
+    expect(document.body.textContent).not.toContain('fact:');
+    expect(markdown).not.toContain('fact:');
   });
 
   it('keeps only the panel\'s title and line when nothing is left out', async () => {

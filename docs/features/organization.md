@@ -47,6 +47,14 @@ Everything the page shows comes from one native read, `organization_overview`,
 which the crate `organization-documents` computes from the files; the page
 computes no rule of its own and never reads a claim itself.
 
+Besides the fixed relations, any document may carry **facts**: a named value
+about its own subject (`says: fact` with a `name` and a `value`), such as a
+monthly volume, a deadline or a field a system lacks. A fact has one value at a
+time, so two standing values of it are a disagreement like any other, and no
+document is not known yet for lacking one. Wherever the screen or a copied
+report names a relation, a fact reads as its name; the org chart leaves facts
+out.
+
 - **No folder open:** the open-a-folder stage, titled with the page's lede.
 - **Any other folder open** (a codebase folder, reached by switching folders
   while on this page): one quiet stage, This is a codebase folder. An
@@ -291,7 +299,9 @@ a line and copying start no agent and send nothing out of the computer.
 **Read the new sources** starts one agent turn over at most eight of the
 sources no claim cites and the read log does not name, oldest name first. The
 request names the folder, the files and the existing documents (slug, type,
-title and holder) only inside fenced data blocks, and hands over
+title, holder and the names of their facts) only inside fenced data blocks, and
+asks for a fact for each count, duration, deadline, limit or system gap that
+would change a decision about the project. It hands over
 `organization/_template.md`.
 
 ### What is judged when

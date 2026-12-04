@@ -29,7 +29,7 @@ test.describe("organization before a meeting", () => {
     await expect(page.getByTestId("organization-meeting")).toHaveAttribute("data-meeting-stage", "noneTicked");
     await expect(page.getByTestId("organization-meeting-none-ticked")).toContainText("Who will be in the room?");
     // Seats with the most lines come first.
-    await expect(page.getByTestId("organization-seat")).toHaveText([/^Finance lead.*5$/, /^Claims team lead · Rui.*2$/, /^Engineer.*1$/, /^Operations manager0$/]);
+    await expect(page.getByTestId("organization-seat")).toHaveText([/^Finance lead.*5$/, /^Claims team lead · Rui.*3$/, /^Engineer.*1$/, /^Operations manager0$/]);
 
     await expect(page.getByTestId("organization-seat").first().getByRole("img", { name: "5 lines for this seat" })).toHaveAttribute("title", "5 lines for this seat");
     await page.getByTestId("organization-seat").filter({ hasText: "Claims team lead" }).click();
@@ -47,9 +47,9 @@ test.describe("organization before a meeting", () => {
       await expect(people).toHaveCount(2);
       const leadBrief = people.nth(0);
       // A place under "They said different things" is not repeated under a seat.
-      await expect(leadBrief.getByTestId("organization-brief-could-settle").getByTestId("organization-brief-line")).toHaveText([/Refund approval.*How long it takes.*decides this/]);
+      await expect(leadBrief.getByTestId("organization-brief-could-settle").getByTestId("organization-brief-line")).toHaveText([/Refund approval.*How long it takes.*decides this/, /Refund approval.*refunds a month.*said one side/]);
       await expect(leadBrief.getByTestId("organization-brief-last-word").getByTestId("organization-brief-line")).toHaveCount(5);
-      await expect(leadBrief.getByTestId("organization-brief-more")).toHaveText("3 more");
+      await expect(leadBrief.getByTestId("organization-brief-more")).toHaveText("4 more");
       // "Last said" rows are one line each: no claim row, no source file.
       await expect(leadBrief.getByTestId("organization-brief-last-word").getByTestId("organization-claim-source")).toHaveCount(0);
 
@@ -62,8 +62,8 @@ test.describe("organization before a meeting", () => {
       await expect(financeBrief.getByTestId("organization-brief-through")).toHaveText("through Finance");
       // One sentence backs five relations of Ledger access: one "Last said" row, the rest counted.
       const financeLastWord = financeBrief.getByTestId("organization-brief-last-word");
-      await expect(financeLastWord.getByTestId("organization-brief-section-count")).toHaveText("3");
-      await expect(financeLastWord.getByTestId("organization-brief-line")).toHaveCount(3);
+      await expect(financeLastWord.getByTestId("organization-brief-section-count")).toHaveText("4");
+      await expect(financeLastWord.getByTestId("organization-brief-line")).toHaveCount(4);
       await expect(financeLastWord.getByTestId("organization-brief-line").first()).toHaveAccessibleName(/Ledger access.*and 4 more from the same words/);
     };
     await readBrief();

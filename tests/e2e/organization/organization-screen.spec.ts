@@ -12,10 +12,10 @@ test.describe("organization screen", () => {
     await openOrganization(page, FIXTURE_OVERVIEW);
     await showList(page);
 
-    // Three pairs tie at one place each; the drawing's first, Written against Said, is selected.
+    // Written against Said holds the most places, a relation and a fact; it is selected.
     await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-selection", "written-said");
     await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("aria-pressed", "true");
-    for (const [pair, count] of [["written-said", 1], ["said-seen", 1], ["written-seen", 1], ["said-said", 0]] as const) {
+    for (const [pair, count] of [["written-said", 2], ["said-seen", 1], ["written-seen", 1], ["said-said", 0]] as const) {
       await expect(page.getByTestId(`organization-gap-${pair}`)).toHaveAttribute("data-count", String(count));
     }
     await expect(page.getByTestId("organization-gap-said-said")).not.toHaveRole("button");
@@ -25,13 +25,15 @@ test.describe("organization screen", () => {
     await expect(page.getByTestId("organization-figure-pastDue")).toHaveAttribute("data-count", "1");
 
     // The list is named by its heading: the pair's two marks and how many places.
-    await expect(page.getByRole("listbox", { name: /Written\s*≠\s*Said\s*1/ })).toBeVisible();
+    await expect(page.getByRole("listbox", { name: /Written\s*≠\s*Said\s*2/ })).toBeVisible();
     await expect(page.getByTestId("organization-everything")).toHaveText("Show everything");
     await expect(page.getByTestId("organization-everything")).toHaveAttribute("aria-pressed", "false");
 
     const rows = page.getByTestId("organization-row");
-    await expect(rows).toHaveCount(1);
+    await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText("Who decides");
+    await expect(rows.nth(1)).toContainText("refunds a month");
+    await expect(rows.nth(1)).not.toContainText("fact:");
     await expect(rows.first()).toContainText("Claims team lead");
     await expect(rows.first()).toContainText("Finance lead");
 
@@ -52,13 +54,13 @@ test.describe("organization screen", () => {
 
     await finance.getByTestId("organization-settle").click();
     await expect(page.getByText("Ruled out 1")).toBeVisible();
-    await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "0");
+    await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "1");
     await expect(lead).toHaveAttribute("data-standing", "false");
     await expect(lead.getByTestId("organization-answer-retired")).toContainText("Ruled out");
     expect((await bridgeState(page)).overview.accountsDiffer.some((row) => row.says === "decided_by")).toBe(false);
 
     await page.getByRole("button", { name: "Undo" }).click();
-    await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "1");
+    await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "2");
     expect((await bridgeState(page)).restored).toEqual([{ slug: "organization/decisions/refund-threshold", claims: [expect.any(Number)], on: expect.any(String) }]);
 
     // A secondhand row: the goal, then who opposes it and who said so, as labelled parts.
@@ -79,7 +81,7 @@ test("a folder that cannot be read says so with Read again, which then reads it"
   await page.getByTestId("organization-read-again").click();
   await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows");
   await showList(page);
-  await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "1");
+  await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "2");
 });
 
 /** A claim whose quote the crate does not find in its source: set aside, never refused. */
@@ -142,6 +144,7 @@ test.describe("organization read-the-sources turn", () => {
     const request = await lastPrompt(page, harness);
     expect(request).toMatch(/```data\nsources\/2026-11-25-standup\.md\nsources\/2026-11-26-review\.md\n```/);
     expect(request).toContain("organization/roles/claims-team-lead | role | Claims team lead | Rui");
+    expect(request).toContain("organization/work/refund-approval | work | Refund approval |  | refunds a month\n");
     // An organization folder's sessions carry no Atlas concept tools.
     expect(await sessionServers(page, harness)).toEqual([[]]);
 
@@ -157,7 +160,7 @@ test.describe("organization read-the-sources turn", () => {
       "1 claims added · 1 new places where accounts differ · 0 things no longer unknown",
     );
     await expect(page.getByTestId("organization-drawing-working")).toHaveCount(0);
-    await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "1");
+    await expect(page.getByTestId("organization-gap-written-said")).toHaveAttribute("data-count", "2");
     // The review was sent and never read: it stays unread.
     expect((await bridgeState(page)).logged).toEqual([{ sources: [STANDUP], writer: expect.stringMatching(/^agent:/) }]);
   });

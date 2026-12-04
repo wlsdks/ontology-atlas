@@ -61,7 +61,7 @@ test.describe("organization report", () => {
     await page.getByTestId("organization-copy-report").click();
     await expect(page.getByText("Copied")).toBeVisible();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
-    expect(copied).toMatch(/^# Organization findings · \d{4}-\d{2}-\d{2}\n\nBased on 3 sources and 35 claims, 2025-06-01 to 2026-11-20\n\n## Where paper and practice differ\n\n### Refund threshold · Who decides\n\n\*\*Paper\*\* · Claims team lead\n\n> A refund above the threshold is approved by the claims team lead\.\n>\n> 2025-06-01 · 2025-06-01-claims-manual\.md\n\n\*\*Practice\*\* · Finance lead\n\n- Said 1 time, latest 2026-11-12\n/);
+    expect(copied).toMatch(/^# Organization findings · \d{4}-\d{2}-\d{2}\n\nBased on 3 sources and 39 claims, 2025-06-01 to 2026-11-20\n\n## Where paper and practice differ\n\n### Refund threshold · Who decides\n\n\*\*Paper\*\* · Claims team lead\n\n> A refund above the threshold is approved by the claims team lead\.\n>\n> 2025-06-01 · 2025-06-01-claims-manual\.md\n\n\*\*Practice\*\* · Finance lead\n\n- Said 1 time, latest 2026-11-12\n/);
     expect(copied).toContain("- Ledger access · Finance lead · Due 2026-11-18 · 7 days late");
 
     expect(await agentCommands(page)).toEqual([]);

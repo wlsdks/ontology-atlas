@@ -9,7 +9,7 @@ use serde::Serialize;
 use crate::document_judgement::Claim;
 use crate::shape::{
     commitment_state_rank, is_closed_state, relation, Basis, DocumentType, DUE, ENDED,
-    ENDED_WITHOUT_DATE, HELD_BY, IN, RELATIONS, STANCES, STATE,
+    ENDED_WITHOUT_DATE, HELD_BY, IN, STANCES, STATE,
 };
 
 /// Why a claim no longer stands.
@@ -355,14 +355,18 @@ pub fn signals(documents: &[SignalDocument<'_>], today: &str) -> Signals {
     }
     let mut standing: BTreeMap<(usize, usize), Vec<&Claim>> = BTreeMap::new();
     for ((at, relation), positions) in &subjects {
-        let (Some(document), Some(row)) = (documents.get(*at), RELATIONS.get(*relation)) else {
+        let Some(document) = documents.get(*at) else {
             continue;
         };
         let claims: Vec<&Claim> = positions
             .iter()
             .filter_map(|position| document.claims.get(*position))
             .collect();
-        let status = standing_of(&claims, row.one_at_a_time, &ended, today, &one_holder);
+        let Some(first) = claims.first() else {
+            continue;
+        };
+        let (says, one_at_a_time) = (first.says.as_str(), first.one_at_a_time());
+        let status = standing_of(&claims, one_at_a_time, &ended, today, &one_holder);
         if let Some(slots) = result.status.get_mut(*at) {
             for (position, why) in positions.iter().zip(&status) {
                 if let Some(slot) = slots.get_mut(*position) {
@@ -376,11 +380,11 @@ pub fn signals(documents: &[SignalDocument<'_>], today: &str) -> Signals {
             .filter(|(_, why)| why.is_none())
             .map(|(claim, _)| *claim)
             .collect();
-        if row.one_at_a_time {
+        if one_at_a_time {
             if let Some(between) = accounts_differ(&stands) {
                 result.accounts_differ.push(AccountsDiffer {
                     slug: document.slug.to_string(),
-                    says: row.says.to_string(),
+                    says: says.to_string(),
                     between,
                 });
             }
@@ -395,7 +399,7 @@ pub fn signals(documents: &[SignalDocument<'_>], today: &str) -> Signals {
                 if claim.basis == Basis::Written && paper_retired && !now.contains(&claim.answer) {
                     result.paper_out_of_date.push(PaperOutOfDate {
                         slug: document.slug.to_string(),
-                        says: row.says.to_string(),
+                        says: says.to_string(),
                         paper: claim.answer.clone(),
                         now: now.iter().cloned().collect(),
                         why: why.unwrap_or(Retired::Replaced),
@@ -492,7 +496,7 @@ mod tests {
             claim: Claim {
                 index: 0,
                 relation: index,
-                says: row.says,
+                says: row.says.to_string(),
                 answer: answer.to_string(),
                 is_link: matches!(row.answer, crate::shape::AnswerKind::Link(_)),
                 basis,

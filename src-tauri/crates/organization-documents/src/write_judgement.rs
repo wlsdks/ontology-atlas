@@ -245,6 +245,26 @@ mod tests {
     }
 
     #[test]
+    fn a_fact_keeps_its_ruling_as_any_claim_does() {
+        let as_fact = |text: String| {
+            text.replace(
+                "  - says: threshold\n",
+                "  - says: fact\n    name: refunds above 500\n",
+            )
+        };
+        let ruled = as_fact(document(Some("2026-11-21"), "", "above 500"));
+        let plain = as_fact(document(None, "", "above 500"));
+        assert_eq!(
+            codes(PATH, &plain, CurrentFile::Text(&ruled)).0,
+            ["ruling-changed"]
+        );
+        assert_eq!(
+            codes(PATH, &ruled, CurrentFile::Text(&ruled)),
+            (vec![], vec![])
+        );
+    }
+
+    #[test]
     fn writing_under_my_reading_is_refused_down_to_the_end_of_the_file() {
         let mine = document(None, "My own note.\n", "above 500");
         assert_eq!(

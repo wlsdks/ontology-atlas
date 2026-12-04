@@ -98,6 +98,56 @@
           "throughUnit": null,
           "title": "Refund approval",
           "why": "decides"
+        },
+        {
+          "says": "fact:refunds a month",
+          "sides": [
+            {
+              "answer": "about 300",
+              "claims": [
+                {
+                  "basis": "written",
+                  "by": null,
+                  "quote": "About 300 refunds are paid a month.",
+                  "quoteChecked": true,
+                  "ruledOut": null,
+                  "since": null,
+                  "source": "sources/2025-06-01-claims-manual.md",
+                  "until": null,
+                  "when": "2025-06-01"
+                }
+              ],
+              "saidBy": [],
+              "to": null
+            },
+            {
+              "answer": "around 450",
+              "claims": [
+                {
+                  "basis": "said",
+                  "by": "organization/roles/claims-team-lead",
+                  "quote": "Claims lead: We pay around 450 refunds a month.",
+                  "quoteChecked": true,
+                  "ruledOut": null,
+                  "since": null,
+                  "source": "sources/2026-11-12-finance-meeting.md",
+                  "until": null,
+                  "when": "2026-11-12"
+                }
+              ],
+              "saidBy": [
+                {
+                  "slug": "organization/roles/claims-team-lead",
+                  "title": "Claims team lead"
+                }
+              ],
+              "to": null
+            }
+          ],
+          "slug": "organization/work/refund-approval",
+          "throughUnit": null,
+          "title": "Refund approval",
+          "why": "said"
         }
       ],
       "lastWord": [
@@ -197,7 +247,7 @@
           "to": "organization/roles/finance-lead"
         }
       ],
-      "lastWordMore": 3,
+      "lastWordMore": 4,
       "owed": [],
       "promised": [],
       "saidAbout": [],
@@ -373,6 +423,25 @@
           "slug": "organization/roles/finance-lead",
           "title": "Finance lead",
           "to": "organization/units/finance"
+        },
+        {
+          "alsoBacks": 0,
+          "answer": "the 5th of each month",
+          "claim": {
+            "basis": "said",
+            "by": "organization/roles/finance-lead",
+            "quote": "Finance lead: We close the books on the 5th of each month.",
+            "quoteChecked": true,
+            "ruledOut": null,
+            "since": null,
+            "source": "sources/2026-11-12-finance-meeting.md",
+            "until": null,
+            "when": "2026-11-12"
+          },
+          "says": "fact:books closed",
+          "slug": "organization/units/finance",
+          "title": "Finance",
+          "to": null
         }
       ],
       "lastWordMore": 0,
@@ -427,7 +496,7 @@
     },
     {
       "holder": "Rui",
-      "lines": 2,
+      "lines": 3,
       "slug": "organization/roles/claims-team-lead",
       "title": "Claims team lead",
       "unit": {
