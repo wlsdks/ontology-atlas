@@ -249,9 +249,26 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const reachReportLine = useCallback((element: HTMLElement) => {
     const scroller = scrollerRef.current;
     if (!reportReturn || !scroller) return;
-    scroller.scrollTop += element.getBoundingClientRect().top - scroller.getBoundingClientRect().top - reportReturn.top;
-    element.querySelector<HTMLElement>(`[data-report-line-key="${CSS.escape(reportReturn.line)}"]`)?.focus({ preventScroll: true });
+    const { line, top } = reportReturn;
+    const place = () => {
+      const off = element.getBoundingClientRect().top - scroller.getBoundingClientRect().top - top;
+      if (Math.abs(off) >= 0.5) scroller.scrollTop += off;
+      return Math.abs(off) < 0.5;
+    };
+    place();
+    element.querySelector<HTMLElement>(`[data-report-line-key="${CSS.escape(line)}"]`)?.focus({ preventScroll: true });
     setReportReturn(null);
+    // Lines drawn above it after this are measured only then and push it; no scroll anchoring holds
+    // it (the list's padding changes with them, and WebKit has none), so it is held for a few frames.
+    let frames = 0;
+    let still = 0;
+    const hold = () => {
+      if (!element.isConnected) return;
+      still = place() ? still + 1 : 0;
+      frames += 1;
+      if (still < 3 && frames < 30) requestAnimationFrame(hold);
+    };
+    requestAnimationFrame(hold);
   }, [reportReturn]);
   const goBack = () => {
     if (!fromView) return;
