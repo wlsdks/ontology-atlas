@@ -254,7 +254,7 @@
     "other": "It does not fit the shape"
   },
   "map": {
-    "label": "Map, {count} documents",
+    "label": "{count, plural, one {Map, # document} other {Map, # documents}}",
     "loading": "Drawing the map",
     "emptyTitle": "Nothing to draw yet",
     "emptyBody": "Read your sources in Organization and the map appears here.",
