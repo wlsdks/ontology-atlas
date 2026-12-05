@@ -198,3 +198,33 @@ any opinion about a person; sending anything; the assistant's look-around
 
 - 2026-12-05: first draft, from the owner's requests that day and the lead's review of
   the mockups.
+- 2026-12-05: slice 1 built in `organization-documents` (`answer_certainty.rs`,
+  `risks.rs`, `today.rs`) with the commands `organization_today` and
+  `organization_certainty`. Decided beyond the plan:
+  - Voices come from an answer's standing claims only; a ruled-out or
+    replaced claim adds none. Fresh is at most 60 days old: 60 is fresh, 61
+    is not; a claim dated after today counts as fresh.
+  - Own ground also covers a stance on a goal (`wanted_by`, `opposed_by`)
+    naming the speaker's seat or unit, as the secondhand signal reads a
+    stance; otherwise a seat saying what it wants would be thin.
+  - The state words hold no step between `promised` and `done`, so "its
+    state has not moved" holds for every open promise; due within two days
+    counts today as zero.
+  - Differing on the path also counts a used system with no standing access
+    grant (not an expected relation, so not a signal). Its seats to ask are
+    the speakers behind the differing answers and the seats those answers
+    name; where nothing stands, the seats the document's open questions ask.
+  - One seat counts roles only, one risk per role with its decisions and its
+    sole grants; thin and load-bearing is one risk per document, its seats to
+    ask those whose word there would be own ground. "Links to" counts the
+    distinct other documents with a standing link.
+  - An answer arrives on the later of its claim's `when` and the first day
+    the read log lists its source, in the log's UTC date: `when` alone would
+    miss old paper read this week, the log alone a claim no entry lists.
+    With no `since`, new counts from the log's first day.
+  - Questions are drawn from every open question, with a seat or not; the
+    total counts them all. A draft waiting is a deliverable with no
+    `## Mine`. "Nothing owed" is no promise past due. A seat that names no
+    role is no seat; a seat that both promised and receives is `give`.
+  - `organization_certainty` exists because the step marks of slice 3 show
+    in the Map's panel and Organization's detail without Today.
