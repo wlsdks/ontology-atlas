@@ -87,6 +87,25 @@ describe('useFindMeasures', () => {
     expect(world.started).toHaveLength(1);
   });
 
+  it("keeps a goal its own turn writes out of the change toasts, even when the write is reported before the turn's render", async () => {
+    const hook = render();
+    await act(async () => {
+      await hook.result.current.press();
+    });
+    // A tool report before any turn of this screen is not its own.
+    const write = { kind: 'tool', id: 'w', title: 'Write', toolKind: 'edit', status: 'completed', rawInput: { file_path: '/acme/organization/goals/faster.md' } } as const;
+    hook.result.current.dock.onTerminalToolObservation(write as never);
+    expect(world.marked).toEqual([]);
+    // The callbacks of the render before the turn started, as the dock holds them until it renders again.
+    const dock = hook.result.current.dock;
+    act(() => {
+      dock.onTurnStarted({ text: world.started[0]!.text, vaultRoot: '/acme', runtimeId: 'claude' } as never);
+      dock.onTerminalToolObservation(write as never);
+      dock.autoDecide({ toolKind: 'edit', filePath: '/acme/organization/goals/other.md' } as never);
+    });
+    expect(world.marked).toEqual(['organization/goals/faster', 'organization/goals/other']);
+  });
+
   it('sends nothing with no agent set up', async () => {
     world.route = 'unavailable';
     const hook = render();

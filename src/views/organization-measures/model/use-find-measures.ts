@@ -63,7 +63,14 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
   const startingRef = useRef<FindRequest | null>(null);
   const [starting, setStarting] = useState<FindRequest | null>(null);
   const [turnRootPath, setTurnRootPath] = useState<string | null>(null);
+  // A ref beside the state: a write is reported before the render that started its turn runs effects.
   const [ownTurn, setOwnTurn] = useState<string | null>(null);
+  const ownTurnRef = useRef<string | null>(null);
+  const changeOwnTurn = useCallback((change: (current: string | null) => string | null) => {
+    const next = change(ownTurnRef.current);
+    ownTurnRef.current = next;
+    setOwnTurn(next);
+  }, []);
   const [arrived, setArrived] = useState<{ rootPath: string; value: FindArrival } | null>(null);
   const [sentSources, setSentSources] = useState<readonly string[]>([]);
   const openRootRef = useRef(rootPath);
@@ -135,7 +142,7 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
     }
     const startedIn = turnStart.vaultRoot;
     setTurnRootPath(startedIn);
-    if (pending && startedIn) setOwnTurn(startedIn);
+    if (pending && startedIn) changeOwnTurn(() => startedIn);
     const turnId = pending && startedIn
       ? workRuns.beginTurn({ folder, folderName, owner, runtimeId: turnStart.runtimeId, agent: agent.runtime?.label ?? '', door: 'find-measures', request: '', startedAt: Date.now() })
       : null;
@@ -158,10 +165,10 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
         const questionsAfter = overview ? goalQuestions(overview) : pending.questionsBefore;
         setArrived({ rootPath: startedIn, value: findArrival(pending.before, after, pending.questionsBefore, questionsAfter) });
       } finally {
-        setOwnTurn((current) => (current === startedIn ? null : current));
+        changeOwnTurn((current) => (current === startedIn ? null : current));
       }
     };
-  }, [agent.runtime?.label, folder, folderName, owner, reread]);
+  }, [agent.runtime?.label, changeOwnTurn, folder, folderName, owner, reread]);
 
   const observeWork = useCallback((work: TurnWorkReport | null) => {
     const turnId = workRuns.turnOwnedBy(owner);
@@ -171,15 +178,15 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
   const observeTool = useCallback((event: Extract<AcpEvent, { kind: 'tool' }>) => {
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null && rootPath) workRuns.observeTurnTool(turnId, event, rootPath);
-    const slug = rootPath && ownTurn === rootPath ? organizationDocumentWritten(event, rootPath) : null;
+    const slug = rootPath && ownTurnRef.current === rootPath ? organizationDocumentWritten(event, rootPath) : null;
     if (slug) markSelfWrite(slug);
-  }, [markSelfWrite, owner, ownTurn, rootPath]);
+  }, [markSelfWrite, owner, rootPath]);
   const autoDecide = useCallback((request: OrganizationTurnWrite) => {
     if (!rootPath) return null;
-    const slug = request.toolKind === 'edit' && ownTurn === rootPath ? organizationDocumentSlug(request.filePath, rootPath) : null;
+    const slug = request.toolKind === 'edit' && ownTurnRef.current === rootPath ? organizationDocumentSlug(request.filePath, rootPath) : null;
     if (slug) markSelfWrite(slug);
     return organizationTurnScope(request, rootPath);
-  }, [markSelfWrite, ownTurn, rootPath]);
+  }, [markSelfWrite, rootPath]);
 
   return {
     agent,
