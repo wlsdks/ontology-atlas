@@ -16,7 +16,8 @@ const SECOND_LINE = 'min-w-0 truncate text-label leading-label tabular-nums text
 
 /**
  * A goal's measures under what the goal says, their text on the detail's own start line (the
- * rows' inset is pulled into the gutter), one row each as Measures lists them: the name and a
+ * section's edge and inset plus a row's inset equal a relation block's), one row each as Measures
+ * lists them: the name and a
  * small run chart, then the latest value with its day, the target, and the verdict's mark and word.
  * A row opens Measures on that measure. A goal with no measure shows nothing.
  */
@@ -26,7 +27,7 @@ export function GoalMeasures({ goal, measures, today }: { goal: string; measures
   const format = useMeasureFormat();
   if (measures.length === 0) return null;
   return (
-    <section data-testid="organization-goal-measures" aria-labelledby="organization-goal-measures-title" className="-mx-2.5 flex min-w-0 flex-col gap-1">
+    <section data-testid="organization-goal-measures" aria-labelledby="organization-goal-measures-title" className="flex min-w-0 flex-col gap-1 border border-transparent px-0.5">
       <h3 id="organization-goal-measures-title" className="px-2.5 text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">
         {t('measures.title')}
       </h3>
