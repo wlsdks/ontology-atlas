@@ -21,6 +21,8 @@ pub(crate) struct Graph {
     out: Vec<Vec<Edge>>,
     /// The lines reaching each block, in file order.
     into: Vec<Vec<Edge>>,
+    /// The blocks whose way on waits for a person (Ask me): a "no" there stops what follows.
+    asks: Vec<bool>,
 }
 
 impl Graph {
@@ -34,7 +36,46 @@ impl Graph {
                 reaching.push(*edge);
             }
         }
-        Self { count, out, into }
+        Self {
+            count,
+            out,
+            into,
+            asks: vec![false; count],
+        }
+    }
+
+    /// The same graph, with the blocks at `asks` waiting for a person.
+    pub(crate) fn asking(mut self, asks: impl IntoIterator<Item = usize>) -> Self {
+        for block in asks {
+            if let Some(mark) = self.asks.get_mut(block) {
+                *mark = true;
+            }
+        }
+        self
+    }
+
+    /// Whether a line runs only on a choice: a branch's yes or no, a For each's body (a list with
+    /// items), or any line on from an Ask me (the person said yes).
+    fn decides(&self, edge: &Edge) -> bool {
+        edge.exit.decides() || self.asks.get(edge.from).copied().unwrap_or(false)
+    }
+
+    /// The blocks `start` reaches by ways that never pass `avoid`: a block outside it, but reached
+    /// from `start`, runs only after `avoid` has.
+    pub(crate) fn reach_avoiding(&self, start: usize, avoid: usize) -> Vec<bool> {
+        let mut seen = vec![false; self.count];
+        let mut stack = vec![start];
+        while let Some(block) = stack.pop() {
+            if block == avoid {
+                continue;
+            }
+            match seen.get_mut(block) {
+                Some(mark) if !*mark => *mark = true,
+                _ => continue,
+            }
+            stack.extend(self.out(block).iter().map(|edge| edge.to));
+        }
+        seen
     }
 
     pub(crate) fn out(&self, block: usize) -> &[Edge] {
@@ -95,7 +136,8 @@ impl Graph {
     }
 
     /// For each block, the exits that decide whether it runs (a branch's yes or no, a For each's
-    /// body, which runs only for a list with items) and that every path from `start` to it takes;
+    /// body, which runs only for a list with items, an Ask me's yes) and that every path from
+    /// `start` to it takes;
     /// `None` for a block `start` does not reach. `order` is a forward order.
     pub(crate) fn deciding_exits(
         &self,
@@ -113,7 +155,7 @@ impl Graph {
                         continue;
                     };
                     let mut through = theirs.clone();
-                    if edge.exit.decides() {
+                    if self.decides(edge) {
                         through.insert((edge.from, edge.exit));
                     }
                     common = Some(match common {
@@ -151,7 +193,7 @@ impl Graph {
             stack.extend(
                 self.out(block)
                     .iter()
-                    .filter(|edge| !edge.exit.decides() || chosen.contains(&(block, edge.exit)))
+                    .filter(|edge| !self.decides(edge) || chosen.contains(&(block, edge.exit)))
                     .map(|edge| edge.to),
             );
         }

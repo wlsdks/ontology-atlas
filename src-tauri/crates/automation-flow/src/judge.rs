@@ -89,7 +89,13 @@ impl Automation {
             .iter()
             .position(|block| block.step.kind() == StepKind::Start)
             .unwrap_or_default();
-        (Graph::new(self.blocks.len(), &edges), start)
+        let asks = self
+            .blocks
+            .iter()
+            .enumerate()
+            .filter(|(_, block)| block.step.kind() == StepKind::AskMe)
+            .map(|(at, _)| at);
+        (Graph::new(self.blocks.len(), &edges).asking(asks), start)
     }
 }
 
@@ -924,8 +930,9 @@ fn judge_structure(entries: &[Entry], lines: &[Line], refusals: &mut Vec<Refusal
             })
         })
         .collect();
-    let graph = Graph::new(entries.len(), &edges);
     let kind_at = |at: usize| entries.get(at).and_then(|entry| entry.kind);
+    let graph = Graph::new(entries.len(), &edges)
+        .asking((0..entries.len()).filter(|at| kind_at(*at) == Some(StepKind::AskMe)));
     let id_at = |at: usize| entries.get(at).map(|entry| entry.id.clone());
 
     let starts: Vec<usize> = (0..entries.len())
@@ -1044,6 +1051,8 @@ fn judge_picks(
         .collect();
     let deciding =
         start.and_then(|start| Some((start, graph.deciding_exits(start, &graph.forward_order()?))));
+    // Per picked block, once: what its lines lead to, and what the Start reaches without it.
+    let mut walks: HashMap<usize, (Vec<bool>, Vec<bool>)> = HashMap::new();
     for (at, entry) in entries.iter().enumerate() {
         for (field, pick) in &entry.picks {
             let Some(&picked) = position.get(pick) else {
@@ -1060,12 +1069,16 @@ fn judge_picks(
             let Some(Some(chosen)) = deciding.get(at) else {
                 continue;
             };
-            let leads_here = graph
-                .reach(graph.out(picked).iter().map(|edge| edge.to))
-                .get(at)
-                .copied()
-                .unwrap_or(false);
-            let runs_whenever_this_does = graph.reaches_through(*start, picked, chosen);
+            let (after, without) = walks.entry(picked).or_insert_with(|| {
+                (
+                    graph.reach(graph.out(picked).iter().map(|edge| edge.to)),
+                    graph.reach_avoiding(*start, picked),
+                )
+            });
+            let leads_here = after.get(at).copied().unwrap_or(false);
+            let every_way_passes_it = !without.get(at).copied().unwrap_or(true);
+            let runs_whenever_this_does =
+                every_way_passes_it || graph.reaches_through(*start, picked, chosen);
             if !(leads_here && runs_whenever_this_does) {
                 refusals.push(Refusal::PickNotBefore {
                     block: entry.id.clone(),
