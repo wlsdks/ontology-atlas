@@ -46,18 +46,13 @@ export const FLOW = {
   rowMin: 150,
   /** The least room above a mark in its row. */
   above: 44,
-  /** Room under a row's lowest words, and more when a return runs under it. */
+  /** Room under a row's lowest words and lanes. */
   below: 20,
-  returnRoom: 36,
-  /** The least distance between two columns' text start lines, and the most a column may gain to fill the room. */
-  spacing: 120,
+  /** The most a gap between two columns gains to fill a wide window. */
   spread: 200,
-  /** Between one step's words and the next mark in its row. */
-  apart: 56,
   /** The drawing's margin at its left and right. */
   edge: 28,
-  /** How far a column moves when an arrow or a label finds no room. */
-  nudge: 12,
+  /** The widest a step's words are set before they are cut. */
   slotMax: 236,
   titleHeight: 18,
   lineHeight: 16,
@@ -74,8 +69,6 @@ export const FLOW = {
   headHalfWidth: 3.4,
   /** How far apart two arrows leaving or entering one side of a mark start. */
   fan: 11,
-  /** How far two arrows between the same two marks part at mid-span. */
-  part: 5,
   /** How far an arrow keeps from every word and every mark but its own two. */
   clear: 4,
   sample: 2,
@@ -350,19 +343,6 @@ function withHead(points: readonly Point[]): { body: Point[]; head: [Point, Poin
     body,
     head: [tip, { x: base.x + nx * FLOW.headHalfWidth, y: base.y + ny * FLOW.headHalfWidth }, { x: base.x - nx * FLOW.headHalfWidth, y: base.y - ny * FLOW.headHalfWidth }],
   };
-}
-
-/** The point `along` pixels from a mark's centre towards `direction` (a unit vector) that is exactly `FLOW.gap` from its outline. */
-function portToward(mark: MarkPlace, direction: Point): Point {
-  if (mark.kind === 'step') return { x: mark.x + direction.x * CLEAR, y: mark.y + direction.y * CLEAR };
-  let low = 0;
-  let high = FLOW.gateTip + FLOW.gap * 2;
-  for (let step = 0; step < 40; step += 1) {
-    const mid = (low + high) / 2;
-    if (distanceToMark({ x: mark.x + direction.x * mid, y: mark.y + direction.y * mid }, mark) < FLOW.gap) low = mid;
-    else high = mid;
-  }
-  return { x: mark.x + direction.x * high, y: mark.y + direction.y * high };
 }
 
 /** A port on a mark's right (`side` 1) or left (`side` -1), `dy` off its line, exactly `FLOW.gap` from its outline. */
