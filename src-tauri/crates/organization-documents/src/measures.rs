@@ -873,7 +873,7 @@ mod tests {
         assert_eq!(gap(&inside), None);
         // The other bound: 64 against at least 80.
         let under = replaced(
-            &replaced(&waiting.to_vec(), "says: at_most", "says: at_least"),
+            &replaced(&waiting, "says: at_most", "says: at_least"),
             "value: \"10\"",
             "value: \"80\"",
         );
