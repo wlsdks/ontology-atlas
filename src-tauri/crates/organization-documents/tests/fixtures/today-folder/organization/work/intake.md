@@ -35,6 +35,12 @@ claims:
     when: 2026-12-02
     source: sources/2026-12-02-claims-meeting.md
     quote: "Claims lead: intake takes two days."
+  - says: needs
+    to: "organization/decisions/budget"
+    basis: written
+    when: 2026-11-15
+    source: sources/2026-11-15-org-chart.md
+    quote: "Intake and refunds both wait on the yearly budget."
 ---
 
 ## Summary

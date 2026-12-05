@@ -38,6 +38,12 @@ claims:
     when: 2026-12-08
     source: sources/2026-12-08-standup.md
     quote: "Auditor: the kickoff notes went out."
+  - says: about
+    to: "organization/decisions/budget"
+    basis: written
+    when: 2026-11-15
+    source: sources/2026-11-15-org-chart.md
+    quote: "The kickoff notes and the vendor memo are both about the budget."
 ---
 
 ## Summary

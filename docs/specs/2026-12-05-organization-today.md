@@ -289,3 +289,27 @@ any opinion about a person; sending anything; the assistant's look-around
     differs already turns the answer to `differ`. Falsifier: on a real folder, two or more
     self-stated "decides" answers turn out wrong once another seat is asked; then holders are
     worked out without the answer under judgement.
+- 2026-12-05: the lead used the merged tab as an outside engineer on the Korean hand-test folder
+  and found words and marks a first-time reader could not read; corrected:
+  - Under the title one sentence says what the page is for, written to read whole if the title
+    is one day left to the rail (the owner asked whether a destination needs its name printed at
+    all; undecided, so the title stays).
+  - The section and kind names are plain words the owner chose: To check first; Promise past due,
+    Work relies on it with no clear answer, Goals that clash, Work piled on one seat, Much rests
+    on something heard once. A blocked promise not yet late is named Promise due soon, since
+    "past due" on a promise due tomorrow would be false.
+  - Each risk says why it matters in one sentence from its own facts (the work that rests on it,
+    the relation nobody answers or the answers that differ, who opposes, how many things one seat
+    alone decides, how many documents rest on a thin answer), then whom to ask as its own
+    sentence; one message per shape in each locale, no grammar joined across locales.
+  - Thin and load-bearing counts a thin answer only on a relation what links to the document acts
+    through. The hand-test folder listed "sales lead, belongs to: sales team": a seat is linked
+    from everything it does, so its membership heard once passed the old rule though nothing
+    rests on it. Placement in the chart, who holds a seat, end days, steps, time, `about` and free
+    facts are left out; the fixture's case is now a decision four documents rest on.
+  - A key under the left column names the bars; new answers stand under their document once and
+    say their step in words; when every standing answer arrived in the window (`everyAnswerNew`),
+    one sentence replaces six rows of news.
+  - Questions asked of the person's own seat stand apart under Mine to answer; the seat counts are
+    bordered buttons whose names need no Korean particle; the field says that the next read takes
+    a note in, and so does the toast.

@@ -25,7 +25,7 @@
   "setAsideList": "따로 둔 기록",
   "readSources": "새 자료 읽기",
   "readSourcesLine": "새 자료 {count}개 읽기",
-  "repairLine": "따로 둔 것 {count}개 고쳐 달라고 요청",
+  "repairLine": "Atlas가 받아들이지 못한 기록 {count}줄을 고쳐 달라고 요청했어요",
   "readScope": "한 번에 {count}개까지 읽어요. 남은 {rest}개는 이어서 읽을 수 있어요.",
   "transfer": "에이전트가 읽은 내용은 그 에이전트가 쓰는 AI 서비스로 전송돼요. Atlas는 이 전송을 기록하지 않아요.",
   "turnRunning": "에이전트가 아직 작업 중이에요.",
@@ -597,47 +597,42 @@
   },
   "today": {
     "title": "오늘",
-    "purpose": "깨질 수 있는 것, 주고받을 약속, 이번 주에 들어온 것을 아침마다 한곳에서 봐요.",
+    "purpose": "먼저 챙길 것, 주고받을 약속, 최근 7일 동안 들어온 것을 아침마다 한곳에서 봐요.",
     "nothingReadTitle": "아직 읽은 자료가 없어요",
     "nothingReadBody": "조직 탭에서 자료를 먼저 읽으세요. 읽고 나면 오늘 챙길 것이 여기에 보여요.",
     "reading": "폴더를 읽는 중",
     "field": {
       "label": "방금 들은 것을 적으세요",
-      "enter": "Enter를 누르면 메모로 남아요",
-      "kept": "메모로 남겼어요: {file}",
+      "kept": "메모로 남겼어요. 다음 「{read}」 때 기록에 들어가요({file}).",
       "undo": "되돌리기",
       "undone": "메모를 되돌렸어요",
       "undoRefused": "그 사이 메모가 바뀌어 그대로 두었어요",
-      "failed": "메모를 남기지 못했어요: {reason}"
+      "failed": "메모를 남기지 못했어요: {reason}",
+      "what": "Enter를 누르면 메모로 남고, 다음에 「{read}」 버튼을 누르면 기록에 들어가요."
     },
     "risks": {
-      "title": "깨질 수 있는 것",
-      "rests": "답 {count}개가 이 자리에 기대요",
+      "title": "먼저 챙길 것",
       "restsOn": "근거 보기",
       "copyAsk": "물어볼 것 복사",
       "copied": "물어볼 것을 복사했어요",
-      "ask": "{seats}에게 묻기",
       "askMore": "{seats} 외 {count}",
       "nobodyToAsk": "물을 사람 없음: 알아 두라고 보여 줘요",
       "openInOrganization": "조직에서 열기",
       "close": "닫기",
-      "listLabel": "깨질 수 있는 것, 순서대로",
+      "listLabel": "먼저 챙길 것, 순서대로",
       "nobodySaid": "아직 아무도 말하지 않았어요",
       "late": "{days}일 지남",
       "soon": "{days, plural, =0 {오늘까지} other {#일 남음}}",
       "due": "{date}까지",
-      "differ": "{first} 또는 {second}",
-      "unknown": "{says}: 모름",
-      "linked": "{count}곳이 여기에 기대요",
       "kinds": {
-        "blocked": "막힘",
-        "differingOnPath": "길 위의 어긋남",
-        "opposed": "맞섬",
-        "oneSeat": "한 자리에 몰림",
-        "thinLoadBearing": "약한데 큰 것"
+        "blocked": "기한 지난 약속",
+        "blockedSoon": "기한이 다가온 약속",
+        "differingOnPath": "일이 기대는데 답이 없는 것",
+        "opposed": "서로 부딪히는 목표",
+        "oneSeat": "한 자리에 몰린 일",
+        "thinLoadBearing": "한 번 들은 말에 많이 기대는 것"
       },
-      "askTo": "물어볼 사람: {seats}",
-      "answer": "{says}: {answer}"
+      "askTo": "물어볼 사람: {seats}"
     },
     "promises": {
       "title": "약속",
@@ -658,14 +653,17 @@
     "new": {
       "title": "최근 7일 동안 들어온 것",
       "since": "{date}부터",
-      "more": "{total}개 중 {shown}개"
+      "more": "{total}개 중 {shown}개",
+      "allNew": "기록 {total}개가 모두 최근 7일 동안 읽은 자료에서 나왔어요. 새로 들어온 것을 따로 고르지 않아요."
     },
     "ask": {
       "title": "물어볼 것",
-      "onRisk": "깨질 수 있는 것에 걸림",
+      "onRisk": "먼저 챙길 것과 이어진 질문",
       "all": "모두 {total}개",
       "seat": "{seat} {count}",
-      "beforeMeeting": "{seat}와 만나기 전에"
+      "mine": "내가 답할 것",
+      "seatLink": "{seat} {count}: 미팅 준비",
+      "bySeat": "자리별 미팅 준비"
     },
     "drafts": {
       "title": "기다리는 초안"
@@ -677,6 +675,29 @@
       "sentence": "최근 7일 동안 들어온 것도, 기한이 지난 약속도 없어요",
       "nextDays": "앞으로 닷새",
       "noneNew": "새로 들어온 것 없음"
+    },
+    "why": {
+      "late": "{subject}: 기한이 {days}일 지났는데 아직 끝나지 않았어요.",
+      "soon": "{subject}: {days, plural, =0 {오늘이 기한인데} =1 {내일이 기한인데} other {기한이 #일 남았는데}} 아직 끝나지 않았어요.",
+      "lateHere": "기한이 {days}일 지났는데 아직 끝나지 않았어요.",
+      "soonHere": "{days, plural, =0 {오늘이 기한인데} =1 {내일이 기한인데} other {기한이 #일 남았는데}} 아직 끝나지 않았어요.",
+      "unknown": "{works}{more, plural, =0 {} other { 외 #곳}}에 필요한 {subject}: {says, select, access_granted_by {누가 접근 권한을 주는지} decided_by {누가 정하는지} other {답이 무엇인지}} 아직 아무도 말하지 않았어요.",
+      "differ": "{works}{more, plural, =0 {} other { 외 #곳}}에 필요한 {subject}: {relation}에 대한 말이 서로 달라요({answers}).",
+      "opposedBy": "{subject} 목표는 {opposers} 쪽의 반대에 부딪혀, 이 목표로 가는 일이 막힐 수 있어요.",
+      "pulls": "{subject}, {other}: 두 목표가 서로 부딪혀서 한쪽으로 가는 일이 다른 쪽을 되돌릴 수 있어요.",
+      "oneSeat": "{subject} 한 자리만 정하거나 허락하는 일이 {count}가지라서, 이 자리가 비면 모두 멈춰요.",
+      "thin": "{count}곳이 {subject}에 기대는데, 이 답은 한 번 들은 말뿐이에요({relation}: {answer}).",
+      "ask": "{seats}에게 물어보세요.",
+      "yours": "내가 움직일 차례예요.",
+      "withNext": "{why} {next}"
+    },
+    "key": {
+      "label": "얼마나 믿을 만한지",
+      "firm": "직접 봤거나 두 곳 이상에서 들음",
+      "stated": "문서나 당사자 한 곳에서 들음",
+      "thin": "남의 일을 한 번 들었거나 오래됨",
+      "differ": "말이 서로 다름",
+      "notKnown": "아무도 말하지 않음"
     }
   },
   "steps": {

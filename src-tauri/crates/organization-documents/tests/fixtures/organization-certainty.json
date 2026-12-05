@@ -83,6 +83,26 @@
       "differing": []
     },
     {
+      "slug": "organization/commitments/kickoff-notes",
+      "says": "about",
+      "answer": "Budget",
+      "to": "organization/decisions/budget",
+      "step": "stated",
+      "voices": [
+        {
+          "basis": "written",
+          "by": null,
+          "source": "sources/2026-11-15-org-chart.md",
+          "newest": "2026-11-15",
+          "ownGround": false
+        }
+      ],
+      "newest": "2026-11-15",
+      "daysOld": 25,
+      "fresh": true,
+      "differing": []
+    },
+    {
       "slug": "organization/commitments/ledger-access",
       "says": "promised_by",
       "answer": "Finance lead",
@@ -339,6 +359,26 @@
       ],
       "newest": "2026-12-08",
       "daysOld": 2,
+      "fresh": true,
+      "differing": []
+    },
+    {
+      "slug": "organization/commitments/vendor-memo",
+      "says": "about",
+      "answer": "Budget",
+      "to": "organization/decisions/budget",
+      "step": "stated",
+      "voices": [
+        {
+          "basis": "written",
+          "by": null,
+          "source": "sources/2026-11-15-org-chart.md",
+          "newest": "2026-11-15",
+          "ownGround": false
+        }
+      ],
+      "newest": "2026-11-15",
+      "daysOld": 25,
       "fresh": true,
       "differing": []
     },
@@ -965,6 +1005,26 @@
     },
     {
       "slug": "organization/work/intake",
+      "says": "needs",
+      "answer": "Budget",
+      "to": "organization/decisions/budget",
+      "step": "stated",
+      "voices": [
+        {
+          "basis": "written",
+          "by": null,
+          "source": "sources/2026-11-15-org-chart.md",
+          "newest": "2026-11-15",
+          "ownGround": false
+        }
+      ],
+      "newest": "2026-11-15",
+      "daysOld": 25,
+      "fresh": true,
+      "differing": []
+    },
+    {
+      "slug": "organization/work/intake",
       "says": "takes",
       "answer": "two days",
       "to": null,
@@ -1087,6 +1147,26 @@
       ],
       "newest": "2026-11-30",
       "daysOld": 10,
+      "fresh": true,
+      "differing": []
+    },
+    {
+      "slug": "organization/work/refunds",
+      "says": "needs",
+      "answer": "Budget",
+      "to": "organization/decisions/budget",
+      "step": "stated",
+      "voices": [
+        {
+          "basis": "written",
+          "by": null,
+          "source": "sources/2026-11-15-org-chart.md",
+          "newest": "2026-11-15",
+          "ownGround": false
+        }
+      ],
+      "newest": "2026-11-15",
+      "daysOld": 25,
       "fresh": true,
       "differing": []
     }

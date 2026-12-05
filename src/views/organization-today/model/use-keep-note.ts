@@ -13,7 +13,7 @@ const noteSlug = (path: string) => path.replace(/\.md$/u, '');
  * Keeps a typed sentence as a dated note through the folder's one typed-note path
  * (`sources/notes/<today>-<n>.md`, create-only), as Add sources does; it starts no agent and sends
  * nothing. The note is marked as the app's own write, so the folder's change toasts stay quiet, and
- * a toast says where it went with Undo. Undo takes the note back only while it still holds exactly
+ * a toast says that the next read of new sources takes it in, with its file and Undo. Undo takes the note back only while it still holds exactly
  * what was typed: a note an agent or the person changed since is left alone and the toast says so.
  * Answers whether the note was kept.
  */
@@ -24,6 +24,7 @@ export function useKeepNote({ rootPath, removeFile, onChanged }: {
   onChanged: () => void;
 }) {
   const t = useTranslations('organization.today.field');
+  const organization = useTranslations('organization');
   const toast = useToast();
   const { markSelfWrite, unmarkSelfWrite } = useLocalVaultActions();
   const lastToastRef = useRef<string | null>(null);
@@ -57,7 +58,7 @@ export function useKeepNote({ rootPath, removeFile, onChanged }: {
         return createTauriVaultTextFile(rootPath, relativePath, content);
       }, todayStamp(), text);
       for (const slug of tried.slice(0, -1)) unmarkSelfWrite(slug);
-      const shown = toast.show(t('kept', { file: path.split('/').pop() ?? path }), 'success', { label: t('undo'), onClick: () => void undo(path, text) });
+      const shown = toast.show(t('kept', { read: organization('readSources'), file: path.split('/').pop() ?? path }), 'success', { label: t('undo'), onClick: () => void undo(path, text) });
       if (lastToastRef.current !== null && lastToastRef.current !== shown) toast.dismiss(lastToastRef.current);
       lastToastRef.current = shown;
       onChanged();
@@ -67,5 +68,5 @@ export function useKeepNote({ rootPath, removeFile, onChanged }: {
       toast.show(t('failed', { reason: error instanceof Error ? error.message : String(error) }), 'error');
       return false;
     }
-  }, [markSelfWrite, onChanged, rootPath, t, toast, undo, unmarkSelfWrite]);
+  }, [markSelfWrite, onChanged, organization, rootPath, t, toast, undo, unmarkSelfWrite]);
 }
