@@ -919,10 +919,8 @@ fn a_seat_others_stand_with_is_a_hub_and_one_standing_with_another_hub_keeps_its
 /// change in the picture is a diff of the file; `ATLAS_WRITE_DENSE_MAP=1` rewrites it.
 #[test]
 fn the_folder_mostly_without_units_is_the_painters_fixture() {
-    let shape: serde_json::Value = serde_json::from_str(include_str!(
-        "fixtures/most-documents-without-a-unit.json"
-    ))
-    .unwrap();
+    let shape: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/most-documents-without-a-unit.json")).unwrap();
     let input = without_units();
     let layout = layout_by_unit(&input);
     let documents: Vec<serde_json::Value> = shape["documents"]
@@ -964,6 +962,10 @@ fn the_folder_mostly_without_units_is_the_painters_fixture() {
         let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
             "../../../src/widgets/organization-map/ui/most-documents-without-a-unit.map.json",
         );
+        #[allow(
+            clippy::disallowed_methods,
+            reason = "a test rewriting its own fixture in the repository, not a vault file"
+        )]
         std::fs::write(file, &text).unwrap();
     }
     assert_golden(
