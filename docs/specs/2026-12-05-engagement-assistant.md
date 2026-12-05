@@ -19,14 +19,9 @@ day they asked for two more things, and this plan now holds all three:
   tab. A bot is a named helper for one organization folder: it runs the automations it is
   given, can be talked to, and, when switched on, looks around at set times and says what
   it found.
-- **Automations in an organization folder are assembled from blocks on a canvas**, read
-  left to right, in the manner of the block-assembly automation tools. Each is a Markdown
-  file in the folder. The two-lane list and three-slot builder of the codebase mode do not
-  appear in an organization folder.
-- **An automation can be connected to the services the person uses**: a block fetches
-  from, or sends to, a service the person connected themselves, or an address they typed.
-  Nothing leaves that the person did not connect and switch on, and every send is written
-  to a local log.
+- **Automations are assembled from blocks on a canvas** and can reach the services the
+  person connected. That is its own plan, `docs/specs/2026-12-05-block-automations.md`,
+  for both kinds of folder; this plan is about the bot that runs them.
 - **Limits are enforced where a tool is called**, not in a prompt: the person, never the
   model, fixes where a send goes; no block runs code; and where a turn runs (this
   computer's model, the person's own key, the person's coding agent) is chosen per bot and
@@ -81,93 +76,16 @@ risk (OWASP Top 10 for Agentic Applications, 2025, ASI06).
 
 ## What is built
 
-### 1. Automations as blocks
+### 1. Automations
 
-`/automations` in an organization folder is a canvas. An automation is one file,
-`automations/<name>.md`: its frontmatter is the blocks and the lines between them, its
-body holds the instructions the person wrote for its AI steps. The blocks are a closed
-set; a file with a block or a field outside it is refused with the field named beside the
-file, and its valid neighbours still work.
+Assembled from blocks on a canvas, in both kinds of folder, and connected to the services
+the person set up: `docs/specs/2026-12-05-block-automations.md` owns the blocks, the
+screen, the connections and their rules. What this plan's first draft called a playbook is
+an automation whose Start is "by hand". A new organization folder gets six ready-made ones
+from the template: after a meeting, the weekly note, a follow-up on a promise, a scope
+answer that says no, a note for the product team, a handover.
 
-| Block | Choices (fixed lists Atlas computes) |
-|---|---|
-| **Start** | at set times; when a source file arrives; when a promise nears its due day; when two accounts newly differ; when a measure moves away from its target; by hand |
-| **Read** | the new sources; the record around them; a process; a goal's measures |
-| **Branch** | a condition Rust answers with no model: anything differs from the record, anything is past due, anything is new, a measure is outside its target |
-| **AI step** | an instruction in the person's own words, and the bot that does it |
-| **Make** | a draft in Deliverables; proposed records for review; a line on Today |
-| **Ask me** | stops until the person says yes; an unanswered question is never a yes |
-| **Connect** | fetch from a service the person connected; send to a service the person connected; send to an address the person typed |
-
-The screen: the folder's automations as a list at the left; the block kinds to add above
-the canvas; the pressed block's settings at the right in plain words with an example in
-every empty field; the automation's name, its switch and **Run once to try** at the top;
-under the canvas one sentence, composed from the blocks, of what will happen when it is
-on. Blocks sit on one grid and lines never pass through a block or a word. A person with
-no automation sees the one that fits their folder drawn large, with what it would have
-found on their own records had it been on, and other starting points as small chains.
-
-Rules:
-
-- **A new automation is saved switched off.** Turning it on is its own press.
-- **Run once to try writes nothing.** It shows on each block what that block produced,
-  which way a branch went, and the draft a Make block would have written, with a button
-  that saves that draft. An AI step in a trial is a real turn; the sentence beside the
-  button says what it sends and where.
-- **No block runs code or installs anything.**
-- **A Connect block reaches only what the person set up** (see "Connections").
-- **"Accounts differ" stops for the person by default**: the ready-made automations put
-  Ask me before a draft on that branch, because a summary is most often wrong exactly
-  where the record and the new source disagree. The other branch leaves a line on Today.
-- What was a playbook in this plan's first draft is an automation whose Start is "by
-  hand". A new organization folder gets six ready-made ones from the template: after a
-  meeting, the weekly note, a follow-up on a promise, a scope answer that says no, a note
-  for the product team, a handover.
-
-The codebase mode keeps its When, Do, Then builder (decision 0891a70d); this canvas
-narrows that decision to folders that are not organization folders.
-
-### 2. Connections
-
-The owner ruled on 2026-12-05 that connecting outside services belongs in this: an
-automation that cannot reach the tools the customer works in is not what was asked for.
-The project's promise is that nothing leaves silently, that every transfer is chosen and
-logged on this computer; it was never that nothing leaves.
-
-What a Connect block can reach:
-
-- **A service the person attached**: the folder's MCP servers, which the Agents tab already
-  lets a person attach, switch on and allow on this Mac, with tokens in the keychain and
-  only their names in the folder. The block names one server, one of its tools, and the
-  fields to pass. Fetching (a page, an issue list, a calendar day) feeds a Read; sending
-  (a message, a page, an issue, a mail through the person's own mail server) ends a path.
-- **An address the person typed**: one request to an `https` address, for the incoming
-  addresses that chat and ticket tools give out. The body is what the block shows.
-
-The rules, each enforced where the call is made:
-
-1. **The person fixes the destination.** The server, the tool, the channel or address are
-   fields of the block, typed or picked by the person and saved in the automation's file.
-   Nothing an AI step wrote can become a destination, and nothing read from a source can.
-2. **What is sent is what the block shows.** A send block's settings show the text or the
-   draft that will go, and a trial shows it filled in and sends nothing.
-3. **A send is allowed per computer.** An automation that holds a send block is off on a
-   computer until its person allows it there, as an attached server is now; a file that
-   arrives through Git with a new destination asks again.
-4. **A new send block is placed after Ask me.** The person may remove that stop for an
-   automation they trust; the screen then says in one sentence that it will send without
-   asking, and to where.
-5. **Every send is logged on this computer**: when, which automation, where to, and what
-   was sent. The log is the local audit log the app already keeps; a bot's page and the
-   automation's run history read it.
-6. **A token never enters a file or a request an AI step can read.**
-
-What cannot be built on a folder of files, said on the screen where a person would look
-for it: an outside service cannot push an event into Atlas (there is no server to receive
-it), so "when something happens there" is a fetch at set times while the app is open; and
-nothing runs while the app is closed until the second version's decision.
-
-### 3. Bots
+### 2. Bots
 
 A new destination on the rail, shown in an organization folder, in the app only. A bot is
 one file, `bots/<name>.md`: its name, one sentence of what it is for, the hours it looks
@@ -188,7 +106,7 @@ find now, and the three things a bot does.
   is written into the folder as a record or as an edit to an automation, where the person
   can see it.
 
-### 4. The look-around
+### 3. The look-around
 
 Off until the person turns a bot on. When on:
 
@@ -212,7 +130,7 @@ Off until the person turns a bot on. When on:
 - **What it cost**: each look shows when it ran, whether a model turn ran, and what was
   reported used; one switch turns the bot off.
 
-### 5. A run and its fence
+### 4. A run and its fence
 
 One run of an automation is fenced where the tool is called: a Make block of a draft may
 write one new file under `deliverables/` and nothing else; a Make block of proposed
@@ -220,7 +138,7 @@ records writes through the organization write tools whose judge it must pass; a 
 Today is local state; a Connect block makes the one call its fields name. Every line of a draft cites a claim whose quote the judge found; a
 line without one is left out and counted, as the report does now. Undo takes the run back.
 
-### 6. What Atlas remembers for a bot
+### 5. What Atlas remembers for a bot
 
 Per person, on this computer, beside the folder's other local state: when each look ran and
 what it found, and which findings were dismissed. Never facts about the customer; those
@@ -272,7 +190,7 @@ against the coding agent on the same sources before this ships as a recommendati
 - **Talking to a bot from a messenger or a phone.** Sending a finished draft to a channel
   is a Connect block; a conversation carried over a third party's service is another
   thing, with a customer's facts passing through it both ways. A decision record first.
-- **Receiving an event pushed by an outside service**, for the reason in "Connections".
+- **Receiving an event pushed by an outside service**, for the reason the automation plan gives.
 - **A registry of other people's automations or bots, a model loop of Atlas's own, a
   block that calls an address or runs a script.**
 - **Dragging on a narrow window.** Below the width where the canvas and its settings fit
@@ -297,6 +215,9 @@ against the coding agent on the same sources before this ships as a recommendati
 | A send failed | The run stops at that block with the service's answer; nothing is retried by itself; the draft is kept |
 
 ## Acceptance criteria
+
+Criteria 1 to 5 and 11 to 12 are the automation plan's and are kept here until that plan's
+slices carry them.
 
 1. An automation file with a block or field outside the lists is refused with the field
    named, and its neighbour that is valid is listed (Rust, golden).
@@ -335,21 +256,16 @@ against the coding agent on the same sources before this ships as a recommendati
 
 ## Slices
 
+After the automation plan's slices 1 to 5 (the file, the canvas, a trial, the AI step,
+connections):
+
 1. Today (merged separately): the gate's findings as plain rows, useful with no model.
-2. The automation file: its shape and judge in Rust, the six ready-made ones in the
-   template, the first screen and a read-only chain with its sentence.
-3. The canvas: add, connect, move and remove blocks, the settings column, save.
-4. Run once to try, a real run with its fence, the "by hand" start, Undo.
-5. Connections: send to a typed address, then fetch from and send through an attached
-   MCP server, each with its allow, its trial and its log. What leaves the machine
-   changes: a decision record and one independent review.
-6. The Bots destination: the bot file, the first screen, the page, giving it automations,
+2. The Bots destination: the bot file, the first screen, the page, giving it automations,
    the conversation. A route is added: a decision record and one independent review.
-7. Where a bot runs: the per-bot setting, turns on the local runner and on a key, and the
+3. Where a bot runs: the per-bot setting, turns on the local runner and on a key, and the
    trial that compares them on the same sources. It comes before any timed start is
    switched on by anyone inside a customer.
-8. Timed starts and the look-around: schedule, gate, the read-only session, findings,
-   dismissal, cost.
+4. The look-around: schedule, gate, the read-only session, findings, dismissal, cost.
 
 ## Risks
 
@@ -394,8 +310,8 @@ only open-source tools may be studied, with no copyright question left open.
 - 2026-12-05, later still: the first revision held "no block sends" as a fixed limit, which
   was the lead's reading and not the owner's. Told that the mocks therefore could not
   connect to other services, the owner ruled that what can be built should be, and that a
-  person connecting their own services must be possible. "Connections" and the Connect
-  block were added; the limit became "a model is served no tool that sends, and a send
+  person connecting their own services must be possible. Connections and the Connect
+  block were added (now in the automation plan); the limit became "a model is served no tool that sends, and a send
   goes only where the person fixed". Dissent kept: a folder of a customer's internal
   facts gains a way out, and an automation the person stops reading can send a wrong
   summary. Falsifier: in the three-day trial a send goes out that its person would not
