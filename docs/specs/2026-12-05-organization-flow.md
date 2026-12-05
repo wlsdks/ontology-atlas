@@ -218,3 +218,22 @@ process on one drawing.
 
 - 2026-12-05: first draft, after the owner asked whether the organization folder really
   helps a deployed engineer and said the ontology alone must make the flow understood.
+- 2026-12-05: the shape and the answer built. Decided beyond the plan: `if` is at most
+  80 visible characters, a fact's value's limit, and is refused on every word but `then`
+  (`if-not-on-then`, `bad-if`); the three words on another type keep the table's
+  `unknown-relation`, and a target of the wrong type `target-type`; a work `part_of` itself
+  is `part-of-itself`, every `part_of` on a ring is `part-of-ring` (no one claim of a ring is
+  more wrong than another), and a `then` whose ends share no process is
+  `then-across-processes`. Every one is set aside at a write, never refused: the two that read
+  other documents depend on writes the same turn may still bring. Only claims no person ruled
+  out count for the ring and the process, whatever their dates. The process itself is a step
+  of its own flow only when a `then` joins it to a step, and is never counted. The walk that
+  finds returns follows written arrows first, so the manual's order decides which arrow of a
+  loop returns. A step rests on its `part_of`, its arrows and its doers; only written needs
+  an arrow with a seen claim going around it; only seen or said is marked only where the
+  process has a written arrow; a `steps` answer is compared with the count of its own basis,
+  or with all steps when none rests on that basis. The report and the brief before a meeting
+  leave `then` and a step's `part_of` out of their places, and the brief out of a seat's last
+  word; the overview, the signals and the Map read them as any relation, and the org chart
+  reads only units. The find request's words are English in every locale, and the read
+  request's new step is English in its Korean text too, until Korean wording is written.

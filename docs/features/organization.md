@@ -591,8 +591,14 @@ measure on that goal: what is counted with its unit, each value with the day it
 was read, the number to reach with the day it is judged, all under one name; a
 value said with words around it is a reading only when the source gives the
 number, the words kept in the quote; when the source does not say what is
-counted, the reading is written and the question asked on the goal. It hands
-over `organization/_template.md`. The conversation shows the request as one line,
+counted, the reading is written and the question asked on the goal. In the
+step after the measures it asks, for each piece of recurring work a source
+describes in order, for the steps as work documents `part_of` it, each `then`
+with its quote and an `if` where the source gives a condition, the manual's
+path and an observed path as separate claims with their own basis, no step a
+source does not name, and an open question where the order is unclear (see
+[Flow](#flow-the-order-of-work)); those words are English in the Korean request
+too. It hands over `organization/_template.md`. The conversation shows the request as one line,
 Read 2 new sources (a repair turn: Ask to correct 3 set aside), with See what
 was sent, which opens the whole request in a dialog; the agent receives it
 unchanged.
@@ -866,6 +872,112 @@ it is this page's last hand write; receipts live in memory only. Undo is
 `organization_undo_hand_write`, as on the Map: it takes the three files back
 only while each is the version the write left, and a refused Undo says the
 file changed since and changes nothing.
+
+## Flow: the order of work
+
+A piece of recurring work can say its steps and their order
+([the plan](../specs/2026-12-05-organization-flow.md)): a step is a `work`
+document that is `part_of` its process, a step says `then` of the step a case
+goes to next, and a goal says `changes` of the step or process it means to
+change. Each is a claim with its basis, date, file and quote, so the manual's
+path and the path the engineer saw stand side by side. The Flow tab that draws
+them is not built yet; the Map shows them as ordinary relations.
+
+### The shape
+
+| type | says | value | how many |
+|---|---|---|---|
+| work | `part_of` | → work: the process this step belongs to | one |
+| work | `then` | → work: the step a case goes to next | many |
+| goal | `changes` | → work: the step or process this goal means to change | many |
+
+A `then` claim may carry `if`: the condition under which a case goes that way,
+one line as the source gives it, at most 80 visible characters (a fact's
+value's limit; it is a label on an arrow). A unit's `part_of` keeps its own
+row and meaning.
+
+| code | when |
+|---|---|
+| `unknown-relation` | `part_of` on a type other than a unit or a work, `then` on any type but a work, `changes` on any type but a goal |
+| `target-type` | a `then` or a work's `part_of` to anything but a work, a `changes` to anything but a work |
+| `if-not-on-then` | `if` on any other word, a fact and a measure word among them |
+| `bad-if` | an `if` that is empty or over 80 visible characters |
+| `then-to-itself` | a `then` to its own document |
+| `part-of-itself` | a work `part_of` itself |
+| `part-of-ring` | a work `part_of` that closes a ring: every `part_of` on the ring |
+| `then-across-processes` | a `then` whose two ends are not both `part_of` one work, and neither is the work the other is `part_of` |
+
+The last two read every work document of the folder: only claims no person
+ruled out count, every kept `part_of` counts whatever its dates, and a ring is
+judged first, so a `part_of` on a ring makes no process. Every code is set
+aside at a write, never refused: the two that read other documents depend on
+writes the same turn may still bring, and the folder's next read judges them
+again. `steps` and `takes` are unchanged.
+
+Which answers read the new words: the overview and the Map's input list them
+as any relation (`then` and a step's `part_of` are lines between work
+documents); the signals treat them as any relation (two standing `part_of`
+answers of a step differ); the org chart reads only units' `part_of`; the
+report and the brief before a meeting list no step: neither lists a `then` or a
+step's `part_of` among its places, and the brief leaves them out of a seat's
+last word. A step with no doer is "not known yet" in every answer, as any work
+with no `done_by` is. No answer of a folder without the new words changes: the
+existing golden files hold it.
+
+### The answer
+
+`organization_flow(rootPath, today)` reads the folder on the read pool and
+answers every process on `today`; a `today` that is not a date is refused as
+`organization-bad-today`. A process is a work another work's standing
+`part_of` names; processes come with the most steps first, then in the
+folder's order, and the work documents that have no step and are no step of
+another are listed under `withoutSteps`. Per process:
+
+- **steps**, in order: the layer (the longest way from a first step, a step no
+  `then` points to, with loops cut at the returning arrow), the doers (standing
+  `done_by` answers with their bases), the row (the first doer, or none), the
+  systems it uses, each `takes` answer, the bases it rests on (its `part_of`,
+  its arrows, its doers), and `onlyWritten` and `noDoer`;
+- **rows**: the doers in the order a case first reaches them, then "not known"
+  (`null`) when a step has no doer;
+- **arrows**: the bases, each `if` with its basis, `onlyWritten`,
+  `onlySeenOrSaid`, `returns`, and `skips`;
+- **gates**: each decision a step needs, its thresholds and who decides, each
+  with its bases, and whether accounts differ (the overview's own list);
+- **commitments**: the open ones about the process, a step, or a system a step
+  uses, with their due date and whether it has passed (the signals' own rule);
+- **goals** that change the process or a step, each measure with its latest
+  value, target and verdict from the measures' answer;
+- **count**: the steps resting on each basis, and each standing `steps` answer
+  whose number differs from the count of its basis.
+
+The four marks: `onlyWritten` is a step resting on written claims alone that
+an arrow with a seen claim goes around, and a written-only arrow touching such
+a step; `onlySeenOrSaid` is an arrow with no written claim in a process some
+written arrow has (a process with one account marks none); `noDoer` is a step
+with no standing `done_by`; `returns` is an arrow back to a step on the way to
+its start, the walk following written arrows first. `skips` lists, for an
+arrow with no written claim, the steps on a written way from its start to its
+end. The process itself is a step of its own flow only when a `then` joins it
+to one of its steps. The rules in full are the doc comment of
+`process_flow.rs`. A golden answer for a fixture folder with a manual's five
+steps, an observed path of three, a loop, a gate whose thresholds differ, a
+past-due commitment and a goal with a measure, and a second process with one
+account, is
+`src-tauri/crates/organization-documents/tests/fixtures/organization-flow.json`;
+its Map input is `organization-flow-map.json` beside it.
+
+### Find the flow in the sources
+
+`buildFindFlowRequest` (`src/views/organization-flow/lib/`) builds the request
+for one work: one turn that names the folder, the work, its existing steps and
+at most eight sources (those the work and its steps cite, newest first, then
+the newest files no claim cites; never a typed note) only inside fenced data
+blocks, hands over `organization/_template.md`, and asks for steps, their
+order and open questions inside `organization/work/` only. Its words are
+English in every locale; any other locale is asked for an answer in its own
+language. The button that sends it, after the same shape file refresh as Find
+measures in the sources, belongs to the Flow tab.
 
 ## Kept apart from code
 
