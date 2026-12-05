@@ -7,6 +7,9 @@ export type {
   OrganizationMapLink,
 } from './model/organization-map-input';
 export { linkStroke } from './model/link-stroke';
+export { familyHues } from './model/unit-places';
+export type { CaptionWords } from './ui/OrganizationMap';
+export { wayCardSide, type WayCardSide } from './model/way-card-side';
 export { TypeGlyphSvg } from './ui/TypeGlyphSvg';
 export { BasisStrokeSample } from './ui/BasisStrokeSample';
 export { DiffersMark } from './ui/DiffersMark';

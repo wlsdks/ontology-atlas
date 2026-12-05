@@ -2,8 +2,8 @@
  * The organization map (src/widgets/organization-map). Neutral inks at rest: a document's outline
  * names its family (who a rounded square, what is done a disc, what was decided, promised or wanted
  * a diamond), its type a glyph inside, never a hue; every line one thin solid stroke until it is
- * lit. The only colours at rest are the organization's two signals, accounts differ and past due,
- * and the selection's indigo ring. Titles take three steps: a unit's anchors the picture, a
+ * lit. The only colours at rest are each top-level unit's soft pool of light, the organization's
+ * two signals, accounts differ and past due, and the selection's indigo ring. Titles take three steps: a unit's anchors the picture, a
  * document many lines meet is next, the rest are quiet.
  * Numbers are world units at camera scale 1 unless they end in `-px` (screen pixels).
  */
@@ -17,6 +17,9 @@
     --organization-map-title-anchor: var(--color-text-primary);
     --organization-map-title-strong: var(--color-text-primary);
     --organization-map-link: var(--color-text-quaternary);
+    /* A line at rest between two families (or to a document in none): faint, so a unit's own
+       lines read first. A line whose accounts differ keeps the differ ink. */
+    --organization-map-link-faint: var(--color-border-strong);
     --organization-map-link-lit: var(--color-text-tertiary);
     --organization-map-stub: var(--color-text-tertiary);
     --organization-map-ground: var(--color-canvas);
@@ -24,17 +27,40 @@
     --organization-map-focus-ring: var(--color-indigo-focus-ring);
     --organization-map-differs: var(--color-organization-tension);
     --organization-map-past-due: var(--color-organization-past-due);
+    /* Each top-level unit's pool of light under its family: four cool hues (the plan's mock), so
+       amber and red stay the only warm marks; strongest at the family's centre, `-pool-alpha`,
+       and gone at its edge. The hue carries which family a document stands in, nothing more. */
+    --organization-map-pool-1: oklch(0.7 0.09 262);
+    --organization-map-pool-2: oklch(0.7 0.09 200);
+    --organization-map-pool-3: oklch(0.7 0.09 150);
+    --organization-map-pool-4: oklch(0.7 0.09 318);
+    --organization-map-pool-alpha: 0.16;
+    /* Under reduced transparency each pool is one flat, opaque tint of its hue with no fade. */
+    --organization-map-pool-solid: 0;
+    --organization-map-pool-flat-1: oklch(0.2 0.022 262);
+    --organization-map-pool-flat-2: oklch(0.2 0.022 200);
+    --organization-map-pool-flat-3: oklch(0.2 0.022 150);
+    --organization-map-pool-flat-4: oklch(0.2 0.022 318);
 
     /* The least node's radius, then one step wider per doubling of the lines meeting it (2, 4, 8):
        the busiest node is twice the quietest across. */
     --organization-map-node-radius: 14;
     --organization-map-node-step-ratio: 1.26;
+    /* The least radius of a unit's hub: a top-level unit's, and a unit inside another's (the
+       layout's room, src-tauri/src/organization/map.rs, assumes both). */
+    --organization-map-hub-radius-top: 28;
+    --organization-map-hub-radius-child: 22;
     /* When the least node's drawn radius falls below this, every node becomes a dot at once. */
     --organization-map-dot-below-px: 5;
     /* A press within this many pixels of a mark too small to aim at still takes it. */
     --organization-map-pick-min-px: 6;
     --organization-map-title-px: 11;
     --organization-map-title-gap-px: 4;
+    /* Titles are drawn at the layout's size times the zoom, so the room it kept holds; below this
+       size on screen a document's title is not drawn, and a unit keeps its name. */
+    --organization-map-title-min-px: 8;
+    /* How far every line keeps from a mark that is not its own end and from every title. */
+    --organization-map-line-clear: 4;
     --organization-map-link-label-px: 10;
     /* The alpha of everything a selection does not touch. */
     --organization-map-recede-alpha: 0.16;
@@ -58,5 +84,13 @@
     /* The least scale, as a share of the scale that fits every document. */
     --organization-map-zoom-out-ratio: 0.5;
     --organization-map-fit-margin-px: 56;
+  }
+}
+
+@layer base {
+  @media (prefers-reduced-transparency: reduce) {
+    :root {
+      --organization-map-pool-solid: 1;
+    }
   }
 }

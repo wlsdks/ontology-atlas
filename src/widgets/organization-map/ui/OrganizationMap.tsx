@@ -21,6 +21,7 @@ import {
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { MOTION } from '@/shared/motion/tokens';
 
+import { ARRIVAL_ZOOM_FROM, membersIn, stepArrival, unitsIn } from '../model/arrival';
 import { createFrameLoop, type FrameLoop } from '../model/frame-loop';
 import { documentAt, onSelectionRing } from '../model/hit-test';
 import {
@@ -33,8 +34,12 @@ import {
   viewOf,
   worldToScreen,
   zoomTargetAbout,
+  type CoveredEdges,
   type Viewport,
+  type WorldBounds,
 } from '../model/map-camera';
+import { createLineRouter, type LineRoute, type LineRouter } from '../model/line-route';
+import { sceneExtent, scenePools, sceneRooms } from '../model/map-scene';
 import {
   beginNodeDrag,
   createNodeMotion,
@@ -46,12 +51,13 @@ import {
   stepNodeMotion,
   type NodeMotion,
 } from '../model/node-motion';
-import type { MapPoint, MapPosition, OrganizationMapDocument, OrganizationMapLink } from '../model/organization-map-input';
+import type { MapPoint, MapPosition, OrganizationMapDocument, OrganizationMapDocumentType, OrganizationMapLink } from '../model/organization-map-input';
 import { finitePositions, placeDocuments, placementChanged } from '../model/placement';
 import { forgetRemovedEmphasis, litSet, stepEmphasis, stepLineLit, stubAngles } from '../model/map-focus';
-import { nodeRadius } from '../model/node-shape';
+import { markRadius } from '../model/title-box';
+import { captionParts, familyHues, type CaptionSignal } from '../model/unit-places';
 import { stepWayLight, wayLightOf, type MapWays, type WayLight } from '../model/way-light';
-import { differingEnds, paintOrganizationMap, type OrganizationMapFrameReport } from './paint-organization-map';
+import { differingEnds, paintOrganizationMap, PaintScratch, titleRoomWidth, type MapCaption, type MapPool, type OrganizationMapFrameReport } from './paint-organization-map';
 import { readOrganizationMapTokens, type OrganizationMapTokens } from './read-organization-map-tokens';
 import { useOrganizationMapTestability, type OrganizationMapTestability } from './use-organization-map-testability';
 
@@ -98,6 +104,18 @@ export interface OrganizationMapProps {
   ways?: MapWays | null;
   /** Screen pixels at the top the way card covers (0 without it): the ways' documents are kept below it. */
   topInsetPx?: number;
+  /** Screen pixels at the left the floating list covers: the fit and every reveal keep clear of it. */
+  leftInsetPx?: number;
+  /** Screen pixels at the bottom the key, or a way card docked there, covers. */
+  bottomInsetPx?: number;
+  /** The words of a unit's caption: a count by type, the total, a signal's count. */
+  captionWords?: CaptionWords;
+}
+
+export interface CaptionWords {
+  count: (type: OrganizationMapDocumentType, count: number) => string;
+  total: (count: number) => string;
+  signal: (kind: CaptionSignal, count: number) => string;
 }
 
 export interface MapPicking {
@@ -115,11 +133,18 @@ export interface OrganizationMapControls {
   focusDocument: (slug: string | null) => void;
   /** The world point at the middle of what the map shows clear of the panel. */
   centre: () => MapPoint;
+  /** Moves the camera to a unit: its hub and the documents whose home it is, in the free ground. */
+  showUnit: (slug: string) => void;
+  /** The box round the given documents on screen now, in the map's pixels, or `null`. */
+  screenBox: (slugs: Iterable<string>) => { left: number; top: number; right: number; bottom: number } | null;
 }
 
 /** The camera's glide after a flick: the spring's ω is 1/τ, so the glide is one exponential, as a scroll view's. */
 const MOMENTUM_TAU_MS = MOTION.base.duration * 1000;
 const DRAG_HISTORY_MS = 120;
+/** How long a frame may spend routing lines before it draws. */
+const ROUTE_SLICE_MS = 4;
+const STRAIGHT_ROUTE: LineRoute = { along: 0.5, bend: 0, blocked: false };
 
 interface PointerGesture {
   pointerId: number;
@@ -180,6 +205,22 @@ export function OrganizationMap(props: OrganizationMapProps) {
     pendingAt: null as MapPoint | null,
     /** The answered ways' light, or `null`. */
     way: null as WayLight | null,
+    /** Each link's route clear of marks and titles, by its index; routed when positions settle. */
+    routes: [] as LineRoute[],
+    /** Routing in progress, a slice a frame, or `null` once every line is routed. */
+    router: null as LineRouter | null,
+    lastLinks: [] as readonly OrganizationMapLink[],
+    /** A drag moved documents since the routes were made: route again once they settle. */
+    routesStale: false,
+    familyOf: new Map<string, string | null>(),
+    hues: new Map<string, number>(),
+    pools: [] as MapPool[],
+    captions: new Map<string, MapCaption>(),
+    /** The box round every mark and title, which the camera fits. */
+    extent: null as WorldBounds | null,
+    scratch: new PaintScratch(),
+    /** 0 to 1: how far opening has settled (`arrival.ts`). */
+    arrival: 1,
   });
   // The frame loop and handlers read the latest props through the ref; written after each render.
   useLayoutEffect(() => {
@@ -204,8 +245,29 @@ export function OrganizationMap(props: OrganizationMapProps) {
         (button ?? canvasRef.current)?.focus({ preventScroll: true });
       },
       centre: () => {
-        const inset = state.props.rightInsetPx ?? 0;
-        return screenToWorld(viewOf(state.camera), state.viewport, { x: (state.viewport.width - inset) / 2, y: state.viewport.height / 2 });
+        const covered = coveredOf(state);
+        return screenToWorld(viewOf(state.camera), state.viewport, { x: covered.left + (state.viewport.width - covered.left - covered.right) / 2, y: covered.top + (state.viewport.height - covered.top - covered.bottom) / 2 });
+      },
+      showUnit: (slug) => {
+        showUnit(state, slug);
+        state.loop?.wake();
+      },
+      screenBox: (slugs) => {
+        const view = viewOf(state.camera);
+        let box: { left: number; top: number; right: number; bottom: number } | null = null;
+        for (const slug of slugs) {
+          const place = drawnPosition(state.motion, slug);
+          if (!place) continue;
+          const at = worldToScreen(view, state.viewport, place);
+          if (!box) box = { left: at.x, top: at.y, right: at.x, bottom: at.y };
+          else {
+            box.left = Math.min(box.left, at.x);
+            box.top = Math.min(box.top, at.y);
+            box.right = Math.max(box.right, at.x);
+            box.bottom = Math.max(box.bottom, at.y);
+          }
+        }
+        return box;
       },
     };
   }, []);
@@ -238,7 +300,21 @@ export function OrganizationMap(props: OrganizationMapProps) {
         else moving = true;
       }
       const degreeOf = (slug: string) => state.degree.get(slug) ?? 0;
-      if (stepNodeMotion(state.motion, dt, state.reducedMotion, tokens.motion, degreeOf)) moving = true;
+      const nodesMoving = stepNodeMotion(state.motion, dt, state.reducedMotion, tokens.motion, degreeOf);
+      if (nodesMoving) moving = true;
+      if (state.arrival < 1) {
+        state.arrival = state.reducedMotion ? 1 : stepArrival(state.arrival, dt);
+        moving = true;
+      }
+      // A drag's lines keep their shape while it moves; once everything settles they are routed again.
+      if (nodesMoving || state.gesture?.draggingNode) state.routesStale = true;
+      if (nodesMoving) relightPools(state, canvas);
+      else if (state.routesStale && !state.gesture?.draggingNode) reroute(state, canvas);
+      if (state.router) {
+        const started = performance.now();
+        if (state.router.step(() => performance.now() - started < ROUTE_SLICE_MS)) state.router = null;
+        else moving = true;
+      }
       const picking = state.props.picking;
       const way = state.way;
       if (way && stepWayLight(way, dt, state.reducedMotion)) moving = true;
@@ -267,7 +343,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
         documents: state.props.documents,
         links: state.props.links,
         positionOf: (slug) => drawnPosition(state.motion, slug),
-        emphasisOf: (slug) => state.emphasis.get(slug) ?? 1,
+        emphasisOf: (slug) => (state.emphasis.get(slug) ?? 1) * arrivalOf(state, slug),
         lineLitOf,
         differsSlugs: state.differs,
         pointer: state.pointer,
@@ -282,6 +358,12 @@ export function OrganizationMap(props: OrganizationMapProps) {
         pending: pendingLine(state),
         pendingWay: state.props.picking?.purpose === 'way',
         wayLight: state.way,
+        routes: state.routes,
+        familyOf: (slug) => state.familyOf.get(slug),
+        pools: state.pools,
+        poolsIn: unitsIn(state.arrival),
+        captions: state.captions,
+        scratch: state.scratch,
         report,
       });
     };
@@ -301,6 +383,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
       isAsleep: () => loop.isAsleep(),
       frame: () => {
         const report: OrganizationMapFrameReport = { documents: [], links: [], titles: [], labels: [] };
+        // The report allocates its own rows: it is never painted by the frame loop.
         paint(report);
         const rect = canvas.getBoundingClientRect();
         return { ...report, canvas: { left: rect.left, top: rect.top, width: rect.width, height: rect.height } };
@@ -337,6 +420,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
     const remeasure = () => {
       if (!mounted) return;
       state.textWidths.clear();
+      reroute(state, canvas);
       loop.wake();
     };
     void fonts?.ready.then(remeasure);
@@ -365,6 +449,10 @@ export function OrganizationMap(props: OrganizationMapProps) {
     state.degree = new Map(documents.map((document) => [document.slug, document.degree]));
     state.stubAngle = stubAngles(documents, placed, state.neighbours);
     state.differs = differingEnds(links);
+    state.familyOf = new Map(documents.map((document) => [document.slug, document.family ?? null]));
+    state.hues = familyHues(documents, state.tokens?.pools.length ?? 4);
+    state.captions = captionsOf(documents, state.props.captionWords);
+    if (canvasRef.current) reroute(state, canvasRef.current);
     // A re-read keeps the light where it was, so new link objects do not travel it again.
     if (state.way) {
       const clock = state.way.clock;
@@ -398,10 +486,10 @@ export function OrganizationMap(props: OrganizationMapProps) {
 
   useEffect(() => {
     const state = live.current;
-    if (state.way) revealClearOfInset(state, [...state.way.documents], props.rightInsetPx ?? 0, props.topInsetPx ?? 0);
-    else if (selectedSlug) revealClearOfInset(state, [selectedSlug, ...(state.neighbours.get(selectedSlug) ?? [])], props.rightInsetPx ?? 0, 0);
+    if (state.way) revealClearOfInset(state, [...state.way.documents]);
+    else if (selectedSlug) revealClearOfInset(state, [selectedSlug, ...(state.neighbours.get(selectedSlug) ?? [])]);
     state.loop?.wake();
-  }, [selectedSlug, props.rightInsetPx, props.topInsetPx, ways]);
+  }, [selectedSlug, props.rightInsetPx, props.topInsetPx, props.bottomInsetPx, ways]);
 
   const pointFrom = (event: { clientX: number; clientY: number }) => {
     const rect = canvasRef.current!.getBoundingClientRect();
@@ -610,6 +698,18 @@ type LiveState = {
   fitted: boolean;
   motion: NodeMotion;
   reducedMotion: boolean;
+  routes: LineRoute[];
+  /** The links `routes` are indexed by. */
+  lastLinks: readonly OrganizationMapLink[];
+  router: LineRouter | null;
+  routesStale: boolean;
+  familyOf: Map<string, string | null>;
+  hues: Map<string, number>;
+  pools: MapPool[];
+  captions: Map<string, MapCaption>;
+  extent: WorldBounds | null;
+  textWidths: Map<string, number>;
+  arrival: number;
 };
 
 type GestureState = LiveState & {
@@ -665,23 +765,118 @@ function positionsOf(motion: NodeMotion): MapPosition[] {
   return finitePositions(motion.places);
 }
 
-/** The camera fits everything once, on the first documents it can see; later documents move nothing. */
+/** What the floating tools cover at each edge, in screen pixels. */
+function coveredOf(state: LiveState): CoveredEdges {
+  const props = state.props;
+  return { left: props.leftInsetPx ?? 0, top: props.topInsetPx ?? 0, right: props.rightInsetPx ?? 0, bottom: props.bottomInsetPx ?? 0 };
+}
+
+/** How far a document has come in on arrival: a unit first, then the rest (`arrival.ts`). */
+function arrivalOf(state: LiveState & { props: OrganizationMapProps }, slug: string): number {
+  if (state.arrival >= 1) return 1;
+  const family = state.familyOf.get(slug);
+  return family === slug ? unitsIn(state.arrival) : membersIn(state.arrival);
+}
+
+/** Each unit's caption words, from what the answer counts. */
+function captionsOf(documents: readonly OrganizationMapDocument[], words: CaptionWords | undefined): Map<string, MapCaption> {
+  const captions = new Map<string, MapCaption>();
+  if (!words) return captions;
+  for (const document of documents) {
+    if (!document.unit) continue;
+    const parts = captionParts(document.unit);
+    captions.set(document.slug, {
+      counts: parts.counts.map((part) => words.count(part.type, part.count)).join(' · '),
+      total: parts.total > 0 ? words.total(parts.total) : '',
+      signals: parts.signals.map((signal) => ({ kind: signal.kind, text: words.signal(signal.kind, signal.count) })),
+    });
+  }
+  return captions;
+}
+
+/** The rooms of every mark and title where the documents are drawn now. */
+function roomsOf(state: LiveState, canvas: HTMLCanvasElement) {
+  const tokens = state.tokens!;
+  const context = canvas.getContext('2d');
+  return sceneRooms(state.props.documents, (slug) => drawnPosition(state.motion, slug), tokens, (document) =>
+    context ? titleRoomWidth(context, tokens, document, state.textWidths) : 0,
+  );
+}
+
+/**
+ * Starts routing every line clear of the marks and titles where they stand now, a slice a frame
+ * (`ROUTE_SLICE_MS`), each line keeping the route it had until its turn; relights the pools.
+ * O(L · K · S · o) in all, spread over frames.
+ */
+function reroute(state: LiveState, canvas: HTMLCanvasElement): void {
+  if (!state.tokens) return;
+  const rooms = roomsOf(state, canvas);
+  const kept = new Map<string, LineRoute>();
+  state.lastLinks.forEach((link, index) => {
+    const route = state.routes[index];
+    if (route) kept.set(`${link.from}\n${link.says}\n${link.to}`, route);
+  });
+  const links = state.props.links;
+  const start = links.map((link) => kept.get(`${link.from}\n${link.says}\n${link.to}`) ?? STRAIGHT_ROUTE);
+  state.router = createLineRouter(links, (slug) => drawnPosition(state.motion, slug), rooms.marks, rooms.boxes, state.tokens.lineClear, start);
+  state.routes = state.router.routes;
+  state.lastLinks = links;
+  state.routesStale = false;
+  state.extent = sceneExtent(rooms);
+  state.pools = scenePools(state.props.documents, rooms, state.hues);
+}
+
+/** The pools follow documents a drag moves; the lines keep their routes until the drag settles. O(n). */
+function relightPools(state: LiveState, canvas: HTMLCanvasElement): void {
+  if (!state.tokens || state.hues.size === 0) return;
+  state.pools = scenePools(state.props.documents, roomsOf(state, canvas), state.hues);
+}
+
+/**
+ * The camera fits everything once, on the first documents it can see; later documents move nothing.
+ * Opening settles once from a little farther out, the units first (`arrival.ts`); reduced motion
+ * shows the settled picture at once.
+ */
 function fitOnFirstData(state: LiveState): void {
   if (state.fitted || state.motion.places.size === 0 || state.viewport.width === 0) return;
   fitAll(state, true);
   state.fitted = true;
+  if (state.reducedMotion) return;
+  state.arrival = 0;
+  state.camera = cameraAt({ ...state.target, tscale: state.target.tscale * ARRIVAL_ZOOM_FROM });
 }
 
 function fitAll(state: LiveState, instant: boolean): void {
   const tokens = state.tokens;
   if (!tokens) return;
-  const bounds = boundsOf(state.motion.places.values(), tokens.radius * 3);
+  const bounds = state.extent ?? boundsOf(state.motion.places.values(), tokens.radius * 3);
   if (!bounds) return;
-  const target = fitTarget(bounds, state.viewport, tokens.fitMarginPx, tokens.scaleMax);
+  const target = fitTarget(bounds, state.viewport, tokens.fitMarginPx, tokens.scaleMax, coveredOf(state));
   state.scaleMin = target.tscale * tokens.zoomOutRatio;
   state.target = target;
   state.angularFrequency = tokens.cameraAngfreqTransition;
   if (instant || state.reducedMotion) state.camera = cameraAt(target);
+}
+
+/** The camera on a unit: its hub and the documents whose home it is fitted into the free ground, never closer than a title's own size. */
+function showUnit(state: LiveState, slug: string): void {
+  const tokens = state.tokens;
+  if (!tokens) return;
+  const points: MapPoint[] = [];
+  for (const document of state.props.documents) {
+    if (document.slug !== slug && document.home !== slug) continue;
+    const place = drawnPosition(state.motion, document.slug);
+    if (place) points.push(place);
+  }
+  const bounds = boundsOf(points, tokens.hubRadiusTop * 4);
+  if (!bounds) return;
+  const target = fitTarget(bounds, state.viewport, tokens.fitMarginPx, Math.max(1, state.target.tscale), coveredOf(state));
+  state.target = { ...target, tscale: Math.max(Math.min(target.tscale, 1), state.scaleMin) };
+  const covered = coveredOf(state);
+  state.target.tx = (bounds.minX + bounds.maxX) / 2 - (covered.left - covered.right) / 2 / state.target.tscale;
+  state.target.ty = (bounds.minY + bounds.maxY) / 2 - (covered.top - covered.bottom) / 2 / state.target.tscale;
+  state.angularFrequency = tokens.cameraAngfreqTransition;
+  if (state.reducedMotion) state.camera = cameraAt(state.target);
 }
 
 function zoomAbout(state: LiveState & { loop: FrameLoop | null }, anchor: { x: number; y: number }, factor: number, angularFrequency?: number): void {
@@ -699,16 +894,17 @@ function zoomAbout(state: LiveState & { loop: FrameLoop | null }, anchor: { x: n
  * every document on the answered ways. The first is the one centred when they cannot all fit.
  * Nothing moves when they are already there, nor while a hand moves the camera or a node.
  */
-function revealClearOfInset(state: LiveState & { gesture: PointerGesture | null }, slugs: readonly string[], insetPx: number, topInsetPx: number): void {
+function revealClearOfInset(state: LiveState & { gesture: PointerGesture | null }, slugs: readonly string[]): void {
   const tokens = state.tokens;
   if (!tokens || state.gesture !== null || state.viewport.width === 0 || slugs.length === 0 || !drawnPosition(state.motion, slugs[0])) return;
-  const radiusOf = new Map(state.props.documents.map((document) => [document.slug, nodeRadius(document.degree, tokens)]));
+  const covered = coveredOf(state);
+  const radiusOf = new Map(state.props.documents.map((document) => [document.slug, markRadius(document, tokens)]));
   const points: Array<MapPoint & { radiusPx: number }> = [];
   for (const each of slugs) {
     const place = drawnPosition(state.motion, each);
     if (place) points.push({ x: place.x, y: place.y, radiusPx: (radiusOf.get(each) ?? tokens.radius) * state.target.tscale });
   }
-  const next = revealTarget(state.target, state.viewport, insetPx, tokens.fitMarginPx, points, state.scaleMin, topInsetPx);
+  const next = revealTarget(state.target, state.viewport, covered.right, tokens.fitMarginPx, points, state.scaleMin, covered.top, covered.left, covered.bottom);
   if (!next) return;
   state.target = next;
   state.angularFrequency = tokens.cameraAngfreqTransition;

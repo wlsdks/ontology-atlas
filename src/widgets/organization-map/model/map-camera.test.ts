@@ -64,4 +64,16 @@ describe('the camera making room for the panel', () => {
     expect(next.tscale).toBe(0.5);
     expect(screenOf(next, { x: 300, y: 0 }).x).toBeCloseTo((MARGIN + VIEWPORT.width - COVERED - MARGIN) / 2);
   });
+
+  it('keeps every point in the free ground when it zooms out to fit them exactly, rounding and all', () => {
+    // The way the Map answered on the fixture at 1440 by 900 with the card at the bottom.
+    const viewport = { width: 1376, height: 900 };
+    const points = [at(-105, -34, 23), at(-129, -375, 36), at(-197, -409, 23), at(-61, -409, 29), at(3, 0, 36), at(-85, -140, 23)];
+    const next = revealTarget({ tx: -54.5, ty: -186.5, tscale: 1.3024 }, viewport, 0, 56, points, 0.65, 0, 304, 211)!;
+    for (const point of points) {
+      const y = worldToScreen({ x: next.tx, y: next.ty, scale: next.tscale }, viewport, point).y;
+      expect(y).toBeGreaterThanOrEqual(56);
+      expect(y).toBeLessThanOrEqual(900 - 211 - 56);
+    }
+  });
 });

@@ -1,11 +1,12 @@
 //! The organization map's one read (`docs/specs/2026-12-04-organization-map.md`): the folder's
-//! graph from `organization_documents`, placed by `map_layout`'s clustered layout, with the
-//! positions the screen already shows held where they are.
+//! graph from `organization_documents`, laid out by unit by `map_layout::layout_by_unit`, with the
+//! positions the screen already shows held where they are, and what each unit's hub captions.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use map_layout::{
-    layout_clustered_graph, ClusteredBody, ClusteredInput, ClusteredLayout, ClusteredLink, Point,
+    layout_by_unit, Point, TitleSide, TitleSize, UnitLayout, UnitLayoutDocument, UnitLayoutInput,
+    UnitLayoutLink, UnitPlace,
 };
 use name_match::{NameQuery, NodeNames};
 use organization_documents::{
@@ -23,19 +24,38 @@ const WAY_UNKNOWN_END: &str = "organization-way-unknown-end";
 /// The most rows Find lists.
 const FIND_ROWS_MAX: usize = 8;
 
-/// The room a document keeps clear around its centre, in pixels: its mark's, which grows with the
-/// square root of how many lines meet it, or half its title's width when that is wider, so the
-/// titles of neighbours do not sit on each other. The map draws the least mark's radius 14 and the
-/// busiest's 28 (`--organization-map-node-radius`, one step per doubling of its lines); this room
-/// is wider than that radius at every step, and of the rooms tried it left the most titles drawn
-/// at the size the map opens at, on a 54-document folder at 1440 by 900.
-const ROOM_BASE: f64 = 18.0;
-const ROOM_PER_LINE: f64 = 4.0;
-/// A title's width estimated at the map's label size: a character from U+1100 on (Hangul, kana,
-/// CJK) is wide, every other narrow. Titles wider than the cap are cut short where drawn.
+/// A mark's radius by how many lines meet it, as the map draws it: the least
+/// (`--organization-map-node-radius`) times the step ratio (`--organization-map-node-step-ratio`)
+/// once per doubling of its lines, from two, up to three steps.
+const MARK_RADIUS_PX: f64 = 14.0;
+const MARK_STEP_RATIO: f64 = 1.26;
+const MARK_STEPS: u32 = 3;
+/// The least radius of a hub's mark: a top-level unit's and a child unit's.
+const TOP_HUB_RADIUS_PX: f64 = 28.0;
+const CHILD_HUB_RADIUS_PX: f64 = 22.0;
+/// How far the widest outline reaches past its radius: a diamond's rounded tip, 1.15 times; a
+/// rounded square's corner reaches 1.11 and a disc 1.
+const OUTLINE_REACH: f64 = 1.15;
+/// The past-due ring outside a commitment's mark, and a clear pixel or two around every mark.
+const PAST_DUE_RING_PX: f64 = 4.5;
+const MARK_PAD_PX: f64 = 2.0;
+/// A title's width estimated at the map's label size, 11 px: a character from U+1100 on (Hangul,
+/// kana, CJK) is wide, every other narrow, plus a little padding. Titles wider than the cap are
+/// cut short where drawn.
+const LABEL_PX: f64 = 11.0;
 const NARROW_CHARACTER_PX: f64 = 6.2;
 const WIDE_CHARACTER_PX: f64 = 11.0;
+const TITLE_PAD_PX: f64 = 4.0;
 const TITLE_WIDTH_CAP_PX: f64 = 160.0;
+/// One line of a title or a caption.
+const LINE_PX: f64 = 16.0;
+/// A hub's block under its mark: its title at a top-level or a child unit's size, then a caption
+/// line about as wide as "Documents 15 · Differ 2 · Past due 1".
+const TOP_HUB_TITLE_PX: f64 = 21.0;
+const CHILD_HUB_TITLE_PX: f64 = 15.0;
+const HUB_TITLE_GAP_PX: f64 = 3.0;
+const CAPTION_WIDTH_PX: f64 = 160.0;
+const HUB_TITLE_WIDTH_CAP_PX: f64 = 320.0;
 /// A held coordinate larger than this in magnitude, or not a number, is dropped before layout: the
 /// map is never that wide, and a value near `f64::MAX` would overflow the layout's arithmetic.
 const HELD_LIMIT_PX: f64 = 1e7;
@@ -46,6 +66,68 @@ pub(crate) struct HeldPosition {
     slug: String,
     x: f64,
     y: f64,
+}
+
+/// Where the layout keeps room for a document's title: beside its mark, facing away from its hub,
+/// or under it (a hub's title and caption).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum MapTitleSide {
+    Right,
+    Left,
+    Below,
+}
+
+impl From<TitleSide> for MapTitleSide {
+    fn from(side: TitleSide) -> Self {
+        match side {
+            TitleSide::Right => Self::Right,
+            TitleSide::Left => Self::Left,
+            TitleSide::Below => Self::Below,
+        }
+    }
+}
+
+/// How many documents of each type a unit's subtree holds.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub(crate) struct TypeCounts {
+    unit: usize,
+    role: usize,
+    system: usize,
+    work: usize,
+    decision: usize,
+    commitment: usize,
+    goal: usize,
+}
+
+impl TypeCounts {
+    fn add(&mut self, kind: DocumentType) {
+        let count = match kind {
+            DocumentType::Unit => &mut self.unit,
+            DocumentType::Role => &mut self.role,
+            DocumentType::System => &mut self.system,
+            DocumentType::Work => &mut self.work,
+            DocumentType::Decision => &mut self.decision,
+            DocumentType::Commitment => &mut self.commitment,
+            DocumentType::Goal => &mut self.goal,
+        };
+        *count += 1;
+    }
+}
+
+/// What a unit's hub captions. Its subtree is every document whose home is the unit or a unit
+/// below it (by `part_of`), other than the unit itself; a child unit is in it as a unit.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct MapUnit {
+    /// The unit the first standing `part_of` names, when that is a unit of the folder.
+    parent: Option<String>,
+    subtree: TypeCounts,
+    /// Documents of the subtree with a line leaving them whose accounts differ.
+    differs: usize,
+    /// Documents of the subtree with a relation the folder expects and nobody answered.
+    not_known: usize,
+    past_due: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -62,6 +144,14 @@ pub(crate) struct MapDocument {
     past_due: bool,
     /// How many lines meet the document.
     degree: usize,
+    title_side: MapTitleSide,
+    /// The top-level unit whose band the document stands in: the topmost unit above its home by
+    /// `part_of` (a unit's own when it has no parent); none without a home. The map lights each
+    /// family as one place and draws a line between two families faint.
+    family: Option<String>,
+    /// A unit's parent and what its hub captions; absent on every other document.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unit: Option<MapUnit>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -81,8 +171,8 @@ pub(crate) struct OrganizationMap {
     extent: MapExtent,
 }
 
-fn title_width(title: &str) -> f64 {
-    title
+fn title_width(title: &str, size_px: f64, cap_px: f64) -> f64 {
+    let at_label_size = title
         .chars()
         .map(|character| {
             if character >= '\u{1100}' {
@@ -91,17 +181,146 @@ fn title_width(title: &str) -> f64 {
                 NARROW_CHARACTER_PX
             }
         })
-        .sum::<f64>()
-        .min(TITLE_WIDTH_CAP_PX)
+        .sum::<f64>();
+    (at_label_size * size_px / LABEL_PX + TITLE_PAD_PX).min(cap_px)
 }
 
-fn room_radius(title: &str, degree: usize) -> f64 {
-    (ROOM_BASE + ROOM_PER_LINE * (degree as f64).sqrt()).max(title_width(title) / 2.0)
+/// The room a title takes: one line at the label size beside a document's mark; a hub's title at
+/// its unit's size over a caption line under a unit's.
+fn title_size(title: &str, kind: DocumentType, top_level: bool) -> TitleSize {
+    if kind != DocumentType::Unit {
+        return TitleSize {
+            width: title_width(title, LABEL_PX, TITLE_WIDTH_CAP_PX),
+            height: LINE_PX,
+        };
+    }
+    let size = if top_level {
+        TOP_HUB_TITLE_PX
+    } else {
+        CHILD_HUB_TITLE_PX
+    };
+    TitleSize {
+        width: title_width(title, size, HUB_TITLE_WIDTH_CAP_PX).max(CAPTION_WIDTH_PX),
+        height: size + HUB_TITLE_GAP_PX + LINE_PX,
+    }
+}
+
+/// How far a document's mark reaches from its centre: its radius by its lines (a hub's at least
+/// its unit's least), times the widest outline's reach, its past-due ring and a pad.
+fn mark_reach(kind: DocumentType, degree: usize, top_level: bool, past_due: bool) -> f64 {
+    let step = if degree < 2 {
+        0
+    } else {
+        degree.ilog2().min(MARK_STEPS)
+    };
+    let mut radius = MARK_RADIUS_PX * (0..step).fold(1.0, |r, _| r * MARK_STEP_RATIO);
+    if kind == DocumentType::Unit {
+        radius = radius.max(if top_level {
+            TOP_HUB_RADIUS_PX
+        } else {
+            CHILD_HUB_RADIUS_PX
+        });
+    }
+    radius * OUTLINE_REACH + MARK_PAD_PX + if past_due { PAST_DUE_RING_PX } else { 0.0 }
+}
+
+/// How near its hub a member stands: a role nearest, then what is used, done, decided, promised
+/// and wanted.
+fn rank(kind: DocumentType) -> u8 {
+    match kind {
+        DocumentType::Unit | DocumentType::Role => 0,
+        DocumentType::System => 1,
+        DocumentType::Work => 2,
+        DocumentType::Decision => 3,
+        DocumentType::Commitment => 4,
+        DocumentType::Goal => 5,
+    }
+}
+
+/// Each unit's parent: the first standing `part_of` it says that names a unit of the graph.
+fn parents(graph: &OrganizationGraph) -> HashMap<&str, &str> {
+    let units: HashSet<&str> = graph
+        .nodes
+        .iter()
+        .filter(|node| node.kind == DocumentType::Unit)
+        .map(|node| node.slug.as_str())
+        .collect();
+    let mut parent: HashMap<&str, &str> = HashMap::new();
+    for link in &graph.links {
+        if link.says == "part_of"
+            && units.contains(link.from.as_str())
+            && units.contains(link.to.as_str())
+        {
+            parent.entry(link.from.as_str()).or_insert(link.to.as_str());
+        }
+    }
+    parent
+}
+
+/// Each unit's caption facts. A document counts toward its home and every unit above it, each
+/// once however the parents loop. O(N · depth).
+fn unit_facts(graph: &OrganizationGraph, parent: &HashMap<&str, &str>) -> HashMap<String, MapUnit> {
+    let differs: HashSet<&str> = graph
+        .links
+        .iter()
+        .filter(|link| link.differs)
+        .map(|link| link.from.as_str())
+        .collect();
+    let mut facts: HashMap<String, MapUnit> = graph
+        .nodes
+        .iter()
+        .filter(|node| node.kind == DocumentType::Unit)
+        .map(|node| {
+            (
+                node.slug.clone(),
+                MapUnit {
+                    parent: parent.get(node.slug.as_str()).map(|p| p.to_string()),
+                    subtree: TypeCounts::default(),
+                    differs: 0,
+                    not_known: 0,
+                    past_due: 0,
+                },
+            )
+        })
+        .collect();
+    for node in &graph.nodes {
+        let mut seen: HashSet<&str> = HashSet::new();
+        let mut above = node.home.as_deref();
+        while let Some(unit) = above {
+            if !seen.insert(unit) {
+                break;
+            }
+            if unit != node.slug {
+                if let Some(fact) = facts.get_mut(unit) {
+                    fact.subtree.add(node.kind);
+                    fact.differs += usize::from(differs.contains(node.slug.as_str()));
+                    fact.not_known += usize::from(!node.not_known.is_empty());
+                    fact.past_due += usize::from(node.past_due);
+                }
+            }
+            above = parent.get(unit).copied();
+        }
+    }
+    facts
+}
+
+/// The top-level unit above `home`: its parents followed until one has none, or until the walk
+/// comes back to a unit it passed (then the last unit before the loop). O(depth).
+fn family_of<'a>(home: Option<&'a str>, parent: &HashMap<&'a str, &'a str>) -> Option<&'a str> {
+    let mut unit = home?;
+    let mut seen: HashSet<&str> = HashSet::from([unit]);
+    while let Some(&above) = parent.get(unit) {
+        if !seen.insert(above) {
+            break;
+        }
+        unit = above;
+    }
+    Some(unit)
 }
 
 /// `layout` when every coordinate in it is a finite number; otherwise an error, so the map never
 /// sends a `null` coordinate.
-fn finite(layout: ClusteredLayout) -> Result<ClusteredLayout, String> {
+fn finite(layout: UnitLayout) -> Result<UnitLayout, String> {
     let extent = [
         layout.extent.min_x,
         layout.extent.min_y,
@@ -109,9 +328,9 @@ fn finite(layout: ClusteredLayout) -> Result<ClusteredLayout, String> {
         layout.extent.max_y,
     ];
     if layout
-        .positions
+        .documents
         .iter()
-        .flat_map(|(_, at)| [at.x, at.y])
+        .flat_map(|document| [document.at.x, document.at.y])
         .chain(extent)
         .all(f64::is_finite)
     {
@@ -136,20 +355,35 @@ fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> Result<Organization
         *degree.entry(link.to.as_str()).or_default() += 1;
     }
     let degree_of = |slug: &str| degree.get(slug).copied().unwrap_or_default();
-    let input = ClusteredInput {
-        bodies: graph
+    let parent = parents(&graph);
+    let mut facts = unit_facts(&graph, &parent);
+    let input = UnitLayoutInput {
+        documents: graph
             .nodes
             .iter()
-            .map(|node| ClusteredBody {
-                id: node.slug.clone(),
-                home: node.home.clone(),
-                radius: room_radius(&node.title, degree_of(&node.slug)),
+            .map(|node| {
+                let top_level = !parent.contains_key(node.slug.as_str());
+                UnitLayoutDocument {
+                    id: node.slug.clone(),
+                    place: if node.kind == DocumentType::Unit {
+                        UnitPlace::Hub {
+                            parent: parent.get(node.slug.as_str()).map(|p| p.to_string()),
+                        }
+                    } else {
+                        UnitPlace::Member {
+                            home: node.home.clone(),
+                            rank: rank(node.kind),
+                        }
+                    },
+                    mark: mark_reach(node.kind, degree_of(&node.slug), top_level, node.past_due),
+                    title: title_size(&node.title, node.kind, top_level),
+                }
             })
             .collect(),
         links: graph
             .links
             .iter()
-            .map(|link| ClusteredLink {
+            .map(|link| UnitLayoutLink {
                 from: link.from.clone(),
                 to: link.to.clone(),
             })
@@ -168,20 +402,20 @@ fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> Result<Organization
             })
             .collect(),
     };
-    let layout = finite(layout_clustered_graph(&input))?;
-    let at: HashMap<&str, Point> = layout
-        .positions
+    let layout = finite(layout_by_unit(&input))?;
+    let at: HashMap<&str, (Point, TitleSide)> = layout
+        .documents
         .iter()
-        .map(|(slug, at)| (slug.as_str(), *at))
+        .map(|placed| (placed.id.as_str(), (placed.at, placed.title)))
         .collect();
     let documents = graph
         .nodes
         .iter()
         .map(|node| {
-            let position = at
+            let (position, side) = at
                 .get(node.slug.as_str())
                 .copied()
-                .unwrap_or(Point { x: 0.0, y: 0.0 });
+                .unwrap_or((Point { x: 0.0, y: 0.0 }, TitleSide::Right));
             MapDocument {
                 slug: node.slug.clone(),
                 kind: node.kind,
@@ -192,6 +426,9 @@ fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> Result<Organization
                 not_known: node.not_known.clone(),
                 past_due: node.past_due,
                 degree: degree_of(&node.slug),
+                title_side: side.into(),
+                family: family_of(node.home.as_deref(), &parent).map(str::to_string),
+                unit: facts.remove(&node.slug),
             }
         })
         .collect();
@@ -361,12 +598,167 @@ mod tests {
     }
 
     #[test]
-    fn a_document_keeps_room_for_its_mark_or_half_its_title_whichever_is_wider() {
-        assert_eq!(room_radius("HR", 0), ROOM_BASE);
-        assert_eq!(room_radius("HR", 4), ROOM_BASE + 2.0 * ROOM_PER_LINE);
-        let eight_wide_three_narrow = (8.0 * WIDE_CHARACTER_PX + 3.0 * NARROW_CHARACTER_PX) / 2.0;
-        assert!((room_radius("보상 청구 처리 업무", 0) - eight_wide_three_narrow).abs() < 1e-9);
-        assert_eq!(room_radius(&"보".repeat(40), 0), TITLE_WIDTH_CAP_PX / 2.0);
+    fn a_title_is_estimated_from_its_characters_and_a_hubs_block_holds_a_caption_line() {
+        let three_wide_two_narrow = 3.0 * WIDE_CHARACTER_PX + 2.0 * NARROW_CHARACTER_PX;
+        let beside = title_size("\u{BCF4}\u{C0C1}\u{D300} A", DocumentType::Role, true);
+        assert!((beside.width - (three_wide_two_narrow + TITLE_PAD_PX)).abs() < 1e-9);
+        assert_eq!(beside.height, LINE_PX);
+        let long = title_size(&"\u{BCF4}".repeat(40), DocumentType::Work, true);
+        assert_eq!(long.width, TITLE_WIDTH_CAP_PX);
+        let top = title_size("HR", DocumentType::Unit, true);
+        assert_eq!(top.width, CAPTION_WIDTH_PX);
+        assert_eq!(top.height, TOP_HUB_TITLE_PX + HUB_TITLE_GAP_PX + LINE_PX);
+        let child = title_size(&"W".repeat(30), DocumentType::Unit, false);
+        let thirty_narrow = 30.0 * NARROW_CHARACTER_PX * CHILD_HUB_TITLE_PX / LABEL_PX;
+        assert!((child.width - (thirty_narrow + TITLE_PAD_PX)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_mark_reaches_its_outline_at_its_size_step_and_a_hub_at_least_its_units_size() {
+        let reach = |radius: f64| radius * OUTLINE_REACH + MARK_PAD_PX;
+        assert_eq!(mark_reach(DocumentType::Role, 1, true, false), reach(14.0));
+        assert_eq!(
+            mark_reach(DocumentType::Work, 4, true, false),
+            reach(14.0 * 1.26 * 1.26)
+        );
+        assert_eq!(
+            mark_reach(DocumentType::Commitment, 100, true, true),
+            reach(14.0 * 1.26 * 1.26 * 1.26) + PAST_DUE_RING_PX
+        );
+        assert_eq!(mark_reach(DocumentType::Unit, 0, true, false), reach(28.0));
+        assert_eq!(mark_reach(DocumentType::Unit, 0, false, false), reach(22.0));
+    }
+
+    #[test]
+    fn a_unit_carries_its_parent_and_what_its_subtree_holds_and_no_other_document_does() {
+        const DEPARTMENT: &str = "organization/units/department";
+        const OTHER: &str = "organization/units/other";
+        const LATE: &str = "organization/commitments/late";
+        let link = |from: &str, says: &str, to: &str, differs: bool| OrganizationLink {
+            from: from.to_string(),
+            says: says.to_string(),
+            to: to.to_string(),
+            bases: Vec::new(),
+            differs,
+        };
+        let mut late = node(LATE, DocumentType::Commitment, Some(TEAM));
+        late.past_due = true;
+        let mut work = node(WORK, DocumentType::Work, Some(TEAM));
+        work.not_known = vec!["uses".to_string()];
+        let graph = OrganizationGraph {
+            nodes: vec![
+                node(DEPARTMENT, DocumentType::Unit, Some(DEPARTMENT)),
+                node(LEAD, DocumentType::Role, Some(TEAM)),
+                late,
+                node(OTHER, DocumentType::Unit, Some(OTHER)),
+                node(TEAM, DocumentType::Unit, Some(TEAM)),
+                work,
+            ],
+            links: vec![
+                link(TEAM, "part_of", DEPARTMENT, false),
+                link(OTHER, "part_of", "organization/units/gone", false),
+                link(LEAD, "in", TEAM, false),
+                link(WORK, "done_by", LEAD, true),
+                link(LATE, "promised_by", LEAD, false),
+            ],
+        };
+        let map = place(graph, &[]).expect("placed");
+        let unit = |slug: &str| {
+            map.documents
+                .iter()
+                .find(|document| document.slug == slug)
+                .and_then(|document| document.unit.clone())
+        };
+        let team = unit(TEAM).expect("a unit carries its facts");
+        assert_eq!(team.parent.as_deref(), Some(DEPARTMENT));
+        assert_eq!(
+            team.subtree,
+            TypeCounts {
+                role: 1,
+                work: 1,
+                commitment: 1,
+                ..TypeCounts::default()
+            }
+        );
+        assert_eq!((team.differs, team.not_known, team.past_due), (1, 1, 1));
+        let department = unit(DEPARTMENT).expect("a unit carries its facts");
+        assert_eq!(department.parent, None);
+        assert_eq!(
+            department.subtree,
+            TypeCounts {
+                unit: 1,
+                role: 1,
+                work: 1,
+                commitment: 1,
+                ..TypeCounts::default()
+            }
+        );
+        assert_eq!(
+            (
+                department.differs,
+                department.not_known,
+                department.past_due
+            ),
+            (1, 1, 1)
+        );
+        // A parent that is not a unit of the folder is none.
+        assert_eq!(unit(OTHER).expect("a unit").parent, None);
+        // Each document stands in its top-level unit's family; a unit with no parent is its own.
+        let family = |slug: &str| {
+            map.documents
+                .iter()
+                .find(|document| document.slug == slug)
+                .and_then(|document| document.family.clone())
+        };
+        for slug in [DEPARTMENT, TEAM, LEAD, WORK, LATE] {
+            assert_eq!(family(slug).as_deref(), Some(DEPARTMENT), "{slug}");
+        }
+        assert_eq!(family(OTHER).as_deref(), Some(OTHER));
+        assert!(unit(LEAD).is_none() && unit(WORK).is_none());
+        let sides: Vec<(&str, MapTitleSide)> = map
+            .documents
+            .iter()
+            .map(|document| (document.slug.as_str(), document.title_side))
+            .collect();
+        assert!(sides
+            .iter()
+            .all(|(slug, side)| { slug.contains("/units/") == (*side == MapTitleSide::Below) }));
+        let json = serde_json::to_value(&map).expect("serialised");
+        assert!(json["documents"][1].get("unit").is_none());
+        assert_eq!(json["documents"][0]["unit"]["notKnown"], 1);
+        assert_eq!(json["documents"][0]["titleSide"], "below");
+    }
+
+    #[test]
+    fn a_family_is_the_top_unit_above_a_home_and_a_loop_stops_where_it_comes_back() {
+        let parent: HashMap<&str, &str> =
+            HashMap::from([("a", "b"), ("b", "c"), ("x", "y"), ("y", "x")]);
+        assert_eq!(family_of(Some("a"), &parent), Some("c"));
+        assert_eq!(family_of(Some("c"), &parent), Some("c"));
+        assert_eq!(family_of(Some("x"), &parent), Some("y"));
+        assert_eq!(family_of(None, &parent), None);
+    }
+
+    /// The fixture folder's whole map on its day is the bridge stub's answer
+    /// (`tests/e2e/organization/fixture-map.json`). `ATLAS_WRITE_FIXTURE_MAP=1` rewrites the file.
+    #[test]
+    fn the_fixture_folders_map_is_the_bridge_stubs_answer() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let folder = root.join("crates/organization-documents/tests/fixtures/folder");
+        let vault = confined_files::VaultRoot::open(&folder).expect("fixture folder opened");
+        let map =
+            place(organization_graph(&read_folder(&vault), "2026-11-25"), &[]).expect("placed");
+        let answer = serde_json::to_value(&map).expect("serialised");
+        let text = serde_json::to_string_pretty(&answer).expect("printed") + "\n";
+        if std::env::var_os("ATLAS_WRITE_FIXTURE_MAP").is_some() {
+            let file = root.join("../tests/e2e/organization/fixture-map.json");
+            std::fs::write(&file, &text).expect("fixture map written");
+        }
+        // Compared as text, so every coordinate is the same double to the last digit.
+        assert_eq!(
+            text,
+            include_str!("../../../tests/e2e/organization/fixture-map.json")
+        );
     }
 
     #[test]
@@ -433,8 +825,13 @@ mod tests {
 
     #[test]
     fn a_layout_with_a_coordinate_that_is_not_finite_is_an_error_not_a_null() {
-        let layout = |at: Point, max_x: f64| ClusteredLayout {
-            positions: vec![(LEAD.to_string(), at)],
+        let layout = |at: Point, max_x: f64| UnitLayout {
+            documents: vec![map_layout::PlacedDocument {
+                id: LEAD.to_string(),
+                at,
+                title: TitleSide::Right,
+            }],
+            groups: Vec::new(),
             extent: map_layout::Bounds {
                 min_x: -1.0,
                 min_y: -1.0,

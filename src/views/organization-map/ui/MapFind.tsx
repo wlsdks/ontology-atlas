@@ -12,7 +12,7 @@ import { TypeGlyphSvg, type OrganizationMapDocument } from '@/widgets/organizati
 import { FIND_LIST_CLOSED, findListAfterQuery, findListMove, type FindListMove, type FindListState } from '../model/find-list';
 
 /**
- * Find, in the Map's header: typing lists the documents whose title matches, by the app's name
+ * Find, at the top of the Map's floating list: typing lists the documents whose title matches, by the app's name
  * matcher in Rust, best first, at most eight; each row is the type mark, the title and the unit the
  * document sits in. The field keeps the focus: the arrows move the active row, Enter or a press
  * chooses it, Escape closes the list and hands the focus back to the map. While a way is being
@@ -113,7 +113,7 @@ export function MapFind({
   const label = pickingFrom === null ? t('map.find.label') : t('map.find.pickingLabel', { title: pickingFrom });
 
   return (
-    <div ref={boxRef} className="relative w-[18rem] min-w-0 max-lg:w-[14rem]">
+    <div ref={boxRef} className="relative w-full min-w-0">
       <div
         data-testid="organization-map-find-box"
         data-picking={pickingFrom !== null || undefined}
@@ -165,7 +165,7 @@ export function MapFind({
             id={listId}
             role="status"
             data-testid="organization-map-find-none"
-            className="absolute right-0 top-full mt-1.5 w-[26rem] max-w-[calc(100vw-2rem)] rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] px-3 py-2.5 text-body leading-body text-[color:var(--color-text-tertiary)] shadow-[var(--shadow-elevation-2)]"
+            className="absolute left-0 top-full z-10 mt-1.5 w-[26rem] max-w-[calc(100vw-2rem)] rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] px-3 py-2.5 text-body leading-body text-[color:var(--color-text-tertiary)] shadow-[var(--shadow-elevation-2)]"
           >
             {t('map.find.none')}
           </p>
@@ -175,7 +175,7 @@ export function MapFind({
             role="listbox"
             aria-label={t('map.find.listLabel')}
             data-testid="organization-map-find-list"
-            className="absolute right-0 top-full mt-1.5 flex w-[26rem] max-w-[calc(100vw-2rem)] flex-col gap-0.5 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-1 shadow-[var(--shadow-elevation-2)]"
+            className="absolute left-0 top-full z-10 mt-1.5 flex w-[26rem] max-w-[calc(100vw-2rem)] flex-col gap-0.5 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-1 shadow-[var(--shadow-elevation-2)]"
           >
             {rows.map((slug, index) => {
               const document = documentOf(slug);

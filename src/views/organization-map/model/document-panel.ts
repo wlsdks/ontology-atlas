@@ -116,9 +116,38 @@ export function documentPanelModel(document: OverviewDocument | null, connection
   const sentences = [...sources.values()].sort((a, b) => (a.when === b.when ? 0 : a.when > b.when ? -1 : 1));
   return {
     rows,
-    arriving: connections.filter((connection) => !connection.outgoing),
+    // One relation's arrivals stand together, so the list can say its name once.
+    arriving: groupBySays(connections.filter((connection) => !connection.outgoing)),
     sources: sentences.slice(0, SOURCES_SHOWN),
     moreSources: Math.max(0, sentences.length - SOURCES_SHOWN),
     openQuestions: document?.openQuestions.length ?? 0,
   };
+}
+
+/** Connections with one relation together, in the order each relation first appears. O(n). */
+function groupBySays(connections: Connection[]): Connection[] {
+  const order: string[] = [];
+  const bySays = new Map<string, Connection[]>();
+  for (const connection of connections) {
+    const says = connection.link.says;
+    const group = bySays.get(says);
+    if (group) group.push(connection);
+    else {
+      bySays.set(says, [connection]);
+      order.push(says);
+    }
+  }
+  return order.flatMap((says) => bySays.get(says) ?? []);
+}
+
+/**
+ * A quote as a person reads it: a Markdown table row (`| a | b |`) shows its cells joined by a
+ * middle dot, a separator row (`|---|---|`) nothing; any other quote as it is.
+ */
+export function readableQuote(quote: string): string {
+  const trimmed = quote.trim();
+  if (!trimmed.startsWith('|') || !trimmed.endsWith('|') || trimmed.length < 2) return quote;
+  const cells = trimmed.slice(1, -1).split('|').map((cell) => cell.trim());
+  if (cells.every((cell) => /^:?-{3,}:?$/.test(cell) || cell === '')) return '';
+  return cells.filter((cell) => cell !== '').join(' · ');
 }

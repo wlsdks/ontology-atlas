@@ -1,0 +1,411 @@
+{
+  "documents": [
+    {
+      "degree": 3,
+      "family": "organization/units/finance",
+      "home": "organization/units/finance",
+      "notKnown": [],
+      "pastDue": true,
+      "slug": "organization/commitments/ledger-access",
+      "title": "Ledger access",
+      "titleSide": "left",
+      "type": "commitment",
+      "x": -196.77473200000003,
+      "y": -408.59708
+    },
+    {
+      "degree": 2,
+      "family": "organization/units/claims-team",
+      "home": "organization/units/claims-team",
+      "notKnown": [],
+      "pastDue": false,
+      "slug": "organization/commitments/sample-analysis",
+      "title": "Sample analysis",
+      "titleSide": "right",
+      "type": "commitment",
+      "x": 81.78111490909089,
+      "y": -190.55072
+    },
+    {
+      "degree": 3,
+      "family": "organization/units/claims-team",
+      "home": "organization/units/claims-team",
+      "notKnown": [],
+      "pastDue": false,
+      "slug": "organization/decisions/refund-threshold",
+      "title": "Refund threshold",
+      "titleSide": "left",
+      "type": "decision",
+      "x": -95.2916770909091,
+      "y": -89.40672
+    },
+    {
+      "degree": 0,
+      "family": null,
+      "home": null,
+      "notKnown": [
+        "decided_by"
+      ],
+      "pastDue": false,
+      "slug": "organization/decisions/vendor-choice",
+      "title": "Vendor choice",
+      "titleSide": "right",
+      "type": "decision",
+      "x": 301.6414749090909,
+      "y": -8.099999999999994
+    },
+    {
+      "degree": 3,
+      "family": "organization/units/claims-team",
+      "home": "organization/units/claims-team",
+      "notKnown": [],
+      "pastDue": false,
+      "slug": "organization/goals/faster-refunds",
+      "title": "Faster refunds",
+      "titleSide": "left",
+      "type": "goal",
+      "x": -85.2916770909091,
+      "y": -139.97872
+    },
+    {
+      "degree": 5,
+      "family": "organization/units/claims-team",
+      "home": "organization/units/claims-team",
+      "notKnown": [],
+      "pastDue": false,
+      "slug": "organization/roles/claims-team-lead",
+      "title": "Claims team lead",
+      "titleSide": "right",
+      "type": "role",
+      "x": 111.78111490909089,
+      "y": -33.56036
+    },
+    {
+      "degree": 3,
+      "family": "organization/units/claims-team",
+      "home": "organization/units/claims-team",
+      "notKnown": [],
+      "pastDue": false,
+      "slug": "organization/roles/engineer",
+      "title": "Engineer",
+      "titleSide": "left",
+      "type": "role",
+      "x": -105.2916770909091,
+      "y": -33.56036
+    },
+    {
+      "degree": 4,
+      "family": "organization/units/finance",
+      "home": "organization/units/finance",
+      "notKnown": [],
+      "pastDue": false,
+      "slug": "organization/roles/finance-lead",
+      "title": "Finance lead",
+      "titleSide": "right",
+      "type": "role",
+      "x": -61.254012000000046,
+      "y": -408.59708
+    },
+    {
+      "degree": 0,
+      "family": null,
+      "home": null,
+      "notKnown": [
+        "in"
+      ],
+      "pastDue": false,
+      "slug": "organization/roles/ops-manager",
+      "title": "Operations manager",
+      "titleSide": "right",
+      "type": "role",
+      "x": 301.6414749090909,
+      "y": 64.1
+    },
+    {
+      "degree": 2,
+      "family": "organization/units/claims-team",
+      "home": "organization/units/claims-team",
+      "notKnown": [],
+      "pastDue": false,
+      "slug": "organization/systems/claims-db",
+      "title": "Claims database",
+      "titleSide": "right",
+      "type": "system",
+      "x": 101.78111490909089,
+      "y": -89.40672
+    },
+    {
+      "degree": 1,
+      "family": null,
+      "home": null,
+      "notKnown": [
+        "owned_by"
+      ],
+      "pastDue": false,
+      "slug": "organization/systems/ledger",
+      "title": "Ledger",
+      "titleSide": "right",
+      "type": "system",
+      "x": -232.77473200000006,
+      "y": -470.9509090724796
+    },
+    {
+      "degree": 3,
+      "family": "organization/units/claims-team",
+      "home": "organization/units/claims-team",
+      "notKnown": [],
+      "pastDue": false,
+      "slug": "organization/units/claims-team",
+      "title": "Claims team",
+      "titleSide": "below",
+      "type": "unit",
+      "unit": {
+        "differs": 1,
+        "notKnown": 0,
+        "parent": null,
+        "pastDue": 0,
+        "subtree": {
+          "commitment": 1,
+          "decision": 1,
+          "goal": 1,
+          "role": 2,
+          "system": 1,
+          "unit": 0,
+          "work": 1
+        }
+      },
+      "x": 3.244718909090892,
+      "y": 0.0
+    },
+    {
+      "degree": 2,
+      "family": "organization/units/finance",
+      "home": "organization/units/finance",
+      "notKnown": [],
+      "pastDue": false,
+      "slug": "organization/units/finance",
+      "title": "Finance",
+      "titleSide": "below",
+      "type": "unit",
+      "unit": {
+        "differs": 0,
+        "notKnown": 0,
+        "parent": null,
+        "pastDue": 1,
+        "subtree": {
+          "commitment": 1,
+          "decision": 0,
+          "goal": 0,
+          "role": 1,
+          "system": 0,
+          "unit": 0,
+          "work": 0
+        }
+      },
+      "x": -129.01437200000004,
+      "y": -375.03672
+    },
+    {
+      "degree": 0,
+      "family": "organization/units/operations-office",
+      "home": "organization/units/operations-office",
+      "notKnown": [],
+      "pastDue": false,
+      "slug": "organization/units/operations-office",
+      "title": "Operations office",
+      "titleSide": "below",
+      "type": "unit",
+      "unit": {
+        "differs": 0,
+        "notKnown": 0,
+        "parent": null,
+        "pastDue": 0,
+        "subtree": {
+          "commitment": 0,
+          "decision": 0,
+          "goal": 0,
+          "role": 0,
+          "system": 0,
+          "unit": 0,
+          "work": 0
+        }
+      },
+      "x": 232.31543890909091,
+      "y": -375.03672
+    },
+    {
+      "degree": 3,
+      "family": "organization/units/claims-team",
+      "home": "organization/units/claims-team",
+      "notKnown": [],
+      "pastDue": false,
+      "slug": "organization/work/refund-approval",
+      "title": "Refund approval",
+      "titleSide": "right",
+      "type": "work",
+      "x": 91.78111490909089,
+      "y": -139.97872
+    }
+  ],
+  "extent": {
+    "maxX": 440.34147490909095,
+    "maxY": 82.19999999999999,
+    "minX": -313.16073200000005,
+    "minY": -489.0509090724796
+  },
+  "links": [
+    {
+      "bases": [
+        "said"
+      ],
+      "differs": false,
+      "from": "organization/commitments/ledger-access",
+      "says": "promised_by",
+      "to": "organization/roles/finance-lead"
+    },
+    {
+      "bases": [
+        "said"
+      ],
+      "differs": false,
+      "from": "organization/commitments/ledger-access",
+      "says": "promised_to",
+      "to": "organization/roles/engineer"
+    },
+    {
+      "bases": [
+        "said"
+      ],
+      "differs": false,
+      "from": "organization/commitments/ledger-access",
+      "says": "about",
+      "to": "organization/systems/ledger"
+    },
+    {
+      "bases": [
+        "said"
+      ],
+      "differs": false,
+      "from": "organization/commitments/sample-analysis",
+      "says": "promised_by",
+      "to": "organization/roles/engineer"
+    },
+    {
+      "bases": [
+        "said"
+      ],
+      "differs": false,
+      "from": "organization/commitments/sample-analysis",
+      "says": "promised_to",
+      "to": "organization/roles/claims-team-lead"
+    },
+    {
+      "bases": [
+        "written"
+      ],
+      "differs": true,
+      "from": "organization/decisions/refund-threshold",
+      "says": "decided_by",
+      "to": "organization/roles/claims-team-lead"
+    },
+    {
+      "bases": [
+        "said"
+      ],
+      "differs": true,
+      "from": "organization/decisions/refund-threshold",
+      "says": "decided_by",
+      "to": "organization/roles/finance-lead"
+    },
+    {
+      "bases": [
+        "written"
+      ],
+      "differs": false,
+      "from": "organization/decisions/refund-threshold",
+      "says": "about",
+      "to": "organization/work/refund-approval"
+    },
+    {
+      "bases": [
+        "said"
+      ],
+      "differs": false,
+      "from": "organization/goals/faster-refunds",
+      "says": "wanted_by",
+      "to": "organization/units/claims-team"
+    },
+    {
+      "bases": [
+        "said"
+      ],
+      "differs": false,
+      "from": "organization/goals/faster-refunds",
+      "says": "opposed_by",
+      "to": "organization/units/finance"
+    },
+    {
+      "bases": [
+        "said"
+      ],
+      "differs": false,
+      "from": "organization/goals/faster-refunds",
+      "says": "opposed_by",
+      "to": "organization/roles/finance-lead"
+    },
+    {
+      "bases": [
+        "written"
+      ],
+      "differs": false,
+      "from": "organization/roles/claims-team-lead",
+      "says": "in",
+      "to": "organization/units/claims-team"
+    },
+    {
+      "bases": [
+        "seen"
+      ],
+      "differs": false,
+      "from": "organization/roles/engineer",
+      "says": "in",
+      "to": "organization/units/claims-team"
+    },
+    {
+      "bases": [
+        "said"
+      ],
+      "differs": false,
+      "from": "organization/roles/finance-lead",
+      "says": "in",
+      "to": "organization/units/finance"
+    },
+    {
+      "bases": [
+        "said"
+      ],
+      "differs": false,
+      "from": "organization/systems/claims-db",
+      "says": "owned_by",
+      "to": "organization/roles/claims-team-lead"
+    },
+    {
+      "bases": [
+        "written"
+      ],
+      "differs": false,
+      "from": "organization/work/refund-approval",
+      "says": "done_by",
+      "to": "organization/roles/claims-team-lead"
+    },
+    {
+      "bases": [
+        "seen"
+      ],
+      "differs": false,
+      "from": "organization/work/refund-approval",
+      "says": "uses",
+      "to": "organization/systems/claims-db"
+    }
+  ]
+}

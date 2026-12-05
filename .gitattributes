@@ -31,3 +31,5 @@ tests/fixtures/*.jsonl text eol=lf
 cli/src/lib/vault-files/atomic-write.mjs text eol=lf
 src/entities/analysis-record/model/analysis-record.mts text eol=lf
 src/shared/lib/open-vault/snapshot-fixture.json text eol=lf
+src-tauri/crates/map-layout/tests/goldens/*.txt text eol=lf
+tests/e2e/organization/fixture-map.json text eol=lf

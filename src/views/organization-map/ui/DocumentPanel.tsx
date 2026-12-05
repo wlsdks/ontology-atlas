@@ -9,7 +9,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Link } from '@/shared/ui/routing/link';
 import { BasisStrokeSample, DiffersMark, TypeGlyphSvg, type OrganizationMapDocument } from '@/widgets/organization-map';
 
-import { documentPanelModel, type Connection, type PanelAnswer, type PanelRow } from '../model/document-panel';
+import { documentPanelModel, readableQuote, type Connection, type PanelAnswer, type PanelRow } from '../model/document-panel';
 
 /** A row that selects the document at a line's other end; its inset sits in the margin, so its text lines up with the text around it. */
 const NEIGHBOUR_ROW = cn(controlClass({ shape: 'row', size: 'sm', hoverSurface: 'lift' }), 'min-w-0 gap-3 text-[color:var(--color-text-primary)]');
@@ -126,6 +126,8 @@ export function DocumentPanel({
             <ul className="flex flex-col">
               {model.arriving.map(({ link, neighbour }, index) => {
                 const relation = relationLabel(link.says);
+                // A run of one relation says its name on its first row only.
+                const repeated = index > 0 && model.arriving[index - 1].link.says === link.says;
                 return (
                   <li key={`${link.from}-${link.says}-${index}`}>
                     <button
@@ -137,8 +139,8 @@ export function DocumentPanel({
                       aria-label={t('map.linkIn', { relation, title: neighbour.title })}
                       onClick={() => onSelect(neighbour.slug)}
                     >
-                      <span className={cn('w-28 flex-none truncate text-label leading-label', link.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>
-                        {relation}
+                      <span aria-hidden={repeated || undefined} className={cn('w-28 flex-none truncate text-label leading-label', link.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>
+                        {repeated ? null : relation}
                       </span>
                       <Neighbour document={neighbour} />
                       <BasisStrokeSample basis={link.bases[0] ?? 'seen'} />
@@ -155,7 +157,7 @@ export function DocumentPanel({
             <ul className="flex flex-col gap-3">
               {model.sources.map((source) => (
                 <li key={`${source.source}\u0000${source.quote}`} data-testid="organization-map-source" data-basis={source.basis} className="flex min-w-0 flex-col gap-1">
-                  <q title={source.quote} className="line-clamp-3 break-words text-label leading-label text-[color:var(--color-text-secondary)]">{source.quote}</q>
+                  <q title={readableQuote(source.quote)} className="line-clamp-3 break-words text-label leading-label text-[color:var(--color-text-secondary)]">{readableQuote(source.quote)}</q>
                   <p className="flex min-w-0 items-center gap-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
                     <BasisStrokeSample basis={source.basis} />
                     <span className="sr-only">{basisWord(source.basis)}</span>
