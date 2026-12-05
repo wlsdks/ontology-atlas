@@ -81,7 +81,7 @@
         "id": "post",
         "step": {
           "action": "sendToAddress",
-          "address": "https://hooks.example.com/product-team",
+          "connection": "product team chat",
           "kind": "connect",
           "text": [
             {
@@ -184,8 +184,8 @@
             "forEach": null,
             "part": "sent",
             "to": {
-              "address": "https://hooks.example.com/product-team",
-              "via": "address"
+              "connection": "product team chat",
+              "via": "connection"
             }
           }
         ],

@@ -6,6 +6,7 @@
 //! whether a send is allowed on this computer, are not in the file.
 
 mod blocks;
+mod fetch_address;
 mod file_names;
 mod file_read;
 mod file_write;
@@ -33,4 +34,4 @@ pub use refusal::{Exit, Field, Refusal, Unreadable};
 pub use sentence::{
     sentence_parts, AiStepPart, BranchPart, ReadPart, SendTo, SentenceParts, StartPart, WayPart,
 };
-pub use values::{BlockId, FolderKind, FolderPath, HttpsAddress, Text, TextPart};
+pub use values::{BlockId, FolderKind, FolderPath, Text, TextPart};

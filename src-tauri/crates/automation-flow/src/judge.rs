@@ -11,12 +11,13 @@ use crate::blocks::{
     TimeOfDay, BRANCH_CHOICES, CONNECT_CHOICES, DAYS, KINDS, MAKE_CHOICES, MOST_DAYS_AHEAD,
     MOST_ITEMS, MOST_TRIES, READ_CHOICES, START_CHOICES,
 };
+use crate::fetch_address::is_public_https;
 use crate::file_names::{is_branch_name, FileName, FolderRefusal, WritableFolder};
 use crate::file_read::{read_file, RawBlock, RawSection, RawValue};
 use crate::refusal::{Exit, Field, Refusal};
 use crate::structure::{Edge, Graph};
 use crate::values::{
-    is_word, BlockId, FolderKind, FolderPath, HttpsAddress, OfferedIn, Text, TextPart, PICK_OPEN,
+    is_word, BlockId, FolderKind, FolderPath, OfferedIn, Text, TextPart, PICK_OPEN,
 };
 
 /// The most blocks a file holds.
@@ -213,6 +214,19 @@ fn field_text(fields: &[(String, RawValue)], field: Field) -> Option<&str> {
         })
 }
 
+/// Whether a destination the person typed is an address rather than a name: a scheme, a `www.`
+/// or `mailto:` start, or a host with a path (`hooks.example.com/in`).
+fn looks_like_an_address(text: &str) -> bool {
+    let lower = text.trim().to_ascii_lowercase();
+    let host_with_path = lower
+        .split_once('/')
+        .is_some_and(|(host, _)| host.contains('.') && !host.contains(char::is_whitespace));
+    lower.contains("://")
+        || lower.starts_with("www.")
+        || lower.starts_with("mailto:")
+        || host_with_path
+}
+
 /// A name a person typed on one line: not empty, no surrounding spaces, no control character.
 fn is_name(text: &str) -> bool {
     !text.is_empty() && text.trim() == text && !text.chars().any(char::is_control)
@@ -362,6 +376,13 @@ impl<'a> Fields<'a> {
         let written = self.required(field)?;
         if Text::parse(&written).map_or(true, |text| text.picks().next().is_some()) {
             self.refuse(Refusal::DestinationIsPick {
+                block: self.block.clone(),
+                field,
+            });
+            return None;
+        }
+        if looks_like_an_address(&written) {
+            self.refuse(Refusal::AddressInFile {
                 block: self.block.clone(),
                 field,
             });
@@ -672,6 +693,33 @@ fn read_make(choice: MakeChoice, fields: &mut Fields<'_>) -> Option<MakeWhat> {
     })
 }
 
+/// Where a fetch reads from: a name the person typed, or a public `https` address. A fetch's
+/// address may stay in the file, because reading it sends nothing of the folder; it is still never
+/// a pick, and never this computer or its network.
+fn read_fetch_source(fields: &mut Fields<'_>) -> Option<String> {
+    let written = fields.required(Field::From)?;
+    if Text::parse(&written).map_or(true, |text| text.picks().next().is_some()) {
+        fields.refuse(Refusal::DestinationIsPick {
+            block: fields.block.clone(),
+            field: Field::From,
+        });
+        return None;
+    }
+    if looks_like_an_address(&written) {
+        if is_public_https(&written) {
+            return Some(written);
+        }
+        fields.refuse(Refusal::AddressNotPublic {
+            block: fields.block.clone(),
+            field: Field::From,
+        });
+        return None;
+    }
+    fields.checked(Field::From, written, |text| {
+        is_name(text).then(|| text.to_string())
+    })
+}
+
 /// The folder a Markdown-file Make writes into: a path of segments under `deliverables/`.
 fn read_writable_folder(fields: &mut Fields<'_>) -> Option<WritableFolder> {
     let written = fields.required(Field::Folder)?;
@@ -703,7 +751,7 @@ fn read_connect(fields: &mut Fields<'_>) -> Option<Connect> {
     Some(match fields.choice(Field::Action, &CONNECT_CHOICES)? {
         ConnectChoice::Fetch => {
             let service = fields.typed(Field::Service);
-            let from = fields.typed(Field::From);
+            let from = read_fetch_source(fields);
             Connect::Fetch {
                 service: service?,
                 from: from?,
@@ -722,13 +770,11 @@ fn read_connect(fields: &mut Fields<'_>) -> Option<Connect> {
             }
         }
         ConnectChoice::SendToAddress => {
-            let address = fields.typed(Field::Address);
-            let address = address
-                .and_then(|written| fields.checked(Field::Address, written, HttpsAddress::parse));
+            let connection = fields.typed(Field::Connection);
             let text = fields.text(Field::Text);
             let tries = tries(fields);
             Connect::SendToAddress {
-                address: address?,
+                connection: connection?,
                 text: text?,
                 tries: tries?,
             }

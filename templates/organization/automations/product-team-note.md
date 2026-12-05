@@ -29,7 +29,7 @@ blocks:
   - id: post
     kind: connect
     action: send-to-address
-    address: "https://hooks.example.com/product-team"
+    connection: product team chat
     text: ${note}
 lines:
   - friday -> week

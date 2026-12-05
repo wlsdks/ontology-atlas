@@ -243,6 +243,7 @@ const FAMILY: [(&str, &[&str]); 22] = [
             "saphyr",
             "saphyr-parser",
             "serde",
+            "url",
             "vault-document",
         ],
     ),

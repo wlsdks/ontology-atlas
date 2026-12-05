@@ -70,7 +70,7 @@ export type MakeWhat =
 export type ConnectStep =
   | { action: 'fetch'; service: string; from: string }
   | { action: 'send'; service: string; to: string; text: AutomationText; tries: number }
-  | { action: 'sendToAddress'; address: string; text: AutomationText; tries: number };
+  | { action: 'sendToAddress'; connection: string; text: AutomationText; tries: number };
 
 export type AutomationStep =
   | { kind: 'start'; when: StartWhen }
@@ -96,7 +96,7 @@ export interface AutomationLayout {
   layers: string[][];
 }
 
-export type SendTo = { via: 'service'; service: string; to: string } | { via: 'address'; address: string };
+export type SendTo = { via: 'service'; service: string; to: string } | { via: 'connection'; connection: string };
 
 export type WayPart =
   | { part: 'made'; block: string; what: MakeWhat; asksFirst: boolean; forEach: string | null }

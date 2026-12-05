@@ -221,13 +221,13 @@ fn each_refusal_names_the_block_and_the_field() {
             vec![Refusal::EntersForEachBody { block: id("today"), for_each: id("each") }],
         ),
         (
-            "an address that is not https",
+            "an address in a send",
             file(
-                &[START, "  - id: post\n    kind: connect\n    action: send-to-address\n    address: http://example.com/in\n    text: Hello\n"].concat(),
+                &[START, "  - id: post\n    kind: connect\n    action: send-to-address\n    connection: https://hooks.example.com/in\n    text: Hello\n"].concat(),
                 &["go -> post"],
                 &[],
             ),
-            vec![Refusal::InvalidValue { block: id("post"), field: Field::Address }],
+            vec![Refusal::AddressInFile { block: id("post"), field: Field::Connection }],
         ),
         (
             "an unreadable file",
@@ -270,7 +270,7 @@ fn a_send_whose_destination_is_a_pick_is_refused_and_a_typed_one_passes() {
     );
     assert_eq!(refusals_of(&send("\"#claims-pilot\"")), []);
     let address = file(
-        &[START, "  - id: post\n    kind: connect\n    action: send-to-address\n    address: https://hooks.example.com/${go}\n    text: Hi\n"].concat(),
+        &[START, "  - id: post\n    kind: connect\n    action: send-to-address\n    connection: team ${go}\n    text: Hi\n"].concat(),
         &["go -> post"],
         &[],
     );
@@ -278,7 +278,7 @@ fn a_send_whose_destination_is_a_pick_is_refused_and_a_typed_one_passes() {
         refusals_of(&address),
         [Refusal::DestinationIsPick {
             block: id("post"),
-            field: Field::Address
+            field: Field::Connection
         }]
     );
 }

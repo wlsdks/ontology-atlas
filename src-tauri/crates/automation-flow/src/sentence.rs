@@ -12,7 +12,7 @@ use crate::judge::Automation;
 use crate::layout_order::layout_order;
 use crate::refusal::Exit;
 use crate::structure::Graph;
-use crate::values::{BlockId, HttpsAddress};
+use crate::values::BlockId;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -90,8 +90,14 @@ pub enum WayPart {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "via", rename_all = "camelCase")]
 pub enum SendTo {
-    Service { service: String, to: String },
-    Address { address: HttpsAddress },
+    Service {
+        service: String,
+        to: String,
+    },
+    /// A pasted incoming address, by the name it has on this computer.
+    Connection {
+        connection: String,
+    },
 }
 
 /// The sentence parts of `automation`.
@@ -202,10 +208,10 @@ fn way_from(automation: &Automation, graph: &Graph, from: Vec<usize>) -> Vec<Way
                 asks_first: asked,
                 for_each: for_each_id,
             }),
-            Step::Connect(Connect::SendToAddress { address, .. }) => Some(WayPart::Sent {
+            Step::Connect(Connect::SendToAddress { connection, .. }) => Some(WayPart::Sent {
                 block: block.id.clone(),
-                to: SendTo::Address {
-                    address: address.clone(),
+                to: SendTo::Connection {
+                    connection: connection.clone(),
                 },
                 asks_first: asked,
                 for_each: for_each_id,

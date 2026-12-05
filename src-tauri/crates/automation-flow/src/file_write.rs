@@ -204,11 +204,11 @@ fn step_fields(step: &Step) -> Vec<(Field, String)> {
                     *tries
                 }
                 Connect::SendToAddress {
-                    address,
+                    connection,
                     text: body,
                     tries,
                 } => {
-                    fields.push((Field::Address, scalar(address.as_str())));
+                    fields.push((Field::Connection, scalar(connection)));
                     fields.push((Field::Text, text(body)));
                     *tries
                 }

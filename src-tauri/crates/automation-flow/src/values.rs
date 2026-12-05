@@ -88,29 +88,6 @@ impl FolderPath {
     }
 }
 
-/// An `https` address a person pasted, with a host. Nothing else is accepted as a destination
-/// address: a plain `http` address would carry what is sent in the clear.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(transparent)]
-pub struct HttpsAddress(String);
-
-impl HttpsAddress {
-    pub fn parse(text: &str) -> Option<Self> {
-        let rest = text.strip_prefix("https://")?;
-        let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
-        let clean = !host.is_empty()
-            && !host.contains('@')
-            && !text
-                .chars()
-                .any(|character| character.is_whitespace() || character.is_control());
-        clean.then(|| Self(text.to_string()))
-    }
-
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
 /// One piece of a text field: what the person typed, or a pick of an earlier block's result.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -239,20 +216,6 @@ mod tests {
             "", "/etc", "../up", "a/../b", "a//b", ".git/x", "a\\b", "C:/x", "./a",
         ] {
             assert!(FolderPath::parse(bad).is_none(), "{bad}");
-        }
-    }
-
-    #[test]
-    fn an_address_is_https_with_a_host() {
-        assert!(HttpsAddress::parse("https://hooks.example.com/in/abc").is_some());
-        for bad in [
-            "http://example.com",
-            "https://",
-            "https:///x",
-            "https://user@example.com",
-            "https://a b",
-        ] {
-            assert!(HttpsAddress::parse(bad).is_none(), "{bad}");
         }
     }
 }

@@ -5,7 +5,8 @@
 use serde::Serialize;
 
 use crate::file_names::{FileName, WritableFolder};
-use crate::values::{BlockId, FolderPath, HttpsAddress, OfferedIn, Text};
+use crate::refusal::Field;
+use crate::values::{BlockId, FolderPath, OfferedIn, Text};
 
 /// One block of an automation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -561,8 +562,10 @@ impl MakeWhat {
     }
 }
 
-/// A call to a service the person connected, or to an address they pasted. Every service, channel
-/// and address is typed by the person (Connections, rule 1): none can hold a pick.
+/// A call to a service the person connected, or to an incoming address they pasted. Every service,
+/// channel and connection is a name typed by the person (Connections, rule 1): none can hold a pick
+/// or an address. An incoming address is itself the credential for many chat services, so the file
+/// names it and this computer keeps it (rule 6): the file travels through Git.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(
     tag = "action",
@@ -581,7 +584,8 @@ pub enum Connect {
         tries: u8,
     },
     SendToAddress {
-        address: HttpsAddress,
+        /// The name of the pasted address on this computer.
+        connection: String,
         text: Text,
         tries: u8,
     },

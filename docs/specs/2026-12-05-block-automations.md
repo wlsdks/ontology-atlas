@@ -102,7 +102,7 @@ refused with the field named beside the file; its valid neighbours still work.
 | **Make** | a draft in Deliverables; proposed records for review; a line on Today | a proposal left for review; a "still accurate" stamp; a wiki draft |
 | | a Markdown file under a folder the person names inside the opened folder (both) | |
 | **Ask me** | stops until the person says yes; an unanswered question is never a yes | the same |
-| **Connect** | fetch from, or send to, a service the person connected; send to an address the person pasted | the same |
+| **Connect** | fetch from, or send to, a service the person connected; send to an incoming address the person pasted, which the block names | the same |
 
 **Results travel.** Every block's result has a name, and a later block's field takes it by
 a pick from a list ("the summary from step 3"), shown as a chip in the field. Nobody types
@@ -153,7 +153,8 @@ each is read again at the page before its connector is built.
 1. **What the person pastes.** Every service read can be reached in minutes by a
    credential its person made themselves, with no registration by Atlas and no review:
    - an **incoming address** from a chat or ticket tool (send only): one request to an
-     `https` address the person pasted;
+     `https` address the person pasted. The address is itself the credential, so it is kept
+     on the person's computer under a name, and the block holds only that name;
    - a **token** the person made (a personal token, an internal integration's token, a bot
      token of an app in their own workspace), kept in the keychain: Atlas's own connector
      for that service fetches recent items and sends or creates one. Each connector is
@@ -174,9 +175,10 @@ the screen says which services are ready rather than listing ones that are not.
 
 The rules, each enforced where the call is made, in Rust:
 
-1. **The person fixes the destination.** The server, the tool, the channel or the address
-   are fields of the block, typed or picked by the person and saved in the automation's
-   file. Nothing an AI step wrote can become a destination, and nothing read from a source
+1. **The person fixes the destination.** The server, the tool, the channel or the name of a
+   pasted address are fields of the block, typed or picked by the person and saved in the
+   automation's file. An address that sends never is: the file travels through Git, and
+   the address is a credential, so it stays on the person's computer. Nothing an AI step wrote can become a destination, and nothing read from a source
    or fetched from a service can.
 2. **What is sent is what the block shows**, and a trial shows it filled in.
 3. **A send is allowed per computer.** An automation that holds a send is off on a
@@ -366,3 +368,8 @@ question left open.
   each service's developer pages) replaced "attached MCP servers and a typed address" with
   three ways in build order: pasted credentials, sign-in where no secret is needed, MCP
   servers called by Atlas itself.
+- 2026-12-05, after the file's review: a file never holds an address that sends. A
+  send-to-address block names a pasted address, which stays on the person's computer, and
+  the judge refuses an address in any send's destination; a fetch's address may stay in
+  the file when it is a public `https` host. The review read the earlier wording, an
+  address in the block, as a credential carried through Git.

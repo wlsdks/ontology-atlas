@@ -42,7 +42,7 @@ pub enum Field {
     Service,
     To,
     Text,
-    Address,
+    Connection,
     Tries,
 }
 
@@ -83,7 +83,7 @@ impl Field {
             Self::Service => "service",
             Self::To => "to",
             Self::Text => "text",
-            Self::Address => "address",
+            Self::Connection => "connection",
             Self::Tries => "tries",
         }
     }
@@ -175,7 +175,7 @@ pub enum Refusal {
         choice: String,
     },
     /// A number out of its range, a time that is not `HH:MM`, a path that leaves the folder, an
-    /// address that is not `https`, a name that is not a word.
+    /// name that is not a word.
     InvalidValue {
         block: BlockId,
         field: Field,
@@ -185,6 +185,27 @@ pub enum Refusal {
     PickNotAllowed {
         block: BlockId,
         field: Field,
+    },
+    /// A Connect's service, channel or connection holds an address (`://`, `www.`, `mailto:`): an
+    /// address that sends is a credential, kept on this computer and named in the file.
+    AddressInFile {
+        block: BlockId,
+        field: Field,
+    },
+    /// A fetch's address is not a public `https` address: another scheme, credentials in it, or a
+    /// host on this computer or its network.
+    AddressNotPublic {
+        block: BlockId,
+        field: Field,
+    },
+    /// A pick of a block that leaves no result (a Start, a Branch, an Ask me, a send), or of a text
+    /// where a list is needed (a For each's `over`, a list test's `subject`).
+    PickWrongShape {
+        block: BlockId,
+        field: Field,
+        pick: BlockId,
+        /// `None`: any result; otherwise the shape the field needs.
+        needs: Option<ResultShape>,
     },
     /// A Markdown-file Make names a folder outside `deliverables/`.
     FolderNotWritable {
@@ -250,7 +271,8 @@ pub enum Refusal {
         block: BlockId,
         next: BlockId,
     },
-    /// A Connect's service, channel or address holds a pick: a destination is typed by the person.
+    /// A Connect's service, channel or connection holds a pick: a destination is typed by the
+    /// person.
     DestinationIsPick {
         block: BlockId,
         field: Field,

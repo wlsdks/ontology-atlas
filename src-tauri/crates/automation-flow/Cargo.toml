@@ -22,6 +22,10 @@ saphyr = "0.4"
 # refused first. MIT OR Apache-2.0; already in the lockfile.
 saphyr-parser = "0.4"
 serde = { version = "1", features = ["derive"] }
+# A fetch's address is read by a real URL parser, so the host the judge checks is the host a run
+# would call (`0x7f.1` and `2130706433` are both 127.0.0.1). MIT OR Apache-2.0; already in the
+# lockfile through the app and Tauri.
+url = "2"
 
 [dev-dependencies]
 serde_json = "1"
