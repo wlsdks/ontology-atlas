@@ -825,7 +825,8 @@ fn hand_written_path(path: &str) -> bool {
 
 /// The Undo of the hand write `receipt` describes, given what each of its files is `now`: the
 /// created files removed, and each changed file with the stretch the write changed put back.
-/// Refused, changing nothing, when any of them is no longer the version the write left.
+/// Refused, changing nothing, when any of them is no longer the version the write left; the read
+/// log, which only grows, when the stretch the write added no longer sits where it was written.
 pub fn undo_hand_write<'a>(
     receipt: &HandReceipt,
     now: impl Fn(&str) -> FileNow<'a>,
@@ -847,8 +848,17 @@ pub fn undo_hand_write<'a>(
     };
     let mut files = Vec::new();
     for changed in &receipt.changed {
-        let text = as_left(&changed.path, &changed.version)?;
         let end = changed.at + changed.written.len();
+        let text = if changed.path == READ_LOG_PATH {
+            // The log only grows, and every relation, "mark read" and agent read adds to it: a
+            // later entry leaves this write's stretch at its offset, which is all Undo needs.
+            match now(&changed.path) {
+                FileNow::Text(text) if text.get(changed.at..end) == Some(&changed.written) => text,
+                _ => return Err(HandRefusal::ChangedSince(changed.path.clone())),
+            }
+        } else {
+            as_left(&changed.path, &changed.version)?
+        };
         if text.get(changed.at..end) != Some(changed.written.as_str()) {
             return Err(HandRefusal::Receipt(changed.path.clone()));
         }

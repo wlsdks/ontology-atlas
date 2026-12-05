@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVaultActions } from '@/entities/vault-session';
@@ -70,9 +70,15 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
     toast.show(t('map.hand.undone'), 'success');
   }, [markSelfWrite, reread, rootPath, t, toast, unmarkSelfWrite]);
 
+  // Only the last hand write is undoable: a new one takes the earlier toast, and its Undo, away.
+  const offeredRef = useRef<string | null>(null);
   const offerUndo = useCallback((message: string, write: LastHandWrite) => {
     setLast(write);
-    toast.show(message, 'success', { label: t('undo'), onClick: () => void undo(write.receipt) });
+    const earlier = offeredRef.current;
+    const id = toast.show(message, 'success', { label: t('undo'), onClick: () => void undo(write.receipt) });
+    // A toast of the same words is the same toast, already showing the new Undo.
+    if (earlier !== null && earlier !== id) toast.dismiss(earlier);
+    offeredRef.current = id;
   }, [t, toast, undo]);
 
   /** Writes a document of `type` titled `title`, held at `world`; its slug, or the refusal. */

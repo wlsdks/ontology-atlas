@@ -132,6 +132,9 @@ test.describe("organization map", () => {
     await form.getByTestId("organization-map-relation-sentence").fill("The lead told me the field engineer reports to her.");
     await form.getByTestId("organization-map-relation-save").click();
     await expect(form).toHaveCount(0);
+    // Only the last hand write is undoable: the node's toast, and its Undo, leave.
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Relation added" })).toHaveCount(1);
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Field engineer added" })).toHaveCount(0);
 
     const panel = page.getByTestId("organization-map-panel");
     await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Field engineer");

@@ -298,6 +298,11 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         const index = state.handWrites.findIndex((write) => !write.undone && write.key === key);
         if (index < 0) return refuse(`organization-hand-receipt: ${key}`);
         const write = state.handWrites[index];
+        // As the crate checks the document by its version: a later relation from the same document
+        // wrote it again, so Undo of the earlier one is refused.
+        const from = write.command === "organization_add_relation" ? String(write.args.from) : null;
+        const rewritten = from !== null && state.handWrites.slice(index + 1).some((later) => !later.undone && later.command === "organization_add_relation" && later.args.from === from);
+        if (rewritten) return refuse(`organization-hand-changed-since: ${from}.md`);
         write.undone = true;
         if (write.command === "organization_add_document") {
           const slug = key.replace(/\.md$/, "");
