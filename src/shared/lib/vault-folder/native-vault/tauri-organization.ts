@@ -619,6 +619,80 @@ export async function nativeOrganizationMap(
   return invoke<OrganizationMap>('organization_map', { rootPath, today, held });
 }
 
+/** How a measure's reading or target is known: the claim's basis. */
+export type MeasureBasis = Basis;
+
+/** One value of a measure on one day (`when`), with the claim it is. */
+export interface MeasureReading {
+  value: number;
+  when: string;
+  basis: MeasureBasis;
+  /** The speaker's role slug, for `said`. */
+  by: string | null;
+  byTitle: string | null;
+  /** The number of cases it rests on. */
+  sample: number | null;
+  source: string;
+  quote: string;
+  /** The earliest reading. */
+  baseline: boolean;
+}
+
+/** The value a measure must reach: at most or at least `value`, judged on `judged` when it names a day. */
+export interface MeasureTarget {
+  bound: 'at_most' | 'at_least';
+  value: number;
+  judged: string | null;
+  basis: MeasureBasis;
+  by: string | null;
+  byTitle: string | null;
+  when: string;
+  source: string;
+  quote: string;
+}
+
+export type MeasureVerdictKind = 'no-readings' | 'no-target' | 'not-yet' | 'not-read-since' | 'met' | 'not-met' | 'cannot-say';
+
+/** What makes a comparison less than trustworthy, in the order the screen lists them. */
+export type MeasureCaution =
+  | { kind: 'not-defined' }
+  | { kind: 'definitions-differ' }
+  | { kind: 'one-reading' }
+  | { kind: 'definition-changed'; date: string }
+  | { kind: 'baseline-said'; role: string | null; latestBasis: 'seen' | 'written' }
+  | { kind: 'readings-differ'; date: string }
+  | { kind: 'small-sample'; sample: number }
+  | { kind: 'no-balance'; goal: string };
+
+/** A goal's number: what is counted, its readings by day, its target, and what the crate judges of them. */
+export interface OrganizationMeasure {
+  name: string;
+  /** What is counted, from the standing `measure` claim. */
+  counted: string | null;
+  unit: string | null;
+  target: MeasureTarget | null;
+  /** Sorted by day. */
+  readings: MeasureReading[];
+  /** Days on which what is counted changed. */
+  definitionChanges: string[];
+  /** `reading` indexes `readings`: the latest, or the judged one; absent for `no-readings`. */
+  verdict: { kind: MeasureVerdictKind; reading?: number };
+  cautions: MeasureCaution[];
+}
+
+/** The folder's measures by goal, in Organization's order, and the goals that have none. */
+export interface OrganizationMeasures {
+  goals: Array<{ slug: string; title: string; measures: OrganizationMeasure[] }>;
+  goalsWithout: Array<{ slug: string; title: string }>;
+}
+
+/** The measures of the folder at `rootPath` on `today` (`YYYY-MM-DD`); `null` outside the installed app. */
+export async function nativeOrganizationMeasures(rootPath: string, today: string): Promise<OrganizationMeasures | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<OrganizationMeasures>('organization_measures', { rootPath, today });
+}
+
 /**
  * What the crate finds in an agent leaving `text` at the folder path `path`. `refused` holds only
  * what no later correction can undo (a path outside `organization/`, a changed ruling or reading, a

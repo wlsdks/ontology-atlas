@@ -249,7 +249,9 @@
   },
   "measures": {
     "title": "Measures",
-    "purpose": "Whether each goal's number has moved, and how far you can trust it."
+    "purpose": "Whether each goal's number has moved, and how far you can trust it.",
+    "reading": "Reading the measures",
+    "readFailedKept": "Could not read the folder again; this is what was read last."
   },
   "deliverables": {
     "title": "Deliverables",
