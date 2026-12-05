@@ -281,27 +281,27 @@
       "kind": "thinLoadBearing",
       "about": [
         {
-          "slug": "organization/roles/claims-lead",
-          "title": "Claims lead"
+          "slug": "organization/decisions/budget",
+          "title": "Budget"
         }
       ],
       "reasons": [
         {
-          "slug": "organization/roles/claims-lead",
-          "says": "fact:team size",
-          "answer": "twelve",
-          "to": null,
+          "slug": "organization/decisions/budget",
+          "says": "decided_by",
+          "answer": "Finance lead",
+          "to": "organization/roles/finance-lead",
           "step": "thin"
         }
       ],
       "ask": [
         {
-          "slug": "organization/roles/claims-lead",
-          "title": "Claims lead"
+          "slug": "organization/roles/finance-lead",
+          "title": "Finance lead"
         }
       ],
       "mine": false,
-      "linkedFrom": 6,
+      "linkedFrom": 4,
       "daysLate": null,
       "daysUntil": null
     }
@@ -405,17 +405,6 @@
       },
       {
         "document": {
-          "slug": "organization/roles/claims-lead",
-          "title": "Claims lead"
-        },
-        "says": "fact:team size",
-        "answer": "twelve",
-        "to": null,
-        "step": "thin",
-        "arrived": "2026-12-08"
-      },
-      {
-        "document": {
           "slug": "organization/work/intake",
           "title": "Intake"
         },
@@ -446,9 +435,21 @@
         "to": "organization/roles/ops-lead",
         "step": "stated",
         "arrived": "2026-12-08"
+      },
+      {
+        "document": {
+          "slug": "organization/commitments/vendor-memo",
+          "title": "Vendor memo"
+        },
+        "says": "promised_to",
+        "answer": "Engineer",
+        "to": "organization/roles/engineer",
+        "step": "stated",
+        "arrived": "2026-12-08"
       }
     ],
-    "total": 31
+    "total": 31,
+    "everyAnswerNew": false
   },
   "toAsk": {
     "questions": [
