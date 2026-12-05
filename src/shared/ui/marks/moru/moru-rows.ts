@@ -16,6 +16,22 @@ export const WORK_ROW_FRAMES = {
 } as const;
 export type WorkMotion = keyof typeof WORK_ROW_FRAMES;
 
+/**
+ * Moru at an organization folder's work, drawn in code (`scripts/brand/moru-work-clips.mjs`): a
+ * notepad, two sheets, a note pinned to a board and a small board of joined boxes. None shows an
+ * outcome; each starts and ends on the shared neutral pose.
+ */
+export const ORGANIZATION_ROW_FRAMES = {
+  'notepad-jot': 24,
+  'two-sheets': 24,
+  'pin-note': 24,
+  'board-point': 24,
+} as const;
+export type OrganizationMotion = keyof typeof ORGANIZATION_ROW_FRAMES;
+
+/** Every act the work stage may choose for a kind of work: the work clips, the organization's, and two room rows. */
+export type StageWorkMotion = WorkMotion | OrganizationMotion | 'monitor-read' | 'desk-type';
+
 /** Play Moru breaks into between work loops; none of them claims work, progress or meaning. */
 export const PLAY_ROW_FRAMES = {
   'flipper-groove': 32,

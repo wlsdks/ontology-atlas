@@ -6,7 +6,7 @@ import { ChangedThisConversation } from '@/features/agent-undo';
 import { authRepairOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTrouble, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
-import { useGrantedVaultFiles } from '@/entities/vault-session';
+import { useGrantedVaultFiles, useOrganizationFolder } from '@/entities/vault-session';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { MOTION } from '@/shared/motion';
@@ -493,6 +493,7 @@ export function AcpChatPanelBody({
     project: (project) => figuresRef.current.project(project),
   }), []);
   const grantedFiles = useGrantedVaultFiles();
+  const organizationFolder = useOrganizationFolder();
   const mapping = useMappingRun({
     folder: mapsTheRest ? vaultRoot : null,
     folderName: vaultRoot ? folderNameOf(vaultRoot) : '',
@@ -737,7 +738,7 @@ export function AcpChatPanelBody({
         />
       </TranscriptPane>
 
-      <TurnWorkStage t={t} work={turnWork} />
+      <TurnWorkStage t={t} work={turnWork} folder={organizationFolder ? 'organization' : 'codebase'} />
 
       {error ? (
         <ErrorCard

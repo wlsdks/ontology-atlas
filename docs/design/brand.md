@@ -31,7 +31,7 @@ a curled forked left tail with an ivory notch. Preserve the selected silhouette.
 Moru is a character, not an ontology kind, assistant persona or work detector.
 
 The complete project pack is [assets/brand/moru](../../assets/brand/moru/):
-69 authored motions (50 with 24 poses and 19 with 32), 16 explicitly labelled composed sequences and
+73 authored motions (54 with 24 poses and 19 with 32), 16 explicitly labelled composed sequences and
 16 static poses. Sizes/formats never count as additional designs.
 Open [preview.html](../../assets/brand/moru/preview.html) locally to play, pause,
 scrub frames, inspect 64/128px exports, and download individual assets.
@@ -60,8 +60,16 @@ floor, a belt lever, a
 merge cheer, a galumph along the floor in each direction and settling into a new
 room. They are
 drawn in code from the neutral pose (see "Rebuild"), so the body, face and
-outline are the catalogue's own pixels. No surface plays them today: Work status
-draws no Moru.
+outline are the catalogue's own pixels. The conversation panel's work stage plays
+`monitor-read`, `desk-type`, the two galumphs and `settle-in`; no surface plays the others, and
+Work status draws no Moru.
+
+Four organization gestures show Moru at an organization folder's work rather than at code, each
+read at 128px by one prop that rises from the floor line: jotting on an upright notepad while
+looking up to listen (reading), holding up two sheets whose lines differ and looking from one to
+the other (searching), pinning a note beside another on a dark pin board (writing), and pointing
+along a small ivory board of two boxes joined by a line (answering). None stamps, checks or
+approves anything, and none shows a person.
 
 ### Cast
 
@@ -251,7 +259,8 @@ catalogue's own steps: 5.3 exported pixels off the floor or bounding, and 1.4
 on it, which the script holds a grounded body to. The body never shuffles
 aside for a prop: a laptop, a crate or a lever stands in front of the near
 flank, as the catalogue's laptop does, and rises from the floor line or a
-slot. A piece of body fill a paw or a prop cuts off, smaller than four pixels
+slot. A prop a paw writes on or holds from below, such as the notepad, may
+be drawn under the front paws (`underPaws`) and over the body. A piece of body fill a paw or a prop cuts off, smaller than four pixels
 at 64px, takes the fill round it or the outline's ink. Every pose ends with any
 body fill left open to the canvas given its outline, so no fill touches the
 background. `galumph-left` squeezes the body,
@@ -272,9 +281,9 @@ script.
 | Real generic pending operation | `blink` / waiting row | Quiet loop while the operation is active and visible |
 | Tool preparation/connection | `connect` / connect row | Same pending guards; status and Stop remain authoritative |
 | Local Compile running | `source-read` / compile row | Same pending guards; no inferred completion |
-| In-app agent turn at work (chat dock) | Work: `thinking`, `pondering`, `source-read`, `follow-link`, `search`, `compare`, `save`, `folder-open`, `laptop-code`; play: `flipper-groove`, `magic-fish`, `sing`, `hearts` / native 128px rows | The stage is a band above the composer, outside the scrolling transcript, so arriving answer text never moves it. Each kind of work the turn reports (no open call: thinking; an open read, search, write or command; answer text arriving within the last few seconds: typing) walks its own short list of work clips, and every third loop of one kind is play chosen from the turn id; a clip changes only when a loop ends, a new kind shows at once, and answer text plays the laptop scene alone. Loops run end to end without the waiting hold while the turn runs; hidden while a permission card waits, after Stop and when the turn has gone silent |
+| In-app agent turn at work (chat dock) | Work: `thinking`, `pondering`, `source-read`, `follow-link`, `search`, `compare`, `save`, `folder-open`, `laptop-code`, `monitor-read`, `desk-type`; in an organization folder also `notepad-jot`, `two-sheets`, `pin-note`, `board-point`; walking: `galumph`, `galumph-left`, then sometimes `settle-in`; play: `flipper-groove`, `magic-fish`, `sing`, `hearts` / native 128px rows | The stage is a band above the composer, outside the scrolling transcript, so arriving answer text never moves it. Its floor is as wide as the band; Moru walks it between acts and acts where it stops ("Where Moru walks"). Each kind of work the turn reports (no open call: thinking; an open read, search, write or command; answer text arriving within the last few seconds: answering) allows its own acts with weights, per kind of folder (`isOrganizationFolder`); a pace out and back is one of thinking's acts. Nothing among the last three acts returns while another is allowed, a turn opens with another act than the last turn did, play comes after three to six work acts and never while the answer arrives, and neither play nor a walk begins a new kind of work. Every act plays at its authored pose times. A new kind of work ends play or a walk at its next neutral pose at twice the pace, then begins where Moru stands. Hidden while a permission card waits, after Stop and when the turn has gone silent |
 | In-app update notice | `wave` / greeting row, `flipper-groove`, `dance` / success row, `pondering`; `blink` / waiting row between them; native 128px rows, drawn at 64px on a narrow window | A new version greets once and rests on the waiting loop; the download dances for as long as it runs beside the real progress bar; a finished install celebrates once and rests; a failed install ponders. A clip changes on the shared neutral pose, and reduced motion holds the first frame |
-| In-app agent turn finished | `dance`, `clap` or `hop` / native 128px rows, chosen from the turn id | One finite celebration for a turn this panel watched end with an answer, then the stage folds away; never over a reopened conversation |
+| In-app agent turn finished | `dance`, `clap` or `hop` / native 128px rows, never the one the last turn ended with | One finite celebration for a turn this panel watched end with an answer, where Moru stands once its act or walk has reached the neutral pose at twice the pace, then the stage folds away; never over a reopened conversation |
 | In-app agent asks before a file or tool action (permission card) | `await-permission` for an ask inside the folder, `uncertain` for one outside it or with no path; `tail` / tail-wag row while Allow once is hovered or focused, `stop` while Reject is hovered | Native 128px rows at the play pace, centred above the question where the work stage stood, which is hidden while the turn waits. No row here is played by another surface. A new row fades in over the one it replaces, which plays on until it is gone; reduced motion swaps the held neutral pose with no fade. Moru is absent at window heights of 800px or less, where the slot halves the card and the path needs the room, and from the task-bound ontology change review, whose evidence needs the height. The card's words still name the agent's action; Moru only accompanies the ask |
 | Automations empty stage | `blink` / waiting row, `source-read` / read row on each pass of the dial hand; `tilt` / curious row when the action is hovered or focused | Native 128px rows. Moru reads once per example run as a proposal lands in the tray; same pause and reduced-motion rest. The schedule is marked as an example in words, so he claims no real run |
 | Verified entrance (`walk`) | `wave` | Existing finite entrance |
@@ -327,6 +336,23 @@ of enlarging a 64px export. All status, cancellation and verified-work authority
 remains with the existing parent states.
 No mark roams over graph ink; no idle state pretends work is occurring.
 
+### Where Moru walks
+
+The conversation panel's work stage is the one surface where Moru travels along a floor. The floor
+is the band's full width and one cell high; the text under it stays centred and still. A walk to
+the right plays `galumph` from its neutral pose through its two strides (poses 2 to 11 and 13 to
+22, alternating) and closes on poses 23 and 24; a walk to the left turns through `galumph-left`'s
+first six poses, repeats poses 7 to 12 and turns back through its last six. Turns move no cell. On
+every other pose the cell moves by whole exported pixels so that one floor contact stays where it
+was: the leading flipper when it draws back, the trailing one while the front reaches. The export
+writes each travel row's outermost floor contacts per pose, with every native row's pose times, to
+`src/shared/ui/marks/moru/moru-native-rows.json`, so the steps come from the pixels themselves. A
+stride carries Moru 19 exported pixels to the right and 16 to the left. A walk is cut only where a
+stride ends, so a new kind of work or the turn's end never stops Moru mid-step, and no spot is
+chosen that would take the cell past either end of the floor. A walk is one to four strides, never
+back to the spot just left; `settle-in` sometimes follows it. One timer per pose runs while the
+floor is on screen in a visible window, and reduced motion holds the neutral pose in the centre.
+
 ## Fan-out
 
 | Surface | Asset |
@@ -359,7 +385,7 @@ node --test scripts/brand/build-moru-sprites.test.mjs scripts/brand/build-moru-c
 ```
 
 Generation is not part of rebuilding. The Node/sharp exporter uses retained
-Image Gen sources and no new dependency. The eleven Work status clips have no
+Image Gen sources and no new dependency. The fifteen clips drawn in code have no
 generated source: their sheets in `source/motion-v10/` are the output of
 `author-moru-work-clips.mjs`, which reads the neutral pose from the first
 catalogue clip and rewrites those sheets and their `moru-source.json` entries. Browser canvas disables smoothing for
@@ -375,12 +401,15 @@ global uniqueness or legal clearance.
 
 The eleven Work status clips (`desk-type`, `monitor-read`, `nod-off`,
 `heads-up`, `sigh`, `crate-send`, `lever-pull`, `merge-cheer`, `galumph`,
-`galumph-left`, `settle-in`) were
+`galumph-left`, `settle-in`) and the four organization clips (`notepad-jot`,
+`two-sheets`, `pin-note`, `board-point`) were
 hand-authored as pixel art in code in this session from the existing designs,
 with no third-party reference: the body, tail, flippers and facial marks are
 cut from the catalogue's neutral pose, and the closed eyes, the mouth, the
-raised paw and every prop are pixel maps typed in `scripts/brand/moru-work-clips.mjs`. No
-image was generated for them.
+raised paw and every prop (among them the notepad, the two sheets, the pin board
+and its notes, and the board of boxes) are pixel maps typed in
+`scripts/brand/moru-work-clips.mjs`. No image was generated for them, and none
+recreates an existing character, brand or person.
 
 Use of generated output and exclusive copyright protection are different questions.
 The [OpenAI terms](https://openai.com/policies/terms-of-use/) assign output rights
