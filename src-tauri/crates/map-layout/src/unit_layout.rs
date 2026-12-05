@@ -32,7 +32,8 @@
 //!    when its box keeps `GROUP_CLEAR` from every placed box and its hubs keep the reach rule
 //!    of step 2 with every placed hub. Its price is the total length of its links to placed
 //!    groups, plus `GATHER_COST` per unit of distance from the placed picture's centre (so a
-//!    group with no links still gathers), plus `CROSSING_COST` for each of its links that
+//!    group with no links still gathers), plus `TALL_COST` per unit of width the picture would
+//!    fall short of `WIDE_GOAL` times its height (the stage is a landscape window), plus `CROSSING_COST` for each of its links that
 //!    crosses a third group's box and each placed link that crosses its box; the cheapest wins,
 //!    the first tried among equals. When no spot is free the group goes right of everything.
 //! 5. **Lone and unlinked documents.** A document with no home linked only to documents in
@@ -88,6 +89,10 @@ const GROUP_CLEAR: f64 = 80.0;
 const CROSSING_COST: f64 = 400.0;
 /// Each unit of distance from the placed picture's centre costs this much link length.
 const GATHER_COST: f64 = 0.05;
+/// The picture should be at least this many times as wide as it is tall, the map's stage being a
+/// landscape window; each unit of width it falls short of that after a spot costs `TALL_COST`.
+const WIDE_GOAL: f64 = 1.6;
+const TALL_COST: f64 = 0.5;
 /// A link crosses a box when it passes inside the box shrunk by this much on every side.
 const CROSSING_INSET: f64 = 12.0;
 /// The cheapest spots by length and gathering, which are then priced for crossings.
@@ -954,7 +959,9 @@ fn best_spot(
             .iter()
             .map(|(own, other, _)| length(minus(plus(*own, at), *other)))
             .sum();
-        lengths + GATHER_COST * length(minus(b.moved(at).centre(), centre))
+        let grown = picture.union(b.moved(at));
+        let too_tall = (grown.height() * WIDE_GOAL - grown.width()).max(0.0);
+        lengths + GATHER_COST * length(minus(b.moved(at).centre(), centre)) + TALL_COST * too_tall
     };
     let mut priced: Vec<(f64, usize, Point)> = spots
         .iter()
