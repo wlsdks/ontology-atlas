@@ -26,7 +26,7 @@ pub const MOST_BLOCKS: usize = 200;
 const AUTOMATION_NAME_MAX: usize = 64;
 
 /// A line from one block to the next, by the exit it leaves by.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Line {
     pub from: BlockId,
@@ -808,6 +808,11 @@ fn attach_instructions(
                 heading: section.heading.clone(),
             });
         }
+        if section.fence_left_open {
+            refusals.push(Refusal::UnclosedFence {
+                heading: section.heading.clone(),
+            });
+        }
     }
     for entry in entries
         .iter_mut()
@@ -843,6 +848,7 @@ fn read_lines(raw: &[RawValue], entries: &[Entry], refusals: &mut Vec<Refusal>) 
         .map(|entry| (&entry.id, entry.kind))
         .collect();
     let mut lines: Vec<Line> = Vec::new();
+    let mut seen_lines: HashSet<Line> = HashSet::new();
     let mut exits_used: HashSet<(BlockId, Exit)> = HashSet::new();
     for (index, value) in raw.iter().enumerate() {
         let parsed = match value {
@@ -894,7 +900,7 @@ fn read_lines(raw: &[RawValue], entries: &[Entry], refusals: &mut Vec<Refusal>) 
             exit,
             to: to_id,
         };
-        if lines.contains(&line) {
+        if !seen_lines.insert(line.clone()) {
             refusals.push(Refusal::RepeatedLine { index });
             continue;
         }

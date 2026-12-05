@@ -10,6 +10,7 @@
 
 use automation_flow::{
     judge, read_automations, Answer, BlockId, Exit, Field, FolderKind, Refusal, Unreadable,
+    AUTOMATION_FILE_MAX_BYTES, MOST_AUTOMATIONS_LISTED, MOST_REFUSALS_PER_FILE,
 };
 use confined_files::VaultRoot;
 
@@ -301,7 +302,9 @@ fn a_folder_lists_a_malformed_file_beside_its_valid_neighbour() {
     std::fs::write(automations.join("drafts/deeper.md"), "not an automation").unwrap();
     std::fs::write(folder.path().join("elsewhere.md"), "not an automation").unwrap();
     let root = VaultRoot::open(folder.path()).unwrap();
-    let listed = read_automations(&root, ORGANIZATION);
+    let listing = read_automations(&root, ORGANIZATION);
+    assert_eq!(listing.not_listed, 0);
+    let listed = &listing.automations;
     let summary: Vec<(&str, &str, bool)> = listed
         .iter()
         .map(|item| {
@@ -319,7 +322,7 @@ fn a_folder_lists_a_malformed_file_beside_its_valid_neighbour() {
             ("automations/fine.md", "fine", true)
         ]
     );
-    let Answer::Refused { refusals } = &listed[0].answer else {
+    let Answer::Refused { refusals, more: 0 } = &listed[0].answer else {
         unreachable!()
     };
     assert_eq!(
@@ -459,4 +462,108 @@ fn a_typed_name_or_path_refuses_a_pick_and_a_branch_is_a_git_branch() {
             field: Field::Word
         }]
     );
+}
+
+#[test]
+fn a_send_or_fetch_names_its_place_and_never_holds_an_address() {
+    let connect = |fields: &str| {
+        file(
+            &[START, &format!("  - id: post\n    kind: connect\n{fields}")].concat(),
+            &["go -> post"],
+            &[],
+        )
+    };
+    let address_in = |field| Refusal::AddressInFile {
+        block: id("post"),
+        field,
+    };
+    assert_eq!(
+        refusals_of(&connect(
+            "    action: send-to-address\n    connection: team hook\n    text: Hi\n"
+        )),
+        []
+    );
+    for (fields, field) in [
+        ("    action: send\n    service: chat\n    to: https://chat.example.com/channel\n    text: Hi\n", Field::To),
+        ("    action: send\n    service: www.example.com\n    to: general\n    text: Hi\n", Field::Service),
+        ("    action: send\n    service: chat\n    to: hooks.example.com/services/T0/B0/x\n    text: Hi\n", Field::To),
+        ("    action: send\n    service: mail\n    to: \"mailto:team@example.com\"\n    text: Hi\n", Field::To),
+    ] {
+        assert_eq!(refusals_of(&connect(fields)), [address_in(field)], "{fields}");
+    }
+    let fetch = |from: &str| {
+        connect(&format!(
+            "    action: fetch\n    service: tickets\n    from: \"{from}\"\n"
+        ))
+    };
+    assert_eq!(refusals_of(&fetch("open requests")), []);
+    assert_eq!(refusals_of(&fetch("https://tickets.example.com/feed")), []);
+    for from in [
+        "http://tickets.example.com/feed",
+        "https://user:secret@tickets.example.com/feed",
+        "https://localhost:8080/",
+        "https://0x7f.1/",
+        "https://169.254.169.254/latest/meta-data",
+        "https://192.168.0.10/",
+        "https://[::1]/",
+        "https://0.0.0.0/",
+    ] {
+        assert_eq!(
+            refusals_of(&fetch(from)),
+            [Refusal::AddressNotPublic {
+                block: id("post"),
+                field: Field::From
+            }],
+            "{from}"
+        );
+    }
+    assert_eq!(
+        refusals_of(&connect("    action: send-to-address\n    address: https://hooks.example.com/x\n    connection: team hook\n    text: Hi\n")),
+        [Refusal::UnknownField {
+            block: id("post"),
+            field: "address".into()
+        }]
+    );
+}
+
+#[test]
+fn a_folder_caps_what_it_reads_and_says_what_it_left_out() {
+    let folder = tempfile::tempdir().unwrap();
+    let automations = folder.path().join("automations");
+    std::fs::create_dir_all(&automations).unwrap();
+    let huge = format!(
+        "---\ntitle: Huge\n---\n{}",
+        "x".repeat(AUTOMATION_FILE_MAX_BYTES as usize)
+    );
+    std::fs::write(automations.join("a-huge.md"), huge).unwrap();
+    let unknown_keys: String = (0..MOST_REFUSALS_PER_FILE + 7)
+        .map(|at| format!("extra{at}: x\n"))
+        .collect();
+    std::fs::write(
+        automations.join("b-many.md"),
+        format!("---\ntitle: Many\n{unknown_keys}blocks: []\nlines: []\n---\n"),
+    )
+    .unwrap();
+    for at in 0..MOST_AUTOMATIONS_LISTED {
+        std::fs::write(automations.join(format!("c-{at:03}.md")), "x").unwrap();
+    }
+    let root = VaultRoot::open(folder.path()).unwrap();
+    let listing = read_automations(&root, ORGANIZATION);
+    assert_eq!(listing.automations.len(), MOST_AUTOMATIONS_LISTED);
+    assert_eq!(listing.not_listed, 2);
+    assert_eq!(
+        listing.automations[0].answer,
+        Answer::Refused {
+            refusals: vec![Refusal::Unreadable {
+                reason: Unreadable::TooLarge
+            }],
+            more: 0
+        }
+    );
+    let Answer::Refused { refusals, more } = &listing.automations[1].answer else {
+        unreachable!()
+    };
+    assert_eq!(refusals.len(), MOST_REFUSALS_PER_FILE);
+    // 27 unknown keys plus the missing Start.
+    assert_eq!(*more, 8);
 }

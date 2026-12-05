@@ -116,7 +116,7 @@ export type AutomationField = string;
 
 /** One reason a file is not an automation; the screen words each `refusal` in the person's locale. */
 export type AutomationRefusal =
-  | { refusal: 'unreadable'; reason: 'notUtf8' | 'noFrontmatter' | 'neverCloses' | 'notYaml' | 'notAMap' | 'tooLarge' | 'anchorOrAlias' | 'tooDeep' }
+  | { refusal: 'unreadable'; reason: 'notUtf8' | 'noFrontmatter' | 'neverCloses' | 'notYaml' | 'notAMap' | 'tooLarge' | 'anchorOrAlias' | 'tooDeep' | 'severalDocuments' }
   | { refusal: 'unknownKey'; key: string }
   | { refusal: 'missingTitle' }
   | { refusal: 'notAList'; key: string }
@@ -140,11 +140,11 @@ export type AutomationRefusal =
   | { refusal: 'pickNamesUnknownBlock'; block: string; field: AutomationField; pick: string }
   | { refusal: 'pickNotBefore'; block: string; field: AutomationField; pick: string }
   | { refusal: 'notAFetch'; block: string; pick: string }
-  | { refusal: 'sectionNoBlockOwns' | 'repeatedSection'; heading: string };
+  | { refusal: 'sectionNoBlockOwns' | 'repeatedSection' | 'unclosedFence'; heading: string };
 
 export type AutomationAnswer =
   | { state: 'judged'; automation: Automation; layout: AutomationLayout; sentence: AutomationSentence }
-  | { state: 'refused'; refusals: AutomationRefusal[] }
+  | { state: 'refused'; refusals: AutomationRefusal[]; more: number }
   | { state: 'notRead' };
 
 export interface ListedAutomation {
@@ -154,12 +154,19 @@ export interface ListedAutomation {
   answer: AutomationAnswer;
 }
 
+export interface AutomationListing {
+  /** At most 200 files, in path order. */
+  automations: ListedAutomation[];
+  /** How many more files `automations/` holds past the cap, unread. */
+  notListed: number;
+}
+
 /**
  * Every `automations/<name>.md` of the folder at `rootPath`, judged for a folder of `folderKind`,
  * in path order; `null` outside the installed app.
  */
-export async function nativeListAutomations(rootPath: string, folderKind: AutomationFolderKind): Promise<ListedAutomation[] | null> {
+export async function nativeListAutomations(rootPath: string, folderKind: AutomationFolderKind): Promise<AutomationListing | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;
-  return invoke<ListedAutomation[]>('list_automations', { rootPath, folderKind });
+  return invoke<AutomationListing>('list_automations', { rootPath, folderKind });
 }

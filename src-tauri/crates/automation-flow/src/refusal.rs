@@ -102,6 +102,8 @@ pub enum Unreadable {
     /// An anchor or an alias, which can make one short text stand for a very large value.
     AnchorOrAlias,
     TooDeep,
+    /// More than one YAML document between the fences (a `---` or `...` inside them).
+    SeveralDocuments,
 }
 
 /// One reason a file is not an automation.
@@ -304,6 +306,11 @@ pub enum Refusal {
         heading: String,
     },
     RepeatedSection {
+        heading: String,
+    },
+    /// A section ends inside a code fence it opened, so a writer that put another section after it
+    /// would hide that section in the fence.
+    UnclosedFence {
         heading: String,
     },
 }

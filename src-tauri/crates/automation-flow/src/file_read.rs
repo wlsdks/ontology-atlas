@@ -36,6 +36,9 @@ pub(crate) struct RawBlock {
 pub(crate) struct RawSection {
     pub heading: String,
     pub text: String,
+    /// A code fence opened in the section and never closed, which would swallow whatever section
+    /// a writer put after it.
+    pub fence_left_open: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -145,6 +148,9 @@ fn read_frontmatter(region: &str) -> Result<(RawFile, Vec<Refusal>), Unreadable>
     let documents = MarkedYaml::load_from_str(region).map_err(|_| Unreadable::NotYaml)?;
     let mut file = RawFile::default();
     let mut unknown = Vec::new();
+    if documents.len() > 1 {
+        return Err(Unreadable::SeveralDocuments);
+    }
     let Some(root) = documents.first() else {
         return Ok((file, unknown));
     };
@@ -221,10 +227,25 @@ fn value_of(node: &MarkedYaml<'_>, source: &RegionText<'_>) -> RawValue {
     }
 }
 
-/// Whether `line` opens or closes a fenced code block, inside which a `## ` line is text.
-fn is_fence(line: &str) -> bool {
+/// The fence `line` is made of: its character and how many times it repeats, at least three.
+fn fence_of(line: &str) -> Option<(char, usize)> {
     let trimmed = line.trim_start();
-    trimmed.starts_with("```") || trimmed.starts_with("~~~")
+    let mark = trimmed
+        .chars()
+        .next()
+        .filter(|mark| matches!(mark, '`' | '~'))?;
+    let length = trimmed
+        .chars()
+        .take_while(|character| *character == mark)
+        .count();
+    (length >= 3).then_some((mark, length))
+}
+
+/// Whether `line` closes the fence `open`: the same character, at least as many, nothing after.
+fn closes(line: &str, (mark, length): (char, usize)) -> bool {
+    fence_of(line).is_some_and(|(held, count)| {
+        held == mark && count >= length && line.trim().chars().all(|character| character == mark)
+    })
 }
 
 /// The body's text before its first `## ` heading, and each `## ` section after it. A heading
@@ -232,11 +253,14 @@ fn is_fence(line: &str) -> bool {
 pub(crate) fn sections(body: &str) -> (String, Vec<RawSection>) {
     let mut notes: Vec<&str> = Vec::new();
     let mut sections: Vec<(String, Vec<&str>)> = Vec::new();
-    let mut in_fence = false;
+    let mut fence: Option<(char, usize)> = None;
     for line in body.lines() {
-        if is_fence(line) {
-            in_fence = !in_fence;
-        }
+        fence = match fence {
+            Some(open) if closes(line, open) => None,
+            Some(open) => Some(open),
+            None => fence_of(line),
+        };
+        let in_fence = fence.is_some();
         let heading = (!in_fence).then(|| line.strip_prefix("## ")).flatten();
         match (heading, sections.last_mut()) {
             (Some(heading), _) => sections.push((heading.trim().to_string(), Vec::new())),
@@ -244,11 +268,14 @@ pub(crate) fn sections(body: &str) -> (String, Vec<RawSection>) {
             (None, None) => notes.push(line),
         }
     }
+    let count = sections.len();
     let sections = sections
         .into_iter()
-        .map(|(heading, lines)| RawSection {
+        .enumerate()
+        .map(|(at, (heading, lines))| RawSection {
             heading,
             text: trimmed_block(&lines),
+            fence_left_open: fence.is_some() && at + 1 == count,
         })
         .collect();
     (trimmed_block(&notes), sections)

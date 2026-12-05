@@ -27,7 +27,10 @@ pub use file_names::{
 };
 pub use file_read::FRONTMATTER_MAX_BYTES;
 pub use file_write::write_automation;
-pub use folder::{read_automations, Answer, ListedAutomation, AUTOMATIONS_DIR};
+pub use folder::{
+    read_automations, Answer, AutomationListing, ListedAutomation, AUTOMATIONS_DIR,
+    AUTOMATION_FILE_MAX_BYTES, MOST_AUTOMATIONS_LISTED, MOST_REFUSALS_PER_FILE,
+};
 pub use judge::{judge, Automation, Line, MOST_BLOCKS};
 pub use layout_order::{layout_order, LayoutOrder};
 pub use refusal::{Exit, Field, Refusal, Unreadable};
