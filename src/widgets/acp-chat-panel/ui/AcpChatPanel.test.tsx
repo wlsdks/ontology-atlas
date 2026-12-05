@@ -2733,7 +2733,7 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
     fireEvent.click(screen.getByTestId('acp-chat-send'));
     const stage = await screen.findByTestId('acp-turn-work');
     expect(stage).toHaveAttribute('data-work-kind', 'thinking');
-    expect(screen.getAllByTestId('brand-waiting-mark')).toHaveLength(1);
+    expect(within(stage).getAllByTestId('moru-floor-cell')).toHaveLength(1);
     expect(within(stage).getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
 
     update({ sessionUpdate: 'tool_call', toolCallId: 't1', title: 'mcp__atlas-vault__read_source', kind: 'read', status: 'in_progress', rawInput: { path: 'src/app/page.tsx' } });
@@ -2757,7 +2757,7 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
     await waitFor(() => expect(screen.getByTestId('acp-turn-work')).toHaveAttribute('data-work-kind', 'answering'));
     act(() => replyTo('session/prompt', { stopReason: 'end_turn' }));
     await waitFor(() => expect(screen.getByTestId('acp-turn-work')).toHaveAttribute('data-work-phase', 'done'));
-    expect(CELEBRATION_MOTIONS).toContain(screen.getByTestId('brand-waiting-mark').getAttribute('data-moru-motion'));
+    expect(CELEBRATION_MOTIONS).toContain(screen.getByTestId('moru-floor-cell').getAttribute('data-moru-motion'));
 
     // The next turn takes the row back to work; a permission request and Stop both clear it.
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Second question' } });

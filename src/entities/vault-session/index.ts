@@ -20,6 +20,7 @@ export { useDataSourceMode } from './model/vault-source/use-data-source-mode';
 export { useVaultLoadProgress } from './model/vault-opening/vault-load-progress';
 export { useArrivingManifest } from './model/vault-opening/vault-arrival';
 export { useGrantedVaultFiles, type GrantedVaultFiles } from './model/vault-provider/use-granted-vault-files';
+export { useOrganizationFolder } from './model/vault-provider/use-organization-folder';
 export { useOpenFolderManifest } from './model/vault-provider/use-open-folder-manifest';
 export {
   useArrivingVaultIdentityScope,

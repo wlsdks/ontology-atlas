@@ -16,6 +16,7 @@ export const NATIVE_ROWS = {
   'await-permission': 'await-permission', uncertain: 'uncertain', 'tail-wag': 'tail', stop: 'stop',
   'monitor-read': 'monitor-read', 'desk-type': 'desk-type', 'nod-off': 'nod-off', 'heads-up': 'heads-up', sigh: 'sigh',
   'crate-send': 'crate-send', 'lever-pull': 'lever-pull', 'merge-cheer': 'merge-cheer', galumph: 'galumph', 'galumph-left': 'galumph-left', 'settle-in': 'settle-in',
+  'notepad-jot': 'notepad-jot', 'two-sheets': 'two-sheets', 'pin-note': 'pin-note', 'board-point': 'board-point',
 };
 
 export async function buildMoruCompanion() {
@@ -24,10 +25,41 @@ export async function buildMoruCompanion() {
   await exportSheet('moru-companion', ['wave', 'blink', 'tilt', 'hop', 'folder-open', 'folder-peek', 'soft-bow', 'pup-peek'], catalogue, root);
   await exportSheet('moru-reactions', ['shy', 'clap', 'dance', 'thinking', 'pondering', 'hearts', 'laugh', 'flipper-groove', 'soft-bow', 'flipper-five', 'hat-tip', 'nose-balance', 'pup-peek', 'heart-gift', 'magic-fish', 'star-sneeze', 'bubble-chase', 'sing'], catalogue, root);
   // Large pending fallbacks need native 128px source pixels, not an enlarged 64px export.
-  // The chat's work stage acts a short playlist per observed kind of work, plays between loops and celebrates once.
+  // The chat's work stage chooses acts per observed kind of work and folder, walks between them and celebrates once.
   for (const [state, id] of Object.entries(NATIVE_ROWS)) {
     await writeFile(`public/brand/mascot-${state}-row-128.png`, await readFile(`${root}/${catalogue.clips[id].sprite}`));
   }
+  await writeNativeRows(catalogue, root);
+}
+
+/** Rows that carry Moru along a floor: the stage moves their cell, so it needs where each pose touches the floor. */
+const TRAVEL_ROWS = ['galumph', 'galumph-left'];
+
+/**
+ * Each native row's pose times, and for a travel row the outermost floor contacts of every pose,
+ * `[rearmost left, rearmost right, foremost left, foremost right]` in exported pixels, so the stage
+ * can move the cell by whole pixels while one contact stays planted. O(rows × cells × cell²).
+ */
+async function writeNativeRows(catalogue, root) {
+  const cell = catalogue.nativeCell, durationsMs = {}, floor = {};
+  for (const [state, id] of Object.entries(NATIVE_ROWS)) durationsMs[state] = catalogue.clips[id].durationsMs;
+  for (const state of TRAVEL_ROWS) {
+    const clip = catalogue.clips[NATIVE_ROWS[state]];
+    const { data, info } = await sharp(`${root}/${clip.sprite}`).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const opaque = (frame, x, y) => data[(y * info.width + frame * cell + x) * 4 + 3] > 0;
+    floor[state] = Array.from({ length: clip.frames }, (_, frame) => {
+      let line = cell - 1;
+      while (line > 0 && !Array.from({ length: cell }, (_, x) => x).some(x => opaque(frame, x, line))) line--;
+      const runs = [];
+      for (let x = 0; x < cell; x++) {
+        if (!opaque(frame, x, line)) continue;
+        if (runs.length && runs.at(-1)[1] === x - 1) runs.at(-1)[1] = x; else runs.push([x, x]);
+      }
+      if (runs.length < 2) throw new Error(`${state} pose ${frame + 1} stands on fewer than two floor contacts`);
+      return [...runs[0], ...runs.at(-1)];
+    });
+  }
+  await writeFile('src/shared/ui/marks/moru/moru-native-rows.json', JSON.stringify({ cell, durationsMs, floor }) + '\n');
 }
 
 async function exportSheet(name, sequence, catalogue, root) {

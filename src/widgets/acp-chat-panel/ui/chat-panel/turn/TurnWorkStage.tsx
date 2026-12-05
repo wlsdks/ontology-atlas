@@ -1,21 +1,31 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useRowDisclosure } from '@/shared/lib/list-rows/use-row-disclosure';
 import { MOTION } from '@/shared/motion';
 import { WorkTrail } from '@/shared/motion/status-glyphs/WorkTrail';
-import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
-import { CELEBRATION_MOTIONS, PLAY_ROW_FRAMES, WORK_ROW_FRAMES } from '@/shared/ui/marks/moru/moru-rows';
+import { CELEBRATION_MOTIONS, ORGANIZATION_ROW_FRAMES, PLAY_ROW_FRAMES, WORK_ROW_FRAMES } from '@/shared/ui/marks/moru/moru-rows';
 
 import { BUILD_STEPS, type TurnActivity, type TurnWrites } from '../../turn-activity';
 import { workingShimmer } from '../../working-ink';
-import { celebrationClip, stageClip } from './moru-playlist';
+import { MoruFloor } from './moru-stage/MoruFloor';
+import { FIRST_STAGE_MEMORY, type FolderKind } from './moru-stage/moru-playlist';
 import type { ChatT, SessionState } from '../chat-panel-props';
 
 const BUILD_STEP_NAMES = ['read', 'concepts', 'relations', 'finish'] as const;
 
-const STAGE_ROWS = [...Object.keys(WORK_ROW_FRAMES), ...Object.keys(PLAY_ROW_FRAMES), ...CELEBRATION_MOTIONS];
+const STAGE_ROWS = [
+  ...Object.keys(WORK_ROW_FRAMES),
+  ...Object.keys(ORGANIZATION_ROW_FRAMES),
+  ...Object.keys(PLAY_ROW_FRAMES),
+  ...CELEBRATION_MOTIONS,
+  'monitor-read',
+  'desk-type',
+  'settle-in',
+  'galumph',
+  'galumph-left',
+];
 
-/** A finishing gesture (`.atlas-moru-greeting`, 24 cells over six expressive beats) and one beat of rest. */
+/** From the finishing gesture's first pose: the longest gesture (`success`, about four seconds) and a beat of rest. */
 export const TURN_DONE_HOLD_MS = Math.round(MOTION.expressive.duration * 1_000) * 7;
 
 export interface TurnWork {
@@ -51,18 +61,22 @@ function writtenLine(t: ChatT, { concepts, relations }: TurnWrites): string | nu
  * text never moves it. The bar is the agent's plan or a sweep that claims no fraction; a finished
  * turn gets one celebration, then the stage folds away so the answer stays last.
  */
-export function TurnWorkStage({ t, work }: { t: ChatT; work: TurnWork | null }) {
+export function TurnWorkStage({ t, work, folder }: { t: ChatT; work: TurnWork | null; folder: FolderKind }) {
   // The last work stays drawn while the stage folds away after a stop or a finish.
   const [shown, setShown] = useState(work);
   if (work && (!shown || !sameWork(work, shown))) setShown(work);
   const [dancedTurnId, setDancedTurnId] = useState<string | null>(null);
   const doneTurnId = work?.phase === 'done' ? work.turnId : null;
+  // What Moru last did and where it stood, kept across this panel's turns.
+  const stageMemory = useRef(FIRST_STAGE_MEMORY);
+  const [finishingTurnId, setFinishingTurnId] = useState<string | null>(null);
+  const finishStarted = useCallback(() => setFinishingTurnId(doneTurnId), [doneTurnId]);
 
   useEffect(() => {
-    if (doneTurnId === null) return undefined;
+    if (doneTurnId === null || finishingTurnId !== doneTurnId) return undefined;
     const timer = window.setTimeout(() => setDancedTurnId(doneTurnId), TURN_DONE_HOLD_MS);
     return () => window.clearTimeout(timer);
-  }, [doneTurnId]);
+  }, [doneTurnId, finishingTurnId]);
 
   const turnStarted = shown !== null;
   useEffect(() => {
@@ -71,16 +85,9 @@ export function TurnWorkStage({ t, work }: { t: ChatT; work: TurnWork | null }) 
     for (const row of STAGE_ROWS) new Image().src = `/brand/mascot-${row}-row-128.png`;
   }, [turnStarted]);
 
-  // Loops finished in the current kind of work; a new turn or kind starts its playlist over.
-  const [loops, setLoops] = useState({ turnId: shown?.turnId, kind: shown?.activity.kind, count: 0 });
-  if (shown && (loops.turnId !== shown.turnId || loops.kind !== shown.activity.kind)) {
-    setLoops({ turnId: shown.turnId, kind: shown.activity.kind, count: 0 });
-  }
-  const loopTurnId = shown?.turnId;
-  const loopKind = shown?.activity.kind;
-  const countLoop = useCallback(() => {
-    setLoops((current) => (current.turnId === loopTurnId && current.kind === loopKind ? { ...current, count: current.count + 1 } : current));
-  }, [loopTurnId, loopKind]);
+  const sceneKind = shown?.activity.kind ?? 'thinking';
+  const finishing = shown?.phase === 'done';
+  const scene = useMemo(() => ({ kind: sceneKind, folder, finishing }), [sceneKind, folder, finishing]);
 
   const open = work !== null && !(doneTurnId !== null && dancedTurnId === doneTurnId);
   const { mounted, boxRef, contentRef } = useRowDisclosure(open);
@@ -88,7 +95,6 @@ export function TurnWorkStage({ t, work }: { t: ChatT; work: TurnWork | null }) 
 
   const { phase, activity, plan } = shown;
   const done = phase === 'done';
-  const clip = done ? celebrationClip(shown.turnId) : stageClip(activity.kind, shown.turnId, loops.count);
   const label = activity.label;
   const headline = done
     ? t('work.done')
@@ -118,44 +124,46 @@ export function TurnWorkStage({ t, work }: { t: ChatT; work: TurnWork | null }) 
       inert={!open}
     >
       <div ref={contentRef} className="ai-row-disclosure-body">
-        <div className="mx-auto grid w-full max-w-[18rem] justify-items-center gap-1 pt-3 text-center">
-          <BrandWaitingMark key={clip} active scale={2} motion={clip} onLoopEnd={done ? undefined : countLoop} />
-          <span
-            data-testid="acp-turn-work-now"
-            className={`mt-1 max-w-full truncate text-body text-[color:var(--color-text-primary)] ${done ? '' : workingShimmer(true)}`}
-          >
-            {headline}
-          </span>
-          <span
-            data-testid="acp-turn-work-detail"
-            className="h-[var(--leading-caption)] max-w-full truncate text-caption leading-caption text-[color:var(--color-text-tertiary)]"
-          >
-            {done ? null : activity.target}
-          </span>
-          <div className="mt-1 w-40 max-w-full">
-            {/* A first map lights one node per step it reached; the agent's own plan wins when it reports one. */}
-            <WorkTrail
-              phase={done ? 'done' : 'running'}
-              done={plan?.done ?? (activity.buildStep ? activity.buildStep - 1 : 0)}
-              total={plan?.total ?? (activity.buildStep ? BUILD_STEPS : null)}
-              label={t('work.progressLabel')}
-            />
-          </div>
-          {activity.buildStep && !done ? (
+        <div className="grid w-full justify-items-center gap-1 pt-3 text-center">
+          <MoruFloor key={shown.turnId} scene={scene} memoryRef={stageMemory} onFinishStart={finishStarted} />
+          <div className="grid w-full max-w-[18rem] justify-items-center gap-1">
             <span
-              data-testid="acp-turn-work-build-step"
-              data-build-step={activity.buildStep}
-              className="max-w-full truncate text-label leading-label text-[color:var(--color-text-primary)]"
+              data-testid="acp-turn-work-now"
+              className={`mt-1 max-w-full truncate text-body text-[color:var(--color-text-primary)] ${done ? '' : workingShimmer(true)}`}
             >
-              {t('work.buildStep.line', { step: activity.buildStep, total: BUILD_STEPS, name: t(`work.buildStep.${BUILD_STEP_NAMES[activity.buildStep - 1]}`) })}
+              {headline}
             </span>
-          ) : null}
-          <span
-            data-testid="acp-turn-work-count"
-            className="h-[var(--leading-label)] max-w-full truncate text-label leading-label tabular-nums text-[color:var(--color-text-secondary)]"
-          >
-            {counts.join(' · ')}
-          </span>
+            <span
+              data-testid="acp-turn-work-detail"
+              className="h-[var(--leading-caption)] max-w-full truncate text-caption leading-caption text-[color:var(--color-text-tertiary)]"
+            >
+              {done ? null : activity.target}
+            </span>
+            <div className="mt-1 w-40 max-w-full">
+              {/* A first map lights one node per step it reached; the agent's own plan wins when it reports one. */}
+              <WorkTrail
+                phase={done ? 'done' : 'running'}
+                done={plan?.done ?? (activity.buildStep ? activity.buildStep - 1 : 0)}
+                total={plan?.total ?? (activity.buildStep ? BUILD_STEPS : null)}
+                label={t('work.progressLabel')}
+              />
+            </div>
+            {activity.buildStep && !done ? (
+              <span
+                data-testid="acp-turn-work-build-step"
+                data-build-step={activity.buildStep}
+                className="max-w-full truncate text-label leading-label text-[color:var(--color-text-primary)]"
+              >
+                {t('work.buildStep.line', { step: activity.buildStep, total: BUILD_STEPS, name: t(`work.buildStep.${BUILD_STEP_NAMES[activity.buildStep - 1]}`) })}
+              </span>
+            ) : null}
+            <span
+              data-testid="acp-turn-work-count"
+              className="h-[var(--leading-label)] max-w-full truncate text-label leading-label tabular-nums text-[color:var(--color-text-secondary)]"
+            >
+              {counts.join(' · ')}
+            </span>
+          </div>
         </div>
       </div>
     </div>
