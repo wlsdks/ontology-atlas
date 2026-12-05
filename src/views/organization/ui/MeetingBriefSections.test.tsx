@@ -8,7 +8,7 @@ import enMessages from '../../../../messages/en.json';
 import golden from '../../../../src-tauri/crates/organization-documents/tests/fixtures/meeting-brief-claims-lead-and-finance-lead.json';
 import { renderInAppRouter } from '../../../../tests/helpers/app-router';
 import { meetingBriefMarkdown } from '../lib/meeting-brief-markdown';
-import { relationLabel } from '../model/relation-label';
+import { relationLabel } from '@/shared/lib/organization/relation-label';
 import { MeetingBriefSections, type BriefLineTarget } from './MeetingBriefSections';
 
 /** The crate's own answer for a room of the claims team lead and the finance lead. */

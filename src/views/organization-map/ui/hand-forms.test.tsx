@@ -1,0 +1,148 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { OrganizationMapDocument } from '@/widgets/organization-map';
+
+import enMessages from '../../../../messages/en.json';
+import { AddNodePopover } from './AddNodePopover';
+import { RelationDialog } from './RelationDialog';
+
+const intl = (children: ReactNode) => (
+  <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
+    {children}
+  </IntlProvider>
+);
+
+const doc = (slug: string, type: OrganizationMapDocument['type'], title: string): OrganizationMapDocument => ({
+  slug, type, title, x: 0, y: 0, home: null, notKnown: [], pastDue: false, degree: 0,
+});
+const LEAD = doc('organization/roles/lead', 'role', 'Claims team lead');
+const AGENT = doc('organization/roles/agent', 'role', 'Claims agent');
+const LEDGER = doc('organization/systems/ledger', 'system', 'Ledger');
+const all = new Map([LEAD, AGENT, LEDGER].map((document) => [document.slug, document]));
+const documentOf = (slug: string) => all.get(slug) ?? null;
+
+afterEach(cleanup);
+
+function relationForm(props: Partial<Parameters<typeof RelationDialog>[0]> = {}) {
+  const onSubmit = vi.fn().mockResolvedValue(null);
+  render(intl(
+    <RelationDialog
+      open
+      from={LEAD}
+      to={AGENT}
+      options={[{ from: LEAD.slug, says: 'reports_to', to: AGENT.slug }, { from: AGENT.slug, says: 'reports_to', to: LEAD.slug }]}
+      roles={[LEAD, AGENT]}
+      today="2026-12-05"
+      documentOf={documentOf}
+      onSubmit={onSubmit}
+      onClose={() => {}}
+      onShowTaken={() => {}}
+      {...props}
+    />,
+  ));
+  return { onSubmit };
+}
+
+describe('the relation form', () => {
+  it('offers relations as sentences both ways, and told or saw as the only ways of knowing', () => {
+    relationForm();
+    expect(screen.getAllByTestId('organization-map-relation-option').map((row) => row.textContent)).toEqual([
+      'Claims team lead reports to Claims agent',
+      'Claims agent reports to Claims team lead',
+    ]);
+    const basis = screen.getByTestId('organization-map-relation-basis');
+    expect(basis.textContent).toContain('I was told');
+    expect(basis.textContent).toContain('I saw it');
+    expect(screen.queryByText(/written|on paper/iu)).toBeNull();
+  });
+
+  it('shows a lone relation as text, and offers only "I saw it" when the folder has no role', () => {
+    relationForm({ to: LEDGER, options: [{ from: LEDGER.slug, says: 'owned_by', to: LEAD.slug }], roles: [] });
+    expect(screen.queryAllByTestId('organization-map-relation-option')).toHaveLength(0);
+    expect(screen.getByTestId('organization-map-relation-only').textContent).toBe('Ledger is owned by Claims team lead');
+    expect(screen.queryByTestId('organization-map-relation-basis')).toBeNull();
+    expect(screen.getByTestId('organization-map-relation-basis-only').textContent).toBe('I saw it');
+    expect(screen.getByTestId('organization-map-relation-no-roles')).toBeTruthy();
+  });
+
+  it('keeps Add relation unavailable until a told relation names who told it, then sends that role', () => {
+    const { onSubmit } = relationForm();
+    const save = screen.getByTestId('organization-map-relation-save');
+    fireEvent.click(screen.getAllByTestId('organization-map-relation-option')[1]);
+    fireEvent.click(screen.getByTestId('organization-map-relation-basis-said'));
+    fireEvent.change(screen.getByTestId('organization-map-relation-sentence'), { target: { value: 'The agent said she reports to the lead.' } });
+    expect(save).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getAllByTestId('organization-map-relation-role')[0]);
+    expect(save).toHaveProperty('disabled', false);
+    fireEvent.click(save);
+    expect(onSubmit).toHaveBeenCalledWith({
+      option: { from: AGENT.slug, says: 'reports_to', to: LEAD.slug },
+      basis: 'said',
+      by: LEAD.slug,
+      when: '2026-12-05',
+      sentence: 'The agent said she reports to the lead.',
+    });
+  });
+
+  it('shows a refusal beside its field with what was typed kept, and an unknown one with its code', async () => {
+    const onSubmit = vi.fn().mockResolvedValueOnce({ sentence: 'sentence', field: 'sentence', code: null, taken: null })
+      .mockResolvedValueOnce({ sentence: 'general', field: 'general', code: 'organization-hand-judged: claims[0] quote-not-found', taken: null });
+    relationForm({ onSubmit, roles: [] , to: LEDGER, options: [{ from: LEDGER.slug, says: 'owned_by', to: LEAD.slug }] });
+    const sentence = screen.getByTestId('organization-map-relation-sentence');
+    fireEvent.change(sentence, { target: { value: 'I saw the lead own the ledger.' } });
+    fireEvent.click(screen.getByTestId('organization-map-relation-save'));
+    expect((await screen.findByTestId('organization-map-hand-refusal')).textContent).toBe('Write one sentence on one line, at most 200 characters.');
+    expect(sentence).toHaveProperty('value', 'I saw the lead own the ledger.');
+    fireEvent.click(screen.getByTestId('organization-map-relation-save'));
+    expect((await screen.findByTestId('organization-map-hand-refusal-code')).textContent).toContain('organization-hand-judged');
+    // The sentence's refusal folds away under its field; the general one shows under the form.
+    expect(screen.getAllByTestId('organization-map-hand-refusal').at(-1)!.textContent).toContain('This could not be saved, and nothing was written.');
+  });
+});
+
+describe('the node form', () => {
+  function nodeForm() {
+    const onSubmit = vi.fn().mockResolvedValue(null);
+    const onClose = vi.fn();
+    render(intl(
+      <div style={{ position: 'relative' }}>
+        <AddNodePopover at={{ x: 100, y: 100 }} defaultType="role" onSubmit={onSubmit} onClose={onClose} onShowTaken={() => {}} documentOf={documentOf} />
+      </div>,
+    ));
+    return { onSubmit, onClose, title: screen.getByTestId('organization-map-add-node-title') };
+  }
+
+  it('writes nothing on Enter with a blank title, and the typed type and title on Enter after', () => {
+    const { onSubmit, title } = nodeForm();
+    fireEvent.change(title, { target: { value: '   ' } });
+    fireEvent.keyDown(title, { key: 'Enter' });
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getAllByTestId('organization-map-add-node-type').find((tile) => tile.dataset.type === 'system')!);
+    fireEvent.change(title, { target: { value: ' Ledger ' } });
+    fireEvent.keyDown(title, { key: 'Enter' });
+    expect(onSubmit).toHaveBeenCalledWith('system', 'Ledger');
+  });
+
+  it('starts on the type it is given, and Escape closes it without writing', () => {
+    const { onSubmit, onClose, title } = nodeForm();
+    expect(screen.getAllByTestId('organization-map-add-node-type').find((tile) => tile.getAttribute('aria-checked') === 'true')?.dataset.type).toBe('role');
+    fireEvent.keyDown(title, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('names the document a taken title belongs to and offers to show it', async () => {
+    const onSubmit = vi.fn().mockResolvedValue({ sentence: 'titleTaken', field: 'title', code: null, taken: LEDGER.slug });
+    const onShowTaken = vi.fn();
+    render(intl(<AddNodePopover at={null} defaultType="system" onSubmit={onSubmit} onClose={() => {}} onShowTaken={onShowTaken} documentOf={documentOf} />));
+    const title = screen.getByTestId('organization-map-add-node-title');
+    fireEvent.change(title, { target: { value: 'Ledger' } });
+    fireEvent.keyDown(title, { key: 'Enter' });
+    expect((await screen.findByTestId('organization-map-hand-refusal')).textContent).toContain('A System named Ledger already exists.');
+    fireEvent.click(screen.getByTestId('organization-map-hand-show-taken'));
+    expect(onShowTaken).toHaveBeenCalledWith(LEDGER.slug);
+  });
+});

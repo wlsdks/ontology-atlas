@@ -69,7 +69,7 @@ export function useOrganizationMapRead(rootPath: string | null, folderStamp: unk
 
   const readNow = useCallback((path: string) => {
     const serial = ++serialRef.current;
-    void readFolder(path).then((value) => {
+    return readFolder(path).then((value) => {
       if (serial !== serialRef.current) return;
       setRead((last) => (value === null && last?.rootPath === path && last.value ? last : { rootPath: path, value }));
     });
@@ -89,7 +89,7 @@ export function useOrganizationMapRead(rootPath: string | null, folderStamp: unk
       readRootRef.current = rootPath;
       stampRef.current = folderStamp;
       clear();
-      readNow(rootPath);
+      void readNow(rootPath);
       return undefined;
     }
     if (stampRef.current === folderStamp) return undefined;
@@ -97,7 +97,7 @@ export function useOrganizationMapRead(rootPath: string | null, folderStamp: unk
     clear();
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
-      readNow(rootPath);
+      void readNow(rootPath);
     }, SETTLE_MS);
     return undefined;
   }, [rootPath, folderStamp, readNow]);
@@ -107,8 +107,9 @@ export function useOrganizationMapRead(rootPath: string | null, folderStamp: unk
   }, []);
 
   const shown = read && read.rootPath === rootPath ? read : null;
-  const retry = useCallback(() => {
-    if (rootPath) readNow(rootPath);
+  /** Reads now, as after the page's own write; settles once this read's answer is on screen. */
+  const reread = useCallback(async () => {
+    if (rootPath) await readNow(rootPath);
   }, [readNow, rootPath]);
-  return { value: shown?.value ?? null, failed: shown !== null && shown.value === null, retry };
+  return { value: shown?.value ?? null, failed: shown !== null && shown.value === null, retry: reread, reread };
 }

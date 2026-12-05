@@ -86,12 +86,88 @@ count, and a visually hidden list of the documents as buttons selects as a
 press does. A choice by keyboard (that list or a Connected row) moves the
 focus to the panel's title, so Tab walks the panel's own controls next;
 closing the panel from inside it returns the focus to the document's button,
-or to the canvas once the document is gone. A folder with no documents shows a stage that sends to
-Organization; a folder that cannot be read says so in one sentence with Read
+or to the canvas once the document is gone. A folder with no documents shows a
+stage that offers Add and sends to Organization; a folder that cannot be read says so in one sentence with Read
 again (the reason is not shown), and a re-read that fails keeps the last map
 on screen without saying so;
-a codebase folder answers the address as an unknown one. Making nodes and
-relations by hand is not built yet.
+a codebase folder answers the address as an unknown one.
+
+### Making by hand
+
+Two forms on the map write by hand, through the commands below
+(`organization-documents` `hand_write.rs`, `src-tauri/src/organization/hand.rs`).
+
+- **Add** in the map's header (primary while the folder has no documents), or
+  a double press on empty ground, opens a compact form at the pressed place
+  (centred from the header): the seven types as tiles with the list's glyphs
+  and names, starting on the last type made this session or a role, and a
+  name. Enter or Add writes it; Escape or a press outside closes it and the
+  focus goes back where it was. The node appears where the form opened (from
+  the header, at the middle of what is on screen), held there, selected, its
+  panel open, and a toast says it was added with Undo.
+- **Draw relation** in the panel, or a drag that starts on the selected
+  node's ring (the disc still moves the node), picks a second node: a line
+  under the header names the starting node, a lit line follows the pointer
+  from it (reduced motion: only once it lands on a node), and nodes no
+  relation can join recede. Escape, Cancel or a press on the ground leaves;
+  without a pointer the documents' hidden buttons pick. A node no relation
+  can join says so on that line. Then one dialog says each relation the two
+  types allow as a sentence (both directions where both are allowed, the
+  starting node's first; a lone one as text), asks how the person knows it
+  (I was told, by which of the folder's roles and when, or I saw it; with no
+  role in the folder only I saw it), and takes one sentence, with a counter
+  from 160 of its 200 characters. Add relation is offered once the write's
+  own checks would pass. The line appears, the starting node stays selected
+  with the row in Connected, and a toast says so with Undo.
+- **Undo** sits in the toast of the last hand write; a new hand write
+  dismisses the earlier toast. The last hand write also stays undoable from
+  the panels of the documents it touched (Added by hand just now · Undo)
+  until another hand write replaces it or it is undone. That line lives in
+  the Map page's state, so it is gone once the Map is left; receipts live in
+  memory only. A refused Undo says why (the file changed since, or another
+  document links to the one it would remove) and that nothing was undone,
+  and removes the panel line.
+- **Refusals** read as sentences beside the field they are about, and the
+  form keeps what was typed; a taken title names the document carrying it
+  and offers Show it. The judge's refusal and any code the map does not know
+  read as one general sentence with the raw code under it. When the folder
+  changes under a write, it is tried once more before the person is told.
+  The map re-reads with every shown position held. The files of a write are
+  marked as the app's own so the folder's change toasts stay quiet: the
+  document a relation is added to and the read log before the call, every
+  file of an Undo before it, and a new document and a note only after the
+  command returns, since Rust names them. A folder check that lands before
+  that mark can announce them as an outside change. A refused write or Undo
+  takes its marks back.
+
+- **A new document** has a type and a title (at most 120 visible characters)
+  and no claims; its summary is its title until someone writes one. Its slug
+  is the title's ASCII words, lowercased and hyphenated, or `<type>-<date>`
+  when the title has none (a Korean title), with `-2`, `-3` appended while the
+  path is taken. A title a document of the same type already carries,
+  compared as fact names are, is refused with that document's slug.
+- **A relation** is offered only where the shape's table allows it between
+  the two types, and is never `written`: paper is what the organization
+  wrote, and a person records what they were told (`said`, with the speaker's
+  role) or saw (`seen`). The one sentence, at most a quote's 200 characters
+  and on one line, is saved as `sources/notes/<when>-<n>.md` (`n` the first
+  free number from 1): the date, the speaker's role title for `said`, a blank
+  line and the sentence, nothing else. The claim appended to the document
+  quotes that note, and the read log names it in the same call, so it never
+  waits as an unread source. The document's other bytes and line endings
+  stay as they were. The resulting document passes the write judge an
+  agent's write passes before anything is written.
+- **Undo** takes back what one call wrote (the note and a created document
+  removed, the claim and the log entry cut out) only while every one of those
+  files is still the version the call left; otherwise nothing changes. The
+  read log only grows and every read adds to it, so it is held only to the
+  entry the call added still sitting where it was written. When a later file
+  of one call fails, the earlier ones are taken back, last first, stopping at
+  the first that cannot be (`organization-hand-half-written` names what is
+  left), so a claim never loses the note it cites.
+  A created document is not removed while another document's claim names it
+  as its `to` or `by` (`organization-hand-undo-linked`, with that document's
+  slug): that relation is undone first.
 
 ## Starting one
 

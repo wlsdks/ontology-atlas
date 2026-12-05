@@ -106,11 +106,14 @@ decides, promised or wants them). No hull is drawn in the first version.
    the right inset shows the document's existing detail. Escape, or a press on the ground,
    lets go.
 4. **Make a node.** Double-press the ground, or Add at the top: pick a type, type a title,
-   Enter. The document is written and the node stays where it was made.
+   Enter. The document is written and the node stays where it was made, selected, with Undo
+   in a toast.
 5. **Draw a relation.** Drag from the focused node's ring to another node (or Draw relation
-   in the panel, then press the target): pick the relation the two types allow, say how you
-   know (I was told / I saw it), by whom and when when told, and one sentence. Enter. The
-   line appears; Undo sits in a toast.
+   in the panel, then press the target; nodes no relation can join recede): pick the relation
+   the two types allow, written as a sentence in either direction, say how you know (I was
+   told / I saw it), by whom and when when told, and one sentence. The line appears; Undo
+   sits in a toast, and stays as one line in the panel of each document the write touched
+   until the next hand write.
 6. **After a read.** New documents an agent turn wrote appear among the old; nothing already
    placed moves.
 
@@ -131,7 +134,7 @@ decides, promised or wants them). No hull is drawn in the first version.
 
 | State | What shows |
 |---|---|
-| No organization documents | A stage: the seven shapes faint, "Read your sources in Organization, or make the first node here", with Add (Add arrives with slice 5; until then the stage sends to Organization) |
+| No organization documents | A stage: the seven shapes faint, "Read your sources in Organization, or make the first node here", with Add |
 | Documents, no relations between them | The nodes in their clusters; nothing is said about it |
 | The folder cannot be read | One sentence and Read again; a re-read that fails keeps the last map |
 | A write is refused by the judge | The form stays, with the reason in plain words |
@@ -235,3 +238,26 @@ from an agent.
   sentence and Read again, not the reason: the read drops it, as the list's does. Far out,
   where every node is a dot, only units, the hovered, the selected and its neighbours are
   named.
+- 2026-12-05: slice 5, making by hand, is built; it proves acceptance criteria 6 and 7. What
+  the plan did not say and the build decided: the sentence is at most the 200 characters a
+  quote may hold (a longer one could never pass the judge) and a title at most 120; a title
+  a document of the same type already carries is refused and the form offers that document;
+  a relation is offered as a sentence, never by its name; the map gained a header for Add;
+  a press on the ring without a drag starts the same pick-a-target state as the panel's
+  button; a refusal is said in words beside its field, with the code in small text only for
+  a judge refusal or one the app does not know. Receipts for Undo live in memory: after a
+  restart a hand write is undone by editing the files. Not checked: any of it against the
+  real commands in the installed app before merge; the forms ran against a stubbed bridge
+  and the commands against their own tests.
+- 2026-12-05: one independent review of making by hand found eleven faults, none blocking,
+  all fixed before merge: a note name a document already cites is not given again; a
+  refused write or Undo drops the marks it made; Undo of a relation survives later entries
+  in the read log and a new hand write withdraws the earlier toast's Undo; a failed
+  take-back keeps the note its claim cites; Undo of a new document is refused while another
+  document links to it (`organization-hand-undo-linked`); notes are read through the
+  folder's confined, bounded reader; keyboard Draw relation lands on a document that can be
+  joined; the form counts a sentence as the rule does; an open form closes when another
+  folder opens. Left as it is and said in the feature document: the last hand write's Undo
+  lives while the Map stays open, and a document or note made by hand is marked as the
+  app's own only after the command returns. In Korean copy a thing on this map is a
+  document, by the vocabulary contract.

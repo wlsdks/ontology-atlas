@@ -10,7 +10,7 @@ import type {
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button, controlClass } from '@/shared/ui';
 
-import { factName, relationLabel, type RelationWords } from '../model/relation-label';
+import { factName, relationLabel, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { ClaimLine } from './ClaimLine';
 import { fileManager } from './file-manager';
 import { TypeGlyph } from './type-mark';
