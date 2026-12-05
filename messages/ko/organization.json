@@ -665,6 +665,11 @@
     "firm": "단단함",
     "stated": "보통",
     "thin": "약함",
-    "differ": "어긋남"
+    "differ": "어긋남",
+    "why": {
+      "differ": "말이 서로 달라요: {answers}",
+      "fresh": "근거 {voices}개, 가장 최근 {date}",
+      "stale": "근거 {voices}개, 가장 최근 {date}, {window}일보다 오래됨"
+    }
   }
 }

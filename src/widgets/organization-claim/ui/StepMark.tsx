@@ -8,16 +8,17 @@ import { STEP_PART_WIDTH, stepParts } from '../model/step-parts';
 /**
  * How sure an answer is, as one mark: three parts, three, two or one filled, and for accounts that
  * differ two parts set off from each other in the organization's tension hue. Named for assistive
- * technology with the step's word; the colour only repeats what the shape already says.
+ * technology with the step's word; the colour only repeats what the shape already says. `reason`,
+ * when given, is why the answer has this step, shown as the mark's title text.
  */
-export function StepMark({ step, size = 12, className }: { step: CertaintyStep; size?: number; className?: string }) {
+export function StepMark({ step, size = 12, reason, className }: { step: CertaintyStep; size?: number; reason?: string; className?: string }) {
   const t = useTranslations('organization.steps');
   const word = t(step);
   return (
     <span
       role="img"
       aria-label={word}
-      title={word}
+      title={reason ?? word}
       data-testid="step-mark"
       data-step={step}
       className={cn(

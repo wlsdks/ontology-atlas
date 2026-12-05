@@ -665,6 +665,11 @@
     "firm": "確か",
     "stated": "普通",
     "thin": "弱い",
-    "differ": "食い違い"
+    "differ": "食い違い",
+    "why": {
+      "differ": "話が食い違っています：{answers}",
+      "fresh": "根拠{voices}件、最新は{date}",
+      "stale": "根拠{voices}件、最新は{date}、{window}日より前"
+    }
   }
 }

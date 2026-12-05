@@ -84,6 +84,7 @@ import { whatToAsk } from '../model/what-to-ask';
 import { OrganizationChartView } from './chart/OrganizationChartView';
 import { AddSourcesDialog } from './AddSourcesDialog';
 import { OrganizationDetail } from './OrganizationDetail';
+import { useAnswerCertainty } from '../model/use-answer-certainty';
 import type { BriefLineTarget } from './MeetingBriefSections';
 import { OrganizationDrawing } from './OrganizationDrawing';
 import { OrganizationList } from './OrganizationList';
@@ -198,6 +199,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const closeAdding = useCallback(() => setAdding(false), [setAdding]);
   const sources = useOrganizationSources(mode === 'local' && organizationFolder ? rootPath : null, readNow, closeAdding);
   const documents = useMemo(() => (overview ? documentsBySlug(overview) : NO_DOCUMENTS), [overview]);
+  const certainty = useAnswerCertainty(rootPath, overview);
   const counts = useMemo(() => (overview ? organizationCounts(overview) : null), [overview]);
 
   // The selection follows the arrival rule until the person picks one, per folder.
@@ -788,6 +790,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       marks={{ relation: target.relation, questions: target.questions }}
                       differing={differingByDocument.get(document.slug) ?? NOTHING_DIFFERS}
                       rootPath={rootPath}
+                      certainty={certainty}
                       rulingBlockedReason={rulingBlockedReason}
                       onRule={(relation, answer) => void rule(document.slug, relation, answer, false)}
                       onShowDocument={onShowDocument}
@@ -875,6 +878,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       marks={detailMarks}
                       differing={differingByDocument.get(selectedDocument.slug) ?? NOTHING_DIFFERS}
                       rootPath={rootPath}
+                      certainty={certainty}
                       rulingBlockedReason={rulingBlockedReason}
                       onRule={(relation, answer) => void rule(selectedDocument.slug, relation, answer, true)}
                       onShowDocument={showDocument}

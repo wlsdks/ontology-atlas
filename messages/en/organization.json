@@ -665,6 +665,11 @@
     "firm": "Firm",
     "stated": "Stated",
     "thin": "Thin",
-    "differ": "Accounts differ"
+    "differ": "Accounts differ",
+    "why": {
+      "differ": "Accounts differ: {answers}",
+      "fresh": "{voices, plural, one {One voice} other {# voices}}, the newest on {date}",
+      "stale": "{voices, plural, one {One voice} other {# voices}}, the newest on {date}, older than {window} days"
+    }
   }
 }

@@ -665,6 +665,11 @@
     "firm": "牢靠",
     "stated": "一般",
     "thin": "薄弱",
-    "differ": "有出入"
+    "differ": "有出入",
+    "why": {
+      "differ": "说法不一致：{answers}",
+      "fresh": "{voices} 个来源，最新为 {date}",
+      "stale": "{voices} 个来源，最新为 {date}，已超过 {window} 天"
+    }
   }
 }
