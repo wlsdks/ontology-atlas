@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { FLOW_ORDER_RULES, FLOW_RULE, READ_SOURCES_LIMIT, WHAT_NOT_TO_DO } from '@/shared/lib/agent-request/organization-request';
-import type { OrganizationOverview, OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import type { OrganizationFlow, OrganizationOverview, OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { buildFindFlowRequest, processToFind, sourcesForFlow } from './find-flow-request';
+import { buildFindFlowRequest, processToFind, sourcesForFlow, stepsInFlow } from './find-flow-request';
 
 /** The request with every fenced data block taken out: what remains is the instruction text. */
 function outsideFences(text: string): string {
@@ -90,7 +90,7 @@ describe('sourcesForFlow', () => {
       work('organization/work/check', ['sources/2026-11-20-shadowing.md', 'sources/notes/2026-11-21-1.md'], PROCESS),
       work('organization/work/other', ['sources/2026-11-25-other.md']),
     ], ['sources/2026-11-30-new.md', 'sources/2026-10-01-old.md']);
-    expect(sourcesForFlow(overview, PROCESS)).toEqual([
+    expect(sourcesForFlow(overview, PROCESS, ['organization/work/check'])).toEqual([
       'sources/2026-11-20-shadowing.md',
       'sources/2026-11-01-manual.md',
       'sources/2026-11-30-new.md',
@@ -100,22 +100,16 @@ describe('sourcesForFlow', () => {
 
   it(`stops at ${READ_SOURCES_LIMIT} files`, () => {
     const unread = Array.from({ length: 12 }, (_, index) => `sources/2026-11-${String(index + 10)}.md`);
-    expect(sourcesForFlow(overviewOf([work(PROCESS, [])], unread), PROCESS)).toHaveLength(READ_SOURCES_LIMIT);
+    expect(sourcesForFlow(overviewOf([work(PROCESS, [])], unread), PROCESS, [])).toHaveLength(READ_SOURCES_LIMIT);
   });
 });
 
 describe('processToFind', () => {
-  it('names a work with the slugs of the works part_of it, and nothing for a slug that is no work', () => {
+  it('names a work with the steps the flow answer gives it, and nothing for a slug that is no work', () => {
     const overview = overviewOf([work(PROCESS, []), work('organization/work/check', [], PROCESS), work('organization/work/other', [])]);
-    expect(processToFind(overview, PROCESS)).toEqual({ slug: PROCESS, title: `Title of ${PROCESS}`, steps: ['organization/work/check'] });
-    expect(processToFind(overview, 'organization/roles/lead')).toBeNull();
-  });
-
-  it('leaves out a work whose part_of was retired', () => {
-    const retired = work('organization/work/moved', [], PROCESS);
-    const partOf = retired.relations.find((relation) => relation.says === 'part_of')!;
-    partOf.answers = partOf.answers.map((answer) => ({ ...answer, standing: false }));
-    const overview = overviewOf([work(PROCESS, []), work('organization/work/check', [], PROCESS), retired]);
-    expect(processToFind(overview, PROCESS)?.steps).toEqual(['organization/work/check']);
+    const flow = { processes: [{ slug: PROCESS, steps: [{ slug: 'organization/work/check' }] }], withoutSteps: [] } as unknown as OrganizationFlow;
+    expect(processToFind(overview, PROCESS, stepsInFlow(flow, PROCESS))).toEqual({ slug: PROCESS, title: `Title of ${PROCESS}`, steps: ['organization/work/check'] });
+    expect(stepsInFlow(flow, 'organization/work/other')).toEqual([]);
+    expect(processToFind(overview, 'organization/roles/lead', [])).toBeNull();
   });
 });

@@ -11,7 +11,7 @@ import {
   tableCell,
   WHAT_NOT_TO_DO,
 } from '@/shared/lib/agent-request/organization-request';
-import type { OrganizationOverview } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import type { OrganizationFlow, OrganizationOverview } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 /** The work whose flow the request asks for: its document, its title and the steps it already has. */
 export interface FlowProcess {
@@ -28,16 +28,15 @@ export interface FindFlowRequestInput {
   locale: string;
 }
 
-/** The work documents whose standing `part_of` names `process`: its steps, in the overview's order. A retired answer no longer makes a step. */
-function stepsOf(overview: OrganizationOverview, process: string): OrganizationOverview['documents'] {
-  return overview.documents.filter((doc) => doc.type === 'work'
-    && doc.relations.some((relation) => relation.says === 'part_of' && relation.answers.some((answer) => answer.standing && answer.to === process)));
+/** The slugs of `process`'s steps, in the flow answer's order; none for a work with no steps yet. Rust decides which works are steps. */
+export function stepsInFlow(flow: OrganizationFlow, process: string): string[] {
+  return flow.processes.find((candidate) => candidate.slug === process)?.steps.map((step) => step.slug) ?? [];
 }
 
-/** The work `slug` as the request names it, with the slugs of its steps; `null` when no work has that slug. */
-export function processToFind(overview: OrganizationOverview, slug: string): FlowProcess | null {
+/** The work `slug` as the request names it, with `steps`, the slugs of its steps; `null` when no work has that slug. */
+export function processToFind(overview: OrganizationOverview, slug: string, steps: readonly string[]): FlowProcess | null {
   const doc = overview.documents.find((candidate) => candidate.slug === slug && candidate.type === 'work');
-  return doc ? { slug: doc.slug, title: doc.title, steps: stepsOf(overview, slug).map((step) => step.slug) } : null;
+  return doc ? { slug: doc.slug, title: doc.title, steps } : null;
 }
 
 /** Newest day first; a hand note is left out, its one sentence already the claim it gave. */
@@ -48,9 +47,9 @@ const newestFirst = (files: Iterable<string>) => sourcesByDay([...files].filter(
  * first, then the newest of the files no claim cites yet. Notes typed by hand are never among
  * them. At most `READ_SOURCES_LIMIT`, the read's own limit.
  */
-export function sourcesForFlow(overview: OrganizationOverview, process: string): string[] {
-  const own = overview.documents.filter((doc) => doc.slug === process);
-  const citing = [...own, ...stepsOf(overview, process)]
+export function sourcesForFlow(overview: OrganizationOverview, process: string, steps: readonly string[]): string[] {
+  const cited = new Set([process, ...steps]);
+  const citing = overview.documents.filter((doc) => cited.has(doc.slug))
     .flatMap((doc) => doc.relations.flatMap((relation) => relation.answers.flatMap((answer) => answer.claims.map((claim) => claim.source))));
   const chosen = [...newestFirst(citing), ...newestFirst(overview.sourcesUnread)];
   return [...new Set(chosen)].slice(0, READ_SOURCES_LIMIT);

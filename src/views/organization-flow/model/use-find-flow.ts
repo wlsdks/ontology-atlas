@@ -21,7 +21,7 @@ import {
   type OrganizationTurnWrite,
 } from '@/widgets/acp-chat-panel';
 
-import { buildFindFlowRequest, processToFind, sourcesForFlow } from '../lib/find-flow-request';
+import { buildFindFlowRequest, processToFind, sourcesForFlow, stepsInFlow } from '../lib/find-flow-request';
 import { findFlowArrival, workQuestions, type FindFlowArrival } from './find-flow-arrival';
 
 const NOTHING: OrganizationFlow = { processes: [], withoutSteps: [] };
@@ -102,9 +102,11 @@ export function useFindFlow({ rootPath, folder, folderName, locale, reread }: {
     const read = async (): Promise<FindRequest | null> => {
       const today = todayStamp();
       const [overview, before] = await Promise.all([nativeOrganizationOverview(rootPath, today), nativeOrganizationFlow(rootPath, today)]);
-      const process = overview ? processToFind(overview, slug) : null;
+      // The steps come from the flow answer this press already read: Rust decides which works are steps.
+      const steps = stepsInFlow(before ?? NOTHING, slug);
+      const process = overview ? processToFind(overview, slug, steps) : null;
       if (!overview || !process) return null;
-      const sources = sourcesForFlow(overview, slug);
+      const sources = sourcesForFlow(overview, slug, steps);
       const text = buildFindFlowRequest({ vaultRoot: rootPath, process, sources, locale });
       return { rootPath, process: { slug: process.slug, title: process.title }, text, sources, before: before ?? NOTHING, questionsBefore: workQuestions(overview) };
     };
