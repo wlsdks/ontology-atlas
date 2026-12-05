@@ -269,3 +269,14 @@ from an agent.
   script they were typed in, and the dated name is left for a title with no letter or digit.
   Seen and left: only the last hand write can be undone, so a document made before a
   relation stays once the relation is undone, and the Map offers no way to delete it.
+- 2026-12-05: the owner looked at a document's panel on a real Korean folder and found it
+  dizzying and hard to read. A commitment with five relations printed six blocks of four
+  lines, the same source sentence five times, every block at one weight, a state as its
+  raw word, a replaced answer as fully as the standing one, and Connected repeating every
+  leaving line. The panel is now short and core first: one table of the standing answers
+  (the relation's name in a quiet column, a linking answer as the button that walks to its
+  document, an answer set aside only counted as "1 earlier"), Arrives here for the lines
+  arriving, and each source sentence once, newest first, at most three, with the rows it
+  backs. Draw relation moved to the footer beside Open in Organization, so the content is
+  what the eye meets first. On the stubbed Korean commitment the panel went from 52 text
+  lines to 27, and its sentence from five prints to one.
