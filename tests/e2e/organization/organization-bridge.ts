@@ -74,11 +74,11 @@ export const FIXTURE_DELIVERABLES: DeliverablesTable = {
 };
 
 /**
- * What `organization_measures` answers: an invented folder's measures (`fixture-measures.json`), one
- * of each verdict and each caution, a measure with one value, one with ten, one judged at least, and
- * a goal without a measure.
+ * What `organization_measures` answers for the crate's measures fixture folder on 2026-12-20: its
+ * golden file, which between its goals gives every verdict and every caution, and a goal without a
+ * measure.
  */
-export const FIXTURE_MEASURES = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "fixture-measures.json"), "utf8")) as OrganizationMeasuresJson;
+export const FIXTURE_MEASURES = GOLDEN("organization-measures.json") as OrganizationMeasuresJson;
 
 export type OrganizationMeasuresJson = {
   goals: Array<{ slug: string; title: string; measures: Array<{ name: string; verdict: { kind: string; reading?: number }; readings: Array<{ quote: string; source: string; [key: string]: unknown }>; [key: string]: unknown }> }>;
@@ -181,7 +181,7 @@ export interface OrganizationBridgeOptions {
   mapGraph?: OrganizationMapGraphJson;
   /** Defaults to the crate's golden deliverables of the fixture folder. */
   deliverables?: DeliverablesTable;
-  /** Defaults to the invented measures of `fixture-measures.json`. */
+  /** Defaults to the crate's golden measures of its measures fixture folder. */
   measures?: OrganizationMeasuresJson;
   /** Every `organization_measures` read fails until `letMeasuresRead`. */
   measuresFail?: boolean;
