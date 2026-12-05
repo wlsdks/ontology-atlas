@@ -78,7 +78,7 @@ pub use read_log::{
 };
 pub use risks::{
     organization_risks, Risk, RiskKind, RiskReason, DUE_SOON_DAYS, LOAD_BEARING_LINKS,
-    ONE_SEAT_DECISIONS,
+    LOAD_BEARING_RELATIONS, ONE_SEAT_DECISIONS,
 };
 pub use ruling::{
     refuse_outside_organization, restore_ruled_out, rule_claims_out, rule_out, Ruled, RulingRefusal,

@@ -23,6 +23,36 @@ pub const ONE_SEAT_DECISIONS: usize = 3;
 /// A thin answer on a document at least this many other documents link to is load-bearing.
 pub const LOAD_BEARING_LINKS: usize = 4;
 
+/// The relations what links to a document acts through, so a thin answer on one of them can say
+/// what would go wrong: who owns or grants access to a system, who does a work and what it uses
+/// or needs, who decides a decision and its threshold or outcome, a promise's parties, due day and
+/// state, and who wants or opposes a goal. Where a seat or unit sits in the chart (`in`,
+/// `reports_to`, `part_of`), who holds a seat, when something ended, a work's steps and time, what
+/// a decision or promise is about, and a free fact are left out: nothing that links to the
+/// document rests on them. A seat linked from everything it does, heard once to belong to a team,
+/// is not a risk.
+pub const LOAD_BEARING_RELATIONS: [&str; 14] = [
+    "owned_by",
+    ACCESS_GRANTED_BY,
+    "done_by",
+    USES,
+    NEEDS,
+    DECIDED_BY,
+    "threshold",
+    "outcome",
+    "promised_by",
+    "promised_to",
+    DUE,
+    STATE,
+    WANTED_BY,
+    OPPOSED_BY,
+];
+
+/// Whether a thin answer saying `says` can bear load: see [`LOAD_BEARING_RELATIONS`].
+fn bears_load(says: &str) -> bool {
+    LOAD_BEARING_RELATIONS.contains(&says)
+}
+
 const NEEDS: &str = "needs";
 const USES: &str = "uses";
 const DECIDED_BY: &str = "decided_by";
@@ -46,7 +76,8 @@ pub enum RiskKind {
     /// A seat that decides [`ONE_SEAT_DECISIONS`] or more decisions, or is the only grant of
     /// access to a system work uses.
     OneSeat,
-    /// A thin answer on a document [`LOAD_BEARING_LINKS`] or more others link to.
+    /// A thin answer on a document [`LOAD_BEARING_LINKS`] or more others link to, on a relation
+    /// what links there acts through ([`LOAD_BEARING_RELATIONS`]).
     ThinLoadBearing,
 }
 
@@ -507,13 +538,13 @@ impl<'r, 'a> RiskReading<'r, 'a> {
     }
 
     /// Each document in the folder's order that [`LOAD_BEARING_LINKS`] or more others link to and
-    /// that has a thin answer.
+    /// that has a thin answer on a relation that bears load ([`bears_load`]).
     fn thin_load_bearing(&self) -> Vec<Risk> {
         let mut thin: HashMap<&str, Vec<RiskReason>> = HashMap::new();
         for answer in self
             .certainty
             .iter()
-            .filter(|answer| answer.step == Step::Thin)
+            .filter(|answer| answer.step == Step::Thin && bears_load(&answer.says))
         {
             thin.entry(answer.slug.as_str())
                 .or_default()
@@ -561,4 +592,39 @@ pub(crate) fn risks_of(
         risks.extend(kind);
     }
     risks
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_thin_answer_bears_load_only_on_a_relation_what_links_there_acts_through() {
+        for says in [
+            DECIDED_BY,
+            ACCESS_GRANTED_BY,
+            USES,
+            NEEDS,
+            DUE,
+            STATE,
+            "owned_by",
+        ] {
+            assert!(bears_load(says), "{says}");
+        }
+        // Where a seat sits, who holds it, what something is about and a free fact: nothing that
+        // links to the document rests on them, so no sentence could say what would go wrong.
+        for says in [
+            IN,
+            "reports_to",
+            "part_of",
+            "held_by",
+            "ended",
+            ABOUT,
+            "steps",
+            "takes",
+            "fact:team size",
+        ] {
+            assert!(!bears_load(says), "{says}");
+        }
+    }
 }
