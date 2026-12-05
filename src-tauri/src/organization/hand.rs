@@ -683,6 +683,26 @@ mod tests {
         block_on(organization_undo_hand_write(folder.root(), added.receipt)).unwrap();
         assert!(folder.text(&path).is_none());
 
+        // A title in Hangul names its file on disk, and that file is undone like any other.
+        let named = block_on(organization_add_document(
+            folder.root(),
+            "role".into(),
+            "\u{ACB0}\u{C81C} \u{B2F4}\u{B2F9}".into(),
+            TODAY.into(),
+        ))
+        .unwrap();
+        assert_eq!(
+            named.slug,
+            "organization/roles/\u{ACB0}\u{C81C}-\u{B2F4}\u{B2F9}"
+        );
+        let named_path = format!("{}.md", named.slug);
+        assert!(folder
+            .text(&named_path)
+            .unwrap()
+            .starts_with("---\ntype: role\n"));
+        block_on(organization_undo_hand_write(folder.root(), named.receipt)).unwrap();
+        assert!(folder.text(&named_path).is_none());
+
         let written = add_relation(
             &folder,
             RelationForm {

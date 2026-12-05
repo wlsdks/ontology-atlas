@@ -67,9 +67,12 @@ export function AddNodePopover({
     setPlace({ left: clamp(at.x - width / 2, stage.clientWidth - width), top: clamp(top, stage.clientHeight - height) });
   }, [at]);
 
+  // The name takes the focus once the form is placed: until then it is hidden, and a hidden field
+  // refuses the focus, which left the first keystroke going nowhere.
+  const placed = place !== null;
   useLayoutEffect(() => {
-    inputRef.current?.focus({ preventScroll: true });
-  }, []);
+    if (placed) inputRef.current?.focus({ preventScroll: true });
+  }, [placed]);
 
   // A press anywhere outside puts the form away; nothing is written.
   useEffect(() => {

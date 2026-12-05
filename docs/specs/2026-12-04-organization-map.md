@@ -127,8 +127,8 @@ decides, promised or wants them). No hull is drawn in the first version.
   the read log by the same write, so it does not wait as an unread source.
 - The document's text is produced beside the write judge and passes it before anything is
   written. Undo removes what the write created, while nothing else has changed it since.
-- A new document's slug is made from ASCII words of its title when it has any, else from its
-  type, the date and a number.
+- A new document's slug is made from the words of its title in the script they were typed in
+  (composed, lowercased, hyphenated), else from its type, the date and a number.
 
 ## States
 
@@ -261,3 +261,11 @@ from an agent.
   lives while the Map stays open, and a document or note made by hand is marked as the
   app's own only after the command returns. In Korean copy a thing on this map is a
   document, by the vocabulary contract.
+- 2026-12-05: making by hand used in the installed app on a Korean folder. Two faults. The
+  new document's form opened with the focus still on Add (the name was focused while the
+  form was hidden for placement), so the first keystroke went nowhere; the name now takes
+  the focus once the form is placed. A Korean title named its file `role-2026-12-05`,
+  which says nothing in the folder or in Git; a slug now keeps the title's words in the
+  script they were typed in, and the dated name is left for a title with no letter or digit.
+  Seen and left: only the last hand write can be undone, so a document made before a
+  relation stays once the relation is undone, and the Map offers no way to delete it.
