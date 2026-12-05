@@ -42,13 +42,14 @@ type ReportSideJson = {
 type ReportFindingJson = { slug: string; title: string; type: string; says: string; paper: ReportSideJson[]; practice: ReportSideJson[] };
 export type OrganizationReportJson = {
   basis: { sources: number; claims: number; from: string | null; to: string | null };
+  measures: Array<{ goal: ChartRef; name: string | null; verdict: string; written: ReportSideJson["written"]; [key: string]: unknown }>;
   paperAndPractice: ReportFindingJson[];
   moreThanOneAnswer: ReportFindingJson[];
   heldByNoOne: Array<{ slug: string; title: string; type: string; hold: string }>;
   goalsPull: Array<{ goal: ChartRef; against: ChartRef; wantedBy: ChartRef[]; wantedBySpokenOnly: number; againstWantedBy: ChartRef[]; againstWantedBySpokenOnly: number }>;
   notKnown: Array<{ slug: string; title: string; type: string; says: string }>;
   pastDue: Array<{ slug: string; title: string; promisedBy: ChartRef | null; due: string; daysLate: number }>;
-  leftOut: { spoken: number; secondhand: number; openQuestions: number; readings: number };
+  leftOut: { spoken: number; secondhand: number; openQuestions: number; readings: number; measuresWithoutValue: number };
 };
 
 const GOLDEN = (name: string) => JSON.parse(readFileSync(
@@ -85,9 +86,17 @@ export type OrganizationMeasuresJson = {
   goalsWithout: Array<{ slug: string; title: string }>;
 };
 
+/**
+ * What `organization_report` answers for the crate's measures fixture folder on 2026-12-20: its
+ * golden file, whose measures section holds a line for every verdict but one without a value, and
+ * counts that one among what it leaves out.
+ */
+export const FIXTURE_REPORT_MEASURES = GOLDEN("organization-report-measures.json") as OrganizationReportJson;
+
 /** A report with nothing in any section: what a folder answers before anything differs or falls due. */
 export const NOTHING_TO_REPORT: OrganizationReportJson = {
   ...FIXTURE_REPORT,
+  measures: [],
   paperAndPractice: [], moreThanOneAnswer: [], heldByNoOne: [], goalsPull: [], notKnown: [], pastDue: [],
 };
 
@@ -423,6 +432,38 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         state.handWrites.push({ command, args, key: receiptKey(receipt), undone: false });
         return later({ note, name: written, receipt });
       }
+      if (command === "organization_set_target") {
+        // As the crate's `new_target` refuses and writes for the cases a journey takes: a value that
+        // is not a plain number, a basis no hand gives, a measure that already has a target; the
+        // target stands on the measure, dated today, and the verdict is judged against it.
+        const { goal, name, bound, value, judged, basis, by, sentence, today } = args as Record<string, string | null>;
+        const measured = state.measures.goals.find((entry) => entry.slug === goal);
+        const held = measured?.measures.find((measure) => measure.name === name);
+        if (!held) return refuse(`organization-hand-not-a-measure: ${name}`);
+        if (held.target) return refuse(`organization-hand-has-target: ${name}`);
+        if (!/^-?\d+(\.\d+)?$/u.test(String(value))) return refuse(`organization-hand-not-a-number: ${value}`);
+        if (basis === "written") return refuse("organization-hand-written-by-hand");
+        if ((basis === "said") !== Boolean(by)) return refuse(`organization-hand-speaker: ${by ?? ""}`);
+        const note = `sources/notes/${today}-${state.handWrites.length + 1}.md`;
+        const target = { bound, value: Number(value), judged, basis, by, byTitle: null, when: today, source: note, quote: String(sentence) };
+        const latest = held.readings.at(-1) as { value: number } | undefined;
+        const outside = latest ? (bound === "at_most" ? latest.value > Number(value) : latest.value < Number(value)) : false;
+        const gap = latest && outside ? Math.round(Math.abs(latest.value - Number(value)) * 1e6) / 1e6 : undefined;
+        const verdict = latest ? { kind: "not-yet", reading: held.readings.length - 1, ...(gap === undefined ? {} : { gap }) } : { kind: "no-readings" };
+        state.measures = {
+          ...state.measures,
+          goals: state.measures.goals.map((entry) => entry.slug !== goal ? entry : {
+            ...entry,
+            measures: entry.measures.map((measure) => measure !== held ? measure : { ...measure, target, verdict }),
+          }),
+        };
+        const receipt = {
+          created: [{ path: note, version: `v${state.handWrites.length + 1}` }],
+          changed: [{ path: `${goal}.md`, version: `v${state.handWrites.length + 1}`, at: 0, written: "", replaced: "" }],
+        };
+        state.handWrites.push({ command, args: { ...args, verdictBefore: held.verdict }, key: receiptKey(receipt), undone: false });
+        return later({ note, name: held.name, receipt });
+      }
       if (command === "organization_undo_hand_write") {
         const receipt = args.receipt as { created: Array<{ path: string }>; changed: Array<{ path: string }> };
         if (state.undoRefused) return refuse(`organization-hand-changed-since: ${receipt.changed[0]?.path ?? receiptKey(receipt)}`);
@@ -440,7 +481,16 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         const linking = made === null ? undefined : state.mapGraph.links.find((link) => link.to === made && link.from !== made);
         if (linking) return refuse(`organization-hand-undo-linked: ${linking.from}`);
         write.undone = true;
-        if (write.command === "organization_add_reading") {
+        if (write.command === "organization_set_target") {
+          const { goal, name, verdictBefore } = write.args as { goal: string; name: string; verdictBefore: { kind: string; reading?: number } };
+          state.measures = {
+            ...state.measures,
+            goals: state.measures.goals.map((entry) => entry.slug !== goal ? entry : {
+              ...entry,
+              measures: entry.measures.map((measure) => measure.name !== name ? measure : { ...measure, target: null, verdict: verdictBefore }),
+            }),
+          };
+        } else if (write.command === "organization_add_reading") {
           state.measures = {
             ...state.measures,
             goals: state.measures.goals.map((goal) => ({

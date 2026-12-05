@@ -169,3 +169,17 @@ const organizationFields = {
 export type OrganizationSearch = ScreenSearch<typeof organizationFields>;
 
 export const organizationSearch = screenSearch(organizationFields);
+
+const measuresFields = {
+  goal: organizationDocumentSlug,
+  measure: anyText,
+};
+
+/**
+ * Measures' query: `goal` and `measure`, a goal's slug and one of its measures' names, to select on
+ * arrival (a goal's measure in Organization). The page reads them once and drops them; a measure the
+ * folder does not hold is ignored and the first stays selected.
+ */
+export type MeasuresSearch = ScreenSearch<typeof measuresFields>;
+
+export const measuresSearch = screenSearch(measuresFields);

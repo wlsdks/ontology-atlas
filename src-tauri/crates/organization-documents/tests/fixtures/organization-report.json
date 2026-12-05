@@ -5,6 +5,7 @@
     "from": "2025-06-01",
     "to": "2026-11-20"
   },
+  "measures": [],
   "paperAndPractice": [
     {
       "slug": "organization/decisions/refund-threshold",
@@ -309,6 +310,7 @@
     "spoken": 8,
     "secondhand": 1,
     "openQuestions": 2,
-    "readings": 0
+    "readings": 0,
+    "measuresWithoutValue": 0
   }
 }

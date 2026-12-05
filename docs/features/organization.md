@@ -392,7 +392,14 @@ claims it ruled out and the date; Undo hands exactly those to
 `organization_restore`, so undoing a later ruling never undoes an earlier one
 of the same relation. Open questions name the role to ask. When the person
 wrote under `## My reading`, one line says so; its text is never shown or sent.
-Show in Finder selects the document's file. A source file's name opens the
+Show in Finder selects the document's file. A goal's detail lists its
+measures under what it says, one row each as Measures lists them: the name and
+a small run chart, then the latest value with its day, the target in Measures'
+words, and the verdict's mark and word. Rows have one height, and a row opens
+Measures on that measure (`/measures?goal=…&measure=…`, read once and dropped
+from the address). A goal with no measure shows nothing there. The measures are
+read with `organization_measures` while a goal is shown, again after each read
+of the folder. A source file's name opens the
 file where the person stands: a centred dialog titled with its name, showing
 its text with the quote marked and scrolled into view, and Show in Finder. The
 quote is found as the quote check finds it (NFC, whitespace runs as one
@@ -579,6 +586,13 @@ fails after a good one says so in one quiet line and keeps what was read.
   its row, the focus returns to that row.
 - **Add a value**, in the selected measure's heading, writes a value by hand
   ("Adding a value by hand", under Measures).
+- **Set a target**, one quiet action after the verdict sentence of a measure
+  with no target, sets one by hand ("Setting a target by hand", under
+  Measures). A measure whose target stands does not offer it.
+- **Arriving on one measure**: an address naming `goal` and `measure` (a
+  goal's row in Organization) selects that measure once the answer holds it,
+  then drops both from the address; a name the answer does not hold leaves the
+  first measure selected.
 - **States**: no goal in the folder (a stage pointing to Organization), goals
   without a measure (their titles and **Find measures in the sources**),
   reading, and a failed read with **Read again**.
@@ -791,16 +805,19 @@ older one, `since` replaces every older claim, `until` and `ruled_out` retire
 a claim. A target's two words stand together, so a newer `at_least` with
 `since` replaces an older `at_most`.
 
-The four words are left out of every other answer (the overview, the report,
-the brief before a meeting, the deliverables' marks and places, the org chart
-and the map): the judge keeps them apart from the claims those answers read
-(`measure_claims` beside `claims` in a document's judgement). The rules that
-look at every claim's words and files still read them: a deliverable for the
-customer that repeats the words a `said` or `seen` measure claim quotes is
-still flagged, and the report still hides the name of a file such a claim
-cites. Those two are the only ways a measure claim changes another answer
-(the plan's criterion 3); a seen reading citing a file only written claims
-cited changes the report by exactly that withheld name.
+The four words are left out of every other answer's relations (the overview,
+the report's findings, the brief before a meeting, the deliverables' marks and
+places, the org chart and the map): the judge keeps them apart from the claims
+those answers read (`measure_claims` beside `claims` in a document's
+judgement). The report reads them on purpose in its own section, **Where the
+numbers stand** (Deliverables, "Where things stand"), which counts the said and
+seen ones it cites among what it leaves out, and its basis counts them with
+every other claim. The rules that look at every claim's words and files still
+read them: a deliverable for the customer that repeats the words a `said` or
+`seen` measure claim quotes is still flagged, and the report still hides the
+name of a file such a claim cites; a seen reading citing a file only written
+claims cited changes the report's other sections by exactly that withheld
+name.
 
 ### Reasons
 
@@ -917,6 +934,39 @@ it is this page's last hand write; receipts live in memory only. Undo is
 `organization_undo_hand_write`, as on the Map: it takes the three files back
 only while each is the version the write left, and a refused Undo says the
 file changed since and changes nothing.
+
+### Setting a target by hand
+
+**Set a target** after the verdict sentence of a measure with no standing
+target opens Add a value's sibling: the number first, holding the focus as the
+form opens, with the measure's unit beside it and **At most** or **At least**
+on the same line (at most unless changed); the day it is judged on
+(optional, any day); how the person knows it (told by a role, or saw it); and
+one sentence. It is dated today, the day it is set down. Enter in the number or
+the sentence sets it once the basis and the sentence would pass.
+
+`organization_set_target(rootPath, goal, name, bound, value, judged, basis, by,
+sentence, today)` (`hand_write.rs` `new_target`) writes as a value does, from
+one read and through the same judge: the note `sources/notes/<today>-<n>.md`,
+one `at_most` or `at_least` claim on the goal with the measure's name as the
+goal carries it, the value as typed (trimmed), `judged` when given, the basis,
+`by` for `said`, `when` today, the note and the quote, and the read log naming
+the note. It answers as a value does (note, name, receipt), and the same Undo
+takes the three files back byte for byte. Changing a target that stands is not
+a hand write: such a measure is refused.
+
+| code (`organization-hand-…`) | when |
+|---|---|
+| `not-a-document`, `not-a-goal` | as for a value |
+| `not-a-measure` | the goal carries no measure of that name |
+| `has-target` | a target stands for the measure today |
+| `bound` | not `at_most` or `at_least` |
+| `not-a-number` | the value is not a plain number; shown beside the number |
+| `judged-day` | the judged day is not a date; shown beside it |
+| `written-by-hand`, `basis`, `speaker`, `sentence`, `judged`, `claims-layout`, `no-free-name` | as for a value |
+
+A toast says Target set with **Undo**; the verdict sentence then speaks of the
+target.
 
 ## Kept apart from code
 

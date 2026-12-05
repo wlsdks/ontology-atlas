@@ -122,7 +122,7 @@ describe('the report drawn from the crate\'s answer', () => {
   });
 
   it('keeps only the panel\'s title and line when nothing is left out', async () => {
-    await renderReport(() => undefined, { ...REPORT, leftOut: { spoken: 0, secondhand: 0, openQuestions: 0, readings: 0 } });
+    await renderReport(() => undefined, { ...REPORT, leftOut: { spoken: 0, secondhand: 0, openQuestions: 0, readings: 0, measuresWithoutValue: 0 } });
     const leftOut = within(screen.getByTestId('organization-report-left-out'));
     expect(leftOut.getByRole('heading', { name: 'What this report leaves out' })).toBeTruthy();
     expect(leftOut.getByText('Nobody is named as a speaker, and nothing said is quoted.')).toBeTruthy();

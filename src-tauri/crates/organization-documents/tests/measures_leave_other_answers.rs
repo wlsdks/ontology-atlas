@@ -1,9 +1,10 @@
 //! A goal's measure claims are left out of every other answer: the committed fixture folder's
 //! overview, report, brief before a meeting, deliverables, org chart and map are byte-equal before
 //! and after its goal gains a definition, a reading and a target
-//! (`docs/specs/2026-12-05-organization-measures.md`, acceptance criterion 3). The one exception is
-//! the privacy rule, which reads every claim's raw words: a said or seen measure claim citing a
-//! file hides that file's name in the report.
+//! (`docs/specs/2026-12-05-organization-measures.md`, acceptance criterion 3). The report is equal
+//! but for its own measures section, the claims it rests on and the spoken claims that section
+//! counts; and the privacy rule reads every claim's raw words: a said or seen measure claim citing
+//! a file hides that file's name in the report.
 
 #![allow(
     clippy::disallowed_methods,
@@ -66,6 +67,32 @@ fn read(root: &Path) -> FolderRead {
     read_folder(&VaultRoot::open(root).expect("the copied folder opens"))
 }
 
+/// The report as JSON without what measure claims add to it on purpose: its measures section,
+/// the claims it rests on, and the spoken claims that section counts among those left out.
+fn report_without_measures(folder: &FolderRead) -> String {
+    let mut report =
+        serde_json::to_value(organization_report(folder, TODAY)).expect("the report is JSON");
+    let counted: u64 = report
+        .get("measures")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .flat_map(|line| [line.get("said"), line.get("seen")])
+        .filter_map(|heard| heard?.get("count")?.as_u64())
+        .sum();
+    if let Some(spoken) = report
+        .get_mut("leftOut")
+        .and_then(|left_out| left_out.get_mut("spoken"))
+    {
+        *spoken = serde_json::json!(spoken.as_u64().unwrap_or_default() - counted);
+    }
+    if let Some(map) = report.as_object_mut() {
+        map.remove("measures");
+        map.remove("basis");
+    }
+    report.to_string()
+}
+
 /// Every answer but the measures', each as the JSON the app receives.
 fn answers(folder: &FolderRead) -> Vec<(&'static str, String)> {
     let room = [
@@ -78,10 +105,7 @@ fn answers(folder: &FolderRead) -> Vec<(&'static str, String)> {
             "overview",
             json(serde_json::to_string(&overview(folder, TODAY))),
         ),
-        (
-            "report",
-            json(serde_json::to_string(&organization_report(folder, TODAY))),
-        ),
+        ("report", report_without_measures(folder)),
         (
             "meeting brief",
             json(serde_json::to_string(&meeting_brief(folder, &room, TODAY))),
@@ -137,6 +161,14 @@ fn a_goal_gaining_measure_claims_changes_no_other_answer_by_a_byte() {
             "the {name} changed when the goal gained measures"
         );
     }
+    // What the report adds on purpose: the measure's line, whose said target and seen value are
+    // counted among the spoken claims left out.
+    let report = organization_report(&after, TODAY);
+    assert_eq!(report.measures.len(), 1);
+    assert_eq!(
+        report.left_out.spoken,
+        organization_report(&before, TODAY).left_out.spoken + 2
+    );
 
     // The neighbour: the same reading written as a fact is an answer, and the overview shows it.
     let as_fact = MEASURE_CLAIMS

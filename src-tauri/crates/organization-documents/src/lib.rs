@@ -38,10 +38,11 @@ pub use folder_read::{
 };
 pub use folder_reading::DocumentReference;
 pub use hand_write::{
-    new_document, new_reading, new_relation, note_path, relation_choices, undo_hand_write,
-    version_of, ChangedFile, CreatedFile, FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite,
-    NewDocument, NewReading, NewRelation, ReadingRequest, RelationRequest, HAND_TITLE_MAX_CHARS,
-    HAND_WRITER, NAME_NUMBER_LIMIT, NOTES_DIR,
+    new_document, new_reading, new_relation, new_target, note_path, relation_choices,
+    undo_hand_write, version_of, ChangedFile, CreatedFile, FileNow, FileWrite, HandReceipt,
+    HandRefusal, HandWrite, NewDocument, NewReading, NewRelation, NewTarget, ReadingRequest,
+    RelationRequest, TargetRequest, HAND_TITLE_MAX_CHARS, HAND_WRITER, NAME_NUMBER_LIMIT,
+    NOTES_DIR,
 };
 pub use measures::{
     organization_measures, MeasureCaution, MeasureReading, MeasureTarget, MeasureValue,

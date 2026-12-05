@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -7,10 +7,13 @@ import type {
   OrganizationReport,
   ReportFinding,
   ReportHeard,
+  ReportMeasureLine,
   ReportPull,
   ReportSide,
+  ReportWritten,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { controlClass } from '@/shared/ui';
+import { VerdictMark } from '@/widgets/organization-measure';
 
 import { fileName, type ReportWords } from '../lib/organization-report-markdown';
 import { RELATION_OF_HOLD } from '../model/holding-marks';
@@ -20,6 +23,7 @@ import { HoldGlyph } from './chart/hold-glyph';
 import { MARK } from './chart/HoldingMarks';
 import { StanceGlyph } from './chart/StanceMark';
 import type { BriefLineTarget } from './MeetingBriefSections';
+import { SourceQuoteDialog } from './SourceQuoteDialog';
 import { TypeGlyph } from './type-mark';
 import { WindowedReportLines } from './WindowedReportLines';
 
@@ -63,9 +67,59 @@ function Heard({ basis, heard, words }: { basis: 'said' | 'seen'; heard: ReportH
   );
 }
 
+/**
+ * A written claim quoted: the customer's own words, its day and file. With a folder to read, the
+ * file opens with the quote marked, as a claim's source does in Organization.
+ */
+function WrittenQuote({ written, rootPath }: { written: ReportWritten; rootPath: string | null }) {
+  const t = useTranslations('organization');
+  const [open, setOpen] = useState(false);
+  const source = written.source;
+  return (
+    <blockquote data-testid="organization-report-quote" className="flex min-w-0 flex-col gap-1 border-l-2 border-[color:var(--color-border-strong)] pl-3">
+      <p className="break-words text-body leading-body text-[color:var(--color-text-secondary)]">{written.quote}</p>
+      <p className={cn('flex min-w-0 flex-wrap items-center gap-x-2', DIM)}>
+        <BasisMark basis="written" size={12} />
+        <span className="tabular-nums">{written.when}</span>
+        {source === null ? null : rootPath === null ? (
+          <span title={source} className="min-w-0 break-all">{fileName(source)}</span>
+        ) : (
+          <button
+            type="button"
+            data-testid="organization-report-quote-source"
+            title={source}
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
+            className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent' }), 'min-w-0 break-all text-label leading-label')}
+          >
+            {fileName(source)}
+          </button>
+        )}
+        {written.quoteChecked ? null : <span className="text-[color:var(--color-status-warning)]">{t('quoteUnchecked')}</span>}
+      </p>
+      {open && source !== null ? <SourceQuoteDialog open onClose={() => setOpen(false)} rootPath={rootPath} source={source} quote={written.quote} /> : null}
+    </blockquote>
+  );
+}
+
+/** What an answer or a measure rests on: the written claims quoted, how many more, then the counted accounts. */
+function Evidence({ evidence, words, rootPath }: {
+  evidence: Pick<ReportSide, 'written' | 'writtenMore' | 'said' | 'seen'>;
+  words: ReportWords;
+  rootPath: string | null;
+}) {
+  return (
+    <>
+      {evidence.written.map((written, index) => <WrittenQuote key={`${written.source}\u0000${index}`} written={written} rootPath={rootPath} />)}
+      {evidence.writtenMore > 0 ? <p className={DIM}>{words.writtenMore(evidence.writtenMore)}</p> : null}
+      {evidence.said ? <Heard basis="said" heard={evidence.said} words={words} /> : null}
+      {evidence.seen ? <Heard basis="seen" heard={evidence.seen} words={words} /> : null}
+    </>
+  );
+}
+
 /** One answer: its name, why it no longer stands, the customer's own documents quoted, then the counted accounts. */
 function Side({ side, says, words }: { side: ReportSide; says: string; words: ReportWords }) {
-  const t = useTranslations('organization');
   const retired = side.retired ? words.retired(side.retired) : null;
   return (
     <div data-testid="organization-report-side" data-retired={side.retired ?? undefined} className="flex min-w-0 flex-col gap-2">
@@ -79,20 +133,7 @@ function Side({ side, says, words }: { side: ReportSide; says: string; words: Re
           {retired ? <span className={cn('font-normal', DIM)}>{retired}</span> : null}
         </p>
       )}
-      {side.written.map((written, index) => (
-        <blockquote key={`${written.source}\u0000${index}`} data-testid="organization-report-quote" className="flex min-w-0 flex-col gap-1 border-l-2 border-[color:var(--color-border-strong)] pl-3">
-          <p className="break-words text-body leading-body text-[color:var(--color-text-secondary)]">{written.quote}</p>
-          <p className={cn('flex min-w-0 flex-wrap items-center gap-x-2', DIM)}>
-            <BasisMark basis="written" size={12} />
-            <span className="tabular-nums">{written.when}</span>
-            {written.source === null ? null : <span title={written.source} className="min-w-0 break-all">{fileName(written.source)}</span>}
-            {written.quoteChecked ? null : <span className="text-[color:var(--color-status-warning)]">{t('quoteUnchecked')}</span>}
-          </p>
-        </blockquote>
-      ))}
-      {side.writtenMore > 0 ? <p className={DIM}>{words.writtenMore(side.writtenMore)}</p> : null}
-      {side.said ? <Heard basis="said" heard={side.said} words={words} /> : null}
-      {side.seen ? <Heard basis="seen" heard={side.seen} words={words} /> : null}
+      <Evidence evidence={side} words={words} rootPath={null} />
     </div>
   );
 }
@@ -244,8 +285,40 @@ function Section({ name, count, words, children }: { name: ReportSectionName; co
   );
 }
 
+/**
+ * A goal's measure: the goal and the measure's name open the goal in Organization; under them the
+ * values from the baseline to the latest with the target, the verdict with its mark, and what the
+ * line rests on, as an answer's evidence is shown.
+ */
+function MeasureLine({ measure, line, rowIndex, words, onOpen, rootPath }: { measure: ReportMeasureLine; line: string; rowIndex: number; words: ReportWords; onOpen: (target: ReportLineTarget) => void; rootPath: string | null }) {
+  const said = words.measure(measure);
+  return (
+    <article data-testid="organization-report-line" data-report-line={line} data-row-index={rowIndex} data-verdict={measure.verdict} className="flex min-w-0 flex-col gap-2">
+      <LineButton target={{ slug: measure.goal.slug, relation: '', questions: false, line }} onOpen={onOpen}>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <TypeGlyph type="goal" size={13} />
+          <span className="min-w-0 break-words text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{measure.goal.title}</span>
+        </span>
+        <span data-testid="organization-report-measure-name" data-withheld={measure.name === null || undefined} className="text-body leading-body text-[color:var(--color-text-tertiary)]">{said.name}</span>
+      </LineButton>
+      <div className="flex min-w-0 flex-col gap-2 px-2">
+        <p data-testid="organization-report-measure-values" className="flex min-w-0 flex-col text-body leading-body tabular-nums text-[color:var(--color-text-primary)]">
+          <span className="min-w-0 break-words">{said.values}</span>
+          {said.target ? <span className="min-w-0 break-words text-[color:var(--color-text-tertiary)]">{said.target}</span> : null}
+        </p>
+        <p data-testid="organization-report-measure-verdict" className="flex min-w-0 items-start gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
+          <span className="flex h-[var(--leading-body)] flex-none items-center"><VerdictMark kind={measure.verdict} size={14} word={false} /></span>
+          <span className="min-w-0 break-words">{said.verdict}</span>
+        </p>
+        <Evidence evidence={measure} words={words} rootPath={rootPath} />
+      </div>
+    </article>
+  );
+}
+
 /** A line's height before it is measured, per section, as a 1440-wide window draws it. */
 const LINE_ESTIMATE_PX: Record<ReportSectionName, number> = {
+  measures: 150,
   paperAndPractice: 137,
   moreThanOneAnswer: 82,
   heldByNoOne: 32,
@@ -255,13 +328,19 @@ const LINE_ESTIMATE_PX: Record<ReportSectionName, number> = {
 };
 
 /** What a section draws: its list's element and class, and its line at an index. */
-function sectionList(report: OrganizationReport, name: ReportSectionName, words: ReportWords, onOpen: (target: ReportLineTarget) => void): {
+function sectionList(report: OrganizationReport, name: ReportSectionName, words: ReportWords, onOpen: (target: ReportLineTarget) => void, rootPath: string | null): {
   list: 'div' | 'ul';
   className: string;
   renderLine: (index: number) => ReactNode;
 } {
   const key = (index: number) => `${name}:${index}`;
   switch (name) {
+    case 'measures':
+      return {
+        list: 'div',
+        className: 'flex min-w-0 flex-col gap-8',
+        renderLine: (index) => <MeasureLine key={key(index)} measure={report.measures[index]!} line={key(index)} rowIndex={index} words={words} onOpen={onOpen} rootPath={rootPath} />,
+      };
     case 'paperAndPractice':
       return {
         list: 'div',
@@ -360,15 +439,19 @@ function placeOfLine(line: string | null): { name: string; index: number } | nul
 }
 
 /**
- * The report's six sections in their order, each absent when empty: paper against practice, more
- * than one answer, what nobody holds, goals that pull, what is not known, and late promises. Every
- * line opens its document. A spoken or seen account is a count and a date; no speaker is named.
+ * The report's seven sections in their order, each absent when empty: the goals' measures, paper
+ * against practice, more than one answer, what nobody holds, goals that pull, what is not known,
+ * and late promises. Every line opens its document, and with `rootPath` a measure line's quoted
+ * file opens with the quote marked; a finding's file opens from its document in Organization, so
+ * each finding stays one Tab stop. A spoken or seen account is a count and a date; no speaker is named.
  * Only the lines near the view are in the page; `returnTo` names the line to bring back, and
  * `onReached` receives it once it is drawn.
  */
-export function ReportSections({ report, words, onOpenLine, returnTo = null, onReached = () => undefined }: {
+export function ReportSections({ report, words, onOpenLine, rootPath = null, returnTo = null, onReached = () => undefined }: {
   report: OrganizationReport;
   words: ReportWords;
+  /** The folder a quoted file is read from; without it a file is named and not opened. */
+  rootPath?: string | null;
   onOpenLine: (target: ReportLineTarget) => void;
   returnTo?: string | null;
   onReached?: (line: HTMLElement) => void;
@@ -379,7 +462,7 @@ export function ReportSections({ report, words, onOpenLine, returnTo = null, onR
       {REPORT_SECTIONS.map((name) => {
         const count = report[name].length;
         if (count === 0) return null;
-        const { list, className, renderLine } = sectionList(report, name, words, onOpenLine);
+        const { list, className, renderLine } = sectionList(report, name, words, onOpenLine, rootPath);
         return (
           <Section key={name} name={name} count={count} words={words}>
             <WindowedReportLines

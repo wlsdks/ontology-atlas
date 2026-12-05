@@ -5,6 +5,7 @@ import { useLocalVaultActions } from '@/entities/vault-session';
 import { withOneRetry } from '@/shared/lib/organization/hand-write-failure';
 import {
   nativeOrganizationAddReading,
+  nativeOrganizationSetTarget,
   nativeOrganizationUndoHandWrite,
   type HandReceipt,
   type OrganizationMeasures,
@@ -12,6 +13,7 @@ import {
 import { useToast } from '@/shared/ui';
 
 import { todayStamp } from './use-measures-read';
+import { readTargetRefusal, type TargetRefusal } from './target-form';
 import { readValueRefusal, type ValueRefusal } from './value-form';
 
 /** The read log every hand write enters its note in. */
@@ -39,10 +41,11 @@ function receiptSlugs(receipt: HandReceipt): string[] {
   return [...receipt.created, ...receipt.changed].map((file) => slugOfPath(file.path));
 }
 
-const outsideTheApp = (): ValueRefusal => ({ key: 'map.hand.refusal.general', field: 'general', code: null });
+const outsideTheApp = () => ({ key: 'map.hand.refusal.general', field: 'general' as const, code: null });
 
 /**
- * The Measures page's hand writes: a value, and Undo of the last. As on the Map, the files are
+ * The Measures page's hand writes: a value, a target for a measure with none, and Undo of the last.
+ * A target is written as a value is, and its Undo is the same. As on the Map, the files are
  * marked as the app's own so the folder's change toasts stay quiet (the goal and the read log
  * before the call, the note once Rust names it, every file of an Undo before it; a refusal takes
  * its marks back), the page re-reads, and a toast offers Undo; the last value stays undoable from
@@ -86,10 +89,10 @@ export function useAddValue({
 
   // Only the last hand write is undoable: a new one takes the earlier toast, and its Undo, away.
   const offeredRef = useRef<string | null>(null);
-  const offerUndo = useCallback((write: LastValueWrite) => {
+  const offerUndo = useCallback((write: LastValueWrite, said: string) => {
     setLast(write);
     const earlier = offeredRef.current;
-    const id = toast.show(t('measures.addValue.added'), 'success', { label: t('undo'), onClick: () => void undo(write.receipt) });
+    const id = toast.show(said, 'success', { label: t('undo'), onClick: () => void undo(write.receipt) });
     if (earlier !== null && earlier !== id) toast.dismiss(earlier);
     offeredRef.current = id;
   }, [t, toast, undo]);
@@ -122,10 +125,42 @@ export function useAddValue({
     for (const slug of [slugOfPath(added.note), ...receiptSlugs(added.receipt)]) markSelfWrite(slug);
     const answer = await reread();
     onAdded(answer, { goal: value.goal, name: added.name, note: added.note });
-    offerUndo({ rootPath, note: added.note, receipt: added.receipt });
+    offerUndo({ rootPath, note: added.note, receipt: added.receipt }, t('measures.addValue.added'));
     return null;
-  }, [markSelfWrite, offerUndo, onAdded, reread, rootPath, unmarkSelfWrite]);
+  }, [markSelfWrite, offerUndo, onAdded, reread, rootPath, t, unmarkSelfWrite]);
+
+  /** Writes the target; `null` once written and shown, or the refusal for the form. */
+  const setTarget = useCallback(async (target: {
+    goal: string;
+    name: string;
+    bound: 'at_most' | 'at_least';
+    value: string;
+    judged: string | null;
+    basis: 'said' | 'seen';
+    by: string | null;
+    sentence: string;
+  }): Promise<TargetRefusal | null> => {
+    if (!rootPath) return outsideTheApp();
+    const marked = [target.goal, READ_LOG_SLUG];
+    for (const slug of marked) markSelfWrite(slug);
+    const refused = (refusal: TargetRefusal) => {
+      for (const slug of marked) unmarkSelfWrite(slug);
+      return refusal;
+    };
+    let set: Awaited<ReturnType<typeof nativeOrganizationSetTarget>>;
+    try {
+      set = await withOneRetry(() => nativeOrganizationSetTarget(rootPath, { ...target, today: todayStamp() }));
+    } catch (error) {
+      return refused(readTargetRefusal(error));
+    }
+    if (!set) return refused(outsideTheApp());
+    for (const slug of [slugOfPath(set.note), ...receiptSlugs(set.receipt)]) markSelfWrite(slug);
+    const answer = await reread();
+    onAdded(answer, { goal: target.goal, name: set.name, note: set.note });
+    offerUndo({ rootPath, note: set.note, receipt: set.receipt }, t('measures.setTarget.set'));
+    return null;
+  }, [markSelfWrite, offerUndo, onAdded, reread, rootPath, t, unmarkSelfWrite]);
 
   const shown = last && last.rootPath === rootPath ? last : null;
-  return { addValue, undo, last: shown };
+  return { addValue, setTarget, undo, last: shown };
 }

@@ -2,8 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { OrganizationMeasure } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { BASIS_ICON } from './basis-icon';
-import { runChartGeometry, strokesClearOfMarks, todayLabelFits, type RunChartBox, type RunChartGeometry } from '../model/run-chart';
+import { BASIS_ICON, runChartGeometry, strokesClearOfMarks, todayLabelFits, type RunChartGeometry } from '@/widgets/organization-measure';
 
 /** The full chart takes the height its pane leaves it, within these bounds. */
 const CHART_MIN_HEIGHT = 240;
@@ -27,9 +26,6 @@ const DAY_LABEL_LIFT = 6;
 /** Room inside the axes: the first and last dots stand clear of the value axis and the edge. */
 const BREATHING = { x: 24, y: 12 };
 
-/** The small copy beside a list row. */
-const SPARK_BOX: RunChartBox = { width: 72, height: 24, inset: { top: 3, right: 3, bottom: 3, left: 3 }, sameDaySpread: 3 };
-
 const INK = {
   axis: 'var(--color-divider)',
   line: 'var(--color-text-secondary)',
@@ -41,9 +37,6 @@ const INK = {
   differs: 'var(--color-organization-tension)',
 } as const;
 
-const linePath = (segment: ReadonlyArray<{ x: number; y: number }>) =>
-  segment.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(2)} ${point.y.toFixed(2)}`).join(' ');
-
 /** The sign the folder draws where accounts differ: `≠` in a ring. */
 function DiffersSign({ x, y }: { x: number; y: number }) {
   return (
@@ -51,24 +44,6 @@ function DiffersSign({ x, y }: { x: number; y: number }) {
       <circle r={6} fill={INK.ground} />
       <path d="M-2.5 -1.5h5M-2.5 1.5h5M-1.5 3.5l3 -7" />
     </g>
-  );
-}
-
-/** A measure's readings drawn small: the line, the target and nothing to read. */
-export function SparkChart({ measure, today }: { measure: OrganizationMeasure; today: string }) {
-  const chart = runChartGeometry(measure, today, SPARK_BOX);
-  return (
-    <svg aria-hidden data-testid="measure-spark" width={SPARK_BOX.width} height={SPARK_BOX.height} className="flex-none overflow-visible">
-      {chart.target ? (
-        <line x1={chart.target.x1} x2={chart.target.x2} y1={chart.target.y} y2={chart.target.y} stroke={INK.faint} strokeWidth={1} strokeDasharray="2 2" />
-      ) : null}
-      {chart.segments.map((segment, index) => (
-        <path key={index} d={linePath(segment)} fill="none" stroke={INK.target} strokeWidth={1.25} strokeLinejoin="round" strokeLinecap="round" />
-      ))}
-      {chart.dots.map((dot) => (
-        <circle key={dot.index} cx={dot.x} cy={dot.y} r={dot.index === measure.readings.length - 1 ? 2 : 1.25} fill={INK.line} />
-      ))}
-    </svg>
   );
 }
 

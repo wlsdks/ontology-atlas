@@ -10,13 +10,14 @@ import { todayStamp } from './use-organization-overview';
 /** Outside the installed app nothing is read: the folder answers as holding nothing to report. */
 const NOTHING_FOUND: OrganizationReport = {
   basis: { sources: 0, claims: 0, from: null, to: null },
+  measures: [],
   paperAndPractice: [],
   moreThanOneAnswer: [],
   heldByNoOne: [],
   goalsPull: [],
   notKnown: [],
   pastDue: [],
-  leftOut: { spoken: 0, secondhand: 0, openQuestions: 0, readings: 0 },
+  leftOut: { spoken: 0, secondhand: 0, openQuestions: 0, readings: 0, measuresWithoutValue: 0 },
 };
 
 /**

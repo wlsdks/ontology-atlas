@@ -16,12 +16,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::document_judgement::Problem;
 use crate::folder_read::{FolderRead, ReadDocument};
+use crate::measures::organization_measures;
 use crate::organization_document::{ClaimsField, OrganizationDocument};
 use crate::read_log::{append_read_entry, READ_LOG_PATH};
 use crate::shape::{
     fact_name_key, is_date, plain_number, positive_whole_number, type_of_document_slug,
     visible_text, AnswerKind, Basis, DocumentType, MeasureWord, FACT_NAME_MAX_CHARS,
-    FACT_NAME_MIN_CHARS, ORGANIZATION_DIR, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS, SAMPLE,
+    FACT_NAME_MIN_CHARS, JUDGED, ORGANIZATION_DIR, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS, RELATIONS,
+    SAMPLE,
 };
 use crate::source_text::{squash, SourceText};
 use crate::write_judgement::{judge_write, CurrentFile};
@@ -87,6 +89,14 @@ pub enum HandRefusal {
     NotANumber(String),
     /// A reading's number of cases that is not a positive whole number: as typed.
     Sample(String),
+    /// A target's name that is no measure of the goal: as typed.
+    NotAMeasure(String),
+    /// The measure already has a standing target: its name. Changing a target is not a hand write.
+    HasTarget(String),
+    /// Not `at_most` or `at_least`: as given.
+    Bound(String),
+    /// A target's judged day that is not a date: as typed.
+    JudgedDay(String),
 }
 
 impl HandRefusal {
@@ -113,6 +123,10 @@ impl HandRefusal {
             Self::MeasureName(_) => "measure-name",
             Self::NotANumber(_) => "not-a-number",
             Self::Sample(_) => "sample",
+            Self::NotAMeasure(_) => "not-a-measure",
+            Self::HasTarget(_) => "has-target",
+            Self::Bound(_) => "bound",
+            Self::JudgedDay(_) => "judged-day",
         }
     }
 
@@ -142,7 +156,11 @@ impl HandRefusal {
             | Self::NotAGoal(detail)
             | Self::MeasureName(detail)
             | Self::NotANumber(detail)
-            | Self::Sample(detail) => detail.clone(),
+            | Self::Sample(detail)
+            | Self::NotAMeasure(detail)
+            | Self::HasTarget(detail)
+            | Self::Bound(detail)
+            | Self::JudgedDay(detail) => detail.clone(),
         }
     }
 }
@@ -829,6 +847,127 @@ pub fn new_reading(
         today,
     )?;
     Ok(NewReading { note, name, write })
+}
+
+/// A target a person sets by hand on the Measures tab, heard or seen on `today`: `goal`'s measure
+/// `name` is to be `bound` (`at_most` or `at_least`) `value` (as typed), judged on `judged` when
+/// given, as `basis` (`said` by the role `by`, or `seen`), in `sentence`.
+#[derive(Debug, Clone, Copy)]
+pub struct TargetRequest<'a> {
+    pub goal: &'a str,
+    pub name: &'a str,
+    pub bound: &'a str,
+    pub value: &'a str,
+    pub judged: Option<&'a str>,
+    pub basis: &'a str,
+    pub by: Option<&'a str>,
+    pub sentence: &'a str,
+    pub today: &'a str,
+}
+
+/// The note a target rests on, the measure's name as the target carries it, and the write: the
+/// note created, the goal's document with the target appended, and the read log with the note
+/// entered, in that order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewTarget {
+    pub note: String,
+    pub name: String,
+    pub write: HandWrite,
+}
+
+/// A target for a goal's measure that has none, made from one read as [`new_reading`] makes a
+/// value: dated today, the day it was heard or seen. Only a measure the goal already carries takes
+/// one, and only while no target stands for it on `today`: changing a target is not a hand write.
+pub fn new_target(
+    folder: &FolderRead,
+    log: Option<&str>,
+    request: &TargetRequest<'_>,
+    taken: impl Fn(&str) -> bool,
+) -> Result<NewTarget, HandRefusal> {
+    let TargetRequest {
+        goal,
+        name,
+        bound,
+        value,
+        judged,
+        basis,
+        by,
+        sentence,
+        today,
+    } = *request;
+    let read = folder
+        .document(goal)
+        .filter(|read| read.judgement.kind.is_some())
+        .ok_or_else(|| HandRefusal::NotADocument(goal.to_string()))?;
+    if read.judgement.kind != Some(DocumentType::Goal) {
+        return Err(HandRefusal::NotAGoal(goal.to_string()));
+    }
+    let key = fact_name_key(&visible_text(name));
+    let name = read
+        .judgement
+        .measure_claims
+        .iter()
+        .find(|claim| fact_name_key(&claim.name) == key)
+        .map(|claim| claim.name.clone())
+        .ok_or_else(|| HandRefusal::NotAMeasure(name.to_string()))?;
+    if !is_date(today) {
+        return Err(HandRefusal::When(today.to_string()));
+    }
+    let has_target = organization_measures(folder, today)
+        .goals
+        .iter()
+        .filter(|measured| measured.slug == read.slug)
+        .flat_map(|measured| &measured.measures)
+        .any(|measure| fact_name_key(&measure.name) == key && measure.target.is_some());
+    if has_target {
+        return Err(HandRefusal::HasTarget(name));
+    }
+    let word = MeasureWord::parse(bound)
+        .filter(|word| word.is_target())
+        .ok_or_else(|| HandRefusal::Bound(bound.to_string()))?;
+    let value = value.trim();
+    if plain_number(value).is_none() {
+        return Err(HandRefusal::NotANumber(value.to_string()));
+    }
+    let judged = match judged.map(str::trim).filter(|judged| !judged.is_empty()) {
+        Some(day) if is_date(day) => Some(day),
+        Some(day) => return Err(HandRefusal::JudgedDay(day.to_string())),
+        None => None,
+    };
+    let (basis, speaker) = basis_and_speaker(folder, basis, by)?;
+    let sentence = sentence_of(sentence)?;
+    let note = free_note(folder, today, &taken)?;
+    let mut fields: Vec<(&str, String)> = vec![
+        ("says", word.name().to_string()),
+        ("name", double_quoted(&name)),
+        ("value", double_quoted(value)),
+    ];
+    if let Some(judged) = judged {
+        fields.push((JUDGED, judged.to_string()));
+    }
+    fields.push(("basis", basis.name().to_string()));
+    if let Some(speaker) = &speaker {
+        fields.push(("by", plain_or_quoted(speaker.slug)));
+    }
+    fields.extend([
+        ("when", today.to_string()),
+        ("source", plain_or_quoted(&note)),
+        ("quote", double_quoted(sentence)),
+    ]);
+    let write = claim_with_note(
+        folder,
+        read,
+        log,
+        ClaimNote {
+            path: &note,
+            when: today,
+            speaker: speaker.as_ref().map(|speaker| speaker.title.as_str()),
+            sentence,
+        },
+        &fields,
+        today,
+    )?;
+    Ok(NewTarget { note, name, write })
 }
 
 /// The frontmatter's lines: each line's byte range in the file, its ending included.

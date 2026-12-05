@@ -47,11 +47,33 @@ with Read again.
 
 ## Where things stand
 
-The report for the customer's sponsor, unchanged from its time as
-Organization's fourth view: `organization_report` computes it, it stays as last
-read while a turn runs, and every line opens its document in Organization's
-list, scrolled to its relation. Copy the report starts no agent and sends
-nothing out of the computer.
+The report for the customer's sponsor, as it was as Organization's fourth view,
+now opening with the goals' numbers: `organization_report` computes it, it
+stays as last read while a turn runs, and every line opens its document in
+Organization's list, scrolled to its relation.
+
+**Where the numbers stand** comes first, because whether a goal's number moved
+is what the engagement is judged by and the findings after it say what stands
+in the way. One line per measure that has a value, goals in the folder's order:
+the goal and the measure's name, from the baseline to the latest value with
+their days, the target in Measures' words with its judged day, and the verdict
+as a customer reads it, with its mark: met or not met with the value and day it
+was judged on and how far off, not judged yet with how far the latest value is
+from the target, the judged day passed with no value since, no target set, or
+cannot say yet with the caution that keeps it from met. It never says why a
+number moved. A baseline caution never names who said it, and a measure's name
+that repeats a speaker's words, or names a file a spoken or seen claim cites,
+is withheld as a fact's name is. Each line cites the values and the target it
+rests on as a finding cites its answer: a written one quoted with its day and
+file, a said or seen one counted with its latest day. A measure with no value is
+not a line; the panel counts it with what the report leaves out.
+
+A measure line's quoted file name opens the file where the person stands,
+with the quote marked, as a claim's source does in Organization; Escape gives
+the focus back to the name. A finding's file stays plain text, so each finding
+is one Tab stop; its line opens the document, where the file opens. Copy the report writes the same sections, the numbers first, from the
+same answer and the same words. It starts no agent and sends nothing out of the
+computer.
 
 ## A deliverable
 

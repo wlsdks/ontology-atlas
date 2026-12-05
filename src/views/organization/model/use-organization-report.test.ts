@@ -13,8 +13,9 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-organization', () => ({
     return new Promise((resolve, reject) => {
       reads.pending.push((failed) => (failed ? reject(new Error('io')) : resolve({
         basis: { sources: read, claims: read, from: null, to: null },
+        measures: [],
         paperAndPractice: [], moreThanOneAnswer: [], heldByNoOne: [], goalsPull: [], notKnown: [], pastDue: [],
-        leftOut: { spoken: 0, secondhand: 0, openQuestions: 0, readings: 0 },
+        leftOut: { spoken: 0, secondhand: 0, openQuestions: 0, readings: 0, measuresWithoutValue: 0 },
       })));
     });
   },
