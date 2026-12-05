@@ -102,7 +102,7 @@ refused with the field named beside the file; its valid neighbours still work.
 | **Make** | a draft in Deliverables; proposed records for review; a line on Today | a proposal left for review; a "still accurate" stamp; a wiki draft |
 | | a Markdown file under a folder the person names inside the opened folder (both) | |
 | **Ask me** | stops until the person says yes; an unanswered question is never a yes | the same |
-| **Connect** | fetch from, or send to, a service the person attached; send to an address the person typed | the same |
+| **Connect** | fetch from, or send to, a service the person connected; send to an address the person pasted | the same |
 
 **Results travel.** Every block's result has a name, and a later block's field takes it by
 a pick from a list ("the summary from step 3"), shown as a chip in the field. Nobody types
@@ -136,7 +136,7 @@ Rules:
 - **A run is kept.** The history lists each run with its start, what each block produced
   and where it stopped; a run's writes are taken back by Undo.
 - **No block runs code or installs anything.** What Atlas does not have a block for is
-  reached through an attached MCP server's tool.
+  reached through a connected service or an attached MCP server's tool.
 - **Where the record and a new source disagree, the ready-made automations stop at Ask
   me** before a draft, because a summary is most often wrong exactly there.
 
@@ -145,16 +145,32 @@ Rules:
 The project's promise is that nothing leaves silently and that every transfer is chosen
 and logged on this computer; it was never that nothing leaves.
 
-What a Connect block can reach:
+What a Connect block can reach, in the order it is built. The order follows one public
+reading of each service's own developer pages on 2026-12-05 ("Sources of the connection
+order" below); several of those facts were read from summaries and are marked there, and
+each is read again at the page before its connector is built.
 
-- **A service the person attached**: the folder's MCP servers, which the Agents tab already
-  lets a person attach, switch on and allow on this Mac, with tokens in the keychain and
-  only their names in the folder. The block names one server, one of its tools, and the
-  fields to pass. A fetch (a page, an issue list, a calendar day, a channel's messages)
-  feeds the blocks after it; a send (a message, a page, an issue, a mail through the
-  person's own mail service) is one call.
-- **An address the person typed**: one request to an `https` address, for the incoming
-  addresses that chat and ticket tools give out.
+1. **What the person pastes.** Every service read can be reached in minutes by a
+   credential its person made themselves, with no registration by Atlas and no review:
+   - an **incoming address** from a chat or ticket tool (send only): one request to an
+     `https` address the person pasted;
+   - a **token** the person made (a personal token, an internal integration's token, a bot
+     token of an app in their own workspace), kept in the keychain: Atlas's own connector
+     for that service fetches recent items and sends or creates one. Each connector is
+     Atlas's code, written from the service's public API pages;
+   - **mail** through the person's own mail server with an app password, while the mail
+     service still allows it.
+2. **Sign in.** One press opens the service's own sign-in page in the browser and returns
+   to the app on this computer. Built only where the service allows an app with no secret
+   to do this, because a secret cannot be kept in a program anyone can download. It needs
+   Atlas to register with each service, and some services review an app before many people
+   may use it or before it may read mail; each registration is its own decision record.
+3. **MCP servers.** Atlas itself calls a tool of a server the person attached (today only
+   the person's coding agent can). A service's own hosted server signs in as in the second
+   way; some services accept only clients they have listed.
+
+A service that offers none of these to a program without a server is not connected, and
+the screen says which services are ready rather than listing ones that are not.
 
 The rules, each enforced where the call is made, in Rust:
 
@@ -179,6 +195,33 @@ What a folder of files cannot do, said on the screen where a person would look f
 outside service cannot push an event into Atlas, because there is no server to receive
 it, so "when something happens there" is a fetch at set times; and nothing runs while the
 app is closed until the decision named below.
+
+### Sources of the connection order
+
+Read on 2026-12-05 from each service's developer pages; "summary" marks a fact taken from
+a search summary of the page and not from the page itself. None of this is a promise by
+the service, and rules of this kind change.
+
+| Service | Pasted credential | Sign-in without a secret | Its own hosted MCP server | The rule that matters |
+|---|---|---|---|---|
+| Slack | incoming address; bot token of an app made in one's own workspace | allowed (summary) | only for apps in its directory or internal apps | a distributed app outside the directory reads channel history once a minute, fifteen items; a workspace's own app is not so limited; an admin may have to approve |
+| Microsoft Teams, Outlook | the older incoming addresses stopped in 2026-05; the replacement is made in its workflow tool | not read at the page | preview, clients registered by hand | people cannot approve an unverified publisher's app themselves; password mail sign-in is being switched off |
+| Google mail, calendar, files | one's own project and client; an app password for mail (not read at the page) | allowed, return to this computer only | needs one's own client | reading mail needs verification and a yearly outside security assessment; an unverified app is capped at a hundred people (summary) |
+| Notion | internal integration token, pages shared with it one by one | not allowed: a secret is required | accepts new clients (summary) | none to start |
+| Jira, Confluence | API token | not allowed: a secret is required | sign-in or API token; an admin must enable tokens; return to this computer may be blocked (summary) | not written for outside clients |
+| GitHub | fine-grained personal token (not read at the page) | allowed (summary) | available, by sign-in or token (summary) | an organization may have to approve |
+| Linear | personal API key (summary) | allowed | accepts new clients (summary) | none found |
+| Discord | channel address; bot token (not read at the page) | not needed | none found | reading message text at scale is reviewed |
+| JANDI | incoming address (summary) | | none found | not read further; KakaoWork and Dooray were not verified |
+
+No service read can push an event to a program without a public address, except over a
+connection the program opens itself (two chat services offer one; mail has its own); all
+else is a fetch at set times, and a few fetches an hour fit every limit read, except the
+once-a-minute limit above when several channels are read.
+
+How the permissively licensed automation tools handle this, from their documentation only:
+one sends its mail users to an app password; another's hosted service signs in with the
+publisher's own registered apps, and replacing those with one's own is a paid feature.
 
 ## How it is built
 
@@ -238,7 +281,7 @@ app is closed until the decision named below.
    from an empty tab to a ready-made automation tried once, in under two minutes, reading
    nothing but the screen.
 10. The work itself, by hand, on the example engagement folder with a real agent and a
-    real attached service: minutes arrive, a summary is drafted with its citations, one
+    real connected service: minutes arrive, a summary is drafted with its citations, one
     look, and it is posted to a channel; and on this repository: after a merge, concepts
     are reread and an issue is opened for one that no longer matches. Each built by the
     lead on the canvas in under ten minutes.
@@ -251,8 +294,9 @@ app is closed until the decision named below.
    picks, save.
 3. Run once to try, the run history per block, Undo, the "by hand" start.
 4. AI step and Ask me.
-5. Connections: send to a typed address, then fetch from and send through an attached
-   MCP server, each with its allow, its trial and its log. What leaves the machine
+5. Connections, in the order of "Connections": a pasted address, a pasted token with
+   Atlas's connector for the first services, sign-in, MCP servers called by Atlas; each
+   with its allow, its trial and its log. What leaves the machine
    changes: a decision record and one independent review.
 6. Starts: files, Git, the organization's and the map's own events, another automation,
    a fetch that found something new.
@@ -299,8 +343,11 @@ flows of criterion 10 in the stated time.
    open window; it needs its own decision record because a process then runs unseen).
 2. Whether a send may run without Ask me from the start (the plan places Ask me before a
    new send and lets the person remove it).
-3. Which service the first Connect trial uses (the lead proposes the chat tool the owner
-   uses at work, through its MCP server).
+3. Which services come first. The lead proposes: an incoming address (any chat tool),
+   then tokens for GitHub, Notion, Jira and Slack, then sign-in for GitHub and Linear;
+   Google mail stays on one's own client because of its yearly assessment.
+4. Whether Atlas registers as a publisher with services for the sign-in way, which puts
+   the project's name in front of their reviews and terms.
 
 Decided by the owner on 2026-12-05: Atlas builds its own block automation; it serves the
 codebase folder as well as the organization folder; outside services are connected
@@ -314,3 +361,8 @@ question left open.
   both kinds of folder, and aimed at automating the work itself. An earlier draft of those
   sections held "no block sends" as a fixed limit; that was the lead's reading, not the
   owner's, and the owner overruled it.
+- 2026-12-05, later: the owner asked whether connecting is possible through MCP only and
+  asked for the services' policies to be read. One public reading (a researcher agent,
+  each service's developer pages) replaced "attached MCP servers and a typed address" with
+  three ways in build order: pasted credentials, sign-in where no secret is needed, MCP
+  servers called by Atlas itself.
