@@ -452,3 +452,7 @@ export const setDeliverables = (page: Page, deliverables: DeliverablesTable) =>
 /** Lets every later `organization_measures` read answer. */
 export const letMeasuresRead = (page: Page) =>
   page.evaluate(() => { (window as unknown as OrganizationBridgeWindow).__organization.measuresFail = false; });
+
+/** Replaces what `organization_measures` answers, as a turn's writes would change the folder. */
+export const setMeasures = (page: Page, measures: OrganizationMeasuresJson) =>
+  page.evaluate((next) => { (window as unknown as OrganizationBridgeWindow).__organization.measures = next; }, measures);
