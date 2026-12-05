@@ -26,7 +26,7 @@
   "readSourcesLine": "{count, plural, one {Read # new source} other {Read # new sources}}",
   "repairLine": "Ask to correct {count} set aside",
   "readScope": "Reads {count} of the {total} waiting first",
-  "transfer": "The coding agent sends requests directly to its provider; Atlas does not record that traffic.",
+  "transfer": "What the agent reads is sent to the AI service that agent uses. Atlas keeps no record of that transfer.",
   "turnRunning": "The agent is still working.",
   "shapeFileReplaced": "Atlas brought {file} up to date.",
   "afterTurn": "{claims} claims added · {differ} new places where accounts differ · {known} things no longer unknown",
@@ -288,9 +288,12 @@
   "measures": {
     "title": "Measures",
     "purpose": "Whether each goal's number has moved, and how far you can trust it.",
+    "lede": "See in numbers whether each goal is actually moving. Record a number whenever you hear or see one, and Atlas says whether the goal is met.",
+    "findLead": "“{action}” has the coding agent read the goals and their sources.",
     "reading": "Reading the measures",
     "readFailedKept": "Could not read the folder again; this is what was read last.",
     "counted": "What is counted",
+    "sentenceLabel": "Where it comes from, in one sentence",
     "baseline": "Baseline",
     "amount": "{value} {unit}",
     "targetAtMost": "Target: {amount} or less",
@@ -352,20 +355,21 @@
     "questionsAsked": "{count, plural, one {# question asked} other {# questions asked}}",
     "today": "Today",
     "addValue": {
-      "button": "Add a value",
-      "title": "Add a value to {name}",
-      "titleNew": "Add a value to {goal}",
+      "button": "Record a number",
+      "newButton": "Add a measure",
+      "title": "Record a number for {name}",
+      "titleNew": "Add a measure to {goal}",
       "name": "Measure",
       "namePlaceholder": "What the number counts, in a few words",
-      "value": "Value",
+      "value": "Number",
       "valuePlaceholder": "A number, such as 14",
       "when": "Day",
-      "sample": "Cases",
-      "samplePlaceholder": "Optional",
-      "sentencePlaceholder": "Where the number comes from, in one sentence",
-      "sentenceHelp": "Saved as a dated note the value quotes.",
-      "add": "Add",
-      "added": "Value added",
+      "sample": "Cases counted (optional)",
+      "samplePlaceholder": "e.g. 120",
+      "sentencePlaceholder": "e.g. Heard in the weekly meeting that last month averaged 12 days",
+      "sentenceHelp": "Saved as a dated note and linked as where this number comes from.",
+      "add": "Record",
+      "added": "Number recorded",
       "handLine": "Added by hand just now",
       "refusal": {
         "notADocument": "This goal's document could not be read. Wait for Measures to update and try again.",
@@ -605,6 +609,129 @@
         "opposed_by": "{from} is opposed by {to}",
         "pulls_against": "{from} pulls against {to}"
       }
+    },
+    "find": {
+      "label": "Find a document",
+      "placeholder": "Find a document",
+      "pickingPlaceholder": "The way from {title} to…",
+      "pickingLabel": "Find the document the way from {title} goes to",
+      "none": "No document is named like this",
+      "listLabel": "Documents"
+    },
+    "way": {
+      "findWay": "Find the way to…",
+      "pickLine": "Press the document the way from {title} goes to, or type its name in Find",
+      "label": "The way from {from} to {to}",
+      "ways": "{count, plural, one {# way} other {# ways}}",
+      "hops": "{count, plural, one {# step} other {# steps}}",
+      "weakest": "Weakest on the first: <basis></basis>",
+      "weakestOne": "Weakest step: <basis></basis>",
+      "noBasis": "no basis",
+      "differs": "{count, plural, one {# step where accounts differ} other {# steps where accounts differ}}",
+      "more": "More ways of the same length are not shown.",
+      "none": "Nothing in the folder joins {from} and {to}.",
+      "beyond": "{from} and {to} are more than six steps apart.",
+      "joinsNothing": "The folder joins nothing yet.",
+      "nearest": "Nearest on each side",
+      "hop": "{relation}, {basis}",
+      "parts": "Parts here",
+      "close": "Close the way",
+      "failed": "The way could not be found. Try again."
+    }
+  },
+  "today": {
+    "title": "Today",
+    "purpose": "What might break, what is owed and what arrived this week, in one place each morning.",
+    "nothingReadTitle": "Nothing has been read yet",
+    "nothingReadBody": "Read your sources in Organization first. What they say then shows here each morning.",
+    "reading": "Reading the folder",
+    "field": {
+      "label": "Write down what you just heard",
+      "enter": "Enter keeps it as a note",
+      "kept": "Kept as a note: {file}",
+      "undo": "Undo",
+      "undone": "The note is taken back",
+      "undoRefused": "The note changed since, so it stays",
+      "failed": "The note was not kept: {reason}"
+    },
+    "risks": {
+      "title": "What might break",
+      "rests": "{count, plural, one {# answer rests on this seat} other {# answers rest on this seat}}",
+      "restsOn": "What it rests on",
+      "copyAsk": "Copy what to ask",
+      "copied": "Copied what to ask",
+      "ask": "Ask {seats}",
+      "askMore": "{seats} +{count}",
+      "nobodyToAsk": "Nobody to ask: shown so it is known",
+      "openInOrganization": "Open in Organization",
+      "close": "Close",
+      "listLabel": "What might break, in order",
+      "nobodySaid": "Nobody has said",
+      "late": "{days, plural, one {# day late} other {# days late}}",
+      "soon": "{days, plural, =0 {Due today} one {Due tomorrow} other {Due in # days}}",
+      "due": "Due {date}",
+      "differ": "{first} or {second}",
+      "unknown": "{says}: not known",
+      "linked": "{count, plural, one {# document links here} other {# documents link here}}",
+      "kinds": {
+        "blocked": "Blocked",
+        "differingOnPath": "Differing on the path",
+        "opposed": "Opposed",
+        "oneSeat": "One seat",
+        "thinLoadBearing": "Thin and load-bearing"
+      },
+      "askTo": "Ask: {seats}",
+      "answer": "{says}: {answer}"
+    },
+    "promises": {
+      "title": "Promises",
+      "mineCounts": "{give} mine to give · {receive} mine to receive",
+      "give": "Mine to give",
+      "receive": "Mine to receive",
+      "me": "me",
+      "parties": "{from} → {to}",
+      "today": "Today",
+      "dayLine": "Promises by due day, today marked"
+    },
+    "seat": {
+      "question": "Which seat is yours? Promises then say which are yours to give and to receive.",
+      "chosen": "Your seat",
+      "choose": "Choose your seat",
+      "none": "Not set"
+    },
+    "new": {
+      "title": "New in the last 7 days",
+      "since": "Since {date}",
+      "more": "{shown} of {total} shown"
+    },
+    "ask": {
+      "title": "To ask",
+      "onRisk": "On something that might break",
+      "all": "{total} in all",
+      "seat": "{seat} {count}",
+      "beforeMeeting": "Before a meeting with {seat}"
+    },
+    "drafts": {
+      "title": "Drafts waiting"
+    },
+    "unread": {
+      "title": "Sources not yet read"
+    },
+    "calm": {
+      "sentence": "Nothing arrived in the last 7 days, and nothing is past due.",
+      "nextDays": "The next five days",
+      "noneNew": "nothing new"
+    }
+  },
+  "steps": {
+    "firm": "Firm",
+    "stated": "Stated",
+    "thin": "Thin",
+    "differ": "Accounts differ",
+    "why": {
+      "differ": "Accounts differ: {answers}",
+      "fresh": "{voices, plural, one {One voice} other {# voices}}, the newest on {date}",
+      "stale": "{voices, plural, one {One voice} other {# voices}}, the newest on {date}, older than {window} days"
     }
   }
 }

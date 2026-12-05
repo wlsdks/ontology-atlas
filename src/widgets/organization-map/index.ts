@@ -1,10 +1,12 @@
-export { OrganizationMap, type OrganizationMapControls } from './ui/OrganizationMap';
+export { OrganizationMap, type MapPicking, type OrganizationMapControls } from './ui/OrganizationMap';
+export type { MapWays } from './model/way-light';
 export type {
   MapPosition,
   OrganizationMapDocument,
   OrganizationMapDocumentType,
   OrganizationMapLink,
 } from './model/organization-map-input';
+export { linkStroke } from './model/link-stroke';
 export { TypeGlyphSvg } from './ui/TypeGlyphSvg';
 export { BasisStrokeSample } from './ui/BasisStrokeSample';
 export { DiffersMark } from './ui/DiffersMark';

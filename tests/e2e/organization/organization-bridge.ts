@@ -105,6 +105,32 @@ export type OrganizationFlowJson = {
   withoutSteps: Array<{ slug: string; title: string }>;
 };
 
+/**
+ * What `organization_today` and `organization_certainty` answer for the crate's Today fixture
+ * folder (`tests/fixtures/today-folder`) on 2026-12-10, for a person who last looked on 2026-12-01
+ * in the engineer's seat: its golden files, which hold every kind of risk, a promise past due, due
+ * tomorrow and due in three days, and six open questions of which four are listed.
+ */
+export const FIXTURE_TODAY = GOLDEN("organization-today.json") as OrganizationTodayJson;
+export const FIXTURE_CERTAINTY = GOLDEN("organization-certainty.json") as OrganizationCertaintyJson;
+
+type TodayRef = { slug: string; title: string };
+export type OrganizationTodayJson = {
+  today: string;
+  seat: TodayRef | null;
+  risks: Array<{ kind: string; about: TodayRef[]; reasons: Array<{ slug: string; says: string; answer: string | null; to: string | null; step: string | null }>; ask: TodayRef[]; [key: string]: unknown }>;
+  promises: Array<{ commitment: TodayRef; due: string | null; mine: string | null; [key: string]: unknown }>;
+  new: { since: string | null; fromFirstRead: boolean; answers: Array<{ document: TodayRef; says: string; step: string; arrived: string; [key: string]: unknown }>; total: number };
+  toAsk: { questions: Array<{ document: TodayRef; text: string; ask: TodayRef | null; onRisk: boolean }>; total: number; bySeat: Array<{ seat: TodayRef; count: number }> };
+  calm: { nextDays: Array<Record<string, unknown>> } | null;
+  [key: string]: unknown;
+};
+export type OrganizationCertaintyJson = {
+  today: string;
+  windowDays: number;
+  answers: Array<{ slug: string; says: string; answer: string; to: string | null; step: string; [key: string]: unknown }>;
+};
+
 /** A report with nothing in any section: what a folder answers before anything differs or falls due. */
 export const NOTHING_TO_REPORT: OrganizationReportJson = {
   ...FIXTURE_REPORT,
@@ -182,6 +208,12 @@ export type OrganizationBridgeWindow = {
     measuresFail: boolean;
     /** What `organization_flow` answers. */
     flow: OrganizationFlowJson;
+    /** What `organization_today` answers. */
+    today: OrganizationTodayJson;
+    /** The `since` and `seat` of every `organization_today` read, in order. */
+    todayReads: Array<{ since: string | null; seat: string | null }>;
+    /** What `organization_certainty` answers. */
+    certainty: OrganizationCertaintyJson;
     /** Every hand write the page made, in order, and whether its Undo has run. */
     handWrites: Array<{ command: string; args: Record<string, unknown>; key: string; undone: boolean }>;
     /** While true, `organization_undo_hand_write` refuses as the crate does when a file changed since. */
@@ -210,6 +242,10 @@ export interface OrganizationBridgeOptions {
   measuresFail?: boolean;
   /** Defaults to the crate's golden flow of its flow fixture folder. */
   flow?: OrganizationFlowJson;
+  /** Defaults to the crate's golden Today of its Today fixture folder. */
+  today?: OrganizationTodayJson;
+  /** Defaults to the crate's golden certainty of its Today fixture folder. */
+  certainty?: OrganizationCertaintyJson;
   /**
    * Answer `sourcesUnread` from the files the desktop fake holds under `sources/` at each read, as
    * the crate does for a folder with no documents to cite them.
@@ -228,12 +264,12 @@ export interface OrganizationBridgeOptions {
  * places taken out of each seat's "could settle", as the command takes them out.
  */
 export async function stubOrganizationBridge(page: Page, overview: OrganizationOverviewJson, options: OrganizationBridgeOptions = {}): Promise<void> {
-  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart, report, deliverables, unreadFromFolder, mapGraph, measures, measuresFail, flow }) => {
+  await page.addInitScript(({ initial, judgement, readsFail, meeting, chart, report, deliverables, unreadFromFolder, mapGraph, measures, measuresFail, flow, todayAnswer, certainty }) => {
     const target = window as unknown as OrganizationBridgeWindow & {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
       __desktopFake?: { list(root: string): string[] | null };
     };
-    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, deliverables, commands: [], mapGraph, measures, measuresFail, flow, handWrites: [], undoRefused: false };
+    target.__organization = { overview: initial, logged: [], judged: [], judgement, readsFail, overviewReads: [], restored: [], meeting, meetingReads: [], chart, report, deliverables, commands: [], mapGraph, measures, measuresFail, handWrites: [], undoRefused: false, flow, today: todayAnswer, todayReads: [], certainty };
     /*
      * The shape's linking relations (`shape.rs` `RELATIONS`, the rows whose answer is a document):
      * what `organization_relation_choices` answers, in the table's order.
@@ -299,6 +335,86 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
           return { ...node, x, y, degree: node.degree ?? degree.get(node.slug) ?? 0 };
         });
         return later({ documents, links: structuredClone(graph.links), extent: { minX: 0, minY: 0, maxX: 0, maxY: 0 } });
+      }
+      if (command === "organization_map_find") {
+        // The name matcher's ladder as far as Latin titles reach it: the whole title, a prefix, a part.
+        const query = String(args.query).trim().toLowerCase();
+        const candidates = args.documents as Array<{ slug: string; title: string }>;
+        if (!query) return later([]);
+        const scored = candidates.flatMap((candidate, index) => {
+          const title = candidate.title.toLowerCase();
+          const score = title === query ? 7 : title.startsWith(query) ? 6 : title.includes(query) ? 5 : 0;
+          return score ? [{ slug: candidate.slug, score, length: candidate.title.length, index }] : [];
+        });
+        scored.sort((a, b) => b.score - a.score || a.length - b.length || a.index - b.index);
+        return later(scored.slice(0, 8).map(({ slug, score }) => ({ slug, score })));
+      }
+      if (command === "organization_map_ways") {
+        // Every shortest way over the graph's links, undirected, at most six hops and eight ways,
+        // the weakest basis best first, then slug order; parallel links are one hop on the stronger.
+        const { from, to } = args as Record<string, string>;
+        const graph = state.mapGraph;
+        const known = new Set(graph.nodes.map((node) => node.slug));
+        for (const end of [from, to]) if (!known.has(end)) return refuse(`organization-way-unknown-end: ${end}`);
+        if (from === to) return later({ ways: [], more: false, none: null });
+        const RANK: Record<string, number> = { seen: 0, written: 1, said: 2 };
+        const rankOf = (link: MapLinkJson) => Math.min(3, ...link.bases.map((basis) => RANK[basis] ?? 3));
+        const pairKey = (a: string, b: string) => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
+        const best = new Map<string, MapLinkJson>();
+        for (const link of graph.links) {
+          const key = pairKey(link.from, link.to);
+          const held = best.get(key);
+          if (!held || rankOf(link) < rankOf(held)) best.set(key, link);
+        }
+        const next = new Map<string, string[]>();
+        for (const link of best.values()) {
+          next.set(link.from, [...(next.get(link.from) ?? []), link.to]);
+          next.set(link.to, [...(next.get(link.to) ?? []), link.from]);
+        }
+        for (const list of next.values()) list.sort();
+        const distance = (start: string) => {
+          const hops = new Map([[start, 0]]);
+          const queue = [start];
+          while (queue.length) {
+            const at = queue.shift()!;
+            for (const neighbour of next.get(at) ?? []) if (!hops.has(neighbour)) { hops.set(neighbour, hops.get(at)! + 1); queue.push(neighbour); }
+          }
+          return hops;
+        };
+        const ahead = distance(from);
+        const behind = distance(to);
+        const length = ahead.get(to);
+        if (length === undefined || length > 6) {
+          // The document nearest each end other than itself: fewest hops, a unit, then a role, then slug.
+          const typeRank = (slug: string) => ({ unit: 0, role: 1 } as Record<string, number>)[graph.nodes.find((node) => node.slug === slug)!.type] ?? 2;
+          const nearest = (end: string) => [...distance(end)].filter(([slug]) => slug !== end)
+            .sort(([a, hopsA], [b, hopsB]) => hopsA - hopsB || typeRank(a) - typeRank(b) || (a < b ? -1 : 1))[0]?.[0] ?? end;
+          const pair = [nearest(from), nearest(to)];
+          const named = length === undefined && (pair[0] !== from || pair[1] !== to) ? pair : null;
+          return later({ ways: [], more: false, none: { beyond: length !== undefined, nearest: named } });
+        }
+        const paths: string[][] = [];
+        const walk = (path: string[]) => {
+          const at = path[path.length - 1];
+          if (at === to) { paths.push(path); return; }
+          for (const neighbour of next.get(at) ?? []) if (ahead.get(neighbour) === path.length && behind.get(neighbour) === length - path.length) walk([...path, neighbour]);
+        };
+        walk([from]);
+        const hopsOf = (path: string[]) => path.slice(1).map((slug, index) => {
+          const link = best.get(pairKey(path[index], slug))!;
+          const rank = rankOf(link);
+          return { from: path[index], to: slug, says: link.says, forward: link.from === path[index], basis: (["seen", "written", "said"][rank] ?? null), differs: link.differs, rank };
+        });
+        const ways = paths.map((path) => {
+          const hops = hopsOf(path);
+          const weakest = Math.max(...hops.map((hop) => hop.rank));
+          return { path, weakest, hops: hops.map(({ rank: _rank, ...hop }) => hop) };
+        }).sort((a, b) => a.weakest - b.weakest || (a.path.join("\u0000") < b.path.join("\u0000") ? -1 : 1));
+        return later({
+          ways: ways.slice(0, 8).map(({ hops, weakest }) => ({ hops, weakest: ["seen", "written", "said"][weakest] ?? null })),
+          more: ways.length > 8,
+          none: null,
+        });
       }
       if (command === "organization_relation_choices") {
         return later(LINKS.filter(([subject, , objects]) => subject === args.fromType && objects.includes(String(args.toType))).map(([, says]) => says));
@@ -450,6 +566,11 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
       // The file manager is the computer's; the page only asks for the folder to be shown.
       if (command === "reveal_sources_folder") return later(null);
       if (command === "organization_report") return later(structuredClone(state.report));
+      if (command === "organization_today") {
+        state.todayReads.push({ since: (args.since as string | null) ?? null, seat: (args.seat as string | null) ?? null });
+        return later(structuredClone(state.today));
+      }
+      if (command === "organization_certainty") return later(structuredClone(state.certainty));
       if (command === "organization_measures") {
         if (state.measuresFail) return new Promise((_, reject) => setTimeout(() => reject("io: the folder could not be read"), 40));
         return later(structuredClone(state.measures));
@@ -542,6 +663,8 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
     measures: options.measures ?? FIXTURE_MEASURES,
     measuresFail: options.measuresFail ?? false,
     flow: options.flow ?? FIXTURE_FLOW,
+    todayAnswer: options.today ?? FIXTURE_TODAY,
+    certainty: options.certainty ?? FIXTURE_CERTAINTY,
   });
 }
 
@@ -566,3 +689,7 @@ export const letMeasuresRead = (page: Page) =>
 /** Replaces what `organization_measures` answers, as a turn's writes would change the folder. */
 export const setMeasures = (page: Page, measures: OrganizationMeasuresJson) =>
   page.evaluate((next) => { (window as unknown as OrganizationBridgeWindow).__organization.measures = next; }, measures);
+
+/** Replaces what `organization_today` answers, as a write or a new day would change it. */
+export const setToday = (page: Page, today: OrganizationTodayJson) =>
+  page.evaluate((next) => { (window as unknown as OrganizationBridgeWindow).__organization.today = next; }, today);

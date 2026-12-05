@@ -10,7 +10,9 @@ import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address
  */
 
 export const DESTINATION_IDS = [
-  // An organization folder's documents drawn as a graph; only an organization folder shows it, first.
+  // What might break, what is owed and what arrived this week; only an organization folder shows it, first.
+  'today',
+  // An organization folder's documents drawn as a graph; only an organization folder shows it, after Today.
   'organizationMap',
   // How one process of an organization runs, step by step; only an organization folder shows it, after its Map.
   'flow',
@@ -62,6 +64,7 @@ export type MobileDestinationId = (typeof MOBILE_DESTINATION_IDS)[number];
  * rail's value wins — these are the defaults for when there is no context.
  */
 export const DESTINATION_ADDRESS: Record<DestinationId, AppAddress> = {
+  today: { to: '/$locale/today/' },
   organizationMap: { to: '/$locale/organization-map/' },
   flow: { to: '/$locale/flow/' },
   organization: { to: '/$locale/organization/' },
@@ -93,6 +96,7 @@ export const NAV_LEADER_KEY = 'g';
 
 /** The letter after the leader — the first letter, unless it collides, in which case another letter that still carries the meaning. */
 export const DESTINATION_KEY: Record<DestinationId, string> = {
+  today: 't',
   // `m` belongs to the code map, which never shares a rail with it; `n` for the nodes it draws.
   organizationMap: 'n',
   // `f` for the flow it draws.
@@ -132,14 +136,14 @@ export const DESTINATION_BY_KEY: Record<string, DestinationId> = {
 };
 
 /**
- * The rail of an organization folder, in its order; a codebase folder never shows `flow`,
+ * The rail of an organization folder, in its order; a codebase folder never shows `today`, `flow`,
  * `organization`, `measures` or `deliverables`. No Wiki: files are added on Organization, and the Wiki's screens promise wiki
  * pages this folder has none of.
  */
-const ORGANIZATION_DESTINATIONS: ReadonlyArray<DestinationId> = ['organizationMap', 'flow', 'organization', 'measures', 'deliverables', 'automations', 'agents', 'git'];
+const ORGANIZATION_DESTINATIONS: ReadonlyArray<DestinationId> = ['today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables', 'automations', 'agents', 'git'];
 
 /** The destinations only an organization folder has. */
-const ORGANIZATION_ONLY: ReadonlySet<DestinationId> = new Set(['organizationMap', 'flow', 'organization', 'measures', 'deliverables']);
+const ORGANIZATION_ONLY: ReadonlySet<DestinationId> = new Set(['today', 'organizationMap', 'flow', 'organization', 'measures', 'deliverables']);
 
 const CODEBASE_DESTINATIONS: ReadonlyArray<DestinationId> = DESTINATION_IDS.filter((id) => !ORGANIZATION_ONLY.has(id));
 
@@ -160,16 +164,16 @@ export function destinationsForVaultShape(shape: DestinationShape | null | undef
 
 /**
  * Where the installed app's `/` sends a folder with no map: an organization folder with documents to
- * its Map, an empty one to Organization where sources are read, a wiki to the Wiki; `null` keeps the map.
+ * Today, an empty one to Organization where sources are read, a wiki to the Wiki; `null` keeps the map.
  */
-export function landingForVaultShape(shape: DestinationShape | null | undefined): 'organizationMap' | 'organization' | 'library' | null {
+export function landingForVaultShape(shape: DestinationShape | null | undefined): 'today' | 'organization' | 'library' | null {
   if (!shape || shape.map) return null;
-  if (shape.organization) return shape.organizationDocuments ? 'organizationMap' : 'organization';
+  if (shape.organization) return shape.organizationDocuments ? 'today' : 'organization';
   return shape.wiki ? 'library' : null;
 }
 
 /** The bottom tabs for a wiki without a map: the Wiki is the one place to go. */
 export const WIKI_ONLY_MOBILE_DESTINATION_IDS = ['library'] as const satisfies ReadonlyArray<DestinationId>;
 
-/** The bottom tabs for an organization folder: its own four screens, as on its rail. */
-export const ORGANIZATION_MOBILE_DESTINATION_IDS = ['organizationMap', 'organization', 'measures', 'deliverables'] as const satisfies ReadonlyArray<DestinationId>;
+/** The bottom tabs for an organization folder: its own five screens, as on its rail. */
+export const ORGANIZATION_MOBILE_DESTINATION_IDS = ['today', 'organizationMap', 'organization', 'measures', 'deliverables'] as const satisfies ReadonlyArray<DestinationId>;

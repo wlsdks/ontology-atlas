@@ -40,12 +40,12 @@ describe("useMapWaitsForFolder", () => {
     expect(mocks.cancel).toHaveBeenCalledWith(7);
   });
 
-  it("sends a loaded organization folder with a document to its Map, even with a wiki beside it", () => {
+  it("sends a loaded organization folder with a document to Today, even with a wiki beside it", () => {
     const role = { slug: "organization/roles/claims-lead", frontmatter: { type: "role" } };
     mocks.vault = { status: "loaded", manifest: { docs: [role, wikiPage] } };
     const { result } = renderHook(() => useMapWaitsForFolder(3));
     expect(result.current).toBe(true);
-    expect(mocks.replace).toHaveBeenCalledWith("/organization-map/");
+    expect(mocks.replace).toHaveBeenCalledWith("/today/");
     expect(mocks.cancel).toHaveBeenCalledWith(3);
   });
 

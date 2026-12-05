@@ -54,14 +54,15 @@ import {
   type OrganizationTurnWrite,
 } from '@/widgets/acp-chat-panel';
 
-import { saveNoteSource } from '../lib/note-source';
+import { holderOf } from '@/widgets/organization-claim';
+
+import { saveNoteSource } from '@/shared/lib/organization/note-source';
 import { buildReadSourcesRequest, sourcesToSend } from '../lib/read-sources-request';
 import { buildRepairRequest, problemsToRepair } from '../lib/repair-request';
 import {
   arrivalSelection,
   documentKey,
   documentsBySlug,
-  holderOf,
   organizationCounts,
   rowRelation,
   selectionCount,
@@ -83,11 +84,12 @@ import { whatToAsk } from '../model/what-to-ask';
 import { OrganizationChartView } from './chart/OrganizationChartView';
 import { AddSourcesDialog } from './AddSourcesDialog';
 import { OrganizationDetail } from './OrganizationDetail';
+import { useAnswerCertainty } from '../model/use-answer-certainty';
 import type { BriefLineTarget } from './MeetingBriefSections';
 import { OrganizationDrawing } from './OrganizationDrawing';
 import { OrganizationList } from './OrganizationList';
 import { OrganizationMeeting } from './OrganizationMeeting';
-import { fileManager } from './file-manager';
+import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 import { ORGANIZATION_LIST_HEADING_ID, OrganizationListHeading } from './OrganizationListHeading';
 import { OrganizationRow } from './OrganizationRow';
 import { problemReasonKey } from './problem-reason';
@@ -197,6 +199,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const closeAdding = useCallback(() => setAdding(false), [setAdding]);
   const sources = useOrganizationSources(mode === 'local' && organizationFolder ? rootPath : null, readNow, closeAdding);
   const documents = useMemo(() => (overview ? documentsBySlug(overview) : NO_DOCUMENTS), [overview]);
+  const certainty = useAnswerCertainty(rootPath, overview);
   const counts = useMemo(() => (overview ? organizationCounts(overview) : null), [overview]);
 
   // The selection follows the arrival rule until the person picks one, per folder.
@@ -787,6 +790,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       marks={{ relation: target.relation, questions: target.questions }}
                       differing={differingByDocument.get(document.slug) ?? NOTHING_DIFFERS}
                       rootPath={rootPath}
+                      certainty={certainty}
                       rulingBlockedReason={rulingBlockedReason}
                       onRule={(relation, answer) => void rule(document.slug, relation, answer, false)}
                       onShowDocument={onShowDocument}
@@ -853,7 +857,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                   ) : null}
                 </div>
               ) : null}
-              <div className="grid min-w-0 gap-6 @[44rem]/organization:grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)]">
+              <div className="grid min-w-0 gap-6 @[44rem]/organization:grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)] @[72rem]/organization:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] @[72rem]/organization:gap-8">
                 <div className="flex min-w-0 flex-col gap-2">
                   <OrganizationListHeading selection={selection} count={listCount} onShowEverything={() => select('everything')} />
                   <OrganizationList
@@ -874,6 +878,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       marks={detailMarks}
                       differing={differingByDocument.get(selectedDocument.slug) ?? NOTHING_DIFFERS}
                       rootPath={rootPath}
+                      certainty={certainty}
                       rulingBlockedReason={rulingBlockedReason}
                       onRule={(relation, answer) => void rule(selectedDocument.slug, relation, answer, true)}
                       onShowDocument={showDocument}

@@ -26,7 +26,7 @@
   "readSourcesLine": "读取 {count} 个新来源",
   "repairLine": "请求改正另放的 {count} 条",
   "readScope": "在等待的 {total} 份中先读取 {count} 份",
-  "transfer": "编码智能体直接向其服务商发送请求；Atlas 不记录这部分流量。",
+  "transfer": "智能体读取的内容会发送到该智能体使用的 AI 服务。Atlas 不记录这次传输。",
   "turnRunning": "代理仍在工作。",
   "shapeFileReplaced": "Atlas 已将 {file} 更新为最新内容。",
   "afterTurn": "新增主张 {claims} 条 · 新的不一致 {differ} 处 · 已弄清 {known} 件",
@@ -288,9 +288,12 @@
   "measures": {
     "title": "指标",
     "purpose": "每个目标的数字是否有变化，以及有多可信。",
+    "lede": "用数字确认目标是否真的在推进。每次听到或看到数字就记录下来，即可知道目标是否达成。",
+    "findLead": "点击“{action}”后，编码智能体会读取目标和资料。",
     "reading": "正在读取指标",
     "readFailedKept": "无法重新读取文件夹，这是上次读取的内容。",
     "counted": "统计口径",
+    "sentenceLabel": "依据（一句话）",
     "baseline": "基线",
     "amount": "{value}{unit}",
     "targetAtMost": "目标：不高于 {amount}",
@@ -352,20 +355,21 @@
     "questionsAsked": "{count, plural, other {留下了 # 个问题}}",
     "today": "今天",
     "addValue": {
-      "button": "添加值",
-      "title": "为 {name} 添加值",
-      "titleNew": "为 {goal} 添加值",
+      "button": "记录数值",
+      "newButton": "添加指标",
+      "title": "为 {name} 记录数值",
+      "titleNew": "为 {goal} 添加指标",
       "name": "指标",
       "namePlaceholder": "这个数字数的是什么，简短写",
-      "value": "值",
+      "value": "数值",
       "valuePlaceholder": "只写数字，如 14",
       "when": "日期",
-      "sample": "例数",
-      "samplePlaceholder": "可选",
-      "sentencePlaceholder": "用一句话写下这个数字是从哪里听到或看到的",
-      "sentenceHelp": "保存为带日期的笔记，值会引用这句话。",
-      "add": "添加",
-      "added": "已添加值",
+      "sample": "统计例数（可选）",
+      "samplePlaceholder": "例如：120",
+      "sentencePlaceholder": "例如：周会上听说上月平均为 12 天",
+      "sentenceHelp": "这句话会保存为带日期的笔记，并作为这个数值的依据。",
+      "add": "记录",
+      "added": "已记录数值",
       "handLine": "刚刚手动添加",
       "refusal": {
         "notADocument": "无法读取这个目标的文档。请等指标重新读取后再试一次。",
@@ -605,6 +609,129 @@
         "opposed_by": "{to} 反对 {from}",
         "pulls_against": "{from} 与 {to} 相冲突"
       }
+    },
+    "find": {
+      "label": "查找文档",
+      "placeholder": "查找文档",
+      "pickingPlaceholder": "从 {title} 出发的路的终点…",
+      "pickingLabel": "查找从 {title} 出发的路通往的文档",
+      "none": "没有这样命名的文档",
+      "listLabel": "文档"
+    },
+    "way": {
+      "findWay": "查找路径…",
+      "pickLine": "按下从 {title} 出发要到达的文档，或在查找文档中输入它的名称",
+      "label": "从 {from} 到 {to} 的路径",
+      "ways": "{count} 条路径",
+      "hops": "{count} 步",
+      "weakest": "第一条路径上最弱的依据：<basis></basis>",
+      "weakestOne": "最弱的依据：<basis></basis>",
+      "noBasis": "无依据",
+      "differs": "{count} 步说法不一",
+      "more": "还有同样长度的路径未显示。",
+      "none": "文件夹中没有连接 {from} 和 {to} 的内容。",
+      "beyond": "{from} 和 {to} 相隔超过六步。",
+      "joinsNothing": "文件夹中还没有任何连接。",
+      "nearest": "两侧最近的文档",
+      "hop": "{relation}，{basis}",
+      "parts": "在此分开",
+      "close": "关闭路径",
+      "failed": "没有找到路径。请重试。"
+    }
+  },
+  "today": {
+    "title": "今天",
+    "purpose": "每天早上在一处查看可能出问题的事、往来的约定和本周新进的内容。",
+    "nothingReadTitle": "还没有读取任何资料",
+    "nothingReadBody": "请先在“组织”中读取资料。读取后，今天要处理的事项会显示在这里。",
+    "reading": "正在读取文件夹",
+    "field": {
+      "label": "写下你刚听到的内容",
+      "enter": "按 Enter 存为笔记",
+      "kept": "已存为笔记：{file}",
+      "undo": "撤销",
+      "undone": "已撤回笔记",
+      "undoRefused": "笔记之后有改动，已保留",
+      "failed": "未能保存笔记：{reason}"
+    },
+    "risks": {
+      "title": "可能出问题的事",
+      "rests": "{count} 个回答依赖这个席位",
+      "restsOn": "查看依据",
+      "copyAsk": "复制要问的内容",
+      "copied": "已复制要问的内容",
+      "ask": "问 {seats}",
+      "askMore": "{seats} 等 {count} 个",
+      "nobodyToAsk": "无人可问：列出以便知晓",
+      "openInOrganization": "在组织中打开",
+      "close": "关闭",
+      "listLabel": "可能出问题的事，按顺序",
+      "nobodySaid": "还没有人说过",
+      "late": "逾期 {days} 天",
+      "soon": "{days, plural, =0 {今天到期} other {还剩 # 天}}",
+      "due": "{date} 到期",
+      "differ": "{first} 或 {second}",
+      "unknown": "{says}：未知",
+      "linked": "{count} 份文档依赖这里",
+      "kinds": {
+        "blocked": "受阻",
+        "differingOnPath": "路径上的出入",
+        "opposed": "对立",
+        "oneSeat": "集中于一个席位",
+        "thinLoadBearing": "薄弱却关键"
+      },
+      "askTo": "要问：{seats}",
+      "answer": "{says}：{answer}"
+    },
+    "promises": {
+      "title": "约定",
+      "mineCounts": "要给的 {give} · 要收的 {receive}",
+      "give": "要给的",
+      "receive": "要收的",
+      "me": "我",
+      "parties": "{from} → {to}",
+      "today": "今天",
+      "dayLine": "按到期日排列的约定，标出今天"
+    },
+    "seat": {
+      "question": "哪个席位是你的？选择后，每个约定会分成要给的和要收的。",
+      "chosen": "我的席位",
+      "choose": "选择我的席位",
+      "none": "未设置"
+    },
+    "new": {
+      "title": "最近 7 天新进的内容",
+      "since": "自 {date} 起",
+      "more": "共 {total} 个，显示 {shown} 个"
+    },
+    "ask": {
+      "title": "要问的",
+      "onRisk": "关系到可能出问题的事",
+      "all": "共 {total} 个",
+      "seat": "{seat} {count}",
+      "beforeMeeting": "与 {seat} 见面之前"
+    },
+    "drafts": {
+      "title": "待处理的草稿"
+    },
+    "unread": {
+      "title": "尚未读取的资料"
+    },
+    "calm": {
+      "sentence": "最近 7 天没有新进的内容，也没有逾期的约定",
+      "nextDays": "接下来五天",
+      "noneNew": "没有新到的"
+    }
+  },
+  "steps": {
+    "firm": "牢靠",
+    "stated": "一般",
+    "thin": "薄弱",
+    "differ": "有出入",
+    "why": {
+      "differ": "说法不一致：{answers}",
+      "fresh": "{voices} 个来源，最新为 {date}",
+      "stale": "{voices} 个来源，最新为 {date}，已超过 {window} 天"
     }
   }
 }

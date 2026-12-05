@@ -8,7 +8,7 @@ import { FIXTURE_MAP_GRAPH, FIXTURE_OVERVIEW, stubOrganizationBridge } from "./o
 import { AGENT_RUNTIME } from "./organization-screen-harness";
 
 const TEMPLATE = readFileSync(path.resolve(import.meta.dirname, "../../../templates/organization/_template.md"), "utf8");
-/** A folder holding one organization document beyond its template: something to draw, so it opens on Map. */
+/** A folder holding one organization document beyond its template: something to draw on the Map. */
 const FOLDER_WITH_DOCUMENTS = {
   "organization/_template.md": TEMPLATE,
   "organization/roles/claims-team-lead.md": "---\ntype: role\ntitle: Claims team lead\n---\n\nLeads the claims team.\n",
@@ -18,7 +18,11 @@ const LEAD = "organization/roles/claims-team-lead";
 const TEAM = "organization/units/claims-team";
 const titleOf = (slug: string) => FIXTURE_MAP_GRAPH.nodes.find((node) => node.slug === slug)!.title;
 
-type MapFrame = { documents: Array<{ slug: string; x: number; y: number; diameterPx: number }>; canvas: { left: number; top: number } };
+type MapFrame = {
+  documents: Array<{ slug: string; x: number; y: number; diameterPx: number }>;
+  links: Array<{ from: string; to: string; lit: number }>;
+  canvas: { left: number; top: number; width: number; height: number };
+};
 type MapHook = { pointOf(slug: string): { x: number; y: number } | null; isAsleep(): boolean; frame(): MapFrame | null };
 const pointOf = (page: Page, slug: string) =>
   page.evaluate((target) => (window as unknown as { __organizationMap?: MapHook }).__organizationMap?.pointOf(target) ?? null, slug);
@@ -27,12 +31,12 @@ const asleep = (page: Page) =>
 const frame = (page: Page) => page.evaluate(() => (window as unknown as { __organizationMap?: MapHook }).__organizationMap?.frame() ?? null);
 
 test.describe("organization map", () => {
-  test("a folder with documents opens on Map; a press opens the panel, its lines walk the map, and it opens in Organization", async ({ page }) => {
+  test("a folder with documents draws on Map; a press opens the panel, its lines walk the map, and it opens in Organization", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await installDesktopRailRuntime(page, FOLDER_WITH_DOCUMENTS, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
     await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
     await mountDesktopVault(page);
-    await page.waitForURL(/\/en\/organization-map\/$/);
+    await page.waitForURL(/\/en\/today\/$/);
     // The inspection hook attaches only under the e2e query; the folder stays open across the load.
     await page.goto("/en/organization-map/?e2e=1");
     const map = page.getByTestId("organization-map-page");
@@ -94,8 +98,8 @@ test.describe("organization map", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("organization-map-panel-title")).toBeFocused();
     const openInOrganization = page.getByTestId("organization-map-open-in-organization");
-    // Close, one stop per line, Draw relation, then the link: no more presses than the panel has controls.
-    for (let press = 0; press < lines.length + 3; press += 1) {
+    // Close, one stop per line, Draw relation, Find the way, then the link: no more presses than the panel has controls.
+    for (let press = 0; press < lines.length + 4; press += 1) {
       await page.keyboard.press("Tab");
       if (await openInOrganization.evaluate((link) => link === document.activeElement)) break;
     }
@@ -111,6 +115,59 @@ test.describe("organization map", () => {
     await expect(panel).not.toContainText("fact:");
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
+
+    // Find: "/", three characters of a title and Enter put that document in view, selected, its panel open.
+    // The pointer leaves the map first, so no document under it lights its own lines.
+    await page.mouse.move(1, 1);
+    await page.getByTestId("organization-map-canvas").focus();
+    await page.keyboard.press("/");
+    const find = page.getByTestId("organization-map-find");
+    await expect(find).toBeFocused();
+    await page.keyboard.type("Led");
+    await expect(page.getByTestId("organization-map-find-row").first()).toHaveAttribute("data-slug", "organization/systems/ledger");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Ledger");
+    await expect(page.getByTestId("organization-map-document").filter({ hasText: /^Ledger,/ })).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => asleep(page)).toBe(true);
+    const found = (await frame(page))!;
+    const ledger = found.documents.find((document) => document.slug === "organization/systems/ledger")!;
+    expect(ledger.x).toBeGreaterThan(0);
+    expect(ledger.x).toBeLessThan(found.canvas.width);
+    expect(ledger.y).toBeGreaterThan(0);
+    expect(ledger.y).toBeLessThan(found.canvas.height);
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+
+    // The way, by keyboard: from Engineer, Find the way to... hands the pick to Find, where Enter picks
+    // Finance. The card's documents, read in order along each row, are the lines the map lights.
+    await page.keyboard.press("/");
+    await page.keyboard.type("Eng");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Engineer");
+    await page.getByTestId("organization-map-find-way").focus();
+    await page.keyboard.press("Enter");
+    await expect(find).toBeFocused();
+    await expect(page.getByTestId("organization-map-way-pick-line")).toContainText("Engineer");
+    await page.keyboard.type("Fin");
+    await page.keyboard.press("Enter");
+    const card = page.getByTestId("organization-map-way-card");
+    await expect(card).toHaveAttribute("data-kind", "ways");
+    await expect(panel).toHaveCount(0);
+    const rows = card.getByTestId("organization-map-way-row");
+    await expect(rows).toHaveCount(2);
+    await expect.poll(() => asleep(page)).toBe(true);
+    // Each row from where it starts: the branch names the document it hangs from, then its documents.
+    const sequences = await rows.evaluateAll((elements) => elements.map((row) => [...row.querySelectorAll("[data-testid=organization-map-way-branch], [data-testid=organization-map-way-document]")].map((element) => element.getAttribute("data-slug"))));
+    expect(sequences[0][0]).toBe("organization/roles/engineer");
+    expect(sequences.map((sequence) => sequence.at(-1))).toEqual(["organization/units/finance", "organization/units/finance"]);
+    const pair = (a: string, b: string) => [a, b].sort().join(" ");
+    const carded = new Set(sequences.flatMap((sequence) => sequence.slice(1).map((slug, index) => pair(sequence[index]!, slug!))));
+    const lit = new Set((await frame(page))!.links.filter((link) => link.lit === 1).map((link) => pair(link.from, link.to)));
+    expect([...lit].sort()).toEqual([...carded].sort());
+    // Escape ends the ways: nothing stays lit.
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    await expect.poll(async () => (await frame(page))!.links.some((link) => link.lit > 0)).toBe(false);
 
     // Open in Organization arrives on that document; an address naming no document keeps the arrival rule.
     await page.getByTestId("organization-map-document").filter({ hasText: /^Claims team lead,/ }).focus();
@@ -131,7 +188,7 @@ test.describe("organization map", () => {
     await installDesktopRailRuntime(page, FOLDER_WITH_DOCUMENTS, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
     await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
     await mountDesktopVault(page);
-    await page.waitForURL(/\/en\/organization-map\/$/);
+    await page.waitForURL(/\/en\/today\/$/);
     await page.goto("/en/organization-map/?e2e=1");
     const map = page.getByTestId("organization-map-page");
     await expect(map).toHaveAttribute("data-organization-map-state", "ready", { timeout: 30_000 });

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { useTranslations } from 'use-intl';
+import { useFormatter, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
@@ -13,11 +13,23 @@ import { Button, controlClass } from '@/shared/ui';
 import { factName, relationLabel, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { useGoalMeasures } from '../model/use-goal-measures';
 import { todayStamp } from '../model/use-organization-overview';
-import { ClaimLine } from './ClaimLine';
+import { ClaimLine, StepMark } from '@/widgets/organization-claim';
+import { markOf, type CertaintyIndex, type CertaintyReason } from '../model/answer-certainty';
 import { GoalMeasures } from './GoalMeasures';
-import { fileManager } from './file-manager';
+import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 import { TypeGlyph } from './type-mark';
 
+
+/**
+ * The box every block of the detail shares, so the title, the summary, a goal's measures and each
+ * relation start their text on one line: a relation's box shows its edge only when it is marked.
+ */
+const DETAIL_BLOCK = 'border border-transparent px-3';
+/**
+ * Where the detail's blocks (a goal's measures, each relation, the open questions) are laid: one column, and two
+ * once the detail itself is wide enough for two readable ones, so a wide window is used and no block is split.
+ */
+const DETAIL_FLOW = 'flex min-w-0 flex-col gap-5 @[60rem]/detail:block @[60rem]/detail:columns-2 @[60rem]/detail:gap-x-8 @[60rem]/detail:[&>*]:mb-5 @[60rem]/detail:[&>*]:break-inside-avoid';
 
 /** The newest ruling among an answer's claims. */
 function ruledOutOn(answer: OverviewAnswer): string {
@@ -44,6 +56,7 @@ export function OrganizationDetail({
   marks,
   differing,
   rootPath,
+  certainty,
   rulingBlockedReason,
   onRule,
   onShowDocument,
@@ -55,6 +68,8 @@ export function OrganizationDetail({
   /** The relations of this document where accounts differ. */
   differing: ReadonlySet<string>;
   rootPath: string | null;
+  /** How sure each standing answer of the folder is; empty until it is read. */
+  certainty: CertaintyIndex;
   rulingBlockedReason: string | null;
   onRule: (relation: OverviewRelation, answer: OverviewAnswer) => void;
   onShowDocument: (slug: string) => void;
@@ -94,9 +109,9 @@ export function OrganizationDetail({
       aria-live="polite"
       data-testid="organization-detail"
       data-slug={document.slug}
-      className="flex min-w-0 max-w-[var(--measure-prose)] flex-col gap-5 pb-6"
+      className="@container/detail flex min-w-0 flex-col gap-5 pb-6"
     >
-      <div data-detail-title className="sticky top-0 z-10 flex min-w-0 flex-col gap-1 bg-[color:var(--color-canvas)] pb-3 pt-1">
+      <div data-detail-title className={cn(DETAIL_BLOCK, 'sticky top-0 z-10 flex min-w-0 flex-col gap-1 bg-[color:var(--color-canvas)] pb-3 pt-1')}>
         {back ? (
           <button type="button" data-testid={`organization-back-to-${back.to}`} onClick={back.onBack} className={cn(linkClass, 'self-start pb-1')}>
             {back.to === 'brief' ? t('meeting.backToBrief') : t('report.back')}
@@ -110,8 +125,8 @@ export function OrganizationDetail({
           {document.title || document.slug}
         </h2>
       </div>
-      <header className="flex min-w-0 flex-col gap-1.5">
-        {document.summary ? <p className="break-words text-body text-[color:var(--color-text-secondary)]">{document.summary}</p> : null}
+      <header className={cn(DETAIL_BLOCK, 'flex min-w-0 flex-col gap-1.5')}>
+        {document.summary ? <p className="max-w-[var(--measure-prose)] break-words text-body text-[color:var(--color-text-secondary)]">{document.summary}</p> : null}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
           {rootPath ? (
             <button type="button" data-testid="organization-reveal" onClick={() => void revealTauriVaultFile(rootPath, `${document.slug}.md`)} className={linkClass}>
@@ -123,45 +138,51 @@ export function OrganizationDetail({
           <p data-testid="organization-detail-reading" className="text-label text-[color:var(--color-text-tertiary)]">{t('hasReading')}</p>
         ) : null}
       </header>
-      <GoalMeasures goal={document.slug} measures={measures} today={todayStamp()} />
-      {document.relations.map((relation) => (
-        <RelationBlock
-          key={relation.says}
-          relation={relation}
-          marked={marks.relation === relation.says}
-          differs={differing.has(relation.says)}
-          documents={documents}
-          titleOf={titleOf}
-          rulingBlockedReason={rulingBlockedReason}
-          onRule={(answer) => onRule(relation, answer)}
-          onShowDocument={onShowDocument}
-        />
-      ))}
-      {document.openQuestions.length > 0 ? (
-        <div
-          data-testid="organization-detail-questions"
-          className={cn('flex min-w-0 flex-col gap-2 rounded-card border px-3 py-2.5', marks.questions ? 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)]' : 'border-transparent')}
-        >
-          <h3 className="text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{t('openQuestions')}</h3>
-          <ul className="flex min-w-0 flex-col gap-2">
-            {document.openQuestions.map((question, index) => (
-              <li key={index} className="flex min-w-0 flex-col gap-0.5">
-                <span className="break-words text-body text-[color:var(--color-text-primary)]">{question.text}</span>
-                {question.ask ? (
-                  <button type="button" onClick={() => onShowDocument(question.ask!)} className={cn(linkClass, 'self-start')}>
-                    {titleOf(question.ask)}
-                  </button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <div className={DETAIL_FLOW}>
+        <GoalMeasures goal={document.slug} measures={measures} today={todayStamp()} />
+        {document.relations.map((relation) => (
+          <RelationBlock
+            key={relation.says}
+            slug={document.slug}
+            certainty={certainty}
+            relation={relation}
+            marked={marks.relation === relation.says}
+            differs={differing.has(relation.says)}
+            documents={documents}
+            titleOf={titleOf}
+            rulingBlockedReason={rulingBlockedReason}
+            onRule={(answer) => onRule(relation, answer)}
+            onShowDocument={onShowDocument}
+          />
+        ))}
+        {document.openQuestions.length > 0 ? (
+          <div
+            data-testid="organization-detail-questions"
+            className={cn(DETAIL_BLOCK, 'flex min-w-0 flex-col gap-2 rounded-card py-2.5', marks.questions && 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)]')}
+          >
+            <h3 className="text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{t('openQuestions')}</h3>
+            <ul className="flex min-w-0 flex-col gap-2">
+              {document.openQuestions.map((question, index) => (
+                <li key={index} className="flex min-w-0 flex-col gap-0.5">
+                  <span className="break-words text-body text-[color:var(--color-text-primary)]">{question.text}</span>
+                  {question.ask ? (
+                    <button type="button" onClick={() => onShowDocument(question.ask!)} className={cn(linkClass, 'self-start')}>
+                      {titleOf(question.ask)}
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }
 
 function RelationBlock({
+  slug,
+  certainty,
   relation,
   marked,
   differs,
@@ -171,6 +192,8 @@ function RelationBlock({
   onRule,
   onShowDocument,
 }: {
+  slug: string;
+  certainty: CertaintyIndex;
   relation: OverviewRelation;
   marked: boolean;
   differs: boolean;
@@ -181,7 +204,15 @@ function RelationBlock({
   onShowDocument: (slug: string) => void;
 }) {
   const t = useTranslations('organization');
+  const format = useFormatter();
   const linkClass = cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'text-left');
+  const why = (reason: CertaintyReason) => (reason.kind === 'differ'
+    ? t('steps.why.differ', { answers: reason.answers.join(', ') })
+    : t(reason.fresh ? 'steps.why.fresh' : 'steps.why.stale', {
+      voices: reason.voices,
+      date: format.dateTime(new Date(`${reason.newest}T00:00:00`), { month: 'short', day: 'numeric' }),
+      window: reason.windowDays,
+    }));
   const label = relationLabel(relation.says, t.raw('relations') as RelationWords);
   const fact = factName(relation.says);
   const retiredWords = (answer: OverviewAnswer) => {
@@ -200,8 +231,9 @@ function RelationBlock({
       data-marked={marked || undefined}
       data-differs={differs || undefined}
       className={cn(
-        'flex min-w-0 flex-col gap-3 rounded-card border px-3 py-2.5',
-        marked ? 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)]' : 'border-transparent',
+        DETAIL_BLOCK,
+        'flex min-w-0 flex-col gap-3 rounded-card py-2.5',
+        marked && 'border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)]',
       )}
     >
       <h3
@@ -213,9 +245,11 @@ function RelationBlock({
       {relation.answers.map((answer, index) => {
         const words = retiredWords(answer);
         const value = relation.says === 'state' && t.has(`states.${answer.answer}`) ? t(`states.${answer.answer}`) : answer.answer;
+        const mark = markOf(certainty, slug, relation.says, answer);
         return (
           <div key={`${answer.to ?? answer.answer}\u0000${index}`} data-testid="organization-answer" data-standing={answer.standing} className="flex min-w-0 flex-col gap-1.5">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+              {mark ? <StepMark step={mark.step} reason={why(mark.reason)} className="self-center" /> : null}
               {answer.to ? (
                 <button
                   type="button"

@@ -388,8 +388,8 @@ never reaches the answer.
    write outside `organization/` (with a test), and the judge refuses a measure claim that
    breaks its shape or whose quote is not in its source.
 
-The real-agent runs of criteria 6 and 8 are still owed: the lead does them in the installed
-app after the merge.
+The real-agent runs of criteria 6 and 8 were done by the lead in the installed app after the
+merge; the last revision says what they showed.
 9. "Add a value" writes a note, a reading and a read-log entry that pass the judge; Undo
    removes all three; `about 14` typed as the number is refused in words beside the field.
 
@@ -446,6 +446,16 @@ app after the merge.
   shape or quote. The real-agent runs of criteria 6 and 8 are owed, by the lead in the
   installed app after the merge. "A turn running" says what shows: the find action's own
   state, and no working mark on a goal.
+- 2026-12-05: the real-agent runs of criteria 6 and 8 were done by the lead in the installed
+  app on the Korean hand-test folder. Add a value from the keyboard alone (a number, "saw
+  it", one sentence, Enter) wrote the dated note, the reading and the log entry, and the
+  sentence under the chart moved from 4 to 2 from the target. "Find more in the sources"
+  ran one turn of about two minutes with a real agent: it wrote one measure and its reading
+  on one goal, each quoting the transcript, left eight open questions on two goals, wrote
+  nothing outside goal documents, and the page said "1 measure on 1 goal" and how many
+  questions it left. It also said, in the conversation, that a target and a baseline already
+  in the folder do not match the sources, and did not change them since they were not its
+  own. One run on one folder; no button yet asks the agent to correct what it flagged.
 - 2026-12-05: slice 4 as built. A goal's detail in Organization lists its measures, one row
   each as Measures lists them, and a row opens Measures on that measure (`goal` and `measure` in
   the address, read once and dropped). The report's first section, Where the numbers stand, is

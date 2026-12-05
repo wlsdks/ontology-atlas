@@ -18,12 +18,11 @@ import { VerdictMark } from '@/widgets/organization-measure';
 import { fileName, type ReportWords } from '../lib/organization-report-markdown';
 import { RELATION_OF_HOLD } from '../model/holding-marks';
 import { REPORT_SECTIONS, type ReportSectionName } from '../model/report-sections';
-import { BasisMark } from './basis-mark';
+import { BasisMark, SourceQuoteDialog } from '@/widgets/organization-claim';
 import { HoldGlyph } from './chart/hold-glyph';
 import { MARK } from './chart/HoldingMarks';
 import { StanceGlyph } from './chart/StanceMark';
 import type { BriefLineTarget } from './MeetingBriefSections';
-import { SourceQuoteDialog } from './SourceQuoteDialog';
 import { TypeGlyph } from './type-mark';
 import { WindowedReportLines } from './WindowedReportLines';
 

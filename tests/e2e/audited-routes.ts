@@ -29,6 +29,7 @@ export const AUDITED_ROUTES = [
   "/ko/organization/",
   "/ko/flow/",
   "/ko/measures/",
+  "/ko/today/",
   "/ko/deliverables/",
   "/ko/automations/",
   "/ko/download/",

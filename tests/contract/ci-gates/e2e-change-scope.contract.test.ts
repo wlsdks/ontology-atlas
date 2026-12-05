@@ -22,7 +22,7 @@ const E2E_DIR = join(ROOT, 'tests', 'e2e');
  * Tests in the whole run. It may only fall: a new screen test must be a journey a person takes,
  * so raising this number is a choice a reviewer sees. Lower it when tests leave.
  */
-const WHOLE_RUN_TESTS = 772;
+const WHOLE_RUN_TESTS = 776;
 
 const MEASURED_SOURCE = 'src/widgets/ontology-map/morph/layout-morph.ts';
 const ITS_MEASUREMENT = 'map/frame-loop/map-layout-morph.spec.ts';

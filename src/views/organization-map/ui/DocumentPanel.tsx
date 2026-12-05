@@ -1,4 +1,4 @@
-import { Spline } from 'lucide-react';
+import { Route, Spline } from 'lucide-react';
 import { useEffect, useId, useRef, type Ref } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
@@ -37,6 +37,8 @@ export function DocumentPanel({
   onClose,
   onDrawRelation,
   drawing,
+  onFindWay,
+  findingWay,
   handUndo,
 }: {
   mapDocument: OrganizationMapDocument;
@@ -52,6 +54,10 @@ export function DocumentPanel({
   onDrawRelation?: (via: 'keyboard' | 'pointer') => void;
   /** The pick-a-target state runs from this document. */
   drawing?: boolean;
+  /** Starts picking the other end of a way from this document; absent outside the app. */
+  onFindWay?: (via: 'keyboard' | 'pointer') => void;
+  /** Picking the other end of a way from this document. */
+  findingWay?: boolean;
   /** The last hand write of this session touched this document: its Undo. */
   handUndo?: (() => void) | null;
 }) {
@@ -175,20 +181,36 @@ export function DocumentPanel({
           </p>
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          {onDrawRelation ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-pressed={drawing ?? false}
-              data-testid="organization-map-draw-relation"
-              onClick={(event) => onDrawRelation(event.detail === 0 ? 'keyboard' : 'pointer')}
-              className="atlas-touch-floor gap-2"
-            >
-              <Spline size={ICON_SIZE.sm} aria-hidden />
-              {t('map.hand.drawRelation')}
-            </Button>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {onDrawRelation ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-pressed={drawing ?? false}
+                data-testid="organization-map-draw-relation"
+                onClick={(event) => onDrawRelation(event.detail === 0 ? 'keyboard' : 'pointer')}
+                className="atlas-touch-floor gap-2"
+              >
+                <Spline size={ICON_SIZE.sm} aria-hidden />
+                {t('map.hand.drawRelation')}
+              </Button>
+            ) : null}
+            {onFindWay ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-pressed={findingWay ?? false}
+                data-testid="organization-map-find-way"
+                onClick={(event) => onFindWay(event.detail === 0 ? 'keyboard' : 'pointer')}
+                className="atlas-touch-floor gap-2"
+              >
+                <Route size={ICON_SIZE.sm} aria-hidden />
+                {t('map.way.findWay')}
+              </Button>
+            ) : null}
+          </div>
           <Link {...inOrganization} data-testid="organization-map-open-in-organization" className={controlClass({ shape: 'link', size: 'md', tone: 'accent' })}>
             {t('map.openInOrganization')}
           </Link>

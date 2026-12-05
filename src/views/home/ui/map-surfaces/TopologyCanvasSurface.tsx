@@ -217,6 +217,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                   canCreateNode={canCreateNode}
                   onCreateNode={openCreateNode}
                   agentBuilding={inAppTurnRunning || isAgentTurnRunning(vault.agentActivityStatus)}
+                  onBuildFromCode={agentChatUsesRuntime ? sendAnalyzeToAgent : null}
                 />
               </SilentSuspense>
             ) : null}

@@ -56,6 +56,7 @@ export const DEFAULT_ROUTES = [
   "/ko/organization/",
   "/ko/flow/",
   "/ko/measures/",
+  "/ko/today/",
   "/ko/deliverables/",
   "/ko/automations/",
   // 404 is two pages, with and without a locale prefix; both are swept.

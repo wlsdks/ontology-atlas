@@ -25,6 +25,7 @@ import {
   Newspaper,
   Route as RouteIcon,
   ScrollText,
+  Sun,
 } from "lucide-react";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
@@ -152,6 +153,7 @@ export function AppNavRail({
   // share them.
   const allDestinations: RailDestination[] = [
     // The code folder's Map label: an organization folder's graph is its map, and the two never share a rail.
+    { id: "today", address: DESTINATION_ADDRESS.today, label: t("today"), Icon: Sun },
     { id: "organizationMap", address: DESTINATION_ADDRESS.organizationMap, label: t("map"), Icon: MapIcon },
     { id: "flow", address: DESTINATION_ADDRESS.flow, label: t("flow"), Icon: RouteIcon },
     { id: "organization", address: DESTINATION_ADDRESS.organization, label: t("organization"), Icon: Building2 },

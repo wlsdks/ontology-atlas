@@ -1,6 +1,6 @@
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from 'use-intl';
-import { FolderOpen, Network, Plus } from 'lucide-react';
+import { FolderOpen, MessageSquare, Network, Plus } from 'lucide-react';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { controlClass } from '@/shared/ui';
 import { WorkProgress } from '@/shared/motion/status-glyphs/WorkProgress';
@@ -12,6 +12,7 @@ export function TopologyEmptyState({
   canCreateNode = false,
   onCreateNode,
   agentBuilding = false,
+  onBuildFromCode,
 }: {
   conceptCount: number;
   reason?: 'no-projects' | 'no-relations';
@@ -19,13 +20,24 @@ export function TopologyEmptyState({
   agentBuilding?: boolean;
   canCreateNode?: boolean;
   onCreateNode?: () => void;
+  /**
+   * Sends the first-map request to the in-app agent. The body of an empty folder promises that an
+   * agent can fill it, and the start steps that carry this door step aside while the conversation is
+   * open, so the card keeps the door itself.
+   */
+  onBuildFromCode?: (() => void) | null;
 }) {
   const t = useTranslations('topology.empty');
   /* The graph's node count; named for what it is so the copy does not leak the `project` kind. */
   const isNoProjects = reason ? reason === 'no-projects' : conceptCount === 0;
-  const building = agentBuilding && isNoProjects;
-  const title = building ? t('titleAgentBuilding') : isNoProjects ? t('titleNoProjects') : t('titleNoDeps');
+  // A turn that writes into a map with no relations yet (filling in the rest of the code) is building
+  // it too; the card says so instead of inviting the person to add a concept by hand meanwhile.
+  const building = agentBuilding;
+  const title = building
+    ? isNoProjects ? t('titleAgentBuilding') : t('titleAgentFilling')
+    : isNoProjects ? t('titleNoProjects') : t('titleNoDeps');
   const body = building ? t('bodyAgentBuilding') : isNoProjects ? t('bodyNoProjectsPicker') : t('bodyNoDeps');
+  const buildDoor = isNoProjects && canCreateNode ? onBuildFromCode ?? null : null;
   const kicker = isNoProjects
     ? t('kicker', { count: conceptCount })
     : t('kickerNoDeps', { count: conceptCount });
@@ -67,8 +79,8 @@ export function TopologyEmptyState({
         <p className="mt-2 text-body leading-body text-[color:var(--color-text-tertiary)]">
           {body}
         </p>
-        {/* Only when concepts exist; with none it points at things the person does not have. */}
-        {isNoProjects ? null : (
+        {/* Only when concepts exist and nobody is writing them; otherwise it points at nothing to do. */}
+        {isNoProjects || building ? null : (
           <p className="mt-2 text-label leading-prose text-[color:var(--color-text-quaternary)]">
             {t('crossViewHint')}
           </p>
@@ -79,13 +91,24 @@ export function TopologyEmptyState({
           </div>
         ) : (
           <div className="mt-4 flex flex-col gap-1.5 border-t border-[color:var(--color-divider)] pt-4">
-            {/* The one create door; without an open folder, opening the folder above is the door. */}
+            {/* Building from code leads when an agent can; without an open folder, opening one is the door. */}
+            {buildDoor ? (
+              <button
+                type="button"
+                onClick={() => buildDoor()}
+                data-testid="empty-build-from-code"
+                className={PRIMARY}
+              >
+                <MessageSquare size={ICON_SIZE.md} aria-hidden="true" />
+                {t('ctaBuildFromCode')}
+              </button>
+            ) : null}
             {canCreateNode && onCreateNode ? (
               <button
                 type="button"
                 onClick={() => onCreateNode()}
                 data-testid="empty-create-node"
-                className={PRIMARY}
+                className={buildDoor ? SECONDARY : PRIMARY}
               >
                 <Plus size={ICON_SIZE.md} aria-hidden="true" />
                 {t('ctaCreateNode')}

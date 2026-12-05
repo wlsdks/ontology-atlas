@@ -2,28 +2,32 @@ import type { KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { controlClass } from '@/shared/ui/control-class';
 import type { OrganizationMeasures } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { keyAfterPress, listedMeasures, measureKey } from '../model/measure-selection';
 import { SparkChart, VerdictMark } from '@/widgets/organization-measure';
 
 const ROW = cn(
-  'grid h-16 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-3 rounded-chip px-2.5 text-left transition-colors',
+  'grid h-16 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-3 rounded-card border px-3 text-left transition-colors',
   'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
 );
-const ROW_IDLE = 'hover:bg-[color:var(--color-overlay-1)]';
-const ROW_SELECTED = 'bg-[color:var(--color-overlay-2)]';
-const GROUP_TITLE = 'truncate px-2.5 pb-1 text-label leading-label text-[color:var(--color-text-tertiary)]';
+// A row at rest already stands on its own surface, so it reads as something to press before the pointer reaches it.
+const ROW_IDLE = 'border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] hover:bg-[color:var(--color-overlay-2)]';
+const ROW_SELECTED = 'border-[color:var(--color-text-primary)] bg-[color:var(--color-overlay-2)]';
+const GROUP_TITLE = 'truncate px-3 pb-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]';
 
 /**
  * The left list: the measures under their goal's title, each row its name, a small run chart, the
- * latest value and the verdict; then the goals without a measure, by title. Every row is the same
- * height. The arrow keys, Home and End move the selection, and the focus with it.
+ * latest value and the verdict; then the goals without a measure, by title, each with the action
+ * that gives it its first one. Every row of a group is the same height. The arrow keys, Home and End move the selection, and the focus with it.
  */
-export function MeasureList({ measures, selected, onSelect, today, amount }: {
+export function MeasureList({ measures, selected, onSelect, onAddMeasure, today, amount }: {
   measures: OrganizationMeasures;
   selected: string | null;
   onSelect: (key: string) => void;
+  /** Opens the form that adds a first measure to a goal; absent while no folder can be written. */
+  onAddMeasure?: (goal: { slug: string; title: string }) => void;
   today: string;
   /** A value with the measure's unit. */
   amount: (value: number, unit: string | null) => string;
@@ -43,7 +47,7 @@ export function MeasureList({ measures, selected, onSelect, today, amount }: {
       {measures.goals.filter((goal) => goal.measures.length > 0).map((goal) => (
         <section key={goal.slug} aria-label={goal.title} className="flex min-w-0 flex-col">
           <h2 data-testid="measure-goal-title" className={GROUP_TITLE}>{goal.title}</h2>
-          <ul className="flex min-w-0 flex-col gap-1">
+          <ul className="flex min-w-0 flex-col gap-1.5">
             {goal.measures.map((measure) => {
               const key = measureKey(goal.slug, measure.name);
               const latest = measure.readings.at(-1);
@@ -76,7 +80,20 @@ export function MeasureList({ measures, selected, onSelect, today, amount }: {
           <h2 className={GROUP_TITLE}>{t('goalsWithout')}</h2>
           <ul className="flex min-w-0 flex-col">
             {measures.goalsWithout.map((goal) => (
-              <li key={goal.slug} className="min-w-0 truncate px-2.5 py-1.5 text-body leading-body text-[color:var(--color-text-secondary)]">{goal.title}</li>
+              <li key={goal.slug} className="flex h-11 min-w-0 items-center justify-between gap-3 px-3">
+                <span className="min-w-0 truncate text-body leading-body text-[color:var(--color-text-secondary)]">{goal.title}</span>
+                <button
+                  type="button"
+                  disabled={!onAddMeasure}
+                  aria-haspopup="dialog"
+                  aria-label={t('addValue.titleNew', { goal: goal.title })}
+                  data-testid="measure-goal-add"
+                  onClick={() => onAddMeasure?.({ slug: goal.slug, title: goal.title })}
+                  className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'accent' }), 'atlas-touch-floor flex-none')}
+                >
+                  {t('addValue.newButton')}
+                </button>
+              </li>
             ))}
           </ul>
         </section>
