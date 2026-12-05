@@ -148,6 +148,11 @@ messenger or a phone. The second sends a customer's internal facts through a thi
 party's service; it could only be an opt-in the screen spells out and the local log
 records, and never a channel to the customer. The first version lives inside the app.
 
+The plan is `2026-12-05-engagement-assistant`: playbooks, the look-around, the limits
+enforced where a tool is called, and where a turn runs (this computer only, the person's
+own key, or their coding agent), which the owner asked for so that a customer's material
+need not leave the machine.
+
 ## A folder shared through Git
 
 A team that clones one folder and keeps pulling is using it together; no server, no login,
