@@ -228,3 +228,22 @@ any opinion about a person; sending anything; the assistant's look-around
     role is no seat; a seat that both promised and receives is `give`.
   - `organization_certainty` exists because the step marks of slice 3 show
     in the Map's panel and Organization's detail without Today.
+- 2026-12-05: the lead ran slice 1 on the Korean hand-test folder (today 2026-12-05, the
+  engineer's seat): 169 standing answers stand as 30 firm, 71 stated, 48 thin and 20 that
+  differ (ten places, the signals' own count); twelve risks, led by the engineer's own
+  proposal eight days past due and a promise to them due in two days, then seven places
+  differing on the path, one pair of goals pulling against each other and two thin
+  load-bearing documents; three promises, 61 questions of which four show. That first
+  thing was the right one. Decided for the tab from that run:
+  - "New" is read from the folder alone in the first version: answers that arrived within
+    the last seven days, the window said on the page, with no day of a last look kept on
+    the computer. On this folder a look "since 2026-12-01" listed all 169 answers, because
+    every source was read that week; the tab shows at most six (differing first, then thin
+    answers a risk rests on, then the newest), grouped by document, and the total.
+    Remembering the day of a last look is local state the local-first rule does not list
+    and waits for its own decision.
+  - The seat that is the person's is a preference kept per folder on this computer.
+  - An organization folder opens on Today.
+  - The tab is built from the mock sent to the owner and the lead's corrections above,
+    before the owner's reaction: the direction was approved and the corrections are small.
+    The owner's reaction, when it comes, is a revision here.
