@@ -33,8 +33,13 @@
 //!    up to the same width and centred under the parent, each row `ROW_GAP` under the boxes
 //!    above and lower still until every member is nearer its own hub. A child is never above its
 //!    parent's row and never leaves its group.
-//! 3. **Loose groups.** Documents with no home that link one another form a group around the
-//!    most linked of them (the least id among equals), laid out as a tile with it as the hub.
+//! 3. **Loose groups.** A document with no home stands with its seat (`stands_with`) when that is
+//!    another document with no home that is not a unit. A seat that others stand with is a loose
+//!    hub, and those of them nobody stands with are its members, laid out as a tile; a hub that
+//!    stands with another hub stays the hub of its own tile, so no tile holds a hub and none
+//!    nests. The documents with no home in no tile so far that link one another form a group around the most linked of them (the least id among
+//!    equals); a group of more than `LOOSE_MEMBERS_MAX` members keeps that many, those linked to
+//!    the hub first, then the most linked, then by id, and the rest go to step 5 as lone documents.
 //! 4. **Groups placed one at a time.** The most linked group goes first, then always the group
 //!    with the most links to those already down. Each tries the spot that makes its links to
 //!    placed groups shortest, and spots beside, above and below each group it links to, each of
@@ -132,6 +137,8 @@ const FAMILY_WIDTH_MIN: f64 = 1400.0;
 const FAMILY_SHARES: [f64; 2] = [1.6, 2.0];
 /// How far above or below a neighbour's box a tile's box may pass over it in a family's row.
 const TUCK_GAP: f64 = 16.0;
+/// The most members a loose group found by connectedness takes; the rest stand alone (step 3).
+const LOOSE_MEMBERS_MAX: usize = 12;
 /// The most rounds of sliding groups toward the picture's centre.
 const COMPACT_ROUNDS: usize = 8;
 /// How far a tile is nudged at a time until every member is nearer its own hub.
@@ -166,8 +173,13 @@ pub enum UnitPlace {
     /// A unit: a hub, part of `parent` when that names another unit of the input.
     Hub { parent: Option<String> },
     /// Any other document, beside `home` when that names a unit of the input. A lower `rank`
-    /// stands nearer the hub.
-    Member { home: Option<String>, rank: u8 },
+    /// stands nearer the hub. A document with no home stands with `stands_with` when that names
+    /// another document of the input with no home that is not a unit (step 3).
+    Member {
+        home: Option<String>,
+        rank: u8,
+        stands_with: Option<String>,
+    },
 }
 
 /// A title's box, in layout units.
@@ -215,6 +227,9 @@ pub struct PlacedDocument {
     pub id: String,
     pub at: Point,
     pub title: TitleSide,
+    /// The group it stands in (`PlacedGroup::id`): its top-level unit's family or its loose
+    /// group; none for a lone or unlinked document (step 5).
+    pub group: Option<String>,
 }
 
 /// A group as laid out: a top-level unit's family, or a loose group named by its most linked
@@ -388,6 +403,8 @@ struct Doc<'a> {
     hub: bool,
     parent: Option<usize>,
     home: Option<usize>,
+    /// The document it stands with, as the input names it; `structure` decides whether it counts.
+    seat: Option<usize>,
     rank: u8,
     mark: f64,
     title: TitleSize,
@@ -534,8 +551,39 @@ fn structure(docs: &[Doc], neighbours: &[Vec<usize>]) -> Structure {
         docs.get(at)
             .is_some_and(|doc| !doc.hub && doc.home.is_none())
     };
+    let degree = |at: usize| neighbours.get(at).map_or(0, Vec::len);
+    // Step 3, by seat: who stands with each document with no home.
+    let mut seated: Vec<Vec<usize>> = vec![Vec::new(); count];
+    for at in (0..count).filter(|&at| homeless(at)) {
+        let seat = docs.get(at).and_then(|doc| doc.seat);
+        if let Some(list) = seat
+            .filter(|&s| homeless(s))
+            .and_then(|s| seated.get_mut(s))
+        {
+            list.push(at);
+        }
+    }
+    let stood_with = |at: usize| seated.get(at).is_some_and(|list| !list.is_empty());
     let mut seen = vec![false; count];
-    let (mut loose, mut lone, mut unlinked) = (Vec::new(), Vec::new(), Vec::new());
+    let mut loose = Vec::new();
+    for (hub, standing) in seated.iter().enumerate() {
+        let members: Vec<usize> = standing
+            .iter()
+            .copied()
+            .filter(|&member| !stood_with(member))
+            .collect();
+        if members.is_empty() {
+            continue;
+        }
+        for &at in members.iter().chain([&hub]) {
+            if let Some(flag) = seen.get_mut(at) {
+                *flag = true;
+            }
+        }
+        loose.push((hub, members));
+    }
+    // The rest by connectedness among themselves.
+    let (mut lone, mut unlinked) = (Vec::new(), Vec::new());
     for start in 0..count {
         if !homeless(start) || seen.get(start).copied().unwrap_or(true) {
             continue;
@@ -557,7 +605,6 @@ fn structure(docs: &[Doc], neighbours: &[Vec<usize>]) -> Structure {
             }
         }
         component.sort_unstable();
-        let degree = |at: usize| neighbours.get(at).map_or(0, Vec::len);
         if component.len() >= 2 {
             let centre = component
                 .iter()
@@ -565,6 +612,21 @@ fn structure(docs: &[Doc], neighbours: &[Vec<usize>]) -> Structure {
                 .max_by(|&a, &b| degree(a).cmp(&degree(b)).then(b.cmp(&a)))
                 .unwrap_or(start);
             component.retain(|&at| at != centre);
+            if component.len() > LOOSE_MEMBERS_MAX {
+                let linked = |at: usize| {
+                    neighbours
+                        .get(centre)
+                        .is_some_and(|list| list.contains(&at))
+                };
+                component.sort_by(|&a, &b| {
+                    linked(b)
+                        .cmp(&linked(a))
+                        .then(degree(b).cmp(&degree(a)))
+                        .then(a.cmp(&b))
+                });
+                lone.extend(component.split_off(LOOSE_MEMBERS_MAX));
+                component.sort_unstable();
+            }
             loose.push((centre, component));
         } else if degree(start) > 0 {
             lone.push(start);
@@ -572,6 +634,7 @@ fn structure(docs: &[Doc], neighbours: &[Vec<usize>]) -> Structure {
             unlinked.push(start);
         }
     }
+    lone.sort_unstable();
     loose.sort_by_key(|(centre, _)| *centre);
     Structure {
         members,
@@ -2082,11 +2145,22 @@ pub fn layout_by_unit(input: &UnitLayoutInput) -> UnitLayout {
         .iter()
         .enumerate()
         .map(|(at, doc)| {
-            let (hub, parent, home, rank) = match &doc.place {
-                UnitPlace::Hub { parent } => (true, unit_named(parent.as_ref(), at), None, 0),
-                UnitPlace::Member { home, rank } => {
-                    (false, None, unit_named(home.as_ref(), at), *rank)
-                }
+            let (hub, parent, home, seat, rank) = match &doc.place {
+                UnitPlace::Hub { parent } => (true, unit_named(parent.as_ref(), at), None, None, 0),
+                UnitPlace::Member {
+                    home,
+                    rank,
+                    stands_with,
+                } => (
+                    false,
+                    None,
+                    unit_named(home.as_ref(), at),
+                    stands_with
+                        .as_deref()
+                        .and_then(|id| index.get(id).copied())
+                        .filter(|&seat| seat != at),
+                    *rank,
+                ),
             };
             let usable = |value: f64| {
                 if value.is_finite() {
@@ -2100,6 +2174,7 @@ pub fn layout_by_unit(input: &UnitLayoutInput) -> UnitLayout {
                 hub,
                 parent,
                 home,
+                seat,
                 rank,
                 mark: usable(doc.mark),
                 title: TitleSize {
@@ -2141,6 +2216,7 @@ pub fn layout_by_unit(input: &UnitLayoutInput) -> UnitLayout {
         mut at,
         mut side,
         groups,
+        group_of,
         ..
     } = arrange(&docs, &pairs, &neighbours, &structure, &pull, &child_pull);
     let shift = hold(&docs, &mut at, &mut side);
@@ -2165,10 +2241,15 @@ pub fn layout_by_unit(input: &UnitLayoutInput) -> UnitLayout {
             .iter()
             .zip(at)
             .zip(side)
-            .map(|((doc, at), title)| PlacedDocument {
+            .zip(&group_of)
+            .map(|(((doc, at), title), group)| PlacedDocument {
                 id: doc.id.to_string(),
                 at,
                 title,
+                group: group
+                    .and_then(|g| groups.get(g))
+                    .and_then(|&(id, _)| docs.get(id))
+                    .map(|d| d.id.to_string()),
             })
             .collect(),
         groups: groups

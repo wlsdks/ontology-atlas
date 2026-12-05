@@ -11,7 +11,7 @@ use map_layout::{
 use name_match::{NameQuery, NodeNames};
 use organization_documents::{
     organization_graph, read_folder, ways_between, DocumentType, OrganizationGraph,
-    OrganizationLink, Ways,
+    OrganizationLink, Ways, HOME_RELATIONS, PART_OF,
 };
 use serde::{Deserialize, Serialize};
 
@@ -149,6 +149,11 @@ pub(crate) struct MapDocument {
     /// `part_of` (a unit's own when it has no parent); none without a home. The map lights each
     /// family as one place and draws a line between two families faint.
     family: Option<String>,
+    /// The group the layout stood the document in: its family, or the loose group of documents
+    /// with no home round a seat (`map_layout::PlacedDocument::group`); none for a document
+    /// standing alone. In a folder with many lines between groups the map rests only the lines
+    /// inside one.
+    group: Option<String>,
     /// A unit's parent and what its hub captions; absent on every other document.
     #[serde(skip_serializing_if = "Option::is_none")]
     unit: Option<MapUnit>,
@@ -318,6 +323,40 @@ fn family_of<'a>(home: Option<&'a str>, parent: &HashMap<&'a str, &'a str>) -> O
     Some(unit)
 }
 
+/// The document each document with no home stands with on the map: the holder its first home
+/// relation names (a role in no unit), else the work its first `part_of` names. Its `home` is
+/// unchanged. O(L).
+fn seats(graph: &OrganizationGraph) -> HashMap<&str, &str> {
+    let kinds: HashMap<&str, DocumentType> = graph
+        .nodes
+        .iter()
+        .map(|node| (node.slug.as_str(), node.kind))
+        .collect();
+    let homeless: HashSet<&str> = graph
+        .nodes
+        .iter()
+        .filter(|node| node.home.is_none() && node.kind != DocumentType::Unit)
+        .map(|node| node.slug.as_str())
+        .collect();
+    let mut holder: HashMap<&str, &str> = HashMap::new();
+    let mut whole: HashMap<&str, &str> = HashMap::new();
+    for link in graph
+        .links
+        .iter()
+        .filter(|link| homeless.contains(link.from.as_str()))
+    {
+        if HOME_RELATIONS.contains(&link.says.as_str()) {
+            holder.entry(&link.from).or_insert(&link.to);
+        } else if link.says == PART_OF && kinds.get(link.to.as_str()) == Some(&DocumentType::Work) {
+            whole.entry(&link.from).or_insert(&link.to);
+        }
+    }
+    for (from, to) in whole {
+        holder.entry(from).or_insert(to);
+    }
+    holder
+}
+
 /// `layout` when every coordinate in it is a finite number; otherwise an error, so the map never
 /// sends a `null` coordinate.
 fn finite(layout: UnitLayout) -> Result<UnitLayout, String> {
@@ -357,6 +396,7 @@ fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> Result<Organization
     let degree_of = |slug: &str| degree.get(slug).copied().unwrap_or_default();
     let parent = parents(&graph);
     let mut facts = unit_facts(&graph, &parent);
+    let seat = seats(&graph);
     let input = UnitLayoutInput {
         documents: graph
             .nodes
@@ -373,6 +413,7 @@ fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> Result<Organization
                         UnitPlace::Member {
                             home: node.home.clone(),
                             rank: rank(node.kind),
+                            stands_with: seat.get(node.slug.as_str()).map(|s| s.to_string()),
                         }
                     },
                     mark: mark_reach(node.kind, degree_of(&node.slug), top_level, node.past_due),
@@ -403,19 +444,25 @@ fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> Result<Organization
             .collect(),
     };
     let layout = finite(layout_by_unit(&input))?;
-    let at: HashMap<&str, (Point, TitleSide)> = layout
+    let at: HashMap<&str, (Point, TitleSide, Option<&str>)> = layout
         .documents
         .iter()
-        .map(|placed| (placed.id.as_str(), (placed.at, placed.title)))
+        .map(|placed| {
+            (
+                placed.id.as_str(),
+                (placed.at, placed.title, placed.group.as_deref()),
+            )
+        })
         .collect();
     let documents = graph
         .nodes
         .iter()
         .map(|node| {
-            let (position, side) = at
-                .get(node.slug.as_str())
-                .copied()
-                .unwrap_or((Point { x: 0.0, y: 0.0 }, TitleSide::Right));
+            let (position, side, group) = at.get(node.slug.as_str()).copied().unwrap_or((
+                Point { x: 0.0, y: 0.0 },
+                TitleSide::Right,
+                None,
+            ));
             MapDocument {
                 slug: node.slug.clone(),
                 kind: node.kind,
@@ -428,6 +475,7 @@ fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> Result<Organization
                 degree: degree_of(&node.slug),
                 title_side: side.into(),
                 family: family_of(node.home.as_deref(), &parent).map(str::to_string),
+                group: group.map(str::to_string),
                 unit: facts.remove(&node.slug),
             }
         })
@@ -584,6 +632,52 @@ mod tests {
             x,
             y,
         }
+    }
+
+    #[test]
+    fn a_document_with_no_home_stands_with_its_holder_else_the_work_it_is_part_of() {
+        let link = |from: &str, says: &str, to: &str| OrganizationLink {
+            from: from.to_string(),
+            says: says.to_string(),
+            to: to.to_string(),
+            bases: Vec::new(),
+            differs: false,
+        };
+        let clerk = "organization/roles/clerk";
+        let step = "organization/work/step";
+        let held = "organization/work/held";
+        let choice = "organization/decisions/choice";
+        let mut graph = graph();
+        graph.nodes.extend([
+            node(clerk, DocumentType::Role, None),
+            node(step, DocumentType::Work, None),
+            node(held, DocumentType::Work, None),
+            node(choice, DocumentType::Decision, None),
+        ]);
+        graph.links.extend([
+            link(step, "part_of", WORK),
+            link(held, "part_of", WORK),
+            link(held, "done_by", clerk),
+            link(choice, "about", WORK),
+            link(WORK, "part_of", step),
+        ]);
+        let mut seated: Vec<(&str, &str)> = seats(&graph).into_iter().collect();
+        seated.sort_unstable();
+        assert_eq!(seated, [(held, clerk), (step, WORK)]);
+
+        let map = place(graph, &[]).expect("placed");
+        let home_of = |slug: &str| {
+            map.documents
+                .iter()
+                .find(|document| document.slug == slug)
+                .map(|document| document.home.clone())
+        };
+        assert_eq!(
+            home_of(step),
+            Some(None),
+            "a seat leaves the home unchanged"
+        );
+        assert_eq!(home_of(WORK), Some(Some(TEAM.to_string())));
     }
 
     #[test]
@@ -830,6 +924,7 @@ mod tests {
                 id: LEAD.to_string(),
                 at,
                 title: TitleSide::Right,
+                group: None,
             }],
             groups: Vec::new(),
             extent: map_layout::Bounds {

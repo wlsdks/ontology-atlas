@@ -45,6 +45,12 @@ export interface OrganizationMapDocument {
    * the family is lit as one place, and a line between two families is drawn faint.
    */
   family?: string | null;
+  /**
+   * The group the layout stood it in: its family, or the loose group of documents with no unit
+   * round the one they stand with; none when it stands alone. In a folder with more than
+   * `BETWEEN_GROUP_LINES_AT_REST_MAX` lines between groups those lines rest undrawn.
+   */
+  group?: string | null;
   /** A unit's parent and what its hub captions; absent on every other document. */
   unit?: OrganizationMapUnit;
 }
