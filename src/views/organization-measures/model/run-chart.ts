@@ -37,8 +37,8 @@ export interface RunChartGeometry {
   dayRange: { first: string; last: string };
   plot: { left: number; right: number; top: number; bottom: number };
   dots: RunChartDot[];
-  /** The line through the readings in order, in pieces split at each change of what is counted. */
-  segments: Array<Array<{ x: number; y: number }>>;
+  /** The line through the readings in order, in pieces split at each change of what is counted; `index` is the reading's. */
+  segments: Array<Array<{ index: number; x: number; y: number }>>;
   /** Where what is counted changed, inside the time axis. */
   breaks: number[];
   /** The target's level line, ending in a tick at its judged day when it names one. */
@@ -147,7 +147,7 @@ export function runChartGeometry(measure: OrganizationMeasure, today: string, bo
   const changeDays = definitionChanges.map(dayOf);
   const segments: RunChartGeometry['segments'] = [];
   if (dots.length > 1) {
-    let piece = [{ x: dots[0].x, y: dots[0].y }];
+    let piece = [{ index: 0, x: dots[0].x, y: dots[0].y }];
     for (let i = 1; i < dots.length; i += 1) {
       const before = dayOf(readings[i - 1].when);
       const after = dayOf(readings[i].when);
@@ -155,7 +155,7 @@ export function runChartGeometry(measure: OrganizationMeasure, today: string, bo
         segments.push(piece);
         piece = [];
       }
-      piece.push({ x: dots[i].x, y: dots[i].y });
+      piece.push({ index: i, x: dots[i].x, y: dots[i].y });
     }
     segments.push(piece);
   }
@@ -185,6 +185,37 @@ export function runChartGeometry(measure: OrganizationMeasure, today: string, bo
     differs,
     valueLabels: spreadLabels(labels, labelGap, plot.top, plot.bottom),
   };
+}
+
+/** One straight stroke of the line, between two neighbouring marks. */
+export interface RunChartStroke {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+/**
+ * The line as strokes that stop short of the marks they join. `clearance(index)` is how far from
+ * that reading's centre a stroke ends, so the line stands the same gap off every mark, whatever
+ * rings the mark wears, and never runs through one. Two marks whose clearances meet get no stroke.
+ */
+export function strokesClearOfMarks(segments: RunChartGeometry['segments'], clearance: (index: number) => number): RunChartStroke[] {
+  const strokes: RunChartStroke[] = [];
+  for (const segment of segments) {
+    for (let i = 1; i < segment.length; i += 1) {
+      const from = segment[i - 1];
+      const to = segment[i];
+      const length = Math.hypot(to.x - from.x, to.y - from.y);
+      const start = clearance(from.index);
+      const end = clearance(to.index);
+      if (length <= start + end) continue;
+      const ux = (to.x - from.x) / length;
+      const uy = (to.y - from.y) / length;
+      strokes.push({ x1: from.x + ux * start, y1: from.y + uy * start, x2: to.x - ux * end, y2: to.y - uy * end });
+    }
+  }
+  return strokes;
 }
 
 /** The horizontal extent of a label on the time axis. */

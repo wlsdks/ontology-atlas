@@ -155,7 +155,10 @@ test('keyboard creation returns focus without writing', async ({ browser }) => {
   await expect(page.getByTestId('first-run-create')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('first-run-shape')).toBeFocused();
-  for (let index = 0; index < 4; index++) await page.keyboard.press('Tab');
+  // Every choice is a Tab stop and Back is the last one, however many kinds of folder there are.
+  const shapeControls = await page.getByTestId('first-run-shape').getByRole('button').count();
+  expect(shapeControls).toBeGreaterThan(1);
+  for (let index = 0; index < shapeControls; index++) await page.keyboard.press('Tab');
   await expect(page.getByTestId('first-run-shape-back')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('first-run-create-menu')).toBeFocused();
