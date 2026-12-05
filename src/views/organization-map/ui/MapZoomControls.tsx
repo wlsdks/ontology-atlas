@@ -6,7 +6,7 @@ import { ChromeTile, Tooltip } from '@/shared/ui';
 import type { OrganizationMapControls } from '@/widgets/organization-map';
 
 /**
- * The map's quiet zoom tiles at the bottom right, beside the panel when one is open: fit everything
+ * The map's quiet zoom tiles at the bottom right above the key, beside the panel when one is open: fit everything
  * back in view (the code map's fit tile, `ScanSearch`), then in and out. The same moves as `0`, `+`
  * and `-` on the canvas, for a person who never learns the keys.
  */
@@ -22,7 +22,7 @@ export function MapZoomControls({ controls, rightPx }: { controls: RefObject<Org
       role="group"
       aria-label={t('map.zoom')}
       data-testid="organization-map-zoom"
-      className="absolute bottom-4 flex flex-col gap-2"
+      className="absolute bottom-12 z-10 flex flex-col gap-2"
       style={{ right: rightPx }}
     >
       {tiles.map((tile) => (

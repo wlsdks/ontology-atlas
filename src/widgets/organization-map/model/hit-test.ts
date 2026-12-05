@@ -1,5 +1,6 @@
-import { nodeContains, nodeRadius, type NodeSizeTokens } from './node-shape';
+import { nodeContains } from './node-shape';
 import type { MapPoint, OrganizationMapDocument } from './organization-map-input';
+import { markRadius, type HubSizeTokens } from './title-box';
 
 /**
  * The document a press at world point `at` takes: the nearest whose drawn outline holds it. A mark
@@ -11,7 +12,7 @@ export function documentAt(
   documents: readonly OrganizationMapDocument[],
   positionOf: (slug: string) => MapPoint | null,
   scale: number,
-  tokens: NodeSizeTokens & { pickMinPx: number },
+  tokens: HubSizeTokens & { pickMinPx: number },
 ): string | null {
   const reach = tokens.pickMinPx / Math.max(scale, 1e-6);
   let inside: { slug: string; distance: number } | null = null;
@@ -22,7 +23,7 @@ export function documentAt(
     const dx = at.x - position.x;
     const dy = at.y - position.y;
     const distance = Math.hypot(dx, dy);
-    const radius = nodeRadius(document.degree, tokens);
+    const radius = markRadius(document, tokens);
     if (nodeContains(document.type, radius, dx, dy)) {
       if (!inside || distance < inside.distance) inside = { slug: document.slug, distance };
     } else if (radius < reach && distance <= reach && (!near || distance < near.distance)) {
@@ -45,9 +46,9 @@ export function onSelectionRing(
   document: OrganizationMapDocument,
   position: MapPoint,
   scale: number,
-  tokens: NodeSizeTokens & { pickMinPx: number },
+  tokens: HubSizeTokens & { pickMinPx: number },
 ): boolean {
-  const radius = nodeRadius(document.degree, tokens);
+  const radius = markRadius(document, tokens);
   const dx = at.x - position.x;
   const dy = at.y - position.y;
   const safeScale = Math.max(scale, 1e-6);

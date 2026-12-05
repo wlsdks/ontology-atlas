@@ -11,6 +11,7 @@ export interface OrganizationMapTokens {
     titleAnchor: string;
     titleStrong: string;
     link: string;
+    linkFaint: string;
     linkLit: string;
     stub: string;
     ground: string;
@@ -19,8 +20,18 @@ export interface OrganizationMapTokens {
     differs: string;
     pastDue: string;
   };
+  /** The four pools' hues, and under reduced transparency their flat tints. */
+  pools: string[];
+  poolFlats: string[];
+  poolAlpha: number;
+  /** Reduced transparency: each pool is a flat, opaque tint. */
+  poolSolid: boolean;
   radius: number;
   stepRatio: number;
+  hubRadiusTop: number;
+  hubRadiusChild: number;
+  titleMinPx: number;
+  lineClear: number;
   dotBelowPx: number;
   pickMinPx: number;
   titlePx: number;
@@ -59,6 +70,7 @@ export function readOrganizationMapTokens(element: Element): OrganizationMapToke
       titleAnchor: ink('title-anchor'),
       titleStrong: ink('title-strong'),
       link: ink('link'),
+      linkFaint: ink('link-faint'),
       linkLit: ink('link-lit'),
       stub: ink('stub'),
       ground: ink('ground'),
@@ -67,8 +79,16 @@ export function readOrganizationMapTokens(element: Element): OrganizationMapToke
       differs: ink('differs'),
       pastDue: ink('past-due'),
     },
+    pools: [1, 2, 3, 4].map((index) => ink(`pool-${index}`)),
+    poolFlats: [1, 2, 3, 4].map((index) => ink(`pool-flat-${index}`)),
+    poolAlpha: num('pool-alpha', 0.13),
+    poolSolid: num('pool-solid', 0) > 0,
     radius: num('node-radius', 14),
     stepRatio: num('node-step-ratio', 1.26),
+    hubRadiusTop: num('hub-radius-top', 28),
+    hubRadiusChild: num('hub-radius-child', 22),
+    titleMinPx: num('title-min-px', 8),
+    lineClear: num('line-clear', 4),
     dotBelowPx: num('dot-below-px', 5),
     pickMinPx: num('pick-min-px', 6),
     titlePx: num('title-px', 11),
