@@ -213,7 +213,7 @@
     "goal": "目标"
   },
   "relations": {
-    "part_of": "上级组织",
+    "part_of": "归属",
     "then": "下一步",
     "changes": "要改变的工作",
     "ended": "撤销日期",
@@ -603,7 +603,7 @@
         "undoGeneral": "无法撤销，没有更改任何内容。"
       },
       "says": {
-        "part_of": "{from} 的上级是 {to}",
+        "part_of": "{from} 归属于 {to}",
         "then": "{from} 的下一步是 {to}",
         "changes": "{from} 要改变的工作是 {to}",
         "in": "{from} 隶属于 {to}",

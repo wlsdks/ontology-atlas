@@ -213,7 +213,7 @@
     "goal": "목표"
   },
   "relations": {
-    "part_of": "상위 조직",
+    "part_of": "속한 곳",
     "then": "다음 단계",
     "changes": "바꾸려는 업무",
     "ended": "없어진 날",
@@ -603,7 +603,7 @@
         "undoGeneral": "되돌리지 못했어요. 아무것도 바꾸지 않았어요."
       },
       "says": {
-        "part_of": "{from}의 상위 조직은 {to}",
+        "part_of": "{to}에 속한 {from}",
         "then": "{from}의 다음 단계는 {to}",
         "changes": "{from}에서 바꾸려는 업무는 {to}",
         "in": "{from}의 소속은 {to}",

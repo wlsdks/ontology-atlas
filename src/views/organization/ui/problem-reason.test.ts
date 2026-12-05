@@ -49,4 +49,15 @@ describe('the words of a step\'s order', () => {
     expect(ko.organization.relations.then).toBe('다음 단계');
     expect(ko.organization.relations.changes).toBe('바꾸려는 업무');
   });
+
+  it('says part_of in words as true of a step in its process as of a unit in a unit', () => {
+    // The label is looked up by `says` alone, so a step's document and the Map's hand form show
+    // these same words for a work: none of them may call the process an organization.
+    const organizationWord = { en: /organi[sz]ation/iu, ko: /조직/u, ja: /組織/u, zh: /组织/u };
+    for (const [locale, messages] of Object.entries(locales)) {
+      const forbidden = organizationWord[locale as keyof typeof organizationWord];
+      expect(messages.organization.relations.part_of, `${locale} relations.part_of`).not.toMatch(forbidden);
+      expect(messages.organization.map.hand.says.part_of, `${locale} map.hand.says.part_of`).not.toMatch(forbidden);
+    }
+  });
 });

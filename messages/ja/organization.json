@@ -213,7 +213,7 @@
     "goal": "目標"
   },
   "relations": {
-    "part_of": "上位組織",
+    "part_of": "上位",
     "then": "次のステップ",
     "changes": "変えようとする業務",
     "ended": "なくなった日",
@@ -603,7 +603,7 @@
         "undoGeneral": "元に戻せませんでした。何も変えていません。"
       },
       "says": {
-        "part_of": "{from}の上位組織は{to}",
+        "part_of": "{from}の上位は{to}",
         "then": "{from}の次のステップは{to}",
         "changes": "{from}で変えようとする業務は{to}",
         "in": "{from}の所属は{to}",
