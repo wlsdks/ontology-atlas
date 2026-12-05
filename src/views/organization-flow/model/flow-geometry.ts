@@ -2,12 +2,17 @@ import type { Basis, FlowArrow, FlowStep, ProcessFlow } from '@/shared/lib/vault
 
 /**
  * One process's flow as pixels: rows of doers top to bottom, steps left to right by their layer,
- * arrows between them, the gate on the way out of a step, and every word the drawing sets, each
- * in a box. Order, rows, layers and marks are the answer's (`organization_flow`); this file only
- * places them. An arrow is one smooth curve from the right of the mark it leaves to the left of
- * the mark it enters: straight within a row, one S between rows, an arc above a row for a skip,
- * an arc under it for a return. A curve that would meet a mark or a word moves its columns apart
- * until none does.
+ * arrows between them, the gates on the way out of a step, and every word the drawing sets, each
+ * in a box. Order, rows, layers, marks and counts are the answer's (`organization_flow`); this
+ * file only places them, because the sizes of words are the browser's.
+ *
+ * It is built by construction, never searched. `settleFlow` runs once per process and type: it
+ * measures each word set once, wraps each condition with at most a handful of greedy passes,
+ * gives each arrow one fixed shape and its lanes, sizes columns, gaps and rows to what they hold,
+ * draws, and checks each piece only against what stands in the columns it spans. Its work is
+ * linear in steps plus arrows, times the columns one arrow spans and the few things one column
+ * holds; nothing repeats when something does not fit. `spreadFlow` moves the settled drawing
+ * into a window's width by arithmetic, so a resize measures nothing.
  */
 
 export interface Point {
@@ -190,6 +195,8 @@ export interface ArrowPlace {
   /** Its length, start to tip. */
   length: number;
   label: ArrowLabelPlace | null;
+  /** Its pieces from `start`, each a line or one cubic: the fixed shape it was drawn from. */
+  pieces: Piece[];
 }
 
 /** A mark an arrow must keep clear of: a step's disc or a gate's diamond. */
@@ -268,7 +275,7 @@ export function distanceToMark(point: Point, mark: MarkPlace): number {
 }
 
 /** A path as pieces: straight lines and cubic curves, each from the last piece's end. */
-type Piece = { kind: 'line'; to: Point } | { kind: 'cubic'; c1: Point; c2: Point; to: Point };
+export type Piece = { kind: 'line'; to: Point } | { kind: 'cubic'; c1: Point; c2: Point; to: Point };
 
 function cubicAt(p0: Point, c1: Point, c2: Point, p3: Point, t: number): Point {
   const u = 1 - t;
@@ -377,7 +384,7 @@ interface StepWords {
   title: string;
   chips: Array<{ slug: string; text: string; width: number; only: Basis | null }>;
   takes: { values: Array<{ value: string; bases: Basis[] }>; width: number; differ: boolean } | null;
-  gate: { slug: string; title: string; lines: Array<Omit<GateLine, 'box'> & { width: number }> } | null;
+  gates: Array<{ slug: string; title: string; lines: Array<Omit<GateLine, 'box'> & { width: number }> }>;
   commitments: Array<{ slug: string; title: string; pastDue: boolean; due: string | null; width: number; about: string }>;
   goals: Array<{ slug: string; title: string; detail: string | null; verdict: string | null; width: number }>;
   width: number;
@@ -425,28 +432,23 @@ function wordsOf(flow: ProcessFlow, step: FlowStep, measure: MeasureText, words:
     ? null
     : {
       values: takesValues,
-      differ: takesValues.length > 1,
-      width: CLOCK + 6 + takesValues.reduce((sum, value) => sum + SAMPLE + 6 + measure(value.value, 'label') + 10, 0) + (takesValues.length > 1 ? DIFFERS : 0),
+      differ: step.takesDiffer,
+      width: CLOCK + 6 + takesValues.reduce((sum, value) => sum + SAMPLE + 6 + measure(value.value, 'label') + 10, 0) + (step.takesDiffer ? DIFFERS : 0),
     };
-  const need = flow.gates.find((gate) => gate.step === step.slug) ?? null;
-  const gate = need
-    ? {
-      slug: need.slug,
-      title: need.title,
-      lines: [
-        { kind: 'title' as const, text: fitText(need.title, room - 16, 'label', measure), bases: [] as Basis[], differ: false },
-        ...need.thresholds.map((threshold) => ({ kind: 'threshold' as const, text: fitText(threshold.value, room - SAMPLE - 6 - DIFFERS - 6, 'label', measure), bases: threshold.bases, differ: need.thresholdsDiffer })),
-        ...(need.decidedBy.length > 0
-          ? [{ kind: 'decider' as const, text: fitText(words.decides(need.decidedBy.map((who) => who.title).join(', ')), room - SAMPLE - 6 - DIFFERS - 6, 'label', measure), bases: need.decidedBy.flatMap((who) => who.bases), differ: need.decidedByDiffers }]
-          : []),
-      ].map((line) => ({ ...line, width: (line.kind === 'title' ? 16 : SAMPLE + 6) + measure(line.text, 'label') + (line.differ ? 6 + DIFFERS : 0) })),
-    }
-    : null;
-  // Every line of a gate as wide as its widest, so the differs marks stand in one column at their right.
-  if (gate) {
-    const widest = Math.max(...gate.lines.map((line) => line.width));
-    for (const line of gate.lines) line.width = widest;
-  }
+  // Every decision the step needs, in the answer's order, each its own gate.
+  const gates = flow.gates.filter((entry) => entry.step === step.slug).map((need) => {
+    const lines = [
+      { kind: 'title' as const, text: fitText(need.title, room - 16, 'label', measure), bases: [] as Basis[], differ: false },
+      ...need.thresholds.map((threshold) => ({ kind: 'threshold' as const, text: fitText(threshold.value, room - SAMPLE - 6 - DIFFERS - 6, 'label', measure), bases: threshold.bases, differ: need.thresholdsDiffer })),
+      ...(need.decidedBy.length > 0
+        ? [{ kind: 'decider' as const, text: fitText(words.decides(need.decidedBy.map((who) => who.title).join(', ')), room - SAMPLE - 6 - DIFFERS - 6, 'label', measure), bases: need.decidedBy.flatMap((who) => who.bases), differ: need.decidedByDiffers }]
+        : []),
+    ].map((line) => ({ ...line, width: (line.kind === 'title' ? 16 : SAMPLE + 6) + measure(line.text, 'label') + (line.differ ? 6 + DIFFERS : 0) }));
+    // Every line of a gate as wide as its widest, so the differs marks stand in one column at their right.
+    const widest = Math.max(...lines.map((line) => line.width));
+    for (const line of lines) line.width = widest;
+    return { slug: need.slug, title: need.title, lines };
+  });
   const systems = new Set(step.systems.map((system) => system.slug));
   const commitments = flow.commitments
     .filter((commitment) => commitment.about === step.slug || systems.has(commitment.about))
@@ -469,12 +471,12 @@ function wordsOf(flow: ProcessFlow, step: FlowStep, measure: MeasureText, words:
     measure(title, 'title'),
     chipsWidth,
     takes?.width ?? 0,
-    ...(gate?.lines.map((line) => line.width) ?? []),
+    ...gates.flatMap((gate) => gate.lines.map((line) => line.width)),
     ...commitments.map((commitment) => commitment.width),
     ...goals.map((goal) => goal.width),
-    gate ? 2 * FLOW.radius + FLOW.gateLead + 2 * FLOW.gateTip : 0,
+    2 * FLOW.radius + gates.length * (FLOW.gateLead + 2 * FLOW.gateTip),
   );
-  return { title, chips, takes, gate, commitments, goals, width };
+  return { title, chips, takes, gates, commitments, goals, width };
 }
 
 /** Which lines a row's steps set under their marks, so every chip of a row stands on one line. */
@@ -488,7 +490,7 @@ function wordsBelow(lines: RowLines, said: StepWords): number {
   let height = FLOW.radius + 8 + FLOW.titleHeight;
   if (lines.chips) height += 4 + FLOW.chipHeight;
   if (lines.takes) height += 4 + FLOW.lineHeight;
-  if (said.gate) height += 6 + said.gate.lines.length * FLOW.lineHeight;
+  if (said.gates.length > 0) height += 6 + said.gates.reduce((sum, gate) => sum + gate.lines.length, 0) * FLOW.lineHeight;
   if (said.commitments.length > 0) height += 8 + said.commitments.length * FLOW.lineHeight;
   return height;
 }
@@ -499,46 +501,59 @@ function goalsAbove(said: StepWords): number {
   return FLOW.radius + 10 + said.goals.reduce((sum, goal) => sum + (goal.detail ? 2 : 1) * FLOW.labelHeight + 4, 0);
 }
 
-/** `text` in lines no wider than `width`, broken between words; a word wider than that keeps a line of its own. */
+/**
+ * `text` in lines no wider than `width`, broken between words, greedily; a word wider than that
+ * breaks between its characters. With more than one line it tries at most `EVEN_TRIES` narrower
+ * widths for lines of about one length, keeping the line count. No recursion: a handful of passes
+ * over the words, each measuring every word once.
+ */
 export function wrapText(text: string, width: number, font: FlowFont, measure: MeasureText): string[] {
-  const lines: string[] = [];
-  let line = '';
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const next = line ? `${line} ${word}` : word;
-    if (line && measure(next, font) > width) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const greedy = (room: number): string[] => {
+    const lines: string[] = [];
+    let line = '';
+    for (const word of words) {
+      const next = line ? `${line} ${word}` : word;
+      if (!line || measure(next, font) <= room) {
+        line = next;
+        continue;
+      }
       lines.push(line);
       line = word;
+    }
+    if (line) lines.push(line);
+    // A word wider than the room, as in a language written without spaces, breaks between its characters.
+    return lines.flatMap((entry) => (entry.includes(' ') || measure(entry, font) <= room ? [entry] : breakWord(entry, room, font, measure)));
+  };
+  const lines = greedy(width);
+  if (lines.length < 2) return lines.length > 0 ? lines : [''];
+  const longest = Math.max(...lines.map((line) => measure(line, font)));
+  let best = lines;
+  for (let attempt = 1; attempt <= EVEN_TRIES; attempt += 1) {
+    const even = greedy(longest - (attempt * longest) / (2 * EVEN_TRIES));
+    if (even.length !== lines.length) break;
+    best = even;
+  }
+  return best;
+}
+
+/** `word` in pieces no wider than `room`, broken between characters: one measure a character. */
+function breakWord(word: string, room: number, font: FlowFont, measure: MeasureText): string[] {
+  const pieces: string[] = [];
+  let piece = '';
+  for (const character of Array.from(word)) {
+    if (piece && measure(piece + character, font) > room) {
+      pieces.push(piece);
+      piece = character;
     } else {
-      line = next;
+      piece += character;
     }
   }
-  if (line) lines.push(line);
-  if (lines.length < 2) return lines.length > 0 ? lines : [''];
-  // As many lines as the width needs, each about as long as the others, so no word stands alone.
-  const whole = measure(text, font);
-  for (let narrower = Math.ceil(whole / lines.length); narrower < width; narrower += 4) {
-    const even = wrapText(text, narrower, font, measure);
-    if (even.length === lines.length) return even;
-  }
-  return lines;
+  if (piece) pieces.push(piece);
+  return pieces;
 }
 
-/** Each arrow's ends and kind, before it is drawn. */
-interface Planned {
-  index: number;
-  arrow: FlowArrow;
-  source: MarkPlace;
-  fromStep: StepPlace;
-  target: StepPlace;
-  route: ArrowRoute;
-}
-
-/** An S between rows may keep level longer at either end, so it passes a step's words before it turns. */
-const CURVE_HANDLES: ReadonlyArray<[number, number]> = [[0.5, 0.5], [0.7, 0.3], [0.3, 0.7], [0.9, 0.15], [0.15, 0.9], [0.75, 0.75], [0.35, 0.35]];
-/** How far a return reaches right of its start, and left of its end, before it turns. */
-const RETURN_REACH: ReadonlyArray<[number, number]> = [[90, 70], [140, 100], [200, 140], [260, 180]];
-
-const LABEL_AT = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82];
+const EVEN_TRIES = 4;
 
 const unionBox = (boxes: readonly Box[]): Box => ({
   left: Math.min(...boxes.map((entry) => entry.left)),
@@ -547,13 +562,89 @@ const unionBox = (boxes: readonly Box[]): Box => ({
   bottom: Math.max(...boxes.map((entry) => entry.bottom)),
 });
 
+/** A point that moves with one column when the columns spread: `at` is its column (a gap moves with the column on its left; -1 is the margin). */
+interface Anchored extends Point {
+  at: number;
+}
+
+type AnchoredPiece = { kind: 'line'; to: Anchored } | { kind: 'cubic'; c1: Anchored; c2: Anchored; to: Anchored };
+
+interface SettledArrow {
+  index: number;
+  arrow: FlowArrow;
+  route: ArrowRoute;
+  start: Anchored;
+  pieces: AnchoredPiece[];
+  label: { text: string; lines: string[]; basis: Basis; box: Box; at: number } | null;
+}
+
+interface SettledStep {
+  place: StepPlace;
+  gates: GatePlace[];
+}
+
+/** What settling a process cost, for the tests to bound. */
+export interface SettleWork {
+  /** Each test of one piece of an arrow against one mark or box near it. */
+  checks: number;
+  /** Pieces that came nearer a mark or a word than the drawing allows; none by construction. */
+  blocked: number;
+}
+
+/** A process settled once: every place at the columns' closest positions, each tied to the column it moves with. */
+export interface SettledFlow {
+  columns: number;
+  /** The compact drawing's width. */
+  width: number;
+  height: number;
+  rows: FlowRowPlace[];
+  steps: SettledStep[];
+  arrows: SettledArrow[];
+  work: SettleWork;
+}
+
+/** Lanes in one gap stand this far apart. */
+const LANE = 12;
+/** How far an S or a turn reaches either side of its lane. */
+const SPAN = 20;
+/** The least gap between two columns, and the room either side of what a gap holds. */
+const GAP_MIN = 56;
+const GAP_PAD = 14;
+/** A skip or return lane's height in its row. */
+const ROW_LANE = 12;
+/** How far a mark's ports fan either side of its line. */
+const FAN_REACH = FLOW.radius + FLOW.gap - 3;
+/** Points each curved piece is checked at. */
+const CURVE_CHECKS = 12;
+
 /**
- * Places `flow`: rows (only doers that hold a step, in the answer's order, then "not known yet"),
- * columns by layer (two steps of one layer in one row side by side), the words under each mark,
- * the gates, and the arrows. `measure` answers a text's width in its type; `room` is the width the
- * drawing may spread its columns over, never past `FLOW.spread` more a column.
+ * Where a lane's ends stand in its rows, as one number: four per row, top to bottom its skip
+ * lane, its conditions, its marks' line, its return lane.
  */
-export function flowGeometry(flow: ProcessFlow, measure: MeasureText, words: FlowWords, room = 0): FlowGeometry {
+const LEVEL = { skip: 0, label: 1, port: 2, return: 3 } as const;
+const levelOf = (row: number, at: keyof typeof LEVEL) => row * 4 + LEVEL[at];
+
+/**
+ * Settles `flow` once, by construction, as layered flow drawings are made. Columns are the
+ * answer's layers (two steps of one layer in one row stand side by side) and rows its doers' rows.
+ * Each arrow takes one fixed shape: straight along its row; an S down or up a lane of the gap
+ * right of its source; an arc up through its row's skip lane, or through its target's row's
+ * when that row is taken on the way; a turn down through its row's return lane and up again in the
+ * gap left of its target. A condition stands over its arrow where it leaves its source, from the
+ * mark's right, stacked upward when the source has several. Room is reserved, never searched: a
+ * gap is as wide as its lanes plus the part of its conditions reaching past the column, its lanes
+ * starting right of a condition only when one of them climbs past it; a row is as tall as its
+ * words, its conditions and its lanes.
+ *
+ * Work, bounded and counted: each word set measured once, each condition at most
+ * `EVEN_TRIES + 1` passes over its words; one pass gives arrows their lanes, one sizes columns,
+ * gaps and rows, one draws each arrow from its shape. The check pass tests each piece only
+ * against the marks and words of the columns it spans, its rows when it runs level: about steps
+ * plus arrows times the columns an arrow spans times the few things standing in one column.
+ * Nothing repeats on failure. A resize never comes back here: `spreadFlow` moves the result.
+ */
+export function settleFlow(flow: ProcessFlow, measure: MeasureText, words: FlowWords): SettledFlow {
+  const work: SettleWork = { checks: 0, blocked: 0 };
   const several = processBases(flow).length > 1;
   const held = new Set(flow.steps.map((step) => step.row));
   const rows = flow.rows.filter((row) => held.has(row?.slug ?? null));
@@ -563,398 +654,483 @@ export function flowGeometry(flow: ProcessFlow, measure: MeasureText, words: Flo
   // Columns: each layer as many columns wide as the most steps it puts in one row.
   const layers = [...new Set(flow.steps.map((step) => step.layer))].sort((a, b) => a - b);
   const subIndex = new Map<string, number>();
-  const widthOfLayer = new Map<number, number>();
+  const firstColumn = new Map<number, number>();
+  let columns = 0;
   for (const layer of layers) {
     const perRow = new Map<number, number>();
     for (const step of flow.steps) {
       if (step.layer !== layer) continue;
-      const row = rowOf(step);
-      const taken = perRow.get(row) ?? 0;
+      const taken = perRow.get(rowOf(step)) ?? 0;
       subIndex.set(step.slug, taken);
-      perRow.set(row, taken + 1);
+      perRow.set(rowOf(step), taken + 1);
     }
-    widthOfLayer.set(layer, Math.max(1, ...perRow.values()));
-  }
-  const firstColumn = new Map<number, number>();
-  let columns = 0;
-  for (const layer of layers) {
     firstColumn.set(layer, columns);
-    columns += widthOfLayer.get(layer) ?? 1;
+    columns += Math.max(1, ...perRow.values());
   }
   const columnOf = (step: FlowStep) => (firstColumn.get(step.layer) ?? 0) + (subIndex.get(step.slug) ?? 0);
   const stepWords = new Map(flow.steps.map((step) => [step.slug, wordsOf(flow, step, measure, words, several)]));
-  const contentWidth = (step: FlowStep) => Math.max(2 * FLOW.radius, stepWords.get(step.slug)!.width);
   const bySlug = new Map(flow.steps.map((step) => [step.slug, step]));
+  const heldAt = rows.map(() => new Set<number>());
+  for (const step of flow.steps) heldAt[rowOf(step)]!.add(columnOf(step));
+  /** Whether `row` holds no step from column `from` through `to`, both included. */
+  const rowFree = (row: number, from: number, to: number) => {
+    for (let column = from; column <= to; column += 1) if (heldAt[row]!.has(column)) return false;
+    return true;
+  };
 
-  // What each arrow is, from the answer alone: a return or a way back runs under its row.
-  const kinds = new Map<number, ArrowRoute>();
+  // Each arrow's shape, lanes and condition: one pass.
+  interface Lane { plan: number; low: number; high: number }
+  interface Plan {
+    index: number;
+    arrow: FlowArrow;
+    from: FlowStep;
+    to: FlowStep;
+    route: ArrowRoute;
+    out: Lane | null;
+    into: Lane | null;
+    rowLane: number;
+    laneRow: number;
+    label: { text: string; lines: string[]; basis: Basis; width: number; height: number } | null;
+  }
+  const outLanes = new Map<number, Lane[]>();
+  const inLanes = new Map<number, Lane[]>();
+  const lane = (lanes: Map<number, Lane[]>, gap: number, plan: number, a: number, b: number): Lane => {
+    const taken = { plan, low: Math.min(a, b), high: Math.max(a, b) };
+    lanes.set(gap, [...(lanes.get(gap) ?? []), taken]);
+    return taken;
+  };
+  const skipLanes = rows.map(() => 0);
+  const returnLanes = rows.map(() => 0);
+  const plans: Plan[] = [];
   flow.arrows.forEach((arrow, index) => {
     const from = bySlug.get(arrow.from);
     const to = bySlug.get(arrow.to);
-    if (!from || !to) return;
-    if (arrow.returns || columnOf(to) <= columnOf(from)) kinds.set(index, 'return');
-    else if (rowOf(from) !== rowOf(to)) kinds.set(index, 'curve');
-    else kinds.set(index, flow.steps.some((step) => rowOf(step) === rowOf(from) && columnOf(step) > columnOf(from) && columnOf(step) < columnOf(to)) ? 'arc' : 'straight');
+    if (!from || !to || from.slug === to.slug) return;
+    const fromColumn = columnOf(from);
+    const toColumn = columnOf(to);
+    const fromRow = rowOf(from);
+    const toRow = rowOf(to);
+    const plan: Plan = { index, arrow, from, to, route: 'straight', out: null, into: null, rowLane: -1, laneRow: fromRow, label: null };
+    const order = plans.length;
+    if (arrow.returns || toColumn <= fromColumn) {
+      plan.route = 'return';
+      plan.rowLane = returnLanes[fromRow]!;
+      returnLanes[fromRow] = plan.rowLane + 1;
+      plan.out = lane(outLanes, fromColumn, order, levelOf(fromRow, 'port'), levelOf(fromRow, 'return'));
+      plan.into = lane(inLanes, toColumn - 1, order, levelOf(fromRow, 'return'), levelOf(toRow, 'port'));
+    } else if (fromRow === toRow && rowFree(fromRow, fromColumn + 1, toColumn - 1)) {
+      plan.route = 'straight';
+    } else if (fromRow === toRow) {
+      plan.route = 'arc';
+      plan.rowLane = skipLanes[fromRow]!;
+      skipLanes[fromRow] = plan.rowLane + 1;
+      plan.out = lane(outLanes, fromColumn, order, levelOf(fromRow, 'port'), levelOf(fromRow, 'skip'));
+      plan.into = lane(inLanes, toColumn - 1, order, levelOf(fromRow, 'skip'), levelOf(fromRow, 'port'));
+    } else if (rowFree(toRow, fromColumn, toColumn - 1)) {
+      plan.route = 'curve';
+      plan.out = lane(outLanes, fromColumn, order, levelOf(fromRow, 'port'), levelOf(toRow, 'port'));
+    } else {
+      // The target's row is taken on the way: the arrow crosses over in that row's skip lane.
+      plan.route = 'curve';
+      plan.laneRow = toRow;
+      plan.rowLane = skipLanes[toRow]!;
+      skipLanes[toRow] = plan.rowLane + 1;
+      plan.out = lane(outLanes, fromColumn, order, levelOf(fromRow, 'port'), levelOf(toRow, 'skip'));
+      plan.into = lane(inLanes, toColumn - 1, order, levelOf(toRow, 'skip'), levelOf(toRow, 'port'));
+    }
+    const condition = arrow.conditions[0];
+    if (condition) {
+      const lines = wrapText(condition.if, FLOW.labelWidth, 'label', measure);
+      const width = Math.max(...lines.map((line) => measure(line, 'label'))) + 2 * FLOW.labelPad;
+      plan.label = { text: condition.if, lines, basis: condition.basis, width, height: lines.length * FLOW.labelLine + 4 };
+    }
+    plans.push(plan);
   });
 
-  // Rows: each as tall as its own words, goals, arcs and returns need, never less than rowMin.
+  // Ports: a level arrow on the mark's own line, the rest spread above and below it in the order
+  // they head; two arrows between the same two marks share their ports.
+  const pairOf = (plan: Plan) => `${plan.arrow.from}>${plan.arrow.to}`;
+  const headingOut = (plan: Plan) => (plan.route === 'return' ? 2 : plan.route === 'arc' ? -2 : plan.route === 'curve' ? Math.sign(rowOf(plan.to) - rowOf(plan.from)) : 0);
+  const headingIn = (plan: Plan) => (plan.route === 'return' ? 2 : plan.route === 'arc' || (plan.route === 'curve' && plan.into) ? -2 : Math.sign(rowOf(plan.from) - rowOf(plan.to)));
+  const exitDy = new Map<number, number>();
+  const entryDy = new Map<number, number>();
+  const fan = (groups: Map<string, Plan[]>, heading: (plan: Plan) => number, into: Map<number, number>) => {
+    for (const group of groups.values()) {
+      const slots = [...new Map(group.map((plan) => [pairOf(plan), plan])).values()].sort((a, b) => heading(a) - heading(b) || a.index - b.index);
+      const level = slots.findIndex((plan) => heading(plan) === 0);
+      const centre = level >= 0 ? level : (slots.length - 1) / 2;
+      const spread = Math.min(FLOW.fan, slots.length > 1 ? (2 * FAN_REACH) / (slots.length - 1) : FLOW.fan);
+      const dyOf = new Map(slots.map((plan, order) => [pairOf(plan), Math.max(-FAN_REACH, Math.min(FAN_REACH, (order - centre) * spread))]));
+      for (const plan of group) into.set(plan.index, dyOf.get(pairOf(plan))!);
+    }
+  };
+  const bySource = new Map<string, Plan[]>();
+  const byTarget = new Map<string, Plan[]>();
+  for (const plan of plans) {
+    bySource.set(plan.from.slug, [...(bySource.get(plan.from.slug) ?? []), plan]);
+    byTarget.set(plan.to.slug, [...(byTarget.get(plan.to.slug) ?? []), plan]);
+  }
+  fan(bySource, headingOut, exitDy);
+  fan(byTarget, headingIn, entryDy);
+
+  // Sizes: one pass. Within a column everything is measured from its left edge.
+  const columnWidth = Array.from({ length: columns }, (): number => 2 * FLOW.radius);
+  for (const step of flow.steps) columnWidth[columnOf(step)] = Math.max(columnWidth[columnOf(step)]!, stepWords.get(step.slug)!.width);
+  // Where a source's conditions start, from its column's left: past its mark, its gates and its goals.
+  const labelStart = (step: FlowStep) => {
+    const said = stepWords.get(step.slug)!;
+    const gates = said.gates.length;
+    const marks = gates === 0 ? 2 * FLOW.radius : 2 * FLOW.radius + gates * (FLOW.gateLead + 2 * FLOW.gateTip);
+    return Math.max(marks, ...said.goals.map((goal) => goal.width)) + 8;
+  };
+  // The conditions of each source, bottom of the stack first: the arrow leaving highest sits lowest.
+  const stacks = new Map<string, Plan[]>();
+  for (const plan of plans) if (plan.label) stacks.set(plan.from.slug, [...(stacks.get(plan.from.slug) ?? []), plan]);
+  for (const stack of stacks.values()) stack.sort((a, b) => exitDy.get(a.index)! - exitDy.get(b.index)!);
+  const stackHeight = (slug: string) => (stacks.get(slug) ?? []).reduce((sum, plan) => sum + plan.label!.height + 4, 0);
+  /** Each gap's conditions as (row, right edge from the column's left). */
+  const gapLabels = new Map<number, Array<{ row: number; right: number }>>();
+  for (const [slug, stack] of stacks) {
+    const step = bySlug.get(slug)!;
+    const right = labelStart(step) + Math.max(...stack.map((plan) => plan.label!.width));
+    gapLabels.set(columnOf(step), [...(gapLabels.get(columnOf(step)) ?? []), { row: rowOf(step), right }]);
+  }
+  const lanesOf = (gap: number) => [...(outLanes.get(gap) ?? []), ...(inLanes.get(gap) ?? [])];
+  /** Where a gap's first lane may start, from its column's left: past the conditions any lane climbs by. */
+  const laneFloor = (gap: number) => {
+    const width = gap < 0 ? 0 : columnWidth[gap]!;
+    const climbed = (gapLabels.get(gap) ?? []).filter((label) => lanesOf(gap).some((entry) => entry.low < levelOf(label.row, 'label') && entry.high > levelOf(label.row, 'label')));
+    return Math.max(width, ...climbed.map((label) => label.right)) + GAP_PAD;
+  };
+  const lanesWidth = (gap: number) => {
+    const count = lanesOf(gap).length;
+    return count === 0 ? 0 : 2 * SPAN + (count - 1) * LANE;
+  };
+  const gapWidth = (gap: number) => {
+    const width = gap < 0 ? 0 : columnWidth[gap]!;
+    const labels = Math.max(width, ...(gapLabels.get(gap) ?? []).map((label) => label.right)) + GAP_PAD - width;
+    const lanes = lanesWidth(gap) === 0 ? 0 : laneFloor(gap) + lanesWidth(gap) + GAP_PAD - width;
+    return Math.max(gap === columns - 1 || gap < 0 ? FLOW.edge : GAP_MIN, labels, lanes);
+  };
+  const margin = gapWidth(-1);
+  const columnLeft: number[] = [];
+  let x = margin;
+  for (let column = 0; column < columns; column += 1) {
+    columnLeft.push(x);
+    x += columnWidth[column]! + gapWidth(column);
+  }
+  const width = Math.ceil(x);
+  const gapStart = (gap: number) => (gap < 0 ? 0 : columnLeft[gap]!);
+  // Out lanes stand left of in lanes, each in the order its arrow came.
+  const laneX = new Map<Lane, number>();
+  for (let gap = -1; gap < columns; gap += 1) lanesOf(gap).forEach((entry, order) => laneX.set(entry, gapStart(gap) + laneFloor(gap) + SPAN + order * LANE));
+
+  // Rows: skip lanes, room above the marks for goals and conditions, words, return lanes.
   const rowLines: RowLines[] = rows.map(() => ({ chips: false, takes: false }));
   for (const step of flow.steps) {
-    const lines = rowLines[rowOf(step)]!;
     const said = stepWords.get(step.slug)!;
-    if (said.chips.length > 0) lines.chips = true;
-    if (said.takes) lines.takes = true;
+    if (said.chips.length > 0) rowLines[rowOf(step)]!.chips = true;
+    if (said.takes) rowLines[rowOf(step)]!.takes = true;
   }
-  const above: number[] = rows.map(() => FLOW.above);
-  const below: number[] = rows.map(() => 0);
-  const returnsUnder = new Set<number>();
-  for (const step of flow.steps) {
-    const row = rowOf(step);
-    const said = stepWords.get(step.slug)!;
-    above[row] = Math.max(above[row]!, goalsAbove(said) + 8);
-    below[row] = Math.max(below[row]!, wordsBelow(rowLines[row]!, said));
-  }
-  flow.arrows.forEach((arrow, index) => {
-    const from = bySlug.get(arrow.from);
-    const to = bySlug.get(arrow.to);
-    if (!from || !to) return;
-    const row = rowOf(from);
-    if (kinds.get(index) === 'return') returnsUnder.add(row);
-    if (kinds.get(index) === 'arc') {
-      const passed = flow.steps.filter((step) => rowOf(step) === row && columnOf(step) > columnOf(from) && columnOf(step) < columnOf(to));
-      const label = arrow.conditions.length > 0 ? 2 * FLOW.labelLine + 8 : 0;
-      above[row] = Math.max(above[row]!, FLOW.radius + 12 + label, ...passed.map((step) => goalsAbove(stepWords.get(step.slug)!) + 14 + label));
-    }
-  });
   let rowTop = 0;
   const rowPlaces: FlowRowPlace[] = rows.map((row, index) => {
-    const needed = above[index]! + below[index]! + (returnsUnder.has(index) ? FLOW.returnRoom : FLOW.below);
+    const skip = skipLanes[index]! > 0 ? 8 + skipLanes[index]! * ROW_LANE : 0;
+    let above: number = FLOW.above;
+    let below: number = FAN_REACH + 4;
+    for (const step of flow.steps) {
+      if (rowOf(step) !== index) continue;
+      const said = stepWords.get(step.slug)!;
+      above = Math.max(above, goalsAbove(said) + 8, FAN_REACH + 6 + stackHeight(step.slug) + 6);
+      below = Math.max(below, wordsBelow(rowLines[index]!, said));
+    }
+    const returns = returnLanes[index]! > 0 ? 8 + returnLanes[index]! * ROW_LANE : 0;
+    const needed = skip + above + below + returns + FLOW.below;
     const height = Math.max(FLOW.rowMin, Math.ceil(needed));
-    // A row taller than it needs keeps a little of the spare room above its marks.
     const lift = Math.round((height - needed) * 0.4);
-    const place = { slug: row?.slug ?? null, title: row?.title ?? null, top: rowTop, height, markY: rowTop + above[index]! + lift };
+    const place = { slug: row?.slug ?? null, title: row?.title ?? null, top: rowTop, height, markY: rowTop + skip + above + lift };
     rowTop += height;
     return place;
   });
-  const height = rowTop;
+  const skipLaneY = (row: number, order: number) => rowPlaces[row]!.top + 8 + order * ROW_LANE + ROW_LANE / 2;
+  const returnLaneY = (row: number, order: number) => rowPlaces[row]!.top + rowPlaces[row]!.height - FLOW.below - 8 - order * ROW_LANE - ROW_LANE / 2;
 
-  // Columns, as close as the words of a row allow, then spread over the room.
-  const columnLeft: number[] = [];
-  for (let column = 0; column < columns; column += 1) {
-    let left = column === 0 ? FLOW.edge : columnLeft[column - 1]! + FLOW.spacing;
-    for (const step of flow.steps) {
-      if (columnOf(step) !== column) continue;
-      for (const before of flow.steps) {
-        if (rowOf(before) === rowOf(step) && columnOf(before) < column) left = Math.max(left, columnLeft[columnOf(before)]! + contentWidth(before) + FLOW.apart);
+  // Steps, their words and their gates: one pass.
+  const settledSteps: SettledStep[] = flow.steps.map((step, index) => {
+    const row = rowOf(step);
+    const column = columnOf(step);
+    const left = columnLeft[column]!;
+    const markY = rowPlaces[row]!.markY;
+    const said = stepWords.get(step.slug)!;
+    const lines = rowLines[row]!;
+    let top = markY + FLOW.radius + 8;
+    const titleBox = box(left, top, measure(said.title, 'title'), FLOW.titleHeight);
+    top += FLOW.titleHeight;
+    const chips: ChipPlace[] = [];
+    if (lines.chips) {
+      top += 4;
+      let chipLeft = left;
+      for (const chip of said.chips) {
+        chips.push({ slug: chip.slug, text: chip.text, only: chip.only, box: box(chipLeft, top, chip.width, FLOW.chipHeight) });
+        chipLeft += chip.width + FLOW.chipGap;
       }
+      top += FLOW.chipHeight;
     }
-    columnLeft.push(left);
-  }
-  const reach = (lefts: readonly number[]) => Math.max(0, ...flow.steps.map((step) => lefts[columnOf(step)]! + contentWidth(step))) + FLOW.edge;
-
-  // A curve or a condition that finds no room moves its target's column, and every column after it,
-  // right; once every arrow has room, the columns spread over what is left of the room.
-  let spread = false;
-  for (let attempt = 0; ; attempt += 1) {
-    const placed = place(columnLeft);
-    if (placed.crowded.size > 0 && attempt < 60) {
-      // Each column that lacked room moves away from the one before it.
-      for (const crowdedColumn of placed.crowded) for (let column = crowdedColumn; column < columns; column += 1) columnLeft[column] = columnLeft[column]! + FLOW.nudge;
-      continue;
+    let takes: TakesPlace | null = null;
+    if (lines.takes) {
+      top += 4;
+      if (said.takes) takes = { values: said.takes.values, differ: said.takes.differ, box: box(left, top, said.takes.width, FLOW.lineHeight) };
+      top += FLOW.lineHeight;
     }
-    if (spread || room <= placed.geometry.width || columns < 2) return placed.geometry;
-    spread = true;
-    const extra = Math.min(FLOW.spread, (room - placed.geometry.width) / (columns - 1));
-    for (let column = 1; column < columns; column += 1) columnLeft[column] = columnLeft[column]! + column * extra;
-  }
-
-  function place(lefts: readonly number[]): { geometry: FlowGeometry; crowded: Set<number> } {
-    const crowded = new Set<number>();
-    const crowd = (column: number) => {
-      if (column > 0) crowded.add(column);
-    };
-
-    // Steps and their words.
-    const wordBoxes: Array<{ owner: string; box: Box }> = [];
-    const steps: StepPlace[] = flow.steps.map((step, index) => {
-      const row = rowOf(step);
-      const column = columnOf(step);
-      const left = lefts[column]!;
-      const markY = rowPlaces[row]!.markY;
-      const said = stepWords.get(step.slug)!;
-      const lines = rowLines[row]!;
-      let top = markY + FLOW.radius + 8;
-      const titleBox = box(left, top, measure(said.title, 'title'), FLOW.titleHeight);
-      top += FLOW.titleHeight;
-      const chips: ChipPlace[] = [];
-      if (lines.chips) {
-        top += 4;
-        let chipLeft = left;
-        for (const chip of said.chips) {
-          chips.push({ slug: chip.slug, text: chip.text, only: chip.only, box: box(chipLeft, top, chip.width, FLOW.chipHeight) });
-          chipLeft += chip.width + FLOW.chipGap;
-        }
-        top += FLOW.chipHeight;
-      }
-      let takes: TakesPlace | null = null;
-      if (lines.takes) {
-        top += 4;
-        if (said.takes) takes = { values: said.takes.values, differ: said.takes.differ, box: box(left, top, said.takes.width, FLOW.lineHeight) };
-        top += FLOW.lineHeight;
-      }
-      if (said.gate) top += 6 + said.gate.lines.length * FLOW.lineHeight;
-      const commitments: CommitmentPlace[] = [];
-      if (said.commitments.length > 0) top += 8;
-      for (const commitment of said.commitments) {
-        const chip = chips.find((candidate) => candidate.slug === commitment.about);
-        commitments.push({
-          slug: commitment.slug,
-          title: commitment.title,
-          pastDue: commitment.pastDue,
-          due: commitment.due,
-          box: box(chip ? chip.box.left : left, top, commitment.width, FLOW.lineHeight),
-          tieFrom: chip ? { x: chip.box.left + 8, y: chip.box.bottom } : { x: left + 8, y: titleBox.bottom },
-        });
-        top += FLOW.lineHeight;
-      }
-      // Goals stack upwards from just above the mark, each its name and then its value and target.
-      let goalBottom = markY - FLOW.radius - 10;
-      const goals: GoalPlace[] = said.goals.map((goal) => {
-        const tall = (goal.detail ? 2 : 1) * FLOW.labelHeight;
-        const boxTop = goalBottom - tall;
-        goalBottom = boxTop - 4;
-        return { slug: goal.slug, title: goal.title, detail: goal.detail, verdict: goal.verdict, mark: { x: left + 6, y: boxTop + FLOW.labelHeight / 2 }, box: box(left, boxTop, goal.width, tall) };
-      });
-      wordBoxes.push({ owner: step.slug, box: titleBox });
-      for (const chip of chips) wordBoxes.push({ owner: step.slug, box: chip.box });
-      if (takes) wordBoxes.push({ owner: step.slug, box: takes.box });
-      for (const commitment of commitments) wordBoxes.push({ owner: step.slug, box: commitment.box });
-      for (const goal of goals) wordBoxes.push({ owner: step.slug, box: goal.box });
-      const extent = unionBox([box(left, markY - FLOW.radius, 2 * FLOW.radius, 2 * FLOW.radius), titleBox, ...chips.map((chip) => chip.box), ...(takes ? [takes.box] : []), ...commitments.map((entry) => entry.box), ...goals.map((goal) => goal.box)]);
-      return { slug: step.slug, index, step, row, column, x: left + FLOW.radius, y: markY, hollow: step.onlyWritten, title: said.title, titleBox, chips, takes, commitments, goals, extent };
-    });
-    const stepBySlug = new Map(steps.map((step) => [step.slug, step]));
-
-    // Gates: a diamond on the way out of the step, its lines under the step's words on their start line.
     const gates: GatePlace[] = [];
-    const marks: MarkPlace[] = steps.map((step) => ({ id: step.slug, kind: 'step', x: step.x, y: step.y }));
-    const gateOf = new Map<string, MarkPlace>();
-    for (const step of steps) {
-      const said = stepWords.get(step.slug)!.gate;
-      if (!said) continue;
-      const gx = step.x + FLOW.radius + FLOW.gateLead + FLOW.gateTip;
-      const lines = rowLines[step.row]!;
-      let top = step.titleBox.bottom + (lines.chips ? 4 + FLOW.chipHeight : 0) + (lines.takes ? 4 + FLOW.lineHeight : 0) + 6;
-      const placedLines: GateLine[] = said.lines.map((line) => {
-        const placedLine = { kind: line.kind, text: line.text, bases: line.bases, differ: line.differ, box: box(step.titleBox.left, top, line.width, FLOW.lineHeight) };
+    if (said.gates.length > 0) top += 6;
+    let leadStart: Point = { x: left + FLOW.radius + CLEAR, y: markY };
+    said.gates.forEach((gate, order) => {
+      const gx = left + 2 * FLOW.radius + (order + 1) * FLOW.gateLead + (2 * order + 1) * FLOW.gateTip;
+      const placedLines: GateLine[] = gate.lines.map((line) => {
+        const placedLine = { kind: line.kind, text: line.text, bases: line.bases, differ: line.differ, box: box(left, top, line.width, FLOW.lineHeight) };
         top += FLOW.lineHeight;
-        wordBoxes.push({ owner: step.slug, box: placedLine.box });
         return placedLine;
       });
-      const start = { x: step.x + CLEAR, y: step.y };
-      const end = { x: gx - FLOW.gateTip - FLOW.gap, y: step.y };
-      const { body, head } = withHead(sample(start, [{ kind: 'line', to: end }]));
-      gates.push({ step: step.slug, slug: said.slug, title: said.title, x: gx, y: step.y, lines: placedLines, lead: { d: pathData(body), start, end, head } });
-      const mark: MarkPlace = { id: `${step.slug}#gate`, kind: 'gate', x: gx, y: step.y };
-      marks.push(mark);
-      gateOf.set(step.slug, mark);
-      step.extent = unionBox([step.extent, box(gx - FLOW.gateTip, step.y - FLOW.gateTip, 2 * FLOW.gateTip, 2 * FLOW.gateTip), ...placedLines.map((line) => line.box)]);
-    }
-
-    // Arrows: their ends, then the ports on each mark's sides, then one curve each.
-    const planned: Planned[] = [];
-    flow.arrows.forEach((arrow, index) => {
-      const fromStep = stepBySlug.get(arrow.from);
-      const target = stepBySlug.get(arrow.to);
-      const route = kinds.get(index);
-      if (!fromStep || !target || !route) return;
-      planned.push({ index, arrow, source: gateOf.get(arrow.from) ?? marks.find((mark) => mark.id === arrow.from)!, fromStep, target, route });
+      const end = { x: gx - FLOW.gateTip - FLOW.gap, y: markY };
+      const { body, head } = withHead(sample(leadStart, [{ kind: 'line', to: end }]));
+      gates.push({ step: step.slug, slug: gate.slug, title: gate.title, x: gx, y: markY, lines: placedLines, lead: { d: pathData(body), start: leadStart, end, head } });
+      leadStart = { x: gx + FLOW.gateTip + FLOW.gap, y: markY };
     });
-    const pairOf = (entry: Planned) => `${entry.arrow.from}>${entry.arrow.to}`;
-    // A side's ports: a level arrow on the mark's own line, the rest spread above and below it; two
-    // arrows between the same two marks share their ports and part at mid-span instead.
-    const exitDy = new Map<number, number>();
-    const entryDy = new Map<number, number>();
-    const fanOut = (group: Planned[], heading: (entry: Planned) => number, into: Map<number, number>) => {
-      const slots = [...new Map(group.map((entry) => [pairOf(entry), entry])).values()].sort((a, b) => heading(a) - heading(b) || a.index - b.index);
-      const level = slots.findIndex((entry) => heading(entry) === 0);
-      const centre = level >= 0 ? level : (slots.length - 1) / 2;
-      const dyOf = new Map(slots.map((entry, order) => [pairOf(entry), (order - centre) * FLOW.fan]));
-      for (const entry of group) into.set(entry.index, dyOf.get(pairOf(entry))!);
-    };
-    const bySource = new Map<string, Planned[]>();
-    const byTarget = new Map<string, Planned[]>();
-    for (const entry of planned) {
-      if (entry.route === 'arc') continue;
-      bySource.set(entry.source.id, [...(bySource.get(entry.source.id) ?? []), entry]);
-      byTarget.set(entry.target.slug, [...(byTarget.get(entry.target.slug) ?? []), entry]);
+    const commitments: CommitmentPlace[] = [];
+    if (said.commitments.length > 0) top += 8;
+    for (const commitment of said.commitments) {
+      const chip = chips.find((candidate) => candidate.slug === commitment.about);
+      commitments.push({
+        slug: commitment.slug,
+        title: commitment.title,
+        pastDue: commitment.pastDue,
+        due: commitment.due,
+        box: box(chip ? chip.box.left : left, top, commitment.width, FLOW.lineHeight),
+        tieFrom: chip ? { x: chip.box.left + 8, y: chip.box.bottom } : { x: left + 8, y: titleBox.bottom },
+      });
+      top += FLOW.lineHeight;
     }
-    for (const group of bySource.values()) fanOut(group, (entry) => (entry.route === 'return' ? 2 : Math.sign(entry.target.y - entry.fromStep.y)), exitDy);
-    for (const group of byTarget.values()) fanOut(group, (entry) => (entry.route === 'return' ? 2 : Math.sign(entry.fromStep.y - entry.target.y)), entryDy);
-    const partOf = new Map<number, number>();
-    const pairs = new Map<string, Planned[]>();
-    for (const entry of planned) pairs.set(pairOf(entry), [...(pairs.get(pairOf(entry)) ?? []), entry]);
-    for (const group of pairs.values()) group.forEach((entry, order) => partOf.set(entry.index, (order - (group.length - 1) / 2) * 2 * FLOW.part));
+    let goalBottom = markY - FLOW.radius - 10;
+    const goals: GoalPlace[] = said.goals.map((goal) => {
+      const tall = (goal.detail ? 2 : 1) * FLOW.labelHeight;
+      const boxTop = goalBottom - tall;
+      goalBottom = boxTop - 4;
+      return { slug: goal.slug, title: goal.title, detail: goal.detail, verdict: goal.verdict, mark: { x: left + 6, y: boxTop + FLOW.labelHeight / 2 }, box: box(left, boxTop, goal.width, tall) };
+    });
+    const extent = unionBox([
+      box(left, markY - FLOW.radius, 2 * FLOW.radius, 2 * FLOW.radius),
+      titleBox,
+      ...chips.map((chip) => chip.box),
+      ...(takes ? [takes.box] : []),
+      ...commitments.map((entry) => entry.box),
+      ...goals.map((goal) => goal.box),
+      ...gates.flatMap((gate) => [box(gate.x - FLOW.gateTip, markY - FLOW.gateTip, 2 * FLOW.gateTip, 2 * FLOW.gateTip), ...gate.lines.map((line) => line.box)]),
+    ]);
+    const place: StepPlace = { slug: step.slug, index, step, row, column, x: left + FLOW.radius, y: markY, hollow: step.onlyWritten, title: said.title, titleBox, chips, takes, commitments, goals, extent };
+    return { place, gates };
+  });
+  const placeOf = new Map(settledSteps.map((entry) => [entry.place.slug, entry]));
 
-    const clearPath = (points: readonly Point[], own: ReadonlySet<string>) => points.every((point) =>
-      marks.every((mark) => distanceToMark(point, mark) >= (own.has(mark.id) ? FLOW.gap - 0.01 : FLOW.gap + FLOW.clear))
-      && wordBoxes.every((word) => distanceToBox(point, word.box) >= FLOW.clear));
-
-    const arrowsDrawn: Array<Omit<ArrowPlace, 'label'>> = planned.map((entry) => {
-      const { source, target, fromStep } = entry;
-      const targetMark: MarkPlace = { id: target.slug, kind: 'step', x: target.x, y: target.y };
-      const part = partOf.get(entry.index) ?? 0;
-      let start: Point;
-      let end: Point;
-      let shapes: Piece[][];
-      let fallback: Piece[][] = [];
-      if (entry.route === 'arc') {
-        start = portToward(source, { x: Math.SQRT1_2, y: -Math.SQRT1_2 });
-        end = portToward(targetMark, { x: -Math.SQRT1_2, y: -Math.SQRT1_2 });
-        // Over every mark it passes, and every goal set above one.
-        const passed = steps.filter((step) => step.row === fromStep.row && step.column > fromStep.column && step.column < target.column);
-        const ceiling = Math.min(...passed.map((step) => Math.min(step.y - CLEAR, ...step.goals.map((goal) => goal.box.top))));
-        const peak = Math.max(rowPlaces[fromStep.row]!.top + 6, ceiling - FLOW.clear - 6) + part;
-        const control = (peak - 0.125 * (start.y + end.y)) / 0.75;
-        shapes = [0.12, 0.25, 0.04].map((share) => {
-          const reachX = (end.x - start.x) * share;
-          return [{ kind: 'cubic', c1: { x: start.x + reachX, y: control }, c2: { x: end.x - reachX, y: control }, to: end }];
-        });
+  // Arrows: each drawn from its fixed shape, one pass.
+  const at = (point: Point, column: number): Anchored => ({ x: point.x, y: point.y, at: column });
+  /** An S from one height to another within one lane. */
+  const sCurve = (from: Anchored, to: Anchored): AnchoredPiece => ({ kind: 'cubic', c1: { x: (from.x + to.x) / 2, y: from.y, at: from.at }, c2: { x: (from.x + to.x) / 2, y: to.y, at: from.at }, to });
+  /** A turn that goes on past its lane and comes back to it at another height: a return's two bends. */
+  const uTurn = (from: Anchored, to: Anchored, reach: number): AnchoredPiece => ({ kind: 'cubic', c1: { x: from.x + reach, y: from.y, at: from.at }, c2: { x: to.x + reach, y: to.y, at: from.at }, to });
+  const settledArrows: SettledArrow[] = plans.map((plan) => {
+    const source = placeOf.get(plan.from.slug)!;
+    const target = placeOf.get(plan.to.slug)!;
+    const lastGate = source.gates[source.gates.length - 1];
+    const sourceMark: MarkPlace = lastGate
+      ? { id: `${plan.from.slug}#gate`, kind: 'gate', x: lastGate.x, y: lastGate.y }
+      : { id: plan.from.slug, kind: 'step', x: source.place.x, y: source.place.y };
+    const targetMark: MarkPlace = { id: plan.to.slug, kind: 'step', x: target.place.x, y: target.place.y };
+    const fromColumn = source.place.column;
+    const toColumn = target.place.column;
+    const start = at(sidePort(sourceMark, 1, exitDy.get(plan.index) ?? 0), fromColumn);
+    const end = at(sidePort(targetMark, -1, entryDy.get(plan.index) ?? 0), toColumn);
+    const pieces: AnchoredPiece[] = [];
+    if (plan.route === 'straight') {
+      if (Math.abs(start.y - end.y) < 0.01) pieces.push({ kind: 'line', to: end });
+      else pieces.push(sCurve(start, end));
+    } else {
+      const out = laneX.get(plan.out!)!;
+      const outStart = at({ x: out - SPAN, y: start.y }, fromColumn);
+      pieces.push({ kind: 'line', to: outStart });
+      if (plan.route === 'curve' && !plan.into) {
+        const turned = at({ x: out + SPAN, y: end.y }, fromColumn);
+        pieces.push(sCurve(outStart, turned), { kind: 'line', to: end });
       } else {
-        start = sidePort(source, 1, exitDy.get(entry.index) ?? 0);
-        end = sidePort(targetMark, -1, entryDy.get(entry.index) ?? 0);
-        const dx = end.x - start.x;
-        if (entry.route === 'return') {
-          // One arc under the row: below every word between its two ends.
-          const lo = Math.min(start.x, end.x) - 60;
-          const hi = Math.max(start.x, end.x) + 60;
-          const firstRow = Math.min(fromStep.row, target.row);
-          const lastRow = Math.max(fromStep.row, target.row);
-          const bandTop = rowPlaces[firstRow]!.top;
-          const bandBottom = rowPlaces[lastRow]!.top + rowPlaces[lastRow]!.height;
-          let floor = Math.max(start.y, end.y) + FLOW.radius + 10;
-          for (const word of wordBoxes) if (word.box.right > lo && word.box.left < hi && word.box.top >= bandTop && word.box.bottom <= bandBottom) floor = Math.max(floor, word.box.bottom + FLOW.clear + 8);
-          // Right past its own words, down under them, back left and up into the left of its target:
-          // two halves of one arc that meet level at its lowest point.
-          const near = wordBoxes.filter((word) => word.box.top >= bandTop && word.box.bottom <= bandBottom && word.box.right > start.x - 40 && word.box.left < start.x + 40);
-          const wordsRight = Math.max(start.x, ...near.map((word) => word.box.right));
-          shapes = [];
-          for (const [out, back] of RETURN_REACH) {
-            const turn = Math.max(start.x + out, wordsRight + 16 + out / 3);
-            const bottom = floor + part;
-            const corner = { x: Math.min(wordsRight, turn - 24), y: bottom };
-            const rise = { x: Math.max(end.x - back / 3, Math.min(corner.x - 1, end.x + back)), y: bottom };
-            shapes.push([
-              { kind: 'cubic', c1: { x: turn, y: start.y }, c2: { x: turn, y: bottom }, to: corner },
-              { kind: 'line', to: rise },
-              { kind: 'cubic', c1: { x: end.x - back, y: bottom }, c2: { x: end.x - back, y: end.y }, to: end },
-            ]);
-          }
-          fallback = [];
-        } else if (entry.route === 'straight' && Math.abs(start.y - end.y) < 0.01 && part === 0) {
-          shapes = [[{ kind: 'line', to: end }]];
+        const into = laneX.get(plan.into!)!;
+        const laneY = plan.route === 'return' ? returnLaneY(plan.laneRow, plan.rowLane) : skipLaneY(plan.laneRow, plan.rowLane);
+        if (plan.route === 'return') {
+          pieces.push(uTurn(outStart, at({ x: out - SPAN, y: laneY }, fromColumn), 2 * SPAN));
+          pieces.push({ kind: 'line', to: at({ x: into + SPAN, y: laneY }, toColumn - 1) });
+          pieces.push(uTurn(at({ x: into + SPAN, y: laneY }, toColumn - 1), at({ x: into + SPAN, y: end.y }, toColumn - 1), -2 * SPAN));
         } else {
-          const handles = entry.route === 'straight' ? [[0.5, 0.5] as [number, number]] : CURVE_HANDLES;
-          shapes = handles.map(([out, back]) => [{ kind: 'cubic', c1: { x: start.x + dx * out, y: start.y + part }, c2: { x: end.x - dx * back, y: end.y + part }, to: end }]);
-          // When no single S finds room, two halves of one that meet level at a point in the room
-          // between two rows' words, or above a row's marks.
-          fallback = [];
-          const firstRow = Math.min(fromStep.row, target.row);
-          const lastRow = Math.max(fromStep.row, target.row);
-          const levels: number[] = [];
-          for (let row = firstRow; row <= lastRow; row += 1) {
-            const place = rowPlaces[row]!;
-            levels.push(place.top + 6, place.top + (place.markY - place.top) * 0.45, place.top + place.height - 8);
-          }
-          // Where it turns: along the way, or in the room just before a column between its ends.
-          const turns = [0.5, 0.35, 0.65, 0.2, 0.8].map((share) => start.x + dx * share);
-          for (let column = fromStep.column + 1; column <= target.column; column += 1) turns.push(lefts[column]! - FLOW.apart / 2);
-          for (const level of levels) {
-            for (const turnX of turns) {
-              if (turnX <= start.x + 8 || turnX >= end.x - 8) continue;
-              const middle = { x: turnX, y: level + part };
-              for (const [out, back] of [[0.5, 0.5], [0.9, 0.2]] as const) {
-                const first = middle.x - start.x;
-                const second = (end.x - middle.x) * 0.5;
-                fallback.push([
-                  { kind: 'cubic', c1: { x: start.x + first * out, y: start.y + part }, c2: { x: middle.x - first * back, y: middle.y }, to: middle },
-                  { kind: 'cubic', c1: { x: middle.x + second, y: middle.y }, c2: { x: end.x - second, y: end.y + part }, to: end },
-                ]);
-              }
-            }
-          }
+          pieces.push(sCurve(outStart, at({ x: out + SPAN, y: laneY }, fromColumn)));
+          pieces.push({ kind: 'line', to: at({ x: into - SPAN, y: laneY }, toColumn - 1) });
+          pieces.push(sCurve(at({ x: into - SPAN, y: laneY }, toColumn - 1), at({ x: into + SPAN, y: end.y }, toColumn - 1)));
         }
+        pieces.push({ kind: 'line', to: end });
       }
-      const own = new Set([source.id, fromStep.slug, target.slug]);
-      const first = sample(start, shapes[0]!);
-      // The shortest curve that finds room: a single one first, two halves only when none does.
-      const shortest = (options: readonly Piece[][]) => {
-        let best: Point[] | undefined;
-        let bestLength = Infinity;
-        for (const pieces of options) {
-          const candidate = sample(start, pieces);
-          const length = pathLength(candidate);
-          if (length < bestLength && clearPath(candidate, own)) {
-            best = candidate;
-            bestLength = length;
-          }
-        }
-        return best;
-      };
-      let points = shortest(shapes) ?? shortest(fallback);
-      if (!points) {
-        points = first;
-        if (entry.route !== 'return') {
-          // Room is wanted somewhere along the way: every gap it crosses widens a little.
-          for (let column = fromStep.column + 1; column <= target.column; column += 1) crowd(column);
-        }
-      }
-      const { body, head } = withHead(points);
-      return { index: entry.index, arrow: entry.arrow, from: entry.arrow.from, to: entry.arrow.to, route: entry.route, d: pathData(body), points, start, end, head, length: pathLength(points) };
-    });
+    }
+    return { index: plan.index, arrow: plan.arrow, route: plan.route, start, pieces, label: null };
+  });
 
-    // Labels: each condition whole, wrapped, centred on its arrow at the first place along it where
-    // its box meets no mark, no word, no label placed before it and no other arrow.
-    const placedLabels: Box[] = [];
-    const arrows: ArrowPlace[] = arrowsDrawn.map((arrow) => {
-      const condition = arrow.arrow.conditions[0];
-      if (!condition) return { ...arrow, label: null };
-      const lines = wrapText(condition.if, FLOW.labelWidth, 'label', measure);
-      const width = Math.max(...lines.map((line) => measure(line, 'label'))) + 2 * FLOW.labelPad;
-      const tall = lines.length * FLOW.labelLine + 4;
-      const areaAt = (centre: Point) => box(centre.x - width / 2, centre.y - tall / 2, width, tall);
-      const fits = (area: Box) =>
-        marks.every((mark) => distanceToBox(mark, area) > FLOW.radius + 2)
-        && wordBoxes.every((word) => !boxesOverlap(word.box, area))
-        && placedLabels.every((label) => !boxesOverlap(label, area))
-        && arrowsDrawn.every((other) => other.index === arrow.index || other.points.every((point) => distanceToBox(point, area) > 2));
-      let chosen: { centre: Point; area: Box } | null = null;
-      for (const fraction of LABEL_AT) {
-        const centre = pointAlong(arrow.points, arrow.length * fraction);
-        const area = areaAt(centre);
-        if (fits(area)) {
-          chosen = { centre, area };
-          break;
-        }
-      }
-      if (!chosen) {
-        const centre = pointAlong(arrow.points, arrow.length / 2);
-        chosen = { centre, area: areaAt(centre) };
-        const target = steps.find((step) => step.slug === arrow.to);
-        if (target && arrow.route !== 'return') crowd(target.column);
-      }
-      placedLabels.push(chosen.area);
-      return { ...arrow, label: { text: condition.if, lines, basis: condition.basis, x: chosen.centre.x, y: chosen.centre.y, box: chosen.area } };
-    });
+  // Conditions: stacked upward over the source's ports, from past its mark, gates and goals.
+  plans.forEach((plan, order) => {
+    if (!plan.label) return;
+    const stack = stacks.get(plan.from.slug)!;
+    const source = placeOf.get(plan.from.slug)!;
+    let bottom = source.place.y - FAN_REACH - 6;
+    for (const below of stack) {
+      if (below === plan) break;
+      bottom -= below.label!.height + 4;
+    }
+    const left = columnLeft[source.place.column]! + labelStart(plan.from);
+    settledArrows[order]!.label = { text: plan.label.text, lines: plan.label.lines, basis: plan.label.basis, box: box(left, bottom - plan.label.height, plan.label.width, plan.label.height), at: source.place.column };
+  });
 
-    const right = Math.max(
-      reach(lefts),
-      ...wordBoxes.map((word) => word.box.right + FLOW.edge),
-      ...placedLabels.map((label) => label.right + FLOW.edge),
-      ...arrows.flatMap((arrow) => arrow.points.map((point) => point.x + FLOW.edge)),
-    );
-    return { geometry: { width: Math.ceil(right), height, rows: rowPlaces, steps, arrows, gates, marks, words: wordBoxes }, crowded };
+  checkClearance(settledSteps, settledArrows, columnLeft, rowPlaces, work);
+  return { columns, width, height: rowTop, rows: rowPlaces, steps: settledSteps, arrows: settledArrows, work };
+}
+
+/**
+ * Tests each arrow's pieces against what stands where it passes: a level line against the marks
+ * and words of its own row in the columns it spans, a curve at `CURVE_CHECKS` points against the
+ * column on either side of the gap it bends in. Every other arrow's condition counts as a word.
+ */
+function checkClearance(steps: readonly SettledStep[], arrows: readonly SettledArrow[], columnLeft: readonly number[], rows: readonly FlowRowPlace[], work: SettleWork): void {
+  type Standing = { owner: string; box: Box } | { owner: string; mark: MarkPlace };
+  const byColumn = new Map<number, Standing[]>();
+  const put = (column: number, entry: Standing) => byColumn.set(column, [...(byColumn.get(column) ?? []), entry]);
+  for (const { place, gates } of steps) {
+    const column = place.column;
+    put(column, { owner: place.slug, mark: { id: place.slug, kind: 'step', x: place.x, y: place.y } });
+    for (const area of [place.titleBox, ...place.chips.map((chip) => chip.box), ...(place.takes ? [place.takes.box] : []), ...place.commitments.map((entry) => entry.box), ...place.goals.map((goal) => goal.box)]) put(column, { owner: place.slug, box: area });
+    for (const gate of gates) {
+      put(column, { owner: place.slug, mark: { id: `${place.slug}#gate`, kind: 'gate', x: gate.x, y: gate.y } });
+      for (const line of gate.lines) put(column, { owner: place.slug, box: line.box });
+    }
   }
+  for (const arrow of arrows) if (arrow.label) put(arrow.label.at, { owner: `arrow:${arrow.index}`, box: arrow.label.box });
+  /** The column whose left edge is nearest left of `x`: a gap counts with the column on its left. */
+  const columnAt = (x: number) => {
+    let low = 0;
+    let high = columnLeft.length - 1;
+    if (x < (columnLeft[0] ?? 0)) return -1;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      if (columnLeft[mid]! <= x) low = mid;
+      else high = mid - 1;
+    }
+    return low;
+  };
+  const rowAt = (y: number) => rows.findIndex((row) => y >= row.top && y < row.top + row.height);
+  for (const arrow of arrows) {
+    const ends = new Set([arrow.arrow.from, arrow.arrow.to]);
+    const near = (point: Point, entry: Standing) => {
+      work.checks += 1;
+      if (entry.owner === `arrow:${arrow.index}`) return false;
+      // The marks it leaves and enters are its own ends: it starts and stops at their gap.
+      if ('mark' in entry) return !ends.has(entry.owner) && distanceToMark(point, entry.mark) < FLOW.gap - 0.5;
+      return distanceToBox(point, entry.box) < FLOW.clear;
+    };
+    let from: Point = arrow.start;
+    for (const piece of arrow.pieces) {
+      const points: Point[] = piece.kind === 'cubic'
+        ? Array.from({ length: CURVE_CHECKS }, (_, step) => cubicAt(from, piece.c1, piece.c2, piece.to, (step + 1) / (CURVE_CHECKS + 1)))
+        : [];
+      if (piece.kind === 'line') {
+        // A level line: walk the columns it spans, testing the boxes of its row at its height.
+        const row = rowAt(from.y);
+        const low = Math.min(from.x, piece.to.x);
+        const high = Math.max(from.x, piece.to.x);
+        for (let column = columnAt(low); column <= columnAt(high); column += 1) {
+          for (const entry of byColumn.get(column) ?? []) {
+            const area = 'box' in entry ? entry.box : { left: entry.mark.x - FLOW.radius, right: entry.mark.x + FLOW.radius, top: entry.mark.y - FLOW.radius, bottom: entry.mark.y + FLOW.radius };
+            if (row >= 0 && (area.bottom < rows[row]!.top || area.top > rows[row]!.top + rows[row]!.height)) continue;
+            const x = Math.max(low, Math.min(high, (area.left + area.right) / 2));
+            if (near({ x, y: from.y }, entry)) work.blocked += 1;
+          }
+        }
+      }
+      for (const point of points) {
+        const column = columnAt(point.x);
+        for (const entry of [...(byColumn.get(column) ?? []), ...(byColumn.get(column + 1) ?? [])]) if (near(point, entry)) work.blocked += 1;
+      }
+      from = piece.to;
+    }
+  }
+}
+
+/**
+ * The settled flow spread over `room`: each gap between two columns gains the same width, up to
+ * `FLOW.spread`, and everything moves with its column. Arithmetic only: nothing is measured or
+ * searched, so a resize costs one pass over the places.
+ */
+export function spreadFlow(settled: SettledFlow, room: number): FlowGeometry {
+  const extra = settled.columns > 1 && room > settled.width ? Math.min(FLOW.spread, (room - settled.width) / (settled.columns - 1)) : 0;
+  const shift = (column: number) => Math.max(0, column) * extra;
+  const moved = (point: Anchored): Point => ({ x: point.x + shift(point.at), y: point.y });
+  const movedBox = (area: Box, column: number): Box => ({ left: area.left + shift(column), top: area.top, right: area.right + shift(column), bottom: area.bottom });
+  const movedPoint = (point: Point, column: number): Point => ({ x: point.x + shift(column), y: point.y });
+
+  const steps: StepPlace[] = [];
+  const gates: GatePlace[] = [];
+  const marks: MarkPlace[] = [];
+  const words: Array<{ owner: string; box: Box }> = [];
+  for (const { place, gates: own } of settled.steps) {
+    const column = place.column;
+    const step: StepPlace = {
+      ...place,
+      x: place.x + shift(column),
+      titleBox: movedBox(place.titleBox, column),
+      chips: place.chips.map((chip) => ({ ...chip, box: movedBox(chip.box, column) })),
+      takes: place.takes ? { ...place.takes, box: movedBox(place.takes.box, column) } : null,
+      commitments: place.commitments.map((entry) => ({ ...entry, box: movedBox(entry.box, column), tieFrom: movedPoint(entry.tieFrom, column) })),
+      goals: place.goals.map((goal) => ({ ...goal, box: movedBox(goal.box, column), mark: movedPoint(goal.mark, column) })),
+      extent: movedBox(place.extent, column),
+    };
+    steps.push(step);
+    marks.push({ id: step.slug, kind: 'step', x: step.x, y: step.y });
+    words.push({ owner: step.slug, box: step.titleBox });
+    for (const chip of step.chips) words.push({ owner: step.slug, box: chip.box });
+    if (step.takes) words.push({ owner: step.slug, box: step.takes.box });
+    for (const entry of step.commitments) words.push({ owner: step.slug, box: entry.box });
+    for (const goal of step.goals) words.push({ owner: step.slug, box: goal.box });
+    own.forEach((gate, order) => {
+      const start = movedPoint(gate.lead.start, column);
+      const end = movedPoint(gate.lead.end, column);
+      const head = gate.lead.head.map((point) => movedPoint(point, column)) as [Point, Point, Point];
+      const lead = { d: pathData([start, { x: end.x - FLOW.headLength, y: end.y }]), start, end, head };
+      const lines = gate.lines.map((line) => ({ ...line, box: movedBox(line.box, column) }));
+      gates.push({ ...gate, x: gate.x + shift(column), lines, lead });
+      marks.push({ id: `${step.slug}#gate${order === 0 ? '' : order}`, kind: 'gate', x: gate.x + shift(column), y: gate.y });
+      for (const line of lines) words.push({ owner: step.slug, box: line.box });
+    });
+  }
+  const arrows: ArrowPlace[] = settled.arrows.map((arrow) => {
+    const start = moved(arrow.start);
+    const pieces: Piece[] = arrow.pieces.map((piece) => (piece.kind === 'line' ? { kind: 'line', to: moved(piece.to) } : { kind: 'cubic', c1: moved(piece.c1), c2: moved(piece.c2), to: moved(piece.to) }));
+    const points = sample(start, pieces);
+    const { body, head } = withHead(points);
+    const end = points[points.length - 1]!;
+    const label = arrow.label
+      ? (() => {
+        const area = movedBox(arrow.label.box, arrow.label.at);
+        return { text: arrow.label.text, lines: arrow.label.lines, basis: arrow.label.basis, x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2, box: area };
+      })()
+      : null;
+    return { index: arrow.index, arrow: arrow.arrow, from: arrow.arrow.from, to: arrow.arrow.to, route: arrow.route, d: pathData(body), points, start, end, head, length: pathLength(points), label, pieces };
+  });
+  return { width: Math.ceil(settled.width + extra * Math.max(0, settled.columns - 1)), height: settled.height, rows: settled.rows, steps, arrows, gates, marks, words };
+}
+
+/** `settleFlow` then `spreadFlow`: one process drawn for `room`. */
+export function flowGeometry(flow: ProcessFlow, measure: MeasureText, words: FlowWords, room = 0): FlowGeometry {
+  return spreadFlow(settleFlow(flow, measure, words), room);
 }
 
 /**

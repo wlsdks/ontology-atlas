@@ -16,7 +16,7 @@ import { DiffersMark, TypeGlyphSvg } from '@/widgets/organization-map';
 import { amountText, useMeasureFormat, VerdictMark, type MeasuresTranslate } from '@/widgets/organization-measure';
 
 import type { FindFlowArrival } from '../model/find-flow-arrival';
-import { arrivalWay, flowGeometry, processBases, walkSteps, type FlowWords, type StepPlace } from '../model/flow-geometry';
+import { arrivalWay, processBases, settleFlow, spreadFlow, walkSteps, type FlowWords, type StepPlace } from '../model/flow-geometry';
 import { useFindFlow } from '../model/use-find-flow';
 import { useFlowRead } from '../model/use-flow-read';
 import { useTextMeasure } from '../model/use-text-measure';
@@ -249,7 +249,9 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
     observer.observe(body);
     return () => observer.disconnect();
   }, []);
-  const geometry = useMemo(() => flowGeometry(flow, measure, words, room), [flow, measure, words, room]);
+  // Settled once per process and type; a resize only spreads the settled columns over the room.
+  const settled = useMemo(() => settleFlow(flow, measure, words), [flow, measure, words]);
+  const geometry = useMemo(() => spreadFlow(settled, room), [settled, room]);
 
   // The key: what is hovered or focused shows for as long as it is; what is pressed holds.
   const [hoveredBasis, setHoveredBasis] = useState<Basis | null>(null);
@@ -258,7 +260,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
   const keyContents: FlowKeyContents = useMemo(() => ({
     bases: processBases(flow),
     hollow: flow.steps.some((step) => step.onlyWritten),
-    differs: flow.steps.some((step) => step.takes.length > 1) || flow.gates.some((gate) => gate.thresholdsDiffer || gate.decidedByDiffers) || flow.count.differingClaims.length > 0,
+    differs: flow.steps.some((step) => step.takesDiffer) || flow.gates.some((gate) => gate.thresholdsDiffer || gate.decidedByDiffers) || flow.count.differingClaims.length > 0,
     notKnown: flow.steps.some((step) => step.noDoer),
   }), [flow]);
 

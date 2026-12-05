@@ -35,7 +35,7 @@ export function StepPanel({ flow, step, panelRef, takeFocus, onClose }: {
   const basisWord = (basis: Basis) => (basis === 'written' ? t('map.onPaper') : t(basis));
   const titleOf = (slug: string) => flow.steps.find((entry) => entry.slug === slug)?.title ?? slug;
   const next = flow.arrows.filter((arrow) => arrow.from === step.slug);
-  const gate = flow.gates.find((entry) => entry.step === step.slug) ?? null;
+  const gates = flow.gates.filter((entry) => entry.step === step.slug);
   const answer = (key: string, text: ReactNode, bases: readonly Basis[]) => (
     <dd key={key} className={LINE}>
       <span className="min-w-0 flex-1 break-words">{text}</span>
@@ -76,7 +76,7 @@ export function StepPanel({ flow, step, panelRef, takeFocus, onClose }: {
             </Row>
           ) : null}
           {step.takes.length > 0 ? (
-            <Row label={t('flow.takes')} count={step.takes.length} differs={step.takes.length > 1 ? t('map.differs') : null}>
+            <Row label={t('flow.takes')} count={step.takes.length} differs={step.takesDiffer ? t('map.differs') : null}>
               {step.takes.map((value, index) => answer(`${value.value}-${index}`, value.value, value.bases))}
             </Row>
           ) : null}
@@ -94,8 +94,8 @@ export function StepPanel({ flow, step, panelRef, takeFocus, onClose }: {
                 arrow.bases,
               ))}
           </Row>
-          {gate ? (
-            <Row label={t('flow.needs')} count={1 + gate.thresholds.length + (gate.decidedBy.length > 0 ? 1 : 0)} differs={gate.thresholdsDiffer || gate.decidedByDiffers ? t('map.differs') : null}>
+          {gates.map((gate) => (
+            <Row key={gate.slug} label={t('flow.needs')} count={1 + gate.thresholds.length + (gate.decidedBy.length > 0 ? 1 : 0)} differs={gate.thresholdsDiffer || gate.decidedByDiffers ? t('map.differs') : null}>
               <dd className={LINE}>
                 <TypeGlyphSvg type="decision" size={12} className="flex-none text-[color:var(--color-text-tertiary)]" />
                 <span className="min-w-0 flex-1 break-words">{gate.title}</span>
@@ -105,7 +105,7 @@ export function StepPanel({ flow, step, panelRef, takeFocus, onClose }: {
                 ? answer('decided-by', t('flow.decides', { who: gate.decidedBy.map((who) => who.title).join(', ') }), gate.decidedBy.flatMap((who) => who.bases))
                 : null}
             </Row>
-          ) : null}
+          ))}
         </dl>
       </div>
       <footer className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-[color:var(--color-divider)] px-4 py-3">

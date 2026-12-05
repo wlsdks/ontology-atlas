@@ -10,7 +10,10 @@ import {
   distanceToMark,
   FLOW,
   flowGeometry,
+  settleFlow,
+  spreadFlow,
   walkSteps,
+  wrapText,
   type FlowGeometry,
   type FlowWords,
   type MeasureText,
@@ -36,6 +39,7 @@ const step = (slug: string, layer: number, row: string | null, bases: Basis[] = 
   row,
   systems: [],
   takes: [],
+  takesDiffer: false,
   bases,
   onlyWritten: false,
   noDoer: row === null,
@@ -60,7 +64,7 @@ const process = (steps: FlowStep[], arrows: FlowArrow[], extra: Partial<ProcessF
     const row = entry.row ? { slug: entry.row, title: entry.row } : null;
     if (!rows.some((held) => (held?.slug ?? null) === (row?.slug ?? null))) rows.push(row);
   }
-  return { slug: 'p', title: 'P', steps, rows, arrows, gates: [], commitments: [], goals: [], count: { byBasis: [], differingClaims: [] }, ...extra };
+  return { slug: 'p', title: 'P', steps, rows, arrows, gates: [], commitments: [], goals: [], count: { byBasis: [], steps: steps.length, differingClaims: [] }, ...extra };
 };
 
 /** A branch of three: one step whose cases go three ways, by two seats, each way with its condition, meeting again. */
@@ -99,12 +103,31 @@ const LOOP = process(
   ],
 );
 
+/** A step that needs two decisions on its way out, each with its own threshold and decider. */
+const TWO_GATES = process(
+  [step('take', 0, 'desk'), step('weigh', 1, 'desk'), step('send', 2, 'desk')],
+  [arrow('take', 'weigh'), arrow('weigh', 'send', ['written'], { conditions: [{ basis: 'written', if: 'when both say yes' }] })],
+  {
+    gates: [
+      { step: 'weigh', slug: 'd/limit', title: 'Within the limit', thresholds: [{ value: 'up to 500', bases: ['written'] }], thresholdsDiffer: false, decidedBy: [{ slug: 'r/lead', title: 'Lead', bases: ['written'] }], decidedByDiffers: false },
+      { step: 'weigh', slug: 'd/fraud', title: 'Not a fraud case', thresholds: [], thresholdsDiffer: false, decidedBy: [{ slug: 'r/fraud', title: 'Fraud desk', bases: ['said'] }], decidedByDiffers: false },
+    ],
+  },
+);
+
 const SHAPES: Array<[string, ProcessFlow]> = [
   ['the golden claims process', CLAIMS],
   ['the golden process with one account', GOLDEN.processes[1]!],
   ['a branch of three', BRANCH],
   ['a loop', LOOP],
+  ['a step with two gates', TWO_GATES],
 ];
+
+/** The mark an arrow leaves: its step's last gate when it has any. */
+const exitOf = (drawing: FlowGeometry, slug: string) => {
+  const count = drawing.gates.filter((entry) => entry.step === slug).length;
+  return count === 0 ? slug : `${slug}#gate${count === 1 ? '' : count - 1}`;
+};
 
 const markOf = (drawing: FlowGeometry, id: string) => drawing.marks.find((mark) => mark.id === id)!;
 
@@ -123,14 +146,16 @@ describe('flowGeometry', () => {
   it.each(SHAPES)('starts and ends every arrow of %s exactly the gap from its marks', (_, flow) => {
     const drawing = flowGeometry(flow, measure, words);
     for (const placed of drawing.arrows) {
-      const gate = drawing.gates.find((entry) => entry.step === placed.from);
-      expect(distanceToMark(placed.start, markOf(drawing, gate ? `${placed.from}#gate` : placed.from))).toBeCloseTo(FLOW.gap, 2);
+      expect(distanceToMark(placed.start, markOf(drawing, exitOf(drawing, placed.from)))).toBeCloseTo(FLOW.gap, 2);
       expect(distanceToMark(placed.end, markOf(drawing, placed.to))).toBeCloseTo(FLOW.gap, 2);
       expect(placed.head[0]).toEqual(placed.end);
     }
     for (const gate of drawing.gates) {
-      expect(distanceToMark(gate.lead.start, markOf(drawing, gate.step))).toBeCloseTo(FLOW.gap, 2);
-      expect(distanceToMark(gate.lead.end, markOf(drawing, `${gate.step}#gate`))).toBeCloseTo(FLOW.gap, 2);
+      // Each gate's lead leaves the mark before it: the step, or the gate it follows.
+      const order = drawing.gates.filter((entry) => entry.step === gate.step).indexOf(gate);
+      const before = order === 0 ? gate.step : `${gate.step}#gate${order === 1 ? '' : order - 1}`;
+      expect(distanceToMark(gate.lead.start, markOf(drawing, before))).toBeCloseTo(FLOW.gap, 2);
+      expect(distanceToMark(gate.lead.end, markOf(drawing, `${gate.step}#gate${order === 0 ? '' : order}`))).toBeCloseTo(FLOW.gap, 2);
     }
   });
 
@@ -144,7 +169,7 @@ describe('flowGeometry', () => {
       for (const placed of drawing.arrows) {
         if (placed.index === entry.arrow) continue;
         const least = Math.min(...placed.points.map((point) => distanceToBox(point, entry.box)));
-        expect(least, `${placed.from} → ${placed.to} through ${entry.owner}`).toBeGreaterThan(0);
+        expect(least, `${placed.from} → ${placed.to} near ${entry.owner}`).toBeGreaterThanOrEqual(FLOW.clear - 0.01);
       }
     }
   });
@@ -179,16 +204,44 @@ describe('flowGeometry', () => {
     }
   });
 
-  it.each(SHAPES)('sets every condition of %s whole, wrapped at the label width, and draws each arrow as one curve', (_, flow) => {
+  it.each(SHAPES)('sets every condition of %s whole, wrapped at the label width', (_, flow) => {
     const drawing = flowGeometry(flow, measure, words);
     for (const placed of drawing.arrows) {
-      if (placed.label) {
-        expect(placed.label.lines.join(' ')).toBe(placed.arrow.conditions[0]!.if);
-        for (const line of placed.label.lines) if (line.includes(' ')) expect(measure(line, 'label')).toBeLessThanOrEqual(FLOW.labelWidth);
+      if (!placed.label) continue;
+      expect(placed.label.lines.join(' ')).toBe(placed.arrow.conditions[0]!.if);
+      for (const line of placed.label.lines) if (line.includes(' ')) expect(measure(line, 'label')).toBeLessThanOrEqual(FLOW.labelWidth);
+    }
+  });
+
+  it.each(SHAPES)('draws each arrow of %s from its fixed shape: level lines, and bends only in a gap between columns', (_, flow) => {
+    const drawing = flowGeometry(flow, measure, words, 1400);
+    const kinds: Record<string, string[][]> = {
+      straight: [['line'], ['cubic']],
+      curve: [['line', 'cubic', 'line'], ['line', 'cubic', 'line', 'cubic', 'line']],
+      arc: [['line', 'cubic', 'line', 'cubic', 'line']],
+      return: [['line', 'cubic', 'line', 'cubic', 'line']],
+    };
+    const columns = new Map<number, { left: number; right: number }>();
+    for (const placed of drawing.steps) {
+      const held = columns.get(placed.column);
+      columns.set(placed.column, { left: Math.min(held?.left ?? Infinity, placed.extent.left), right: Math.max(held?.right ?? -Infinity, placed.extent.right) });
+    }
+    for (const placed of drawing.arrows) {
+      const name = `${placed.from} → ${placed.to}`;
+      expect(kinds[placed.route], name).toContainEqual(placed.pieces.map((piece) => piece.kind));
+      let from = placed.start;
+      for (const piece of placed.pieces) {
+        if (piece.kind === 'line') {
+          expect(piece.to.y, `${name}: a line runs level`).toBeCloseTo(from.y, 6);
+        } else if (placed.route !== 'straight') {
+          // A bend stands wholly in one gap: no column's words share its span.
+          const low = Math.min(from.x, piece.c1.x, piece.c2.x, piece.to.x);
+          const high = Math.max(from.x, piece.c1.x, piece.c2.x, piece.to.x);
+          for (const [column, span] of columns) expect(high <= span.left || low >= span.right, `${name} bends inside column ${column}`).toBe(true);
+        }
+        from = piece.to;
       }
-      // One piece: a line or a single cubic, never a run of corners.
-      expect(placed.d.startsWith('M')).toBe(true);
-      expect(['straight', 'arc', 'curve', 'return']).toContain(placed.route);
+      expect(from).toEqual(placed.points[placed.points.length - 1]);
     }
   });
 
@@ -236,6 +289,82 @@ describe('flowGeometry', () => {
     const skip = flowGeometry(LOOP, measure, words).arrows.find((placed) => placed.from === 'draft' && placed.to === 'publish')!;
     expect(skip.route).toBe('arc');
     expect(Math.min(...skip.points.map((point) => point.y))).toBeLessThan(skip.start.y - FLOW.radius);
+  });
+});
+
+/** Twelve px a Hangul syllable, 6.4 anything else: about the app's label type. */
+const measureKorean: MeasureText = (text, font) => Array.from(text).reduce((sum, character) => sum + (/[\uac00-\ud7a3]/u.test(character) ? 12 : font === 'title' ? 7 : 6.4), 0);
+
+/** Counts every call of `measure`. */
+function counted(measure: MeasureText): { measure: MeasureText; calls: () => number } {
+  let calls = 0;
+  return { measure: (text, font) => { calls += 1; return measure(text, font); }, calls: () => calls };
+}
+
+/**
+ * A process of `count` steps zigzagging over four rows, each step using a system, every arrow on
+ * the way with a condition, a skip from every third step, and one return from the last step to
+ * the second.
+ */
+function zigzag(count: number): ProcessFlow {
+  const steps = Array.from({ length: count }, (_, index) => step(`s${index}`, index, `r${index % 4}`, ['written'], { systems: [{ slug: 's/sys', title: 'Claims system', bases: ['written'] }] }));
+  const arrows = [
+    ...steps.slice(1).map((_, index) => arrow(`s${index}`, `s${index + 1}`, ['written'], { conditions: [{ basis: 'written', if: `when case ${index} is open` }] })),
+    ...steps.flatMap((_, index) => (index % 3 === 0 && index + 2 < count ? [arrow(`s${index}`, `s${index + 2}`, ['seen'], { skips: [`s${index + 1}`] })] : [])),
+    arrow(`s${count - 1}`, 's1', ['written'], { returns: true, conditions: [{ basis: 'written', if: 'when a document is missing' }] }),
+  ];
+  return process(steps, arrows);
+}
+
+const LONG_ENGLISH = 'when the policy number is already on the form and the clerk sends it straight on';
+const LONG_KOREAN = '증권 번호가 이미 접수 양식에 적혀 있고 접수 담당자가 그 건을 바로 다음 담당자에게 넘기며 고객이 서류를 더 낼 필요가 없을 때';
+
+describe('settling a flow, counted', () => {
+  it.each([['English', LONG_ENGLISH, measure], ['Korean', LONG_KOREAN, measureKorean]] as const)('wraps a long %s condition with a handful of measures a word', (_, text, base) => {
+    expect(Array.from(text).length).toBeLessThanOrEqual(80);
+    const count = text.split(' ').length;
+    const wrap = counted(base);
+    const lines = wrapText(text, FLOW.labelWidth, 'label', wrap.measure);
+    expect(lines.join(' ')).toBe(text);
+    // One greedy pass, the longest line, and at most four narrower passes: six measures a word.
+    expect(wrap.calls()).toBeLessThanOrEqual(6 * count);
+    const settle = counted(base);
+    settleFlow(process([step('a', 0, 'r'), step('b', 1, 'r')], [arrow('a', 'b', ['written'], { conditions: [{ basis: 'written', if: text }] })]), settle.measure, words);
+    // The condition's wrap, then the two steps' titles and the condition's lines once more.
+    expect(settle.calls()).toBeLessThanOrEqual(6 * count + 2 * 8);
+  });
+
+  it('breaks a condition written without spaces between its characters, keeping it whole', () => {
+    const text = '保険番号がすでに用紙にあり担当者がそのまま次へ送るとき';
+    const lines = wrapText(text, 96, 'label', measureKorean);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join('')).toBe(text);
+    for (const line of lines) expect(measureKorean(line, 'label')).toBeLessThanOrEqual(96);
+  });
+
+  it.each([5, 40, 120])('settles %i steps in work linear in steps and arrows, with nothing too near a mark or a word', (count) => {
+    const flow = zigzag(count);
+    const items = flow.steps.length + flow.arrows.length;
+    const settle = counted(measure);
+    const settled = settleFlow(flow, settle.measure, words);
+    // About ten measures a step (title, chip, conditions) and sixty checks a step or arrow, at every size.
+    expect(settle.calls()).toBeLessThanOrEqual(12 * items);
+    expect(settled.work.checks).toBeLessThanOrEqual(80 * items);
+    expect(settled.work.blocked).toBe(0);
+  });
+
+  it('spreads a settled flow over any room without measuring a word again', () => {
+    const settle = counted(measure);
+    const settled = settleFlow(CLAIMS, settle.measure, words);
+    const settledCalls = settle.calls();
+    const spreads = [0, settled.width, settled.width + 300, 4000].map((room) => spreadFlow(settled, room));
+    expect(settle.calls()).toBe(settledCalls);
+    // Everything moves with its column: each row, mark height and word stays; only x grows.
+    for (const spread of spreads) {
+      expect(spread.rows).toEqual(spreads[0]!.rows);
+      expect(spread.steps.map((placed) => placed.y)).toEqual(spreads[0]!.steps.map((placed) => placed.y));
+    }
+    expect(spreads[3]!.width).toBeGreaterThan(spreads[0]!.width);
   });
 });
 
