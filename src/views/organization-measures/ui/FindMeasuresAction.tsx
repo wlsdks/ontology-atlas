@@ -11,14 +11,16 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
  * "Find measures in the sources": the stage's primary action, or the header's quiet one beside a
  * list. With no agent set up it is the app's sentence for that, linking to Agents; while an agent
  * is being found it says so. While this screen's request runs it says so and cannot be pressed,
- * and while another screen's turn holds the folder it says why on hover.
+ * and while another screen's turn holds the folder it says why on hover. `describedBy` names the
+ * line that says what a press sends out of the computer, when it stands apart from the action.
  */
-export function FindMeasuresAction({ place, dockReady, connecting, finding, running, onPress }: {
+export function FindMeasuresAction({ place, dockReady, connecting, finding, running, describedBy, onPress }: {
   place: 'stage' | 'header';
   dockReady: boolean;
   connecting: boolean;
   finding: boolean;
   running: boolean;
+  describedBy?: string;
   onPress: () => void;
 }) {
   const t = useTranslations('organization');
@@ -52,6 +54,7 @@ export function FindMeasuresAction({ place, dockReady, connecting, finding, runn
       data-testid={stage ? 'measures-find' : 'measures-find-more'}
       data-finding={finding || undefined}
       aria-busy={finding || undefined}
+      aria-describedby={describedBy}
       disabled={running}
       title={running && !finding ? t('turnRunning') : undefined}
       onClick={onPress}

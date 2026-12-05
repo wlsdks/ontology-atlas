@@ -136,6 +136,9 @@ test.describe("organization measures", () => {
     await expect(page.getByTestId("measures-arrival")).toHaveText(`${written} measures on ${goals.length} goals`);
     await expect(page.getByTestId("measure-row")).toHaveCount(written);
     await expect(page.getByTestId("measures-find-more")).toBeEnabled();
+    // The header's action says what leaves the computer before it is pressed: the line under the arrival names it.
+    await expect(page.getByTestId("measures-find-transfer")).toBeVisible();
+    await expect(page.getByTestId("measures-find-more")).toHaveAttribute("aria-describedby", "measures-find-transfer");
     expect(await prompts(page, harness)).toHaveLength(1);
   });
 });

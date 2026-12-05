@@ -33,6 +33,8 @@ import { VerdictMark } from './VerdictMark';
 
 type MeasuresState = 'no-folder' | 'loading' | 'reading' | 'failed' | 'no-goal' | 'no-measure' | 'rows';
 
+const HEADER_TRANSFER_ID = 'measures-find-transfer';
+
 /**
  * `/measures`: for each goal of an organization folder, whether its number has moved and how far
  * the comparison can be trusted. The list of measures stands at the left, the selected one's run
@@ -124,8 +126,19 @@ export function MeasuresPage() {
     </Link>
   );
   const place = findMeasuresPlace(state);
+  // The header's action has no room for what leaves the computer: the line stands at the top of the
+  // list, under the arrival line's place, and the action names it as its description.
+  const headerTransfer = place === 'header' && find.dockReady;
   const findAction = place ? (
-    <FindMeasuresAction place={place} dockReady={find.dockReady} connecting={find.connecting} finding={find.finding} running={find.running} onPress={() => void find.press()} />
+    <FindMeasuresAction
+      place={place}
+      dockReady={find.dockReady}
+      connecting={find.connecting}
+      finding={find.finding}
+      running={find.running}
+      describedBy={headerTransfer ? HEADER_TRANSFER_ID : undefined}
+      onPress={() => void find.press()}
+    />
   ) : null;
   const arrivalLine = find.arrival && !find.finding ? <FindArrivalLine arrival={find.arrival} /> : null;
 
@@ -213,7 +226,16 @@ export function MeasuresPage() {
             />
           ) : state === 'rows' && read.value ? (
             <div className="@container/measures flex min-w-0 flex-1 flex-col gap-4">
-              {arrivalLine}
+              {arrivalLine || headerTransfer ? (
+                <div className="flex min-w-0 flex-col gap-1">
+                  {arrivalLine}
+                  {headerTransfer ? (
+                    <p id={HEADER_TRANSFER_ID} data-testid="measures-find-transfer" className="text-label leading-label text-[color:var(--color-text-tertiary)]">
+                      {t('transfer')}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
               {read.staleAfterFailure ? (
                 <p data-testid="measures-kept" role="status" className="text-label leading-label text-[color:var(--color-text-tertiary)]">
                   {t('measures.readFailedKept')}

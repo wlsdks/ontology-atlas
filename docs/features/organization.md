@@ -515,6 +515,12 @@ claim. It asks for measure claims and
 open questions on goal documents and nothing else, for no measure of one named
 person's output, and for a report of what it wrote, asked and left out.
 
+Before either is pressed, the page says what leaves the computer (the coding
+agent sends requests directly to its provider, unrecorded by Atlas): under
+the stage's action, and beside a list in a quiet line at the top of the list,
+where the sentence of what arrived appears, which the header action names as
+its description.
+
 It runs in the conversation Organization uses, docked beside the page, as the
 turn `find-measures`: its card opens Measures and it rings the Measures row.
 While it runs the action says Finding measures… and cannot be pressed again,
