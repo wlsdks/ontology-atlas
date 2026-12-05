@@ -1,5 +1,6 @@
-//! What a person makes by hand on the organization map: a new document, a relation resting on one
-//! typed sentence, and the Undo of either. The rules are `organization_documents::hand_write`;
+//! What a person makes by hand in an organization folder: on the map a new document and a relation
+//! resting on one typed sentence, on the Measures tab a measure's value resting on one the same
+//! way, and the Undo of any of them. The rules are `organization_documents::hand_write`;
 //! every file of one call is prepared from one read and checked against that read when it is
 //! written, and when a later file of the call fails the earlier ones are taken back, so a
 //! relation is never half written.
@@ -8,8 +9,9 @@ use std::collections::HashMap;
 
 use confined_files::{RawSourcePath, RawSourceReadRefusal, VaultRoot};
 use organization_documents::{
-    new_document, new_relation, read_folder, relation_choices, undo_hand_write, DocumentType,
-    FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite, RelationRequest, READ_LOG_SLUG,
+    new_document, new_reading, new_relation, read_folder, relation_choices, undo_hand_write,
+    DocumentType, FileNow, FileWrite, HandReceipt, HandRefusal, HandWrite, ReadingRequest,
+    RelationRequest, READ_LOG_SLUG,
 };
 use serde::Serialize;
 
@@ -375,6 +377,106 @@ pub(crate) async fn organization_add_relation(
     Ok(AddedRelation { note, receipt })
 }
 
+/// A measure's value made by hand: the note it rests on, the measure's name as the reading
+/// carries it, and the receipt its Undo hands back.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AddedReading {
+    note: String,
+    name: String,
+    receipt: HandReceipt,
+}
+
+/// What a person typed into the value form.
+struct ReadingForm {
+    goal: String,
+    name: String,
+    value: String,
+    basis: String,
+    by: Option<String>,
+    when: String,
+    sample: Option<String>,
+    sentence: String,
+    today: String,
+}
+
+fn prepare_add_reading(
+    vault: &VaultRoot,
+    root_path: &str,
+    form: &ReadingForm,
+) -> Result<(String, String, HandReceipt, Vec<PreparedFile>), String> {
+    let folder = read_folder(vault);
+    let log = read_text(vault, READ_LOG_SLUG)?;
+    let request = ReadingRequest {
+        goal: &form.goal,
+        name: &form.name,
+        value: &form.value,
+        basis: &form.basis,
+        by: form.by.as_deref(),
+        when: &form.when,
+        sample: form.sample.as_deref(),
+        sentence: &form.sentence,
+        today: &form.today,
+    };
+    let made = new_reading(
+        &folder,
+        log.as_ref().map(|log| log.text.as_str()),
+        &request,
+        |path| taken(root_path, path),
+    )
+    .map_err(hand_error)?;
+    let receipt = made.write.receipt();
+    Ok((
+        made.note,
+        made.name,
+        receipt,
+        prepare_files(vault, root_path, made.write)?,
+    ))
+}
+
+/// States that `goal`'s measure `name` was `value` on `when`, as `basis` (`said` by the role
+/// `by`, or `seen`), over `sample` cases when given, in one `sentence`, on `today`: a note under
+/// `sources/notes/`, the `reading` on the goal quoting it, and the read log naming it, written
+/// together.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub(crate) async fn organization_add_reading(
+    root_path: String,
+    goal: String,
+    name: String,
+    value: String,
+    basis: String,
+    by: Option<String>,
+    when: String,
+    sample: Option<String>,
+    sentence: String,
+    today: String,
+) -> Result<AddedReading, String> {
+    let vault = open(&root_path)?;
+    let root = root_path.clone();
+    let form = ReadingForm {
+        goal,
+        name,
+        value,
+        basis,
+        by,
+        when,
+        sample,
+        sentence,
+        today,
+    };
+    let (note, name, receipt, files) = run_on(Pool::Read, move || {
+        Ok(prepare_add_reading(&vault, &root, &form))
+    })
+    .await??;
+    write_all(&root_path, files).await?;
+    Ok(AddedReading {
+        note,
+        name,
+        receipt,
+    })
+}
+
 fn prepare_undo(
     vault: &VaultRoot,
     root_path: &str,
@@ -652,6 +754,89 @@ mod tests {
             std::fs::read_to_string(outside.join("2026-12-04-1.md")).unwrap(),
             text
         );
+    }
+
+    const GOAL: &str = "organization/goals/faster-refunds";
+    const GOAL_FILE: &str = "organization/goals/faster-refunds.md";
+
+    fn reading_form(value: &str) -> ReadingForm {
+        ReadingForm {
+            goal: GOAL.into(),
+            name: "days to pay".into(),
+            value: value.into(),
+            basis: "said".into(),
+            by: Some(LEAD.into()),
+            when: "2026-12-04".into(),
+            sample: Some("12".into()),
+            sentence: "It took nine days to pay last week.".into(),
+            today: TODAY.into(),
+        }
+    }
+
+    fn add_reading(folder: &Folder, form: ReadingForm) -> Result<AddedReading, String> {
+        block_on(organization_add_reading(
+            folder.root(),
+            form.goal,
+            form.name,
+            form.value,
+            form.basis,
+            form.by,
+            form.when,
+            form.sample,
+            form.sentence,
+            form.today,
+        ))
+    }
+
+    #[test]
+    fn a_reading_is_written_read_as_standing_and_undone_byte_for_byte() {
+        let folder = Folder::plant("reading");
+        let files = [NOTE, GOAL_FILE, READ_LOG_PATH];
+        let before = folder.texts(&files);
+        let refused = add_reading(&folder, reading_form("about 9"));
+        assert_eq!(
+            refused.unwrap_err(),
+            "organization-hand-not-a-number: about 9"
+        );
+        assert_eq!(folder.texts(&files), before, "a refusal writes nothing");
+
+        let added = add_reading(&folder, reading_form("9")).unwrap();
+        assert_eq!(
+            (added.note.as_str(), added.name.as_str()),
+            (NOTE, "days to pay")
+        );
+        let json = serde_json::to_value(&added).unwrap();
+        assert_eq!(json["receipt"]["created"][0]["path"], NOTE);
+        assert_eq!(json["receipt"]["changed"][0]["path"], GOAL_FILE);
+        assert_eq!(json["receipt"]["changed"][1]["path"], READ_LOG_PATH);
+
+        let measures = block_on(crate::organization::measures::organization_measures(
+            folder.root(),
+            TODAY.into(),
+        ))
+        .unwrap();
+        let goal = measures
+            .goals
+            .iter()
+            .find(|goal| goal.slug == GOAL)
+            .unwrap();
+        let measure = &goal.measures[0];
+        assert_eq!(measure.name, "days to pay");
+        assert_eq!(measure.readings.len(), 1);
+        assert_eq!(
+            (measure.readings[0].value.0, measure.readings[0].sample),
+            (9.0, Some(12))
+        );
+        assert_eq!(measure.readings[0].source, NOTE);
+
+        block_on(organization_undo_hand_write(folder.root(), added.receipt)).unwrap();
+        assert_eq!(folder.texts(&files), before);
+        let measures = block_on(crate::organization::measures::organization_measures(
+            folder.root(),
+            TODAY.into(),
+        ))
+        .unwrap();
+        assert!(measures.goals.iter().all(|goal| goal.slug != GOAL));
     }
 
     #[test]

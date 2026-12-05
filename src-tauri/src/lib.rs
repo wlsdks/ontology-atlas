@@ -349,6 +349,7 @@ pub fn run() {
             organization::hand::organization_add_document,
             organization::hand::organization_relation_choices,
             organization::hand::organization_add_relation,
+            organization::hand::organization_add_reading,
             organization::hand::organization_undo_hand_write,
             audit_read::audit_read_prepare,
             audit_read::audit_read_begin,
