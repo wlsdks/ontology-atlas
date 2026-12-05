@@ -94,7 +94,7 @@ pub use signals::{
 pub use source_text::{read_sources, squash, SourceText, SOURCE_MAX_BYTES};
 pub use today::{
     organization_today, CalmDay, Mine, NewAnswer, NewSince, OrganizationToday, SeatCount, ToAsk,
-    TodayPromise, TodayQuestion, WaitingDraft, CALM_DAYS_AHEAD, QUESTIONS_SHOWN,
+    TodayPromise, TodayQuestion, WaitingDraft, CALM_DAYS_AHEAD, NEW_SHOWN, QUESTIONS_SHOWN,
 };
 pub use ways::{ways_between, NoWay, UnknownEnd, Way, WayHop, Ways, WAYS_MAX, WAY_HOPS_MAX};
 pub use write_judgement::{judge_write, CurrentFile, WriteJudgement};

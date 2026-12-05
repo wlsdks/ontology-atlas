@@ -886,11 +886,16 @@ export interface OrganizationToday {
   risks: OrganizationRisk[];
   /** Past due first, then by due day, those with no day last. */
   promises: TodayPromise[];
-  /** `since` is the last look, or on the first open the folder's first read day. */
+  /**
+   * What arrived on or after `since` (the first open: the folder's first read day). `answers` holds
+   * at most six, differing first, then thin answers a risk rests on, then the latest, grouped by
+   * document; `total` counts every one.
+   */
   new: {
     since: string | null;
     fromFirstRead: boolean;
     answers: Array<{ document: OrganizationDocumentRef; says: string; answer: string; to: string | null; step: CertaintyStep; arrived: string }>;
+    total: number;
   };
   /** At most four questions, those on a risk first; `total` counts every open question. */
   toAsk: {
