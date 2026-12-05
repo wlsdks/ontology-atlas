@@ -11,7 +11,10 @@ import type {
 import { Button, controlClass } from '@/shared/ui';
 
 import { factName, relationLabel, type RelationWords } from '@/shared/lib/organization/relation-label';
+import { useGoalMeasures } from '../model/use-goal-measures';
+import { todayStamp } from '../model/use-organization-overview';
 import { ClaimLine } from './ClaimLine';
+import { GoalMeasures } from './GoalMeasures';
 import { fileManager } from './file-manager';
 import { TypeGlyph } from './type-mark';
 
@@ -81,6 +84,9 @@ export function OrganizationDetail({
   }, [document.slug, marks.questions, marks.relation]);
 
   const titleOf = (slug: string) => documents.get(slug)?.title || slug;
+  // A goal's measures are read beside the overview, which leaves them out of its relations; each
+  // new read of the folder (a new map of its documents) reads them again.
+  const measures = useGoalMeasures(rootPath, document.type === 'goal' ? document.slug : null, documents);
 
   return (
     <section
@@ -117,6 +123,7 @@ export function OrganizationDetail({
           <p data-testid="organization-detail-reading" className="text-label text-[color:var(--color-text-tertiary)]">{t('hasReading')}</p>
         ) : null}
       </header>
+      <GoalMeasures goal={document.slug} measures={measures} today={todayStamp()} />
       {document.relations.map((relation) => (
         <RelationBlock
           key={relation.says}

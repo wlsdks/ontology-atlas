@@ -35,6 +35,7 @@ export function OrganizationReport({
   relationLabel,
   answerLabel,
   onOpenLine,
+  rootPath = null,
   returnTo = null,
   onReached,
 }: {
@@ -44,6 +45,8 @@ export function OrganizationReport({
   relationLabel: (says: string) => string;
   answerLabel: (says: string, answer: string) => string;
   onOpenLine: (target: ReportLineTarget) => void;
+  /** The folder a quoted file opens from. */
+  rootPath?: string | null;
   /** The key of the line Back returns to, until it is drawn. */
   returnTo?: string | null;
   onReached?: (line: HTMLElement) => void;
@@ -104,7 +107,7 @@ export function OrganizationReport({
               {t('report.copy')}
             </Button>
           </header>
-          <ReportSections report={report} words={words} onOpenLine={onOpenLine} returnTo={returnTo} onReached={onReached} />
+          <ReportSections report={report} words={words} onOpenLine={onOpenLine} rootPath={rootPath} returnTo={returnTo} onReached={onReached} />
         </article>
         <aside
           data-testid="organization-report-aside"

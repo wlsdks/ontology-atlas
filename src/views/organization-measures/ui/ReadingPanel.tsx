@@ -5,7 +5,7 @@ import type { MeasureReading } from '@/shared/lib/vault-folder/native-vault/taur
 import { CloseButton, controlClass } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 
-import { BASIS_ICON } from './basis-icon';
+import { BASIS_ICON } from '@/widgets/organization-measure';
 
 const META = 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]';
 

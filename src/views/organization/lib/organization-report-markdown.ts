@@ -3,10 +3,14 @@ import type {
   ReportBasis,
   ReportFinding,
   ReportHeard,
+  ReportMeasureLine,
   ReportPull,
   ReportSide,
+  ReportWritten,
   Retired,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+
+import type { ReportMeasureWords } from './report-measure-words';
 
 import { RELATION_OF_HOLD } from '../model/holding-marks';
 import { REPORT_SECTIONS, type ReportSectionName } from '../model/report-sections';
@@ -34,6 +38,8 @@ export interface ReportWords {
   wantedSpokenOnly: (count: number, alone: boolean) => string;
   due: (date: string) => string;
   daysLate: (count: number) => string;
+  /** A goal's measure in words: its name, values, target and verdict. */
+  measure: (line: ReportMeasureLine) => ReportMeasureWords;
 }
 
 /** A source's file name, as Sources shows it. */
@@ -62,19 +68,46 @@ function sideName(side: ReportSide, says: string, words: ReportWords): string {
 const writtenAt = (written: { when: string; source: string | null }) =>
   written.source === null ? written.when : `${written.when} · ${fileName(written.source)}`;
 
-function sideLines(side: ReportSide, says: string, label: string | null, words: ReportWords): string[] {
-  const named = sideName(side, says, words);
-  const out = ['', label ? `**${label}** · ${named}` : side.answer === null ? named : `**${named}**`];
-  for (const written of side.written) {
+/** The claims an answer or a measure rests on: each written one quoted with its day and file, the rest counted. */
+interface Evidence {
+  written: ReportWritten[];
+  writtenMore: number;
+  said: ReportHeard | null;
+  seen: ReportHeard | null;
+}
+
+function evidenceLines(evidence: Evidence, words: ReportWords): string[] {
+  const out: string[] = [];
+  for (const written of evidence.written) {
     out.push('', ...written.quote.split('\n').map((line) => `> ${line}`), '>', `> ${writtenAt(written)}`);
   }
   const counted = [
-    ...(side.writtenMore > 0 ? [words.writtenMore(side.writtenMore)] : []),
-    ...(side.said ? [words.said(side.said)] : []),
-    ...(side.seen ? [words.seen(side.seen)] : []),
+    ...(evidence.writtenMore > 0 ? [words.writtenMore(evidence.writtenMore)] : []),
+    ...(evidence.said ? [words.said(evidence.said)] : []),
+    ...(evidence.seen ? [words.seen(evidence.seen)] : []),
   ];
   if (counted.length > 0) out.push('', ...counted.map((line) => `- ${line}`));
   return out;
+}
+
+function sideLines(side: ReportSide, says: string, label: string | null, words: ReportWords): string[] {
+  const named = sideName(side, says, words);
+  return ['', label ? `**${label}** · ${named}` : side.answer === null ? named : `**${named}**`, ...evidenceLines(side, words)];
+}
+
+/** A goal's measure: the goal and the measure's name, its values and target, the verdict, then what it rests on. */
+function measureLines(line: ReportMeasureLine, words: ReportWords): string[] {
+  const said = words.measure(line);
+  const name = line.name === null ? `_${said.name}_` : said.name;
+  return [
+    '',
+    `### ${line.goal.title} · ${name}`,
+    '',
+    [said.values, ...(said.target ? [said.target] : [])].join(' · '),
+    '',
+    said.verdict,
+    ...evidenceLines(line, words),
+  ];
 }
 
 function findingLines(finding: ReportFinding, withPaper: boolean, words: ReportWords): string[] {
@@ -98,6 +131,8 @@ function pullLines(pull: ReportPull, words: ReportWords): string[] {
 
 function sectionLines(report: OrganizationReport, section: ReportSectionName, words: ReportWords): string[] {
   switch (section) {
+    case 'measures':
+      return report.measures.flatMap((line) => measureLines(line, words));
     case 'paperAndPractice':
       return report.paperAndPractice.flatMap((finding) => findingLines(finding, true, words));
     case 'moreThanOneAnswer':

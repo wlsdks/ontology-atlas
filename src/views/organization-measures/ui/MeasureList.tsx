@@ -5,8 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import type { OrganizationMeasures } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import { keyAfterPress, listedMeasures, measureKey } from '../model/measure-selection';
-import { SparkChart } from './RunChart';
-import { VerdictMark } from './VerdictMark';
+import { SparkChart, VerdictMark } from '@/widgets/organization-measure';
 
 const ROW = cn(
   'grid h-16 w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-2 items-center gap-x-3 rounded-chip px-2.5 text-left transition-colors',
