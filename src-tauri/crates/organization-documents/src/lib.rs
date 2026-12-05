@@ -68,7 +68,7 @@ pub use organization_document::{
     Unreadable,
 };
 pub use organization_graph::{
-    organization_graph, OrganizationGraph, OrganizationLink, OrganizationNode,
+    organization_graph, OrganizationGraph, OrganizationLink, OrganizationNode, HOME_RELATIONS,
 };
 pub use organization_report::{organization_report, OrganizationReport};
 pub use overview::{
@@ -92,7 +92,7 @@ pub use ruling::{
 };
 pub use shape::{
     is_date, plain_number, relation, type_of_document_slug, AnswerKind, Basis, DocumentType,
-    MeasureWord, Relation, ORGANIZATION_DIR, RELATIONS,
+    MeasureWord, Relation, ORGANIZATION_DIR, PART_OF, RELATIONS,
 };
 pub use signals::{
     signals, AccountsDiffer, NotKnown, PaperOutOfDate, PastDue, Retired, Secondhand,
