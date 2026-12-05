@@ -50,7 +50,7 @@ import type { MapPoint, MapPosition, OrganizationMapDocument, OrganizationMapLin
 import { finitePositions, placeDocuments, placementChanged } from '../model/placement';
 import { forgetRemovedEmphasis, litSet, stepEmphasis, stepLineLit, stubAngles } from '../model/map-focus';
 import { nodeRadius } from '../model/node-shape';
-import { paintOrganizationMap, type OrganizationMapFrameReport } from './paint-organization-map';
+import { differingEnds, paintOrganizationMap, type OrganizationMapFrameReport } from './paint-organization-map';
 import { readOrganizationMapTokens, type OrganizationMapTokens } from './read-organization-map-tokens';
 import { useOrganizationMapTestability, type OrganizationMapTestability } from './use-organization-map-testability';
 
@@ -152,6 +152,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
     neighbours: new Map<string, Set<string>>(),
     degree: new Map<string, number>(),
     stubAngle: new Map<string, number>(),
+    differs: new Set<string>() as ReadonlySet<string>,
     emphasis: new Map<string, number>(),
     lineLit: new Map<string, number>(),
     /** What `onLitChange` last said. */
@@ -252,6 +253,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
         positionOf: (slug) => drawnPosition(state.motion, slug),
         emphasisOf: (slug) => state.emphasis.get(slug) ?? 1,
         lineLitOf,
+        differsSlugs: state.differs,
         pointer: state.pointer,
         selectedSlug: state.props.selectedSlug,
         hoveredSlug: state.hovered,
@@ -344,6 +346,7 @@ export function OrganizationMap(props: OrganizationMapProps) {
     state.neighbours = neighbourMap(links);
     state.degree = new Map(documents.map((document) => [document.slug, document.degree]));
     state.stubAngle = stubAngles(documents, placed, state.neighbours);
+    state.differs = differingEnds(links);
     fitOnFirstData(state);
     if (placementChanged(before, placed)) state.props.onMoved(positionsOf(state.motion));
     state.loop?.wake();

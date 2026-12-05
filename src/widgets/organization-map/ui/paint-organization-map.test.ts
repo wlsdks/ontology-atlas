@@ -134,11 +134,51 @@ describe('nodes on the organization map at a far zoom', () => {
 describe('words on the organization map', () => {
   const titlesDrawn = (recorder: ReturnType<typeof recordingContext>) => recorder.texts.map((entry) => entry.text);
 
-  it('skips a title that would cross another node and keeps it once that node is gone', () => {
-    const below = doc('crossed', 0, 0, { title: 'a title that crosses', degree: 0 });
-    const blocker = doc('blocker', 0, 28, { degree: 4 });
-    expect(titlesDrawn(paintScene({ documents: [below, blocker] }))).not.toContain('a title that crosses');
-    expect(titlesDrawn(paintScene({ documents: [below] }))).toContain('a title that crosses');
+  /** Paints a scene at rest and returns each drawn title's box by slug, in canvas pixels. */
+  const titleBoxes = (documents: OrganizationMapDocument[]) => {
+    const report: OrganizationMapFrameReport = { documents: [], links: [], titles: [], labels: [] };
+    paintScene({ documents, report });
+    return { boxes: new Map(report.titles.map((title) => [title.slug, title])), report };
+  };
+  // The camera centres world 0, 0 at canvas 400, 300.
+  const X = 400;
+  const Y = 300;
+
+  it('moves a title off another node to its next place, and back below once that node is gone', () => {
+    const crossed = doc('crossed', 0, 0, { title: 'a title that crosses', degree: 0 });
+    const blocker = doc('blocker', 0, 28, { degree: 4, title: '' });
+    const moved = titleBoxes([crossed, blocker]).boxes.get('crossed')!;
+    expect(moved.left).toBeGreaterThan(X);
+    expect(moved.bottom).toBeLessThan(Y + 28 - 12);
+    expect(titleBoxes([crossed]).boxes.get('crossed')!.top).toBeGreaterThan(Y);
+  });
+
+  it('gives the room both want to the hub, moves the quiet title to its next place, and leaves it out with none', () => {
+    const hub = doc('hub', 0, 0, { type: 'work', degree: 8, title: 'hubhubhub' });
+    const quiet = doc('quiet', 40, 0, { type: 'work', degree: 0, title: 'quiet' });
+    const both = titleBoxes([quiet, hub]).boxes;
+    expect(both.get('hub')!.top).toBeGreaterThan(Y);
+    expect(both.get('quiet')!.left).toBeGreaterThan(X + 40);
+    // Marks to its right and above: below is the hub's, left is the hub's mark, so the quiet title is left out.
+    const walled = titleBoxes([quiet, hub, doc('z-right', 70, 0, { type: 'work', title: '' }), doc('z-above', 40, -30, { type: 'work', title: '' })]);
+    expect(walled.boxes.get('hub')!.top).toBeGreaterThan(Y);
+    expect(walled.report.documents.find((entry) => entry.slug === 'quiet')!.titled).toBe(false);
+  });
+
+  it('names a unit before a busier quiet document that wants the same room', () => {
+    const unit = doc('unit', 0, 0, { type: 'unit', degree: 0, title: 'unitunitunit' });
+    const busier = doc('busier', 60, 0, { type: 'work', degree: 3, title: 'busier' });
+    const boxes = titleBoxes([busier, unit]).boxes;
+    expect(boxes.get('unit')!.top).toBeGreaterThan(Y);
+    expect(boxes.get('busier')!.top).toBeLessThan(Y);
+  });
+
+  it('keeps a third of a line between two titles: one two pixels from another moves, one twelve away stays below', () => {
+    const a = doc('a', 0, 0, { type: 'work', degree: 0, title: 'aaaa' });
+    const near = titleBoxes([a, doc('b', 30, 0, { type: 'work', degree: 0, title: 'bbbb' })]).boxes;
+    expect(near.get('b')!.top).toBeLessThan(Y);
+    const apart = titleBoxes([a, doc('b', 40, 0, { type: 'work', degree: 0, title: 'bbbb' })]).boxes;
+    expect(apart.get('b')!.top).toBeGreaterThan(Y);
   });
 
   it('names only the units far out where every node is a dot, and every document closer in', () => {
@@ -153,7 +193,7 @@ describe('words on the organization map', () => {
     titlesDrawn(paintScene({
       selectedSlug: 'a',
       pointer,
-      documents: [doc('a', 0, 0, { degree: 2 }), doc('near', 36, 0), doc('far', 37, 1)],
+      documents: [doc('a', 0, 0, { degree: 2 }), doc('near', 46, 0), doc('far', 47, 1)],
       links: [
         { from: 'a', to: 'far', says: 'l', bases: ['seen'], differs: false },
         { from: 'a', to: 'near', says: 's', bases: ['seen'], differs: false },
@@ -164,7 +204,7 @@ describe('words on the organization map', () => {
     expect(twoNames()).toContain('s');
     expect(twoNames()).not.toContain('l');
     // The pointer just past the longer line's end: that line is nearer it (the camera centres 0, 0 at 400, 300).
-    const byPointer = twoNames({ x: 400 + 37, y: 300 + 3 });
+    const byPointer = twoNames({ x: 400 + 47, y: 300 + 3 });
     expect(byPointer).toContain('l');
     expect(byPointer).not.toContain('s');
   });

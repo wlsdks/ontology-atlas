@@ -63,7 +63,11 @@ too; a commitment past due wears the past-due ring; a place nobody knows yet
 is a short stub ending in a ring, with the count beside it above one. Titles
 sit under their nodes on the map's own ground, so no line runs through the
 words, in three steps: a unit's strongest, a document in the top size step
-next, the rest quiet. They thin with zoom, most-connected first, and once
+next, the rest quiet. When room is short they are placed in the order of
+what matters (a unit, then a document in the top size step, then one with a
+past-due, not-known or `≠` signal, then the rest), each trying below, right,
+left and above its mark, with a clear gap between any two, so a quieter title
+gives way first. They thin with zoom, and once
 every node is a dot only the units, the hovered, the selected and its
 neighbours keep theirs; no title or line name is drawn over a node, a `≠`
 mark or another word. A key at the bottom left, on the panel's opaque

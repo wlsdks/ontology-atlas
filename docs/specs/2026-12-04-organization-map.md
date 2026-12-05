@@ -87,7 +87,10 @@ accounts differ, a commitment past due.
 
 A node's label is its title, on the map's own ground so no line runs through it, in three
 steps: a unit's strongest (the units anchor the picture), a document in the top size step
-next, the rest quiet. A role's holder is not drawn on the map: a person is not a node.
+next, the rest quiet. Room goes in that order of what matters, a document carrying a signal
+before the rest, larger marks before smaller; a title tries below, right, left and above its
+mark and keeps a clear gap from every other word and mark, so a quiet title gives way first.
+A role's holder is not drawn on the map: a person is not a node.
 
 **Lines.** One per standing answer that names another document. At rest every line is one
 thin solid stroke in a quiet ink, whatever it rests on. A lit line (of the document under the
@@ -298,3 +301,13 @@ from an agent.
   returns at rest in a form that does not shimmer (one quiet ink step for said, say). Line
   pairs that cross went from 55 to 61 with the larger room; the layout was not asked to
   change.
+- 2026-12-05: titles at rest. The largest marks went unnamed (most-connected first left a
+  unit and a hub without room) and two titles could touch and read as one. Room now goes by
+  what matters (a unit, the top size step, a signal, the rest; larger step first), each title
+  tries eight places around its mark (a title that matters, a second ring a line out), and
+  every word keeps a third of a line clear of others and of marks. On the 54-document folder
+  at 1440 by 900: units and top-step documents without a title 0, title pairs closer than the
+  gap 0, titles over another mark 0, titles drawn 44 to 51. One past-due decision in the
+  densest knot stays unnamed: a unit's and two hubs' titles and three marks hold every place.
+  Falsifier: a capture where a quiet title holds the place a unit, hub or signalled title
+  needed.
