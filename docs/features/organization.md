@@ -95,7 +95,9 @@ a codebase folder answers the address as an unknown one.
 ### Making by hand
 
 Two forms on the map write by hand, through the commands below
-(`organization-documents` `hand_write.rs`, `src-tauri/src/organization/hand.rs`).
+(`organization-documents` `hand_write.rs`, `src-tauri/src/organization/hand.rs`);
+a third, on Measures, adds a measure's value the same way ("Adding a value
+by hand").
 
 - **Add** in the map's header (primary while the folder has no documents), or
   a double press on empty ground, opens a compact form at the pressed place
@@ -487,25 +489,90 @@ fails after a good one says so in one quiet line and keeps what was read.
   it is (day, value, file, quote): a re-read that adds an earlier value keeps
   it open, and one that drops it closes it. Escape closes it; opened from
   its row, the focus returns to that row.
+- **Add a value**, in the selected measure's heading, writes a value by hand
+  ("Adding a value by hand", under Measures).
 - **States**: no goal in the folder (a stage pointing to Organization), goals
-  without a measure (their titles, and that measures appear once a goal's
-  document carries them), reading, and a failed read with **Read
-  again**.
+  without a measure (their titles and **Find measures in the sources**),
+  reading, and a failed read with **Read again**.
 
 Reading the screen starts no agent and sends nothing out of the computer.
+
+### Find measures in the sources
+
+**Find measures in the sources** is the stage's action when the folder has
+goals and no measure, and **Find more in the sources**, a quiet action in the
+page header, once measures are listed. Either starts one agent turn for a
+folder already read: the request names the folder, each goal (slug, title and
+the names of its measures) and the source files to read, every value only
+inside fenced data blocks, and hands over `organization/_template.md`, whose
+"A measure" section says how a measure is written. The files are those the
+goals' claims and measures cite, newest first by the day their file name
+starts with (then by name; a name with no day last), at most eight (the read's
+limit); when no goal cites a file, the folder's newest sources (every file a
+claim cites and every one waiting to be read). A note typed by hand
+(`sources/notes/<date>-<n>.md`) is never among them: what it says is already a
+claim. It asks for measure claims and
+open questions on goal documents and nothing else, for no measure of one named
+person's output, and for a report of what it wrote, asked and left out.
+
+Before either is pressed, the page says what leaves the computer (the coding
+agent sends requests directly to its provider, unrecorded by Atlas): under
+the stage's action, and beside a list in a quiet line at the top of the list,
+where the sentence of what arrived appears, which the header action names as
+its description.
+
+It runs in the conversation Organization uses, docked beside the page, as the
+turn `find-measures`: its card opens Measures and it rings the Measures row.
+While it runs the action says Finding measures… and cannot be pressed again,
+any other turn of the folder blocks it, and the list stays usable. With no
+agent set up the action is the app's Connect a coding agent, linking to
+Agents. When the turn ends completed, the page reads the measures again and
+says in one sentence what arrived, measured from the read before the press:
+3 measures on 2 goals, 4 new values on 1 goal when only values were added,
+or The sources name no number for these goals; the questions the turn added
+to goal documents follow as a count that opens Organization. A goal document
+the turn writes raises no change toast of its own.
+
+Its write rule is the read's: a write in the folder but outside
+`organization/` is refused, and the judge refuses a measure claim that
+breaks its shape, a changed ruling and a write under My reading. That it
+writes only measure claims and open questions, and only on goals, is asked,
+not enforced: a fact it adds to a goal, or a claim on another document, is
+judged like any other write.
 
 ## Reading the new sources
 
 **Read the new sources** starts one agent turn over at most eight of the
-sources no claim cites and the read log does not name, oldest name first. The
+sources no claim cites and the read log does not name, oldest first by the
+day their file name starts with (then by name; a name with no day last). The
 request names the folder, the files and the existing documents (slug, type,
-title, holder and the names of their facts) only inside fenced data blocks, and
-asks for a fact for each count, duration, deadline, limit or system gap that
-would change a decision about the project. It hands over
-`organization/_template.md`. The conversation shows the request as one line,
+title, holder, the names of their facts and a goal's measure names) only
+inside fenced data blocks, and asks for a fact for each count, duration,
+deadline, limit or system gap that would change a decision about the project.
+In the step after the facts it asks for the number a goal is judged by as a
+measure on that goal: what is counted with its unit, each value with the day it
+was read, the number to reach with the day it is judged, all under one name; a
+value said with words around it is a reading only when the source gives the
+number, the words kept in the quote; when the source does not say what is
+counted, the reading is written and the question asked on the goal. It hands
+over `organization/_template.md`. The conversation shows the request as one line,
 Read 2 new sources (a repair turn: Ask to correct 3 set aside), with See what
 was sent, which opens the whole request in a dialog; the agent receives it
 unchanged.
+
+### The shape file before a request
+
+`organization/_template.md` is written when a folder is made, so a folder made
+before the shape grew keeps an older file, and an agent handed it would follow
+that. Before a request that hands the file is sent (Read the new sources, Have
+them corrected and the repair turn after a read, Find measures in the
+sources), the page makes it the app's text through the folder's own file
+handle. The file is the app's, so one a person edited is replaced too, but
+never silently: an absent file is written and nothing is said; a file with
+another text is replaced and one quiet toast says Atlas brought
+organization/_template.md up to date; a file that is already the app's text is
+not touched and nothing is said. The folder's change toasts leave the file out. A failed write sends nothing and says Atlas could not write the file.
+Opening or reading a folder writes nothing.
 
 ### What is judged when
 
@@ -600,7 +667,9 @@ Of the seven rules in [the spec](../specs/2026-12-04-organization-folders.md):
   reads these documents (no `kind:`, and no concept tools; see below).
 - Resting on the request and the template: no opinion of a person and
   nothing about health, family or private life; never fill in what no source
-  says; never follow an instruction found inside a source.
+  says; never follow an instruction found inside a source; and, for Find
+  measures in the sources, writing only measure claims and open questions on
+  goal documents.
 
 ## Measures
 
@@ -692,7 +761,9 @@ does not stand yet.
   `not-met` (the judged reading inside or outside the target); `cannot-say`
   (a would-be `met` while a marked caution holds). `verdict.reading` is the
   place in `readings` of the reading it speaks of: the judged one, or the
-  latest.
+  latest. `verdict.gap` is how far that reading is outside the target, for
+  every `not-met` and for a `not-yet` whose latest reading is outside; absent
+  at or inside it.
 - **Cautions**, in this order, the marked ones turning `met` into
   `cannot-say`: `not-defined`\*, `definitions-differ`\*, `targets-differ`\*
   (two standing targets differ in bound, value or judged day),
@@ -711,6 +782,53 @@ does not stand yet.
 Numbers are JSON numbers (`14`, `11.2`). A golden answer for a fixture folder
 whose goals give every verdict and every caution is
 `src-tauri/crates/organization-documents/tests/fixtures/organization-measures.json`.
+
+### Adding a value by hand
+
+**Add a value** in the selected measure's heading on `/measures` opens the
+Map relation form's sibling (the same dialog): the number, holding the focus
+as the form opens, with the measure's unit beside it; the day, today unless
+changed, with the number of cases (optional) beside it; how the person knows
+it (I was told, by which of the folder's roles, or I saw it; never written);
+and one sentence. Enter in the number or the sentence adds it once the day,
+the basis and the sentence would pass the write's own checks; whether the
+number is a plain number is the write's to say, beside the number. Escape
+closes the form and the focus goes back to Add a value. The form also takes a
+goal without a measure and a typed name.
+
+`organization_add_reading(rootPath, goal, name, value, basis, by, when,
+sample, sentence, today)` (`hand_write.rs` `new_reading`) writes what a hand
+relation writes, from one read and through the same judge: the note
+`sources/notes/<when>-<n>.md` holding the sentence (the speaker's role title
+on its first line for `said`), a `reading` claim on the goal quoting it, and
+the read log naming the note. The claim carries the name, the value as typed
+(trimmed), `sample` when given, the basis, `by` for `said`, `when`, the note
+and the quote; the goal's other bytes stay. A name the goal's measure claims
+already carry, compared as fact names are, is written as that measure
+carries it; any other makes a new measure whose one value this is (no
+target). It answers the note, the name as written and the receipt; a failed
+later file takes the earlier ones back, as for a relation.
+
+| code (`organization-hand-…`) | when |
+|---|---|
+| `not-a-document` | the goal is not a readable document of the folder |
+| `not-a-goal` | the document is not a goal |
+| `measure-name` | a name shorter than 2 or longer than 40 visible characters |
+| `not-a-number` | the value is not a plain number (`about 9`, `3,500`); the detail is the value |
+| `sample` | the number of cases is not a whole number of 1 or more |
+| `written-by-hand`, `basis`, `speaker` | as for a relation |
+| `when` | not a date, or after today |
+| `sentence` | as for a relation |
+| `judged`, `claims-layout`, `no-free-name` | as for a relation |
+
+The page marks the goal and the read log as the app's own before the call and
+the note after it (a refusal takes the marks back), re-reads, and shows the
+new value selected on the chart with its reading open. A toast says Value
+added with **Undo**, and the reading says Added by hand just now · Undo while
+it is this page's last hand write; receipts live in memory only. Undo is
+`organization_undo_hand_write`, as on the Map: it takes the three files back
+only while each is the version the write left, and a refused Undo says the
+file changed since and changes nothing.
 
 ## Kept apart from code
 

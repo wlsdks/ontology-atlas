@@ -14,5 +14,3 @@ export function readsFewerThanWait(sent: number, waiting: number): boolean {
   return sent > 0 && sent < waiting;
 }
 
-/** Long enough for an agent composing dozens of documents in one answer, which sends nothing meanwhile. */
-export const ORGANIZATION_TURN_SILENCE_MS = 6 * 60_000;

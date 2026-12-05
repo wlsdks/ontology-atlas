@@ -1,3 +1,5 @@
+import { handRefusalOf, isFileChanged, rawFailure } from '@/shared/lib/organization/hand-write-failure';
+
 /**
  * A hand write's refusal, read for a person. Each command refuses with the string
  * `organization-hand-<code>` or `organization-hand-<code>: <detail>` (`docs/features/organization.md`,
@@ -55,48 +57,17 @@ export interface HandRefusal {
   taken: string | null;
 }
 
-const HAND_PREFIX = 'organization-hand-';
-export const FILE_CHANGED = 'organization-file-changed';
-
-function rawOf(error: unknown): string {
-  if (typeof error === 'string') return error;
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
-
-/** Whether the folder moved under the write: the call may be made again. */
-export function isFileChanged(error: unknown): boolean {
-  const raw = rawOf(error);
-  return raw === FILE_CHANGED || raw.startsWith(`${FILE_CHANGED}:`);
-}
-
 /**
  * The sentence, field and code a refusal shows. `undo`: the refusal came from Undo, whose general
  * sentence says nothing was changed rather than nothing was written.
  */
 export function readHandRefusal(error: unknown, options: { undo?: boolean } = {}): HandRefusal {
-  const raw = rawOf(error);
+  const raw = rawFailure(error);
   const general: RefusalSentence = options.undo ? 'undoGeneral' : 'general';
   if (isFileChanged(error)) return { sentence: 'fileChanged', field: 'general', code: null, taken: null };
-  if (!raw.startsWith(HAND_PREFIX)) return { sentence: general, field: 'general', code: raw, taken: null };
-  const rest = raw.slice(HAND_PREFIX.length);
-  const split = rest.indexOf(':');
-  const code = split < 0 ? rest : rest.slice(0, split);
-  const detail = split < 0 ? '' : rest.slice(split + 1).trim();
-  const sentence = (SENTENCES as Record<string, RefusalSentence>)[code];
-  if (!sentence) return { sentence: general, field: 'general', code: raw, taken: null };
+  const refusal = handRefusalOf(error);
+  const sentence = refusal ? (SENTENCES as Record<string, RefusalSentence>)[refusal.code] : undefined;
+  if (!refusal || !sentence) return { sentence: general, field: 'general', code: raw, taken: null };
+  const { code, detail } = refusal;
   return { sentence, field: FIELDS[code] ?? 'general', code: null, taken: code === 'title-taken' && detail ? detail : null };
-}
-
-/**
- * Runs a hand write, and once more if the folder changed under the first call: a change that
- * lands between the read and the write is not the person's to resolve. A second change refuses.
- */
-export async function withOneRetry<T>(write: () => Promise<T>): Promise<T> {
-  try {
-    return await write();
-  } catch (error) {
-    if (!isFileChanged(error)) throw error;
-    return write();
-  }
 }

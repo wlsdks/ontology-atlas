@@ -1,7 +1,7 @@
 import { segmentsBelow, type AcpAutoDecision } from '@/features/acp-session';
 
 import { DELIVERABLE_KINDS } from '../../model/deliverables/deliverable-kinds';
-import type { ReadSourcesScopeRequest } from '../read-sources-scope';
+import type { OrganizationTurnWrite } from '@/widgets/acp-chat-panel';
 
 /** Tool kinds that change no file. */
 const READING_KINDS = new Set(['read', 'search', 'fetch', 'think']);
@@ -23,7 +23,7 @@ export function isDeliverableName(name: string): boolean {
  * `deliverables/` included; a write outside the folder is left to the app's rules.
  */
 export function deliverableWriteScope(
-  request: ReadSourcesScopeRequest,
+  request: OrganizationTurnWrite,
   vaultRoot: string,
   /**
    * The file a shape fix rewrites, vault-relative, when its name is not one the screen makes: a

@@ -1,6 +1,6 @@
 import type { AcpEvent } from '@/features/acp-session';
 
-import { toolPathInFolder } from './tool-path';
+import { toolPathInFolder } from '@/widgets/acp-chat-panel';
 
 /**
  * The sent sources a read-the-sources turn shows it read, for the read log. Only a turn that

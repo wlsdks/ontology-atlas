@@ -87,13 +87,47 @@ pub enum MeasureVerdictKind {
     CannotSay,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct MeasureVerdict {
     pub kind: MeasureVerdictKind,
     /// The place in `readings` of the reading the verdict speaks of: the judged reading for
     /// `met`, `not-met` and `cannot-say`, the latest otherwise; absent for `no-readings`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reading: Option<usize>,
+    /// How far that reading is outside the target, for `not-met` and for a `not-yet` whose latest
+    /// reading is outside; absent when it is at or inside the target.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gap: Option<MeasureValue>,
+}
+
+/// How many digits follow the decimal point in a value's shortest writing.
+fn decimals(value: f64) -> i32 {
+    let written = format!("{value}");
+    written.split_once('.').map_or(0, |(_, fraction)| {
+        i32::try_from(fraction.len()).unwrap_or(0)
+    })
+}
+
+/// How far `value` is outside a target of `goal`, or `None` at or inside it. The difference is
+/// rounded to the decimals the two numbers were written with, so `11.2` against `10` is `1.2`
+/// and not the double's `1.1999999999999993`; a difference that rounds to nothing, past those
+/// decimals, is kept unrounded, so a reading outside its target never reads as 0 away from it.
+fn outside_by(bound: TargetBound, value: f64, goal: f64) -> Option<MeasureValue> {
+    let inside = match bound {
+        TargetBound::AtMost => value <= goal,
+        TargetBound::AtLeast => value >= goal,
+    };
+    if inside {
+        return None;
+    }
+    let difference = (value - goal).abs();
+    let scale = 10f64.powi(decimals(value).max(decimals(goal)).min(15));
+    let gap = (difference * scale).round() / scale;
+    Some(MeasureValue(if gap.is_finite() && gap > 0.0 {
+        gap
+    } else {
+        difference
+    }))
 }
 
 /// A line under the chart: what the sources above call a failure of the comparison. Listed in
@@ -414,10 +448,12 @@ fn measure(
         (None, _) => MeasureVerdict {
             kind: MeasureVerdictKind::NoReadings,
             reading: None,
+            gap: None,
         },
         (Some(latest_at), None) => MeasureVerdict {
             kind: MeasureVerdictKind::NoTarget,
             reading: Some(latest_at),
+            gap: None,
         },
         (Some(latest_at), Some((bound, goal, claim))) => {
             let judged = claim.judged.as_deref().filter(|judged| *judged <= today);
@@ -429,11 +465,8 @@ fn measure(
             match (judged, judged_reading) {
                 (Some(_), Some(at)) => {
                     let value = readings.get(at).map_or(0.0, |(_, value)| *value);
-                    let inside = match bound {
-                        TargetBound::AtMost => value <= goal,
-                        TargetBound::AtLeast => value >= goal,
-                    };
-                    let kind = if !inside {
+                    let gap = outside_by(bound, value, goal);
+                    let kind = if gap.is_some() {
                         MeasureVerdictKind::NotMet
                     } else if cautions.iter().any(MeasureCaution::blocks_met) {
                         MeasureVerdictKind::CannotSay
@@ -443,6 +476,7 @@ fn measure(
                     MeasureVerdict {
                         kind,
                         reading: Some(at),
+                        gap,
                     }
                 }
                 // The judged day has passed with nothing read on or after it; on that day itself
@@ -450,10 +484,15 @@ fn measure(
                 (Some(judged), None) if judged < today => MeasureVerdict {
                     kind: MeasureVerdictKind::NotReadSince,
                     reading: Some(latest_at),
+                    gap: None,
                 },
+                // Not judged, and still worth saying where the latest reading stands.
                 _ => MeasureVerdict {
                     kind: MeasureVerdictKind::NotYet,
                     reading: Some(latest_at),
+                    gap: readings
+                        .get(latest_at)
+                        .and_then(|(_, value)| outside_by(bound, *value, goal)),
                 },
             }
         }
@@ -810,6 +849,54 @@ mod tests {
         assert_eq!(verdict(&measure_of(&at_least)), (NotMet, Some(1)));
         let at_least_met = replaced(&at_least, "value: \"9\"", "value: \"10\"");
         assert_eq!(measure_of(&at_least_met).verdict.kind, Met);
+    }
+
+    #[test]
+    fn a_reading_outside_the_target_says_by_how_much_and_one_inside_says_nothing() {
+        let gap = |claims: &[String]| measure_of(claims).verdict.gap.map(|MeasureValue(gap)| gap);
+        // Judged and outside: 10.5 against at most 10.
+        let over = replaced(&met(), "value: \"9\"", "value: \"10.5\"");
+        assert_eq!(gap(&over), Some(0.5));
+        assert_eq!(gap(&met()), None);
+        // Not judged yet: the latest reading still says where it stands, in the decimals written.
+        let waiting = [
+            definition("2026-10-01"),
+            reading("14", "2026-11-01"),
+            reading("11.2", "2026-11-20"),
+            at_most("10", "2027-01-31"),
+        ];
+        assert_eq!(verdict(&measure_of(&waiting)), (NotYet, Some(1)));
+        assert_eq!(gap(&waiting), Some(1.2));
+        let mut inside = waiting.to_vec();
+        inside.push(reading("10", "2026-11-25"));
+        assert_eq!(verdict(&measure_of(&inside)), (NotYet, Some(2)));
+        assert_eq!(gap(&inside), None);
+        // The other bound: 64 against at least 80.
+        let under = replaced(
+            &replaced(&waiting, "says: at_most", "says: at_least"),
+            "value: \"10\"",
+            "value: \"80\"",
+        );
+        assert_eq!(gap(&under), Some(68.8));
+    }
+
+    #[test]
+    fn a_difference_past_fifteen_decimals_keeps_its_unrounded_size_and_one_at_the_line_has_none() {
+        // Fifteen decimals is where rounding stops: `0.0000000000000001` over `0` rounds to 0.
+        let past = 0.000_000_000_000_000_1;
+        assert_eq!(
+            outside_by(TargetBound::AtMost, past, 0.0),
+            Some(MeasureValue(past))
+        );
+        assert_eq!(
+            outside_by(TargetBound::AtMost, 0.000_000_000_000_01, 0.0),
+            Some(MeasureValue(0.000_000_000_000_01))
+        );
+        assert_eq!(outside_by(TargetBound::AtLeast, 80.0, 80.0), None);
+        assert_eq!(
+            outside_by(TargetBound::AtLeast, 79.5, 80.0),
+            Some(MeasureValue(0.5))
+        );
     }
 
     #[test]

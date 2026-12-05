@@ -1,5 +1,5 @@
-//! A document and a relation made by hand, against a copy of the committed fixture folder: what
-//! each rule writes, what the folder then reads, every refusal, and Undo.
+//! A document, a relation and a measure's value made by hand, against a copy of a committed fixture
+//! folder: what each rule writes, what the folder then reads, every refusal, and Undo.
 
 #![allow(
     clippy::disallowed_methods,
@@ -12,9 +12,10 @@ use std::path::{Path, PathBuf};
 
 use confined_files::VaultRoot;
 use organization_documents::{
-    judge_folder, new_document, new_relation, overview, read_folder, read_log_sources, relation,
-    relation_choices, undo_hand_write, AnswerKind, DocumentType, FileNow, FileWrite, FolderRead,
-    HandReceipt, HandRefusal, HandWrite, MeasureWord, OrganizationDocument, RelationRequest,
+    judge_folder, new_document, new_reading, new_relation, organization_measures, overview,
+    read_folder, read_log_sources, relation, relation_choices, undo_hand_write, AnswerKind,
+    DocumentType, FileNow, FileWrite, FolderRead, HandReceipt, HandRefusal, HandWrite,
+    MeasureVerdictKind, MeasureWord, OrganizationDocument, ReadingRequest, RelationRequest,
     SourceText, READ_LOG_PATH, RELATIONS,
 };
 
@@ -33,10 +34,17 @@ struct Folder {
 
 impl Folder {
     fn copy() -> Self {
+        Self::copy_of("folder")
+    }
+
+    /// A copy of the fixture folder `tests/fixtures/<name>`.
+    fn copy_of(name: &str) -> Self {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path().join("vault");
         copy(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/folder"),
+            &Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures")
+                .join(name),
             &root,
         );
         Self {
@@ -832,4 +840,407 @@ fn a_receipt_naming_a_file_no_hand_write_makes_is_refused() {
     let undo = folder.undo(&receipt).unwrap();
     folder.apply(&undo);
     assert!(folder.text(&format!("{}.md", made.slug)).is_none());
+}
+
+const DECISIONS_GOAL: &str = "organization/goals/faster-decisions";
+const MEASURES_TODAY: &str = "2026-12-20";
+const READING_SENTENCE: &str = "The export showed 9.5 days on average last week.";
+
+/// A value of 9.5 for the measures fixture's "days to decide a claim", seen on 2026-12-18.
+fn seen_reading() -> ReadingRequest<'static> {
+    ReadingRequest {
+        goal: DECISIONS_GOAL,
+        name: "days to decide a claim",
+        value: "9.5",
+        basis: "seen",
+        by: None,
+        when: "2026-12-18",
+        sample: None,
+        sentence: READING_SENTENCE,
+        today: MEASURES_TODAY,
+    }
+}
+
+/// The measure of `goal` named `name` in the folder's measures on `today`.
+fn measure_of(
+    folder: &FolderRead,
+    goal: &str,
+    name: &str,
+    today: &str,
+) -> Option<organization_documents::OrganizationMeasure> {
+    organization_measures(folder, today)
+        .goals
+        .into_iter()
+        .find(|measured| measured.slug == goal)?
+        .measures
+        .into_iter()
+        .find(|measure| measure.name == name)
+}
+
+#[test]
+fn a_reading_by_hand_writes_its_note_its_claim_and_the_log_from_one_read() {
+    let folder = Folder::copy_of("measures-folder");
+    let before = folder.read();
+    let readings_before = measure_of(
+        &before,
+        DECISIONS_GOAL,
+        "days to decide a claim",
+        MEASURES_TODAY,
+    )
+    .unwrap()
+    .readings
+    .len();
+    let goal_before = folder.text(&format!("{DECISIONS_GOAL}.md")).unwrap();
+    // The name as typed differs in case and spacing: it is the measure the goal already carries.
+    let request = ReadingRequest {
+        name: "  Days to DECIDE a claim ",
+        sample: Some(" 40 "),
+        ..seen_reading()
+    };
+    let made = new_reading(&before, None, &request, folder.taken()).unwrap();
+    assert_eq!(made.note, "sources/notes/2026-12-18-1.md");
+    assert_eq!(made.name, "days to decide a claim");
+    assert_eq!(
+        made.write
+            .files
+            .iter()
+            .map(|file| file.path.as_str())
+            .collect::<Vec<_>>(),
+        [
+            made.note.as_str(),
+            &format!("{DECISIONS_GOAL}.md"),
+            READ_LOG_PATH
+        ]
+    );
+    folder.apply(&made.write);
+    assert_eq!(
+        folder.text(&made.note).unwrap(),
+        format!("2026-12-18\n\n{READING_SENTENCE}\n")
+    );
+    let receipt = made.write.receipt();
+    let document = receipt
+        .changed
+        .iter()
+        .find(|file| file.path == format!("{DECISIONS_GOAL}.md"))
+        .unwrap();
+    assert_eq!(
+        document.written,
+        format!("  - says: reading\n    name: \"days to decide a claim\"\n    value: \"9.5\"\n    sample: 40\n    basis: seen\n    when: 2026-12-18\n    source: sources/notes/2026-12-18-1.md\n    quote: \"{READING_SENTENCE}\"\n")
+    );
+    let mut without = folder.text(&format!("{DECISIONS_GOAL}.md")).unwrap();
+    without.replace_range(document.at..document.at + document.written.len(), "");
+    assert_eq!(without, goal_before, "only the reading was added");
+
+    let after = folder.read();
+    assert_eq!(codes_of(&after, DECISIONS_GOAL), Vec::<String>::new());
+    assert!(after.logged_sources.contains(&made.note));
+    let measure = measure_of(
+        &after,
+        DECISIONS_GOAL,
+        "days to decide a claim",
+        MEASURES_TODAY,
+    )
+    .unwrap();
+    assert_eq!(measure.readings.len(), readings_before + 1);
+    let added = measure
+        .readings
+        .iter()
+        .find(|reading| reading.source == made.note)
+        .unwrap();
+    assert_eq!(
+        (added.value.0, added.sample, added.when.as_str()),
+        (9.5, Some(40), "2026-12-18")
+    );
+    assert_eq!(added.quote, READING_SENTENCE);
+}
+
+#[test]
+fn a_measure_name_that_looks_like_yaml_is_written_as_one_quoted_name_in_one_claim() {
+    let folder = Folder::copy_of("measures-folder");
+    let goal_path = format!("{DECISIONS_GOAL}.md");
+    let goal_before = folder.text(&goal_path).unwrap();
+    let request = ReadingRequest {
+        name: "days \"x\"\n---\nsays: fact: y",
+        ..seen_reading()
+    };
+    let made = new_reading(&folder.read(), None, &request, folder.taken()).unwrap();
+    assert_eq!(made.name, "days \"x\" --- says: fact: y");
+    folder.apply(&made.write);
+    let receipt = made.write.receipt();
+    let document = receipt
+        .changed
+        .iter()
+        .find(|file| file.path == goal_path)
+        .unwrap();
+    assert_eq!(
+        document.written,
+        format!("  - says: reading\n    name: \"days \\\"x\\\" --- says: fact: y\"\n    value: \"9.5\"\n    basis: seen\n    when: 2026-12-18\n    source: {}\n    quote: \"{READING_SENTENCE}\"\n", made.note)
+    );
+    let mut without = folder.text(&goal_path).unwrap();
+    without.replace_range(document.at..document.at + document.written.len(), "");
+    assert_eq!(without, goal_before, "only the one claim was added");
+    let after = folder.read();
+    assert_eq!(codes_of(&after, DECISIONS_GOAL), Vec::<String>::new());
+    let measure = measure_of(&after, DECISIONS_GOAL, &made.name, MEASURES_TODAY).unwrap();
+    assert_eq!(measure.readings.len(), 1);
+    assert_eq!(measure.readings[0].source, made.note);
+}
+
+#[test]
+fn a_said_reading_under_a_new_name_makes_a_measure_with_one_reading_and_no_target() {
+    let folder = Folder::copy();
+    let request = ReadingRequest {
+        goal: GOAL,
+        name: "days to pay",
+        value: "9",
+        basis: "said",
+        by: Some(LEAD),
+        when: "2026-12-04",
+        sample: None,
+        sentence: "It was nine days to pay last week, she said.",
+        today: TODAY,
+    };
+    let made = new_reading(&folder.read(), None, &request, folder.taken()).unwrap();
+    folder.apply(&made.write);
+    assert_eq!(
+        folder.text(&made.note).unwrap(),
+        "2026-12-04 \u{00B7} Claims team lead\n\nIt was nine days to pay last week, she said.\n"
+    );
+    let after = folder.read();
+    assert_eq!(codes_of(&after, GOAL), Vec::<String>::new());
+    let measure = measure_of(&after, GOAL, "days to pay", TODAY).unwrap();
+    assert_eq!(measure.readings.len(), 1);
+    assert_eq!(measure.readings[0].by.as_deref(), Some(LEAD));
+    assert_eq!(measure.verdict.kind, MeasureVerdictKind::NoTarget);
+    // The neighbour: before the write the goal had no measure of that name.
+    assert!(measure_of(&Folder::copy().read(), GOAL, "days to pay", TODAY).is_none());
+}
+
+#[test]
+fn each_reading_refusal_has_its_code_and_a_neighbour_that_passes() {
+    let folder = Folder::copy_of("measures-folder");
+    let read = folder.read();
+    let base = seen_reading();
+    let long_name = "n".repeat(41);
+    let longest_name = "n".repeat(40);
+    let said = ReadingRequest {
+        basis: "said",
+        by: Some("organization/roles/claims-team-lead"),
+        ..base
+    };
+    let cases: Vec<(ReadingRequest<'_>, &str, ReadingRequest<'_>)> = vec![
+        (
+            ReadingRequest {
+                goal: "organization/goals/none",
+                ..base
+            },
+            "not-a-document",
+            base,
+        ),
+        (
+            ReadingRequest {
+                goal: "organization/roles/finance-lead",
+                ..base
+            },
+            "not-a-goal",
+            ReadingRequest {
+                goal: "organization/goals/payout-total",
+                ..base
+            },
+        ),
+        (
+            ReadingRequest { name: "x ", ..base },
+            "measure-name",
+            ReadingRequest { name: "xy", ..base },
+        ),
+        (
+            ReadingRequest {
+                name: &long_name,
+                ..base
+            },
+            "measure-name",
+            ReadingRequest {
+                name: &longest_name,
+                ..base
+            },
+        ),
+        (
+            ReadingRequest {
+                value: "about 9",
+                ..base
+            },
+            "not-a-number",
+            ReadingRequest {
+                value: " 9 ",
+                ..base
+            },
+        ),
+        (
+            ReadingRequest {
+                value: "3,500",
+                ..base
+            },
+            "not-a-number",
+            ReadingRequest {
+                value: "-3",
+                ..base
+            },
+        ),
+        (
+            ReadingRequest { value: "", ..base },
+            "not-a-number",
+            ReadingRequest {
+                value: "0.72",
+                ..base
+            },
+        ),
+        (
+            ReadingRequest {
+                sample: Some("0"),
+                ..base
+            },
+            "sample",
+            ReadingRequest {
+                sample: Some("1"),
+                ..base
+            },
+        ),
+        (
+            ReadingRequest {
+                sample: Some("2.5"),
+                ..base
+            },
+            "sample",
+            ReadingRequest {
+                sample: Some(" "),
+                ..base
+            },
+        ),
+        (
+            ReadingRequest {
+                when: "2026-12-21",
+                ..base
+            },
+            "when",
+            ReadingRequest {
+                when: MEASURES_TODAY,
+                ..base
+            },
+        ),
+        (
+            ReadingRequest {
+                basis: "written",
+                ..base
+            },
+            "written-by-hand",
+            said,
+        ),
+        (ReadingRequest { by: None, ..said }, "speaker", said),
+        (
+            ReadingRequest {
+                by: Some("organization/roles/finance-lead"),
+                ..base
+            },
+            "speaker",
+            base,
+        ),
+        (
+            ReadingRequest {
+                sentence: "ok",
+                ..base
+            },
+            "sentence",
+            ReadingRequest {
+                sentence: "okay",
+                ..base
+            },
+        ),
+    ];
+    for (refused, code, neighbour) in cases {
+        let answer = new_reading(&read, None, &refused, folder.taken()).unwrap_err();
+        assert_eq!(answer.code(), code, "{refused:?}");
+        let passed = new_reading(&read, None, &neighbour, folder.taken());
+        assert!(passed.is_ok(), "{neighbour:?}: {:?}", passed.err());
+    }
+    assert!(!folder.root.join("sources/notes").exists());
+}
+
+#[test]
+fn undo_of_a_reading_gives_back_each_file_byte_for_byte_and_after_an_edit_changes_nothing() {
+    let folder = Folder::copy_of("measures-folder");
+    std::fs::write(folder.root.join(READ_LOG_PATH), "# Read log\n").unwrap();
+    let goal_path = format!("{DECISIONS_GOAL}.md");
+    let before: Vec<Option<String>> = [goal_path.as_str(), READ_LOG_PATH]
+        .iter()
+        .map(|path| folder.text(path))
+        .collect();
+    let made = new_reading(
+        &folder.read(),
+        folder.text(READ_LOG_PATH).as_deref(),
+        &seen_reading(),
+        folder.taken(),
+    )
+    .unwrap();
+    folder.apply(&made.write);
+    let receipt = made.write.receipt();
+    assert_eq!((receipt.created.len(), receipt.changed.len()), (1, 2));
+
+    let edited = folder.text(&goal_path).unwrap();
+    std::fs::write(folder.root.join(&goal_path), format!("{edited}\nMine.\n")).unwrap();
+    assert_eq!(
+        folder.undo(&receipt),
+        Err(HandRefusal::ChangedSince(goal_path.clone()))
+    );
+    std::fs::write(folder.root.join(&goal_path), edited).unwrap();
+
+    folder.apply(&folder.undo(&receipt).unwrap());
+    let after: Vec<Option<String>> = [goal_path.as_str(), READ_LOG_PATH]
+        .iter()
+        .map(|path| folder.text(path))
+        .collect();
+    assert_eq!(after, before);
+    assert!(folder.text(&made.note).is_none());
+}
+
+#[test]
+fn a_goal_that_already_holds_a_bad_reading_takes_a_good_one() {
+    let folder = Folder::copy();
+    let path = folder.root.join(format!("{GOAL}.md"));
+    let goal = std::fs::read_to_string(&path).unwrap();
+    let bad_reading = "  - says: reading\n    name: days to pay\n    value: \"about 14\"\n    basis: said\n    by: organization/roles/claims-team-lead\n    when: 2026-11-12\n    source: sources/2026-11-12-finance-meeting.md\n    quote: \"Claims lead: My team wants refunds paid faster.\"\n";
+    std::fs::write(
+        &path,
+        goal.replacen(
+            "---\n\n## Summary",
+            &format!("{bad_reading}---\n\n## Summary"),
+            1,
+        ),
+    )
+    .unwrap();
+    let read = folder.read();
+    assert!(codes_of(&read, GOAL).contains(&"measure-value-not-a-number".to_string()));
+    let request = ReadingRequest {
+        goal: GOAL,
+        name: "days to pay",
+        value: "12",
+        basis: "seen",
+        by: None,
+        when: "2026-12-04",
+        sample: None,
+        sentence: READING_SENTENCE,
+        today: TODAY,
+    };
+    let made = new_reading(&read, None, &request, folder.taken());
+    assert!(made.is_ok(), "{:?}", made.err());
+    // The neighbour: the same bad value typed by hand is refused before anything is judged.
+    let bad = new_reading(
+        &read,
+        None,
+        &ReadingRequest {
+            value: "about 14",
+            ..request
+        },
+        folder.taken(),
+    );
+    assert_eq!(bad.unwrap_err().code(), "not-a-number");
 }

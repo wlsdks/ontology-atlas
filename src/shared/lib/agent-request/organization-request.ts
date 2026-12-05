@@ -1,0 +1,108 @@
+import { dataBlock, oneLine } from './data-block';
+import type { OrganizationMeasures } from '../vault-folder/native-vault/tauri-organization';
+import { ORGANIZATION_TEMPLATE_PATH } from '../vault-folder/organization-template';
+
+/*
+ * What every request into an organization folder shares, whichever screen sends it: Organization's
+ * read and repair, Measures' find, Deliverables' writes. The request texts stay with their screens.
+ */
+
+/** One turn reads at most this many source files: the probe read seven and kept every quote exact. */
+export const READ_SOURCES_LIMIT = 8;
+
+/** The shape file every writer is handed, inside the open folder. */
+export const ORGANIZATION_SHAPE_PATH = ORGANIZATION_TEMPLATE_PATH;
+
+/** The rules every request into the folder carries, the first and the repair alike. */
+export const WHAT_NOT_TO_DO: Readonly<Record<'en' | 'ko', readonly string[]>> = {
+  en: [
+    '## What not to do',
+    '',
+    '- Do not write a claim without a quote from a file under `sources/`.',
+    '- Do not record an opinion about a person, anything about a person\'s health or private life, or a rumour with no speaker.',
+    '- Do not write outside `organization/`, and do not change any file under `sources/`. Never add or remove `ruled_out`.',
+    '- Do not add keys, types or relations the shape file does not list. If something important does not fit, leave it out of the documents and list it in your reply to me, with the file it came from.',
+  ],
+  ko: [
+    '## 하지 말 것',
+    '',
+    '- `sources/` 아래 파일에서 가져온 인용 없이 주장을 쓰지 마.',
+    '- 사람에 대한 의견, 사람의 건강이나 사생활, 말한 사람이 없는 소문을 적지 마.',
+    '- `organization/` 밖에 쓰지 말고, `sources/` 아래 파일은 바꾸지 마. `ruled_out` 은 더하지도 지우지도 마.',
+    '- 모양 파일에 없는 키, 종류, 관계를 더하지 마. 중요한데 맞지 않으면 문서에는 넣지 말고, 나에게 보내는 답에 그것이 나온 파일과 함께 적어.',
+  ],
+};
+
+/** How every request into the folder asks the agent to read: each shell command stops the turn on a card. */
+export const HOW_TO_READ: Readonly<Record<'en' | 'ko', string>> = {
+  en: 'Read each file with your file-reading tool, one file at a time. Run no shell command, not `cat`, `ls`, `grep` or `cd`: each command waits for my approval.',
+  ko: '파일은 파일 읽기 도구로 한 번에 하나씩 읽어. `cat`, `ls`, `grep`, `cd` 같은 셸 명령은 실행하지 마. 명령마다 내 승인을 기다려야 해.',
+};
+
+/** Every value from the folder sits inside a fence: a file name or a title can hold backticks or a line break. */
+export function folderBlock(vaultRoot: string): string {
+  return dataBlock([oneLine(vaultRoot)]);
+}
+
+/** One table row's cell: on one line, and never a column separator. */
+export function tableCell(text: string): string {
+  return oneLine(text).replace(/\|/g, '/');
+}
+
+/** How a number a goal is judged by is written as a measure on the goal; each request ends it with what to do with any other number. */
+const MEASURE_RULE: Readonly<Record<'en' | 'ko', string>> = {
+  en: 'When a source gives the number a goal is judged by, write it on that goal\'s document as a measure, all under one `name`: `says: measure` with what is counted in `value` and its `unit`; `says: reading` for each value, with the day it was read in `when` and, when the source gives it, how many cases it rests on in `sample`; `says: at_most` or `says: at_least` for the number to reach, with `judged` when the source names the day it is judged. A reading\'s and a target\'s `value` is the plain number alone (`14`, `11.2`): no unit, no words, no thousands separator. A value said with words around it is a reading only when the source gives the number itself: "about 14 days" is the reading `14`, its words kept in the quote; "about two weeks" is no reading. When the source does not say what is counted, write the reading and ask what is counted under the goal\'s `## Open questions`. Use a measure name the goal already has when it is the same number.',
+  ko: '목표를 판단하는 숫자를 원자료가 말하면 그 목표의 문서에 지표로 적어. 모두 `name` 하나 아래에: 무엇을 세는지는 `says: measure` 의 `value` 에, 단위는 `unit` 에. 값마다 `says: reading` 을 쓰고, 읽은 날은 `when` 에, 원자료가 몇 건에 바탕을 두는지 말하면 그 수는 `sample` 에. 도달할 숫자는 `says: at_most` 나 `says: at_least` 로 쓰고, 원자료가 판단하는 날을 말하면 `judged` 에. 값과 목표의 `value` 는 숫자만 적어(`14`, `11.2`). 단위도, 말도, 천 단위 쉼표도 붙이지 마. 말이 붙은 값은 원자료가 숫자 자체를 말할 때만 값이야: "14일쯤" 은 값 `14` 이고 그 말은 인용에 남아. "2주쯤" 은 값이 아니야. 무엇을 세는지 원자료가 말하지 않으면 값은 적고, 무엇을 세는지는 그 목표의 `## Open questions` 에 질문으로 적어. 같은 숫자면 그 목표에 이미 있는 지표 이름을 그대로 써.',
+};
+
+/** Reading the sources: the step after the facts, where a number that is not a goal's measure stays a fact. */
+export const READ_MEASURE_STEP: Readonly<Record<'en' | 'ko', string>> = {
+  en: `${MEASURE_RULE.en} Any other number stays a fact.`,
+  ko: `${MEASURE_RULE.ko} 다른 숫자는 사실로 남겨.`,
+};
+
+/** Finding measures: the turn writes only measures and open questions, so any other number is left out. */
+export const FIND_MEASURE_STEP: Readonly<Record<'en' | 'ko', string>> = {
+  en: `${MEASURE_RULE.en} Leave any other number out.`,
+  ko: `${MEASURE_RULE.ko} 다른 숫자는 빼.`,
+};
+
+/** Where a note typed by hand through Atlas lands, one file per note: `<date>-<n>.md`. */
+export const NOTES_FOLDER = 'sources/notes';
+
+const HAND_NOTE = new RegExp(`^${NOTES_FOLDER}/\\d{4}-\\d{2}-\\d{2}-\\d+\\.md$`, 'u');
+const LEADING_DAY = /^\d{4}-\d{2}-\d{2}/u;
+
+/** Whether `path` is a note typed by hand through Atlas, whose words a read or Add a value already wrote as claims. */
+export function isHandNote(path: string): boolean {
+  return HAND_NOTE.test(path);
+}
+
+/** The day a source's file name starts with (`2026-11-09-kickoff.md`), or null when it names none. */
+function sourceDay(path: string): string | null {
+  return LEADING_DAY.exec(path.slice(path.lastIndexOf('/') + 1))?.[0] ?? null;
+}
+
+/**
+ * Sources by the day their file name starts with, then by path, in `order`, each once; a name
+ * with no day comes after every dated one either way. O(n log n). The whole path would put a
+ * `sources/notes/` file after every `sources/2026-...` one, whatever its day.
+ */
+export function sourcesByDay(files: Iterable<string>, order: 'oldest-first' | 'newest-first'): string[] {
+  const direction = order === 'oldest-first' ? 1 : -1;
+  const keyed = [...new Set(files)].map((path) => ({ path, day: sourceDay(path) }));
+  keyed.sort((a, b) => {
+    if (a.day !== b.day) {
+      if (a.day === null) return 1;
+      if (b.day === null) return -1;
+      return (a.day < b.day ? -1 : 1) * direction;
+    }
+    return a.path === b.path ? 0 : (a.path < b.path ? -1 : 1) * direction;
+  });
+  return keyed.map(({ path }) => path);
+}
+
+/** Each goal's measure names by its slug, in the command's order, so a request asks the agent to reuse them. */
+export function measureNamesByGoal(measures: OrganizationMeasures | null): ReadonlyMap<string, readonly string[]> {
+  return new Map((measures?.goals ?? []).map((goal) => [goal.slug, goal.measures.map((measure) => measure.name)]));
+}

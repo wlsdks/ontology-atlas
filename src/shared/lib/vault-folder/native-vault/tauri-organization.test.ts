@@ -15,6 +15,8 @@ describe('organizationErrorCode', () => {
     expect(organizationErrorCode('organization-hand-title: empty')).toBe('organization-hand-title');
     expect(organizationErrorCode('organization-hand-title-taken: organization/roles/a')).toBe('organization-hand-title-taken');
     expect(organizationErrorCode('organization-hand-written-by-hand')).toBe('organization-hand-written-by-hand');
+    expect(organizationErrorCode('organization-hand-not-a-number: about 9')).toBe('organization-hand-not-a-number');
+    expect(organizationErrorCode('organization-hand-sample: 0')).toBe('organization-hand-sample');
   });
 
   it('is null for any other failure, and for an Error whose message only looks like a code', () => {

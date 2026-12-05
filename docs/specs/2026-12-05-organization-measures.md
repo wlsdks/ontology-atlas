@@ -179,6 +179,11 @@ never stands in for it).
 | `not-met` | the judged reading is outside the target |
 | `cannot-say` | the judged reading exists, and a caution below marked * holds |
 
+A `not-met` verdict, and a `not-yet` whose latest reading is outside the target, carries
+`gap`: how far that reading is from the target, rounded to the decimals the two numbers were
+written with. The sentence says it ("4 days from the target"), and a `not-yet` whose target
+names no `judged` day says first that no day is set for judging it.
+
 **Cautions**, each shown as a short line under the chart, in this order:
 
 | caution | when | the line (en) |
@@ -267,7 +272,7 @@ screen and in every other place that names them.
 |---|---|
 | No goal in the folder | A stage: the chart's axes faint, "A measure belongs to a goal. Read your sources in Organization first." with the link |
 | Goals, no measure | A stage: the goals' titles as a short list, and "Find measures in the sources" |
-| A turn running | The list stays usable; the goal being written shows the working mark; new rows arrive as the files change |
+| A turn running | The list stays usable; the find action reads "Finding measures…" and cannot be pressed again; new rows arrive as the files change. No goal carries a working mark of its own |
 | No agent connected | "Find measures in the sources" is replaced by the sentence the app uses elsewhere for it, linking to Agents; "Add a value" and everything read stay available |
 | The list is being read, or could not be | The wait mark and what is being read; a failed read shows its reason and Read again |
 | A measure with one reading | The dot, the target line if any, and the `one-reading` caution: no line is drawn from a single point |
@@ -289,8 +294,8 @@ named person's output, and says so in its reply.
 - Events on the chart other than a definition change (the day a feature went live): the
   folder has no place for a one-off event yet.
 - A measure on anything but a goal; units converted between readings; currencies.
-- The read request that "Read new sources" sends: it does not learn measures in this plan.
-  It changes what every read writes, so it follows a sealed run of its own.
+- A sealed run of the read request that "Read new sources" sends. It learned measures without
+  one (the revision below), so what every read writes has changed unmeasured.
 
 ## Slices
 
@@ -367,8 +372,13 @@ never reaches the answer.
 7. Pressing a reading's dot shows its quote and file; with the keyboard alone every reading
    is reachable and Escape returns to the row.
 8. "Find measures in the sources" against a real agent on the hand-test folder writes at
-   least one measure with a reading whose quote is found in its source, and writes nothing
-   outside goal documents (the turn's write rule refuses it, with a test).
+   least one measure with a reading whose quote is found in its source. That it writes only
+   on goal documents is asked in the request, not enforced: the turn's write rule refuses a
+   write outside `organization/` (with a test), and the judge refuses a measure claim that
+   breaks its shape or whose quote is not in its source.
+
+The real-agent runs of criteria 6 and 8 are still owed: the lead does them in the installed
+app after the merge.
 9. "Add a value" writes a note, a reading and a read-log entry that pass the judge; Undo
    removes all three; `about 14` typed as the number is refused in words beside the field.
 
@@ -400,3 +410,28 @@ never reaches the answer.
   `until` is: present, its value judged by its own rule, and the claim set aside, not
   refused. A value of more than 15 significant digits is not a plain number. Criterion 3
   names the privacy rules' exception it always had.
+- 2026-12-05: the agent learns to write measures. The shape file every writer is handed
+  names the four words, the three keys and what a measure is; before a request that hands it
+  is sent (read, repair, find), an absent or older `organization/_template.md` is replaced by
+  the app's text, as the app's own write, and never on opening a folder. Reading the sources
+  writes measures in a step after the facts, and its existing-documents block names each
+  goal's measures. "Find measures in the sources" reads the goals and the files they cite and
+  asks for measure claims and open questions on goal documents only: asked, not enforced, since
+  the write rule keeps it inside `organization/` and the judge refuses only what breaks the
+  shape or a quote. The goal being written carries no working mark yet.
+- 2026-12-05: Add a value is built (flow 3): `organization_add_reading` writes the
+  note, the `reading` and the read-log entry as a hand relation does and is undone by
+  the same Undo; a new name makes a measure with that one value. Its own refusals are
+  `not-a-goal`, `measure-name`, `not-a-number` and `sample`; a day after today reuses
+  `when`. The number of cases sits beside the day rather than behind a toggle, and
+  the told-by role list comes from the folder's role documents.
+- 2026-12-05: used in the installed app on a real folder, a measure whose target names no
+  judged day read "not judged yet" and never said its latest value of 14 was 4 over a target
+  of at most 10. The verdict now carries `gap` and the sentence says it; a target with no
+  judged day says so. A new measure's value form opens on its name, and each goal on the
+  stage for goals without a measure opens that form.
+- 2026-12-05: criterion 8 says what was built: writing only on goal documents is asked, not
+  enforced; the write rule keeps the turn inside `organization/` and the judge refuses a broken
+  shape or quote. The real-agent runs of criteria 6 and 8 are owed, by the lead in the
+  installed app after the merge. "A turn running" says what shows: the find action's own
+  state, and no working mark on a goal.

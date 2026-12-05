@@ -86,13 +86,22 @@ export function verdictSentence(t: MeasuresTranslate, format: MeasureFormat, mea
   if (key === 'met' || key === 'notMet' || key === 'notYet') {
     const reading = measure.readings[measure.verdict.reading ?? measure.readings.length - 1];
     if (!reading) return t('verdict.unknown');
-    return t(`verdict.${key}`, { amount: amountText(t, format, reading.value, measure.unit), date: format.date(reading.when) });
+    const said = { amount: amountText(t, format, reading.value, measure.unit), date: format.date(reading.when) };
+    if (key === 'met') return t('verdict.met', said);
+    const { gap } = measure.verdict;
+    // The crate sends a gap exactly when the reading is outside the target: every not-met, and a
+    // not-yet whose latest value has not reached it.
+    if (gap === undefined) return t(key === 'notYet' ? 'verdict.notYetInside' : 'verdict.notMet', said);
+    return t(key === 'notYet' ? 'verdict.notYetOutside' : 'verdict.notMetBy', { ...said, gap: amountText(t, format, gap, measure.unit) });
   }
   return t(`verdict.${key}`);
 }
 
 /** The cautions under the verdict, in the order given; "cannot say" has already said its first. */
 export function cautionLines(t: MeasuresTranslate, format: MeasureFormat, measure: OrganizationMeasure): string[] {
-  const shown = verdictKey(measure.verdict.kind) === 'cannotSay' ? measure.cautions.slice(1) : measure.cautions;
-  return shown.map((caution) => cautionLine(t, format, caution));
+  const key = verdictKey(measure.verdict.kind);
+  const shown = key === 'cannotSay' ? measure.cautions.slice(1) : measure.cautions;
+  const lines = shown.map((caution) => cautionLine(t, format, caution));
+  // A target with no day to judge it on is never judged: say so before the cautions.
+  return key === 'notYet' && measure.target && !measure.target.judged ? [t('verdict.noJudgedDay'), ...lines] : lines;
 }

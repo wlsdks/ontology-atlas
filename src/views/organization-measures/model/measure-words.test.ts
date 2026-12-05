@@ -48,6 +48,23 @@ describe('the sentences a measure reads as', () => {
     expect(verdictSentence(english, format, measure('not-met'))).toBe('Not met: 11.2 days on 2026-12-19.');
   });
 
+  it('says how far a value outside the target is from it, and nothing of a distance for one inside', () => {
+    const outside = { ...measure('not-yet'), verdict: { kind: 'not-yet' as const, reading: 1, gap: 1.2 } };
+    expect(verdictSentence(english, format, outside)).toBe('Outside the target so far. Latest: 11.2 days on 2026-12-19, 1.2 days from the target.');
+    expect(verdictSentence(english, format, measure('not-yet'))).toBe('Inside the target so far. Latest: 11.2 days on 2026-12-19.');
+    const missed = { ...measure('not-met'), verdict: { kind: 'not-met' as const, reading: 1, gap: 1.2 } };
+    expect(verdictSentence(english, format, missed)).toBe('Not met: 11.2 days on 2026-12-19, 1.2 days from the target.');
+    expect(verdictSentence(korean, format, outside)).not.toMatch(/[{}]/u);
+  });
+
+  it('says first that a target has no day to be judged on, and only while it is not judged', () => {
+    const target = { bound: 'at_most' as const, value: 10, judged: null, basis: 'written' as const, by: null, byTitle: null, when: '2026-10-01', source: 'sources/a.md', quote: 'q' };
+    const never = { ...measure('not-yet', [{ kind: 'small-sample', sample: 8 }]), target };
+    expect(cautionLines(english, format, never)).toEqual(['No day is set for judging it.', 'The latest value rests on 8 cases.']);
+    expect(cautionLines(english, format, { ...never, target: { ...target, judged: '2027-01-31' } })).toEqual(['The latest value rests on 8 cases.']);
+    expect(cautionLines(english, format, { ...never, verdict: { kind: 'no-target' as const, reading: 1 } })).toEqual(['The latest value rests on 8 cases.']);
+  });
+
   it('reads a cannot-say as its first caution, and lists only the cautions after it', () => {
     const cannotSay = measure('cannot-say', [{ kind: 'definition-changed', date: '2026-12-01' }, { kind: 'small-sample', sample: 8 }]);
     expect(verdictSentence(english, format, cannotSay)).toBe(`Cannot say: ${english('caution.definitionChanged', { date: '2026-12-01' })}`);
