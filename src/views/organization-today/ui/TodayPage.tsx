@@ -8,8 +8,9 @@ import { folderRoles } from '@/shared/lib/organization/folder-roles';
 import { useOrganizationSeat, writeOrganizationSeat } from '@/shared/lib/preferences/organization-seat-preference';
 import type { OrganizationRisk, OrganizationToday } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { isOrganizationFolder } from '@/shared/lib/vault-folder/vault-shape';
-import { Button, FeatureStage, useToast, WaitStage } from '@/shared/ui';
+import { describeVaultShape } from '@/shared/lib/vault-folder/vault-shape';
+import { Button, controlClass, FeatureStage, useToast, WaitStage } from '@/shared/ui';
+import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
 import { useClaimsRead } from '../model/use-claims-read';
@@ -24,7 +25,7 @@ import { TodayArtwork } from './TodayArtwork';
 import { TodayField } from './TodayField';
 import { dayDate, useTodayWords, type TodayWords } from './today-words';
 
-type TodayState = 'no-folder' | 'loading' | 'reading' | 'failed' | 'day' | 'calm';
+type TodayState = 'no-folder' | 'nothing-read' | 'loading' | 'reading' | 'failed' | 'day' | 'calm';
 
 /** The risk open in place, by what it is about, so a re-read that keeps it keeps it open. */
 const riskKey = (risk: OrganizationRisk) => `${risk.kind}\u0000${risk.about.map((about) => about.slug).join('|')}`;
@@ -46,9 +47,13 @@ export function TodayPage() {
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
-  const organizationFolder = isOrganizationFolder(vault.manifest?.docs ?? []);
+  const shape = useMemo(() => describeVaultShape(vault.manifest?.docs ?? []), [vault.manifest]);
+  const organizationFolder = shape.organization && !shape.map;
+  // A folder that holds only its template has nothing Today could say: it points to Organization,
+  // where sources are read, instead of calling the day calm before anything was read.
+  const nothingRead = organizationFolder && !shape.organizationDocuments;
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
-  const readRoot = organizationFolder && !vaultLoading ? rootPath : null;
+  const readRoot = organizationFolder && !nothingRead && !vaultLoading ? rootPath : null;
   const seatSlug = useOrganizationSeat(readRoot);
   const read = useTodayRead(readRoot, vault.manifest, seatSlug);
   const roles = useMemo(() => folderRoles(vault.manifest?.docs ?? []), [vault.manifest]);
@@ -93,7 +98,9 @@ export function TodayPage() {
     ? 'loading'
     : mode === 'no-folder'
       ? 'no-folder'
-      : read.failed
+      : nothingRead
+        ? 'nothing-read'
+        : read.failed
         ? 'failed'
         : !today ? 'reading' : today.calm ? 'calm' : 'day';
   const seatLine = today && rootPath ? (
@@ -142,6 +149,18 @@ export function TodayPage() {
               title={t('today.title')}
               body={t('today.purpose')}
               action={<OpenVaultCta testId="today-open-vault" className="atlas-touch-floor atlas-touch-floor-wide" />}
+            />
+          ) : state === 'nothing-read' ? (
+            <FeatureStage
+              data-testid="today-nothing-read"
+              art={() => <TodayArtwork />}
+              title={t('today.nothingReadTitle')}
+              body={t('today.nothingReadBody')}
+              action={(
+                <Link to="/$locale/organization/" data-testid="today-to-organization" className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'accent' }), 'atlas-touch-floor')}>
+                  {t('map.goToOrganization')}
+                </Link>
+              )}
             />
           ) : today && openRisk ? (
             <div className="grid min-w-0 gap-8 pt-2 @[60rem]/today:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">

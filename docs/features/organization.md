@@ -92,6 +92,9 @@ plan, the answer's shape and the hand test that set its order live in
   its day, the seat line, then one line for what might break (it opens the
   first risk in place) and the to-ask line of seats. No empty section is
   drawn.
+- **A folder where nothing has been read** (only its template) shows a stage
+  that points to Organization, where sources are read; it reads nothing and
+  is never called a calm day.
 - **The seat.** Until a seat is chosen one quiet line under the promises asks
   which seat is the person's, with the folder's roles in a list; after, the
   same line names it and changes it. The seat is kept per folder in local
@@ -1047,8 +1050,9 @@ target.
 
 Three answers the crate computes from the claims a folder already holds
 ([the plan](../specs/2026-12-05-organization-today.md)): a step for every
-standing answer, the risks, and Today's one read. No screen draws them yet:
-the Today tab, the step marks and "I checked this" are later slices.
+standing answer, the risks, and Today's one read. The Today tab draws them
+and Organization's detail shows each answer's step; the step marks on the
+Map and "I checked this" are later slices.
 
 ### How sure
 

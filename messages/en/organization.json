@@ -582,6 +582,8 @@
   "today": {
     "title": "Today",
     "purpose": "What might break, what is owed and what arrived this week, in one place each morning.",
+    "nothingReadTitle": "Nothing has been read yet",
+    "nothingReadBody": "Read your sources in Organization first. What they say then shows here each morning.",
     "reading": "Reading the folder",
     "field": {
       "label": "Write down what you just heard",

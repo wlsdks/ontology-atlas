@@ -273,3 +273,19 @@ any opinion about a person; sending anything; the assistant's look-around
     `organization_certainty` read per settled read of the folder, with why as its title. Only
     the mark: "I checked this" stays with slice 3.
   - A question in To ask wraps whole; its row grows with it.
+- 2026-12-05: the independent review of the integration branch, corrected before merge:
+  - A folder where nothing has been read (only its template) opens Today on a stage that
+    points to Organization, as the States table says; before, the rail's Today called such a
+    day calm.
+  - A claim dated after today arrives on the day its source was read, and with no read entry
+    it is not new at all, so a mistyped year cannot stay "new" until that year.
+  - A seat whose file name holds a space is kept, since the folder allows such a name.
+  - Undo leaving a changed or missing note alone now has a test of the hook.
+  - Decided, with the reviewer's dissent: a seat's own statement about what it decides, owns
+    or does counts as its own ground, so said once by that seat it is `stated`, while the
+    same answer reported by another seat is `thin`. The reviewer holds that a claim of one's
+    own authority is the plan's top risk (a step that looks surer than it is). It stays
+    because the seat itself is the closest witness the folder has, and a second account that
+    differs already turns the answer to `differ`. Falsifier: on a real folder, two or more
+    self-stated "decides" answers turn out wrong once another seat is asked; then holders are
+    worked out without the answer under judgement.

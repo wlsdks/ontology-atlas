@@ -88,6 +88,20 @@ test.describe("Today", () => {
     await expect.poll(() => notes(page)).toEqual(before);
   });
 
+  test("a folder where nothing has been read shows no calm day: Today points to Organization", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installDesktopRailRuntime(page, ORGANIZATION_FOLDER, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
+    await stubOrganizationBridge(page, FIXTURE_OVERVIEW, { today: FIXTURE_TODAY });
+    await mountDesktopVault(page);
+    await page.waitForURL(/\/en\/organization\/$/);
+
+    await page.getByTestId("app-nav-rail-item-today").click();
+    await expect(page.getByTestId("today")).toHaveAttribute("data-today-state", "nothing-read");
+    await expect(page.getByTestId("today-field")).toHaveCount(0);
+    await page.getByTestId("today-to-organization").click();
+    await page.waitForURL(/\/en\/organization\/$/);
+  });
+
   test("a day with nothing new and nothing past due says so in one sentence and shows the next five days", async ({ page }) => {
     const ahead = FIXTURE_TODAY.promises.filter((promise) => promise.daysLate === null);
     await openToday(page, { ...FIXTURE_TODAY, risks: [], promises: ahead, new: { ...FIXTURE_TODAY.new, answers: [], total: 0 }, calm: { nextDays: ahead } }, "calm");

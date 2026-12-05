@@ -6,14 +6,14 @@ import { notifyPreferenceChange, subscribeToPreferenceChange } from './preferenc
  * Which role of an organization folder is the person's own seat, per folder, on this computer:
  * Today then says which promises are theirs to give and to receive. One JSON object keyed by the
  * folder's root path, the way the search-by-meaning choice is kept; an entry that is not a role
- * slug reads as none. Nothing in the folder changes, so a teammate's copy never inherits it.
+ * slug reads as none, and a role's file name may hold a space, as the folder allows. Nothing in the folder changes, so a teammate's copy never inherits it.
  */
 const KEY = 'ontology-atlas:organization-seat:v1';
 
 type SeatsByRoot = Readonly<Record<string, string>>;
 
 const NONE: SeatsByRoot = Object.freeze({});
-const ROLE_SLUG = /^organization\/roles\/[^/\s]+$/;
+const ROLE_SLUG = /^organization\/roles\/[^/]+$/;
 
 /** The stored seats, keeping only entries that name a role document. */
 export function parseSeats(raw: string | null): SeatsByRoot {

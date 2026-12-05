@@ -186,7 +186,7 @@ pub fn organization_today(
         .map(|risk| without_own_seat(risk, seat))
         .collect::<Vec<_>>();
     let promises = promises_of(&reading, today, seat);
-    let new = new_since(&reading, &certainty, &risks, since);
+    let new = new_since(&reading, &certainty, &risks, since, today);
     let owed = promises.iter().any(|promise| promise.days_late.is_some());
     let calm = (new.total == 0 && !owed).then(|| CalmDay {
         next_days: promises
@@ -250,11 +250,21 @@ fn promises_of(reading: &Reading<'_>, today: &str, seat: Option<&str>) -> Vec<To
 /// log names its source. `when` alone would miss old paper read this week (a manual dated last
 /// year, read today, is new to the person); the log alone would miss a claim whose source no read
 /// entry names. The later of the two is the earliest day the claim can have been in the folder.
-pub(crate) fn arrived_on<'a>(when: &'a str, logged: Option<&'a str>) -> &'a str {
-    match logged {
+/// A `when` after `today` (a mistyped year) is no day anything arrived on: the claim then arrives
+/// on its source's logged day, and with none it is not new at all, so it cannot stay new until
+/// its date comes round.
+pub(crate) fn arrived_on<'a>(
+    when: &'a str,
+    logged: Option<&'a str>,
+    today: &str,
+) -> Option<&'a str> {
+    if when > today {
+        return logged;
+    }
+    Some(match logged {
         Some(logged) if logged > when => logged,
         _ => when,
-    }
+    })
 }
 
 /// The standing answers that arrived on or after `since`, or, with no `since`, on or after the
@@ -265,12 +275,13 @@ fn new_since(
     certainty: &[AnswerCertainty],
     risks: &[Risk],
     since: Option<&str>,
+    today: &str,
 ) -> NewSince {
     let from_first_read = since.is_none();
     let since = since
         .map(str::to_string)
         .or_else(|| reading.folder.logged_on.values().min().cloned());
-    let answers = arrivals(reading, certainty, since.as_deref());
+    let answers = arrivals(reading, certainty, since.as_deref(), today);
     NewSince {
         from_first_read,
         since,
@@ -285,15 +296,19 @@ fn arrivals(
     reading: &Reading<'_>,
     certainty: &[AnswerCertainty],
     since: Option<&str>,
+    today: &str,
 ) -> Vec<NewAnswer> {
     let folder = reading.folder;
     let mut arrived: BTreeMap<(&str, &str, &str), &str> = BTreeMap::new();
     for (at, read) in folder.documents.iter().enumerate() {
         for claim in reading.standing_claims(at) {
-            let day = arrived_on(
+            let Some(day) = arrived_on(
                 &claim.when,
                 folder.logged_on.get(&claim.source).map(String::as_str),
-            );
+                today,
+            ) else {
+                continue;
+            };
             let latest = arrived
                 .entry((
                     read.slug.as_str(),
@@ -667,7 +682,7 @@ mod tests {
             .unwrap_or_default();
         let reading = Reading::new(&folder, TODAY);
         let certainty = certainty_of(&reading, TODAY);
-        let all = arrivals(&reading, &certainty, Some("2026-12-01"));
+        let all = arrivals(&reading, &certainty, Some("2026-12-01"), TODAY);
         let arrived = |slug: &str, says: &str| {
             all.iter()
                 .find(|answer| {
@@ -689,8 +704,24 @@ mod tests {
 
     #[test]
     fn a_claim_arrives_on_the_later_of_its_day_and_its_first_read() {
-        assert_eq!(arrived_on("2026-06-01", Some("2026-12-03")), "2026-12-03");
-        assert_eq!(arrived_on("2026-12-09", Some("2026-12-03")), "2026-12-09");
-        assert_eq!(arrived_on("2026-12-09", None), "2026-12-09");
+        assert_eq!(
+            arrived_on("2026-06-01", Some("2026-12-03"), TODAY),
+            Some("2026-12-03")
+        );
+        assert_eq!(
+            arrived_on("2026-12-09", Some("2026-12-03"), TODAY),
+            Some("2026-12-09")
+        );
+        assert_eq!(arrived_on("2026-12-09", None, TODAY), Some("2026-12-09"));
+    }
+
+    #[test]
+    fn a_claim_dated_after_today_arrives_on_its_read_day_or_not_at_all() {
+        assert_eq!(
+            arrived_on("2062-12-01", Some("2026-12-03"), TODAY),
+            Some("2026-12-03")
+        );
+        assert_eq!(arrived_on("2062-12-01", None, TODAY), None);
+        assert_eq!(arrived_on(TODAY, None, TODAY), Some(TODAY));
     }
 }

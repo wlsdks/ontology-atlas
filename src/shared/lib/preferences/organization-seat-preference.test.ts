@@ -22,5 +22,7 @@ describe('the seat that is the person’s, per folder', () => {
     expect(parseSeats(JSON.stringify({ '/a': 'organization/units/finance', '/b': 'organization/roles/lead', '/c': 7 }))).toEqual({ '/b': 'organization/roles/lead' });
     expect(parseSeats('not json')).toEqual({});
     expect(parseSeats(JSON.stringify(['organization/roles/lead']))).toEqual({});
+    // The folder allows a space in a role's file name, so the seat it names is kept.
+    expect(parseSeats(JSON.stringify({ '/a': 'organization/roles/claims lead', '/b': 'organization/roles/lead/deputy' }))).toEqual({ '/a': 'organization/roles/claims lead' });
   });
 });
