@@ -44,6 +44,15 @@ export function amountText(t: MeasuresTranslate, format: MeasureFormat, value: n
   return t('amount', { value: number, unit });
 }
 
+/**
+ * How far a value is from its target, as the language writes it: the distance between two
+ * percentages is in percentage points, never a percentage of the value, so `%` reads as points.
+ */
+export function gapText(t: MeasuresTranslate, format: MeasureFormat, gap: number, unit: string | null): string {
+  if (unit === '%') return t('points', { value: format.number(gap) });
+  return amountText(t, format, gap, unit);
+}
+
 /** One caution as its short line; a kind this screen does not know reads as the general one. */
 export function cautionLine(t: MeasuresTranslate, format: MeasureFormat, caution: MeasureCaution | { kind: string }): string {
   const known = caution as MeasureCaution;
@@ -92,7 +101,7 @@ export function verdictSentence(t: MeasuresTranslate, format: MeasureFormat, mea
     // The crate sends a gap exactly when the reading is outside the target: every not-met, and a
     // not-yet whose latest value has not reached it.
     if (gap === undefined) return t(key === 'notYet' ? 'verdict.notYetInside' : 'verdict.notMet', said);
-    return t(key === 'notYet' ? 'verdict.notYetOutside' : 'verdict.notMetBy', { ...said, gap: amountText(t, format, gap, measure.unit) });
+    return t(key === 'notYet' ? 'verdict.notYetOutside' : 'verdict.notMetBy', { ...said, gap: gapText(t, format, gap, measure.unit) });
   }
   return t(`verdict.${key}`);
 }

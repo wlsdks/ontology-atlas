@@ -378,7 +378,8 @@ out.
   sources dialog. When something goes in the folder is read again and the
   stage turns, in place, into the next one. **Sources waiting and no
   documents:** the same stage, whose line counts the sources waiting and says
-  reading them writes the first documents, with Read the new sources; the
+  what reading them sorts out: who decides what, where accounts differ, and
+  what was promised by when, with Read the new sources; the
   header holds Add sources. Both stages keep Open sources as a quiet link that
   shows the folder's `sources/` in the file manager (Finder, File Explorer),
   for looking at what the folder holds; the page stays where it is.
@@ -414,7 +415,8 @@ out.
   the same place in every view. Add sources stands in the header; Read the new
   sources beside it, and the sentence about what leaves the computer beside
   the lede, only while sources wait. When a press sends fewer sources than
-  wait, a line under it says Reads 8 of the 12 waiting first; when it sends
+  wait, a line under it says Reads up to 8 at a time. The 4 left can be read
+  next; when it sends
   them all, the button's count says it and no line does. The address keeps the view the person chose
   (`view`); an address that names none opens the org chart when the folder
   holds a unit or a seat, and the list (the drawing, the list and the detail)
@@ -426,14 +428,15 @@ out.
 
 ### The drawing
 
-Three marks in a row: Written (a page), Said (a speech mark) and Seen (an
+A caption above it says what it shows: where documents, what people say and
+what you saw differ. Three marks in a row: Written (a page), Said (a speech mark) and Seen (an
 eye). A connector joins Written and Said, Said and Seen, an arc beneath joins
 Written and Seen, and a loop above Said stands for two people who say
 different things (a loop above Written or Seen appears only when such places
 exist). Each carries the number of places where those two disagree, counted
 from the `between` of each place accounts differ. A connector with a count is
 drawn broken where the count sits, and the count selects the list; one with
-none is a quiet unbroken line. Under Written, Paper out of date appears when a
+none is a quiet unbroken line. Under Written, Paper unlike practice appears when a
 written claim no longer stands. Beside the row stand three figures:
 Secondhand, Not known yet (relations nobody has answered and every open
 question) and Past due; they take the width the drawing leaves, stacked in a
@@ -444,7 +447,7 @@ measures and open questions fill the column, in two columns once it is wide
 enough for two. On arrival each connector draws from its two marks to
 the break once; with reduced motion it is simply there.
 
-The list opens on the pair with the most places, else Paper out of date, Past
+The list opens on the pair with the most places, else Paper unlike practice, Past
 due, Not known yet, Secondhand, and else every document. A person's own pick
 holds per folder. The list's heading names what it shows as the drawing names
 it (a pair's two marks with `≠` between, or a figure) and how many; Show
@@ -452,7 +455,7 @@ everything, at its right end, lists every document by type.
 
 ### List and detail
 
-The list groups a pair or Paper out of date by document, Secondhand by the
+The list groups a pair or Paper unlike practice by document, Secondhand by the
 role or unit it is about (each row the goal, then who wants or opposes it and
 who said so), Not known yet by the role to ask (nobody named
 last), Past due not at all. It holds one tab stop; Up, Down, Home and End move
@@ -836,8 +839,9 @@ events show it read; a cancelled or failed turn logs nothing, and a source
 sent and not read stays unread. After the turn, or after its repair turn when
 one was sent, the page says from the read before the press and the read
 after the last turn alone how many claims were added, how many new places
-accounts differ, and how many things are no longer unknown; a document that
-left the overview counts for none of them. That sentence stands in the list
+accounts differ, and how many things are no longer unknown, leaving out each
+figure that is zero (a turn that changed none says all three); a document
+that left the overview counts for none of them. That sentence stands in the list
 and waits there: the view the person is on stays, and an address that named no
 view keeps the one it showed before the read. The conversation stays open.
 `organization/_log.md` and `organization/_template.md` are the app's own

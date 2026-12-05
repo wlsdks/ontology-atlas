@@ -254,7 +254,7 @@
   "work": {
     "thinking": "考えています",
     "answering": "回答を書いています",
-    "steps": "{count}ステップ",
+    "steps": "作業{count}回",
     "plan": "タスク{done}/{total}",
     "done": "完了しました",
     "progressLabel": "エージェントの作業の進み具合",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { readDifference } from './read-difference';
+import { afterTurnParts, readDifference } from './read-difference';
 import { claim, document, overview } from './organization-overview.fixture';
 
 const relation = (claims: number) => ({ says: 'held_by', one: true, answers: [{ answer: 'Kim', to: null, standing: true, retired: null, claims: Array.from({ length: claims }, () => claim()) }] });
@@ -40,5 +40,13 @@ describe('readDifference', () => {
     });
     const after = overview({ documents: [document('organization/roles/lead', 'role', { relations: [relation(1)] })] });
     expect(readDifference(before, after).known).toBe(2);
+  });
+});
+
+describe('afterTurnParts', () => {
+  it('leaves out each figure that is zero, and says all three when the turn changed nothing', () => {
+    expect(afterTurnParts({ claims: 132, differ: 2, known: 0 })).toEqual(['claims', 'differ']);
+    expect(afterTurnParts({ claims: 0, differ: 0, known: 1 })).toEqual(['known']);
+    expect(afterTurnParts({ claims: 0, differ: 0, known: 0 })).toEqual(['claims', 'differ', 'known']);
   });
 });

@@ -95,6 +95,12 @@ fn a_measure_line_runs_from_baseline_to_latest_and_cites_its_written_target_and_
         (&days["latest"]["value"], &days["latest"]["when"]),
         (&serde_json::json!(11.2), &serde_json::json!("2026-12-19"))
     );
+    // Each value says how it is known, so a said baseline and a seen latest value read as two
+    // accounts, not as a change from one to the other.
+    assert_eq!(
+        (&days["baseline"]["basis"], &days["latest"]["basis"]),
+        (&serde_json::json!("said"), &serde_json::json!("seen"))
+    );
     assert_eq!(days["target"]["bound"], "at_most");
     assert_eq!(
         (&days["verdict"], &days["gap"]),
