@@ -35,6 +35,8 @@ area: architecture
 │ ├─ /library                wiki: sources + pages       │
 │ ├─ /unknowns               what concept documents      │
 │ │                          record as unknown           │
+│ ├─ /today                  what might break, what is   │
+│ │                          owed, what arrived          │
 │ ├─ /organization-map       an organization folder's    │
 │ │                          documents as a graph        │
 │ ├─ /organization           how an organization runs:   │
@@ -317,6 +319,7 @@ Routes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-rou
 | `/project/new` | `_app` | yes | `src/app/routes/$locale/_app/project/new.tsx` |
 | `/projects` | `_app` | yes | `src/app/routes/$locale/_app/projects.tsx` |
 | `/sample` | `_site` | no | `src/app/routes/$locale/_site/sample.tsx` |
+| `/today` | `_app` | yes | `src/app/routes/$locale/_app/today.tsx` |
 | `/topology` | `_app` | yes | `src/app/routes/$locale/_app/topology.tsx` |
 | `/unknowns` | `_app` | yes | `src/app/routes/$locale/_app/unknowns.tsx` |
 | `/work-status` | `_app` | yes | `src/app/routes/$locale/_app/work-status.tsx` |
@@ -639,7 +642,10 @@ first.
 
 Three things are deliberately **not** shared. The "last opened vault" record:
 the app keeps it in its own IndexedDB (carrying the folder's absolute path). API keys: they live in the operating
-system's credential store, app only. UI preferences: localStorage. API keys and
+system's credential store, app only. UI preferences: localStorage, among them
+the seat a person sits in for each organization folder, which Today reads
+(`ontology-atlas:organization-seat:v1`, one map from a folder's path to a
+role). API keys and
 personal display settings are not part of the shared model, so they stay out of
 the vault.
 
@@ -1111,12 +1117,20 @@ app's route tree has no `/sample`, like `/download`.
                            (`recorded_unknowns`) gives the rows and `recorded_unknown_counts`
                            the rail's count; with no folder open it is the open-a-folder
                            stage, and a wiki without a map leaves it off the rail
+/today                     the first screen of an organization folder each morning
+                           (docs/specs/2026-12-05-organization-today.md): what might break,
+                           the open promises by day, what arrived in the last seven days, a
+                           few questions to ask and of whom, drafts waiting and sources not
+                           yet read, and one field that keeps a typed sentence as a note,
+                           all read from `organization_today`. Only an organization folder
+                           shows it, first on its rail, and the app's `/` opens it there; in
+                           any other folder the address lands where an unknown one does
 /organization-map          an organization folder's documents as a graph to touch
                            (docs/specs/2026-12-04-organization-map.md): `organization_map`
                            gives positions and lines, `src/widgets/organization-map/` paints
                            them on the shared camera and pointer core; Find matches titles
                            through `organization_map_find` and the way between two documents
-                           comes from `organization_map_ways`; first on that rail
+                           comes from `organization_map_ways`; after Today on that rail
 /organization              how a customer's organization runs, from the documents under
                            organization/ (docs/specs/2026-12-04-organization-folders.md).
                            Only an organization folder shows it, first on its rail; today it
@@ -1224,9 +1238,9 @@ which list shows comes from the open folder's files (`describeVaultShape`,
 organization folder: any concept document makes it a codebase folder, and an empty
 folder or none shows that rail. A folder with only wiki pages shows Wiki, Automations,
 Agents and Git, and the app's `/` opens the Wiki. A folder with documents under
-`organization/` and no concept is an organization folder: its rail is Map (`/organization-map`),
-Organization, Measures, Deliverables, Automations, Agents and Git, its bottom bar Map, Organization, Measures and Deliverables, and the app's
-`/` opens `/organization-map` when a document carrying one of the seven types exists, else `/organization`. Its documents never carry `kind:`, so no code reader, map,
+`organization/` and no concept is an organization folder: its rail is Today (`/today`), Map (`/organization-map`),
+Organization, Measures, Deliverables, Automations, Agents and Git, its bottom bar Today, Map, Organization, Measures and Deliverables, and the app's
+`/` opens `/today` when a document carrying one of the seven types exists, else `/organization`. Its documents never carry `kind:`, so no code reader, map,
 validator finding or concept tool counts them.
 `/docs`, the map's Documents view, holds the concept documents and concept sets and resolves
 active navigation to Map, while `isMapCanvasRoute` tells the canvas apart for the map's arrival.

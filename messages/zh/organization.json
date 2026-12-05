@@ -582,5 +582,100 @@
       "close": "关闭路径",
       "failed": "没有找到路径。请重试。"
     }
+  },
+  "today": {
+    "title": "今天",
+    "purpose": "每天早上在一处查看可能出问题的事、往来的约定和本周新进的内容。",
+    "nothingReadTitle": "还没有读取任何资料",
+    "nothingReadBody": "请先在“组织”中读取资料。读取后，今天要处理的事项会显示在这里。",
+    "reading": "正在读取文件夹",
+    "field": {
+      "label": "写下你刚听到的内容",
+      "enter": "按 Enter 存为笔记",
+      "kept": "已存为笔记：{file}",
+      "undo": "撤销",
+      "undone": "已撤回笔记",
+      "undoRefused": "笔记之后有改动，已保留",
+      "failed": "未能保存笔记：{reason}"
+    },
+    "risks": {
+      "title": "可能出问题的事",
+      "rests": "{count} 个回答依赖这个席位",
+      "restsOn": "查看依据",
+      "copyAsk": "复制要问的内容",
+      "copied": "已复制要问的内容",
+      "ask": "问 {seats}",
+      "askMore": "{seats} 等 {count} 个",
+      "nobodyToAsk": "无人可问：列出以便知晓",
+      "openInOrganization": "在组织中打开",
+      "close": "关闭",
+      "listLabel": "可能出问题的事，按顺序",
+      "nobodySaid": "还没有人说过",
+      "late": "逾期 {days} 天",
+      "soon": "{days, plural, =0 {今天到期} other {还剩 # 天}}",
+      "due": "{date} 到期",
+      "differ": "{first} 或 {second}",
+      "unknown": "{says}：未知",
+      "linked": "{count} 份文档依赖这里",
+      "kinds": {
+        "blocked": "受阻",
+        "differingOnPath": "路径上的出入",
+        "opposed": "对立",
+        "oneSeat": "集中于一个席位",
+        "thinLoadBearing": "薄弱却关键"
+      },
+      "askTo": "要问：{seats}",
+      "answer": "{says}：{answer}"
+    },
+    "promises": {
+      "title": "约定",
+      "mineCounts": "要给的 {give} · 要收的 {receive}",
+      "give": "要给的",
+      "receive": "要收的",
+      "me": "我",
+      "parties": "{from} → {to}",
+      "today": "今天",
+      "dayLine": "按到期日排列的约定，标出今天"
+    },
+    "seat": {
+      "question": "哪个席位是你的？选择后，每个约定会分成要给的和要收的。",
+      "chosen": "我的席位",
+      "choose": "选择我的席位",
+      "none": "未设置"
+    },
+    "new": {
+      "title": "最近 7 天新进的内容",
+      "since": "自 {date} 起",
+      "more": "共 {total} 个，显示 {shown} 个"
+    },
+    "ask": {
+      "title": "要问的",
+      "onRisk": "关系到可能出问题的事",
+      "all": "共 {total} 个",
+      "seat": "{seat} {count}",
+      "beforeMeeting": "与 {seat} 见面之前"
+    },
+    "drafts": {
+      "title": "待处理的草稿"
+    },
+    "unread": {
+      "title": "尚未读取的资料"
+    },
+    "calm": {
+      "sentence": "最近 7 天没有新进的内容，也没有逾期的约定",
+      "nextDays": "接下来五天",
+      "noneNew": "没有新到的"
+    }
+  },
+  "steps": {
+    "firm": "牢靠",
+    "stated": "一般",
+    "thin": "薄弱",
+    "differ": "有出入",
+    "why": {
+      "differ": "说法不一致：{answers}",
+      "fresh": "{voices} 个来源，最新为 {date}",
+      "stale": "{voices} 个来源，最新为 {date}，已超过 {window} 天"
+    }
   }
 }

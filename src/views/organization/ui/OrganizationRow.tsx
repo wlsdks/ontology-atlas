@@ -3,7 +3,9 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import type { OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { holderOf, standingAnswers, type ListRow } from '../model/organization-lists';
+import { holderOf, standingAnswers } from '@/widgets/organization-claim';
+
+import type { ListRow } from '../model/organization-lists';
 import { todayStamp } from '../model/use-organization-overview';
 import { problemReasonKey } from './problem-reason';
 import { TypeGlyph } from './type-mark';

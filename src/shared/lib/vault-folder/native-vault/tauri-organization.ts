@@ -786,6 +786,149 @@ export async function nativeOrganizationMeasures(rootPath: string, today: string
   return invoke<OrganizationMeasures>('organization_measures', { rootPath, today });
 }
 
+/** A document an answer names: its slug and its title. */
+export interface OrganizationDocumentRef {
+  slug: string;
+  title: string;
+}
+
+/** How sure an answer is: one of four steps, never a number. */
+export type CertaintyStep = 'firm' | 'stated' | 'thin' | 'differ';
+
+/** One independent account behind an answer: seeing is one voice, a speaker one, a written file one. */
+export interface CertaintyVoice {
+  basis: Basis;
+  /** The speaker's role slug, for `said`. */
+  by: string | null;
+  /** The source file, for `written`. */
+  source: string | null;
+  /** The newest day among this voice's standing claims behind the answer. */
+  newest: string;
+  /** A said voice on its own seat or unit, on what either does, owns, decides or promised, or on its own stance. */
+  ownGround: boolean;
+}
+
+/** One standing answer, its step and the reasons for it. */
+export interface AnswerCertainty {
+  slug: string;
+  says: string;
+  /** The target's title for a link, the literal otherwise. */
+  answer: string;
+  to: string | null;
+  step: CertaintyStep;
+  /** Seen, then written by file, then said by speaker. */
+  voices: CertaintyVoice[];
+  newest: string;
+  /** Days from `newest` to today; below zero for a claim dated after today. */
+  daysOld: number;
+  /** `daysOld` is at most `windowDays`. */
+  fresh: boolean;
+  /** For `differ`, every standing answer of the place, this one among them; empty otherwise. */
+  differing: Array<{ answer: string; to: string | null; voices: CertaintyVoice[] }>;
+}
+
+/** How sure every standing answer of a folder is, in Organization's order of documents and relations. */
+export interface OrganizationCertainty {
+  today: string;
+  windowDays: number;
+  answers: AnswerCertainty[];
+}
+
+/** How sure every standing answer of the folder at `rootPath` is on `today`; `null` outside the installed app. */
+export async function nativeOrganizationCertainty(rootPath: string, today: string): Promise<OrganizationCertainty | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<OrganizationCertainty>('organization_certainty', { rootPath, today });
+}
+
+/** What might break, in the order Today lists the kinds. */
+export type RiskKind = 'blocked' | 'differingOnPath' | 'opposed' | 'oneSeat' | 'thinLoadBearing';
+
+/** An answer a risk rests on, with its step; `answer` and `step` are `null` where nothing stands. */
+export interface RiskReason {
+  slug: string;
+  says: string;
+  answer: string | null;
+  to: string | null;
+  step: CertaintyStep | null;
+}
+
+/** One thing that might break: what it is about (the first is the subject), why, and the seats to ask. */
+export interface OrganizationRisk {
+  kind: RiskKind;
+  about: OrganizationDocumentRef[];
+  reasons: RiskReason[];
+  /** Empty when no next move is computed. Never the person's own seat. */
+  ask: OrganizationDocumentRef[];
+  /** The person's own seat was one to ask and is left out of `ask`: the next move is theirs. */
+  mine: boolean;
+  /** How many other documents link to the first of `about`. */
+  linkedFrom: number;
+  daysLate: number | null;
+  daysUntil: number | null;
+}
+
+/** An open promise, and whose it is once the person's seat is known. */
+export interface TodayPromise {
+  commitment: OrganizationDocumentRef;
+  from: OrganizationDocumentRef[];
+  to: OrganizationDocumentRef[];
+  due: string | null;
+  state: string | null;
+  daysLate: number | null;
+  /** Zero for today. */
+  daysUntil: number | null;
+  mine: 'give' | 'receive' | null;
+}
+
+/** Today's answer for one folder: every list in a fixed order the crate states. */
+export interface OrganizationToday {
+  today: string;
+  seat: OrganizationDocumentRef | null;
+  risks: OrganizationRisk[];
+  /** Past due first, then by due day, those with no day last. */
+  promises: TodayPromise[];
+  /**
+   * What arrived on or after `since` (the first open: the folder's first read day). `answers` holds
+   * at most six, differing first, then thin answers a risk rests on, then the latest, grouped by
+   * document; `total` counts every one.
+   */
+  new: {
+    since: string | null;
+    fromFirstRead: boolean;
+    answers: Array<{ document: OrganizationDocumentRef; says: string; answer: string; to: string | null; step: CertaintyStep; arrived: string }>;
+    total: number;
+  };
+  /** At most four questions, those on a risk first; `total` counts every open question. */
+  toAsk: {
+    /** `mine` when `ask` is the person's own seat. */
+    questions: Array<{ document: OrganizationDocumentRef; text: string; ask: OrganizationDocumentRef | null; mine: boolean; onRisk: boolean }>;
+    total: number;
+    /** `mine` on the person's own seat. */
+    bySeat: Array<{ seat: OrganizationDocumentRef; count: number; mine: boolean }>;
+  };
+  /** Deliverables with no `## Mine`, newest first. */
+  draftsWaiting: Array<{ path: string; type: DeliverableKind | null; title: string | null; written: string | null }>;
+  sourcesUnread: string[];
+  /** Set only on a day with nothing new and nothing past due: the promises of the next five days. */
+  calm: { nextDays: TodayPromise[] } | null;
+}
+
+/**
+ * Today for the folder at `rootPath` on `today`, for a person who last looked on `since` (`null` on
+ * the first open) and sits in the role `seat` (`null` when not said); `null` outside the installed app.
+ */
+export async function nativeOrganizationToday(
+  rootPath: string,
+  today: string,
+  since: string | null,
+  seat: string | null,
+): Promise<OrganizationToday | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<OrganizationToday>('organization_today', { rootPath, today, since, seat });
+}
+
 /**
  * What the crate finds in an agent leaving `text` at the folder path `path`. `refused` holds only
  * what no later correction can undo (a path outside `organization/`, a changed ruling or reading, a

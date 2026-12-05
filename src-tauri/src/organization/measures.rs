@@ -11,7 +11,7 @@ use crate::open_vault::pool::{run_on, Pool};
 const BAD_TODAY: &str = "organization-bad-today";
 
 /// `today` as a day the verdicts are judged on, or the coded refusal.
-fn checked_today(today: &str) -> Result<(), String> {
+pub(super) fn checked_today(today: &str) -> Result<(), String> {
     if is_date(today) {
         Ok(())
     } else {

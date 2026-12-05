@@ -7,7 +7,9 @@
 //! - sources/2026-11-24-notes.md
 //! ```
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::shape::is_date;
 
 /// The log's slug: a file whose name starts with `_` is the folder's furniture, not a document.
 pub const READ_LOG_SLUG: &str = "organization/_log";
@@ -61,6 +63,34 @@ pub fn read_log_sources(log: &str) -> BTreeSet<String> {
     sources
 }
 
+/// The first day each source the log's read entries list was read: the entry's timestamp up to
+/// its `T`, when that is a date. A source named only under entries with no readable day is left
+/// out. Linear in the log's length.
+pub fn read_log_days(log: &str) -> BTreeMap<String, String> {
+    let mut days: BTreeMap<String, String> = BTreeMap::new();
+    let mut entry_day: Option<&str> = None;
+    for line in log.lines() {
+        let line = line.trim_end();
+        if let Some(rest) = line.strip_prefix(ENTRY_OPENING) {
+            entry_day = rest
+                .contains(READ_EVENT)
+                .then(|| rest.get(..10))
+                .flatten()
+                .filter(|day| is_date(day));
+        } else if line.starts_with('#') {
+            entry_day = None;
+        } else if let (Some(path), Some(day)) = (line.strip_prefix("- "), entry_day) {
+            let first = days
+                .entry(path.trim().to_string())
+                .or_insert_with(|| day.to_string());
+            if day < first.as_str() {
+                *first = day.to_string();
+            }
+        }
+    }
+    days
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -96,5 +126,18 @@ mod tests {
     fn a_list_outside_a_read_entry_names_no_source() {
         let log = "# Read log\n- sources/stray.md\n\n## [2026-11-25T10:00:00Z] note | x\n- sources/other.md\n";
         assert!(read_log_sources(log).is_empty());
+    }
+
+    #[test]
+    fn each_source_is_dated_by_the_first_read_entry_that_lists_it() {
+        let log = "# Read log\n\n## [2026-12-03T09:00:00Z] read | 2 sources | agent:claude\n- sources/b.md\n- sources/a.md\n\n## [2026-11-21T09:00:00Z] read | 1 source | agent:claude\n- sources/a.md\n\n## [soon] read | 1 source | agent:claude\n- sources/c.md\n\n## [2026-12-04T09:00:00Z] note | x\n- sources/d.md\n";
+        let days = read_log_days(log);
+        assert_eq!(
+            days.into_iter().collect::<Vec<_>>(),
+            [
+                ("sources/a.md".to_string(), "2026-11-21".to_string()),
+                ("sources/b.md".to_string(), "2026-12-03".to_string()),
+            ]
+        );
     }
 }
