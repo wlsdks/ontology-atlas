@@ -247,3 +247,19 @@ any opinion about a person; sending anything; the assistant's look-around
   - The tab is built from the mock sent to the owner and the lead's corrections above,
     before the owner's reaction: the direction was approved and the corrections are small.
     The owner's reaction, when it comes, is a revision here.
+- 2026-12-05: slice 2, the tab, is built (`/today`, first on the organization rail, where an
+  organization folder opens). What the build decided beyond the plan:
+  - The cap of six new answers, their order and the total are the crate's
+    (`NEW_SHOWN`), so the page only lays out what it is given.
+  - "Show on the Map" is left out: the Map reads no address parameter, so a link could not
+    land on the risk. The detail offers Open in Organization (`?document=&says=`) and the
+    claims behind each answer in place.
+  - The seat is one local-storage map from a folder's path to a role
+    (`ontology-atlas:organization-seat:v1`), the mechanism the search-by-meaning choice
+    already uses; nothing is written into the folder.
+  - The field's Undo removes the note only while its text is still what was typed.
+  - The first risk's own action is "What it rests on", which opens it in place; drafting is
+    not offered from Today, since a draft starts an agent turn.
+  - A calm day is one column, as the quiet mock drew it: the sentence, the five days, the
+    seat line, then one line for the risks (opening the first in place) and the to-ask line.
+  - Whom to ask in a risk row names two seats and counts the rest, so no name is cut.
