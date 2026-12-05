@@ -451,12 +451,25 @@ fn leading_number(value: &str) -> Option<usize> {
     digits.parse().ok()
 }
 
-/// The folder's reading on one day, shared by every process.
+/// An open commitment of the folder and every standing `about` answer of it, in order.
+struct FolderCommitment {
+    commitment: FlowCommitment,
+    about: Vec<String>,
+}
+
+/// A goal of the folder that changes something, with every standing `changes` answer of it.
+struct FolderGoal {
+    goal: FlowGoal,
+    changes: Vec<String>,
+}
+
+/// The folder's reading on one day, shared by every process: the open commitments and the goals
+/// that change something are found once for the folder, and each process keeps those about it.
 struct FlowReading<'a> {
     folder: &'a FolderRead,
     reading: Reading<'a>,
-    today: &'a str,
-    measures: HashMap<String, Vec<OrganizationMeasure>>,
+    commitments: Vec<FolderCommitment>,
+    goals: Vec<FolderGoal>,
 }
 
 impl<'a> FlowReading<'a> {
@@ -779,23 +792,16 @@ impl<'a> FlowReading<'a> {
             )
             .collect();
         let commitments = self
-            .reading
-            .open_commitments(self.today)
-            .into_iter()
-            .filter_map(|commitment| {
-                let at = self.reading.position(commitment.slug)?;
-                let about = self
-                    .reading
-                    .standing_answers(at, ABOUT)
-                    .into_iter()
-                    .find(|answer| touched.contains(answer))?;
+            .commitments
+            .iter()
+            .filter_map(|open| {
+                let about = open
+                    .about
+                    .iter()
+                    .find(|answer| touched.contains(answer.as_str()))?;
                 Some(FlowCommitment {
-                    slug: commitment.slug.to_string(),
-                    title: self.folder.title_of(commitment.slug).to_string(),
-                    about: about.to_string(),
-                    due: commitment.due.map(str::to_string),
-                    state: commitment.state.map(str::to_string),
-                    past_due: commitment.past_due,
+                    about: about.clone(),
+                    ..open.commitment.clone()
                 })
             })
             .collect();
@@ -803,31 +809,19 @@ impl<'a> FlowReading<'a> {
         let changed: HashSet<&str> = std::iter::once(process_slug)
             .chain(flow_steps.iter().map(|step| step.slug.as_str()))
             .collect();
-        let goals = (0..self.folder.documents.len())
-            .filter(|at| self.kind(*at) == Some(DocumentType::Goal))
-            .filter_map(|at| {
-                let changes: Vec<String> = self
-                    .reading
-                    .standing_answers(at, CHANGES)
-                    .into_iter()
-                    .filter(|answer| changed.contains(answer))
-                    .map(str::to_string)
+        let goals = self
+            .goals
+            .iter()
+            .filter_map(|folder_goal| {
+                let changes: Vec<String> = folder_goal
+                    .changes
+                    .iter()
+                    .filter(|answer| changed.contains(answer.as_str()))
+                    .cloned()
                     .collect();
-                if changes.is_empty() {
-                    return None;
-                }
-                let slug = self.slug(at);
-                Some(FlowGoal {
-                    slug: slug.to_string(),
-                    title: self.folder.title_of(slug).to_string(),
+                (!changes.is_empty()).then(|| FlowGoal {
                     changes,
-                    measures: self
-                        .measures
-                        .get(slug)
-                        .into_iter()
-                        .flatten()
-                        .map(flow_measure)
-                        .collect(),
+                    ..folder_goal.goal.clone()
                 })
             })
             .collect();
@@ -912,16 +906,67 @@ fn flow_measure(measure: &OrganizationMeasure) -> FlowMeasure {
 /// its steps and arrows once, linear in them, and finds what each arrow without a written claim
 /// skips with two searches of the written way: arrows times (steps plus arrows) per process.
 pub fn organization_flow(folder: &FolderRead, today: &str) -> OrganizationFlow {
-    let measures = organization_measures(folder, today)
-        .goals
+    let mut measures: HashMap<String, Vec<OrganizationMeasure>> =
+        organization_measures(folder, today)
+            .goals
+            .into_iter()
+            .map(|goal| (goal.slug, goal.measures))
+            .collect();
+    let folder_reading = Reading::new(folder, today);
+    let commitments = folder_reading
+        .open_commitments(today)
         .into_iter()
-        .map(|goal| (goal.slug, goal.measures))
+        .filter_map(|commitment| {
+            let at = folder_reading.position(commitment.slug)?;
+            Some(FolderCommitment {
+                commitment: FlowCommitment {
+                    slug: commitment.slug.to_string(),
+                    title: folder.title_of(commitment.slug).to_string(),
+                    about: String::new(),
+                    due: commitment.due.map(str::to_string),
+                    state: commitment.state.map(str::to_string),
+                    past_due: commitment.past_due,
+                },
+                about: folder_reading
+                    .standing_answers(at, ABOUT)
+                    .into_iter()
+                    .map(str::to_string)
+                    .collect(),
+            })
+        })
+        .collect();
+    let goals = folder
+        .documents
+        .iter()
+        .enumerate()
+        .filter(|(_, read)| read.judgement.kind == Some(DocumentType::Goal))
+        .filter_map(|(at, read)| {
+            let changes: Vec<String> = folder_reading
+                .standing_answers(at, CHANGES)
+                .into_iter()
+                .map(str::to_string)
+                .collect();
+            (!changes.is_empty()).then(|| FolderGoal {
+                goal: FlowGoal {
+                    slug: read.slug.clone(),
+                    title: folder.title_of(&read.slug).to_string(),
+                    changes: Vec::new(),
+                    measures: measures
+                        .remove(&read.slug)
+                        .unwrap_or_default()
+                        .iter()
+                        .map(flow_measure)
+                        .collect(),
+                },
+                changes,
+            })
+        })
         .collect();
     let reading = FlowReading {
         folder,
-        reading: Reading::new(folder, today),
-        today,
-        measures,
+        reading: folder_reading,
+        commitments,
+        goals,
     };
     let works: Vec<usize> = (0..folder.documents.len())
         .filter(|at| reading.kind(*at) == Some(DocumentType::Work))
