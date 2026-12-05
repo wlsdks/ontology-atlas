@@ -652,6 +652,19 @@
       "parts": "在此分开",
       "close": "关闭路径",
       "failed": "没有找到路径。请重试。"
+    },
+    "stage": {
+      "purpose": "这张地图按资料所写，画出这个组织里谁决定、负责和承诺什么。",
+      "listLabel": "地图列表",
+      "unitsLabel": "组织单位",
+      "showUnit": "在地图上显示 {title}，文档 {count} 份"
+    },
+    "caption": {
+      "count": "{type} {count}",
+      "total": "文档 {count}",
+      "differs": "说法不一 {count}",
+      "notKnown": "尚不知道 {count}",
+      "pastDue": "逾期 {count}"
     }
   },
   "today": {

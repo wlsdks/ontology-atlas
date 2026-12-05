@@ -652,6 +652,19 @@
       "parts": "여기서 갈라짐",
       "close": "길 닫기",
       "failed": "길을 찾지 못했어요. 다시 시도하세요."
+    },
+    "stage": {
+      "purpose": "이 조직에서 누가 무엇을 정하고, 맡고, 약속하는지 자료에서 읽은 대로 그린 지도예요.",
+      "listLabel": "지도 목록",
+      "unitsLabel": "조직 단위",
+      "showUnit": "지도에서 {title} 보기, 문서 {count}개"
+    },
+    "caption": {
+      "count": "{type} {count}",
+      "total": "문서 {count}",
+      "differs": "어긋남 {count}",
+      "notKnown": "아직 모름 {count}",
+      "pastDue": "기한 지남 {count}"
     }
   },
   "today": {

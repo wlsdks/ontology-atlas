@@ -51,16 +51,33 @@ export function boundsOf(points: Iterable<MapPoint>, pad: number): WorldBounds |
   return { minX: bounds.minX - pad, minY: bounds.minY - pad, maxX: bounds.maxX + pad, maxY: bounds.maxY + pad };
 }
 
-/** The target that shows all of `bounds` inside the viewport less `marginPx` on each side. */
-export function fitTarget(bounds: WorldBounds, viewport: Viewport, marginPx: number, scaleMax: number): CameraTarget {
+/** Screen pixels at each edge that floating tools cover. */
+export interface CoveredEdges {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+const NOTHING_COVERED: CoveredEdges = { left: 0, top: 0, right: 0, bottom: 0 };
+
+/**
+ * The target that shows all of `bounds` inside the viewport less what `covered` covers at each edge
+ * and `marginPx` on each side, centred in that free ground.
+ */
+export function fitTarget(bounds: WorldBounds, viewport: Viewport, marginPx: number, scaleMax: number, covered: CoveredEdges = NOTHING_COVERED): CameraTarget {
   const width = Math.max(1, bounds.maxX - bounds.minX);
   const height = Math.max(1, bounds.maxY - bounds.minY);
   const scale = Math.min(
     scaleMax,
-    Math.max(0.01, (viewport.width - marginPx * 2) / width),
-    Math.max(0.01, (viewport.height - marginPx * 2) / height),
+    Math.max(0.01, (viewport.width - covered.left - covered.right - marginPx * 2) / width),
+    Math.max(0.01, (viewport.height - covered.top - covered.bottom - marginPx * 2) / height),
   );
-  return { tx: (bounds.minX + bounds.maxX) / 2, ty: (bounds.minY + bounds.maxY) / 2, tscale: scale };
+  return {
+    tx: (bounds.minX + bounds.maxX) / 2 - (covered.left - covered.right) / 2 / scale,
+    ty: (bounds.minY + bounds.maxY) / 2 - (covered.top - covered.bottom) / 2 / scale,
+    tscale: scale,
+  };
 }
 
 /** Zoom the target by `factor` so the world point under `anchor` (screen) stays under it. */
@@ -101,8 +118,9 @@ export function cameraAtRest(camera: CameraAxes, target: CameraTarget): boolean 
 
 /**
  * The target that brings every point of `points` (world units, each with the screen radius it is
- * drawn at) into the free ground: the viewport less `coveredRightPx` at the right, `coveredTopPx`
- * at the top (the way card) and `marginPx` on each side. `null` when they already lie there, so a press on something in view moves nothing.
+ * drawn at) into the free ground: the viewport less `coveredRightPx` at the right (the panel),
+ * `coveredTopPx` or `coveredBottomPx` (the way card), `coveredLeftPx` (the list) and `marginPx` on
+ * each side. `null` when they already lie there, so a press on something in view moves nothing.
  * Pans first; zooms out only as far as the points need to fit, never below `scaleMin`; never zooms
  * in. When they cannot fit even at `scaleMin`, the first point (the pressed document) is centred
  * in the free ground. O(points).
@@ -115,9 +133,11 @@ export function revealTarget(
   points: ReadonlyArray<MapPoint & { radiusPx: number }>,
   scaleMin: number,
   coveredTopPx = 0,
+  coveredLeftPx = 0,
+  coveredBottomPx = 0,
 ): CameraTarget | null {
   if (points.length === 0 || viewport.width === 0) return null;
-  const free = { left: marginPx, top: coveredTopPx + marginPx, right: viewport.width - coveredRightPx - marginPx, bottom: viewport.height - marginPx };
+  const free = { left: coveredLeftPx + marginPx, top: coveredTopPx + marginPx, right: viewport.width - coveredRightPx - marginPx, bottom: viewport.height - coveredBottomPx - marginPx };
   if (free.right <= free.left || free.bottom <= free.top) return null;
   const view = { x: target.tx, y: target.ty, scale: target.tscale };
   const inFree = points.every((point) => {
@@ -142,10 +162,12 @@ export function revealTarget(
   const fits = Math.min(roomX / Math.max(maxX - minX, 1e-6), roomY / Math.max(maxY - minY, 1e-6));
   const tscale = Math.max(Math.min(target.tscale, fits), Math.min(scaleMin, target.tscale));
   // The centres a camera at `tscale` may take so that [lo, hi] lies within [from, to] on one axis;
-  // the nearest to `now` is the least pan. When the span cannot fit, the first point is centred.
+  // the nearest to `now` is the least pan. A span the scale was chosen to fit exactly may miss by a
+  // rounding error, under a pixel: it is centred. When the span cannot fit, the first point is.
   const axis = (now: number, lo: number, hi: number, from: number, to: number, half: number, first: number) => {
     const least = hi - (to - padPx - half) / tscale;
     const most = lo - (from + padPx - half) / tscale;
+    if (least > most && (least - most) * tscale < 1) return (least + most) / 2;
     if (least > most) return first - ((from + to) / 2 - half) / tscale;
     return Math.min(most, Math.max(least, now));
   };
